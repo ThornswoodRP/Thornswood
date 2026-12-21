@@ -21,7 +21,8 @@
        the goods go into his pack, not the chest, and he is told what it
        held. The ledger holds the return.
     B  It pays once: Aldis opening it gets nothing, and neither does Bob
-       again. After the tier's 30 minutes of rest it pays again.
+       again; each is told when it fills again (#8606). After the tier's
+       30 minutes of rest it pays again.
     C  What does not pay: a barrel, a burnt body, a chest in a city, a chest
        somebody placed, and a chest opened from more than 400 units away.
     D  A tier 3 chest can hold a novice tome and a dungeon exclusive. The
@@ -135,9 +136,10 @@ yes('A2 the ledger holds the return: its time, tier, gold and goods (' + JSON.st
 
 // ----------------------------------------------------------- B. it rests --
 const b1 = open(C1, ALDIS);
-yes('B1 Aldis opening it gets nothing (' + b1.line + ')', b1.got === 0 && b1.line === '');
+yes('B1 Aldis opening it gets nothing, and is told it fills again in 30 minutes (#8606) (' + b1.line + ')',
+    b1.got === 0 && b1.line === 'This chest is empty for now. It fills again in 30 minutes.');
 const b2 = open(C1, BOB);
-yes('B1 nor Bob again', b2.got === 0 && b2.line === '');
+yes('B1 nor Bob again, told the same (' + b2.line + ')', b2.got === 0 && /^This chest is empty for now\. It fills again in 30 minutes\.$/.test(b2.line));
 w.run(29 * 60 * 1000);
 yes('B2 at 29 minutes it still rests', open(C1, ALDIS).got === 0);
 w.run(60 * 1000 + 1000);
@@ -309,4 +311,10 @@ yes('Z no handler threw and nothing the engine would refuse was done (' + w.faul
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
 yes('Z the gamemode logged no handler error (' + w.logged(/\] on[A-Z][A-Za-z]+ threw/).slice(0, 2).join(' | ') + ')',
     w.logged(/\] on[A-Z][A-Za-z]+ threw/).length === 0);
+// Managed runs share one durable exact run identity and count once per entrant.
+const newLoot=w.box().__thornswoodDungeonLoot, usedBefore=newLoot.runsRemaining(ALDIS);
+yes('managed Tier 1 entry reserves one run',usedBefore>0&&newLoot.reserveManaged([ALDIS],CAVE,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
+yes('same managed run reentry never consumes another run',newLoot.reserveManaged([ALDIS],CAVE,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
+yes('same managed run across cells never consumes another run',newLoot.reserveManaged([ALDIS],T2,'managed-test-run')&&newLoot.runsRemaining(ALDIS)===usedBefore-1);
+yes('spent Tier 1 character cannot join a new managed run',!newLoot.canEnterManaged(CARA,CAVE,'managed-test-run'));
 t.done(w);

@@ -16,6 +16,11 @@ A kill of something that is not a person. An animal, a draugr, a
 bandit the world placed. The killer has to be a person, and not
 themselves. A fall or a fire is not a fight.
 
+Only what the world placed counts. A creature staff made with
+/spawn counts for nothing, kept or not. Something the world placed
+counts again each time it is back, and it comes back no sooner than
+its own return time, the same as a vein or a herb.
+
 A person killing a person counts for nothing. See [Death](../death.md).
 
 A block, a hit taken and the armour you wear count for nothing either.
@@ -111,8 +116,9 @@ trade is the same: the novice row, and no further.
 You have the rows at your rank and below, on your half. Stamina is
 spent when the maneuver starts. If you do not have it, nothing happens.
 
-The maneuver key opens a small panel with yours, and says whether each
-one's wait is over. It is 9 unless you change it on Settings in the
+The maneuver key opens a small panel with yours, showing stamina, duration,
+and the seconds left before each is ready. Active maneuvers appear on your
+HUD until they expire or their hit is spent. It is 9 unless you change it on Settings in the
 game. Press a maneuver's number, or click it, and it starts.
 The key again, or Escape, closes the panel. Nobody types a maneuver
 (Patrick, 4 Oct: no chat commands for what people do). A pick reaches
@@ -121,8 +127,8 @@ second or two, and the answer comes back in the chat.
 
 Set, Plant, Cover, Wall, Rush and Heavy last as long as the row says.
 Break and Wreck wait 8 seconds for the blow they name, the window Heavy
-has (Patrick, 4 Oct). Cover is for the one member of your party
-nearest you, within 3 metres, when you start it. Somebody outside your
+has (Patrick, 4 Oct). Cover asks which party member within 3 metres you wish to protect. Choose
+one from the maneuver panel or the party menu. Somebody outside your
 party never gets it, so the person you are fighting is never made
 harder to hurt (issue #4840). With nobody from your party that near,
 or no party, Cover says so and does not start, and no stamina is spent.
@@ -138,8 +144,8 @@ somebody's own machine:
 | Wall | You, and your party within 3 metres of you, get a fifth of what each hit took back | A hit that kills outright is not softened |
 | Rush | +4 speed, through the same hand that puts your skill tree on your character | Nothing |
 | Heavy | The power attack takes a quarter again of what it took | Nothing |
-| Break | The hit staggers a person | Staggering a creature |
-| Wreck | The power attack takes a half again of what it took, and staggers a person | Staggering a creature |
+| Break | The hit staggers a person or a creature with the server NPC stagger capability | Nothing |
+| Wreck | The power attack takes a half again of what it took, and staggers a person or a creature with the same capability | Nothing |
 
 A block costs stamina (Patrick, 12 Oct). It is the game's own rule:
 a quarter of the damage the block stopped. A blocked blow lets a tenth

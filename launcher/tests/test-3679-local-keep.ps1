@@ -85,12 +85,12 @@ $days = [regex]::Match($keepSrc, 'public const int Days = (\d+);')
 Yes 'LocalKeep.Days is a number of days' $days.Success
 $days = if ($days.Success) { [int]$days.Groups[1].Value } else { 0 }
 Yes 'and it is 30, the time the privacy page gives' ($days -eq 30)
-$run = [regex]::Match($shellSrc, '(?s)static void Run\(string\[\] args\)\s*\{(.*?)cfg = Config\.Load')
+$run = [regex]::Match($shellSrc, '(?s)static void RunLauncher\(string root\)\s*\{(.*?)cfg = Config\.Load')
 Yes 'Shell.Run is found, up to Config.Load' $run.Success
 $body = $run.Groups[1].Value
 $init = $body.IndexOf('Paths.Init(root);')
 $tidy = $body.IndexOf('LocalKeep.Tidy(DateTime.Now);')
-$terms = $body.IndexOf('Acceptance.')
+$terms = $body.IndexOf('termsAccepted = false;')
 Yes 'Run tidies the log and the reports straight after Paths.Init, before the terms check' ($init -ge 0 -and $tidy -gt $init -and $terms -gt $tidy)
 Yes 'nothing else in the launcher calls Tidy' (@(Get-ChildItem (Join-Path $App '*.cs') -File | Where-Object { $_.Name -ne 'LocalKeep.cs' -and ([IO.File]::ReadAllText($_.FullName) -match 'LocalKeep\.Tidy\(') }).Count -eq 1)
 

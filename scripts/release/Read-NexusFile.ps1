@@ -28,7 +28,19 @@
       are written from this, as docs\COLLECTION-CHANGES.md says;
     - every plugin in the archive, where it sits, and its line for the
       record's plugins (New-CollectionRecord.ps1 -Plugin), with "after" left
-      for the change to fill in.
+      for the change to fill in;
+    - with -Rigs, each skeleton.hkx or skeleton.nif named, bone by bone, as
+      scripts\dev\List-RigBones.py reads it (#8603): which bones a creature's
+      rig animates, which the ragdoll holds, and where each rests, so a rig a
+      mod puts over Skyrim's can be set beside Skyrim's own without One.
+    - with -Plugins and -Records, the records of those plugins whose
+      editor ids match the patterns, as scripts\dev\List-Records.js prints
+      them (#9215): names, values, a script's properties, a form list's or a
+      levelled list's entries, a recipe, an effect, a quest's flags, a
+      message box's buttons. That is how a mod whose working runs in its
+      scripts is read for what the server has to do in their place, without
+      One and without the game: Skyrim's own masters are not on the runner,
+      so a record of theirs is named by its id alone.
   The archive and everything unpacked from it are deleted before it ends: the
   files are the mod author's, read and never kept.
 
@@ -43,6 +55,28 @@
 .PARAMETER Game
   The game's domain on Nexus. skyrimspecialedition unless said otherwise.
 
+.PARAMETER Rigs
+  Files of the archive to read as rigs, by their paths inside it with / or \
+  between folders, comma separated (the nexus verb splits them), each an .hkx
+  or a .nif:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 1988 -FileId 469854 -Rigs "Creature Rig/HDT/meshes/actors/falmer/character assets/skeleton.hkx"'
+
+  A path that leaves the archive, or names no file in it, stops the read.
+  Only what List-RigBones.py prints comes back: bone names, numbers and rest
+  poses, never the file.
+
+.PARAMETER Plugins
+  The plugins of the archive to read records from, by their paths inside it,
+  comma separated, in the order they load. Goes with -Records.
+
+.PARAMETER Records
+  Up to ten editor id patterns, comma separated, * standing for any run of
+  letters, as List-Records.js takes them; at most 500 records a pattern are
+  printed:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 7900 -FileId 24181 -Plugins "00 Core/Hunterborn.esp" -Records "_DS*"'
+
 .PARAMETER NoPause
   Does not wait for Enter at the end or on a stop.
 #>
@@ -51,6 +85,9 @@ param(
     [Parameter(Mandatory = $true)][string]$Mod,
     [Parameter(Mandatory = $true)][string]$FileId,
     [string]$Game = 'skyrimspecialedition',
+    [string[]]$Rigs = @(),
+    [string[]]$Plugins = @(),
+    [string[]]$Records = @(),
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
@@ -130,6 +167,64 @@ foreach ($f in $all) {
     Say ('  ' + $f.FullName.Substring($mp.Unpacked.Length + 1).Replace('/', '\'))
     $line = ConvertTo-CollectionPluginLine $f.FullName
     Say $(if ($line) { $line } else { '    (no TES4 header: placed by its name alone)' }) 'DarkGray'
+}
+
+$rigFiles = @()
+foreach ($r in @($Rigs | Where-Object { $_ })) {
+    $rel = ([string]$r).Trim().Replace('\', '/').TrimStart('/')
+    if (-not $rel -or ($rel.Split('/') -contains '..') -or $rel -match '^[A-Za-z]:' -or $rel -notmatch '\.(hkx|nif)$') {
+        Die ('-Rigs ' + $r + ' is not a file of the archive: give its path inside it, ending .hkx or .nif, with no "..".')
+    }
+    $full = Join-Path $mp.Unpacked ($rel.Replace('/', [IO.Path]::DirectorySeparatorChar))
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { Die ('-Rigs ' + $r + ' is not a file of the archive.') }
+    $rigFiles += $full
+}
+if ($rigFiles.Count) {
+    Head 'Rigs, bone by bone (List-RigBones.py)'
+    $py = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $py.Count) { Die 'There is no Python on this machine to read the rigs with.' }
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-RigBones.py'
+    $out = & $py[0].Source $lister @rigFiles 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
+    if ($code -ne 0) { Die ('List-RigBones.py could not read every rig (exit ' + $code + '); its lines above say which and why.') }
+}
+
+$pluginFiles = @()
+foreach ($r in @($Plugins | Where-Object { $_ })) {
+    $rel = ([string]$r).Trim().Replace('\', '/').TrimStart('/')
+    if (-not $rel -or ($rel.Split('/') -contains '..') -or $rel -match '^[A-Za-z]:' -or $rel -notmatch '\.(esp|esm|esl)$') {
+        Die ('-Plugins ' + $r + ' is not a plugin of the archive: give its path inside it, ending .esp, .esm or .esl, with no "..".')
+    }
+    $full = Join-Path $mp.Unpacked ($rel.Replace('/', [IO.Path]::DirectorySeparatorChar))
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { Die ('-Plugins ' + $r + ' is not a file of the archive.') }
+    $pluginFiles += $full
+}
+$patterns = @($Records | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() })
+if ($pluginFiles.Count -ne 0 -and $patterns.Count -eq 0) { Die '-Plugins names plugins and -Records names no editor id pattern to read in them.' }
+if ($patterns.Count -ne 0 -and $pluginFiles.Count -eq 0) { Die '-Records names patterns and -Plugins names no plugin of the archive to read them in.' }
+if ($pluginFiles.Count) {
+    Head 'Records, by editor id (List-Records.js)'
+    $node = @(Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $node.Count) { Die 'There is no Node on this machine to read the records with.' }
+    # The plugins side by side in a folder of their own, in the order given:
+    # two of a FOMOD's options can carry a plugin each in folders of their own.
+    $data = Join-Path $script:Scratch 'records'
+    New-Item -ItemType Directory -Force -Path $data | Out-Null
+    $names = @()
+    foreach ($f in $pluginFiles) {
+        $n = [IO.Path]::GetFileName($f)
+        if ($names -contains $n) { Die ('-Plugins names two plugins called ' + $n + '.') }
+        Copy-Item -LiteralPath $f -Destination (Join-Path $data $n)
+        $names += $n
+    }
+    $txt = Join-Path $script:Scratch 'records-plugins.txt'
+    Set-Content -LiteralPath $txt -Value (($names | ForEach-Object { '*' + $_ }) -join "`n") -Encoding utf8NoBOM
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-Records.js'
+    $out = & $node[0].Source $lister --data $data --plugins $txt --edids ($patterns -join ',') --most 500 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in @($out)) { Write-Host ([string]$l).Replace($data, '<archive>') }
+    if ($code -ne 0) { Die ('List-Records.js could not read the records (exit ' + $code + '); its lines above say why.') }
 }
 
 Clear-Read

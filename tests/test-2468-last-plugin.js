@@ -21,7 +21,8 @@
     A  every actor the catalogue cuts is switched off here or listed with
        why it is not; every one switched off is off, with nothing that could
        switch it on again; every kept spot drawn from a leveled list places
-       the creature the catalogue picked for it (#7482)
+       the creature the catalogue picked for it (#7482), through copies of
+       its own head NPCs where they own something (#9465)
     Q  every vanilla quest the manifest stops cannot start; the kept ones
        are exactly the policy's and are not in the plugin
     G  the gate, door and arrival talk the manifest lists is all stopped or
@@ -147,7 +148,10 @@ const daynasClue = manifest.folgunthurIvoryClaw;
 if (daynasClue) {
   ownExpected.push('ACTI:' + fidOf(daynasClue.base), 'REFR:' + fidOf(daynasClue.ref));
 }
-yesR('P8 the plugin owns exactly the measured seams, hall doors, chest light and Ivory Claw pickup', () =>
+for (const row of (manifest.leveledSpots?.heads || [])) {
+  ownExpected.push('NPC_:' + fidOf(row.id));
+}
+yesR('P8 the plugin owns exactly the measured seams, hall doors, chest light, Ivory Claw pickup and leveled spot heads', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 yesR('the Ivory Dragon Claw stands on its original ledge independently of the actor or quest', () => {
   if (!daynasClue || daynasClue.positionSource !== '861a1:Skyrim.esm') return false;
@@ -177,6 +181,23 @@ yesR('the Windhelm throne keeps its seat and drops only the camera keyword', () 
     fields.KNAM?.readUInt32LE(0) === fidOf('13794:Skyrim.esm') &&
     fields.MNAM?.readUInt32LE(0) === 0x40000001 &&
     fields.FNPR?.readUInt32LE(0) === 0x00010001;
+});
+
+// #8981. Every throne a person sits on drops the camera keyword, not only
+// Windhelm's: a tester sat on Dawnstar's on 13 Dec 2026 and could not look round.
+yesR('every throne drops the camera keyword and keeps its seat', () => {
+  const thrones = ['10f636:Skyrim.esm', '7fbc2:Skyrim.esm', 'b244b:Skyrim.esm', '1075fe:Skyrim.esm',
+    '107355:Skyrim.esm', '107354:Skyrim.esm', '107353:Skyrim.esm', '107352:Skyrim.esm', '107351:Skyrim.esm',
+    '985c2:Skyrim.esm', '5e511:Skyrim.esm', '19a7d:Dawnguard.esm'];
+  const force = fidOf('a56d8:Skyrim.esm');
+  return thrones.every(desc => {
+    const throne = recs['FURN:' + fidOf(desc)];
+    if (!throne) { return false; }
+    const fields = Object.fromEntries(throne.subs.map(({ t, b }) => [t, b]));
+    const kw = fields.KWDA || Buffer.alloc(0);
+    for (let i = 0; i < kw.length; i += 4) { if (kw.readUInt32LE(i) === force) { return false; } }
+    return !!fields.MODL && !!fields.FNPR && (fields.KSIZ ? fields.KSIZ.readUInt32LE(0) * 4 === kw.length : !fields.KWDA);
+  });
 });
 
 // #8631. The first passage stays open without moving or replacing the gate.
@@ -213,6 +234,25 @@ if (foodEffects) {
         effects[1].b.readUInt32LE(8) === duration;
     });
   }
+}
+
+// #4650. Every armour piece armourMaterials names wins here carrying the
+// material keyword its crafting menu group and its warmth are read from.
+const armourPieces = (policy.armourMaterials || {}).pieces || [];
+for (const row of armourPieces) {
+  yesR(row.name + ' (' + row.armour + ') carries ' + row.keyword, () => {
+    const m = (manifest.armourMaterials || []).find((r) => r.armour === row.armour && r.keyword === row.keyword);
+    const piece = recs['ARMO:' + fidOf(row.armour)];
+    if (!m || !piece || piece.flags & DELETED) { return false; }
+    const kw = fidOf(m.keywordId);
+    const ids = piece.subs.filter((s) => s.t === 'KWDA').map((s) => {
+      const out = [];
+      for (let i = 0; i + 4 <= s.b.length; i += 4) { out.push(s.b.readUInt32LE(i)); }
+      return out;
+    }).flat();
+    const size = piece.subs.find((s) => s.t === 'KSIZ');
+    return kw !== null && ids.indexOf(kw) >= 0 && size && size.b.readUInt32LE(0) === ids.length;
+  });
 }
 
 // ---------------------------------------------------------------- A
@@ -293,9 +333,20 @@ let pbad = [];
 for (const p of picked) {
   const r = recs['ACHR:' + fidOf(p.ref)];
   const name = r ? r.subs.find((s) => s.t === 'NAME') : null;
-  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.draws)) { pbad.push(p.ref); }
+  // Its base is the picked creature, or this plugin's own copy of the
+  // spot's head NPC whose templates lead to it (#9465).
+  let base = name ? name.b.readUInt32LE(0) : null;
+  const seen = new Set();
+  while (base !== null && (base >>> 24) === masters.length && !seen.has(base)) {
+    seen.add(base);
+    const head = recs['NPC_:' + base];
+    const tplt = head ? head.subs.find((s) => s.t === 'TPLT') : null;
+    base = tplt ? tplt.b.readUInt32LE(0) : null;
+  }
+  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.base || p.draws) ||
+      base !== fidOf(p.draws)) { pbad.push(p.ref); }
 }
-yesR('A7 each leveled spot stands in the plugin, on, with its picked creature as its base' +
+yesR('A7 each leveled spot stands in the plugin, on, its base the picked creature or a copy of its head leading to it' +
     (pbad.length ? ' (not: ' + pbad.slice(0, 5).join(', ') + ')' : ''), () => pbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
 yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors',
@@ -307,20 +358,22 @@ yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : 
 const qrecs = Object.keys(recs).filter((k) => k.startsWith('QUST:')).map((k) => recs[k]);
 const stopped = manifest.quests.stopped, kept = manifest.quests.kept, modStopped = manifest.quests.modStopped;
 const propped = manifest.questScriptProperties || [];
-yesR('Q1 every quest in the plugin is one the manifest stops (' + (qrecs.length - propped.length) + '), or one whose ' +
-    'script properties the policy sets (' + propped.length + ', game/tests/test-3101-unbound-start-gear.js)',
-    () => qrecs.length === stopped.length + modStopped.length + propped.length &&
-    stopped.concat(modStopped, propped).every((q) => recs['QUST:' + fidOf(q.quest)]));
-const proppedFids = new Set(propped.map((q) => fidOf(q.quest)));
+const werewolfQuest = 'e46:Skyrim.esm';
+const stoppedQuests = stopped.concat(modStopped);
+const contentQuests = stoppedQuests.concat(propped).map((q) => q.quest).concat(werewolfQuest);
+yesR('Q1 the plugin overrides only stopped quests, quest script properties, and the werewolf voice quest',
+    () => qrecs.length === contentQuests.length &&
+    contentQuests.every((quest) => recs['QUST:' + fidOf(quest)]));
+const stoppedFids = new Set(stoppedQuests.map((q) => fidOf(q.quest)));
 let qbad = [];
-for (const r of qrecs.filter((x) => !proppedFids.has(x.fid))) {
+for (const r of qrecs.filter((x) => stoppedFids.has(x.fid))) {
   const t = r.subs.map((s) => s.t);
   const dnam = r.subs.find((s) => s.t === 'DNAM').b;
   const n = t.indexOf('NEXT');
   if ((dnam.readUInt16LE(0) & 1) || n < 0 || t.lastIndexOf('NEXT') !== n || !r.subs[n + 1] ||
       r.subs[n + 1].t !== 'CTDA' || !r.subs[n + 1].b.equals(NEVER_TRUE)) { qbad.push(r.fid.toString(16)); }
 }
-yesR('Q2 none starts with the game, and the first Story Manager condition of each is never true' +
+yesR('Q2 stopped quests never start with the game and their first Story Manager condition is never true' +
     (qbad.length ? ' (not: ' + qbad.slice(0, 5).join(', ') + ')' : ''), () => qbad.length === 0);
 yes('Q3 the vanilla list holds only vanilla quests', stopped.every((q) => VANILLA.indexOf(q.quest.split(':')[1].toLowerCase()) >= 0));
 const modPolicy = (policy.modQuestsStopped || []).map((q) => q.quest + ' ' + q.edid);
@@ -334,6 +387,11 @@ yes('Q3c Patrick\'s 12 Oct answers: barter, carriages, followers, courier and th
     decided.every((d) => stopped.some((q) => q.quest === d)));
 yes('Q3d ...and the creature voices are the only quests kept',
     kept.length > 0 && kept.every((q) => q.edid.startsWith('CreatureDialogue')));
+yesR('Q3e the werewolf quest keeps its voice fields without vanilla perk stages', () => {
+  const voice = recs['QUST:' + fidOf(werewolfQuest)];
+  return kept.some((q) => q.quest === werewolfQuest) && voice &&
+    voice.subs.map((subrecord) => subrecord.t).join(',') === 'EDID,FULL,DNAM,CTDA,NEXT,ANAM';
+});
 const keptNames = policy.questsKept.map((q) => q.quest);
 yes('Q4 every quest the policy keeps is kept (' + keptNames.length + ' by name)',
     keptNames.every((k) => kept.some((q) => q.quest === k)));

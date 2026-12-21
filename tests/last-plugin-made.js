@@ -110,7 +110,7 @@ function declaredReferenceEdits(manifest) {
     manifest.newSeams?.seams, manifest.hallDoors]) {
     for (const row of rows || []) { refs.add(row.ref); }
   }
-  for (const row of [manifest.harmugstahlChestLight, manifest.folgunthurIvoryClaw]) {
+  for (const row of [manifest.harmugstahlChestLight, manifest.folgunthurIvoryClaw, manifest.harmugstahlCollision]) {
     if (row) { refs.add(row.ref); }
   }
   return refs;

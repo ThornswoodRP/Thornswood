@@ -65,7 +65,7 @@ function fixture(options = {}) {
   vm.runInContext(source.slice(begin, end), context);
   assert.equal(typeof context.startSharedNpcServerRuntime, 'function',
     'A shared production entry must replace the single-actor deployed entry');
-  let time = 0, sequence = 0, callback = null;
+  let time = options.start || 0, sequence = 0, callback = null;
   const pending = new Map(), states = new Map(), persisted = new Map(), writes = [];
   // A spawn made in this run of the server (#2623); kept and temporary are
   // checked in test-npc-population-runtime.js.
@@ -249,6 +249,8 @@ function fixture(options = {}) {
   // How often each of the runtime's tasks reads the clock (#3181): a read
   // per NPC it looks at, so it counts how many a pass looks at.
   const reads = new Map();
+  // How many times each of the runtime's tasks ran (#7738).
+  const ran = new Map();
   let task = '';
   runtime = context.startSharedNpcServerRuntime(api, timers, () => { reads.set(task, (reads.get(task) || 0) + 1); return time; },
     text => logs.push(text), population);
@@ -260,6 +262,7 @@ function fixture(options = {}) {
       if (task.at > until) break;
       time = task.at; pending.delete(handle); callback = {};
       const named = task.fn.npcRuntimeTask || '';
+      ran.set(named, (ran.get(named) || 0) + 1);
       try { taskName(named); task.fn(); } finally { callback = null; taskName(''); }
       assert.ok(++runs < 30000, 'Each turn must yield rather than reschedule endlessly');
     }
@@ -277,7 +280,7 @@ function fixture(options = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
       originalIds.push(id);
     },
-    time:() => time, status:() => plain(runtime.getStatus()), reads,
+    time:() => time, status:() => plain(runtime.getStatus()), reads, ran,
     advance, stop, disconnect(id) { online = online.filter(other => other !== id); },
     forget(id) { runtime.forget(id); }};
 }
@@ -309,6 +312,77 @@ test('A seated NPC is put on its seat once and never walked', () => {
   assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
   assert.ok(f.moved.has(2), 'the one without a seat still walks');
   assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
+  f.stop();
+});
+// #4641: a guild trader keeps shop hours on the server's game clock, the UTC
+// hour (GameClock.h), so the fixture's clock starts at a time of day.
+const HOUR = 3600000;
+// An 8 by 8 grid of 75-unit squares, two triangles each, over 0 to 600.
+function grid() {
+  const vertices = [], triangles = [];
+  for (let y = 0; y <= 8; y++) for (let x = 0; x <= 8; x++) vertices.push([x * 75, y * 75, 0]);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const a = y * 9 + x, b = a + 1, c = a + 9, d = c + 1;
+    triangles.push([a, b, c], [b, d, c]);
+  }
+  return geometry(vertices, triangles);
+}
+const POST = [300, 300, 0];
+const trader = work => () => Object.assign({home:POST.slice(), cell:60, leash:512, swims:false, ambush:false},
+  work ? {work:{from:8, to:20, radius:128}} : {});
+const fromPost = p => Math.hypot(p[0] - POST[0], p[1] - POST[1]);
+test('A trader in its shop hours walks back to its post and stays there', () => {
+  const f = fixture({ids:[7], start:12 * HOUR, meshes:new Map([[60, grid()]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:trader(true)});
+  // Nobody is near, so it takes one leg of its way every 15 s (#3181).
+  f.advance(600000);
+  const moves = f.moves.filter(m => m.id === 7);
+  const arrived = moves.findIndex(m => fromPost(m.pos) <= 128);
+  assert.ok(arrived >= 0, 'it reaches its post');
+  assert.ok(moves.slice(arrived).every(m => fromPost(m.pos) <= 128), 'and never leaves it in its hours');
+  assert.ok(moves.slice(arrived + 1).some(m => m.speed > 0), 'it still moves about at its post');
+  assert.ok(fromPost(f.states.get(7).pos) <= 128);
+  f.stop();
+});
+// Out of its hours nothing sends it to its post: from the same corner it
+// keeps to wherever its wander takes it, inside its home range.
+const neverAtPost = f => f.moves.filter(m => m.id === 7).every(m => fromPost(m.pos) > 128);
+test('Outside its shop hours a trader is not sent to its post, at 2 AM and from 8 PM', () => {
+  for (const start of [2 * HOUR, 20 * HOUR]) {
+    const f = fixture({ids:[7], start, meshes:new Map([[60, grid()]]),
+      npc:{7:{pos:[40, 40, 0]}}, population:trader(true)});
+    f.advance(600000);
+    assert.ok(f.moved.has(7), 'it walks');
+    assert.ok(neverAtPost(f), 'and is not walked to its post from ' + start / HOUR);
+    f.stop();
+  }
+});
+test('A trader is walked to its post once 8 AM comes', () => {
+  const f = fixture({ids:[7], start:8 * HOUR - 300000, meshes:new Map([[60, grid()]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:trader(true)});
+  f.advance(1200000);
+  const moves = f.moves.filter(m => m.id === 7);
+  assert.ok(moves.filter(m => m.at < 8 * HOUR).every(m => fromPost(m.pos) > 128), 'not before 8 AM');
+  assert.ok(fromPost(f.states.get(7).pos) <= 128, 'at its post after');
+  f.stop();
+});
+test('An NPC with no work hours is not sent to the same post at noon', () => {
+  const f = fixture({ids:[7], start:12 * HOUR, meshes:new Map([[60, grid()]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:trader(false)});
+  f.advance(600000);
+  assert.ok(f.moved.has(7) && neverAtPost(f));
+  f.stop();
+});
+test('A trader whose post no verified edge reaches walks its home range and is reported once', () => {
+  // Two squares with no shared edge: the post is on the other one.
+  const apart = geometry([[0,0,0],[200,0,0],[0,200,0],[200,200,0],[250,250,0],[450,250,0],[250,450,0],[450,450,0]],
+    [[0,1,2],[1,3,2],[4,5,6],[5,7,6]]);
+  const f = fixture({ids:[7], start:12 * HOUR, meshes:new Map([[60, apart]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:() => ({home:[350, 350, 0], cell:60, leash:512, swims:false, ambush:false,
+      work:{from:8, to:20, radius:64}})});
+  f.advance(120000);
+  assert.ok(f.moved.has(7), 'it keeps walking where it is');
+  assert.equal(f.logs.filter(line => /7 is in its work hours and has no verified route back to its post/.test(line)).length, 1);
   f.stop();
 });
 test('A single isolated triangle supports safe background activity', () => {
@@ -578,6 +652,41 @@ test('A fleeing NPC does not turn back through the same portal toward a stationa
   assert.ok(f.controlled.has(1));
   f.stop();
 });
+// #8641, #8783: open ground of squares `size` across, `n` to a side.
+function openGround(n, size) {
+  const v = [], t = [], at = (x, y) => y * (n + 1) + x;
+  for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) v.push([x * size, y * size, 0]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    t.push([at(x, y), at(x + 1, y), at(x, y + 1)]);
+    t.push([at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)]);
+  }
+  return geometry(v, t);
+}
+// A cowardly animal with an attack radius of 500 and a person standing 400
+// away from it, still: it flees once, and never turns back into the radius.
+function radiusFlight(n, size) {
+  const person = [1900,1500,0];
+  const f = fixture({count:1,humans:[100],meshes:new Map([[60,openGround(n,size)]]),
+    npc:{1:{pos:[1500,1500,0],confidence:0,aggression:0,aggroRadius:[0,0,500],meleeReach:0}},
+    human:{100:{pos:person,isHuman:true,isConnected:true}}});
+  f.advance(60000);
+  const modes = f.writes.filter(w => w.id === 1 && w.prop === 'thornswoodNpcActivity').map(w => w.value.mode);
+  const steps = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  const away = steps.map(m => Math.hypot(m.pos[0]-person[0],m.pos[1]-person[1]));
+  return {f,modes,steps,away};
+}
+for (const [n,size] of [[30,100],[60,50]]) {
+  test('A flight the aggro radius started is not ended at the radius on navmesh ' + size + ' across', () => {
+    const {f,modes,steps,away} = radiusFlight(n,size);
+    assert.deepEqual(modes, ['ambient','flee'],
+      'one flight, never back to wandering beside the person: ' + modes.join(' '));
+    assert.ok(steps.length > 0 && steps.every(m => m.speed === 370), 'it runs the whole way');
+    for (let i = 1; i < away.length; i++)
+      assert.ok(away[i] >= away[i-1] - 0.01, 'it never steps back toward the person: ' + away[i-1] + ' then ' + away[i]);
+    assert.ok(away.at(-1) > 1000, 'it gets well clear: ' + away.at(-1));
+    f.stop();
+  });
+}
 test('An elevated retaliation target is approached on the NPC floor without authority loss', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
     human:{100:{pos:[500,500,40]}}});
@@ -815,10 +924,61 @@ test('Ambient routine remains active inside a narrow authored home leash', () =>
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.ok(f.moved.has(1)); f.stop();
 });
-test('Retaliation cannot chase outside the authored home leash', () => {
+// #8985: trolls shot from 1,800 units away, outside their 1,536-unit home
+// circle, stood still until they died. Somebody who hurt an NPC is followed
+// anywhere in its cell; afterwards it walks back into its circle.
+const outside = (move,home,leash) => Math.hypot(...move.pos.map((v,i) => v-home[i])) > leash+0.01;
+test('Somebody who hurt it is followed out of the home circle and fought (#8985)', () => {
   const home = [100,100,0], leash = 40;
   const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
     humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.moves.some(move => move.id === 1 && outside(move,home,leash)),'It leaves its circle after them');
+  assert.ok(f.attacks.some(attack => attack.id === 1 && attack.target === 100),'It fights back');
+  f.stop();
+});
+test('After the fight it walks back into its home circle and stays there (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0);
+  f.states.get(100).isDead = true; f.states.get(1).combatTarget = 0;
+  const from = f.moves.length;
+  f.advance(30000);
+  const after = f.moves.slice(from).filter(move => move.id === 1);
+  assert.ok(f.sheathes.some(s => s.id === 1),'The weapon goes away');
+  assert.ok(after.filter(move => outside(move,home,leash)).every(move => move.speed <= f.states.get(1).walkSpeed),
+    'It walks back, not runs');
+  const back = after.findIndex(move => !outside(move,home,leash));
+  assert.ok(back >= 0,'It reaches its circle');
+  checkLeash(after.slice(back),home,leash);
+  assert.ok(!outside({pos:f.states.get(1).pos},home,leash));
+  f.stop();
+});
+test('A fight never starts with somebody outside the home circle', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000); checkLeash(f.moves,home,leash);
+  assert.equal(f.attackAttempts.length,0); f.stop();
+});
+test('A fight started inside the home circle follows them out of it (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[120,120,0]}},population:homePolicy(home,60,leash)});
+  f.advance(5000);
+  assert.ok(f.attackAttempts.length > 0,'The fight starts');
+  f.states.get(100).pos = [500,500,0];
+  const from = f.attacks.length;
+  f.advance(30000);
+  assert.ok(f.attacks.slice(from).some(attack => attack.id === 1 && attack.target === 100),'It goes after them');
+  f.stop();
+});
+test('Nobody is followed into another cell', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0],cellOrWorld:61}},population:homePolicy(home,60,leash)});
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.equal(f.attackAttempts.length,0); f.stop();
 });
@@ -1161,6 +1321,31 @@ test('The mesh, search, prepare and near tasks sleep while they have nothing to 
   for (const name of ['meshTick', 'searchTick', 'prepareTick'])
     assert.equal(runs()[name], before[name], name + ' sleeps again once its work is done');
   f.stop();
+});
+test('The background task runs only when an NPC or the minute report is due', () => {
+  // #7738: backgroundTick ran every 20 ms whatever was due, 3,000 times a
+  // minute with every NPC stationary and nobody near.
+  const background = f => f.ran.get('backgroundTick') || 0;
+  const minute = f => f.logs.filter(line => line.startsWith('Shared NPC activity')).length;
+  // Three NPCs with no navigation: all stationary, none ever due.
+  const still = fixture({count:3, meshes:new Map()});
+  still.advance(30000);
+  assert.equal(still.status().unavailable, 3, 'The whole cast is stationary');
+  let runs = background(still), reports = minute(still);
+  still.advance(180000);
+  assert.ok(background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
+  assert.equal(minute(still) - reports, 3, 'and the minute report still comes every minute');
+  still.stop();
+  // Three wandering NPCs nobody can see: a turn each every 15 seconds.
+  const walking = fixture({count:3});
+  walking.advance(30000);
+  assert.equal(walking.status().active, 3);
+  runs = background(walking);
+  const from = walking.moves.length;
+  walking.advance(60000);
+  assert.ok(background(walking) - runs <= 3 * 4 + 2, 'One run per turn due, about 13 a minute: ' + (background(walking) - runs));
+  for (const id of [1, 2, 3]) assert.ok(walking.moves.slice(from).some(m => m.id === id), 'NPC ' + id + ' still walks');
+  walking.stop();
 });
 test('A fight nobody can see keeps its pace: the less frequent steps are for wandering only', () => {
   const f = fixture({count:2, npc:{1:{aggression:3, pos:[100,100,0]}, 2:{aggression:0, pos:[150,150,0]}}});

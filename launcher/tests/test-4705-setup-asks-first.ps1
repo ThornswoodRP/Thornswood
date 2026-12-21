@@ -32,6 +32,12 @@
        questions only come when there is something to ask about.
     7. A folder the launcher made (Profile\OwnGame\files.txt) is never asked
        about and never moved.
+    8. (#5555) The game closes on the request and a helper stays: the second
+       question and the stop at No say the game closed and the helper was
+       left running, never that No changes nothing or that nothing was
+       closed, and the helper is not touched.
+    9. (#5555) The request is sent and the game does not close: the second
+       question and the stop say it was asked to close.
 
   On main 1, 4 and 5 fail by behaviour: the request goes out before any
   question, and the folder moves with none. The lifted block calls
@@ -49,11 +55,14 @@ $steps = [IO.File]::ReadAllText((Join-Path $app 'InstallSteps.cs'))
 # The old-folder block, from its if to its closing brace, and the question.
 $move = [regex]::Match($steps, '(?ms)^            if \(!madeOwn && Directory\.Exists\(ownGame\)\)\r?\n.*?^            \}\r?\n').Value
 $question = [regex]::Match($steps, '(?ms)^        public static string MoveOldGameQuestion\(string from, string to\)\r?\n.*?^        \}\r?\n').Value
+# And the name it parks the folder under, which the uninstall finds it by (#5821).
+$parkedName = [regex]::Match($steps, '(?ms)^        internal const string ParkedPrefix = .*?^        public static string ParkedName\(DateTime when\)\r?\n.*?^        \}\r?\n').Value
+Yes 'and the name it moves the folder to (ParkedName)' ($parkedName.Length -gt 0)
 Yes 'the old Game folder block is found in InstallSteps.Run' ($move.Length -gt 0)
 Yes 'and so is the question it asks (MoveOldGameQuestion)' ($question.Length -gt 0)
 Yes 'InstallWindow hands the steps a Yes or No box' (
-    [IO.File]::ReadAllText((Join-Path $app 'InstallWindow.cs')).Contains('new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)))'))
-if (-not $move -or -not $question) { Write-Host "$pass passed, $fail failed"; exit 1 }
+    [IO.File]::ReadAllText((Join-Path $app 'InstallWindow.cs')).Contains('new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")).GetAwaiter().GetResult(),'))
+if (-not $move -or -not $question -or -not $parkedName) { Write-Host "$pass passed, $fail failed"; exit 1 }
 
 # Process is the fake for the whole compilation; the waits are the real code's.
 $sky = $sky.Replace('using System.Diagnostics;', "using System.Diagnostics;`nusing Process = Thornswood.FakeProcess;")
@@ -102,7 +111,7 @@ __MOVE__
     }
 }
 '@
-$src = $sky.Replace('using System.ComponentModel;', "using System.ComponentModel;`nusing System.Globalization;`nusing System.IO;") + "`n" + $driver.Replace('__QUESTION__', $question).Replace('__MOVE__', $move)
+$src = $sky.Replace('using System.ComponentModel;', "using System.ComponentModel;`nusing System.Globalization;`nusing System.IO;") + "`n" + $driver.Replace('__QUESTION__', $parkedName + $question).Replace('__MOVE__', $move)
 # Compile the production names with the lifted block, not fixture copies of them.
 $place = [IO.File]::ReadAllText((Join-Path $app 'InstallPlace.cs')) -replace '(?m)^using [^;]+;\r?\n', ''
 $src = "using System.Text;`n" + $src + "`n" + $place
@@ -145,6 +154,31 @@ $asked.Clear()
 $stopped = Stops { $Sky::Stop([Func[string, bool]]{ param($q) $asked.Add($q); return $false }) }
 Yes '3. a helper with no window gets no close request' ($g.Closes -eq 0)
 Yes '   it is named in the end-it question, and No there ends nothing' ($stopped -and $asked.Count -eq 1 -and $asked[0].Contains('Close it now?') -and $g.Kills -eq 0)
+
+# ---- 8. a game closes on the request, a helper stays (#5555) -----------------------
+$g = Game 'SkyrimSE' $true $true
+$h = New-Object Thornswood.FakeProcess
+$h.ProcessName = 'skse64_loader'; $h.HasWindow = $false; $h.ClosesOnRequest = $false
+$P::Running.Add($h)
+$asked.Clear()
+$said = ''
+try { [void]$Sky::Stop([Func[string, bool]]{ param($q) $asked.Add($q); return $asked.Count -eq 1 }) } catch { $said = $_.Exception.GetBaseException().Message }
+Yes '8. Yes to the request closes the game, and the helper left is asked about' ($g.Closes -eq 1 -and $g.HasExited -and $asked.Count -eq 2)
+Yes '   the second question says the game closed and No leaves the helper running, not that No changes nothing' (
+    $asked.Count -eq 2 -and $asked[1].StartsWith('SkyrimSE closed when asked, but Skyrim is still running (skse64_loader).') -and
+    $asked[1].Contains('No stops the install and leaves skse64_loader running. What already closed stays closed.') -and -not $asked[1].Contains('changes nothing'))
+Yes '   No stops the install saying the game closed and the helper was left, not that nothing was closed' (
+    $said.StartsWith('Skyrim is still open, so nothing was installed. SkyrimSE closed when asked, and skse64_loader was left running.') -and -not $said.Contains('nothing was closed'))
+Yes '   and the helper got no close request and no kill' ($h.Closes -eq 0 -and $h.Kills -eq 0 -and -not $h.HasExited)
+
+# ---- 9. the request is sent and nothing closes (#5555) -----------------------------------
+$g = Game 'SkyrimSE' $true $false
+$asked.Clear()
+$said = ''
+try { [void]$Sky::Stop([Func[string, bool]]{ param($q) $asked.Add($q); return $asked.Count -eq 1 }) } catch { $said = $_.Exception.GetBaseException().Message }
+Yes '9. a game that did not close on the request is asked about as asked to close, and No leaves it running' (
+    $asked.Count -eq 2 -and $asked[1].StartsWith('Skyrim was asked to close but is still running (SkyrimSE).') -and $asked[1].Contains('No stops the install and leaves it running') -and -not $asked[1].Contains('changes nothing'))
+Yes '   and No stops saying it was asked and nothing more was closed' ($said.Contains('Skyrim was asked to close but is still running (SkyrimSE), and nothing more was closed.') -and $g.Kills -eq 0)
 
 # ---- the old Game folder, in a temp folder ---------------------------------------
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-4705-' + [Guid]::NewGuid().ToString('n'))

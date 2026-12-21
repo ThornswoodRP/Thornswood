@@ -41,6 +41,7 @@ namespace Thornswood
 
         static async Task StartPlayAsync()
         {
+            if (!termsAccepted) { CheckTerms(); return; }
             // Before anything else, including Discord: a shared Skyrim is not
             // an install this supports any more. OwnGameRequired says why and
             // offers the folder when it can be made. See ShellOwnGame.cs.
@@ -77,7 +78,6 @@ namespace Thornswood
                     delegate
                     {
                         doorCheckOut = false;
-                        btnPlay.IsEnabled = true;
                         RefreshDiscord();
                         DrawStatus();
                         DrawServerPick();
@@ -267,28 +267,28 @@ namespace Thornswood
         /// at close. The settings file is never touched
         /// here: a write to it hot reloads every plugin under the running game.
         /// </summary>
-        static readonly HashSet<int> forgotten = new HashSet<int>();
+        static readonly HashSet<string> forgotten = new HashSet<string>();
 
         static void PollChoice()
         {
             // The delete icon at the menu. Each id once, whatever the file says
             // on later ticks; the file itself goes at the next Prepare.
-            List<int> gone = null;
-            try { gone = Chars.ReadForgets(); } catch { gone = null; }
+            List<Chars.Deletion> gone = null;
+            try { gone = Chars.ReadForgets(); } catch (Exception ex) { Swallow.Note("ShellChars, reading deletions", ex); }
             if (gone != null)
             {
-                foreach (int g in gone)
+                foreach (Chars.Deletion g in gone)
                 {
-                    if (!forgotten.Add(g)) continue;
-                    int forget = g;
+                    if (!forgotten.Add(g.Key)) continue;
+                    Chars.Deletion forget = g;
                     // On the site, which keeps the list (#5938), so off the
                     // window's thread. The menu can come back in this same
                     // session now (Change character, #3128), and its list is
                     // the file Relist writes from the site's answer.
                     ThreadPool.QueueUserWorkItem(delegate
                     {
-                        try { Chars.Forget(forget); PresenceLog("forgot character " + forget + " at the menu"); }
-                        catch (Exception ex) { PresenceLog("Could not forget character " + forget + ": " + Failure.Say("ShellChars, forgetting " + forget, ex, "thornswood.net")); }
+                        try { Chars.Forget(forget); PresenceLog("queued character deletion " + forget.Id + " at the menu"); }
+                        catch (Exception ex) { PresenceLog("Could not delete character " + forget.Id + ": " + Failure.Say("ShellChars, deleting " + forget.Id, ex, "thornswood.net")); }
                         Chars.Relist(cfg);
                     });
                 }
@@ -299,9 +299,16 @@ namespace Thornswood
             JoinPass.Tick(PresenceLog);
 
             int id = 0;
-            try { id = Chars.ReadChoice(); } catch { id = 0; }
-            if (id <= 0 || id == chosenId) return;
+            long pickedAt = 0;
+            try { id = Chars.ReadChoice(out pickedAt); } catch { id = 0; }
+            if (id <= 0) return;
             if (!Checks.SkyrimStillRunning()) return;
+            if (id == chosenId)
+            {
+                // A process lookup that raced the first choice must not lose voice.
+                if (!Voice.Playing) Voice.PlayCharacter(id, pickedAt);
+                return;
+            }
             // Change character (#3128): the one played until now gets its
             // own time, and the count starts again for this one.
             int before = chosenId;
@@ -309,7 +316,7 @@ namespace Thornswood
             if (chosenId > 0) choseAt = Stopwatch.GetTimestamp();
             chosenId = id;
             JoinPass.For(id, PresenceLog);
-            Voice.PlayCharacter(id);
+            Voice.PlayCharacter(id, pickedAt);
             // Every character this session plays, for its end (#4643).
             Discord.Played(id);
             Log("chose character " + id);

@@ -910,11 +910,12 @@ namespace Thornswood
             {
                 Pair p = null;
                 foreach (Pair q in pairs) if (q.Check != null && q.Check.SameTransaction(m)) { p = q; break; }
-                if (p == null) return;
+                if (p == null || p.L.Relay != viaRelay || !p.R.Addr.Equals(from)) return;
                 if (!m.IntegrityOk(Encoding.UTF8.GetBytes(remotePwd))) return;
                 validated.Add(Where(from, viaRelay));
                 lastProven = p;
-                lastHeard = Now();
+                // A response on a different candidate only proves that route.
+                if (p == selected) lastHeard = Now();
                 bool nominated = p.Nominating;
                 p.State = Succeeded;
                 p.Check = null;

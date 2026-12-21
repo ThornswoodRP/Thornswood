@@ -18,6 +18,12 @@ to List-CellRefs.py that came with it:
       loose file under meshes wins over both; every holder is named;
   M4  a model in no archive says NOT FOUND and the run exits 1;
   M5  a path with "..", a path that is no .nif and five models are refused;
+  M7  a furniture marker lists each position's place, heading in degrees,
+      animation and entry points, and a collision object says so (#4672);
+  M8  a model's Havok collision is listed (#9022): the collision object's
+      node and body, the body's layer by name (TRIGGER for a trigger
+      volume) and shape, and a box shape's half sizes in Skyrim's units;
+      every Havok block carries its first bytes in hex;
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
@@ -27,6 +33,7 @@ Read only, apart from its own temporary folder.
 
 import importlib.util
 import json
+import math
 import os
 import struct
 import subprocess
@@ -81,6 +88,29 @@ def forge_nif(mark):
                           struct.pack('<II', 0, 0) + struct.pack('<4f', 0, 0, 1, 1) +
                           struct.pack('<I', len(tex)) + tex.encode('ascii') + bytes(16)]
     nif.node(hidden, 'NiNode', 'Unlit', 1, (0.0, 0.0, 0.0), IDENT, 1.0, [])
+    # A seat in front of the forge, facing back at it, and its collision.
+    seat = nif.add('BSFurnitureMarkerNode')
+    nif.blocks[seat] = ['BSFurnitureMarkerNode', struct.pack('<iI', nif.string('FRN'), 2) +
+                        struct.pack('<4fHH', 0.0, -40.0, 0.0, math.pi, 1, 3) +
+                        struct.pack('<4fHH', 12.5, -40.0, 0.0, 0.0, 2, 1)]
+    nif.add('bhkCollisionObject', struct.pack('<iHi', 0, 1, -1))
+    return nif.bytes()
+
+
+def plate_nif():
+    """A plate: a node holding a collision object whose body is on the
+    TRIGGER layer, its shape a box 0.4 by 0.3 by 0.1 Havok units across."""
+    nif = FX.Nif()
+    root = nif.add('BSFadeNode')
+    plate = nif.add('NiNode')
+    coll = nif.add('bhkCollisionObject')
+    body = nif.add('bhkRigidBody')
+    box = nif.add('bhkBoxShape')
+    nif.node(root, 'BSFadeNode', 'Plate01', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [plate])
+    nif.node(plate, 'NiNode', 'TriggerPlate01', 0, (0.0, 0.0, 3.9), IDENT, 1.0, [])
+    nif.blocks[coll] = ['bhkCollisionObject', struct.pack('<iHi', plate, 129, body)]
+    nif.blocks[body] = ['bhkRigidBody', struct.pack('<iBBH', box, 12, 0, 0) + bytes(200)]
+    nif.blocks[box] = ['bhkBoxShape', struct.pack('<If', 0, 0.01) + bytes(8) + struct.pack('<4f', 0.2, 0.15, 0.05, 0)]
     return nif.bytes()
 
 
@@ -141,6 +171,14 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         flames.get('sphere') == [100.0, -10.0, 25.0, 60.0])
     yes('M6 a node and a particle system carry no sphere', 'sphere' not in fire and 'sphere' not in embers)
 
+    seat = next((r for r in rows if r.get('type') == 'BSFurnitureMarkerNode'), {})
+    yes('M7 a furniture marker lists each position, heading in degrees, animation and entry (%s)' % seat.get('markers'),
+        seat.get('name') == 'FRN' and seat.get('markers') == [
+            {'at': [0.0, -40.0, 0.0], 'heading': 180.0, 'animation': 1, 'entry': 3},
+            {'at': [12.5, -40.0, 0.0], 'heading': 0.0, 'animation': 2, 'entry': 1}])
+    yes('M7 a collision object says so', any(r.get('type') == 'bhkCollisionObject' and r.get('collision') is True
+                                             for r in rows))
+
     loose = os.path.join(data, 'meshes', 'Architecture', 'Fixture')
     os.makedirs(loose)
     with open(os.path.join(loose, 'Forge01.nif'), 'wb') as f:
@@ -154,6 +192,24 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('M4 a model in no archive says NOT FOUND and exits 1 (%d)' % code,
         code == 1 and 'NOT FOUND Architecture\\Fixture\\Nowhere01.nif' in out and
         any(r.get('name') == 'Loose' for r in rows))
+
+    traps = os.path.join(data, 'meshes', 'Traps')
+    os.makedirs(traps)
+    with open(os.path.join(traps, 'Plate01.nif'), 'wb') as f:
+        f.write(plate_nif())
+    code, rows, out = run(data, 'Traps\\Plate01.nif')
+    coll = next((r for r in rows if r.get('type') == 'bhkCollisionObject'), {})
+    body = next((r for r in rows if r.get('type') == 'bhkRigidBody'), {})
+    box = next((r for r in rows if r.get('type') == 'bhkBoxShape'), {})
+    yes('M8 the collision object names its node and body (%s %s %s)' % (coll.get('node'), coll.get('nodeName'), coll.get('body')),
+        coll.get('nodeName') == 'TriggerPlate01' and coll.get('body') == body.get('block'))
+    yes('M8 the body is on the TRIGGER layer and names its shape (%s %s)' % (body.get('layerName'), body.get('shape')),
+        body.get('layer') == 12 and body.get('layerName') == 'TRIGGER' and body.get('shape') == box.get('block'))
+    yes('M8 the box\'s half sizes are in Skyrim\'s units (%s)' % box.get('halfExtents'),
+        box.get('halfExtents') == [14.0, 10.5, 3.5])
+    yes('M8 every Havok block carries its first bytes in hex',
+        all(r.get('hex') for r in (coll, body, box)) and coll.get('hex', '').startswith(struct.pack('<i', 1).hex()))
+    yes('M8 the run exits 0 (%d)' % code, code == 0)
 
     for bad, what in (('..\\..\\Thornswood-Last.esp', 'a path out of meshes'),
                       ('Architecture\\..\\Forge01.nif', 'a path with ..'),
@@ -189,6 +245,27 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('C1 it keeps the base and place A.esm gave it (%s, %s)' % (r.get('base'), r.get('pos') and r['pos'][:3]),
         r.get('base') == ('a.esm', 0x50) and r.get('pos') and tuple(r['pos'][:3]) == (10.0, 20.0, 0.0))
     yes('C1 it says which plugin placed it (%s)' % r.get('placedBy'), r.get('placedBy') == 'A.esm')
+
+    # C2 (#9508): a locked, owned chest says its lock and its owner.
+    chest = R.record(b'REFR', 0x101, [(b'NAME', struct.pack('<I', 0x51)),
+                                      (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
+                                      (b'XLOC', bytes([50, 0, 0, 0]) + struct.pack('<I', 0x52) + bytes(12)),
+                                      (b'XOWN', struct.pack('<I', 0x53))])
+    path = os.path.join(tmp, 'C.esm')
+    with open(path, 'wb') as f:
+        f.write(world_plugin([chest], []))
+    got = CR.walk_refs([WB.Plugin(path, 'C.esm')], lambda k, w, r: True).get(('c.esm', 0x101), {})
+    yes('C2 the chest has its lock level and key (%s)' % got.get('lock'),
+        got.get('lock') == {'level': 50, 'key': ('c.esm', 0x52)})
+    yes('C2 the chest has its owner (%s)' % (got.get('owner'),), got.get('owner') == ('c.esm', 0x53))
+
+    class FakeWorld:
+        bases = {}
+        def desc(self, k):
+            return '%x:%s' % (k[1], k[0])
+    out = CR.describe(FakeWorld(), ('c.esm', 0x101), got)
+    yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
+        out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
 
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

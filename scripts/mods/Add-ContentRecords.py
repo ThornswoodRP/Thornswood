@@ -425,6 +425,7 @@ not verify, or, with --check, if the file at --out is not what it builds.
 """
 
 import argparse
+from pathlib import Path
 import hashlib
 import json
 import math
@@ -470,18 +471,30 @@ DESCRIPTION_MOST = 512
 CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
     (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
-    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodworking benches'),
+    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'well and water buckets'),
-    (r'ACTI ThornswoodActivatorStudyDesk$', 'own', 'study desks'),
+    # Both buckets give water. With every row's words the description must fit
+    # its 512 (test-8100): this row's lost word (#8100), "dungeons" and
+    # "screen looks" are what let the dungeon copies and the drivers fit.
+    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'buckets'),
+    # The study desks, the writing desk and the tomes written at it (#4672) are
+    # one row, because the description has 512 bytes.
+    (r'ACTI ThornswoodActivatorStudyDesk$|(KYWD|FURN) ThornswoodCraftingWritingDesk|COBJ ThornswoodRecipeTome\w+$',
+     'own', 'desks and tomes'),
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
     # other placement), so those rows' words already say them.
+    (r'CELL ThornswoodFerryCabin', 'own', 'ferry cabins'),
     (r'(REFR|CELL|WRLD) ', 'own', None),
+    # The dungeon tier copies (#8100): the rooms the words name, and the
+    # things placed in them and their navmeshes, which those words say too.
+    (r'DUNGEON ', 'own', 'dungeons'),
+    (r'ACHR ThornswoodCoach\w+$', 'own', 'drivers'),
+    (r'(ACHR|NAVM|NAVI) ', 'own', None),
     (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
     (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
-    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$', 'own', 'charcoal'),
+    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
     (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
      'own', 'tools and handles'),
@@ -491,7 +504,7 @@ CONTENTS = (
     (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
      'own', 'fishing'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
-    (r'COBJ ThornswoodRecipeLinenWrap$', 'own', 'linen'),
+    (r'COBJ ThornswoodRecipe(LinenWrap|RollOfPaper)$', 'own', 'linen'),
     # The treatments and the Physicker's potion recipes (#3470) are one word,
     # because the description has 512 bytes and a row of its own ran over.
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
@@ -500,13 +513,13 @@ CONTENTS = (
     # The teas, the burnt, fine and spoiled food (#3163) and the festival
     # feasts and brews (#3152) share one row, which keeps the description
     # under its 512.
-    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned)\w+$'
+    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned|Staple)\w+$'
      r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater)$'
      r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
-    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
+    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'screen looks'),
     (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
     (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
@@ -1238,6 +1251,134 @@ STUDY_DESK = 0x5018032
 INN_COOKPOT = 0x001010B3
 STUDY_DESK_MODEL = 'Furniture\\Noble\\NobleDesk01.nif'
 STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
+# THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
+# #4672: a Mage writes tomes of their own school at a writing desk from paper,
+# ink and a soul gem, up to their rank in that school. No recipe in the load
+# order made any of the 76 college tomes the dungeon loot hands out
+# (game\gamemode\dungeon-loot.ts TOMES), and Skyrim's writing table
+# (WriteTableStanding, FURN 0xEA33B) is furniture that makes nothing: its
+# workbench type is none. So the desk is that table's mesh, bounds, keywords
+# and flags, made a bench that makes things from a recipe list under
+# Thornswood's own keyword, the way the woodworking bench is Hearthfire's
+# carpenter bench. Read off Skyrim.esm on 7 December 2026: bounds
+# (-26, -28, -11, 26, 90, 66), keywords FurnitureSpecial, isWritingTable and
+# RaceToScale, flags 0x0002, markers 0x40000001. The isWritingTable keyword
+# is kept for the writing animation; no recipe in the load order names it,
+# so the bench table finds the desk by Thornswood's keyword alone.
+#
+# Each tome is one Roll of Paper, one Inkwell and one soul gem, the gem a size
+# up with the spell's rank: Petty for novice, Lesser for advanced, Greater for
+# expert and Grand for master. The rank and the school, which are the row's
+# rank and half in records\recipe-owners.json, are the spell's in the
+# College's book (SPELLS in game\gamemode\progression.ts), and for the four
+# spells the book does not list (Turn Lesser Undead and the three runes) the
+# school and rank the spell's own record gives, read the way
+# game\gamemode\spell-tomes.ts reads them: its half cost perk.
+# game\tests\test-4672-mage-tomes.js holds the three tables together.
+# Form ids 0x5024000 on, a range no version of this plugin used.
+WRITING_DESK_KEYWORD = 0x5024000
+WRITING_DESK = 0x5024001
+WRITING_DESK_MODEL = 'Furniture\\WriteTableStanding.nif'
+WRITING_DESK_BOUNDS = (-26, -28, -11, 26, 90, 66)
+WRITING_DESK_FLAGS = 0x0002
+IS_WRITING_TABLE = 0x000EA33C   # isWritingTable, Skyrim's writing table's
+PAPER = 0x00033761              # Skyrim's Roll of Paper (PaperRoll)
+INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
+# PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
+# makes a Roll of Paper from linen wrap at the loom (rag paper), and a
+# Charburner makes an Inkwell from charcoal at the charcoal kiln (lamp-black
+# ink). Until then nothing in the world made either, so no tome above could be
+# written. One of each makes one, as the loom's other cotton recipes do; both
+# are novice work (records\recipe-owners.json names the half, since a MISC
+# output names no profession). game\tests\test-8423-paper-and-ink.js holds
+# them. After the tomes, in the same range.
+RECIPE_ROLL_OF_PAPER = 0x5024050
+RECIPE_INKWELL = 0x5024051
+TOME_SOUL_GEM = {
+    'novice': 0x0002E4E2,       # Petty Soul Gem
+    'advanced': 0x0002E4E4,     # Lesser Soul Gem
+    'expert': 0x0002E4F4,       # Greater Soul Gem
+    'master': 0x0002E4FC,       # Grand Soul Gem
+}
+# (recipe form id, editor id, the tome (Skyrim.esm), the spell's rank)
+TOME_RECIPES = (
+    (0x5024002, 'ThornswoodRecipeTomeFlames', 0x0009CD51, 'novice'),
+    (0x5024003, 'ThornswoodRecipeTomeFrostbite', 0x0009CD52, 'novice'),
+    (0x5024004, 'ThornswoodRecipeTomeSparks', 0x0009CD53, 'novice'),
+    (0x5024005, 'ThornswoodRecipeTomeHealing', 0x0009E2AF, 'novice'),
+    (0x5024006, 'ThornswoodRecipeTomeLesserWard', 0x0009E2AE, 'novice'),
+    (0x5024007, 'ThornswoodRecipeTomeOakflesh', 0x0009E2A8, 'novice'),
+    (0x5024008, 'ThornswoodRecipeTomeConjureFamiliar', 0x0009E2AB, 'novice'),
+    (0x5024009, 'ThornswoodRecipeTomeCourage', 0x0009E2AD, 'novice'),
+    (0x502400A, 'ThornswoodRecipeTomeFury', 0x0009E2AC, 'novice'),
+    (0x502400B, 'ThornswoodRecipeTomeCandlelight', 0x0009E2A7, 'novice'),
+    (0x502400C, 'ThornswoodRecipeTomeClairvoyance', 0x000FF7D1, 'novice'),
+    (0x502400D, 'ThornswoodRecipeTomeFirebolt', 0x000A26FD, 'advanced'),
+    (0x502400E, 'ThornswoodRecipeTomeIceSpike', 0x000A26FE, 'advanced'),
+    (0x502400F, 'ThornswoodRecipeTomeLightningBolt', 0x000A26FF, 'advanced'),
+    (0x5024010, 'ThornswoodRecipeTomeHealingHands', 0x000A271E, 'advanced'),
+    (0x5024011, 'ThornswoodRecipeTomeFastHealing', 0x000A271D, 'advanced'),
+    (0x5024012, 'ThornswoodRecipeTomeMuffle', 0x000A270F, 'advanced'),
+    (0x5024013, 'ThornswoodRecipeTomeStoneflesh', 0x000A26E3, 'advanced'),
+    (0x5024014, 'ThornswoodRecipeTomeMagelight', 0x000A26E2, 'advanced'),
+    (0x5024015, 'ThornswoodRecipeTomeBoundSword', 0x0009E2A9, 'novice'),
+    (0x5024016, 'ThornswoodRecipeTomeConjureFlameAtronach', 0x000A26EC, 'advanced'),
+    (0x5024017, 'ThornswoodRecipeTomeReanimateCorpse', 0x000A26EB, 'advanced'),
+    (0x5024018, 'ThornswoodRecipeTomeCalm', 0x000A2711, 'advanced'),
+    (0x5024019, 'ThornswoodRecipeTomeFear', 0x000A2712, 'advanced'),
+    (0x502401A, 'ThornswoodRecipeTomeSoulTrap', 0x0009CD54, 'advanced'),
+    (0x502401B, 'ThornswoodRecipeTomeTurnLesserUndead', 0x000A271F, 'advanced'),
+    (0x502401C, 'ThornswoodRecipeTomeFireball', 0x000A2706, 'advanced'),
+    (0x502401D, 'ThornswoodRecipeTomeIceStorm', 0x000A2707, 'advanced'),
+    (0x502401E, 'ThornswoodRecipeTomeChainLightning', 0x000A2708, 'advanced'),
+    (0x502401F, 'ThornswoodRecipeTomeFireRune', 0x000A2700, 'advanced'),
+    (0x5024020, 'ThornswoodRecipeTomeFrostRune', 0x000A2701, 'advanced'),
+    (0x5024021, 'ThornswoodRecipeTomeLightningRune', 0x000A2702, 'advanced'),
+    (0x5024022, 'ThornswoodRecipeTomeHealOther', 0x000A2727, 'advanced'),
+    (0x5024023, 'ThornswoodRecipeTomeSteadfastWard', 0x000A2720, 'advanced'),
+    (0x5024024, 'ThornswoodRecipeTomeTurnUndead', 0x000A2721, 'advanced'),
+    (0x5024025, 'ThornswoodRecipeTomeIronflesh', 0x000A26E4, 'advanced'),
+    (0x5024026, 'ThornswoodRecipeTomeWaterbreathing', 0x000A26E6, 'advanced'),
+    (0x5024027, 'ThornswoodRecipeTomeTelekinesis', 0x000A26E5, 'advanced'),
+    (0x5024028, 'ThornswoodRecipeTomeDetectLife', 0x000A26E7, 'advanced'),
+    (0x5024029, 'ThornswoodRecipeTomeRally', 0x000A2713, 'advanced'),
+    (0x502402A, 'ThornswoodRecipeTomeFrenzy', 0x000A2714, 'advanced'),
+    (0x502402B, 'ThornswoodRecipeTomePacify', 0x000A2717, 'expert'),
+    (0x502402C, 'ThornswoodRecipeTomeConjureFrostAtronach', 0x000A26EF, 'advanced'),
+    (0x502402D, 'ThornswoodRecipeTomeBoundBattleaxe', 0x000A26ED, 'advanced'),
+    (0x502402E, 'ThornswoodRecipeTomeFlameCloak', 0x000A2703, 'advanced'),
+    (0x502402F, 'ThornswoodRecipeTomeFrostCloak', 0x000A2704, 'advanced'),
+    (0x5024030, 'ThornswoodRecipeTomeLightningCloak', 0x000A2705, 'advanced'),
+    (0x5024031, 'ThornswoodRecipeTomeWallOfFlames', 0x000A2709, 'expert'),
+    (0x5024032, 'ThornswoodRecipeTomeWallOfFrost', 0x000A270A, 'expert'),
+    (0x5024033, 'ThornswoodRecipeTomeWallOfStorms', 0x000A270B, 'expert'),
+    (0x5024034, 'ThornswoodRecipeTomeEbonyflesh', 0x000A26E9, 'expert'),
+    (0x5024035, 'ThornswoodRecipeTomeParalyze', 0x000A26E8, 'expert'),
+    (0x5024036, 'ThornswoodRecipeTomeInvisibility', 0x000A2715, 'advanced'),
+    (0x5024037, 'ThornswoodRecipeTomeRout', 0x000A2718, 'expert'),
+    (0x5024038, 'ThornswoodRecipeTomeGrandHealing', 0x000DD643, 'expert'),
+    (0x5024039, 'ThornswoodRecipeTomeTurnGreaterUndead', 0x000A2729, 'expert'),
+    (0x502403A, 'ThornswoodRecipeTomeExpelDaedra', 0x000A26F8, 'expert'),
+    (0x502403B, 'ThornswoodRecipeTomeDreadZombie', 0x000A26F7, 'expert'),
+    (0x502403C, 'ThornswoodRecipeTomeBoundBow', 0x000A26F1, 'advanced'),
+    (0x502403D, 'ThornswoodRecipeTomeConjureStormAtronach', 0x000A26F0, 'expert'),
+    (0x502403E, 'ThornswoodRecipeTomeDetectUndead', 0x000A26EA, 'expert'),
+    (0x502403F, 'ThornswoodRecipeTomeFireStorm', 0x000A270C, 'master'),
+    (0x5024040, 'ThornswoodRecipeTomeBlizzard', 0x000A270D, 'master'),
+    (0x5024041, 'ThornswoodRecipeTomeLightningStorm', 0x000A270E, 'master'),
+    (0x5024042, 'ThornswoodRecipeTomeDragonhide', 0x000D2B4E, 'master'),
+    (0x5024043, 'ThornswoodRecipeTomeMassParalysis', 0x000DD646, 'master'),
+    (0x5024044, 'ThornswoodRecipeTomeMayhem', 0x000A2719, 'master'),
+    (0x5024045, 'ThornswoodRecipeTomeHysteria', 0x000A271C, 'master'),
+    (0x5024046, 'ThornswoodRecipeTomeCallToArms', 0x000A271B, 'expert'),
+    (0x5024047, 'ThornswoodRecipeTomeBaneOfTheUndead', 0x000DD647, 'master'),
+    (0x5024048, 'ThornswoodRecipeTomeGuardianCircle', 0x000FDE7B, 'master'),
+    (0x5024049, 'ThornswoodRecipeTomeDeadThrall', 0x000A26F9, 'master'),
+    (0x502404A, 'ThornswoodRecipeTomeFlameThrall', 0x000A26FA, 'master'),
+    (0x502404B, 'ThornswoodRecipeTomeFrostThrall', 0x000A26FB, 'master'),
+    (0x502404C, 'ThornswoodRecipeTomeStormThrall', 0x000A26FC, 'master'),
+    (0x502404D, 'ThornswoodRecipeTomeHarmony', 0x000A271A, 'master'),
+)
 
 # THE DRUNK SCREEN. docs/systems/drink.md: from the third ale "the client draws
 # a sway and a soft edge". Skyrim has no drunk image space modifier (measured
@@ -1355,6 +1496,55 @@ BREWS = (
      ((WHEAT, 1), (JAZBAY_GRAPES, 1), (SNOWBERRIES, 1))),
     (0x501A043, 0x501A053, 'ThornswoodFoodBrewSaturalia', 'Saturalia Mulled Mead',
      ((HONEYCOMB, 1), (SNOWBERRIES, 1), (JUNIPER_BERRIES, 1))),
+)
+
+# THE STAPLES (#4648). The dungeon and body loot hands out plain bread, goat
+# and Eidar cheese wedges and ale, and the fondue rows (Gourmet.esp's and the
+# seasoned ones of this plugin) ask for White Wine, the cheese wheels and the
+# Mammoth Cheese Bowl, and the Honey Nut Treat asks for Honey, but no recipe
+# in the load order made any of them (docs/systems/who-makes-it.md). Each is
+# Skyrim's own record, as the lockpick and the instruments are, so a made
+# one is the same thing the loot hands out and the fondue asks for. None
+# carries Gourmet.esp's dessert keyword, so all are a Hearthcook's by the
+# cook's bench rule, ranked by what their inputs cost: cheese from a farmer's
+# milk and a miner's salt; a wedge cut from its wheel, four to a wheel, as the
+# fondue rows count them; plain bread at the oven from flour and salt (the
+# loaf adds milk); honey pressed from a farmer's comb; ale brewed from a
+# farmer's wheat; white wine from a gatherer's grapes. Form ids after the
+# festival brews', in the range they opened.
+MAMMOTH_CHEESE_BOWL = 0x000669A3                # MAG_FoodMammothCheeseBowl
+GOAT_CHEESE_WHEEL = 0x00064B33                  # MAG_FoodCheeseWheelGoat02
+SLICED_GOAT_CHEESE_WHEEL = 0x00064B35           # MAG_FoodCheeseWheelGoat01
+GOAT_CHEESE_WEDGE = 0x00064B31                  # MAG_FoodCheeseWedgeGoat
+EIDAR_CHEESE_WHEEL = 0x00064B34                 # MAG_FoodCheeseWheelEidar02
+SLICED_EIDAR_CHEESE_WHEEL = 0x00064B36          # MAG_FoodCheeseWheelEidar01
+EIDAR_CHEESE_WEDGE = 0x00064B32                 # MAG_FoodCheeseWedgeEidar
+BREAD = 0x00065C98                              # MAG_FoodBread, the plain bread the loot hands out
+HONEY = 0x0010394D                              # MAG_FoodHoney
+ALE = 0x00034C5E                                # MAG_DrinkAle
+WHITE_WINE = 0x0003133C                         # MAG_DrinkWineWhite
+CHEESE_MILK, CHEESE_SALT = 2, 1
+WEDGES_PER_WHEEL = 4
+STAPLES = (
+    # recipe     editor id                                  inputs                                    makes  bench
+    (0x501A060, 'ThornswoodRecipeStapleGoatCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     GOAT_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A061, 'ThornswoodRecipeStapleSlicedGoatCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     SLICED_GOAT_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A062, 'ThornswoodRecipeStapleGoatCheeseWedge', ((GOAT_CHEESE_WHEEL, 1),),
+     GOAT_CHEESE_WEDGE, WEDGES_PER_WHEEL, COOKPOT_KEYWORD),
+    (0x501A063, 'ThornswoodRecipeStapleEidarCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     EIDAR_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A064, 'ThornswoodRecipeStapleSlicedEidarCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     SLICED_EIDAR_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A065, 'ThornswoodRecipeStapleEidarCheeseWedge', ((EIDAR_CHEESE_WHEEL, 1),),
+     EIDAR_CHEESE_WEDGE, WEDGES_PER_WHEEL, COOKPOT_KEYWORD),
+    (0x501A066, 'ThornswoodRecipeStapleMammothCheeseBowl', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     MAMMOTH_CHEESE_BOWL, 1, COOKPOT_KEYWORD),
+    (0x501A067, 'ThornswoodRecipeStapleBread', ((FLOUR, 1), (SALT_PILE, 1)), BREAD, 2, OVEN_KEYWORD),
+    (0x501A068, 'ThornswoodRecipeStapleHoney', ((HONEYCOMB, 2),), HONEY, 1, COOKPOT_KEYWORD),
+    (0x501A069, 'ThornswoodRecipeStapleAle', ((WHEAT, 2),), ALE, 1, COOKPOT_KEYWORD),
+    (0x501A06A, 'ThornswoodRecipeStapleWhiteWine', ((JAZBAY_GRAPES, 2),), WHITE_WINE, 1, COOKPOT_KEYWORD),
 )
 
 # A bench's furniture marker numbers, as Skyrim's own benches carry them: one
@@ -1580,6 +1770,29 @@ def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
         (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+
+
+def writing_desk_records():
+    """The writing desk and the Mage's tome recipes at it (#4672, THE WRITING
+    DESK AND THE SPELL TOMES above)."""
+    out = [
+        kywd(WRITING_DESK_KEYWORD, 'ThornswoodCraftingWritingDesk'),
+        bench(WRITING_DESK, 'ThornswoodCraftingWritingDeskWorkbench', WRITING_DESK_BOUNDS, 'Writing Desk',
+              WRITING_DESK_MODEL, (FURNITURE_SPECIAL, IS_WRITING_TABLE, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
+              flags=WRITING_DESK_FLAGS),
+    ]
+    for fid, edid, tome, rank in TOME_RECIPES:
+        out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
+                        WRITING_DESK_KEYWORD))
+    return out
+
+
+def paper_and_ink_records():
+    """The paper and ink a tome is written with (#8423, PAPER AND INK above)."""
+    return [
+        cobj(RECIPE_ROLL_OF_PAPER, 'ThornswoodRecipeRollOfPaper', [(LINEN_WRAP, 1)], PAPER, LOOM_KEYWORD),
+        cobj(RECIPE_INKWELL, 'ThornswoodRecipeInkwell', [(SKYRIM_CHARCOAL, 1)], INKWELL, KILN_KEYWORD),
+    ]
 
 
 def look_imad(fid, edid, look):
@@ -2035,6 +2248,9 @@ def seasonal_records():
     for item, recipe, edid, name, inputs in BREWS:
         out.append(cobj(recipe, edid.replace('ThornswoodFood', 'ThornswoodRecipe'), list(inputs), item,
                         COOKPOT_KEYWORD))
+    # Skyrim's own cheese, bread, honey, ale and wine (#4648, THE STAPLES above).
+    for recipe, edid, inputs, item, makes, bench_kw in STAPLES:
+        out.append(cobj(recipe, edid, list(inputs), item, bench_kw, makes=makes))
     return out
 
 
@@ -2201,6 +2417,9 @@ def thornswood_records(clam, scrap):
     # Placeable furniture (#2679), one MISC and one woodworking recipe a row.
     out += furniture_records()
     out += quest_records()
+    # The writing desk and the spell tomes (#4672).
+    out += writing_desk_records()
+    out += paper_and_ink_records()
     return out
 
 
@@ -2356,7 +2575,7 @@ STATION_SITES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__
                                               'game', 'data', 'station-sites.json'))
 STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 'beehives',
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
-                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots'}
+                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks'}
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
@@ -2418,6 +2637,59 @@ def placement(fid, base, pos, angle, edid=None):
                                      (b'DATA', struct.pack('<6f', x, y, z, 0.0, 0.0, math.radians(angle)))])
 
 
+VILLAGE_DRIVERS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                                'game', 'data', 'village-drivers.json'))
+
+
+# A closed common passenger cabin per ferry line. All geometry uses Skyrim
+# ship pieces, with an explicit regular floor and enclosing walls independent
+# of the original dock and its claimable properties.
+FERRY_LINES = ('coast', 'honrich', 'ilinalta', 'solstheim', 'maiden')
+
+
+def ferry_cabins(plugin_masters):
+    own = len(plugin_masters) << 24
+    cells, refs = [], {}
+    for i, line in enumerate(FERRY_LINES):
+        cell = own | (0x29000 + i)
+        # Interior passenger space.
+        record = own_record(b'CELL', cell, [
+            (b'EDID', zstr('ThornswoodFerryCabin' + line.title())),
+            (b'FULL', zstr('Ferry passenger cabin')),
+            (b'DATA', struct.pack('<H', 1)),
+            # Warm ambient lighting, measured from the master ship interior.
+            (b'XCLL', bytes.fromhex('363540003f474900515768000000000000c028450000000000000000000000000000fa44cdcc4c3f3b35430030353d00363740003632400019191d0052506300000000000000803f4e585700cdcc4c3f0000fa4300409c4500000000')),
+        ])
+        cells.append(record)
+        # The measured modular floor is 256 by 256, top surface at z=0.
+        # Walls are 256 units long and high, with no doors or containers.
+        pieces = [(0x985a2, (x, y, 0), 0) for x in (-128, 128) for y in (-256, 0, 256)]
+        pieces += [(0x985a2, (x, y, 256), 0) for x in (-128, 128) for y in (-256, 0, 256)]
+        pieces += [(0x98594, (x, y, 0), 0) for x in (-256, 256) for y in (-256, 0, 256)]
+        pieces += [(0x98594, (x, y, 0), 90) for x in (-128, 128) for y in (-384, 384)]
+        pieces += [(0x88237, (0, y, 196), 0) for y in (-220, 220)]
+        for j, (base, pos, angle) in enumerate(pieces):
+            fid = own | (0x29100 + i * 0x20 + j)
+            refs[fid] = (placement(fid, base, pos, angle, 'ThornswoodFerryCabinPart' + str(i) + '_' + str(j)), cell)
+    return cells, refs
+
+
+def village_drivers():
+    doc = json.load(open(VILLAGE_DRIVERS, encoding='utf-8'))
+    rows = doc['drivers']
+    if doc.get('version') != 1 or len(rows) != 19 or len({r['key'] for r in rows}) != len(rows):
+        raise ValueError('Village driver catalogue needs all 19 distinct stops')
+    for i, row in enumerate(rows):
+        if (row['ref'] != '%x:Thornswood-Content.esp' % (0x28000 + i) or row['world'] != '3c:Skyrim.esm' or
+                not row['cell'].endswith(':Skyrim.esm') or not row['marker'].endswith(':CFTO.esp') or
+                not row['base'].endswith((':Skyrim.esm', ':Dragonborn.esm')) or
+                len(row['pos']) != 3 or not all(math.isfinite(x) for x in row['pos']) or not math.isfinite(row['angle'])):
+            raise ValueError('Invalid authored village driver: ' + row['key'])
+    if len({r['base'] for r in rows}) != len(rows):
+        raise ValueError('Village drivers must have distinct NPC bases')
+    return rows
+
+
 def group_type(g):
     return struct.unpack_from('<i', g.label, 4)[0]
 
@@ -2432,7 +2704,7 @@ def placements_in(kids, cell=None):
     for k in kids:
         if isinstance(k, Grup):
             out += placements_in(k.kids, group_id(k) if group_type(k) in (6, 8, 9, 10) else cell)
-        elif k.tag == b'REFR':
+        elif k.tag in (b'REFR', b'ACHR'):
             out.append((k, kids, cell))
     return out
 
@@ -2530,6 +2802,27 @@ def put_placement(tree, rec, cell, stamp):
         children.kids.append(temp)
     at = next((j for j, k in enumerate(temp.kids) if isinstance(k, Rec) and k.fid > rec.fid), len(temp.kids))
     temp.kids.insert(at, rec)
+
+
+def put_tier_copies(tree, cells, navi, stamp):
+    """The dungeon tier copies (#8100): each room in its interior block and
+    sub-block (the last and the second to last decimal digit of its object
+    id, as the game's own files have them), its persistent things in its
+    persistent children and the rest, navmeshes among them, in its temporary
+    children, each list in form id order; and the navmesh info."""
+    if navi:
+        top = next(k for k in tree if isinstance(k, Grup) and k.label[:4] == b'NAVI')
+        top.kids.append(Rec(b'NAVI', navi[1], navi[0], FORM_TAIL, navi[2]))
+    for (fid, flags, data), kids in cells:
+        obj = fid & 0xFFFFFF
+        ctx = ((2, struct.pack('<i', obj % 10)), (3, struct.pack('<i', (obj // 10) % 10)), False)
+        put_cell(tree, Rec(b'CELL', flags, fid, FORM_TAIL, data), ctx, None, stamp)
+        kids_at, i = find_cell(tree, fid)
+        children = children_of(kids_at, i, 6, stamp)
+        for gtype, persistent in ((8, True), (9, False)):
+            these = [Rec(tag, f, k, FORM_TAIL, d) for k, tag, f, d, p in kids if p == persistent]
+            if these:
+                children.kids.append(new_group(struct.pack('<I', fid), gtype, stamp, these))
 
 
 def cnto(base, count):
@@ -2821,7 +3114,7 @@ PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm'
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
 NEXT_OBJECT_ID = 0x00E8005A
-GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
+GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'NAVI', b'CELL', b'WRLD',
                b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
@@ -3113,6 +3406,30 @@ def main():
         want[fid] = placement(fid, base, row['pos'], row['angle'], edid)
         want_cell[fid] = cell
         want_world[fid] = None if row['interior'] else local_fid(row['space'], plugin_masters, PLUGIN)
+    # A coach stands on the measured road stop, using a new placed identity;
+    # the catalogue leaves the original vanilla reference cut. No quest linkage
+    # or enable parent is copied from the original reference.
+    driver_rows = village_drivers()
+    for row in driver_rows:
+        fid = local_fid(row['ref'], plugin_masters, PLUGIN)
+        base = local_fid(row['base'], plugin_masters, PLUGIN)
+        cell = local_fid(row['cell'], plugin_masters, PLUGIN)
+        if fid in want or fid in record_ids or (fid >> 24) != own_index or (base >> 24) >= own_index:
+            raise ValueError('Village driver would reuse a content identity: ' + row['key'])
+        # Confirm the selected master actually contains an NPC, not another object.
+        master = Path(args.masters) / row['base'].split(':')[1]
+        raw = master.read_bytes()
+        if record_in(raw, b'NPC_', (len(masters_of(raw)) << 24) | (base & 0xFFFFFF)) is None:
+            raise ValueError('Village driver NPC base is absent: ' + row['base'])
+        actor = placement(fid, base, row['pos'], row['angle'], 'ThornswoodCoach' + row['key'].split(':')[1].title())
+        actor.tag = b'ACHR'
+        want[fid], want_cell[fid], want_world[fid] = actor, cell, 0x3c
+    ferry_cells, ferry_refs = ferry_cabins(plugin_masters)
+    ferry_cell_ids = {r.fid for r in ferry_cells}
+    if ferry_cell_ids & (record_ids | set(want)) or set(ferry_refs) & (record_ids | set(want) | ferry_cell_ids):
+        raise ValueError('Ferry cabin identity collides with content')
+    for fid, (ref, cell) in ferry_refs.items():
+        want[fid], want_cell[fid], want_world[fid] = ref, cell, None
     # A shifted sea marker must remain in its declared exterior grid. Verify
     # against Bethesda's CELL data, rather than assuming its anchor's cell.
     exterior = {(b'CELL', local_fid(r['cell'], plugin_masters, PLUGIN))
@@ -3141,10 +3458,43 @@ def main():
             raise ValueError('Native sea water changed; remeasure quest markers: ' + name)
     need = set()
     for f in want:
-        need.add((b'CELL', want_cell[f]))
+        if want_cell[f] not in ferry_cell_ids:
+            need.add((b'CELL', want_cell[f]))
         if want_world[f] is not None:
             need.add((b'WRLD', want_world[f]))
     copies = bethesdas_world_records(args.masters, plugin_masters, sorted(need))
+
+    for row in driver_rows:
+        cell = local_fid(row['cell'], plugin_masters, PLUGIN)
+        data = dict(subrecords(copies[(b'CELL', cell)][1]))
+        if len(data.get(b'XCLC', b'')) < 8 or struct.unpack_from('<ii', data[b'XCLC']) != tuple(math.floor(x / 4096) for x in row['pos'][:2]):
+            raise ValueError("Village driver's marker crosses its measured cell: " + row['key'])
+
+    # THE DUNGEON TIER COPIES (#8100): every room of each tier a place offers
+    # past its lowest, with what stands in it. See scripts\mods\dungeon_copies.py.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import dungeon_copies
+    try:
+        tier_cells, tier_navi, tier_plan = dungeon_copies.build(
+            last_plugin_module(), args.masters, plugin_masters, own_index,
+            lambda d: local_fid(d, plugin_masters, PLUGIN),
+            lambda fids: bethesdas_world_records(args.masters, plugin_masters, [(b'CELL', f) for f in fids]))
+    except ValueError as e:
+        print('')
+        print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
+        return 1
+    tier_records = []
+    for (cfid, cflags, cdata), kids in tier_cells:
+        tier_records.append(Rec(b'CELL', cflags, cfid, FORM_TAIL, cdata))
+        tier_records += [Rec(tag, flags, fid, FORM_TAIL, data) for fid, tag, flags, data, _ in kids]
+    if tier_navi:
+        tier_records.append(Rec(b'NAVI', tier_navi[1], tier_navi[0], FORM_TAIL, tier_navi[2]))
+    clash = {r.fid for r in tier_records} & ({r.fid for r in records} | ferry_cell_ids | set(want))
+    if clash:
+        print('')
+        print('STOP. the dungeon tier copies take 0x%07X, which this plugin writes already. Nothing was written.'
+              % min(clash))
+        return 1
 
     # THE FILE. The top groups in their order, each record in the order this
     # writes them; then the worlds, the cells in their blocks and the
@@ -3158,8 +3508,12 @@ def main():
             return 1
         if r.tag not in tags:
             tags.append(r.tag)
-    if copies:
+    if copies or ferry_cells:
         tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
+    if tier_cells:
+        tags += [t for t in (b'CELL',) if t not in tags]
+    if tier_navi:
+        tags.append(b'NAVI')
     tree = [Grup(t + b'\x00' * 8 + GROUP_STAMP, []) for t in GROUP_ORDER if t in tags]
     for r in records:
         next(g for g in tree if g.label[:4] == r.tag).kids.append(r)
@@ -3170,12 +3524,17 @@ def main():
         else:
             w = next(want_world[f] for f in want if want_cell[f] == fid)
             put_cell(tree, rec, ctx, w, GROUP_STAMP)
+    for cell in ferry_cells:
+        obj = cell.fid & 0xffffff
+        ctx = ((2, struct.pack('<i', obj % 10)), (3, struct.pack('<i', (obj // 10) % 10)), False)
+        put_cell(tree, cell, ctx, None, GROUP_STAMP)
     for f in sorted(want):
         put_placement(tree, want[f], want_cell[f], GROUP_STAMP)
+    put_tier_copies(tree, tier_cells, tier_navi, GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
-    holds = records + [want[f] for f in sorted(want)]
+    holds = records + ferry_cells + [want[f] for f in sorted(want)]
     left = [(r, w) for r in holds for w in other_server_names(r)]
     if left:
         print('')
@@ -3185,6 +3544,8 @@ def main():
         return 1
     keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in holds]
     keys += ['%s ' % tag.decode() for tag, _ in copies]
+    keys += ['DUNGEON ' for _ in tier_cells[:1]]
+    keys += ['%s %s' % (r.tag.decode(), r.editor_id()) for r in tier_records]
     description, unnamed = description_of(keys)
     if unnamed:
         print('')
@@ -3199,7 +3560,7 @@ def main():
               '(#2993). Shorten the words in CONTENTS. Nothing was written.'
               % (len(description) + 1, DESCRIPTION_MOST))
         return 1
-    built = len(holds) + len(copies)
+    built = len(holds) + len(copies) + len(tier_records)
     head = header(description, header_count(tree))
     out = head + b''.join(k.bytes() for k in tree)
 
@@ -3219,7 +3580,11 @@ def main():
         kinds[b] = kinds.get(b, 0) + 1
     print('  %d placements: %s' % (len(want), ', '.join('%d %s' % (kinds.get(b, 0), n)
                                                          for b, n in sorted(STATION_NAMES.items()))))
+    print('  %d village coach driver placements' % len(driver_rows))
+    print('  %d ferry cabins, %d fixtures' % (len(ferry_cells), len(ferry_refs)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
+    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s'
+          % (len(tier_plan), len(tier_cells), len(tier_records), ', and their navmesh info' if tier_navi else ''))
     print('  the header\'s description: %s' % description.decode('ascii'))
 
     print('')
@@ -3235,14 +3600,15 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records:
+    for r in records + ferry_cells + tier_records:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
     if orphan_groups(tree):
         problems.append('a cell or world group is left without its record')
     # THE PLACEMENTS ARE THE STATION TABLE'S, each in its cell, and no other.
-    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree))
+    tier_rooms = {c.fid for c in tier_records if c.tag == b'CELL'}
+    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree) if cell not in tier_rooms)
     if sorted(there) != sorted(want) or any(there[f][0].data != want[f].data or there[f][1] != want_cell[f]
                                             for f in want):
         problems.append("the placements are not the station table's, each in its cell")
