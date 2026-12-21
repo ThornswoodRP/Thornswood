@@ -47,6 +47,16 @@
 // out where the place's door stands. Every other tiered place offers its one
 // tier, as before.
 //
+// HOW MANY GO IN (#8107). Patrick's design, 6 Dec 2026: tier 3 is 2 to 4
+// people recommended, and tier 4 needs an organised group of 3 or more. The
+// panel says the picked tier's group size, and for a tier with a minimum how
+// many of the party stand at the door (within GROUP_REACH, same cell). The
+// leader's Enter (below) takes the ready party in, and at a tier with a
+// minimum it refuses, with the count, when fewer than that go in together.
+// A member who follows a leader already inside is not counted again. Every
+// door into a tier 4 place asks this. Tier 3 has no hard minimum: it recommends 2 to 4
+// and lets anybody in (Patrick's answer, 7 Dec 2026).
+//
 // THE PARTY'S LEADER DECIDES (#8998). Patrick, 13 Dec 2026, in the Main
 // playtest post: "Party Leader controls difficulty and decides when party
 // enters", and on 20 Dec (his page, q-8998-party-tier-picker, answer A):
@@ -89,6 +99,14 @@
     5: 'Its enemies have two and a half times the health and hit half again as hard.'
   };
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
+  // The fewest people of a party going in together, by tier (#8107).
+  var GROUP_MIN = { 4: 3 };
+  var GROUP_WORDS = {
+    3: 'It is best with 2 to 4 people.',
+    4: 'It needs 3 or more people from your party going in together.'
+  };
+  // A few steps from the door: where a party gathers before going in.
+  var GROUP_REACH = 800;
   var TOP_TIER = 5;
   // How far from the door Enter still goes in: the reach of a press.
   var REACH = 400;
@@ -374,6 +392,7 @@
       open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
+      group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
       canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (!member || !!rule.follow)
@@ -440,14 +459,41 @@
     return 'asked';
   }
 
-  function near(actorId, refrId) {
+  function near(actorId, refrId, reach) {
+    var r = reach || REACH;
     try {
       if (lower(mp.get(actorId, 'worldOrCellDesc')) !== lower(mp.get(refrId, 'worldOrCellDesc'))) return false;
       var a = mp.get(actorId, 'pos'), b = mp.get(refrId, 'pos');
       if (!a || !b) return false;
       var dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
-      return dx * dx + dy * dy + dz * dz <= REACH * REACH;
+      return dx * dx + dy * dy + dz * dz <= r * r;
     } catch (e) { return false; }
+  }
+
+  /* The person and every member of their party online and standing at this door (#8107). */
+  function partyHere(actorId, doorId) {
+    var count = 1;
+    var soc = g.__thornswoodSocial;
+    var pid = profileOf(actorId);
+    var party = soc && soc.partyOf && pid ? soc.partyOf(pid) : null;
+    var members = (party && party.members) || [];
+    if (!members.length) return count;
+    var mine = {};
+    for (var m = 0; m < members.length; m++) mine[members[m]] = true;
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      if (online[i] === actorId) continue;
+      var other = profileOf(online[i]);
+      if (other && other !== pid && mine[other] && near(online[i], doorId, GROUP_REACH)) count++;
+    }
+    return count;
+  }
+
+  function groupLine(tier, here) {
+    var words = GROUP_WORDS[tier] || '';
+    if (!GROUP_MIN[tier] || !words) return words;
+    return words + ' ' + (here === 1 ? 'You are on your own here now.' : here + ' of you are here now.');
   }
 
   /*
@@ -580,6 +626,19 @@
           if (id !== actorId && isReady(id, ask)) group.push(id);
         });
       }
+      // A tier with a minimum takes that many going in together (#8107); a member
+      // following the leader inside was counted when the leader went in.
+      var picked = ask ? offeredAt(lower(ask.building), wayInOf(ask.desc)) : null;
+      var pickedTier = picked ? (picked.tiers.indexOf(ask.tier) >= 0 ? ask.tier : picked.tiers[0]) : 0;
+      var need = GROUP_MIN[pickedTier] || 0;
+      if (need && !member && group.length < need) {
+        var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
+          (group.length === 1 ? 'you are on your own' : 'only ' + group.length + ' of you are') + '. Gather your party at the door, each ready.';
+        dlog(Number(actorId).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ':', group.length, 'of', need, 'going in');
+        toProfile(profileId, refused);
+        show(actorId, view(ask.building, actorId, refused));
+        return true;
+      }
       if(ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
         var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
         if(current && director && director.selectEntryTier) {
@@ -613,7 +672,8 @@
 
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
-    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH
+    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
+    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
 // ==== end thornswood dungeon entry ====

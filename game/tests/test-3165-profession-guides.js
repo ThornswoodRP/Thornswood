@@ -236,7 +236,7 @@ yes('C4 the Warrior tab reads the warrior: maneuvers by rank and kills, and the 
 tab('Mage').onclick();
 text = seen();
 yes('C4 the Mage tab counts each school\'s spells and says what a school climbs on',
-    /Destruction3 novice, 9 advanced, 6 expert, 3 master spells/.test(text) && /A spell learned is 5 work in its school/.test(text) &&
+    /Destruction3 novice, 24 advanced, 12 expert, 6 master spells/.test(text) && /A spell learned is 5 work in its school/.test(text) &&
     /is 10 work in every school you hold/.test(text) && !/Each piece of work costs rest/.test(text));
 tab('Alchemist').onclick();
 text = seen();

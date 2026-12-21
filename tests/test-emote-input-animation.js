@@ -5,7 +5,7 @@ const hookScripts=require('./hook-scripts'); // the fork's hook scripts and hook
 const source=fs.readFileSync(path.join(__dirname,'../game/plugins/thornswood-emotes.js'),'utf8');
 const serverAddress=JSON.parse(fs.readFileSync(path.join(__dirname,'../scripts/vps/vps.json'),'utf8')).address;
 function fixture() {
-  const handlers={},sent=[],labels=[],pins=[],nativeTasks=[];
+  const handlers={},sent=[],labels=[],pins=[],nativeTasks=[],printed=[];
   let speed=0,drawn=true,accepted=true,focused=false,busy=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
   class Clock extends Date { static now(){return time;} }
   const hook=hookScripts.newHook({Date:Clock});
@@ -18,7 +18,7 @@ function fixture() {
     throw new Error('absent');
   },appendFileSync(){},writeFileSync(){}};
   const T={ready:true,isTyping:()=>false,hasFocus:()=>false,claimFocus(){},js(text){labels.push(text);return true;}};
-  const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(){},storage:{},
+  const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(line){printed.push(String(line));},storage:{},
     Game:{getPlayer:()=>native(()=>actor),getFormFromFile:(id)=>native(()=>id===0x19bad4?null:{id})},Utility:{isInMenuMode:()=>native(()=>busy)},browser:{isFocused:()=>focused},
     TESModPlatform:{setWeaponDrawnMode:(pc,mode)=>pins.push(mode)},
     hooks:{sendAnimationEvent:hook.target},hooksStorage:hook.storage,
@@ -30,7 +30,7 @@ function fixture() {
   const ctx={skyrimPlatform:sp,Thornswood:T,require:()=>io,Date:Clock,JSON,Math,Number};
   vm.createContext(ctx);pluginPass.load(ctx,source,{filename:'thornswood-emotes.js'});
   function emit(name,event){inUpdate=name==='update'||name==='buttonEvent';if(name==='update'&&waiting&&delay>0&&!--delay){drawn=false;waiting=false;}for(const fn of handlers[name]||[])fn(event);if(name==='update')while(nativeTasks.length)nativeTasks.shift()();inUpdate=false;}
-  return {sent,pins,labels,emit,hook,reject(){accepted=false;},walkStick(v){speed=v;},
+  return {sent,pins,labels,emit,hook,printed,reject(){accepted=false;},walkStick(v){speed=v;},
     key(name){emit('buttonEvent',{device:0,code:17,isDown:true,isUp:false,isRepeating:false,heldDuration:0,userEventName:name});},
     // An event the game plays on this character by itself, through the hooks.
     hookEvent(event){nativeTasks.push(()=>{sent.push(hook.send(0x14,event,true));});emit('update');},
@@ -181,4 +181,17 @@ for(let i=0;i<4;i++)jumpFirst.emit('update');before=stops(jumpFirst);
 jumpFirst.key('Forward');jumpFirst.emit('update');jumpFirst.emit('update');
 assert.equal(stops(jumpFirst),before+1,'a jump before the emote leaves it playing, so walking off still ends it');
 assert.equal(jumped.hook.errors.length,0,'the walk-off count never threw');
+// The measured emote (#9548): what ends it is told to a handler, with the
+// time the game played it; the emote's own event again does not end it.
+const watched=fixture();
+watched.emit('buttonEvent',{device:0,code:34,isDown:true,isUp:false});
+watched.emit('browserMessage',{arguments:['thornswood-emote','__play Lute']});
+for(let i=0;i<4;i++)watched.emit('update');
+const ended=()=>watched.printed.filter(l=>l.includes('stopped watching'));
+assert.ok(watched.printed.some(l=>l.includes('watching IdleLuteStart')),'a wheel emote is measured');
+watched.hook.send(0x14,'IdleLuteStart',true);watched.hook.send(0x14,'JumpStandingStart',false);
+assert.equal(ended().length,0,'its own event, or one the graph refused, does not end the measure');
+watched.elapse(1200);watched.hook.send(0x14,'JumpStandingStart',true);
+assert.equal(ended().length,1,'a jump the graph took ends it');
+assert.ok(/after 1200ms, the game played JumpStandingStart/.test(ended()[0]),'with the time the game played it: '+ended()[0]);
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');

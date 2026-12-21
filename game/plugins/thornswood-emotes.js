@@ -311,9 +311,8 @@ function log() {
  *
  * So with the wheel up only the page hears a key, and the page closes it on
  * this letter, on CLOSE_KEY's letter and on Escape by sending __close
- * (#1852). The front's two-minute cap asks the same way: CAP_CLOSES names
- * thornswoodEmotes, and close() sends __close so this plugin's open follows
- * (#1918). The branches of the keys handler below that shut an open wheel on
+ * (#1852); the page's close() sends __close the same way, so this plugin's
+ * open follows (#1918). The branches of the keys handler below that shut an open wheel on
  * OPEN_KEY or CLOSE_KEY are reached only while the wheel is drawn without
  * the keyboard. This comment used to say the opposite, that buttonEvent
  * keeps arriving the whole time the wheel is up (#1675).
@@ -530,8 +529,10 @@ function setOpen(v) {
   log(v ? 'opening the wheel' : 'closing the wheel');
   if (v) {
     if (T.setTyping) { T.setTyping(false); }
+    // The keyboard goes to the wheel once the page says it is drawn
+    // (__shown), so a page with no wheel leaves the keyboard with the game,
+    // where the wheel key still reaches this plugin (#9529).
     pushWheel();
-    if (T.claimFocus) { T.claimFocus('wheel', true); }
   } else {
     js('window.thornswoodHideWheel && window.thornswoodHideWheel()');
     if (T.claimFocus) { T.claimFocus('wheel', false); }
@@ -603,6 +604,8 @@ function walkedOff(why) {
   play(STOP);
 }
 let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0, bardStopsAt = 0;
+// The wheel emote being measured (#9548), from watchStart until watchEnd.
+let emoteWatch = null;
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
 function showBard(next, stopsAt) {
   if (bardEvent === next) return;
@@ -628,6 +631,48 @@ function readAnswer() {
   inFlight.activity = Number(parts[2]) || 0;
   inFlight.bardStops = Number(parts[3]) || 0;
   inFlight.leaves = Number(parts[4]) || 0;
+}
+
+/*
+  HOW LONG AN EMOTE PLAYS, MEASURED (#9548). Dance plays its idle once and
+  stops, and the game tells nothing that listens when an idle like it ends.
+  For twenty seconds after a wheel emote starts, every change of the graph
+  variables below is a line in this log with its time from the start, so a
+  session that dances says which of them marks the end. No line is written
+  while nothing changes.
+*/
+const WATCH_MS = 20000;
+const WATCH_BOOLS = ['bAnimationDriven', 'bIsInMT', 'bIsSynced', 'IsAttacking'];
+const WATCH_INTS = ['currentDefaultState', 'iState'];
+function watchRead() {
+  const pc = player();
+  if (!pc) { return null; }
+  const out = {};
+  WATCH_BOOLS.forEach((n) => { try { out[n] = pc.getAnimationVariableBool(n) ? 'yes' : 'no'; } catch (e) { out[n] = 'unknown'; } });
+  WATCH_INTS.forEach((n) => { try { out[n] = String(pc.getAnimationVariableInt(n)); } catch (e) { out[n] = 'unknown'; } });
+  return out;
+}
+function watchStart(event) {
+  const now = watchRead();
+  if (!now) { return null; }
+  log('watching', event + ':', Object.keys(now).map((k) => k + ' ' + now[k]).join(', '));
+  return { event: event, at: Date.now(), last: now };
+}
+function watchTick() {
+  if (!emoteWatch) { return; }
+  const ms = Date.now() - emoteWatch.at;
+  if (ms > WATCH_MS) { watchEnd('twenty seconds'); return; }
+  const now = watchRead();
+  if (!now) { return; }
+  const changed = Object.keys(now).filter((k) => now[k] !== emoteWatch.last[k]);
+  if (!changed.length) { return; }
+  log(emoteWatch.event, ms + 'ms:', changed.map((k) => k + ' ' + emoteWatch.last[k] + ' to ' + now[k]).join(', '));
+  emoteWatch.last = now;
+}
+function watchEnd(why, when) {
+  if (!emoteWatch) { return; }
+  log('stopped watching', emoteWatch.event, 'after', ((when || Date.now()) - emoteWatch.at) + 'ms,', why);
+  emoteWatch = null;
 }
 
 function play(event, name, consumed) {
@@ -672,6 +717,7 @@ function drain() {
       }
       log('played', inFlight.event);
       if (inFlight.name && !inFlight.consumed) { emoteOn = true; emoteOnAt = inFlight.leaves; }
+      emoteWatch = inFlight.name ? watchStart(inFlight.event) : null;
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
@@ -715,6 +761,7 @@ function drain() {
   if (!request.resetDone) {
     try {
       showBard('');
+      watchEnd('stopped');
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -810,6 +857,23 @@ try {
   sp.hooks.sendAnimationEvent.add(EMOTE_HOOK, 0x14, 0x14);
 } catch (e) {
   log('could not watch emote idles:', e);
+}
+try {
+  // Another idle, a jump or an attack took the measured emote's place
+  // (#9548). Told a frame later, on this thread (#9057): time is when the
+  // game played it, and what it played before the watch began is not this.
+  sp.hooks.sendAnimationEvent.add({
+    enter: () => { },
+    leave: (ctx) => {
+      if (!emoteWatch || !ctx.animationSucceeded || ctx.time < emoteWatch.at) { return; }
+      const name = String(ctx.animEventName || '');
+      if (/^(idle|attack|jump|sprint|block|ragdoll)/i.test(name) && name.toLowerCase() !== emoteWatch.event.toLowerCase()) {
+        watchEnd('the game played ' + name, ctx.time);
+      }
+    }
+  }, 0x14, 0x14);
+} catch (e) {
+  log('could not watch what ends a measured emote:', e);
 }
 
 /*
@@ -1035,6 +1099,7 @@ sp.on('update', guard('hold', () => {
   drain();
   // Something took the body out of the bard's playing since it started.
   if (bardEvent && (sp.hooksStorage.get('tw.bardStops') || 0) > bardStopsAt) { showBard(''); }
+  watchTick();
   talkStep(Date.now());
   if (bardEvent && Date.now() >= bardCheckAt) {
     bardCheckAt = Date.now() + 250;
@@ -1060,6 +1125,7 @@ sp.on('browserMessage', guard('browserMessage', (event) => {
   if (typeof what !== 'string') { return; }
 
   if (what === '__ready') { log('overlay is up'); return; }
+  if (what === '__shown') { if (open && T.claimFocus) { T.claimFocus('wheel', true); } return; }
   if (what === '__close') { log('the page asked to close'); setOpen(false); return; }
   if (what === '__back') { setOpen(false); return; }
   if (!open) { return; }

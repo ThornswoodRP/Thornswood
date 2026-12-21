@@ -3771,6 +3771,7 @@ function swinging(actorId) { return (SWING_IN_AIR[actorId] || 0) > Date.now(); }
 */
 const MINE_SESSION = {};   // actorId -> the stamp of the spell they are on
 const MINE_TOOL = {};      // actorId -> the pickaxe that went into their hands
+const MINE_NEXT = {};      // actorId -> when their last strike's swing ends (#9512)
 const MINE_GAP_MS = 350;   // between the end of one swing and the next
 const MINE_MOST = 60;      // a hard stop, never reached by a real seam
 
@@ -4089,6 +4090,19 @@ function mineOre(actorId, refrId, baseDesc) {
     return 'You put the pick down.';
   }
   if (swinging(actorId)) { return ''; }
+  /*
+    A NEW SPELL WAITS FOR THE LAST SWING TO END (#9512). A tester took 11
+    iron ore in 6 seconds, one a swing by the rule but four swings a
+    second. Putting the pick down ends the hold at once (swingEnd clears
+    the swing in the air), while the strike already on its way still lands
+    and pays, as a swing in the air always has. So pressing again to stop
+    and again to start began a new strike, with its own ore, a moment
+    after the last one, and a quick finger outran the pick. One ore a
+    swing means a swing is SWING_MS long, so a press before the last strike
+    of this person's has had its swing starts nothing, the same as a press
+    in the middle of one.
+  */
+  if (Date.now() < (MINE_NEXT[actorId] || 0)) { return ''; }
 
   const backMs = depositBackMs(seam.name);
   const took = takeFromDeposit(refrId, backMs);
@@ -4164,6 +4178,7 @@ function mineOre(actorId, refrId, baseDesc) {
   };
 
   const strike = function (took) {
+  MINE_NEXT[actorId] = Date.now() + SWING_MS;
   const lands = function () {
     // One a swing, not the whole pile. The rank still decides WHICH seams are
     // workable at all, which is what seam.yield's pair of zeroes says.
@@ -7971,6 +7986,27 @@ const SHRINES = {
   '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
 };
 
+/*
+  THE FACTION ALTARS (#8583), Patrick, 13 December: a faction's own place
+  is the semester for its members, as the College's study desks are for
+  everybody, and it teaches the master spells of the faction's list without
+  their tomes. A shrine above is a Daedric prince's and keeps its blessing
+  and prayer; an altar here belongs to no god, so its window holds the
+  Study button alone. Somebody who is not a member is told who studies
+  there and no window opens.
+
+  The Volkihar Clan's is the Blood Chalice in the hall of Volkihar Keep,
+  measured on the box on 21 December (List-GameData CellRefs, cell
+  803:Dawnguard.esm): the empty chalice 1419f stands at ref 141a1, and the
+  full one 141a0 (ref 141a2) is disabled beside it. Dawnguard's own script
+  on it belongs to a quest this server never runs, and the press is
+  answered here and stops, as a shrine's is.
+*/
+const FACTION_ALTARS = {
+  '1419f:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '141a0:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+};
+
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
   .filter(shrine => shrine.spell).map(shrine => shrine.spell.toLowerCase()));
 const SHRINE_BLESSING_PROPERTY = 'thornswoodShrineBlessing';
@@ -9414,11 +9450,13 @@ var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
   SO THE BODY IS GIVEN A LENGTH, an invented first number for the dev server.
 
   bodySeconds, how long a carcass lies there before the animal stands back up.
-  Five minutes. It is written onto the dying actor in mp.onDeath, which runs
-  before the engine starts the respawn timer (GameModeEvent::Fire runs every
-  listener first and only then calls OnFireSuccess), so the number this file sets
-  is the one that death uses. Five minutes is long enough to finish the fight,
-  sheathe and walk back to what fell in it, and short enough that the woods are
+  Fifteen minutes since #9215, five before it. It is written onto the dying
+  actor in mp.onDeath, which runs before the engine starts the respawn timer
+  (GameModeEvent::Fire runs every listener first and only then calls
+  OnFireSuccess), so the number this file sets is the one that death uses.
+  Patrick's answer on the Hunterborn time card (20 Dec 2026, q-9215-hb-time,
+  A): a body is worked in four timed steps on the carcass panel now, so it
+  lies 15 minutes instead of 5 for the steps to fit, and the woods are still
   not a field of carcasses for an hour. It is set on animals in the hunt table
   and on nothing else, so bandits, guards and dragons keep the engine's twenty
   five seconds and no other part of the server changes pace.
@@ -9432,7 +9470,7 @@ var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
   outlives a reload and is re-set on every death anyway.
 */
 const HUNT_TUNING = {
-  bodySeconds: 300
+  bodySeconds: 900
 };
 
 /** True when this base is one of the animals in the generated table above.
@@ -9480,16 +9518,17 @@ function saidInOrder(parts) {
  *   back up: DeathEvent::OnFireSuccess calls MpActor::RespawnWithDelay for every
  *   death and the delay is the actor's own spawnDelay, twenty five seconds
  *   unless something sets it. mp.onDeath sets it to HUNT_TUNING.bodySeconds for
- *   the animals in the table, so the window this function answers in is five
- *   minutes on an animal and the engine's twenty five seconds on everything
+ *   the animals in the table, so the window this function answers in is
+ *   fifteen minutes on an animal and the engine's twenty five seconds on everything
  *   else. Press an animal after that and it is alive again, the isDead test
  *   below falls through, and the press is the client's business: pressing a live
  *   animal is riding it, talking to it or nothing at all, which is why that is
  *   silence rather than a refusal.
  *
  * THE ORDER OF THE CHECKS, AND THE ONE THAT IS NOT WHERE IT LOOKS LIKE IT
- * BELONGS. Type, then dead, then the table, then the class, then the rank, then
- * the body taken once a life on the shared stock. The class gate sits BELOW the
+ * BELONGS. Type, then dead, then the table, then the class, then the rank (all
+ * in huntGate below), then the carcass panel, whose steps are each taken once a
+ * life on the shared stock. The class gate sits BELOW the
  * table lookup, which is the opposite
  * of where a gate usually goes and is the same order mineOre and harvest()
  * already use. It matters here more than it does there. This function is
@@ -9513,6 +9552,25 @@ function loot(actorId, refrId, baseDesc) {
     const rank=creditWork(actorId,'loot');
     return result.text+(rank?' '+rank:'');
   }
+  const check = huntGate(actorId, refrId, baseDesc);
+  if (check === null) return null;
+  if (check.refusal) return check.refusal;
+  // The body is worked in steps on the carcass panel (#9215, carcass.ts).
+  const work = globalThis.__thornswoodCarcass;
+  if (!work) return 'This carcass is unavailable for now.';
+  return work.open(actorId, refrId, baseDesc);
+}
+
+/**
+ * Whether this press, or a step of the carcass panel, may work this body now.
+ * null: it is not a body of the hunt table, or no longer a body at all, and
+ * the press is not this file's. { refusal }: a sentence that says why not.
+ * { body, pair }: the hunt table's row and how many of each thing this
+ * Hunter's rank takes off it. The panel asks again when a step starts and when
+ * it ends, so a Hunter who walked off or a body that stood back up is caught
+ * then.
+ */
+function huntGate(actorId, refrId, baseDesc) {
   // Every read wrapped, and the type first. A throw here is a reference the
   // world does not have any more, or one this binding cannot answer for, and
   // the answer to both is the same: this is not ours, leave it alone. Never
@@ -9537,12 +9595,11 @@ function loot(actorId, refrId, baseDesc) {
 
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
-  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this carcass.';
-  const stock=globalThis.__thornswoodResourceStock;
-  if(!stock) return 'This carcass is unavailable for now.';
+  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.' };
+  if(!globalThis.__thornswoodResourceStock) return { refusal: 'This carcass is unavailable for now.' };
 
   const refusal = classGate(actorId, 'loot');
-  if (refusal) return refusal;
+  if (refusal) return { refusal: refusal };
 
   /*
     The rank, refused by name. The pair of zeroes is what decides it, not a
@@ -9555,51 +9612,13 @@ function loot(actorId, refrId, baseDesc) {
   const step = rankStep(actorId, 'hunter');
   const pair = (body.yield && body.yield[step]) || [0, 0];
   if (pair[0] <= 0 && pair[1] <= 0) {
-    return 'This ' + body.name + ' takes ' + rankWord(body.rank) +
-           ' Hunter. Work the bodies you can until you are one.';
+    return { refusal: 'This ' + body.name + ' takes ' + rankWord(body.rank) +
+           ' Hunter. Work the bodies you can until you are one.' };
   }
-
-  // The pair is how many of EACH thing the body gives, rolled once for each,
-  // so a deer hands over its meat and its hide in the same press and a master
-  // takes more of both than a novice does.
-  const took = [];
-  const gives = body.gives || [];
-  const goods=[];
-  let unloadable = false;
-  for (let i = 0; i < gives.length; i++) {
-    const g = gives[i];
-    const n = randInt(pair[0], pair[1]);
-    if (n <= 0) continue;
-    // addItem answers false in one case only, which is idOf returning 0 because
-    // the plugin that owns that item is not in the load order. The rest of the
-    // body still comes off; what could not be given is said at the end.
-    if (!idOf(g.item)) { unloadable = true; continue; }
-    goods.push({item:g.item,count:n});
-    took.push(n + ' ' + g.name);
-  }
-
-  if (took.length === 0) {
-    if (unloadable) {
-      return 'This ' + body.name + ' should give something and there is nothing in ' +
-             'this load order to put in your hands. Tell staff with /helpme.';
-    }
-    // A row whose gives list is empty. The pass leaves a body out of the table
-    // altogether when its death item holds nothing certain, so this is a row
-    // that arrived built wrong rather than a body that has nothing on it. It is
-    // not a refusal and it is not the person's fault: say so and start no wait.
-    return 'There is nothing on this ' + body.name + ' you know how to take yet.';
-  }
-
-  if(unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
-  const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
-  if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
-  for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
-  globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
-  const rank = creditWork(actorId, 'loot');
-  const short = unloadable
-    ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
-  return 'You take ' + saidInOrder(took) + ' off the ' + body.name + '.' + short +
-         (rank ? ' ' + rank : '');
+  // The pair is how many of EACH thing the body gives, rolled once for each
+  // when the step that takes it is finished, so a master takes more of every
+  // part than a novice does.
+  return { body: body, pair: pair };
 }
 
 /**
@@ -10090,6 +10109,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       }
     }
   }
+  else if (FACTION_ALTARS[baseDesc]) {
+    if (!withinResourceReach(casterRefrId, refrId)) {
+      message = 'Come closer to this altar.';
+    } else {
+      const altars = globalThis.__thornswoodAskStaff;
+      const altar = FACTION_ALTARS[baseDesc];
+      if (altars && altars.offerAltar) {
+        try { message = altars.offerAltar(casterRefrId, refrId, altar.title, baseDesc, altar.tradition) || null; }
+        catch (error) { log('could not open the faction altar:', error); }
+      }
+    }
+  }
   // A crop always falls through to the return false at the bottom, whatever
   // farmActivate answered. ProcessActivateNormal in the engine reads the produce
   // straight out of the FLOR or TREE record and hands it over, and it is only
@@ -10429,6 +10460,7 @@ const PUZZLE_BASES = [
     add(STATIONS.saltQuarry);
     for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
     for (var shrine in SHRINES) { add(shrine); }
+    for (var altar in FACTION_ALTARS) { add(altar); }
     for (var handPlant in HARVESTS) { add(handPlant); }
     // Every farm crop as well. A crop base missing from this list is pressed
     // twice for every press: once by the person and once by the client
@@ -10495,6 +10527,371 @@ const PUZZLE_BASES = [
   }
 })();
 
+// ---------------------------------------------------------------------------
+// THE CARCASS PANEL: A BODY IS WORKED IN STEPS (#9215).
+//
+// Patrick on the Hunterborn card (q-modreview-add-7900, 20 Dec 2026): "I
+// fucking love this actually see if we can make it compatible." Hunterborn's
+// own scripts do nothing here, because the client lets no Papyrus event
+// through (scripts/dev/Audit-PapyrusEvents.py), so what he picked of it is
+// built in the server. His answers on the page, 20 Dec 12:18 PM:
+//
+//   steps A  A Hunter's press on an animal body opens a panel with four
+//            steps: Field dress, Skin, Harvest and Butcher. Field dress
+//            comes first and opens the body; each of the other three takes
+//            its own part of it.
+//   time A   Each step takes a few real seconds: longer for a bigger animal,
+//            shorter by rank. The body lies 15 minutes instead of 5 so the
+//            steps fit (HUNT_TUNING.bodySeconds).
+//   skill A  The Hunter rank decides how much comes off, as it did before.
+//
+// WHICH PART IS WHOSE. Each thing a body gives (its death items, the hunt
+// table) belongs to one step, read from the item itself: food, by the food
+// table, is Butcher's; an item carrying Skyrim's VendorItemAnimalHide keyword
+// (914ea:Skyrim.esm, read in Skyrim.esm on 20 Dec) is Skin's; anything else,
+// the claws, teeth, tusks, chitin, venom and fat, is Harvest's. A step with
+// nothing on this body is shown and cannot be pressed.
+//
+// HOW LONG A STEP TAKES. Hunterborn sizes its animals 1 to 7 (a hare 1, a
+// deer 2, a horse 3, a cow 4, a troll 5, a mammoth 7) and spends five game
+// minutes a size. Here it is real seconds: 2 and one more for each size, then
+// a share off by rank (a master takes a bit over half a novice's time). The
+// size is the race's, read from the engine (Actor.GetRace), in SIZE_BY_RACE.
+//
+// ONCE A LIFE, STEP BY STEP. The shared resource stock already says a body is
+// dressed once a life (stock.dress); Field dress is that, and the other three
+// are stock.part, each once a life, by whoever finishes it first. Two Hunters
+// can work one body: one step at a time on it, and the panel says who is at
+// it. A step is finished, and paid, only if the Hunter is still within reach
+// of the same body in the same life when its time is up; walking away, closing
+// the panel or the body standing back up ends it and nothing is taken.
+//
+// The panel is game/ui/thornswood-carcass.js. The view goes out on the
+// owner-only property thornswoodCarcassView, the way the dungeon door's does,
+// and its buttons send /carcass <step> and /carcass close. Nobody types them
+// (Patrick, 4 Oct: buttons, not commands).
+// ---------------------------------------------------------------------------
+// CARCASS WORK BEGIN
+function createCarcassWork(env) {
+  const STEPS = ['dress', 'skin', 'harvest', 'butcher'];
+  const LABEL = { dress: 'Field dress', skin: 'Skin', harvest: 'Harvest', butcher: 'Butcher' };
+  const DOING = { dress: 'field dressing', skin: 'skinning', harvest: 'harvesting', butcher: 'butchering' };
+  const HIDE_KEYWORD = '914ea:Skyrim.esm';
+  // Seconds a step takes: SECONDS.base plus SECONDS.perSize for each size,
+  // times the share for the Hunter's rank (novice, advanced, expert, master).
+  const SECONDS = { base: 2, perSize: 1, byRank: [1, 0.85, 0.7, 0.55] };
+  /*
+    Hunterborn's sizes, by the race the engine says the body is. Every race
+    with a row in the hunt table has a line (game/tests/test-9215-carcass.js
+    holds that). Hunterborn names chickens, hares, skeevers, mudcrabs and
+    slaughterfish 1; deer, wolves, foxes, goats, dogs and cow elk 2; brown
+    bears, bull elk, horses, sabre cats and chaurus 3; cows 4; cave and snow
+    bears, horkers and trolls 5; mammoths 7. The rest are placed beside the
+    animal nearest their size: the spiders by their three sizes, the netch,
+    the ash hopper, the huskies with the dogs and the white stag with the elk.
+  */
+  const SIZE_BY_RACE = {
+    ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
+    SlaughterfishRace: 1, FrostbiteSpiderRace: 1, DLC2AshHopperRace: 1,
+    DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2, EE_GoatAnimalRace01: 2,
+    DogRace: 2, DogCompanionRace: 2, DLC1HuskyBareRace: 2, DLC1HuskyArmoredRace: 2,
+    DLC1HuskyBareCompanionRace: 2, DLC1HuskyArmoredCompanionRace: 2, FrostbiteSpiderRaceLarge: 2,
+    DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2,
+    BearBrownRace: 3, ElkRace: 3, WhiteStagRace: 3, HorseRace: 3, CartHorseRace: 3, SabreCatRace: 3,
+    SabreCatSnowyRace: 3, DLC1SabreCatGlowRace: 3, ChaurusRace: 3, ChaurusReaperRace: 3,
+    DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3, ZWJ_Polymorph68_GiantMudcrabRace: 3,
+    CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
+    BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, TrollRace: 5, TrollFrostRace: 5,
+    DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
+    MammothRace: 7
+  };
+  // A race no line names, one a new plugin brings, is a deer's size until
+  // somebody places it; the log says so once per race.
+  const UNPLACED_SIZE = 2;
+  const PANEL_PROPERTY = 'thornswoodCarcassView';
+
+  const mp = env.mp;
+  const state = env.state || { asked: {}, busy: {}, shownAt: 0 };
+  state.asked = state.asked || {};
+  state.busy = state.busy || {};
+  let token = 0;
+  const stepOfItem = {};
+  const unplaced = {};
+
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+
+  function hasHideKeyword(item) {
+    const id = env.idOf(item);
+    const hide = env.idOf(HIDE_KEYWORD);
+    if (!id || !hide || typeof mp.lookupEspmRecordById !== 'function') return false;
+    let res = null;
+    try { res = mp.lookupEspmRecordById(id) || null; } catch (e) { return false; }
+    const fields = (res && res.record && res.record.fields) || [];
+    for (let i = 0; i < fields.length; i++) {
+      if (!fields[i] || String(fields[i].type) !== 'KWDA') continue;
+      const b = fields[i].data || [];
+      for (let at = 0; at + 3 < b.length; at += 4) {
+        const local = (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) + b[at + 3] * 0x1000000;
+        let global = local;
+        if (typeof res.toGlobalRecordId === 'function') {
+          try { global = Number(res.toGlobalRecordId(local)) || 0; } catch (e) { global = 0; }
+        }
+        if (global === hide) return true;
+      }
+    }
+    return false;
+  }
+
+  /* The step a part comes off in: food is Butcher's, a hide Skin's, the rest Harvest's. */
+  function stepOf(item) {
+    if (own(stepOfItem, item)) return stepOfItem[item];
+    const food = env.foods && own(env.foods, item) ? env.foods[item] : null;
+    const step = food && food.k === 'food' ? 'butcher' : hasHideKeyword(item) ? 'skin' : 'harvest';
+    stepOfItem[item] = step;
+    return step;
+  }
+
+  function sizeOf(refrId) {
+    const race = String(env.raceOf(refrId) || '');
+    if (race && own(SIZE_BY_RACE, race)) return SIZE_BY_RACE[race];
+    const key = race || '(none)';
+    if (!unplaced[key]) {
+      unplaced[key] = true;
+      env.log('[carcass] no size for race', key + ': worked as size', UNPLACED_SIZE);
+    }
+    return UNPLACED_SIZE;
+  }
+
+  function stepMs(refrId, rankStep) {
+    const share = SECONDS.byRank[rankStep] || SECONDS.byRank[0];
+    return Math.round((SECONDS.base + SECONDS.perSize * sizeOf(refrId)) * share * 1000);
+  }
+
+  function stockState(refrId) {
+    const stock = env.stock();
+    return stock && stock.steps ? stock.steps(refrId) : null;
+  }
+
+  /* What the panel shows for this person at this body. */
+  function view(actorId, note) {
+    const ask = state.asked[actorId];
+    if (!ask) return { open: false };
+    const check = env.gate(actorId, ask.ref, ask.base);
+    const body = check && check.body;
+    const done = stockState(ask.ref) || { dressed: false, steps: [] };
+    const busy = state.busy[ask.ref] || null;
+    const gives = (body && body.gives) || [];
+    const rows = STEPS.map(function (step) {
+      const parts = step === 'dress' ? [] : gives.filter(function (g) { return stepOf(g.item) === step; })
+        .map(function (g) { return g.name; });
+      const taken = step === 'dress' ? done.dressed : done.steps.indexOf(step) >= 0;
+      let can = !busy && !taken && (step === 'dress' || (done.dressed && parts.length > 0));
+      if (check && check.refusal) can = false;
+      return {
+        step: step, label: LABEL[step], parts: parts, done: taken,
+        empty: step !== 'dress' && parts.length === 0, can: can,
+        busy: !!busy && busy.step === step, mine: !!busy && busy.step === step && busy.actor === actorId,
+        ms: busy && busy.step === step ? Math.max(0, busy.until - env.now()) : 0,
+        of: busy && busy.step === step ? busy.ms : 0
+      };
+    });
+    let line = note || '';
+    if (!line && busy && busy.actor !== actorId) line = 'Someone is ' + DOING[busy.step] + ' this ' + (body ? body.name : 'body') + '.';
+    if (!line && check && check.refusal) line = check.refusal;
+    const left = rows.some(function (r) { return !r.done && !r.empty; });
+    if (!line && !left) line = 'There is nothing more to take off this ' + (body ? body.name : 'body') + '.';
+    return { open: true, name: body ? body.name : 'Carcass', steps: rows, note: line };
+  }
+
+  try {
+    mp.makeProperty(PANEL_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  try {',
+        '    var v = ctx.value;',
+        '    if (!v || typeof v !== "object") { return; }',
+        '    var st = ctx.state;',
+        '    if (!st) { return; }',
+        '    if (st.thornswoodCarcassAt === v.at) { return; }',
+        '    st.thornswoodCarcassAt = v.at;',
+        '    var src = "(function(){try{" +',
+        '      "var d=" + JSON.stringify(v) + ";" +',
+        '      "if(window.thornswoodCarcass&&window.thornswoodCarcass.setData){window.thornswoodCarcass.setData(d);}" +',
+        '      "}catch(e){/* no panel on the page yet: the next send draws it */}})();";',
+        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
+        '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+
+  function show(actorId, payload) {
+    const v = JSON.parse(JSON.stringify(payload));
+    state.shownAt = Math.max(env.now(), state.shownAt + 1);
+    v.at = state.shownAt;
+    try { mp.set(actorId, PANEL_PROPERTY, v); } catch (e) {
+      env.log('[carcass] could not send the panel to', Number(actorId).toString(16) + ':', String(e));
+    }
+  }
+
+  /* Everybody with this body's panel open sees it as it is now. */
+  function showAll(refrId, actorId, note) {
+    Object.keys(state.asked).forEach(function (key) {
+      const who = Number(key);
+      if (state.asked[key].ref !== refrId) return;
+      show(who, view(who, who === actorId ? note : ''));
+    });
+  }
+
+  /*
+    Called by loot() once the press is a Hunter's, on a body in the hunt table,
+    within reach and of a rank that may work it. '' means the panel went up.
+  */
+  function open(actorId, refrId, baseDesc) {
+    state.asked[actorId] = { ref: refrId, base: baseDesc };
+    show(actorId, view(actorId, ''));
+    return '';
+  }
+
+  function stop(actorId) {
+    Object.keys(state.busy).forEach(function (ref) {
+      const busy = state.busy[ref];
+      if (busy.actor !== actorId) return;
+      delete state.busy[ref];
+      showAll(Number(ref), 0, '');
+    });
+  }
+
+  function start(actorId, step) {
+    const ask = state.asked[actorId];
+    if (!ask) return 'Press the body again.';
+    if (STEPS.indexOf(step) < 0) return '';
+    const check = env.gate(actorId, ask.ref, ask.base);
+    if (!check) { delete state.asked[actorId]; show(actorId, { open: false }); return 'The body is gone.'; }
+    if (check.refusal) { show(actorId, view(actorId, check.refusal)); return ''; }
+    if (state.busy[ask.ref]) { show(actorId, view(actorId, '')); return ''; }
+    const row = view(actorId, '').steps.filter(function (r) { return r.step === step; })[0];
+    if (!row || !row.can) {
+      const why = row && row.done ? 'That is already done on this ' + check.body.name + '.' :
+        row && row.empty ? 'There is nothing to ' + LABEL[step].toLowerCase() + ' on this ' + check.body.name + '.' :
+        'Field dress the ' + check.body.name + ' first.';
+      show(actorId, view(actorId, why));
+      return '';
+    }
+    stop(actorId);
+    const ms = stepMs(ask.ref, env.rankStep(actorId));
+    const mark = ++token;
+    state.busy[ask.ref] = { actor: actorId, step: step, base: ask.base, until: env.now() + ms, ms: ms, token: mark };
+    arm(ask.ref);
+    showAll(ask.ref, actorId, '');
+    return '';
+  }
+
+  function arm(refrId) {
+    const busy = state.busy[refrId];
+    if (!busy) return;
+    env.setTimeout(function () { finish(refrId, busy.token); }, Math.max(0, busy.until - env.now()));
+  }
+
+  /* The step's time is up: paid if the Hunter is still at the same body in the same life. */
+  function finish(refrId, mark) {
+    const busy = state.busy[refrId];
+    if (!busy || busy.token !== mark) return;
+    delete state.busy[refrId];
+    const actorId = busy.actor;
+    const ask = state.asked[actorId];
+    const name = (env.hunts[busy.base] || {}).name || 'body';
+    const check = env.gate(actorId, refrId, busy.base);
+    if (!ask || ask.ref !== refrId || !check || check.refusal) {
+      const why = !check ? 'The ' + name + ' stood back up before you finished.' :
+        check.refusal || 'You stopped ' + DOING[busy.step] + ' the ' + name + '.';
+      env.say(actorId, why);
+      showAll(refrId, actorId, why);
+      return;
+    }
+    const stock = env.stock();
+    const said = busy.step === 'dress' ? dress(actorId, refrId, check, stock) : take(actorId, refrId, busy.step, check, stock);
+    env.say(actorId, said);
+    showAll(refrId, actorId, said);
+  }
+
+  function dress(actorId, refrId, check, stock) {
+    if (!stock) return 'This carcass is unavailable for now.';
+    const result = stock.dress(refrId, function () { return true; });
+    if (!result.ok) return 'Someone has already field dressed this ' + check.body.name + '.';
+    env.activity(actorId);
+    const rank = env.credit(actorId);
+    return 'You field dress the ' + check.body.name + '.' + (rank ? ' ' + rank : '');
+  }
+
+  function take(actorId, refrId, step, check, stock) {
+    if (!stock) return 'This carcass is unavailable for now.';
+    const goods = [], took = [];
+    let unloadable = false;
+    (check.body.gives || []).forEach(function (g) {
+      if (stepOf(g.item) !== step) return;
+      const n = env.randInt(check.pair[0], check.pair[1]);
+      if (n <= 0) return;
+      if (!env.idOf(g.item)) { unloadable = true; return; }
+      goods.push({ item: g.item, count: n });
+      took.push(n + ' ' + g.name);
+    });
+    if (unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
+    if (!goods.length) return 'There is nothing to ' + LABEL[step].toLowerCase() + ' on this ' + check.body.name + '.';
+    const result = stock.part(refrId, step, function () { return env.give(actorId, goods); });
+    if (!result.ok) return 'Someone has already done that on this ' + check.body.name + '.';
+    goods.forEach(function (g) { env.gathered(actorId, g.item, g.count); });
+    return 'You take ' + env.saidInOrder(took) + ' off the ' + check.body.name + '.';
+  }
+
+  /*
+    /carcass dress|skin|harvest|butcher   a step's button
+    /carcass close                        Close, or Escape: ends a step not yet done
+  */
+  function command(parts, actorId, profileId, toProfile) {
+    const what = String((parts && parts[1]) || '').toLowerCase();
+    if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+    if (what === 'close') {
+      stop(actorId);
+      delete state.asked[actorId];
+      show(actorId, { open: false });
+      return true;
+    }
+    const line = start(actorId, what);
+    if (line) toProfile(profileId, line);
+    return true;
+  }
+
+  // A reload keeps state on globalThis: a step under way is finished on time.
+  Object.keys(state.busy).forEach(function (ref) { arm(Number(ref)); });
+
+  return { open: open, command: command, view: view, stepOf: stepOf, sizeOf: sizeOf, stepMs: stepMs,
+    STEPS: STEPS, SIZE_BY_RACE: SIZE_BY_RACE, SECONDS: SECONDS, PANEL_PROPERTY: PANEL_PROPERTY, state: state };
+}
+// CARCASS WORK END
+try {
+  globalThis.__thornswoodCarcassState = globalThis.__thornswoodCarcassState || { asked: {}, busy: {}, shownAt: 0 };
+  globalThis.__thornswoodCarcass = createCarcassWork({
+    mp: mp, now: function () { return Date.now(); },
+    setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
+    state: globalThis.__thornswoodCarcassState,
+    stock: function () { return globalThis.__thornswoodResourceStock || null; },
+    hunts: HUNTS_BY_BASE, foods: (typeof FOODS !== 'undefined' && FOODS && FOODS.items) || {},
+    gate: huntGate, idOf: idOf,
+    // A part's goods in one inventory write, as every gathering pays, and
+    // counted for the hold's economy.
+    give: function carcassPart(actorId, goods) { return addItemsAtomic(actorId, goods); },
+    gathered: function (actorId, item, count) { economyGathered(actorId, item, count); },
+    credit: function (actorId) { return creditWork(actorId, 'loot'); },
+    activity: function (actorId) { globalThis.__thornswoodCharacter?.recordActivity?.(actorId, 'carcasses', 1); },
+    rankStep: function (actorId) { return rankStep(actorId, 'hunter'); },
+    raceOf: raceEdidOf, randInt: randInt, saidInOrder: saidInOrder,
+    say: function (actorId, text) { notify(actorId, text); say(actorId, text); },
+    log: log
+  });
+} catch (error) { log('The carcass panel could not start: ' + error); }
 // ---------------------------------------------------------------------------
 // crafting
 //
@@ -18486,33 +18883,33 @@ log('gamemode loaded:',
   var SPELLS = {
     destruction: {
       novice: ['Flames', 'Frostbite', 'Sparks'],
-      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
-      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
-      master: ['Fire Storm', 'Blizzard', 'Lightning Storm']
+      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak', 'Arctic Blast', 'Lightning Grasp', 'Taldam\'s Scorcher', 'Blazing Strikes', 'Charged Storm', 'Firehand', 'Flame Darts', 'Freezing Strikes', 'Frosthand', 'Ice Shards', 'Shocking Strikes', 'Stormhand'],
+      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms', 'Arctic Frost', 'Firebloom', 'Frostbloom', 'Shockbloom', 'Thundering Grasp', 'Wildfire'],
+      master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
-      master: ['Guardian Circle', 'Bane of the Undead']
+      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
-      novice: ['Candlelight', 'Oakflesh'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing'],
-      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead'],
-      master: ['Dragonhide', 'Mass Paralysis']
+      novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
+      master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
-      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
+      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
     },
     illusion: {
-      novice: ['Courage', 'Clairvoyance', 'Fury'],
-      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility'],
-      expert: ['Pacify', 'Rout', 'Call to Arms'],
-      master: ['Harmony', 'Hysteria', 'Mayhem']
+      novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
+      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
     }
   };
 
@@ -39621,6 +40018,16 @@ module.exports = {
 // out where the place's door stands. Every other tiered place offers its one
 // tier, as before.
 //
+// HOW MANY GO IN (#8107). Patrick's design, 6 Dec 2026: tier 3 is 2 to 4
+// people recommended, and tier 4 needs an organised group of 3 or more. The
+// panel says the picked tier's group size, and for a tier with a minimum how
+// many of the party stand at the door (within GROUP_REACH, same cell). The
+// leader's Enter (below) takes the ready party in, and at a tier with a
+// minimum it refuses, with the count, when fewer than that go in together.
+// A member who follows a leader already inside is not counted again. Every
+// door into a tier 4 place asks this. Tier 3 has no hard minimum: it recommends 2 to 4
+// and lets anybody in (Patrick's answer, 7 Dec 2026).
+//
 // THE PARTY'S LEADER DECIDES (#8998). Patrick, 13 Dec 2026, in the Main
 // playtest post: "Party Leader controls difficulty and decides when party
 // enters", and on 20 Dec (his page, q-8998-party-tier-picker, answer A):
@@ -39663,6 +40070,14 @@ module.exports = {
     5: 'Its enemies have two and a half times the health and hit half again as hard.'
   };
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
+  // The fewest people of a party going in together, by tier (#8107).
+  var GROUP_MIN = { 4: 3 };
+  var GROUP_WORDS = {
+    3: 'It is best with 2 to 4 people.',
+    4: 'It needs 3 or more people from your party going in together.'
+  };
+  // A few steps from the door: where a party gathers before going in.
+  var GROUP_REACH = 800;
   var TOP_TIER = 5;
   // How far from the door Enter still goes in: the reach of a press.
   var REACH = 400;
@@ -39948,6 +40363,7 @@ module.exports = {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
+      group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
       canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (!member || !!rule.follow)
@@ -40014,14 +40430,41 @@ module.exports = {
     return 'asked';
   }
 
-  function near(actorId, refrId) {
+  function near(actorId, refrId, reach) {
+    var r = reach || REACH;
     try {
       if (lower(mp.get(actorId, 'worldOrCellDesc')) !== lower(mp.get(refrId, 'worldOrCellDesc'))) return false;
       var a = mp.get(actorId, 'pos'), b = mp.get(refrId, 'pos');
       if (!a || !b) return false;
       var dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
-      return dx * dx + dy * dy + dz * dz <= REACH * REACH;
+      return dx * dx + dy * dy + dz * dz <= r * r;
     } catch (e) { return false; }
+  }
+
+  /* The person and every member of their party online and standing at this door (#8107). */
+  function partyHere(actorId, doorId) {
+    var count = 1;
+    var soc = g.__thornswoodSocial;
+    var pid = profileOf(actorId);
+    var party = soc && soc.partyOf && pid ? soc.partyOf(pid) : null;
+    var members = (party && party.members) || [];
+    if (!members.length) return count;
+    var mine = {};
+    for (var m = 0; m < members.length; m++) mine[members[m]] = true;
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      if (online[i] === actorId) continue;
+      var other = profileOf(online[i]);
+      if (other && other !== pid && mine[other] && near(online[i], doorId, GROUP_REACH)) count++;
+    }
+    return count;
+  }
+
+  function groupLine(tier, here) {
+    var words = GROUP_WORDS[tier] || '';
+    if (!GROUP_MIN[tier] || !words) return words;
+    return words + ' ' + (here === 1 ? 'You are on your own here now.' : here + ' of you are here now.');
   }
 
   /*
@@ -40154,6 +40597,19 @@ module.exports = {
           if (id !== actorId && isReady(id, ask)) group.push(id);
         });
       }
+      // A tier with a minimum takes that many going in together (#8107); a member
+      // following the leader inside was counted when the leader went in.
+      var picked = ask ? offeredAt(lower(ask.building), wayInOf(ask.desc)) : null;
+      var pickedTier = picked ? (picked.tiers.indexOf(ask.tier) >= 0 ? ask.tier : picked.tiers[0]) : 0;
+      var need = GROUP_MIN[pickedTier] || 0;
+      if (need && !member && group.length < need) {
+        var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
+          (group.length === 1 ? 'you are on your own' : 'only ' + group.length + ' of you are') + '. Gather your party at the door, each ready.';
+        dlog(Number(actorId).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ':', group.length, 'of', need, 'going in');
+        toProfile(profileId, refused);
+        show(actorId, view(ask.building, actorId, refused));
+        return true;
+      }
       if(ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
         var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
         if(current && director && director.selectEntryTier) {
@@ -40187,7 +40643,8 @@ module.exports = {
 
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
-    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH
+    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
+    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };
 })();
 // ==== end thornswood dungeon entry ====
@@ -57954,7 +58411,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
-               '/tp', '/goto', '/face', '/restart', '/shutdown', '/tspicks',
+               '/tp', '/goto', '/face', '/restart', '/shutdown',
                // Playtesters', like /tp, and gated the same way. Deliberately
                // absent from PLAYER_WORDS: naming them in /help would be an
                // invitation, and the gate answers everybody else anyway.
@@ -58114,8 +58571,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
 
 /*
   The ones a person who is not a playtester is told about. /tp, /goto, /face,
-  /restart, /shutdown and /tspicks are theirs, and naming them to everybody is
-  an invitation rather than a help.
+  /restart and /shutdown are theirs, and naming them to everybody is an
+  invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
   /stuck and the lines that reach staff, /helpme and /report (Patrick,
@@ -58476,9 +58933,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       log('holding', word, 'for profile', profileId, 'until the character is in the world');
     }
     q.lines.push({ cmd: cmd, at: Date.now() });
-    // Said once, and never for the client's own lines: /face, a broken
-    // lockpick and the load order report are not things anybody typed.
-    if (!q.told && word !== '/face' && word !== '/tspicks' &&
+    // Said once, and never for the client's own lines: /face and the load
+    // order report are not things anybody typed.
+    if (!q.told && word !== '/face' &&
         word !== '/loadorder' && word !== '/loadorderlight' && word !== '/racedown') {
       q.told = true;
       toProfile(profileId, 'Your character is not back in the world yet. That will run ' +
@@ -59481,22 +59938,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return;
     }
 
-    // A lockpick that broke in somebody's game.
-    //
-    // Not a human command. The plugin sends it, so it answers nothing, says
-    // nothing back, and is deliberately absent from the help text.
-    //
-    // The server owns the pack. Skyrim destroys the pick in the person's own
-    // game and the server never hears about it, so the next inventory re-apply
-    // hands it straight back. That is why picks were endless and why a lock
-    // could be worked forever. There is no message for this: all 34 types in
-    // the protocol were read and none of them say an item was destroyed, so
-    // the only route a fact has from a person's game to here is this queue.
-    //
-    // The profile id is the one the voice service stamped from the connection
-    // rather than a number in the text, so the worst a modified client can do
-    // with this is throw away its own lockpicks. It is capped anyway, and
-    // takeItem refuses when the pack does not hold that many.
     // Profession, class and the tree. The character block owns these
     // words; it gets the same actor and profile id this function has.
     try {
@@ -59613,6 +60054,21 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
         log('/dungeon threw:', eDungeon);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      The carcass panel (#9215). Sent by its step buttons as /carcass dress,
+      skin, harvest or butcher, and by Close as /carcass close; nobody types
+      it. The carcass block (carcass.ts) answers it.
+    */
+    if (word === '/carcass') {
+      var carcassWork = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCarcass;
+      if (!carcassWork) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { carcassWork.command(parts, actorId, profileId, toProfile); } catch (eCarcass) {
+        log('/carcass threw:', eCarcass);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
@@ -60278,15 +60734,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           lo.take(profileId, parts, actorId, function (text) { toProfile(profileId, text); });
         }
       } catch (eLo) { log('/loadorder failed:', eLo); }
-      return;
-    }
-
-    if (word === '/tspicks') {
-      if (!needCharacter()) { return; }
-      var picks = Math.max(1, Math.min(20, Number(parts[1]) || 1));
-      if (takeItem(actorId, 'a:Skyrim.esm', picks)) {
-        log('spent ' + picks + ' lockpick(s) for ' + actorId.toString(16));
-      }
       return;
     }
 
@@ -80087,7 +80534,8 @@ module.exports = {
     mp.set(actorId, prayerProperty, {
       id: draft.id, deity: draft.deity, until: draft.until,
       choice: draft.choice || '', result: result || '', at: prayerAt,
-      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied
+      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied,
+      altar: !!draft.altar
     });
   }
 
@@ -80121,7 +80569,7 @@ module.exports = {
     return member.indexOf(tradition) !== -1 ? P.TRADITIONS[tradition].name : '';
   }
 
-  function offerPrayer(actorId, shrine, deity, baseDesc, tradition) {
+  function offerPrayer(actorId, shrine, deity, baseDesc, tradition, altar) {
     if (!withinResourceReach(actorId, shrine)) return;
     if (!g.__thornswoodShrineVisitTimer) {
       g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
@@ -80140,9 +80588,27 @@ module.exports = {
       draft.until = now + prayerLifetime;
     }
     draft.tradition = tradition || '';
+    draft.altar = !!altar;
     draft.study = studyOffered(actorId, draft.tradition);
     visits.open = draft;
     if (!draft.pending) showPrayer(actorId, draft, draft.result);
+  }
+
+  /*
+    A faction's altar (#8583, scripted-activators.ts FACTION_ALTARS): the
+    same window as a shrine's, holding only Study, and only for a member.
+    Anybody else gets the line that says who studies here, and no window.
+    title is what the window is headed, the altar's name.
+  */
+  function offerAltar(actorId, altar, title, baseDesc, tradition) {
+    if (!withinResourceReach(actorId, altar)) return '';
+    if (!studyOffered(actorId, tradition)) {
+      const P = g.__thornswoodProgression;
+      const t = P && P.TRADITIONS ? P.TRADITIONS[tradition] : null;
+      return t ? 'No: only members of ' + t.name + ' study here.' : '';
+    }
+    offerPrayer(actorId, altar, title, baseDesc, tradition, true);
+    return '';
   }
 
   function openShrineVisit(actorId, profileId, id, toProfile) {
@@ -80158,7 +80624,7 @@ module.exports = {
 
   function takeShrineBlessing(actorId, profileId, id, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
-    if (!draft || draft.pending || draft.choice) return;
+    if (!draft || draft.pending || draft.choice || draft.altar) return;
     draft.choice = 'blessing';
     draft.result = bless(actorId, draft.shrine, draft.baseDesc);
     if (draft.result) toProfile(profileId, draft.result);
@@ -80176,10 +80642,12 @@ module.exports = {
     draft.study = studyOffered(actorId, draft.tradition);
     const CO = g.__thornswoodCollege;
     if (!draft.study || !CO || !CO.traditionStudy) {
-      toProfile(profileId, 'Nobody studies at this shrine.');
+      toProfile(profileId, draft.altar ? 'Nobody studies here.' : 'Nobody studies at this shrine.');
       return;
     }
-    const line = CO.traditionStudy(actorId, draft.tradition, 'at the shrine of ' + draft.deity);
+    const where = draft.altar ? 'at ' + draft.deity.charAt(0).toLowerCase() + draft.deity.slice(1)
+      : 'at the shrine of ' + draft.deity;
+    const line = CO.traditionStudy(actorId, draft.tradition, where);
     if (!line) return;
     toProfile(profileId, line);
     draft.studyLine = line;
@@ -80203,7 +80671,7 @@ module.exports = {
 
   function submitPrayer(actorId, profileId, id, text, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
-    if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
+    if (!draft || draft.altar || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
     const said = String(text || '').trim().slice(0, 600);
     if (!said) { showPrayer(actorId, draft, 'Write your prayer first.'); return; }
     const no = refusal('prayer', profileId, '', Date.now());
@@ -80223,7 +80691,7 @@ module.exports = {
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, offerAltar, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();
@@ -86492,14 +86960,17 @@ module.exports = {
 // SHARED RESOURCE STOCK BEGIN
 function createSharedResourceStock(api, now) {
   const property='thornswoodResourceStock';
+  // The carcass panel's steps after Field dress (#9215), each taken once a life.
+  const PARTS=['skin','harvest','butcher'];
   api.makeProperty(property,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   function read(ref) {
     const state=api.get(ref,property);
-    if(state===null || state===undefined) return {version:1,readyAt:0,life:0,dead:false,dressed:false};
+    if(state===null || state===undefined) return {version:1,readyAt:0,life:0,dead:false,dressed:false,steps:[]};
     if(!state || state.version!==1 || !Number.isSafeInteger(state.readyAt) || state.readyAt<0 ||
-        !Number.isSafeInteger(state.life) || state.life<0 || typeof state.dead!=='boolean' || typeof state.dressed!=='boolean')
+        !Number.isSafeInteger(state.life) || state.life<0 || typeof state.dead!=='boolean' || typeof state.dressed!=='boolean' ||
+        state.steps!==undefined && (!Array.isArray(state.steps) || state.steps.some(step=>!PARTS.includes(step))))
       throw new Error('Invalid persisted resource stock');
-    return {...state};
+    return {...state,steps:(state.steps||[]).slice()};
   }
   function left(ref,span) {
     if(!Number.isSafeInteger(span) || span<=0) throw new Error('Invalid resource interval');
@@ -86536,7 +87007,7 @@ function createSharedResourceStock(api, now) {
     const generation=lifeGeneration(ref);
     if(state.dead && (generation===undefined || state.generation===generation)) return;
     if(fence && (fence()!==true || JSON.stringify(read(ref))!==JSON.stringify(state)))return false;
-    api.set(ref,property,{...state,generation,life:state.life+1,dead:true,dressed:false});
+    api.set(ref,property,{...state,generation,life:state.life+1,dead:true,dressed:false,steps:[]});
   }
   function lifeGeneration(ref) {
     if(!api.getNpcAIState) return undefined;
@@ -86548,7 +87019,7 @@ function createSharedResourceStock(api, now) {
   function recordRespawn(ref) {
     if(api.get(ref,'isDead')!==false) return false;
     const state=read(ref);
-    api.set(ref,property,{...state,generation:lifeGeneration(ref),dead:false,dressed:false});
+    api.set(ref,property,{...state,generation:lifeGeneration(ref),dead:false,dressed:false,steps:[]});
     return true;
   }
   function dress(ref,grant,fence) {
@@ -86562,7 +87033,24 @@ function createSharedResourceStock(api, now) {
     if(before.dressed) return {ok:false,waitMs:0};
     return grantReserved(ref,before,{...before,dressed:true},grant,fence);
   }
-  return {left,take,recordDeath,recordRespawn,dress};
+  /* What of this life of a dead body is taken: dressed, and the parts after it. */
+  function steps(ref) {
+    if(api.get(ref,'isDead')!==true) return {dressed:false,steps:[]};
+    const state=read(ref),generation=lifeGeneration(ref);
+    if(!state.dead || generation!==undefined && state.generation!==generation) return {dressed:false,steps:[]};
+    return {dressed:state.dressed,steps:state.steps.slice()};
+  }
+  /* One part of a field dressed body (skin, harvest or butcher), once a life. */
+  function part(ref,name,grant,fence) {
+    if(!PARTS.includes(name)) throw new Error('Invalid carcass part');
+    if(fence && fence()!==true)return {ok:false,waitMs:0};
+    if(api.get(ref,'isDead')!==true) return {ok:false,waitMs:0};
+    const before=read(ref),generation=lifeGeneration(ref);
+    if(!before.dead || generation!==undefined && before.generation!==generation) return {ok:false,waitMs:0};
+    if(!before.dressed || before.steps.includes(name)) return {ok:false,waitMs:0};
+    return grantReserved(ref,before,{...before,steps:before.steps.concat([name])},grant,fence);
+  }
+  return {left,take,recordDeath,recordRespawn,dress,steps,part};
 }
 // SHARED RESOURCE STOCK END
 
@@ -88545,16 +89033,44 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     nearOrder=Array.from(near);nearCursor%=Math.max(1,nearOrder.length);wake();
     schedule(humanTick,1000);
   }
+  /*
+    WHY A FIGHT ENDS (#8546). On Main on 17 Dec 2026 a tester said the
+    draugr stop chasing as soon as you step a little away. A fight ends here
+    when its target dies or goes, leaves the cell, goes past 4096 or out of
+    the room the fight keeps to (#8985: the cell for a fight, the home
+    circle for one starting), stops being hostile, or has no way to it, and
+    nothing said which, so the cause could not be told from the server's
+    log. One line when a fight with a person ends, naming the reason, the
+    distance and the leash, so the next report says which rule it was.
+  */
+  const PATH_LIMIT=128;
   // A fight keeps to the actor's cell, not its home circle (#8985): see
   // update(). Anything else keeps to the home circle.
   function withinCell(a,pos,cell=a.cell) {
     return !a.policy || cell===a.policy.cell;
   }
+  // live: the state just read from the engine, where a person must be connected.
+  function lostTarget(a,t,room,live) {
+    if(t.isDead) return 'the target died';
+    if(t.isDisabled) return 'the target is disabled';
+    if(live && t.isHuman && !t.isConnected) return 'the target left the game';
+    if(t.cellOrWorld!==a.cell) return 'the target left the cell';
+    if(distance(a.pos,t.pos)>4096) return 'the target is past 4096';
+    if(!room(a,t.pos)) return room===withinHome ? 'the target is past the leash' : 'it stands outside its home cell';
+    return '';
+  }
+  function fightEnded(a,why) {
+    const t=humans.get(a.target);
+    if(!t) return;
+    const home=a.policy ? Math.round(distance(a.policy.home,t.pos))+' from its home, leash '+a.policy.leash : 'no home';
+    report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
+      Math.round(distance(a.pos,t.pos))+' away, '+home);
+  }
   function pathTo(a,targetNode,targetPos,inside=withinHome) {
     if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
-    for(let i=0;i<queue.length && i<128;i++) {
+    for(let i=0;i<queue.length && i<PATH_LIMIT;i++) {
       const n=queue[i];
       if(n===targetNode) {
         const edges=[];let at=n;
@@ -88771,7 +89287,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false;
+    let target=0,targetState=null,retaliation=false,engaged=false,why='';
     if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
@@ -88808,16 +89324,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // circle: what it guards is its home.
     const fighting=retaliation || a.mode==='combat' && a.target===target;
     const room=fighting ? withinCell : withinHome;
-    if(targetState && (targetState.isDead || targetState.isDisabled || targetState.cellOrWorld!==a.cell ||
-        distance(a.pos,targetState.pos)>4096 || !room(a,targetState.pos))) {target=0;targetState=null;}
+    if(targetState) {
+      why=lostTarget(a,targetState,room);
+      if(why) {target=0;targetState=null;}
+    }
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
-        if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
-            distance(a.pos,live.pos)>4096 || !room(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
+        why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
+        if(why) {target=0;targetState=null;}
+        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {
+          why='it is no longer hostile';target=0;targetState=null;
+        }
         else targetState=live;
-      } catch(e) {target=0;targetState=null;}
+      } catch(e) {why='its state did not read';target=0;targetState=null;}
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -88871,10 +89391,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
             if(nativeCall('serverNpcAttack',a.id,target)) attacks++;
           } else a.path=ahead;
         }
-      } else {target=0;targetState=null;}
+      } else {
+        why=!(s.meleeReach>0) ? 'it has no reach' : !tn ? 'the target stands off the navmesh' :
+          !reachable ? 'the target stands '+Math.round(Math.abs(destination[2]-targetState.pos[2]))+' above or below the navmesh' :
+          'no route found within '+PATH_LIMIT+' triangles';
+        target=0;targetState=null;
+      }
     }
     a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState) {
+      if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
