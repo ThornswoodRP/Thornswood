@@ -99,7 +99,7 @@ FILES = {
 class FakePlugin(object):
     def __init__(self, path, name, index):
         self.name = name
-        self.masters = MASTERS[:MASTERS.index(name)]
+        self.masters = MASTERS[:MASTERS.index(name)] if name in MASTERS else list(MASTERS)
         self.entries = FILES[name]
 
     def gid(self, fid):
@@ -391,6 +391,54 @@ class TheWriter(unittest.TestCase):
         text = (CONTENT.DESCRIPTION_LEAD + ', '.join(own[:-1]) + ', and ' + own[-1] + '.'
                 + CONTENT.DESCRIPTION_BETHESDA + '; '.join(theirs) + '.')
         self.assertLessEqual(len(text) + 1, CONTENT.DESCRIPTION_MOST)
+
+
+REFS = importlib.util.spec_from_file_location('copyrefs', ROOT/'scripts/dev/Build-DungeonCopyRefs.py')
+COPY_REFS = importlib.util.module_from_spec(REFS)
+REFS.loader.exec_module(COPY_REFS)
+CHEST = Entry(b'REFR', 0x206, sub(b'NAME', struct.pack('<I', 0x45)), (None, 0x101, 9, None, None))
+
+
+class TheCopyMap(unittest.TestCase):
+    """Where each copy has the actors and chests a built dungeon names (Patrick, 20 Dec 2026:
+    the copies rebuilt on the built dungeons): dungeon_copies.ref_map numbers them as the
+    copier does, and Build-DungeonCopyRefs.py checks each against the plugin."""
+
+    def setUp(self):
+        FILES['Skyrim.esm'].append(CHEST)
+        FILES['Skyrim.esm'].append(Entry(b'CONT', 0x45, sub(b'EDID', b'TestChest\x00')))
+        cells, _, _ = build()
+        FILES[CONTENT.PLUGIN] = [Entry(tag, fid, data) for _, kids in cells for fid, tag, _, data, _ in kids]
+
+    def tearDown(self):
+        FILES['Skyrim.esm'][:] = [e for e in FILES['Skyrim.esm'] if e is not CHEST and e.fid != 0x45]
+        FILES.pop(CONTENT.PLUGIN, None)
+
+    def test_the_actors_and_containers_are_numbered_as_the_copier_numbers_them(self):
+        got = [(t, m) for _, t, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table(), {})]
+        # rooms 0, 1; the navmesh 2; the placed things 0x200, 0x201, 0x202, 0x205, 0x206 from 3
+        self.assertEqual(got, [(2, {0x205: 0x5200006, 0x206: 0x5200007}), (3, {0x205: 0x5204006, 0x206: 0x5204007})])
+
+    def test_a_door_or_a_plain_thing_is_left_out(self):
+        for _, _, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table(), {}):
+            self.assertFalse(set(m) & {0x200, 0x201, 0x202})
+
+    def test_the_table_names_each_by_its_descriptor(self):
+        got = COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table(), {})
+        self.assertEqual(got, {'205:skyrim.esm': {'2': '200006:Thornswood-Content.esp', '3': '204006:Thornswood-Content.esp'},
+                               '206:skyrim.esm': {'2': '200007:Thornswood-Content.esp', '3': '204007:Thornswood-Content.esp'}})
+
+    def test_a_plugin_that_does_not_hold_the_copy_stops_it(self):
+        FILES[CONTENT.PLUGIN] = [e for e in FILES[CONTENT.PLUGIN] if e.fid != 0x5204007]
+        with self.assertRaisesRegex(ValueError, 'tier 3: 204007:Thornswood-Content.esp should be the copy of 206:Skyrim.esm'):
+            COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table(), {})
+
+    def test_it_is_a_step_of_the_content_chain(self):
+        import json
+        chain = json.loads((ROOT/'scripts/mods/content-tables.json').read_text(encoding='utf-8'))
+        step = [s for s in chain['steps'] if s['tool'] == 'scripts/dev/Build-DungeonCopyRefs.py']
+        self.assertEqual([s['writes'] for s in step], [['game/gamemode-tables/DUNGEON_COPY_REFS.json']])
+        self.assertIn("table('DUNGEON_COPY_REFS')", (ROOT/'game/gamemode/dungeons.ts').read_text(encoding='utf-8'))
 
 
 def population():

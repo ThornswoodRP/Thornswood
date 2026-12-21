@@ -263,6 +263,12 @@ link, and the old line goes.
 
 ## The box
 
+- **A deleted character is let go of at once**, in the running world,
+  whether its owner deleted it at the character choice or staff deleted the
+  person: its save, claims, offices, stalls, friends and every other
+  register, within seconds of the delete and with no restart. A character
+  somebody is in the world as goes once they leave. 20 Dec 2026,
+  [#9567](https://github.com/ThornswoodRP/Thornswood/issues/9567).
 - **The site's contact is Discord only.** It names no street address,
   business email or company, and nothing is invented to fill one. 27 Sep 2026,
   [#718](https://github.com/EvilPatrick06/Thornswood/issues/718).
@@ -371,6 +377,9 @@ link, and the old line goes.
 - **Djinn's one-line crash log (fork #89) rides the next engine pin.** 22
   Oct 2026,
   [#2025](https://github.com/EvilPatrick06/Thornswood/issues/2025#issuecomment-6335269045).
+
+### The launcher, the tunnel and the Hermes runner
+
 - **The launcher and the installer are rebuilt on Avalonia and .NET 10**
   (#4063). 26 Oct 2026,
   [#3209](https://github.com/EvilPatrick06/Thornswood/issues/3209#issuecomment-6434829911).
