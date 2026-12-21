@@ -71,7 +71,7 @@
     { gate: {open: true}, id: 'seal', name: 'The seal', check: 'A stamp in a chest in a ruin they name.', gold: 70, hours: 14, kind: 'retrieval', count: 0, match: null },
     { gate: {open: true}, id: 'wolf', name: 'A wolf', check: 'You kill a wolf in the place they name in this hold.', gold: 25, hours: 3, kind: 'kill', count: 1, match: 'wolf' },
     { gate: {open: true}, id: 'sabre', name: 'A sabre cat', check: 'You kill a sabre cat in the place they name.', gold: 40, hours: 6, kind: 'kill', count: 1, match: 'sabre cat' },
-    { gate: {open: true}, id: 'camp', name: 'The camp', check: 'You kill three bandits in the camp they name.', gold: 45, hours: 6, kind: 'kill', count: 3, match: 'bandit' },
+    { gate: {open: true}, id: 'camp', name: 'The camp', check: 'You kill three different bandits in the camp they name.', gold: 45, hours: 6, kind: 'kill', count: 3, match: 'bandit' },
     { gate: {open: true}, id: 'bear', name: 'A bear', check: 'You kill a bear in the place they name.', gold: 50, hours: 8, kind: 'kill', count: 1, match: 'bear' },
     { gate: {open: true}, id: 'barrow', name: 'The barrow', check: 'You kill a draugr in the barrow they name.', gold: 60, hours: 10, kind: 'kill', count: 1, match: 'draugr' },
     { gate: {open: true}, id: 'giant', name: 'A giant', check: 'You kill a giant in this hold.', gold: 100, hours: 18, kind: 'kill', count: 1, match: 'giant' }

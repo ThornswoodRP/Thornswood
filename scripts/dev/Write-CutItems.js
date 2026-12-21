@@ -240,6 +240,45 @@ const CUT_SINCE = {
   'f46d0:Skyrim.esm': BURIAL_SET
 };
 
+// PLUGINS ADDED FOR WHAT THEY ADD (#9569, #9203). The first pass thinned the
+// book to one piece per material and type, so it cut the shapes and suits
+// these plugins are in the collection for. Patrick, 20 December 2026, on the
+// collection review: Immersive Weapons "we want all of these", Immersive
+// Armors and More Craftable Equipment open their switched-off pieces at
+// ranks, and Common Clothes' armour comes back with its clothes. The rules
+// named here, by the reason each wrote, do not run on these plugins' rows.
+// The rules about what cannot be had here (a temper, a recipe that asks for
+// something this file cuts, dragon, Daedric, Thalmor, Empire) still do: a row
+// put back is sorted by those as a new row is, below. On a table that is
+// already cut each row these took is taken out of the file and sorted again.
+const THINNING_SUIT = 'Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made.';
+const THINNING_AMMO = 'Extra ammunition or an extra crossbow. Plain arrows, plain bolts, and one crossbow per metal stay.';
+const ADDED_FOR_WHAT_THEY_ADD = {
+  'Immersive Weapons.esp': [THINNING_SUIT, THINNING_AMMO],
+  'Hothtrooper44_ArmorCompilation.esp': [THINNING_SUIT],
+  'MoreCraftableEquipment.esp': [THINNING_SUIT],
+  'CommonClothes.esp': [THINNING_SUIT]
+};
+// What stays cut of those plugins by name, with its reason (Patrick, 20
+// December 2026, B on q-craftmods-iw-which: all of Immersive Weapons but
+// these three, whose names do not fit Thornswood's Skyrim).
+const NAME_DOES_NOT_FIT = 'A name that does not fit here, left out when the rest of its plugin was put back ' +
+  '(Patrick, 20 December 2026, issue #9569). Not found and not made.';
+const STAYS_CUT_BY_NAME = {
+  'Immersive Weapons.esp': ['Dremora Halberd', 'Nightingale Bow', 'Wabba Jaxe']
+};
+function pluginOf(id) {
+  return String(id).slice(String(id).indexOf(':') + 1);
+}
+function thinningSpares(row, id, why) {
+  const reasons = ADDED_FOR_WHAT_THEY_ADD[pluginOf(id)];
+  return !!reasons && reasons.indexOf(why) !== -1;
+}
+function cutByName(id, name) {
+  const names = STAYS_CUT_BY_NAME[pluginOf(id)];
+  return !!names && names.indexOf(name) !== -1;
+}
+
 function plainWeapon(name, family) {
   const type = WEAPON_TYPE[family];
   if (!type) { return false; }
@@ -265,6 +304,14 @@ const seen = {};
 
 function record(row, disposition, why) {
   if (seen[row._id]) { return; }
+  if (disposition === 'cut' && thinningSpares(row, row._id, why)) {
+    if (cutByName(row._id, row.name || '')) {
+      why = NAME_DOES_NOT_FIT;
+    } else {
+      disposition = 'keep';
+      why = 'Its plugin is added for what it adds, so the one-piece-per-type rules do not thin it (issue #9569).';
+    }
+  }
   seen[row._id] = true;
   const item = {
     id: row._id,
@@ -550,6 +597,29 @@ if (ALREADY_CUT) {
 // outfit and armor variety"), so those do not run on its rows: they stay in
 // the open book, and the recipe build gives them owners.
 let newCut = 0;
+// The rows the plugins above had taken by the thinning rules (#9569), taken
+// out of the file here and sorted below with the new rows. A row nobody owns
+// (a smelter breakdown) is not one of them: it is not in the table's book.
+const putBack = {};
+let putBackKept = 0;
+let renamedCut = 0;
+if (ALREADY_CUT) {
+  const ownedNow = recipes.recipes || {};
+  const openNow = recipes.unowned || {};
+  for (let i = outCuts.length - 1; i >= 0; i--) {
+    const item = outCuts[i];
+    if (!thinningSpares(null, item.id, item.why)) { continue; }
+    const row = ownedNow[item.id] || openNow[item.id];
+    if (!row) { continue; }
+    if (cutByName(item.id, clean(row.name || item.name))) {
+      item.why = NAME_DOES_NOT_FIT;
+      renamedCut++;
+      continue;
+    }
+    outCuts.splice(i, 1);
+    putBack[item.id] = true;
+  }
+}
 if (ALREADY_CUT) {
   const inFile = {};
   outCuts.forEach(function (item) { inFile[item.id] = true; });
@@ -569,21 +639,43 @@ if (ALREADY_CUT) {
   // Build-MerchantRoleTables.py's, which refuses a public recipe that asks
   // for one.
   const everyRow = Object.assign({}, recipes.refused || {}, openRows, ownedRows);
+  // A row put back is still marked cut in the table this reads (the recipe
+  // build wrote it from the file before), so it counts as made openly while
+  // the rules below leave it in the book. One the rules cut again stops
+  // counting, and the others are read again without it, until none changes.
   const madeOpenly = {};
-  Object.keys(ownedRows).forEach(function (id) {
-    const row = ownedRows[id];
-    if (!inFile[id] && keptIds.has(id) && row.fires === true && row.book !== 'cut' && !row.roll) { madeOpenly[row.out] = true; }
-  });
-  Object.keys(openRows).forEach(function (id) {
-    const row = openRows[id];
-    if (!inFile[id] && keptIds.has(id) && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
-  });
   const gone = {};
-  outCuts.forEach(function (item) {
-    const row = everyRow[item.id];
-    const out = row ? row.out : item.id;
-    if (!madeOpenly[out]) { gone[out] = true; }
+  const putBackOpen = {};
+  // A row put back that the rules cut again is not in the file yet (it goes
+  // in with the new rows below), but what it makes is gone all the same.
+  const cutAgain = {};
+  Object.keys(putBack).forEach(function (id) {
+    const row = ownedRows[id];
+    if (row && row.fires === true && !row.roll) { putBackOpen[id] = true; }
   });
+  function reckon() {
+    Object.keys(madeOpenly).forEach(function (k) { delete madeOpenly[k]; });
+    Object.keys(gone).forEach(function (k) { delete gone[k]; });
+    Object.keys(ownedRows).forEach(function (id) {
+      const row = ownedRows[id];
+      if (putBackOpen[id]) { madeOpenly[row.out] = true; return; }
+      if (!inFile[id] && keptIds.has(id) && row.fires === true && row.book !== 'cut' && !row.roll) { madeOpenly[row.out] = true; }
+    });
+    Object.keys(openRows).forEach(function (id) {
+      const row = openRows[id];
+      if (!inFile[id] && keptIds.has(id) && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
+    });
+    outCuts.forEach(function (item) {
+      const row = everyRow[item.id];
+      const out = row ? row.out : item.id;
+      if (!madeOpenly[out]) { gone[out] = true; }
+    });
+    Object.keys(cutAgain).forEach(function (id) {
+      const out = ownedRows[id].out;
+      if (!madeOpenly[out]) { gone[out] = true; }
+    });
+  }
+  reckon();
   function cutInput(row) {
     const inputs = row.inputItems || [];
     for (let i = 0; i < inputs.length; i++) {
@@ -635,6 +727,17 @@ if (ALREADY_CUT) {
     }
     return null;
   }
+  for (let changed = true; changed;) {
+    changed = false;
+    Object.keys(putBackOpen).forEach(function (id) {
+      if (sortNew(id, ownedRows[id], true)) {
+        delete putBackOpen[id];
+        cutAgain[id] = true;
+        changed = true;
+      }
+    });
+    if (changed) { reckon(); }
+  }
   fresh.forEach(function (id) {
     const isOwned = Object.prototype.hasOwnProperty.call(ownedRows, id);
     const row = isOwned ? ownedRows[id] : openRows[id];
@@ -645,8 +748,16 @@ if (ALREADY_CUT) {
       console.log('new row, ' + said[0] + ': ' + id + ' ' + clean(row.name || row.editorId || ''));
     } else {
       keptIds.add(id);
+      if (putBack[id]) { putBackKept++; }
     }
   });
+  if (Object.keys(putBack).length) {
+    console.log(Object.keys(putBack).length + ' row(s) the thinning rules had taken from plugins added for what they add (#9569) sorted again: ' +
+      putBackKept + ' back in the open book');
+  }
+  if (renamedCut) {
+    console.log(renamedCut + ' row(s) stay cut by name (#9569)');
+  }
   if (fresh.length) {
     console.log(fresh.length + ' new row(s) sorted: ' + newCut + ' into this file, ' + (fresh.length - newCut) + ' left as they are');
   }
@@ -674,7 +785,7 @@ const keptCraft = kept.filter(function (item) { return item.disposition === 'kee
 // A new row left in the book goes in cut-kept.json and moves no count here, so
 // cut-items.json, whose bytes merchant-role-tables.json pins, changes only
 // when something is cut.
-const keptCount = ALREADY_CUT ? cutFile.counts.kept - cutSinceAdded : keptCraft.length;
+const keptCount = ALREADY_CUT ? cutFile.counts.kept - cutSinceAdded + putBackKept : keptCraft.length;
 
 let md = '';
 md += '# Cut items\n\n';
@@ -703,6 +814,10 @@ md += 'A suit is body, head, hands, and feet. Shields are fewer than suits: one 
 md += 'One weapon per type per metal. The type is sword, greatsword, dagger, war axe, battleaxe, mace, warhammer, or bow. ';
 md += 'The name that stays is the plain one, such as Iron Sword. Cutlass, katana, scimitar, and the other shapes of that same metal are cut. ';
 md += 'None of those shapes are standing company wares. A company event can bring one named shape back for that event, and then it leaves again.\n\n';
+md += 'Four plugins are in the collection for the shapes and suits they add, so the two rules above do not thin them (Patrick, 20 December 2026, issue #9569): ';
+md += 'Immersive Weapons, its weapons and arrows; Immersive Armors and More Craftable Equipment, their suits and weapons; and Common Clothes, its armour as well as its clothes. ';
+md += 'The other rules still hold for them: a temper, a dragon, Daedric, Thalmor or Empire piece, and a recipe that asks for something this file cuts stay cut. ';
+md += 'Immersive Weapons\' Dremora Halberd, Nightingale Bow and Wabba Jaxe stay cut by name.\n\n';
 md += 'One set per culture. Bosmer keeps the plain set, not the engraved or the reinforced. Stormcloak keeps the plain cuirass and helmet. Forsworn keeps one set, a sword and an axe. Dawnguard keeps one light set and one heavy set. Tribunal keeps the black heavy set and the black light set. Wolf keeps the wolf set and the Wolf Sword. The other colors and the officer and heroic variants are cut.\n\n';
 md += 'Named uniques, Chillrend and Dawnbreaker and the rest, are cut. They are not found either. A piece named for a Daedric prince is cut with the Daedric.\n\n';
 md += 'The kiln stays: poor charcoal, the tool handle, charcoal, briquette, and coke. The woodcutter\'s axe, the shovel, Thornswood\'s three fishing poles and the fish trap, and the drum, flute and lute stay. ';

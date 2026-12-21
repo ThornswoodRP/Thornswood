@@ -21,13 +21,42 @@ allows that rank to touch.
 
 ## The body
 
-An animal in the hunt table lies for 5 minutes. That is long enough
-to dress it. Then it stands back up, which is the engine. A bandit,
+An animal in the hunt table lies for 15 minutes. That is long enough
+to work it. Then it stands back up, which is the engine. A bandit,
 a guard, a draugr and a dragon stand back up after 25 seconds, and
 no hunter has a verb for them.
 
 A 0-0 yield on your rank means you may not dress that body. You are
 told the rank. The parts stay on the corpse for someone who has it.
+
+## The carcass panel
+
+Press E on an animal body and a panel opens with four steps, the way
+Hunterborn works a body (Patrick, 20 Dec 2026, #9215):
+
+| Step | What it takes |
+| --- | --- |
+| Field dress | Nothing. It opens the body, and it comes first. |
+| Skin | The hide or the pelt |
+| Harvest | The other parts: claws, teeth, tusks, chitin, venom, fat |
+| Butcher | The meat |
+
+Each step is a few seconds of work: 2 seconds and 1 more for each size
+of the animal, from 1 for a rabbit to 7 for a mammoth, the sizes
+Hunterborn gives them. Your rank takes some of that off: advanced
+works at 85 percent of a novice's time, expert at 70 and master at 55.
+A rabbit takes a novice 3 seconds a step; a mammoth takes a master
+about 5.
+
+Stay within reach while the bar fills. Walk away, close the panel or
+let the body stand back up, and that step ends with nothing taken. The
+part stays on the body.
+
+Each step is taken once a life, by whoever finishes it first. Two
+hunters can work one body, one step at a time; the panel says when
+someone else is at it. A step with nothing on that animal says so and
+cannot be pressed: a rabbit has only meat, a spider only what is
+harvested.
 
 Three mammoths are not ordinary bodies. The three at Bleakwind Basin
 are dressed only through the
@@ -68,10 +97,10 @@ press is one piece of work, whatever the count.
 
 A restart does not clear the wait, because return times and shared
 stock survive a restart ([People who are not people](../npcs.md)). The
-carcass clock of 5 minutes does not apply to a rack, and the rack's
+carcass clock of 15 minutes does not apply to a rack, and the rack's
 wait does not apply to a wolf on the ground.
 
-One successful dressing is one piece of work. 100 to advanced, then
+One field dressing is one piece of work. 100 to advanced, then
 the count starts again at 250, then at 600. Rest costs 1.5, 1.2,
 0.9, 0.6 by your rank. A party member in the same cell banks 15%
 toward an extra piece, paid on the seventh.
@@ -94,8 +123,8 @@ they carried is the property rule, not this class.
 
 ## Where this is
 
-The verb, the 5 minutes, the rank on the row, and the yields are in the
-server. The list is that table. A rack's wait is kept on the rack,
+The verb, the carcass panel and its steps, the 15 minutes, the rank on
+the row, and the yields are in the server. The list is that table. A rack's wait is kept on the rack,
 shared by every hunter and kept through a restart (#1413), and a
 picked-clean rack says how long is left in minutes and hours (#1826).
 Until 5 October this page said the wait was your own and cleared by a

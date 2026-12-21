@@ -2222,8 +2222,8 @@
                       "script":  "scripts/vps/Restart-Server.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "Stop-ScheduledTask -TaskName \u0027$($it.Task)\u0027 -EA SilentlyContinue",
-                      "does":  "starts or stops a named Thornswood task",
+                      "anchor":  "Set-ThornswoodHold -Target \u0027$($it.Task)\u0027 -Why \u0027restarting it\u0027 -By `$HoldBy",
+                      "does":  "starts or stops a named Thornswood task; a game server is first asked to write every save and stop (#9056)",
                       "class":  "task-start-stop",
                       "reason":  "starts or stops a named Thornswood task"
                   },

@@ -1,6 +1,6 @@
 // test-8932-world-off-screen.js
 //
-//     node tests/test-8932-world-off-screen.js
+//     node game/tests/test-8932-world-off-screen.js
 //
 // WHY THIS EXISTS. Issue #8932. On 13 Dec a trade window ("Trading with
 // ...") was still open over "Who are you today?", the character choice,
@@ -15,7 +15,7 @@
 //   1. backToChoice takes the world off the screen before anything else;
 //   2. every place that closes the connection and leaves the world either
 //      comes to backToChoice or to the main menu path that does;
-//   3. worldOffScreen, run in a sandbox, closes every window in CAP_CLOSES
+//   3. worldOffScreen, run in a sandbox, closes every window in WORLD_WINDOWS
 //      but the choice itself, the trade window among them, lets go of each
 //      one's hold on the keyboard, destroys every name tag and empties the
 //      list of them, and clears the character numbers, the marks over heads
@@ -28,7 +28,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const repo = path.join(__dirname, '..');
+const repo = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 function yes(what, ok) {
   if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }
@@ -45,14 +45,14 @@ function fn(name) {
 }
 
 function capCloses() {
-  const start = front.indexOf('const CAP_CLOSES = {');
+  const start = front.indexOf('const WORLD_WINDOWS = {');
   if (start < 0) { return null; }
   const end = front.indexOf('\n  };', start);
   if (end < 0) { return null; }
   try { return new Function('return ' + front.slice(front.indexOf('{', start), end) + '\n};')(); } catch (e) { return null; }
 }
 const closes = capCloses();
-yes('CAP_CLOSES reads from the front, the trade window in it', !!closes && closes.trade === 'thornswoodTrade');
+yes('WORLD_WINDOWS reads from the front, the trade window in it', !!closes && closes.trade === 'thornswoodTrade');
 
 // ---- 1. backToChoice ------------------------------------------------------------------
 const back = fn('backToChoice');
@@ -91,7 +91,7 @@ if (off && closes) {
   const storage = { idTextNickname: { '1a2b': 7, '3c4d': 9 } };
   let numbers = 0, overhead = 0;
   const sandbox = {
-    CAP_CLOSES: closes, calls: calls,
+    WORLD_WINDOWS: closes, calls: calls,
     T: { js: function (code) { calls.push('js ' + code); }, claimFocus: function (who, on) { calls.push('claim ' + who + ' ' + on); } },
     sp: { storage: storage, destroyText: function (id) { destroyed.push(id); } },
     nameTags: function () { return storage.idTextNickname; },

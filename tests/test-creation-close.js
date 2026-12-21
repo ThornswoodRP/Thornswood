@@ -603,20 +603,10 @@ yes('the social keys still wait out the RaceSex Menu',
   vm.runInNewContext('api.close();', w);
   yes('K9 completion permits the normal close and focus release', w.root.className === 'gone' && w.told.join() === 'closed');
 
-  const start = front.indexOf('    for (const who in claimedAt) {');
-  const end = front.indexOf('    checkServer(now);', start);
-  const cap = front.slice(start, end);
-  function capped(creatingNow, who) {
-    const calls = [];
-    const state = { claimedAt: { [who]: 1 }, claims: { [who]: true }, now: 130001,
-      skillsCreating: creatingNow, CAP_CLOSES: { skills: 'thornswoodSkills', party: 'thornswoodParty' },
-      choiceUp: () => false, log: () => {}, T: { js: () => calls.push('close'), claimFocus: () => calls.push('release') } };
-    vm.runInNewContext(cap, state);
-    return calls.join();
-  }
-  yes('K10 creation survives the two-minute focus timeout', capped(true, 'skills') === '');
-  yes('K10 ordinary skills panels still time out', capped(false, 'skills') === 'close,release');
-  yes('K10 the creation exception does not retain unrelated panels', capped(true, 'party') === 'close,release');
+  // Nothing takes a claim back on a clock (#9529), so creation, like every
+  // panel, keeps the keyboard until it is finished.
+  yes('K10 no claim is taken back on a clock, so creation keeps the keyboard until it is done',
+      front.indexOf('claimedAt') < 0 && front.indexOf('held the keyboard for two minutes, closing it') < 0);
 }
 
 console.log('');
