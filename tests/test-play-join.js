@@ -258,6 +258,7 @@ async function allowed(table, over) {
     sameSecret: function (a, b) { return a === b; },
     standingCached: standingFrom(over),
     standingsForDoor: forDoor(standingFrom(over)),
+    staffRoleCatalog: function () { return []; },
     jsonFile: function (f, fallback) { return f === 'linked.json' ? clone(table) : fallback; },
     LINKED: 'linked.json',
     // Staff bans kept on the site (#412); none here. test-staff-bans.js runs them.
@@ -266,6 +267,8 @@ async function allowed(table, over) {
     // The hold offices (#2551); none here. test-2551-hold-offices.js runs them.
     officesForDoor: async function () { return []; },
     chars: require('../site/lib/characters'),
+    // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
+    slotsFor: function () { return 2; },
     sendJson: null
   });
 }
@@ -292,6 +295,11 @@ async function checkIn(table, discordId, profileId, standingOver, world) {
     res: {},
     body: async function () { return JSON.stringify(request); },
     readTicket: function (s) { return s ? { d: String(s), n: 'name-' + s } : null; },
+    // The fresh ticket a yes hands back (#7957), marked so the checks below
+    // can tell whose it is. lib/passes.js makeTicket is the real one.
+    makeTicket: function (d, n) { return 'fresh:' + d + ':' + n; },
+    // What a person with no play role is told; only read by the no below.
+    notAcceptedYet: function () { return 'not yet'; },
     standing: async function (d) {
       return Object.assign({
         id: String(d), name: 'name-' + d, inGuild: true, banned: false,
@@ -351,6 +359,34 @@ const PID = 1893288986;
     yes('and it is written against the account that checked in with it',
         s.writes === 1 && holds(s.table, A).indexOf(PID) >= 0);
     yes('and the answer says it was claimed', s.sent && s.sent.obj.claimed === true);
+    // #7957: a ticket made at Connect Discord ran out thirty days later
+    // however often it was used, so a launcher left open across that day
+    // lost its link part way through a session. Every yes hands back a
+    // fresh one, for the account that asked and nobody else.
+    yes('and the yes hands back a fresh ticket for the account that checked in (#7957)',
+        s.sent && s.sent.obj.ticket === 'fresh:' + A + ':name-' + A);
+  }
+
+  // ------------------------------------------ a no carries no new ticket
+  {
+    const banned = await checkIn({}, A, PID, { banned: true });
+    const gone = await checkIn({}, A, PID, { inGuild: false });
+    const noRole = await checkIn({}, A, PID, { play: false });
+    yes('a banned account, one not in the Discord and one with no play role get no fresh ticket (#7957)',
+        [banned, gone, noRole].every(function (s) {
+          return s.sent && s.sent.code === 403 && s.sent.obj.ok === false && !('ticket' in s.sent.obj);
+        }));
+  }
+
+  // ------------------------------- the fresh ticket runs from the yes
+  {
+    // makeTicket is the one place a ticket's end is set: thirty days from
+    // when it is made, so the one a yes hands back runs from that yes.
+    const passes = siteFiles.source(SRC).split(CR).join('');
+    const at = passes.indexOf('function makeTicket(');
+    const mk = at >= 0 ? passes.slice(at, passes.indexOf('\n}', at) + 2) : '';
+    yes('makeTicket ends a ticket thirty days from when it is made (#7957)',
+        /x:\s*Date\.now\(\)\s*\+\s*30\s*\*\s*86400000/.test(mk));
   }
 
   // ------------------------------------------- an id you already hold

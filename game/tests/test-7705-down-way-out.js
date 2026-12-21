@@ -22,6 +22,10 @@
 //     nothing else holds it
 //   - staffHeal stands them up and clears the wounds and the sickness, and
 //     leaves an agreed loss
+//   - everybody else's game plays the pose on a downed body once, and once
+//     more each time that body is loaded near them, and ends it when they
+//     are up (#8992: the pose reached others only as the last animation
+//     event, which the next event the body took replaced)
 //
 // Run it on main and the hand up, Give up, the crawl, the blow and staffHeal
 // fail there.
@@ -279,6 +283,26 @@ if (HURT_SRC && DYING_SRC) {
     yes('S3 nothing left to heal: nothing written, nothing said', again.ok === true && again.did.length === 0);
   }
 
+  // Each new owner needs a defined down value, even if never injured.
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7 });
+    r.actor(HELPER, { pid: 8 });
+    r.hitToNothing(ME, 0);
+    const initial = r.downProp(ME);
+    if (r.H.cameIn) { r.H.cameIn(HELPER); }
+    yes('A1 an uninjured arrival sends an explicit false for its owner model',
+      r.downProp(HELPER).down === false && r.downProp(HELPER).actorId === HELPER && !r.rec(HELPER).down);
+    r.minutes(0.1);
+    if (r.H.cameIn) { r.H.cameIn(ME); }
+    yes('A2 reconnecting while down republishes true, preserving the original countdown',
+      r.downProp(ME)?.down === true && r.downProp(ME)?.at > initial?.at &&
+      r.rec(ME).down?.at === initial?.at);
+    r.H.staffHeal(ME);
+    if (r.H.cameIn) { r.H.cameIn(ME); }
+    yes('A3 a staff-healed owner reconnects up', r.downProp(ME)?.down === false && !r.rec(ME).down);
+  }
+
   // ---------------------------------------------- their own machine --
   const script = (r0 => (r0.made.thornswoodDown && r0.made.thornswoodDown.updateOwner) || '')(rig());
   function client(storage) {
@@ -299,6 +323,7 @@ if (HURT_SRC && DYING_SRC) {
     const pc = { cell: 1, interior: false, ws: 60,
                  getParentCell: function () { return { getFormID: function () { return pc.cell; }, isInterior: function () { return pc.interior; } }; },
                  getWorldSpace: function () { return { getFormID: function () { return pc.ws; } }; },
+                 getActorValue: function () { return 100; }, isDead: function () { return false; },
                  isWeaponDrawn: function () { return false; }, sheatheWeapon: function () { },
                  getAnimationVariableBool: function (k) { return !!anim[k]; },
                  setAnimationVariableBool: function (k, x) { anim[k] = x; log.push(k + ' ' + x); } };
@@ -335,8 +360,66 @@ if (HURT_SRC && DYING_SRC) {
     cuffed.frame({ down: false, at: 4 });
     yes('M4 up while cuffed: the rest back, fighting still held for the cuffs',
       cuffed.log.indexOf('on 00001010') !== -1 && cuffed.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
+    const switched = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
+    switched.frame({ down: true, at: 5, actorId: ME });
+    switched.frame({ down: true, at: 5, actorId: HELPER });
+    yes('M5 a second downed owner gets its pose even when sharing a timestamp',
+      switched.log.filter(function (line) { return line === 'anim BleedoutStart'; }).length === 2);
+    switched.frame({ down: false, at: 5, actorId: ME });
+    yes('M5 different owners can share a timestamp; the new healthy owner clears Down alone',
+      switched.sp.storage.thornswoodDown === false && switched.log.includes('on 00001010') &&
+      switched.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
+
   } else {
     yes('M0 the down property has an owner script', false);
+  }
+}
+
+// ------------------------------------- everybody else's machine (#8992) --
+// The real neighbour script over a fake body near somebody else: the pose
+// is played once when the record says down, once more each time that body
+// is loaded again, never every frame, and ended once when the record says up.
+{
+  const nscript = (r0 => (r0.made.thornswoodDown && r0.made.thornswoodDown.updateNeighbor) || '')(rig());
+  if (nscript) {
+    const log = [];
+    const body = { loaded: true, is3DLoaded: function () { return body.loaded; } };
+    const sp = {
+      printConsole: function (s) { log.push('console ' + s); },
+      Actor: { from: function (r) { return r === 'refr' ? body : null; } },
+      Debug: { sendAnimationEvent: function (who, e) { log.push((who === body ? 'body ' : 'other ') + e); } }
+    };
+    const st = {};
+    const frame = function (value) { new Function('ctx', nscript)({ sp: sp, state: st, value: value, refr: 'refr' }); };
+    frame({ down: false, at: 1 });
+    yes('N1 somebody up nearby: nothing is played on their body', log.length === 0);
+    frame({ down: true, at: 2 });
+    yes('N2 down: the pose is played on their body here', log.length === 1 && log[0] === 'body BleedoutStart');
+    frame({ down: true, at: 2 });
+    frame({ down: true, at: 2 });
+    yes('N2 ...once, not every frame', log.length === 1);
+    body.loaded = false;
+    frame({ down: true, at: 2 });
+    yes('N3 their body unloaded: nothing is played on it', log.length === 1);
+    body.loaded = true;
+    frame({ down: true, at: 2 });
+    yes('N3 ...loaded again (coming near, a load): the pose is played on the new body once', log.length === 2 && log[1] === 'body BleedoutStart');
+    frame({ down: true, at: 2 });
+    yes('N3 ...and not again while it stays loaded', log.length === 2);
+    frame({ down: false, at: 3 });
+    yes('N4 up: the pose is ended on their body, once', log.length === 3 && log[2] === 'body BleedoutStop');
+    frame({ down: false, at: 3 });
+    yes('N4 ...and nothing more while they stay up', log.length === 3);
+    const fresh = [];
+    const st2 = {};
+    const sp2 = Object.assign({}, sp, { Debug: { sendAnimationEvent: function (who, e) { fresh.push(e); } } });
+    new Function('ctx', nscript)({ sp: sp2, state: st2, value: { down: false, at: 9 }, refr: 'refr' });
+    yes('N5 a game that never drew them down ends no pose when it first sees them up', fresh.length === 0);
+    frame({ down: true, at: 4 });
+    yes('N6 down again later: the pose again', log.length === 4 && log[3] === 'body BleedoutStart');
+    yes('N7 nothing went wrong on the way', !log.some(function (l) { return l.startsWith('console'); }));
+  } else {
+    yes('N0 the down property has a neighbour script, so others see the pose (#8992)', false);
   }
 }
 
@@ -352,7 +435,13 @@ if (HURT_SRC && DYING_SRC) {
   if (a >= 0 && b > a) {
     const hooks = [], updates = [], said = [];
     const sp = {
-      storage: {},
+      // Skyrim Platform returns a callable sentinel for unset storage keys.
+      storage: new Proxy({}, {
+        get: function (target, key) {
+          if (key in target) { return target[key]; }
+          return function () { throw new Error('Unset storage key ' + key); };
+        }
+      }),
       hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
@@ -365,7 +454,9 @@ if (HURT_SRC && DYING_SRC) {
                 'SprintStart', 'SneakStart', 'SneakStop', 'IdleForceDefaultState', 'IdleStop'];
     yes('F1 one hook, on their own character and nobody else\'s', hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14);
     frame();
-    yes('F2 up, nothing is refused', UP.every(function (n) { return send(n) === n; }));
+    yes('F2 a never-downed character can jump, sprint, and reset when storage returns its unset-key sentinel',
+      typeof sp.storage.thornswoodDown === 'function' && UP.every(function (n) { return send(n) === n; }));
+    yes('F2 ...and the front never reports that character as down', !said.some(function (l) { return l.startsWith('held down: down'); }));
     sp.storage.thornswoodDown = true;
     frame();
     yes('F3 down: a stagger, a recoil, a jump, a sprint, a change of stance and a reset are all refused',

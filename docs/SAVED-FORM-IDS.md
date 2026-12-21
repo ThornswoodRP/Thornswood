@@ -22,10 +22,20 @@ The helpers are the form ids by plugin block in `game/gamemode/small-helpers.ts`
 - `clientFormOfDesc()`, `clientHexOfDesc()` and `clientIdOfDesc()` are the
   functions an owner's or neighbour's script finds a descriptor with, in its
   own game's load order (`Game.getModByName`, `Game.getLightModByName`).
+- `packIds(mp, value, 'out' | 'in', where)` keeps every whole pack entry in
+  a value by plugin, and `packText` does the same over a register's text.
+  The engine does the work (`mp.encodeInventory`, `mp.decodeInventory`, the
+  same StableIds the save driver uses), because a brewed bottle's baseId is
+  a hash over its effects' raw ids that only the engine can work out again.
+  A plain number reads as itself, an entry from a plugin in forgetPlugins is
+  dropped with whatever holds it, and a plugin neither loaded nor forgotten
+  stops the read, naming what was being read.
 
 `tests/test-6245-saved-form-ids.js` fails when a property the gamemode makes
 is not a row here, and when a script hands a value it was sent to
 `Game.getFormEx`.
+
+## The properties
 
 Kind: **state** is read back by the server; a **view** is drawn by a page;
 an **order** is acted on by the owner's or a neighbour's script.
@@ -35,16 +45,32 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodAlchemy` | alchemy.ts | descriptors (eaten, known, recipes) | state |
 | `thornswoodAlchemyLearn` | alchemy.ts | descriptors (the ingredients to teach), since #6245 | order |
 | `thornswoodRideView` | carriages.ts | no form id | view |
+| `thornswoodLastRide` | carriages.ts | no form id (stop key) | state |
+| `thornswoodFerryDeckMarker` | carriages.ts | no form id (private sailing and leg UUID) | state |
+| `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
+| `thornswoodCarcassView` | carcass.ts | no form id | view |
+| `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
+| `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
 | `thornswoodKeptCharacters` | character-creation.ts | server-made ids (the characters kept aside) | state |
+| `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
+| `thornswoodPlayerBase` | character.ts | no form id; owner-only derived original and effective base values | state |
+| `thornswoodPlayTime` | character.ts | no form id, timestamps and duration | state |
+| `thornswoodCommittedActivity` | native inventory transactions | no form id | state |
+| `thornswoodBowReservation` | merchant-trading-bundle.ts | no form id (private native inventory receipt sequence) | state |
+| `thornswoodPersonalRecord` | character.ts | no form id, activity counts and hold identifiers | state |
+| `thornswoodRieklingSkirmish` | character.ts | no form id (sprint window and cooldown timestamps) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
 | `thornswoodLaidDown` | college.ts | no form id | order |
 | `thornswoodWithered` | college.ts | no form id | state |
+| `thornswoodShrineBlessing` | scripted-activators.ts | descriptor (active altar spell) and expiry | state |
 | `thornswoodCuffed` | cuffs.ts | descriptor (the cuffs), since #6245 | state |
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
 | `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
+| `thornswoodEventRewards` | events-register.ts | event ids, no form id | state |
+| `thornswoodEventsView` | events-register.ts | private owner view, no form id | view |
 | `thornswoodDull` | durability.ts | no form id | state |
 | `thornswoodRepairView` | durability.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPlot` | farming.ts | descriptor (the crop) | state |
@@ -56,32 +82,34 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodFurnitureDebit` | furniture.ts | no form id (a marker) | state |
 | `thornswoodHairMade` | hair-dye.ts | no form id | state |
 | `thornswoodHurt` | injury-and-disease.ts | server-made ids (brewed bottles) | state |
+| `thornswoodConsumedAnimation` | injury-and-disease.ts | no form id (animation name and timestamp) | order |
 | `thornswoodDown` | injury-and-disease.ts | no form id | order |
 | `thornswoodTreatView` | injury-and-disease.ts | server-made id (the one treated) | view |
 | `thornswoodCalendar` | map-calendar.ts | no form id | view |
 | `thornswoodStallView` | market-stalls-bundle.ts | descriptor words (pack, found, goods prices), since #6245 | view |
 | `thornswoodMerchantView` | merchant-trading-bundle.ts | no form id, since #6245 | view |
 | `thornswoodModSettings` | mod-settings.ts | plugin and local id pairs | order |
+| `thornswoodPing` | small-helpers.ts | no form id | view |
 | `thornswoodBurnVisual` | needs.ts | no form id | order |
 | `thornswoodBurn` | needs.ts | no form id | order |
 | `thornswoodNeeds` | needs.ts | descriptors (the wells) | state |
-| `thornswoodMerchant` | npc-merchant-purses.ts | raw ids in whole pack entries (stock, commissions, a pending trade), the mirror of private/merchant-ledger.json; these wait on the engine's own converter for a whole pack entry (#6245, part two) | state |
+| `thornswoodMenu` | server-menu.ts | no form id (the Esc menu's settings tabs) | view |
+| `thornswoodMerchant` | npc-merchant-purses.ts | whole pack entries by plugin (stock, commissions, a pending trade), through the engine's converter (`packIds`), the copy of private/merchant-ledger.json | state |
 | `thornswoodNpcHome` | npc-population-policy.ts | descriptor (the cell), since #6245 | state |
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
-| `thornswoodNpcRoutine` | npc-server-runtime.ts | descriptor (the navmesh), since #6245 | state |
 | `thornswoodNpcActivity` | npc-server-runtime.ts | no form id, since #6245 | state |
 | `thornswoodDoor` | property.ts | descriptors (the door, the ground's cell) | state |
 | `thornswoodBench` | property.ts | descriptors (the bench keyword and the bench), since #6245 | state |
-| `thornswoodLocks` | property.ts | descriptors (doors and held cells), since #6245 | order |
+| `thornswoodOwnCells` | property.ts | descriptors (the interior cells of the buildings a character may pass), since #9062 | order |
 | `thornswoodDoorLine` | property.ts | descriptors (the doors), since #6245 | view |
 | `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
 | `thornswoodBoxView` | property.ts | no form id | view |
+| `thornswoodShrinePrayer` | asking-staff.ts | no form id | order |
 | `thornswoodBoardOpen` | property.ts | no form id | order |
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |
 | `thornswoodCameIn` | respawn-resolution.ts | descriptors (the door, the world) | state |
 | `thornswoodSoulCairnFrom` | soul-cairn.ts | descriptor (the world or room the dead were taken from, #7475) | state |
-| `thornswoodTools` | respawn-resolution.ts | no form id | state |
 | `thornswoodSwing` | respawn-resolution.ts | descriptor (the tool), since #6245 | order |
 | `thornswoodPicked` | respawn-resolution.ts | descriptor (the plant), since #6245 | order |
 | `thornswoodAlert` | respawn-resolution.ts | no form id | order |
@@ -100,22 +128,50 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPreserveView` | spoilage.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPreserveLine` | spoilage.ts | no form id | view |
 | `thornswoodPurse` | spoils.ts | no form id | state |
+| `thornswoodAnnouncement` | staff-world.ts | no form id | view |
+| `thornswoodStaffWorld` | staff-world.ts | descriptors (merchant and habitat identities); no transient form ids | view |
 | `thornswoodStaffTools` | staff-tools.ts | no form id | order |
 | `thornswoodStaffVisible` | staff-tools.ts | no form id | order |
 | `thornswoodTakenBack` | take-back.ts | no form id | state |
+| `thornswoodMapMarkers` | map-markers.ts | descriptors (the map markers found), since #9059 | state |
+| `thornswoodFavorites` | favourites.ts | descriptors (the items, spells and shouts marked favourite), since #9059 | state |
+| `thornswoodFavoritesShow` | favourites.ts | descriptors (the favourites to mark again), since #9059 | order |
+| `thornswoodMapMarkersShow` | map-markers.ts | descriptors (the map markers to put back on the map), since #9059 | order |
 | `thornswoodEnchantSlots` | the-benches.ts | no form id | order |
 | `thornswoodRecipesHidden` | the-benches.ts | plugin and local id pairs, descriptors | order |
 | `thornswoodRecipeCounts` | the-benches.ts | descriptors | order |
 | `thornswoodCartView` | trade-carts-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
+| `thornswoodCartJourney` | trade-carts-bundle.ts | no form id | view |
 | `thornswoodShipView` | trade-dock-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
 | `thornswoodTrade` | trade.ts | descriptors (each piece's item), since #6245 | view |
+| `thornswoodTradeReceipts` | trade.ts | no form id; transaction identities, names and quantities | state |
 
 The engine's own properties (`inventory`, `equipment`, `appearance`,
 `spawnPoint`, `locationalData` and the rest) are the engine's to keep, and
 `StableIds` keeps them by plugin. `craftStock`, `craftOutput` and `craftWork`
 are held in memory and never saved.
 
-The registers in the `private` folder that keep whole pack entries
-(`merchant-ledger.json`, `market-stalls.json`, `trade-cargo.json`,
-`trade-carts.json`) keep raw ids in them the same way as `thornswoodMerchant`,
-and go with it (#6245, part two).
+The `property.json` register keeps plugin-dependent dropbox items, parcel
+contents, unsettled debits and owed entries by plugin. Its startup migration
+reads older entries under the order that wrote them. A payout or parcel
+delivery waits if the complete stack is unavailable, so an item and its
+effects can still be recovered when the plugin returns.
+
+The registers in the `private` folder that keep whole pack entries keep
+them by plugin, through `packIds` and `packText`: `merchant-ledger.json` (its
+checksum is over what is kept), `market-stalls.json` (with each price's goods
+base), `trade-cargo.json` and `trade-carts.json`. The hashes a waiting
+merchant trade keeps in its terms are over its pieces by plugin too, so a
+trade saved under one load order finishes under another. On startup the
+server upgrades existing stall, ship and cart registers after validation, and
+upgrades the current ledger and loaded merchant copies. Deploy this first
+under the existing order. A pending trade from before plugin-based hashes must
+finish under the order that wrote it.
+`dungeon-rewards-ledger.json` keeps descriptors already.
+
+## Registers outside the properties
+
+`cargo-pack-debits.json` also keeps items by plugin while a ship or cart load
+waits for the character's pack save. Upgrade legacy debits under the order
+that wrote them. If a paid debit's item, poison, or enchantment cannot be
+restored, the debit remains in the register until the plugin is available.

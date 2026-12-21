@@ -88,16 +88,32 @@ The short form of the rules. The same decisions, with the dates they were made, 
   unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
   GitHub names him as its author: it merges on his Main card in the Hermes
-  app, which Bramble opens (Patrick, 15 Nov 2026). Nobody turns auto-merge
+  app, which Bramble opens (Patrick, 15 Nov 2026). When Bramble cannot post,
+  a session writes down Patrick's own words from his account instead: the
+  head, and what he said on a `Patrick: "..."` line (10 Dec 2026,
+  scripts/dev/Queue-Hold.js). Nobody turns auto-merge
   on for it by hand. One the queue lets go goes back
   on after the next push to main when the queue was cleared, rolled back or
   timed out; let go for a failed check or a conflict, it is its owner's, and
   the owner's push with the fix puts it back on. The
   queue (#5296, the redesign's part 5) checks it once more on the newest
-  main, with the whole gate, and squash-merges it. Opening it ready
+  main, with the whole gate, and squash-merges it. The Desk may cancel
+  queued pull request builds so a priority build gets the runners first
+  (Patrick, 27 Oct, kept on 7 Dec 2026), and the same workflow's parked job
+  (`scripts/ops/Rerun-Parked.js`, #7242) runs each of them again once the
+  builds it let go first have finished, so a cancelled build never strands a
+  pull request at an unchanged head. Opening it ready
   for review is the moment you say you are confident in the change. The last classic
   setting, "require branches to be up to date" with no check listed, was
   removed on 27 Sep at Patrick's word ("we use the VPS's build checker").
+  So merge main into a pull request's branch only when it has a conflict
+  with main, or needs a fix that is on main to pass its own checks; never
+  just to bring it up to date, and never many branches at once. The queue
+  already builds every pull request on the newest main, and each push starts
+  the whole pull request build again, about 25 jobs on the org's 60 runners:
+  on 13 Dec 2026 about 28 branches took main in between 10:36 and 10:50 AM
+  Mountain, the runners were full for two hours, and every merge queue group
+  ran past its 30 minutes and was let go (#8906).
   What changed on 23 Sep, since 22 Sep: the review requirement was one
   approving review, which Patrick could not give himself and had to override
   with `--admin` on every one of his own pull requests, and it is now zero.
@@ -154,10 +170,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   a setting name (WEBVIEW2_LIKE_THIS), a name out of the code (PutInServerOrder,
   camelCase), our own words for how we work (demoting, worktree, squash, CI),
   and the same line twice. On 26 and 27 Sep all of those went out to the
-  launcher, the site and Discord. And "The load order moved, so start a new
-  character" is added by Publish-Update only when the plugins that are on, or
-  their order, really changed; it used to follow any byte of plugins.txt and
-  told testers to start over three times in two days. The shape:
+  launcher, the site and Discord. Changes to the enabled plugin order are
+  recorded in the publishing log. Existing characters carry forward, and
+  changes that move full plugin indices require a verified migration before
+  the collection can be published. See
+  [Changing the collection](../COLLECTION-CHANGES.md#changing-the-order-or-a-rule).
+  The shape:
 
   ```
   .\scripts\release\Ship.ps1 -Channel dev "The Downgrade button shows its progress and says why it stopped
@@ -186,16 +204,25 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - The same moment, on the machine: `git worktree remove` the branch's
     folder and `git branch -D` the local branch (a squash merge leaves it
     looking unmerged to `-d`). Fork worktrees and fork branches too.
+    A pull request usually lands through the merge queue after its
+    session has ended, so on One the morning clone report
+    (`scripts\dev\Report-Clone.ps1`) does this too: it removes each
+    worktree and local branch whose pull request merged or was closed and
+    whose branch GitHub deleted, once nothing in it is uncommitted and it
+    has been quiet three days (#8915). It keeps and names a worktree with
+    changes; those are still yours to finish or drop.
   - No scratch clones, copies of a build, or folders made for one task are
     left behind, and no process started for the work (a build, a load test)
     is left running after it.
-  - Two folders, no copies (Patrick, 5 Oct; worktrees and scratch moved
-    into the repository on 20 Oct, #2900). On a machine, Thornswood work
-    lives in the repository folder: its ignored `local\` and `out\` for what
-    is one machine's own, and its ignored `worktrees\<name>` and
-    `temp\<task>` for worktrees and scratch, each removed when its work is
-    done. That folder is the clone ([Clone the repository](set-up-a-machine.md#clone-the-repository)). The other is the
-    shared notes on One (`C:\Thornswood Vault`). The launcher's installs, the main one and
+  - One folder, no copies (Patrick, 5 Oct; worktrees and scratch moved
+    into the repository on 20 Oct, #2900; the shared notes folder on One,
+    `C:\Thornswood Vault`, retired and deleted on 13 Dec). On a machine,
+    Thornswood work lives in the repository folder only: its ignored
+    `local\` and `out\` for what is one machine's own, and its ignored
+    `worktrees\<name>` and `temp\<task>` for worktrees and scratch, each
+    removed when its work is done, never a folder beside it such as
+    `C:\ThornswoodRepoScratch`. That folder is the clone ([Clone the repository](set-up-a-machine.md#clone-the-repository)).
+    Notes live on the board and in Thornswood-Ops. The launcher's installs, the main one and
     `<Root>-DevBuild`, are the product and stay. No other top-level folders
     and no scratch files in Downloads. And no copies of what GitHub or the VPS
     already holds: logs, report bundles, builds and backups are read where
@@ -242,15 +269,46 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `.github/workflows/build.yml`. build-pr.yml is generated from build.yml:
   change build.yml, then run `node scripts/dev/Build-PrWorkflow.js`
   (`tests\test-1306-pr-workflow.js` fails while the two differ). It builds
-  only; nothing is published. The job "Tree checks", on GitHub's Linux
-  runner, scans for
-  secrets, parses every PowerShell script and game script, checks the
-  writing rules (see Words), the names that must stay out, that the engine is one commit and
-  the high-risk records, runs the voice service's health harness, checks our
-  plugins are clean, that the Python names only what exists (ruff, issue
-  #1343), the count of silent catches (#5292) and that the launcher touches
-  its window only from the UI thread (`scripts\dev\Check-UiThread.py`). The
-  independent job "Bot harnesses" runs every top-level `bot/tests/test-*.py`
+  only; nothing is published. The job "Tree checks", on GitHub's Linux runner, lays the content build the pick
+  laid and runs these steps, by the names they carry in the workflow (the writing
+  rules are under Words, the Python names check is ruff, issue #1343, and the
+  silent catches are #5292; `tests\test-5022-guide-build-steps.js` holds this
+  list to the workflow):
+
+  - Scan the tree for secrets
+  - Parse every PowerShell script
+  - Check the writing rules
+  - Check the old mod's name stays out
+  - Check the other server's name stays out
+  - Check the engine is one commit
+  - Check the high-risk records
+  - Check inactive merchant role data
+  - Check the bot's keeping times
+  - Check every Discord doc has its change line
+  - Check the killmove idle reader
+  - Check the armour material reader
+  - Check the armour material keywords Thornswood-Last.esp gives
+  - Check the cell flag reader
+  - Check the model node reader
+  - Check the script call reader
+  - Check the model trigger reader
+  - Run the voice service's /health harness
+  - Check NPC population policy
+  - Check the dungeon tier copies
+  - Check our plugins are clean
+  - Check the launcher UI thread
+  - Parse every game script
+  - Check the Python names what exists
+  - Check the steps after a deploy
+  - Count the silent catches in the launcher, the scripts, the site, voice and the bot
+  - Lint (warnings only)
+
+  On a merge queue build every job, this one too, first checks that the queue
+  still holds its group ("The merge queue still holds this group"), and stops
+  when the queue has let the group go, so a dropped group's build stops holding
+  runners (#8906).
+
+  The independent job "Bot harnesses" runs every top-level `bot/tests/test-*.py`
   on every pull request and merge-queue build, using the same bounded runner
   as nightly (`scripts/dev/Run-BotHarnesses.ps1`, #5958). Its failure, skip or
   cancellation prevents "Build check result" from passing; same-tree reuse
@@ -288,11 +346,13 @@ The short form of the rules. The same decisions, with the dates they were made, 
   says why each one runs. A change that reaches no harness on a platform
   starts no runner there. Main runs the whole gate after a pull request that
   ran less.
-- The checks are **Tree checks**, **Launcher builds** and the shares of the
-  **Gate harnesses** on Windows and on Linux, and on a pull request **Build
+- The checks are **Tree checks**, **Bot harnesses**, **Launcher builds** and the shares of the
+  **Gate harnesses** and the **Gate harnesses on Linux**, and on a pull request **Build
   check result** passes only when all of them did, or, for the gate's
   shares, were skipped because the pick said they had nothing to check
-  (#3683, #5292, #5293).
+  (#3683, #5292, #5293). It also waits for **Keep this commit's gate map**,
+  so the run has ended when main's build looks for the map, but that job
+  never fails it (#5961).
   The repository is public since 30 Oct 2026, so hosted minutes are free, and
   nothing builds on the VPS any more: no fallback job and no `BUILD_RUNNER`
   switch (#4983). A push

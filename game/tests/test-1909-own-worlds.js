@@ -256,10 +256,13 @@ if (typeof wired.noteCameIn === 'function') {
 }
 yes('noteCameIn writes the record on the character through the property, and only when it changes', wroteOnce);
 const onAct = sliceFn(gm, '\nmp.onActivate = guard(', '\n});') || '';
-const lockAt = onAct.indexOf('is locked and you have no key.');
+// A door shut to them never reaches onActivate: the engine refuses the press
+// first (#9062, MpObjectReference::LockLetsPress), so the door written is one
+// they went through, and onActivate refuses no lock of its own.
 const noteAt = onAct.indexOf('noteCameIn(casterRefrId, mp.getDescFromId(refrId))');
-yes('onActivate writes the door for a person, after the lock refuses a door they may not pass',
-  noteAt > 0 && lockAt > 0 && noteAt > lockAt && /'profileId'\)\) > 0\) \{\s*noteCameIn/.test(onAct));
+yes('onActivate writes the door for a person, and refuses no lock itself (the engine refuses a shut one before it)',
+  noteAt > 0 && onAct.indexOf('is locked and you have no key.') === -1 &&
+  /'profileId'\)\) > 0\) \{\s*noteCameIn/.test(onAct));
 yes('the property is made, and both death paths hand the record to resolveArrival',
   /mp\.makeProperty\(CAME_IN_PROPERTY,/.test(gm) && (gm.match(/cameIn: cameInOf\(actorId\),/g) || []).length === 2);
 
@@ -282,7 +285,7 @@ if (DATA_DIR && LIST && fs.existsSync(DATA_DIR) && fs.existsSync(LIST) && !proce
   const code = Build.main(['--data', DATA_DIR, '--plugins', LIST, '--check']);
   yes('Build-WakeTable.js reads the same table out of ' + DATA_DIR, code === 0);
 } else {
-  console.log('      not read again: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt');
+  console.log('SKIP  the wake table read again from a load order: set THORNSWOOD_DATA to a Data folder and THORNSWOOD_PLUGINS to its plugins.txt (tests/README.md, Parts that need the game\'s own files)');
 }
 
 done();

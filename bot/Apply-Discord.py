@@ -484,7 +484,7 @@ for _h in HOLDS:
 # THE OFFICES A JARL GIVES (#2551). Patrick, 15 Oct: each hold has a Court, a
 # Steward and its Guards, and they are Discord roles, so the role is the one
 # truth for who holds one, in the game and here. That hold's Jarl gives and
-# takes them, from the bot's office panel or from the Office page in the game,
+# takes them, from the bot's office panel or from the Office tab in the game,
 # and the bot sets the role either way. "Steward of <Hold>" replaces the one
 # shared steward office the game kept by itself. The role is on the account,
 # and the game keeps which one character of the account holds the office
@@ -510,7 +510,7 @@ for _name in OFFICE_ROLES:
     ROLES.append((_name, 0xA8977A, False, NONE))
 
 # THE FACTIONS' MEMBERS (#3317, Patrick, 22 Oct: 16 factions, page card
-# q-3317-faction-roster B, each with its 4E 252 entry in lore/factions.md,
+# q-3317-faction-roster B, each with its entry in lore/factions.md,
 # approved by him the same day). One role per faction, its short name, given
 # and taken by that faction's Leader. Not shown on their own.
 #
@@ -538,6 +538,15 @@ for _name in FACTION_OFFICE_ROLES:
 # gives it (#3317). It was made by hand; made here because a role the site
 # reads and nothing creates is the Banned mistake below.
 ROLES.append(('Business Owner', 0xA08C6A, False, NONE))
+
+# SEE EVERY FACTION AND HOLD (Patrick, 29 Nov 2026, A on the Discord
+# organization cards, #7535): a role a staff member turns on for themselves
+# from the button in #staff-updates (bot_see_all.py), and off again, to see
+# every hold and faction category besides the ones their rank already opens.
+# No permissions of its own; HOLD_STAFF and FACTION_STAFF name it. Not
+# hoisted, so it never shows as a group in the member list.
+SEE_ALL = 'See Every Faction and Hold'
+ROLES.append((SEE_ALL, 0x8D9682, False, NONE))
 
 # Joined, and answered the rules and age questions (#3317). Member applies,
 # opens tickets and asks in #travelers-questions; Playtester opens the rest.
@@ -577,13 +586,15 @@ NOT_MADE = ('Server Booster', 'Patreon') + PING_ROLES
 
 # Who sees every hold. The gamemaster ranks and the Loremasters run things in
 # the holds, Moderators keep the talk there civil, and the council sees
-# everything.
+# everything. SEE_ALL is any other staff member who turned it on (#7535).
 HOLD_STAFF = COUNCIL_ROLES + ('Dev', 'Gamemaster', 'Trial Gamemaster',
-                              'Loremaster', 'Moderator')
+                              'Loremaster', 'Moderator', SEE_ALL)
 
 # Who sees every faction's channel (#3317): the council, the gamemaster ranks
-# and the Loremasters, who run and watch the stories the factions are in.
-FACTION_STAFF = COUNCIL_ROLES + ('Gamemaster', 'Trial Gamemaster', 'Loremaster')
+# and the Loremasters, who run and watch the stories the factions are in, and
+# SEE_ALL (#7535).
+FACTION_STAFF = COUNCIL_ROLES + ('Gamemaster', 'Trial Gamemaster', 'Loremaster',
+                                 SEE_ALL)
 
 # --------------------------------------------------------------- channels --
 # mode:  public       anybody talks, including somebody who has no role yet
@@ -750,10 +761,10 @@ PLAN = [
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
  ('Tickets', [
-   dict(kind='text',  name='get-help',       key='HELP',   mode='membersread',
-        topic="It will not install, start or connect. Open a ticket below."),
-   dict(kind='text',  name='report-someone', key='REPORT', mode='membersread',
-        topic='Something happened and it should not have. Only you and staff see it.'),
+   dict(kind='text', name='report-a-problem', key='PROBLEMS', mode='membersread',
+        topic='Report a game, launcher or website problem to the development team.'),
+   dict(kind='text', name='tickets', key='TICKETS', mode='membersread',
+        topic='Choose help, reporting, or an application. Your ticket thread is private.'),
  ]),
  # RENAMED 28 Nov 2026, before the wipe of 29 Nov (Patrick: "News needs
  # changed to Updates, News pings to Updates pings, Updates needs changed to
@@ -793,14 +804,13 @@ PLAN = [
    # you a lore master since that is technically lore"). Everybody else
    # reads, and the council posts the words above them.
    dict(kind='text',  name='lore',        key='LORE',     mode='membersread',
-        topic='4E 252. What happened and who you can be.', post=True,
+        topic='4E 205. Skyrim after the Civil War and Dragon Crisis.', post=True,
         extra_roles=('Loremaster',),
         was=(('In Character', 'lore'),)),
-   # The sixteen factions, lore/factions.md as Patrick approved it on 22 Oct
-   # (#3317), with its changelog like the rest.
+   # The faction guide follows lore/factions.md, with its own changelog.
    dict(kind='text',  name='factions',    key='FACTIONS', mode='membersread',
-        topic='The sixteen factions of 4E 252: who they are, where they keep, '
-              'who leads them.', post=True),
+        topic='Factions of Skyrim in 4E 205. Background and character ideas.',
+        post=True),
    # A guide with its discussion under it: how the server grows and how its
    # economy works. It was in Out of Character, between #media and
    # #suggestions, and sits with the other guides since (Patrick, 29 Nov
@@ -888,7 +898,11 @@ PLAN = [
    # read: the audit prints each of its posts in full (#7523), so the
    # Storyteller's laws can be brought into the formatted posts and the laws
    # index from the live server, without anybody pasting them.
+   # index: under -Posts the bot keeps one post of its own at the top of the
+   # forum, with that title, listing every other post by its tags (Patrick,
+   # 29 Nov, A on the Discord organization cards, #7535; law_index_text).
    dict(kind='forum', name='lawspeakers-saga', mode='open', read=True,
+        index='Index of the laws',
         topic='this forum is for IC documents, namely laws and lore',
         was=(('In Character', 'lawspeakers-log'),)),
    dict(kind='forum', name='character-introductions', key='CHARS', mode='open',
@@ -997,6 +1011,10 @@ PLAN = [
         was=(('Testing', 'known-issues'),)),
    dict(kind='forum', name='test-findings', key='RESULTS', mode='pathfind',
         topic='Pass, fail, and what went wrong.',
+        # The five area tags, the names bot_test_filters.TEST_AREAS gives
+        # (test-9530 holds the two the same): Apply-Discord.ps1 sends this
+        # file to the box without the bot's modules, so it cannot import them.
+        tags=('Launcher', 'Installer', 'Discord', 'Website', 'In-Game'),
         was=(('Testing', 'test-findings'),)),
    dict(kind='text',  name='playtest-sessions', mode='pathfind',
         topic='Call a session and say you are coming.'),
@@ -1081,6 +1099,8 @@ PLAN = [
         topic='Ideas for scenes, events and how we run them.'),
    dict(kind='text',  name='gm-discipline',      mode='space', space='Gamemasters',
         topic='Reprimands, punishments and bans only. Nothing else.'),
+   dict(kind='text',  name='aetherial-prayers', mode='space', space='Gamemasters',
+        topic='In-character prayers from shrines for the Aetherials to take up.'),
    dict(kind='voice', name='GM Voice',           mode='space', space='Gamemasters'),
    dict(kind='text',  name='gm',                 mode='space', space='Gamemasters',
         make=False),
@@ -1213,7 +1233,7 @@ RETIRED = [
     # from before #ticket-log. Both deleted by Patrick's choice (#3317, page
     # card q-3317-ticket-split, A). -Prune leaves a channel with a thread
     # still open in it (open_threads), so no open ticket goes with it.
-    'tickets-and-applications', 'tickets',
+    'tickets-and-applications', 'get-help', 'report-someone',
     # Every Jarl and faction Leader with the council, and the one faction
     # panel, until each faction got its own category and seats channel
     # (#3317, page card q-3317-faction-category). Its old panel says where
@@ -1336,7 +1356,7 @@ DOC_BOT_NEEDS = BOT_NEEDS + ('create_public_threads', 'send_messages_in_threads'
 
 
 # The channels bot.py opens ticket threads in, by their keys in PLAN.
-TICKET_KEYS = ('HELP', 'REPORT', 'PLAYTEST', 'SEATS', 'JOBS')
+TICKET_KEYS = ('TICKETS', 'PLAYTEST', 'SEATS', 'JOBS')
 
 
 def bot_needs(spec):
@@ -2154,6 +2174,56 @@ def gone_mentions(guild, text):
     return [int(i) for i in re.findall(r'<#(\d+)>', text or '') if int(i) not in have]
 
 
+async def keep_forum_tags(ch, spec, want):
+    """The tags the plan gives a forum, there and open to everyone (#9530).
+
+       #test-findings' tags were set by hand in Discord and nothing in the
+       plan named them, so no run could see a tag list that left a tester
+       nothing to post with, as in Playtest 14. A forum that requires a tag
+       takes a post only with a tag the poster may pick, and a tag marked
+       for moderators is one nobody without Manage Threads can pick. The
+       plan's tags are added when missing and opened when moderated; every
+       other tag, its id and the forum's require setting stay as they are."""
+    names = spec.get('tags') or ()
+    if not names or not isinstance(ch, getattr(discord, 'ForumChannel', ())):
+        return
+    have = list(getattr(ch, 'available_tags', None) or [])
+    by = dict((str(getattr(t, 'name', '')).casefold(), t) for t in have)
+    missing = [n for n in names if n.casefold() not in by]
+    shut = [by[n.casefold()] for n in names
+            if n.casefold() in by and getattr(by[n.casefold()], 'moderated', False)]
+    if not missing and not shut:
+        return
+    what = []
+    if missing:
+        what.append('the tag(s) %s added' % ', '.join(missing))
+    if shut:
+        what.append('the tag(s) %s open to everyone, not moderators only'
+                    % ', '.join(t.name for t in shut))
+    if len(have) + len(missing) > 20:
+        failed.append('#%s has %d tags and needs %s; Discord takes 20, so a '
+                      'person makes room in its settings'
+                      % (want, len(have), ', '.join(missing)))
+        return
+    if CHECK:
+        say('would change', '#%s gets %s' % (want, ' and '.join(what)))
+        return
+    tags = []
+    for t in have:
+        if t in shut:
+            opened = discord.ForumTag(name=t.name, emoji=t.emoji, moderated=False)
+            opened.id = t.id
+            t = opened
+        tags.append(t)
+    tags += [discord.ForumTag(name=n) for n in missing]
+    try:
+        await ch.edit(available_tags=tags, reason='Thornswood setup, the plan\'s tags (#9530)')
+    except discord.HTTPException as e:
+        failed.append('#%s kept its old tags (%s)' % (want, refused(e)))
+        return
+    say('tags', '#%s: %s' % (want, ' and '.join(what)))
+
+
 async def rebuild_as_forum(guild, cat, spec, want, ow, old):
     """The forum the plan wants in place of old, a text channel why_kept
        found nothing in, or old itself when Discord refuses the forum (#4492).
@@ -2285,6 +2355,9 @@ async def ensure_channel(guild, cat, spec, roles, found):
             say('note', want + ' could not become an announcement channel, '
                 'which needs Community on')
 
+    if spec.get('tags') and existing is not None:
+        await keep_forum_tags(existing, spec, want)
+
     if spec.get('key'):
         found[spec['key']] = existing
     return existing
@@ -2333,13 +2406,40 @@ def change_lines(key):
     return ['**%s**: %s' % (nice_date(d), line) for d, line, _ in C.CHANGES.get(key) or []]
 
 
+def wrap_doc_prose(text):
+    """Let Discord wrap source prose while retaining Markdown block breaks."""
+    lines = []
+    fence = None
+    continue_line = False
+    for line in text.split('\n'):
+        marker = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
+        if fence:
+            lines.append(line)
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+            continue
+        if marker:
+            fence = marker[1]
+        list_item = re.match(r'^ {0,3}(?:[-+*]|\d+[.)])\s+', line)
+        block = (not line.strip() or marker or list_item
+                 or re.match(r'^(?: {4}|\t| {0,3}(?:#{1,6}(?:\s|$)|>|\||-#\s))', line)
+                 or re.fullmatch(r'\*\*.+\*\*', line.strip()))
+        if continue_line and not block:
+            lines[-1] += ' ' + line.lstrip()
+        else:
+            lines.append(line)
+        # Two trailing spaces and a backslash are explicit Markdown breaks.
+        continue_line = bool((not block or list_item) and not line.endswith(('  ', '\\')))
+    return '\n'.join(lines)
+
+
 def doc_with_footer(key, thread=None):
     """A doc's words, ending on its newest change and a link to the
        channel's Changelog thread. The link is the way in: the thread's own
        "started a thread" line can be lost, and Discord archives a quiet
        thread out of the channel's list, but a mention always opens it."""
     lines = C.CHANGES.get(key) or []
-    text = C.DOCS[key]
+    text = wrap_doc_prose(C.DOCS[key])
     if lines:
         d, line, _ = lines[-1]
         where = ('in the Changelog thread, ' + thread.mention) if thread is not None else 'in the Changelog thread'
@@ -2800,6 +2900,130 @@ async def write_posts(posts, found):
             await post(ch, doc_with_footer(key, thread), found)
     elif posts:
         say('left alone', '%d read only post(s). -Posts rewrites them.' % len(posts))
+
+
+def law_index_text(title, tags, threads, skip=None):
+    """The index post of a forum (#7535), as the messages it is sent in:
+       every post but skip, under each of its tags, the tags in the forum's
+       own order, and the posts with no tag last. Each post is a channel
+       mention, so Discord shows its current title and links it.
+       tags: the forum's tag names, in order. threads: (id, [tag name])."""
+    groups = [(t, []) for t in tags] + [(None, [])]
+    where = dict((t, g) for t, g in groups)
+    for tid, names in sorted(threads, key=lambda x: x[0]):
+        if tid == skip:
+            continue
+        mine = [n for n in names if n in where and n is not None]
+        for n in mine or [None]:
+            where[n].append(tid)
+    lines = ['# ' + title, '',
+             'Every post in this forum, under each of its tags.']
+    for name, ids in groups:
+        if not ids:
+            continue
+        lines += ['', '**%s**' % (name if name is not None else 'No tag yet')]
+        lines += ['- <#%d>' % i for i in ids]
+    if len(lines) == 3:
+        lines += ['', 'Nothing is written here yet.']
+    out, cur = [], ''
+    for ln in lines:
+        add = ln if not cur else cur + '\n' + ln
+        if len(add) > 2000:
+            out.append(cur)
+            cur = ln
+        else:
+            cur = add
+    out.append(cur)
+    return out
+
+
+async def _forum_threads(forum):
+    """Every post of a forum, open and archived, each once."""
+    seen = dict((t.id, t) for t in (getattr(forum, 'threads', None) or []))
+    async for t in forum.archived_threads(limit=None):
+        seen.setdefault(t.id, t)
+    return list(seen.values())
+
+
+async def write_index(forum, title):
+    """The forum's index post (#7535): found by its title among the bot's
+       own posts, made when missing, its messages rewritten to
+       law_index_text and the post pinned to the top. Said under -Check,
+       left alone without -Posts, like the read only posts."""
+    if forum is None:
+        return
+    if CHECK:
+        say('would write' if POSTS else 'left alone', '#%s: its index post' % forum.name)
+        return
+    if not POSTS:
+        say('left alone', '#%s: its index post. -Posts rewrites it.' % forum.name)
+        return
+    me = forum.guild.me.id
+    doing = 'its posts could not be listed'
+    try:
+        threads = await _forum_threads(forum)
+        mine = next((t for t in threads if t.owner_id == me and t.name == title), None)
+        tags = [t.name for t in (getattr(forum, 'available_tags', None) or [])]
+        chunks = law_index_text(
+            title, tags,
+            [(t.id, [x.name for x in (t.applied_tags or [])]) for t in threads],
+            skip=mine.id if mine is not None else None)
+        if mine is None:
+            doing = 'the index post could not be made'
+            made = await forum.create_thread(name=title, content=chunks[0],
+                                             reason='Thornswood setup')
+            mine, words = made.thread, [made.message]
+        else:
+            doing = 'the index post could not be read'
+            if getattr(mine, 'archived', False):
+                await mine.edit(archived=False)
+            words = [m async for m in mine.history(limit=None, oldest_first=True)
+                     if m.author.id == me]
+        changed = False
+        for i, c in enumerate(chunks):
+            if i < len(words):
+                if (words[i].content or '') != c:
+                    doing = 'part %d of the index could not be edited' % (i + 1)
+                    await words[i].edit(content=c)
+                    changed = True
+            else:
+                doing = 'part %d of the index could not be sent' % (i + 1)
+                await mine.send(c)
+                changed = True
+        for m in words[len(chunks):]:
+            doing = 'a part of the index it no longer needs could not be taken down'
+            try:
+                await m.delete()
+            except discord.NotFound:
+                pass  # gone already, which is what this wanted
+            changed = True
+        if not getattr(getattr(mine, 'flags', None), 'pinned', False):
+            doing = 'the index post could not be pinned'
+            await mine.edit(pinned=True)
+            changed = True
+    except discord.HTTPException as e:
+        failed.append('#%s: %s (%s); the index is as it was until the next -Posts'
+                      % (forum.name, doing, refused(e)))
+        return
+    say('wrote' if changed else 'same', '#%s: its index post' % forum.name)
+
+
+def planned_indexes(guild):
+    """[(forum, index title)] for every forum the plan gives an index that
+       is on the server, found by its name in its own category."""
+    out = []
+    for catname, specs in PLAN:
+        for spec in specs:
+            if not spec.get('index'):
+                continue
+            ch = next((c for c in guild.channels if c.name == spec['name']
+                       and getattr(getattr(c, 'category', None), 'name', None) == catname),
+                      None)
+            if ch is None:
+                say('left', '#%s has no forum on the server for its index' % spec['name'])
+            else:
+                out.append((ch, spec['index']))
+    return out
 
 
 def look_up(guild, found):
@@ -3525,6 +3749,8 @@ for _f, _n in zip(FACTIONS, FACTION_MEMBERS):
                                   'sits in its leadership. Its Leader gives and '
                                   'takes it, to a member.' % _f)
 ROLE_DOES['Business Owner'] = 'Owns a business book in the game. Support gives it.'
+ROLE_DOES[SEE_ALL] = ('Opens every hold and faction to a staff member who turned it on '
+                      'with the button in #staff-updates (bot_see_all.py).')
 
 # The named permission sets, so a role's line says which and the sets are
 # spelled out once.
@@ -4110,6 +4336,21 @@ async def audit(guild):
         for w in logged:
             line(w)
         if not logged:
+            line('nothing')
+    except discord.HTTPException as e:
+        line("Discord's audit log could not be read (%s)" % refused(e))
+
+    # Who deleted a forum post, for as long as Discord keeps it (#8128). The
+    # bot keeps a record of each post it makes in #test-tasks,
+    # #dev-test-tasks and #known-issues; a post somebody else deletes leaves
+    # that record standing, so this says who took each one down and when.
+    print("\n  Forum posts and threads deleted, the last %d days (all Discord "
+          "keeps), oldest first" % THREAD_LOG_DAYS, flush=True)
+    try:
+        gone = await thread_delete_lines(guild)
+        for w in gone:
+            line(w)
+        if not gone:
             line('nothing')
     except discord.HTTPException as e:
         line("Discord's audit log could not be read (%s)" % refused(e))
@@ -5000,6 +5241,10 @@ async def apply_changes(guild):
             await apply_welcome_and_afk(guild, found)
         if s_old.get('notices') != s_new['notices']:
             await apply_notice_channels(guild)
+    # An index lists the live posts of its forum, which no record holds, so
+    # it is looked at on every run and written under -Posts (#7535).
+    for ch, title in planned_indexes(guild):
+        await write_index(ch, title)
     kept_by_hand = hand_edits(guild, old, new, dict((r.name, r) for r in guild.roles))
     if kept_by_hand:
         print('\n  Left as they were set by hand (the plan did not change these, and has')
@@ -5091,6 +5336,34 @@ async def audit_log_lines(guild, days=AUDIT_LOG_DAYS):
     return out
 
 
+# Discord keeps its audit log for 45 days.
+THREAD_LOG_DAYS = 45
+
+
+async def thread_delete_lines(guild, days=THREAD_LOG_DAYS):
+    """One line per thread (a forum post included) deleted in the last days,
+       oldest first: when, who, the thread's name and the channel it was in,
+       as the audit log's before values say them."""
+    import datetime
+    after = discord.utils.utcnow() - datetime.timedelta(days=days)
+    chans = dict((c.id, c.name) for c in guild.channels)
+    out = []
+    async for e in guild.audit_logs(limit=None, after=after, oldest_first=True,
+                                    action=discord.AuditLogAction.thread_delete):
+        who = getattr(e.user, 'name', None) or str(getattr(e, 'user_id', '?'))
+        if getattr(e.user, 'bot', False):
+            who += ' (bot)'
+        before = e.changes.before
+        name = getattr(before, 'name', None) or getattr(e.target, 'name', None) \
+            or str(getattr(e.target, 'id', '?'))
+        parent = getattr(before, 'parent_id', None) or getattr(e.target, 'parent_id', None)
+        where = ('in #' + chans.get(int(parent), str(parent))) if parent else ''
+        out.append('%s  %s  deleted "%s" %s%s' % (
+            e.created_at.strftime('%Y-%m-%d %H:%M UTC'), who, name, where,
+            ('  (' + e.reason + ')') if getattr(e, 'reason', None) else ''))
+    return out
+
+
 @client.event
 async def on_ready():
     global completed
@@ -5140,6 +5413,7 @@ async def on_ready():
 
         found = {}
         posts = []
+        indexes = []
 
         # Before any channel is gated, or Discord refuses the gate (see
         # ONBOARDING_WHY). Under ONLY no server setting changes, so it is
@@ -5197,6 +5471,8 @@ async def on_ready():
                 done.append(ch)
                 if spec.get('post'):
                     posts.append((ch, spec['key']))
+                if spec.get('index'):
+                    indexes.append((ch, spec['index']))
             # A channel somebody made by hand inside one of these categories
             # is shut to @everyone like the gate around it, and the bot only
             # saw it because of Administrator. The staff #news the site
@@ -5217,6 +5493,8 @@ async def on_ready():
                 print('')
                 look_up(guild, found)
                 await write_posts(posts, found)
+            for ch, title in indexes:
+                await write_index(ch, title)
             say('only', ', '.join(ONLY) + '. Nothing else was touched')
             print('\n  made %d, already there %d' % (len(made), len(kept)))
             if failed:
@@ -5309,6 +5587,8 @@ async def on_ready():
 
         print('')
         await write_posts(posts, found)
+        for ch, title in indexes:
+            await write_index(ch, title)
 
         # A webhook in news, so a release can announce itself without the bot
         # having to be running.

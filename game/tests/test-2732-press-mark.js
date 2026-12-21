@@ -91,6 +91,7 @@ function chatPage() {
       s.readyState = 1; s.onopen(); s.onmessage({ data: JSON.stringify({ t: 'welcome', peer: 3 }) });
     },
     told: function () { return notes.filter(function (n) { return n === QUEUED; }).length; },
+    notices: function () { return notes.slice(); },
     chat: function () {
       const s = sockets[sockets.length - 1];
       return s ? s.sent.filter(function (m) { return m.t === 'chat'; }) : [];
@@ -155,6 +156,17 @@ const fold = (s) => s.replace(/\s+/g, ' ').trim();
   }
 }
 
+{
+  const c = chatPage();
+  const line = '/request-answer-v1 yes ' + 'a'.repeat(32);
+  yes('a direct request answer reports the offline send and leaves the prompt usable',
+      c.net.say(line) === false && /The request could not be sent/.test(c.notices()[0] || ''));
+  c.up();
+  yes('connecting later never replays a direct request answer', c.chat().length === 0);
+  yes('pressing an answer once connected sends it once as a gameplay press',
+      c.net.say(line) === true && c.chat().length === 1 && c.chat()[0].text === line && c.chat()[0].press === true);
+}
+
 /* --------------------------------------------------------- B: the panels --- */
 /* Each file's calls, by kind. say: a key or a panel button. typed: the chat box. */
 const PANELS = {
@@ -162,22 +174,26 @@ const PANELS = {
   'thornswood-furniture.js': { say: 1 },
   'thornswood-box.js': { say: 1 },
   'thornswood-bridge.js': { typed: 2 },
+  'thornswood-carcass.js': { say: 1 },
   'thornswood-journal.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
+  'thornswood-menu.js': { say: 2 },
   'thornswood-merchant.js': { say: 1 },
   'thornswood-party.js': { say: 1 },
   'thornswood-preserve.js': { say: 1 },
   'thornswood-repair.js': { say: 1 },
   'thornswood-ride.js': { say: 1 },
+  'thornswood-dungeon.js': { say: 1 },
+  'thornswood-dungeons.js': { say: 1 },
   'thornswood-ship.js': { say: 1 },
-  'thornswood-skills.js': { say: 5 },
+  'thornswood-skills.js': { say: 4 },
   'thornswood-stall.js': { say: 1 },
   'thornswood-trade.js': { say: 1 },
   'thornswood-treat.js': { say: 1 }
 };
 /* What the free names in a call stand for when it is run. */
 const SAMPLE = {
-  line: '/party leave', text: '/me waves',
+  line: '/party leave', text: '/me waves', key: 'shove',
   r: { key: 'shove', b: 'b1' }, gst: { pid: 5 },
   h: { text: '/me waves', at: Date.now() },
   target: { line: '/board-unpin-v1 ["windhelm",1,1000]' }
@@ -215,8 +231,8 @@ for (const s of sites) {
   const c = chatPage();
   const run = function () {
     const held = ['/me waves'];
-    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
-      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h);
+    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'key', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
+      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h, SAMPLE.key);
   };
   let threw = '';
   try { run(); } catch (e) { threw = String(e && e.message); }

@@ -83,7 +83,10 @@ const FNS = {
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
+  addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
+  mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
@@ -165,6 +168,7 @@ function server() {
   };
   S.load();
   S.mp = mp;
+  S.idOf = stubs.idOf;
   S.run = function (n) {
     for (let i = 0; i < n; i++) {
       S.clock.now += TICK;
@@ -216,6 +220,13 @@ for (const c of CASES) {
   const S = server();
   S.join(ME, HALL.desc, 902356861, []);
   S.run(SETTLE_TICKS);
+  S.load();
+  S.run(SETTLE_TICKS);
+  const pack = S.mp.get(ME, 'inventory').entries;
+  const provisions = ['65c98:Skyrim.esm', '13f598:WindhelmSSE.esp'];
+  yes('the new character gets two bread and two clean water, once even across a reload',
+      provisions.every((form) => pack.filter((entry) => entry.baseId === S.idOf(form))
+        .reduce((total, entry) => total + entry.count, 0) === 2));
   const faults = S.logs.filter(function (l) { return / could not /.test(l); });
   yes('the replayed session: every login step the chargen tick runs ran without a fault' +
       (faults.length ? ' (' + faults.join('; ') + ')' : ''), faults.length === 0 && S.errors.length === 0);

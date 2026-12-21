@@ -31,6 +31,7 @@ function yes(what, cond) {
 const kA = src.indexOf('// ==== thornswood asking staff ====');
 const kB = kA < 0 ? -1 : src.indexOf('// ==== end thornswood asking staff ====', kA);
 const block = (kA >= 0 && kB > kA) ? src.slice(kA, kB) : null;
+const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
 yes('the asking staff block is in the gamemode', block !== null);
 
 /*
@@ -65,7 +66,7 @@ const trackedFs = Object.assign({}, fs, {readFileSync(file, ...args) {
 const trackedRequire = name => name === 'fs' ? trackedFs : require(name);
 const g = {};
 const S = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-  block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, trackedRequire, g, { log() { } }, URL, Buffer) : null;
+  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, trackedRequire, g, { log() { } }, URL, Buffer) : null;
 yes('the block hands out its ask', !!(S && typeof S.ask === 'function'));
 
 // No door.json where it runs, so the site answers at once that it was not reached.
@@ -135,6 +136,23 @@ if (S) {
   r = report('Lydia Stormblade shoved me');
   yes('identical full names never pick the first character by accident',
       r.staff.length === 0 && /more than one person/i.test(r.reply));
+  r = report('#12 shoved me');
+  yes('a number sends the exact ID and excludes only the matching staff character',
+      r.told(12) === 0 && r.told(13) === 1 &&
+      r.said.some(s => s.pid === 14 && s.text.includes('reported #12: shoved me')));
+  r = report('#19 shoved me');
+  yes('an offline number is kept as the subject and its cooldown key',
+      r.said.some(s => s.pid === 14 && s.text.includes('reported #19: shoved me')) &&
+      g.__thornswoodAskSeen.by[11][0]?.about === 'p19');
+  r = report('#11 shoved me');
+  yes('a character cannot report their own number',
+      r.staff.length === 0 && r.reply.includes('That is you'));
+  for (const number of ['#0', '#12x', '#9007199254740993']) {
+    r = report(number + ' shoved me');
+    yes('an invalid number is refused before delivery or cooldown: ' + number,
+        r.staff.length === 0 && r.reply.includes('Nothing was sent') &&
+        siteReads === 0 && g.__thornswoodAskSeen.all.length === 0);
+  }
 
   world([[11, 'Aela'], [12, 'Lydia'], [13, 'Lydia Stormblade'], [14, 'Brynjolf']]);
   r = report('Lydia shoved me');

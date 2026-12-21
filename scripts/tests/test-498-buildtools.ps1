@@ -43,11 +43,10 @@ foreach ($f in 'scripts\vps\Bootstrap-VPS.ps1', 'scripts\deploy\Install-Runner.p
 # ---- 1. Bootstrap-VPS.ps1 -IncludeBuildTools ---------------------------------
 Yes 'Bootstrap-VPS.ps1 takes -IncludeBuildTools' ($boot -match '\[switch\]\$IncludeBuildTools')
 Yes '  and installs only when asked' ($boot -match 'if \(\$IncludeBuildTools\)')
-# The -IncludeBuildTools block alone: -IncludeEngineTools (#459) adds the C++
-# workload in a block of its own, below it, and test-459-engine-workflow.ps1
-# holds that one.
+# The -IncludeBuildTools block alone, up to the firewall's. The box gets no
+# C++ workload (#8517), which test-459-engine-workflow.ps1 holds.
 $btFrom = $boot.IndexOf('if ($IncludeBuildTools) {')
-$btTo = $boot.IndexOf('# --- Engine tools', [Math]::Max(0, $btFrom))
+$btTo = $boot.IndexOf('# --- firewall', [Math]::Max(0, $btFrom))
 $btBlock = if ($btFrom -ge 0 -and $btTo -gt $btFrom) { $boot.Substring($btFrom, $btTo - $btFrom) } else { $boot }
 $adds = @([regex]::Matches($btBlock, "'--add', '([^']+)'") | ForEach-Object { $_.Groups[1].Value })
 Yes ("  exactly the MSBuild workload and the 4.8.1 targeting pack (found: " + ($adds -join ', ') + ')') (

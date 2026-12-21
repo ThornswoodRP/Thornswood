@@ -2,6 +2,10 @@
 /*
   test-scenario-spoilage.js
 
+  NIGHTLY CLOCK: 600 seconds. This exercises two days of real gamemode
+  timers. Hosted Windows checks twice reached the default 300 seconds
+  while the second day was still running.
+
   Scenario: systems/spoilage.md
 
   #5198. Food spoiling, end to end: the WHOLE of game/gamemode.js over the
@@ -137,9 +141,10 @@ yes('B4 smoking with no fire is refused and nothing is used (' + answer + ')',
 fireAt(BRENNA, 50);
 w.run(1000);
 answer = say(BRENNA, '/preserve smoke ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
-yes('B5 at a fire one Firewood smokes five, and the rest of the stack is left (' + answer + ', ' + show(BRENNA) + ')',
-  answer === '5 of your Mammoth Snout are smoked and will not spoil. You used a Firewood.' &&
-  has(BRENNA, SNOUT + ' (smoked)') === 5 && has(BRENNA, left(7)) === 3 && w.count(BRENNA, id(WOOD)) === 0);
+const smoking = Object.keys(held(BRENNA)).find(function (name) { return /^Mammoth Snout \(smoking until \d+\)$/.test(name); });
+yes('B5 at a fire one Firewood starts smoking five, and the rest of the stack is left (' + answer + ', ' + show(BRENNA) + ')',
+  answer === '5 Mammoth Snout smoking for 90 seconds. You used a Firewood.' &&
+  smoking && has(BRENNA, smoking) === 5 && !has(BRENNA, SNOUT + ' (smoked)') && has(BRENNA, left(7)) === 3 && w.count(BRENNA, id(WOOD)) === 0);
 fireAt(BRENNA, null);
 
 // --------------------------------------------------------------- C. chests --

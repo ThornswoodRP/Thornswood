@@ -236,7 +236,7 @@ if ($from -ge 0 -and $to -gt $from) {
         $Dist = $dist
         $paths = @('C:/Data/Skyrim.esm', 'C:/Data/Skyrim Unbound.esp')
         $ServerName = 'Thornswood'; $Port = 7777; $VoicePort = 7778; $Npcs = 'all'
-        $HitsOnPeople = 1.0; $HitsOnNpcs = 2.0; $Devs = @(); $Playtesters = @()
+        $HitsOnPeople = 1.0; $HitsOnNpcs = 1.0; $Devs = @(); $Playtesters = @()
         . ([scriptblock]::Create($section)) 6>$null
     }
     function Seed-Built([string]$dist) {

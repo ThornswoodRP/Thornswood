@@ -43,9 +43,12 @@ is the farmer's and is filed there rather than on the reagent list.
 ## Tools
 
 The miner, the farmer, the woodworker, and the fisher need a tool in
-the pack. It does not have to be equipped. It has 50 uses. You are
-told when it is worn thin. When it breaks, the next one is made.
-Nothing hands you a free replacement.
+the pack. It does not have to be equipped. It has 50 uses. The count
+is the tool's, not yours: once it is used, its name says what is
+left, "Pickaxe (12 uses left)", and a tool handed to somebody else
+keeps its count. A new one is whole. When you carry two, the more
+worn one is used first. You are told when it is worn thin. When it
+breaks, the next one is made. Nothing hands you a free replacement.
 
 | Who | Tool |
 | --- | --- |

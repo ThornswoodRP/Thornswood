@@ -25,10 +25,10 @@
        does not install, a list that breaks a rule, a rule that loops with
        the order the game sets, a full plugin no rule holds, a mod whose
        page has not been read, a plugin the servers load taken out without
-       dropped, a full plugin moved to another index without wipe (a new
+       dropped, a full plugin moved to another index (a new
        master, and two plugins swapped), a revision that is not
        collection-plugins.json's, and a light plugin written as not light;
-       YES again once dropped and wipe say why
+       YES again for a documented drop; NO for a wipe field
     S  the change set the merge asks of Nexus: a new file is -Add with its
        plugins' rules, a mod gone whole is -Remove, a mod's one file moved is
        -Mod and -FileId with its dropPatch, a changed rule is -Rule; and a
@@ -249,8 +249,13 @@ try {
         $c.Permissions.mods = @($c.Permissions.mods | Sort-Object { $_.modId }) }
     $r = Invoke-Check (New-Fixture 'shift' $newMaster)
     Yes 'C8 a new master moves the full plugins after it to another index: NO' ($r.Code -eq 1 -and $r.Out -match 'moves 3 full plugin\(s\) the servers load to another index \(B\.esp from 6 to 7') $r.Out
-    $r = Invoke-Check (New-Fixture 'wipe' { param($c) & $newMaster $c; $c.Record | Add-Member -NotePropertyName wipe -NotePropertyValue 'Patrick, a planted answer' })
-    Yes 'C8 and YES once wipe names the decision' ($r.Code -eq 0) $r.Out
+    $wipeRoot = New-Fixture 'wipe' $newMaster
+    $wipeRecordPath = Join-Path $wipeRoot 'records/collection.json'
+    $wipeRecord = [IO.File]::ReadAllText($wipeRecordPath) | ConvertFrom-Json
+    $wipeRecord | Add-Member -NotePropertyName wipe -NotePropertyValue 'A previously accepted override'
+    [IO.File]::WriteAllText($wipeRecordPath, ($wipeRecord | ConvertTo-Json -Depth 8), $utf8)
+    $r = Invoke-Check $wipeRoot
+    Yes 'C8 a collection cannot authorize a character wipe' ($r.Code -eq 1 -and $r.Out -match 'field it does not know: wipe') $r.Out
 
     $r = Invoke-Check (New-Fixture 'swap' { param($c)
             $p = @($c.Record.plugins); $c.Record.plugins = @($p[0], $p[1], $p[3], $p[2], $p[4])
@@ -320,6 +325,26 @@ try {
     $cs5 = Get-CollectionChangeSet ([pscustomobject]@{ mods = @($rec4.mods | Where-Object { $_.modId -ne 2 }); plugins = $rec.plugins }) $pubJson
     Yes 'S13 a kept file''s choices that say the published ones again ask for nothing' (-not @($cs5.Problems | Where-Object { $_ -match 'choices' }).Count -and -not @($cs5.Answers).Count) (@($cs5.Problems) -join ' | ')
     $pubJson.mods[0].PSObject.Properties.Remove('choices')
+    # #9569: a kept file whose entry lists its files, and whose line no
+    # longer names one of its plugins, takes that plugin off its list; the
+    # check, which reads the base record, sees the same from its plugins.
+    $pubJson.mods[0] | Add-Member -NotePropertyName hashes -NotePropertyValue @([pscustomobject]@{ path = 'A.esm'; md5 = ('1' * 32) }, [pscustomobject]@{ path = 'A - Patch.esp'; md5 = ('2' * 32) }, [pscustomobject]@{ path = 'meshes\a.nif'; md5 = ('3' * 32) })
+    $cs6 = Get-CollectionChangeSet $rec $pubJson
+    Yes 'S16 a plugin a listed kept file no longer brings comes off its list, and its other files stay' (@($cs6.DropPlugin).Count -eq 1 -and $cs6.DropPlugin[0].modId -eq 1 -and $cs6.DropPlugin[0].fileId -eq 10 -and $cs6.DropPlugin[0].name -eq 'A - Patch.esp' -and -not $cs6.Empty -and (@(Format-CollectionChangeSet $cs6) -join "`n") -match 'take A - Patch\.esp off the files mod 1 file 10 lists') ((@($cs6.Problems) + @(Format-CollectionChangeSet $cs6)) -join ' | ')
+    $pubJson.mods[0].PSObject.Properties.Remove('hashes')
+    $pubJson.mods[0] | Add-Member -NotePropertyName plugins -NotePropertyValue @('A.esm', 'A - Patch.esp')
+    $cs7 = Get-CollectionChangeSet $rec $pubJson
+    Yes '    and the check reads it from the base record''s plugins' (@($cs7.DropPlugin).Count -eq 1 -and $cs7.DropPlugin[0].name -eq 'A - Patch.esp')
+    $pubJson.mods[0].PSObject.Properties.Remove('plugins')
+    Yes '    and a file with neither asks for nothing' (-not @((Get-CollectionChangeSet $rec $pubJson).DropPlugin).Count)
+    # #9569: a mod carried as two files, one moving to a new file: the file
+    # both keep is matched, so the move names the file it leaves.
+    $pub2 = [pscustomobject]@{ mods = @(
+        [pscustomobject]@{ name = 'cloth plugin'; source = [pscustomobject]@{ type = 'nexus'; modId = 9; fileId = 91 } },
+        [pscustomobject]@{ name = 'cloth textures'; source = [pscustomobject]@{ type = 'nexus'; modId = 9; fileId = 90 } }) }
+    $rec2 = [pscustomobject]@{ mods = @([pscustomobject]@{ modId = 9; fileId = 92; name = 'cloth plugin'; plugins = @('C.esp') }, [pscustomobject]@{ modId = 9; fileId = 90; name = 'cloth textures'; plugins = @() }); plugins = @([pscustomobject]@{ name = 'C.esp'; after = @('Skyrim.esm') }) }
+    $cs8 = Get-CollectionChangeSet $rec2 $pub2
+    Yes 'S17 a mod with two files moves the one the record changes, naming the file it leaves' (-not @($cs8.Problems).Count -and @($cs8.Move).Count -eq 1 -and $cs8.Move[0].fileId -eq 92 -and $cs8.Move[0].from -eq 91 -and (@(Format-CollectionChangeSet $cs8) -join "`n") -match 'move mod 9 from file 91 to file 92') ((@($cs8.Problems) + @(Format-CollectionChangeSet $cs8)) -join ' | ')
     $rr5 = [pscustomobject]@{ version = 1; issue = 5189; what = 'w'; collection = '7essxf'; game = 'skyrimspecialedition'; revision = 6; mods = @([pscustomobject]@{ modId = 5; fileId = 50; name = 'five'; plugins = @('E.esp'); choices = $ch }); plugins = @([pscustomobject]@{ name = 'E.esp'; master = $false; light = $false; masters = @(); after = @('Skyrim.esm') }); dropped = @() }
     $t5 = ConvertTo-CollectionRecordText $rr5
     Yes 'S14 the record writes a mod''s choices on its line, and they read back the same' ($t5 -match '"choices": \{ "type": "fomod", "options": \[\{ "name": "Options", "groups": \[\{ "name": "Add-ons", "choices": \[\{ "name": "Dawnguard", "idx": 0 \}\] \}\] \}\] \}' -and (ConvertTo-CollectionRecordText ($t5 | ConvertFrom-Json)) -ceq $t5 -and -not @(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)).Count) (@(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)) -join ' | ')

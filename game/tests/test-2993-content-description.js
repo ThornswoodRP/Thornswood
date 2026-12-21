@@ -123,7 +123,7 @@ if (answer) {
       (Buffer.byteLength(said || '', 'latin1') + 1) + ')',
       !!said && Buffer.byteLength(said, 'latin1') + 1 <= answer.most);
   yes('1 it names no skill manual, which left the plugin on 21 September', !!said && !/manual/i.test(said));
-  yes('1 it is still Thornswood\'s, as #400 asks', !!said && /^Thornswood's crafting and gathering content: /.test(said));
+  yes('1 it is still Thornswood\'s, as #400 asks', !!said && /^Thornswood's content: /.test(said));
 
   // ---------------------------------------------------------- 2. the rows --
   yes('2 every record of the committed plugin is named by a row (' + keys.length + ')' +

@@ -38,7 +38,8 @@
   it without being asked for.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodHelp = { open(topic), close(), toggle(), isOpen(), setKeys(names) }
+    window.thornswoodHelp = {
+ open(topic), close(), toggle(), isOpen(), setKeys(names) }
     page -> plugin  'help:ready' | 'help:opened' | 'help:closed' |
                     'help:problem <what went wrong>'
 */
@@ -46,9 +47,13 @@
   if (window.thornswoodHelp) { return; }
 
   var ID = 'ts-help';
-  var shown = false;
+  var shown = false, escHost = null;
   // What is typed in the problem box, kept across redraws (#3155).
   var problemDraft = '';
+  var prayerView = null;
+  var prayerDraft = '';
+  var prayerPending = false;
+  var writingPrayer = false;
   var PROBLEM_MAX = 1000;
   var root = null;
   var topic = 'talking';
@@ -71,6 +76,8 @@
       return [
         k.chat + ' opens the chat box, and Escape gives the keyboard back to the game. ' +
           'A line typed there reaches the people near you.',
+        'With the box open, Page Up reads back through the last 50 lines and Page Down ' +
+          'comes forward again. Shutting the box goes back to the newest line.',
         'Hold ' + k.talk + ' to talk out loud. ' + k.voiceMode + ' steps your voice between a ' +
           'whisper, your normal voice and a yell, and each carries a different distance. ' +
           k.voiceLock + ' locks the microphone open until you press it again, for a song or ' +
@@ -78,6 +85,7 @@
         'Start a line with /me for what your character does, or /do for what there is to see. ' +
           '/w whispers it, and /s or /y shouts it.',
         '/ooc and what you meant is out of character, to whoever is near you.',
+        '/p and your message are for your current party anywhere in the world.',
         '/roll 20 rolls a twenty sided die, and /roll 6x3 three six sided ones. The server ' +
           'rolls it, so nobody can make a number up.',
         k.command + ' opens the chat with the slash already typed.'
@@ -147,7 +155,7 @@
           'holds, and locks or unlocks one you hold. At a crop the same key claims the farm ' +
           'around it.',
         k.skills + ' lists what you hold and the rent owed. A Jarl, a steward, a guard or ' +
-          'somebody on a Court has an Office page on ' + k.skills + '. The offices are Discord ' +
+          'somebody on a Court has an Office tab on the Esc menu, which Escape opens. The offices are Discord ' +
           'roles, and the Jarl of a hold names its Court, its Steward and its Guards there.',
         'To let somebody sleep in a building you hold, look at them inside it and press ' +
           k.mold + '.',
@@ -161,8 +169,8 @@
     } },
     { id: 'help', title: 'Getting help', text: function (k) {
       return [
-        '/helpme and what is wrong reaches staff from here, stuck or otherwise. /report, ' +
-          'the person\'s name and what they did, reports somebody to staff and nobody else.',
+        '/helpme and what is wrong reaches staff. To report someone privately to staff, ' +
+          'type /report, the # number below their name or their full name, and what happened.',
         '/stuck, when you are wedged in the world, takes you back a few steps or to the ' +
           'nearest temple: once every 5 minutes, a 15 second wait in a fight, and every use ' +
           'is logged for staff. It does not move anybody out of a jail while a guard has a cell ' +
@@ -265,7 +273,7 @@
       thornswood-bridge.js), which is why every panel here answers its own.
     */
     document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
+      if (!shown || escHost) { return; }
       var k = String(ev.key || '');
       // A letter typed in the problem box is a letter, even the help key's.
       var typing = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
@@ -289,6 +297,15 @@
     var nav = root.querySelector('#' + ID + '-nav');
     var body = root.querySelector('#' + ID + '-body');
     var foot = root.querySelector('#' + ID + '-foot');
+    var settings = root.querySelector('#' + ID + '-settings');
+    nav.style.display = prayerView ? 'none' : '';
+    settings.hidden = !!prayerView;
+    root.querySelector('h2').textContent = prayerView
+      ? (prayerView.altar ? prayerView.deity : 'Shrine of ' + prayerView.deity) : 'Help';
+    if (prayerView) {
+      drawPrayer(body, foot);
+      return;
+    }
     // The topics are static. Keep their actual buttons mounted so selecting
     // one, or refreshing key names, cannot discard keyboard focus.
     if (!topicButtons) {
@@ -353,7 +370,153 @@
     };
   }
 
+  /*
+    A faction's semester at its shrine (#8583): the server sends study, the
+    faction's name, only to a member when this shrine is that faction's
+    place; studyLine, what the last press said; and studied once a semester
+    was taken on this visit. Beside the blessing and
+    the prayer, so it is drawn under whichever of them is showing. A
+    faction's altar (altar true, the Volkihar Clan's Blood Chalice) has no
+    blessing or prayer, so its window is the Study row alone, headed with
+    the altar's name.
+  */
+  function drawPrayer(body, foot) {
+    if (prayerView && prayerView.altar) {
+      body.removeAttribute('aria-labelledby');
+      body.innerHTML = '';
+      foot.textContent = 'You can close this any time.';
+    } else {
+      drawPrayerChoice(body, foot);
+    }
+    if (!prayerView || !prayerView.study || writingPrayer) { return; }
+    var row = document.createElement('div');
+    row.className = 'problem';
+    var said = document.createElement('p');
+    said.setAttribute('role', 'status');
+    if (prayerView.studied) {
+      said.textContent = prayerView.studyLine;
+      row.appendChild(said);
+      body.appendChild(row);
+      return;
+    }
+    said.textContent = prayerView.studyLine || ('A semester with ' + prayerView.study + ' is taken here.');
+    var go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'go';
+    go.id = ID + '-study';
+    go.textContent = 'Study';
+    go.onclick = function () {
+      if (Date.now() >= prayerView.until) {
+        said.textContent = prayerView.altar ? 'Come back here to study.' : 'Come back to this shrine to study.';
+        return;
+      }
+      go.disabled = true;
+      said.textContent = 'Studying.';
+      tell('study ' + prayerView.id);
+    };
+    row.appendChild(said);
+    row.appendChild(go);
+    body.appendChild(row);
+  }
+
+  function drawPrayerChoice(body, foot) {
+    body.removeAttribute('aria-labelledby');
+    var sent = prayerView.result === 'sent';
+    if (prayerView.choice === 'blessing' || sent) {
+      var result = document.createElement('p');
+      result.setAttribute('role', 'status');
+      result.textContent = sent ? 'Your prayer was saved for the Aetherials.' : prayerView.result;
+      body.innerHTML = '';
+      body.appendChild(result);
+      foot.textContent = 'You can choose again when you return.';
+      return;
+    }
+    if (!writingPrayer && prayerView.choice !== 'prayer') {
+      body.innerHTML = '<div class="problem"><div class="row">' +
+        '<button class="go" id="' + ID + '-blessing">Take blessing</button>' +
+        '<button class="go" id="' + ID + '-write-prayer">Write a prayer</button></div>' +
+        '<span role="status"></span></div>';
+      foot.textContent = 'Choose one for this visit.';
+      var take = body.querySelector('#' + ID + '-blessing');
+      var write = body.querySelector('#' + ID + '-write-prayer');
+      var choiceStatus = body.querySelector('[role]');
+      choiceStatus.textContent = prayerView.result || '';
+      take.onclick = function () {
+        if (Date.now() >= prayerView.until) { choiceStatus.textContent = 'Come back to this shrine to make your choice.'; return; }
+        take.disabled = true;
+        write.disabled = true;
+        var visit = prayerView;
+        tell('blessing ' + visit.id);
+        window.setTimeout(function () {
+          if (!shown || prayerView !== visit) return;
+          prayerView.result = 'Still waiting for the shrine. You can try again.';
+          draw();
+        }, 12000);
+      };
+      write.onclick = function () {
+        writingPrayer = true;
+        draw();
+        body.querySelector('textarea').focus();
+      };
+      return;
+    }
+    body.innerHTML = '<div class="problem"><p>Your prayer goes privately to the Aetherials.</p>' +
+      '<label id="' + ID + '-prayer-label" for="' + ID + '-prayer">Your prayer</label>' +
+      '<textarea id="' + ID + '-prayer" aria-labelledby="' + ID + '-prayer-label" maxlength="600"></textarea>' +
+      '<div class="row"><button class="go" id="' + ID + '-pray">Send prayer</button>' +
+      '<span role="status" id="' + ID + '-prayer-status"></span></div></div>';
+    if (!prayerView.choice && !prayerPending) {
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'go';
+      back.textContent = 'Back to choices';
+      back.onclick = function () { writingPrayer = false; draw(); };
+      body.appendChild(back);
+    }
+    foot.textContent = 'You can close this any time.';
+    var box = body.querySelector('textarea');
+    var button = body.querySelector('#' + ID + '-pray');
+    var status = body.querySelector('#' + ID + '-prayer-status');
+    box.value = prayerDraft;
+    box.readOnly = sent || prayerPending;
+    button.disabled = sent || prayerPending;
+    status.textContent = sent ? 'Your prayer was saved for the Aetherials.' : (prayerView.result || '');
+    box.oninput = function () { prayerDraft = box.value; };
+    button.onclick = function () {
+      var text = prayerDraft.replace(/\s+/g, ' ').trim();
+      if (!text) { status.textContent = 'Write your prayer first.'; box.focus(); return; }
+      if (Date.now() >= prayerView.until) { status.textContent = 'Come back to the shrine to send your prayer.'; return; }
+      prayerPending = true;
+      box.readOnly = true;
+      button.disabled = true;
+      if (back) back.disabled = true;
+      status.textContent = 'Sending your prayer.';
+      var sentView = prayerView;
+      window.setTimeout(function () {
+        if (!shown || prayerView !== sentView || !prayerPending) { return; }
+        prayerPending = false;
+        prayerView.result = 'Still waiting for a reply. You can try again.';
+        draw();
+      }, 12000);
+      tell('prayer ' + prayerView.id + ' ' + text);
+    };
+  }
+
+  function prayer(view) {
+    if (!view || typeof view.id !== 'string' || typeof view.deity !== 'string') { return; }
+    if (!prayerView || prayerView.id !== view.id) {
+      if (view.result && !view.choice) { return; }
+      prayerDraft = '';
+      writingPrayer = false;
+    }
+    if (escHost && window.thornswoodMenu) window.thornswoodMenu.close();
+    prayerView = view;
+    prayerPending = false;
+    open();
+  }
+
   function open(which) {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting && !prayerView) { if (window.thornswoodMenu.openExisting('help', which)) return; }
     build();
     if (typeof which === 'string' && find(which)) { topic = which; }
     draw();
@@ -365,8 +528,13 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     shown = false;
+    prayerView = null;
+    prayerDraft = '';
+    prayerPending = false;
+    writingPrayer = false;
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -387,7 +555,16 @@
   }
 
   window.thornswoodHelp = {
-    open: open, close: close, toggle: toggle, setKeys: setKeys,
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      if (typeof key === 'string' && find(key)) topic = key;
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+    },
+    open: open, close: close, toggle: toggle, setKeys: setKeys, prayer: prayer,
     isOpen: function () { return shown; }
   };
   build();

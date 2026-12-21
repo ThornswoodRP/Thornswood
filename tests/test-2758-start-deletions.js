@@ -75,15 +75,57 @@ try {
   yes('server-log.js\'s RELEASE_PARTS is the gamemode\'s PARTS, saves first',
       !!m && JSON.stringify(JSON.parse(m[1].replace(/'/g, '"'))) === JSON.stringify(SL.RELEASE_PARTS) && SL.RELEASE_PARTS[0] === 'saves');
 
+  // Self-service requests are prepared before the ordinary release worker,
+  // with a durable receipt and starter-purse tombstone.
+  const self = path.join(scratch, 'self-deletion');
+  const priv = path.join(self, 'private');
+  const forms = path.join(self, 'world', 'changeForms');
+  put(path.join(self, 'server-settings.json'), { privDir: 'private', databaseDriver: 'file' });
+  put(path.join(priv, 'door.json'), { site: 'https://example.invalid/dev', key: 'fake' });
+  put(path.join(forms, 'a.json'), { profileId: P1, formDesc: 'a', dynamicFields: { thornswoodPurse: 100 } });
+  put(path.join(forms, 'b.json'), { profileId: PY, formDesc: 'b', dynamicFields: { thornswoodPurse: 200 } });
+  const receipt = path.join(priv, 'self-character-deletion.json');
+  const taken = path.join(priv, 'deleted-characters.taken.json');
+  const taking = path.join(priv, 'deleted-characters.taking.json');
+  const marks = path.join(priv, 'deleted-purse-marks.json');
+  let asks = [];
+  const ask = async (url, key, payload) => {
+    asks.push({ url: String(url), key, payload });
+    return { ok: true, pending: payload.finished.length ? [] : [P1] };
+  };
+  await SL.takeCharacterDeletions(self, ask);
+  yes('self deletion queries the correct realm and carries only an authenticated receipt',
+    asks[0].url === 'https://example.invalid/dev/api/character-deletions' && !asks[0].payload.finished.length);
+  yes('self deletion identifies only owned forms and preserves paid purse marks',
+    J(taking).profiles.join() === String(P1) && J(taking).actors.join() === String(0xff00000a) &&
+    J(marks).join() === String(P1) && J(receipt).submitted);
+  const unmarked = J(receipt);
+  unmarked.submitted = false;
+  put(receipt, unmarked);
+  await SL.takeCharacterDeletions(self, async () => { throw new Error('website unavailable'); });
+  yes('interrupted preparation recovers locally without requiring the site', J(receipt).submitted);
+  SL.startDeletions(self, Date.now());
+  yes('ordinary release deletes the desired save and leaves the other world form untouched',
+    !fs.existsSync(path.join(forms, 'a.json')) && J(path.join(forms, 'b.json')).profileId === PY && J(taken).done.saves);
+  await SL.takeCharacterDeletions(self, ask);
+  yes('pending register release is not acknowledged early', !asks[1].payload.finished.length);
+  fs.unlinkSync(taken);
+  await SL.takeCharacterDeletions(self, ask);
+  yes('completed register release sends the receipt once and removes it',
+    asks[2].payload.finished.join() === String(P1) && !fs.existsSync(receipt));
+  put(path.join(forms, '.pending-batch'), {});
+  await SL.takeCharacterDeletions(self, ask);
+  yes('an unfinished world save defers new self-deletion', !fs.existsSync(taking) && !fs.existsSync(receipt));
+
   // ---- a game server
   const G = path.join(scratch, 'server');
   function game(list) {
     fs.rmSync(G, { recursive: true, force: true });
     put(path.join(G, 'server-settings.json'), { privDir: 'private' });
     const CF = path.join(G, 'world', 'changeForms');
-    put(path.join(CF, 'ff000a01.json'), { formDesc: 'ff000a01', profileId: P1 });
-    put(path.join(CF, 'ff000a09.json'), { formDesc: 'ff000a09', profileId: P1 });
-    put(path.join(CF, 'ff000a02.json'), { formDesc: 'ff000a02', profileId: PY });
+    put(path.join(CF, 'a01.json'), { formDesc: 'a01', profileId: P1 });
+    put(path.join(CF, 'a09.json'), { formDesc: 'a09', profileId: P1 });
+    put(path.join(CF, 'a02.json'), { formDesc: 'a02', profileId: PY });
     put(path.join(CF, '1a2b3.json'), { formDesc: '1a2b3:Skyrim.esm', profileId: -1 });
     const PV = path.join(G, 'private');
     put(path.join(PV, 'characters.json'), '{\n  "who": {\n    "5001": {"name": "Mine"},\n    "6001": {"name": "Yours"}\n  }\n}\n');
@@ -97,8 +139,8 @@ try {
   const CF = path.join(G, 'world', 'changeForms'), PV = path.join(G, 'private');
   yes('the program still starts and its exit code is the task\'s', g1.code === 0);
   yes('a game server loses every change form of theirs before the engine starts',
-      !fs.existsSync(path.join(CF, 'ff000a01.json')) && !fs.existsSync(path.join(CF, 'ff000a09.json')));
-  yes('  and keeps everybody else\'s and the world\'s', fs.existsSync(path.join(CF, 'ff000a02.json')) && fs.existsSync(path.join(CF, '1a2b3.json')));
+      !fs.existsSync(path.join(CF, 'a01.json')) && !fs.existsSync(path.join(CF, 'a09.json')));
+  yes('  and keeps everybody else\'s and the world\'s', fs.existsSync(path.join(CF, 'a02.json')) && fs.existsSync(path.join(CF, '1a2b3.json')));
   const ch = J(path.join(PV, 'characters.json'));
   yes('  their card goes, the other stays, the file the shape it came in',
       !ch.who[P1] && !!ch.who[PY] && /^\{\n {2}"who"/.test(rd(path.join(PV, 'characters.json'))));
@@ -114,7 +156,7 @@ try {
       JSON.stringify(l1.profiles) === JSON.stringify([P1]));
   yes('  and server.log says it with counts, never an id',
       /deletions: saves: characters 2, cards 1, mod menu choices 1, take counts 1, last-left times 1; the gamemode lets go of the registers as it loads/.test(g1.log) &&
-      !/5001|ff000a01|4278192641/.test(g1.log));
+      !/5001|\ba01\b|ff000a01|4278192641/.test(g1.log));
   const g2 = start(G);
   yes('the next start finds saves done and does nothing more', !/deletions:/.test(g2.log.slice(g1.log.length)));
 
@@ -125,23 +167,23 @@ try {
 
   game({ profiles: [P1], actors: [] });
   const entry = (pid, n) => ({ file: n + '.json', json: JSON.stringify({ formDesc: n, profileId: pid }, null, 2) });
-  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(P1, 'ff000a01')], checksum: 'x' });
+  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(P1, 'a01')], checksum: 'x' });
   const g4 = start(G);
   yes('an unfinished save holding one of theirs leaves the part waiting, said',
       Object.keys(J(TK).done || {}).length === 0 &&
       /holds one of their characters, or could not be read; the server replays it as it starts/.test(g4.log) &&
       /the part waits for the next start/.test(g4.log));
-  yes('  and the rest of theirs still goes now', !J(path.join(PV, 'characters.json')).who[P1] && !fs.existsSync(path.join(CF, 'ff000a09.json')));
+  yes('  and the rest of theirs still goes now', !J(path.join(PV, 'characters.json')).who[P1] && !fs.existsSync(path.join(CF, 'a09.json')));
   yes('  and the engine\'s journal is left exactly as it was', J(path.join(CF, '.pending-batch')).checksum === 'x');
   game({ profiles: [P1], actors: [] });
-  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(PY, 'ff000a02')], checksum: 'x' });
+  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(PY, 'a02')], checksum: 'x' });
   start(G);
   yes('one that holds nobody of theirs does not hold the part back', J(TK).done.saves > 0);
 
   game('{"profiles":[5001,"x"]}');
   const g5 = start(G);
   yes('a list that is not one removes nothing and is left as it is, said',
-      fs.existsSync(path.join(CF, 'ff000a01.json')) && rd(path.join(PV, 'deleted-characters.json')) === '{"profiles":[5001,"x"]}' &&
+      fs.existsSync(path.join(CF, 'a01.json')) && rd(path.join(PV, 'deleted-characters.json')) === '{"profiles":[5001,"x"]}' &&
       /is not a list of deleted characters, so nothing was removed and it is left as it is/.test(g5.log));
 
   // ---- voice
@@ -187,6 +229,7 @@ try {
     put(path.join(D, 'session-logs', 's3.json'), { session: 's3', who: YOU });
     put(path.join(FB, 'trouble.json'), [{ session: 's1', who: ME }, { session: 's2', who: ME }, { session: 's3', who: YOU }]);
     put(path.join(D, 'roster.json'), { who: { [P1]: {}, 5003: {}, [P2]: {}, [PY]: {} }, servers: { main: { checked: [P1, PY], held: [P1] } } });
+    put(path.join(FB, 'prayers.json'), [{ id: 'mine', profileId: P1 }, { id: 'yours', profileId: PY }]);
     put(path.join(FB, 'inbox.json'), [{ kind: 'ticket', discordId: ME }, { kind: 'help', profileId: P1 }, { kind: 'report', profileId: P1 }, { kind: 'ticket', discordId: YOU }]);
     put(path.join(D, 'gallery-pending.json'), [{ name: 'mine.png', discordId: ME }, { name: 'yours.png', discordId: YOU }]);
     put(path.join(D, 'gallery.json'), [{ name: 'approved.png' }, { name: 'reported.png' }, { name: 'yours2.png' }]);
@@ -203,10 +246,10 @@ try {
     const logged = [];
     const putJson = (p, o) => { try { fs.writeFileSync(p, JSON.stringify(o, null, 2)); return true; } catch (e) { return false; } };
     const fn = new Function('fs', 'path', 'console', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEMPTS', 'SESSIONS', 'SLOGS',
-      'TROUBLE_FILE', 'ROSTER', 'INBOX', 'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', cut[1] + '\napplyDeletionRequests();');
+      'TROUBLE_FILE', 'ROSTER', 'INBOX', 'PRAYERS', 'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', cut[1] + '\napplyDeletionRequests();');
     fn(fs, path, { log: (l) => logged.push(l), error: (l) => logged.push(l) }, putJson, D, UP,
       path.join(D, 'linked.json'), path.join(D, 'rules-accepted.json'), path.join(D, 'signins.json'), path.join(D, 'sessions.json'),
-      path.join(D, 'session-logs'), path.join(FB, 'trouble.json'), path.join(D, 'roster.json'), path.join(FB, 'inbox.json'),
+      path.join(D, 'session-logs'), path.join(FB, 'trouble.json'), path.join(D, 'roster.json'), path.join(FB, 'inbox.json'), path.join(FB, 'prayers.json'),
       path.join(D, 'gallery-pending.json'), path.join(D, 'gallery.json'), path.join(D, 'gallery-reports.json'), path.join(UP, 'uploads.json'),
       path.join(D, 'settings.json'), path.join(D, 'pcs.json'));
     return logged.join('\n');
@@ -231,6 +274,8 @@ try {
         !ro.who[P1] && !ro.who[5003] && !!ro.who[P2] && ro.servers.main.checked.join(',') === String(PY) && ro.servers.main.held.length === 0);
     yes('  their ticket and call for help go, their report stays',
         J(path.join(FB, 'inbox.json')).map((x) => x.kind).join(',') === 'report,ticket');
+    yes('  their shrine prayer goes and the other prayer stays',
+        J(path.join(FB, 'prayers.json')).map((x) => x.id).join(',') === 'yours');
     yes('  their waiting and approved pictures go with the file; the reported one and the others stay',
         J(path.join(D, 'gallery-pending.json')).length === 1 && !fs.existsSync(path.join(UP, 'mine.png')) && !fs.existsSync(path.join(UP, 'approved.png')) &&
         J(path.join(D, 'gallery.json')).map((g) => g.name).join(',') === 'reported.png,yours2.png' && fs.existsSync(path.join(UP, 'reported.png')) &&

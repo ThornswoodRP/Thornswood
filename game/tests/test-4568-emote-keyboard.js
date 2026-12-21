@@ -31,7 +31,8 @@ function rig(){
   p.run('bridge',fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8'));
   p.run('wheel',source);
   p.flush=()=>{pending.splice(0).forEach(message=>emit('browserMessage',message));emit('update');};
-  p.open=()=>{if(!p.claimed)emit('buttonEvent',{device:0,code:34,isDown:true});emit('update');};
+  // The page's __shown is what hands the wheel the keyboard (#9529), on the next frame.
+  p.open=()=>{if(!p.claimed)emit('buttonEvent',{device:0,code:34,isDown:true});emit('update');p.flush();};
   p.flush();p.open();
   p.find=()=>p.doc.getElementById('thornswood-emote-find');
   p.pins=()=>p.doc.getElementById('thornswood-emote-pins').querySelectorAll('button');
@@ -107,5 +108,13 @@ function rig(){
   yes('held Enter on a focused name cannot trigger native activation',p.told.length===before&&p.claimed);
   p.pins()[0].focus();p.press('ArrowLeft');yes('left arrow stays on the first pin at its boundary',p.doc.activeElement===p.pins()[0]);
   p.press('ArrowRight',{repeat:true});yes('held arrow keys still navigate without assigning',p.doc.activeElement===p.pins()[1]&&!p.assignments().length);
+}
+{
+  const p=rig();
+  yes('the new wheel exposes sixteen assignable slots',p.pins().length===16);
+  p.pins()[15].click();p.filter('Horn');p.rows()[0].click();p.flush();
+  yes('the outer-ring assignment persists exactly like an inner slot',JSON.parse(p.assignments().at(-1)?.text||'[]')[15]==='Horn');
+  p.pins()[15].click();p.find().blur();p.press('*',{shiftKey:true});
+  yes('shifted digit chooses the outer slot and closes the wheel',p.told.includes('thornswood-emote __slot 16')&&!p.claimed);
 }
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

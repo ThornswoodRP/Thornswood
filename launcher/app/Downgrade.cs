@@ -389,10 +389,10 @@ namespace Thornswood
                 // should one ever get through. The log is proof, and so is a
                 // folder that was not there before the command and is now; the
                 // fallback below needs one of them.
-                DateTime askedAt = DateTime.Now;
+                long askedAt = Stopwatch.GetTimestamp();
                 bool started = false;
                 bool sawStart = false;
-                while ((DateTime.Now - askedAt).TotalSeconds < 45)
+                while (Stopwatch.GetElapsedTime(askedAt).TotalSeconds < 45)
                 {
                     string said = steamLog.Since();
                     if (Refused(said, depot, i + 1, cmd, log, status)) return false;
@@ -431,8 +431,8 @@ namespace Thornswood
                     if (!started)
                     {
                         typed = TypeIntoConsole(cmd, log);
-                        askedAt = DateTime.Now;
-                        while ((DateTime.Now - askedAt).TotalSeconds < 30)
+                        askedAt = Stopwatch.GetTimestamp();
+                        while (Stopwatch.GetElapsedTime(askedAt).TotalSeconds < 30)
                         {
                             string said = steamLog.Since();
                             if (Refused(said, depot, i + 1, cmd, log, status)) return false;
@@ -465,7 +465,7 @@ namespace Thornswood
                 // is the size of the folder Steam is filling.
                 long lastSize = -1;
                 long total = 0;
-                DateTime lastGrowth = DateTime.Now;
+                long lastGrowth = Stopwatch.GetTimestamp();
                 bool warned = false;
                 string downloading = Path.Combine(steam, "steamapps\\downloading\\" + AppId);
                 while (true)
@@ -474,13 +474,13 @@ namespace Thornswood
                     if (LogHasCompletion(said, depot)) break;
                     if (Refused(said, depot, i + 1, cmd, log, status)) return false;
                     long size = FolderSize(folder);
-                    if (size != lastSize) { lastSize = size; lastGrowth = DateTime.Now; warned = false; }
+                    if (size != lastSize) { lastSize = size; lastGrowth = Stopwatch.GetTimestamp(); warned = false; }
                     // Steam says how big the part is when it starts it; until
                     // then the bar moves without a number.
                     if (total <= 0) total = DepotBytes(said, depot);
                     status(SizedLine(i + 1, Depots.Length, size, total, pasted));
                     Progress(total > 0 ? Percent(i, Stages, size, total) : -2);
-                    double quiet = (DateTime.Now - lastGrowth).TotalMinutes;
+                    double quiet = Stopwatch.GetElapsedTime(lastGrowth).TotalMinutes;
                     if (!warned && quiet > 10)
                     {
                         warned = true;
@@ -714,13 +714,13 @@ namespace Thornswood
                 // ninety seconds waiting for a Steam nobody had asked for.
                 if (!AskSteam("steam://open/main", log))
                     return Stop("Steam could not be started: Windows would not open its link and steam.exe is not where Steam's install says it is. Start Steam yourself, sign in, then press the button again.", log, status);
-                DateTime t = DateTime.Now;
-                while (SteamProcess() == null && (DateTime.Now - t).TotalSeconds < 90) Thread.Sleep(1000);
+                long t = Stopwatch.GetTimestamp();
+                while (SteamProcess() == null && Stopwatch.GetElapsedTime(t).TotalSeconds < 90) Thread.Sleep(1000);
                 if (SteamProcess() == null) { Stop("Steam did not start. Start Steam yourself, sign in, then press the button again.", log, status); return false; }
                 // Give it time to sign in and draw its window.
                 status("Waiting for Steam to sign in...");
-                DateTime t2 = DateTime.Now;
-                while (MainWindow() == IntPtr.Zero && (DateTime.Now - t2).TotalSeconds < 120) Thread.Sleep(1000);
+                long t2 = Stopwatch.GetTimestamp();
+                while (MainWindow() == IntPtr.Zero && Stopwatch.GetElapsedTime(t2).TotalSeconds < 120) Thread.Sleep(1000);
             }
             return true;
         }
@@ -741,15 +741,15 @@ namespace Thornswood
             bool front = false;
             bool reopened = false;
             IntPtr h = IntPtr.Zero;
-            DateTime start = DateTime.Now;
-            while (!front && (DateTime.Now - start).TotalSeconds < 20)
+            long start = Stopwatch.GetTimestamp();
+            while (!front && Stopwatch.GetElapsedTime(start).TotalSeconds < 20)
             {
                 Thread.Sleep(500);
                 // Asked again halfway whether or not a window has turned up.
                 // This used to sit below the check for a window, so Steam in
                 // the tray with no window at all was never asked a second time
                 // and the whole twenty seconds went by on the first request.
-                if (!reopened && (DateTime.Now - start).TotalSeconds > 8)
+                if (!reopened && Stopwatch.GetElapsedTime(start).TotalSeconds > 8)
                 {
                     reopened = true;
                     AskSteam(MainWindow() == IntPtr.Zero ? "steam://open/main" : "steam://open/console", log);

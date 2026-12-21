@@ -186,6 +186,11 @@ eatAt(CORVIN, RIVER, 0.13);
 yes('B3 Corvin, with his Toughness, does not catch it on 13% (' + ills(CORVIN).join() + ')', ills(CORVIN).join() === 'food' && w.count(CORVIN, id(RIVER)) === 0);
 
 // ----------------------------------------------------------- C. caught, ill --
+// Indoors, out of the held snow, so the cold costs her nothing the sickness
+// is measured against. The server takes the room from her cell (#7805).
+w.moveTo(BRENNA, TEMPLE.desc, TEMPLE.pos);
+w.say(BRENNA, '/place indoors - 0 1 0 -');
+w.run(300);
 const food = ill(BRENNA, 'food'), fouled = ill(BRENNA, 'fouled');
 heardAt = w.heard(BRENNA).length;
 until(food.at + 10 * MIN - 20000);
@@ -238,12 +243,16 @@ w.moveTo(BRENNA, CITY, [2000, 280, 0]);
 heardAt = w.heard(BRENNA).length;
 w.activate(WAYSIDE, BRENNA);
 w.run(500);
+w.say(BRENNA, '/shrine-blessing ' + w.row(BRENNA).thornswoodShrinePrayer.id);
+w.run(500);
 yes('E1 a shrine out in the city is a blessing only (' + w.heardSince(BRENNA, heardAt).join(' | ') + ', ' + ills(BRENNA).join() + ')',
   w.heardSince(BRENNA, heardAt).indexOf('You take the blessing of Talos.') >= 0 && ills(BRENNA).join() === 'bite,fouled');
 w.moveTo(BRENNA, TEMPLE.desc, TEMPLE.pos);
 w.run(500);
 heardAt = w.heard(BRENNA).length;
 w.activate(ALTAR, BRENNA);
+w.run(500);
+w.say(BRENNA, '/shrine-blessing ' + w.row(BRENNA).thornswoodShrinePrayer.id);
 w.run(500);
 yes('E2 a shrine in the Temple of Talos clears every disease she has (' + w.heardSince(BRENNA, heardAt).join(' | ') + ', ' + JSON.stringify(ills(BRENNA)) + ')',
   w.heardSince(BRENNA, heardAt).indexOf('You take the blessing of Talos. The temple sees to the sickness.') >= 0 && ills(BRENNA).length === 0);

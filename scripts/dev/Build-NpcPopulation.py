@@ -23,6 +23,7 @@ import struct
 from MerchantRoster import apply_roster, BOOK_HOLDS, ROLES
 import gamemode_tables
 import own_plugins
+from doc_sections import layout
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('npc_cast', HERE / 'Build-CastTable.py')
@@ -31,6 +32,7 @@ spec.loader.exec_module(cast_module)
 C = cast_module
 
 LAST_PLUGIN = 'Thornswood-Last.esp'
+QUEST_DATA = HERE.parent.parent / 'game' / 'data'
 CITY_WORLDS = {'WhiterunWorld', 'RiftenWorld', 'SolitudeWorld', 'WindhelmWorld', 'MarkarthWorld'}
 DOMESTIC = {'chicken', 'cow', 'goat', 'dog', 'horse'}
 CITY_ANIMALS = {'chicken', 'dog', 'goat'}
@@ -49,6 +51,15 @@ TEST_INTERIORS = re.compile(r'test|preload|holdingcell', re.I)
 # where a character goes after a permanent kill. The Boneyard is the Soul
 # Cairn's inner world. Cut whatever door leads in.
 NO_NPC_WORLDS = {'DLC01SoulCairn', 'DLC01Boneyard'}
+# Cave creatures (#7482: Falmer and other enemies seen out in the open world
+# on Main). The Falmer, their chaurus and the Dwemer machines live under the
+# ground: one is kept in a cave, a dungeon or a sewer, or in a world that is
+# itself under the ground or the Falmer's own valley, and nowhere else,
+# whichever plugin or leveled list puts it there. Matched on the race's
+# editor id: species_of reads a Dwarven Spider as a spider.
+CAVE_RACES = re.compile(r'falmer|chaurus|dwarven', re.I)
+UNDERGROUND = {'dungeon', 'cave', 'sewer'}
+UNDERGROUND_WORLDS = {'Blackreach', 'DLC01FalmerValley', 'DLC1DarkfallPassageWorld'}
 # Where a door walk starts (#7474): the world characters live in. The worlds a
 # kept ride stops in are added to it, since the ferry is how people reach
 # Solstheim and no door leads there.
@@ -58,7 +69,28 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('cave', 'LocTypeCave'), ('dungeon', 'LocTypeDungeon'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
 TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45},
-         3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90}}
+         3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90},
+         5: {'cap': 24, 'returnMinutes': 120}}
+# The dungeon tiers (#8100, Patrick's design of 6 Dec 2026): a place the table
+# names is the tier it is offered at, not the tier its inhabitants' levels
+# make it. Its own rooms are its lowest tier and each copy's rooms the copy's,
+# and each copy has an encounter cap of its own: the copies keep the place's
+# location, so without that every tier of a place shared the original's.
+DUNGEON_TIERS = HERE.parent.parent / 'game' / 'data' / 'dungeon-tiers.json'
+# (Location, room, placement). Bleak Falls Sanctum has a regular draugr
+# facing the main chamber. Reserve its place in the dungeon's shared cap
+# before the exterior and Temple fill it by reference order (#8642).
+EARLY_ENCOUNTER = {
+    ('18ee9:Skyrim.esm', '371dd:Skyrim.esm', '38e5f:Skyrim.esm'),
+    # Existing Shades near the Ruins balcony and the Catacombs pedestal (#8635).
+    ('19260:Skyrim.esm', '4624f:Skyrim.esm', '9cbc0:Skyrim.esm'),
+    ('19260:Skyrim.esm', '27d1c:Skyrim.esm', '9cbc9:Skyrim.esm'),
+}
+# Redbelly's entrance, descent and lower chamber each keep one ordinary
+# frostbite spider. The two large spiders and the extra in the lower chamber
+# crowded the route used by novice miners (#8588).
+REDBELLY_MINE = '1382e:Skyrim.esm'
+REDBELLY_REMOVED = {'d53ff:Skyrim.esm', 'd5400:Skyrim.esm', 'd5402:Skyrim.esm'}
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|
@@ -192,6 +224,29 @@ def habitat_at(context, actor):
     return 'wilderness', location or actor.get('cell')
 
 
+DUNGEON_HABITATS = {'dungeon', 'cave', 'sewer'}
+
+
+def dungeon_cells(context):
+    """Every interior cell the location chain makes part of a dungeon (#8614).
+
+    Patrick, 10 Dec 2026: no claimable storage in any part of any dungeon.
+    The loot tier table names the rooms a dungeon pays from and the keep rows
+    only the rooms that hold somebody, so either one alone leaves rooms out.
+    This asks each interior's own location the same question habitat_at
+    asks for an actor: a dungeon, cave or sewer keyword, or a ruin, den,
+    lair or mine interior, or an authored habitat annotation saying so.
+    """
+    out = []
+    for form, cell in context.cells.items():
+        if not cell.get('interior') or TEST_INTERIORS.search(cell.get('edid', '')):
+            continue
+        habitat, _ = habitat_at(context, {'cell': form})
+        if habitat in DUNGEON_HABITATS:
+            out.append(form)
+    return sorted(out)
+
+
 def species_of(race):
     lower = race.lower()
     for word, species in [('chicken', 'chicken'), ('cow', 'cow'), ('goat', 'goat'),
@@ -199,6 +254,9 @@ def species_of(race):
                           ('mammoth', 'mammoth'), ('giant', 'giant'),
                           ('wolf', 'wolf'), ('bear', 'bear'), ('sabre', 'sabre-cat'),
                           ('deer', 'deer'), ('elk', 'deer'), ('rabbit', 'rabbit'),
+                          # Skyrim's rabbit is HareRace: read as anything else
+                          # it was an enemy, and took encounter slots (#8628).
+                          ('hare', 'rabbit'),
                           ('fox', 'fox'), ('horker', 'horker'), ('slaughterfish', 'slaughterfish'),
                           ('mudcrab', 'mudcrab'), ('skeever', 'skeever'), ('netch', 'netch'),
                           ('spider', 'spider'), ('troll', 'troll'), ('chaurus', 'chaurus')]:
@@ -279,6 +337,9 @@ def classify(context, ref, actor):
         return decide('cut', False, 'Specially named animal or enemy is cut')
     animal = species in DOMESTIC | PREDATORS | {'deer', 'rabbit', 'fox', 'horker', 'mammoth',
                 'slaughterfish', 'mudcrab', 'skeever', 'netch', 'spider', 'troll', 'chaurus'}
+    if CAVE_RACES.search(race) and habitat not in UNDERGROUND and world not in UNDERGROUND_WORLDS:
+        return decide('animal' if animal else 'enemy', False,
+                      'Cave creatures live under the ground, never out in the open or in a building')
     if animal:
         if habitat == 'city':
             return decide('animal', species in CITY_ANIMALS, 'Only limited domestic animals on city streets')
@@ -295,38 +356,265 @@ def classify(context, ref, actor):
     return result
 
 
-def assign_caps(rows):
+def dungeon_tier_rooms(path=DUNGEON_TIERS):
+    """({cell, lower case: tier}, [(original room, its copy)]) for every room of
+    every place the dungeon tier table names: the place's own rooms at its
+    lowest tier and each copy's rooms at the copy's (#8100)."""
+    with open(path, encoding='utf-8') as fh:
+        table = json.load(fh)
+    rooms, copies = {}, []
+    for place in table['places']:
+        for cell in place['cells']:
+            rooms[cell.lower()] = place['tiers'][0]
+        for tier, copy_ in (place.get('copies') or {}).items():
+            for original, cell in copy_['cells'].items():
+                rooms[cell.lower()] = int(tier)
+                copies.append((original.lower(), cell.lower()))
+    return rooms, copies
+
+
+def copy_habitat_annotations(context, copies):
+    """An authored habitat on an original room holds for the same room of each
+    copy (#8100), whose group is the copy's room where it was the room's own:
+    a copy is its original's rooms, and without it a mine whose room is its
+    own place would read as a plain interior in its copies and lose its
+    enemies."""
+    annotations = context.habitat_annotations
+    cells = {cell.lower(): cell for cell in context.cells}
+    for original, copy_ in copies:
+        row = annotations.get(cells.get(original))
+        there = cells.get(copy_)
+        if row and there:
+            annotations[there] = dict(row, form=there,
+                                      location=there if row['location'] == row['form'] else row['location'])
+
+
+def list_draws(context, base, depth=0):
+    """Every creature a placed actor of base can come out as, when it takes
+    its traits from a leveled list (#7482), or None when it takes them from
+    no list.
+
+    WHY. A spot whose base is a leveled list was picked three times, three
+    ways: here through the list's first entry (Cast.first_of), on the server
+    at random among every entry (MpActor::EnsureTemplateChainEvaluated reads
+    the list at level 0, which LeveledListUtils takes as any level, and saves
+    the chain), and in each person's own game by that game's level when the
+    cell loads (formView adopts the plugin's placed actor) or again at random
+    (placeAtMe of the list's head). So the catalogue judged one creature, the
+    server made a second and each game drew a third: 21 marsh predator spots
+    in Tamriel could come out as a chaurus. Each
+    spot now draws one creature, picked here (pick_draw) among the ones that
+    belong where it stands, and Thornswood-Last.esp points the spot at it
+    (scripts/mods/Build-LastPlugin.py, step 1b), so the server and every game
+    make the creature this judged.
+
+    The traits template is followed, as the creature is its traits: through
+    another NPC_, and through every entry of a list and of a list in it, in
+    the list's own order, an entry listed twice counting twice, as the game
+    weighs it. An entry that takes its traits from a list again is read
+    through that list too, so every creature named is one no list decides.
+    """
+    n = context.npc.get(base)
+    if n is None or depth > 16:
+        return None
+    tpl = n.get('template')
+    if not tpl or not (n.get('uses', 0) & C.USE_TRAITS):
+        return None
+    if tpl in context.npc:
+        return list_draws(context, tpl, depth + 1)
+    if tpl not in context.lvln:
+        return None
+    return list_entries(context, tpl, depth + 1)
+
+
+def list_entries(context, lvl, depth):
+    out = []
+    if depth > 16 or lvl not in context.lvln:
+        return out
+    for e in context.lvln[lvl].get('entries', []):
+        if e in context.npc:
+            deeper = list_draws(context, e, depth + 1)
+            out.extend([e] if deeper is None else deeper)
+        else:
+            out.extend(list_entries(context, e, depth + 1))
+    return out
+
+
+def published_target_kinds():
+    """The fixed species and role named by each active, published guild hunt."""
+    with open(QUEST_DATA / 'merchant-quest-activation.json', encoding='utf-8') as active:
+        ids = {row['id'] for row in json.load(active)['killScenes']}
+    with open(QUEST_DATA / 'merchant-quests.json', encoding='utf-8') as authored:
+        return {target['ref']: (target['role'], target['species'])
+                for row in json.load(authored)['quests'] if row['id'] in ids
+                for target in row['targets']}
+
+
+def pick_draw(context, ref, actor, target_kind=None):
+    """(policy, actor) for one placed actor: classify's own answer, or for a
+    spot drawn from a leveled list (list_draws) the creature it draws, picked
+    once (#7482, Patrick's B on q-7482-leveled-spots, 6 Dec 2026).
+
+    Only a creature classify keeps standing here can be picked, so a cave
+    creature never comes out of a marsh list and no wildlife out of a
+    building's. Among those the pick is fixed by the placement's own id, so
+    every build gives the same spot the same creature. The actor returned
+    has the picked creature as its base, and listBase on the policy names the
+    list's head the plugins place. Thornswood-Last.esp keeps that head and
+    each NPC under it that owns something of its own (factions, aggression,
+    scripts) as copies whose list step is the pick, so the spot is the NPC
+    its authors made, drawing this creature (#9465). A spot
+    none of whose creatures belongs here is cut. An ambush placement (an
+    ...Ambush... head) stays one whatever it draws.
+
+    A trader or a ride stop is never drawn. What it is comes from its own
+    base, its vendor or carriage factions, and a list it takes its traits
+    from gives only its looks. The townsfolk such a list holds sell nothing,
+    so judging the draw instead cut the trader, and from #8164 (7 Dec 2026)
+    every content build stopped at MerchantRoster's check that each guild
+    merchant is kept. Its base stays the one the plugins place, so
+    Thornswood-Last.esp leaves its factions as they are.
+    """
+    head = classify(context, ref, actor)
+    if head['role'] in ('trader', 'transport'):
+        return head, actor
+    draws = list_draws(context, actor.get('base'))
+    if draws is None:
+        return head, actor
+    head['listBase'] = actor.get('base')
+    fitting, reasons = [], set()
+    for creature in draws:
+        policy = classify(context, ref, dict(actor, base=creature))
+        if policy['keep'] and (target_kind is None or (policy['role'], policy['species']) == target_kind):
+            fitting.append((creature, policy))
+        reasons.add(policy['reason'])
+    if not fitting:
+        if target_kind is not None:
+            raise ValueError(f'Published quest target {ref} has no allowed {target_kind[1]} draw')
+        # One reason for every creature (the place, or cave creatures out in
+        # the open) is said as it is; creatures cut for different reasons are
+        # said together.
+        if head['keep'] or reasons != {head['reason']}:
+            head.update(keep=False, reason='No creature its leveled list draws belongs here')
+        return head, actor
+    creature, policy = fitting[int(hashlib.sha256(ref.encode('utf-8')).hexdigest(), 16) % len(fitting)]
+    policy.update(listBase=actor.get('base'), ambush=policy['ambush'] or head['ambush'])
+    return policy, dict(actor, base=creature)
+
+
+# THE BOSS OF A PLACE (#8105). Skyrim marks the actor a place's end chest
+# belongs to with the location ref type Boss (LCRT 130F7, edid "Boss") on the
+# placed actor (XLRT), and that chest with BossContainer. From tier 2 up the
+# end chest stays shut until the boss of its room is down, so the boss has to
+# stand: before this the habitat cap cut by form id order and took the Bandit
+# Chief at Pinewatch, the Master Vampire at Haemar's Shame and the Draugr
+# Overlord in Bleak Falls Sanctum (measured over the masters on 7 Dec). A
+# boss is counted first, so the cap cuts others in its place.
+BOSS_TYPES = {'130f7:Skyrim.esm'}
+
+
+def cap_bucket(row):
+    """The shared cap a kept row counts against, as (key, cap), or (None, None)."""
+    habitat, role, species = row['habitat'], row['role'], row.get('species')
+    place = row.get('location') or row.get('cell')
+    # A tier copy keeps its place's location, so its rows count against a
+    # cap of the copy's own (#8100).
+    if row.get('dungeonTier'):
+        place = (place, 'tier', row['dungeonTier'])
+    def tile():
+        pos = row['pos']
+        return (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
+    if role == 'animal' and habitat == 'city':
+        return (place, 'city-animals'), 6
+    if role == 'animal' and habitat == 'farm':
+        return (place, 'farm-animals'), 8
+    if habitat == 'giant-camp' and species in {'giant', 'mammoth'}:
+        return (place, species), 2 if species == 'giant' else 4
+    if habitat == 'bandit-camp' and role == 'enemy':
+        return (place, 'bandits'), 7
+    # Wildlife out in the open at a dungeon's door is the wild's, not the
+    # dungeon's: Kilkreath's hares and fox took four of its sixteen (#8628).
+    if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world'):
+        return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
+    if habitat in DUNGEON_HABITATS and role in {'enemy', 'animal'}:
+        return (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
+    if habitat == 'wilderness' and role == 'animal':
+        return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
+    if habitat == 'wilderness' and role == 'enemy':
+        return (tile(), 'road-encounter'), 4
+    return None, None
+
+
+def assign_caps(rows, quest_targets=()):
     counts = collections.Counter()
-    # Source identity order makes selection reproducible across connections/reloads.
-    for row in sorted(rows, key=lambda r: r['ref']):
+    def quest(row):
+        return row['ref'] in quest_targets
+    def early(row):
+        return (row.get('location'), row.get('cell'), row['ref']) in EARLY_ENCOUNTER
+    for row in rows:
+        place = row.get('location') or row.get('cell')
+        if row['keep'] and place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
+            row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
+    # Published quest actors count against the cap first. Give each room
+    # without one a place if there is room, then share the remaining places
+    # in proportion to each room's unallocated actors (largest remainder).
+    rooms = collections.defaultdict(lambda: collections.defaultdict(list))
+    caps = {}
+    for row in rows:
         if not row['keep']:
             continue
-        habitat, role, species = row['habitat'], row['role'], row.get('species')
-        place = row.get('location') or row.get('cell')
-        cap = None
-        if role == 'animal' and habitat == 'city':
-            key, cap = (place, 'city-animals'), 6
-        elif role == 'animal' and habitat == 'farm':
-            key, cap = (place, 'farm-animals'), 8
-        elif habitat == 'giant-camp' and species in {'giant', 'mammoth'}:
-            key, cap = (place, species), 2 if species == 'giant' else 4
-        elif habitat == 'bandit-camp' and role == 'enemy':
-            key, cap = (place, 'bandits'), 7
-        elif habitat in {'dungeon', 'cave', 'sewer'} and role in {'enemy', 'animal'}:
-            key, cap = (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
-        elif habitat == 'wilderness' and role == 'animal':
-            pos = row['pos']
-            tile = (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
-            key, cap = (tile, species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
-        elif habitat == 'wilderness' and role == 'enemy':
-            pos = row['pos']
-            tile = (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
-            key, cap = (tile, 'road-encounter'), 4
+        key, cap = cap_bucket(row)
+        if key is not None and key[1] == 'encounter':
+            rooms[json.dumps(key)][row.get('cell') or ''].append(row)
+            caps[json.dumps(key)] = cap
+    chosen = set()
+    for key, by_cell in rooms.items():
+        cells = sorted(by_cell)
+        cap = caps[key]
+        share = {}
+        for cell in cells:
+            by_cell[cell].sort(key=lambda r: (not quest(r), not r.get('boss'), not early(r), r['ref']))
+            # A boss holds its place like a quest target: from tier 2 up the end
+            # chest waits for it (#8105).
+            share[cell] = sum(bool(quest(row) or row.get('boss')) for row in by_cell[cell])
+        spare = cap - sum(share.values())
+        if spare < 0:
+            raise ValueError(f'Published quest targets exceed the population cap of {cap} for {key}')
+        empty = sorted((c for c in cells if not share[c]),
+                       key=lambda c: (not early(by_cell[c][0]), by_cell[c][0]['ref']))
+        for cell in empty[:spare]:
+            share[cell] = 1
+        spare = cap - sum(share.values())
+        if spare:
+            rest = {c: len(by_cell[c]) - share[c] for c in cells}
+            total = sum(rest.values())
+            if total:
+                exact = {c: spare * rest[c] / total for c in cells}
+                for c in cells:
+                    share[c] += min(rest[c], int(exact[c]))
+                left = cap - sum(share.values())
+                for c in sorted(cells, key=lambda c: (-(exact[c] - int(exact[c])), c)):
+                    if left <= 0:
+                        break
+                    if share[c] < len(by_cell[c]):
+                        share[c] += 1
+                        left -= 1
+        for cell in cells:
+            chosen.update(id(r) for r in by_cell[cell][:share[cell]])
+    def priority(row):
+        return not quest(row), not row.get('boss'), id(row) not in chosen, not early(row), row['ref']
+    # Source identity order makes selection reproducible within each priority.
+    for row in sorted(rows, key=priority):
+        if not row['keep']:
+            continue
+        key, cap = cap_bucket(row)
         if cap is not None:
             row['populationBucket'] = json.dumps(key, separators=(',', ':'))
             counts[key] += 1
             row['cap'] = cap
             if counts[key] > cap:
+                if quest(row):
+                    raise ValueError(f"Published quest target {row['ref']} exceeds the population cap of {cap} for {key}")
                 row.update(keep=False, reason='Shared habitat population cap: ' + str(cap))
     return rows
 
@@ -361,6 +649,8 @@ def read_details(plugin, tables):
                     row = tables.setdefault(tag, {}).setdefault(identity, {})
                 if tag == b'ACHR':
                     row['startsDead'] = bool(flags & 0x200)
+                    # Set again from each winning record, as the teleport is.
+                    row['boss'] = False
                 if tag == b'REFR':
                     # teleport: the door at the far end of a load door (XTEL),
                     # set again from each winning record, so an override that
@@ -374,6 +664,9 @@ def read_details(plugin, tables):
                     elif tag in {b'ACHR', b'REFR'} and st == b'DATA' and len(body) >= 24:
                         row['pos'] = list(struct.unpack_from('<fff', body))
                         row['rot'] = [v * 180 / math.pi for v in struct.unpack_from('<fff', body, 12)]
+                    elif tag == b'ACHR' and st == b'XLRT' and len(body) >= 4:
+                        row['boss'] = any(plugin.desc(v) in BOSS_TYPES
+                                          for v in struct.unpack_from('<%dI' % (len(body) // 4), body))
                     elif tag == b'REFR' and st == b'NAME' and len(body) >= 4:
                         row['base'] = plugin.desc(C.u32(body))
                     elif tag == b'REFR' and st == b'XTEL' and len(body) >= 4:
@@ -452,7 +745,7 @@ def place_rules(policy):
         return json.load(fh).get('placeHolds') or {}
 
 
-def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY):
+def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY, dungeon_tiers=DUNGEON_TIERS):
     order = [os.path.basename(p) for p in paths]
     if len({p.lower() for p in order}) != len(order):
         raise ValueError('Duplicate plugins in the load order')
@@ -492,9 +785,29 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         raise SystemExit('STOP. ' + stop + '. Nothing was written.')
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
+    rooms, copies = dungeon_tier_rooms(dungeon_tiers)
+    copy_habitat_annotations(context, copies)
     rows = []
+    targets = published_target_kinds()
+    village = {}
+    if 'Thornswood-Content.esp' in order:
+        village = {row['ref']: row for row in json.loads((QUEST_DATA / 'village-drivers.json').read_text(encoding='utf8'))['drivers']}
+        if not set(village).issubset(tables[b'ACHR']):
+            raise ValueError('Village drivers missing from authored content; rebuild content first')
     for ref, actor in sorted(tables[b'ACHR'].items()):
-        policy = classify(context, ref, actor)
+        if ref in village:
+            v = village[ref]
+            if (actor.get('base') != v['base'] or actor.get('cell') != v['cell'] or actor.get('world') != v['world'] or
+                    actor.get('deleted') or context.off(ref) or actor.get('pos') is None or
+                    any(abs(a-b) > 0.01 for a,b in zip(actor['pos'], v['pos']))):
+                raise ValueError('Village driver differs from approved placement: ' + ref)
+            mark = tables[b'REFR'].get(v['marker'])
+            if not mark or not mark.get('pos') or mark.get('world') != v['world'] or any(abs(a-b)>0.01 for a,b in zip(mark['pos'],v['pos'])):
+                raise ValueError('Village road marker changed: ' + v['marker'])
+            policy = dict(classify(context, ref, actor), role='transport', keep=True, habitat='city',
+                          displayName='Village Coach Driver', reason='Authored standing village coach driver')
+        else:
+            policy, actor = pick_draw(context, ref, actor, targets.get(ref))
         # Cast's hold resolver expects the XY pair; retain full source XYZ here.
         hold, via = context.place(dict(actor, pos=actor.get('pos', [])[:2]), actor.get('base'))
         cell = context.cells.get(actor.get('cell'), {})
@@ -506,7 +819,12 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                    cell=actor.get('cell'), world=actor.get('world'), pos=actor.get('pos'), rot=actor.get('rot'),
                    hold=context.hold_name(hold) if hold else 'no hold', holdFrom=via,
                    locationName=context.loc.get(policy['location'], {}).get('name') or context.cell_label(actor),
-                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None)
+                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None,
+                   boss=bool(actor.get('boss')))
+        if ref in village:
+            row['hold'] = {'whiterun':'Whiterun','solitude':'Haafingar','windhelm':'Eastmarch','riften':'the Rift',
+                           'markarth':'the Reach','morthal':'Hjaalmarch','dawnstar':'the Pale','falkreath':'Falkreath'}[village[ref]['hold']]
+            row['holdFrom'] = 'Authored carriage stop'
         if row['pos'] is None or len(row['pos']) != 3 or not all(math.isfinite(v) for v in row['pos']):
             row.update(keep=False, reason='Invalid authored position')
         rows.append(row)
@@ -519,6 +837,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     for r in rows:
         if r['tier']:
             r['tier'] = location_tiers[r['location']]
+        if not r['world'] and (r['cell'] or '').lower() in rooms:
+            r['tier'] = r['dungeonTier'] = rooms[r['cell'].lower()]
         if r['role'] == 'trader':
             minutes = 360
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':
@@ -537,7 +857,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         r['leash'] = 512 if r['habitat'] in {'city', 'farm'} else 2048 if 'camp' in r['habitat'] else 1536
     # Before the caps, so a place nobody reaches takes no share of them.
     cut_unreachable(context, rows)
-    assign_caps(rows)
+    assign_caps(rows, targets)
     grouped = collections.defaultdict(list)
     for row in rows:
         if row['keep']:
@@ -555,7 +875,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     return {'version': 1, 'builtBy': 'scripts/dev/Build-NpcPopulation.py', 'loadOrder': sources,
             'summary': {'catalogued': len(rows), 'retained': sum(counts.values()),
                         'excluded': sum(not r['keep'] for r in rows), 'retainedByRole': dict(counts)},
-            'tierRules': TIERS, 'npcs': rows, 'locations': locations}
+            'tierRules': TIERS, 'npcs': rows, 'locations': locations,
+            'dungeonCells': dungeon_cells(context)}
 
 
 def activate_guild(payload):
@@ -630,13 +951,20 @@ def write_runtime(payload):
     compact = {'version': 1, 'plugins': [s['name'] for s in payload['loadOrder']],
         'merchantHistory': payload['merchantHistory'], 'merchantRoster': payload['merchantRoster'],
         'merchantRoles': {r['ref']: r['guildRole'] for r in payload['npcs'] if r['keep'] and r['role'] == 'trader'},
+        'leveledBases': {r['ref']: r['listBase'] for r in payload['npcs']
+                         if r['keep'] and r.get('listBase') and r['listBase'] != r['base']},
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),
-                  # 1: swims and cannot walk; 2: an ambush placement (#2067).
-                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
+                  # 1: swims and cannot walk; 2: an ambush placement (#2067);
+                  # 4: the boss of its room (#8105).
+                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0) |
+                  (4 if r.get('boss') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
-                 for r in payload['npcs'] if r['keep']]}
+                 for r in payload['npcs'] if r['keep']],
+        # Every dungeon interior, for the storage rule (#8614): property.ts
+        # refuses a storage claim in any of them.
+        'dungeonCells': payload.get('dungeonCells', [])}
     # The gamemode reads it as table('NPC_POPULATION_DATA') where it runs (#5191,
     # stage 4): game/gamemode/npc-population-data.ts carries the call, not
     # the catalogue, so a population rebuild changes no gamemode source.
@@ -714,11 +1042,16 @@ def write_catalogues(payload):
         'Bandit camps: at most seven enemies, 45-minute returns. Giant camps: at most two giants',
         'and four mammoths, four-hour returns. Camps have separate type baselines, without location tiers.',
         'Wilderness tiles are 4,096 units: at most four enemies, three wolves, two other large predators',
-        'and six of each other animal species per tile. Cave and dungeon caps are shared across their rooms.', '',
+        'and six of each other animal species per tile. A cave or dungeon cap is shared across its rooms:',
+        'published quest targets count first, then rooms without a target get one place where the cap',
+        'allows it. Remaining places go to the rooms in proportion to how many actors are left in each.',
+        'Wildlife outside a dungeon\'s door counts as wilderness, not against the dungeon\'s cap.',
+        'A spot filled from a leveled list keeps one creature, picked once among the ones that belong there.',
+        'Falmer, chaurus and Dwemer machines are kept only in caves, dungeons, sewers and worlds under the ground.', '',
         '| Tier | Cave/dungeon cap | Return minutes |', '|---|---:|---:|']
     lines += [f'| {tier} | {rule["cap"]} | {rule["returnMinutes"]} |' for tier, rule in TIERS.items()]
     lines += [''] + place_table(kept)
-    page = '\n'.join(lines) + '\n'
+    page = layout('\n'.join(lines) + '\n')
     (root / 'NPC-POPULATION.md').write_text(page, encoding='utf-8', newline='\n')
     write_merchants(payload)
 
@@ -734,6 +1067,12 @@ def place_table(kept):
     make up the count, and the rows add up to the hold table above. kept is
     the retained rows, from the payload or read back from NPC-SPAWNS.csv, so
     tier may be a number, None or text.
+
+    The rows are under a ### heading for each hold, by place name, and the
+    hold's open ground (the cells no location covers) under one of its own,
+    so the table is not one stretch of two thousand lines (#6103); layout()
+    splits a group of more than its CHUNK rows into parts, each named by its
+    first and last place.
     """
     groups = collections.defaultdict(list)
     for r in kept:
@@ -741,13 +1080,25 @@ def place_table(kept):
         groups[(str(r['location'] or ''), r['hold'], r['habitat'], tier)].append(r)
     lines = ['## Locations', '',
         'One row for each hold, habitat and tier among a place\'s NPCs, so a place that spans more',
-        'than one is on more than one row, and the rows add up to the hold table.', '',
-        '| Location | Hold | Habitat | Tier | NPC count | Who | Return minutes |', '|---|---|---|---:|---:|---|---|']
-    for (_, hold, habitat, tier), residents in sorted(groups.items()):
+        'than one is on more than one row, and the rows add up to the hold table.']
+    by_hold = collections.defaultdict(list)
+    for (location, hold, habitat, tier), residents in groups.items():
         name = str(residents[0]['locationName']).replace('|', '/')
-        who = ', '.join(f'{role} {n}' for role, n in sorted(collections.Counter(r['role'] for r in residents).items()))
-        minutes = ', '.join(map(str, sorted({int(r['returnMinutes']) for r in residents})))
-        lines.append(f'| {name} | {hold} | {habitat} | {tier} | {len(residents)} | {who} | {minutes} |')
+        by_hold[hold].append((name, habitat, tier, location, residents))
+    groups = []
+    for hold in sorted(by_hold):
+        rows = sorted(by_hold[hold], key=lambda row: row[:4])
+        groups.append((hold, hold, [row for row in rows if not row[0].startswith('open ground in ')]))
+        groups.append((f'{hold}, open ground', hold, [row for row in rows if row[0].startswith('open ground in ')]))
+    for title, hold, rows in groups:
+        if not rows:
+            continue
+        lines += ['', f'### {title}', '',
+            '| Location | Hold | Habitat | Tier | NPC count | Who | Return minutes |', '|---|---|---|---:|---:|---|---|']
+        for name, habitat, tier, _, residents in rows:
+            who = ', '.join(f'{role} {n}' for role, n in sorted(collections.Counter(r['role'] for r in residents).items()))
+            minutes = ', '.join(map(str, sorted({int(r['returnMinutes']) for r in residents})))
+            lines.append(f'| {name} | {hold} | {habitat} | {tier} | {len(residents)} | {who} | {minutes} |')
     return lines
 
 
@@ -777,7 +1128,7 @@ def write_merchants(payload):
         f'The Home radius column is how far, in units, each one strays from its place: {said}.',
         'Exact coordinates and the shared population rules are in [NPC spawns](../../game/data/NPC-SPAWNS.csv).']
     with (root / 'docs/systems/merchant-traders.md').open('w', encoding='utf-8', newline='\n') as output:
-        output.write('\n'.join(lines) + '\n')
+        output.write(layout('\n'.join(lines) + '\n'))
 
 
 if __name__ == '__main__':

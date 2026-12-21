@@ -17,9 +17,9 @@
       Get-MergeReleasePrevious [-Repo owner/name]
           the highest published build-1.3.<n> Release and its manifest, or $null
       Resolve-ContentBuiltCommit -Event <obj> -Head <sha> -Releases <list>
-                                 -After <scriptblock>
-          the merge a run releases: the one the box's content build was made
-          from when a Content Deployment's success started it, else -Head
+                                 -After <scriptblock> [-HeadContentKey <key>]
+          the merge a run releases: -Head when its content matches the build,
+          or the merge the box built when main moved to other content inputs
       Get-MergeReleasePrint -Manifest <obj> -Part <name>
           one line that changes exactly when the part's content does
       Get-MergeReleaseChanged -Manifest <obj> [-Previous <obj>]
@@ -313,7 +313,8 @@ function Resolve-ContentBuiltCommit {
     [Parameter(Mandatory)] $Event,
     [Parameter(Mandatory)] [string]$Head,
     [object[]]$Releases = @(),
-    [scriptblock]$After = { param($Base, $Commit) $false }
+    [scriptblock]$After = { param($Base, $Commit) $false },
+    [string]$HeadContentKey = ''
   )
   function Keep([string]$Why) { [pscustomobject]@{ Commit = $Head; Why = $Why } }
   # A push's event has neither, and strict mode refuses a property that is
@@ -346,6 +347,9 @@ function Resolve-ContentBuiltCommit {
   }
   if (-not (& $After $built $Head)) {
     return Keep "the build is of $($built.Substring(0, 7)), which main $($Head.Substring(0, 7)) does not hold, so this run releases main as it is"
+  }
+  if ($HeadContentKey -and [string](Prop $drafts[0] 'tag_name') -ceq "content-$server-$HeadContentKey") {
+    return Keep "main has the same content inputs as $($built.Substring(0, 7)), so this run releases the newer merge with that build"
   }
   return [pscustomobject]@{ Commit = $built; Why = "main moved on to $($Head.Substring(0, 7)) during the build, so this run releases $($built.Substring(0, 7)), the merge the box built, and main's newer merges come in the next release" }
 }
@@ -520,6 +524,14 @@ function Test-MainPackageReachable {
 $script:MainPackageName = 'thornswood-launcher-main'
 $script:OciEmpty = '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'
 
+# An exception and every one under it, each with its type, so a failure that
+# only says "An error occurred while sending the request." also says why.
+function Get-ExceptionChain([Exception]$Exception) {
+  $parts = @()
+  for ($e = $Exception; $null -ne $e; $e = $e.InnerException) { $parts += ($e.Message + ' (' + $e.GetType().Name + ')') }
+  return ($parts -join ' <- ')
+}
+
 function Invoke-MainPackageHttp {
   param([string]$Method, [string]$Uri, [hashtable]$Headers, [string]$InFile = '', [string]$OutFile = '', [byte[]]$Body = $null, [string]$ContentType = '')
   $a = @{ Method = $Method; Uri = $Uri; Headers = $Headers; SkipHttpErrorCheck = $true }
@@ -527,7 +539,20 @@ function Invoke-MainPackageHttp {
   if ($OutFile) { $a.OutFile = $OutFile; $a.PassThru = $true }
   if ($null -ne $Body) { $a.Body = $Body }
   if ($ContentType) { $a.ContentType = $ContentType }
-  $r = Invoke-WebRequest @a
+  # A request that gets no answer at all (#8862: build-1.3.204's push ended
+  # after two minutes on "An error occurred while sending the request." and
+  # nothing else) says which request it was, what it sent, how long it ran
+  # and every reason under the top one. Never the query: an upload's address
+  # carries the registry's upload state there.
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  try { $r = Invoke-WebRequest @a }
+  catch {
+    $u = [uri]$Uri
+    $sent = ''
+    if ($InFile) { $sent = ', sending ' + (Split-Path -Leaf $InFile) + ' (' + (Get-Item -LiteralPath $InFile).Length + ' bytes)' }
+    elseif ($null -ne $Body) { $sent = ', sending ' + $Body.Length + ' bytes' }
+    throw ('{0} {1}{2}{3} got no answer after {4:0.0} s: {5}' -f $Method, $u.Host, $u.AbsolutePath, $sent, $clock.Elapsed.TotalSeconds, (Get-ExceptionChain $_.Exception))
+  }
   $loc = ''
   if ($r.Headers -and $r.Headers['Location']) { $loc = [string]@($r.Headers['Location'])[0] }
   $text = ''

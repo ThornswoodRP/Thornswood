@@ -195,6 +195,15 @@ const TOOLS = {
 };
 
 /*
+  THE BENCH TRADES THAT NEED NO TOOL. Patrick, 15 Dec 2026: the Mage, whose
+  bench is the writing desk (tomes, #8434), needs no tool; #3162's rule that
+  each bench trade has its own tool holds for every other one. A row its
+  owner has no TOOLS entry for asks for nothing (benchToolKey), so this list
+  only says which trades are meant to be that way.
+*/
+const NO_TOOL_TRADES = ['mage'];
+
+/*
   NO TOOL IS HANDED OUT AGAIN. Until 21 September a seam, a block, a kiln or a
   plot handed a free tool to anybody with none, once every TOOL_AGAIN_HOURS
   (twelve), through offerTool. Patrick, that day: tools come from a smith, and
@@ -214,10 +223,8 @@ const TOOLS = {
   farmer, woodworker and fisher pages say the same (#1381). The pull request
   that closed #1381 changed only README.md, so the server kept 100 until
   #1588. The pick, the axe, the shovel and the pole all have 50, and so does
-  the tool handed at creation, because handTool starts no count of its own:
-  wearTool counts every one of them against this. A tool that was already
-  past 49 uses under the old hundred breaks at its next one, because it has
-  done its 50.
+  the tool handed at creation, because a tool with nothing written on it is
+  a whole one: see WHERE THE WEAR LIVES below.
 
   It was a hundred first, measured against the ladder when TUNING.workPerRank
   added up to 20 + 50 + 120 = 190 yields from novice to Master: two tools to
@@ -241,11 +248,33 @@ const POLE_USES = 50;
 const FISH_TRAP_MAX = 3;
 
 /*
-  When each tool was last handed to this character, keyed the same way TOOLS is.
-  On the actor, not in memory: a restart that forgot would hand every tool out
-  again, and this is the only thing standing between the way back and a tap.
+  WHERE THE WEAR LIVES: ON THE TOOL, IN ITS NAME (#4906).
+
+  Until #4906 the count was kept on the character, one number per kind of
+  tool, and the tool carried nothing. So a pick with one use left, handed to
+  another miner, started again at 50 for them, and a new pick bought after a
+  worn one was lost broke after the uses the old one had left. classes.md
+  says each tool "has 50 uses", which is a thing the tool has.
+
+  So the count goes where the condition of a sword already goes
+  (durability.md, WHERE THE NUMBER LIVES): on the end of the tool's name,
+  "Pickaxe (12 uses left)". The engine carries a name with the entry into a
+  chest, onto the ground and back (#1719), through a trade (#1594) and across
+  a restart, so the wear goes wherever the tool goes and nothing here has to
+  follow it. Nothing written is a whole tool: one fresh from a smith, or the
+  one handed at creation. The person reads the count in their own pack, and
+  two picks worn to different counts are two lines they can tell apart.
+
+  A WORN TOOL IS NOT THE PLAIN ITEM. It is registered with mintedEntry, so
+  addItem never stacks a fresh pick onto a worn one (two picks would then
+  share the worn count), and nothing that takes or counts the plain item
+  takes a worn one for it.
+
+  A count above the tool's own number reads as that number, and one under 1
+  reads as 1: a name can say no more than a whole tool and no less than one
+  about to break.
 */
-const TOOL_PROPERTY = 'thornswoodTools';
+const TOOL_LEFT = / \((\d{1,3}) uses? left\)$/;
 
 /** The tool a class or profession works with, or null when it needs none. */
 function toolFor(key) {
@@ -298,18 +327,6 @@ function holdsTool(actorId, tool) {
     }
   }
   return false;
-}
-
-/** The wear count of each tool, under 'wear:<key>'. Always an object, never a throw. */
-function toolStamps(actorId) {
-  let v = null;
-  try {
-    v = mp.get(actorId, TOOL_PROPERTY);
-  } catch (e) {
-    v = null;
-  }
-  if (!v || typeof v !== 'object') { v = {}; }
-  return v;
 }
 
 /**
@@ -418,34 +435,95 @@ function toolGate(actorId, key) {
   return 'You need ' + aWord(tool.name) + ' in your pack for that. ' + tool.where;
 }
 
-/*
-  The form id of the tool of this kind actually in the pack, or 0.
-
-  holdsTool answers yes or no and that was enough while nothing ever took one
-  away. Breaking one has to know WHICH, because a miner may be carrying any of
-  six pickaxes and the Notched Pickaxe off the Throat of the World is not the
-  one to snap because it happens to be first in the accept list. So this returns
-  the one they are holding, and when they are holding more than one it returns
-  the first in accept order, which puts the plain handout ahead of the quest
-  items in every one of the three lists.
-*/
-function heldToolId(actorId, tool) {
-  let inv = null;
-  try {
-    inv = mp.get(actorId, 'inventory');
-  } catch (e) {
-    return 0;
-  }
-  const entries = (inv && inv.entries) || [];
+/** The form ids that count as this tool, in accept order. */
+function toolIds(tool) {
+  const ids = [];
   for (let i = 0; i < tool.accept.length; i++) {
     const baseId = idOf(tool.accept[i]);
-    if (!baseId) { continue; }
-    for (let j = 0; j < entries.length; j++) {
-      const e = entries[j];
-      if (e && e.count > 0 && e.baseId === baseId) { return baseId; }
-    }
+    if (baseId) { ids.push(baseId); }
   }
-  return 0;
+  return ids;
+}
+
+/** How many uses this entry of a tool has left: its name's count, or a whole tool's. */
+function toolUsesLeft(entry, limit) {
+  const m = TOOL_LEFT.exec(String((entry && entry.name) || ''));
+  if (!m) { return limit; }
+  return Math.min(limit, Math.max(1, Number(m[1]) || 1));
+}
+
+/*
+  The name of a tool with that many uses left. The name it already carries
+  without the count, else its own name: the one durability reads for every
+  piece (the recipe table's, then the record's), so a pick is called what a
+  smith's recipe calls it.
+*/
+function toolNamed(entry, left) {
+  let bare = String(entry.name || '').replace(TOOL_LEFT, '');
+  if (!bare) {
+    const D = globalThis.__thornswoodDurability;
+    bare = (D && D.baseName) ? String(D.baseName(entry.baseId) || '') : '';
+  }
+  if (!bare) { return ''; }
+  return bare + ' (' + left + (left === 1 ? ' use' : ' uses') + ' left)';
+}
+
+/* An entry of a tool with a count on it, for mintedEntry. See WHERE THE WEAR LIVES. */
+let TOOL_BASES = null;
+function wornToolEntry(entry) {
+  if (!entry || !TOOL_LEFT.test(String(entry.name || ''))) { return false; }
+  if (!TOOL_BASES) {
+    const found = {};
+    for (const key of Object.keys(TOOLS)) {
+      for (const id of toolIds(TOOLS[key])) { found[id] = true; }
+    }
+    TOOL_BASES = found;
+  }
+  return Object.prototype.hasOwnProperty.call(TOOL_BASES, entry.baseId);
+}
+mintedBy('tool wear', wornToolEntry);
+
+/*
+  WHICH tool in the pack this use comes off, as an index into entries, or -1.
+
+  The most worn one of this kind, so a spare carried beside a worn tool
+  stays whole until the worn one breaks, which is what anybody carrying a
+  spare means by it. Between two worn alike, the first in accept order,
+  which puts the plain handout ahead of the quest items in every list: the
+  Notched Pickaxe off the Throat of the World is not the one to wear because
+  it happens to be first in the pack.
+*/
+function toolToWear(entries, tool, limit) {
+  const ids = toolIds(tool);
+  let at = -1, best = Infinity, rank = Infinity;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (!e || !(e.count > 0)) { continue; }
+    const r = ids.indexOf(e.baseId);
+    if (r < 0) { continue; }
+    const left = toolUsesLeft(e, limit);
+    if (left < best || (left === best && r < rank)) { at = i; best = left; rank = r; }
+  }
+  return at;
+}
+
+/*
+  Entries that have become one stack folded into one, empties dropped. Two
+  entries are one stack to the engine when everything but the count is the
+  same (Inventory::Entry::EqualExceptCount in the fork).
+*/
+function foldedEntries(entries) {
+  const out = [];
+  const keys = [];
+  for (const e of entries) {
+    if (!e || !(e.count > 0)) { continue; }
+    const rest = Object.assign({}, e);
+    delete rest.count;
+    const key = JSON.stringify(Object.keys(rest).sort().map(function (k) { return [k, rest[k]]; }));
+    const into = keys.indexOf(key);
+    if (into >= 0) { out[into].count += e.count; } else { out.push(e); keys.push(key); }
+  }
+  return out;
 }
 
 /*
@@ -455,56 +533,70 @@ function heldToolId(actorId, tool) {
   Returns the sentence to say, or null when there is nothing worth saying. Three
   answers: silence, the warning near the end, and the break.
 
-  WHAT A BREAK DOES. The tool comes out of the pack and its count starts again.
-  The way back is a smith, which is what Patrick asked for: nothing hands a
-  replacement over (#1038), and the refusal at the seam, the block, the kiln
-  or the plot says who makes one.
+  ONE TOOL OF THE STACK TAKES THE USE. Three whole picks are one entry; the
+  use comes off one of them, which becomes its own entry with its count in
+  its name, and the other two stay whole. One write of the pack for it.
 
-  The count is kept in TOOL_PROPERTY under a 'wear:' key. A character made
-  before #1038 may also carry the time each tool was handed over, under the
-  bare key ('miner'); nothing reads that any more and it is left as it is.
+  THE ONE IN HAND IS RENAMED IN THE EQUIPMENT RECORD TOO. A pickaxe and a
+  woodcutter's axe are weapons, and somebody may be holding the one they
+  work with. Their game dresses them from the record by name (THE EQUIPMENT
+  RECORD FOLLOWS THE PACK in the durability block), so the worn tool's new
+  name is written there in the same step, by the durability block's own
+  rename.
+
+  WHAT A BREAK DOES. The tool comes out of the pack. The way back is a smith,
+  which is what Patrick asked for: nothing hands a replacement over (#1038),
+  and the refusal at the seam, the block, the kiln or the plot says who makes
+  one.
 */
 function wearTool(actorId, key) {
   const tool = toolFor(key);
   if (!tool) { return null; }
   const limit = key === 'fisher' ? POLE_USES : TOOL_USES;
-  const baseId = heldToolId(actorId, tool);
-  if (!baseId) { return null; }
+  let inv = null;
+  try {
+    inv = mp.get(actorId, 'inventory');
+  } catch (e) {
+    // Nothing here can take a tool somebody may not be holding: an unread
+    // pack wears nothing rather than breaking something at random.
+    return null;
+  }
+  const entries = ((inv && inv.entries) || []).map(function (e) { return Object.assign({}, e); });
+  const at = toolToWear(entries, tool, limit);
+  if (at < 0) { return null; }
 
-  const stamps = toolStamps(actorId);
-  const wearKey = 'wear:' + key;
-  const used = (Object.prototype.hasOwnProperty.call(stamps, wearKey)
-    ? (Number(stamps[wearKey]) || 0) : 0) + 1;
-
-  if (used < limit) {
-    stamps[wearKey] = used;
-    try {
-      mp.set(actorId, TOOL_PROPERTY, stamps);
-    } catch (e) {
-      // The wear is not written down, so this swing was free. Harmless: the
-      // tool lasts longer than it should rather than breaking in their hand.
-      log('could not record', key, 'tool wear for', actorId.toString(16) + ':', e);
+  const entry = entries[at];
+  const was = entry.name;
+  const left = toolUsesLeft(entry, limit) - 1;
+  let to = '';
+  if (left > 0) {
+    to = toolNamed(entry, left);
+    if (!to) {
+      // No name to write the count on is a load order without the tool's
+      // record, the same build fault holdsTool lets through: logged, and
+      // this use is not written down.
+      log('no name for', tool.name, entry.baseId.toString(16), 'so the use was not written for', actorId.toString(16));
       return null;
     }
-    const left = limit - used;
+    entries.push(Object.assign({}, entry, { count: 1, name: to }));
+  }
+  entry.count -= 1;
+  try {
+    mp.set(actorId, 'inventory', { entries: foldedEntries(entries) });
+  } catch (e) {
+    // The wear is not written down, so this use was free. Harmless: the
+    // tool lasts longer than it should rather than breaking in their hand.
+    log('could not record', key, 'tool wear for', actorId.toString(16) + ':', e);
+    return null;
+  }
+  const D = globalThis.__thornswoodDurability;
+  if (to && D && D.renameWorn) { D.renameWorn(actorId, entry.baseId, was, to); }
+
+  if (left > 0) {
     if (left === TOOL_WARN_AT) {
       return 'Your ' + tool.name + ' is worn thin. It has a little work left in it.';
     }
     return null;
-  }
-
-  // Worn out. Take it, and forget the count.
-  if (!takeItemById(actorId, baseId, 1)) {
-    // It could not be taken, so it is not broken. Counting it again next swing
-    // is the honest answer; snapping a tool that is still in the pack is not.
-    log('could not take the worn', tool.name, 'from', actorId.toString(16));
-    return null;
-  }
-  stamps[wearKey] = 0;
-  try {
-    mp.set(actorId, TOOL_PROPERTY, stamps);
-  } catch (e) {
-    log('could not record the broken', key, 'tool for', actorId.toString(16) + ':', e);
   }
   log(actorId.toString(16), 'broke a', tool.name, 'after', limit, 'uses');
   return 'Your ' + tool.name + ' breaks. ' + tool.broken;
@@ -520,6 +612,10 @@ function wearTool(actorId, key) {
  * away follows the Miner rank that the seam itself is raising.
  */
 function mineSalt(actorId, refrId) {
+  // The reach first (#4795): the engine passes a press from anywhere in the
+  // same worldspace, so the seam the press names is only worked from beside it.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this seam.';
+
   // The class first, and before the cooldown: somebody who is not a miner is
   // never going to work this seam, and a refusal that starts a cooldown is
   // telling them the wrong thing about why.
@@ -660,6 +756,7 @@ function isVein(baseDesc) {
 const ALLOW = { thornswoodAllow: true };
 
 const DEPOSIT_SIZE = 20;
+globalThis.__thornswoodMiningRules={depositSize:DEPOSIT_SIZE};
 const SWING_PROPERTY = 'thornswoodSwing';
 
 /*
@@ -831,8 +928,10 @@ function alertScript() {
     '    try { sp.Debug.notification(String(v.text)); } catch (e) { }',
     /*
       And the banner. Built as one string here and handed to the overlay, so
-      the page is never asked to have a function for it. JSON.stringify does
-      the quoting, which is why nothing in the text has to be escaped by hand.
+      the page is never asked to have a function for it. JSON.stringify quotes
+      the text for that string, and the page sets it as the box's textContent,
+      never its HTML, so a "<" or "&" in it (a restart reason, #4846) shows as
+      typed instead of being read as markup.
     */
     '    var body = JSON.stringify(String(v.text));',
     '    var ms = Number(v.ms) || 9000;',
@@ -856,10 +955,12 @@ function alertScript() {
     '      "d.style.cssText=\'position:fixed;left:0;right:0;top:30%;z-index:2147483600;" +',
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
-    '      "d.innerHTML=\'<div style=\\\\\'display:inline-block;padding:16px 30px;" +',
+    '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
+    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
     '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
     '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
-    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\\\\\'>\' + " + body + " + \'</div>\';" +',
+    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
+    '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
     '      "clearTimeout(window.__tsAlertT);" +',
     '      "window.__tsAlertT=setTimeout(function(){try{d.style.display=\'none\';}catch(e){}}," + ms + ");" +',
@@ -938,21 +1039,17 @@ const SWING_STOP = 'IdleChairExitStart';
 /** The graph's unconditional reset. See the note on SWING_PROPERTY. */
 const SWING_FREE = 'IdleForceDefaultState';
 
-/* The longest a drawn weapon is waited on before the swing starts anyway
-   (#2245, #4549). The swing waits for the sheathe itself, frame by frame,
-   not for a time: Skyrim's own sheathe takes about two thirds of a second,
-   and one that is still going when the idle is asked for gets the idle
-   refused. */
+/* These are upper bounds on separate graph transitions. Each transition
+   advances as soon as the client reports it has finished (#2245, #4549). */
 const SWING_SHEATHE_MOST_MS = 3000;
+const SWING_UNEQUIP_MOST_MS = 3000;
 
 /*
   Run on the person's own machine EVERY FRAME for as long as SWING_PROPERTY
-  holds a value. Not on change: see the note on the property, which is where
-  the reading of the client that settled that is written down. Everything
-  below the state guard runs once per swing because of the guard, and for no
-  other reason.
+  holds a value. The state guard lets a start settle across several frames
+  and sends each animation once.
 
-  Written as one string for the same reason lockScript is: the script cannot be
+  Written as one string for the same reason doorLineScript is: the script cannot be
   changed once the property is made, so a change here needs a server restart,
   which a deploy is.
 */
@@ -982,9 +1079,9 @@ function swingScript() {
     */
     '    var st = ctx.state;',
     '    if (!st) { return; }',
-    // A start still waiting for its sheathe is looked at every frame (below).
+    // The pending start may be waiting for sheathe or unequip.
     '    var fresh = st.thornswoodSwingAt !== v.at;',
-    '    if (!fresh && st.thornswoodSwingSheathing !== v.at) { return; }',
+    '    if (!fresh && st.thornswoodSwingPendingAt !== v.at) { return; }',
     '    st.thornswoodSwingAt = v.at;',
     '    var sp = ctx.sp;',
     '    var formOf = ' + clientFormOfDesc() + ';',
@@ -1002,6 +1099,7 @@ function swingScript() {
       unequip, so a pick that lived only in the pack stays unequipped.
     */
     '    if (v.end) {',
+    '      st.thornswoodSwingPendingAt = 0;',
     '      try { sp.Debug.sendAnimationEvent(pc, v.stop); } catch (e) { }',
     '      try { if (v.free) { sp.Debug.sendAnimationEvent(pc, v.free); } } catch (e) { }',
     '      var restore = (v.tool && st.thornswoodSwingHadTool === v.tool) ? v.tool : "";',
@@ -1048,23 +1146,45 @@ function swingScript() {
       down (see #4549 below), and only if no newer message (an end, or
       another start) has arrived meanwhile.
     */
-    '    var go = function () {',
-    '      if (st.thornswoodSwingAt !== v.at) { return; }',
-    '      try {',
-    '    if (v.tool) {',
-    '      try {',
-    '        var it = sp.Form.from(formOf(sp, v.tool));',
-    '        if (it) {',
-    '          var had = false;',
-    '          try {',
-    '            var ac = sp.Actor.from(pc);',
-    '            if (ac) { had = !!ac.isEquipped(it); }',
-    '          } catch (e2) { had = false; }',
-    '          st.thornswoodSwingHadTool = had ? v.tool : "";',
-    '          if (had) { pc.unequipItem(it, false, true); }',
+    '    var ad = null, it = null;',
+    '    try { ad = sp.Actor.from(pc); } catch (e) { /* The cast may be unavailable before the actor finishes loading. */ }',
+    '    try { if (v.tool) { it = sp.Form.from(formOf(sp, v.tool)); } } catch (e) { }',
+    '    var equipped = false;',
+    '    try { equipped = !!(it && ad && ad.isEquipped(it)); } catch (e) { }',
+    '    if (st.thornswoodSwingUnequippingAt === v.at) {',
+    // A sheathed actor's inventory can lose the pick before the graph finishes.
+    // Signed Dev showed IsUnequipping still set half a second after removal.
+    '      var unequipping = false;',
+    '      try { unequipping = pc.getAnimationVariableBool("IsUnequipping"); } catch (e) { /* A missing graph read falls back to the equipped check. */ }',
+    '      if (equipped || unequipping) {',
+    '        if (Date.now() - st.thornswoodSwingUnequipSince >= ' + SWING_UNEQUIP_MOST_MS + ') {',
+    '          st.thornswoodSwingPendingAt = 0;',
     '        }',
-    '      } catch (e) { }',
+    '        return;',
+    '      }',
+    '    } else {',
+    '      var drawn = false;',
+    '      try {',
+    '        drawn = !!(ad && ad.isWeaponDrawn());',
+    '        if (drawn && fresh) { ad.sheatheWeapon(); }',
+    '      } catch (e) { drawn = false; }',
+    '      if (drawn && fresh) {',
+    '        st.thornswoodSwingPendingAt = v.at;',
+    '        st.thornswoodSwingSheatheSince = Date.now();',
+    '        return;',
+    '      }',
+    '      if (drawn && Date.now() - st.thornswoodSwingSheatheSince < ' + SWING_SHEATHE_MOST_MS + ') { return; }',
+    '      st.thornswoodSwingHadTool = equipped ? v.tool : "";',
+    '      if (equipped) {',
+    '        pc.unequipItem(it, false, true);',
+    '        st.thornswoodSwingPendingAt = v.at;',
+    '        st.thornswoodSwingUnequippingAt = v.at;',
+    '        st.thornswoodSwingUnequipSince = Date.now();',
+    // Always sample on a later update. The call can enqueue the graph change.
+    '        return;',
+    '      }',
     '    }',
+    '    st.thornswoodSwingPendingAt = 0;',
     '    sp.Debug.sendAnimationEvent(pc, v.anim);',
     /*
       A HELD SWING DOES NOT LET GO BY ITSELF. It is one strike of a spell that
@@ -1085,30 +1205,6 @@ function swingScript() {
 
     '      } catch (e) { }',
     '    });',
-    '      } catch (e) { }',
-    '    };',
-    '    var drawn = false;',
-    '    try {',
-    '      var ad = sp.Actor.from(pc);',
-    '      drawn = !!(ad && ad.isWeaponDrawn());',
-    '      if (drawn && fresh) { ad.sheatheWeapon(); }',
-    '    } catch (e) { drawn = false; }',
-    /*
-      #4549: THE SWING WAITS FOR THE SHEATHE, IN THE FRAME, NOT FOR A TIME.
-      Until 29 Nov the rest of a drawn start ran in Utility.wait(1).then(go),
-      outside the frame this script is called in. Patrick's drawn mine on
-      Dev that day never got there: no unequip reached the server and no
-      IdlePickaxeEnter was sent in the 2.3 s before he pressed again, while
-      his sheathed and unequipped mines either side of it played. And a
-      weapon still out at one second had the idle refused (23 Nov). Now a
-      drawn start is marked waiting and looked at on every frame this script
-      runs, and goes in that frame the first time the weapon is down, or
-      after SWING_SHEATHE_MOST_MS.
-    */
-    '    if (drawn && fresh) { st.thornswoodSwingSheathing = v.at; st.thornswoodSwingSheatheSince = Date.now(); return; }',
-    '    if (drawn && Date.now() - (st.thornswoodSwingSheatheSince || 0) < ' + SWING_SHEATHE_MOST_MS + ') { return; }',
-    '    st.thornswoodSwingSheathing = 0;',
-    '    go();',
     '  } catch (e) { }',
     '})();'
   ].join('\n');
@@ -1152,7 +1248,7 @@ function swing(actorId, anim, lands, opts) {
       log('could not ask', actorId.toString(16), 'for a swing animation:', e);
     }
   }
-  SWING_IN_AIR[actorId] = true;
+  pickUp(actorId, o.hold ? SWING_MS : SWING_MS + 1000);
   // A held swing is cleared by whoever is holding it, through swingEnd. A
   // timer that cleared it would put the pick away in the middle of the spell
   // it was asked to hold.
@@ -1192,7 +1288,16 @@ function swingEnd(actorId, tool) {
   var runtime;
   try { runtime = mp.getActorRuntimeIdentity(actorId); } catch (e) { }
   if (SWING_CLEAR[actorId]) { clearTimeout(SWING_CLEAR[actorId]); delete SWING_CLEAR[actorId]; }
-  delete SWING_IN_AIR[actorId];
+  /*
+    THE PICK IN THE AIR STAYS IN THE AIR (#9512). Putting the pick down ends
+    the spell, not the strike already on its way down: that strike still
+    lands and pays, out of the seam its press took from. This used to clear
+    the mark here, so the press after the one that stopped the spell found
+    nobody swinging and started a new spell at once, and its strike paid too.
+    Two presses were an ore with no swing between them, and a tester pressing
+    fast took about eleven iron ore in six seconds. The mark runs out on its
+    own when the swing is over (pickUp), and not before.
+  */
   // And cleared behind it, so nothing replays at the next login.
   const cleanupTimer = setTimeout(function () {
     if (SWING_CLEAR[actorId] !== cleanupTimer) return;
@@ -1213,8 +1318,10 @@ function swingEnd(actorId, tool) {
 
 const SWING_QUIET = {};
 const SWING_CLEAR = {};
-/* Who has a pick in the air right now. See swinging(). */
+/* When the pick each person has in the air is over, by the clock. See swinging(). */
 const SWING_IN_AIR = {};
+/* The pick goes up now, for ms. Every strike sets it: the first and each held one. */
+function pickUp(actorId, ms) { SWING_IN_AIR[actorId] = Date.now() + ms; }
 
 /*
   Is this person already mid swing?
@@ -1224,7 +1331,7 @@ const SWING_IN_AIR = {};
   strike, it is the same strike clicked twice, and it used to be worth a second
   piece of ore. This is what a branch asks so it can ignore it.
 */
-function swinging(actorId) { return !!SWING_IN_AIR[actorId]; }
+function swinging(actorId) { return (SWING_IN_AIR[actorId] || 0) > Date.now(); }
 
 /*
   ==================== ONE PRESS IS A SPELL OF MINING ======================
@@ -1259,7 +1366,6 @@ const MINE_SESSION = {};   // actorId -> the stamp of the spell they are on
 const MINE_TOOL = {};      // actorId -> the pickaxe that went into their hands
 const MINE_GAP_MS = 350;   // between the end of one swing and the next
 const MINE_MOST = 60;      // a hard stop, never reached by a real seam
-const MINE_AWAY = 400;     // how far from the seam is walking away
 
 /** Is this person mining right now? */
 function mining(actorId) { return !!MINE_SESSION[actorId]; }
@@ -1297,24 +1403,13 @@ function stopMining(actorId) {
 }
 
 /*
-  Still at the seam?
-
-  Both positions come off the server, which has had them for everybody since
-  the first day, so this asks nothing of the client. A reference whose
-  position cannot be read answers yes rather than no: refusing to keep
-  swinging because a lookup failed would stop a spell of mining for a reason
-  nobody could see, and the other five stops still apply.
+  Still at the seam? Asked on every swing by withinResourceReach, the one
+  reach check every gather press uses (#4795): the same cell or worldspace
+  and 400 units, both read off the server. It used to be a check of its own
+  here that read only the two positions, so a person in another interior
+  standing at the same numbers was still at the seam, and a position that
+  could not be read counted as there.
 */
-function stillAt(actorId, refrId) {
-  try {
-    const me = mp.get(actorId, 'pos');
-    const it = mp.get(refrId, 'pos');
-    if (!me || !it || me.length < 3 || it.length < 3) { return true; }
-    const dx = me[0] - it[0], dy = me[1] - it[1], dz = me[2] - it[2];
-    return Math.sqrt(dx * dx + dy * dy + dz * dz) <= MINE_AWAY;
-  } catch (e) { return true; }
-}
-
 const DEPOSIT_PROPERTY = 'thornswoodDeposit';
 /* Seams whose last write threw. See takeFromDeposit. */
 const DEPOSIT_UNWRITABLE = {};
@@ -1349,6 +1444,7 @@ const DEPOSIT_BACK_MIN = {
   'malachite ore': 30,
   'shellbug chitin': 30
 };
+if(globalThis.__thornswoodMiningRules)globalThis.__thornswoodMiningRules.renew=DEPOSIT_BACK_MIN;
 const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).map(function (k) {
   return DEPOSIT_BACK_MIN[k];
 }));
@@ -1356,7 +1452,7 @@ const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).
 function depositBackMs(name) {
   const n = String(name || '').toLowerCase().trim();
   const min = Object.prototype.hasOwnProperty.call(DEPOSIT_BACK_MIN, n)
-    ? DEPOSIT_BACK_MIN[n] : DEPOSIT_BACK_LONGEST;
+    ? DEPOSIT_BACK_MIN[n] : globalThis.__thornswoodMiningRules ? Math.max(...Object.values(DEPOSIT_BACK_MIN)) : DEPOSIT_BACK_LONGEST;
   return min * 60000;
 }
 
@@ -1370,13 +1466,13 @@ function depositBackMs(name) {
 function depositLeft(refrId, backMs) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
-  if (!d || typeof d !== 'object') { return DEPOSIT_SIZE; }
+  if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   const left = Number(d.left);
   const at = Number(d.at) || 0;
-  if (!(left >= 0)) { return DEPOSIT_SIZE; }
+  if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   return 0;
 }
 
@@ -1518,6 +1614,10 @@ function mineOre(actorId, refrId, baseDesc) {
   if (!isVein(baseDesc)) return null;
   const seam = ORES_BY_BASE[baseDesc];
 
+  // The reach first (#4795), before the rare seams too: the first press is
+  // asked the same question every later swing asks, with the same check.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this seam.';
+
   // Rare work owns its identity and record before class/tool callbacks run.
   const rareQuests = globalThis.__thornswoodQuests;
   const onePlace = ORE_ONE_PLACE.indexOf(seam.name) !== -1;
@@ -1637,7 +1737,7 @@ function mineOre(actorId, refrId, baseDesc) {
     if (MINE_SESSION[actorId] !== spell) { return; }
     if (miningGone(actorId)) { stopMining(actorId); return; }
     if (swungThisSpell >= MINE_MOST) { stopMining(actorId); return; }
-    if (!stillAt(actorId, refrId)) {
+    if (!withinResourceReach(actorId, refrId)) {
       stopMining(actorId);
       return;
     }
@@ -1669,7 +1769,7 @@ function mineOre(actorId, refrId, baseDesc) {
     // already says it in for the same fault.
     if (!addItem(actorId, seam.ore, yielded)) {
       const broken = 'The seam gives up ' + seam.name + ' and there is nothing in ' +
-                     'this load order to put in your hands. Say so in the dev channel.';
+                     'this load order to put in your hands. Tell staff with /helpme.';
       notify(actorId, broken);
       say(actorId, broken);
       return;
@@ -1680,9 +1780,11 @@ function mineOre(actorId, refrId, baseDesc) {
       If it was the last one there, this swing is the one that ends the seam.
     */
     economyGathered(actorId, seam.ore, yielded);
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',yielded);
     const extra = oreExtra(seam, rankStep(actorId, 'miner'), Math.random());
     if (extra && depositLeft(refrId, backMs) > 0 && addItem(actorId, extra.ore, 1)) {
       economyGathered(actorId, extra.ore, 1);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',1);
       if (takeFromDeposit(refrId, backMs) === 1) { took = 1; }
     }
     const rank = creditWork(actorId, 'mine');
@@ -1725,6 +1827,7 @@ function mineOre(actorId, refrId, baseDesc) {
   if (swungThisSpell <= 1) {
     swing(actorId, SWING_MINE, function () { lands(); }, { hold: true, tool: pick });
   } else {
+    pickUp(actorId, SWING_MS);
     setTimeout(guard('mineLands', function () { lands(); }), SWING_LAND_MS);
   }
   };
@@ -1871,6 +1974,7 @@ const CHOP_AT = {};
 /* A press is good for this long. Longer than anybody chops in one go, short
    enough that it is not a licence to type the word an hour later. */
 const CHOP_WINDOW_MS = 120000;
+globalThis.__thornswoodWoodcuttingRules={perSplit:2};
 /* The fastest an axe falls. Two a second is not an axe, it is a chat macro. */
 const CHOP_MIN_MS = 1200;
 
@@ -1890,6 +1994,60 @@ function choppedSwing(actorId) {
   if (now - (at.last || 0) < CHOP_MIN_MS) { return null; }
   at.last = now;
   return chopWood(actorId, at.refrId, true);
+}
+
+/*
+  THE SAWMILLS. LOGS INTO FIREWOOD, THE WOODWRIGHT'S SECOND STATION.
+
+  Patrick, 20 Dec 2026, page card q-9519-sawmills, answer A: "design it, logs
+  into firewood" (#9519: "Sawmills don't work"). Every lumber mill has one
+  ResourceObjectSawmill (Skyrim.esm 071c47), a FURN on the mill's log pile
+  with ResourceObjectSawMillScript, which the server does not run, so a
+  press did nothing.
+
+  THE DESIGN (docs/systems/professions/woodworker/woodwright.md, "The
+  sawmill"). A press on the log pile saws one of the mill's logs into
+  SAW.perLog firewood. The mill is the tool: no axe is asked for and none
+  wears. Who may work it is the chopping block's rule, a Woodwright, with a
+  Charburner at novice. One mill saws one log at a time, SAW.logMs long
+  whoever pressed it, so a crowd at one mill shares it, and the yield over
+  time (8 a log, one log every 8 seconds) is about the chopping block's. A
+  log is one piece of work on the half.
+
+  NOT A SEAT. The press is answered here and goes no further, so nobody is
+  sat down in a furniture whose script will never run; the base is one the
+  client leaves to the server before it acts (serverFirstBases in the
+  scripted activators).
+*/
+const SAWMILLS = ['71c47:Skyrim.esm'];
+const SAW = { perLog: 8, logMs: 8000 };
+const SAW_BUSY_UNTIL = {};
+
+/** True when this base is a sawmill's log pile. */
+function isSawmill(baseDesc) {
+  return SAWMILLS.indexOf(baseDesc) !== -1;
+}
+
+/** A press on a sawmill's log pile: a log sawn into firewood, or why not. */
+function sawLog(actorId, refrId) {
+  if (!withinResourceReach(actorId, refrId)) { return 'Come closer to the sawmill.'; }
+  const half = halfGate(actorId, 'woodwright', 'novice',
+    'A sawmill is a woodworker\'s. Only a woodworker who took Woodwright can ' +
+    'work one, and a charburner gets the novice yield. Ask one.');
+  if (half) { return half; }
+  const now = Date.now();
+  const busy = SAW_BUSY_UNTIL[refrId] || 0;
+  if (now < busy) {
+    return 'The saw is still cutting the last log. Try again in ' + Math.ceil((busy - now) / 1000) + ' seconds.';
+  }
+  if (!addItem(actorId, ITEMS.firewood, SAW.perLog)) {
+    return 'The sawmill gives up firewood and there is nothing in this load order to ' +
+           'put in your hands. Post it in #test-findings in the Discord.';
+  }
+  SAW_BUSY_UNTIL[refrId] = now + SAW.logMs;
+  economyGathered(actorId, ITEMS.firewood, SAW.perLog);
+  const rank = creditWork(actorId, 'woodwright');
+  return 'The saw cuts a log into ' + SAW.perLog + ' firewood.' + (rank ? ' ' + rank : '');
 }
 
 /*
@@ -1952,6 +2110,13 @@ function chopWood(actorId, refrId, fromSwing) {
   */
   // Before the class and the axe, because this block is not work for anybody
   // and telling a woodworker they lack a tool at one would be a lie.
+  // The reach before anything else (#4795), on a press and on every swing:
+  // a /chopped from somebody who has walked away from the block is no split.
+  if (!withinResourceReach(actorId, refrId)) {
+    if (fromSwing) { swingEnd(actorId); return ''; }
+    return 'Come closer to this chopping block.';
+  }
+
   const off = blockIsOff(refrId);
   if (off) {
     if (fromSwing) { swingEnd(actorId); return ''; }
@@ -1999,7 +2164,7 @@ function chopWood(actorId, refrId, fromSwing) {
     swing needs the client to tell the server each time the axe falls, and that
     is a plugin change and its own entry.
   */
-  const yielded = 2;
+  const yielded = globalThis.__thornswoodWoodcuttingRules?.perSplit || 2;
   if (!addItem(actorId, ITEMS.firewood, yielded)) {
     if (fromSwing) { swingEnd(actorId); }
     return 'The block gives up firewood and there is nothing in this load order to ' +

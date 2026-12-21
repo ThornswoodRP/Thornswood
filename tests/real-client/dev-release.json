@@ -308,31 +308,20 @@
     },
     {
       "do": "wait",
-      "for": "menu",
-      "menu": "Sleep/Wait Menu",
-      "open": true,
-      "timeout": 8000,
-      "skip": 3,
-      "why": "a bed that takes the character opens Sleep/Wait; results.jsonl says whether they lay down",
+      "for": "time",
+      "ms": 4000,
+      "why": "a bed takes the character like any furniture in a live world, no Sleep/Wait picker (engine fork, GameplayMenuPatches.h kBedWindow); results.jsonl's furniture lines say whether they lay down",
       "task": 6712
     },
     {
       "do": "shot",
-      "name": "bed-sleep-menu",
+      "name": "bed-lying",
       "task": 6712
     },
     {
       "do": "key",
-      "code": 1,
-      "why": "Escape leaves the menu",
-      "task": 6712
-    },
-    {
-      "do": "wait",
-      "for": "menu",
-      "menu": "Sleep/Wait Menu",
-      "open": false,
-      "timeout": 10000,
+      "code": 18,
+      "why": "E, get up, as from a chair",
       "task": 6712
     },
     {

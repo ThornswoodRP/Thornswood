@@ -224,6 +224,15 @@
   An entry with a list is not moved to a new file with -Mod
   (nexus-collection.js refuses it, as it does one with answers).
 
+  A PLUGIN OFF A FILE LIST (#9569). An entry with a list carries no installer
+  answers to change, so a patch its installer put in for a mod taken out
+  (Embers XD's for Capital Windhelm Expansion) goes by -DropPlugin, each as
+  <file id>:<plugin>: the plugin comes off the entry's list and off the
+  plugin list, and the rest of the list stays. The plugin rules and masters
+  are held as for a mod taken out (nexus-collection.js). The rules go into
+  the revision before anything is taken out, so a plugin the record gives a
+  new rule no longer names one that goes.
+
   WHAT EACH MOD'S PAGE ALLOWS (#3649). Before a revision is made, and before
   a draft is published, every mod in it is held to
   records\collection-permissions.json, the reading of each mod's Permissions
@@ -272,7 +281,9 @@
 
 .PARAMETER Mod
   The mods to move to a new file, by their numbers on the website, in the same
-  order as -FileId and -Archive.
+  order as -FileId and -Archive. A mod the revision carries as more than one
+  file names the file that moves after a colon, <mod>:<its file id now>, and
+  its other files stay as they are (#9569).
 
 .PARAMETER FileId
   Each mod's new file id, the number Send-NexusFile.ps1 printed.
@@ -296,6 +307,10 @@
 .PARAMETER Rule
   A JSON file of plugins whose rule the revision replaces, as A PLUGIN RULE
   above says.
+
+.PARAMETER DropPlugin
+  Plugins to take off the file list of an entry that has one, each as
+  <file id>:<plugin>, as A PLUGIN OFF A FILE LIST above says.
 
 .PARAMETER RefreshTag
   Repairs an already-published entry whose old reference tag matched an older
@@ -403,6 +418,7 @@ param(
   [string]$Rule,
   [string[]]$Remove = @(),
   [string[]]$RemoveFile = @(),
+  [string[]]$DropPlugin = @(),
   [string[]]$RefreshTag = @(),
   [string[]]$Replicate = @(),
   [string[]]$SetLight = @(),
@@ -432,6 +448,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here 'Read-JsonFile.ps1')   # ConvertFrom-ThornswoodJson: a bad JSON file named
 . (Join-Path $Here 'RecordShape.ps1')   # Read-ThornswoodRecord: collection-plugins.json held to its shape (#4279)
 . (Join-Path $Here 'NexusModPlan.ps1')   # an added mod's FOMOD run with its choices
+. (Join-Path $Here '..\mods\PluginRuleLoops.ps1')   # Read-PluginRuleHeader: an added plugin's master bit (#6609)
 
 $script:Done = New-Object System.Collections.Generic.List[string]
 # The download cache Install-NexusRevision.ps1 fills (#4500): read, never
@@ -466,6 +483,12 @@ function Invoke-Tool([string]$exe, [string[]]$arguments, [string]$cwd = '') {
   $psi.FileName = $exe; $psi.Arguments = ($q -join ' ')
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  # Every tool here writes UTF-8: node always, and 7-Zip because each call
+  # gives it -sccUTF-8. Read that way, whatever the console's code page is.
+  # Left to .NET, the output was read in the console's code page while
+  # 7-Zip wrote the OEM one, so a folder named with a letter outside ASCII came
+  # back as another letter wherever the two differ (#8235).
+  $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false); $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
   if ($cwd) { $psi.WorkingDirectory = $cwd }
   $p = [Diagnostics.Process]::Start($psi)
   $err = $p.StandardError.ReadToEndAsync()
@@ -493,7 +516,7 @@ function Test-ModPermissions([string]$nodeExe, [string]$collectionJson, [string]
 
 # Every path in a 7z archive, as 7-Zip lists it, with \ between folders.
 function Get-ArchivePaths([string]$sz, [string]$archive) {
-  $r = Invoke-Tool $sz @('l', '-slt', $archive)
+  $r = Invoke-Tool $sz @('l', '-sccUTF-8', '-slt', $archive)
   if ($r.Code -ne 0) { throw ('7-Zip could not list ' + $archive + ': ' + $r.Err.Trim()) }
   $after = $false
   $paths = New-Object System.Collections.Generic.List[string]
@@ -523,13 +546,13 @@ function ConvertFrom-OffT([byte[]]$b, [int]$at) {
 }
 function Compress-Bzip2([string]$sz, [byte[]]$bytes, [string]$path) {
   [IO.File]::WriteAllBytes($path, $bytes)
-  $r = Invoke-Tool $sz @('a', '-tbzip2', '-mx=9', '-y', ($path + '.bz2'), $path)
+  $r = Invoke-Tool $sz @('a', '-sccUTF-8', '-tbzip2', '-mx=9', '-y', ($path + '.bz2'), $path)
   if ($r.Code -ne 0) { throw ('7-Zip could not pack ' + $path + ' as bzip2: ' + $r.Err.Trim()) }
   return , [IO.File]::ReadAllBytes($path + '.bz2')
 }
 function Expand-Bzip2([string]$sz, [byte[]]$bytes, [string]$path) {
   [IO.File]::WriteAllBytes($path + '.bz2', $bytes)
-  $r = Invoke-Tool $sz @('e', '-y', ('-o' + (Split-Path -Parent $path)), ($path + '.bz2'))
+  $r = Invoke-Tool $sz @('e', '-sccUTF-8', '-y', ('-o' + (Split-Path -Parent $path)), ($path + '.bz2'))
   if ($r.Code -ne 0) { throw ('7-Zip could not unpack ' + $path + '.bz2: ' + $r.Err.Trim()) }
   return , [IO.File]::ReadAllBytes($path)
 }
@@ -584,7 +607,7 @@ function Get-Sha256Hex([byte[]]$b) {
 }
 # The CRC-32 Vortex records for a patched file, as 7-Zip's hash command gives it.
 function Get-Crc32Hex([string]$sz, [string]$path) {
-  $r = Invoke-Tool $sz @('h', '-scrcCRC32', $path)
+  $r = Invoke-Tool $sz @('h', '-sccUTF-8', '-scrcCRC32', $path)
   $m = [regex]::Match($r.Out, 'CRC32\s+for data:\s+([0-9A-Fa-f]{8})')
   if ($r.Code -ne 0 -or -not $m.Success) { throw ('7-Zip gave no CRC-32 for ' + $path + ': ' + $r.Err.Trim()) }
   return $m.Groups[1].Value.ToUpperInvariant()
@@ -610,6 +633,13 @@ $RemoveFile = @($RemoveFile | ForEach-Object { ([string]$_).Split(',') } | ForEa
 if ($removeFileRequested -and (-not $RemoveFile.Count -or @($RemoveFile | Where-Object { $_ -notmatch '^[1-9][0-9]{0,11}$' }).Count -or @($RemoveFile | Select-Object -Unique).Count -ne $RemoveFile.Count)) {
   Die '-RemoveFile needs a nonempty list of distinct positive Nexus file ids.'
 }
+$dropPlugins = @()
+foreach ($d in @($DropPlugin | Where-Object { $_ })) {
+  $dm = [regex]::Match([string]$d, '^([1-9][0-9]{0,11}):([^\\/:*?"<>|]+\.es[mpl])$')
+  if (-not $dm.Success) { Die ('-DropPlugin ' + $d + ' is not <file id>:<plugin>.') }
+  if (@($dropPlugins | Where-Object { $_.FileId -eq $dm.Groups[1].Value -and $_.Name -ieq $dm.Groups[2].Value }).Count) { Die ('-DropPlugin names ' + $d + ' twice.') }
+  $dropPlugins += [pscustomobject]@{ FileId = $dm.Groups[1].Value; Name = $dm.Groups[2].Value }
+}
 if ($CategoryFrom -and -not $Publish) { Die '-CategoryFrom goes with -Publish: it gives a collection with no category one before its draft is published.' }
 if ($CategoryFrom -and $CategoryFrom -notmatch '^[a-z0-9]+$') { Die ('-CategoryFrom ' + $CategoryFrom + ' is not a collection slug.') }
 [void](Step { Read-NexusKey })
@@ -626,7 +656,7 @@ Say ('  "' + (Get-NexusField $col 'name') + '", id ' + $colId + ', revision ' + 
 
 # --------------------------------------------------------------- publish ---
 if ($Publish) {
-  if ($Discard -or $Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Publish publishes a draft that is already there, so it takes no -Discard, -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
+  if ($Discard -or $Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $DropPlugin.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Publish publishes a draft that is already there, so it takes no -Discard, -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -DropPlugin, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
   $rq = '{ collectionRevision(slug: "' + $Slug + '", revision: ' + $Publish + ', domainName: "' + $Game + '") { id revisionNumber status downloadLink } }'
   $rev = Get-NexusField (Step { Invoke-NexusGraph $rq $null ('Reading revision ' + $Publish) }) 'collectionRevision'
   $revId = [string](Get-NexusField $rev 'id')
@@ -661,7 +691,7 @@ if ($Publish) {
   $pscratch = Join-Path (& (Join-Path $Here 'Get-ScratchDir.ps1') ('nexus-revision-' + $Slug)) 'publish'
   if (Test-Path -LiteralPath $pscratch) { Remove-Item -LiteralPath $pscratch -Recurse -Force }
   $pgot = Step { Receive-NexusPresigned $puri (Join-Path $pscratch 'archive') ('Downloading revision ' + $Publish) ('collection_' + $Slug + '_' + $Publish + '_.7z') }
-  $pr = Invoke-Tool $psz @('x', '-y', ('-o' + (Join-Path $pscratch 'x')), $pgot.Path, 'collection.json')
+  $pr = Invoke-Tool $psz @('x', '-sccUTF-8', '-y', ('-o' + (Join-Path $pscratch 'x')), $pgot.Path, 'collection.json')
   $pjson = Join-Path (Join-Path $pscratch 'x') 'collection.json'
   if ($pr.Code -ne 0 -or -not (Test-Path -LiteralPath $pjson)) { Die ('Revision ' + $Publish + '''s archive holds no collection.json 7-Zip could take out: ' + $pr.Err.Trim()) }
   Test-ModPermissions $pnode.Source $pjson ('revision ' + $Publish)
@@ -702,7 +732,7 @@ if ($Publish) {
 
 # --------------------------------------------------------------- discard ---
 if ($Discard) {
-  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Discard throws away a draft that is already there, so it takes no -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
+  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $DropPlugin.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Discard throws away a draft that is already there, so it takes no -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -DropPlugin, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
   $rq = '{ collectionRevision(slug: "' + $Slug + '", revision: ' + $Discard + ', domainName: "' + $Game + '") { id revisionNumber status } }'
   $rev = Get-NexusField (Step { Invoke-NexusGraph $rq $null ('Reading revision ' + $Discard) }) 'collectionRevision'
   $revId = [string](Get-NexusField $rev 'id')
@@ -733,22 +763,43 @@ if ($Discard) {
 # A FOMOD archive run with the answers given, as Install-NexusRevision.ps1
 # runs it when it lays the revision out: the plugins it puts in Data, and the
 # answers as Vortex records them on the mod it installs (INSTALLER ANSWERS).
-function Invoke-FomodAnswers([string]$Arc, [string]$M, $Choices, [string]$From) {
-  $bad = @(Get-NexusChoicesProblems $Choices)
-  if ($bad.Count) { Die ('The choices for mod ' + $M + ' in ' + $From + ' are not as Vortex writes them: ' + ($bad -join '; ') + '.') }
+# The game's master bit of each plugin the installer puts in Data, from the
+# plugin's own TES4 header (Read-PluginRuleHeader): an .esp with 0x1 loads
+# as a master though its name says otherwise (#6609). Keyed by lower-case
+# name. A file named as a plugin with no TES4 header stops the run.
+function Get-PlanPluginMasters($Mp, [string]$M) {
+  $out = @{}
+  foreach ($p in @(Get-NexusPlanPlugins $Mp)) {
+    $h = Read-PluginRuleHeader $p.Full
+    if ($null -eq $h) { Die ($p.Name + ' in the archive of mod ' + $M + ' has no TES4 header, so it is not a plugin the game can load.') }
+    $out[$p.Name.ToLowerInvariant()] = [bool]$h.Master
+  }
+  return $out
+}
+
+# An added mod's installer run as the layout runs it: with its choices when
+# it has a FOMOD, by the basic installer when $Choices is $null.
+function Invoke-AddedModInstaller([string]$Arc, [string]$M, $Choices, [string]$From) {
+  if ($null -ne $Choices) {
+    $bad = @(Get-NexusChoicesProblems $Choices)
+    if ($bad.Count) { Die ('The choices for mod ' + $M + ' in ' + $From + ' are not as Vortex writes them: ' + ($bad -join '; ') + '.') }
+  }
   $work = Join-Path $scratch ('fomod-' + $M)
   if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
   New-Item -ItemType Directory -Force -Path $work | Out-Null
   $mp = Step { Get-NexusModPlan -SevenZip $sz -Archive $Arc -Work $work -Choices $Choices }
-  if ($mp.Plan.Stop) { Die ('Mod ' + $M + ' cannot be installed unattended with the choices given: ' + $mp.Plan.Stop + '.') }
+  if ($null -ne $Choices -and $mp.Plan.Stop) { Die ('Mod ' + $M + ' cannot be installed unattended with the choices given: ' + $mp.Plan.Stop + '.') }
   $found = @(Get-NexusPlanPlugins $mp | ForEach-Object { $_.Name })
-  $recorded = ConvertTo-NexusRecordedChoices $mp
+  $masters = Get-PlanPluginMasters $mp $M
+  $recorded = if ($null -ne $Choices) { ConvertTo-NexusRecordedChoices $mp } else { $null }
   [Thornswood.Layout.NexusLayout]::Forget($mp.Unpacked)
   Remove-Item -LiteralPath $work -Recurse -Force
-  $given = ConvertTo-Json -InputObject $Choices -Depth 12 -Compress
-  $as = ConvertTo-Json -InputObject $recorded -Depth 12 -Compress
-  if ($given -cne $as) { Say ('    its answers as Vortex records them: ' + @($recorded.options).Count + ' step(s), ' + @($recorded.options | ForEach-Object { @($_.groups).Count } | Measure-Object -Sum).Sum + ' group(s)') 'DarkGray' }
-  return [pscustomobject]@{ Plugins = $found; Choices = $recorded }
+  if ($null -ne $Choices) {
+    $given = ConvertTo-Json -InputObject $Choices -Depth 12 -Compress
+    $as = ConvertTo-Json -InputObject $recorded -Depth 12 -Compress
+    if ($given -cne $as) { Say ('    its answers as Vortex records them: ' + @($recorded.options).Count + ' step(s), ' + @($recorded.options | ForEach-Object { @($_.groups).Count } | Measure-Object -Sum).Sum + ' group(s)') 'DarkGray' }
+  }
+  return [pscustomobject]@{ Plugins = $found; Choices = $recorded; Masters = $masters }
 }
 
 # The file Nexus serves as file id $Fid, downloaded through its download-link
@@ -775,12 +826,15 @@ function Get-NexusFileExpression([string]$M, [string]$Fid) {
 }
 
 # ------------------------------------------------------- refused up front ---
-if (-not $Mod.Count -and -not $Add -and -not $Answers -and -not $Rule -and -not $Remove.Count -and -not $RemoveFile.Count -and -not $SetLight.Count -and -not $ClearLight.Count -and -not $RefreshTag.Count -and -not $Replicate.Count) { Die 'Say which mods move to a new file with -Mod, -FileId and -Archive, which are added with -Add, which kept files get new installer answers with -Answers, which get the list of files they install with -Replicate, which get fresh reference tags with -RefreshTag, which are taken out with -Remove (or -RemoveFile, one entry by its file), which plugins get a new rule with -Rule, which plugins get or lose the light flag with -SetLight and -ClearLight, or publish a draft with -Publish, or discard one with -Discard.' }
+if (-not $Mod.Count -and -not $Add -and -not $Answers -and -not $Rule -and -not $Remove.Count -and -not $RemoveFile.Count -and -not $dropPlugins.Count -and -not $SetLight.Count -and -not $ClearLight.Count -and -not $RefreshTag.Count -and -not $Replicate.Count) { Die 'Say which mods move to a new file with -Mod, -FileId and -Archive, which are added with -Add, which kept files get new installer answers with -Answers, which get the list of files they install with -Replicate, which get fresh reference tags with -RefreshTag, which are taken out with -Remove (or -RemoveFile, one entry by its file), which plugins come off a file list with -DropPlugin, which plugins get a new rule with -Rule, which plugins get or lose the light flag with -SetLight and -ClearLight, or publish a draft with -Publish, or discard one with -Discard.' }
 $Mod = @($Mod | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $FileId = @($FileId | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if ($Mod.Count -ne $FileId.Count -or $Mod.Count -ne $Archive.Count) { Die ('-Mod, -FileId and -Archive go together, one of each for every mod: ' + $Mod.Count + ', ' + $FileId.Count + ' and ' + $Archive.Count + ' were given.') }
+$moveFrom = @{}
 for ($i = 0; $i -lt $Mod.Count; $i++) {
-  if ($Mod[$i] -notmatch '^\d+$') { Die ('-Mod ' + $Mod[$i] + ' is not a mod number.') }
+  if ($Mod[$i] -notmatch '^(\d+)(?::(\d+))?$') { Die ('-Mod ' + $Mod[$i] + ' is not a mod number, or a mod number and the file id that moves.') }
+  if ($Matches[2]) { $moveFrom[$i] = $Matches[2] }
+  $Mod[$i] = $Matches[1]
   if ($FileId[$i] -notmatch '^\d+$') { Die ('-FileId ' + $FileId[$i] + ' is not a file id.') }
 }
 $Remove = @($Remove | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -791,7 +845,7 @@ foreach ($m in $Remove) {
 # A tag repair retains every published file and is never mixed with a move.
 
 if ($RefreshTag.Count) {
-  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $SetLight.Count -or $ClearLight.Count -or $Replicate.Count) { Die '-RefreshTag repairs identities alone; it takes no file, installer, plugin or rule changes.' }
+  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $dropPlugins.Count -or $SetLight.Count -or $ClearLight.Count -or $Replicate.Count) { Die '-RefreshTag repairs identities alone; it takes no file, installer, plugin or rule changes.' }
   foreach ($m in $RefreshTag) {
     if ($m -notmatch '^[1-9][0-9]{0,8}$' -or @($RefreshTag | Where-Object { $_ -eq $m }).Count -ne 1) { Die '-RefreshTag needs distinct positive Nexus mod numbers.' }
   }
@@ -900,7 +954,7 @@ foreach ($d in $base, $build, $outDir) {
 }
 $isArchive = Test-Path -LiteralPath $From -PathType Leaf
 if ($isArchive) {
-  $r = Invoke-Tool $sz @('x', '-y', ('-o' + $base), $From)
+  $r = Invoke-Tool $sz @('x', '-sccUTF-8', '-y', ('-o' + $base), $From)
   if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $From + ': ' + $r.Err.Trim()) }
   $basePaths = @(Step { Get-ArchivePaths $sz $From })
 }
@@ -971,12 +1025,14 @@ for ($i = 0; $i -lt $Mod.Count; $i++) {
   $swap = [ordered]@{ modId = $m; fileId = $fid; version = [string](Get-NexusField $v 'version'); md5 = $facts.Md5Hex; fileSize = $facts.Size; logicalFilename = [string](Get-NexusField $v 'name')
     fileExpression = (Get-NexusFileExpression $m $fid) }
   # Each file the entry patches, as the new archive holds it.
-  $entry = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.modId -eq $m }) | Select-Object -First 1
+  $from = $moveFrom[$i]
+  if ($from) { $swap.from = $from }
+  $entry = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.modId -eq $m -and (-not $from -or [string]$_.source.fileId -eq $from) }) | Select-Object -First 1
   $patched = if ($entry -and $entry.PSObject.Properties['patches'] -and $entry.patches) { @($entry.patches.PSObject.Properties | ForEach-Object { $_.Name }) } else { @() }
   if ($patched.Count) {
     $look = Join-Path $scratch ('patched-' + $m)
     if (Test-Path -LiteralPath $look) { Remove-Item -LiteralPath $look -Recurse -Force }
-    $r = Invoke-Tool $sz @('x', '-y', ('-o' + $look), $Archive[$i])
+    $r = Invoke-Tool $sz @('x', '-sccUTF-8', '-y', ('-o' + $look), $Archive[$i])
     if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $Archive[$i] + ': ' + $r.Err.Trim()) }
     $crcs = [ordered]@{}
     foreach ($pp in $patched) {
@@ -1047,7 +1103,7 @@ foreach ($a in $adds) {
     # A FOMOD installer, run with the choices given, as Install-NexusRevision.ps1
     # runs it when it lays the revision out (ADDING A MOD above).
     if (-not $hasChoices) { Die ($arc + ' has a FOMOD installer and mod ' + $m + ' in ' + $Add + ' gives no choices for it, so Vortex would show its dialog. Read its questions with Read-NexusFile.ps1 -Mod ' + $m + ' -FileId ' + $fid + ' and give the answers as "choices".') }
-    $fa = Invoke-FomodAnswers $arc $m $a.choices $Add
+    $fa = Invoke-AddedModInstaller $arc $m $a.choices $Add
     $found = @($fa.Plugins)
     $recordedChoices = $fa.Choices
     $installer = 'FOMOD, with the choices given'
@@ -1055,6 +1111,7 @@ foreach ($a in $adds) {
   else {
     if ($hasChoices) { Die ('Mod ' + $m + ' in ' + $Add + ' gives choices, and ' + $arc + ' has no FOMOD installer to give them to.') }
     $found = @($paths | Where-Object { $_ -match '\.es[mpl]$' } | ForEach-Object { $_.Substring($_.LastIndexOf('\') + 1) })
+    $fa = Invoke-AddedModInstaller $arc $m $null $Add
     $installer = 'the basic installer'
   }
   $named = @(@($a.plugins) | Where-Object { $_ } | ForEach-Object { [string]$_.name })
@@ -1068,7 +1125,13 @@ foreach ($a in $adds) {
   Say ('  mod ' + $m + ' (' + $modName + ' by ' + $author + ', ' + $category + '): file id ' + $fid + ', "' + $fileName + '" ' + (Get-NexusField $v 'version') + ', ' + $cat)
   Say ('    ' + $facts.Name + ', ' + $facts.Size.ToString('N0') + ' bytes, md5 ' + $facts.Md5Hex + ', ' + @($found).Count + ' plugin(s) by ' + $installer) 'DarkGray'
   Assert-ServedArchive $m $fid $arc $facts
-  $plugins = @(@($a.plugins) | Where-Object { $_ } | ForEach-Object { [ordered]@{ name = [string]$_.name; after = @(@($_.after) | ForEach-Object { [string]$_ }) } })
+  # Each plugin with its own header's master bit (#6609), which
+  # nexus-collection.js orders it by: an .esp flagged 0x1 goes in among the
+  # masters, where the game loads it, not on the end by its name.
+  $plugins = @(@($a.plugins) | Where-Object { $_ } | ForEach-Object {
+    $low = ([string]$_.name).ToLowerInvariant()
+    if (-not $fa.Masters.ContainsKey($low)) { Die ([string]$_.name + ' is not a plugin ' + $installer + ' puts at the top of Data for mod ' + $m + ', so its header cannot be read.') }
+    [ordered]@{ name = [string]$_.name; master = [bool]$fa.Masters[$low]; after = @(@($_.after) | ForEach-Object { [string]$_ }) } })
   $sw = [ordered]@{ add = $true; modId = $m; fileId = $fid; version = [string](Get-NexusField $v 'version'); md5 = $facts.Md5Hex; fileSize = $facts.Size;
     logicalFilename = $fileName; name = $entryName; author = $author; category = $category; plugins = $plugins }
   if ($hasChoices) { $sw.choices = $recordedChoices }
@@ -1084,7 +1147,7 @@ foreach ($a in $answerSet) {
   $md5 = (Get-FileHash -LiteralPath $arc -Algorithm MD5).Hash.ToLowerInvariant()
   if ($md5 -ne [string]$entry.source.md5) { Die ($arc + ' has md5 ' + $md5 + ', and the entry for file ' + $fid + ' installs the archive with md5 ' + $entry.source.md5 + '.') }
   if (-not @(Step { Get-ArchivePaths $sz $arc } | Where-Object { $_ -match '(^|\\)fomod\\moduleconfig\.xml$' }).Count) { Die ($arc + ' has no FOMOD installer, so file ' + $fid + ' takes no installer answers.') }
-  $fa = Invoke-FomodAnswers $arc $m $a.choices $Answers
+  $fa = Invoke-AddedModInstaller $arc $m $a.choices $Answers
   $named = @(@($a.plugins) | Where-Object { $_ } | ForEach-Object { [string]$_ })
   $missing = @($fa.Plugins | Where-Object { $named -inotcontains $_ })
   $extraNamed = @($named | Where-Object { @($fa.Plugins) -inotcontains $_ })
@@ -1142,6 +1205,18 @@ foreach ($rf in $RemoveFile) {
   $fm = [string]$fh[0].source.modId
   if ($Mod -contains $fm -or $Remove -contains $fm) { Die ('File ' + $rf + ' is named in -RemoveFile and its mod ' + $fm + ' in -Mod or -Remove.') }
   $removals += [pscustomobject]@{ ModId = $fm; FileId = $rf }
+}
+# The rules go first, so a plugin the record gives a new rule no longer
+# names one that goes (A PLUGIN OFF A FILE LIST above, #9569).
+foreach ($ru in $rules) { $swaps.Add([ordered]@{ rule = $true; name = [string]$ru.name; after = @(@($ru.after) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }) }
+if ($dropPlugins.Count) { Head 'The plugins off a file list' }
+foreach ($dp in $dropPlugins) {
+  $fh = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.type -eq 'nexus' -and [string]$_.source.fileId -eq $dp.FileId })
+  if ($fh.Count -ne 1) { Die ('Revision ' + $BaseRevision + ' has ' + $fh.Count + ' entries for Nexus file ' + $dp.FileId + ', so there is no one entry to take ' + $dp.Name + ' off.') }
+  $dmod = [string]$fh[0].source.modId
+  if ($Mod -contains $dmod -or $Remove -contains $dmod -or $RemoveFile -contains $dp.FileId) { Die ('-DropPlugin ' + $dp.FileId + ':' + $dp.Name + ' names a file that -Mod, -Remove or -RemoveFile changes too.') }
+  Say ('  ' + $dp.Name + ' off ' + $fh[0].name + ', file ' + $dp.FileId)
+  $swaps.Add([ordered]@{ dropPlugin = $true; modId = $dmod; fileId = $dp.FileId; name = $dp.Name })
 }
 if ($removals.Count) { Head 'The mods taken out' }
 foreach ($rmv in $removals) {
@@ -1252,7 +1327,7 @@ if ($lights.Count) {
       $dir = Join-Path $staged $fid
       $got = Get-EntryArchive $e $staged
       $x = Join-Path $dir 'unpacked'
-      $r = Invoke-Tool $sz @('x', '-y', ('-o' + $x), $got.Path, '-ir!*.esp', '-ir!*.esm')
+      $r = Invoke-Tool $sz @('x', '-sccUTF-8', '-y', ('-o' + $x), $got.Path, '-ir!*.esp', '-ir!*.esm')
       if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $got.Path + ': ' + $r.Err.Trim()) }
       if (-not $got.Cached) { [IO.File]::Delete($got.Path) }
       $unpacked[$fid] = $x
@@ -1290,8 +1365,6 @@ if ($lights.Count) {
   if (-not ($basePaths -contains 'patches')) { $lightPaths += 'patches' }
 }
 
-foreach ($ru in $rules) { $swaps.Add([ordered]@{ rule = $true; name = [string]$ru.name; after = @(@($ru.after) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }) }
-
 # --------------------------------------------------------- the new archive ---
 Head 'The new revision'
 Copy-Item -Path (Join-Path $base '*') -Destination $build -Recurse -Force
@@ -1314,7 +1387,7 @@ foreach ($d in $dropped) {
 # RaceMenuMorphsCBBE.esp, which revision 6 installs off its list). The same
 # record gives each plugin's masters, from its header, which -Remove needs
 # and collection.json does not say (TAKING A MOD OUT, #4191).
-if ($adds.Count -or $rules.Count -or $removals.Count) {
+if ($adds.Count -or $rules.Count -or $removals.Count -or $dropPlugins.Count) {
   $recordFile = $CollectionRecord
   $unlisted = @()
   $masters = $null
@@ -1330,13 +1403,13 @@ if ($adds.Count -or $rules.Count -or $removals.Count) {
         }
         if ($masterFlags.Count) { $swaps.Add([ordered]@{ masterFlags = $masterFlags }) }
       }
-      if ($removals.Count) {
+      if ($removals.Count -or $dropPlugins.Count) {
         $masters = [ordered]@{}
         foreach ($p in @($rec.plugins | Where-Object { $_ -and $_.name })) { $masters[[string]$p.name] = [string[]]@(@($p.masters) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
         Say ('  the plugins'' masters, by the record: ' + $masters.Count + ' plugin' + $(if ($masters.Count -ne 1) { 's' } else { '' })) 'DarkGray'
       }
     }
-    else { Say ('  the record follows revision ' + $rec.revision + ' of ' + $rec.collection + ', not this one, so no plugin installed off the list is known' + $(if ($removals.Count) { ', and no plugin''s masters' } else { '' })) 'DarkGray' }
+    else { Say ('  the record follows revision ' + $rec.revision + ' of ' + $rec.collection + ', not this one, so no plugin installed off the list is known' + $(if ($removals.Count -or $dropPlugins.Count) { ', and no plugin''s masters' } else { '' })) 'DarkGray' }
   }
   if ($unlisted.Count) { $swaps.Add([ordered]@{ unlisted = [string[]]$unlisted }) }
   if ($null -ne $masters) { $swaps.Add([ordered]@{ masters = $masters }) }
@@ -1373,7 +1446,7 @@ $newRev = $start + 1
 Test-ModPermissions $node.Source (Join-Path $build 'collection.json') ('revision ' + $newRev)
 $out = Join-Path $outDir ('collection_' + $newRev + '.7z')
 $tops = @(Get-ChildItem -LiteralPath $build -Force | ForEach-Object { $_.Name })
-$r = Invoke-Tool $sz (@('a', '-t7z', '-y', $out) + $tops) $build
+$r = Invoke-Tool $sz (@('a', '-sccUTF-8', '-t7z', '-y', $out) + $tops) $build
 if ($r.Code -ne 0) { Die ('7-Zip could not pack the new revision: ' + $r.Err.Trim()) }
 $newPaths = @(Step { Get-ArchivePaths $sz $out })
 $gone = @($basePaths | Where-Object { $newPaths -notcontains $_ -and $dropped -notcontains $_ })

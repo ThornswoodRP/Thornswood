@@ -39,7 +39,11 @@ and each channel and thread a stand-in that records what was asked of it:
      the bot keeps there goes under the words: the "started a thread" line
      goes once the post links the thread, a panel of buttons above the words
      is sent again under them, and the Member reaction message is left for
-     the bot's start to move and said; the audit says each of those.
+     the bot's start to move and said; the audit says each of those;
+  9. a line Discord adds to the thread under the bot's name (a pin notice)
+     is not a change line: keep_changelog neither takes it down nor counts
+     it, and the audit says nothing of it; a thread holding a line twice, or
+     its lines out of order, is said by the audit (#4876).
 
 Never connects to anything.
 """
@@ -223,13 +227,45 @@ yes('every doc the build writes, drafts aside, has change lines (%s)' % ', '.joi
     written and all(B.C.CHANGES.get(k) for k in written))
 yes('and check_docs finds nothing missing', B.check_docs() == [])
 
+
+# The plan and post writer share the same rendering for every maintained guide.
+example = (
+    "# Heading\n\nTwo lines of prose\nwrap as one.\n\n"
+    "**Question?**\nA wrapped\nanswer.\n\n"
+    "1. First point\n   continues here.\n2. Second point\n\n"
+    "> Quote line one\n> Quote line two\n\n"
+    "```text\nkeep\nthis spacing\n\nexactly\n```\n\n"
+    "Two spaces stay here.  \nNext line."
+)
+expected = (example.replace("prose\nwrap", "prose wrap")
+            .replace("wrapped\nanswer", "wrapped answer")
+            .replace("point\n   continues", "point continues"))
+yes('wrapping preserves headings, lists, quotes, code and explicit breaks',
+    B.wrap_doc_prose(example) == expected)
+plan_posts = B.plan_state()['posts']
+yes('every maintained guide uses the same wrapping in the plan and published text',
+    all(plan_posts[key]['words'] == B.doc_with_footer(key)
+        and plan_posts[key]['words'].startswith(B.wrap_doc_prose(B.C.DOCS[key]).rstrip())
+        and B.wrap_doc_prose(B.wrap_doc_prose(B.C.DOCS[key])) == B.wrap_doc_prose(B.C.DOCS[key])
+        and B.C.DOCS[key].split() == B.wrap_doc_prose(B.C.DOCS[key]).split()
+        for key in written))
+yes('real guides wrap prose and retain Markdown list entries',
+    "press Play." in B.wrap_doc_prose(B.C.DOCS['WELCOME'])
+    and "lets you press Play." in B.wrap_doc_prose(B.C.DOCS['WELCOME'])
+    and "\n3. Once " in B.wrap_doc_prose(B.C.DOCS['WELCOME'])
+    and "character for good," in B.wrap_doc_prose(B.C.DOCS['GAMERULES'])
+    and "\n- **Being held.**" in B.wrap_doc_prose(B.C.DOCS['GAMERULES']))
+
 # ---- 6. the thread follows content.py (#3656)
 key = 'LORE'
+lore_paragraphs = B.C.DOCS[key].strip().split('\n\n')
+yes("Discord lore wraps at the reader's width without a hard break inside paragraphs",
+    all('\n' not in paragraph for paragraph in lore_paragraphs))
 lines = B.change_lines(key)
 ch = Channel('lore')
 B.failed = []
 t = run(B.keep_changelog(ch, key))
-said = lines[-1].replace('this is 4E 252.', 'this is 4E 252. Patrick confirmed it (#3656).')
+said = lines[-1] + ' Patrick confirmed it (#3656).'
 t.msgs[-1].content = said
 t.msgs.insert(1, Msg(t, 77, 'somebody else'))
 ch.log[:] = []
@@ -352,6 +388,32 @@ d = run(B.kept_drift(ch, BOT))
 yes('the audit says a thread line and buttons above the words, each with what -Posts does',
     len(d) == 2 and any('"started a thread" line' in x and '-Posts takes it away' in x for x in d)
     and any('buttons sit above its words; -Posts puts them under' in x for x in d))
+
+# ---- 9. a line Discord adds is not a change line; a line twice is said (#4876)
+key = 'LORE'
+lines = B.change_lines(key)
+ch = Channel('lore')
+B.failed = []
+t = run(B.keep_changelog(ch, key))
+run(B.post(ch, B.doc_with_footer(key, t), {}))
+notice = Msg(t, BOT, '', T.pins_add)
+t.msgs.insert(1, notice)
+ch.log[:] = []
+run(B.keep_changelog(ch, key))
+yes('a pin notice Discord adds under the bot\'s name is left where it is, and nothing is asked of the thread',
+    ch.log == [] and notice in t.msgs and [m.content for m in t.msgs if m is not notice] == lines)
+yes('  and the audit says nothing of it', run(B.changelog_drift(ch, key, BOT)) == [])
+t.msgs.remove(notice)
+twice = Msg(t, BOT, lines[0])
+t.msgs.append(twice)
+yes('a thread holding a line twice: the audit says so',
+    run(B.changelog_drift(ch, key, BOT)) == ['its Changelog thread has its lines out of order or twice; -Posts puts them right'])
+t.msgs.remove(twice)
+t.msgs[0], t.msgs[1] = t.msgs[1], t.msgs[0]
+yes('a thread with its lines out of order: the audit says so',
+    run(B.changelog_drift(ch, key, BOT)) == ['its Changelog thread has its lines out of order or twice; -Posts puts them right'])
+run(B.keep_changelog(ch, key))
+yes('  and keep_changelog puts them back in order', [m.content for m in t.msgs] == lines)
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

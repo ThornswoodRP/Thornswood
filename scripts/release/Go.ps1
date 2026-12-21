@@ -77,8 +77,8 @@ $ProgressPreference    = 'SilentlyContinue'
 
 $Here    = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $Here '..\vps\Vps.ps1')
-# The hold the voice restart writes while voice is stopped (#5155).
-. (Join-Path $Here '..\vps\ServerHold.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here '..\vps\Send-Script.ps1')
 # Text from the repo goes in with CRLF line endings on every machine, as every
 # release has carried it (ShippedBytes.ps1, #2903).
 . (Join-Path $Here 'ShippedBytes.ps1')
@@ -197,6 +197,29 @@ function Remove-RetiredOverlays([string]$UiDir, [string]$UiSrc) {
   return @($out)
 }
 
+# Takes out of Data\Platform\UI every thornswood-menu.* file that is not one
+# of the menu's painting files this run copies in ($Keep), and returns the
+# paths it took out. Like the overlays: a file Go.ps1 stops copying would
+# otherwise stay in the game folder Ship packs from, and every release would
+# keep it on every install. The game's browser has no H.264, so the .mp4 copy
+# of the loop never played and is no longer copied (#4732).
+#
+# Only pictures and video: the Esc menu's page is
+# thornswood-menu.js (#9168), and taking every thornswood-menu.* file took
+# it out of build-1.3.214, so Escape never found its menu on Dev.
+function Remove-RetiredMenuArt([string]$UiDir, [string[]]$Keep) {
+  $out = New-Object System.Collections.Generic.List[string]
+  $artKinds = @('.mp4', '.webm', '.jpg', '.jpeg', '.png', '.webp', '.gif')
+  if (-not (Test-Path -LiteralPath $UiDir -PathType Container)) { return @($out) }
+  foreach ($s in @(Get-ChildItem -LiteralPath $UiDir -File -Filter 'thornswood-menu.*' -EA SilentlyContinue)) {
+    if ($Keep -contains $s.Name) { continue }
+    if ($artKinds -notcontains $s.Extension.ToLowerInvariant()) { continue }
+    Remove-Item -LiteralPath $s.FullName -Force
+    $out.Add($s.FullName)
+  }
+  return @($out)
+}
+
 # Writes the loading screen's hints (#3130) from site\data\site\lines.md, the
 # one copy of Thornswood's hints and lore lines (#3147), into
 # Data\Platform\UI\thornswood-hints.js as window.THORNSWOOD_HINTS, and
@@ -217,15 +240,16 @@ function Write-ThornswoodHints([string]$LinesMd, [string]$Out) {
   $open = $md.IndexOf('<!--')
   if ($open -ge 0) { $md = $md.Substring(0, $open) }
   $hints = New-Object System.Collections.Generic.List[string]
-  $list = $false
+  $lore = New-Object System.Collections.Generic.List[string]
+  $list = ''
   foreach ($l in ($md -split "\r?\n")) {
     $head = [regex]::Match($l, '^##\s+(.*?)\s*$')
-    if ($head.Success) { $list = ($head.Groups[1].Value -match '^hints$'); continue }
-    if (-not $list) { continue }
+    if ($head.Success) { $list = $head.Groups[1].Value; continue }
     $item = [regex]::Match($l, '^- (.*?)\s*$')
-    if ($item.Success) { $hints.Add($item.Groups[1].Value) }
+    if ($item.Success -and $list -match '^hints$') { $hints.Add($item.Groups[1].Value) }
+    if ($item.Success -and $list -match '^lore lines$') { $lore.Add($item.Groups[1].Value) }
   }
-  $quoted = foreach ($h in $hints) {
+  $quoted = foreach ($h in @($hints.ToArray()) + @($lore.ToArray())) {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.Append('"')
     foreach ($c in $h.ToCharArray()) {
@@ -240,7 +264,9 @@ function Write-ThornswoodHints([string]$LinesMd, [string]$Out) {
   $text = "'use strict';`r`n" +
     "// Written by scripts\release\Go.ps1 from site\data\site\lines.md (#3130, #3147). Not edited here.`r`n" +
     "window.THORNSWOOD_HINTS = [`r`n" +
-    (($quoted | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
+    (($quoted | Select-Object -First $hints.Count | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
+    "`r`n];`r`nwindow.THORNSWOOD_LORE = [`r`n" +
+    (($quoted | Select-Object -Skip $hints.Count | ForEach-Object { '  ' + $_ }) -join ",`r`n") +
     "`r`n];`r`n"
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
   if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Force }
@@ -336,8 +362,11 @@ if (Test-Path -LiteralPath $uiSrc) {
   # The painting behind the main menu's character choice: the site's own
   # banner, the loop and its first frame, copied under the page's names so
   # the one file in the repo is the site's. Ours, flat under UI, so it ships.
+  # The loop goes as the .webm alone: the game's browser has no H.264, so
+  # the site's .mp4 never played there (#4732).
   $siteArt = Join-Path $Here '..\..\site\public'
-  foreach ($pair in @(@('banner.webm', 'thornswood-menu.webm'), @('banner.mp4', 'thornswood-menu.mp4'), @('banner.jpg', 'thornswood-menu.jpg'))) {
+  $menuArt = @(@('banner.webm', 'thornswood-menu.webm'), @('banner.jpg', 'thornswood-menu.jpg'))
+  foreach ($pair in $menuArt) {
     $src = Join-Path $siteArt $pair[0]
     if (Test-Path -LiteralPath $src) {
       Copy-ThornswoodShippedFile $src (Join-Path $ui $pair[1])
@@ -346,6 +375,10 @@ if (Test-Path -LiteralPath $uiSrc) {
     } else {
       Gone ('the site''s ' + $pair[0] + ' is not in site\public, so the menu has no painting')
     }
+  }
+  foreach ($r in @(Remove-RetiredMenuArt $ui @($menuArt | ForEach-Object { $_[1] }))) {
+    Bad ('removing a menu painting file Go no longer copies: ' + (Split-Path -Leaf $r))
+    $script:removed.Add($r)
   }
   # The loading screen's hints (#3130), from the site's one copy (#3147).
   $linesMd = Join-Path $Here '..\..\site\data\site\lines.md'
@@ -408,6 +441,7 @@ $oursMenuFiles = @(
   'Data\music\special\mus_maintheme.xwm',
   'Data\Interface\skyhud\skyhud.txt',
   'Data\SKSE\Plugins\QuickLootIE.json',
+  'Data\SKSE\Plugins\CrashFixCompendium_Custom.ini',
   'Data\SKSE\Plugins\CraftingCategories\Thornswood-Content.json',
   'Data\Interface\Translations\Thornswood-Content_ENGLISH.txt',
   'Data\Platform\Fonts\Barlow-SemiBold.spritefont',
@@ -420,6 +454,22 @@ foreach ($rel in $oursMenuFiles) {
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
   Copy-ThornswoodShippedFile $src $dst
   Note $rel
+}
+
+# ------------------------------------------------------------ TrueHUD --
+# Thornswood's own build of TrueHUD.dll (#4555): Ersh's GPL source with our
+# patch, which anchors the pack popup on the visible screen and sizes each of
+# its bands to the item's name. Sync-TrueHud.ps1 takes main's build from its
+# Release, holds it to records\truehud-build.json and puts it over the
+# collection's copy (Ship-Rules $ShipTrueHudHashes ships only those bytes).
+Head 'TrueHUD'
+$trueHud = Join-Path $Here 'Sync-TrueHud.ps1'
+if (Test-Path -LiteralPath $trueHud) {
+  & $trueHud -Game $Game -NoPause
+  if ($LASTEXITCODE -ne 0) { Gone 'TrueHUD.dll: the recorded build could not be put in; see the lines above' }
+  else { Note 'Data\SKSE\Plugins\TrueHUD.dll' }
+} else {
+  Gone 'Sync-TrueHud.ps1 is not next to this script'
 }
 
 # ------------------------------------------------ made from the game --
@@ -590,8 +640,8 @@ if (-not $SkipServer) {
   $voiceUrl = 'https://thornswood.net/voice/health'
   $vh = VoiceUp $voiceUrl
   # voice-server.js answers /health through the site with {"ok":true} and
-  # nothing more (#3806); the counts go only to a caller on the box, and the
-  # restart below prints that answer. Anything else answering 200 there is
+  # nothing more (#3806); the counts go only to a caller on the box, and
+  # Install-Voice.ps1 prints that answer. Anything else answering 200 there is
   # not the voice service (Caddy handing the path to the site, say), so it is
   # said as such rather than counted as up.
   $vhDoc = $null; $vhWhy = ''
@@ -608,61 +658,12 @@ if (-not $SkipServer) {
     Bad '  that is Caddy or the service itself; the raw port is shut on purpose and proves nothing'
   }
 
-  <#
-    The voice service carries text chat now as well as audio, so it has to be
-    the current copy. Two things were wrong with how this did that.
-
-    It read voice-server.js from the tools folder. The real one moved into
-    voice months ago and the copy left behind at the top went stale, so
-    running this pushed an old build over a good one.
-
-    And the restart below had three literal vertical tab bytes in it, where a
-    backslash-v had been eaten by whatever wrote the file: the path it handed
-    node was C:\Thornswood-Voice<VT>oice-server.js, which cannot exist. Since
-    it killed the running service first, this did not fail to restart voice.
-    It stopped voice and left it stopped.
-
-    It now restarts the scheduled task rather than launching node loose. A
-    loose node and the task's own restart timer both want port 7778, and the
-    loser dies quietly while the winner keeps serving whatever it was already
-    running, which is the exact failure that hid days of changes.
-  #>
-  $vsrc = Join-Path $Here '..\..\voice\voice-server.js'
-  if (Test-Path -LiteralPath $vsrc) {
-    Invoke-ThornswoodNative { & scp -o BatchMode=yes -o StrictHostKeyChecking=yes $vsrc "$User@${Vps}:C:/Thornswood-Voice/voice-server.js" } 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-      $restart = (Get-ThornswoodHoldScript -Script 'Go.ps1') + @'
-$ProgressPreference = 'SilentlyContinue'
-# Held from the stop until it is started again (#5155, ServerHold.ps1).
-Set-ThornswoodHold -Target 'Thornswood Voice' -Why 'restarting voice on the new voice-server.js' -By $HoldBy
-Stop-ScheduledTask -TaskName 'Thornswood Voice' -EA SilentlyContinue
-Get-CimInstance Win32_Process |
-  Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*voice-server*' } |
-  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-for ($i = 0; $i -lt 20; $i++) {
-  # Asked of the port list rather than by connecting: a connect that throws
-  # read as free here, with nothing said. Every listener is listed and
-  # filtered, because -LocalPort with nothing on it is an error, not an
-  # empty answer. A list that cannot be read stops this run, said, before
-  # the task is started into a port that may still be taken.
-  try { $busy = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object { $_.LocalPort -eq 7778 }).Count -gt 0 }
-  catch { Clear-ThornswoodHold -Target 'Thornswood Voice'; 'could not list the ports in use, so the voice task was not started again: ' + $_.Exception.Message; exit 1 }
-  if (-not $busy) { break }
-  Start-Sleep -Milliseconds 500
-}
-Start-ScheduledTask -TaskName 'Thornswood Voice' -EA SilentlyContinue
-Start-Sleep -Seconds 2
-Clear-ThornswoodHold -Target 'Thornswood Voice'
-try { (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:7778/health' -TimeoutSec 5).Content }
-catch { 'voice did not answer its own health check' }
-'@
-      $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($restart))
-      $r = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" "pwsh -NoProfile -EncodedCommand $e" } 2>&1
-      Note ("voice: " + (($r | Where-Object { $_ }) -join ' '))
-    } else {
-      Bad 'could not copy the voice service to the VPS over ssh'
-    }
-  }
+  # Voice is read here, never changed (#4621). Until then this part copied
+  # voice-server.js alone over the live one, without headlines.js, which it
+  # requires, and without any of Install-Voice.ps1's checks, then stopped
+  # every node on the box running a voice-server, the dev service included.
+  # Voice goes to the box only through Install-Voice.ps1, by the gate's
+  # Install-Voice verb.
 
   $remote = @'
 $ProgressPreference = 'SilentlyContinue'
@@ -673,8 +674,8 @@ if (Test-Path 'C:\Thornswood-Server\server.log') {
   Get-Content 'C:\Thornswood-Server\server.log' -Tail 12
 }
 '@
-  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remote))
-  $out = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1
+  $farLine = Get-ThornswoodFarCommand -Script $remote
+  $out = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" $farLine } 2>&1
   $out | ForEach-Object { Note $_ }
 }
 

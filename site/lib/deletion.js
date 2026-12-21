@@ -13,7 +13,7 @@ module.exports = { applyDeletionRequests };
 const fs     = require('fs');
 const path   = require('path');
 const { DATA, UP } = require('./base');
-const { INBOX, putJson, RULES_OK } = require('./store');
+const { INBOX, PRAYERS, putJson, RULES_OK } = require('./store');
 const { GALLERY, GPENDING, GREPORTS, UPMETA } = require('./uploads');
 const { LINKED } = require('./discord');
 const { ROSTER } = require('./roster');
@@ -87,7 +87,7 @@ function applyDeletionRequests() {
 
   const SPEC = [
     ['linked', LINKED, {}], ['rules', RULES_OK, {}], ['signins', ATTEMPTS, []], ['pcs', PCS, []], ['sessions', SESSIONS, []],
-    ['trouble', TROUBLE_FILE, []], ['roster', ROSTER, {}], ['inbox', INBOX, []], ['pending', GPENDING, []],
+    ['trouble', TROUBLE_FILE, []], ['roster', ROSTER, {}], ['inbox', INBOX, []], ['prayers', PRAYERS, []], ['pending', GPENDING, []],
     ['gallery', GALLERY, []], ['reports', GREPORTS, []], ['umeta', UPMETA, {}], ['settings', SETTINGS, {}]
   ];
   const f = {};
@@ -179,6 +179,7 @@ function applyDeletionRequests() {
       const sent = String(x.discordId || '') === id || mine(x.profileId);
       return !sent || x.kind === 'report' || x.ticket === 'report';
     }, 'tickets, applications and calls for help');
+    filter('prayers', (row) => !isObj(row) || !mine(row.profileId), 'shrine prayers');
     const ok = (name) => /^[A-Za-z0-9._ -]+$/.test(name) && name !== 'uploads.json';
     filter('pending', (x) => {
       if (!(isObj(x) && String(x.discordId || '') === id)) return true;

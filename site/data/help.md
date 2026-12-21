@@ -54,7 +54,7 @@ Skyrim the way it was.
    marked adult, so first turn on adult content in your Nexus Mods settings,
    or Nexus shows the collection as hidden. On a free account Vortex opens
    each file's page on Nexus and you press **Slow download** there, once for
-   each file: 119 files, from 111 mods.
+   each file: 119 files, from 112 mods.
 4. Press **Connect Discord** at the bottom of the launcher's left sidebar,
    above Settings. Your browser opens, you say yes, and it closes itself. You
    never do this again.
@@ -63,12 +63,11 @@ Skyrim the way it was.
    your account has not been accepted into the alpha yet, and applying is the
    fix.
 <!-- /alpha -->
-5. Press **Play**. The first time, the launcher builds Thornswood's animation
-   and body files on your computer, with the collection's Pandora and
-   BodySlide, before the game starts. Its status line reads **Building
-   Thornswood's animation and body files** while it works, and it takes a few
-   minutes. Leave it be: it has not stuck. It builds them again after the
-   collection changes, and an ordinary Play goes straight to the game.
+5. Press **Play**. Thornswood's animation, body and outfit files are built
+   once by the team, so nothing is built on your computer. Play fetches them
+   from thornswood.net once you are signed in with Discord, before the game
+   starts: all of them the first time, and after an update only those that
+   changed.
 
 ## When the mods need updating
 
@@ -252,9 +251,10 @@ has not handed your microphone to something else.
 
 Type **/helpme** and a few words about what is wrong. Anybody from staff in the
 world is told at once, with where you are, and it goes to the staff channel in
-the Discord. **/report**, the person's name and what they did, reaches staff and
-nobody else. The game tells you whether it got through; if it did not, open a
-ticket in the Discord.
+the Discord. To report someone privately to staff, type **/report**, the
+number below their name (including the **#**) or their full name, and what
+happened. The game tells you whether the report went through. If delivery
+fails, open a ticket in the Discord.
 
 Wedged in a wall or a rock and cannot walk out? Type **/stuck**. It takes you
 back a few steps to where you were last standing safely, or to the nearest
@@ -272,15 +272,12 @@ using it to get out of a fight or to travel can mean a warning or a ban.
 3. If you have a screenshot or a crash log, drag it into your ticket in the
    Discord, or say in the report that you have one. Where the logs are is below.
 
-If the first Play's build stops, a box about Thornswood's animation and body
-files comes up and the game does not start. That happens when the files
-cannot be built, or when a body comes out uncovered. The box says why, and the
-launcher log on the Diagnostics page has each step it took. Put right what the
-box names, for example a mod to deploy in Vortex, or Skyrim to close first.
-Then open **Diagnostics**, press **Scan** and then **Fix**, which builds the
-files again, and press Play. If it stops again, press **Build the report** on
-Diagnostics and drag the zip into a ticket in the Discord, or
-[report it](/report).
+If a box says a body in Thornswood's game folder is nude, the game does not
+start. Open **Diagnostics**, press **Scan** and then **Fix**, which puts
+Thornswood's own files back, and press Play, which fetches the animation, body
+and outfit files from thornswood.net again where they are not right. If
+it stops again, press **Build the report** on Diagnostics and drag the zip
+into a ticket in the Discord, or [report it](/report).
 
 A launcher last opened before 26 September says it cannot read the update
 source, or never offers an update. Updates are asked for at thornswood.net now
@@ -328,18 +325,35 @@ The launcher's own log, for anything that went wrong before the game started:
 C:\Thornswood\Profile\launcher.log
 ```
 
-Crash logs, if the game closed itself, are in Thornswood's own My Games
-folder:
+Crash logs, if the game closed itself, are in the SKSE folder of the My Games
+folder Skyrim uses. For most installs, where Vortex puts the mods into your
+own Skyrim, that is the one in your Documents:
+
+```
+Documents\My Games\Skyrim Special Edition\SKSE\
+```
+
+If Thornswood installed its own copy of the game, it is Thornswood's own My
+Games folder instead:
 
 ```
 C:\Thornswood\Profile\MyGames\SKSE\
 ```
 
 The easy way to send them: in the launcher open **Diagnostics** and press
-**Build the report**. It makes one zip with the newest crash log, the script
-extender log, your plugin list and the launcher log, and opens the folder it
-is in. Drag that zip into your ticket in the Discord. **Settings**, **Open log**
-opens the launcher log on its own.
+**Build the report**. It finds the right folder itself and makes one zip with:
+
+- the newest crash log
+- the script extender log
+- SSE Display Tweaks' log
+- your plugin list
+- the plugin list this build expects
+- the launcher log
+- your game's settings file (SkyrimPrefs.ini)
+- a short summary
+
+Then it opens the folder the zip is in. Drag that zip into your ticket in the
+Discord. **Settings**, **Open log** opens the launcher log on its own.
 
 You often do not need to: when the game closes, the launcher sends the site
 that session's logs on its own, so staff may already see what went wrong.

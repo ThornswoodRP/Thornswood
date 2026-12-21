@@ -59,7 +59,7 @@
 [CmdletBinding()]
 param(
     [string]$Src,
-    # The dev install, Where.ps1 InstallDev, unless told otherwise (#3031).
+    # A build folder, not the install the launcher uses to play.
     [string]$Root,
     # Where Thornswood.exe goes. Ship builds into a folder of its own and lets
     # Install-Launcher put the exe in place, so the build never meets a
@@ -75,7 +75,15 @@ param(
     # A merge release passes its Velopack version (MergeRelease.ps1), so the
     # exe and the package it goes out in carry one number. Left out, this
     # checkout's own number is worked out from its history.
-    [string]$Version
+    [string]$Version,
+    # The Nexus review build (#6244; launcher\app\Nexus.cs, THE NEXUS REVIEW
+    # BUILD): -p:NexusReview=true, the one build that also takes a personal
+    # Nexus API key, for Nexus Mods' staff to try before they register the
+    # launcher. Only .github/workflows/nexus-review.yml passes it; a Ship and
+    # a merge release never do, and they pass -p:NexusReview=false by name, so
+    # a NexusReview variable in the environment, which MSBuild reads as a
+    # property, cannot make one.
+    [switch]$NexusReview
 )
 
 Set-StrictMode -Version Latest
@@ -86,7 +94,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Src)  { $Src  = Join-Path $Here '..\..\launcher\app' }
-if (-not $Root) { $Root = [string](& (Join-Path $Here 'Where.ps1') InstallDev) }
+if (-not $Root) { $Root = Join-Path (& (Join-Path $Here 'Where.ps1') Out) 'launcher-build' }
 if (-not $OutDir) { $OutDir = Join-Path $Root 'Launcher' }
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
@@ -96,7 +104,7 @@ function Die($m) { Write-Host ''; Write-Host "STOP. $m" -ForegroundColor Red; if
 Head 'Thornswood - launcher build'
 Say ("  building into $OutDir") 'DarkGray'
 if ($Root.TrimEnd('\\') -ieq [string](& (Join-Path $Here 'Where.ps1') Install)) {
-    Say '  this is the install you play on, not the dev one' 'Yellow'
+    Say '  this is the install you play on, not a separate build folder' 'Yellow'
 }
 
 # ------------------------------------------------------------ the tools
@@ -172,7 +180,7 @@ $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 # Every line is shown as dotnet says it and kept, for the check below.
 $said = New-Object System.Collections.Generic.List[string]
 & $dotnet.Source publish (Resolve-Path -LiteralPath $proj).Path --nologo -v minimal --disable-build-servers `
-    -c Release -r win-x64 --self-contained true -p:PublishAot=true "-p:Version=$Version" -o $pubDir 2>&1 |
+    -c Release -r win-x64 --self-contained true -p:PublishAot=true "-p:Version=$Version" "-p:NexusReview=$(if ($NexusReview) { 'true' } else { 'false' })" -o $pubDir 2>&1 |
     ForEach-Object { $l = [string]$_; $said.Add($l); Write-Host $l }
 $rc = $LASTEXITCODE
 $ErrorActionPreference = $old

@@ -165,6 +165,32 @@ test('a wheel request requires explicit local trace and exactly one signed deten
     assert.ok(!f.lines().some(r => r.t === 'ask' && r.do === 'wheel'));
   }
 });
+test('a relative turn records Windows delivery and Skyrim mouse observation separately', () => {
+  const f = fixture(true, { steps: [{ do: 'turn', delta: 96, cameraTrace: true }, { do: 'end' }] });
+  f.frame();
+  const ask = f.lines().find(r => r.t === 'ask');
+  assert.ok(ask);
+  assert.equal(ask.do, 'turn');
+  assert.equal(ask.arg, 96);
+  f.fire('mouseMove', { device: 1, inputX: 96, inputY: 0 });
+  f.ack();
+  f.frame(300); f.frame(); f.frame(300);
+  const paired = f.receipts().filter(r => r.phase.startsWith('turn-'));
+  assert.deepEqual(paired.map(r => r.phase), ['turn-request-before', 'turn-ack-after', 'turn-ack-settled']);
+  assert.equal(paired.at(-1).platformAccepted, true);
+  assert.equal(paired.at(-1).gameMouseObserved, true);
+  assert.ok(f.lines().find(r => r.t === 'step' && r.do === 'turn' && r.ok));
+});
+test('turn delivery alone leaves game observation false and invalid turn requests send nothing', () => {
+  const accepted = fixture(true, { steps: [{ do: 'turn', delta: -96, cameraTrace: true }, { do: 'end' }] });
+  accepted.frame(); accepted.ack(); accepted.frame(300); accepted.frame(); accepted.frame(300);
+  assert.equal(accepted.receipts().find(r => r.phase === 'turn-ack-settled').gameMouseObserved, false);
+  for (const step of [{ do: 'turn', delta: 96 }, { do: 'turn', delta: 97, cameraTrace: true }]) {
+    const f = fixture(true, { steps: [step, { do: 'end' }] }); f.frame();
+    assert.ok(f.lines().some(r => r.t === 'step' && !r.ok));
+    assert.ok(!f.lines().some(r => r.t === 'ask' && r.do === 'turn'));
+  }
+});
 test('smoke list reuses exact owned-character entry and opts into exactly two bounded wheel requests', () => {
   const load = name => JSON.parse(fs.readFileSync(path.join(__dirname, 'real-client', name), 'utf8')).steps;
   const normal = load('dev-release.json'); const smoke = load('camera-smoke.json');

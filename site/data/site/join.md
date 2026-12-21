@@ -109,7 +109,7 @@ collection's mods are marked adult, and Nexus hides the collection until you
 turn on adult content in your Nexus Mods settings. In some countries Nexus
 asks you to verify your age first. Second, on a free account Vortex opens
 each file's page on Nexus and you press **Slow download** there, once for
-each file: 119 files, from 111 mods. A Premium account downloads them without
+each file: 119 files, from 112 mods. A Premium account downloads them without
 pressing anything.
 
 After that, Vortex takes it from there: it makes a profile for Thornswood,
@@ -144,19 +144,24 @@ says so. For Thornswood's own plugin **Fix** downloads the latest release's
 copy; for another author's mod it names the mod to update or reinstall in
 Vortex.
 
-The first time you press Play, and again after the collection changes, the
-launcher builds Thornswood's animation and body files on your computer before
-the game starts. Its status line reads **Building Thornswood's animation and
-body files** while it works, and it takes a few minutes, so leave it be. If the
-build stops, a box says why and the game does not start. The launcher log on
-the Diagnostics page has each step it took, and the [help](/help) page says
-what to do.
+Thornswood's animation, body and outfit files are built once by the team, so
+nothing is built on your computer. They come from https://thornswood.net once
+you are signed in with Discord: the first Play fetches them, and the first Play
+after an update fetches any that changed, before the game starts. If a box says a body in
+Thornswood's game folder is nude, the game does not start: press **Fix** on the
+Diagnostics page, which puts Thornswood's own files back, and the
+[help](/help) page says more.
 
 Then the game loads to its main menu and lists your characters, with an empty
 slot for a new one. Pick one and you are in. There is no address to type and
 no password to remember.
 
 ## Your first character
+
+Thornswood starts in 4E 205, shortly after the Skyrim Civil War and the
+Dragon Crisis. Think about where your character was during those events and
+what they need now. The [world guide](https://thornswood.net/world) explains
+the setting.
 
 A new character arrives in a quiet stone hall in a tunic and boots, and the
 race menu opens. That is where you make your face and give your character a

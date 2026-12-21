@@ -34,6 +34,21 @@ coasts, fish in suitable water, livestock on farms, and sewer creatures
 below the streets. A road encounter stays beside its road. Returning
 after death uses its home, not the nearest person or a temple.
 
+A fight is the one time an actor leaves its home circle. Whoever hurts it,
+or whomever it is already fighting, it follows anywhere in its own cell
+while they are in reach; a fight only starts inside the circle, and nobody
+is followed into another cell. When the fight ends it walks back into its
+circle and wanders there again.
+
+Falmer, chaurus and Dwemer machines live under the ground: in caves,
+dungeons and sewers, Blackreach and the Forgotten Vale, and nowhere
+else. A spot Skyrim fills from a leveled list keeps one creature, picked
+once among the creatures on that list that belong where the spot is, so
+the server and every game show the same creature there. A marsh spot
+that could once come out as a chaurus is a spider or a troll now.
+A trader or a ride stop whose looks come from a list is not drawn: what
+it is comes from its own base, so it stays a trader with its own wares.
+
 Only Merchant's Guild traders and a small, suitable animal population
 belong inside city walls. Vanilla courts, priests, guards, soldiers and
 other town fillers are cut. Wildlife or enemies that vanilla did not
@@ -76,6 +91,26 @@ Carriage and ferry drivers stay at stops outside city walls. They are
 the workers of the hold the stop sits in. The fare is that hold's. See
 [Carriages and ferries](carriages.md).
 
+## Work hours
+
+The kept NPCs keep hours of their own on the server's clock (#4641). It
+is the same hour everybody's sky shows: the game hour is the real hour in
+UTC, so a server day is a real day. A guild trader keeps its post from
+8 AM to 8 PM. In those hours it stays at its stall, within a few paces of
+the spot it trades from, and when the hours start somewhere else in its
+range it walks back there. From 8 PM to 8 AM nothing holds it there: it
+wanders its range as every other NPC does at any hour. Trading itself does not keep
+the hours: a trader buys and sells whenever you reach it. A trader whose
+stall the navigation cannot reach from where it stands goes on walking its
+range, and the server log names it once.
+
+That is the first piece of work the server gives them. The engine moves a
+server's NPC by its position, facing and pace only. It cannot yet show one
+sitting, sleeping, eating or working a forge, nor take one through a door
+into another place, so a day with those in it waits on the engine. No AI
+package of the game runs for a kept NPC, except the one that seats a coach
+driver.
+
 Thalmor patrols. 2 to 4, on the roads, at most 3 patrols, no coin.
 See [The Thalmor](thalmor.md).
 
@@ -93,7 +128,13 @@ new vanilla pile. See [Dungeon loot](dungeon-loot.md#bodies).
 
 Nobody can pickpocket an NPC, so its pockets cannot be emptied that way
 either; pickpocketing is between people only, with Skyrim's own steal
-window (Patrick, 26 Nov 2026, #6622).
+window (Patrick, 26 Nov 2026, #6622). It is called Rob (#8599). While you
+sneak within reach of another person, the prompt that appears when you
+look at them shows E, Rob, and Skyrim's own Pickpocket line is gone. E
+opens their pack in the steal window once the server has checked you are
+still sneaking, within 256 units and in the same place. Worn pieces stay on
+their wearer, and the person robbed is told only of a take that went
+through.
 
 Deliberate assignments remain separate, even when they use the same item
 as an inherited weapon. Guild purses and purchased stock still belong to
@@ -108,6 +149,8 @@ a stronger character does not silently raise it. The location list names
 the tier, enemy families, population cap and return interval. A chest in
 that place pays from the same tier. A camp enemy carries a little on the
 body. Any other dead body rarely carries anything good. See [Dungeon loot](dungeon-loot.md).
+The actor Skyrim marks as a place's boss is counted first, so the
+population cap never cuts it: from tier 2 up the end chest waits for it.
 Some places have more enemies and stronger ones. Ordinary routes and
 beginner places remain usable; higher tiers are a choice, not the whole map.
 
@@ -169,6 +212,15 @@ Release 1.2.3 runs the population cut on both dev and main: the shared
 controller, population catalogue, habitat limits and difficulty tiers are live.
 Guards, courts, priests, town fillers and named creatures are not placed.
 Stock controls and merchant quests are still being implemented and verified.
+
+When the NPCs do not start, the server is closed (#4777). Without its
+population the world holds every NPC of the plugins, each back after
+25 seconds with a fresh body to search, and no trader. So everybody online
+is told "The server's world did not start, so nobody can play on it until
+staff fix it. Your character is safe. Try again later." and their session
+ends five seconds later, and so does anybody who joins. The log names why
+the start failed. A load whose NPCs start, after the cause is fixed, opens
+it again.
 
 No bounty for anything (#502): Patrick, 12 October, "the whole bounty
 system should be removed in its entirety". The bounty was Skyrim's own

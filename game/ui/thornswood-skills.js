@@ -185,7 +185,8 @@
 
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
-            exposure, cover, worn: [ { name, worth, known } ] }
+            exposure, clothes, everyday, wet, moving, movingBand, drinkWarm,
+            sheltered, tent, worn: [ { name, worth, known } ] }
       The Body page (#1631), the needs block's view, sent with every panel
       in the world and never while creating. What /needs used to say: the
       four meters and their bands, where you are resting, the warmth with
@@ -239,6 +240,8 @@
       /office grant <pid> (Grant, at a free building, #6894) and
       /board move <hold>. The answers come back in the chat,
       and the page is written again.
+      This panel no longer draws it: since 14 Dec 2026 it is the Esc menu's
+      Office tab (thornswood-menu.js), and setData hands it there.
 */
 
 (function () {
@@ -277,7 +280,7 @@
         { key: 'warrior', name: 'Warrior', desc: 'Arms, and the people who carry them.',
           subs: [{ key: 'bulwark', name: 'Bulwark', desc: 'Shields, heavy armour, holding the line' },
                  { key: 'berserker', name: 'Berserker', desc: 'Two handed, dual wield, ending the fight' }],
-          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier manoeuvres.' },
+          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier maneuvers.' },
         { key: 'mage', name: 'Mage', desc: 'Two schools of magic, and spells learned by the point.', pick: 2,
           subs: [{ key: 'destruction', name: 'Destruction' }, { key: 'restoration', name: 'Restoration' },
                  { key: 'alteration', name: 'Alteration' }, { key: 'conjuration', name: 'Conjuration' },
@@ -474,11 +477,6 @@
       rows: []
     },
     /*
-      The offices (#1638). Who holds what, and what is at the door, are the
-      server's, under mine.officePage; this is the title
-      and the one sentence over the page.
-    */
-    /*
       The Body page (#1631). The numbers are the server's, under mine.body;
       this is the title and the sentence over the page.
     */
@@ -487,14 +485,9 @@
       lead: 'Hunger, thirst, rest and warmth, as the server counts them, and why your warmth is what it is. The four bars at the bottom left show the same meters as you play.',
       rows: []
     },
-    office: {
-      title: 'Office',
-      lead: 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and its Guards. A steward ends a claim and sets the rent at a door, and moves their hold\'s notice board. A guard keeps the cells of their hold\'s jail. The Court, the Guards, the Steward and the Jarl take anything out of their hold\'s drop box. Staff hold no office, but end a claim and set the rent at any door, raise a rank, check a stuck recipe and give back a lost item, and each press is logged for staff.',
-      rows: []
-    },
     home: {
       title: 'Starting Location',
-      lead: 'The town you start in. You arrive at a quiet spot in or near it, not in its inn.',
+      lead: 'Your story begins in 4E 205. The Civil War and the Dragon Crisis have recently ended. Choose a town and you will arrive at a quiet spot in or near it.',
       rows: []   // the server sends the towns while you are new
     },
     review: {
@@ -518,7 +511,7 @@
   }
 
   var RANK_NAMES = { novice: 'Novice', advanced: 'Advanced', expert: 'Expert', master: 'Master' };
-  var CAP = 5;             // points that fill a skill; the server's LIMITS.skillCap, mirrored for the pips
+  function skillCap() {var cap=mine&&Number(mine.skillCap);return Number.isSafeInteger(cap)&&cap>=1&&cap<=15?cap:5;}
 
   /*
     THE PROFESSION GUIDES (#3165). What each profession makes, where its
@@ -658,7 +651,7 @@
   var GUIDE_MANEUVER = {
     Set: 'a block costs half the stamina for 8 seconds',
     Plant: 'nothing staggers you for 8 seconds',
-    Cover: 'one person within 3 metres takes 20% less damage while you block',
+    Cover: 'one person in your party within 3 metres takes 20% less damage while you block',
     Wall: 'you and your party within 3 metres take 20% less damage for 10 seconds',
     Rush: '+4 speed for 5 seconds',
     Heavy: 'the next power attack within 8 seconds deals 25% more',
@@ -673,7 +666,9 @@
   // because confirming it is what ends creation.
   var sections = ['profession', 'class', 'tree'];   // 'home' and 'review' are added while creating
   var section = 'profession';
+  var escHost = null;
   var rowAt = 0;
+  var treeTab = 'Body';
   var mine = null;         // what the server says this character is: the panel view
   var picked = {};         // section -> { row: key, subs: [keys] } chosen in the panel, not yet sent
   var later = {};          // section -> true when "Choose later" was clicked; this page's mark only
@@ -731,6 +726,13 @@
     // nav: the first row's text sits 22px under the head line, level with the body's lead,
     // and 32px in from the panel's edge, level with the head and the body
     '#ts-skills .nav{grid-column:1;min-width:0;border-right:1px solid rgba(198,170,109,.22);padding:8px 0;overflow:auto}',
+    // Every action is a real button (#4419). This takes off only what a
+    // browser puts on a button, below every class rule here, so each action
+    // keeps the look it had as a span or a div; and the ring shows which
+    // one the keyboard is on.
+    '#ts-skills button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer}',
+    '#ts-skills button.half{display:block;width:100%}',
+    '#ts-skills button:focus-visible{outline:2px solid #e9d19b;outline-offset:2px}',
     '#ts-skills .navrow{display:block;width:100%;font:inherit;text-align:inherit;color:inherit;background:none;border:0;border-radius:0;padding:14px 20px 13px 29px;border-left:3px solid transparent;cursor:pointer}',
     '#ts-skills .navrow.on{border-left-color:#e9d19b;background:rgba(120,94,44,.24)}',
     '#ts-skills .navrow .k{font-size:16px;color:#d9cfb4;letter-spacing:.02em}',
@@ -769,7 +771,7 @@
     '#ts-skills .card .act{flex:0 0 auto;margin-left:auto;border:1px solid rgba(198,170,109,.55);color:#e9d19b;padding:1px 9px;',
     'font-size:12px;white-space:nowrap;cursor:pointer}',
     '#ts-skills .card .act.armed{border-color:#e9a27a;color:#f6c9b0;background:rgba(120,40,30,.45)}',
-    // The Office page (#1638): its rows are guest rows, and these wrap.
+    // The Office tab (#1638): its rows are guest rows, and these wrap.
     '#ts-skills .card .guest.wrap{flex-wrap:wrap;gap:8px}',
     '#ts-skills .card .guest .who{flex:1;min-width:160px}',
     '#ts-skills .card .guest .dim{color:rgba(217,207,180,.7)}',
@@ -856,6 +858,10 @@
     // write.
     // review, while creating: one row per choice, the key on the left
     '#ts-skills .review{max-width:680px;margin:2px 0 18px}',
+    '#ts-skills .starterkit{margin:12px 0 18px;padding:12px 16px;border:1px solid rgba(198,170,109,.24);max-width:680px}',
+    '#ts-skills .starterkit h3{font-size:16px;color:#e9d19b;margin:0 0 8px}',
+    '#ts-skills .starterkit ul{margin:0;padding-left:20px;display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}',
+    '#ts-skills .starterkit li{font-size:14px;color:#f6e9c8}',
     '#ts-skills .rrow{display:flex;align-items:baseline;gap:24px;padding:11px 0;border-bottom:1px solid rgba(198,170,109,.18)}',
     '#ts-skills .rrow .rk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
     '#ts-skills .rrow .rv{flex:1 1 auto;min-width:0;font-size:16px;color:#f6e9c8}',
@@ -935,13 +941,13 @@
       '<div class="nav"></div>' +
       '<div class="body"></div>' +
       '<div class="foot"><div class="status"></div><div class="btns">' +
-        '<div class="tsbtn ghost" data-act="switch">Change character</div>' +
-        '<div class="tsbtn ghost" data-act="help">Help</div>' +
-        '<div class="tsbtn ghost" data-act="settings">Settings</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="switch">Change character</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="help">Help</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="settings">Settings</button>' +
         '<button type="button" class="tsbtn ghost" data-act="back">Back</button>' +
         '<button type="button" class="tsbtn ghost" data-act="next">Next</button>' +
-        '<div class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></div>' +
-        '<div class="tsbtn primary" data-act="confirm">Confirm</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></button>' +
+        '<button type="button" class="tsbtn primary" data-act="confirm">Confirm</button>' +
       '</div></div>' +
     '</div>';
   document.body.appendChild(root);
@@ -982,6 +988,7 @@
     it as is, 700 tall in 837.
   */
   function fit() {
+    if (escHost) { elPanel.style.transform = ''; return; }
     try {
       // The one rule every panel scales by, with the text size (#4474), when
       // the page has it (thornswood-scale.js); this panel's own otherwise.
@@ -1003,6 +1010,9 @@
 
   function el(tag, cls, text) {
     var d = document.createElement(tag);
+    // Every action on the panel is a real button (#4419), so Tab reaches it
+    // and Enter or Space presses it; type=button so it never submits.
+    if (tag === 'button') d.type = 'button';
     if (cls) d.className = cls;
     if (text !== undefined && text !== null) d.textContent = text;
     return d;
@@ -1151,12 +1161,48 @@
     return out;
   }
   function knownSpells() { return knownOf(mine); }
+  /*
+    Magic outside the College (#8583): the spells of each tradition this
+    character's faction books hold them in, as the server sends them under
+    mine.traditions, [{ key, name, spells: [{ name, school, rank }] }].
+    They sit in the book under their own school and rank, beside the
+    College's, and the server says no to anybody else who sends one.
+  */
+  function traditionRows() {
+    var got = mine && mine.traditions;
+    var out = [];
+    if (!Array.isArray(got)) return out;
+    got.forEach(function (t) {
+      if (!t || typeof t.name !== 'string' || !Array.isArray(t.spells)) return;
+      t.spells.forEach(function (sp) {
+        if (sp && typeof sp.name === 'string' && typeof sp.school === 'string' && RANK_ORDER.indexOf(sp.rank) >= 0) {
+          out.push({ name: sp.name, school: sp.school, rank: sp.rank, from: t.name });
+        }
+      });
+    });
+    return out;
+  }
+  /* The tradition a spell on the page belongs to, by its name, or ''. */
+  function traditionOf(name) {
+    var rows = traditionRows();
+    for (var i = 0; i < rows.length; i++) if (rows[i].name === name) return rows[i].from;
+    return '';
+  }
+  /* Every spell the page lists at one rank of one school: the College's, then a tradition's. */
+  function spellsAt(school, rankKey) {
+    var book = DATA.spells;
+    var names = (((book && book.schools[school]) || {})[rankKey] || []).slice();
+    traditionRows().forEach(function (r) {
+      if (r.school === school && r.rank === rankKey && names.indexOf(r.name) < 0) names.push(r.name);
+    });
+    return names;
+  }
   /* Does the book hold a spell of that rank in that school, granted or marked. */
   function holdsRank(school, rankKey) {
     var book = DATA.spells;
     if (!book || !book.schools[school]) return false;
     var have = knownSpells();
-    var names = book.schools[school][rankKey] || [];
+    var names = spellsAt(school, rankKey);
     for (var i = 0; i < names.length; i++) {
       if (have[names[i]] || marked[names[i]]) return true;
     }
@@ -1282,9 +1328,8 @@
     while (again) {
       again = false;
       bookSchools().forEach(function (sc) {
-        var byRank = book.schools[sc] || {};
         book.ranks.forEach(function (r) {
-          (byRank[r.key] || []).forEach(function (nm) {
+          spellsAt(sc, r.key).forEach(function (nm) {
             if (marked[nm] && lockedBecause(sc, r.key)) { marked[nm] = false; again = true; }
           });
         });
@@ -1385,12 +1430,6 @@
     return 'Burning';
   }
 
-  /* The Office page (#1638): the server's, under mine.officePage, or null for somebody with no office. */
-  function officePage() {
-    var got = mine && mine.officePage;
-    if (!got || typeof got !== 'object' || Array.isArray(got)) return null;
-    return got;
-  }
   /* When a semester opens, as a time on this machine's clock: today, tomorrow, or the date. */
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
                 'September', 'October', 'November', 'December'];
@@ -1551,7 +1590,7 @@
     var n = Number(got[key]);
     if (!isFinite(n) || n <= 0) return 0;
     var have = Number((mine.tree || {})[key]) || 0;
-    return Math.min(Math.floor(n), have, CAP);
+    return Math.min(Math.floor(n), have);
   }
   /*
     WHAT A PICK WILL PLACE, BEFORE IT IS SENT (#7168). While creating, a class
@@ -1577,7 +1616,7 @@
         if (!Object.prototype.hasOwnProperty.call(pts, skill)) continue;
         var n = Math.floor(Number(pts[skill]) || 0);
         var was = (Number(tree[skill]) || 0) + (out[skill] || 0);
-        var room = Math.min(n, CAP - was);
+        var room = Math.min(n, skillCap() - was);
         if (room > 0) out[skill] = (out[skill] || 0) + room;
       }
     }
@@ -1732,8 +1771,6 @@
     // Nothing on the property page is picked, marked or sent either. It is a
     // list of what is already true.
     if (section === 'property') return 0;
-    // The Office page is buttons beside what is true; nothing is marked.
-    if (section === 'office') return 0;
     // The Body page is what is true, and one button to read it again.
     if (section === 'body') return 0;
     // The Alchemy journal is what is true, and nothing on it is sent.
@@ -1796,17 +1833,18 @@
                 draws nothing at all from it. Leaving it in would undo all
                 of the above the first time a caught-up count arrived.
   */
-  var NOT_DRAWN = { note: true, progress: true, work: true };
+  var NOT_DRAWN = { note: true, progress: true, work: true, identity: true, health: true };
   /*
     What the open page is drawn from, where that is less than all of the
     view (#4475). The body was rebuilt whenever anything in the view moved,
     the Body page's meters among them, which come new with every write, so
-    the rent being typed on the Office page and the terms being written on
-    Contracts went with it, focus and all. These two pages have fields to type in and read one part of the
-    view each, so they are rebuilt only when that part moves. Every other
-    page is keyed on the whole view, as before.
+    the terms being written on Contracts went with it, focus and all. That
+    page has fields to type in and reads one part of the view, so it is
+    rebuilt only when that part moves. Every other page is keyed on the
+    whole view, as before. (The Office tab, the other one, is the Esc
+    menu's Office tab since 14 Dec 2026: thornswood-menu.js.)
   */
-  var PAGE_READS = { office: ['officePage'], contracts: ['contracts'] };
+  var PAGE_READS = { contracts: ['contracts'] };
   var drawnPage = '';
   function pageKey(key) {
     var reads = PAGE_READS[section];
@@ -1818,11 +1856,11 @@
   function viewKey() {
     var v = null;
     if (mine) { v = {}; for (var k in mine) if (!NOT_DRAWN[k]) v[k] = mine[k]; }
-    return JSON.stringify([tableGen, sections, section, picked, later, marked, markedStaff, v, progressShape(),
+    return JSON.stringify([tableGen, sections, section, treeTab, picked, later, marked, markedStaff, v, progressShape(),
                            candidate, endArmed, dyeTarget, guideAt, section === 'tree' && pickInFlight('tree')]);
   }
 
-  function draw() {
+  function refreshSections(selectFirst) {
     // A mage gets the spell book, between Profession and Class, the moment
     // Mage is the profession: confirmed by the server, or still lit on the
     // Profession card while creating. Home and Review are creation's own.
@@ -1844,8 +1882,6 @@
     // for somebody a Master mage taught: the server sends it to anybody
     // magic is open to, and never while creating.
     if (!creating() && collegeView()) sections.splice(sections.indexOf('spells') + 1 || 1, 0, 'college');
-    // The offices (#1638), for a character that holds one or may take one:
-    // the server sends the page to them and nobody else, never while creating.
     // The Body page (#1631), after the tree: the server sends it to anybody
     // in the world, and never while creating.
     /*
@@ -1859,7 +1895,6 @@
     if (!creating() && bodyView()) sections.push('body');
     // The Alchemy journal (#3142), after Body: only once something was eaten or brewed.
     if (!creating() && alchemyView()) sections.push('alchemy');
-    if (!creating() && officePage()) sections.push('office');
     /*
       Property, last, and only once there is something on it. Patrick,
       21 September: "once they claim a house or have a key to a house a property
@@ -1879,8 +1914,12 @@
     // First steps (#3166), first in the list while a new character has them.
     if (!creating() && startView()) {
       sections.unshift('start');
-      if (!startOpened) { startOpened = true; goTo('start'); }
+      if (selectFirst && !escHost && !startOpened) { startOpened = true; goTo('start'); }
     }
+  }
+
+  function draw() {
+    refreshSections(true);
     if (sections.indexOf(section) < 0) section = sections[0];
     var n = countRows();
     if (rowAt >= n) rowAt = n ? n - 1 : 0;
@@ -2037,20 +2076,6 @@
       var bw = bodyWorries(bv);
       return bw.length ? { t: bw.join(', '), c: 'need' } : { t: 'fine', c: 'set' };
     }
-    if (sec === 'office') {
-      // The offices are Discord roles (#2551): the first one held names the row.
-      var ov = officePage() || {};
-      var first = function (list) { return (Array.isArray(list) && list.length) ? String(list[0].where || list[0].hold) : ''; };
-      if (first(ov.jarls)) return { t: 'Jarl of ' + first(ov.jarls), c: 'set' };
-      if (first(ov.clash)) return { t: 'Jarl of ' + first(ov.clash) + ', held twice', c: 'need' };
-      if (first(ov.stewardOf)) return { t: 'Steward of ' + first(ov.stewardOf), c: 'set' };
-      if (first(ov.courtOf)) return { t: first(ov.courtOf) + ' Court', c: 'set' };
-      if (first(ov.guardOf)) return { t: 'Guard of ' + first(ov.guardOf), c: 'set' };
-      if (Array.isArray(ov.toHold) && ov.toHold.length) return { t: String(ov.toHold[0].role) + ', not held here', c: 'need' };
-      // Staff hold no office, and settle any building as staff (#2551).
-      if (ov.staff) return { t: 'staff, at any door', c: 'set' };
-      return { t: 'an office', c: 'set' };
-    }
     if (sec === 'staff') {
       var sl = staffLeft();
       var sm = markedStaffDescs().length;
@@ -2114,7 +2139,6 @@
   }
 
   function drawBody() {
-    resetOfficeArm();
     elBody.textContent = '';
     progRows = [];   // whatever was on the page is gone with it
     progBars = [];
@@ -2151,7 +2175,6 @@
     else if (section === 'recipes') drawRecipes();
     else if (section === 'guides') drawGuides();
     else if (section === 'property') drawProperty();
-    else if (section === 'office') drawOffice();
     else if (section === 'body') drawNeeds();
     else if (section === 'alchemy') drawAlchemy();
     else if (section === 'contracts') drawContracts();
@@ -2166,10 +2189,9 @@
     var book = DATA.spells;
     if (!book) return out;
     schools.forEach(function (sc) {
-      var byRank = book.schools[sc];
-      if (!byRank) return;
+      if (!book.schools[sc]) return;
       book.ranks.forEach(function (r) {
-        (byRank[r.key] || []).forEach(function (name) { out.push({ school: sc, rank: r.key, name: name }); });
+        spellsAt(sc, r.key).forEach(function (name) { out.push({ school: sc, rank: r.key, name: name }); });
       });
     });
     return out;
@@ -2218,9 +2240,8 @@
       var schRank = rankOf(sc);
       if (schRank) head.appendChild(el('span', 'tag dim', RANK_NAMES[schRank] || cap(schRank)));
       col.appendChild(head);
-      var byRank = book.schools[sc] || {};
       book.ranks.forEach(function (r) {
-        var names = byRank[r.key] || [];
+        var names = spellsAt(sc, r.key);
         if (!names.length) return;
         col.appendChild(el('div', 'rankhead', r.name));
         var why = lockedBecause(sc, r.key);
@@ -2231,6 +2252,9 @@
           var row = el('div', 'spell' + (i === rowAt ? ' at' : '') + (got ? ' mine' : '') +
                        (marked[name] ? ' on' : '') + (shut ? ' shut' : ''));
           row.appendChild(el('span', 'spellname', name));
+          // A tradition's spell (#8583) says whose it is.
+          var from = traditionOf(name);
+          if (from) row.appendChild(el('span', 'tag dim', cap(from.replace(/^the /, ''))));
           row.appendChild(el('span', 'tag' + (got ? '' : (marked[name] ? ' gold' : ' dim')),
                              got ? 'yours' : (marked[name] ? 'marked' : (shut ? why : 'could take'))));
           // One handler, one rule: toggleMark says no to a spell that is
@@ -2336,19 +2360,72 @@
   var BAND_WORDS = { fine: 'fine', weary: 'weary', bad: 'bad', spent: 'spent' };
   var REST_WORDS = {
     sit: 'sitting', campfire: 'sitting by a fire', rough: 'in a bed nobody can lend you',
-    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed', bedroll: 'in a bedroll',
+    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed',
     // An inn or a temple nobody holds (#2246).
-    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire'
+    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
+    // A bedroll, under the bed of the same place (#8129).
+    rollrough: 'on a bedroll, sleeping rough', rollcamp: 'on a bedroll by a fire',
+    rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
+    rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
   var PLACE_WORDS = {
     indoors: 'indoors', outdoors: 'out of doors', rain: 'out in the rain', snow: 'out in the snow',
     water: 'in the water', shallow: 'wading', fire: 'in a fire'
   };
 
+  var needsFillOpen={};
   function drawNeeds() {
     var v = bodyView();
     if (!v) return;
     var wrap = el('div', 'cards');
+    if (typeof escHost!=='undefined' && escHost) {
+      function compactMeter(name, value, band) {
+        var card = el('div', 'card');
+        var nm = el('div','name',name);
+        nm.appendChild(el('span','tag',(band||'')+' · '+String(value)));
+        card.appendChild(nm);
+        var bar = el('div','pbar');
+        bar.setAttribute('role','progressbar'); bar.setAttribute('aria-label',name);
+        bar.setAttribute('aria-valuemin','0'); bar.setAttribute('aria-valuemax','100');
+        bar.setAttribute('aria-valuenow',String(value));
+        var fill = el('div','pfill'); fill.style.width = Math.max(0,Math.min(100,Number(value))) + '%';
+        fill.style.background=Number(value)>60?'#8ea56a':Number(value)>30?'#c19b58':'#b77562';
+        if(name==='Temperature')fill.style.background=Number(value)<35?'#7cadd5':Number(value)>70?'#b77562':'#8ea56a';
+        bar.appendChild(fill); card.appendChild(bar);
+        var fills=el('button','tsbtn','Fills it');
+        var descriptions={Hunger:'Food from your pack replenishes hunger.',Thirst:'Drink water or other drinks to replenish thirst.',Rest:'Sit or sleep in a permitted bed.',Temperature:'Move toward shelter and comfort. Warmth comes from a nearby fire, dry clothes and hot drinks.'};
+        var info=el('div','desc',descriptions[name]);info.hidden=!(typeof needsFillOpen!=='undefined'&&needsFillOpen[name]);fills.onclick=function(){info.hidden=!info.hidden;if(typeof needsFillOpen!=='undefined')needsFillOpen[name]=!info.hidden;};card.appendChild(fills);card.appendChild(info);
+        wrap.appendChild(card);
+      }
+      if (!v.survivalPaused) {
+        compactMeter('Hunger',v.food,({fine:'Fed',weary:'Hungry',bad:'Very hungry',spent:'Starving'})[v.foodBand]);
+        compactMeter('Thirst',v.drink,({fine:'Hydrated',weary:'Thirsty',bad:'Very thirsty',spent:'Parched'})[v.drinkBand]);
+        compactMeter('Rest',v.rest,({fine:'Rested',weary:'Tired',bad:'Weary',spent:'Exhausted'})[v.restBand]);
+      }
+      compactMeter('Temperature',v.temp,tempWord(v.temp));
+      var effects = v.currentEffects || {};
+      var names = { speedMult:'Movement speed', staminaRateMult:'Stamina recovery', magickaRateMult:'Magicka recovery',
+                    healthRateMult:'Health recovery', attackDamageMult:'Attack damage' };
+      var card = el('div','card'); card.appendChild(el('div','name','On you'));
+      var timed=Array.isArray(v.timedEffects)?v.timedEffects:[];
+      timed.forEach(function(effect){
+        var row=el('div','desc',effect.name),deadline=Date.now()+Math.max(0,Number(effect.remainingMs)||0);card.appendChild(row);
+        function tick(){var left=Math.max(0,Math.ceil((deadline-Date.now())/1000));row.textContent=effect.name+' · '+Math.floor(left/60)+'m '+left%60+'s';row.hidden=!left;return left;}
+        tick();if(typeof setInterval==='function'){var id=setInterval(function(){if(!escHost||section!=='body'||row.isConnected===false||!tick())clearInterval(id);},1000);}
+      });
+      Object.keys(effects).forEach(function (key) {
+        var value = Number(effects[key]);
+        if (value) {
+          var percent = /Mult$/.test(key);
+          if (key === 'attackDamageMult') value *= 100;
+          value = Math.round(value * 100) / 100;
+          card.appendChild(el('div','desc',(names[key] || key.replace(/([a-z])([A-Z])/g,'$1 $2')) +
+            ' ' + (value > 0 ? '+' : '') + value + (percent ? '%' : '')));
+        }
+      });
+      if (!timed.length&&!Object.keys(effects).some(function (key) { return Number(effects[key]); })) card.appendChild(el('div','desc','None'));
+      wrap.appendChild(card); elBody.appendChild(wrap); return;
+    }
     function meter(name, value, band, extra) {
       var card = el('div', 'card' + (band && band !== 'fine' ? '' : ' mine'));
       var nm = el('div', 'name', name);
@@ -2368,6 +2445,7 @@
     }
 
     var t = Number(v.temp) || 0, to = Number(v.tempTarget) || 0;
+    var MOVING_WORDS = { run: 'Running', work: 'Working', still: 'Standing still out of doors' };
     var card = el('div', 'card' + (v.tempBand && v.tempBand !== 'fine' ? '' : ' mine'));
     var nm = el('div', 'name', 'Warmth');
     nm.appendChild(el('span', 'tag' + (v.tempBand && v.tempBand !== 'fine' ? ' gold' : ''), tempWord(t) + ' ' + t));
@@ -2380,22 +2458,31 @@
       : (v.burning ? 'no nearby fire in reach' : 'no fire in reach');
     card.appendChild(el('div', 'inn',
       'You are ' + (PLACE_WORDS[v.place] || 'somewhere the server does not know yet') +
-      (v.roof ? ', under a roof' : ', with no roof') + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
-      'Weather and height are worth ' + (Number(v.exposure) || 0) + '. ' +
+      (v.roof ? ', under a roof' : (v.tent ? ', in a tent' : ', with no roof')) + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
+      'Weather and height are worth ' + (Number(v.exposure) || 0) +
+      // Walls breaking the wind, moving, and a drink's heat (#6479).
+      (v.sheltered ? ', with the town\'s walls breaking the wind' : '') +
+      (v.tent ? ', with the tent keeping off the wind, rain and snow' : '') + '. ' +
+      (MOVING_WORDS[v.movingBand] && Number(v.moving) ? MOVING_WORDS[v.movingBand] + ' is worth ' + Number(v.moving) + '. ' : '') +
+      (Number(v.drinkWarm) > 0 ? 'A warm drink is worth ' + Number(v.drinkWarm) + '. ' : '') +
       (v.burning ? 'You are on fire. It counts as a fire at your feet. ' : '') +
       // A blizzard or a heavy storm (#3176), the server's own number.
       (Number(v.storm) > 0 ? 'The storm slows you by ' + Number(v.storm) + ' per cent while you are out in it. ' : '') +
-      'What you are wearing covers ' + (Number(v.cover) || 0) + ' per cent of you.'));
+      // What is worn, in degrees, against everyday clothes (#6479), the
+      // server's own numbers.
+      'What you are wearing is worth ' + (Number(v.clothes) || 0) +
+      (Number(v.wet) > 0 ? ' while you are wet (' + Number(v.wet) + ' per cent)' : '') + '; a shirt and boots are worth ' +
+      (Number(v.everyday) || 0) + ', and the place is reckoned for those.'));
     var worn = Array.isArray(v.worn) ? v.worn : [];
     if (!worn.length) {
       card.appendChild(el('div', 'inn',
         'The server has no record of anything on you. Whatever you are wearing was handed to your own ' +
-        'game and never reached it, so it cannot count toward warmth. Say so in the dev channel.'));
+        'game and never reached it, so it cannot count toward warmth. Tell staff with /helpme.'));
     }
     worn.forEach(function (w) {
       var row = el('div', 'guest');
       row.appendChild(el('span', 'who', String((w && w.name) || 'something')));
-      row.appendChild(el('span', 'dim', (w && w.known) ? (Number(w.worth) || 0) + '%' : 'not in the warmth table'));
+      row.appendChild(el('span', 'dim', (w && w.known) ? 'worth ' + (Number(w.worth) || 0) : 'not in the warmth table'));
       card.appendChild(row);
     });
     wrap.appendChild(card);
@@ -2403,7 +2490,7 @@
     var again = el('div', 'card');
     var line = el('div', 'guest');
     line.appendChild(el('span', 'who', 'These are the server\'s numbers from when K opened.'));
-    var go = el('span', 'act', 'Read again');
+    var go = el('button', 'act', 'Read again');
     go.onclick = function (ev) { ev.stopPropagation(); tell('refresh'); };
     line.appendChild(go);
     again.appendChild(line);
@@ -2535,8 +2622,9 @@
     pRows.forEach(function (r) {
       var card = el('div', 'card' + (r.mine ? ' mine' : ' off'));
       var name = el('div', 'name', String(r.name || 'somewhere'));
-      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
+      name.appendChild(el('span', 'tag', r.stall?'stall':r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
       card.appendChild(name);
+      if(r.stall){card.appendChild(el('div','desc','Given by '+(r.givenBy||'the Steward (name unavailable)')));card.appendChild(el('div','desc','Rent '+r.rent+' gold per week'));if(r.rent)appendRentClock(card,r.due);wrap.appendChild(card);return;}
       // Rent you still owe on a place you no longer hold (#3893): the debt stayed yours.
       if (!r.mine && !r.keyed && r.owes) {
         card.appendChild(el('div', 'desc', (r.by ? 'Held by ' + r.by + ' now. ' : 'Nobody holds it now. ') + owesLine(r.owes)));
@@ -2575,6 +2663,7 @@
                     : (r.locked ? 'Your key opens the door.'
                                 : 'It is not locked, so your key is not needed yet.')) +
           (r.owes ? ' ' + owesLine(r.owes) : '')));
+      if(r.mine&&r.rent&&r.rent.due)appendRentClock(card,r.rent.due);
       if (r.mine) drawUpkeep(card, r);
       if (r.mine) drawGuests(card, r);
       if (r.mine) drawGiveUp(card, '/giveup property ' + String(r.b || ''), String(r.name || 'this place'));
@@ -2596,7 +2685,7 @@
   function drawGiveUp(card, line, what) {
     var row = el('div', 'guest');
     var armed = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
-    var b = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
+    var b = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
     b.title = 'Give up ' + what + ': it is anybody\'s to claim after';
     b.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -2623,6 +2712,12 @@
   }
 
   /* The rent on a place you hold, and what is owed on it now (#1637). */
+  function appendRentClock(card,due){
+    if(!Number.isFinite(due)||due<=0)return;
+    var row=el('div','desc','');card.appendChild(row);
+    function tick(){var left=Math.max(0,Math.ceil((due-Date.now())/1000));row.textContent=left?'Rent due in '+Math.floor(left/86400)+'d '+Math.floor(left%86400/3600)+'h '+Math.floor(left%3600/60)+'m '+left%60+'s':'Rent due';return left;}
+    tick();if(typeof setInterval==='function'){var id=setInterval(function(){if(section!=='property'||row.isConnected===false||!tick())clearInterval(id);},1000);}
+  }
   function rentLine(rent) {
     if (!rent) return ' No rent on it.';
     var owed = Number(rent.owed) || 0;
@@ -2662,7 +2757,7 @@
     if (!(u.asks || u.missed) || u.mending) return;
     var row = el('div', 'guest');
     function button(label, title, how) {
-      var b = el('span', 'act', label);
+      var b = el('button', 'act', label);
       b.title = title;
       b.onclick = function (ev) {
         ev.stopPropagation();
@@ -2688,7 +2783,7 @@
     guests.forEach(function (gst) {
       var row = el('div', 'guest');
       row.appendChild(el('span', '', String(gst.name || 'somebody')));
-      var stop = el('span', 'stop', 'Stop');
+      var stop = el('button', 'stop', 'Stop');
       stop.title = 'Stop letting ' + String(gst.name || 'them') + ' sleep at ' + String(r.name || 'this place');
       stop.onclick = function (ev) {
         ev.stopPropagation();
@@ -2699,564 +2794,6 @@
       row.appendChild(stop);
       card.appendChild(row);
     });
-  }
-
-  /*
-    THE OFFICE PAGE (#1638).
-
-    Patrick, 4 Oct: no commands for things people do, and a Jarl and a
-    steward are people. So the offices are buttons here, for anybody who
-    holds one: the Jarl names and removes their hold's Court, Steward and
-    Guards by picking somebody in the world, and a steward has Evict and the
-    rent at the door they just opened, and their hold's board moved to where
-    they stand. A steward no longer marks a container as a hold's box: the
-    drop box on the board is the only one (#2298, Patrick, 15 Oct).
-
-    THE OFFICES ARE DISCORD ROLES (#2551). Patrick, 15 Oct: a Jarl's hold is
-    their "Jarl of <Hold>" role, and the Court, Steward and Guards are roles
-    the Jarl gives. Nothing here takes an office or picks a hold. Name and
-    Remove send /office <court|steward|guard> <hold> <id> (or -<id>); the
-    server asks the site, the bot's account sets the role in Discord, and the
-    page is written again once the game has read it back.
-
-    EVERYTHING ON IT IS THE SERVER'S. Who holds what, who is in the world,
-    the door are mine.officePage, and each button sends
-    the server's own line through the chat line every panel uses, the way
-    the property page's Stop does. The server checks it all again and
-    answers in the chat, and writes the page again.
-
-    A PERSON IS PICKED, NOT TYPED. Two characters can share a name, so a row
-    carries the profile id the server sent with the name, and Name sends that
-    id. The id is shown, small, so two of one name can be told apart.
-
-    THE ONES THAT CANNOT BE PUT BACK ASK TWICE. Evict ends somebody's claim
-    and moving a board leaves it wherever the steward is standing, so the
-    first press says what a second press does, and the second sends it.
-  */
-  function officeSay(line) {
-    if (window.thornswoodNet && window.thornswoodNet.say) window.thornswoodNet.say(line);
-    status = 'Sent. The server answers in the chat.'; statusKind = '';
-    drawFoot();
-  }
-
-  /*
-    THE COMPANY'S TERMS, FOR STAFF (#512, #2695, Patrick, 18 Oct): the server
-    proposes, staff confirm. The terms in force, the proposal waiting with
-    each change, who proposed it and when, and every term to set and
-    propose. Confirm asks twice. Everything here is the server's, under
-    officePage.company, and the server checks staff again on every line.
-  */
-  function officeCompany(c) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The company\'s terms'));
-    var fields = Array.isArray(c && c.fields) ? c.fields : [];
-    card.appendChild(el('div', 'desc', (c && c.changed)
-      ? 'Last changed ' + whenOpens(Number(c.changed.at) || 0) + '. Who changed it is in the staff log.'
-      : 'These are the terms the company shipped with.'));
-    var p = c && c.pending;
-    if (p) {
-      var list = (Array.isArray(p.changes) ? p.changes : []).map(function (ch) {
-        return String(ch.label || ch.term) + ' from ' + String(ch.from) + ' to ' + String(ch.to);
-      }).join('; ');
-      officeRow(card, 'Proposed: ' + list, (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
-        officeButton('Confirm', '/companyterms confirm ' + String(Number(p.at) || 0), 'Press again to change the company\'s terms'),
-        officeButton('Drop', '/companyterms drop ' + String(Number(p.at) || 0))
-      ]);
-      var keep = Number(p.openHaulsKeepTerms) || 0;
-      card.appendChild(el('div', 'desc', keep + (keep === 1 ? ' open haul keeps' : ' open hauls keep') +
-        ' the terms it was posted under.'));
-    } else {
-      card.appendChild(el('div', 'desc', 'Nothing is proposed.'));
-    }
-    var inputs = [];
-    fields.forEach(function (f) {
-      if (!f || typeof f.key !== 'string') return;
-      var box;
-      if (f.kind === 'choice') {
-        box = document.createElement('select');
-        (Array.isArray(f.choices) ? f.choices : []).forEach(function (ch) {
-          var opt = document.createElement('option');
-          opt.value = String(ch);
-          opt.textContent = String(ch);
-          if (String(ch) === String(f.value)) opt.selected = true;
-          box.appendChild(opt);
-        });
-      } else {
-        box = document.createElement('input');
-        box.value = String(f.value);
-        box.placeholder = f.kind === 'percent' ? 'percent' : 'gold';
-      }
-      box.setAttribute('aria-label', String(f.label || f.key));
-      inputs.push({ f: f, box: box });
-      officeRow(card, String(f.label || f.key), f.kind === 'percent' ? String(f.value) + '%' : String(f.value), [box]);
-    });
-    var send = officeButton('Propose', function () {
-      var pairs = [];
-      for (var i = 0; i < inputs.length; i++) {
-        var f = inputs[i].f;
-        var v = String(inputs[i].box.value || '').trim();
-        if (f.kind !== 'choice' && !/^\d+$/.test(v)) {
-          status = String(f.label || f.key) + ' is a whole number.'; statusKind = 'no';
-          drawFoot();
-          return '';
-        }
-        if (v !== String(f.value)) pairs.push(f.key + '=' + v);
-      }
-      if (!pairs.length) {
-        status = 'Change a term first. Those are the terms in force.'; statusKind = 'no';
-        drawFoot();
-        return '';
-      }
-      return '/companyterms propose ' + pairs.join(' ');
-    });
-    officeRow(card, '', '', [send]);
-    card.appendChild(el('div', 'desc', 'The terms change only when staff confirm a proposal here, and every press ' +
-      'goes in the staff log with your name. Hauls already posted keep the terms they were posted under.'));
-    return card;
-  }
-
-  var OFFICE_ARM_MS = 5000;
-  var officeArmed = null;
-  function resetOfficeArm() {
-    if (officeArmed) { officeArmed.button.textContent = officeArmed.text; }
-    officeArmed = null;
-  }
-
-  /* Only one Office action may await its second press, for five seconds. */
-  function officeButton(text, line, twice) {
-    var b = el('span', 'stop', text);
-    b.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var again = officeArmed && officeArmed.button === b && Date.now() < officeArmed.until;
-      resetOfficeArm();
-      if (twice && !again) {
-        var armed = { button: b, text: text, until: Date.now() + OFFICE_ARM_MS };
-        officeArmed = armed;
-        b.textContent = twice;
-        setTimeout(function () { if (officeArmed === armed) resetOfficeArm(); }, OFFICE_ARM_MS);
-        return;
-      }
-      var said = typeof line === 'function' ? line() : line;
-      if (said) officeSay(said);
-    };
-    return b;
-  }
-
-  function officeRow(card, who, extra, buttons) {
-    var row = el('div', 'guest wrap');
-    var name = el('span', 'who', who);
-    if (extra) name.appendChild(el('span', 'dim', ' ' + extra));
-    row.appendChild(name);
-    (buttons || []).forEach(function (b) { row.appendChild(b); });
-    card.appendChild(row);
-    return row;
-  }
-
-  /* A card saying an office this person holds, and what it lets them do. */
-  function officeHeld(wrap, title, desc) {
-    var card = el('div', 'card mine');
-    var head = el('div', 'name', title);
-    head.appendChild(el('span', 'tag', 'held'));
-    card.appendChild(head);
-    card.appendChild(el('div', 'desc', desc));
-    wrap.appendChild(card);
-    return card;
-  }
-
-  /*
-    One office of the Jarl's hold: who holds it, with Remove, and the people
-    in the world who do not, with Name. Remove takes the role in Discord, so
-    it asks twice.
-  */
-  function officeGiven(wrap, hold, office, o) {
-    var card = el('div', 'card');
-    var role = String(o.role || office);
-    card.appendChild(el('div', 'name', role));
-    var holders = Array.isArray(o.holders) ? o.holders : [];
-    if (!holders.length) card.appendChild(el('div', 'inn', 'Nobody holds it.'));
-    holders.forEach(function (w) {
-      var pid = Number(w.pid) || 0;
-      // The character that holds it (#2551), or an account whose role gives it and none of whose characters holds it yet.
-      var who = w.name ? String(w.name) : (w.was ? String(w.was) : 'Profile ' + pid);
-      var extra = w.chosen === false ? 'no character holds it yet' : (w.name ? 'profile ' + pid : 'not in the world now');
-      officeRow(card, who, extra,
-        [officeButton('Remove', '/office ' + office + ' ' + hold + ' -' + pid, 'Press again to take ' + role + ' back')]);
-    });
-    var people = Array.isArray(o.people) ? o.people : [];
-    card.appendChild(el('div', 'inn', people.length
-      ? 'Name somebody from the people in the world now:'
-      : 'Everybody in the world now holds it already, or nobody is in the world to name.'));
-    people.forEach(function (p) {
-      var pid = Number(p.pid) || 0;
-      officeRow(card, String(p.name || 'somebody'), 'profile ' + pid,
-        [officeButton('Name', '/office ' + office + ' ' + hold + ' ' + pid)]);
-    });
-    wrap.appendChild(card);
-  }
-
-  function drawOffice() {
-    var o = officePage();
-    if (!o) return;
-    var wrap = el('div', 'cards');
-    var list = function (x) { return Array.isArray(x) ? x : []; };
-    var town = function (h) { return String((h && (h.where || h.hold)) || ''); };
-
-    // The Jarl of a hold (#2551): from their Jarl role, with its three offices.
-    list(o.jarls).forEach(function (j) {
-      var where = town(j);
-      officeHeld(wrap, 'Jarl of ' + where, 'This character is Jarl of ' + where + ', by your Discord role. You name and ' +
-        'remove its Court, its Steward and its Guards here, and the same roles change in Discord. The office is ' +
-        'this character\'s; your other characters are ordinary.');
-      var offices = (j && j.offices) || {};
-      ['court', 'steward', 'guard'].forEach(function (k) {
-        if (offices[k]) officeGiven(wrap, String(j.hold), k, offices[k]);
-      });
-    });
-
-    // An office this account's role gives that this character does not hold
-    // (#2551, Patrick, 16 Oct: an office is one character's). Hold it here.
-    list(o.toHold).forEach(function (t) {
-      var card = el('div', 'card');
-      card.appendChild(el('div', 'name', String(t.role || t.office)));
-      card.appendChild(el('div', 'desc', (t.by
-        ? 'Your account holds the ' + String(t.role) + ' role, and ' + String(t.by) + ', another of your characters, holds the office.'
-        : 'Your account holds the ' + String(t.role) + ' role, and none of your characters holds the office yet.') +
-        ' One character holds it. Press Hold it here to make it this one.'));
-      officeRow(card, '', '', [officeButton('Hold it here', '/office hold ' + String(t.office) + ' ' + String(t.hold),
-        'Press again to hold ' + String(t.role) + ' with this character')]);
-      wrap.appendChild(card);
-    });
-
-    // A Jarl role another account holds too: neither acts (Patrick, 15 Oct).
-    list(o.clash).forEach(function (c) {
-      var card = el('div', 'card');
-      card.appendChild(el('div', 'name', 'Jarl of ' + town(c) + ', held twice'));
-      card.appendChild(el('div', 'desc', 'Another Discord account holds the Jarl of ' + town(c) + ' role too, so neither ' +
-        'of you acts as Jarl until staff take it from all but one. Staff have been told.'));
-      wrap.appendChild(card);
-    });
-
-    list(o.stewardOf).forEach(function (h) {
-      officeHeld(wrap, 'Steward of ' + town(h), 'The Jarl of ' + town(h) + ' made you its Steward. You end claims and ' +
-        'set rent at a door, move ' + town(h) + '\'s notice board, and take anything out of its drop box.');
-    });
-    list(o.courtOf).forEach(function (h) {
-      officeHeld(wrap, town(h) + ' Court', 'The Jarl of ' + town(h) + ' named you to its Court. You take anything ' +
-        'out of ' + town(h) + '\'s drop box and read its records.');
-    });
-    list(o.guardOf).forEach(function (h) {
-      officeHeld(wrap, 'Guard of ' + town(h), 'The Jarl of ' + town(h) + ' named you a guard. Every cell of ' +
-        String(h.jail || 'the jail') + ' opens for you, and the lock key at a cell door locks or unlocks it for ' +
-        'everybody else. At ' + town(h) + '\'s notice board you can take down any post, and you take anything out ' +
-        'of its drop box.');
-    });
-
-    // Staff (#2551, Patrick, 17 Oct): no office, and the door card at any building.
-    if (o.staff) {
-      officeHeld(wrap, 'Staff', 'Staff hold no office, but you end claims and set rent at any building, in any ' +
-        'hold or none. At a building whose hold you do not keep you act as staff, and every press goes in the ' +
-        'staff log with your name.');
-    }
-    // Where the world is, for staff (#513): propose, confirm and drop a move.
-    if (o.world) wrap.appendChild(officeWorld(o.world));
-    if (o.steward || o.staff) wrap.appendChild(officeDoor(o.door));
-    // The trade ships' ports and routes (#2700), staff only, while the ships are on.
-    if (o.ships) wrap.appendChild(officeShips());
-    // The trade carts' stops and roads (#3158), staff only, while the carts are on.
-    if (o.carts) wrap.appendChild(officeCarts());
-    if (o.steward) wrap.appendChild(officeBoards(o.boards));
-    // The company's terms, for staff (#512, #2695): propose, confirm and drop.
-    if (o.company) wrap.appendChild(officeCompany(o.company));
-    // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
-    if (o.craft) officeCraft(wrap, o.craft);
-    elBody.appendChild(wrap);
-  }
-
-  /*
-    THE CRAFTING TOOLS, FOR STAFF (#3167, Patrick, 22 Oct: on the Office
-    page, not commands). Pick somebody in the world, then their ranks with
-    Raise, a recipe check that says why a recipe is stuck, and Give back.
-    Everything here is the server's, under officePage.craft, and the server
-    checks staff again on every line. Raise and Give back ask twice, and
-    neither is offered on yourself: another staff member does it.
-  */
-  function officeCraft(wrap, c) {
-    var them = c && c.them;
-    var people = Array.isArray(c && c.people) ? c.people : [];
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', them ? 'Crafting: ' + String(them.name) : 'Crafting'));
-    if (!them) {
-      card.appendChild(el('div', 'desc', 'Pick somebody in the world to see their ranks, check a recipe they cannot ' +
-        'make, or give back something they lost. Every change goes in the staff log with your name.'));
-      if (!people.length) card.appendChild(el('div', 'inn', 'Nobody is in the world to pick.'));
-      people.forEach(function (p) {
-        officeRow(card, String(p.name || 'somebody'), 'profile ' + (Number(p.pid) || 0),
-          [officeButton('Pick', '/craftstaff pick ' + (Number(p.pid) || 0))]);
-      });
-      wrap.appendChild(card);
-      return;
-    }
-    var pid = Number(them.pid) || 0;
-    var who = String(them.name || 'them');
-    officeRow(card, 'Profile ' + pid, them.self ? 'you: check only, another staff member changes you' : '',
-      [officeButton('Pick somebody else', '/craftstaff pick -')]);
-    wrap.appendChild(card);
-
-    // Ranks: one step up through the rulebook, or the rulebook's reason it will not.
-    var ranks = el('div', 'card');
-    ranks.appendChild(el('div', 'name', 'Ranks'));
-    var list = Array.isArray(them.ranks) ? them.ranks : [];
-    ranks.appendChild(el('div', 'desc', list.length
-      ? 'A raise is one rank, and gives what a rank always gives: a skill point, and a spell point for a mage\'s ' +
-        'school or an Enchanter\'s staff spells. Their count toward the next rank starts again at 0.'
-      : who + ' has no class, profession or school yet.'));
-    list.forEach(function (k) {
-      var name = String(k.name || k.key);
-      var rank = cap(k.rank);
-      var at = Number(k.need) > 0 ? rank + ', ' + (Number(k.work) || 0) + ' of ' + Number(k.need) + ' toward ' + cap(k.next || '') : rank;
-      var buttons = [];
-      if (k.next && !them.self) {
-        buttons.push(officeButton('Raise to ' + cap(k.next), '/craftstaff raise ' + pid + ' ' + String(k.key),
-          'Press again to make ' + who + ' ' + cap(k.next) + ' in ' + name));
-      }
-      var row = officeRow(ranks, name, at, buttons);
-      if (!k.next && k.why) row.appendChild(el('span', 'dim', ' ' + String(k.why) + '.'));
-    });
-    wrap.appendChild(ranks);
-
-    // A recipe: what the craft gate says, and what their game was handed.
-    var rc = el('div', 'card');
-    rc.appendChild(el('div', 'name', 'Owned recipes and kept smelts'));
-    rc.appendChild(el('div', 'desc', 'This check searches only profession-owned recipes and the kept smelting recipes. ' +
-      'Unowned recipes are outside this check. Type part of the name of what it makes. For a match, the server says whether ' + who +
-      ' may make it, and why not, and whether their game lists it.'));
-    var ask = document.createElement('input');
-    ask.setAttribute('aria-label', 'Owned recipe or kept smelt output name');
-    ask.placeholder = 'owned recipe output';
-    var check = officeButton('Check', function () {
-      var w = String(ask.value || '').trim();
-      if (!w) { status = 'Type part of the name of what the recipe makes.'; statusKind = 'no'; drawFoot(); return ''; }
-      return '/craftstaff recipe ' + pid + ' ' + w;
-    });
-    ask.onkeydown = function (ev) { if (ev && ev.key === 'Enter') check.onclick(ev); };
-    officeRow(rc, '', '', [ask, check]);
-    var ch = them.check;
-    if (ch) {
-      var rows = Array.isArray(ch.rows) ? ch.rows : [];
-      if (!rows.length) rc.appendChild(el('div', 'inn', 'This check found no owned recipe or kept smelt making ' + String(ch.want) + '. Unowned recipes are outside this check.'));
-      var stale = false;
-      rows.forEach(function (x) {
-        var what = x.half ? String(x.half) + (x.rank ? ', ' + cap(x.rank) : '') : '';
-        var said;
-        if (!x.may) said = String(x.why);
-        else if (x.stale) said = 'They may make it, but their game was handed it as one to leave off the benches.';
-        else if (x.asks) said = 'They may make it, and the server lists it. The game\'s own recipe asks for something first ' +
-          '(a perk, an item or a spell), so the bench leaves it out until they have that.';
-        else said = 'They may make it, and the server lists it for them.';
-        if (!x.may && x.stale) said += ' Their game still lists it, from an older answer.';
-        if (x.stale) stale = true;
-        var row = officeRow(rc, String(x.name), what, []);
-        row.appendChild(el('span', 'dim', ' ' + said));
-      });
-      if (ch.more) rc.appendChild(el('div', 'inn', 'More recipes than these match. Type more of the name.'));
-      if (stale) {
-        rc.appendChild(el('div', 'desc', 'Their game has an older answer than the craft gate gives now. Hand it the list, ' +
-          'and say in the dev channel what changed for them just before: nothing should leave it old.'));
-        officeRow(rc, '', '', [officeButton('Hand their game the list', '/craftstaff recipes ' + pid)]);
-      }
-    }
-    wrap.appendChild(rc);
-
-    // Give back: nothing records what somebody lost, so the reason is the record.
-    if (them.self) return;
-    var gb = el('div', 'card');
-    gb.appendChild(el('div', 'name', 'Give back'));
-    gb.appendChild(el('div', 'desc', 'Nothing records what somebody lost, so you go on what they and the logs say. Name ' +
-      'the item, how many, and why: the reason goes in the staff log with your name, and ' + who + ' is told.'));
-    var item = document.createElement('input');
-    item.setAttribute('aria-label', 'Item to give back');
-    item.placeholder = 'item';
-    var count = document.createElement('input');
-    count.setAttribute('aria-label', 'Count to give back');
-    count.placeholder = 'how many';
-    var why = document.createElement('input');
-    why.setAttribute('aria-label', 'Reason for giving items back');
-    why.placeholder = 'why: what they lost, and how';
-    var give = officeButton('Give back', function () {
-      var n = Number(String(count.value || '').trim());
-      var thing = String(item.value || '').trim();
-      var because = String(why.value || '').replace(/\|/g, ' ').trim();
-      var no = !thing ? 'Name the item to give back.'
-        : (!(n > 0) || Math.floor(n) !== n || n > 1000) ? 'How many is a whole number from 1 to 1000.'
-        : !because ? 'Say why: what they lost, and how.' : '';
-      if (no) { status = no; statusKind = 'no'; drawFoot(); return ''; }
-      return '/craftstaff give ' + pid + ' ' + n + ' ' + thing.replace(/\|/g, ' ') + ' | ' + because;
-    }, 'Press again to give it back to ' + who);
-    officeRow(gb, '', '', [item, count]);
-    officeRow(gb, '', '', [why, give]);
-    wrap.appendChild(gb);
-  }
-
-  /* The trade ships' staff panel (#2700): ports, routes and ships, a draft staff confirm. */
-  function officeShips() {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'Trade ships'));
-    card.appendChild(el('div', 'desc', 'The ports, routes and ships. Open a crate at a dock within a minute before, to make it a port. ' +
-      'Every edit is a draft, and nothing changes until you confirm what the server proposes.'));
-    officeRow(card, '', '', [officeButton('Ports and routes', '/ship staff')]);
-    return card;
-  }
-
-  /* The trade carts' staff panel (#3158): cart stops, roads and carts, a draft staff confirm. */
-  function officeCarts() {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'Trade carts'));
-    card.appendChild(el('div', 'desc', 'The cart stops, the roads between them, and the carts. Open a crate at a stop within a minute ' +
-      'before, to make it a cart stop. A road\'s minutes are the least a loaded cart takes on it. Every edit is a draft, and ' +
-      'nothing changes until you confirm what the server proposes.'));
-    officeRow(card, '', '', [officeButton('Cart stops and roads', '/cart staff')]);
-    return card;
-  }
-
-  /* The door the steward opened in the last minute: evict, and the rent. */
-  function officeDoor(d) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', d ? String(d.name || 'This building') : 'At a door'));
-    if (!d) {
-      card.appendChild(el('div', 'desc', 'Open the door of a building, then open this page within a minute, to end a claim on it or set its rent.'));
-      return card;
-    }
-    var r = d.rent;
-    // Who owes rent here: the holder, and anybody who held it before (#3893).
-    var owing = Array.isArray(d.owing) ? d.owing : [];
-    card.appendChild(el('div', 'desc', (d.by ? 'Held by ' + d.by + '. ' : 'Nobody holds it. ') +
-      (r ? 'Rent ' + r.amount + ' gold every ' + r.every + ' days, ' + r.owed + ' owed.' : 'No rent on it.')));
-    // A steward settles only their own hold's buildings (#2551); the server says whose this one is.
-    // Staff settle any building, as staff, and the server logs it.
-    if (d.staff) {
-      card.appendChild(el('div', 'desc', (d.where ? 'It answers to ' + String(d.where) + '. ' : 'It answers to no hold. ') +
-        'You act as staff here: what you press goes in the staff log with your name.'));
-    } else if (!d.ours) {
-      card.appendChild(el('div', 'desc', d.where
-        ? 'It answers to ' + String(d.where) + '. Only the Steward of ' + String(d.where) + ' or its Jarl ends a claim or sets rent here.'
-        : 'It answers to no hold the server knows, so no steward ends a claim or sets rent here.'));
-      return card;
-    }
-    // Rent handed over in person (#3895): Rent paid beside each who owes, the clock untouched.
-    owing.forEach(function (o) { officeRow(card, String(o.name || 'somebody'), rentOwedText(o), rentPaidButtons(o)); });
-    if (!d.by) {
-      // A free building, granted to somebody in the world (#6894): it is theirs
-      // beside the one property they claim themselves.
-      var grant = Array.isArray(d.grant) ? d.grant : [];
-      if (grant.length) {
-        card.appendChild(el('div', 'desc', 'Grant it to somebody in the world. It is theirs beside the one property they claim themselves.'));
-        grant.forEach(function (p) {
-          officeRow(card, String(p.name || 'somebody'), '', [officeButton('Grant', '/office grant ' + (Number(p.pid) || 0),
-            'Press again to grant ' + String(d.name || 'it') + ' to ' + String(p.name || 'them'))]);
-        });
-      }
-      return card;
-    }
-    officeRow(card, '', '', [officeButton('Evict', '/evict', 'Press again to end ' + d.by + '\'s claim')]);
-    var input = document.createElement('input');
-    input.setAttribute('aria-label', 'Weekly rent in gold');
-    input.placeholder = 'gold';
-    var set = officeButton('Set rent', function () {
-      var n = Number(String(input.value || '').trim());
-      if (!(n > 0) || Math.floor(n) !== n) {
-        status = 'The rent is a whole number of gold above 0.'; statusKind = 'no';
-        drawFoot();
-        return '';
-      }
-      return '/rent ' + n;
-    });
-    input.onkeydown = function (ev) { if (ev && ev.key === 'Enter') set.onclick(ev); };
-    var buttons = [input, set];
-    if (r) buttons.push(officeButton('No rent', '/rent -'));
-    officeRow(card, 'Rent every 7 days', '', buttons);
-    return card;
-  }
-
-  function rentOwedText(o) {
-    return (Number(o.owed) || 0) + ' gold owed' + (o.holds ? '' : ', from when they held it');
-  }
-
-  /* An amount and Rent paid, for gold of rent somebody handed the steward (#3895). */
-  function rentPaidButtons(o) {
-    var input = document.createElement('input');
-    input.setAttribute('aria-label', 'Rent paid in gold');
-    input.placeholder = String(Number(o.owed) || 0);
-    var paid = officeButton('Rent paid', function () {
-      var raw = String(input.value || '').trim();
-      var n = raw ? Number(raw) : (Number(o.owed) || 0);
-      if (!(n > 0) || Math.floor(n) !== n) {
-        status = 'Say how much gold was paid, as a whole number above 0.'; statusKind = 'no';
-        drawFoot();
-        return '';
-      }
-      return '/rent paid ' + (Number(o.pid) || 0) + ' ' + n;
-    });
-    input.onkeydown = function (ev) { if (ev && ev.key === 'Enter') paid.onclick(ev); };
-    return [input, paid];
-  }
-
-  /*
-    THE WORLD, FOR STAFF (#513, Patrick, 17 Oct): server proposes, staff
-    confirm. Where the world is, with its force when the stage names one and
-    when it got there, the proposal waiting with when it was made and who
-    made it while the server remembers (#2860: who moved the world is in the
-    staff log, not here), and a button for every other stage to propose it. Confirm asks twice, because it moves the world for
-    everybody. Everything here is the server's, under officePage.world, and
-    the server checks staff again on every line.
-  */
-  function officeWorld(w) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The world'));
-    var st = (w && w.stage) || {};
-    var name = String(st.name || st.id || 'the start');
-    card.appendChild(el('div', 'desc', 'The world is at ' + name + '.' +
-      (st.force ? ' Behind it: ' + String(st.force) + '.' : '') +
-      (Number(st.since) > 0
-        ? ' It got there ' + whenOpens(Number(st.since)) + '.'
-        : ' It has been there from the start.') +
-      (st.text ? ' ' + String(st.text) : '')));
-    var p = w && w.pending;
-    if (p) {
-      var pname = String(p.name || p.id);
-      officeRow(card, 'Proposed: ' + pname + (p.force ? ' (' + String(p.force) + ')' : ''),
-        (p.by ? 'by ' + String(p.by) + ', ' : '') + whenOpens(Number(p.at) || 0), [
-          officeButton('Confirm', '/world confirm ' + String(p.id) + ' ' + String(Number(p.at) || 0),
-            'Press again to move the world to ' + pname + (p.notice ? ' and put up its notice' : '')),
-          officeButton('Drop', '/world drop ' + String(Number(p.at) || 0))
-        ]);
-    } else {
-      card.appendChild(el('div', 'desc', 'Nothing is proposed.'));
-    }
-    var others = (w && Array.isArray(w.stages) ? w.stages : []).filter(function (s) { return s && s.id !== st.id; });
-    if (others.length) {
-      var row = officeRow(card, 'Propose', '', []);
-      others.forEach(function (s) {
-        row.appendChild(officeButton(String(s.name || s.id), '/world propose ' + String(s.id)));
-      });
-    } else {
-      card.appendChild(el('div', 'desc', 'There is no other stage in the list to propose.'));
-    }
-    card.appendChild(el('div', 'desc', 'The world moves only when staff confirm a proposal here, and every press ' +
-      'goes in the staff log with your name.'));
-    return card;
-  }
-
-  /* Any of the boards, moved to where the steward stands. */
-  function officeBoards(boards) {
-    var card = el('div', 'card');
-    card.appendChild(el('div', 'name', 'The notice boards'));
-    card.appendChild(el('div', 'desc', 'Stand where a board should go and press its town. It moves to where you stand, and its box with it.'));
-    var row = officeRow(card, '', '', []);
-    (Array.isArray(boards) ? boards : []).forEach(function (h) {
-      var where = String(h.where || h.hold);
-      row.appendChild(officeButton(where, '/board move ' + String(h.hold), 'Press again to move ' + where + '\'s board here'));
-    });
-    return card;
   }
 
   /*
@@ -3310,6 +2847,18 @@
       elBody.appendChild(bar);
     }
     var wrap = el('div', 'cards');
+    if (escHost) {
+      var canTeach = !!candidate || !!took.length || !!(v && v.mastered && v.mastered.length);
+      if (!canTeach) apprenticeTab='taken';
+      var tabs=el('div','guest');
+      ['taken'].concat(canTeach?['teaching']:[]).forEach(function(key){
+        var button = el('button', 'act'+(apprenticeTab===key?' primary':''),key==='taken'?'Taken on':'Teaching');
+        button.onclick=function(){apprenticeTab=key;drawnPage='';drawnKey='';draw();};
+        tabs.appendChild(button);
+      });
+      wrap.appendChild(tabs);
+      if(apprenticeTab==='teaching') by=[];else took=[];
+    }
     if (candidate) {
       var card = el('div', 'card chosen');
       var nm = el('div', 'name', candidate.name);
@@ -3321,7 +2870,7 @@
         line.appendChild(el('span', '', h.k === 'sister'
           ? nameOf('profession', h.h) + ', their sister half. It climbs past novice on their own work while you stand as their Master, and costs them nothing.'
           : 'Novice ' + nameOf('profession', h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.'));
-        var go = el('span', 'act', 'Take on');
+        var go = el('button', 'act', 'Take on');
         go.onclick = function (ev) { ev.stopPropagation(); takeOnPress(h.h); };
         line.appendChild(go);
         card.appendChild(line);
@@ -3374,8 +2923,8 @@
     card.appendChild(nm);
     var row = el('div', 'guest');
     row.appendChild(el('span', '', desc));
-    var armed = !!(endArmed && endArmed.key === key && Date.now() - endArmed.at < END_ARM_MS);
-    var end = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
+    var armed = !!(endArmed && endArmed.key === key && Date.now() - endArmed.at < endArmMs());
+    var end = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
     end.onclick = function (ev) { ev.stopPropagation(); endPress(key, line, String(name || 'them')); };
     row.appendChild(end);
     card.appendChild(row);
@@ -3522,7 +3071,7 @@
     var at = guideProf();
     var tabs = el('div', 'halves eight');
     guideRows().forEach(function (r) {
-      var tab = el('div', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
+      var tab = el('button', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
       tab.appendChild(el('div', 'hn', r.name));
       if (mine && mine.profession === r.key) tab.appendChild(el('div', 'hr', 'yours'));
       tab.onclick = function () { guideAt = r.key; draw(); };
@@ -3621,13 +3170,27 @@
   /* The tag on a card you have picked: while creating the click is the choice, in the world Confirm sends it. */
   function chosenTag() { return el('span', 'tag gold', creating() ? 'chosen' : 'chosen, confirm below'); }
 
+  function changeInfo(kind) {
+    return escHost && mine && mine.changeChoices ? mine.changeChoices[kind] : null;
+  }
+  function changeAllowed(kind) {
+    var info = changeInfo(kind);
+    return !!(info && Number(mine.points||0) >= info.cost);
+  }
+  function changeLine(kind) {
+    var info = changeInfo(kind);
+    if (!info) return null;
+    return el('p','lead','Changes made: ' + info.used + '. Next change: ' +
+      (info.cost ? info.cost + ' skill points' : 'Free') + '.');
+  }
   function drawClass() {
     var wrap = el('div', 'cards');
     var have = haveClass();
     var p = picked['class'] || {};
+    if (have && changeInfo('class')) wrap.appendChild(changeLine('class'));
     rows().forEach(function (r, i) {
       var isMine = have && mine['class'] === r.key;
-      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine ? ' off' : ''));
+      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine && !changeAllowed(section) ? ' off' : ''));
       var name = el('div', 'name', r.name);
       if (isMine) name.appendChild(el('span', 'tag', 'yours'));
       else if (p.row === r.key) name.appendChild(chosenTag());
@@ -3635,7 +3198,7 @@
       card.appendChild(el('div', 'desc', r.desc));
       card.onclick = function () {
         rowAt = i;
-        if (!have) choose('class', r.key, []);
+        if (!have || changeAllowed('class') && !isMine) choose('class', r.key, []);
         draw();
       };
       wrap.appendChild(card);
@@ -3648,10 +3211,11 @@
     var wrap = el('div', 'cards');
     var have = haveProf();
     var p = picked.profession || {};
+    if (have && changeInfo('profession')) wrap.appendChild(changeLine('profession'));
     rows().forEach(function (r, i) {
       var isMine = have && mine.profession === r.key;
-      var open = i === rowAt && !have;
-      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine ? ' off' : ''));
+      var open = i === rowAt && (!have || changeAllowed('profession'));
+      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (isMine ? ' mine' : '') + (have && !isMine && !changeAllowed(section) ? ' off' : ''));
       var name = el('div', 'name', r.name);
       if (isMine) name.appendChild(el('span', 'tag', 'yours'));
       else if (p.row === r.key && p.subs && p.subs.length) name.appendChild(chosenTag());
@@ -3662,14 +3226,14 @@
         var want = r.pick || 1;
         var halves = el('div', 'halves' + ((r.subs || []).length > 2 ? ' five' : ''));
         (r.subs || []).forEach(function (s) {
-          var on = !isMine && p.row === r.key && (p.subs || []).indexOf(s.key) >= 0;
+          var on = (!isMine || changeAllowed('profession')) && p.row === r.key && (p.subs || []).indexOf(s.key) >= 0;
           var mineHalf = isMine && ownHalves().indexOf(s.key) >= 0;
-          var h = el('div', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
+          var h = el('button', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
           h.appendChild(el('div', 'hn', s.name));
           if (s.desc) h.appendChild(el('div', 'hd', s.desc));
           var rk = rankOf(s.key);
           if (isMine && rk) h.appendChild(el('div', 'hr', (RANK_NAMES[rk] || cap(rk)) + (mineHalf ? '' : ', your sister half')));
-          if (!isMine) {
+          if (!isMine || changeAllowed('profession')) {
             h.onclick = function (ev) {
               ev.stopPropagation();
               var cur = (picked.profession && picked.profession.row === r.key) ? picked.profession.subs.slice() : [];
@@ -3693,7 +3257,7 @@
         if (isMine && mine.weave) drawWeave(card);
       }
       card.onclick = function () {
-        if (have) { rowAt = i; draw(); return; }
+        if (have && !changeAllowed('profession')) { rowAt = i; draw(); return; }
         // A click on another card starts that card fresh: the half picked on
         // the last one, or the "later" mark, must not ride under this one and
         // go out when it is sent.
@@ -3704,6 +3268,11 @@
       wrap.appendChild(card);
     });
     if (laterOffered('profession')) laterCard(wrap, 'profession', rows().length);
+    if (escHost && apprView()) {
+      var apprentices = el('button','act','Masters and apprentices');
+      apprentices.onclick=function(){window.thornswoodMenu.openTab('skill-apprentice');};
+      wrap.appendChild(apprentices);
+    }
     elBody.appendChild(wrap);
   }
 
@@ -3729,7 +3298,7 @@
     var row = el('div', 'halves');
     WEAVES.forEach(function (w) {
       var on = mine.weave === w.key;
-      var h = el('div', 'half' + (on ? ' mine' : ''));
+      var h = el('button', 'half' + (on ? ' mine' : ''));
       h.appendChild(el('div', 'hn', w.name));
       h.appendChild(el('div', 'hd', w.desc));
       if (on) h.appendChild(el('div', 'hr', 'What you weave now'));
@@ -3747,6 +3316,12 @@
 
   function drawHome() {
     var towns = (mine && mine.towns) || [];
+    if (mine && mine.hallDoors && !haveHome()) {
+      var walk = el('button', 'tsbtn ghost', 'Choose at a door');
+      walk.type = 'button';
+      walk.onclick = function () { tell('pick', 'halldoor walk'); };
+      elBody.appendChild(walk);
+    }
     var wrap = el('div', 'cards three');
     var p = picked.home || {};
     towns.forEach(function (t, i) {
@@ -3761,6 +3336,32 @@
     });
     if (!towns.length) elBody.appendChild(el('p', 'lead', 'The server has not sent the town list yet. Give it a moment.'));
     elBody.appendChild(wrap);
+  }
+
+  /*
+    A hold door pressed on the walk sends you there (#8978, #8979): the
+    server hands the door's hold with a new choice number and keeps the
+    walk, and this sends what Review's Confirm would, the marked picks and
+    then that hold (begin), with the panel left down. Review is where it
+    stands if the server says no and K or Escape brings the panel back.
+  */
+  function applyHallDoorView(before) {
+    var doors = creating() && mine.hallDoors;
+    if (!doors) return;
+    var previous = before && before.hallDoors;
+    var chosen = doors.choice && (!previous || previous.choice !== doors.choice) &&
+        mine.towns.some(function (town) { return town.key === doors.town; });
+    if (chosen) {
+      choose('home', doors.town, []);
+      goTo('review');
+    }
+    if (doors.walking) {
+      if (root.className !== 'gone') {
+        root.className = 'gone';
+        tell('closed');
+      }
+      if (chosen && !haveHome()) begin();
+    }
   }
 
   /*
@@ -3788,6 +3389,35 @@
     else out.push({ k: 'Starting Location', v: 'not chosen yet', c: 'need' });
     return out;
   }
+  function drawStarterKit() {
+    var catalog = mine && mine.starter;
+    if (!catalog) {
+      elBody.appendChild(el('p', 'lead', 'Starting pack details are unavailable.'));
+      return;
+    }
+    var pendingProfession = softProf();
+    var prof = haveProf() ? (mine.profession === 'mage' ? 'mage' : mine.half) :
+      (pendingProfession && pendingProfession.whole ? (picked.profession.row === 'mage' ? 'mage' : picked.profession.subs[0]) : null);
+    var cls = haveClass() ? mine['class'] : (softClass() ? picked['class'].row : null);
+    var goods = (catalog.basics || []).concat((catalog.professions || {})[prof] || [], (catalog.classes || {})[cls] || []);
+    var box = el('div', 'starterkit');
+    box.appendChild(el('h3', '', 'You start with'));
+    var list = el('ul');
+    goods.forEach(function (entry) {
+      list.appendChild(el('li', '', entry.count + ' × ' + entry.name + (entry.uses ? ' (' + entry.uses + ' uses)' : '')));
+    });
+    if (prof === 'mage') {
+      var known = knownSpells();
+      Object.keys(known).concat(markedNames().filter(function (name) { return !known[name]; })).forEach(function (name) {
+        list.appendChild(el('li', '', name + ' spell'));
+      });
+      var points = pointsLeft();
+      if (points) list.appendChild(el('li', '', points + ' spell point' + (points === 1 ? '' : 's') + ' to spend'));
+    }
+    box.appendChild(list);
+    if (catalog.gold === 0) box.appendChild(el('p', 'lead', 'Starting purse unavailable for this account.'));
+    elBody.appendChild(box);
+  }
   function drawReview() {
     var wrap = el('div', 'review');
     reviewRows().forEach(function (r) {
@@ -3797,10 +3427,72 @@
       wrap.appendChild(row);
     });
     elBody.appendChild(wrap);
+    var reviewTree = mine && mine.tree || {};
+    var pendingTree = pendingPlaced();
+    var allocation = [];
+    for (var skill in reviewTree) {
+      if (Object.prototype.hasOwnProperty.call(reviewTree, skill) && Number(reviewTree[skill]) > 0)
+        allocation.push(cap(skill) + ' ' + (Number(reviewTree[skill]) + (pendingTree[skill] || 0)));
+    }
+    for (var extra in pendingTree) {
+      if (Object.prototype.hasOwnProperty.call(pendingTree, extra) && !Number(reviewTree[extra]))
+        allocation.push(cap(extra) + ' ' + pendingTree[extra]);
+    }
+    elBody.appendChild(el('p', 'lead', 'Skill tree: ' + (allocation.length ? allocation.join(' · ') : 'nothing allocated') +
+      '. ' + (Number(mine && mine.points) || 0) + ' points unspent.'));
+    drawStarterKit();
     elBody.appendChild(el('p', 'lead', 'A Starting Location is required. Class and profession can wait until you are in the world. Confirm takes you to your starting location.'));
   }
 
+  function drawUnlocks() {
+    var unlocked=(mine&&mine.unlocks)||[], pts=Number(mine&&mine.points)||0;
+    unlocked.forEach(function(u){
+      var row=el('div','skill');
+      row.appendChild(el('div','sn',u.name));
+      row.appendChild(el('div','sd',u.owned?'Unlocked':u.cost+' point'+(u.cost===1?'':'s')));
+      var reason=u.blocked?'Needs '+u.blocked:u.reason;
+      if (reason) row.appendChild(el('div','sd',reason));
+      var buy=el('button','tsbtn ghost',u.owned?'Unlocked':'Unlock');
+      buy.disabled=!!(u.owned||!u.available||u.blocked||pts<u.cost||pickInFlight('tree'));
+      buy.onclick=function(){
+        if(buy.disabled)return;
+        send('tree','unlock '+u.id); redrawAfterPick('tree'); draw();
+      };
+      row.appendChild(buy);
+      if (creating()&&u.owned) {
+        var undo=el('button','tsbtn ghost','Take back');
+        undo.disabled=pickInFlight('tree');
+        undo.onclick=function(){refundPoint('unlock:'+u.id);};
+        row.appendChild(undo);
+      }
+      elBody.appendChild(row);
+    });
+    var costs=mine&&mine.changeChoices;
+    if(costs) elBody.appendChild(el('p','lead','Class change: '+(costs.class.cost||'Free')+' · Profession change: '+(costs.profession.cost||'Free')));
+  }
+
   function drawTree() {
+    if (mine && mine.pointOrigins) {
+      var origin=mine.pointOrigins;
+      elBody.appendChild(el('p','lead',origin.creation+' at creation · '+(origin.ranks===null?'Rank history unavailable':origin.ranks+' from ranks')+
+        ' · '+origin.creationLeft+' creation points left · '+origin.rankLeft+' rank points left'));
+      var tabs=el('div','nav');
+      ['Body','Combat','Magic','Stealth','Unlocks'].forEach(function(name){
+        var button=el('button','tsbtn '+(treeTab===name?'go':'ghost'),name);
+        button.onclick=function(){treeTab=name;draw();};
+        tabs.appendChild(button);
+      });
+      elBody.appendChild(tabs);
+      if(treeTab==='Unlocks'){drawUnlocks();return;}
+      if(treeTab!=='Body') {
+        var groupKeys={Combat:['dual','saddle'],Magic:[],Stealth:['locks','rob','sneak']}[treeTab];
+        if(groupKeys.length) (mine.unlocks||[]).filter(function(u){return groupKeys.indexOf(u.id)>=0;}).forEach(function(u){
+          elBody.appendChild(el('p','lead',u.name+' · '+(u.owned?'Unlocked':'Locked')));
+        });
+        else elBody.appendChild(el('p','lead','Spell training is in the Spell book.'));
+        return;
+      }
+    }
     // The work towards the next rank, when the server has sent it, above the
     // fifteen skills: they are the two things a person came here to read.
     var prog = progressLines();
@@ -3837,14 +3529,16 @@
         var coming = pending[s.key] || 0;
         var have = (Number(tree[s.key]) || 0) + coming;
         var given = placedAt(s.key) + coming;
-        var full = have >= CAP;
+        var full = have >= skillCap();
         var row = el('div', 'skill' + (idx === rowAt ? ' at' : '') + (full ? ' full' : (have ? ' some' : '')));
         row.appendChild(el('div', 'sn', s.name));
+        var changes=mine&&mine.pointEffects&&mine.pointEffects[s.key];
+        if(changes)row.appendChild(el('div','sd',Object.keys(changes).map(function(k){return (changes[k]>=0?'+':'')+changes[k]+' '+k.replace(/([a-z])([A-Z])/g,'$1 $2');}).join(' · ')+' per point'));
         // The placed pips first and in green, which in this panel is what is
         // already yours; the ones over them are what was spent and keep the
         // colour the row has always given them.
         var pips = el('div', 'pips');
-        for (var i = 0; i < CAP; i++) {
+        for (var i = 0; i < Math.max(skillCap(),have); i++) {
           pips.appendChild(el('span', 'pip' + (i < have ? ' lit' : '') + (i < given ? ' given' : '')));
         }
         row.appendChild(pips);
@@ -3857,19 +3551,26 @@
           refuses only at the cap, and this page decides none of it.
         */
         var allPlaced = given > 0 && given >= have;
-        var plus = el('div', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
+        if (creating()) {
+          var minus = el('button', 'plus minus' + ((have > given && !pickInFlight('tree')) ? '' : ' off'), '−');
+          minus.title = 'Take back one free point from ' + s.name;
+          if (/ off$/.test(minus.className)) { minus.setAttribute('aria-disabled', 'true'); minus.disabled = true; }
+          minus.onclick = function (ev) { ev.stopPropagation(); refundPoint(s.key); };
+          pips.appendChild(minus);
+        }
+        var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
         plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
                      (given ? '. ' + given + ' of these came with what you chose and do not move.' : '');
-        if (/ off$/.test(plus.className)) plus.setAttribute('aria-disabled', 'true');
+        if (/ off$/.test(plus.className)) { plus.setAttribute('aria-disabled', 'true'); plus.disabled = true; }
         plus.onclick = function (ev) { ev.stopPropagation(); spend(s.key); };
         row.appendChild(plus);
         var clock = full ? perkClock(PERK_OF[s.key]) : '';
         row.appendChild(el('div', 'sd' + (full ? ' lit' : ''), full ? s.perk + (clock ? ' ' + clock : '') : s.desc + '. ' + s.perk));
         if (full && PERK_OF[s.key] === 'fontofmagic') {
-          var use = el('div', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
+          var use = el('button', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
           use.title = 'Start Font of Magic';
-          if (/ off$/.test(use.className)) use.setAttribute('aria-disabled', 'true');
+          if (/ off$/.test(use.className)) { use.setAttribute('aria-disabled', 'true'); use.disabled = true; }
           use.onclick = function (ev) { ev.stopPropagation(); usePerk('fontofmagic'); };
           row.appendChild(use);
         }
@@ -3887,6 +3588,12 @@
       cols.appendChild(col);
     });
     elBody.appendChild(cols);
+    if (creating()) {
+      var takeBack = el('button', 'tsbtn ghost', 'Take all back');
+      takeBack.onclick = function () { refundPoint('all'); };
+      takeBack.disabled = pickInFlight('tree') || !Object.keys(tree).some(function (key) { return Number(tree[key]) > placedAt(key); });
+      elBody.appendChild(takeBack);
+    }
   }
 
   /*
@@ -3898,14 +3605,15 @@
   function drawFoot() {
     var cr = creating();
     var can = canConfirm();
-    var line = status || hint();
+    var line = (cr && quitArmed) ? 'Your accepted choices are saved for next time.' : status || hint();
     // The spell book's own button says Learn, because what it sends is not a
     // choice about who you are: it is the spells you marked, one pick each.
-    var label = (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' : 'Confirm');
+    var label = (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' :
+      ((section === 'class' && haveClass() || section === 'profession' && haveProf()) && changeInfo(section) ? 'Change' : 'Confirm'));
     // The recipe book sends nothing, the same way the tree's plus buttons are
     // the tree's own sending, so neither carries a Confirm.
     var showConfirm = cr ? section === 'review'
-      : (section !== 'start' && section !== 'tree' && section !== 'recipes' && section !== 'guides' && section !== 'property' && section !== 'office' &&
+      : (section !== 'start' && section !== 'tree' && section !== 'recipes' && section !== 'guides' && section !== 'property' &&
          section !== 'apprentice' && section !== 'hairdye' && section !== 'body' && section !== 'alchemy' && section !== 'college' && section !== 'contracts');
     var shut = closeWord();
     var key = JSON.stringify([line, statusKind, can, label, showConfirm, cr, shut, keyName]);
@@ -3964,7 +3672,6 @@
       return 'Dye my hair uses the dye at once. The server answers in the chat.';
     }
     if (section === 'college') return 'Press E at a study desk in one of the College\'s halls. The College answers in the chat.';
-    if (section === 'office') return 'Each button is checked again by the server, and it answers in the chat.';
     if (section === 'body') return 'As the server counted it when K opened. Read again asks it now.';
     if (section === 'alchemy') return 'What your character knows, as K opened. Nothing here is picked or sent.';
     if (section === 'contracts') return 'Each button is checked again by the server, and it answers in the chat.';
@@ -3981,13 +3688,13 @@
     }
     // The later lines are creation's: the mark is only ever set there.
     if (section === 'class') {
-      if (haveClass()) return 'Your class is set for good.';
+      if (haveClass()) return changeInfo('class') ? 'Choose a different class to change.' : 'Your class is set for good.';
       if (later['class']) return 'Class left for later. Pick one now if you would rather, or move on.';
       if (creating()) return 'Pick a class and move on, or choose later and pick it in the world. Nothing is sent until Confirm.';
       return 'Pick a class, then confirm. One class, for good.';
     }
     if (section === 'profession') {
-      if (haveProf()) return 'Your profession is set. Ranks come from doing the work.';
+      if (haveProf()) return changeInfo('profession') ? 'Choose a different profession to change.' : 'Your profession is set. Ranks come from doing the work.';
       if (later.profession) return 'Profession left for later. Pick one and its half now if you would rather, or move on.';
       if (creating()) return 'Pick a profession and its half and move on, or choose later and pick it in the world. Nothing is sent until Confirm.';
       return 'Pick a profession and its half, then confirm.';
@@ -4078,7 +3785,8 @@
     so a stray click ends nothing. Both send through the chat line the way
     the property page's Stop does, and the server answers in the chat.
   */
-  var END_ARM_MS = 5000;
+  var END_ARM_MS = 5000, apprenticeTab = 'taken';
+  function endArmMs(){return escHost?4000:END_ARM_MS;}
   function sayLine(line) {
     try {
       if (window.thornswoodNet && window.thornswoodNet.say) { window.thornswoodNet.say(line); return true; }
@@ -4118,7 +3826,7 @@
     var last = el('div', 'card');
     var away = el('div', 'guest');
     away.appendChild(el('span', '', 'Know your way already?'));
-    var go = el('span', 'act', 'Put this away');
+    var go = el('button', 'act', 'Put this away');
     go.onclick = function (ev) {
       ev.stopPropagation();
       tell('pick', 'firststeps hide');
@@ -4143,12 +3851,16 @@
     var wrap = el('div', 'cards');
     dyes.forEach(function (d) {
       var card = el('div', 'card');
-      var nm = el('div', 'name', String(d.name || d.id));
+      var nm = el('div', 'name', String(d.name || d.id)+(escHost && d.washTo?' · Back to '+d.washTo:''));
+      if (escHost && /^#[0-9a-f]{6}$/i.test(d.colour||'')) {
+        var swatch=el('span','tag',''); swatch.style.background=d.colour;swatch.style.width='23px';swatch.style.height='18px';
+        swatch.setAttribute('aria-label',d.washTo||d.name);nm.appendChild(swatch);
+      }
       if (Number(d.count) > 1) nm.appendChild(el('span', 'tag', 'x' + Number(d.count)));
       card.appendChild(nm);
       var mineLine = el('div', 'guest');
       mineLine.appendChild(el('span', '', 'Your own hair.'));
-      var go = el('span', 'act', 'Dye my hair');
+      var go = el('button', 'act', 'Dye my hair');
       go.onclick = function (ev) { ev.stopPropagation(); dyePress('/hairdye self ' + d.id, 'Sent. The server answers in the chat.'); };
       mineLine.appendChild(go);
       card.appendChild(mineLine);
@@ -4156,11 +3868,16 @@
         var who = dyeTarget;
         var theirs = el('div', 'guest');
         theirs.appendChild(el('span', '', who.name + ', in front of you. Nothing is used until they say yes.'));
-        var ask = el('span', 'act', 'Offer to dye');
+        var ask = el('button', 'act', 'Offer to dye');
         ask.onclick = function (ev) {
           ev.stopPropagation();
-          dyeTarget = null;
-          dyePress('/hairdye offer ' + who.id + ' ' + d.id, 'Asked ' + who.name + '. They answer on their own prompt.');
+          function offer() {
+            dyeTarget = null;
+            dyePress('/hairdye offer ' + who.id + ' ' + d.id, 'Asked ' + who.name + '. They answer on their own prompt.');
+          }
+          if (escHost && window.thornswoodMenu && window.thornswoodMenu.confirmChoice) {
+            window.thornswoodMenu.confirmChoice('Offer to dye '+who.name,'One '+d.name+' will be used only if they accept.',offer);
+          } else offer();
         };
         theirs.appendChild(ask);
         card.appendChild(theirs);
@@ -4181,7 +3898,7 @@
   */
   function contractCard(c, act) {
     var card = el('div', 'card');
-    card.appendChild(el('div', 'name', String(c.from || 'Somebody') + ' and ' + String(c.to || 'somebody')));
+    card.appendChild(el('div', 'name', (escHost && c.number ? 'Contract '+c.number+' · ' : '') + String(c.from || 'Somebody') + ' and ' + String(c.to || 'somebody')));
     var when = function (t) { try { return new Date(Number(t)).toLocaleDateString(); } catch (e) { return ''; } };
     card.appendChild(el('div', 'desc', 'Written and signed by ' + String(c.from || 'somebody') +
       (c.at ? ' on ' + when(c.at) : '') +
@@ -4195,8 +3912,13 @@
   function contractButtons(list) {
     var line = el('div', 'guest');
     list.forEach(function (b) {
-      var go = el('span', 'act', b.label);
-      go.onclick = function (ev) { ev.stopPropagation(); dyePress(b.line, b.done); };
+      var go = el('button', 'act', b.label);
+      go.onclick = function (ev) {
+        ev.stopPropagation();
+        if (escHost && b.label==='Sign' && window.thornswoodMenu && window.thornswoodMenu.confirmChoice) {
+          window.thornswoodMenu.confirmChoice('Sign contract','Accept these written terms?',function(){dyePress(b.line,b.done);});
+        } else dyePress(b.line,b.done);
+      };
       line.appendChild(go);
     });
     return line;
@@ -4217,7 +3939,7 @@
       box.style.boxSizing = 'border-box';
       write.appendChild(box);
       var send = el('div', 'guest');
-      var go = el('span', 'act', 'Sign and give to ' + who.name);
+      var go = el('button', 'act', 'Sign and give to ' + who.name);
       go.onclick = function (ev) {
         ev.stopPropagation();
         var raw = String(box.value || '');
@@ -4242,11 +3964,17 @@
         { label: 'Take it back', line: '/contract withdraw ' + Number(c.n), done: 'Taken back. The server answers in the chat.' }
       ])));
     });
-    contractList('signed').forEach(function (c) { wrap.appendChild(contractCard(c)); });
+    contractList('signed').forEach(function (c) {
+      var actions=escHost?contractButtons([{label:'Kept',line:'/contract mark '+c.n+' kept',done:'Marked kept.'},
+        {label:'Broken',line:'/contract mark '+c.n+' broken',done:'Marked broken.'}]):null;
+      var card=contractCard(c,actions);
+      if(escHost&&(c.mark||c.otherMark)) card.appendChild(el('div','desc','You: '+(c.mark||'—')+' · Other signer: '+(c.otherMark||'—')));
+      wrap.appendChild(card);
+    });
     if (wrap.children.length) elBody.appendChild(wrap);
     // Staff read every signed contract (decided 22 Oct): the server sends all only to staff.
     var all = contractList('all');
-    if (contractsView() && Array.isArray(contractsView().all)) {
+    if (!escHost && contractsView() && Array.isArray(contractsView().all)) {
       elBody.appendChild(el('div', 'desc', all.length ? 'Every other signed contract, for staff:' : 'No other signed contracts, for staff.'));
       var allWrap = el('div', 'cards');
       all.forEach(function (c) { allWrap.appendChild(contractCard(c)); });
@@ -4267,11 +3995,11 @@
   }
   function endPress(key, line, name) {
     var now = Date.now();
-    if (!(endArmed && endArmed.key === key && now - endArmed.at < END_ARM_MS)) {
+    if (!(endArmed && endArmed.key === key && now - endArmed.at < endArmMs())) {
       endArmed = { key: key, at: now };
       setTimeout(function () {
-        if (endArmed && endArmed.key === key && Date.now() - endArmed.at >= END_ARM_MS) { endArmed = null; draw(); }
-      }, END_ARM_MS + 50);
+        if (endArmed && endArmed.key === key && Date.now() - endArmed.at >= endArmMs()) { endArmed = null; draw(); }
+      }, endArmMs() + 50);
       draw();
       return;
     }
@@ -4327,9 +4055,13 @@
     if (pickInFlight(section)) return false;
     var p = picked[section];
     if (!p || !p.row) return false;
-    if (section === 'class') return !haveClass();
+    if (section === 'class') return !haveClass() || (changeAllowed('class') && p.row !== mine['class']);
     if (section === 'profession') {
-      if (haveProf()) return false;
+      if (haveProf() && !changeAllowed('profession')) return false;
+      if (haveProf() && p.row === mine.profession) {
+        var old = p.row === 'mage' ? (mine.schools || []).slice().sort() : [mine.half];
+        if (JSON.stringify(old) === JSON.stringify((p.subs || []).slice().sort())) return false;
+      }
       var r = rowOf('profession', p.row);
       if (!r) return false;
       return (p.subs || []).length === (r.pick || 1);
@@ -4377,8 +4109,18 @@
     if (creating()) { begin(); return; }
     if (section === 'spells') { learn(); return; }
     if (section === 'staff') { unlockStaff(); return; }
-    var p = picked[section];
-    send(section, section === 'class' ? 'class ' + p.row : 'profession ' + p.row + ' ' + p.subs.join(','));
+    var p = picked[section], kind = section;
+    if ((kind === 'class' && haveClass()) || (kind === 'profession' && haveProf())) {
+      var info = changeInfo(kind);
+      if (!info || !window.thornswoodMenu || !window.thornswoodMenu.confirmChoice) return;
+      window.thornswoodMenu.confirmChoice('Change ' + kind, 'The current choice and its ranks will be lost. New rank: Novice. Cost: ' +
+        (info.cost || 0) + ' skill points.',function () {
+        send(kind,'change'+kind+' '+p.row+(kind==='profession'?' '+p.subs.join(','):''));
+        status = 'Sent. The server is checking.'; statusKind = ''; draw();
+      });
+      return;
+    }
+    send(section, section === 'class'  ? 'class ' + p.row : 'profession ' + p.row + ' ' + p.subs.join(','));
     redrawAfterPick(section);
     status = 'Sent. The server is checking.'; statusKind = '';
     draw();
@@ -4410,6 +4152,14 @@
     if (pickInFlight('tree')) return;
     if (!mine || !(Number(mine.points) > 0)) return;
     send('tree', 'spend ' + skill);
+    redrawAfterPick('tree');
+    status = 'Sent. The server is checking.'; statusKind = '';
+    draw();
+  }
+
+  function refundPoint(skill) {
+    if (!creating() || pickInFlight('tree')) return;
+    send('tree', 'refund ' + skill);
     redrawAfterPick('tree');
     status = 'Sent. The server is checking.'; statusKind = '';
     draw();
@@ -4511,6 +4261,12 @@
   function closeButton() {
     if (!creating()) { closeByHand(); return; }
     if (quitSent) return;
+    if (pending.length) {
+      quitArmed = 0;
+      status = 'Wait for the server to confirm your choices before closing Skyrim.';
+      drawFoot();
+      return;
+    }
     var now = Date.now();
     if (quitArmed && now - quitArmed < QUIT_ARM_MS) {
       quitArmed = 0;
@@ -4545,6 +4301,11 @@
     for ever.
   */
   var PENDING_MS = 30000;
+  function changeCountMoved(before,after,kind) {
+    var a = after && after.changeChoices && after.changeChoices[kind];
+    var b = before && before.changeChoices && before.changeChoices[kind];
+    return !!(a && a.used !== (b && b.used));
+  }
   function answered(before, after) {
     if (!pending.length) return;
     var keep = [];
@@ -4553,8 +4314,8 @@
     var cleared = false;
     pending.forEach(function (p) {
       var done = true;
-      if (p.section === 'class' && after['class'] && !(before && before['class'])) { status = nameOf('class', after['class']) + ' it is.'; statusKind = 'ok'; later['class'] = false; }
-      else if (p.section === 'profession' && after.profession && !(before && before.profession)) { status = 'You are a ' + nameOf('profession', after.profession).toLowerCase() + ' now.'; statusKind = 'ok'; later.profession = false; }
+      if (p.section === 'class' && after['class'] && after['class'] !== (before && before['class'])) { status = nameOf('class', after['class']) + ' it is.'; statusKind = 'ok'; later['class'] = false; }
+      else if (p.section === 'profession' && after.profession && (after.profession !== (before && before.profession) || changeCountMoved(before,after,'profession'))) { status = 'You are a ' + nameOf('profession', after.profession).toLowerCase() + ' now.'; statusKind = 'ok'; later.profession = false; }
       else if (p.section === 'home' && after.home && !(before && before.home)) {
         status = cap(after.home) + '. See you there.'; statusKind = 'ok';
         // The home is the pick that ends creation, so the panel goes now, on
@@ -4581,6 +4342,10 @@
           Number((after.tree || {})[p.words.slice('spend '.length)] || 0) >
           Number(((before && before.tree) || {})[p.words.slice('spend '.length)] || 0)) {
         status = 'Spent.'; statusKind = 'ok';
+      }
+      else if (p.section === 'tree' && p.words.indexOf('refund ') === 0 &&
+          Number(after.points || 0) > Number(before && before.points || 0)) {
+        status = 'Points returned.'; statusKind = 'ok';
       }
       else if (p.section === 'perk' && perkRunning('fontofmagic')) { status = 'Font of Magic: for 15 seconds, a spell costs nothing.'; statusKind = 'ok'; }
       else if (p.section === 'weave' && after.weave && after.weave !== (before && before.weave)) {
@@ -4619,7 +4384,7 @@
     list on PENDING_MS. The card stays as it was picked either way, so it can
     be sent again or replaced.
   */
-  var ABOUT_SECTION = { 'class': 'class', 'profession': 'profession', 'spell': 'spells', 'staffspell': 'staff', 'town': 'home', 'spend': 'tree', 'perk': 'perk', 'weave': 'weave' };
+  var ABOUT_SECTION = { 'changeclass':'class','changeprofession':'profession','class': 'class', 'profession': 'profession', 'spell': 'spells', 'staffspell': 'staff', 'town': 'home', 'spend': 'tree', 'perk': 'perk', 'weave': 'weave' };
   function refused(text, about) {
     status = 'No: ' + text + '.'; statusKind = 'no';
     if (!pending.length) return;
@@ -4663,17 +4428,22 @@
     how the chat box lost the keyboard before.
   */
   function onKey(e) {
-    if (root.className === 'gone') return;
-    // Native footer buttons own Enter and Space; the row shortcuts below
-    // must not turn keyboard navigation into a choice or confirmation.
+    if (root.className === 'gone' || escHost) return;
+    // A focused button owns Enter and Space, as a button does: the row
+    // shortcuts below must not turn its press into a choice or confirmation.
+    // Every action on the panel is a button (#4419), so Tab reaches each one
+    // and this is how it is pressed. A held key presses it once. The arrows
+    // still move the panel's list, since a button has no use for them.
     if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) {
       if (e.repeat) e.preventDefault();
       return;
     }
-    // A number being typed into the Office page's rent (#1638) is the box's,
+    // A number being typed into the Office tab's rent (#1638) is the box's,
     // Enter and the arrows included. Escape still closes. And the terms of a
-    // contract (#4561), K among them: a contract may say "keep".
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.key !== 'Escape') return;
+    // contract (#4561), K among them: a contract may say "keep". A drop-down
+    // (the company's terms) is the same: its arrows pick an option (#4419).
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT') && e.key !== 'Escape') return;
     if (e.key === 'Escape') { closeByHand(); e.preventDefault(); return; }
     /*
       K closes it too, as the K on the Close button says (#1919). The
@@ -4759,8 +4529,24 @@
 
   // ---------------------------------------------------------------- api --
   var api = {
+    escSections: function () { refreshSections(false); return mine && !creating() ? sections.slice() : []; },
+    attachEsc: function (host, key) {
+      if (creating()) return false;
+      refreshSections(false);
+      if (sections.indexOf(key) < 0) return false;
+      escHost = host; host.appendChild(root); root.className = 'esc-embedded';
+      goTo(key); drawnKey = ''; footKey = ''; draw();
+      return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; document.body.appendChild(root); root.className = 'gone';
+      quitArmed = 0; endArmed = null; candidate = null; dyeTarget = null; contractWith = null;
+    },
     open: function () {
+      if (!creating() && mine && window.thornswoodMenu && window.thornswoodMenu.openExisting && window.thornswoodMenu.openExisting('skills', section)) return;
       if (root.className !== 'gone') return;
+      if (creating() && mine.hallDoors && mine.hallDoors.walking) return;
       root.className = '';
       fit();
       draw();
@@ -4770,9 +4556,9 @@
     },
     close: function () {
       if (creating()) return;
+      if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
       if (root.className === 'gone') return;
       root.className = 'gone';
-      resetOfficeArm();
       quitArmed = 0;   // a panel put down with Close Skyrim armed comes back unarmed
       candidate = null;   // the person the look prompt opened it on is that moment's, not the next
       dyeTarget = null;   // and the same for Hair dye's (#2675)
@@ -4815,9 +4601,10 @@
       var id = String(who.id || '');
       if (!/^[0-9a-f]+$/i.test(id) || !halves.length) return;
       candidate = { id: id, name: String(who.name || 'Somebody'), halves: halves };
+      apprenticeTab='teaching';
       endArmed = null;
       goTo('apprentice');
-      if (root.className === 'gone') api.open(); else draw();
+      if (root.className === 'gone' || escHost) api.open(); else draw();
     },
     /*
       The look prompt's K on somebody while you carry a hair dye (#2675): the
@@ -4831,7 +4618,7 @@
       if (!/^[0-9a-f]+$/i.test(id)) return;
       dyeTarget = { id: id, name: String(who.name || 'Somebody') };
       goTo('hairdye');
-      if (root.className === 'gone') api.open(); else draw();
+      if (root.className === 'gone' || escHost) api.open(); else draw();
     },
     /*
       The look prompt's K on somebody with no Take on and no dye to offer
@@ -4847,7 +4634,7 @@
       contractWith = { id: id, name: String(who.name || 'Somebody') };
       endArmed = null;
       goTo('contracts');
-      if (root.className === 'gone') api.open(); else draw();
+      if (root.className === 'gone' || escHost) api.open(); else draw();
     },
     /*
       What the server sent. The property carries the whole stored state with
@@ -4860,6 +4647,17 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        /*
+          The offices and the staff tools (#1638) are the Esc menu's Office
+          tab since 14 Dec 2026 (the Server Mechanics package; the K panel's
+          Office page is retired): the view carries them as officePage, and
+          they are handed to thornswood-menu.js as they come.
+        */
+        try {
+          if (window.thornswoodMenu && window.thornswoodMenu.setOffice) window.thornswoodMenu.setOffice(mine.officePage || null);
+          if (window.thornswoodMenu && window.thornswoodMenu.setCharacter) window.thornswoodMenu.setCharacter(mine);
+        } catch (eMenu) { /* the menu is not on the page yet: it asks for the view as it opens */ }
+        applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();
         // A note is new when its time, its words or what it is about

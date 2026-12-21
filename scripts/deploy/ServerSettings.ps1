@@ -363,8 +363,19 @@ if ($unread.Count) {
     'the stage is cleared and the server was not touched'
     'CARRY REFUSED'
   } else {
-    [IO.File]::WriteAllText($sp, (ConvertTo-Json -InputObject $m.Settings -Depth 30), (New-Object Text.UTF8Encoding($false)))
-    'CARRIED ' + (Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash.ToLowerInvariant()
+    # CARRIED only once the write went through (#4219): the block runs with
+    # no Stop, so a failed write would otherwise fall through to the hash of
+    # whatever file the stage already held.
+    $wroteWhy = ''
+    try { [IO.File]::WriteAllText($sp, (ConvertTo-Json -InputObject $m.Settings -Depth 30), (New-Object Text.UTF8Encoding($false))) } catch { $wroteWhy = $_.Exception.Message }
+    if ($wroteWhy) {
+      'the carried settings cannot be written into the stage: ' + $wroteWhy
+      Remove-Item -LiteralPath $stageDir -Recurse -Force -EA SilentlyContinue
+      'the stage is cleared and the server was not touched'
+      'CARRY REFUSED'
+    } else {
+      'CARRIED ' + (Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
   }
 }
 '@
@@ -413,9 +424,18 @@ if ($why.Count) {
   'the stage is cleared and the server was not touched'
   'CARRY REFUSED'
 } else {
-  Copy-Item -LiteralPath (Join-Path $Root 'server-settings.json') -Destination $sp -Force
-  'the server keeps its own settings as they are: a gamemode-only deploy changes none of them'
-  'CARRIED ' + (Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash.ToLowerInvariant()
+  # CARRIED only once the copy went through (#4219).
+  $copyWhy = ''
+  try { Copy-Item -LiteralPath (Join-Path $Root 'server-settings.json') -Destination $sp -Force -ErrorAction Stop } catch { $copyWhy = $_.Exception.Message }
+  if ($copyWhy) {
+    'the server''s own settings cannot be copied into the stage: ' + $copyWhy
+    Remove-Item -LiteralPath $stageDir -Recurse -Force -EA SilentlyContinue
+    'the stage is cleared and the server was not touched'
+    'CARRY REFUSED'
+  } else {
+    'the server keeps its own settings as they are: a gamemode-only deploy changes none of them'
+    'CARRIED ' + (Get-FileHash -LiteralPath $sp -Algorithm SHA256).Hash.ToLowerInvariant()
+  }
 }
 '@
 
@@ -462,9 +482,10 @@ if ($why.Count) {
   'the stage is cleared and the server was not touched'
   'CARRY REFUSED'
 } else {
-  Copy-Item -LiteralPath (Join-Path $Root 'server-settings.json') -Destination $sp -Force
+  # CARRIED only once the copy, and the new order's write, went through (#4219).
   $orderWhy = ''
-  if ((Test-Path -LiteralPath variable:OrderWire) -and $OrderWire) {
+  try { Copy-Item -LiteralPath (Join-Path $Root 'server-settings.json') -Destination $sp -Force -ErrorAction Stop } catch { $orderWhy = ('the server''s own settings cannot be copied into the stage: ' + $_.Exception.Message) }
+  if (-not $orderWhy -and (Test-Path -LiteralPath variable:OrderWire) -and $OrderWire) {
     # -FromRecord (#4069): the recorded order over the server's, and the
     # start point to Skyrim Unbound.esp's place in it. Nothing else moves,
     # and the swap reads every other key back as the server had it.
@@ -502,9 +523,9 @@ if ($why.Count) {
     } elseif (-not $orderWhy -and $unb -lt 0) { 'Skyrim Unbound.esp is not a full plugin of the new order, so the start point stays as it is' }
     if (-not $orderWhy) {
       $s | Add-Member -NotePropertyName loadOrder -NotePropertyValue $newOrder -Force
-      [IO.File]::WriteAllText($sp, (ConvertTo-Json -InputObject $s -Depth 30), (New-Object Text.UTF8Encoding($false)))
+      try { [IO.File]::WriteAllText($sp, (ConvertTo-Json -InputObject $s -Depth 30), (New-Object Text.UTF8Encoding($false))) } catch { $orderWhy = ('the settings with the new order cannot be written into the stage: ' + $_.Exception.Message) }
     }
-  } else {
+  } elseif (-not $orderWhy) {
     'the server keeps its own settings as they are: a server build out of the store changes none of them'
   }
   if ($orderWhy) {
