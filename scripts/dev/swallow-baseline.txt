@@ -182,7 +182,6 @@ Icons.cs 3
 InstallPlace.cs 2
 InstallSteps.cs 1
 InstallWindow.cs 3
-Junction.cs 1
 Keep.cs 5
 LastPlugin.cs 7
 OwnGame.cs 22
@@ -381,7 +380,7 @@ game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
 game\plugins\thornswood-emotes.js 6
-game\plugins\thornswood-front.js 179
+game\plugins\thornswood-front.js 178
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 4

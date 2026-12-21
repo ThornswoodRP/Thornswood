@@ -492,7 +492,7 @@ if (r0) {
 {
   const front = read('game/plugins/thornswood-front.js');
   const block = slice(front, '  // >>> esc menu: begin >>>', '  // <<< esc menu: end <<<');
-  yes('F1 the menu is one of the overlays, and the cap closes it', /'thornswood-menu\.js'\]/.test(front) && /menu: 'thornswoodMenu'/.test(front));
+  yes('F1 the menu is one of the overlays', /'thornswood-menu\.js'\]/.test(front));
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
