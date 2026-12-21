@@ -236,6 +236,13 @@ KINDS = {
     # user does.
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
              'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 600, 'step': 16},
+    # Hunterborn's Scrimshaw (#9215), the bench its bone goods are made at
+    # (BNAM _DS_KW_CraftingScrimshaw 25c09, read in Hunterborn.esp on 21 Dec
+    # 2026). Its record is Hunterborn.esp's, which is not a master of the
+    # content plugin, so the server stands every one (search, 'stand').
+    # Somebody works it from in front, where the lab's user stands.
+    'scrimshaw': {'base': 0x25C08, 'plugin': 'Hunterborn.esp', 'edid': '_DS_FURN_Scrimshaw', 'name': 'scrimshaw bench',
+                  'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
 }
 
 RULES = {
@@ -276,6 +283,11 @@ RULES = {
              'Cornerclub in Windhelm and North Keep\'s inn have none. A room in a cell of a plugin that is not '
              'a master of the content plugin cannot take a placement there, so the server stands that pot at '
              'start, the way it stands the woodworking benches (#516).'),
+    'scrimshaw': ('One beside the tanning rack nearest the public forge of each of the nine towns with a '
+                  'woodworking bench, in that forge\'s worldspace and within 2,000 units of it: a Hunter makes '
+                  'bone goods there, by rank (Patrick, 21 Dec 2026, scrimshaw A on his page, #9215; '
+                  'classes/hunter.md). Hunterborn.esp holds the bench\'s record and is not a master of the '
+                  'content plugin, so the server stands each one at start.'),
     'lab': ('One in the apothecary of each of the nine hold capitals, the shop Skyrim marks as a store that holds '
             'Skyrim\'s own alchemy lab, beside that lab; Winterhold has no apothecary in town, so the College\'s '
             'Hall of Countenance. The poultice and the remedy are made only at Thornswood\'s lab (physicker.md, '
@@ -288,6 +300,17 @@ RULES = {
 # given. point: what the rule measures the anchor against (a kiln's town
 # forge, a quarry's town forge or anvil, a hive's farm point).
 SITES = {
+    # Scrimshaw benches (#9215): the tanning rack nearest each town's forge,
+    # the forges the woodworking benches stand at. The server stands them.
+    'scrimshaw-whiterun': {'kind': 'scrimshaw', 'where': 'Whiterun', 'point': 'c430a:Skyrim.esm', 'ref': None, 'stand': 'server'},
+    'scrimshaw-solitude': {'kind': 'scrimshaw', 'where': 'Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': None, 'stand': 'server'},
+    'scrimshaw-windhelm': {'kind': 'scrimshaw', 'where': 'Windhelm', 'point': 'f7798:Skyrim.esm', 'ref': None, 'stand': 'server'},
+    'scrimshaw-markarth': {'kind': 'scrimshaw', 'where': 'Markarth', 'point': '514d8:Skyrim.esm', 'ref': None, 'stand': 'server'},
+    'scrimshaw-riften': {'kind': 'scrimshaw', 'where': 'Riften', 'point': '53481:Skyrim.esm', 'ref': None, 'stand': 'server'},
+    'scrimshaw-falkreath': {'kind': 'scrimshaw', 'where': 'Falkreath', 'point': '99b8a:Skyrim.esm', 'ref': None, 'stand': 'server'},
+    'scrimshaw-dawnstar': {'kind': 'scrimshaw', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': None, 'stand': 'server'},
+    'scrimshaw-morthal': {'kind': 'scrimshaw', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': None, 'stand': 'server'},
+    'scrimshaw-riverwood': {'kind': 'scrimshaw', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': None, 'stand': 'server'},
     # Kilns: the chopping block nearest the town's forge, 1,000 units or more from its bench.
     'kiln-whiterun': {'kind': 'kiln', 'where': 'Whiterun', 'point': 'c430a:Skyrim.esm', 'ref': 0x15500},
     'kiln-solitude': {'kind': 'kiln', 'where': 'Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': 0x15501,
@@ -546,6 +569,14 @@ class Scan(object):
 
 
 CROPS = set()
+
+
+def tanning_rack(world, b):
+    """Whether a base is furniture a hide is tanned at: it carries Skyrim's
+    CraftingTanningRack keyword, which is what makes it a tanning rack."""
+    return bool(b) and b[0] == 'FURN' and 'CraftingTanningRack' in [world.kywd.get(x, '') for x in b[3]]
+
+
 BOAT = re.compile(r'(Row|Long)Boat', re.I)
 BLOCK = ('WoodChoppingBlock', 'DLC2WoodChoppingBlock')
 # The worldspaces whose coordinates are Tamriel's: Tamriel and its five walled cities.
@@ -1018,7 +1049,7 @@ def main():
     # choose anchors among, and the explicit anchors and points.
     pool_bases = set(CROPS)
     for k, b in world.bases.items():
-        if (b[0] == 'FURN' and b[1].startswith(BLOCK)) or BOAT.search(b[1]):
+        if (b[0] == 'FURN' and b[1].startswith(BLOCK)) or BOAT.search(b[1]) or tanning_rack(world, b):
             pool_bases.add(k)
     keys = set()
     for s in SITES.values():
@@ -1250,7 +1281,7 @@ PLOT_APART = 400.0
 # its anvil and Winterhold's nearest boat 8,778 below the town; a block further
 # off stands by another town or farm (Markarth's nearest is Salvius Farm's,
 # 15,707 units out, and Solitude's Katla's Farm's, 18,204).
-TOWN_REACH = {'kiln': 12000.0, 'salt': 12000.0}
+TOWN_REACH = {'kiln': 12000.0, 'salt': 12000.0, 'scrimshaw': 2000.0}
 # What water a cell holds, by game/data/waters.json: the cell's own, else its worldspace's.
 WATERS = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'waters.json'), encoding='utf-8'))
 
@@ -1371,6 +1402,16 @@ def anchors_for(site, s, world, first, benches):
                 rows.append((d, world.desc(k), k, x))
         rows.sort()
         return [(k, x) for d, n, k, x in rows[:MAX_ANCHORS]] or 'no chopping block stands in the open world within %d units of the forge' % s.get('townReach', TOWN_REACH['kiln'])
+    if kind == 'scrimshaw':
+        # The tanning rack nearest the town's forge, in its worldspace (#9215).
+        for k, x in first.pool.items():
+            if not tanning_rack(world, world.bases.get(x['base'])) or not usable(x) or x['space'] != pt['space']:
+                continue
+            d = math.hypot(x['pos'][0] - px, x['pos'][1] - py)
+            if d <= TOWN_REACH['scrimshaw']:
+                rows.append((d, world.desc(k), k, x))
+        rows.sort()
+        return [(k, x) for d, n, k, x in rows[:MAX_ANCHORS]] or 'no tanning rack stands within %d units of the forge' % TOWN_REACH['scrimshaw']
     if kind == 'salt':
         for k, x in first.pool.items():
             xb = world.bases.get(x['base'])
@@ -1484,7 +1525,12 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
             continue
         ck = cell_at(world, space[1], x, y) if space[0] == 'world' else space[1]
         ok, words = gate.judge(b'CELL', ck)
-        if s.get('stand') == 'server':
+        if s.get('stand') == 'server' and kind.get('plugin', CONTENT) not in MASTERS + [CONTENT]:
+            # The plugin cannot place a record of a plugin that is not one of
+            # its masters at all (the scrimshaw bench, #9215): the server stands it.
+            ok, words = True, ('stood by the server at start: its record is in %s, which is not a master of '
+                               'the content plugin' % kind['plugin'])
+        elif s.get('stand') == 'server':
             # The server stands it (#6893), and only because the plugin cannot:
             # measured here, so a cell the plugin could take gets the plugin's.
             if ok or not words.endswith('which is not a master of the content plugin'):

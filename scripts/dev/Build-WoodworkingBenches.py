@@ -796,14 +796,23 @@ def main():
     for k, n in sorted(want_by.items(), key=lambda x: x[1]):
         r, row = beside.get(k), server_rows[n]
         b = world.bases.get(r['base']) if r else None
-        cell = world.desc(r['cell']) if r and r['cell'] else ''
+        # Indoors the server names the room's cell; out of doors, the
+        # worldspace (worldOrCellDesc), as for these benches. A row out of
+        # doors is a station whose record the content plugin cannot place at
+        # all (the scrimshaw bench, #9215).
+        if row.get('interior', True):
+            cell, want = (world.desc(r['cell']) if r and r['cell'] else ''), row['cell']
+            right = bool(r) and r['interior']
+        else:
+            cell, want = (world.desc(r['world']) if r and r['world'] else ''), row['space']
+            right = bool(r) and not r['interior']
         if (not r or not b or b[0] != 'FURN' or r['flags'] & (DELETED | DISABLED) or r['xesp'] or
-                not r['interior'] or cell != row['cell']):
+                not right or cell != want):
             fails.append('%s: the furniture %s the server stands its %s beside is not usable furniture in %s'
-                         % (n, row['beside'], row['kind'], row['cell']))
+                         % (n, row['beside'], row['kind'], want))
             continue
         stood[n] = {'where': row['where'], 'kind': row['kind'], 'base': row['base'], 'beside': row['beside'],
-                    'cell': row['cell'], 'pos': row['pos'], 'angle': row['angle']}
+                    'cell': want, 'pos': row['pos'], 'angle': row['angle']}
     if fails:
         print('')
         for f in fails:
