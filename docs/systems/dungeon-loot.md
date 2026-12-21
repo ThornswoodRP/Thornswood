@@ -66,9 +66,11 @@ tier. The lowest tier is the place as Skyrim has it, and Enter goes in
 through the door. A higher tier is a copy of all the place's rooms in
 Thornswood-Content.esp, with everything that stands in them, its enemies at
 that tier. Enter puts you in that tier's copy of the room the door opens
-into, at the spot the door puts people in the original. A party at the door
-picks one tier and each says Ready before Enter takes them in together, or
-one goes in alone. A built dungeon over the same rooms offers its own tiers
+into, at the spot the door puts people in the original. In a party, only
+the leader picks the tier; the others see it and press Ready, and the
+leader's Enter takes every ready member at the door in with them. Nobody
+else in the party goes in alone: once the leader is inside, a member at the
+door is offered the party's tier and Enter takes them to it (#8998). A built dungeon over the same rooms offers its own tiers
 instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
