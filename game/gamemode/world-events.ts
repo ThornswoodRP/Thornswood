@@ -70,7 +70,7 @@
   function wlog() { var a = Array.prototype.slice.call(arguments); a.unshift('[world events]'); console.log(a.join(' ')); }
   function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   function privateDir() {
-    try { var cfg = mp.getServerSettings(); if (cfg && cfg.privDir) return String(cfg.privDir); } catch (e) { }
+    try { var cfg = mp.getServerSettings(); if (cfg && cfg.privDir) return String(cfg.privDir); } catch (e) { wlog('the server settings would not read, so the state is in private:', e && e.message); }
     return 'private';
   }
 
@@ -112,9 +112,9 @@
 
   var data = null, dataError = '';
   try {
-    data = worldEventsTable(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['world-events.json']
-      ? JSON.parse(JSON.stringify(STAFF_DATA['world-events.json']))
-      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'world-events.json'), 'utf8').replace(/^\uFEFF/, '')));
+    // Carried inside gamemode.js (the server has no game/data beside it, #2873).
+    if (typeof STAFF_DATA === 'undefined' || !STAFF_DATA['world-events.json']) throw new Error('world-events.json is not in the staff data');
+    data = worldEventsTable(JSON.parse(JSON.stringify(STAFF_DATA['world-events.json'])));
   } catch (e) { dataError = String((e && e.message) || e); data = null; wlog('the events file would not read, so no event is kept:', dataError); }
 
   function slotKey(ev, gr, slot) { return ev + '/' + gr + '#' + slot; }
@@ -163,6 +163,10 @@
     or in one of its locked buildings. Read once per event.
   */
   var PEOPLE = 'thornswoodWorldEventGone', peopleCache = {};
+  // Kept with the actor, seen by nobody: the event that took it and whether
+  // it was out of the world before.
+  try { mp.makeProperty('thornswoodWorldEventGone', { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { wlog('the people mark could not be made:', e && e.message); }
   function peopleOf(ev) {
     if (!ev.town) return [];
     if (peopleCache[ev.id]) return peopleCache[ev.id];
@@ -220,7 +224,7 @@
       return ref;
     } catch (e) {
       wlog(slotKey(ev.id, gr.id, slot), 'could not be stood up:', e && e.message);
-      if (ref) { try { mp.destroyActor(ref); } catch (e2) { } try { population.release(ref); } catch (e3) { } }
+      if (ref) { try { mp.destroyActor(ref); } catch (e2) { wlog('and it could not be taken out again:', e2 && e2.message); } try { population.release(ref); } catch (e3) { wlog('and the population could not let it go:', e3 && e3.message); } }
       return 0;
     }
   }
@@ -364,7 +368,7 @@
         e.groups.forEach(function (gr) { slots += gr.points.length; });
         Object.keys(state.slots).forEach(function (key) {
           if (parseKey(key).event !== e.id) return;
-          try { var s = mp.getNpcAIState(parseInt(state.slots[key], 16) >>> 0); if (s && !s.isDead && !s.isDisabled) standing++; } catch (err) { }
+          try { var s = mp.getNpcAIState(parseInt(state.slots[key], 16) >>> 0); if (s && !s.isDead && !s.isDisabled) standing++; } catch (err) { /* a form that is gone is not standing: the count is all this reads */ }
         });
         var row = state.events[e.id];
         var people = null; try { people = peopleOf(e).length; } catch (err) { people = null; }

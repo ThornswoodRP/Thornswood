@@ -144,7 +144,8 @@ function server(files) {
     mp, console: { log: line => logs.push(String(line)) }, Math, JSON, Number, Array, Object, Set, Map, Error, Reflect, String, parseInt, Date,
     __dirname: 'gm',
     require: name => name === 'fs' ? memoryDisk(files) : name === 'path' ? path.posix : require(name),
-    setTimeout: (f) => f()
+    setTimeout: (f) => f(),
+    STAFF_DATA: { 'world-events.json': JSON.parse(files[DATA_FILE]) }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -320,4 +321,4 @@ const DOC = {
 }
 
 console.log(fail ? 'FAIL ' + fail + ' of ' + (pass + fail) : 'PASS all ' + pass);
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
