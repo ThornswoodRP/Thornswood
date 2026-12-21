@@ -3829,7 +3829,9 @@ const DEPOSIT_UNWRITABLE = {};
   The miner page's own table (docs/systems/classes/miner.md, "The seam"),
   issue #1380: iron fifteen minutes, gold twenty, corundum and silver ten, and
   thirty for clay, quarried stone, orichalcum, quicksilver, moonstone,
-  malachite and shellbug chitin. Until then it was Patrick's two numbers of
+  malachite and shellbug chitin, and thirty for the Large Dwemer Plate Metal
+  a Miner breaks off the Dwemer wreckage (#8415), the same as the other
+  expert seams but gold. Until then it was Patrick's two numbers of
   21 September, ten for iron, gold, corundum and silver and thirty for the
   rest. Ebony, the gems, stalhrim and heart stone are not on it: each is one
   place, opened by a scarce quest, and never reaches the deposit.
@@ -3851,7 +3853,8 @@ const DEPOSIT_BACK_MIN = {
   'quicksilver ore': 30,
   'moonstone ore': 30,
   'malachite ore': 30,
-  'shellbug chitin': 30
+  'shellbug chitin': 30,
+  'large dwemer plate metal': 30
 };
 if(globalThis.__thornswoodMiningRules)globalThis.__thornswoodMiningRules.renew=DEPOSIT_BACK_MIN;
 const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).map(function (k) {
@@ -3946,7 +3949,8 @@ function depositBackIn(refrId, backMs) {
   each name is an equal chance. Ebony, the gems, stalhrim and heart stone are
   never an extra, so a roll that would go past the third tier gives nothing,
   and the same-ore roll still stands. Shellbug chitin is in no tier: its own
-  seam can give a second one, and no other seam ever gives it.
+  seam can give a second one, and no other seam ever gives it. Nor is the
+  Dwemer wreckage's plate (#8415), for the same reason.
 
   The extra comes out of the same seam of twenty, so a seam still holds twenty
   ore in all, and it is the same swing and the same one piece of work.
@@ -6980,6 +6984,62 @@ function killPieces(actorId) {
   return warriorPieces(base, raceEdidOf(actorId));
 }
 
+/*
+  WHAT A WARRIOR TAKES OFF A DWEMER MACHINE (#8415).
+
+  Patrick, 7 December, on his page (q-8415-dwemer-scrap, "A and B"): a
+  Warrior who destroys a Dwemer automaton is handed its scrap as the kill's
+  spoils, and a Miner breaks the same scrap off wreckage in the ruins. Until
+  this nothing handed out Large Dwemer Plate Metal, the scrap every Dwarven
+  Metal Ingot is smelted from, so no recipe that asks for an ingot could be
+  made.
+
+  ONE PLATE FOR EVERY TWO PIECES THE KILL IS WORTH on the lines above: a
+  dwarven spider (2) gives 1, a sphere or a ballista (4) gives 2, a centurion
+  or the forgemaster (8) gives 4. It goes into the Warrior's pack when the
+  machine falls, as the kill's work does. Anybody else who brings one down
+  takes nothing off it, and the body keeps what it carried, as every body
+  does.
+
+  scripts/dev/Build-ItemSources.js reads this literal for where the plate
+  comes from, so the makers check (scripts/dev/Check-Makers.js) sees a
+  Warrior gather it.
+*/
+const WARRIOR_SPOILS = {
+  item: 'c8864:Skyrim.esm',
+  name: 'Large Dwemer Plate Metal',
+  byRace: {
+    DwarvenSpiderRace: 1,
+    DwarvenSphereRace: 2,
+    DLC2DwarvenBallistaRace: 2,
+    DwarvenCenturionRace: 4,
+    DLC1LD_ForgemasterRace: 4
+  }
+};
+
+/** How many plates a Warrior takes off a body of this race: 0 for anything
+ *  that is not a Dwemer machine. Pure, so the harness can ask it. */
+function warriorSpoils(raceEdid) {
+  const race = String(raceEdid || '').toLowerCase();
+  for (const k of Object.keys(WARRIOR_SPOILS.byRace)) {
+    if (k.toLowerCase() === race) { return WARRIOR_SPOILS.byRace[k]; }
+  }
+  return 0;
+}
+
+/** Hands the Warrior who brought this body down the plates it gives, and
+ *  answers what to tell them: '' when it gives none. The pack is written
+ *  whole by addItemsAtomic, so a plate is never half given. */
+function warriorSpoilsFor(killerId, actorId) {
+  const plates = warriorSpoils(raceEdidOf(actorId));
+  if (!plates) { return ''; }
+  if (!addItemsAtomic(killerId, [{ item: WARRIOR_SPOILS.item, count: plates }])) {
+    return 'The machine comes apart and there is nothing in this load order to put in your hands. Tell staff with /helpme.';
+  }
+  economyGathered(killerId, WARRIOR_SPOILS.item, plates);
+  return 'You pull ' + plates + ' ' + WARRIOR_SPOILS.name + ' out of the wreck.';
+}
+
 /**
  * ASKED BEFORE A DEATH (#1626). The engine raises onDying when a write is about
  * to take somebody's health to nothing (a blow, a spell, a bleed, or a write of
@@ -7185,9 +7245,13 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
           // handler, #1386): a chicken is 1 and a dragon 16. Whatever the
           // body carried staying in the pack is the hunt, not a piece more.
           var raised = creditWork(kid, st.half, killPieces(actorId));
-          if (raised) {
-            notify(kid, raised);
-            say(kid, raised);
+          // A Dwemer machine's scrap goes to the Warrior with the kill
+          // (warriorSpoilsFor, over this handler, #8415).
+          var took = warriorSpoilsFor(kid, actorId);
+          var saying = [raised, took].filter(function (x) { return !!x; }).join(' ');
+          if (saying) {
+            notify(kid, saying);
+            say(kid, saying);
           }
         }
       }
@@ -11401,8 +11465,14 @@ function benchGate(actorId, baseDesc) {
   if (!s) { return null; }
 
   // No profession, nothing made, and the sentence says which key fixes it
-  // (NO_PROFESSION_AT_A_BENCH, #1037).
-  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
+  // (NO_PROFESSION_AT_A_BENCH, #1037). A class's own row (#4675) is the one
+  // thing at a bench that asks no profession, so a bench that holds one is
+  // asked about its rows first, and the profession sentence comes after.
+  const classRowHere = Array.isArray(bench.rows) && bench.rows.some(function (desc) {
+    const r = craftRow(desc);
+    return !!(r && r.cls);
+  });
+  if (!s.prof && !classRowHere) { return NO_PROFESSION_AT_A_BENCH; }
 
   /*
     THE DOOR ASKS THE CRAFT'S OWN QUESTION (#3080). Patrick, 21 October: "An
@@ -11442,6 +11512,7 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
   // because 'you cannot use that' with no second sentence sends people to the
@@ -11824,6 +11895,36 @@ function craftAnswer(actorId, row) {
   const rank = String(row.rank || 'novice').toLowerCase();
   const made = String(row.name || 'that');
   const halfName = C.nameOf ? C.nameOf(half) : half;
+
+  /*
+    A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
+    a Hunter grinds bone meal from bones at the grain mill. A class is not a
+    profession, so the row names no owner and no half: "cls" names the class
+    and "rank" the rank of that class it asks for (RECIPE_CLASS in
+    scripts/dev/Build-RecipeTable.ps1, records/recipe-owners.json). It is asked
+    before the profession, because the class is the whole answer: a Hunter with
+    no profession yet still grinds, and a Smith who is no Hunter never does. The
+    work counts on the class's own ladder, as a carcass does.
+  */
+  if (row.cls) {
+    const cls = String(row.cls).toLowerCase();
+    const clsName = C.nameOf ? C.nameOf(cls) : cls;
+    if (s.cls !== cls) {
+      out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
+                    ' work, not a profession\'s, and you are ' +
+                    (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';
+      return out;
+    }
+    if (!P.canWork(s, cls, rank)) {
+      const have = P.rankOf(s, cls);
+      out.refusal = made + ' is ' + rankWord(rank) + ' ' + clsName + '\'s work' +
+                    (have ? ' and you are ' + rankWord(have) + ' ' + clsName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = cls;
+    return out;
+  }
 
   /*
     NO PROFESSION, NOTHING MADE (#1037). Every row that reaches this gate is

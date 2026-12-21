@@ -268,6 +268,18 @@ WHAT IT PUTS IN THE PLUGIN
       exactly, with the container of its size (SCENERY_SACKS) as its base,
       so it is an empty sack that opens. Barrels and crates stay scenery.
 
+  10e. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
+      2026, A on q-8415-dwemer-scrap). game/data/dwemer-wreckage.json,
+      measured by scripts/dev/Measure-DwemerWreckage.js, holds each one:
+      where a piece of Dwemer scrap lay on the floor of a Dwarven ruin's
+      room (the scrap step 4 switches off), and its heading. Each is placed
+      here as this plugin's own record, in its cell's temporary children,
+      with its own id from the table (0xE00 to 0xEFF), the base being
+      Thornswood-Content.esp's wreckage vein, which carries MineOreScript
+      with its Ore set to Skyrim's Large Dwemer Plate Metal. Scrap that moved
+      or went since it was measured stops the build: the table is measured
+      again.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
   them, form ids moved into this plugin's numbering. A quest and a location
@@ -298,9 +310,9 @@ WHY IT IS LIGHT (ESL FLAGGED)
 
   It takes no full load order slot: every full plugin keeps its index, and no
   world reset follows from adding it. Nearly everything in it overrides a
-  record; the only records of its own are the new seams (10c), in a light
-  plugin's own ids (0x800 to 0xFFF), which the table keeps from build to
-  build. The server's load order already carries light plugins (#1715).
+  record; the only records of its own are the new seams (10c) and the
+  Dwemer wreckage (10e), in a light plugin's own ids (0x800 to 0xFFF), which
+  their tables keep from build to build. The server's load order already carries light plugins (#1715).
 
 WHAT IT READS
 
@@ -1349,7 +1361,8 @@ USE_TRAITS = 0x0001
 TEMPLATE_GROUPS = 0x1FFF
 # The copies take this plugin's own ids from the top down, so they never
 # meet the new seams, which take theirs from 0x800 up, nor the ids a table
-# names (the Creation Hall doors, the satchel, the Harmugstahl light).
+# names (the Dwemer wreckage, the Creation Hall doors, the satchel, the
+# Harmugstahl light).
 SPOT_HEAD_TOP = 0xFFF
 
 
@@ -2256,6 +2269,58 @@ def new_seam_places(table, plugins, win, canon, blocked):
             raise SystemExit('STOP. %s: %s. Measure them again (scripts/dev/Measure-NewSeams.js --out '
                              'game/data/new-seams.json). Nothing was written.' % (what, why))
         out.append((row, cg, host, template))
+    return out
+
+
+# The Dwemer wreckage a Miner breaks scrap off (#8415, step 10e).
+# scripts/dev/Measure-DwemerWreckage.js measures where each one goes: where a
+# piece of Dwemer scrap lay on the floor of a Dwarven ruin's room (step 4
+# switches that scrap off). This plugin places the wreckage there as its own
+# record, in its own ids, the base being Thornswood-Content.esp's wreckage
+# vein (scripts/mods/Add-ContentRecords.py, THE DWEMER WRECKAGE).
+DWEMER_WRECKAGE = os.path.join(ROOT, 'game', 'data', 'dwemer-wreckage.json')
+DWEMER_WRECKAGE_IDS = (0xE00, 0xEFF)
+DWEMER_WRECKAGE_BASE = ('thornswood-content.esp', 0x018034)
+
+
+def wreckage_places(table, plugins, win, blocked):
+    """The wreckage rows, each held to the load order as it was measured:
+    [(row, cell gid, scrap entry)]. A scrap piece that moved or went, a cell
+    that went, or an id outside the wreckage's own range stops the build, so
+    the table is measured again rather than wreckage set where no scrap lay."""
+    out, ids = [], set()
+    lo, hi = DWEMER_WRECKAGE_IDS
+    for row in table.get('wreckage', []):
+        what = 'Dwemer wreckage %s in %s' % (row.get('id'), row.get('cell'))
+        if not isinstance(row.get('id'), int) or not lo <= row['id'] <= hi or row['id'] in ids:
+            raise SystemExit('STOP. %s has an id outside 0x%X to 0x%X, or one used twice. Nothing was written.'
+                             % (what, lo, hi))
+        ids.add(row['id'])
+        cg, sg = ref_key(row['cell']), ref_key(row['from'])
+        cell = win.get((b'CELL', cg))
+        scrap = win.get((b'REFR', sg))
+        why = None
+        if cell is None or cell.ctx[0] is not None:
+            why = 'its cell is not an interior cell of the load order'
+        elif plugins[cell.pi].name.lower() in blocked:
+            why = 'its cell is won by %s, which this plugin does not copy' % plugins[cell.pi].name
+        elif scrap is None or scrap.flags & DELETED:
+            why = 'the scrap it stands in place of, %s, is not in the load order' % row['from']
+        else:
+            src = plugins[scrap.pi]
+            pairs = dict(subrecords(src.data(scrap)))
+            d = pairs.get(b'DATA', b'')
+            at = list(struct.unpack('<3f', d[:12])) if len(d) >= 24 else None
+            if scrap.ctx[1] is None or src.gid(scrap.ctx[1]) != cg:
+                why = 'its scrap %s lies in another cell' % row['from']
+            elif src.gid(struct.unpack('<I', pairs[b'NAME'])[0]) != ref_key(row['fromBase']):
+                why = 'its scrap %s is no longer %s' % (row['from'], row['fromBase'])
+            elif at is None or [js_fixed(v, 2) for v in at] != [float(v) for v in row['fromAt']]:
+                why = 'its scrap %s no longer lies where it was measured' % row['from']
+        if why:
+            raise SystemExit('STOP. %s: %s. Measure it again (scripts/dev/Measure-DwemerWreckage.js, or '
+                             'List-GameData -Lister DwemerWreckage on the box). Nothing was written.' % (what, why))
+        out.append((row, cg, scrap))
     return out
 
 
@@ -3183,6 +3248,15 @@ def build(data_dir, tables_dir=None):
                              lambda row: hold_place(win[(b'REFR', ref_key(row['host']))]), seam_standing,
                              shape_bases(ore_table['ores'], ore_table.get('detail') or {}), seam_ranks, closed_ores)
     new_seams = [(row, cg, host, template, ore) for (row, cg, host, template), ore in zip(new_places, new_ores)]
+    # 10e. The Dwemer wreckage a Miner breaks scrap off (#8415):
+    # game/data/dwemer-wreckage.json, measured by
+    # scripts/dev/Measure-DwemerWreckage.js, each held to the scrap it stands
+    # in place of.
+    wreck_table = {'wreckage': []}
+    if os.path.isfile(DWEMER_WRECKAGE):
+        with open(DWEMER_WRECKAGE, encoding='utf-8') as f:
+            wreck_table = json.load(f)
+    wreckage = wreckage_places(wreck_table, plugins, win, blocked)
     # A reference whose enable parent is a floor item would go out with it, or
     # come on as it goes (the opposite flag). Neither is decided by this. Only
     # a floor item's followers count: a cut actor's go out with it, as they
@@ -3283,6 +3357,7 @@ def build(data_dir, tables_dir=None):
     # a chain, by the NPCs under it and the pick, so spots that share a head
     # and a pick share its copies.
     taken = {row['id'] for row in new_table.get('seams', [])}
+    taken |= {row['id'] for row in wreck_table.get('wreckage', [])}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
     head_ids = spot_head_ids(head_keys, taken)
@@ -3353,6 +3428,11 @@ def build(data_dir, tables_dir=None):
     for row, cg, host, template, ore in new_seams:
         cells[cg] = win[(b'CELL', cg)]
     new_seam_cells = set(cells) - had
+    # And the Dwemer ruins' rooms the wreckage stands in (#8415).
+    had = set(cells)
+    for row, cg, scrap in wreckage:
+        cells[cg] = win[(b'CELL', cg)]
+    wreckage_cells = set(cells) - had
 
     # 5. The places given a hold (#2551). A room given a location is copied
     # like any other cell, with nothing placed under it unless an actor here
@@ -3368,6 +3448,7 @@ def build(data_dir, tables_dir=None):
     seam_cells -= set(hold_cells)
     sack_cells -= set(hold_cells)
     new_seam_cells -= set(hold_cells)
+    wreckage_cells -= set(hold_cells)
 
     # 5. The re-costed smith recipes (#613).
     with open(RECOST, encoding='utf-8') as f:
@@ -3601,6 +3682,14 @@ def build(data_dir, tables_dir=None):
                 pairs.append((b'XSCL', struct.pack('<f', row['scale'])))
             pairs.append((b'DATA', struct.pack('<6f', *(list(row['pos']) + list(row['rot'])))))
             out['new'].append((rn.own(row['id']), 0, pack_subrecords(pairs), template, cg))
+        # The Dwemer wreckage (#8415): this plugin's own record, in its cell's
+        # temporary children, the content plugin's wreckage vein at the place
+        # and heading the table gives, and nothing else. The scrap it stands
+        # in place of is the record the recipe reads it against.
+        for row, cg, scrap in wreckage:
+            pairs = [(b'NAME', struct.pack('<I', rn.gid(DWEMER_WRECKAGE_BASE))),
+                     (b'DATA', struct.pack('<6f', *(list(row['pos']) + list(row['rot']))))]
+            out['new'].append((rn.own(row['id']), 0, pack_subrecords(pairs), scrap, cg))
         for g, e in cells.items():
             src = plugins[e.pi]
             what = '%s CELL 0x%08X' % (src.name, e.fid)
@@ -3866,6 +3955,18 @@ def build(data_dir, tables_dir=None):
         'cellsAdded': len(new_seam_cells),
     }
     manifest['counts']['newSeams'] = len(new_seams)
+    # The Dwemer wreckage (#8415): each by its id here, its cell and the scrap
+    # it stands in place of.
+    manifest['dwemerWreckage'] = {
+        'issue': 8415,
+        'table': os.path.relpath(DWEMER_WRECKAGE, ROOT).replace(os.sep, '/'),
+        'base': '%x:%s' % (DWEMER_WRECKAGE_BASE[1], 'Thornswood-Content.esp'),
+        'wreckage': [{'ref': '%x:%s' % (row['id'], PLUGIN), 'cell': desc_of(cg, canon),
+                      'from': desc_of(plugins[scrap.pi].gid(scrap.fid), canon)} for row, cg, scrap in wreckage],
+        'cells': len({cg for _, cg, _ in wreckage}),
+        'cellsAdded': len(wreckage_cells),
+    }
+    manifest['counts']['dwemerWreckage'] = len(wreckage)
     manifest['harmugstahlChestLight'] = {
         'ref': '%x:%s' % (HARMUGSTAHL_CHEST_LIGHT_ID, PLUGIN),
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),

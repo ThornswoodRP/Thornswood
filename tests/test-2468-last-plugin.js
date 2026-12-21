@@ -134,7 +134,8 @@ function fidOf(desc) {
   return i < 0 ? null : ((i << 24) | obj) >>> 0;
 }
 
-const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidOf(row.ref));
+const ownExpected = (manifest.newSeams?.seams || []).concat(manifest.dwemerWreckage?.wreckage || [])
+  .map((row) => 'REFR:' + fidOf(row.ref));
 if (manifest.questSatchels?.length) {
   ownExpected.push('CONT:' + fidOf('ff3:Thornswood-Last.esp'));
 }
@@ -148,7 +149,7 @@ if (daynasClue) {
 for (const row of (manifest.leveledSpots?.heads || [])) {
   ownExpected.push('NPC_:' + fidOf(row.id));
 }
-yesR('P8 the plugin owns exactly the measured seams, chest light, Ivory Claw pickup and leveled spot heads', () =>
+yesR('P8 the plugin owns exactly the measured seams and Dwemer wreckage, chest light, Ivory Claw pickup and leveled spot heads', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 yesR('the Ivory Dragon Claw stands on its original ledge independently of the actor or quest', () => {
   if (!daynasClue || daynasClue.positionSource !== '861a1:Skyrim.esm') return false;

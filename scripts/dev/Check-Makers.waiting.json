@@ -8,12 +8,6 @@
       "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
     },
     {
-      "desc": "34cdd:Skyrim.esm",
-      "name": "bone meal",
-      "issue": "#4675",
-      "why": "Patrick, 26 Oct, A: bone meal ground by a Hunter at the grain mill, dwarven oil drawn by a Smith at the smelter."
-    },
-    {
       "desc": "2e4e6:Skyrim.esm",
       "name": "common soul gem",
       "issue": "#4673",
@@ -24,12 +18,6 @@
       "name": "diamond",
       "issue": "#4674",
       "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "f11c0:Skyrim.esm",
-      "name": "Dwarven Oil",
-      "issue": "#4675",
-      "why": "Patrick, 26 Oct, A: bone meal ground by a Hunter at the grain mill, dwarven oil drawn by a Smith at the smelter."
     },
     {
       "desc": "6851f:Skyrim.esm",
@@ -120,6 +108,150 @@
       "name": "Werewolf Pelt",
       "issue": "#4649",
       "why": "an animal part no hunt gives yet; Werewolf's Bane, from Cheddar's Mashups in collection revision 5, asks for it"
+    },
+    {
+      "desc": "68522:Skyrim.esm",
+      "name": "flawless ruby",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Ruby Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "68520:Skyrim.esm",
+      "name": "flawless emerald",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Emerald Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "68523:Skyrim.esm",
+      "name": "flawless sapphire",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Sapphire Necklace and the Aetherial Crown) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "6851e:Skyrim.esm",
+      "name": "flawless amethyst",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Jeweled Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2993:Dawnguard.esm",
+      "name": "bone hawk skull",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Bone Hawk Amulet) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2994:Dawnguard.esm",
+      "name": "bone hawk feathers",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Bone Hawk Amulet) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "11cf7:Dawnguard.esm",
+      "name": "bone hawk claw",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Bone Hawk Ring) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "14f0d:Dawnguard.esm",
+      "name": "Aetherium crest",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Aetherial Crown) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "da0bf2:Update.esm",
+      "name": "cave troll pelt",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (a fur plate at the tanning rack) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "da0bf3:Update.esm",
+      "name": "frost troll pelt",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (a fur plate at the tanning rack) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "6b689:Skyrim.esm",
+      "name": "hagraven claw",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Wheel of Pain Amulet) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "1d4ec:Skyrim.esm",
+      "name": "torch",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven fishing rod) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2e4e3:Skyrim.esm",
+      "name": "filled petty soul gem",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven fishing rod) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2e4ff:Skyrim.esm",
+      "name": "filled grand soul gem",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven depth charge) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "c8868:Skyrim.esm",
+      "name": "dwarven gyro",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven depth charge) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "12fe6:Skyrim.esm",
+      "name": "kettle",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven depth charge) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2334c:FishingInSkyrim.esp",
+      "name": "damaged fishing net",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the fishing net repair) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "50d64:Immersive Weapons.esp",
+      "name": "wooden quarterstaff",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (its breakdown at the smelter) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "331008:Immersive Weapons.esp",
+      "name": "Falmer double axe",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (its breakdown at the smelter) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "3a107:Immersive Weapons.esp",
+      "name": "honed Falmer double axe",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (its breakdown at the smelter) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "42d62:Immersive Weapons.esp",
+      "name": "captain's cutlass",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (its breakdown at the smelter) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "747cd:Immersive Weapons.esp",
+      "name": "wooden club",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (its breakdown at the smelter) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "58ce:Immersive Weapons.esp",
+      "name": "Colovian dark composite bow",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (its breakdown at the smelter) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "f:Skyrim.esm",
+      "name": "gold",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Seadog earrings, at 110 gold) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
     }
   ],
   "exempt": [
