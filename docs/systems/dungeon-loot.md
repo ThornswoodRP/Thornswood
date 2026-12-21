@@ -283,12 +283,11 @@ the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
 between the boss and the entrance, opens that wall, and it stays open.
 
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
-gate behind it open (#8589). The server checks the plate once a second:
-while somebody stands on it, or something dropped lies on it, the plate
-sinks and the gate opens for everybody. Once the plate is clear again the
-gate shuts. A thing dropped counts where it was dropped, at the feet of
-whoever dropped it. So to hold the gate, drop it while standing on the
-plate. After a restart the gate is shut until somebody steps on the plate.
+gate behind it open (#8589). Skyrim's own script for the plate runs on the
+server: once a second it counts what stands on the plate, and while
+somebody does, the plate sinks and the gate opens for everybody. Once the
+plate is clear again the gate shuts. After a restart the gate is shut until
+somebody steps on the plate.
 
 Folgunthur's puzzles are run by Skyrim's own scripts on the server (#8994,
 #9022): its claw keyholes, the bridge pedestal, the pillar room, the
