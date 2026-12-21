@@ -65,7 +65,7 @@ function run(townKey, stage) {
   const mp = { set: function (id, prop, v) { out.sets.push([id, prop, v]); } };
   const fn = new Function(
     'mp', 'chargenOf', 'setChargen', 'closeRaceMenu', 'log', 'say', 'notify',
-    'TOWN_BY_KEY', 'PASSAGES',
+    'TOWN_BY_KEY', 'PASSAGES', 'heldTown',
     fnSrc + '\nreturn arriveAt;');
   const arriveAt = fn(
     mp,
@@ -75,7 +75,7 @@ function run(townKey, stage) {
     function () { out.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
     function (id, text) { out.said.push({ id: id, text: text }); },
     function (id, text) { out.said.push({ id: id, text: text, notify: true }); },
-    TOWN_BY_KEY, PASSAGES);
+    TOWN_BY_KEY, PASSAGES, function () { return null; });
   try { out.answer = arriveAt(0xff000058, townKey); } catch (e) { out.threw = e; }
   return out;
 }

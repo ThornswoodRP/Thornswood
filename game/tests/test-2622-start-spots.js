@@ -100,6 +100,7 @@ for (const key in INNS) {
         chargenOf: function () { return { stage: 'choosing' }; },
         setChargen: function () {}, closeRaceMenu: function () {}, log: function () {},
         say: function (id, w) { said.push(w); },
+        heldTown: function () { return null; },
         mp: { set: function (id, k, v) { sets[k] = v; } }
       };
       vm.createContext(ctx);

@@ -1450,7 +1450,7 @@
   {
    "id": "held-winterhold",
    "name": "Winterhold held by necromancers",
-   "about": "Necromancers and warlocks hold the town of Winterhold below the College. Its own people are dead.",
+   "about": "Necromancers and warlocks hold Winterhold and its College. Their own people are dead.",
    "leash": 768,
    "tier": 2,
    "bodyMinutes": 5,
@@ -1465,7 +1465,12 @@
       "27,23",
       "27,24",
       "27,25",
-      "28,23"
+      "27,26",
+      "27,27",
+      "28,23",
+      "28,26",
+      "28,27",
+      "29,27"
      ]
     }
    },
@@ -1559,17 +1564,88 @@
       "551b9:Skyrim.esm",
       "44cdf:Skyrim.esm"
      ]
+    },
+    {
+     "id": "winterholdcollegehallofcountenan",
+     "name": "The College's Hall of Countenance",
+     "world": "1380f:Skyrim.esm",
+     "from": "where the game's own people of the College's Hall of Countenance stood",
+     "points": [
+      [
+       530.3,
+       30.1,
+       6.8
+      ],
+      [
+       -600.2,
+       109.6,
+       28.6
+      ],
+      [
+       -376.5,
+       394.6,
+       -384.0
+      ],
+      [
+       403.2,
+       -356.7,
+       -384.0
+      ]
+     ],
+     "bases": [
+      "551b8:Skyrim.esm",
+      "551bb:Skyrim.esm",
+      "551b9:Skyrim.esm",
+      "44cdf:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "winterholdcollegehallofattainmen",
+     "name": "The College's Hall of Attainment",
+     "world": "cab91:Skyrim.esm",
+     "from": "where the game's own people of the College's Hall of Attainment stood",
+     "points": [
+      [
+       413.9,
+       349.0,
+       0.0
+      ],
+      [
+       -334.6,
+       426.5,
+       -0.0
+      ],
+      [
+       361.4,
+       -506.4,
+       0.0
+      ],
+      [
+       -529.6,
+       12.8,
+       -384.0
+      ]
+     ],
+     "bases": [
+      "551b8:Skyrim.esm",
+      "551bb:Skyrim.esm",
+      "551b9:Skyrim.esm",
+      "44cdf:Skyrim.esm"
+     ]
     }
    ],
    "locks": {
     "buildings": [
+     "1380e:Skyrim.esm",
      "1380f:Skyrim.esm",
+     "13810:Skyrim.esm",
      "13812:Skyrim.esm",
      "13813:Skyrim.esm",
      "13814:Skyrim.esm",
      "13818:Skyrim.esm",
      "27ea3:Populated Cities Towns Villages Legendary.esp",
      "2bcd7:Skyrim.esm",
+     "37a7d:Skyrim.esm",
      "5d01d:Skyrim.esm",
      "7743:JKs Skyrim.esp",
      "774d:JKs Skyrim.esp",
@@ -1577,7 +1653,9 @@
      "77d4:JKs Skyrim.esp",
      "7e4b:JKs Skyrim.esp",
      "8f51:JKs Skyrim.esp",
-     "ae783:Skyrim.esm"
+     "ae783:Skyrim.esm",
+     "cab91:Skyrim.esm",
+     "cab92:Skyrim.esm"
     ],
     "holds": [
      "winterhold"

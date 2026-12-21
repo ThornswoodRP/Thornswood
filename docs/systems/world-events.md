@@ -12,7 +12,7 @@ event in Staff World, on Main and on Dev (#9721, #9722).
 | Markarth held by the Forsworn | the Forsworn | its streets, Understone Keep, the Silver-Blood Inn, the Temple of Dibella |
 | Riften held by the Black-Briar group | the Black-Briar group's hired muscle | its streets, Mistveil Keep, the Bee and Barb, the Temple of Mara |
 | Falkreath held by the undead | the undead and the Black Worm cult | its streets, the Jarl's Longhouse, Dead Man's Drink |
-| Winterhold held by necromancers | necromancers and warlocks | its street, the Jarl's Longhouse, the Frozen Hearth |
+| Winterhold held by necromancers | necromancers and warlocks | its street, the Jarl's Longhouse, the Frozen Hearth, and the College's Hall of Countenance and Hall of Attainment |
 | Whiterun held by its corrupt court | the undead, necromancers in Dragonsreach | its streets, Dragonsreach, the Bannered Mare, the Temple of Kynareth |
 | Morthal held by the undead | the undead | its streets, Highmoon Hall, the Moorside Inn |
 
@@ -40,8 +40,10 @@ from `game/data/building-holds.json`:
 
 - A city's ground and buildings are the game's own town line: the places
   whose location reaches the city's town location (MarkarthLocation and the
-  rest) through its parents. The College of Winterhold is its own location,
-  outside the town, so it is not held. Places another plugin adds with a
+  rest) through its parents. The College of Winterhold is its own location
+  in the game, outside the town; Patrick decided (21 December) that it is held
+  with Winterhold, so its buildings, its ground and its people go with the
+  town's. Places another plugin adds with a
   location of its own that is not in the masters (the Skyrim Sewers mod's
   sewers under Markarth and Whiterun, and the vaults under Rethan Holdings in
   Riften) are held only when another of their doors opens into the city.

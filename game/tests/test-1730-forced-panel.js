@@ -68,6 +68,7 @@ const FNS = {
   chargenOf: fnOf('function chargenOf(actorId) {'),
   setChargen: fnOf('function setChargen(actorId, state) {'),
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
+  heldTown: fnOf('function heldTown(townKey) {'),
   townsForPanel: fnOf('function townsForPanel() {'),
   hallDoorForms: fnOf('function hallDoorForms() {'),
   hallDoorView: fnOf('function hallDoorView(actorId) {'),
