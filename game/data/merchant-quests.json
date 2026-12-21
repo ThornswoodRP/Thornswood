@@ -202,7 +202,7 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-falkreath-tailor-mourning-thread",
+      "id": "q-falkreath-tailor-mourning-threads",
       "name": "Thread for mourning cloth",
       "text": "The Tailor needs four spools of thread for mourning cloth in Falkreath. Bring the thread as one delivery.",
       "tier": "novice",
@@ -212,8 +212,8 @@
         "half": "haberdasher"
       },
       "merchant": {
-        "reference": "1939ba:aaaGraniteHill.esp",
-        "base": "18e8b6:aaaGraniteHill.esp",
+        "reference": "19819:Skyrim.esm",
+        "base": "1364f:Skyrim.esm",
         "role": "Tailor",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -398,7 +398,7 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-rift-tailor-northwind-work",
+      "id": "q-rift-tailor-northwind-job",
       "name": "Northwind work clothes",
       "text": "Before I fit out a work party for Northwind, deal with the two marked skeletons inside Northwind Mine.",
       "tier": "advanced",
@@ -407,8 +407,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "31efc3:Riften Expansion.esp",
-        "base": "1d0769:Riften Expansion.esp",
+        "reference": "4e0b3:Skyrim.esm",
+        "base": "136c5:Skyrim.esm",
         "role": "Tailor",
         "hold": "the Rift",
         "bookHold": "riften"
@@ -664,7 +664,7 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-falkreath-tailor-trail-boots",
+      "id": "q-falkreath-tailor-trail-boot-pair",
       "name": "Boots for the trail",
       "text": "Bring one pair of boots to Falkreath's Tailor for hunters setting out along the forest trails.",
       "tier": "novice",
@@ -673,8 +673,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "1939ba:aaaGraniteHill.esp",
-        "base": "18e8b6:aaaGraniteHill.esp",
+        "reference": "19819:Skyrim.esm",
+        "base": "1364f:Skyrim.esm",
         "role": "Tailor",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -853,9 +853,9 @@
       "cooldownHours": 6
     },
     {
-      "id": "q-novice-bulwark-field-work",
-      "name": "A shield for the sewers",
-      "text": "Defeat two mudcrabs in the Whiterun Sewers. Bring a shield and keep them in front of you.",
+      "id": "q-novice-bulwark-broken-fang",
+      "name": "Shields in Broken Fang Cave",
+      "text": "Defeat two skeletons in Broken Fang Cave. Bring a shield and keep them in front of you.",
       "tier": "novice",
       "gate": {
         "profession": "warrior",
@@ -874,42 +874,42 @@
       "count": 2,
       "targets": [
         {
-          "ref": "3e2b5:SkyrimSewers.esp",
-          "base": "e4010:Skyrim.esm",
-          "cell": "3678a:SkyrimSewers.esp",
+          "ref": "267b1:Skyrim.esm",
+          "base": "2d1de:Skyrim.esm",
+          "cell": "152b1:Skyrim.esm",
           "world": null,
           "pos": [
-            1049.1683349609375,
-            1458.348876953125,
-            1958.890380859375
+            -1127.6383056640625,
+            180.5270538330078,
+            -37.39091491699219
           ],
           "leash": 1536,
-          "role": "animal",
-          "species": "mudcrab",
-          "location": "460a6:SkyrimSewers.esp",
-          "locationName": "Whiterun Sewers",
+          "role": "enemy",
+          "species": "skeleton",
+          "location": "1914d:Skyrim.esm",
+          "locationName": "Broken Fang Cave",
           "hold": "Whiterun",
-          "habitat": "sewer",
+          "habitat": "cave",
           "tier": 1,
           "returnMinutes": 30
         },
         {
-          "ref": "3e2b6:SkyrimSewers.esp",
-          "base": "e4011:Skyrim.esm",
-          "cell": "3678a:SkyrimSewers.esp",
+          "ref": "267b2:Skyrim.esm",
+          "base": "2d1de:Skyrim.esm",
+          "cell": "152b1:Skyrim.esm",
           "world": null,
           "pos": [
-            261.09619140625,
-            1920.7681884765625,
-            1957.103271484375
+            -1176.0350341796875,
+            1007.4556274414062,
+            -47.596221923828125
           ],
           "leash": 1536,
-          "role": "animal",
-          "species": "mudcrab",
-          "location": "460a6:SkyrimSewers.esp",
-          "locationName": "Whiterun Sewers",
+          "role": "enemy",
+          "species": "skeleton",
+          "location": "1914d:Skyrim.esm",
+          "locationName": "Broken Fang Cave",
           "hold": "Whiterun",
-          "habitat": "sewer",
+          "habitat": "cave",
           "tier": 1,
           "returnMinutes": 30
         }
@@ -1197,9 +1197,9 @@
       "rewardGold": 15
     },
     {
-      "id": "q-novice-illusion-field-work",
-      "name": "Quiet in the Solitude sewers",
-      "text": "Defeat two skeevers in the Solitude Sewers. If you can calm or distract one, fight the other first.",
+      "id": "q-novice-illusion-pinemoon",
+      "name": "Quiet in Pinemoon Cave",
+      "text": "Defeat two wolves in Pinemoon Cave. If you can calm or distract one, fight the other first.",
       "tier": "novice",
       "gate": {
         "profession": "mage",
@@ -1218,42 +1218,42 @@
       "count": 2,
       "targets": [
         {
-          "ref": "1e0be:SkyrimSewers.esp",
-          "base": "23ab7:Skyrim.esm",
-          "cell": "1d98:SkyrimSewers.esp",
+          "ref": "7e281:Skyrim.esm",
+          "base": "23abe:Skyrim.esm",
+          "cell": "15231:Skyrim.esm",
           "world": null,
           "pos": [
-            696.5029907226562,
-            3218.73876953125,
-            -375.2521057128906
+            2606.191650390625,
+            -1403.705322265625,
+            42.04078674316406
           ],
           "leash": 1536,
           "role": "animal",
-          "species": "skeever",
-          "location": "12c7f:SkyrimSewers.esp",
-          "locationName": "Solitude Sewers",
+          "species": "wolf",
+          "location": "19288:Skyrim.esm",
+          "locationName": "Pinemoon Cave",
           "hold": "Haafingar",
-          "habitat": "sewer",
+          "habitat": "cave",
           "tier": 1,
           "returnMinutes": 30
         },
         {
-          "ref": "1e0bf:SkyrimSewers.esp",
-          "base": "23ab7:Skyrim.esm",
-          "cell": "1d98:SkyrimSewers.esp",
+          "ref": "7e286:Skyrim.esm",
+          "base": "23abe:Skyrim.esm",
+          "cell": "15231:Skyrim.esm",
           "world": null,
           "pos": [
-            1152.3043212890625,
-            2313.31689453125,
-            -347.7669677734375
+            2352.799072265625,
+            -1163.8780517578125,
+            31.128372192382812
           ],
           "leash": 1536,
           "role": "animal",
-          "species": "skeever",
-          "location": "12c7f:SkyrimSewers.esp",
-          "locationName": "Solitude Sewers",
+          "species": "wolf",
+          "location": "19288:Skyrim.esm",
+          "locationName": "Pinemoon Cave",
           "hold": "Haafingar",
-          "habitat": "sewer",
+          "habitat": "cave",
           "tier": 1,
           "returnMinutes": 30
         }

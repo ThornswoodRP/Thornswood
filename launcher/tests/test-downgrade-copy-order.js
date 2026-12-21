@@ -77,7 +77,7 @@ yes('F1: a real miss still counts against the install', /\n\s*else\s*\{\s*Say\("
 // The notice above the check points at the launcher's Downgrade button, not at
 // Steam's Betas list, which is where it used to send people.
 yes('F1: the wrong-build notice tells the person to open the launcher and press Downgrade',
-    /Open the launcher and press Downgrade/.test(SETUP));
+    /Open \{InstallPlace\.LauncherName\} and press Downgrade/.test(SETUP));
 yes('F1: and no longer sends anybody to Steam\'s Betas list', !/Betas/.test(SETUP));
 
 // ======================================================== F3, SkyrimSE.exe last

@@ -101,7 +101,9 @@ function page(cfg) {
     MutationObserver: function () { this.observe = function () { }; },
     addEventListener: function () { },
     skyrimPlatform: { sendMessage: function () { }, widgets: { set: function (l) { drawn.push(l); } } },
-    JSON: JSON, Math: Math, Array: Array, String: String, Number: Number, Object: Object
+    JSON: JSON, Math: Math, Array: Array, String: String, Number: Number, Object: Object,
+    // Every page has performance; the bridge reads its load timings (#9081).
+    performance: require('perf_hooks').performance
   };
   win.window = win;
   if (cfg !== undefined) { win.THORNSWOOD = cfg; }
@@ -113,6 +115,7 @@ function page(cfg) {
     win: win, doc: doc, advance: advance,
     faded: () => html.classList.contains('thornswood-chat-faded'),
     needsHidden: () => html.classList.contains('thornswood-needs-hidden'),
+    menuHidden: () => html.classList.contains('thornswood-chat-game-menu'),
     sheet: () => (doc.head.childNodes.find(n => n.id === 'thornswood-chat-trim') || {}).textContent || '',
     chat: win.thornswoodChat,
     key: function (key, code) {
@@ -120,6 +123,64 @@ function page(cfg) {
       listeners.filter(l => l.type === 'keydown').forEach(l => l.fn(e));
     }
   };
+}
+
+// A native menu can stay open during connected play while the chat page is rendered.
+{
+  const p = page({ chatFade: 0 });
+  const menu = p.chat.setGameMenuOpen;
+  yes('the bridge can suppress chat while an inventory menu is open', typeof menu === 'function');
+  if (menu) {
+    p.chat.show();
+    p.chat.focusInput();
+    const draft = p.doc.activeElement;
+    draft.innerText = 'An unfinished message';
+    menu(true);
+    yes('native menu hiding applies to chat only', p.menuHidden() &&
+        /html\.thornswood-chat-game-menu #chat\{display:none !important\}/.test(p.sheet()));
+    yes('opening inventory gives the composer keyboard back', !p.win.thornswoodTyping);
+    p.chat.add('A message that arrived while the inventory was open');
+    yes('new lines cannot reveal chat in the inventory', p.menuHidden());
+    yes('typing cannot start over a native inventory menu', p.chat.focusInput() === false && !p.win.thornswoodTyping);
+    menu(false);
+    yes('closing inventory lets you return to your untouched draft', !p.menuHidden() &&
+        p.chat.focusInput() && p.doc.activeElement === draft && draft.innerText === 'An unfinished message');
+  }
+}
+
+// The runtime receives menu events, including an inventory to container handoff.
+{
+  const p = page({ chatFade: 0 });
+  const src = fs.readFileSync(FRONT, 'utf8');
+  const start = src.indexOf('  const CHAT_GAME_MENUS =');
+  const end = src.indexOf('  // prefill is typed', start);
+  const menus = new Set();
+  const handlers = {};
+  const sp = {
+    Ui: { isMenuOpen: name => menus.has(name) },
+    on: (name, fn) => { handlers[name] = fn; }
+  };
+  const T = { ready: true, js: code => vm.runInContext(code, p.win) };
+  const typing = [];
+  const sync = new Function('sp', 'T', 'wantTyping', 'guard', src.slice(start, end) +
+    '\nreturn syncChatGameMenu;')(sp, T, on => typing.push(on), (name, fn) => fn);
+  menus.add('CursorMenu');
+  handlers.menuOpen({ name: 'CursorMenu' });
+  yes('the chat cursor never hides chat', !p.menuHidden());
+  menus.add('InventoryMenu');
+  handlers.menuOpen({ name: 'InventoryMenu' });
+  yes('the native inventory event hides chat and releases game focus', p.menuHidden() && typing.join() === 'false');
+  menus.add('ContainerMenu');
+  handlers.menuOpen({ name: 'ContainerMenu' });
+  menus.delete('InventoryMenu');
+  handlers.menuClose({ name: 'InventoryMenu' });
+  yes('the chat stays hidden while another relevant menu is open', p.menuHidden() && typing.length === 1);
+  menus.delete('ContainerMenu');
+  handlers.menuClose({ name: 'ContainerMenu' });
+  yes('leaving the native menus reveals chat again', !p.menuHidden());
+  menus.add('Lockpicking Menu');
+  sync(true);
+  yes('a reloaded bridge synchronizes an already open lockpicking menu', p.menuHidden());
 }
 
 // ---- the default, ten seconds --------------------------------------------------
@@ -267,7 +328,12 @@ for (const s of [5, 15, 20]) {
   const end = b < 0 ? -1 : front.indexOf('\n', b);
   yes('thornswood-front.js reads ChatFade and NeedsBars', a >= 0 && b > a && end > b);
   if (a >= 0 && b > a && end > b) {
-    const code = front.slice(a, end + 1);
+    // chatFadeOf reads through iniNumber, the one reader of Thornswood.ini
+    // the front shares with every other reader of it (#8518), so it comes too.
+    const ia = front.indexOf('  function iniNumber(text, key, fallback) {');
+    const ib = ia < 0 ? -1 : front.indexOf('\n  }\n', ia);
+    yes('thornswood-front.js has iniNumber for them', ia >= 0 && ib > ia);
+    const code = (ia >= 0 && ib > ia ? front.slice(ia, ib + 4) : '') + front.slice(a, end + 1);
     const read = function (ini) {
       return new Function('ini', code + '\nreturn [CHAT_FADE, NEEDS_BARS];')(ini);
     };

@@ -49,21 +49,42 @@ const IDS = {};
 Object.keys(DOORS).forEach(function (d, i) { BYDOOR[d] = DOORS[d][0]; IDS[d] = 0xff100000 + i; });
 const BY_ID = {};
 Object.keys(IDS).forEach(function (d) { BY_ID[IDS[d]] = d; });
+// The spot in front of a door, out of the teleport of the door it pairs with
+// (#8306), and where its mesh stands, which /tp must never land on.
 function posOf(d) { return [Number(parseInt(d, 16)), 1, 2]; }
+function meshOf(d) { return [Number(parseInt(d, 16)), 900, 900]; }
+// Every door pairs with a door on its far side, whose teleport leads back to it.
+const PAIR = 0x8000;
+const RECORDS = {};
+function xtel(to, pos) {
+  const v = new DataView(new ArrayBuffer(32));
+  v.setUint32(0, to, true);
+  for (let i = 0; i < 3; i++) { v.setFloat32(4 + 4 * i, pos[i], true); }
+  return { type: 'REFR', fields: [{ type: 'XTEL', data: new Uint8Array(v.buffer) }] };
+}
+Object.keys(IDS).forEach(function (d) {
+  RECORDS[IDS[d]] = xtel(IDS[d] + PAIR, [0, 0, 0]);
+  RECORDS[IDS[d] + PAIR] = xtel(IDS[d], posOf(d));
+});
 
 function rig(globals) {
   const a = src.indexOf('  function places() {');
   const b = src.indexOf('\n  function round1(', a);
   if (a < 0 || b < 0) { return null; }
   const fn = new Function(
-    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'DATA', 'g', 'idOf', 'mp', 'log', 'Object', 'String',
+    'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_CODE', 'DATA', 'g', 'idOf', 'mp', 'log', 'Object', 'String',
     src.slice(a, b) + '\nreturn { findPlace: findPlace };');
-  return fn({}, { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] }, BYDOOR, NAME, { cellToHold: {}, capitals: {} },
+  return fn({}, { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] }, BYDOOR, NAME, {}, { cellToHold: {}, capitals: {} },
     globals || {}, function (d) { return IDS[d] || 0; },
-    { get: function (id, key) {
+    { lookupEspmRecordById: function (id) {
+        const rec = RECORDS[id];
+        if (!rec) { throw new Error('no record'); }
+        return { record: rec, toGlobalRecordId: function (x) { return x; } };
+      },
+      get: function (id, key) {
         const d = BY_ID[id];
         if (!d) { throw new Error('no reference'); }
-        if (key === 'pos') { return posOf(d); }
+        if (key === 'pos') { return meshOf(d); }
         if (key === 'worldOrCellDesc') { return DOORS[d][1]; }
         return undefined;
       } },

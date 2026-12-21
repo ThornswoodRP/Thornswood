@@ -27,7 +27,8 @@
        3: they are in his pack, and she is told somebody takes them, and not
        who. Stepped away, he takes nothing more. She cannot raid her own
        cart, and nobody raids somebody who drives none. With her out of the
-       world, her cart is not raided.
+       world, the cart stays where she left it and Hrod there can open it
+       with Raid cart (#4677).
     D  A restart while it is on the road: the cart is on the road, with her
        driving, and the 7 left on it.
     E  At Riften's crate before the road's 30 minutes: the cart is on its
@@ -93,6 +94,9 @@ yes('P0 the whole gamemode loads over the stand-in', w.boot());
 // Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
 if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
+// No setting turns the ships or the carts on or off (#5558): the whole load says both are on.
+yes('P1 with no setting the load says the ships and the carts are on (' + w.logged(/\[(ships|carts)\] ready/).join(' | ') + ')',
+    w.logged(/\[ships\] ready, on:/).length === 1 && w.logged(/\[carts\] ready, on:/).length === 1);
 ALL.forEach(w.arrive);
 w.run(30000);
 
@@ -128,6 +132,10 @@ yes('B4 Brynja drives it off to Riften, its road\'s 30 minutes the least it take
     !!road && road.driver.profile === 1000 && road.arriveAt - road.at === 30 * MIN && /Riften stables/.test(v.note));
 yes('B4 and she shows as driving, for Raid cart on P', w.box().__thornswoodTradeCarts.driving(BRYNJA, 1000) === true);
 
+yes('B4 her independent road clock has the real deadline', w.prop(BRYNJA,'thornswoodCartJourney').voyageMs===30*MIN);
+cart(BRYNJA,'close');
+yes('B4 closing the stop leaves the road clock intact', !!w.prop(BRYNJA,'thornswoodCartJourney'));
+
 // ------------------------------------------------------------ C. the raid --
 w.moveTo(BRYNJA, TAMRIEL, [90000, -50000, 0]);
 w.moveTo(HROD, TAMRIEL, [90300, -50000, 0]);
@@ -153,8 +161,8 @@ yes('C4 and nobody raids somebody who drives none (' + last(BRYNJA) + ')', /not 
 w.moveTo(HROD, TAMRIEL, [90300, -50000, 0]);
 w.leave(BRYNJA);
 v = cart(HROD, 'raid ' + hex(BRYNJA));
-yes('C5 with her out of the world, standing where she was, her cart is not raided (' + (v.note || last(HROD)) + ')',
-    /Get closer/.test(v.note || last(HROD)) && onCart() === 7);
+yes('C5 with her out of the world, standing where she was, Hrod opens her cart with Raid cart, nothing taken yet (' + (v.note || last(HROD)) + ')',
+    v.open === true && v.mode === 'raid' && v.cart === 'cart-1' && onCart() === 7);
 w.arrive(BRYNJA);
 w.run(30000);
 
@@ -165,6 +173,8 @@ ALL.forEach(w.arrive);
 w.run(30000);
 yes('D1 the cart is still on the road, with her driving and the 7 left',
     !!cart1().sailing && cart1().sailing.driver.profile === 1000 && onCart() === 7 && w.box().__thornswoodTradeCarts.driving(BRYNJA, 1000) === true);
+
+yes('D1 the road HUD is restored from the manifest after restart', w.prop(BRYNJA,'thornswoodCartJourney').to==='Riften stables');
 
 // --------------------------------------------------- E. in at Riften --
 w.moveTo(BRYNJA, TAMRIEL, near(RIFTEN_AT, 60));
@@ -180,6 +190,7 @@ w.activate(RCRATE, BRYNJA);
 v = cart(BRYNJA, 'pullin cart-1');
 yes('E2 once the road is done she pulls it in (' + v.note + ')', cart1().sailing === null && cart1().port === 'riften' &&
     w.box().__thornswoodTradeCarts.driving(BRYNJA, 1000) === false);
+yes('E2 pulling in clears the independent road clock', !w.prop(BRYNJA,'thornswoodCartJourney'));
 w.moveTo(ONUND, TAMRIEL, near(RIFTEN_AT, 90));
 w.activate(RCRATE, ONUND);
 v = cart(ONUND, 'collect cart-1 1 7');

@@ -105,11 +105,9 @@ link, and the old line goes.
   rent are untouched. (dec_KeEZi5BDMZQsgiEvKPzS0Q) 12 Nov 2026,
   [#4564](https://github.com/ThornswoodRP/Thornswood/issues/4564#issuecomment-6862616454),
   recorded on [#6076](https://github.com/ThornswoodRP/Thornswood/issues/6076).
-- **Stalls are fixed market stalls, claimed like property.** 22 Oct 2026,
+- **Stalls are fixed market stalls.** 22 Oct 2026,
   [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
-- **A stall sells only while its owner is there** (Patrick: "No this is an
-  RP server"). 22 Oct 2026,
-  [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
+- **A stall can sell while its keeper is away.** The hold's Steward assigns stalls and sets their weekly rent (19 Dec round seven R53 to R58).
 - **People drive the carts** that move goods between holds. 22 Oct 2026,
   [#3158](https://github.com/EvilPatrick06/Thornswood/issues/3158#issuecomment-6335273986).
 - **A shipment is lost only when people raid it**, never by chance. 22 Oct
@@ -130,6 +128,10 @@ link, and the old line goes.
 - **No fine or sentence system;** guards and Jarls roleplay fines and jail
   time, and coin changes hands by trade. 22 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6335277275).
+- **Nothing in the game moves a cuffed person into a cell; one who will not
+  walk in is a matter for the guards, in roleplay.**
+  (dec_UUihJhAcPYssDHOfMyUjpg) 21 Dec 2026,
+  [#9747](https://github.com/ThornswoodRP/Thornswood/issues/9747#issuecomment-7923825905).
 - **Only people the Trading Company has taken on may charter a ship's hold**
   by default (a staff setting). 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
@@ -180,6 +182,12 @@ link, and the old line goes.
 - **Records whose author does not allow us to hand them out are rebuilt as
   our own**, so places keep their look. 22 Oct 2026,
   [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6335266988).
+- **Thornswood-Last.esp goes out only as a recipe;** each machine builds
+  the plugin from the plugins it already has, so no other author's records
+  are handed out by us, and the rebuild above has nothing left to cover
+  there. 26 Oct 2026,
+  [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6429350941)
+  (#3721).
 - **Every file we ship from Nexus has its author and terms recorded;** any
   with no permission is rebuilt as ours. 22 Oct 2026,
   [#2793](https://github.com/EvilPatrick06/Thornswood/issues/2793#issuecomment-6335267215).
@@ -241,6 +249,14 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
+  engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
+  and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
+  not [#8504](https://github.com/ThornswoodRP/Thornswood/pull/8504).
+  (dec_8xwEELkp4qYl4RVsubhq0w) 10 Dec 2026,
+  [answer on #7844](https://github.com/ThornswoodRP/Thornswood/issues/7844#issuecomment-7582517291),
+  recorded on [#8553](https://github.com/ThornswoodRP/Thornswood/issues/8553#issuecomment-7589128460).
+  The choice does not itself authorize a merge or release.
 - **Voice uses only time-limited relay logins and offers STUN alone when
   no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
   2 Dec 2026,
@@ -257,6 +273,12 @@ link, and the old line goes.
 
 ## The box
 
+- **A deleted character is let go of at once**, in the running world,
+  whether its owner deleted it at the character choice or staff deleted the
+  person: its save, claims, offices, stalls, friends and every other
+  register, within seconds of the delete and with no restart. A character
+  somebody is in the world as goes once they leave. 20 Dec 2026,
+  [#9567](https://github.com/ThornswoodRP/Thornswood/issues/9567).
 - **The site's contact is Discord only.** It names no street address,
   business email or company, and nothing is invented to fill one. 27 Sep 2026,
   [#718](https://github.com/EvilPatrick06/Thornswood/issues/718).
@@ -365,6 +387,9 @@ link, and the old line goes.
 - **Djinn's one-line crash log (fork #89) rides the next engine pin.** 22
   Oct 2026,
   [#2025](https://github.com/EvilPatrick06/Thornswood/issues/2025#issuecomment-6335269045).
+
+### The launcher, the tunnel and the Hermes runner
+
 - **The launcher and the installer are rebuilt on Avalonia and .NET 10**
   (#4063). 26 Oct 2026,
   [#3209](https://github.com/EvilPatrick06/Thornswood/issues/3209#issuecomment-6434829911).
@@ -409,12 +434,31 @@ link, and the old line goes.
   display settings that need a restart;** everything else moves into the
   game. 22 Oct 2026,
   [#3146](https://github.com/EvilPatrick06/Thornswood/issues/3146#issuecomment-6335269896).
+- **Dungeons are built in game, as in the Server Mechanics package: anybody
+  may build one, the server spawns its enemies, and its panels are plain
+  HTML in game\ui.** A builder stands where each enemy should wait, picks
+  the chests that pay, walks it once, and turns it on; admins keep the
+  themes and loot tiers and may change anybody's. It sits beside the dungeon
+  doors and loot of #8088, which are unchanged. 14 Dec 2026, Patrick's
+  answers on the Server Mechanics package page.
 - **An apprentice ranks 1.5 times as fast while the master is within 10 m.**
   22 Oct 2026,
   [#3171](https://github.com/EvilPatrick06/Thornswood/issues/3171#issuecomment-6335271317).
-- **The staff crafting tools live on the K panel's Office page**, in game.
-  22 Oct 2026,
-  [#3167](https://github.com/EvilPatrick06/Thornswood/issues/3167#issuecomment-6335271892).
+- **The admin panels and every staff tool are in a new Esc menu, as in the
+  Server Mechanics package; the K panel's Office page is retired.** This
+  overturns the 22 Oct 2026 rule that the staff crafting tools live on the K
+  panel's Office page
+  ([#3167](https://github.com/EvilPatrick06/Thornswood/issues/3167#issuecomment-6335271892)).
+  Escape opens the menu for anybody holding an office or on staff. Its
+  Office tab holds what the Office page held; Gamemasters get the XP, Rest
+  and Fishing tabs, Admins also Recipes, Weapon damage and Spell damage. A
+  recipe edit is laid over the generated recipe table every time it is
+  rebuilt. The menu is a web page until the Scaleform work. 14 Dec 2026,
+  Patrick's answer on the Server Mechanics package page.
+- **Every staff member gets the Esc menu's Gamemaster tabs** (XP, Rest and
+  Fishing): the gamemode's one staff test decides it, and the site needs no
+  separate Gamemaster list. Escape twice still opens Skyrim's own menu. 15
+  Dec 2026, Patrick's answer in the Claude Code session.
 - **A new character is guided by both a short guide on the K panel and a
   short NPC quest in the start town.** 22 Oct 2026,
   [#3166](https://github.com/EvilPatrick06/Thornswood/issues/3166#issuecomment-6335272144).
@@ -428,6 +472,9 @@ link, and the old line goes.
 - **Each bench trade needs its own tool**, which wears out after 50 uses
   like a gathering tool. 22 Oct 2026,
   [#3162](https://github.com/EvilPatrick06/Thornswood/issues/3162#issuecomment-6335273122).
+- **The Mage needs no tool** for its bench, the writing desk: the one bench
+  trade the rule above leaves out. 15 Dec 2026, Patrick's answer in the
+  Claude Code session.
 - **Crafting takes small 1 s, medium 5 s, large 15 s**, with an animation;
   moving away stops it. 22 Oct 2026,
   [#3161](https://github.com/EvilPatrick06/Thornswood/issues/3161#issuecomment-6335273338).
@@ -656,6 +703,11 @@ issue where the card did.
   repositories are in the organization; requiring every branch to be up to
   date was turned down (q-p05-merge-order). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).
+- **The merge queue on main builds one group at a time**: Maximum pull
+  requests to build in main's ruleset is 1, not 4, because four groups at
+  once shared the hosted runners and every one timed out. Patrick sets it
+  himself; nothing else in the ruleset changes. 13 Dec 2026,
+  [#8920](https://github.com/ThornswoodRP/Thornswood/issues/8920#issuecomment-7679961385).
 - **The release note check and the test task check are required checks**
   (q-p05-required-checks). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).
@@ -909,6 +961,57 @@ issue where the card did.
   answered: a moved or added collection entry is checked against the rest of
   the revision.** (dec_BtxAK7ZxWgqHFvPaheYEFQ) 12 Nov 2026,
   [#4200](https://github.com/ThornswoodRP/Thornswood/issues/4200#issuecomment-6840852921).
+- **Thornswood's animation, body and outfit files are built once, on the
+  machine that ships, and every release carries them; no person's computer
+  builds them.** Pandora's behaviour files, the six covered bodies, and every
+  outfit of the collection's BodySlide projects fitted to them
+  (records\generated.json). "every pc does not keep building, we do it". This
+  replaces the choice of 27 Oct 2026 that every launcher builds them before
+  Play ([#3715](https://github.com/ThornswoodRP/Thornswood/issues/3715)).
+  The body and outfit authors (CBBE, CBBE 3BA, Common Clothes and Armors,
+  Immersive Armours) said yes to Patrick, by word or in messages, not yet in
+  writing; Patrick keeps their messages. 14 Dec 2026,
+  [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **The built files made from Bethesda's own files ship anyway, on Patrick's
+  decision as owner, with no leave from Bethesda:** the behaviour files
+  (Skyrim's graphs with Precision's and True Directional Movement's patches
+  merged in) and the refits of Skyrim's, Dawnguard's and Dragonborn's own
+  armour and clothes, four sets of them over the Unofficial Skyrim Special
+  Edition Patch's fixed meshes. Ersh has given leave for his two patches and
+  the Unofficial Patch team for those four sets; Patrick holds their messages
+  (15 Dec 2026). Never in the repository, never on GitHub, never on Nexus.
+  This is the one exception to CONTRIBUTING's "Bethesda's files" rule
+  (records\asset-provenance.json, status owner-decision). 14 Dec 2026,
+  [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
+- **Thornswood is Skyrim Special Edition plus its four free Creation Club
+  plugins**, which every 1.6.1170 copy has: ccBGSSSE001-Fish.esm,
+  ccQDRSSE001-SurvivalMode.esl, ccBGSSSE037-Curios.esl and
+  ccBGSSSE025-AdvDSGS.esm. Only Fish.esm loads. Survival Mode's data is read
+  when building and its plugin is not loaded; the other two are allowed and
+  not loaded. Every paid Creation Club file stays refused. This overturns the
+  "base only" of
+  [#479](https://github.com/EvilPatrick06/Thornswood/issues/479) (28 Sep
+  2026) for these four, and only these four (FREE_CREATION in
+  scripts\mods\Check-CreationForms.js). 14 Dec 2026, Patrick's answer in the
+  Claude Code session.
+- **Thornswood supplies Fish.esm.** The launcher checks that Steam says the
+  person who plays owns Skyrim Special Edition, so it copies Fish.esm from
+  their own Steam copy into Thornswood's game folder when the release's
+  plugin list names it, and says to verify the game files in Steam when that
+  copy does not have it. It is never shipped, and never in the repository. 15 Dec 2026,
+  Patrick's answer in the Claude Code session.
+- **The built animation, body and outfit files come only from thornswood.net,
+  locked, to a signed-in launcher the site would give a join pass to.** A
+  signed-in account that is allowed to play is enough: the launcher has
+  already checked that the person's Skyrim is the Steam copy before they can
+  play. They are not in the Velopack package, a merge release's game.zip or
+  any GitHub Release, and not at the site's open /feed/assets: each Ship sends
+  them to the channel's locked folder, the site serves it only at
+  /api/play/locked, and the launcher fetches them after Discord sign-in and
+  does not start the game until they are all in (Ship-Rules.ps1
+  Test-ShipLocked). Somebody new gets them after signing in, which they need
+  to play anyway. 15 Dec 2026,
+  [#4571](https://github.com/ThornswoodRP/Thornswood/issues/4571).
 - **#5645 closes unmerged: the collection's load order is made from the
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
@@ -942,6 +1045,10 @@ issue where the card did.
   package from GitHub through Velopack, game files included; no second copy
   of the launcher is made for dev (q-dev-build-no-feed, answer B). 11 Nov
   2026, [#5608](https://github.com/ThornswoodRP/Thornswood/issues/5608).
+- **The launcher stack study's WinUI 3 and Electron rows are measured on One,
+  by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
+  21 Dec 2026,
+  [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
 
 ### The site, the bot and voice
 
@@ -1082,6 +1189,10 @@ issue where the card did.
 - **The copilot environment, which nothing here uses and no record names, is
   deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
   [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
+- **Patrick dismisses the stale Dependabot alerts on the removed
+  tools/discord himself, and no App gets access to Dependabot alerts.**
+  (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
+  [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
 
 ### Turned down
 
@@ -1114,6 +1225,10 @@ issue where the card did.
 
 ### After the plan
 
+- **The first Thornswood map marker list covers public civic places and
+  public Thornswood lore sites, not private claims.**
+  (dec_oAvOcwat73XadyFIRkVLqA) 18 Dec 2026,
+  [#4796](https://github.com/ThornswoodRP/Thornswood/issues/4796#issuecomment-7861991750).
 - **A commit is authored by the person the session works for, never by an
   AI**, so only the team and Dependabot are on the Contributors list
   (q-5231-identity). 1 Nov 2026,
@@ -1161,3 +1276,6 @@ removal again:
   never shipped.** SkyUI's and SkyHUD's page terms (patches that need the
   original file, credit for changes) change nothing. 26 Oct 2026,
   [#3800](https://github.com/EvilPatrick06/Thornswood/issues/3800#issuecomment-6431656924).
+- **The staff announcement channel stays #staff-news; it is not renamed
+  #staff-announcements.** (dec_bew3zKJs2XsY9OzZHCdnTg) 20 Dec 2026,
+  [#9488](https://github.com/ThornswoodRP/Thornswood/issues/9488#issuecomment-7891181320).

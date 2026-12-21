@@ -207,6 +207,23 @@ class StationGuardTests(unittest.TestCase):
             current[:]=records
             with contextlib.redirect_stdout(io.StringIO()): return namespace['check'](doc)
         self.assertEqual(run(manifest,rows),0)
+        satchels=dict(manifest,questSatchels=['301:Skyrim.esm','302:Skyrim.esm'],
+                      harmugstahlChestLight={'ref':'810:Thornswood-Last.esp'})
+        with_live=rows+[(0x301,0),(0x302,0),(0x01000810,0)]
+        self.assertEqual(run(satchels,with_live),0)
+        gate=dict(satchels,ysgramorGateOff='ab10b:Skyrim.esm')
+        self.assertEqual(run(gate,with_live+[(0xab10b,0x800)]),0)
+        self.assertNotEqual(run(gate,with_live),0)
+        self.assertNotEqual(run(gate,with_live+[(0xab10b,0)]),0)
+        # Harmugstahl's collision box stays live, now with an enable parent (#8609).
+        box=dict(satchels,harmugstahlCollision={'ref':'d45e7:Skyrim.esm','enableParent':'8c3f1:Skyrim.esm'})
+        self.assertEqual(run(box,with_live+[(0xd45e7,0)]),0)
+        self.assertNotEqual(run(box,with_live),0)
+        self.assertNotEqual(run(satchels,with_live+[(0xd45e7,0)]),0)
+        self.assertNotEqual(run(satchels,with_live+[(0x301,0)]),0)
+        self.assertNotEqual(run(satchels,with_live[:-1]),0)
+        self.assertNotEqual(run(satchels,with_live[:-1]+[(0x02000810,0)]),0)
+        self.assertNotEqual(run(satchels,with_live[:-1]+[(0x01000810,0x800)]),0)
         self.assertNotEqual(run(manifest,rows+[(0x999,0)]),0)
         self.assertNotEqual(run(manifest,rows+[(0x999,0x800)]),0)
         self.assertNotEqual(run(manifest,rows[1:]),0)

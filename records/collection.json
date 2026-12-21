@@ -4,7 +4,7 @@
   "what": "The Thornswood collection on Nexus as it should be: each Nexus file it installs and the plugins that file puts in Data, every plugin in the collection's order with the rule that holds it there and what its header says, and the plugins the servers load that a change takes out. A mod change is a pull request to this file (docs\\COLLECTION-CHANGES.md): Check-CollectionRecord.ps1 holds it to the load order, the pages' permissions and the servers' order, and the merge drafts the revision it describes, lays it out, holds it to this record and publishes it (Publish-CollectionRecord.ps1). revision is the newest published revision the record has followed.",
   "collection": "7essxf",
   "game": "skyrimspecialedition",
-  "revision": 14,
+  "revision": 18,
   "dev": { "collection": "tyfwjk", "offset": 12 },
   "mods": [
     { "modId": 198, "fileId": 489053, "name": "Caliente's Beautiful Bodies Enhancer CBBE - v2.0.3", "plugins": ["CBBE.esp", "RaceMenuMorphsCBBE.esp"] },
@@ -80,8 +80,7 @@
     { "modId": 51614, "fileId": 798770, "name": "True Directional Movement", "plugins": ["TrueDirectionalMovement.esp"] },
     { "modId": 53000, "fileId": 795510, "name": "MCM Helper", "plugins": ["MCMHelper.esp"] },
     { "modId": 57339, "fileId": 795580, "name": "FSMP 4.0.1", "plugins": [] },
-    { "modId": 59818, "fileId": 792670, "name": "CrashLogger", "plugins": [] },
-    { "modId": 59818, "fileId": 794129, "name": "Crash Logger SSE AE VR - PDB support - Skyrim PDBs", "plugins": [] },
+    { "modId": 59818, "fileId": 857043, "name": "CrashLogger", "plugins": [] },
     { "modId": 60033, "fileId": 248867, "name": "Nemesis Unlimited Behavior Engine", "plugins": [] },
     { "modId": 61007, "fileId": 351287, "name": "Oakwood", "plugins": ["AnotherOakwood.esp"] },
     { "modId": 62775, "fileId": 798218, "name": "TrueHUD", "plugins": ["TrueHUD.esl"] },
@@ -125,7 +124,8 @@
     { "modId": 182534, "fileId": 809224, "name": "Cheddar's Mashups - Cheddars Mashups ESL", "plugins": ["cheddars_mashups.esl"] },
     { "modId": 182534, "fileId": 809278, "name": "Cheddar's Mashups V1.8.8", "plugins": [] },
     { "modId": 192001, "fileId": 829844, "name": "Thornswood Content", "plugins": ["Thornswood-Content.esp"] },
-    { "modId": 192762, "fileId": 823485, "name": "Thornswood Client Runtime", "plugins": [] }
+    { "modId": 192762, "fileId": 823485, "name": "Thornswood Client Runtime", "plugins": [] },
+    { "modId": 198155, "fileId": 854374, "name": "Crash Fix Compendium", "plugins": [] }
   ],
   "plugins": [
     { "name": "Water for ENB.esm", "master": true, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "Dragonborn.esm"], "after": [] },

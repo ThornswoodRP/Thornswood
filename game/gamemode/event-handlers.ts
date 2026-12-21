@@ -225,13 +225,19 @@ function killPieces(actorId) {
  * percentages, which only this handler can write. Anything else lets the death
  * go on to mp.onDeath below.
  *
- * Cheat Death answers first (#1385). Going down (#4607, docs/systems/injury.md)
- * is the second answer: a person is kept at the injury block's DOWN.keep and
- * is down until somebody stands them up or the clock lets this death through.
+ * The passenger routes and Merchant's Guild keep their workers alive (#8571).
+ * For characters, Cheat Death answers first (#1385), then going down (#4607,
+ * docs/systems/injury.md). A downed character stays at the injury block's
+ * DOWN.keep until somebody stands them up or the clock lets this death through.
  * Nothing here may ask cheatDeath() about anything but this death: it spends
  * its day when it says yes.
  */
-mp.onDying = guard('onDying', function (actorId, killerId) {
+mp.onDying = guard('onDying', function (actorId, killerId, healthBeforeBlow) {
+  const population = globalThis.__thornswoodNpcPopulation;
+  if (population?.keepsAlive?.(actorId)) {
+    if (!(healthBeforeBlow > 0)) mp.set(actorId, 'dyingHealth', 0.01);
+    return false;
+  }
   const perks = globalThis.__thornswoodPerks;
   if (perks && perks.cheatDeath) {
     const kept = perks.cheatDeath(actorId);
@@ -382,6 +388,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       ONLY A WARRIOR. Every other profession has a verb of its own and
       crediting them here as well would make killing the fastest way to be a
       tailor.
+      ONLY WHAT THE WORLD PLACED (#4776). A creature staff made with /spawn,
+      kept or not, pays nothing (staffSpawned, below). Something the world
+      placed pays each time it is back, and it is back no sooner than its
+      own return time, which is the limit on a camp the same as on a vein.
 
     It goes through creditWork like every other verb, so the tiredness drain
     and the party bonus apply and every ceiling in the rulebook still holds.
@@ -393,10 +403,19 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       try { deadIsPerson = Number(mp.get(actorId, 'profileId')) > 0; } catch (e) { deadIsPerson = false; }
       var killerIsPerson = 0;
       try { killerIsPerson = Number(mp.get(kid, 'profileId')) > 0; } catch (e) { killerIsPerson = false; }
-      if (!deadIsPerson && killerIsPerson) {
+      // The marker every /spawn writes, { run, keep } (#2623, #3265), read
+      // here rather than through a helper so the kill needs nothing but mp.
+      var commanded = null;
+      try { commanded = mp.get(actorId, 'thornswoodNpcCommanded'); } catch (e) { commanded = null; }
+      var staffSpawned = !!commanded && typeof commanded === 'object' && typeof commanded.run === 'string';
+      // A pet or a stray waiting in its den is nobody's kill (#8109): one
+      // that comes back would otherwise be credit on a loop.
+      var deadIsPet = false;
+      try { deadIsPet = !!(globalThis.__thornswoodPets && globalThis.__thornswoodPets.isPet(actorId)); } catch (e) { deadIsPet = false; }
+      if (!deadIsPerson && killerIsPerson && !deadIsPet) {
         var ch = globalThis.__thornswoodCharacter;
         var st = (ch && ch.stateOf) ? ch.stateOf(kid) : null;
-        if (st && st.prof === 'warrior' && st.half) {
+        if (st && st.prof === 'warrior' && st.half && !staffSpawned) {
           // As many pieces as the body was hard (killPieces, over this
           // handler, #1386): a chicken is 1 and a dragon 16. Whatever the
           // body carried staying in the pack is the hunt, not a piece more.
@@ -442,6 +461,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     pos: mp.get(actorId, 'pos'),
     cameIn: cameInOf(actorId),
   };
+  try {
+    const economyDeath=globalThis.__thornswoodEconomy;
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
+  } catch(eRecord) { log('could not read death location for record:',eRecord); }
   // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
   const cairn = globalThis.__thornswoodSoulCairn;
   const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
@@ -459,8 +482,8 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       'hold=' + arrival.hold + '(' + arrival.via + ')',
       'ground=' + arrival.reason,
       // The door they came in by, when a worldspace of its own sent them to
-      // its hold or could not (#1909).
-      /^(came-in-by|own-world-no-)/.test(String(arrival.via))
+      // its hold or could not (#1909), or a room no table maps did (#9526).
+      /^(came-in-by|own-world-no-|last-hold)/.test(String(arrival.via))
         ? 'came-in=' + JSON.stringify(site.cameIn || null) : '',
       killerId ? 'killer=' + killerId : '');
 });

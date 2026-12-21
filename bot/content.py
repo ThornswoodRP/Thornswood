@@ -276,7 +276,7 @@ The Free Skyrim Trading Company rents old East Empire warehouses and hires ships
 
 The [White Harbour Accord](<https://thornswood.net/world#accord>) is in force. It gives the Empire one embassy in Solitude. Skyrim's law holds outside its gate, and visitors inside have the protections of Imperial law. Neither side can seize someone across the gate.
 
-The Thalmor Remnant still works under other names and has no embassy to shelter in. Its agents move gold and poison through the holds.
+The Aldmeri Dominion never signed the Accord and has made no peace with Skyrim. The Thalmor Remnant still works under other names and has no embassy to shelter in. Its agents move gold and poison through the holds.
 
 ## Creating your character
 
@@ -684,6 +684,10 @@ CHANGES = {
         ('2026-11-29', 'Engine Fixes\' preloader leaves the collection, since Thornswood\'s client now loads the plugins it loaded, and only when the game starts through SKSE, bringing it to 119 files from 111 mods.', '9d68832d5668'),
         ('2026-11-29', 'Step 4 now says, for anyone without Vortex yet, where to download it, to log it in to the same Nexus Mods account, and to press Add to Vortex on the collection\'s page.', 'a7522651c84d'),
         ('2026-12-04', 'Your first character starts in 4E 205. The guide explains how to write a backstory after the Civil War and the Dragon Crisis.', '7afbcd127d78'),
+        ('2026-12-12', 'Crash Fix Compendium joins the collection to repair a crash when an NPC detects you or starts combat, bringing it to 120 files from 112 mods.', '6c88a0654654'),
+        ('2026-12-15', "Step 6 now says Thornswood's animation, body and outfit files are built once by the team, so your computer builds nothing: once you are signed in with Discord, Play fetches them from https://thornswood.net before the game starts.", 'a42eda470953'),
+        ('2026-12-20', 'Crash Logger\'s old symbol file, which Nexus has archived, leaves the collection on the way to Crash Logger\'s newest version, bringing it to 119 files from 112 mods.', '775550cfa58f'),
+        ('2026-12-20', 'A new character now wakes in the creation cellar, with nine doors, one for each hold. Where you start is the door you open: press Go to the doors on the Review page, open the door of the hold you want, and Begin.', 'e9b8066e6d2b'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),
@@ -712,12 +716,14 @@ CHANGES = {
         ('2026-12-04', 'Thornswood now begins in 4E 205, soon after the Civil War and the Dragon Crisis. The Jarls are choosing a successor to Eirik, and the guide explains how the aftermath can shape your character.', '0d099b94e9be'),
         ('2026-12-04', 'The world guide includes the trading company, its shipping houses, and the Thalmor Remnant. The White Harbour Accord and the hold laws are in force.', '5d08f531a462'),
         ('2026-12-04', 'Lore paragraphs now wrap naturally at your screen width.', '1bbadec0d656'),
+        ('2026-12-21', 'The Aldmeri Dominion never signed the White Harbour Accord and has made no peace with Skyrim.', 'b01acc9b6f8f'),
     ],
     'FACTIONS': [
         ('2026-10-22', 'The sixteen factions of 4E 252, each with who they are, where they keep and who leads them.', '8ba2250523f8'),
         ('2026-10-27', 'No Legion soldier has been in Skyrim under arms in fifty years, not thirty: the Legion left in the thaw of 203.', '16480e79786c'),
         ('2026-12-04', 'The faction guide describes Skyrim in 4E 205 and helps you place a character in the aftermath of the Civil War and the Dragon Crisis.', '955fee8444d5'),
         ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', '9c59b3de9426'),
+        ('2026-12-21', 'The Thalmor: the Dominion never signed the Accord and has made no peace with Skyrim, so the war with the Thalmor is not over.', '5e997d4c04a1'),
     ],
 }
 

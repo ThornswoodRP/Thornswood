@@ -84,6 +84,16 @@ Enchanters also handle the measured ordinary soul gems. A piece carrying its own
 enchantment, condition, tier or other extras is not the plain goods, so a
 trader neither buys nor sells it (#4721).
 
+A good no recipe, harvest or hunt makes, which a guild trader gives as the
+reward for its own work, belongs to that trader's role too (#8876): the
+Golden Claw, which the Whiterun Smith gives for the warrior's barrow work,
+is the Smith's. Patrick, 13 December 2026: a trader sells such a good only
+once somebody sold it one, and at the hold's price book like everything
+else. A trader's shelf holds only what it bought, so that is how it
+already works once the good is on the list. A role table says which of
+these rewards it was built with; one built before the rule names none and
+is checked without them, until the next content build reads their records.
+
 Alchemists accept verified ingredient records from plants, hunting, crops,
 fish and dedicated stations, including eggs, honeycomb and salts, alongside
 their medicine recipes. Additional Cook resource goods require verified
@@ -242,8 +252,8 @@ refused and never read: the wipe of 29 Nov 2026 gave both servers a fresh
 ledger, so none is left (#7488). Dropping terms cannot downgrade a record.
 Cooldown keys bind the character and need a nonempty item label.
 Without an explicit history manifest, the current active roster remains the
-manifest. The sixty-merchant roster keeps all 249 historical identities while
-retiring 189 extras. Writer ownership and pending-intent checks remain.
+manifest. The sixty-merchant roster keeps all 257 historical identities while
+retiring 197 extras. Writer ownership and pending-intent checks remain.
 The roster marker is the alpha one, `{version:1,worldMode:'alpha'}`, and no
 other is read. Empty retained entries follow ordinary one-time first-use
 initialization; it neither resets a saved
@@ -285,10 +295,10 @@ including native lookups, returns and the durable initialization boundary.
 Cancelling that caller alone leaves the shared services available to others;
 an uncertain durable write retains the existing writer revocation rule.
 
-`game/data/merchant-roster.json` records the 60 role bindings and all 249
+`game/data/merchant-roster.json` records the 60 role bindings and all 257
 historical identities. The production generator checks every binding before
 changing any source row, then emits exactly 60 traders, descriptive titles,
-history, counts and location tables. The matching last plugin disables the 189
+history, counts and location tables. The matching last plugin disables the 197
 extra traders at the record. Matching client/server content must ship
 together with strict client admission; a gamemode-only change and
 server exclusions cannot suppress native client copies deterministically.

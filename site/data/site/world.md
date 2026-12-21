@@ -108,6 +108,10 @@ gate. The Ambassador or the Jarl must ask for that person's return.
 
 ## The Thalmor Remnant
 
+The Aldmeri Dominion sent nobody to Dawnstar and never signed the Accord.
+Skyrim has made no peace with it, so the Thalmor war is not over, only
+quiet, and what it becomes is up to the people of the holds.
+
 The Accord bars both sides from harbouring Justiciars. Those who went
 to ground work through the holds and along the coast under other names. People call them the Remnant. Some move gold and poison. The
 holds do not know whose orders the Remnant still follows or whether anyone is
@@ -176,7 +180,8 @@ and the status of Imperial representatives. Cyrodiil had grain. Skyrim had
 ore, timber, and ports on the Sea of Ghosts. Eirik's court and the Imperial
 Legate agreed on trade and on a single embassy in Solitude. The East Empire
 Company vacated warehouses on the docks, and the holds kept control of the
-piers.
+piers. No envoy of the Aldmeri Dominion was at Dawnstar. The Dominion is
+named in the Accord only as the enemy of both, and it never signed.
 
 The full text is kept at the Blue Palace and a copy hangs in each hold's
 longhouse. The First and the Fourth are the articles most argued over in

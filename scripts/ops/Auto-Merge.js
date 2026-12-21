@@ -27,7 +27,7 @@
 // 'reads' main's two verb lists name; #5726), or a script that changes the
 // box itself over ssh or scp, as records/remote-commands.json maps it
 // (REMOTE_RECORD, #7443: Reset-Character.ps1, admin class, changed with no
-// card on #7439, as no verb names it). A Claude session's
+// card on #7439, as no verb names it). A Claude or Codex session's
 // (CLAUDE_BRANCH) counts as somebody else's here, though GitHub names
 // Patrick as its author: cloud threads open their pull requests with his
 // sign-in, and 17 that changed what runs on the box merged that way with no
@@ -85,9 +85,20 @@ const OUTSIDE_LABEL = 'outside work';
 // policy.yaml, branches.pattern), and Bramble's App, whose review counts.
 const BOT_BRANCH = /^(bramble|rift|sprocket|echo|magpie|wisp)\/[0-9]+-[a-z0-9][a-z0-9-]{0,60}$/;
 const BRAMBLE = /^thornswood-bramble(\[bot\])?$/;
-// A Claude session's branch: claude/<what>, from a cloud thread or a session
-// on a machine of the team's (CLAUDE.md, "On the shipping machine").
-const CLAUDE_BRANCH = /^claude\//;
+// A Claude or Codex session's branch: claude/<what>, from a cloud thread or a
+// session on a machine of the team's (CLAUDE.md, "On the shipping machine"),
+// or codex/<what>, ChatGPT's Codex lane. Both open their pull requests with
+// Patrick's sign-in, so neither is his yes (his A on q-8078-codex-box-prs,
+// 7 Dec 2026: Codex's #8078 changed Build-LastPlugin.py, a verb's file, and
+// went on auto-merge as his own with no card). Bramble opens a Codex pull
+// request's card and queues the head he authorizes, as it does a Claude
+// session's.
+const CLAUDE_BRANCH = /^(claude|codex)\//;
+
+// Whose session a branch CLAUDE_BRANCH matches is, for what is said about it.
+function sessionOf(ref) {
+  return /^codex\//.test(ref || '') ? "a Codex session's" : "a Claude session's";
+}
 
 // The scripts main's verb lists name, and what each verb says it reads from
 // main ('reads': a file, or a folder ending in /), read from the checkout.
@@ -185,7 +196,7 @@ function judge(pr, base, scripts) {
   const box = boxFiles(pr.paths || [], scripts || []);
   if (box.length && (who !== PATRICK || CLAUDE_BRANCH.test(pr.headRefName || ''))) {
     const named = box.slice(0, 3).join(', ') + (box.length > 3 ? ', ...' : '');
-    if (who === PATRICK) return [false, 'a Claude session\'s branch that changes what runs on the live box (' + named + '); it merges on Patrick\'s Main card, which Bramble opens'];
+    if (who === PATRICK) return [false, sessionOf(pr.headRefName) + ' branch that changes what runs on the live box (' + named + '); it merges on Patrick\'s Main card, which Bramble opens'];
     return [false, 'it changes what runs on the live box (' + named + '), and only Patrick\'s goes on by itself'];
   }
   if (BOT_BRANCH.test(pr.headRefName || '')) {
@@ -257,7 +268,7 @@ function github(token) {
   };
 }
 
-module.exports = { CLAUDE_BRANCH_RE: CLAUDE_BRANCH, PATRICK, judge, sweep, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
+module.exports = { CLAUDE_BRANCH_RE: CLAUDE_BRANCH, sessionOf, PATRICK, judge, sweep, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
 
 if (require.main === module) {
   const code = cli();

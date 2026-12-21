@@ -10,6 +10,7 @@
 //   node scripts/dev/Write-SystemLists.js
 const fs = require('fs');
 const path = require('path');
+const { layout } = require('./DocSections.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'docs', 'systems', 'lists');
@@ -43,7 +44,8 @@ function inputsOf(row) {
 }
 
 function write(file, body) {
-  fs.writeFileSync(path.join(OUT, file), body, 'utf8');
+  // Through layout(), so a long list has its ### parts and a ## Contents (#6103).
+  fs.writeFileSync(path.join(OUT, file), layout(body), 'utf8');
 }
 
 function head(title, from, what) {
@@ -166,7 +168,7 @@ index.push('- [Embassy and remnant rolls](roll-gates.md) (' + gated.length + ')'
 anybody.sort(function (a, b) { return clean(a.name) < clean(b.name) ? -1 : 1; });
 write('anybody.md', head('Anybody may make these', 'game/data/recipes.json',
   anybody.length + ' recipes with no profession. Smelting and tanning live here.') +
-  recipeTable(anybody));
+  '## Recipes\n\n' + recipeTable(anybody));
 index.push('- [Anybody](anybody.md) (' + anybody.length + ')');
 
 let refusedBody = head('Refused', 'game/data/recipes.json',
@@ -515,38 +517,23 @@ Object.keys(byHalf).sort().forEach(function (key) {
 
 const schoolOrder = ['novice', 'advanced', 'expert', 'master'];
 const schools = ['destruction', 'restoration', 'alteration', 'conjuration', 'illusion'];
-const spellLists = {
-  destruction: {
-    novice: ['Flames', 'Frostbite', 'Sparks'],
-    advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
-    expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
-    master: ['Fire Storm', 'Blizzard', 'Lightning Storm']
-  },
-  restoration: {
-    novice: ['Healing', 'Lesser Ward'],
-    advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
-    expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
-    master: ['Guardian Circle', 'Bane of the Undead']
-  },
-  alteration: {
-    novice: ['Candlelight', 'Oakflesh'],
-    advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing'],
-    expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead'],
-    master: ['Dragonhide', 'Mass Paralysis']
-  },
-  conjuration: {
-    novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword'],
-    advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow'],
-    expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra'],
-    master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
-  },
-  illusion: {
-    novice: ['Courage', 'Clairvoyance', 'Fury'],
-    advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility'],
-    expert: ['Pacify', 'Rout', 'Call to Arms'],
-    master: ['Harmony', 'Hysteria', 'Mayhem']
-  }
-};
+// The book itself: the K panel's DATA.spells.schools, the same block
+// scripts/dev/Build-SpellTable.ps1 reads names out of, so these pages list
+// exactly the names SPELL_IDS was built from. This page kept its own copy
+// until #8430, a third copy beside the server's SPELLS that nothing held to
+// the other two.
+function bookSchools() {
+  const file = path.join(ROOT, 'game', 'ui', 'thornswood-skills.js');
+  const js = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  const at = js.indexOf('    spells: {');
+  if (at < 0) { throw new Error('no DATA.spells in ' + file); }
+  const from = js.indexOf('schools: {', at);
+  if (from < 0) { throw new Error('could not read the schools out of DATA.spells in ' + file); }
+  const to = js.indexOf('\n    },', from);
+  if (to < 0) { throw new Error('could not read the end of the schools block in ' + file); }
+  return new Function('return ' + js.slice(from + 'schools: '.length, to))();
+}
+const spellLists = bookSchools();
 schools.forEach(function (school) {
   const title = school.charAt(0).toUpperCase() + school.slice(1);
   const lines = ['# The ' + title + ' book', '',
