@@ -78,8 +78,8 @@ const tomes = [];
 loot.replace(/name: 'Spell Tome: ((?:[^'\\]|\\.)+)'/g, function (m, n) { tomes.push(n.replace(/\\(.)/g, '$1')); return m; });
 const TEACHES = { 'Detect Undead': 'Detect Dead', 'Call To Arms': 'Call to Arms' };
 const offBook = tomes.filter(function (n) { return all.indexOf(TEACHES[n] || n) < 0; });
-// The 76 college tomes, and Odin's 115 since Patrick's page of 20 December 2026 (#9612).
-yes('2 the loot hands out the 76 college tomes and Odin\'s 115 (' + tomes.length + ')', tomes.length === 191);
+// The 76 college tomes, and Odin's 111 since Patrick's page of 20 December 2026 (#9612).
+yes('2 the loot hands out the 76 college tomes and Odin\'s 111 (' + tomes.length + ')', tomes.length === 187);
 yes('2 every one of them teaches a spell in the book' + (offBook.length ? ' (not: ' + offBook.join(', ') + ')' : ''),
     offBook.length === 0);
 

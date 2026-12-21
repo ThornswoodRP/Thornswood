@@ -9,7 +9,7 @@
   masters, so each recipe there is a shell that makes nothing, and
   Thornswood-Last.esp, which can name Odin, fills it.
 
-    1  the list: 115 tomes, each a spell in the book at the rank its level
+    1  the list: 111 tomes, each a spell in the book at the rank its level
        gives and in its school, none of the spells Patrick left out
     2  the loot hands out exactly those tomes, each at its level
     3  every row is the Mage's, of its school, at its rank, and kept
@@ -57,7 +57,7 @@ function inBook(name) {
   }
   return null;
 }
-yes('1 the list holds 115 tomes', TOMES.length === 115);
+yes('1 the list holds 111 tomes', TOMES.length === 111);
 const odd = TOMES.filter(function (t) {
   const b = inBook(t.spell);
   return !b || b.school !== t.school || b.rank !== t.rank || RANK_OF_LEVEL[t.level] !== t.rank ||
@@ -71,10 +71,10 @@ yes('1 none of the spells Patrick left out is in the list or the book',
 const recipes = TOMES.map(function (t) { return parseInt(t.recipe, 16); });
 yes('1 the shells are Content\'s 24052 to 240c4, once each, in order',
     TOMES.every(function (t, i) { return t.recipe === (0x24052 + i).toString(16) + ':Thornswood-Content.esp'; }) &&
-    new Set(recipes).size === 115);
+    new Set(recipes).size === 111);
 yes('1 each editor id is a tome recipe\'s, once each',
     TOMES.every(function (t) { return /^ThornswoodRecipeTomeOdin\w+$/.test(t.editorId); }) &&
-    new Set(TOMES.map(function (t) { return t.editorId; })).size === 115);
+    new Set(TOMES.map(function (t) { return t.editorId; })).size === 111);
 
 // --------------------------------------------------------------- 2. the loot
 const loot = read('game/gamemode/dungeon-loot.ts');
@@ -88,7 +88,7 @@ Object.keys(LOOT_KEY).forEach(function (lvl) {
   let e;
   while (m && (e = re.exec(m[1]))) lootOdin[e[1]] = { key: key, name: e[2].replace(/\\(.)/g, '$1') };
 });
-yes('2 the loot hands out 115 of Odin\'s tomes', Object.keys(lootOdin).length === 115);
+yes('2 the loot hands out 111 of Odin\'s tomes', Object.keys(lootOdin).length === 111);
 yes('2 exactly the list\'s, each named as it is and in the pile of its level',
     TOMES.every(function (t) {
       const l = lootOdin[t.tome];
@@ -186,8 +186,8 @@ yes('4 the content and last builders load and write the tome records', !!D);
 if (!D) { console.log(dump.stderr); done(); return; }
 
 function u32(hex, at) { return Buffer.from(hex, 'hex').readUInt32LE(at || 0); }
-yes('4 the content plugin writes 115 shells, one per row, at its form ids',
-    D.shells.length === 115 && D.shells.every(function (s, i) {
+yes('4 the content plugin writes 111 shells, one per row, at its form ids',
+    D.shells.length === 111 && D.shells.every(function (s, i) {
       return s.tag === 'COBJ' && s.edid === TOMES[i].editorId && s.fid === (0x5000000 | parseInt(TOMES[i].recipe, 16));
     }));
 yes('4 each makes nothing: no input, no bench, no output, and the condition that is never true',
@@ -199,7 +199,7 @@ yes('4 every shell is named in the plugin\'s description', D.unnamed.length === 
 yes('5 the last plugin uses the content plugin\'s paper, ink, soul gems, desk and never-true condition', D.same === true);
 
 const GEM = { novice: 0x2E4E2, advanced: 0x2E4E4, expert: 0x2E4F4, master: 0x2E4FC };
-let fillOk = D.filled.length === 115;
+let fillOk = D.filled.length === 111;
 D.filled.forEach(function (f, i) {
   const t = TOMES[i];
   const tags = f.pairs.map(function (p) { return p[0]; }).join(' ');
@@ -249,7 +249,7 @@ if (fnAt > 0 && fnEnd > fnAt) {
   if (!R) { console.log(p.stderr || p.stdout); }
   const gemDesc = { novice: '2e4e2:Skyrim.esm', advanced: '2e4e4:Skyrim.esm', expert: '2e4f4:Skyrim.esm', master: '2e4fc:Skyrim.esm' };
   yes('6 and gives each the tome, paper, ink and its soul gem at the writing desk, with no condition',
-      !!R && R.n === 115 && R.rows.every(function (r, i) {
+      !!R && R.n === 111 && R.rows.every(function (r, i) {
         const t = TOMES[i];
         return r.recipe === t.recipe && r.out === t.tome && r.bench === '24000:Thornswood-Content.esp' &&
           r.count === 1 && r.coct === 3 && r.conds === 0 &&
