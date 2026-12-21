@@ -417,7 +417,7 @@ function faceDriver(desc) {
 // Stand "out" units (250 when not given) from the reference the step names,
 // along its own facing, on the side "side" says (1 in front, -1 behind),
 // turned to it and looking level (#7480). It is named as <id>:<plugin> and
-// may be anywhere in the character's world space: a persistent reference,
+// may be anywhere in the character's world space, or in its cell indoors: a persistent reference,
 // like a town's gate, is in memory before its cell is loaded, and the move
 // is what loads it. Papyrus angles are degrees, heading 0 north (+y),
 // turning clockwise.
@@ -441,8 +441,13 @@ function faceNamedRef(desc, out, side) {
   const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
   const ref = form ? sp.ObjectReference.from(form) : null;
   if (!ref) { return { ok: false, note: 'no reference ' + desc + ' in this load order' }; }
+  // An interior has no world space, and then the cell is the place: a door
+  // of the creation cellar is stood before from inside the cellar.
   const wsOf = function (r) { const w = r.getWorldSpace(); return w ? w.getFormID() >>> 0 : 0; };
-  if (!wsOf(ref) || wsOf(ref) !== wsOf(pc)) { return { ok: false, note: refName(ref) + ' is not in the world space the character is in' }; }
+  const cellOf = function (r) { const c = r.getParentCell(); return c ? c.getFormID() >>> 0 : 0; };
+  if (wsOf(ref) !== wsOf(pc) || (!wsOf(pc) && (!cellOf(ref) || cellOf(ref) !== cellOf(pc)))) {
+    return { ok: false, note: refName(ref) + ' is not in the world space or the cell the character is in' };
+  }
   const d = Number(out) > 0 ? Number(out) : 250;
   const k = Number(side) < 0 ? -1 : 1;
   const h = ref.getAngleZ() * Math.PI / 180;
