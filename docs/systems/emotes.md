@@ -1,7 +1,7 @@
 # Emotes
 
 The wheel of animations. G opens it and G closes it. It does not open
-in the creation hall. You are picking a face, not waving.
+in the creation cellar. You are picking a face, not waving.
 
 The wheel has sixteen quick slots on two rings. Click a slot to play it,
 or press a number 1 to 8 for the inner ring, Shift and that number for
@@ -27,6 +27,8 @@ it. There are no categories.
 
 N stands you up. The middle of the wheel, marked STOP, stands you
 up and closes the wheel. Escape closes it without playing anything.
+Walking ends an emote too, the same as a jump or an attack: the
+first step with the movement keys or the stick stands you up.
 
 Sixty emotes.
 

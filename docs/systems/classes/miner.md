@@ -83,7 +83,9 @@ The seam comes back for everybody at once, not per person.
 | Ebony, the gems, stalhrim, heart stone | One place each, below. A scarce quest opens it. The counts and the cooldown are on [Custom quests](../quests.md). The rank on the seam still applies. |
 
 Clicking again while the pick is still in the air is not a second
-swing. Nothing is said. The ore is not given twice.
+swing. Nothing is said. The ore is not given twice. Putting the pick
+down and pressing again starts a new swing only once the one in the
+air is over, so pressing fast is never quicker than swinging (#9512).
 
 Smelting the ore into an ingot is smith work, not the miner's. Each
 ingot is a novice Platewright row, which an Edgewright also works as
@@ -169,6 +171,10 @@ can stand at it. Its ore is an ordinary one, in the mix the hold's other
 seams have. A cave of any size has at least 3 where its rock has room for them.
 
 ## Where this is
+
+Putting the pick down and pressing the seam again does not swing any
+faster: a new spell starts only once the last strike's swing is over, so
+quick presses give no more ore than working the seam (#9512).
 
 The server has every vein on the list and a deposit of 20. A swing takes 1, and
 the chance of one more is the rank table above, out of the same 20.

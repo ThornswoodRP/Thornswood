@@ -26,7 +26,7 @@ namespace Thornswood
                             () => Dispatcher.UIThread.Invoke(() => Acceptance.Ask(null, win)));
                     else
                         accepted = Acceptance.Recheck(profile,
-                            which => Dispatcher.UIThread.Invoke(() => Acceptance.Ask(which, win)));
+                            (which, days) => Dispatcher.UIThread.Invoke(() => Acceptance.Ask(which, days, win)));
                 }
                 catch (Exception ex) { Swallow.Note("Shell, checking terms", ex); }
                 Dispatcher.UIThread.Post(delegate

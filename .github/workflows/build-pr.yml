@@ -51,9 +51,10 @@ jobs:
   # harnesses its change can reach, from main's newest gate map (the merge
   # queue's, below, or gate-map.yml's nightly one; Gate-Map.ps1 -Fetch reads
   # it with this job's token, actions: read), each with why in its log; on
-  # main and in the queue the whole gate. In the queue, and in a run by
-  # hand, it also says which harnesses run under the trace (trace and base,
-  # the job "map" says why). The
+  # main and on a run by hand the whole gate; in the queue what its change
+  # from the newest map reaches, all on Windows (#5961). In the queue, and
+  # in a run by hand, it also says which harnesses run under the trace
+  # (trace and base, the job "map" says why). The
   # split is by the seconds each harness took when traced, so the shares end
   # together. Every share runs its part of that one plan; a share fetching
   # the map for itself could read a different one, or none, and a harness
@@ -229,7 +230,7 @@ jobs:
   # the trace, and on Windows Server 2025 the trace misses node's stats
   # (#5183, gate-map.yml says how it was found).
   gate:
-    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.left == 'map' && ', what the change from the map reaches' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: pick
     if: ${{ needs.pick.outputs.shares != '[]' }}
     runs-on: windows-2022
@@ -281,6 +282,16 @@ jobs:
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
         uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       # THE QUEUE'S MAP (#5961). In the merge queue, and in a run by hand,
       # the pick says trace=true and this share runs under the trace, as
@@ -437,7 +448,7 @@ jobs:
   # commit, runs in the job above. Tested-Tree.js counts these shares with
   # the Windows ones.
   gate-linux:
-    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.left == 'map' && ', what the change from the map reaches' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: pick
     if: ${{ needs.pick.outputs.linux_shares != '[]' }}
     runs-on: ubuntu-latest
@@ -483,6 +494,16 @@ jobs:
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
         uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -528,7 +549,8 @@ jobs:
   # issues/5961.md). The merge queue's run already runs the whole gate on
   # the tree that lands, so it keeps a map of that tree: the harnesses its
   # change from the map it read can reach, and those that always run, ran
-  # on a Windows share under the trace (the pick put them there), and every
+  # on a Windows share under the trace (the pick put them there, and since
+  # option 2 runs nothing else in the queue), and every
   # other harness read nothing that changed, so it makes the same calls and
   # keeps its entry from that map (scripts\dev\Affected-Harnesses.js,
   # compose). Gate-Map.ps1 -Fetch reads the newest map of either. A change
@@ -946,6 +968,14 @@ jobs:
           & python tests/test-4650-armour-keywords.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the attack timing reader
+        shell: pwsh
+        run: |
+          # Issue #8986: scripts/dev/List-AttackAnimations.py read against a
+          # small archive and behaviour file it builds.
+          & python tests/test-8986-attack-animations.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check the cell flag reader
         shell: pwsh
         run: |
@@ -960,6 +990,24 @@ jobs:
           # Issue #7483: scripts/dev/List-ModelNodes.py read against a small
           # model in made-up archives, and List-CellRefs.py's bare deletes.
           & python tests/test-7483-model-nodes.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the script call reader
+        shell: pwsh
+        run: |
+          # Issue #9022: scripts/dev/List-ScriptCalls.py, which names the
+          # engine functions a game script reaches, read against small .pex
+          # files it writes.
+          & python tests/test-9022-script-calls.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the model trigger reader
+        shell: pwsh
+        run: |
+          # Issue #8991: scripts/dev/List-ModelTriggers.py, which lists every
+          # activator whose model carries a trigger volume, read against
+          # small plugins and models it writes.
+          & python tests/test-8991-model-triggers.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the voice service's /health harness
