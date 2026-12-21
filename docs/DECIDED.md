@@ -1016,6 +1016,10 @@ issue where the card did.
   record now, so its check has nothing left to catch.**
   (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
   [#6403](https://github.com/ThornswoodRP/Thornswood/issues/6403#issuecomment-6922564684).
+- **#9569's collection revision is built from the revision record the
+  Simplify thread already made, pushed as it is, not from a copied pick
+  list.** (dec_HrDQxL08q-PYwsW_TPw31A) 21 Dec 2026,
+  [#9759](https://github.com/ThornswoodRP/Thornswood/issues/9759#issuecomment-7926899205).
 
 ### The launcher and updates
 
