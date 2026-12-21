@@ -328,6 +328,7 @@ yes('C3 a chest nobody claimed is not locked by any of it', !locked(INN_BARREL))
 clock.t = T0 + 10 * DAY;
 opened(BOB, INN_CHEST);
 yes('C4 opening it keeps it: its clock starts again', W.storageHolder(INN_DESC).touched === T0 + 10 * DAY);
+yes('C4 claimed storage refuses nobody on the server: its lock is the server\'s (#9062)', opened(ALICE, INN_CHEST) === '');
 W = makeBlock();
 yes('C5 after a restart it is still Bob\'s, with the clock it had, and still locked', W.storageHolder(INN_DESC) &&
     W.storageHolder(INN_DESC).by === BOB.pid && W.storageHolder(INN_DESC).touched === T0 + 10 * DAY && locked(INN_CHEST));
@@ -417,8 +418,8 @@ yes('F7 the chat knows the words, so none of them says "unknown command"',
     ['/storagelook', '/storage', '/giveup', '/unclaim'].every(function (w) { return gm.indexOf("'" + w + "'") >= 0; }));
 
 // ------------------------------------------------- G. the press, the bench, the release
-yes('G1 a press on a container tells the storage block, which refuses nothing: the server\'s lock does (#9062)',
-    /prop\.storageOpened\(casterRefrId, refrId\)/.test(gm) && !/storageNo/.test(gm));
+yes('G1 a press on a container asks the storage block, and is refused only on its word: a held building\'s chest (#9507)',
+    /storageNo = prop\.storageOpened\(casterRefrId, refrId\) \|\| '';/.test(gm) && /if \(storageNo\) \{[\s\S]{0,160}return false;/.test(gm));
 yes('G2 a bench does not draw from storage somebody else claimed', /claimedBy && claimedBy\.by !== pid\) \{ continue; \}/.test(propBlock));
 heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 let rel = null;
