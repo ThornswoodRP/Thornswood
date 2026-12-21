@@ -1401,9 +1401,8 @@ function chargenTick() {
         and it must not kick: a kick is the thing that causes this. So it says
         so, which is the difference between a broken evening and a known one.
 
-        The same test the online writer uses, deliberately, so the two cannot
-        disagree about whether a restart is happening. at covers the countdown
-        and the tick after it, went covers the rest.
+        at covers the countdown and the tick after it, went covers the rest:
+        Deploy-Server stops the process within three minutes of either.
       */
       try {
         const r = globalThis.__thornswoodRestart;

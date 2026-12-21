@@ -6118,9 +6118,8 @@ function chargenTick() {
         and it must not kick: a kick is the thing that causes this. So it says
         so, which is the difference between a broken evening and a known one.
 
-        The same test the online writer uses, deliberately, so the two cannot
-        disagree about whether a restart is happening. at covers the countdown
-        and the tick after it, went covers the rest.
+        at covers the countdown and the tick after it, went covers the rest:
+        Deploy-Server stops the process within three minutes of either.
       */
       try {
         const r = globalThis.__thornswoodRestart;
@@ -13853,7 +13852,6 @@ log('gamemode loaded:',
     if (globalThis.__thornswoodOnlineWriter) {
       try { clearInterval(globalThis.__thornswoodOnlineWriter); } catch (e) { }
     }
-    var lastRestarting = false;
     var lastMax = -1;
     var lastLine = -1;
     var lastFull = null;
@@ -13888,36 +13886,12 @@ log('gamemode loaded:',
       }
 
       /*
-        Whether a countdown is running, for the client's own probe.
-
-        thornswood-front.js watches this folder to decide the server is still
-        there, and quits to the main menu after a run of misses. A restart
-        people were told to sit through looks identical to the server being
-        gone, so everybody who did as they were told got thrown out anyway.
-        The countdown state lives on globalThis so this writer can see it from
-        another block.
+        No "restarting" here any more (#8956). It was for thornswood-front.js,
+        which read this file to decide the server was gone and needed telling
+        a restart was not that. The game now takes that from its own
+        connection's events and reads nothing here for it, and nothing else
+        read the flag.
       */
-      var restarting = false;
-      try {
-        var r = globalThis.__thornswoodRestart;
-        var nowR = Date.now();
-        /*
-          Counting down, or stopped counting down within the last three
-          minutes. Three is longer than the stop, copy and start in
-          Deploy-Server, and being wrong this way only ever delays a quit.
-          After the restart this process is fresh, the record is empty again,
-          and the next pass writes false.
-
-          Both halves are needed and neither is enough on its own. restartTick
-          runs every 1500 ms and this every 2000 ms, so for up to a tick after
-          the deadline passes the countdown is over and nothing has recorded
-          that yet: at is in the past and went is not set. Asking how long ago
-          at was, rather than whether it is still ahead, covers that gap, and
-          went covers the rest once the tick has zeroed at.
-        */
-        restarting = !!(r && ((r.at && nowR - r.at < 180000) ||
-                             (r.went && nowR - r.went < 180000)));
-      } catch (e) { restarting = false; }
 
       // Only when something moves. This file sits in a folder the server
       // serves, and rewriting it twice a second for no reason is churn nobody
@@ -13949,11 +13923,11 @@ log('gamemode loaded:',
         staffCap = seatsNow ? Number(seatsNow.staffCap) || 0 : 0;
       } catch (e) { line = 0; full = false; }
       var seatKey = publicCap + ':' + staffNow + ':' + staffCap;
-      if (n === lastWritten && restarting === lastRestarting && max === lastMax &&
+      if (n === lastWritten && max === lastMax &&
           line === lastLine && full === lastFull && seatKey === lastSeats) return;
       try {
         mp.writeFileWhole(onlineFile, JSON.stringify({
-          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full,
+          now: n, at: Date.now(), max: max, line: line, full: full,
           publicCap: publicCap, staffNow: staffNow, staffCap: staffCap
         }));
       } catch (e) {
@@ -13962,7 +13936,6 @@ log('gamemode loaded:',
       }
       onlineFailed = '';
       lastWritten = n;
-      lastRestarting = restarting;
       lastMax = max;
       lastLine = line;
       lastFull = full;
@@ -61742,9 +61715,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     exit. mp.kick ends it on our terms.
   */
   // On globalThis, so a hot reload in the middle of a countdown does not lose
-  // it and start announcing from ten minutes again. The online.json writer
-  // reads the same object to tell the client probe the server is on its way
-  // back rather than gone.
+  // it and start announcing from ten minutes again. The login block reads the
+  // same object to tell somebody who joins inside a restart why the world may
+  // look empty.
   if (!g.__thornswoodRestart) {
     g.__thornswoodRestart = { at: 0, said: {}, why: '', mode: 'update' };
   }
@@ -62255,16 +62228,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (left <= 0) {
       restart.at = 0;
       /*
-        When it ran out, kept so the probe stays patient across the stop.
+        When it ran out, kept so a login inside the stop is told why.
 
         The countdown reaching zero is not the moment the server goes away.
         Deploy-Server waits the countdown plus twenty seconds and then copies
         files up before it starts anything, and in notice and update mode
-        clearTheServer does not disconnect anybody, so the server carries on
-        answering with restarting already false. The client would read one of
-        those answers, forget it had been warned, and quit to the menu when
-        the process finally stopped. Which is the exact thing the warning
-        exists to prevent.
+        clearTheServer does not disconnect anybody, so somebody can still
+        join between the end of the countdown and the stop.
       */
       restart.went = Date.now();
       restart.said = {};
