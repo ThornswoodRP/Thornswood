@@ -56717,7 +56717,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
-               '/tp', '/goto', '/face', '/restart', '/shutdown',
+               '/tp', '/goto', '/face', '/restart', '/shutdown', '/tspicks',
                // A property door's lock opening on the client, a pick (#2680):
                // the front plugin's, never typed.
                '/tspicked',
@@ -56877,8 +56877,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
 
 /*
   The ones a person who is not a playtester is told about. /tp, /goto, /face,
-  /restart and /shutdown are theirs, and naming them to everybody is an
-  invitation rather than a help.
+  /restart, /shutdown and /tspicks are theirs, and naming them to everybody is
+  an invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
   /stuck and the lines that reach staff, /helpme and /report (Patrick,
@@ -57239,9 +57239,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       log('holding', word, 'for profile', profileId, 'until the character is in the world');
     }
     q.lines.push({ cmd: cmd, at: Date.now() });
-    // Said once, and never for the client's own lines: /face and the load
-    // order report are not things anybody typed.
-    if (!q.told && word !== '/face' &&
+    // Said once, and never for the client's own lines: /face, a broken
+    // lockpick and the load order report are not things anybody typed.
+    if (!q.told && word !== '/face' && word !== '/tspicks' &&
         word !== '/loadorder' && word !== '/loadorderlight' && word !== '/racedown') {
       q.told = true;
       toProfile(profileId, 'Your character is not back in the world yet. That will run ' +
@@ -58213,6 +58213,22 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return;
     }
 
+    // A lockpick that broke in somebody's game.
+    //
+    // Not a human command. The plugin sends it, so it answers nothing, says
+    // nothing back, and is deliberately absent from the help text.
+    //
+    // The server owns the pack. Skyrim destroys the pick in the person's own
+    // game and the server never hears about it, so the next inventory re-apply
+    // hands it straight back. That is why picks were endless and why a lock
+    // could be worked forever. There is no message for this: all 34 types in
+    // the protocol were read and none of them say an item was destroyed, so
+    // the only route a fact has from a person's game to here is this queue.
+    //
+    // The profile id is the one the voice service stamped from the connection
+    // rather than a number in the text, so the worst a modified client can do
+    // with this is throw away its own lockpicks. It is capped anyway, and
+    // takeItem refuses when the pack does not hold that many.
     // Profession, class and the tree. The character block owns these
     // words; it gets the same actor and profile id this function has.
     try {
@@ -58981,6 +58997,15 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           lo.take(profileId, parts, actorId, function (text) { toProfile(profileId, text); });
         }
       } catch (eLo) { log('/loadorder failed:', eLo); }
+      return;
+    }
+
+    if (word === '/tspicks') {
+      if (!needCharacter()) { return; }
+      var picks = Math.max(1, Math.min(20, Number(parts[1]) || 1));
+      if (takeItem(actorId, 'a:Skyrim.esm', picks)) {
+        log('spent ' + picks + ' lockpick(s) for ' + actorId.toString(16));
+      }
       return;
     }
 

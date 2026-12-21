@@ -508,7 +508,7 @@ yes('U5 with no file, the defaults, and the log says so',
 yes('W1 the chat block hands /tspicked to the property block, for a character in the world',
     /if \(word === '\/tspicked'\) \{\n\s+if \(!needCharacter\(\)\) \{ return; \}\n\s+var propPick = g\.__thornswoodProperty;/.test(gm));
 yes('W2 it is a word the server answers, and a moment that is never held for later',
-    /\n\s+'\/tspicked',\n/.test(gm) &&
+    /'\/tspicks',\n[^\n]*\n[^\n]*\n\s+'\/tspicked',/.test(gm) &&
     /var MOMENTS = \[[^\]]*'\/tspicked'[^\]]*\];/.test(gm));
 yes('W3 commands.md lists it among the lines the game sends itself',
     /\| `\/tspicked <id>` \| The front plugin \|/.test(fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'commands.md'), 'utf8')));
@@ -584,7 +584,7 @@ if (ha >= 0 && hb > ha && hc > hb) {
   yes('C8 nor a door that locked', sent.length === 1);
   delete global.__thornswoodPropertyShut;
 }
-yes('C9 the plugin sends it on the channel its other reports use', /tellServer\('\/tspicked ' \+ id\.toString\(16\)\);/.test(front));
+yes('C9 the plugin sends it on the channel /tspicks uses', /tellServer\('\/tspicked ' \+ id\.toString\(16\)\);/.test(front));
 
 done();
 }}}

@@ -106,7 +106,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
-               '/tp', '/goto', '/face', '/restart', '/shutdown',
+               '/tp', '/goto', '/face', '/restart', '/shutdown', '/tspicks',
                // A property door's lock opening on the client, a pick (#2680):
                // the front plugin's, never typed.
                '/tspicked',
@@ -266,8 +266,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
 
 /*
   The ones a person who is not a playtester is told about. /tp, /goto, /face,
-  /restart and /shutdown are theirs, and naming them to everybody is an
-  invitation rather than a help.
+  /restart, /shutdown and /tspicks are theirs, and naming them to everybody is
+  an invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
   /stuck and the lines that reach staff, /helpme and /report (Patrick,
