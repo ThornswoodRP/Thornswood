@@ -34,6 +34,7 @@ const STAFF_DATA = {
 "furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT supports the existing marker-staged furniture path.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":true}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
 "merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
+"pets.json":{"version":1,"about":["Pets (#8109, docs/systems/pets.md). Staff data, naming nobody. Patrick, 6 Dec 2026: no NPC followers, but pets, found and tamed in a few tier 4 and tier 5 dungeons under set conditions.","kinds: what can be tamed. base is the creature record it is made from (Special Edition records only, never a uniquely named one). eats is how many pieces of its food taming takes, any mix of the food listed; each food is an item and the name the panel says.","dens: where a stray waits. place is a place in dungeon-tiers.json, tier the tier of it that offers the den (4 or 5), room the room as Skyrim has it (one of the place's cells), pos and rot the spot in that room. A tier the place has as it stands is that room; a higher tier is its copy of the room.","restMinutes: how long a den stays empty after its stray is tamed or dies. backMinutes: how long a pet that died takes to come back to its owner.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js, commit both and deploy the gamemode. It takes effect at the next start or gamemode reload."],"restMinutes":360,"backMinutes":30,"kinds":{"dog":{"name":"Dog","base":"23a92:Skyrim.esm","eats":3,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9e:Skyrim.esm","Raw Rabbit Leg"],["f2011:Skyrim.esm","Chicken Breast"],["65c9d:Skyrim.esm","Pheasant Breast"]]},"husky":{"name":"Husky","base":"cef3:Dawnguard.esm","eats":3,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9b:Skyrim.esm","Horker Meat"],["669a4:Skyrim.esm","Mammoth Snout"]]},"wolf":{"name":"Wolf","base":"23abe:Skyrim.esm","eats":5,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9e:Skyrim.esm","Raw Rabbit Leg"],["669a4:Skyrim.esm","Mammoth Snout"]]}},"dens":[{"key":"bleak-falls-dog","place":"Bleak Falls Barrow","tier":4,"room":"371de:Skyrim.esm","from":"the spot of the kept Draugr 1d219:Skyrim.esm, deepest in the sanctum","pos":[1208.54,-10974.39,-2660.88],"rot":[0,0,107.14],"kind":"dog"},{"key":"labyrinthian-husky","place":"Labyrinthian","tier":5,"room":"91872:Skyrim.esm","from":"the spot of the switched-off Fire Spirit f82bd:Skyrim.esm","pos":[1141.16,5352.99,117.23],"rot":[0,0,258.54],"kind":"husky"},{"key":"ysgramors-tomb-wolf","place":"Ysgramor's Tomb","tier":5,"room":"15254:Skyrim.esm","from":"the spot of the switched-off Wolf Spirit f608d:Skyrim.esm, by Ysgramor's own chamber","pos":[973.57,-1070.99,-1600.61],"rot":[0,0,182.38],"kind":"wolf"}]},
 "property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"everySeconds":30},
 "thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp","bases":["23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b7:Immersive Patrols II.esp"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp","bases":["60f90:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp","bases":["60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60f9e:Immersive Patrols II.esp"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}
 };
@@ -7172,7 +7173,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var commanded = null;
       try { commanded = mp.get(actorId, 'thornswoodNpcCommanded'); } catch (e) { commanded = null; }
       var staffSpawned = !!commanded && typeof commanded === 'object' && typeof commanded.run === 'string';
-      if (!deadIsPerson && killerIsPerson) {
+      // A pet or a stray waiting in its den is nobody's kill (#8109): one
+      // that comes back would otherwise be credit on a loop.
+      var deadIsPet = false;
+      try { deadIsPet = !!(globalThis.__thornswoodPets && globalThis.__thornswoodPets.isPet(actorId)); } catch (e) { deadIsPet = false; }
+      if (!deadIsPerson && killerIsPerson && !deadIsPet) {
         var ch = globalThis.__thornswoodCharacter;
         var st = (ch && ch.stateOf) ? ch.stateOf(kid) : null;
         if (st && st.prof === 'warrior' && st.half && !staffSpawned) {
@@ -9614,6 +9619,11 @@ function huntGate(actorId, refrId, baseDesc) {
   // A living animal is not a carcass. Pressing one is talking to it, riding it
   // or nothing at all, and all three of those are somebody else's to answer.
   if (!dead) return null;
+
+  // A pet's body, or a stray's from a den (#8109), gives nothing: one that
+  // comes back would be a pelt on a loop.
+  const pets = globalThis.__thornswoodPets;
+  if (isCarcass(baseDesc) && pets && pets.isPet && pets.isPet(refrId)) return 'Nothing is taken from a pet.';
 
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
@@ -40275,6 +40285,42 @@ module.exports = {
   }
 
   /*
+    A USED TRAP COMES BACK WHEN ITS PLACE HAS RESTED (#8918). An oil pool a
+    lamp set alight burns down and is put out, and a hanging lamp an arrow
+    dropped is gone: destruction keeps them that way on the server and in
+    every save (#8582). Skyrim brings them back when the cell resets, and
+    the scripts' OnReset mends them; this server has no cell reset, so the
+    first group through Bleak Falls Barrow used its traps up for everybody
+    after, for good.
+
+    The engine comes back with a reloot (fork, MpObjectReference DoReloot):
+    a reference given a reloot time is mended, shown again where a stage
+    disabled it, and sent OnReset when that time has passed since it was
+    first set off, and the time is saved with it, so a restart keeps it.
+    This answers the first stage of anything destruction takes (the
+    reference's OnDestructionStageChanged from 0) with its room's rest, the
+    same rest its chests and enemies keep: 30, 45, 60, 90 or 120 minutes by
+    tier. A room with no tier rests as tier 1 does.
+  */
+  function trapRestSeconds(cell) {
+    var tier = tierOf(cell);
+    return RETURN_MIN[tier ? clampTier(tier) : 1] * 60;
+  }
+  function onDestructionStage(refrId, oldStage) {
+    if (!refrId || Number(oldStage) !== 0) return false;
+    var cell = '';
+    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
+    var seconds = trapRestSeconds(cell);
+    try {
+      mp.set(refrId, 'relootTime', seconds);
+    } catch (e2) {
+      console.log('[dungeon] ' + (Number(refrId) >>> 0).toString(16) + ' set off, but its rest could not be set: ' + e2);
+      return false;
+    }
+    return true;
+  }
+
+  /*
     A DELETED CHARACTER OFF THE CHEST RECORD (#2351). Asked once, as this
     block loads, through __thornswoodRelease, with the list Delete-Person.ps1
     wrote. A
@@ -40321,6 +40367,8 @@ module.exports = {
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    onDestructionStage: onDestructionStage,
+    trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
@@ -40344,6 +40392,15 @@ module.exports = {
   };
 })();
 // ==== end thornswood dungeon loot ====
+
+/* A trap set off comes back when its room has rested (#8918). The handler
+   answers and never refuses: Papyrus OnDestructionStageChanged goes on to the
+   reference's own script either way. */
+mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestructionStageChanged', function (refrId, oldStage) {
+  var loot = globalThis.__thornswoodDungeonLoot;
+  if (loot && typeof loot.onDestructionStage === 'function') loot.onDestructionStage(refrId, oldStage);
+  return true;
+});
 
 // ---------------------------------------------------------------------------
 // THE DUNGEON DOOR ASKS FIRST (#8088).
@@ -59053,6 +59110,9 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // The trade carts' panel, at a cart stop's crate, from Raid
                // cart on P, or on the Office tab for staff (#3158). Never typed.
                '/cart',
+               // A stray's or a pet's panel (#8109): E on it opens it, and
+               // its buttons send /pet. Never typed, so not in PLAYER_WORDS.
+               '/pet',
                '/yes', '/no', '/request-answer-v1',
                // The dice. Rolled here now rather than on the roller's own
                // machine; see the branch for why that matters.
@@ -60538,6 +60598,21 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       Turn back as /dungeon enter and /dungeon back; nobody types it. The
       dungeon entry block answers it.
     */
+    /*
+      A stray's or a pet's panel (#8109): Tame, Stay here, Follow me, Let it
+      go and Close send /pet and the button; nobody types it. The pets block
+      answers it.
+    */
+    if (word === '/pet') {
+      var petPanel = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodPets;
+      if (!petPanel) { toProfile(profileId, 'Pets are not running on this server.'); return true; }
+      try { petPanel.command(parts, actorId, profileId, toProfile); } catch (ePet) {
+        log('/pet threw:', ePet);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
     if (word === '/dungeon') {
       var dungeonDoor = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonEntry;
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
@@ -60626,6 +60701,17 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         trading is running: the first steps block answers the Cook's words
         for the one Cook of their errand, in reach, and nothing for anybody else.
       */
+      /*
+        E on a stray in a den or on a pet (#8109): the pets block opens its
+        panel, or says whose pet it is, and nothing else answers that press.
+      */
+      var petsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodPets;
+      if (actorId && petsApi && petsApi.pressed && String(parts[1] || '').toLowerCase() === 'e') {
+        var petPressed = false;
+        try { petPressed = petsApi.pressed(actorId, parseInt(String(parts[2] || ''), 16) || 0); }
+        catch (ePets) { log('pets threw at a press on', parts[2], ':', ePets); }
+        if (petPressed) { return true; }
+      }
       var stepsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFirstSteps;
       if (actorId && stepsApi && stepsApi.spoke && String(parts[1] || '').toLowerCase() === 'e') {
         var cookLine = null;
@@ -63461,18 +63547,27 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   (Explosions::Detonate), once for each of its effects: (the
                   thing hit, the cause or else the exploding thing, the
                   effect).
+    OnReset       A reference destruction used, mended by its reloot
+                  (MpObjectReference::PutDestructionBack): (the reference).
+    OnTrapHit, OnTrapHitStart, OnTrapHitStop
+                  A trap touching a person near it, as their game reports it
+                  (ActionListener::OnTrapHit): Start when the touch begins,
+                  OnTrapHit while it goes on, Stop when it ends: (the trap,
+                  the person, then for the first two the game's speed, place
+                  and material, sent as 0, and whether it is the first touch).
 
   A FALSE HERE REFUSES NOTHING. MpForm::SendPapyrusEvent does not read what
   Fire returns, and PapyrusEventEvent::OnFireSuccess only hands the event to
   the world's Papyrus scripts. So on a false the hit still lands, the spell
   was already cast and the item was already added, and all that is stopped is
   the event reaching a lever's or a quest's own script. That is why nothing
-  here may ever return false to this family. This file listens to two
-  names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
+  here may ever return false to this family. This file's blocks listen to
+  two names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
   the durability block (#1384), a wound in the injury block (#1383) and a
   reanimate spell on a person's body (#1387); and OnSpellCast, one handler
   in the injury block, for a healing spell (#1383) and restoration strain
-  (#1387). The engine does not build the
+  (#1387). The dungeon loot block listens to OnDestructionStageChanged, to
+  time a set-off trap's coming back (#8918). The engine does not build the
   arguments for a name mp has no function for, so the rest of the family
   costs this file nothing.
 
@@ -75762,7 +75857,8 @@ module.exports = {
   */
   function lookOf(actorId) {
     var rec = read(actorId);
-    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+    // down: the look prompt offers Open their pack to anybody (#9546).
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down };
   }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
@@ -76970,14 +77066,14 @@ module.exports = {
       // And whether they have a wound somebody could tend (#1383): the look
       // prompt's Tend their wounds. Both off one read of their injury record
       // (lookOf), not one each (#5283).
-      var scar = '', care = false;
+      var scar = '', care = false, down = false;
       try {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
-        if (look) { scar = look.scar; care = !!look.care; }
-      } catch (eLook) { scar = ''; care = false; }
+        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; }
+      } catch (eLook) { scar = ''; care = false; down = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, invisible: invisible });
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -77035,6 +77131,8 @@ module.exports = {
         if (canTake) { w[them.id.toString(16)].a = canTake; }
         // t: they have a wound to tend, and the prompt offers it (#1383).
         if (them.care) { w[them.id.toString(16)].t = 1; }
+        // dn: they are down, and the prompt offers anybody Open their pack (#9546).
+        if (them.down) { w[them.id.toString(16)].dn = 1; }
         // hd: you carry a hair dye, and the prompt offers to dye theirs (#2675).
         if (dyeing < 0) {
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }
@@ -88225,8 +88323,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
 */
 const THALMOR_PATROL_WORLD='3c:Skyrim.esm';
 const THALMOR_PATROL_CITY_CLEARANCE=8192;
-// How far a summoned creature may stand from its caster (#9538): further,
-// and it stops until its caster comes back or the summons block moves it.
+// A summoned creature's leash (#9538). It follows its caster (policy.follow),
+// which has no home and so no leash; this is only the row's, as a pet's is.
 const SUMMON_LEASH=2048;
 /*
   SHOP HOURS (#4641). A guild trader keeps its post from 8 AM to 8 PM on the
@@ -88310,6 +88408,8 @@ function createWorldNpcRulesStore(api,settings,fs,path,log) {
       catch(error){log('World NPC rules could not be saved: '+error);return false;}}
   };
 }
+// How far a stray waiting to be tamed wanders from its den (#8109).
+const PET_LEASH=384;
 function createNpcPopulation(api,data,plugins,merchants,options) {
   const invoke=Reflect.apply;
   if(data.version!==1 || JSON.stringify(data.plugins)!==JSON.stringify(plugins))
@@ -88445,6 +88545,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A pet or a stray waiting to be tamed (#8109) carries {run, owner}
+  // ({run, owner, stay} when told to stay, which follows nobody) or
+  // {run, den} beside the spawn command's {run} marker, set by the pets block
+  // before admission. It is temporary like a spawn nobody kept (gone when it
+  // dies or the server starts again), joins no habitat bucket, is docile, and
+  // a pet's policy names whom it follows. Staff's kill and despawn lists
+  // leave it out: it is somebody's, or waiting to be.
+  api.makeProperty('thornswoodNpcPet',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   const patrolSlots=new Map(carried ? carried.patrolSlots : []);
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
@@ -88551,10 +88659,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // Only trusted spawn commands set this private marker. They keep
         // authority and a saved home without joining a natural habitat cap.
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
-        // A summon (#9538): never kept, and leashed to its caster, not to
-        // where it was set down.
-        const summoned=!kept && call('get',id,'thornswoodNpcSummon');
-        if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
+        const petMark=kept ? null : call('get',id,'thornswoodNpcPet');
+        // A summon (#9538): never kept, and follows its caster the way a pet
+        // follows its owner (#8109), but fights.
+        const summoned=!kept && !petMark && call('get',id,'thornswoodNpcSummon');
+        if(petMark && typeof petMark==='object' && petMark.run===marker.run) {
+          rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 && petMark.stay!==true ? petMark.owner>>>0 : 0};
+          rule.row[4]=PET_LEASH;
+        } else if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
           rule.summon=summoned.caster;rule.row[4]=SUMMON_LEASH;
         }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
@@ -88599,7 +88711,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
-    if(rule.summon) policy.summon={caster:rule.summon};
+    // A summon follows its caster by the pets' own route (#8109), and is not
+    // docile: it fights what fights its caster (#9538).
+    if(rule.summon) {policy.summon={caster:rule.summon};policy.follow=rule.summon;}
     // A guild trader keeps shop hours (#4641): from SHOP_HOURS.from to
     // SHOP_HOURS.to on the server's game clock it stays at its post, the
     // place it was set to trade from, and the runtime walks it back there
@@ -88617,6 +88731,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
       policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
     }
+    if(rule.pet) {policy.docile=true;policy.follow=rule.pet.owner;}
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     const kind=kindOf(rule);if(kind&&id>=0xff000000)kindCounts.set(kind,(kindCounts.get(kind)||0)+1);
@@ -88714,6 +88829,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(!entry || !entry.rule || !entry.rule.row) return false;
     // Hostile encounters and staff spawns only. Town residents, traders,
     // transport, farms and ambient creatures are never mass-kill targets.
+    if(entry.rule.pet) return false;
     return entry.rule.commanded===true || typeof entry.rule.patrol==='string' ||
       (entry.rule.row[6]==='enemy' &&
         ['dungeon','wilderness','cave','bandit-camp','sewer','giant-camp'].includes(entry.rule.row[7]));
@@ -88721,7 +88837,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // Every creature a spawn command made that is still held here, kept or
     // not, alive or dead: what staff's /despawn chooses from (#2623).
     const out=[];
-    for(const [id,entry] of configured) if(entry && entry.rule && entry.rule.commanded) out.push({id,keep:entry.rule.keep===true});
+    for(const [id,entry] of configured) if(entry && entry.rule && entry.rule.commanded && !entry.rule.pet) out.push({id,keep:entry.rule.keep===true});
     return out;
   }};
 }
@@ -89406,7 +89522,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(now()-begin>=4) break;
       let seen=Infinity;
       for(const s of humans.values()) if(s.cellOrWorld===h.state.cellOrWorld) seen=Math.min(seen,distance(s.pos,h.state.pos));
-      if(h.ambush ? seen>AMBUSH_RANGE : seen<=4096) continue;
+      // A pet is set down at once, beside the owner it arrived with (#8109).
+      const pet=!!(policies.get(id) && policies.get(id).follow);
+      if(!pet && (h.ambush ? seen>AMBUSH_RANGE : seen<=4096)) continue;
       held.delete(id);
       try {
         if(h.ambush) emerge(h);
@@ -89417,7 +89535,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } catch(e) {reject(id,e);}
     }
+    followWaiting();
     wake();
+  }
+  /*
+    A PET WITH NO WALKABLE GROUND UNDER IT (#8109): set down beside its owner
+    where no navmesh is read, or that has none in reach (a ledge, a roof, a
+    room with no navmesh). It is not searched for a floor and set down away
+    from its owner, and it is not given up on: it stands where it is, and
+    once its owner is in another room or world, or more than FOLLOW_RUN
+    away, it is set down beside them and prepared there. A pet told to stay
+    stands.
+  */
+  const waitingPets=new Map();
+  function followWaiting() {
+    for(const [id,wp] of waitingPets) {
+      const policy=policies.get(id);
+      if(!policy || !policy.follow) continue;
+      const o=humans.get(policy.follow);
+      if(!o || o.cellOrWorld===wp.cell && distance(o.pos,wp.pos)<=FOLLOW_RUN) continue;
+      waitingPets.delete(id);
+      try {
+        nativeCall('set',id,'locationalData',{cellOrWorldDesc:nativeCall('getDescFromId',o.cellOrWorld),
+          pos:o.pos.slice(),rot:o.rot.slice()});
+        preparing.push(id);
+      } catch(e) {reject(id,e);}
+    }
   }
   function meshTick() {
     armed.delete(meshTick);
@@ -89474,6 +89617,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const bank=ensureBank(state.cellOrWorld,state.pos);
         if(!bank.ready) { bank.waiting.push({id,state,saved}); continue; }
         const node=locate(bank,state.pos,state);
+        if(!node && policies.get(id) && policies.get(id).follow) {
+          waitingPets.set(id,{id,cell:state.cellOrWorld,pos:state.pos.slice()});
+          nativeCall('stopNpcMovement',id);
+          continue;
+        }
         if(!node) { strand(id,state,saved,bank); continue; }
         // Set down beyond its leash at an earlier start (#2067).
         const policy=policies.get(id);
@@ -89543,7 +89691,57 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     return [p[0],p[1],a.state && a.state.swims ? Math.min(z,a.state.swimTop) : z];
   }
   function withinHome(a,pos,cell=a.cell) {
+    // A pet that follows its owner (#8109) has no home: wherever its owner
+    // goes is where it may be.
+    if(a.policy && a.policy.follow) return true;
     return !a.policy || cell===a.policy.cell && distance(a.policy.home,pos)<=a.policy.leash;
+  }
+  /*
+    A PET FOLLOWS ITS OWNER (#8109). Its policy names the owner (follow, a
+    person's form id, set by the population from the pet's marker or by
+    follow() below), and docile, which every pet and every stray waiting to be
+    tamed has: it picks no fight and no NPC picks one with it.
+
+    Each step reads where the owner is. Further than FOLLOW_CLOSE in the same
+    room, it walks the navmesh to them by the same route search a chase uses,
+    at a run once they are FOLLOW_RUN away. When there is no route, or they
+    are in another room or world (a load door, a ride, /tp), or FOLLOW_LOST
+    away, it is set down where they stand, the way Skyrim's own followers
+    arrive with you through a door; the next step takes it on there. A place
+    with no prepared navmesh yet, or none under the owner's feet, keeps it
+    standing where it was set until there is (its mesh is read) or the owner
+    has moved on, when it is set down beside them again. An owner who is not
+    connected leaves it standing; the pets block takes it out of the world.
+  */
+  const FOLLOW_CLOSE=192,FOLLOW_RUN=640,FOLLOW_LOST=2048;
+  function ownerOf(a) {
+    try {
+      const o=nativeCall('getNpcAIState',a.policy.follow);
+      return validState(o) && o.isConnected && !o.isDisabled ? o : null;
+    } catch(e) {return null;}
+  }
+  function halt(a) {
+    if(!a.paused) nativeCall('stopNpcMovement',a.id);
+    a.paused=true;a.path=[];a.target=0;
+  }
+  function besideOwner(a,o) {
+    nativeCall('set',a.id,'locationalData',{cellOrWorldDesc:nativeCall('getDescFromId',o.cellOrWorld),
+      pos:o.pos.slice(),rot:o.rot.slice()});
+    a.path=[];a.goal=null;a.arrivals=(a.arrivals||0)+1;
+  }
+  // The route to the owner, or false when the pet was set down beside them.
+  function followPlan(a,s,o) {
+    const apart=o.cellOrWorld===a.cell ? distance(o.pos,a.pos) : Infinity;
+    a.mode='follow';a.target=0;a.dwell=0;a.hurry=apart>FOLLOW_RUN;
+    if(apart>FOLLOW_LOST) {besideOwner(a,o);return false;}
+    if(apart<=FOLLOW_CLOSE) {a.path=[];a.goal=null;return true;}
+    if(a.path.length && a.goal && distance(a.goal,o.pos)<=FOLLOW_CLOSE) return true;
+    const tn=locate(a.bank,o.pos,s);
+    const route=tn && pathTo(a,tn,[o.pos[0],o.pos[1],npcSurface(tn,o.pos)+a.lift]);
+    if(route) {a.path=route;a.goal=o.pos.slice();return true;}
+    if(apart>FOLLOW_RUN) {besideOwner(a,o);return false;}
+    a.path=[];a.goal=null;
+    return true;
   }
   function humanTick() {
     const next=new Map();
@@ -89569,6 +89767,101 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     schedule(humanTick,1000);
   }
   /*
+    SHUT GATES ARE WALLS (#9536). In the game a gate, a pole or a portcullis
+    whose base is marked Obstacle cuts the navmesh under it while it stands
+    shut, and the navmesh itself runs straight under it, one piece. The
+    server walked its NPCs over that navmesh as if nothing stood there: the
+    warlock behind Harmugstahl's shut poles (navmesh d507e, linked across
+    the pole line under six of them) walked through them to a tester on
+    20 Dec 2026, before the lever that lowers them was pulled.
+    The engine hands over each such placement (getNavmeshObstacles, by
+    place like the navmeshes). A gate here is one whose script is the
+    game's two-state gate (default2StateActivator, or the portcullis's own);
+    a retractable bridge is not, as raised is its shut and it stands
+    lowered (#8778). A gate is open when it is disabled, when the last
+    animation the server played on it opens it, or, while the server has
+    played none, when Skyrim places it open (its start pose, from the start
+    poses block). Otherwise it is shut, and no route enters a triangle its
+    footprint covers: its object bounds at its scale, GATE_REACH wider each
+    side, turned by its z rotation (gates stand upright), over the floor
+    from GATE_BELOW under it to its top. Its state is read again at most
+    once in GATE_READ_EVERY.
+  */
+  const GATE_REACH=24,GATE_BELOW=128,GATE_READ_EVERY=1000;
+  const bankGates=new WeakMap(),gateKinds=new Map(),gateStates=new Map(),nodeGates=new WeakMap();
+  const startPose=options && options.startPose || (()=>'');
+  function scriptText(id) {
+    const found=nativeCall('lookupEspmRecordById',id);
+    const field=found && found.record && (found.record.fields || []).find(f=>f.type==='VMAD');
+    return field ? Buffer.from(field.data).toString('latin1').toLowerCase() : '';
+  }
+  function isGate(o) {
+    if(!gateKinds.has(o.base)) {
+      const text=scriptText(o.base);
+      gateKinds.set(o.base,text.includes('raise') ? 'bridge' :
+        text.includes('default2stateactivator') || text.includes('norportcullisscript') ? 'gate' : '');
+    }
+    if(gateKinds.get(o.base)) return gateKinds.get(o.base)==='gate';
+    // Placed with its own script, a base without one can still be a gate.
+    const own=scriptText(o.id);
+    return !own.includes('raise') && (own.includes('default2stateactivator') || own.includes('norportcullisscript'));
+  }
+  function gatesOf(bank,pos) {
+    if(bankGates.has(bank)) return bankGates.get(bank);
+    const gates=[];
+    if(api.getNavmeshObstacles) {
+      for(const o of nativeCall('getNavmeshObstacles',bank.cell,pos)) {
+        if(!isGate(o)) continue;
+        const b=o.bounds,k=o.scale>0 ? o.scale : 1,z=o.rot[2];
+        gates.push({id:o.id,x:o.pos[0],y:o.pos[1],cos:Math.cos(z),sin:Math.sin(z),
+          x0:b[0]*k-GATE_REACH,x1:b[3]*k+GATE_REACH,y0:b[1]*k-GATE_REACH,y1:b[4]*k+GATE_REACH,
+          bottom:o.pos[2]+b[2]*k-GATE_BELOW,top:o.pos[2]+b[5]*k});
+      }
+    }
+    bankGates.set(bank,gates);
+    return gates;
+  }
+  // Whether a gate's footprint covers any of a triangle. The triangle is
+  // turned into the gate's own frame, where the footprint is a box; they
+  // meet unless the box's two sides or the triangle's three edges part them.
+  function covers(g,points) {
+    if(Math.max(...points.map(p=>p[2]))<g.bottom || Math.min(...points.map(p=>p[2]))>g.top) return false;
+    const local=points.map(p=>{
+      const dx=p[0]-g.x,dy=p[1]-g.y;
+      return [dx*g.cos-dy*g.sin,dx*g.sin+dy*g.cos];
+    });
+    if(Math.max(...local.map(p=>p[0]))<g.x0 || Math.min(...local.map(p=>p[0]))>g.x1 ||
+        Math.max(...local.map(p=>p[1]))<g.y0 || Math.min(...local.map(p=>p[1]))>g.y1) return false;
+    const box=[[g.x0,g.y0],[g.x1,g.y0],[g.x1,g.y1],[g.x0,g.y1]];
+    for(let e=0;e<3;e++) {
+      const p=local[e],q=local[(e+1)%3],nx=q[1]-p[1],ny=p[0]-q[0];
+      const side=v=>(v[0]-p[0])*nx+(v[1]-p[1])*ny,third=side(local[(e+2)%3]);
+      if(third>0 ? box.every(v=>side(v)<0) : third<0 && box.every(v=>side(v)>0)) return false;
+    }
+    return true;
+  }
+  function gateShut(g) {
+    const at=now(),known=gateStates.get(g.id);
+    if(known && at-known.at<GATE_READ_EVERY) return known.shut;
+    let shut;
+    if(nativeCall('get',g.id,'isDisabled')) shut=false;
+    else {
+      const last=nativeCall('get',g.id,'lastAnimEvent');
+      shut=typeof last==='string' && last ? !/^open/i.test(last) : !startPose(g.id);
+    }
+    gateStates.set(g.id,{at,shut});
+    return shut;
+  }
+  // Whether a route may enter n: no shut gate stands over it.
+  function passable(a,n) {
+    let known=nodeGates.get(n);
+    if(!known || known.bank!==a.bank) {
+      known={bank:a.bank,gates:gatesOf(a.bank,a.pos).filter(g=>covers(g,n.points))};
+      nodeGates.set(n,known);
+    }
+    return !known.gates.some(gateShut);
+  }
+  /*
     WHY A FIGHT ENDS (#8546). On Main on 17 Dec 2026 a tester said the
     draugr stop chasing as soon as you step a little away. A fight ends here
     when its target dies or goes, leaves the cell, goes past 4096 or out of
@@ -89582,6 +89875,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // A fight keeps to the actor's cell, not its home circle (#8985): see
   // update(). Anything else keeps to the home circle.
   function withinCell(a,pos,cell=a.cell) {
+    // A pet that follows its owner (#8109) has no home cell either: it goes
+    // through every door its owner does.
+    if(a.policy && a.policy.follow) return true;
     return !a.policy || cell===a.policy.cell;
   }
   // live: the state just read from the engine, where a person must be connected.
@@ -89614,7 +89910,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
       for(const link of n.links) {
         if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
-            inside(a,standAt(a,link.middle)) && inside(a,standAt(a,link.node.center))) {
+            inside(a,standAt(a,link.middle)) && inside(a,standAt(a,link.node.center)) && passable(a,link.node)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -89644,7 +89940,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         return edges.reverse().map(p=>standAt(a,p)).concat([end]);
       }
       for(const link of n.links) {
-        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state)) {
+        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) && passable(a,link.node)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -89691,7 +89987,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
       for(const link of n.links) {
         if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
-            withinHome(a,standAt(a,link.middle)) && withinHome(a,standAt(a,link.node.center))) {
+            withinHome(a,standAt(a,link.middle)) && withinHome(a,standAt(a,link.node.center)) && passable(a,link.node)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -89712,7 +90008,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) &&
-      inside(standAt(a,l.middle)) && inside(standAt(a,l.node.center)));
+      inside(standAt(a,l.middle)) && inside(standAt(a,l.node.center)) && passable(a,l.node));
     a.sequence++;
     if(links.length) {
       const link=links[(a.sequence+a.id)%links.length];
@@ -89762,11 +90058,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     caster or with the creature, or who would start one with the caster
     (hostile(), the game's own rule, the aggro radius included). It never
     starts a fight with a person; one who strikes it is fought back like
-    any blow (combatTarget, in update). With nobody to fight it keeps
-    within FOLLOW_NEAR of its caster, walking, and runs to catch up from
-    beyond FOLLOW_RUN.
+    any blow (combatTarget, in update). With nobody to fight it follows its
+    caster the way a pet follows its owner: its policy's follow names the
+    caster (npc-population-policy.ts), and followPlan takes it there.
   */
-  const FOLLOW_NEAR=160,FOLLOW_RUN=600;
   function sideOf(other) {
     const summon=other.policy && other.policy.summon;
     return summon ? humans.get(summon.caster) || null : other.state;
@@ -89796,17 +90091,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return {target,targetState};
   }
-  function follow(a,s,caster) {
-    a.hurry=false;
-    if(!caster || caster.cellOrWorld!==a.cell) {a.path=[];return;}
-    const d=distance(a.pos,caster.pos);
-    if(d<=FOLLOW_NEAR) {a.path=[];return;}
-    a.hurry=d>FOLLOW_RUN;
-    const surface=npcSurface(a.node,caster.pos);
-    const tn=surface!==null && Math.abs(caster.pos[2]-surface)<96 && walkable(a.node,s) ? a.node : locate(a.bank,caster.pos,s);
-    const route=tn && pathTo(a,tn,[caster.pos[0],caster.pos[1],npcSurface(tn,caster.pos)+a.lift]);
-    a.path=route || [];
-  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
@@ -89819,19 +90103,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 60 in every mode and every game played a walk, so a chase was a walk.
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
-    /*
-      A SUMMONED CREATURE KEEPS TO ITS CASTER (#9538). Its home is wherever
-      its caster stands, so it never wanders off on a leash of its own, and
-      with its caster in another place, or gone, it stops where it is until
-      the summons block (summons.ts) moves it or sends it away.
-    */
+    // A summoned creature (#9538): whose side it is on, and its caster now.
     const summon=a.policy && a.policy.summon;
     const caster=summon ? humans.get(summon.caster) : null;
-    if(caster && caster.cellOrWorld===s.cellOrWorld) {a.policy.home=caster.pos.slice();a.policy.cell=caster.cellOrWorld;}
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
     }
+    const owner=a.policy && a.policy.follow ? ownerOf(a) : null;
+    if(a.policy && a.policy.follow && !owner) {halt(a);return;}
     a.paused=false;
     // Another cell than its home's is never walked out of. Outside the home
     // circle in its own cell is a fight that carried it there, or the walk
@@ -89856,6 +90136,14 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(s.cellOrWorld!==a.cell || distance(s.pos,a.pos)>2) {
       const bank=ensureBank(s.cellOrWorld,s.pos);wake();
       const node=bank.ready && locate(bank,s.pos,s);
+      if(!node && owner) {
+        // A pet set down beside its owner where no navmesh is read yet, or
+        // none is under their feet: it stands, and goes to them again once
+        // they have moved on (#8109).
+        halt(a);
+        if(owner.cellOrWorld!==s.cellOrWorld || distance(owner.pos,s.pos)>FOLLOW_RUN) besideOwner(a,owner);
+        return;
+      }
       if(!node) throw new Error('Displaced outside prepared local navigation');
       a.cell=s.cellOrWorld;a.bank=bank;a.node=node;a.pos=s.pos.slice();
       a.lift=liftOf(s,node,s.pos);a.path=[];a.target=0;indexActor(a);
@@ -89863,6 +90151,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
+    if(owner && !followPlan(a,s,owner)) return;
     /*
       HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
       #8783). hostile() is the game's rule for starting combat: a person
@@ -89883,8 +90172,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
     let target=0,targetState=null,retaliation=false,engaged=false,why='';
+    const docile=!!(a.policy && a.policy.docile);
+    if(docile) {
+      // A pet or a stray (#8109): no fight of its own, and none to answer.
     // A summon never turns on its caster, whatever blow it took (#9538).
-    if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
+    } else if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
         (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
@@ -89910,6 +90202,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           if(id===a.id) continue;
           const other=actors.get(id);
           if(!other || other.state.isDead || other.state.isDisabled) continue;
+          // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
+          if(other.policy && other.policy.docile) continue;
           const d=distance(other.pos,a.pos);
           // A summon is fought as its caster is (#9538): it has no side of
           // its own, so whoever would fight its caster fights it.
@@ -89967,7 +90261,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const farthestFirst = (p, q) => distance(q, targetState.pos) - distance(p, targetState.pos);
           const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,s) &&
             withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center)) &&
-            farther(standAt(a,l.node.center))).sort((x,y)=>
+            passable(a,l.node) && farther(standAt(a,l.node.center))).sort((x,y)=>
             farthestFirst(standAt(a,x.node.center),standAt(a,y.node.center)));
           if(links.length) a.path=[standAt(a,links[0].middle),standAt(a,links[0].node.center)];
           else {
@@ -90001,7 +90295,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     a.engaged=targetState && !retaliation ? target : 0;
-    if(!targetState) {
+    if(!targetState && !owner) {
       if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
@@ -90009,12 +90303,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
       if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       a.target=0;
-      if(summon) {
-        // A summon's home is wherever its caster stands (above), so it
-        // never walks back to a leash of its own: it follows (#9538).
-        a.mode='ambient';
-        follow(a,s,caster);
-      } else if(!withinHome(a,a.pos)) {
+      // A summon has no home of its own: withinHome holds wherever it is,
+      // and the next step's followPlan takes it back to its caster (#9538).
+      if(!withinHome(a,a.pos)) {
         // A fight that carried it out of its home circle ends with the walk
         // back (#8985), the way the game's own actors go back to where they
         // were after one.
@@ -90031,13 +90322,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=(a.mode==='ambient' && !a.hurry) || a.mode==='return' ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' || a.mode==='return' || a.mode==='follow' && !a.hurry ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
       if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=pace;}
       if(d<=0.001 || step>=d) {a.path.shift();if(!a.path.length && a.mode==='ambient') a.dwell=at+2000+(a.id%5)*1000;}
     }
+    // A pet stops once it is beside its owner, not on top of them (#8109).
+    if(owner && owner.cellOrWorld===a.cell && distance(pos,owner.pos)<=FOLLOW_CLOSE) a.path=[];
     // Overlapping floors can contain the same point. Retain the current
     // triangle or a verified neighbor instead of selecting an unrelated one.
     const options=[a.node,...a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh)).map(l=>l.node)];
@@ -90194,7 +90487,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function idle(id) {
     const a=actors.get(id);
     if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
-    actors.delete(id);held.delete(id);near.delete(id);
+    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
       if(entryId===id) list.splice(i,1);
@@ -90220,8 +90513,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
-  return {stop,start,enroll,forget,handover,hostileTo,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
-    mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),
+  /*
+    WHOM A PET FOLLOWS (#8109): a person's form id, or 0 to stay. A pet told
+    to stay keeps to STAY_LEASH round where it stands now, as any NPC keeps
+    to its home. Answers false for an actor this runtime has no policy for.
+  */
+  const STAY_LEASH=256;
+  function follow(id,ownerId) {
+    const policy=policies.get(id);
+    if(!policy || !policy.docile) return false;
+    const a=actors.get(id);
+    policy.follow=ownerId>>>0;
+    if(!policy.follow && a) {policy.home=a.pos.slice();policy.cell=a.cell;policy.leash=STAY_LEASH;policy.settled=true;}
+    if(a) {a.path=[];a.goal=null;a.dwell=0;}
+    // Tamed where it found no floor (held, searched or given up on): it is a
+    // pet with no walkable ground under it, and waits for its owner as one.
+    if(policy.follow && !a) {
+      let s=null;
+      try {s=nativeCall('getNpcAIState',id);} catch(e) {return true;}
+      if(!validState(s)) return true;
+      idle(id);unavailable.delete(id);failed=unavailable.size;
+      waitingPets.set(id,{id,cell:s.cellOrWorld,pos:s.pos.slice()});
+    }
+    return true;
+  }
+  return {stop,start,enroll,forget,handover,hostileTo,follow,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+    mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),cell:a.cell,arrivals:a.arrivals||0,
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,
     preparing:preparing.length+Array.from(banks.values()).reduce((n,b)=>n+b.waiting.length,0),
@@ -95144,7 +95461,9 @@ try {
     // Each step it schedules is counted on the minute line (#385).
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
-      Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null});
+      Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
+        // How Skyrim places a gate, for one the server has not moved (#9536).
+        startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
     ready();
     // Every fallible constructor and initial timer is staged before this commit attempt.
     population.commit();
@@ -97303,3 +97622,609 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   try { keepPatrols(); } catch (e) { tlog('the patrol keeper failed:', e && e.message); }
 })();
 // ==== end thornswood thalmor patrols ====
+// ==== thornswood pets ====
+/*
+  PETS ARE FOUND AND TAMED IN DUNGEONS, AND STAY WITH THE CHARACTER (#8109).
+
+  Patrick, 6 Dec 2026, settling the dungeon tiers: no NPC followers, but pets
+  will be added, found and tamed in a few of the tier 4 and tier 5 dungeons
+  under set conditions. docs/systems/pets.md is the page.
+
+  WHERE ONE IS FOUND. game/data/pets.json (staff data, carried inside
+  gamemode.js as STAFF_DATA like the patrol roads) names each den: the
+  dungeon (a place in game/data/dungeon-tiers.json), the tier that offers it,
+  the room as Skyrim has it, the spot, and the kind of animal. A tier the
+  place has as it stands is that room; a higher tier is its copy of that
+  room (copies in dungeon-tiers.json), so a den in tier 4 of Bleak Falls
+  Barrow is found only by those who chose tier 4 at the door. A den whose
+  place, tier or room the tiers file does not have, or whose copy is not in
+  the load order, is said in the log and not stood up.
+
+  A STRAY. At start and on a gamemode reload, each den with nobody in it
+  gets a stray: made from the kind's record at the spot, marked
+  thornswoodNpcPet {run, den} beside the spawn command's {run} marker, and
+  admitted by the population, which makes it docile: it picks no fight and no
+  NPC picks one with it, so a draugr barrow's dead leave it be. It wanders
+  a little round its den. Like a spawn nobody kept, it is gone when it dies
+  or the server starts again, and a den whose stray is tamed or dies gets a
+  new one restMinutes later.
+
+  THE CONDITIONS, read from the table: you are in that tier of that dungeon
+  (the den is nowhere else), you have no pet already (a character keeps
+  one), and you bring what the kind eats (eats pieces of any of its foods,
+  in any mix, taken when it is tamed). E on the stray opens a panel that
+  says all three and whether you meet them, with Tame and Leave. Nobody
+  types a line (Patrick, 4 Oct: buttons, not commands).
+
+  YOURS. Tame turns that same stray into your pet: its marker names you, and
+  the shared NPC runtime walks it after you (follow, in the runtime block),
+  sets it down beside you when you go through a door or ride or are moved,
+  and keeps it out of every fight. E on it opens your pet's panel: Stay here
+  or Follow me, and Let it go (asked twice). E on somebody else's pet says it
+  is somebody's.
+
+  KEPT WITH THE CHARACTER. What you tamed is written on your character
+  (thornswoodPet, private, kept in the character's own saved record, so a
+  deleted character's pet goes with it and no register here names
+  anybody). While you are in the world it is out beside you; when you leave,
+  switch character or the server restarts, it is taken out of the world,
+  and it comes back beside you when you next come in. A pet that dies lies
+  the usual time and comes back to you backMinutes later. Its body gives
+  nothing to a hunter and no kill to a warrior.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var fs = require('fs');
+  var path = require('path');
+  var RECORD = 'thornswoodPet';
+  var PANEL_PROPERTY = 'thornswoodPetView';
+  var TICK_MS = 2000;
+
+  var state = g.__thornswoodPetsState || { dens: {}, pets: {}, asked: {}, shownAt: 0, said: {} };
+  g.__thornswoodPetsState = state;
+  // A den that could not stand a stray up waits for the next start or
+  // reload, which is this load: what kept it from standing may be fixed now.
+  Object.keys(state.dens).forEach(function (k) { if (state.dens[k].back === Infinity) { state.dens[k].back = 0; } });
+  state.said = {};
+
+  function plog() {
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[pets]');
+    console.log(a.join(' '));
+  }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+
+  // Each staff file from STAFF_DATA, which the server's copy of the gamemode
+  // carries, and from game/data only for a harness that runs this block on
+  // its own (#2873). Written out per file, the shape test-2873 holds every
+  // staff file's reader to.
+  function petsFile() {
+    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['pets.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['pets.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'pets.json'), 'utf8').replace(/^\uFEFF/, ''));
+  }
+  function tiersFile() {
+    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
+  }
+
+  var DESC = /^[0-9a-f]{1,8}:[^:]+\.(esm|esp|esl)$/i;
+  function whole(n, lo, hi) { return Number.isInteger(n) && n >= lo && n <= hi; }
+  function point(p) { return Array.isArray(p) && p.length === 3 && p.every(Number.isFinite); }
+
+  /*
+    The staff's table, checked. Answers { kinds, dens, restMinutes,
+    backMinutes, refused } or throws why it cannot be used at all. A den that
+    is wrong on its own is refused by itself (refused, said in the log).
+  */
+  function petTable(doc, tiers) {
+    if (!doc || doc.version !== 1) throw new Error('pets.json is not version 1');
+    if (!whole(doc.restMinutes, 1, 10080) || !whole(doc.backMinutes, 1, 1440)) {
+      throw new Error('pets.json has restMinutes or backMinutes out of range');
+    }
+    var kinds = {};
+    Object.keys(doc.kinds || {}).forEach(function (key) {
+      var k = doc.kinds[key];
+      if (!/^[a-z][a-z-]{1,23}$/.test(key) || !k || typeof k.name !== 'string' || !k.name ||
+          !DESC.test(String(k.base)) || !whole(k.eats, 1, 20) || !Array.isArray(k.food) || !k.food.length ||
+          !k.food.every(function (f) { return Array.isArray(f) && DESC.test(String(f[0])) && typeof f[1] === 'string' && f[1]; })) {
+        throw new Error('pets.json kind ' + key + ' is not a name, a base, what it eats and how many');
+      }
+      kinds[key] = { key: key, name: k.name, base: k.base, eats: k.eats,
+        food: k.food.map(function (f) { return { item: f[0], name: f[1] }; }) };
+    });
+    var places = {};
+    ((tiers && tiers.places) || []).forEach(function (p) { if (p && p.name) { places[p.name] = p; } });
+    var dens = [], refused = [], keys = {};
+    (doc.dens || []).forEach(function (d) {
+      function refuse(why) { refused.push({ key: d && d.key, why: why }); }
+      if (!d || !/^[a-z0-9-]{1,40}$/.test(String(d.key)) || keys[d.key]) { refuse('has no key of its own'); return; }
+      keys[d.key] = true;
+      if (!own(kinds, d.kind)) { refuse('names a kind the table does not have'); return; }
+      if (!whole(d.tier, 4, 5)) { refuse('is not in tier 4 or 5 (pets are found only there)'); return; }
+      if (!point(d.pos) || (d.rot !== undefined && !point(d.rot))) { refuse('has no spot'); return; }
+      var place = places[d.place];
+      if (!place) { refuse('names a place the dungeon tiers do not have'); return; }
+      var tierList = Array.isArray(place.tiers) ? place.tiers : [];
+      if (tierList.indexOf(d.tier) < 0) { refuse('names tier ' + d.tier + ', which ' + d.place + ' does not offer'); return; }
+      if ((place.cells || []).indexOf(d.room) < 0) { refuse('names a room that is not ' + d.place + '\'s'); return; }
+      var lowest = Math.min.apply(null, tierList);
+      var cell = d.room;
+      if (d.tier !== lowest) {
+        var copy = place.copies && place.copies[String(d.tier)];
+        cell = copy && copy.cells ? copy.cells[d.room] : '';
+        if (!cell) { refuse('names tier ' + d.tier + ' of ' + d.place + ', which has no copy of that room'); return; }
+      }
+      dens.push({ key: d.key, place: d.place, tier: d.tier, room: d.room, cell: cell, kind: d.kind,
+        pos: d.pos.slice(), rot: d.rot ? d.rot.slice() : [0, 0, 0] });
+    });
+    return { kinds: kinds, dens: dens, restMinutes: doc.restMinutes, backMinutes: doc.backMinutes, refused: refused };
+  }
+
+  var table = null;
+  try {
+    table = petTable(petsFile(), tiersFile());
+    table.refused.forEach(function (r) { plog('den', r.key, r.why + ', so it is not stood up'); });
+  } catch (e) {
+    plog('the pet table cannot be used (' + (e && e.message) + '), so no den is stood up and no pet comes out');
+    table = null;
+  }
+
+  function population() { return g.__thornswoodNpcPopulation || null; }
+  function runtime() { return g.__thornswoodNpcRuntime || null; }
+
+  /*
+    What the owner tamed, or null. Only this block writes the record, so it
+    is read from the character once and then kept here, for as long as the
+    character is in the world (the tick forgets it when they leave): a tick
+    every 2 s that asked the engine for every person's record and profile id
+    was 20 reads a second with 20 people, all of them for an answer that had
+    not changed.
+  */
+  var records = {};
+  var inWorld = {};
+  function recordOf(actorId) {
+    if (own(records, actorId)) { return records[actorId]; }
+    var r = null;
+    try { r = mp.get(actorId, RECORD); } catch (e) { r = null; }
+    r = r && typeof r === 'object' && table && own(table.kinds, r.kind) ? r : null;
+    records[actorId] = r;
+    return r;
+  }
+  function writeRecord(actorId, r) {
+    try { mp.set(actorId, RECORD, r); records[actorId] = r; return true; } catch (e) {
+      plog('could not write the pet of', hex(actorId) + ':', String(e && e.message || e));
+      return false;
+    }
+  }
+
+  /* Standing and alive. A form that is gone, or dead, is neither. */
+  function alive(ref) {
+    if (!ref) { return false; }
+    try { return mp.get(ref, 'isDead') === false; } catch (e) { return false; }
+  }
+
+  function markOf(ref) {
+    try { var m = mp.get(ref, 'thornswoodNpcPet'); return m && typeof m === 'object' ? m : null; } catch (e) { return null; }
+  }
+
+  /*
+    One animal of the kind, at the spot, marked, admitted and enrolled.
+    mp.place then a locationalData move, as /spawn and the patrols make one.
+    The markers go on before admission, so the population and every later
+    start read them. 0 when it cannot be stood up, and nothing is left.
+  */
+  function place(kind, cellDesc, pos, rot, mark) {
+    var pop = population(), rt = runtime();
+    if (!pop || typeof pop.admit !== 'function' || !rt || typeof rt.follow !== 'function') {
+      return { ref: 0, why: 'there is no NPC population on this server' };
+    }
+    var ref = 0;
+    try {
+      var run = serverRunId();
+      ref = mp.place(mp.getIdFromDesc(kind.base));
+      mp.set(ref, 'locationalData', { cellOrWorldDesc: cellDesc, pos: pos.slice(), rot: rot.slice() });
+      mp.set(ref, 'thornswoodNpcCommanded', { run: run });
+      var m = { run: run };
+      for (var k in mark) { if (own(mark, k)) { m[k] = mark[k]; } }
+      mp.set(ref, 'thornswoodNpcPet', m);
+      if (!pop.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population did not admit it'); }
+      rt.enroll(ref);
+      return { ref: ref, why: '' };
+    } catch (e) {
+      // Nothing is left of it: out of the population, the runtime and the world.
+      if (ref) { removeSpawned(ref); }
+      return { ref: 0, why: String(e && e.message || e) };
+    }
+  }
+
+  // ------------------------------------------------------------------ dens --
+  function denOf(key) {
+    if (!own(state.dens, key)) { state.dens[key] = { ref: 0, back: 0 }; }
+    return state.dens[key];
+  }
+
+  function keepDens(now) {
+    if (!table) { return; }
+    table.dens.forEach(function (d) {
+      var den = denOf(d.key);
+      if (den.ref) {
+        var m = markOf(den.ref);
+        if (alive(den.ref) && m && m.den === d.key) { return; }
+        // Died, or was tamed away (tame() clears ref itself), or is gone.
+        den.ref = 0;
+        den.back = now + table.restMinutes * 60000;
+        plog('den', d.key, 'is empty; a new stray comes in', table.restMinutes, 'minutes');
+        return;
+      }
+      if (now < den.back) { return; }
+      var made = place(table.kinds[d.kind], d.cell, d.pos, d.rot, { den: d.key });
+      if (made.ref) {
+        den.ref = made.ref;
+        plog('den', d.key, '(' + d.place + ', tier ' + d.tier + '): a stray', table.kinds[d.kind].name, hex(made.ref));
+      } else {
+        // Said once a reason, and tried at the next start or reload, not on a timer.
+        den.back = Infinity;
+        plog('den', d.key, 'could not stand a stray up:', made.why);
+      }
+    });
+  }
+
+  function denByRef(ref) {
+    if (!table) { return null; }
+    for (var i = 0; i < table.dens.length; i++) {
+      var den = state.dens[table.dens[i].key];
+      if (den && den.ref === ref) { return table.dens[i]; }
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------ pets --
+  function placeOfActor(actorId) {
+    try {
+      var cell = mp.get(actorId, 'worldOrCellDesc'), pos = mp.get(actorId, 'pos');
+      var rot = [0, 0, 0];
+      try { rot = mp.get(actorId, 'angle') || rot; } catch (e) { rot = [0, 0, 0]; }
+      return cell && point(pos) ? { cell: String(cell), pos: pos.slice(), rot: rot.slice() } : null;
+    } catch (e) { return null; }
+  }
+
+  function tellOwner(actorId, line) {
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    if (pid > 0 && typeof g.__thornswoodToProfile === 'function') { g.__thornswoodToProfile(pid, line); }
+  }
+
+  function petName(rec) { return table.kinds[rec.kind].name.toLowerCase(); }
+
+  /* The owner's pet, out beside them while they are in the world. */
+  function keepPet(actorId, now) {
+    var rec = recordOf(actorId);
+    var ref = state.pets[actorId] || 0;
+    if (!rec) {
+      if (ref) { removeSpawned(ref); delete state.pets[actorId]; }
+      return;
+    }
+    if (ref) {
+      if (alive(ref)) { return; }
+      // Its body lies the usual time and goes (a temporary spawn's death);
+      // the pet comes back to its owner later.
+      delete state.pets[actorId];
+      rec.back = now + table.backMinutes * 60000;
+      writeRecord(actorId, rec);
+      tellOwner(actorId, 'Your ' + petName(rec) + ' has fallen. It finds its way back to you in ' +
+        table.backMinutes + ' minutes.');
+      plog(hex(actorId) + '\'s pet', hex(ref), 'fell; back in', table.backMinutes, 'minutes');
+      return;
+    }
+    if (rec.back && now < rec.back) { return; }
+    var dead = false;
+    try { dead = !!mp.get(actorId, 'isDead'); } catch (e) { dead = true; }
+    if (dead) { return; }
+    var at = placeOfActor(actorId);
+    if (!at) { return; }
+    // It could not come out in this room or world: it tries again when the
+    // owner is somewhere else, or at the next start or reload.
+    if (state.said[actorId] === at.cell) { return; }
+    var made = place(table.kinds[rec.kind], at.cell, at.pos, at.rot, { owner: actorId >>> 0 });
+    if (!made.ref) {
+      state.said[actorId] = at.cell;
+      plog(hex(actorId) + '\'s pet could not come out in', at.cell + ':', made.why);
+      return;
+    }
+    delete state.said[actorId];
+    state.pets[actorId] = made.ref;
+    if (rec.back) { delete rec.back; writeRecord(actorId, rec); }
+  }
+
+  function ownerOfPet(ref) {
+    for (var owner in state.pets) {
+      if (own(state.pets, owner) && state.pets[owner] === ref) { return Number(owner) >>> 0; }
+    }
+    return 0;
+  }
+
+  function tick() {
+    var now = Date.now();
+    keepDens(now);
+    if (!table) { return; }
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    var here = {};
+    for (var i = 0; i < online.length; i++) {
+      var actorId = online[i] >>> 0;
+      // A character is in the world once it has a profile, and keeps it.
+      if (!inWorld[actorId]) {
+        var pid = 0;
+        try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+        if (pid <= 0) { continue; }
+        inWorld[actorId] = true;
+      }
+      here[actorId] = true;
+      try { keepPet(actorId, now); } catch (e) { plog('keeping the pet of', hex(actorId), 'threw:', String(e && e.message || e)); }
+    }
+    Object.keys(inWorld).forEach(function (actorId) {
+      if (here[actorId]) { return; }
+      delete inWorld[actorId];
+      delete records[actorId];
+    });
+    Object.keys(state.pets).forEach(function (owner) {
+      if (here[owner]) { return; }
+      // Left the world, switched character, or was taken out: the pet goes with them.
+      removeSpawned(state.pets[owner]);
+      delete state.pets[owner];
+    });
+  }
+
+  // ----------------------------------------------------------------- panel --
+  try {
+    mp.makeProperty(RECORD, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+  try {
+    mp.makeProperty(PANEL_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  try {',
+        '    var v = ctx.value;',
+        '    if (!v || typeof v !== "object") { return; }',
+        '    var st = ctx.state;',
+        '    if (!st) { return; }',
+        '    if (st.thornswoodPetAt === v.at) { return; }',
+        '    st.thornswoodPetAt = v.at;',
+        '    var body = JSON.stringify(v);',
+        '    var src = "(function(){try{" +',
+        '      "var d=" + body + ";" +',
+        '      "if(window.thornswoodPet&&window.thornswoodPet.setData){window.thornswoodPet.setData(d);}" +',
+        '      "}catch(e){/* no panel on the page yet: the next send draws it */}})();";',
+        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
+        '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (e) { /* made by an earlier load. harmless. */ }
+
+  function show(actorId, payload) {
+    var v = JSON.parse(JSON.stringify(payload));
+    state.shownAt = Math.max(Date.now(), state.shownAt + 1);
+    v.at = state.shownAt;
+    try { mp.set(actorId, PANEL_PROPERTY, v); } catch (e) {
+      plog('could not send the pet panel to', hex(actorId) + ':', String(e && e.message || e));
+    }
+  }
+
+  function foodWords(kind) {
+    var names = kind.food.map(function (f) { return f.name; });
+    return names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] : names[0];
+  }
+
+  /* How many pieces of the kind's food the pack holds, by entry. */
+  function foodIn(actorId, kind) {
+    var inv = null;
+    try { inv = mp.get(actorId, 'inventory'); } catch (e) { inv = null; }
+    var entries = (inv && inv.entries) || [];
+    var ids = {};
+    kind.food.forEach(function (f) { var id = idOf(f.item); if (id) { ids[id] = true; } });
+    var n = 0;
+    entries.forEach(function (e) { if (ids[e.baseId] && !mintedEntry(e)) { n += e.count; } });
+    return { count: n, entries: entries, ids: ids };
+  }
+
+  /* Takes kind.eats pieces of its food, in the order the pack holds them, in one write. */
+  function takeFood(actorId, kind) {
+    var had = foodIn(actorId, kind);
+    if (had.count < kind.eats) { return false; }
+    var left = kind.eats;
+    var entries = had.entries.map(function (e) { var c = {}; for (var k in e) { if (own(e, k)) { c[k] = e[k]; } } return c; });
+    for (var i = 0; i < entries.length && left > 0; i++) {
+      if (!had.ids[entries[i].baseId] || mintedEntry(entries[i])) { continue; }
+      var take = Math.min(left, entries[i].count);
+      entries[i].count -= take;
+      left -= take;
+    }
+    mp.set(actorId, 'inventory', { entries: entries.filter(function (e) { return e.count > 0; }) });
+    return true;
+  }
+
+  function denView(actorId, d, note) {
+    var kind = table.kinds[d.kind];
+    var rec = recordOf(actorId);
+    var food = foodIn(actorId, kind).count;
+    var lines = [
+      'A stray ' + kind.name.toLowerCase() + ' has made its den here. It watches you, wary but not hostile.',
+      'It will follow somebody who brings it ' + kind.eats + ' pieces of ' + foodWords(kind) + '.'
+    ];
+    var meets = [
+      { ok: true, text: 'You found it in tier ' + d.tier + ' of ' + d.place + '.' },
+      { ok: !rec, text: rec ? 'You already have a ' + petName(rec) + '. A character keeps one pet.' : 'You have no pet yet.' },
+      { ok: food >= kind.eats, text: 'You carry ' + food + ' of the ' + kind.eats + ' pieces it wants.' }
+    ];
+    var can = meets.every(function (m) { return m.ok; });
+    return { open: true, title: 'A stray ' + kind.name.toLowerCase(), lines: lines, meets: meets, note: note || '',
+      buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true, off: !can }] };
+  }
+
+  function mineView(actorId, rec, ref, note) {
+    var m = markOf(ref);
+    var following = !(m && m.stay === true);
+    var name = petName(rec);
+    var lines = [
+      'Your ' + name + (rec.from ? ', from ' + rec.from : '') + '.',
+      following ? 'It follows you, through doors too, and keeps out of fights.'
+        : 'It stays here until you tell it to follow you again.',
+      'It is yours for as long as this character is. When you leave the world it goes with you, and it comes back with you.'
+    ];
+    return { open: true, title: 'Your ' + name, lines: lines, meets: [], note: note || '',
+      buttons: [
+        { do: 'close', label: 'Close' },
+        { do: 'free', label: 'Let it go' },
+        following ? { do: 'stay', label: 'Stay here', go: true } : { do: 'follow', label: 'Follow me', go: true }
+      ] };
+  }
+
+  function freeView(rec) {
+    var name = petName(rec);
+    return { open: true, title: 'Let your ' + name + ' go?', meets: [], note: '',
+      lines: ['It goes back to the wild and does not come back. You can tame another in a dungeon that has one.'],
+      buttons: [{ do: 'close', label: 'Keep it' }, { do: 'freeyes', label: 'Let it go', go: true }] };
+  }
+
+  /*
+    E on somebody, from the front plugin's /merchant e <id> (teleport.ts).
+    Answers true when the one pressed is a stray or a pet, after opening its
+    panel or saying whose it is; false for everybody else.
+  */
+  function pressed(actorId, npcId) {
+    if (!table || !npcId) { return false; }
+    actorId = actorId >>> 0; npcId = npcId >>> 0;
+    var d = denByRef(npcId);
+    if (d && alive(npcId)) {
+      if (!withinResourceReach(actorId, npcId)) { return true; }
+      state.asked[actorId] = { ref: npcId, den: d.key };
+      show(actorId, denView(actorId, d, ''));
+      return true;
+    }
+    var owner = ownerOfPet(npcId);
+    if (!owner) { return false; }
+    if (owner !== actorId) {
+      var rec = recordOf(owner);
+      tellOwner(actorId, 'This ' + (rec ? petName(rec) : 'animal') + ' is somebody\'s pet. It pays you no mind.');
+      return true;
+    }
+    var mine = recordOf(actorId);
+    if (!mine) { return false; }
+    state.asked[actorId] = { ref: npcId, mine: true };
+    show(actorId, mineView(actorId, mine, npcId, ''));
+    return true;
+  }
+
+  function tame(actorId) {
+    var ask = state.asked[actorId];
+    if (!ask || !ask.den) { return { line: 'Press E on the stray again.', close: true }; }
+    var d = null;
+    for (var i = 0; i < table.dens.length; i++) { if (table.dens[i].key === ask.den) { d = table.dens[i]; } }
+    var den = d && state.dens[d.key];
+    if (!d || !den || den.ref !== ask.ref || !alive(ask.ref)) { return { line: 'It is gone.', close: true }; }
+    if (!withinResourceReach(actorId, ask.ref)) { return { line: 'Come closer to it.', view: denView(actorId, d, 'Come closer to it.') }; }
+    if (recordOf(actorId)) { return { view: denView(actorId, d, 'A character keeps one pet.') }; }
+    var kind = table.kinds[d.kind];
+    if (!takeFood(actorId, kind)) {
+      return { view: denView(actorId, d, 'It wants ' + kind.eats + ' pieces of ' + foodWords(kind) + '.') };
+    }
+    var rec = { kind: kind.key, from: d.place, at: Date.now() };
+    if (!writeRecord(actorId, rec)) { return { line: 'That did not work. Tell staff with /helpme.', close: true }; }
+    var ref = ask.ref;
+    try { mp.set(ref, 'thornswoodNpcPet', { run: serverRunId(), owner: actorId >>> 0 }); } catch (e) {
+      // It follows by the runtime's policy now; only a reload would read it as a stray again.
+      plog('could not mark', hex(ref), 'as the pet of', hex(actorId) + ':', String(e && e.message || e));
+    }
+    var rt = runtime();
+    if (rt && rt.follow) { rt.follow(ref, actorId >>> 0); }
+    den.ref = 0;
+    den.back = Date.now() + table.restMinutes * 60000;
+    state.pets[actorId] = ref;
+    delete state.asked[actorId];
+    plog(hex(actorId), 'tamed the stray', kind.name, hex(ref), 'in', d.place, 'tier', d.tier);
+    return { line: 'The ' + kind.name.toLowerCase() + ' eats from your hand and falls in beside you. It is yours now.', close: true };
+  }
+
+  function mineAsked(actorId) {
+    var ask = state.asked[actorId];
+    var ref = state.pets[actorId] || 0;
+    var rec = recordOf(actorId);
+    if (!ask || !ask.mine || !rec || !ref || ask.ref !== ref || !alive(ref)) { return null; }
+    return { ref: ref, rec: rec };
+  }
+
+  function setFollow(actorId, on) {
+    var m = mineAsked(actorId);
+    if (!m) { return { line: 'Press E on your pet again.', close: true }; }
+    var rt = runtime();
+    if (!rt || !rt.follow || !rt.follow(m.ref, on ? actorId >>> 0 : 0)) {
+      return { line: 'That did not work. Tell staff with /helpme.', close: true };
+    }
+    // On its marker too, so a gamemode reload keeps it staying (the population reads stay).
+    var mark = { run: serverRunId(), owner: actorId >>> 0 };
+    if (!on) { mark.stay = true; }
+    try { mp.set(m.ref, 'thornswoodNpcPet', mark); } catch (e) {
+      plog('could not mark', hex(m.ref), 'as staying or following:', String(e && e.message || e));
+    }
+    return { line: on ? 'Your ' + petName(m.rec) + ' follows you.' : 'Your ' + petName(m.rec) + ' stays here.', close: true };
+  }
+
+  function free(actorId) {
+    var m = mineAsked(actorId);
+    if (!m) { return { line: 'Press E on your pet again.', close: true }; }
+    delete state.asked[actorId];
+    delete state.pets[actorId];
+    writeRecord(actorId, null);
+    removeSpawned(m.ref);
+    plog(hex(actorId), 'let their', table.kinds[m.rec.kind].name, 'go');
+    return { line: 'Your ' + petName(m.rec) + ' looks back once and is gone.', close: true };
+  }
+
+  /*
+    /pet tame | stay | follow | free | freeyes | close, the panel's buttons.
+    Nobody is told to type any of them (#8109; Patrick, 4 Oct).
+  */
+  function command(parts, actorId, profileId, toProfile) {
+    var what = String((parts && parts[1]) || '').toLowerCase();
+    if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+    if (!table) { toProfile(profileId, 'Pets are not running on this server.'); return true; }
+    actorId = actorId >>> 0;
+    var done = null;
+    if (what === 'tame') { done = tame(actorId); }
+    else if (what === 'stay') { done = setFollow(actorId, false); }
+    else if (what === 'follow') { done = setFollow(actorId, true); }
+    else if (what === 'free') {
+      var m = mineAsked(actorId);
+      done = m ? { view: freeView(m.rec) } : { line: 'Press E on your pet again.', close: true };
+    }
+    else if (what === 'freeyes') { done = free(actorId); }
+    else { delete state.asked[actorId]; done = { close: true }; }
+    if (done.line) { toProfile(profileId, done.line); }
+    if (done.view) { show(actorId, done.view); }
+    else if (done.close) { show(actorId, { open: false }); }
+    return true;
+  }
+
+  /* Whether a body is a pet's or a stray's: nothing comes off it, and its death is nobody's kill. */
+  function isPet(ref) { return !!markOf(ref); }
+
+  if (g.__thornswoodPetsTimer) { clearInterval(g.__thornswoodPetsTimer); g.__thornswoodPetsTimer = null; }
+  if (table) {
+    try { tick(); } catch (e) { plog('the first pass threw:', String(e && e.message || e)); }
+    g.__thornswoodPetsTimer = setInterval(guard('pets', tick), TICK_MS);
+    plog(table.dens.length + ' den(s),', Object.keys(table.kinds).length + ' kind(s) of pet');
+  }
+
+  g.__thornswoodPets = {
+    pressed: pressed, command: command, isPet: isPet, petTable: petTable, tick: tick,
+    PANEL_PROPERTY: PANEL_PROPERTY, RECORD: RECORD
+  };
+})();
+// ==== end thornswood pets ====

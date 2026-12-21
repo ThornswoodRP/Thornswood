@@ -108,6 +108,7 @@
     "npc-server-startup.ts",
     "summons.ts",
     "custom-quests.ts",
-    "thalmor-patrols.ts"
+    "thalmor-patrols.ts",
+    "pets.ts"
   ]
 }
