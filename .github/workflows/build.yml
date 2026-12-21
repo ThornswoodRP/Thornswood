@@ -1106,6 +1106,10 @@ jobs:
           # plugin's writer and description, and the NPC catalogue's tiers.
           & python tests/test-8100-tier-copies.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The creation cellar leaves out what the last plugin keeps
+          # out of the world, as the tier copies do (#9614, #9651).
+          & python tests/test-9614-cellar-floor.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check our plugins are clean
         shell: pwsh
