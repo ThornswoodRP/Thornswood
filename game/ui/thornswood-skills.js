@@ -1158,12 +1158,48 @@
     return out;
   }
   function knownSpells() { return knownOf(mine); }
+  /*
+    Magic outside the College (#8583): the spells of each tradition this
+    character's faction books hold them in, as the server sends them under
+    mine.traditions, [{ key, name, spells: [{ name, school, rank }] }].
+    They sit in the book under their own school and rank, beside the
+    College's, and the server says no to anybody else who sends one.
+  */
+  function traditionRows() {
+    var got = mine && mine.traditions;
+    var out = [];
+    if (!Array.isArray(got)) return out;
+    got.forEach(function (t) {
+      if (!t || typeof t.name !== 'string' || !Array.isArray(t.spells)) return;
+      t.spells.forEach(function (sp) {
+        if (sp && typeof sp.name === 'string' && typeof sp.school === 'string' && RANK_ORDER.indexOf(sp.rank) >= 0) {
+          out.push({ name: sp.name, school: sp.school, rank: sp.rank, from: t.name });
+        }
+      });
+    });
+    return out;
+  }
+  /* The tradition a spell on the page belongs to, by its name, or ''. */
+  function traditionOf(name) {
+    var rows = traditionRows();
+    for (var i = 0; i < rows.length; i++) if (rows[i].name === name) return rows[i].from;
+    return '';
+  }
+  /* Every spell the page lists at one rank of one school: the College's, then a tradition's. */
+  function spellsAt(school, rankKey) {
+    var book = DATA.spells;
+    var names = (((book && book.schools[school]) || {})[rankKey] || []).slice();
+    traditionRows().forEach(function (r) {
+      if (r.school === school && r.rank === rankKey && names.indexOf(r.name) < 0) names.push(r.name);
+    });
+    return names;
+  }
   /* Does the book hold a spell of that rank in that school, granted or marked. */
   function holdsRank(school, rankKey) {
     var book = DATA.spells;
     if (!book || !book.schools[school]) return false;
     var have = knownSpells();
-    var names = book.schools[school][rankKey] || [];
+    var names = spellsAt(school, rankKey);
     for (var i = 0; i < names.length; i++) {
       if (have[names[i]] || marked[names[i]]) return true;
     }
@@ -1289,9 +1325,8 @@
     while (again) {
       again = false;
       bookSchools().forEach(function (sc) {
-        var byRank = book.schools[sc] || {};
         book.ranks.forEach(function (r) {
-          (byRank[r.key] || []).forEach(function (nm) {
+          spellsAt(sc, r.key).forEach(function (nm) {
             if (marked[nm] && lockedBecause(sc, r.key)) { marked[nm] = false; again = true; }
           });
         });
@@ -2144,10 +2179,9 @@
     var book = DATA.spells;
     if (!book) return out;
     schools.forEach(function (sc) {
-      var byRank = book.schools[sc];
-      if (!byRank) return;
+      if (!book.schools[sc]) return;
       book.ranks.forEach(function (r) {
-        (byRank[r.key] || []).forEach(function (name) { out.push({ school: sc, rank: r.key, name: name }); });
+        spellsAt(sc, r.key).forEach(function (name) { out.push({ school: sc, rank: r.key, name: name }); });
       });
     });
     return out;
@@ -2196,9 +2230,8 @@
       var schRank = rankOf(sc);
       if (schRank) head.appendChild(el('span', 'tag dim', RANK_NAMES[schRank] || cap(schRank)));
       col.appendChild(head);
-      var byRank = book.schools[sc] || {};
       book.ranks.forEach(function (r) {
-        var names = byRank[r.key] || [];
+        var names = spellsAt(sc, r.key);
         if (!names.length) return;
         col.appendChild(el('div', 'rankhead', r.name));
         var why = lockedBecause(sc, r.key);
@@ -2209,6 +2242,9 @@
           var row = el('div', 'spell' + (i === rowAt ? ' at' : '') + (got ? ' mine' : '') +
                        (marked[name] ? ' on' : '') + (shut ? ' shut' : ''));
           row.appendChild(el('span', 'spellname', name));
+          // A tradition's spell (#8583) says whose it is.
+          var from = traditionOf(name);
+          if (from) row.appendChild(el('span', 'tag dim', cap(from.replace(/^the /, ''))));
           row.appendChild(el('span', 'tag' + (got ? '' : (marked[name] ? ' gold' : ' dim')),
                              got ? 'yours' : (marked[name] ? 'marked' : (shut ? why : 'could take'))));
           // One handler, one rule: toggleMark says no to a spell that is

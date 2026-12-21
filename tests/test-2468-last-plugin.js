@@ -21,7 +21,8 @@
     A  every actor the catalogue cuts is switched off here or listed with
        why it is not; every one switched off is off, with nothing that could
        switch it on again; every kept spot drawn from a leveled list places
-       the creature the catalogue picked for it (#7482)
+       the creature the catalogue picked for it (#7482), through copies of
+       its own head NPCs where they own something (#9465)
     Q  every vanilla quest the manifest stops cannot start; the kept ones
        are exactly the policy's and are not in the plugin
     G  the gate, door and arrival talk the manifest lists is all stopped or
@@ -144,7 +145,10 @@ const daynasClue = manifest.folgunthurIvoryClaw;
 if (daynasClue) {
   ownExpected.push('ACTI:' + fidOf(daynasClue.base), 'REFR:' + fidOf(daynasClue.ref));
 }
-yesR('P8 the plugin owns exactly the measured seams, chest light and Ivory Claw pickup', () =>
+for (const row of (manifest.leveledSpots?.heads || [])) {
+  ownExpected.push('NPC_:' + fidOf(row.id));
+}
+yesR('P8 the plugin owns exactly the measured seams, chest light, Ivory Claw pickup and leveled spot heads', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 yesR('the Ivory Dragon Claw stands on its original ledge independently of the actor or quest', () => {
   if (!daynasClue || daynasClue.positionSource !== '861a1:Skyrim.esm') return false;
@@ -326,9 +330,20 @@ let pbad = [];
 for (const p of picked) {
   const r = recs['ACHR:' + fidOf(p.ref)];
   const name = r ? r.subs.find((s) => s.t === 'NAME') : null;
-  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.draws)) { pbad.push(p.ref); }
+  // Its base is the picked creature, or this plugin's own copy of the
+  // spot's head NPC whose templates lead to it (#9465).
+  let base = name ? name.b.readUInt32LE(0) : null;
+  const seen = new Set();
+  while (base !== null && (base >>> 24) === masters.length && !seen.has(base)) {
+    seen.add(base);
+    const head = recs['NPC_:' + base];
+    const tplt = head ? head.subs.find((s) => s.t === 'TPLT') : null;
+    base = tplt ? tplt.b.readUInt32LE(0) : null;
+  }
+  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.base || p.draws) ||
+      base !== fidOf(p.draws)) { pbad.push(p.ref); }
 }
-yesR('A7 each leveled spot stands in the plugin, on, with its picked creature as its base' +
+yesR('A7 each leveled spot stands in the plugin, on, its base the picked creature or a copy of its head leading to it' +
     (pbad.length ? ' (not: ' + pbad.slice(0, 5).join(', ') + ')' : ''), () => pbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
 yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors',

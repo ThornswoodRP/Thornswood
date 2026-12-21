@@ -1322,6 +1322,18 @@
   }, 2000);
 
   window.thornswoodSelect = {
+    /*
+      UP UNTIL IT IS GONE, FOR THE BRIDGE (#9558). thornswood-bridge.js
+      refuses every keypress in the page (preventDefault on the document's
+      capture) unless somebody is typing in the chat or a thornswood global
+      on window says its isOpen. This page said nothing, so the box that asks
+      for the character's name before a delete (#9348) took the click and
+      the focus and never a letter: Chromium drops the character of a
+      keypress whose default is prevented. The page's own keys never needed
+      this, because they are taken on the window's capture, before the
+      bridge's stop on the document.
+    */
+    isOpen: function () { return root.className !== 'gone'; },
     play: play,
     previewState: previewResult,
     acked: onAcked,

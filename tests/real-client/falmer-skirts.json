@@ -156,9 +156,9 @@
     },
     {
       "do": "page",
-      "why": "to Chillwind Depths, the door /tp names for it, where the tester went on 9 Dec at 9:10 AM",
+      "why": "god mode first, then to Chillwind Depths, the door /tp names for it, where the tester went on 9 Dec at 9:10 AM. On 20 Dec a wolf at that door (7a912, a vanilla canyon predator) put the run's character down 14 seconds after it arrived; the door step's four tries all left it where it lay, with the wolf or nothing under the crosshair, and the run stopped there. God mode keeps the character on its feet through the wolf and the Falmer's fight alike",
       "timeout": 30000,
-      "js": "(function(){if(window.__tsFalmerTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp chillwind depths',{quiet:true});window.__tsFalmerTp=1;return 'sent';})()"
+      "js": "(function(){if(window.__tsFalmerTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/godmode on',{quiet:true});n.say('/tp chillwind depths',{quiet:true});window.__tsFalmerTp=1;return 'sent';})()"
     },
     {
       "do": "wait",
@@ -184,22 +184,26 @@
       "why": "/tp prefers the street door; if it put the character inside, the door's five steps are skipped"
     },
     {
+      "task": 8603,
       "do": "face",
       "what": "door",
-      "why": "the cave's door, the nearest one to where /tp put the character"
+      "why": "the cave's door, the nearest one to where /tp put the character. The door and the cave's own Falmer are one task: if something outside keeps the run from the door, the run goes on to the fight where it stands, which is what the issue is about"
     },
     {
+      "task": 8603,
       "do": "key",
       "code": 18,
       "why": "E on the door: a tiered dungeon's door opens the dungeon panel instead of the cave (#8088)"
     },
     {
+      "task": 8603,
       "do": "page",
       "timeout": 30000,
       "why": "Enter on the dungeon panel, as a person presses it",
       "js": "(function(){var r=document.getElementById('ts-dungeon');if(!r||r.className!=='on')return '';var b=r.querySelector('[data-do=\"enter\"]');if(!b||b.disabled)return '';b.click();return 'entered';})()"
     },
     {
+      "task": 8603,
       "do": "wait",
       "for": "menu",
       "menu": "Loading Menu",
@@ -207,11 +211,13 @@
       "timeout": 30000
     },
     {
+      "task": 8603,
       "do": "wait",
       "for": "world",
       "timeout": 120000
     },
     {
+      "task": 8603,
       "do": "wait",
       "for": "cell",
       "name": "Chillwind",
@@ -219,10 +225,12 @@
       "why": "inside Chillwind Depths"
     },
     {
+      "task": 8603,
       "do": "shot",
       "name": "chillwind-inside"
     },
     {
+      "task": 8603,
       "do": "watch",
       "what": "bones",
       "race": "Falmer",
