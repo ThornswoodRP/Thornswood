@@ -20,8 +20,10 @@
        built from the same file, the repository's own included. An order
        that does not start with the base masters is refused.
     3. Ship.ps1 moves the revision before the version, runs SkyUI's check
-       on the box's store of the revision with our files over it, and moves
-       main only once the dev feed carries the revision.
+       on the box's store of the revision with our files over it, and
+       refuses a move from the feed on every channel: since #4571 the
+       animation, body and outfit files are built only on the machine that
+       ships, so a new revision is shipped from One.
     4. Publish-Update.ps1 moves the revision, writes the list, records its
        hashes and order key, holds it to the server as before, packs it as
        profile\plugins.txt and profile\loadorder.txt and records it as the
@@ -124,7 +126,14 @@ try {
     Yes '  with our files over it' ($sky.Contains('Test-ShipSkyUIInput $rel'))
     Yes '  in last-plugin.json''s order with Last on the end' ($sky.Contains("game\data\last-plugin.json") -and $sky.Contains('$skyuiOrder + $ShipLastPlugin'))
     Yes '  and a 2, or anything but 0, stops the release' ($sky.Contains('if ($skyuiExit -eq 2)') -and $sky.Contains('if ($skyuiExit -ne 0)'))
-    Yes 'main moves only once the dev feed carries the revision' ($ship -match "(?s)if \(\`$FromFeed -and \`$revMoveFrom\) \{.+if \(\`$Channel -eq 'main'\) \{.+Read-SiteFeed 'dev'.+if \(\`$carriedRev -ne \`$revBuilt\)")
+    # Until 14 Dec 2026 main moved only once the dev feed carried the revision,
+    # because dev's launchers built the animation and body files on it. Since
+    # #4571 only the machine that ships builds them, so no release from the
+    # feed moves the revision, on either channel: it stops before anything is
+    # built and says to Ship from One.
+    $iGen = $ship.IndexOf("Head 'Animation, body and outfit files'")
+    $gen = if ($iGen -gt 0) { $ship.Substring($iGen, [Math]::Max(0, $ship.IndexOf('} elseif ($FromFeed) {', $iGen) - $iGen)) } else { '' }
+    Yes 'no release from the feed moves the revision, main or dev: it stops and says to Ship from One' ($gen -match "(?s)^Head 'Animation, body and outfit files'\s+if \(\`$FromFeed -and \`$revMoveFrom\) \{(?:\s*#[^\n]*)*\s+Die \(.+Ship it from One.+Nothing was built or published\.'\)\s*$" -and $gen -notmatch '\$Channel')
 
     # ---- 4. Publish-Update.ps1 ----------------------------------------------
     Write-Host ''; Write-Host 'Publish-Update.ps1'

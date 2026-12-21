@@ -39,22 +39,21 @@ TICKETS = [n.strip().lower() for n in
 TICKETS_SAID = ' or #'.join(TICKETS)
 
 # THE TICKET DESKS (#3317, Patrick's page card q-3317-ticket-split, A): one
-# channel a kind of ticket, each with a panel offering only its kinds, and the
-# private threads open off it. A Tickets category holds help and reports, an
-# Applications category the three kinds of application; Apply-Discord.py makes
-# them by these names. TICKETS above is the one channel of before the split,
+# channel a kind of application, each with a panel offering only its kinds.
+# The consolidated Tickets desk now serves help, reports and applications;
+# Patrick retired the two dedicated help/report desks on 19 December. The
+# remaining application desks keep their historical fallback. TICKETS above
+# is the one channel of before the split,
 # #tickets-and-applications. It is used only on a server that has none of
 # these, so a server not yet built again keeps working, and where it is still
 # there beside them its panel says where the tickets went.
 TICKET_DESKS = [
-    ('get-help',          ('help',)),
-    ('report-someone',    ('report',)),
     ('apply-to-playtest', ('playtest',)),
     ('apply-for-a-seat',  ('highking', 'jarl', 'faction')),
     ('apply-for-staff',   ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator', 'support')),
 ]
 # Every channel a ticket thread can be off.
-TICKET_NAMES = [d for d, _k in TICKET_DESKS] + [n for n in TICKETS
+TICKET_NAMES = ['tickets'] + [d for d, _k in TICKET_DESKS] + [n for n in TICKETS
                                                   if n not in dict(TICKET_DESKS)]
 
 
@@ -63,14 +62,24 @@ def desk_of(kind):
     for desk, kinds in TICKET_DESKS:
         if kind in kinds:
             return desk
-    return None
+    return 'tickets' if kind in ('help', 'report') else None
+
+
+def unified_ticket_channel(guild):
+    # Do not confuse the previous staff-only #tickets log with the public desk.
+    return next((ch for ch in guild.text_channels
+                 if ch.name.lower() == 'tickets' and
+                 getattr(getattr(ch, 'category', None), 'name', '') == 'Tickets'), None)
 
 
 def ticket_channel(guild, kind):
     """The channel this kind of ticket opens its thread off: its desk, or on a
        server not yet split, the one channel of before."""
+    unified = unified_ticket_channel(guild)
+    if unified is not None:
+        return unified
     desk = desk_of(kind)
-    ch = by_name(guild, [desk]) if desk else None
+    ch = by_name(guild, [desk]) if desk and desk != 'tickets' else None
     if ch is not None:
         return ch
     if any(by_name(guild, [d]) is not None for d, _k in TICKET_DESKS):
@@ -339,6 +348,7 @@ class Thornswood(TrustedClient):
         from bot_uptime import uptime_ping
         from bot_holds import HoldPanel
         from bot_pings import PingPanel
+        from bot_see_all import SeeAllPanel
         from bot_offices import OfficePanel
         from bot_factions import FactionPanel
         from bot_problems import ProblemPanel
@@ -359,6 +369,7 @@ class Thornswood(TrustedClient):
         self.add_view(TicketTools())          # and so does Close on every old ticket
         self.add_view(HoldPanel())            # and the hold buttons
         self.add_view(PingPanel())            # and the ping buttons in #welcome
+        self.add_view(SeeAllPanel())          # and staff's see-all button (#7535)
         self.add_view(OfficePanel())          # and a Jarl's office buttons (#2551)
         self.add_view(FactionPanel())         # and a faction Leader's member buttons (#3317)
         self.add_view(ProblemPanel())         # and Report a problem in #test-findings (#3155)

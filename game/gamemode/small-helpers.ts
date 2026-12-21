@@ -412,8 +412,10 @@ try { (function () {
 
     const pct = function (ms) { return (ms / secs / 10).toFixed(1) + '%'; };
     let lag = 'loop not measured';
+    let frame = null;
     if (loop) {
       const q = function (p) { return (loop.percentile(p) / 1e6).toFixed(1); };
+      frame = {p50:Number(q(50)),p99:Number(q(99)),worst:Math.round(loop.max/1e6)};
       lag = 'loop late p50 ' + q(50) + 'ms p99 ' + q(99) + 'ms worst ' +
             (loop.max / 1e6).toFixed(0) + 'ms';
       loop.reset();
@@ -421,6 +423,8 @@ try { (function () {
     let rss = 0;
     try { rss = Math.round(process.memoryUsage().rss / 1048576); } catch (e) { rss = 0; }
 
+    g.__thornswoodHealthSample = {at:now,seconds:Math.round(secs),online:on,rssMB:rss,
+      cpu:Number(pct((cpu.user+cpu.system)/1000).replace('%','')),busy:busy,gameMode:Number(pct(gm).replace('%','')),loop:frame};
     log('server: ' + Math.round(secs) + 's, ' + on + ' on, process ' +
         pct((cpu.user + cpu.system) / 1000) + ' of one core, busy ' + busy + ', gamemode ' + pct(gm) +
         ', ' + lag + ', ' + rss + ' MB; costliest: ' +
@@ -519,6 +523,120 @@ try { (function () {
     try { beat(); } catch (e) { }
   }, EVERY_MS), loop: loop, beat: beat };
 })(); } catch (e) { log('the minute line is off: ' + e); }
+
+// ==== thornswood ping ====
+/*
+  EACH PERSON'S OWN PING, HANDED TO THEM (#9081).
+
+  A tester who said "it lags" had no number to say with it: no ping was
+  shown anywhere in the game, and the server's "net:" line above was in a
+  log only staff read. The transport measures each connection's round trip
+  (the engine pings every connection every 5 s since fork PR #387; before
+  it the reading was the one taken as they connected), so every 5 s each
+  person on is handed theirs: last, the newest; average, the transport's
+  over its last five; lowest since they connected; loss, the share of
+  packets lost since then. Only to its owner, and only when it changed, so
+  a steady link is quiet. The front writes it to the session log every 30
+  seconds and the Settings panel's Connection tab shows it.
+
+  updateOwner runs on every frame of the owner's game, so it hands a reading
+  over once: n counts the server's readings, and ctx.state keeps the last n
+  handed over. Only marked handed over once the front's hook is there, and
+  marked before the hook is called, so a hook that throws is written once to
+  the client's own log (the update service logs what a script throws)
+  instead of on every frame.
+
+  A connection the engine has no user for reads as user 65535: the engine's
+  InvalidUserId is ~0 in an unsigned short, never -1. getConnectionStats
+  throws for a user that left between the two calls; that is said in the log
+  with whose it was, and the others are still handed theirs.
+*/
+try { (function () {
+  const PROP = 'thornswoodPing';
+  const EVERY_MS = 5000;
+  const g = globalThis;
+  if (g.__thornswoodPing) { clearInterval(g.__thornswoodPing.timer); }
+  const told = {};
+  let n = 0;
+
+  function pingScript() {
+    return [
+      '(function(){',
+      '  var v = ctx.value;',
+      '  var st = ctx.state;',
+      '  if (!v || typeof v !== "object" || !st) { return; }',
+      '  if (st.thornswoodPing === v.n) { return; }',
+      '  if (typeof globalThis === "undefined" || typeof globalThis.thornswoodPing !== "function") { return; }',
+      '  st.thornswoodPing = v.n;',
+      '  globalThis.thornswoodPing({ last: Number(v.last), average: Number(v.average),',
+      '    lowest: Number(v.lowest), loss: Number(v.loss) });',
+      '})();'
+    ].join('\n');
+  }
+
+  mp.makeProperty(PROP, {
+    isVisibleByOwner: true,
+    isVisibleByNeighbors: false,
+    updateOwner: pingScript(),
+    updateNeighbor: ''
+  });
+
+  /* The reading for one connection, or null when there is none yet. */
+  function reading(stats) {
+    if (!stats || typeof stats !== 'object') { return null; }
+    const last = Number(stats.lastPingMs);
+    if (!isFinite(last) || last < 0) { return null; }
+    const average = Number(stats.averagePingMs);
+    const lowest = Number(stats.lowestPingMs);
+    return {
+      last: Math.round(last),
+      average: isFinite(average) && average >= 0 ? Math.round(average) : Math.round(last),
+      lowest: isFinite(lowest) && lowest >= 0 ? Math.round(lowest) : Math.round(last),
+      loss: Math.round(Math.max(0, Number(stats.packetLoss) || 0) * 1000) / 10
+    };
+  }
+
+  const NO_USER = 0xFFFF;
+
+  function pass() {
+    if (typeof mp.getConnectionStats !== 'function') { return; }
+    const people = mp.get(0, 'onlinePlayers') || [];
+    const here = {};
+    for (let i = 0; i < people.length; i++) {
+      const actor = people[i];
+      here[actor] = true;
+      const user = mp.getUserByActor(actor);
+      if (typeof user !== 'number' || user < 0 || user === NO_USER) { continue; }
+      let stats = null;
+      try {
+        stats = mp.getConnectionStats(user);
+      } catch (e) {
+        log('ping: no reading for ' + (actor >>> 0).toString(16) + ' (user ' + user + '), not handed one: ' + e);
+        continue;
+      }
+      const v = reading(stats);
+      if (!v) { continue; }
+      const sig = v.last + '|' + v.average + '|' + v.lowest + '|' + v.loss;
+      if (told[actor] === sig) { continue; }
+      v.n = ++n;
+      try {
+        mp.set(actor, PROP, v);
+        told[actor] = sig;
+      } catch (e) {
+        log('ping: could not hand ' + (actor >>> 0).toString(16) + ' their ping: ' + e);
+      }
+    }
+    for (const gone in told) {
+      if (Object.prototype.hasOwnProperty.call(told, gone) && !here[gone]) { delete told[gone]; }
+    }
+  }
+
+  g.__thornswoodPing = { prop: PROP, pass: pass, reading: reading, script: pingScript, told: told,
+                         timer: setInterval(counted('ping to its owner', function () {
+                           try { pass(); } catch (e) { log('ping: the pass failed, nobody was told: ' + e); }
+                         }), EVERY_MS) };
+})(); } catch (e) { log('ping: off, nobody is handed theirs: ' + e); }
+// ==== end thornswood ping ====
 
 /** Runtime form id for a descriptor, or 0 if the plugin is not loaded. */
 function idOf(descriptor) {
@@ -803,7 +921,10 @@ function say(actorId, text) {
 
 // The result describes the relay's socket write. A missing or malformed HTTP
 // answer leaves the result unconfirmed, so a caller can protect its cursor.
-function sayTargeted(actorId, text) {
+// notice, when given, is the line's place in the caller's own record,
+// { stream, seq }: asked again after an unconfirmed answer, a notice the
+// relay already wrote is answered accepted and not written twice (#8797).
+function sayTargeted(actorId, text, notice) {
   var pid;
   try { pid = Number(mp.get(actorId, 'profileId')); }
   catch (e) { return Promise.resolve('unconfirmed'); }
@@ -820,7 +941,8 @@ function sayTargeted(actorId, text) {
       resolve(result);
     }
     try {
-      var body = JSON.stringify({ profileId: pid, text: text });
+      var body = JSON.stringify(notice == null ? { profileId: pid, text: text }
+        : { profileId: pid, text: text, notice: { stream: notice.stream, seq: notice.seq } });
       req = require('http').request({
         host: '127.0.0.1', port: voicePort(), path: '/say-targeted', method: 'POST',
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }

@@ -16,9 +16,8 @@
 //      Play page, and stops while it is paused, while the pointer is on it
 //      and while keyboard focus is inside it, and turns again after each.
 //      (The strip's pause is run the same way in test-header-video.js.)
-//   2. Both Pause buttons are in the window where they belong, are buttons a
-//      keyboard reaches, have names a screen reader reads, and are wired to
-//      the flags 1 reads; the hold follows the pointer and the focus.
+//   2. The shared Pause between the arrows is reachable by keyboard, has a
+//      name a screen reader reads, and controls both sources of motion.
 //   3. The five page items on the rail are NavButtons, whose automation
 //      peer has the SelectionItem pattern, selected when the item's Tag is
 //      "on", which ShowPage sets for the open page, and says so to Windows
@@ -143,31 +142,25 @@ function within(outerName, innerName) {
   const inner = XAML.indexOf('x:Name="' + innerName + '"');
   return at >= 0 && inner > at && inner < end;
 }
-for (const [name, card, what] of [['BtnGalleryPause', 'GalleryCard', 'the spotlight'], ['BtnHeaderVideoPause', null, 'the moving strip']]) {
-  const el = element(name);
-  yes('2. ' + what + ' has a Pause button, ' + name, /^<Button\b/.test(el));
-  yes('2.   which a keyboard reaches (not taken out of the tab order or focus)', !!el && !/IsTabStop="False"|Focusable="False"|IsHitTestVisible="False"/.test(el));
-  yes('2.   and which a screen reader names', /AutomationProperties\.Name="Pause the [a-z ]+"/.test(el));
-  if (card) yes('2.   inside the spotlight, so pressing it is on the card it pauses', within(card, name));
-}
-yes('2. the strip\'s button sits on the band, not inside the art that takes no clicks',
-  XAML.indexOf('x:Name="BtnHeaderVideoPause"') > XAML.indexOf('x:Name="StatRow"') && !within('HeaderArt', 'BtnHeaderVideoPause'));
+const el = element('BtnGalleryPause');
+yes('2. a single Pause button controls the backdrop', /^<Button\b/.test(el) && !element('BtnHeaderVideoPause'));
+yes('2.   which a keyboard reaches (not taken out of the tab order or focus)', !!el && !/IsTabStop="False"|Focusable="False"|IsHitTestVisible="False"/.test(el));
+yes('2.   and which a screen reader names', /AutomationProperties\.Name="Pause the backdrop"/.test(el));
+yes('2.   inside the spotlight, between the previous and next controls', within('GalleryCard', 'BtnGalleryPause') && XAML.indexOf('x:Name="BtnGalleryPrev"') < XAML.indexOf('x:Name="BtnGalleryPause"') && XAML.indexOf('x:Name="BtnGalleryPause"') < XAML.indexOf('x:Name="BtnGalleryNext"'));
 yes('2. the whole spotlight counts as under the pointer (a background)', /x:Name="GalleryCard"[^>]*Background="Transparent"/.test(XAML));
 
 const wire = method(PAUSE, 'static void WirePlayPauses()');
 yes('2. WirePlayPauses is wired at the start, after StartGallery', /StartGallery\(\);\s*WirePlayPauses\(\);/.test(SHELL));
-yes('2. the spotlight\'s button flips galleryPaused, says so, and decides again',
-  /galleryPaused = !galleryPaused;\s*SayPause\(galleryPause, galleryPaused, "pictures"\);\s*GalleryDecide\(\);/.test(wire));
-yes('2. the strip\'s button flips videoPaused, says so, and decides again',
-  /videoPaused = !videoPaused;\s*SayPause\(videoPause, videoPaused, "moving picture"\);\s*headerVideoDecide\(\);/.test(wire));
-yes('2. the strip reads videoPaused where it decides whether it plays',
-  /bool seen = win\.IsVisible && page\.IsVisible && win\.WindowState != WindowState\.Minimized && !playing && !videoPaused;/.test(method(SHELL, 'static void StartHeaderVideo()')));
+yes('2. the one button flips galleryPaused, updates its label and decides both sources of motion',
+  /galleryPaused = !galleryPaused;\s*SayPause\(galleryPause, galleryPaused, "backdrop"\);\s*GalleryDecide\(\);\s*headerVideoDecide\(\);/.test(wire));
+yes('2. the banner reads the same pause state as the gallery',
+  /bool seen = win\.IsVisible && page\.IsVisible && win\.WindowState != WindowState\.Minimized && !playing && !galleryPaused && shotUp == null;/.test(method(SHELL, 'static void StartHeaderVideo()')));
 yes('2. the hold follows the pointer and the keyboard focus on the card',
   /e\.Property == InputElement\.IsPointerOverProperty \|\| e\.Property == InputElement\.IsKeyboardFocusWithinProperty\)\s*GalleryDecide\(\);/.test(wire));
 yes('2. paused, the button reads Play and its name says so',
   /b\.Content = paused \? "Play" : "Pause";/.test(PAUSE) && /AutomationProperties\.SetName\(b, \(paused \? "Play the " : "Pause the "\) \+ what\);/.test(PAUSE));
-yes('2. the strip\'s button shows only while the strip does',
-  /videoPause\.IsVisible = layer\.IsVisible;/.test(wire) && /if \(e\.Property == Visual\.IsVisibleProperty\) videoPause\.IsVisible = layer\.IsVisible;/.test(wire));
+yes('2. the shared strip is available for the moving banner or gallery, with arrows only when there are pictures',
+  /galleryCard\.IsVisible = onPlay && \(hasPictures \|\| win\.HeaderArtVideo\.IsVisible\);/.test(SHELL) && /win\.BtnGalleryPrev\.IsVisible = win\.BtnGalleryNext\.IsVisible = hasPictures;/.test(SHELL) && /if \(e\.Property == Visual\.IsVisibleProperty\) BackdropDecide\(\);/.test(wire));
 
 // ---- 3. the rail says which page is open --------------------------------------
 for (const n of ['NavPlay', 'NavGallery', 'NavNews', 'NavDiag', 'NavSettings']) {

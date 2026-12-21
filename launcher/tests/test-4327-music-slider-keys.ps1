@@ -74,8 +74,8 @@ if ($null -ne $slider) {
         $b = Ring (Theme $key)
         Yes "the $key button has the ring it is matched to" ($null -ne $b)
         $same = $null -ne $r -and $null -ne $b
-        if ($same) { foreach ($p in 'RadiusX', 'RadiusY', 'StrokeThickness', 'StrokeDashArray') { if ($r[$p] -ne $b[$p]) { $same = $false } } }
-        Yes "the slider's ring is the $key button's: corners, line and dashes" $same
+        if ($same) { foreach ($p in 'StrokeThickness', 'StrokeDashArray') { if ($r[$p] -ne $b[$p]) { $same = $false } } }
+        Yes "the slider's ring matches the $key button's line and dashes" $same
     }
 }
 

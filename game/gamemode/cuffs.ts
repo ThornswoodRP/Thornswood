@@ -45,7 +45,9 @@
   body. It is written on the character, so it lasts through a logout, a
   restart and a death, until a guard frees them (A). The server half, which
   trusts no client: a bound person cannot drop the cuffs or put them in a
-  container (mayLetGo, from mp.onDropItem and mp.onPutItem), and with the
+  container (mayLetGo, from mp.onDropItem and mp.onPutItem; the engine sends
+  their pack back on the refusal, so the pair stays on their screen too,
+  #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
   FREEING. A guard facing the cuffed person puts a pair on the same way: the
@@ -62,7 +64,7 @@
   world, and at no other time: they arrive (the per-session hook in the
   chargen tick, cameIn()), their join pass is shown (passShown(), for
   somebody who arrived still waiting on it), and they take a guard office on
-  the Office page of K (guardOffice()). Not a timer looking at everybody:
+  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
   nothing changes in between. Cuffing moves the pair to the prisoner and
   freeing gives it back, so the issue only covers a pair that went away, and
   a guard whose pair went away is issued the next one when they next arrive
@@ -383,7 +385,7 @@
     }
     return false;
   }
-  /* They took a guard office on the Office page of K (the property block's office hold). */
+  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
   function guardOffice(actorId) {
     return issue(actorId);
   }
@@ -590,7 +592,16 @@
   the end.
 */
 mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused put into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be put away. It stays in your pack.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item put notice:', error);
+    }
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -666,6 +677,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   body or a container in a building another person holds.
                   TakeItemEvent::OnFireSuccess is what removes the items, so
                   a false here refuses the take.
+    onLootTaken    The server-only receipt after an accepted container transfer.
+                  Sends the owner the confirmed item count and the dungeon ledger.
     onRobberyCompleted The server has moved goods between two characters and
                   sends a private alert to the person who lost them. It
                   runs after the transfer and cannot be sent by a client.
@@ -785,6 +798,19 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   A reference the first time a person comes near it: (the
                   reference).
     OnUpdate      A form's registered update coming due: (the form).
+    OnContainerChanged
+                  A placed item moving from one holder to another, or out of
+                  the world (MpObjectReference::SendContainerChanged): (the
+                  item, its new holder or null, its old holder or null).
+    OnDestructionStageChanged
+                  Damage taking a thing past a destruction stage
+                  (MpObjectReference::DamageObject), once for every stage
+                  passed: (the thing, the old stage, the new stage).
+    OnMagicEffectApply
+                  An explosion's enchantment reaching what it hits
+                  (Explosions::Detonate), once for each of its effects: (the
+                  thing hit, the cause or else the exploding thing, the
+                  effect).
 
   A FALSE HERE REFUSES NOTHING. MpForm::SendPapyrusEvent does not read what
   Fire returns, and PapyrusEventEvent::OnFireSuccess only hands the event to
@@ -926,7 +952,16 @@ function auditCell(actorId) {
 }
 
 mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused take into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be taken. It stays where it is.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item take notice:', error);
+    }
+    return false;
+  }
   var limit = globalThis.__thornswoodTakeLimit;
   var no = null;
   try { no = (limit && limit.take) ? limit.take(sourceRefrId, actorId, baseId, count) : null; }
@@ -971,6 +1006,14 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
   // on the dropped reference and gives it back on the pickup (#1719).
 });
 
+// The native server publishes this event only once a container move was completed.
+mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
+  if (actorId === sourceId || !Number.isSafeInteger(count) || count < 1) return;
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  const dungeons = globalThis.__thornswoodDungeons;
+  if (dungeons && typeof dungeons.noteLoot === 'function') dungeons.noteLoot(actorId, sourceId, baseId, count);
+});
+
 mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId, _baseId, count) {
   if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
     alertOne(victimId, 'You have been robbed.', 'bad');
@@ -995,6 +1038,7 @@ mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
 
@@ -1172,10 +1216,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   is const). A handler can only say yes or no. So the taker is told in chat how
   many of that stack they may take, and takes again.
 
-  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts), so on a
-  refusal the taker's own pack is sent back to them as the server has it, the
-  same message every successful take sends, and the thing leaves their pack
-  again. It is still in the body or container, and opening it again shows it.
+  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts). On a
+  refusal the engine sends the taker their pack as the server has it
+  (ActionListener's AnswerMove, skymp #273 then #290, Thornswood #8300), the same
+  message every successful take sends, and the thing leaves their pack again.
+  It is still in the body or container, and opening it again shows it. The
+  gamemode only says why; it sends no pack of its own.
 
   THE COUNTS SURVIVE A RESTART, in the private folder as take-limit.json,
   written to a temp copy and renamed like characters.json. A deploy restarts
@@ -1243,7 +1289,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       mp.writeFileWhole(FILE, JSON.stringify({ at: t, counts: counts }));
     } catch (e) {
       console.log('[thornswood] could not write the take limit: ' + e);
+      return false;
     }
+    return true;
   }
 
   function profileOf(refrId) {
@@ -1324,14 +1372,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return out;
   }
 
-  /* Send the taker their pack as the server has it, so a refused item leaves it. */
-  function packAsServerHasIt(actorId) {
-    try { mp.set(actorId, 'inventory', mp.get(actorId, 'inventory')); } catch (e) { }
-  }
-
+  // The engine sends the refused taker their pack back (#8300).
   function refuse(actorId, text, why) {
     say(actorId, text);
-    packAsServerHasIt(actorId);
     return why;
   }
 
@@ -1398,8 +1441,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return null;
   }
 
+  /*
+    A deleted character's take counts go with it (#9567): the release
+    block's releaseNow, as server-log.js takes them out of take-limit.json
+    at a start. True once the counts on disk no longer name it.
+  */
+  function forget(pid) {
+    var n = 0;
+    for (var k in counts) {
+      if (Object.prototype.hasOwnProperty.call(counts, k) && Number(k.split('|')[0]) === Number(pid)) { delete counts[k]; n++; }
+    }
+    return n ? saveCounts() : true;
+  }
+
   g.__thornswoodTakeLimit = {
-    take: limitTake, ownerOf: ownerOf,
+    take: limitTake, ownerOf: ownerOf, forget: forget,
     TAKE_LIMIT: TAKE_LIMIT, TAKE_WINDOW_MS: TAKE_WINDOW_MS, STACK_SHARE: STACK_SHARE
   };
 })();

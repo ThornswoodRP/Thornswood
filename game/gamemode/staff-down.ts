@@ -71,6 +71,7 @@
     return 0;
   }
   function isStaff(pid) {
+    if(g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'progression','staff');
     var f = g.__thornswoodIsStaff;
     try { return typeof f === 'function' && !!f(pid); } catch (e) { return false; }
   }
@@ -115,12 +116,15 @@
     return out;
   }
 
-  /* The card on the Office page, for staff: officeView asks this only for staff. */
+  /* The card on the Office tab, for staff: officeView asks this only for staff. */
   function staffView(pid) {
     var H = hurt();
     if (!H) { return null; }
-    var people = downNow(H).map(function (p) { p.self = p.pid === pid; return p; });
-    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, people: people };
+    var policy=g.__thornswoodStaffPermissions;
+    var canProgression=!policy||policy.allows(pid,'progression','staff'),canRules=!policy||policy.allows(pid,'rules','staff');
+    if(!canProgression&&!canRules)return null;
+    var people = (canProgression?downNow(H):[]).map(function (p) { p.self = p.pid === pid; return p; });
+    return { canProgression:canProgression,canRules:canRules,minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, seconds:Math.round(H.DOWN.minutes*60), leastSeconds:1, mostSeconds:H.DOWN_MOST*60, people: people };
   }
 
   /* The K panel of every staff member in the world again, so the list says what is true now. */
@@ -131,7 +135,7 @@
     for (var i = 0; i < all.length; i++) {
       var pid = profileOf(all[i]);
       if (!pid || !isStaff(pid)) { continue; }
-      try { C.writeState(all[i], C.stateOf(all[i]), true); } catch (e) { dlog('the Office page of', pid, 'could not be drawn again:', e); }
+      try { C.writeState(all[i], C.stateOf(all[i]), true); } catch (e) { dlog('the Office tab of', pid, 'could not be drawn again:', e); }
     }
   }
 
@@ -145,7 +149,7 @@
     var by = nameOfActor(killerId);
     var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
     var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
-               'Who is down, on the Office page of K, holds the clock, stands them up or lets the wake happen. ' +
+               'Who is down, on the Office tab of the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
                'Silence is the temple in ' + mins + '.';
     var downed = profileOf(actorId), killer = profileOf(killerId);
     var all = online();
@@ -171,9 +175,9 @@
       return true;
     }
 
-    if (verb === 'minutes') {
+    if (verb === 'minutes' || verb === 'seconds') {
       var n = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : NaN;
-      var set = H.setDownMinutes(n, me);
+      var set = verb === 'seconds' && H.setDownSeconds ? H.setDownSeconds(n,me) : H.setDownMinutes(n, me);
       if (!set.ok) { tell(pid, set.why + ' Nothing changed.'); return true; }
       tell(pid, 'The downed clock is ' + H.minutesWord(H.DOWN.minutes) + ' for the next person to go down. Anybody down ' +
                 'now keeps the clock they have. It is in the staff log.');
@@ -188,7 +192,7 @@
     if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
     var name = nameOfActor(them);
     if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
-      tell(pid, 'Who is down, on the Office page of K, stands somebody up, lets the wake happen, and holds or runs their ' +
+      tell(pid, 'Who is down, on the Office tab of the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
                 'clock. Nothing changed.');
       return true;
     }
@@ -201,16 +205,18 @@
     var where = whereOf(them);
 
     if (verb === 'up') {
-      var said = H.standUp(them, 'staff stood them up');
+      var reason = words.slice(2).join(' ').replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
+      var said = H.standUp(them, reason ? 'staff stood them up: ' + reason : 'staff stood them up');
       if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
-      tell(whoPid, 'Staff stood you up. ' + said);
+      tell(whoPid, 'Staff stood you up.' + (reason ? ' Reason: ' + reason + '.' : '') + ' ' + said);
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
-      st.record('downup', pid, me, whoPid, name, 'at ' + where, 0);
+      st.record('downup', pid, me, whoPid, name, 'at ' + where + (reason ? '; reason: ' + reason : ''), 0);
       return true;
     }
     if (verb === 'wake') {
       if (!H.wake(them, 'staff let the wake happen')) {
-        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. They are still down.');
+        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. ' +
+          (H.read(them).down ? 'They are still down.' : 'The server kept them alive, so they are back on their feet.'));
         return true;
       }
       tell(whoPid, 'Staff let the wake happen: you wake at the temple.');

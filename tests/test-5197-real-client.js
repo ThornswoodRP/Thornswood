@@ -19,10 +19,16 @@
 //     answered with its skipIf word), which passes
 //     over the steps that deal with what it waited for (creation, for a
 //     character the server has not got);
+//   - a watch of bones (#8603) reads only creatures of the race it names,
+//     writes an event with their animation state when a node rises or jumps,
+//     asks no more pictures than it is allowed, and passes either way;
 //   - every step in tests/real-client/*.json is one the plugin knows, every
 //     K panel tab, button and call a page step uses is one the panel has, and
 //     the runner names the same three files the plugin does;
 //   - the runner's Windows helper compiles under PowerShell 7, where pwsh is;
+//   - a game that sits -StallMinutes without taking the run is looked at
+//     (stacks and wait chains with the run, a dump beside it) and the run
+//     ends as stalled (#8888), and the stall helper's native offsets match;
 //   - an install on main is put on dev for the run as the launcher's Server
 //     card does, Play waits for dev's launcher, and the channel goes back
 //     after, byte for byte (on a config.json in the system's temp folder);
@@ -104,6 +110,7 @@ function game(opts) {
     console: console, Date: FakeDate, JSON: JSON, Number: Number, String: String,
     Math: Math, Array: Array, Object: Object, RegExp: RegExp, isFinite: isFinite
   };
+  if (typeof opts.before === 'function') { opts.before(sp); }
   vm.createContext(sandbox);
   pluginPass.load(sandbox, PLUGIN, { filename: 'thornswood-test.js' });
   function fire(name, ev) { (handlers[name] || []).forEach(function (fn) { fn(ev); }); }
@@ -493,6 +500,25 @@ function game(opts) {
         const after = st[close + 1] || {};
         yes(n + ': after the race menu closes the run waits for the server to say creating, inside the race menu\'s skip',
             after.do === 'page' && /isCreating\(\)===true/.test(after.js || '') && open + Number(st[open].skip) === close + 1);
+      }
+    }
+    // Where to start is a door of the creation cellar (20 Dec 2026): a new
+    // character goes to the doors from Review, stands inside the cellar before
+    // a hold door chargen.json places, presses E, and Begins on Review, and a
+    // placed one skips all of it and the trip to town.
+    if (doc && Array.isArray(doc.steps)) {
+      const st = doc.steps;
+      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the doors/.test(s.js || ''); });
+      if (walk >= 0) {
+        let doors = {};
+        try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
+        const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
+        const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
+        const landed = st[walk + Number(st[walk].skip) + 1] || {};
+        yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and Begins on Review',
+            face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
+            key.do === 'key' && key.code === 18 && begin.do === 'page' && /\^Begin in /.test(begin.js || '') &&
+            landed.do === 'wait' && landed.for === 'world');
       }
     }
     if (pages.length) {
@@ -1004,7 +1030,7 @@ foreach ($scan in @(1,23,36)) {
   yes('the bed steps go to an inn with one /tp, sent once though a page step is asked again every half second',
       tp.length === 1 && /if\(window\.__tsBedTp\)\{return 'sent';\}/.test(tp[0].js) && /window\.__tsBedTp=1/.test(tp[0].js) &&
       /    say: function \(text, how\)/.test(read(path.join('game', 'ui', 'thornswood-chat.js'))));
-  const face = list.findIndex(function (x) { return x.do === 'face'; });
+  const face = list.findIndex(function (x) { return x.do === 'face' && x.what === 'bed'; });
   yes('  then face a bed, wait for its prompt and use it with E', face > 0 && list[face + 1].for === 'crosshair' && list.slice(face, face + 4).some(function (x) { return x.do === 'key' && x.code === 18; }));
   yes('  and press T in the same room', list.slice(face).some(function (x) { return x.do === 'key' && x.code === 20; }));
 }
@@ -1111,10 +1137,57 @@ foreach ($scan in @(1,23,36)) {
   yes('  passes and names it, with how far it was', !!front.st[0] && front.st[0].ok && /before a9d96 "Gate", 250 units in front, it was 2236 units off/.test(front.st[0].note));
   yes('  stands 250 units out along its own facing, above its feet', Math.round(front.at.x) === 1250 && Math.round(front.at.y) === 2000 && front.at.z === 110);
   yes('  turned to it, heading west (-90), looking level', !!front.at.angle && Math.round(front.at.angle[2]) === -90 && front.at.angle[0] === 0);
+  yes('  and names where it stands once the move has landed', !!front.st[0] && /stands at 1250,2000,110, 0 units from the spot 1250,2000,110/.test(front.st[0].note));
+  {
+    // A move the game does not carry out (#7480, 6 Dec): no turn, and the
+    // step fails at its timeout with where the character stands.
+    const g = game({ steps: [{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', timeout: 60 }, { do: 'end' }] });
+    g.box.skyrimPlatform.Game.getFormFromFile = function () { return north; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    let turned = null;
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function () { }, setAngle: function (x, y, z) { turned = [x, y, z]; }
+    };
+    for (let i = 0; i < 12; i++) { g.frame(16); }
+    const st = g.lines().filter(function (l) { return l.t === 'step'; });
+    yes('a ref move that does not land is never turned, and fails at its timeout saying where the character stands',
+        turned === null && !!st[0] && st[0].ok === false &&
+        /did not land in 60 ms, before a9d96 "Gate", 250 units in front, it was 2236 units off: stands at 0,0,0, 2358 units from the spot 1250,2000,110/.test(st[0].note));
+  }
   const back = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', side: -1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
-  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space the character is in/.test(away.st[0].note));
+  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space or the cell the character is in/.test(away.st[0].note));
+  // Indoors there is no world space, and the cell is the place: the creation
+  // cellar's doors are stood before from inside the cellar.
+  const cellarCell = { getFormID: function () { return 0x502a000; } };
+  function cellarFace(doorCell) {
+    const g = game({ steps: [{ do: 'face', what: 'ref', ref: '2a020:Thornswood-Content.esp', out: 120, side: -1 }, { do: 'end' }] });
+    const door = Object.assign(gate(0x502a020, 2080, -614, { ws: null, heading: 180 }), { getParentCell: function () { return doorCell; } });
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return id === 0x2a020 && file === 'Thornswood-Content.esp' ? door : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    const at = { x: 1568, y: -224, z: 0, angle: null };
+    g.world.cell = cellarCell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cellarCell; }, getWorldSpace: function () { return null; },
+      getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return at.z; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function (x, y, z) { at.x = x; at.y = y; at.z = z; }, setAngle: function (x, y, z) { at.angle = [x, y, z]; }
+    };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    return { at: at, st: g.lines().filter(function (l) { return l.t === 'step'; }) };
+  }
+  const inCellar = cellarFace(cellarCell);
+  yes('a door of the creation cellar, an interior with no world space, is stood before from inside the cellar',
+      !!inCellar.st[0] && inCellar.st[0].ok === true && Math.round(inCellar.at.x) === 2080 && Math.round(inCellar.at.y) === -494 &&
+      !!inCellar.at.angle && Math.round(Math.abs(inCellar.at.angle[2])) === 180);
+  const otherCell = cellarFace({ getFormID: function () { return 0x1234; } });
+  yes('  and a reference in another interior fails the face and says so',
+      !!otherCell.st[0] && otherCell.st[0].ok === false && /not in the world space or the cell/.test(otherCell.st[0].note));
   const turn = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', stay: true, up: 215 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('face ref with stay turns to it where the character stands and does not move it',
       !!turn.st[0] && turn.st[0].ok && turn.at.x === 0 && turn.at.y === 0 && turn.at.z === 0 && /turned to a9d96 "Gate", 2236 units off/.test(turn.st[0].note));
@@ -1169,17 +1242,198 @@ foreach ($scan in @(1,23,36)) {
     yes('  and a reference with no 3D gets no node reads', !!nl && nl.rows[1].nodes === undefined && calls.length === 3);
   }
 
+  // A coach driver's seat (#8934): what the game says the actor nearest the
+  // spot the server seats him at is doing, and what an actor reference itself
+  // is doing.
+  {
+    const asked = [];
+    const actor = function (id, x, y, z, o) {
+      return {
+        getFormID: function () { return id; }, getBaseObject: function () { return { getFormID: function () { return 0x1234; }, getName: function () { return 'Bjorlam'; } }; },
+        getPositionX: function () { return x; }, getPositionY: function () { return y; }, getPositionZ: function () { return z; },
+        getAngleX: function () { return 0; }, getAngleY: function () { return 0; }, getAngleZ: function () { return 188; },
+        isDisabled: function () { return false; }, getOpenState: function () { return 0; }, is3DLoaded: function () { return true; },
+        isDeleted: function () { return false; }, isLocked: function () { return false; }, getScale: function () { return 1; },
+        getParentCell: function () { return cell; },
+        isActor: true,
+        getSitState: function () { return o.sit; },
+        getFurnitureReference: function () { return o.furniture ? { getFormID: function () { return o.furniture; } } : null; },
+        getCurrentPackage: function () { if (o.packageThrows) { throw new Error('no package'); } return { getFormID: function () { return 0x72a09; } }; },
+        getLinkedRef: function (k) { asked.push(k); return o.linked ? { getFormID: function () { return o.linked; } } : null; },
+        isAIEnabled: function () { return true; }
+      };
+    };
+    const seat = gate(0xbbf6a, 17740, -12438, { heading: 188 });
+    const standing = actor(0xff001234, 17741, -12437, 232, { sit: 0, furniture: 0, linked: 0, packageThrows: true });
+    const placed = actor(0xbbf6d, 17528, -12396, -4753, { sit: 3, furniture: 0xbbf6a, linked: 0xbbf6a });
+    const g = game({ steps: [{ do: 'refs', refs: ['bbf6a:CFTO.esp', 'bbf6d:CFTO.esp'], near: 96, up: 132, label: 'seat' }, { do: 'end' }] });
+    const refs = { 'bbf6a:CFTO.esp': seat, 'bbf6d:CFTO.esp': placed };
+    const closest = [];
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.Game.findClosestActor = function (x, y, z, r) { closest.push([x, y, z, r]); return closest.length === 1 ? standing : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    g.box.skyrimPlatform.Actor = { from: function (f) { return f && f.isActor ? f : null; } };
+    g.world.cell = cell;
+    g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 17640; }, getPositionY: function () { return -12438; }, getPositionZ: function () { return 100; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const sl = g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+    const st = g.lines().filter(function (l) { return l.t === 'step'; })[0];
+    const s0 = sl && sl.rows[0], s1 = sl && sl.rows[1];
+    yes('refs with near looks for the closest actor at the reference\'s spot raised "up", within "near"',
+        closest.length === 2 && closest[0].join() === '17740,-12438,232,96');
+    yes('  and writes who it is, where, how far off the spot, and what the game says it is doing',
+        !!s0 && !!s0.nearest && s0.nearest.id === 'ff001234' && s0.nearest.base === '1234' && s0.nearest.name === 'Bjorlam' &&
+        s0.nearest.pos.join() === '17741,-12437,232' && s0.nearest.off === 1 && s0.nearest.sit === 0 && s0.nearest.furniture === '' &&
+        s0.nearest.linked === '' && s0.nearest.ai === true && /^threw: /.test(String(s0.nearest.package)));
+    yes('  a reference that is no actor gets no actor reads of its own', !!s0 && s0.sit === undefined && s0.package === undefined);
+    yes('  an actor reference gets its sit state, furniture, package, linked reference (no keyword) and AI',
+        !!s1 && s1.sit === 3 && s1.furniture === 'bbf6a' && s1.package === '72a09' && s1.linked === 'bbf6a' && s1.ai === true && asked.indexOf(null) >= 0);
+    yes('  no actor near a spot is a row that says so', !!s1 && s1.nearest === null);
+    yes('  and the step passes, naming the nearest actor and whether it sits',
+        !!st && st.ok && /nearest actor ff001234 1 off, sit 0, furniture /.test(st.note) && /no actor within 96/.test(st.note));
+  }
+
+  {
+    let dl = [];
+    try { dl = JSON.parse(read(path.join('tests', 'real-client', 'driver-seat.json')) || '{}').steps || []; } catch (e3) { dl = []; }
+    const dr = dl.filter(function (x) { return x.do === 'refs'; });
+    yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, three times, and presses nothing after the trip',
+        dr.length === 3 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
+        !dl.slice(22).some(function (x) { return x.do === 'key'; }));
+  }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
   const reads = list.filter(function (x) { return x.do === 'refs'; });
-  yes('helgen-gate.json reads both gates and the leaves of both gate models, twice, and never moves or walks the character',
-      reads.length === 2 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
+  // The creation steps stand the character before a cellar door; the gate
+  // read is everything after the trip to town.
+  list = list.slice(list.findIndex(function (x) { return x.do === 'shot' && x.name === 'home-chosen'; }) + 1);
+  yes('helgen-gate.json reads both gates and the leaves of both gate models, from the keep twice and before each gate, and never walks',
+      reads.length === 4 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
         ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
-      !list.some(function (x) { return (x.do === 'face' && x.stay !== true) || (x.do === 'key' && Number(x.code) === 17); }));
-  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face'; });
-  yes('  and turns to each gate where it stands, with a shot of each after the turn',
-      turns.length === 2 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
-      turns.every(function (o) { return o.x.what === 'ref' && o.x.stay === true && list.slice(o.k + 1, o.k + 3).some(function (y) { return y.do === 'shot'; }); }));
+      !list.some(function (x) { return x.do === 'key' && Number(x.code) === 17; }));
+  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.stay === true; });
+  yes('  turns to each gate where it stands, with a shot of each after the turn',
+      turns.length === 4 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
+      turns.every(function (o) { return o.x.what === 'ref' && list.slice(o.k + 1, o.k + 5).some(function (y) { return y.do === 'shot'; }); }));
+  const moves = list.filter(function (x) { return x.do === 'face' && x.stay !== true; });
+  yes('  and stands 400 units before each gate on its town side, the north gate in front and the east gate behind, a turn after each',
+      moves.length === 2 && moves[0].ref === 'a9d96:Skyrim.esm' && moves[0].side === 1 && moves[1].ref === 'aa79f:Skyrim.esm' && moves[1].side === -1 &&
+      moves.every(function (x) { return x.what === 'ref' && x.out === 400 && Number(x.timeout) >= 30000; }) &&
+      turns[2].x.ref === 'a9d96:Skyrim.esm' && turns[3].x.ref === 'aa79f:Skyrim.esm' && turns[2].k > list.indexOf(moves[0]) && turns[3].k > list.indexOf(moves[1]));
+}
+
+// A watch of creatures' bones (#8603: Falmer skirts that go up during a
+// fight). Every update reads each named node of every creature of the race
+// in the character's cell against the pelvis, in the creature's heading;
+// a node that rises above "above" or jumps writes an event line with the
+// creature's animation state and its last animation events, the first
+// "shots" events ask for a picture, and the step passes either way with a
+// line a creature at the end.
+{
+  let tipZ = -40;
+  const nodeZ = { 'NPC Pelvis [Pelv]': 100, 'NPC LoinCloth_F_04': function () { return 100 + tipZ; }, 'NPC LoinCloth_B_04': function () { return 70; } };
+  const NI = {
+    hasNode: function (r, n) { return Object.prototype.hasOwnProperty.call(nodeZ, n); },
+    getNodeWorldPositionX: function (r) { return r.x; },
+    getNodeWorldPositionY: function (r, n) { return r.y + (n === 'NPC LoinCloth_F_04' ? 10 : n === 'NPC LoinCloth_B_04' ? -10 : 0); },
+    getNodeWorldPositionZ: function (r, n) { const v = nodeZ[n]; return typeof v === 'function' ? v() : v; }
+  };
+  function creature(id, raceName, x, y) {
+    return {
+      x: x, y: y,
+      getFormID: function () { return id; }, is3DLoaded: function () { return true; },
+      getRace: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x131f0; } }; },
+      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; } }; },
+      getAngleZ: function () { return 0; }, getScale: function () { return 1; }, getDistance: function () { return 300; },
+      getAnimationVariableBool: function (n) { return n === 'IsAttacking'; }, getAnimationVariableInt: function () { return 0; },
+      getAnimationVariableFloat: function () { return 120; }, isInCombat: function () { return true; },
+      isWeaponDrawn: function () { return true; }, isDead: function () { return false; }, isAIEnabled: function () { return true; },
+      getSitState: function () { return 0; }
+    };
+  }
+  const falmer = creature(0xff000a01, 'Falmer', 500, 500);
+  const spider = creature(0xff000a02, 'Frostbite Spider', 0, 0);
+  const pcRef = creature(0x14, 'Nord', 0, 0);
+  const cave = { getNumRefs: function (t) { return t === 62 ? 3 : 0; }, getNthRef: function (i) { return [pcRef, spider, falmer][i]; }, getName: function () { return 'Chillwind Depths'; } };
+  const g = game({ steps: [
+    { do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04', 'NPC LoinCloth_B_04', 'NPC Nope'], above: -10, jump: 15, every: 1000, shots: 1, ms: 5000, label: 'fight' },
+    { do: 'shot', name: 'after' },
+    { do: 'end' }
+  ] });
+  const g2box = g.box.skyrimPlatform;
+  g2box.Actor = { from: function (r) { return r; } };
+  g2box.NetImmerse = NI;
+  g.world.cell = cave;
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cave; },
+    getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+  for (let k = 0; k < 4; k++) { g.frame(16); }
+  tipZ = 5;                    // the front of the skirt goes up past the pelvis
+  for (let k = 0; k < 3; k++) { g.frame(16); }
+  tipZ = -40;
+  for (let k = 0; k < 2; k++) { g.frame(16); }
+  tipZ = 8;                    // up again: a second event, two seconds apart for the picture rule
+  g.frame(16);
+  tipZ = -40;
+  for (let k = 0; k < 400; k++) { g.frame(16); }
+  g.ack();
+  for (let k = 0; k < 10; k++) { g.frame(300); }
+  const L = g.lines();
+  const actors = L.filter(function (l) { return l.t === 'bones-actor'; });
+  yes('a bones watch reads only creatures of the race it names, never the character',
+      actors.length === 1 && actors[0].id === 'ff000a01' && actors[0].raceName === 'Falmer');
+  const ev = L.filter(function (l) { return l.t === 'bones-event'; });
+  yes('  a skirt bone that rises above the line writes an event, with where each node is in the creature\'s heading',
+      ev.length >= 1 && ev[0].rose.indexOf('NPC LoinCloth_F_04') >= 0 && ev[0].nodes['NPC LoinCloth_F_04'].up === 5 &&
+      ev[0].nodes['NPC LoinCloth_F_04'].fwd === 10 && ev[0].nodes['NPC LoinCloth_B_04'].fwd === -10 && ev[0].nodes['NPC Nope'] === null);
+  yes('  with the creature\'s animation state', ev.length >= 1 && ev[0].state.IsAttacking === 1 && ev[0].state.combat === 1 && ev[0].state.Speed === 120 && ev[0].state.dist === 300);
+  yes('  and one event a rise or a fall past the jump, not one a frame while it stays up', ev.filter(function (e) { return e.rose.length; }).length === 2 && ev.length === 4 && ev[1].jumped.indexOf('NPC LoinCloth_F_04') >= 0);
+  const shotAsks = L.filter(function (l) { return l.t === 'ask' && l.do === 'shot'; });
+  yes('  the first event asks for a picture named after the creature, and no more than "shots" of them',
+      ev[0].shot === 'bones-ff000a01-1' && shotAsks.length >= 1 && shotAsks[0].arg === 'bones-ff000a01-1' && !ev[1].shot);
+  const samples = L.filter(function (l) { return l.t === 'bones-sample'; });
+  yes('  a sample a second of each creature', samples.length >= 5 && samples.length <= 8 && samples.every(function (x) { return x.id === 'ff000a01'; }));
+  const sum = L.filter(function (l) { return l.t === 'bones'; });
+  yes('  at the end one line a creature with the lowest and highest height of each node',
+      sum.length === 1 && sum[0].nodes['NPC LoinCloth_F_04'].lo === -40 && sum[0].nodes['NPC LoinCloth_F_04'].hi === 8 && sum[0].frames > 300);
+  const st = L.filter(function (l) { return l.t === 'step'; });
+  yes('  and the step passes, a measurement, naming how many it watched and the highest',
+      st.length >= 1 && st[0].ok === true && /^fight: 1 Falmer\(s\) watched, 4 event\(s\), 1 picture\(s\); highest: NPC LoinCloth_F_04 8, NPC LoinCloth_B_04 -30$/.test(st[0].note));
+  yes('  and the shot after it still gets its own answer', st.length >= 2 && st[1].do === 'shot' && st[1].ok === true);
+}
+{
+  // The hook for the animation events, only in a run with a bones watch.
+  const added = [];
+  game({ steps: [{ do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04'], ms: 1000 }, { do: 'end' }],
+    before: function (sp) { sp.hooks = { sendAnimationEvent: { add: function (h, lo, hi) { added.push({ h: h, lo: lo, hi: hi }); } } }; } });
+  yes('a run with a bones watch hooks every actor\'s animation events but the character\'s own',
+      added.length === 1 && added[0].lo === 0 && added[0].hi === 0xffffffff);
+  const none = [];
+  game({ steps: [{ do: 'end' }], before: function (sp) { sp.hooks = { sendAnimationEvent: { add: function () { none.push(1); } } }; } });
+  yes('  and a run without one hooks none', none.length === 0);
+}
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'falmer-skirts.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const ws = list.filter(function (x) { return x.do === 'watch' && x.what === 'bones'; });
+  yes('falmer-skirts.json goes into Chillwind Depths through its door and the dungeon panel, and watches the Falmer\'s skirt bones there twice',
+      list.some(function (x) { return x.do === 'page' && /\/tp chillwind depths/.test(x.js); }) &&
+      list.some(function (x) { return x.do === 'page' && /ts-dungeon/.test(x.js) && /data-do=\\?"enter/.test(x.js); }) &&
+      list.some(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Chillwind' && x.in !== false; }) &&
+      ws.length === 2 && ws.every(function (w) { return w.race === 'Falmer' && w.nodes.indexOf('NPC LoinCloth_F_04') >= 0 && w.nodes.indexOf('NPC LoinCloth_B_04') >= 0 && w.timeout > w.ms; }));
+  const sp = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'page' && /\/spawn falmer/.test(o.x.js); });
+  yes('  the fight watch comes after one Falmer is spawned beside the character', sp.length === 1 && list.indexOf(ws[1]) > sp[0].k && list.indexOf(ws[0]) < sp[0].k);
+  // 20 Dec: a wolf at the door downed the character 14 s after /tp and the
+  // run ended at the door, so no bone was read.
+  const tp = list.find(function (x) { return x.do === 'page' && /\/tp chillwind depths/.test(x.js); });
+  yes('  god mode is turned on before the trip, so a wolf at the door cannot put the character down',
+      !!tp && tp.js.indexOf("'/godmode on'") >= 0 && tp.js.indexOf("'/godmode on'") < tp.js.indexOf("'/tp chillwind depths'"));
+  const door = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.task === 8603; });
+  yes('  the door and the cave watch are one task that ends before the spawn, so a door that cannot be reached still leaves the fight to watch',
+      door.length > 0 && door[0].x.do === 'face' && door[door.length - 1].x === ws[0] &&
+      door.every(function (o, j) { return j === 0 || o.k === door[j - 1].k + 1; }) && sp.length === 1 && sp[0].x.task === undefined && ws[1].task === undefined);
 }
 {
   let list = [];
@@ -1935,11 +2189,87 @@ foreach ($scan in @(1,23,36)) {
   const face = seatRun.findIndex(s => s.do === 'face' && s.what === 'seat');
   const hold = seatRun.findIndex(s => s.do === 'wait' && s.for === 'seated');
   const exit = seatRun.findIndex(s => s.do === 'key' && s.code === 17);
-  yes('the separate seat recipe uses exactly one normal E interaction', seatRun.filter(s => s.do === 'key' && s.code === 18).length === 1);
+  yes('the separate seat recipe uses exactly one normal E interaction after the shared preamble (whose E opens a creation cellar door)', seatRun.slice(prefix).filter(s => s.do === 'key' && s.code === 18).length === 1);
   yes('it waits for its own entry, holds a minute and exits intentionally in that order',
     face >= 0 && seatRun.slice(face, hold).some(s => s.for === 'furniture' && s.enter === true) &&
     seatRun[hold].ms === 60000 && exit > hold && seatRun.slice(exit).some(s => s.for === 'furniture' && s.enter === false));
   yes('the seat fixture does not send a fabricated rest command', !JSON.stringify(seatRun).includes('/rest '));
+}
+
+// #8888. On 13 Dec run 20261213-114302 started the game, whose main thread
+// then waited before the data load for four minutes; the logs could not say
+// on what. A game that has not taken the run file -StallMinutes after it came
+// up is looked at from outside: every thread's stack and Windows' wait chain
+// into game-stacks.txt with the run, a dump beside the run folder only, and
+// the run ends as stalled instead of waiting on.
+{
+  const cp = require('child_process');
+  const loop = RUNNER.indexOf('$sawGame = $false');
+  const body = RUNNER.slice(loop, RUNNER.indexOf('} catch {', loop));
+  yes('the runner has -StallMinutes, 3 by default', /\[int\]\$StallMinutes = 3,/.test(RUNNER));
+  yes('the time the game came up is kept when it is first seen',
+      /Say "The game is up[^\n]*\n[\s\S]*?\$gameUpAt = Get-Date\n\s*\}\n\s*\$sawGame = \$true/.test(body));
+  yes('the plugin\'s start line marks the run taken', /'start' \{ \$tookRun = \$true;/.test(body));
+  const stall = body.indexOf('if ($proc -and -not $tookRun -and $gameUpAt -and ((Get-Date) - $gameUpAt).TotalMinutes -ge $StallMinutes)');
+  yes('a living game that has not taken the run after -StallMinutes is looked at, then the run ends as stalled',
+      stall > body.indexOf('if ($ended) { break }') && stall < body.lastIndexOf('Start-Sleep -Milliseconds 200') &&
+      /Save-GameStall \$proc \$why\n\s*\$result = 'stalled';[^\n]*\n\s*break/.test(body.slice(stall)));
+  const fn = /function Save-GameStall\b[\s\S]*?\n}\n/.exec(RUNNER);
+  yes('the stacks go with the run, and the dump stays beside the run folder, not in it',
+      !!fn && /Join-Path \$Out 'game-stacks\.txt'/.test(fn[0]) && /\$dumpDir = \$Out \+ '-dump'/.test(fn[0]));
+  yes('the main thread is put first, the others busiest first',
+      !!fn && /Sort-Object Start \| Select-Object -First 1/.test(fn[0]) && /Sort-Object Cpu -Descending/.test(fn[0]));
+  const from = RUNNER.indexOf("if (-not ('ThornswoodRealClient.Stall' -as [type])) {");
+  const end = from >= 0 ? RUNNER.indexOf("\n'@\n}", from) : -1;
+  yes('the runner has its stall helper block', from >= 0 && end > from);
+  const helper = from >= 0 && end > from ? RUNNER.slice(from, end + 5) : '';
+  yes('no symbol server is named, so a look fetches nothing over the network', !/srv\*|symsrv|msdl\.microsoft/i.test(helper));
+  yes('the dump asks for stacks, threads, handles and the memory map, not the game\'s memory',
+      /MiniDumpWriteDump\(process, pid, fs\.SafeFileHandle, 0x4 \| 0x20 \| 0x100 \| 0x800 \| 0x1000, IntPtr\.Zero/.test(helper));
+  const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  if (ver.status === 0 && helper) {
+    // The offsets the helper writes into native memory, against .NET's own
+    // layout of the same Windows structures.
+    const block = helper + `
+if (-not ('ThornswoodRealClient.Stall' -as [type])) { 'NO HELPER'; exit }
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class StallLayout {
+  [StructLayout(LayoutKind.Sequential)] public struct ADDRESS64 { public ulong Offset; public ushort Segment; public int Mode; }
+  [StructLayout(LayoutKind.Sequential)] public struct KDHELP64 { public ulong Thread; public uint a, b, c, d; public ulong e, f, g, h, i, j; public uint k, l; public ulong m; public uint n, o; public ulong r0, r1; }
+  [StructLayout(LayoutKind.Sequential)] public struct STACKFRAME64 { public ADDRESS64 AddrPC, AddrReturn, AddrFrame, AddrStack, AddrBStore; public IntPtr FuncTableEntry; public ulong P0, P1, P2, P3; public int Far, Virtual; public ulong R0, R1, R2; public KDHELP64 KdHelp; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct SYMBOL_INFOW { public uint SizeOfStruct, TypeIndex; public ulong R0, R1; public uint Index, Size; public ulong ModBase; public uint Flags; public ulong Value, Address; public uint Register, Scope, Tag, NameLen, MaxNameLen; public char Name; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct LOCKOBJ { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Name; public long Timeout; public int Alertable; }
+  public static bool Okay() {
+    var S = typeof(ThornswoodRealClient.Stall);
+    Func<string, int> c = n => (int)S.GetField(n).GetValue(null);
+    return Marshal.SizeOf(typeof(STACKFRAME64)) <= c("FrameSize") &&
+      (int)Marshal.OffsetOf(typeof(ADDRESS64), "Mode") == 12 &&
+      (int)Marshal.OffsetOf(typeof(STACKFRAME64), "AddrFrame") == 32 &&
+      (int)Marshal.OffsetOf(typeof(STACKFRAME64), "AddrStack") == 48 &&
+      Marshal.SizeOf(typeof(SYMBOL_INFOW)) == c("SymbolSize") &&
+      (int)Marshal.OffsetOf(typeof(SYMBOL_INFOW), "MaxNameLen") == c("SymbolMaxNameAt") &&
+      (int)Marshal.OffsetOf(typeof(SYMBOL_INFOW), "Name") == c("SymbolNameAt") &&
+      8 + Marshal.SizeOf(typeof(LOCKOBJ)) == c("NodeSize") &&
+      c("ContextSize") == 0x4D0 && c("ContextFlagsAt") == 0x30 && c("RspAt") == 0x98 && c("RbpAt") == 0xA0 && c("RipAt") == 0xF8;
+  }
+}
+'@
+if ([StallLayout]::Okay()) { 'LAYOUT OK' } else { 'LAYOUT WRONG' }
+`;
+    // From a file, not -EncodedCommand: the helper is over 11,000 characters
+    // (#8901), and encoded it does not fit Windows' 32,767-character command
+    // line, so spawnSync failed there with ENAMETOOLONG and said nothing.
+    const os = require('os');
+    const blockDir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-5197-stall-'));
+    const blockFile = path.join(blockDir, 'stall-layout.ps1');
+    fs.writeFileSync(blockFile, '﻿' + block, 'utf8');
+    const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', blockFile], { encoding: 'utf8', timeout: 120000 });
+    fs.rmSync(blockDir, { recursive: true, force: true });
+    const said = (r.stdout || '') + (r.stderr || '') + (r.error ? String(r.error.message) : '');
+    yes('the stall helper compiles, and its native offsets match the Windows structures (x64)', /LAYOUT OK/.test(said));
+    if (!/LAYOUT OK/.test(said)) { console.log(said.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
+  }
 }
 
 console.log('');

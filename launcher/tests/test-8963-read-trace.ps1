@@ -192,7 +192,8 @@ static class TraceDriver
             raw = Http.GetOrNull(url, waitMs, 2000, out why);
             if (raw == null && t != null) { line = t.Line(); shape = t.Shape; }
         }
-        Console.WriteLine("CASE " + name + " | " + (raw != null ? "read" : "failed") + " | " + (shape ?? "-") + " | " + (line ?? "no trace"));
+        // Tab between the fields: a shape is itself parts joined by '|' (direct|new|no answer).
+        Console.WriteLine("CASE " + name + "\t" + (raw != null ? "read" : "failed") + "\t" + (shape ?? "-") + "\t" + (line ?? "no trace"));
     }
 
     static string Sha(byte[] b) { using (var h = SHA256.Create()) return Convert.ToHexString(h.ComputeHash(b)); }
@@ -270,8 +271,8 @@ function Run([string]$mode) {
     [pscustomobject]@{ Code = $LASTEXITCODE; Lines = $out; Text = ($out -join "`n") }
 }
 function Case($r, [string]$name) {
-    $l = @($r.Lines | Where-Object { $_ -like ('CASE ' + $name + ' |*') })
-    if ($l.Count) { $p = $l[0].Split('|'); [pscustomobject]@{ Result = $p[1].Trim(); Shape = $p[2].Trim(); Line = ($p[3..($p.Count - 1)] -join '|').Trim() } }
+    $l = @($r.Lines | Where-Object { $_ -like ('CASE ' + $name + "`t*") })
+    if ($l.Count) { $p = $l[0].Split("`t"); [pscustomobject]@{ Result = $p[1].Trim(); Shape = $p[2].Trim(); Line = ($p[3..($p.Count - 1)] -join "`t").Trim() } }
     else { [pscustomobject]@{ Result = ''; Shape = ''; Line = '' } }
 }
 

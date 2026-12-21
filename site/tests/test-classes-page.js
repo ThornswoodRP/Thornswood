@@ -481,8 +481,8 @@ const ends = slice(gm, 'if (creating && st.home) {', '\n      }\n');
 yes('the town is the pick that ends creation',
     ends !== null && /chargen\.arrive\(actorId, st\.home\)/.test(ends) && !/st\.cls|st\.prof/.test(ends.split('clog(')[0]));
 [['classes.md', text], ['join.md', flat(join)]].forEach(function (p) {
-  yes(p[0] + ' says only the town has to be chosen, and class and profession can wait',
-      /Only the town has to be chosen before you leave the hall/i.test(p[1]) &&
+  yes(p[0] + ' says the door you open is where you start, and class and profession can wait',
+      /Where you start is the cellar door you open/i.test(p[1]) &&
       /class and (your )?profession can wait/i.test(p[1]));
   yes(p[0] + ' no longer says the picks go in any order with the last one ending it',
       !/any order/i.test(p[1]) && !/the (third|last) one sends you/i.test(p[1]));
@@ -510,5 +510,16 @@ yes('the page says what happens with no tool, whichever way the gate answers',
              : /nothing hands you a free one/i.test(text) && !/hands you another/i.test(text));
 yes('the page gives a tool the uses the gamemode does (' + (usesMatch ? usesMatch[1] : '?') + ')',
     !!usesMatch && (usesMatch[1] === '100' ? /a hundred uses/i.test(text) : text.indexOf(usesMatch[1] + ' uses') >= 0));
+
+
+// Issue #6155. A piece is mended only by the trade that makes it, at the bench
+// it is made at (#6154, docs/systems/durability.md "Using a kit"). The page
+// says so in that page's own words, from its first sentence of the rule to
+// the one that says what happens anywhere else.
+const durability = flat(read(path.join('docs', 'systems', 'durability.md')));
+const mendRule = /A piece is mended by the profession that makes it, at the bench it is made at:[^\n]*?nothing is used\./.exec(durability);
+yes('docs/systems/durability.md says who mends a piece and where', mendRule !== null);
+yes('the page says it in the same words: the trade that makes a piece mends it, at its bench (#6155)',
+    mendRule !== null && text.indexOf(mendRule[0]) >= 0);
 
 done();

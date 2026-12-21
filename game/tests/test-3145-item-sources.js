@@ -191,9 +191,11 @@ function copyRoot() {
   const files = table.readFrom.map(function (rel) {
     return rel === 'docs/systems/cut-items.json' ? 'game/data/cut-items.json' : rel;
   }).concat(['scripts/dev/Build-ItemSources.js', 'game/data/item-sources.json']);
+  // game/gamemode is the gamemode's source folder, which the builder builds
+  // in memory (#5348), so it is copied whole.
   files.forEach(function (rel) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-    fs.copyFileSync(path.join(REPO, rel), path.join(dir, rel));
+    fs.cpSync(path.join(REPO, rel), path.join(dir, rel), { recursive: true });
   });
   return dir;
 }

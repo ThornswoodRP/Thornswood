@@ -8,7 +8,11 @@ Enter on Continue opens the character list. Arrow keys or 1-9 choose a
 slot, and Enter plays it.
 
 The game loads to its main menu. An empty slot starts a character. They
-arrive in a quiet stone hall and the race menu opens. That menu is the
+arrive in the creation cellar and the race menu opens. The cellar is a copy
+of the Frozen Hearth's cellar in Winterhold, made apart from the world:
+nothing leads into it, and its only ways out are its nine doors, one for
+each hold (Patrick, 20 December 2026). Everything in the real cellar is
+there, but nothing in it can be used except the doors. That menu is the
 face, the race, and nothing else about the life they will lead. The ten
 peoples and the rieklings are in [Races](races.md).
 
@@ -20,11 +24,14 @@ panel behind K opens on its own and normally keeps the keyboard until
 creation is complete. Close Skyrim remains available and asks for
 confirmation. On it:
 
-- **Starting Location.** The town they wake in. Select a town from the list or
-  use **Choose at a door** to walk to one of the nine hold doors. Activating a
-  door marks its town and returns to Review. Press K or Escape while walking
-  to return with your current choices. Confirm in Review sends you to the
-  town's start spot (#2622).
+- **Where they start.** A door of the cellar, and nothing on the panel. **Go
+  to the doors** on Review puts the panel down. Opening a hold's door brings
+  the panel back on Review, which asks whether they are ready to begin in that
+  hold and says that whatever they have not chosen yet can be chosen from K
+  once they are there. **Begin** sends them to a quiet spot in or near that
+  hold's town, not its inn (#2622). **Choose a different door** goes back to
+  the doors. Press K or Escape while walking to return to the panel with the
+  choices made so far.
 - **Class.** Hunter, Fisher, Gatherer, Miner or Farmer. Can be left for
   later and picked in the world from the same panel. Until it is picked,
   every seam, carcass, plant, fishing spot and crop turns them away.
@@ -37,12 +44,16 @@ Back and Next sit beside Close Skyrim at the bottom right, following every
 tab on the left through Review, including Skill tree and Profession guides.
 Profession has no Back button. Next stays grey until a profession and its
 half (or both Mage schools), a class, or Choose later is selected on the
-corresponding choice page. Starting Location requires a town. Reference
-pages require no selection. Choose later defers that choice. Confirming Review
-ends creation and opens the selected starting location.
+corresponding choice page. Reference pages require no selection. Choose later
+defers that choice. Begin on Review ends creation and sends them to the hold
+of the door they opened. Review lists the actual
+starting pack for your selected race, profession half and class, including
+quantities, tool uses, farmer seeds and Mage spell choices. It uses the same
+server rules that grant these items and checks starting purse eligibility.
+Changing a choice updates the preview without issuing anything.
 
 New characters receive two pieces of Bread and two bottles of clean water
-in the creation hall. The starting purse is 40 gold. The class or profession
+in the creation cellar. The starting purse is 40 gold. The class or profession
 pick hands over its essential tool: a pickaxe for a Miner, a
 woodcutter's axe for a Woodworker, a shovel and seed for a Farmer, a
 crude fishing pole for a Fisher, and for the bench trades (#3162) a
