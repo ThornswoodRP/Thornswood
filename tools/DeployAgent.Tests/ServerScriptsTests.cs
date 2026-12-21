@@ -107,31 +107,31 @@ public sealed partial class AgentTests
         Directory.CreateDirectory(Path.Combine(root, "data"));
         File.WriteAllText(Path.Combine(root, "server-settings.json"), """{"port":7787,"dataDir":"data","loadOrder":["Skyrim.esm"],"name":"Dev"}""");
         var gameData = Temp();
-        var said = new List<string>();
+        var told = new List<string>();
         Assert.Contains("no script pack", Assert.Throws<InvalidDataException>(() =>
-            ServerScripts.Stage(root, ["Skyrim.esm"], gameData, Path.Combine(root, "server-settings.json"), Temp(), said.Add)).Message);
+            ServerScripts.Stage(root, ["Skyrim.esm"], gameData, Path.Combine(root, "server-settings.json"), Temp(), told.Add)).Message);
 
         File.WriteAllBytes(Path.Combine(gameData, ServerScripts.Pack), ScriptPack(SmallPack));
         var stage = Temp();
-        var m = ServerScripts.Stage(root, ["Skyrim.esm"], gameData, Path.Combine(root, "server-settings.json"), stage, said.Add);
+        var m = ServerScripts.Stage(root, ["Skyrim.esm"], gameData, Path.Combine(root, "server-settings.json"), stage, told.Add);
         Assert.Equal(2, m.Count);
         Assert.Equal("the game's lever", File.ReadAllText(Path.Combine(m.Folder!, "traplever.pex")));
         var put = JsonNode.Parse(File.ReadAllText(m.Settings!))!;
         Assert.Equal(ServerScripts.Dir, (string)put[ServerScripts.Setting]![0]!);
         Assert.Equal("Dev", (string)put["name"]!);
-        Assert.Contains(said, l => l.Contains("has no game-scripts"));
+        Assert.Contains(told, l => l.Contains("has no game-scripts"));
 
         // Put in, it is the server's, and the next deploy leaves both alone.
         Directory.Move(m.Folder!, Path.Combine(root, "data", ServerScripts.Dir));
         File.Copy(m.Settings!, Path.Combine(root, "server-settings.json"), true);
-        var again = ServerScripts.Stage(root, ["Skyrim.esm"], gameData, Path.Combine(root, "server-settings.json"), Temp(), said.Add);
+        var again = ServerScripts.Stage(root, ["Skyrim.esm"], gameData, Path.Combine(root, "server-settings.json"), Temp(), told.Add);
         Assert.Equal(new ServerScripts.Move(null, null, 0), again);
 
         // Another load order lays it out again.
-        var other = ServerScripts.Stage(root, ["Skyrim.esm", "Update.esm"], gameData, Path.Combine(root, "server-settings.json"), Temp(), said.Add);
+        var other = ServerScripts.Stage(root, ["Skyrim.esm", "Update.esm"], gameData, Path.Combine(root, "server-settings.json"), Temp(), told.Add);
         Assert.NotNull(other.Folder);
         Assert.Null(other.Settings);
-        Assert.Contains(said, l => l.Contains("another script pack or load order"));
+        Assert.Contains(told, l => l.Contains("another script pack or load order"));
     }
 
     [Fact]
