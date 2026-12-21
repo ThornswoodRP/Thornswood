@@ -66,6 +66,10 @@ function lift(first) {
 const sayFn = lift('  function say(text) {');
 const noteFn = lift('  function note(text) {');
 const titleFn = lift('  function returnedToTitle() {');
+// What every way back to the choice takes off the screen (#8932): backToChoice
+// calls it first, so the stand-in below does too.
+const offFn = lift('  function worldOffScreen() {');
+const capCloses = between('  const WORLD_WINDOWS = ', '\n  T.claimFocus = ');
 const titleState = between('  let outageTitlePending = ', '  function returnedToTitle() {') || '';
 const server = between('  /*\n    The last connection event of the engine', "  sp.on('browserMessage'");
 // The tick's own order: the probe is asked, then the quit is considered.
@@ -74,10 +78,11 @@ const tick = between('    checkServer(now);', '\n    // The name is a guess');
 yes('say() is in the plugin', sayFn !== null);
 yes('note() is in the plugin', noteFn !== null);
 yes('the native title handler is in the plugin', titleFn !== null);
+yes('what leaving the world takes off the screen is in the plugin', offFn !== null && capCloses !== null);
 yes('checkServer and its state are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 
-const ready = sayFn && noteFn && titleFn && server && tick;
+const ready = sayFn && noteFn && titleFn && offFn && capCloses && server && tick;
 
 /*
   How long RakNet's handshake takes to give up on an address nobody answers
@@ -164,11 +169,12 @@ function harness(opts) {
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'probe', 'globalThis', 'Date',
     'askServerBases', 'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
-    sayFn + '\n' + noteFn + '\n' + server + '\n' + titleState + titleFn +
+    sayFn + '\n' + noteFn + '\n' + server + '\n' + titleState + titleFn + '\n' + capCloses + offFn +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, nativeTitle: returnedToTitle };');
+    'return { frame: frame, nativeTitle: returnedToTitle, worldOffScreen: worldOffScreen };');
   const api = fn(sp, log, guard, probe, world, clockDate, function () {}, true, 4242,
-    result => choices.push(result), () => sp.storage.idTextNickname, () => {}, { js: () => {} });
+    result => { api.worldOffScreen(); choices.push(result); }, () => sp.storage.idTextNickname, () => {},
+    { js: () => {}, claimFocus: () => {} });
 
   const h = {
     clock: clock, screen: screen, refused: refused, logs: logs, quits: quits,
