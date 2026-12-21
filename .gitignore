@@ -205,6 +205,7 @@ bot/data/
 /game/data/HUNTING-SPOTS.csv
 /game/data/building-holds.json
 /game/data/town-cells.json
+/game/data/climate-cells.json
 /game/data/palaces.json
 /game/data/woodworking-benches.json
 /game/data/market-stalls.json

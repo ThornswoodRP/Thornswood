@@ -1122,5 +1122,82 @@
     document.addEventListener('DOMContentLoaded', clear);
   }
 
+  // ----------------------------------------------------------- page speed --
+  /*
+    HOW FAST THIS PAGE IS (#9081), measured here because the page is the one
+    place that can see it. Every panel (chat, K, P, J, the wheel, Settings)
+    is drawn by this one page, and a page that is busy draws nothing and
+    answers no click until it is done, which looks like lag from the game.
+
+    Nothing runs on every frame for it. The browser's PerformanceObserver
+    hands over each long task, a stretch of 50 ms or more in which the page
+    did nothing else, as it ends, and the load timings are read once. Every
+    30 seconds the counts go to the front as 'page:speed {json}', and the
+    front writes them into its log beside the ping, so the session log the
+    launcher sends carries both. The Settings panel's Connection tab reads
+    window.thornswoodPageSpeed.
+
+      longTasks   long tasks in the last report's seconds, null when this
+                  browser cannot observe them
+      longestMs   the longest of them; blockedMs, all of them added up
+      loadMs      from the page's start to its load event; readyMs, to its
+                  DOMContentLoaded
+      heapMb      the page's script memory, when the browser says it
+  */
+  var SPEED_EVERY_MS = 30000;
+  var speed = window.thornswoodPageSpeed = {
+    longTasks: null, longestMs: 0, blockedMs: 0, seconds: 0,
+    loadMs: null, readyMs: null, heapMb: null, at: 0
+  };
+  var since = Date.now();
+  var longNow = { n: 0, longest: 0, blocked: 0 };
+  var longSeen = false;
+  var types = (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes) || [];
+  if (types.indexOf('longtask') >= 0) {
+    new PerformanceObserver(function (list) {
+      var entries = list.getEntries();
+      for (var e = 0; e < entries.length; e++) {
+        var ms = Math.round(entries[e].duration);
+        longNow.n++;
+        longNow.blocked += ms;
+        if (ms > longNow.longest) { longNow.longest = ms; }
+      }
+    }).observe({ type: 'longtask', buffered: true });
+    longSeen = true;
+  }
+
+  function loadTimes() {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav) {
+      if (nav.loadEventEnd > 0) { speed.loadMs = Math.round(nav.loadEventEnd); }
+      if (nav.domContentLoadedEventEnd > 0) { speed.readyMs = Math.round(nav.domContentLoadedEventEnd); }
+      return;
+    }
+    var t = performance.timing;
+    if (t && t.navigationStart) {
+      if (t.loadEventEnd > 0) { speed.loadMs = t.loadEventEnd - t.navigationStart; }
+      if (t.domContentLoadedEventEnd > 0) { speed.readyMs = t.domContentLoadedEventEnd - t.navigationStart; }
+    }
+  }
+
+  function speedReport() {
+    var now = Date.now();
+    loadTimes();
+    speed.longTasks = longSeen ? longNow.n : null;
+    speed.longestMs = longNow.longest;
+    speed.blockedMs = longNow.blocked;
+    speed.seconds = Math.round((now - since) / 1000);
+    speed.at = now;
+    var mem = performance.memory;
+    speed.heapMb = mem && mem.usedJSHeapSize > 0 ? Math.round(mem.usedJSHeapSize / 1048576) : null;
+    longNow = { n: 0, longest: 0, blocked: 0 };
+    since = now;
+    tell('page:speed ' + JSON.stringify({
+      longTasks: speed.longTasks, longestMs: speed.longestMs, blockedMs: speed.blockedMs,
+      seconds: speed.seconds, loadMs: speed.loadMs, readyMs: speed.readyMs, heapMb: speed.heapMb
+    }));
+  }
+  setInterval(speedReport, SPEED_EVERY_MS);
+
   tell('bridge is up');
 })();

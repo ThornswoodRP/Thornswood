@@ -20,6 +20,10 @@ to List-CellRefs.py that came with it:
   M5  a path with "..", a path that is no .nif and five models are refused;
   M7  a furniture marker lists each position's place, heading in degrees,
       animation and entry points, and a collision object says so (#4672);
+  M8  a model's Havok collision is listed (#9022): the collision object's
+      node and body, the body's layer by name (TRIGGER for a trigger
+      volume) and shape, and a box shape's half sizes in Skyrim's units;
+      every Havok block carries its first bytes in hex;
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
@@ -90,6 +94,23 @@ def forge_nif(mark):
                         struct.pack('<4fHH', 0.0, -40.0, 0.0, math.pi, 1, 3) +
                         struct.pack('<4fHH', 12.5, -40.0, 0.0, 0.0, 2, 1)]
     nif.add('bhkCollisionObject', struct.pack('<iHi', 0, 1, -1))
+    return nif.bytes()
+
+
+def plate_nif():
+    """A plate: a node holding a collision object whose body is on the
+    TRIGGER layer, its shape a box 0.4 by 0.3 by 0.1 Havok units across."""
+    nif = FX.Nif()
+    root = nif.add('BSFadeNode')
+    plate = nif.add('NiNode')
+    coll = nif.add('bhkCollisionObject')
+    body = nif.add('bhkRigidBody')
+    box = nif.add('bhkBoxShape')
+    nif.node(root, 'BSFadeNode', 'Plate01', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [plate])
+    nif.node(plate, 'NiNode', 'TriggerPlate01', 0, (0.0, 0.0, 3.9), IDENT, 1.0, [])
+    nif.blocks[coll] = ['bhkCollisionObject', struct.pack('<iHi', plate, 129, body)]
+    nif.blocks[body] = ['bhkRigidBody', struct.pack('<iBBH', box, 12, 0, 0) + bytes(200)]
+    nif.blocks[box] = ['bhkBoxShape', struct.pack('<If', 0, 0.01) + bytes(8) + struct.pack('<4f', 0.2, 0.15, 0.05, 0)]
     return nif.bytes()
 
 
@@ -171,6 +192,24 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('M4 a model in no archive says NOT FOUND and exits 1 (%d)' % code,
         code == 1 and 'NOT FOUND Architecture\\Fixture\\Nowhere01.nif' in out and
         any(r.get('name') == 'Loose' for r in rows))
+
+    traps = os.path.join(data, 'meshes', 'Traps')
+    os.makedirs(traps)
+    with open(os.path.join(traps, 'Plate01.nif'), 'wb') as f:
+        f.write(plate_nif())
+    code, rows, out = run(data, 'Traps\\Plate01.nif')
+    coll = next((r for r in rows if r.get('type') == 'bhkCollisionObject'), {})
+    body = next((r for r in rows if r.get('type') == 'bhkRigidBody'), {})
+    box = next((r for r in rows if r.get('type') == 'bhkBoxShape'), {})
+    yes('M8 the collision object names its node and body (%s %s %s)' % (coll.get('node'), coll.get('nodeName'), coll.get('body')),
+        coll.get('nodeName') == 'TriggerPlate01' and coll.get('body') == body.get('block'))
+    yes('M8 the body is on the TRIGGER layer and names its shape (%s %s)' % (body.get('layerName'), body.get('shape')),
+        body.get('layer') == 12 and body.get('layerName') == 'TRIGGER' and body.get('shape') == box.get('block'))
+    yes('M8 the box\'s half sizes are in Skyrim\'s units (%s)' % box.get('halfExtents'),
+        box.get('halfExtents') == [14.0, 10.5, 3.5])
+    yes('M8 every Havok block carries its first bytes in hex',
+        all(r.get('hex') for r in (coll, body, box)) and coll.get('hex', '').startswith(struct.pack('<i', 1).hex()))
+    yes('M8 the run exits 0 (%d)' % code, code == 0)
 
     for bad, what in (('..\\..\\Thornswood-Last.esp', 'a path out of meshes'),
                       ('Architecture\\..\\Forge01.nif', 'a path with ..'),
