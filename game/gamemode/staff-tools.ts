@@ -9,7 +9,9 @@
   }
   var WORDS = ['/fly', '/phase', '/godmode', '/invisible', '/cleareffects', '/killall'];
   var OWNER = 'thornswoodStaffTools', VISIBLE = 'thornswoodStaffVisible';
+  var TAKEOFF = 'private.thornswoodStaffTakeoff';
   var REACH = 1500, MOST = 40, PHASE = 256;
+  var GODMODE_SPEED = 50;
   var active = {}, serial = Number(g.__thornswoodStaffToolsSerial) || 0;
   var RUN = serverRunId();
 
@@ -47,15 +49,52 @@
     if (property.lockedJailHere(actor, pid)) { return 'A guard has a cell locked here.'; }
     return '';
   }
-  function publish(actor, row) {
+  /*
+    WHERE A FLIGHT TOOK OFF (#8935). Flight has no collisions, so the place a
+    flight reaches can be inside a floor or a wall: on Main on 13 Dec a
+    character in god mode ended 60 units under Jorrvaskr's floor, quit, and
+    joined again. The server had saved that place and loaded the character
+    into it, under the floor, and it fell out of the world.
+
+    A flight that ends in its owner's game comes down where that game puts
+    the character. A flight that ends with the game gone (a quit, joining
+    again, a server restart) has nobody to come down, so the place it reached
+    is not one the character stands at. The last place the character stood
+    is where the flight took off: saved with the character when flight
+    starts, forgotten when the owner's game ends it, and the place the
+    character loads at when a session ended in the air (loading below).
+  */
+  function takeoff(actor, flying, inGame) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (flying) { if (!saved) { mp.set(actor, TAKEOFF, place(actor)); } return; }
+    if (saved && inGame) { mp.set(actor, TAKEOFF, null); }
+  }
+  function loading(actor) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (!saved) { return; }
+    mp.set(actor, 'locationalData', {cellOrWorldDesc:saved.desc, pos:saved.pos.slice(), rot:saved.rot.slice()});
+    mp.set(actor, TAKEOFF, null);
+    var pid = Number(mp.get(actor, 'profileId')), stuck = g.__thornswoodStuck;
+    if (stuck && stuck.teleported) { stuck.teleported(pid, actor); }
+    log('staff tools: ' + Number(actor).toString(16) + ' left the game in flight; it loads where the flight took off, ' +
+        saved.desc + ' ' + saved.pos.map(Math.round).join(','));
+  }
+  function publish(actor, row, gone) {
     var seq = ++serial; g.__thornswoodStaffToolsSerial = serial;
     row.flight = (row.fly === true || row.godmode === true) && !movementRefusal(row.pid,Number(actor));
+    takeoff(actor, row.flight, !gone);
     var current = pass(row.pid), until = current ? Number(current.x) : 0;
     row.until = until;
     mp.set(actor, OWNER, {fly: row.flight, godmode: row.godmode === true, seq: seq,run:RUN,until:until});
     mp.set(actor, VISIBLE, {invisible: row.invisible === true, seq: seq,run:RUN,until:until});
   }
+  function inGame(actor, row) {
+    var online = mp.get(0, 'onlinePlayers');
+    return Array.isArray(online) && online.indexOf(Number(actor)) >= 0 &&
+      !!row.life && mp.getActorRuntimeIdentity(Number(actor)) === row.life;
+  }
   function revoke(actor, row, why) {
+    row.speed = false;
     if (row.godmode) {
       var needs = g.__thornswoodNeeds;
       try { if (needs && needs.settle) { needs.settle(Number(actor)); } }
@@ -64,7 +103,12 @@
       try { if (needs && needs.godmodeChanged) { needs.godmodeChanged(Number(actor)); } }
       catch (e) { log('staff tools: needs could not redraw after revocation: ' + e); }
     }
-    publish(actor, {});
+    // A session that cannot be read as the owner's game is taken as ended:
+    // the takeoff is kept for the next load, and the revocation goes on.
+    var gone = true;
+    try { gone = !inGame(actor, row); }
+    catch (e) { log('staff tools: could not read whether ' + actor + ' is in its owner\'s game; its takeoff is kept: ' + e); }
+    publish(actor, {}, gone);
     delete active[actor];
     report('/tools-off', row.pid, Number(actor), why);
   }
@@ -77,8 +121,9 @@
         if (!Array.isArray(online) || online.indexOf(actor) < 0 ||
             Number(mp.get(actor, 'profileId')) !== row.pid || mp.get(actor, 'isDead') !== false ||
             mp.getActorRuntimeIdentity(actor) !== row.life ||
-            !current || !(Number(current.x) > Date.now()) || !roles || !roles.playtester || !roles.playtester(row.pid) ||
-            (row.godmode && mp.get(actor, 'isGodMode') !== true)) {
+            !current || !(Number(current.x) > Date.now()) || !roles || !roles.playtester || (!roles.playtester(row.pid)&&!(g.__thornswoodStaffPermissions&&(g.__thornswoodStaffPermissions.allows(row.pid,'movement','playtester')||g.__thornswoodStaffPermissions.allows(row.pid,'visibility','playtester')))) ||
+            (row.godmode && mp.get(actor, 'isGodMode') !== true)||
+            (g.__thornswoodStaffPermissions && ((row.fly||row.godmode)&&!g.__thornswoodStaffPermissions.allows(row.pid,'movement','playtester')||row.invisible&&!g.__thornswoodStaffPermissions.allows(row.pid,'visibility','playtester')))) {
           revoke(actor, row, 'The staff session or its authority ended.'); return;
         }
         if (Number(current.x) !== row.until) { publish(actor,row); }
@@ -89,6 +134,12 @@
           tell(row.pid, 'Flight ended because movement is restrained.');
         }
         else if (!row.flight && (row.fly || row.godmode) && !restrained) { publish(actor,row); }
+        if (row.speed && restrained) {
+          row.speed = false;
+          g.__thornswoodNeeds.refreshEffects(actor);
+          report('/godmode', row.pid, actor, 'speed off: movement is restrained');
+          tell(row.pid, 'The god mode speed boost ended because movement is restrained.');
+        }
       } catch (e) {
         // Failure to read authority must revoke, never renew, a privilege.
         try { revoke(actor, row, 'Staff authority could not be checked.'); }
@@ -100,6 +151,29 @@
     if (!words.length) { return !current; }
     if (words.length !== 1 || (words[0] !== 'on' && words[0] !== 'off')) { return null; }
     return words[0] === 'on';
+  }
+  function speedBonus(actor) {
+    var row = active[actor];
+    if (!row || !row.godmode || !row.speed) return 0;
+    var current = pass(row.pid);
+    return current && Number(current.x) > Date.now() ? GODMODE_SPEED : 0;
+  }
+  function godmodeSpeed(words, row, pid, actor) {
+    var on = toggle(words, !!row.speed);
+    if (on === null) { tell(pid, 'Use /godmode speed on or /godmode speed off.'); return; }
+    if (on) {
+      if (!row.godmode || mp.get(actor, 'isGodMode') !== true) {
+        tell(pid, 'Turn on god mode before enabling the speed boost.');
+        return;
+      }
+      var refusal = movementRefusal(pid, actor);
+      if (refusal) { tell(pid, refusal + ' The speed boost is unavailable.'); return; }
+    }
+    if (on === !!row.speed) return;
+    row.speed = on;
+    g.__thornswoodNeeds.refreshEffects(actor);
+    tell(pid, 'God mode speed boost is ' + (on ? 'on.' : 'off.'));
+    report('/godmode', pid, actor, 'speed ' + (on ? 'on' : 'off'));
   }
   function killable(id, cell, origin) {
     var population = g.__thornswoodNpcPopulation;
@@ -117,7 +191,12 @@
   function killall(pid, actor) {
     var here = place(actor), cell = mp.getIdFromDesc(here.desc);
     if (!Number.isInteger(cell) || cell <= 0) { throw new Error('cell identity is unavailable'); }
-    var nearby = mp.getNeighborsByPosition(cell, here.pos);
+    // The native takes the cell's desc, as mp.get answers worldOrCellDesc,
+    // never its number. Until 13 Dec 2026 this passed the number, so every
+    // /killall threw "Expected 'cellOrWorldDesc' to be string" and its
+    // failure ended the god mode of the staff who used it, in the middle of
+    // the fight they used it in (#9000).
+    var nearby = mp.getNeighborsByPosition(here.desc, here.pos);
     if (!Array.isArray(nearby)) { throw new Error('nearby actors are unavailable'); }
     var candidates = [], seen = {}, failed = [], killed = [];
     nearby.forEach(function (id) {
@@ -157,6 +236,10 @@
           row = {pid:pid,fly:false,godmode:false,invisible:false};
         }
         row.life = actorRuntime;
+        if (key === 'godmode' && words[0] === 'speed') {
+          godmodeSpeed(words.slice(1), row, pid, actor);
+          return true;
+        }
         var on = toggle(words,row[key]);
         if (on === null) { tell(pid,'Use ' + word + ' on or ' + word + ' off.'); return true; }
         if (key === 'fly' && on) {
@@ -169,6 +252,16 @@
           if (!modeNeeds || !modeNeeds.settle || !modeNeeds.godmodeChanged) { throw new Error('the needs mode API is unavailable'); }
           modeNeeds.settle(actor);
           mp.set(actor,'isGodMode',on);
+          if (!on) { row.speed = false; }
+          // Patrick, 13 Dec 2026 (#8995, answer A): god mode on somebody down
+          // stands them up the way a stabilize does. A body god mode keeps
+          // alive cannot have its down end in the death the clock waits for.
+          // The dead are refused above (permitted) and stay dead.
+          var hurt = g.__thornswoodHurt;
+          if (on && hurt && hurt.read && hurt.standUp && hurt.read(actor).down) {
+            var stood = hurt.standUp(actor, 'god mode');
+            if (stood) { tell(pid, stood); }
+          }
         }
         row[key] = on; active[actor] = row; publish(actor,row);
         if (key === 'godmode') { modeNeeds.godmodeChanged(actor); }
@@ -204,11 +297,17 @@
       }
       killall(pid,actor); return true;
     } catch (e) {
+      // What the failure ended is said with it (#9000): a god mode ended in
+      // silence left staff fighting on as if still protected.
+      var ended = [];
       if (active[actor]) {
+        var was = active[actor];
+        ['fly','godmode','invisible'].forEach(function (m) { if (was[m]) { ended.push('/' + m); } });
         try { revoke(actor,active[actor],'The tool could not be applied.'); }
         catch (revokeError) { log('staff tools: could not revoke after tool failure: ' + revokeError); }
       }
-      tell(pid,'The staff tool could not complete. The server log says why.');
+      tell(pid,'The staff tool could not complete. The server log says why.' +
+        (ended.length ? ' ' + ended.join(', ') + (ended.length > 1 ? ' are' : ' is') + ' off now.' : ''));
       log('staff tools: ' + word + ' for profile ' + pid + ' failed: ' + e);
       return true;
     }
@@ -254,6 +353,7 @@
   if (g.__thornswoodStaffToolsTimer) { clearInterval(g.__thornswoodStaffToolsTimer); }
   g.__thornswoodStaffToolsTimer = setInterval(guard('staffToolAuthority',tick),1000);
   g.__thornswoodStaffTools = {words:WORDS,command:command,tick:tick,ownerScript:ownerScript,visibilityScript:visibilityScript,
+    speedBonus:speedBonus,loading:loading,
     isInvisible:function(actor){var row=active[actor];return !!(row && row.invisible && pass(row.pid) && Number(pass(row.pid).x)>Date.now());},
     shutdown:shutdown};
   g.__thornswoodCommandTools.register('scene-tools',{
@@ -261,7 +361,7 @@
     help:[
       {word:'/fly',role:'playtester',syntax:'/fly [on|off]',text:'Toggle collision-free flight for yourself; restraints still apply.'},
       {word:'/phase',role:'playtester',syntax:'/phase',text:'Move a short distance forward within this cell; restraints still apply.'},
-      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off]',text:'Toggle flight, damage protection, lethal valid attacks and paused needs for yourself.'},
+      {word:'/godmode',role:'playtester',syntax:'/godmode [on|off|speed on|speed off]',text:'Toggle god mode or its optional movement speed boost.'},
       {word:'/invisible',role:'playtester',syntax:'/invisible [on|off]',text:'Hide or show your character.'},
       {word:'/cleareffects',role:'playtester',syntax:'/cleareffects',text:'Clear your alcohol and drug effects without removing injuries or disease.'},
       {word:'/killall',role:'admin',syntax:'/killall',text:'End up to 40 nearby ordinary hostile NPCs; people and protected actors are excluded.'}

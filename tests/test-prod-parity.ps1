@@ -1,5 +1,5 @@
 # tests\test-prod-parity.ps1
-# Issue #2165. Offline: scripts\vps\Check-ProdParity.ps1 against made-up box
+# Issues #2165 and #7710. Offline: scripts\vps\Check-ProdParity.ps1 against made-up box
 # facts, and scripts\vps\Get-ProdFacts.ps1's redaction against stand-in tasks
 # and settings. Nothing reaches the VPS.
 $ErrorActionPreference = 'Stop'
@@ -50,6 +50,7 @@ T ($shape -match '"botKey":"string"' -and $shape -match '"port":"number"' -and $
 $sha = [Security.Cryptography.SHA256]::Create()
 function RepoSha([string]$rel) { $t = ([IO.File]::ReadAllText((Join-Path $repo $rel))) -replace "`r`n", "`n"; -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($t)) | ForEach-Object { $_.ToString('x2') }) }
 $now = [datetime]'2026-10-11T12:00:00Z'
+$head = (& git -C $repo rev-parse HEAD 2>$null | Out-String).Trim()
 function Facts { $x = [ordered]@{
     takenUtc = '2026-10-11T12:00:00Z'; host = 'STANDIN'
     listeners = @(
@@ -69,14 +70,16 @@ function Facts { $x = [ordered]@{
         @{ name = 'Thornswood Load'; user = 'SYSTEM'; triggers = @('Time') }, @{ name = 'Thornswood Disk History'; user = 'SYSTEM'; triggers = @('Daily') },
         @{ name = 'Thornswood Runner Logs'; user = 'SYSTEM'; triggers = @('Daily') }, @{ name = 'Thornswood Bridge'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
         @{ name = 'Thornswood Gate'; user = 'SYSTEM'; triggers = @('Boot') }, @{ name = 'Thornswood Tunnel'; user = 'LOCAL SERVICE'; triggers = @('Event') },
-        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') })
+        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') }, @{ name = 'Thornswood Runner Firewall'; user = 'SYSTEM'; triggers = @('Weekly') })
     services = @(
         @{ name = 'sshd'; account = 'LocalSystem'; state = 'Running' }, @{ name = 'ThornswoodBot'; account = 'NT SERVICE\ThornswoodBot'; state = 'Running' },
         @{ name = 'actions.runner.X.thornswood-vps'; account = '.\thornswood-runner'; state = 'Running' })
     files = [ordered]@{
         'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile'); 'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
         'C:\Thornswood-Voice\voice-server.js' = (RepoSha 'voice/voice-server.js'); 'C:\Thornswood-Voice-Dev\voice-server.js' = (RepoSha 'voice/voice-server.js') }
-    certs = @(@{ subject = 'CN=thornswood.net'; notAfterUtc = '2026-12-01T00:00:00Z' })
+    certStore = 'C:\Thornswood-Caddy\data'
+    certs = @(@{ subject = 'CN=thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' },
+              @{ subject = 'CN=www.thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' })
     versions = [ordered]@{ node = '22.11.0'; caddy = '2.8.4' }
     settings = [ordered]@{ 'C:\Thornswood-Docs\config.json' = [ordered]@{ botKey = 'string'; port = 'number' } }
     machineEnvNames = @()
@@ -90,15 +93,17 @@ function Facts { $x = [ordered]@{
 }
 # The site's modules (#5357), as the collector lists them.
 foreach ($m in @(Get-ChildItem -LiteralPath (Join-Path $repo 'site/lib') -Filter *.js -File)) { $x.files[('C:\Thornswood-Docs\lib\' + $m.Name)] = (RepoSha ('site/lib/' + $m.Name)) }
+# Each voice folder deployed from this checkout's commit (#6581).
+$x.deployed = [ordered]@{ 'C:\Thornswood-Voice' = @{ name = 'build-1'; commit = $head }; 'C:\Thornswood-Voice-Dev' = @{ name = 'build-1'; commit = $head } }
 $x }
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('prod-parity-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
-function Run($facts, [string]$record) {
+function Run($facts, [string]$record, [string]$script = $check) {
     $fp = Join-Path $scratch 'facts.json'; $rp = Join-Path $scratch 'report.md'
     Remove-Item $rp -EA SilentlyContinue
     $facts | ConvertTo-Json -Depth 6 | Set-Content $fp -Encoding utf8
-    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $check, '-Facts', $fp, '-Report', $rp, '-Now', '2026-10-11T12:00:00Z', '-Strict')
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-Facts', $fp, '-Report', $rp, '-Now', '2026-10-11T12:00:00Z', '-Strict')
     if ($record) { $a += @('-Record', $record) }
     $o = & $boxPs @a 2>&1 | Out-String
     @{ Code = $LASTEXITCODE; Out = $o; Report = $(if (Test-Path $rp) { Get-Content $rp -Raw } else { '' }) }
@@ -122,7 +127,7 @@ try {
     $b.listeners += @{ proto = 'tcp'; address = '0.0.0.0'; port = 8080; process = 'node' }
     ($b.tasks | Where-Object { $_.name -eq 'Thornswood Docs' }).user = 'SYSTEM'
     $b.machineEnvNames = @('THORNSWOOD_DOCS_EXPOSE')
-    $b.certs = @(@{ subject = 'CN=thornswood.net'; notAfterUtc = '2026-10-16T00:00:00Z' })
+    $b.certs[0].notBeforeUtc = '2026-07-18T00:00:00Z'; $b.certs[0].notAfterUtc = '2026-10-16T00:00:00Z'
     $b.files.'C:\Thornswood-Caddy\Caddyfile' = ('0' * 64)
     ($b.services | Where-Object { $_.name -eq 'ThornswoodBot' }).state = 'Stopped'
     $x = Run $b ''
@@ -136,6 +141,50 @@ try {
     T ($x.Out -match 'REVIEW  file C:\\Thornswood-Caddy\\Caddyfile') 'a live Caddyfile that differs is caught'
     T ($x.Out -match 'REVIEW  service ThornswoodBot') 'a stopped bot service is caught'
 
+    # ---- #7710: the certificates Caddy serves, each name, and their renewal
+    # On 6 Dec 2026 the facts held the copy Caddy left in the SYSTEM profile,
+    # not the folder its Caddyfile names, so a renewed certificate read as
+    # one about to lapse.
+    . $collector -Define
+    T ((Get-CaddyStore "{`n`tstorage file_system C:/Thornswood-Caddy/data`n}") -eq 'C:\Thornswood-Caddy\data') 'the collector reads Caddy''s folder from the Caddyfile''s storage line'
+    T ((Get-CaddyStore "{`n  storage file_system {`n    root D:/CaddyStore`n  }`n}") -eq 'D:\CaddyStore') 'and from the block form''s root line'
+    T ((Get-CaddyStore "thornswood.net {`n  reverse_proxy 127.0.0.1:3001`n}") -eq '') 'a Caddyfile with no storage line names no folder'
+    $ccode = (($craw -split "`r?`n") | Where-Object { -not $_.TrimStart().StartsWith('#') }) -join "`n"
+    T ($ccode -notmatch 'systemprofile' -and $ccode -notmatch 'data\\caddy\\certificates') 'the collector no longer reads the folders Caddy does not serve from'
+    T ($craw -match "Join-Path \`$certStore 'certificates'") 'it reads the certificates under the folder the Caddyfile names'
+    $live = (Get-Content (Join-Path $repo 'scripts\deploy\Caddyfile') -Raw)
+    T ((Get-CaddyStore $live) -eq 'C:\Thornswood-Caddy\data') 'the tracked Caddyfile names C:\Thornswood-Caddy\data, the folder Setup-Domain fills'
+
+    $x = Run (Facts) ''
+    T ($x.Report -match '\| tls \| www\.thornswood\.net \|[^\n]*\| ok \|') 'www has a row of its own'
+    T ($x.Report -match '\| renewal \| thornswood\.net \|[^\n]*issued 39 days ago, 56% of its 90 days left \| ok \|') 'a certificate inside its renewal time is ok'
+    T ($x.Report -match '\| tls \| store \|[^\n]*C:\\Thornswood-Caddy\\data \| ok \|') 'the folder read is said'
+
+    $v = Facts; $v.certs[1].notBeforeUtc = '2026-08-01T00:00:00Z'; $v.certs[1].notAfterUtc = '2026-10-30T00:00:00Z'
+    $x = Run $v ''
+    T ($x.Code -eq 1 -and $x.Out -match 'REVIEW  renewal www\.thornswood\.net: expected renewed by Caddy before less than 25% of its life is left, found issued 71 days ago, 21% of its 90 days left') 'a certificate Caddy has failed to renew is caught while it has 18 days left'
+    T ($x.Out -notmatch 'REVIEW  tls www') 'before the days-left row would say anything'
+    T ($x.Out -notmatch 'REVIEW  renewal thornswood\.net') 'and only for the name that failed'
+    $v.certs += @{ subject = 'CN=www.thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-10-01T00:00:00Z'; notAfterUtc = '2026-12-30T00:00:00Z' }
+    $x = Run $v ''
+    T ($x.Code -eq 0) 'once renewed, the newest certificate for the name is the one read'
+
+    $v = Facts; $v.certs = @($v.certs[0])
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls www\.thornswood\.net: expected valid, 14\+ days, found no certificate found') 'a name with no certificate is caught'
+    $v = Facts; $v.certs = @(@{ subject = 'CN=dev-signal.thornswood.net'; notBeforeUtc = '2026-10-01T00:00:00Z'; notAfterUtc = '2026-12-30T00:00:00Z' })
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls thornswood\.net: expected valid') 'another name''s certificate does not stand in for it'
+    $v = Facts; $v.certStore = ''
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls store: expected .*found the live Caddyfile names no storage folder') 'a Caddyfile with no storage line is caught'
+    $v = Facts; $v.Remove('certStore'); foreach ($c in $v.certs) { $c.Remove('notBeforeUtc') }
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls store: expected .*found facts from before #7710' -and $x.Out -match 'REVIEW  renewal thornswood\.net: expected .*found facts from before #7710 carry no start date') 'facts from the old collector are said, not judged ok'
+    foreach ($l in @($x.Out -split "`r?`n" | Where-Object { $_ -match '^REVIEW  (tls|renewal) ' })) {
+        T ($l -match '^REVIEW  (\S+) (.+?): expected (.*?), found (.*)$') ("the deploy agent's row pattern reads: " + $l)
+    }
+
     # #4246: a listener on one of the box's own addresses is as reachable as
     # an any-address one; only loopback, in any form, stays out of the sweep.
     $n = Facts
@@ -147,6 +196,32 @@ try {
     T ($x.Out -match 'REVIEW  listener tcp 8081: expected not listed in the record, found address node') 'an unlisted listener on one of the box''s own addresses is caught'
     T ($x.Out -match 'REVIEW  listener udp 8082: expected not listed in the record, found address node') 'an unlisted listener on an IPv6 address is caught'
     T ($x.Out -notmatch 'listener tcp 8083' -and $x.Out -notmatch 'listener tcp 8084') 'an unlisted loopback listener, 127.0.0.2 or ::1, gives no row'
+
+    # #8953: the TURN relay opens one port for each voice allocation, inside
+    # each role's minPort to maxPort in records\turn\relay-policy.json. A port
+    # it holds there is no row, open or not; anything else on one of those
+    # ports is a row, and the relay outside its range is still unlisted.
+    $pol = Get-Content (Join-Path $repo 'records\turn\relay-policy.json') -Raw | ConvertFrom-Json
+    $rng = @((Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json).listenerRanges)
+    T ($rng.Count -eq 1 -and $rng[0].proto -eq 'udp' -and $rng[0].process -eq 'thornswood-turn' -and $rng[0].from -eq 'records/turn/relay-policy.json' -and $rng[0].why) 'records\prod-parity.json reads the TURN relay range from the relay policy, with a reason'
+    $tr = Facts
+    foreach ($port in @($pol.roles.dev.minPort, ($pol.roles.dev.minPort + 7), $pol.roles.dev.maxPort, $pol.roles.main.minPort, $pol.roles.main.maxPort)) {
+        $tr.listeners += @{ proto = 'udp'; address = '0.0.0.0'; port = [int]$port; process = 'thornswood-turn' }
+    }
+    $tr.listeners += @{ proto = 'udp'; address = '203.0.113.5'; port = ($pol.roles.main.minPort + 3); process = 'thornswood-turn' }
+    $x = Run $tr ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') ('relay ports the TURN server opened inside both roles'' ranges give no row (' + (($x.Out -split "`n" | Where-Object { $_ -match 'REVIEW' }) -join '; ') + ')')
+    T ($x.Report -notmatch ('udp ' + $pol.roles.dev.minPort + ' ')) '  and are not in the report at all, so the next deploy that finds other ports open files nothing'
+    $x = Run (Facts) ''
+    T ($x.Code -eq 0 -and $x.Out -cnotmatch 'REVIEW  ') 'with no allocation open, the range gives no row either'
+    $tr = Facts
+    $tr.listeners += @{ proto = 'udp'; address = '0.0.0.0'; port = ($pol.roles.dev.minPort + 2); process = 'node' }
+    $tr.listeners += @{ proto = 'udp'; address = '0.0.0.0'; port = ($pol.roles.main.maxPort + 1); process = 'thornswood-turn' }
+    $tr.listeners += @{ proto = 'tcp'; address = '0.0.0.0'; port = ($pol.roles.dev.minPort + 4); process = 'thornswood-turn' }
+    $x = Run $tr ''
+    T ($x.Code -eq 1 -and $x.Out -match ('REVIEW  listener udp ' + ($pol.roles.dev.minPort + 2) + ': expected thornswood-turn only, in dev''s ' + $pol.roles.dev.minPort + ' to ' + $pol.roles.dev.maxPort + ' \(records/turn/relay-policy\.json\), found public node')) 'another program on a port in the relay range is a row'
+    T ($x.Out -match ('REVIEW  listener udp ' + ($pol.roles.main.maxPort + 1) + ': expected not listed in the record, found public thornswood-turn')) 'the relay on a udp port past its range is still a port nobody wrote down'
+    T ($x.Out -match ('REVIEW  listener tcp ' + ($pol.roles.dev.minPort + 4) + ': expected not listed in the record')) 'a tcp port with a relay port''s number is not in the udp range'
 
     # #5357: the site's modules, each held by name, and one only the box has.
     $m = Facts
@@ -257,6 +332,88 @@ try {
 
     $rec2 = Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw
     T ($rec2 -notmatch '(?i)password\s*[=:]|BEGIN ') 'records\prod-parity.json holds no secret'
+
+    # ---- #6581 a voice folder is held to the commit it was deployed from ----
+    # The gate runs the check from a checkout of main, and live voice goes in
+    # only with main's Deployment, so main is ahead of it whenever voice
+    # changed since: build-1.3.107 reached dev at 1:54 AM UTC on 19 Nov with
+    # voice-server.js changed on main 31 minutes before (6a1a686f), and the
+    # check said live voice differs though it ran what was deployed. A copy
+    # of the check in a repository of its own, with two commits: the one
+    # deployed, and one after it that changes voice-server.js.
+    $dr = Join-Path $scratch 'deployed-repo'
+    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'records/turn/relay-policy.json', 'scripts/deploy/Caddyfile', 'site/server.js', 'voice/voice-server.js') {
+        $to = Join-Path $dr $rel; New-Item -ItemType Directory -Path (Split-Path -Parent $to) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $repo $rel) -Destination $to
+    }
+    Copy-Item -LiteralPath (Join-Path $repo 'site/lib') -Destination (Join-Path $dr 'site/lib') -Recurse
+    function G { & git -C $dr -c user.name=test -c user.email=test@invalid -c core.autocrlf=false @args 2>&1 | Out-String }
+    $null = G init -q; $null = G add -A; $null = G commit -q -m deployed
+    $deployedAt = (G rev-parse HEAD).Trim()
+    $vPath = Join-Path $dr 'voice/voice-server.js'
+    $deployedBytes = [IO.File]::ReadAllBytes($vPath)
+    $deployedSha = -join ($sha.ComputeHash($deployedBytes) | ForEach-Object { $_.ToString('x2') })
+    # The change on main ends one line in CR LF and the next in LF alone, so
+    # the file at main's commit has mixed endings on every machine, as it had
+    # on the Windows runners, whose checkout is CR LF (core.autocrlf): a
+    # folder running exactly those bytes is still the same file.
+    [IO.File]::AppendAllText($vPath, "// changed on main after the deploy`r`n// and a line that ends in LF alone`n")
+    $null = G commit -q -am 'voice changed on main'
+    $mainAt = (G rev-parse HEAD).Trim()
+    T ($deployedAt -match '^[0-9a-f]{40}$' -and $mainAt -match '^[0-9a-f]{40}$' -and $deployedAt -ne $mainAt) 'the stand-in repository has the deployed commit and a later one'
+    $dcheck = Join-Path $dr 'scripts\vps\Check-ProdParity.ps1'
+    function DFacts($commit) {
+        $v = Facts
+        $v.files.'C:\Thornswood-Voice\voice-server.js' = $deployedSha
+        $v.deployed.'C:\Thornswood-Voice' = @{ name = 'build-1.3.107'; commit = $commit }
+        $v.deployed.'C:\Thornswood-Voice-Dev' = @{ name = 'build-1.3.107'; commit = $mainAt }
+        $v.files.'C:\Thornswood-Voice-Dev\voice-server.js' = -join ($sha.ComputeHash([IO.File]::ReadAllBytes($vPath)) | ForEach-Object { $_.ToString('x2') })
+        $v
+    }
+    $x = Run (DFacts $deployedAt) '' $dcheck
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js' -and
+       $x.Report -match ('\| file \| C:\\Thornswood-Voice\\voice-server\.js \| same as voice/voice-server\.js at ' + $deployedAt.Substring(0, 12) + ', the commit it was deployed from \| same \| ok \|')) 'live voice that runs what was deployed is ok while main has moved on (#6581)'
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice-Dev\\voice-server\.js') 'and dev voice deployed from main''s commit, its line endings mixed, is ok too'
+    $x = Run (DFacts $mainAt) '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected same as voice/voice-server\.js at [0-9a-f]{12}, the commit it was deployed from, found differs from what was deployed') 'a voice file that is not what its deploy record says is still caught'
+    $nr = DFacts $deployedAt; $nr.deployed.Remove('C:\Thornswood-Voice')
+    $x = Run $nr '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found no deploy record in C:\\Thornswood-Voice names a commit') 'a voice folder with no deploy record is caught, not taken as the checkout'
+    $x = Run (DFacts ('a' * 40)) '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found could not fetch aaaaaaaa from origin') 'a deployed commit that cannot be had is said so, with git''s reason'
+
+    # The gate's checkout is a depth 1 clone of main's tip
+    # (GateBroker.ps1, Update-Checkout), so the deployed commit is not in it
+    # once main has moved on. The check fetches that one commit from origin
+    # by its id; before it did, this row read "this checkout does not have
+    # voice/voice-server.js at ..." and stayed on the review list.
+    $shallow = Join-Path $scratch 'gate-checkout'
+    $null = & git -c core.autocrlf=false clone -q --depth 1 --no-tags ('file:///' + ($dr -replace '\\', '/').TrimStart('/')) $shallow 2>&1
+    $isShallow = (& git -C $shallow rev-parse --is-shallow-repository 2>$null | Out-String).Trim()
+    $null = & git -C $shallow cat-file -e ($deployedAt + '^{commit}') 2>&1; $hasDeployed = ($LASTEXITCODE -eq 0)
+    T ($isShallow -eq 'true' -and -not $hasDeployed) 'the stand-in gate checkout is depth 1 and lacks the deployed commit, as the gate''s does'
+    $scheck = Join-Path $shallow 'scripts\vps\Check-ProdParity.ps1'
+    $x = Run (DFacts $deployedAt) '' $scheck
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js' -and
+       $x.Report -match ('\| file \| C:\\Thornswood-Voice\\voice-server\.js \| same as voice/voice-server\.js at ' + $deployedAt.Substring(0, 12) + ', the commit it was deployed from \| same \| ok \|')) 'from a depth 1 checkout, live voice that runs what was deployed is ok while main has moved on'
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice-Dev\\voice-server\.js') 'and dev voice deployed from main''s tip is ok there too'
+    $x = Run (DFacts $mainAt) '' $scheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found differs from what was deployed') 'from a depth 1 checkout, a voice file that is not what was deployed is still caught'
+    $x = Run (DFacts ('b' * 40)) '' $scheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found could not fetch bbbbbbbb from origin') 'from a depth 1 checkout, a commit origin does not have is said so'
+    $old = Facts; $old.Remove('deployed'); $old.files.'C:\Thornswood-Voice\voice-server.js' = $deployedSha
+    $x = Run $old '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found no deploy record') 'facts from before the collector sent deploy records are not taken for a match'
+
+    # The collector sends only the Release name and a full commit from a record.
+    $rf = Join-Path $scratch 'thornswood-deploy.json'
+    [IO.File]::WriteAllText($rf, ('{ "name": "build-1.3.107", "commit": "' + $deployedAt + '", "from": "someone@box", "root": "C:/Thornswood-Voice" }'))
+    $df = Get-DeployedFrom $rf | ConvertTo-Json -Compress
+    T ($df -eq ('{"name":"build-1.3.107","commit":"' + $deployedAt + '"}')) ('the collector reads the Release and commit off a deploy record, and nothing else (' + $df + ')')
+    [IO.File]::WriteAllText($rf, '{ "name": "x", "commit": "not-a-commit" }')
+    T ((Get-DeployedFrom $rf).commit -eq '' -and (Get-DeployedFrom (Join-Path $scratch 'none.json')).commit -eq '') 'a record with no full commit, or none at all, gives no commit'
+    $rj6581 = Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json
+    T (@($rj6581.files | Where-Object { $_.live -like 'C:\Thornswood-Voice*\voice-server.js' -and $_.at -eq 'deployed' -and $_.why }).Count -eq 2) 'records\prod-parity.json holds both voice folders to the commit they were deployed from, with the reason'
 } finally { Remove-Item -LiteralPath $scratch -Recurse -Force -EA SilentlyContinue }
 
 Write-Host "$pass passed, $fail failed"

@@ -219,6 +219,7 @@ Yes 'and what it makes parses with the swap behind it' ($errors.Count -eq 0)
 # ---- run, against a scratch folder ------------------------------------------
 $node = Get-Command node -EA SilentlyContinue
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swap finds the server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -297,8 +298,13 @@ function WaitUp([int]$port) {
 function StartStub([string]$dir) {
     $p = Start-Process -FilePath $node.Source -WindowStyle Hidden -PassThru `
                        -ArgumentList ('"' + $stub + '" "' + $dir + '" "' + $pidLog + '"')
+    # Held, its handle open, so its number is its own until this run ends
+    # (#7922).
+    $null = $p.Handle
+    $script:stubs[$p.Id] = $p
     return $p.Id
 }
+$script:stubs = @{}
 
 # What gets staged. Every argument is what a real deploy could get wrong.
 function MakeStage {
@@ -396,7 +402,16 @@ log('listening on ' + s.port + (gm.indexOf('udp-only') < 0 ? ' and ' + res : ' o
 // had not touched it and the timer is what ended it.
 // It ends by closing what it listens on, so node ends by itself (#6036).
 function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
-const watch = setInterval(function () { if (!fs.existsSync(root)) end(); }, 1000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+const watch = setInterval(function () { if (!fs.existsSync(root) || askedToStop()) end(); }, 250);
 const life = setTimeout(end, 1800000);
 '@
 
@@ -427,7 +442,7 @@ try {
         $oldPid = StartStub $root
         $otherPid = StartStub $other
         $up = (WaitUp $P) -and (WaitUp $Q)
-        if (-not $up) { Stop-Process -Id $oldPid, $otherPid -Force -EA SilentlyContinue }
+        if (-not $up) { foreach ($s in $oldPid, $otherPid) { try { if (-not $script:stubs[$s].HasExited) { $script:stubs[$s].Kill() } } catch { } } }
     }
     Yes "the stand-in server is answering on UDP $P and TCP $($P + 1), and the other one on $Q and $($Q + 1)" $up
     if (-not $up) { throw 'no stand-in server came up, so there is nothing to deploy over' }
@@ -1104,9 +1119,9 @@ finally {
     if (Test-Path -LiteralPath $pidLog) {
         foreach ($id in @(Get-Content -LiteralPath $pidLog)) {
             $proc = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$id) -EA SilentlyContinue
-            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) {
-                Stop-Process -Id ([int]$id) -Force -EA SilentlyContinue
-            }
+            # By the mark of what CIM found, not the number: it may end after
+            # the look, and its number go to another harness's process (#7922).
+            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) { Stop-MarkedProcess (Get-ProcessMark $proc) }
         }
     }
     Start-Sleep -Milliseconds 300

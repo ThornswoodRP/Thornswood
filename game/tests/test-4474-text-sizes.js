@@ -94,7 +94,7 @@ for (const f of SCRIPTS) {
 /* How each panel is opened, as the front opens it, with rows to draw. */
 const OPEN = {
   'thornswood-party.js': "thornswoodParty.setData({ me: 1000, offer: { kind: 'party', name: 'Ingrid' }, party: [{ name: 'Aldric', me: true, on: true, leader: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: false }], together: 1, bonus: 10, friends: [{ p: 1001, name: 'Sera', on: true, party: true }, { p: 1002, name: 'Bjorn', on: true, textOff: true, nameOff: true }, { p: 1003, name: 'Hilde', on: false, muted: true }] }); thornswoodParty.open()",
-  'thornswood-party.js strip': "window.thornswoodVoice = { who: function () { return { 1000: { name: 'Aldric', pos: [0, 0, 0], angleZ: 0, cell: 7 }, 1001: { name: 'Sera', pos: [0, 700, 0], cell: 7 }, 1002: { name: 'Bjorn', pos: [70000, 0, 0], cell: 8 } }; } }; thornswoodParty.setData({ me: 1000, party: [{ name: 'Aldric', me: true, on: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: true }], friends: [] }); thornswoodParty.setWhere([{ n: 'Sera' }, { n: 'Bjorn' }])",
+  'thornswood-party.js strip': "window.thornswoodVoice = { who: function () { return { 1000: { name: 'Aldric', pos: [0, 0, 0], angleZ: 0, cell: 7 }, 1001: { name: 'Sera', pos: [0, 700, 0], cell: 7 }, 1002: { name: 'Bjorn', pos: [70000, 0, 0], cell: 8 } }; } }; thornswoodParty.setData({ me: 1000, party: [{ name: 'Aldric', me: true, on: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: true }], friends: [] }); thornswoodParty.setWhere([{ n: 'Sera', id: 1001 }, { n: 'Bjorn', id: 1002 }])",
   'thornswood-board.js': "thornswoodBoard.setData({ board: { hold: 'whiterun', x: 1, y: 2, z: 3, where: 'Whiterun', here: true, wall: [], jobs: [], dests: [{ hold: 'riften', where: 'Riften' }] } }); thornswoodBoard.open()",
   'thornswood-trade.js': "thornswoodTrade.setData({ open: true, offerVersion: 'a'.repeat(48), them: 'Ingrid', pack: [{ n: 'Iron Sword', c: 3 }], mine: [{ n: 'Iron Dagger', c: 1 }], myGold: 40, iAgreed: false, theirs: [{ n: 'Salt Pile', c: 5 }], theirGold: 25, theyAgreed: true })",
   'thornswood-box.js': "thornswoodBox.setData({ open: true, hold: 'whiterun', where: 'Whiterun', rows: [], pack: [{ slot: 1, what: 'Leek', count: 2 }], packGold: 5 })",
@@ -240,7 +240,10 @@ async function main() {
   const stripWords = strip ? strip.words.map((w) => w.text).join(' | ') : '';
   yes('D the party strip says "same room" beside the distance for somebody in your room (' + stripWords + ')',
       /10 m, same room/.test(stripWords));
-  yes('D and not for somebody somewhere else', /1(\.0)? km/.test(stripWords) && !/km, same room/.test(stripWords));
+  // Bjorn stands in another place (#9542): his coordinates are not comparable
+  // with Aldric's, so the strip names him as elsewhere and gives no distance.
+  yes('D and not for somebody in another place, who is elsewhere with no distance',
+      /Bjorn \| elsewhere/.test(stripWords) && !/km/.test(stripWords));
   done();
 }
 

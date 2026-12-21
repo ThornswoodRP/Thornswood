@@ -61,14 +61,15 @@ const FILES = SOURCES.readFrom.concat([
   'game/data/item-sources.json',
   'game/data/races.json', 'game/gamemode-tables/SPELL_IDS.json',
   'scripts/dev/Write-SystemLists.js', 'scripts/dev/Check-Makers.js',
-  'scripts/dev/Check-Makers.waiting.json', 'docs/systems/who-makes-it.md'
+  'scripts/dev/Check-Makers.waiting.json', 'scripts/dev/DocSections.js', 'docs/systems/who-makes-it.md'
 ]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-3132-'));
 function copy() {
   const root = fs.mkdtempSync(path.join(tmp, 'r-'));
+  // game/gamemode, the gamemode's source folder, is copied whole (#5348).
   for (const f of FILES) {
     fs.mkdirSync(path.join(root, path.dirname(f)), { recursive: true });
-    fs.copyFileSync(path.join(REPO_DIR, f), path.join(root, f));
+    fs.cpSync(path.join(REPO_DIR, f), path.join(root, f), { recursive: true });
   }
   return root;
 }
@@ -77,7 +78,7 @@ function edit(root, f, fn) {
   fs.writeFileSync(p, fn(fs.readFileSync(p, 'utf8')), 'utf8');
 }
 function plantLoot(root, row) {
-  edit(root, 'game/gamemode.js', s => s.replace(/  var GOODS = \[\r?\n/, m => m + '    ' + row + '\n'));
+  edit(root, 'game/gamemode/dungeon-loot.ts', s => s.replace(/  var GOODS = \[\r?\n/, m => m + '    ' + row + '\n'));
   const built = spawnSync(process.execPath, [path.join(REPO_DIR, 'scripts', 'dev', 'Build-ItemSources.js'), '--root', root], { encoding: 'utf8' });
   if (built.status !== 0) console.log('      ' + built.stderr.trim());
 }

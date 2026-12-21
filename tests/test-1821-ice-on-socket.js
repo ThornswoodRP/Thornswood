@@ -24,8 +24,8 @@
        relay only to this machine;
     4. with no relay set, the roster carries the STUN list and nothing else;
     5. the clients: the game's chat socket keeps no token for anybody once
-       its handshake has spent it, the game's voice overlay takes the list
-       from the roster and asks /ice for nothing, and the launcher's voice
+       its handshake has spent it, the game's voice overlay builds no
+       connection and asks /ice for nothing (#7002), and the launcher's voice
        (C# since #4823, run here by tests\voice-launcher.js) asks the
        roster's relay for its connections, keeps the list when a roster
        carries none, says so once, and asks /ice for nothing.
@@ -507,21 +507,12 @@ function lift(src, name) {
   yes('and hands no token to anything else on the page', !!win.thornswoodNet && !('token' in win.thornswoodNet) &&
       !/return (TOKEN|SPENT)\b/.test(chat));
 
-  // The game's voice overlay.
+  // The game's voice overlay builds no connection at all since #7002, so it
+  // has no use for the list.
   const overlay = read('game/ui/thornswood-voice.js');
-  const reported = [];
-  const ov = new Function('report', 'var ICE = ' + STUN + ';\n' + lift(overlay, 'takeIce') +
-                          '\nreturn { take: takeIce, ice: function () { return ICE; } };')((st, d) => reported.push(st + ' | ' + d));
-  ov.take(undefined);
-  ov.take([]);
-  yes('the overlay keeps its list when a roster carries none', JSON.stringify(ov.ice()) === STUN);
-  ov.take(second.iceServers);
-  yes('and takes the roster\'s list, relay and all', !!relayOf(ov.ice()) && reported.some((l) => /relay yes/.test(l)));
-  yes('before it builds anything from that roster',
-      /if \(m\.t === 'peers'\) \{ takeIce\(m\.iceServers\); reconcile\(m\.peers\); return; \}/.test(overlay));
-  yes('and it asks /ice for nothing and holds no token', !/\/ice'/.test(overlay) && !/\.token\(\)/.test(overlay) &&
-      !/THORNSWOOD \|\| \{\}\)\.token/.test(overlay));
-  yes('every peer connection is built from that list', /new RTCPeerConnection\(\{ iceServers: ICE \}\)/.test(overlay));
+  yes('the game\'s voice overlay asks /ice for nothing, holds no token and builds no connection',
+      !/\/ice'/.test(overlay) && !/\.token\(\)/.test(overlay) && !/THORNSWOOD \|\| \{\}\)\.token/.test(overlay) &&
+      !/RTCPeerConnection|iceServers/.test(overlay));
 
   // The launcher's voice, run.
   await launcherVoice();

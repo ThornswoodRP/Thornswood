@@ -68,12 +68,16 @@ function load(answer, feedDocs) {
   };
   const make = new Function('env', 'Date', 'console',
     'const { https, feedFile, readJsonQuiet } = env;\n' + block + '\n' +
-    'releaseGitHub = (p) => { env.calls.push(p); return Promise.resolve(env.answer(p)); };\n' +
+    'releaseGitHub = (p) => { if (p.startsWith(\'/deployments\')) { env.deployCalls.push(p); return Promise.resolve(env.deploys(p)); } env.calls.push(p); return Promise.resolve(env.answer(p)); };\n' +
     'return { releaseCopy, releaseCopies, RELEASE_LOOK_MS, feedReleaseTag, newestSetup, assetLocation, ASSET_KEEP_MS,\n' +
     '  releaseAsset, releaseList, releaseNotes, RELEASE_KEEP_MS, LIST_SIGNED_MS, signed: (v) => { githubSigned = v; } };');
   // releaseGitHub is a function declaration in the block, so it can be
   // replaced by assignment inside the same function body.
   env.answer = answer;
+  // Which build each server runs (#8474): by default one no Release here is
+  // above, so the other parts see every Release; part 5b sets its own.
+  env.deployCalls = [];
+  env.deploys = deploysOf({ Dev: [[1, 'build-1.3.99999', 'success']], Main: [[2, 'build-1.3.99999', 'success']] });
   const clock = { now: 1000 };
   const FakeDate = { now: () => clock.now, parse: Date.parse };
   const quiet = { log: () => {}, error: () => {} };
@@ -82,6 +86,18 @@ function load(answer, feedDocs) {
 const tick = () => new Promise((r) => setImmediate(r));
 
 function releases(list) { return { status: 200, body: list }; }
+// GitHub's Deployments and their statuses, from { Environment: [[id, tag, state], ...] }, newest first.
+function deploysOf(by) {
+  const states = {};
+  for (const env of Object.keys(by)) for (const [id, , state] of by[env]) states[id] = state;
+  return (p) => {
+    const e = /^\/deployments\?environment=([A-Za-z]+)&/.exec(p);
+    if (e) return releases((by[e[1]] || []).map(([id, tag]) => ({ id, environment: e[1], payload: { release: tag } })));
+    const st = /^\/deployments\/(\d+)\/statuses/.exec(p);
+    if (st && states[st[1]]) return releases([{ state: states[st[1]] }]);
+    return { status: 404, why: 'GitHub answered 404' };
+  };
+}
 let nextId = 100;
 function asset(name, digestSha, size, extra) {
   return Object.assign({ id: nextId++, name, state: 'uploaded', size, digest: 'sha256:' + digestSha }, extra || {});
@@ -230,6 +246,44 @@ async function main() {
   t.api.newestSetup('main'); for (let n = 0; n < 6; n++) await tick();
   yes('a Release main-<tag> past the first page is found on the next', t.calls.length === 2 &&
       !!t.api.newestSetup('main') && t.api.newestSetup('main').tag === 'main-build-20261001.1');
+
+  // ---- 5b. only a build its server runs (#8474) ----------------------------
+  // build-1.3.22 and main-build-1.3.22 are published; the box refused the
+  // Deployment of build-1.3.22 to Dev, and main's is still running.
+  const list5b = [
+    rel('build-1.3.21', '2026-11-15T21:00:00Z', [setupAsset('build-1.3.21', 'Thornswood-Dev-Setup.exe', E, 21)]),
+    rel('build-1.3.22', '2026-11-15T22:14:00Z', [setupAsset('build-1.3.22', 'Thornswood-Dev-Setup.exe', F, 22)]),
+    rel('main-build-1.3.21', '2026-11-15T20:00:00Z', [setupAsset('main-build-1.3.21', 'Thornswood-Setup.exe', E, 31)]),
+    rel('main-build-1.3.22', '2026-11-15T23:00:00Z', [setupAsset('main-build-1.3.22', 'Thornswood-Setup.exe', F, 32)])
+  ];
+  const look5b = async (by) => {
+    const t5 = load((p) => p.startsWith('/releases?') ? releases(list5b) : { status: 404, why: 'GitHub answered 404' }, {});
+    t5.env.deploys = deploysOf(by);
+    t5.api.newestSetup('main'); for (let n = 0; n < 12; n++) await tick();
+    return t5;
+  };
+  t = await look5b({ Dev: [[902, 'build-1.3.22', 'failure'], [901, 'build-1.3.21', 'success']],
+    Main: [[812, 'build-1.3.22', 'in_progress'], [811, 'build-1.3.21', 'success']] });
+  yes('a new install gets the build its server runs, not a newer one whose Deployment the box refused: dev is ' + (t.api.newestSetup('dev') || {}).tag,
+      (t.api.newestSetup('dev') || {}).tag === 'build-1.3.21');
+  yes('  nor one whose Deployment is still running: main is ' + (t.api.newestSetup('main') || {}).tag,
+      (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.21');
+  yes('  asked of each environment\'s Deployments, and only the statuses up to the first success: ' + t.env.deployCalls.join(' '),
+      t.env.deployCalls.join(' ') === '/deployments?environment=Main&per_page=20 /deployments/812/statuses?per_page=1 /deployments/811/statuses?per_page=1 ' +
+        '/deployments?environment=Dev&per_page=20 /deployments/902/statuses?per_page=1 /deployments/901/statuses?per_page=1');
+  t = await look5b({ Dev: [[903, 'build-1.3.22', 'success']], Main: [[813, 'build-1.3.22', 'success']] });
+  yes('once the server runs it, the newer build is the download, on dev and on main',
+      (t.api.newestSetup('dev') || {}).tag === 'build-1.3.22' && (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22');
+  t = await look5b({ Dev: [[903, 'build-1.3.22', 'success']], Main: [[814, 'build-1.3.21', 'success'], [813, 'build-1.3.22', 'success']] });
+  yes('a promotion of an older build to main makes that build main\'s download again', (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.21');
+  t = await look5b({ Dev: [[904, 'build-1.3.22', 'failure']], Main: [[813, 'build-1.3.22', 'success']] });
+  yes('a channel whose server has run no build has no download', t.api.newestSetup('dev') === null && (t.api.newestSetup('main') || {}).tag === 'main-build-1.3.22');
+  t = await look5b({ Dev: [[903, 'build-1.3.22', 'success']] });
+  t.env.deploys = () => ({ status: 403, why: 'GitHub answered 403' });
+  t.clock.now += t.api.RELEASE_LOOK_MS;
+  const keptDev = t.api.newestSetup('dev');
+  t.api.newestSetup('dev'); for (let n = 0; n < 6; n++) await tick();
+  yes('Deployments GitHub would not give keep what the last look found', !!keptDev && t.api.newestSetup('dev') === keptDev);
 
   // ---- 6. where GitHub keeps an asset, from the API (#5608) ---------------
   const where = (id) => STORE + id + '?sp=r&sig=x';

@@ -46,7 +46,8 @@ function put(p, v) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writ
 
 const P1 = 5001, P2 = 5002;
 const A1 = 0xff000a01, A2 = 0xff000a02;
-const PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'];
+// The parts, as server-log.js holds them (test-2758 holds that list to the gamemode's).
+const PARTS = require('../scripts/vps/Server-Log.js').RELEASE_PARTS;
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-4920-'));
 const home = process.cwd();
 
@@ -124,7 +125,7 @@ function ask(box, root, part) {
 
   const first = load(root);
   const early = {};
-  PARTS.slice(1, -1).forEach(function (p) { early[p] = ask(first, root, p); });
+  PARTS.slice(1).filter(function (p) { return p !== 'merchants'; }).forEach(function (p) { early[p] = ask(first, root, p); });
   yes('R the first start lets go of the first request in every part as it loads',
       Object.keys(early).every(function (p) { return early[p].join() === String(P1); }));
 

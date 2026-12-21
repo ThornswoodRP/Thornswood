@@ -43,6 +43,10 @@ one leader.
 No GM or staff member (Loremaster, Discord Moderator, or any other staff role) may hold an in-game RP role with faction leadership, such as a Jarl or a faction lead.
 A new faction comes only through that application, as Other, and gets
 its Leader role the same way.
+The Daedric Cults are waited for that way (Patrick, 13 December, issue
+8583): their Leader role is Daedric Cults Leader, the name the game's
+Daedric spell list reads, so their members learn that list
+([Magic](magic.md)) once the role is held.
 
 Each faction has one book, and it is its Leader's (#3317, Patrick, 22
 Oct). Whoever holds the faction's Leader role in Discord owns the
@@ -77,6 +81,13 @@ The founder is the owner inside the book. The owner makes the roles
 and sets what each role may do. A member cannot take the owner's
 permissions away.
 
+A member whose role holds Roles reaches only as far as the
+permissions they hold themselves. They can switch on a role only a
+permission they hold, and they cannot change, rename, or move anyone
+onto or off a role that holds a permission they lack. So Roles never
+hands out Prices or Invite to somebody, the holder included, unless
+the holder already has it. Those buttons are greyed out on the tab.
+
 | Permission | What it allows |
 | --- | --- |
 | Read | The price list, the people, and the chat |
@@ -97,7 +108,9 @@ can leave.
 
 Staff have every permission on every book, including a book they were
 not invited to. Staff can rename, remove someone, disband, and hand a
-business to a character who is already a member. A faction's book is
+business to a character who is already a member. The cap of one
+business on an account holds here too: a business is not handed to a
+character whose account already owns another one. A faction's book is
 not handed on: it moves with its Leader role. Removing someone from
 the book does not take a Discord role off the account.
 
@@ -107,6 +120,18 @@ lines they wrote in a book's chat go, and a business one of them owns
 is disbanded. Staff who are told the group wants to keep it hand it to
 another member first. A faction's book stays, with no owner, until
 whoever holds its Leader role next opens it.
+
+When the owner's Discord account no longer holds Business Owner (or the
+Dev role, for a business a Dev founded), the business is frozen until the
+role is back (#4305). The book, its members and its chat stay. Nobody can
+set or submit its prices, and the lists it left in the holds' boxes stop
+counting in what the traders charge, though they stay in the boxes. The
+book in J says it is frozen. Once the account holds the role again, its
+lists count again and its prices can be set as before. The game reads this
+from the same role list the site sends the door, so it follows the role
+within about half a minute, and a list the site did not send freezes
+nothing. Staff can still hand a frozen business to a member whose account
+holds the role.
 
 ## The price list
 

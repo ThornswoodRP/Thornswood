@@ -16,8 +16,23 @@
 //           default anims disabled.               (sync/animation.ts:122-199)
 //
 // So: press the key, play the idle locally, and the client's own hook carries it
-// to the server and out to the other four. Nothing here talks to the server
-// directly and nothing here needs the gamemode to know it exists.
+// to the server and out to everybody else.
+//
+// What this file sends, and who reads it (#4547):
+//   animation  The event, through that hook. The engine keeps it as the
+//              character's lastAnimEvent, and the gamemode reads some of the
+//              wheel's by name: the bard emotes Lute, Flute, Drum, Horn and Sing
+//              (needs.ts, BARD_PLAYS) and Sit (property.ts, GROUND_SIT).
+//              Renaming one of those events is a server change too; the note
+//              above EMOTES says what each is for.
+//   name       The emote's name from EMOTES, as {t:"emote", name} through the
+//              chat page's socket (window.thornswoodNet, game/ui/
+//              thornswood-chat.js) to the chat service (voice/voice-server.js),
+//              which puts it over the head and in the chat log. See sayEmote.
+//              The service takes only the names in voice/headlines.js,
+//              EMOTE_NAMES, so a name added or renamed here is changed there
+//              in the same change; voice/tests/test-4466-emote-limit.js holds
+//              the two lists to each other.
 //
 // Three names to avoid, from that same send path: anything containing 'equip'
 // is rewritten to SkympFakeEquip, and SneakStart/SneakStop are swallowed
@@ -68,30 +83,45 @@ const T = (globalThis.Thornswood = globalThis.Thornswood || {});
 const INI = 'Data/SKSE/Plugins/Thornswood.ini';
 
 function readIni(path) {
-  const out = {};
   try {
-    const fs = require('fs');
-    const text = fs.readFileSync(path, 'utf8');
-    for (const line of text.split(/\r?\n/)) {
-      const t = line.trim();
-      if (!t || t[0] === ';' || t[0] === '#' || t[0] === '[') { continue; }
-      const at = t.indexOf('=');
-      if (at < 0) { continue; }
-      out[t.slice(0, at).trim().toLowerCase()] = t.slice(at + 1).trim();
-    }
+    return require('fs').readFileSync(path, 'utf8');
   } catch (e) {
     // no file, or unreadable. the defaults below stand.
+    return '';
   }
-  return out;
 }
 
 let ini = readIni(INI);
 
-function key(name, fallback) {
-  const raw = ini[name.toLowerCase()];
-  const n = raw === undefined ? NaN : parseInt(raw, 10);
-  return isNaN(n) ? fallback : n;
+/*
+  A whole number out of Thornswood.ini, read the one way every reader of the
+  file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+  thornswood-emotes.js and thornswood-mark.js carry this function word for
+  word, IniNumber in launcher\app\Keys.cs is the same rule, and
+  tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+  The line is the first one outside a ; or # comment whose name is key, A to
+  Z in any case, which is the line the Settings panel rewrites (iniWith in
+  the front). Its value is a whole number, a minus sign and up to nine
+  digits, with or without a ; or # comment after it. A line that does not
+  read that way, or no line, gives the fallback. 0 and -1 are kept as
+  written: no key has either code, so a key set to one is not bound.
+*/
+function iniNumber(text, key, fallback) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+  const name = low(String(key));
+  for (let n = 0; n < lines.length; n++) {
+    const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+    if (t[0] === ';' || t[0] === '#') { continue; }
+    const at = t.indexOf('=');
+    if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+    const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+    return m ? Number(m[1]) : fallback;
+  }
+  return fallback;
 }
+
+function key(name, fallback) { return iniNumber(ini, name, fallback); }
 
 let OPEN_KEY  = key('WheelKey', 34);   // G, the template's since 13 Sep
 let PAGE_KEY  = key('PageKey', 15);    // Tab, while the wheel is open
@@ -119,7 +149,7 @@ const STOP = 'IdleForceDefaultState';
 /*
  * One list, not categories.
  *
- * The wheel's middle is eight quick slots. Click a slot, or press 1 to 8
+ * The wheel has sixteen quick slots. Click a slot, or press 1 to 8 or Shift and a number
  * while the wheel is open. The full list sits on the right of the wheel, with
  * a search, in alphabetical order. Tab moves to that search.
  *
@@ -134,7 +164,7 @@ const STOP = 'IdleForceDefaultState';
  * the list is ours; the string in `event` is the game's. Chop wood, Drink, Eat, Hoe and Drink
  * potion are the animation only. They do not perform the class verb.
  *
- * Lute, Flute, Drum and Sing are the bard (#1631). The server reads the last
+ * Lute, Flute, Drum, Horn and Sing are the bard (#1631). The server reads the last
  * animation it was sent for this character, and the instrument in the pack,
  * and counts somebody playing one of them as a bard for the people resting
  * in the same place: the needs block's BARD_PLAYS. Skyrim has no singing
@@ -213,9 +243,9 @@ const EMOTES = [
   { name: 'Write', event: 'IdleWriteTableStandingEnter' },
 ];
 
-const SLOT_COUNT = 8;
+const SLOT_COUNT = 16;
 const SLOT_FILE = 'Data/Platform/thornswood-emote-slots.json';
-const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute', 'Drink'];
+const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute', 'Drink', 'Sit', 'Salute', 'Cheer', 'Kneel', 'Read', 'Eat', 'Sing', 'Applaud'];
 /* The creation room. While you are standing in it the wheel refuses to open:
  * you are picking a face and a trade, not waving. Resolved through
  * getFormFromFile so it does not depend on a load order position. */
@@ -239,7 +269,7 @@ function readSlots() {
     const raw = fsm ? fsm.readFileSync(SLOT_FILE, 'utf8') : '';
     const parsed = raw ? JSON.parse(raw) : null;
     if (parsed && Array.isArray(parsed)) {
-      for (let i = 0; i < SLOT_COUNT; i++) {
+      for (let i = 0; i < Math.min(SLOT_COUNT, parsed.length); i++) {
         const item = emoteByName(parsed[i]);
         out[i] = item ? item.name : '';
       }
@@ -544,13 +574,45 @@ const queued = [];
    this character, is the game or a load or a door, and is dropped. */
 let permit = '';
 let inFlight = null;
+let consumeUntil = 0;
+/*
+  WALKING ENDS AN EMOTE (#9502). A jump or an attack is a move of its own in
+  Skyrim's behaviour graph, so it leaves an idle by itself; walking is not,
+  so a dance, a lute or a kneel the wheel started kept playing while its
+  person walked off, and only N or the wheel's STOP ended it. emoteOn is a
+  wheel emote the graph took that nothing has ended yet: walking with the
+  movement keys, or the stick (the graph's Speed), sends the stop once, the
+  way N does. A jump, an attack, N and STOP end it without a second stop.
+*/
+let emoteOn = false;
+const MOVE_CONTROLS = new Set(['Forward', 'Back', 'Strafe Left', 'Strafe Right']);
+function walkedOff(why) {
+  if (!emoteOn) { return; }
+  emoteOn = false;
+  log('moved (' + why + '), so the emote ends');
+  play(STOP);
+}
+let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
+const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
+function showBard(next) {
+  if (bardEvent === next) return;
+  bardEvent = next;
+  bardPosition = null;
+  bardCheckAt = 0;
+  bardDirty = true;
+}
 
-function play(event, name) {
+function play(event, name, consumed) {
   if (typeof event !== 'string' || !event.length) { return; }
   // One emote at a time. Holding a key or double clicking should not stack up
   // a dozen idles to fire on consecutive frames.
   if (queued.length) { queued.length = 0; }
-  queued.push({ event, name: name || '', resetDone: false });
+  queued.push({ event, name: name || '', resetDone: false, consumed: !!consumed });
+}
+
+function canPlayAnimation() {
+  return T.ready && !(T.isTyping && T.isTyping()) && !anotherPanelHasInput() &&
+    !gameIsBusy() && !inCreationRoom();
 }
 
 /**
@@ -574,17 +636,19 @@ function drain() {
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
+      showBard(bardNames.has(inFlight.name) ? inFlight.event : '');
+      if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
+      if (inFlight.name && !inFlight.consumed) { emoteOn = true; }
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
-      sp.Debug.notification('That gesture could not start.');
+      if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
     }
     inFlight = null;
     permit = '';
   }
   if (!queued.length) { return; }
-  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput() ||
-      gameIsBusy() || inCreationRoom()) { queued.length = 0; return; }
+  if (!canPlayAnimation()) { queued.length = 0; return; }
   const pc = player();
   if (!pc) { queued.length = 0; log('no character yet, nothing to animate'); return; }
 
@@ -611,13 +675,14 @@ function drain() {
     if (Date.now() < request.sheatheDeadline) { queued.unshift(request); }
     else {
       log('sheathing did not finish, gesture cancelled');
-      sp.Debug.notification('Your gear could not be stowed. Try again once it is lowered.');
+      if (!request.consumed) { sp.Debug.notification('Your gear could not be stowed. Try again once it is lowered.'); }
     }
     return;
   }
 
   if (!request.resetDone) {
     try {
+      showBard('');
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -673,10 +738,18 @@ try {
       } catch (e) { }
     },
     leave: (ctx) => {
-      if (ctx.selfId === 0x14 && inFlight &&
-          ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
+      if (ctx.selfId !== 0x14) { return; }
+      if (inFlight && ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
         inFlight.accepted = !!ctx.animationSucceeded;
         permit = '';
+      }
+      if (ctx.animationSucceeded && bardEvent && /^(idle|attack|jump|sprint|block|ragdoll|move|walk|run)/i.test(ctx.animEventName) && String(ctx.animEventName).toLowerCase() !== bardEvent.toLowerCase()) showBard('');
+      if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
+        consumeUntil = 0;
+      }
+      // A jump or an attack left the idle by itself (#9502).
+      if (ctx.animationSucceeded && /^(attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
+        emoteOn = false;
       }
     }
   });
@@ -687,7 +760,41 @@ try {
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
 sp.on('update', guard('hold', () => {
+  const consumed = sp.storage && sp.storage.thornswoodConsumeAnimation;
+  if (consumed && (!T.ready || Date.now() >= consumed.expires)) {
+    delete sp.storage.thornswoodConsumeAnimation;
+  } else if (consumed && canPlayAnimation()) {
+    delete sp.storage.thornswoodConsumeAnimation;
+    if (consumed.anim === 'IdleDrinkPotion' || consumed.anim === 'idleEatingStandingStart' ||
+        consumed.anim === 'idleDrinkingStandingStart') { play(consumed.anim, '', true); }
+  }
+  if (!T.ready || gameIsBusy()) { showBard(''); }
+  if (!T.ready) { consumeUntil = 0; }
+  if (consumeUntil && Date.now() >= consumeUntil && canPlayAnimation()) {
+    consumeUntil = 0;
+    const pc = player();
+    if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
+  }
+  if (emoteOn && canPlayAnimation()) {
+    // The graph's own Speed, the same "moving" the front plugin reads, so a
+    // stick or an autorun walks off too, not only the keys below.
+    const pc = player();
+    if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
+  }
   drain();
+  if (bardEvent && Date.now() >= bardCheckAt) {
+    bardCheckAt = Date.now() + 250;
+    const pc = player();
+    if (pc && pc.getPositionX && pc.getPositionY && pc.getPositionZ) {
+      const point = [pc.getPositionX(), pc.getPositionY(), pc.getPositionZ()];
+      if (!bardPosition) bardPosition = point;
+      else if (Math.hypot(point[0] - bardPosition[0], point[1] - bardPosition[1], point[2] - bardPosition[2]) > 24) showBard('');
+    }
+  }
+  if (bardDirty) {
+    bardDirty = false;
+    js('window.thornswoodEmotes&&window.thornswoodEmotes.bard(' + JSON.stringify(!!bardEvent) + ')');
+  }
   if (open && gameIsBusy()) { setOpen(false); }
 }));
 
@@ -776,6 +883,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
 // With the wheel open the page sends __stand, so a letter typed into the
 // search is not also a stand-up. With the wheel shut this key is the way.
 function standUp() {
+  emoteOn = false;
   play(STOP);
   /*
    * The same key also takes off a stuck weapon-drawn pin, because the two
@@ -794,6 +902,13 @@ function standUp() {
    */
   // drain clears the pin and sheaths inside an update, where natives can run.
 }
+
+// The movement keys, whatever they are bound to, by the game's own control names.
+sp.on('buttonEvent', guard('walk', (e) => {
+  if (!emoteOn || !e.isDown || e.isUp || !MOVE_CONTROLS.has(String(e.userEventName || ''))) { return; }
+  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput() || open) { return; }
+  walkedOff(e.userEventName);
+}));
 
 sp.on('buttonEvent', guard('stopKey', (e) => {
   if (e.device === 0 && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&

@@ -10,8 +10,10 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister KillMoveIdles'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ToolRecords -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Cell 803:Dawnguard.esm,4401b:Skyrim.esm'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ScriptCalls -Scripts defaultPuzzlePillarScript,HallofStoriesKeyholeScript'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -27,17 +29,49 @@
   parent it follows and whether the game server keeps it. -Near is
   <world hex id>:<plugin>,<x>,<y>,<reach>, the spot a tester's report gives,
   and CellRefs is the only lister that takes it.
+  -Cell, in place of -Near (#8583), is up to four interior cells, each
+  <cell hex id>:<plugin>, and is List-CellRefs.py --cell: everything that
+  stands in each room, with its base, model and bounds, the measurement a
+  placement indoors starts from (a faction's altar in its hall).
 
   ModelNodes (#7483) is List-ModelNodes.py --models: every node, shape and
-  light in up to four models (.nif), where each sits in the model and the
-  textures its shaders draw with, read from Skyrim's archives the run links
+  light in up to four models (.nif), where each sits in the model, the
+  textures its shaders draw with, and its Havok collision (the layer, so a
+  trigger volume shows as TRIGGER, and each shape's size, #9022), read from Skyrim's archives the run links
   in (OnBox.ps1). -Models is the paths a base record's MODL gives, under
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
 
+  Records (#8415) is List-Records.js --edids: every record of the server's
+  load order whose editor id matches one of up to ten patterns (* for any
+  run of letters, digits or _), as the game uses it, with its name, model,
+  bounds, value, scripts and their properties, a recipe's inputs and its
+  subrecords. -Edids is the patterns, comma separated, and Records is the
+  only lister that takes it. A cloud thread that needs a record reads it
+  here, not on One (Patrick, 13 Dec 2026: "Dude why can't you do this in
+  the cloud").
+
+  DwemerWreckage (#8415) is Measure-DwemerWreckage.js --pack: where the
+  Dwemer wreckage a Miner works goes, measured over the server's load
+  order, printed as game/data/dwemer-wreckage.json gzipped in base64. NewSeams
+  (#7477) is Measure-NewSeams.js --pack, the same for
+  game/data/new-seams.json, which was measured on One until this. Each reads
+  the table committed beside it for the ids it keeps, and writes nothing.
+
   CellFlags (#6712) is List-CellFlags.py: every cell and worldspace whose
   record carries the Can't Wait flag, the one that makes Skyrim answer a bed
   with "You cannot sleep in this location", and the plugin that put it on.
+
+  ScriptCalls (#9022) is List-ScriptCalls.py --scripts: what each game
+  script named does, read out of its .pex in Skyrim's archives and the
+  script pack the run links in (OnBox.ps1): its properties, its states, the
+  calls each function and event makes, the words it passes, and every engine
+  function the scripts reach. The server is to run the game's scripts
+  (#5035), and a function it lacks stops a script, so the gamemode blocks
+  that answered puzzles, traps and plates by hand come out only once their
+  scripts' functions are measured against the fork. -Scripts is up to forty
+  script names, comma separated, and ScriptCalls is the only lister that
+  takes it.
 
   WHAT RUNS. Only a lister named here, by its short name, never a path: the
   gate's rule for -Lister is the same list. Each is run by Run-OnBox.ps1
@@ -56,16 +90,29 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
     [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$')]
     [string]$Near = '',
 
+    # CellRefs only, in place of -Near: up to four interior cells, each
+    # <cell hex id>:<plugin>, comma separated (#8583: the rooms an altar
+    # stands in are interiors, which -Near, a worldspace's spot, cannot name).
+    [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl]){0,3}$')]
+    [string]$Cell = '',
+
     # ModelNodes only: up to four model paths under meshes, / between folders.
     [ValidatePattern('^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif){0,3}$')]
     [string]$Models = '',
+
+    # Records only: up to ten editor id patterns, * for any run of letters.
+    [ValidatePattern('^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$')]
+    [string]$Edids = '',
+    # ScriptCalls only: up to forty game script names, comma separated.
+    [ValidatePattern('^[A-Za-z0-9_]{1,64}(,[A-Za-z0-9_]{1,64}){0,39}$')]
+    [string]$Scripts = '',
 
     # Whose plugins: the live server's or the dev server's.
     [ValidateSet('dev', 'main')]
@@ -84,19 +131,40 @@ if (-not $Runner) { $Runner = Join-Path $Here 'Run-OnBox.ps1' }
 # The lister and what it is run with. Each reads the data folder it is given
 # and writes nothing (its own header says so).
 $Listers = @{
-    'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}')
+    # The crafting menu's own config is the commit's, not the server's, and
+    # outside the folders a run sends unless named (#4650).
+    'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}',
+                          '--categories', '{repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
-    'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
+    'DwemerWreckage' = @('scripts/dev/Measure-DwemerWreckage.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
+    'CellRefs'      = if ($Cell) {
+                          @('scripts/dev/List-CellRefs.py', '--data', '{data}') + @($Cell -split ',' | ForEach-Object { '--cell'; $_ })
+                      } else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near) }
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
+    'NewSeams'      = @('scripts/dev/Measure-NewSeams.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
+    'Records'       = @('scripts/dev/List-Records.js', '--data', '{data}', '--plugins', '{plugins}', '--edids', $Edids)
+    'ScriptCalls'   = @('scripts/dev/List-ScriptCalls.py', '--data', '{data}', '--plugins', '{plugins}', '--scripts', $Scripts)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
 }
-if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
-    Write-Host 'STOP. -Near goes with -Lister CellRefs, and CellRefs needs it. Nothing was run.'
+if (($Lister -ceq 'CellRefs') -ne ([bool]$Near -or [bool]$Cell)) {
+    Write-Host 'STOP. -Near or -Cell goes with -Lister CellRefs, and CellRefs needs one of them. Nothing was run.'
+    exit 1
+}
+if ($Near -and $Cell) {
+    Write-Host 'STOP. CellRefs takes -Near or -Cell, not both. Nothing was run.'
     exit 1
 }
 if (($Lister -ceq 'ModelNodes') -ne [bool]$Models) {
     Write-Host 'STOP. -Models goes with -Lister ModelNodes, and ModelNodes needs it. Nothing was run.'
+    exit 1
+}
+if (($Lister -ceq 'Records') -ne [bool]$Edids) {
+    Write-Host 'STOP. -Edids goes with -Lister Records, and Records needs it. Nothing was run.'
+    exit 1
+}
+if (($Lister -ceq 'ScriptCalls') -ne [bool]$Scripts) {
+    Write-Host 'STOP. -Scripts goes with -Lister ScriptCalls, and ScriptCalls needs it. Nothing was run.'
     exit 1
 }
 $run = $Listers[$Lister]

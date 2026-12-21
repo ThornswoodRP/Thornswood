@@ -116,10 +116,14 @@ const g = {};
 function loadBlock() {
   if (!block) return null;
   const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
-  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach',
+  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach', 'bless', 'setInterval',
     characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;');
-  return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach);
+  return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach,
+    () => { shrineBlessings++; return 'You take the blessing of Kyne.'; },
+    (visitSweep) => { leaveShrineVisit = visitSweep; });
 }
+let shrineBlessings = 0;
+let leaveShrineVisit;
 const ask = loadBlock();
 yes('the block hands handle() its ask', !!(ask && typeof ask.ask === 'function'));
 
@@ -204,11 +208,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       const parts = String(text).trim().split(/\s+/);
       const word = parts[0].toLowerCase();
       const fn = new Function('word', 'parts', 'profileId', 'actorId', 'toProfile',
-        'needCharacter', 'g', 'isDev',
+        'needCharacter', 'g', 'isDev', 'cmd',
         'return (function () {\n' + branch + '\n    return "fell through";\n  })();');
       const out = fn(word, parts, profileId, actorId, toProfile,
         function () { if (actorId) return true; toProfile(profileId, 'no character'); return false; },
-        withBlock === false ? {} : g, function (pid) { return !!STAFF[pid]; });
+        withBlock === false ? {} : g, function (pid) { return !!STAFF[pid]; }, {proven:true,reportChat:[]});
       return { toProfile, out };
     }
 
@@ -413,7 +417,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     const actor = 0xff000014;
     const toProfile = collector();
     const prayerFile = path.join(dir, 'data', 'for-bot', 'prayers.json');
-    ask.offerPrayer(actor, 22, 'Kyne');
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
     let draft = prayerViews.get(actor);
     yes('a shrine offers a prayer only to the character who touched it', !!draft && prayerViews.size === 1);
     {
@@ -427,10 +431,12 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       };
       if (script) { for (let i = 0; i < 120; i++) { frame(); } }
       yes('the shrine\'s panel is drawn once for its write, not once a frame (' + drawn + ' in 120 frames)', drawn === 1);
-      ask.offerPrayer(actor, 22, 'Kyne');
+      const firstId = draft.id;
+      ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
       if (script) { for (let i = 0; i < 120; i++) { frame(); } }
       yes('and the next write is drawn once more', drawn === 2);
       draft = prayerViews.get(actor);
+      yes('reopening the shrine preserves its visit', draft.id === firstId);
     }
     ask.submitPrayer(actor, 14, 'different', 'Guide my steps.', toProfile);
     yes('a mismatched draft does not write a prayer', !fs.existsSync(prayerFile) &&
@@ -439,7 +445,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
     yes('walking away from a shrine prevents a submission', !fs.existsSync(prayerFile));
     shrineInReach = true;
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    draft = prayerViews.get(actor);
     ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('a prayer in flight excludes the blessing', shrineBlessings === 0);
     for (let i = 0; i < 50 && prayerViews.get(actor).result !== 'sent'; i++) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -453,6 +463,69 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       { id: draft.id, deity: 'Kyne', profileId: 14, name: 'Lydia Stormblade', said: 'Guide my steps.' });
     yes('repeating a saved request is safe and keeps one record',
       retry.status === 200 && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('reopening a settled visit still excludes the blessing', shrineBlessings === 0);
+    shrineInReach = false;
+    leaveShrineVisit();
+    shrineInReach = true;
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    const newVisit = prayerViews.get(actor);
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('a stale prayer ticket cannot claim a blessing on a new visit', shrineBlessings === 0);
+    ask.takeShrineBlessing(actor, 14, newVisit.id, toProfile);
+    ask.takeShrineBlessing(actor, 14, newVisit.id, toProfile);
+    ask.submitPrayer(actor, 14, newVisit.id, 'A second prayer.', toProfile);
+    yes('the new visit grants the blessing only once and sends no prayer', shrineBlessings === 1 &&
+      prayerViews.get(actor).choice === 'blessing' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    {
+      // A faction's semester at its shrine (#8583): offered to its members
+      // only, beside the blessing and the prayer, once a visit.
+      const member = {};
+      const studied = [];
+      g.__thornswoodProgression = { TRADITIONS: { daedric: { name: 'the Daedric Cults' } } };
+      g.__thornswoodCollege = {
+        traditionsOf: (id) => (member[id] || []).slice(),
+        traditionStudy: (id, key, where) => { studied.push([id, key, where]); return 'A semester with the Daedric Cults, ' + where + ': 2 spell points.'; }
+      };
+      ask.offerPrayer(actor, 23, 'Azura', 'azura:Test.esp', 'daedric');
+      yes('a Daedric shrine offers no semester to somebody outside the Daedric Cults',
+        prayerViews.get(actor).study === '' && ask.atFactionPlace(actor, 'daedric') === false);
+      ask.studyAtShrine(actor, 14, prayerViews.get(actor).id, toProfile);
+      yes('and a study line from them takes no semester', studied.length === 0 &&
+        toProfile.to(14).some((line) => line.includes('Nobody studies at this shrine')));
+      member[actor] = ['daedric'];
+      ask.offerPrayer(actor, 23, 'Azura', 'azura:Test.esp', 'daedric');
+      const visit = prayerViews.get(actor);
+      yes('a member is offered the Daedric Cults\' semester at it', visit.study === 'the Daedric Cults' && visit.studied === false);
+      yes('and stands at their faction\'s place there, which is no other faction\'s',
+        ask.atFactionPlace(actor, 'daedric') === true && ask.atFactionPlace(actor, 'volkihar') === false);
+      ask.studyAtShrine(actor, 14, visit.id, toProfile);
+      ask.studyAtShrine(actor, 14, visit.id, toProfile);
+      yes('Study takes the semester once a visit, named by the shrine', studied.length === 1 &&
+        studied[0][1] === 'daedric' && studied[0][2] === 'at the shrine of Azura' &&
+        prayerViews.get(actor).studied === true && /A semester with the Daedric Cults/.test(prayerViews.get(actor).studyLine));
+      shrineInReach = false;
+      yes('walking away leaves the place', ask.atFactionPlace(actor, 'daedric') === false);
+      shrineInReach = true;
+      ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp', '');
+      yes('a shrine of the Nine offers no faction semester', prayerViews.get(actor).study === '' &&
+        ask.atFactionPlace(actor, 'daedric') === false);
+      const acts = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode', 'scripted-activators.ts'), 'utf8');
+      const daedric = (acts.match(/who: '(\w+)'[^\n]*tradition: 'daedric'/g) || []).map((m) => /who: '(\w+)'/.exec(m)[1]).sort();
+      yes('the four Daedric shrines the server answers are the Daedric Cults\' places, and no shrine of the Nine (' + daedric.join(', ') + ')',
+        daedric.join(',') === 'Azura,Boethiah,Mephala,Nocturnal' &&
+        /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc, SHRINES\[baseDesc\]\.tradition \|\| ''\)/.test(acts));
+      const helpUi = fs.readFileSync(path.join(__dirname, '..', 'game', 'ui', 'thornswood-help.js'), 'utf8');
+      const front = fs.readFileSync(path.join(__dirname, '..', 'game', 'plugins', 'thornswood-front.js'), 'utf8');
+      const route = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode', 'teleport.ts'), 'utf8');
+      yes('Study on the shrine panel reaches studyAtShrine: the page, the front plugin and the command',
+        /tell\('study ' \+ prayerView\.id\)/.test(helpUi) &&
+        /tellServer\('\/shrine-study ' \+ what\.slice\('help:study '\.length\)\)/.test(front) &&
+        /word === '\/shrine-study'\) \{\s*prayers\.studyAtShrine\(actorId, profileId, parts\[1\], toProfile\)/.test(route));
+      delete g.__thornswoodProgression;
+      delete g.__thornswoodCollege;
+    }
     const denied = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': 'wrong' }, {});
     yes('the prayer endpoint requires the game server key', denied.status === 401);
   } catch (e) {
