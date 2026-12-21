@@ -500,6 +500,8 @@ jobs:
     outputs:
       tag: ${{ steps.names.outputs.tag }}
       dev: ${{ steps.devdeploy.outputs.id }}
+      # The build it kept, which name-content names for the checks (#8283).
+      content: ${{ steps.kept.outputs.artifact-id }}
     steps:
       # The whole history: the launcher's number is the time its sources last
       # changed on main (LauncherVersion.ps1), which a shallow clone cannot say.
@@ -524,6 +526,7 @@ jobs:
       # Get-ContentBuild.ps1 -Newest), newest first. Reading it needs Actions
       # read only, which a pull request's token has.
       - name: Keep what was taken
+        id: kept
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: content-dev
@@ -1258,6 +1261,49 @@ jobs:
   # four runs stopped on red content checks while about a dozen fixes merged,
   # and the only sign was each run's own red mark, which nobody reads, so a
   # stopped release looked like one nobody started. A run that went for a
+  # THE NEWEST BUILD'S NAME (#8283). Every check lays the newest build a
+  # release kept (.github/actions/lay-content), and until #8283 found it by
+  # listing the artifacts named content-dev in the middle of the check: one
+  # HTTP 502 on that list (26 Nov, #7115; 7 Dec, run 47760607926) stopped the
+  # check and the merge queue dropped its pull request. So the release names
+  # the build it kept in the repository variable CONTENT_DEV_NEWEST, which a
+  # job receives with its own start, and no check lists the builds.
+  # Set-NewestContent.ps1 writes only a newer run's build over an older one.
+  # The run's own token cannot write a variable; the pin robot's can (its
+  # Variables write, records/github-apps.json), and its key is in engine-pin,
+  # main only. It runs when the release kept a build, even if a later step of
+  # the release failed: the build was held whole and is main's newest.
+  name-content:
+    name: Name the kept content build for the checks
+    needs: release
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.outputs.content != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: engine-pin
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The pin robot's token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PIN_APP_KEY }}
+
+      - name: Name it
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          KEPT: ${{ needs.release.outputs.content }}
+        run: |
+          ./scripts/release/Set-NewestContent.ps1 -Server dev -Artifact $env:KEPT -Run $env:GITHUB_RUN_ID
+          exit $LASTEXITCODE
+
   # release (its content job ran, on main) says on the board how it ended:
   # one "The Dev release stopped" issue while releases stop, added to by each
   # one that does, closed by the first whose Deployment the box ran on Dev
@@ -1269,7 +1315,7 @@ jobs:
   # 10:00 UTC on 7 Dec every Content Deployment failed and nothing did.
   board:
     name: Say on the board whether the release reached Dev
-    needs: [content, checks-pick, checks, checks-linux, release]
+    needs: [content, checks-pick, checks, checks-linux, release, name-content]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.content.result != 'skipped' || (github.event_name == 'deployment_status' && github.event.deployment.environment == 'Content' && (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') && !github.event.deployment.payload.queued)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1285,7 +1331,7 @@ jobs:
           persist-credentials: false
 
       - name: Put a stopped release on the board
-        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.release.result == 'failure' }}
+        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.release.result == 'failure' || needs.name-content.result == 'failure' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

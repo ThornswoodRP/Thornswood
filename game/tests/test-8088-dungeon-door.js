@@ -132,7 +132,8 @@ function world() {
     RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
   };
   const social = {
-    partyOf: function (pid) { return pid === 100 || pid === 101 ? { members: [100, 101] } : null; }
+    partyOf: function (pid) { return pid === 100 || pid === 101 ? { leader: 100, members: [100, 101] } : null; },
+    actorForProfile: function (pid) { return { 100: ME, 101: FRIEND, 102: STRANGER, 103: OTHER }[pid] || 0; }
   };
   const box = {
     mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
@@ -248,22 +249,57 @@ if (block) {
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A26 where each door stands is read from the server once', W.reads === reads);
 
+  // The party's leader decides (#8998): ME (100) leads, FRIEND (101) follows.
+  const toldH = [];
+  const tell = function (pid, line) { toldH.push(pid + ': ' + line); };
+  const lastView = function (who) { const v = W.views(who); return v[v.length - 1].v; };
   W.actors[FRIEND].pos = [140, 0, 0];
+  W.actors[FRIEND].cell = WORLD;
   W.actors[ME].pos = [130, 0, 0];
   W.actors[ME].cell = WORLD;
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  let fv = lastView(FRIEND);
+  yes('H1 a member who presses first cannot pick a tier or go in, and can get ready',
+    fv.canPick === false && fv.canReady === true && fv.canEnter === false && /leader picks the tier/.test(fv.note));
+  const beforeMember = W.calls.length;
+  api.command(['/dungeon', 'enter'], FRIEND, 101, tell);
+  yes('H2 the member\'s Enter goes nowhere and says why',
+    W.calls.length === beforeMember && toldH.length === 1 && toldH.every(function (l) { return /^101: .*leader picks the tier/.test(l); }));
+  api.command(['/dungeon', 'tier', '2'], FRIEND, 101, tell);
+  yes('H3 the member cannot pick a tier', /^101: Your party's leader picks the tier\.$/.test(toldH[toldH.length - 1]));
+  api.pressed(ME, 0xd1, DOOR_IN);
+  let mv = lastView(ME);
+  yes('H4 the leader picks and may go in, and sees nobody ready yet',
+    mv.canPick === true && mv.canEnter === true && mv.canReady === false && mv.partyCount === 1 && mv.readyCount === 0);
+  api.command(['/dungeon', 'ready'], ME, 100, tell);
+  yes('H5 the leader has no Ready of their own', !(W.views(ME).length && lastView(ME).ready));
+  api.command(['/dungeon', 'ready'], FRIEND, 101, tell);
+  api.command(['/dungeon', 'refresh'], ME, 100, tell);
+  mv = lastView(ME);
+  yes('H6 the member\'s Ready shows on the leader\'s panel', mv.readyCount === 1 && mv.partyCount === 1);
+  W.actors[FRIEND].pos = [5000, 0, 0];
+  const beforeLead = W.calls.length;
+  api.command(['/dungeon', 'enter'], ME, 100, tell);
+  yes('H7 a ready member who walked away is left, and the leader goes in alone', W.calls.length === beforeLead + 1 && W.actors[ME].cell === TEMPLE);
+  yes('H8 the member left outside is told where the party went',
+    toldH.some(function (l) { return /^101: Your party's leader took the party into .*Press its door to join them\.$/.test(l); }));
+  W.actors[FRIEND].pos = [140, 0, 0];
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  fv = lastView(FRIEND);
+  yes('H9 with the leader inside, the member is offered the party\'s tier and Enter',
+    fv.canEnter === true && fv.canReady === false && fv.offered.length === 1 && /leader is inside/.test(fv.note));
+  const beforeFollow = W.calls.length;
+  api.command(['/dungeon', 'enter'], FRIEND, 101, tell);
+  yes('H10 and Enter takes them to the party', W.calls.length === beforeFollow + 1 && W.actors[FRIEND].cell === TEMPLE);
+  W.actors[ME].cell = WORLD; W.actors[FRIEND].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   api.pressed(FRIEND, 0xd1, DOOR_IN);
-  api.command(['/dungeon','ready'], ME, 100, function () {});
-  const beforeReady = W.calls.length;
-  api.command(['/dungeon','enter'], ME, 100, function () {});
-  yes('party cannot enter until both nearby members ready', W.calls.length === beforeReady);
-  api.command(['/dungeon','ready'], FRIEND, 101, function () {});
-  W.actors[FRIEND].pos = [5000, 0, 0];
-  api.command(['/dungeon','enter'], ME, 100, function () {});
-  yes('a ready member walking away blocks group entry until back in reach', W.calls.length === beforeReady);
-  W.actors[FRIEND].pos = [140, 0, 0];
-  api.command(['/dungeon','enter'], ME, 100, function () {});
-  yes('every ready member enters by their own previously authorized door', W.calls.length === beforeReady + 2);
+  api.command(['/dungeon', 'ready'], FRIEND, 101, tell);
+  const beforeBoth = W.calls.length;
+  api.command(['/dungeon', 'enter'], ME, 100, tell);
+  yes('H11 the leader\'s Enter takes the ready member at the door in too', W.calls.length === beforeBoth + 2 &&
+    W.actors[ME].cell === TEMPLE && W.actors[FRIEND].cell === TEMPLE && lastView(FRIEND).open === false);
+  yes('H12 every line toldH is clean', toldH.every(clean));
 
   yes('A27 every tier has words for its enemies', [1, 2, 3, 4, 5].every(function (t) { return !!api.ENEMIES[t]; }));
   yes('A28 the words are clean', clean(block.split("'onlinePlayers'").join('')) && [1, 2, 3, 4].every(function (t) { return clean(api.ENEMIES[t]); }));
@@ -338,10 +374,12 @@ if (block) {
 // ===================================================================== B. where onActivate asks
 {
   const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
-  const lock = on ? on.indexOf('was refused a locked door into') : -1;
   const asks = on ? on.indexOf('dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId))') : -1;
   const cameIn = on ? on.indexOf('noteCameIn(casterRefrId') : -1;
-  yes('B1 onActivate asks the dungeon door after the locks', lock > 0 && asks > lock);
+  // A door locked to them is refused by the engine before onActivate (#9062,
+  // MpObjectReference::LockLetsPress), so it asks nothing; onActivate keeps no lock of its own.
+  yes('B1 onActivate asks the dungeon door, and refuses no lock itself (the engine refuses a shut one before it)',
+      asks > 0 && on.indexOf('was refused a locked door into') === -1);
   yes('B2 and before the door they came in by is written', asks > 0 && cameIn > asks);
   yes('B3 a door it asked about is refused there', !!on && /if \(asked\) return false;/.test(on));
   yes('B4 /dungeon reaches the block\'s command', /if \(word === '\/dungeon'\) \{[\s\S]{0,400}dungeonDoor\.command\(parts, actorId, profileId, toProfile\)/.test(gm));

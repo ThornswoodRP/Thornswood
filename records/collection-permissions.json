@@ -2,7 +2,7 @@
   "version": 1,
   "builtBy": "scripts/release/collection-permissions.js update",
   "collection": "7essxf",
-  "revision": 15,
+  "revision": 16,
   "mods": [
     {
       "modId": 198,
@@ -2061,14 +2061,9 @@
       "author": "alandtse",
       "files": [
         {
-          "fileId": 792670,
+          "fileId": 857043,
           "name": "CrashLogger",
-          "version": "1.25.0"
-        },
-        {
-          "fileId": 794129,
-          "name": "Crash Logger SSE AE VR - PDB support - Skyrim PDBs",
-          "version": "2026.08.23"
+          "version": "1.29.3"
         }
       ],
       "plugins": [],
