@@ -206,8 +206,8 @@ yes('the 26th asks from the menu and is put in line', r.want(126) === 'joined' &
 r.tick(1000);
 yes('the 27th asks and is put behind', r.want(127) === 'joined');
 r.tick();
-yes('the 26th is told they are 1st in line', JSON.stringify(r.lastLine(126)) === JSON.stringify({ place: 1, of: 2 }));
-yes('the 27th is told they are 2nd', JSON.stringify(r.lastLine(127)) === JSON.stringify({ place: 2, of: 2 }));
+yes('the 26th is told they are 1st in line', r.lastLine(126).place === 1 && r.lastLine(126).of === 2 && r.lastLine(126).now === 25 && r.lastLine(126).cap === 25 && r.lastLine(126).eta === null);
+yes('the 27th is told they are 2nd', r.lastLine(127).place === 2 && r.lastLine(127).of === 2);
 yes('online.json would say 2 waiting, full', api.status().line === 2 && api.status().full === true);
 const before = r.lines.length;
 r.tick();
@@ -499,7 +499,7 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
     /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
-    /<button class="btn2 turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*line: lineSays/.test(page));
+    /<button class="btn2 turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));
 yes('the waiting words say there is nothing to do until their turn',
@@ -517,7 +517,7 @@ yes('the front asks the server the page belongs to: 3000 for main, the port plus
 yes('the front joins the relay only with this character own voice token, and asks the launcher for one',
     /if \(!tok \|\| tokenProfile\(tok\) !== lineId\) \{/.test(front) &&
     /function tokenProfile\(tok\) \{ return Number\(String\(tok \|\| ''\)\.split\('\.'\)\[1\]\) \|\| 0; \}/.test(front) &&
-    /askToken\(lineId\)/.test(front));
+    /askTokenOver\(lineId, tok\)/.test(front));
 // The client waits for the pick however long the line takes (#7687), so
 // nothing tells it to stay.
 yes('the front says /line every ten seconds and sends the pass',

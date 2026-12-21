@@ -108,6 +108,17 @@ $runReads = @($global:TSCalls | Where-Object { $_.Path -eq $p })
 Yes 'the run wait reads the answer it waited for' ($r.State -eq 'answer' -and $r.Text -eq 'DONE')
 Yes '  and asks every read of the run after the first conditionally' ($runReads.Count -eq 3 -and $runReads[0].IfNoneMatch -eq '' -and $runReads[1].IfNoneMatch -eq '"q"' -and $runReads[2].IfNoneMatch -eq '"q"')
 
+Reset
+$global:TSAnswers[$p] = @(@{ Status = 200; Etag = '"c"'; Body = '{"status":"completed","conclusion":"success","path":".github/workflows/w.yml","html_url":"u"}' })
+$global:TSAnswers['repos/x/y/actions/runs/5/jobs'] = @(@{ Status = 200; Etag = '"j"'; Body = '{"jobs":[{"id":7}]}' })
+$notesPath = 'repos/x/y/check-runs/7/annotations'
+$global:TSAnswers[$notesPath] = @(@{ Status = 200; Etag = '"empty"'; Body = '[]' }, @{ Status = 200; Etag = '"published"'; Body = '[{"annotation_level":"notice","title":"T","message":"DONE"}]' })
+$r = Read-ThornswoodRunAnswer -Repo 'x/y' -Workflow 'w.yml' -Run 5 -Title 'T' -WaitMinutes 0
+Yes 'completion does not prove publication or a missing answer' ($r.State -eq 'unread' -and $r.Completed -and $r.Text -match 'not yet visible')
+Yes 'one empty annotation response does not trigger another read' (@($global:TSCalls | Where-Object { $_.Path -eq $notesPath }).Count -eq 1)
+$r = Read-ThornswoodRunAnswer -Repo 'x/y' -Workflow 'w.yml' -Run 5 -Title 'T' -WaitMinutes 0
+Yes 'a later read finds the published answer for the same completed run' ($r.State -eq 'answer' -and $r.Text -eq 'DONE')
+
 Remove-Item Function:\gh
 $rb = Get-Content -Raw (Join-Path $repo 'scripts/ops/Read-Board.ps1')
 Yes 'Read-Board.ps1 reads GitHub through this reader' ($rb -match "\. \(Join-Path \`$PSScriptRoot 'WorkflowRun\.ps1'\)" -and $rb -match 'Get-ThornswoodGitHub \$path' -and $rb -notmatch '& gh api \$path')

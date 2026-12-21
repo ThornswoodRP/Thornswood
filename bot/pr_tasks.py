@@ -52,6 +52,16 @@ on #N: <what is left>", and it stays open. Seven pull requests merged 27 to
 30 Nov 2026 said Refs with the test task written by hand somewhere else, and
 no main release closed their issues. refs_problems says the rest.
 
+CLOSING WORDS (Thornswood-Ops #446): a closing word (fix, closes,
+resolves and the rest) straight before another repository's reference, or
+before #N when N is a pull request, fails the check: GitHub closes what it
+names at the merge, as whoever merged, a pull request unmerged included.
+The body, the title and every commit message are read, since a squash merge
+writes the title and the messages into its commit. A first pull_request
+event checks the body and the title its event carries and reads no more of
+GitHub (#5900); the merge queue's run reads the commits too, so nothing
+lands unread. bot/closing_words.py holds the words and says why.
+
 A TEST TASK IN ANOTHER SHAPE is refused too, when the body has no block:
 a heading or a line that starts "Test task", "Test tasks", "Main test
 task" or "Dev test task" ("## Test task (Dev)", "Main test task, for two
@@ -80,6 +90,9 @@ bot/tests/test-5199-pr-tasks.py fails when the two stop matching.
                                         from GitHub; with neither, the body in
                                         PR_BODY
     python bot/pr_tasks.py --file x.md  the body in a file
+    python bot/pr_tasks.py --file x.md --fork
+                                        an engine fork pull request's body: its
+                                        Thornswood blocks, as the pin carries them
 
 A pull_request run checks the body its own event carries (#5900): the
 workflow's concurrency group cancels it when a newer event on the pull
@@ -104,6 +117,8 @@ import types
 import urllib.error
 import urllib.parse
 import urllib.request
+
+import closing_words  # noqa: E402  (bot/, beside this file)
 
 # done-on-merge.yml's patterns, the same text in its PowerShell.
 START = re.compile(r'^\s*Test task for #(\d+)\s*:\s*(.+?)\s*$')
@@ -137,6 +152,9 @@ FINDINGS = ('Dev Findings', 'Main Findings')
 # The engine pin's branch: its body carries the fork's pull requests, whose
 # changes are the fork's, and engine-pin.yml writes it.
 PIN_HEAD = 'engine-pin/'
+# Earlier pull requests already have task copy in circulation. Require the
+# fields on newly filed work while allowing that existing queue to drain.
+TEST_FILTERS_FIRST_PR = 8551
 # Every issue a "Refs" line names (#8144): Refs alone does not say whether the
 # pull request finishes the issue, so each open one it names says which of
 # three it is, a test task block or one of the two lines below
@@ -385,7 +403,7 @@ def _bot():
                                  TASK_BODY_ROOM=TASK_BODY_ROOM)
 
 
-def problems(body, read_issue=None, bot=None):
+def problems(body, read_issue=None, bot=None, require_filters=False):
     """[(block, [rule broken, ...]), ...] for every block in body, and a list
        of what was not checked. read_issue(n) returns the issue's JSON as
        GitHub gives it, or None when there is no such issue; None skips the
@@ -404,7 +422,7 @@ def problems(body, read_issue=None, bot=None):
             issue_stub, [{'body': comment_of(b)}], bot.TASK_MARK)[0]
         channel = 'dev' if b['kind'] == 'Dev' else 'main'
         rules = list(bot.post_problems(channel, b['title'], text, server=server,
-                                       fix_in_main=None))
+                                       fix_in_main=None, require_filters=require_filters))
         key = (b['issue'], b['kind'])
         if key in seen:
             rules.append('Duplicates: this pull request has another %s test task for '
@@ -548,13 +566,13 @@ def _verified_pr_head(pr, repo, number):
 
 
 def pr_context(repo, token, number=None, head_ref=None):
-    """(body, what, verified head) from one requested PR response.
+    """(body, what, verified head, title) from one requested PR response.
        A queue's synthetic ref is a selector, never the actual PR's head."""
     if number:
         number = int(number)
         pr = _get(token, 'repos/%s/pulls/%d' % (repo, number))
         if pr is None:
-            return None, 'there is no pull request %s' % number, ''
+            return None, 'there is no pull request %s' % number, '', ''
         if not isinstance(pr, dict) or pr.get('number') != number:
             raise ValueError('the pull request response does not match the requested number')
     else:
@@ -562,7 +580,7 @@ def pr_context(repo, token, number=None, head_ref=None):
         got = _get(token, 'repos/%s/pulls?state=open&per_page=10&head=%s'
                    % (repo, urllib.parse.quote('%s:%s' % (owner, head_ref), safe=''))) or []
         if len(got) != 1:
-            return None, '%d open pull requests have %s as their head' % (len(got), head_ref), ''
+            return None, '%d open pull requests have %s as their head' % (len(got), head_ref), '', ''
         pr = got[0]
         if not isinstance(pr, dict):
             raise ValueError('the pull request response is not an object')
@@ -572,12 +590,13 @@ def pr_context(repo, token, number=None, head_ref=None):
             head = {}
         if head.get('ref') is not None and head.get('ref') != head_ref:
             raise ValueError('the pull request response does not match the requested head')
-    return str(pr.get('body') or ''), 'pull request %s' % number, _verified_pr_head(pr, repo, number)
+    return (str(pr.get('body') or ''), 'pull request %s' % number, _verified_pr_head(pr, repo, number),
+            str(pr.get('title') or ''))
 
 
 def pr_body(repo, token, number=None, head_ref=None):
     """The existing (body, what) interface; provenance stays in pr_context."""
-    body, what, _head = pr_context(repo, token, number, head_ref)
+    body, what, _head, _title = pr_context(repo, token, number, head_ref)
     return body, what
 
 
@@ -616,12 +635,52 @@ def from_event():
     return (os.environ.get('GITHUB_RUN_ATTEMPT', '').strip() or '1') == '1'
 
 
+# A fork pull request's blocks (#9018). The engine fork names its issues here
+# as "Thornswood #N" or "ThornswoodRP/Thornswood#N", and the engine pin turns
+# each "Test task for Thornswood #N:" and "Known issue for Thornswood #N:"
+# block into this repository's shape (Get-EnginePinNotes in
+# scripts/release/EnginePin.ps1: a block ends at the next block, a heading,
+# a "---" line or an emoji line). The fork's own body check runs this with
+# --fork, so a block that breaks a rule is refused in the fork pull request
+# while its author is there, not first at the pin, where one bad block holds
+# every fix the pin carries. FORK_BLOCK is EnginePin.ps1's $EnginePinBlockName.
+FORK_BLOCK = r'(?:[\w.-]+/)?Thornswood\s*#(\d+)'
+
+
+def fork_blocks(body):
+    """The Test task and Known issue blocks of a fork pull request's body,
+       in the shape the engine pin gives them here, joined by a blank line."""
+    head = re.compile(r'^\s*(Test task|Known issue) for ' + FORK_BLOCK + r'\s*:\s*(.+?)\s*$')
+    end = re.compile(r'^\s*(?:#{1,6}\s|---\s*$|[\U00010000-\U0010ffff])')
+    blocks, cur = [], None
+    for line in body.replace('\r\n', '\n').split('\n'):
+        m = head.match(line)
+        if m:
+            if cur:
+                blocks.append('\n'.join(cur).rstrip())
+            cur = ['%s for #%s: %s' % (m.group(1), m.group(2), m.group(3))]
+            continue
+        if cur and end.match(line):
+            blocks.append('\n'.join(cur).rstrip())
+            cur = None
+            continue
+        if cur is not None:
+            cur.append(line)
+    if cur:
+        blocks.append('\n'.join(cur).rstrip())
+    return '\n\n'.join(blocks)
+
+
 def main(argv):
     token = os.environ.get('GITHUB_TOKEN', '').strip()
     repo = os.environ.get('GITHUB_REPOSITORY', '').strip()
     number = os.environ.get('PR_NUMBER', '').strip()
     head_ref = os.environ.get('HEAD_REF', '').strip()
     verified_head = ''
+    # The pull request whose title and commits are read for closing words:
+    # none for a file, the one a branch heads once it is read.
+    pr_number = '' if '--file' in argv else number
+    title = None  # not read yet
     if '--file' in argv:
         with open(argv[argv.index('--file') + 1], encoding='utf-8-sig') as f:
             body = f.read()
@@ -634,7 +693,7 @@ def main(argv):
         print('reading the body the pull_request event carries, of pull request %s' % (number or '?'))
     elif token and repo and (number or head_ref):
         try:
-            body, what, verified_head = pr_context(repo, token, number, head_ref)
+            body, what, verified_head, title = pr_context(repo, token, number, head_ref)
         except (urllib.error.URLError, OSError, ValueError) as e:
             print('FAIL  the pull request could not be read from GitHub, so nothing was checked: %s' % e)
             return 1
@@ -642,11 +701,111 @@ def main(argv):
             print('PASS  nothing to check: ' + what)
             return 0
         print('reading the body of ' + what)
+        m = re.fullmatch(r'pull request (\d+)', what)
+        pr_number = m.group(1) if m else ''
     else:
         body = os.environ.get('PR_BODY', '')
-    reader = github_reader(repo, token) if token and repo else None
+    if '--fork' in argv:
+        # A fork pull request (#9018): its blocks as the pin carries them,
+        # held to the rules the pin's check holds them to, filters included.
+        code = _report(fork_blocks(body), github_reader(repo, token) if token and repo else None,
+                       '', require_filters=True)
+        return 1 if code else 0
+    if from_event() and '--file' not in argv:
+        # The title the event carries, and no read of GitHub (#5900); the
+        # commits are read in the merge queue, which reads it all.
+        closing = closing_report(body, repo, token, '', _event_title(number))
+    else:
+        closing = closing_report(body, repo, token, pr_number, title)
+    task_pr_number = number or pr_number
+    require_filters = task_pr_number.isdecimal() and int(task_pr_number) >= TEST_FILTERS_FIRST_PR
+    code = _report(body, github_reader(repo, token) if token and repo else None,
+                   verified_head, require_filters=require_filters)
+    return 1 if (closing or code) else 0
+
+
+def _event_title(number):
+    """The pull request's title in this run's event, when the event is for
+       that pull request; '' otherwise."""
+    path = os.environ.get('GITHUB_EVENT_PATH', '')
+    if not path or not number:
+        return ''
     try:
-        results, skipped = problems(body, reader)
+        with open(path, encoding='utf-8') as f:
+            event = json.load(f)
+        pr = event.get('pull_request') if isinstance(event, dict) else None
+        if not isinstance(pr, dict) or event.get('number') != int(number):
+            return ''
+        return str(pr.get('title') or '')
+    except (OSError, ValueError):
+        return ''
+
+
+def closing_texts(body, repo, token, number, title=None):
+    """The texts GitHub reads closing words in when it merges the pull
+       request: its title, its body and its commits' messages (the squash
+       merge writes the title and the messages into its commit). The body is
+       the one this run checks; the title and the commits are read from
+       GitHub when the run has a token and a number, 100 to a page. A first
+       pull_request event passes no number and its own title instead, so
+       that run reads nothing more of GitHub than it did (#5900); the merge
+       queue's run, which every merge passes, reads the commits."""
+    texts = [('the body', str(body or ''))]
+    if title is not None:
+        texts.insert(0, ('the title', str(title)))
+    if not (token and repo and number):
+        return texts
+    if title is None:
+        pr = _get(token, 'repos/%s/pulls/%d' % (repo, int(number)))
+        if isinstance(pr, dict):
+            texts.insert(0, ('the title', str(pr.get('title') or '')))
+    page = 1
+    while True:
+        got = _get(token, 'repos/%s/pulls/%d/commits?per_page=100&page=%d' % (repo, int(number), page)) or []
+        for c in got:
+            texts.append(('commit %s' % str(c.get('sha') or '')[:7],
+                          str((c.get('commit') or {}).get('message') or '')))
+        if len(got) < 100:
+            return texts
+        page += 1
+
+
+def closing_report(body, repo, token, number, title=None):
+    """Thornswood-Ops #446: no closing word before another repository's
+       reference or before a pull request (bot/closing_words.py says why).
+       Prints a line for each and returns how many; 1 when GitHub could not
+       be read, so nothing passes unread."""
+    where = repo or 'this/repository'
+    readable = bool(token and repo)
+    unasked = []
+
+    def is_pull(n):
+        if not readable:
+            unasked.append(n)
+            return False
+        got = _get(token, 'repos/%s/issues/%d' % (repo, n))
+        return isinstance(got, dict) and 'pull_request' in got
+    try:
+        found = closing_words.problems(closing_texts(body, repo, token, number, title), where, is_pull)
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        print('FAIL  the closing words could not be checked against GitHub, so the check did not finish: %s' % e)
+        return 1
+    for line in found:
+        print('FAIL  ' + line)
+        if os.environ.get('GITHUB_ACTIONS') == 'true':
+            print('::error title=Closing word::' + line)
+    if unasked:
+        print('SKIP  whether %s is a pull request: no GITHUB_TOKEN and GITHUB_REPOSITORY to read it with'
+              % ', '.join('#%d' % n for n in unasked))
+    if not found:
+        print('PASS  no closing word names another repository or a pull request')
+    return len(found)
+
+
+def _report(body, reader, verified_head, require_filters=False):
+    """The test task, known issue and Refs rules; the exit code they give."""
+    try:
+        results, skipped = problems(body, reader, require_filters=require_filters)
         known, kskipped = known_problems(body, reader, head_ref=verified_head)
         named_refs, rskipped = refs_problems(body, reader, head_ref=verified_head)
     except (urllib.error.URLError, OSError, ValueError) as e:

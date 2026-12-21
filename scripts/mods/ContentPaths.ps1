@@ -13,6 +13,12 @@
 #>
 #Requires -Version 7
 
+# The Skyrim.ccc plugins the servers load (records\creation-plugins.json,
+# docs\LOAD-ORDER-MOVE.md), when the reader is beside this file. A scratch
+# copy without it names none.
+$script:ThornswoodCreationLib = Join-Path $PSScriptRoot 'CreationPlugins.ps1'
+if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:ThornswoodCreationLib }
+
 <#
   The repository paths a content run reads, -Paths, and the paths it may
   write, -Watch, for the chain of content-tables.json and -Tool, at -Repo.
@@ -170,6 +176,31 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
     return $proofs
 }
 
+<#
+  THE RUNNER'S OWN STEPS (#9629). The steps of the chain a checkout can run
+  with no game: those that take no Data folder ("data") and no load order
+  ("plugins"), and whose files no step that does take one reads, reads back
+  or uses. A step whose table a box step reads stays the box's, or the box's
+  tables after it would be of other inputs than the table they read. In
+  chain order, as -Chain (content-tables.json, read with -AsHashtable) holds
+  them. Rebuild-RunnerTables.ps1 runs them over a laid build of older inputs.
+#>
+function Get-ThornswoodRunnerSteps($Chain) {
+    $steps = @($Chain['steps'])
+    $box = @($steps | Where-Object { $_['data'] -or $_['plugins'] })
+    $reads = @($box | ForEach-Object { @($_['reads']) + @($_['readsBack']) + @($_['uses']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $out = @()
+    foreach ($s in $steps) {
+        if ($s['data'] -or $s['plugins']) { continue }
+        $writes = @(@($s['writes']) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+        $read = $false
+        foreach ($w in $writes) { foreach ($r in $reads) { if (& $meets $w $r) { $read = $true; break } }; if ($read) { break } }
+        if (-not $read) { $out += , $s }
+    }
+    return , $out
+}
+
 function Assert-ThornswoodTableOrder([string]$Repo, [string]$Path, [string]$Expected) {
     try { $table = [IO.File]::ReadAllText((Join-Path $Repo $Path)) | ConvertFrom-Json -AsHashtable }
     catch { throw "${Path}: could not read table order proof: $($_.Exception.Message)" }
@@ -213,6 +244,23 @@ function Get-ThornswoodContentOrder {
         }
     }
     $names = Get-ThornswoodServerOrder $record $recorded $drop
+    # The Skyrim.ccc plugins records\creation-plugins.json names, in that
+    # record's order (Skyrim.ccc's own), straight after the five masters,
+    # where the game loads them whatever any list says. Every plugin after
+    # them moves up one index of its kind: the keep-the-world move,
+    # docs\LOAD-ORDER-MOVE.md, which is the one way a plugin goes anywhere
+    # but the end of its kind here.
+    $creation = @()
+    if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) {
+        $creation = [string[]]@(Read-ThornswoodCreationPlugins $Repo | ForEach-Object { $_.Name })
+    }
+    if ($creation.Count) {
+        $base = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
+        if ($names.Count -lt 5 -or ($names[0..4] -join '|') -ine ($base -join '|')) { throw 'records\load-order.json does not start with the five masters, so there is no telling where the Creation Club plugins go.' }
+        $isCreation = @{}
+        foreach ($c in $creation) { $isCreation[$c.ToLowerInvariant()] = $true }
+        $names = [string[]]@(@($names[0..4]) + $creation + @($names | Select-Object -Skip 5 | Where-Object { -not $isCreation.ContainsKey($_.ToLowerInvariant()) }))
+    }
     $was = @{}
     foreach ($n in $recorded) { $was[$n.ToLowerInvariant()] = $true }
     $now = @{}
@@ -245,7 +293,7 @@ function Format-ThornswoodLoadOrderRecord {
     $lines.Add('{')
     $lines.Add('  "version": 1,')
     $lines.Add('  "issue": 5191,')
-    $lines.Add('  "what": "The load order the servers run and every content build reads, at the collection revision records/collection-plugins.json names: the five masters first and Thornswood-Last.esp last. A plugin a revision adds goes on the end of its kind and none moves to another index (docs/LIGHT-ORDER-DRIFT.md). scripts/mods/Set-LoadOrder.ps1 writes it in the pull request that moves the records to a new revision, and tests/test-5191-load-order.ps1 fails while it is another revision''s.",')
+    $lines.Add('  "what": "The load order the servers run and every content build reads, at the collection revision records/collection-plugins.json names: the five masters first and Thornswood-Last.esp last. A plugin a revision adds goes on the end of its kind and none moves to another index (docs/LIGHT-ORDER-DRIFT.md), but for a Skyrim.ccc plugin records/creation-plugins.json names, which goes in straight after the masters, where the game loads it (docs/LOAD-ORDER-MOVE.md). scripts/mods/Set-LoadOrder.ps1 writes it in the pull request that moves the records to a new revision, and tests/test-5191-load-order.ps1 fails while it is another revision''s.",')
     $lines.Add('  "builtBy": "scripts/mods/Set-LoadOrder.ps1",')
     $lines.Add('  "collection": "' + (& $esc $Slug) + '",')
     $lines.Add('  "revision": ' + $Revision + ',')

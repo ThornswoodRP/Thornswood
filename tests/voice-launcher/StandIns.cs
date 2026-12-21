@@ -41,6 +41,12 @@ namespace Thornswood
         public Action<string, string> OnEvent = delegate { };
 
         readonly VoiceMix mix;
+        // The harness's own readers of the meter (#9627): the session's
+        // report every 25 s reads the meter's own, and a read of that one in
+        // the middle of a fresh window would leave the window only what was
+        // decoded after it.
+        readonly VoiceMeter.Reader windowReader, statusReader;
+        internal VoiceMix Mixer => mix;
         // The last half second, each ear on its own: left, right, left, ...
         readonly float[] heard = new float[VoiceMix.Rate];
         int at;
@@ -51,7 +57,13 @@ namespace Thornswood
         volatile bool stop;
         Thread thread;
 
-        public VoiceAudio(VoiceMix mix, Config cfg) { this.mix = mix; Last = this; }
+        public VoiceAudio(VoiceMix mix, Config cfg)
+        {
+            this.mix = mix;
+            windowReader = mix.Meter.NewReader();
+            statusReader = mix.Meter.NewReader();
+            Last = this;
+        }
 
         public void Start()
         {
@@ -86,7 +98,7 @@ namespace Thornswood
                     {
                         Array.Copy(heard, captureSamples, heard.Length);
                         captureStart = at;
-                        captureStatus = mix.AudioSummary(0);
+                        captureStatus = mix.AudioSummary(windowReader, 0);
                         Monitor.PulseAll(gate);
                     }
                 }
@@ -96,7 +108,7 @@ namespace Thornswood
             }
         }
 
-        public string MixStatus() { return mix.AudioSummary(0); }
+        public string MixStatus() { return mix.AudioSummary(statusReader, 0); }
 
         public double[] Hear(double[] tones, bool fresh, out string status)
         {
@@ -108,8 +120,9 @@ namespace Thornswood
                 if (fresh)
                 {
                     // Measure only samples rendered after this capture began.
-                    // The per-peer decoded totals use that same time window.
-                    mix.AudioSummary(0);
+                    // The per-peer decoded totals use that same time window,
+                    // on a reader nobody else reads.
+                    mix.AudioSummary(windowReader, 0);
                     captureSamples = copy;
                     captureFrames = copy.Length / 2;
                     var elapsed = Stopwatch.StartNew();

@@ -317,7 +317,12 @@ attempt('B: the 10%', function () {
   heal(A1);
   wear(A1, [{ name: LINED + 'Fine Clothes', enchantmentId: 7 }]);
   strike(WOLF, A1, 0.5);
-  yes('B5: a piece named that at the enchanting table is not woven', health(A1) === 0.5);
+  yes('B5: an enchanted garment with its original lined name keeps the bonus', health(A1) === 0.55);
+  heal(A1);
+  // Equipment reports the authoritative pack name, without a name typed at the table.
+  wear(A1, [{ name: 'Fine Clothes', enchantmentId: 7 }]);
+  strike(WOLF, A1, 0.5);
+  yes('B5: an enchanted garment with a plain pack name has no bonus', health(A1) === 0.5);
   heal(A1);
   wear(A1, [{ name: LINED + 'Fine Clothes (85%)' }]);
   strike(WOLF, A1, 0.5);

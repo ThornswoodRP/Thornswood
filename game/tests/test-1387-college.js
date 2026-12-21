@@ -126,7 +126,7 @@ const ZOMBIE = spell('7e8e1:Skyrim.esm', 'Raise Zombie', 0, 'conjuration', REANI
 const THUNDER = spell('11111:Apocalypse - Magic of Skyrim.esp', 'Thunderclap', 0, 'destruction');
 const MENDING = spell('22222:Apocalypse - Magic of Skyrim.esp', 'Mending Touch', 0, 'restoration');
 const STAFFSP = spell('33333:Apocalypse - Magic of Skyrim.esp', 'Spark Staff Spell', 0, 'destruction');
-const BLESSING = spell('fb988:Skyrim.esm', 'Blessing of Talos', 4, 'restoration');
+const BLESSING = spell('fb996:Skyrim.esm', 'AltarJulianosSpell', 0, 'restoration');
 const RATTLES = spell('b8780:Skyrim.esm', 'Rattles', 1, null);
 const POWER = spell('44444:Apocalypse - Magic of Skyrim.esp', 'A Power Of Fire', 2, 'destruction');
 const LUTE = spell('9456:PlayFluteLuteDrum.esp', 'Play Instrument', 0, 'illusion');
@@ -186,6 +186,8 @@ function server(store, opts) {
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
+  vm.runInContext(between('const SHRINES = {', '\nfunction restoreShrineBlessing').replace(/\nfunction restoreShrineBlessing$/, ''),
+    ctx, { filename: 'shrine records' });
   // spellOn, the real one, as the character block and the college block call it.
   vm.runInContext(between('function spellOn(actorId, spellDesc, on) {', '\n}\n'), ctx, { filename: 'spellOn' });
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });
@@ -392,8 +394,8 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   const gone = srv.CO.cleanAtLogin(CASTER);
   if (process.env.DEBUG) { console.log(gone, srv.learned[CASTER]); }
   const sc = srv.C.stateOf(CASTER);
-  yes('D1: at login the engine\'s list loses the off-book spell and keeps the book, a blessing, a disease, a power and the instruments',
-      gone.join() === THUNDER && srv.learned[CASTER].join() === [FLAMES, BLESSING, RATTLES, POWER, LUTE].join() &&
+  yes('D1: login removes the old learned blessing and the off-book spell, and keeps the book, disease, power and instruments',
+      gone.join() === [THUNDER, BLESSING].join() && srv.learned[CASTER].join() === [FLAMES, RATTLES, POWER, LUTE].join() &&
       srv.calls.some(function (c) { return c.fn === 'RemoveSpell' && c.args[0].desc === THUNDER; }));
   yes('D1: the name leaves the book, the mage has the point back, and is told (' + srv.told(CASTER).join(' ') + ')',
       sc.spells.known.join() === 'Flames' && sc.spells.points === 1 && !sc.spells.tomes &&
@@ -430,6 +432,59 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       srv.made[srv.CO.TAKE_PROPERTY].isVisibleByOwner && !srv.made[srv.CO.TAKE_PROPERTY].isVisibleByNeighbors);
   srv.CO.cleanAtLogin(CASTER);
   yes('D3: the next login clears the order, so nothing replays', JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]).at === 0);
+  srv.said.length = 0;
+  srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { leftSpell: idOf(BLESSING), rightSpell: idOf(FLAMES) }, true);
+  yes('D4: a legacy altar spell that appears in hand is cleared silently',
+      JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]).ids.join() === BLESSING && srv.told(CASTER).length === 0);
+}
+
+// Run the exact owner script against a client that already has a weapon drawn.
+{
+  const steps = [];
+  const start = 1000;
+  let now = start;
+  let character = 1;
+  const model = {};
+  const julianos = 'fb996:Skyrim.esm';
+  const mara = 'fb998:Skyrim.esm';
+  const actor = {
+    weapon: 'iron sword',
+    doCombatSpellApply(spell, target) { steps.push(['apply', spell, target === this]); },
+    dispelSpell(spell) { steps.push(['dispel', spell]); }
+  };
+  const run = new Function('Date', 'ctx', 'formOf',
+    between('function updateShrineBlessing(ctx, formOf) {', '\n}\n') + '\nupdateShrineBlessing(ctx, formOf);');
+  const ctx = {
+    state: {}, _model: model, getMyFormIdInServerFormat: () => character,
+    sp: { Game: { getPlayer: () => actor }, Spell: { from: form => form } },
+    value: { spell: julianos, until: start + 20 }
+  };
+  const update = () => run({ now: () => now }, ctx, (_sp, desc) => desc);
+  update();
+  update();
+  yes('D5: the shrine applies Julianos directly once without changing the equipped weapon',
+    JSON.stringify(steps) === JSON.stringify([['apply', julianos, true]]) && actor.weapon === 'iron sword');
+  ctx.value = { spell: mara, until: start + 30 };
+  update();
+  yes('D5: a second shrine dispels the old effect and applies the new one',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['dispel', julianos], ['apply', mara, true]]));
+  ctx._model = {};
+  update();
+  yes('D5: a fresh in-game character model restores an active blessing',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['dispel', mara], ['apply', mara, true]]));
+  now = ctx.value.until;
+  update();
+  update();
+  yes('D5: expiration dispels the effect once, including after reconnect',
+    steps.length === 6 && JSON.stringify(steps.at(-1)) === JSON.stringify(['dispel', mara]));
+  character = 2;
+  ctx.value = { spell: julianos, until: now + 20 };
+  update();
+  character = 3;
+  ctx.value = { spell: '', until: 0 };
+  update();
+  yes('D5: changing character drops the previous character’s blessing',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['apply', julianos, true], ['dispel', julianos]]));
 }
 
 // ------------------------------------------- E. no thrall of a person --
@@ -511,6 +566,11 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   yes('F2: after the fourth, the next is refused for 20 seconds, and stamina and health recover at the weary cold numbers (' + srv.told(CASTER).join(' ') + ')',
       e4.RestorationMod === -S.shut && e4.staminaRateMult === -20 && e4.healRateMult === -20 &&
       effectsOnPanel().healRateMult === -20 && /for 20 seconds no restoration spell takes/.test(srv.told(CASTER)[0]));
+  const applied = srv.C.effectsOf(CASTER);
+  const panel = effectsOnPanel();
+  yes('F2: the client panel and server effects retain the same three restoration penalties',
+      ['RestorationMod', 'staminaRateMult', 'healRateMult'].every(k =>
+        applied[k] === e4[k] && panel[k] === e4[k]));
   srv.at(t0 + 12000 + 19999); srv.tick();
   yes('F2: still refused until the 20 seconds are up', (srv.CO.effects(CASTER) || {}).staminaRateMult === -20);
   srv.at(t0 + 12000 + 20051); srv.tick();
@@ -529,8 +589,6 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       (src.match(/mp\['onPapyrusEvent:OnSpellCast'\] =/g) || []).length === 1 &&
       /var college = g\.__thornswoodCollege;\s*if \(college && college\.cast\) \{\s*try \{ college\.cast\(casterId, spell\); \}/.test(src.slice(castAt, castAt + 600)) &&
       !/return false/.test(src.slice(castAt, src.indexOf('\n  });', castAt))));
-  yes('F5: the effects reach the client on the map it already applies, on top of the tree, the needs and the maneuvers',
-      /view\.effects = withCollege\(actorId, view\.effects\);/.test(CHARACTER));
 }
 
 // ------------------------------------------------------------ W. withered --
@@ -721,6 +779,64 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
     yes('H3: after a desk, the page says when the next semester opens, and nothing was sent (' + body.textContent + ')',
         /Your next semester opens (today|tomorrow|\d+ [A-Z][a-z]+) at \d\d:\d\d\./.test(body.textContent) &&
         !/A semester is open to you now/.test(body.textContent) && !!row2 && /next /.test(row2.textContent) && sent.length === 0);
+  }
+}
+
+// ------------------------------- I. the Raven Rock shrine blessings (#8580) --
+{
+  const BLESS = between('function bless(actorId, refrId, baseDesc) {', '\n}\n');
+  const RESTORE = between('function restoreShrineBlessing(actorId) {', '\n}\n');
+  yes('I0: bless and restoreShrineBlessing are in the gamemode', !!BLESS && !!RESTORE);
+  if (BLESS && RESTORE) {
+    const bs = {};
+    const s8580 = server(bs);
+    s8580.ctx.withinResourceReach = function () { return true; };
+    vm.runInContext(RESTORE + '\n' + BLESS, s8580.ctx, { filename: 'shrine bless' });
+    const who = 0xff000201;
+    const saved = Object.keys(store);
+    // person() writes into the shared store, so this one is put in the shrine server's store.
+    bs[who] = { profileId: JSON.stringify(81), appearance: JSON.stringify({ name: 'P81' }),
+                worldOrCellDesc: JSON.stringify('whiterun:Skyrim.esm'), pos: JSON.stringify([0, 0, 0]) };
+    s8580.C.writeState(who, s8580.P.fresh());
+    const T0 = s8580.now();
+    const fx = function () { return s8580.C.effectsOf(who); };
+    const base = fx();
+    const RAVEN = { Azura: '3a484:Dragonborn.esm', Boethiah: '39e34:Dragonborn.esm', Mephala: '3a481:Dragonborn.esm' };
+    const blessing = function () { return s8580.mp.get(who, 'thornswoodShrineBlessing'); };
+    const plus = function (key) { return (Number(fx()[key]) || 0) - (Number(base[key]) || 0); };
+
+    const said = s8580.ctx.bless(who, 0xff0000aa, RAVEN.Azura);
+    yes('I1: Azura blesses with 5% magic resistance for 30 minutes and no spell (' + said + ')',
+        /You take the blessing of Azura\./.test(said) && plus('magicResist') === 5 &&
+        blessing().spell === '' && blessing().shrine === RAVEN.Azura && blessing().until === T0 + 30 * 60000);
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Boethiah);
+    yes('I2: Boethiah replaces Azura: 5% one-handed damage, magic resistance back to its own',
+        plus('OneHandedPowerMod') === 5 && plus('magicResist') === 0);
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Mephala);
+    yes('I3: Mephala replaces Boethiah with 5% poison resistance and no price change',
+        plus('poisonResist') === 5 && plus('OneHandedPowerMod') === 0 &&
+        !Object.keys(fx()).some(function (k) { return /price|barter|speech/i.test(k); }));
+    s8580.ctx.bless(who, 0xff0000aa, 'd9885:Skyrim.esm');   // Julianos's altar
+    yes('I4: a Divine blessing replaces Mephala, and only one blessing is kept',
+        plus('poisonResist') === 0 && blessing().spell === 'fb996:Skyrim.esm' && !blessing().shrine);
+
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Azura);
+    s8580.at(T0 + 10 * 60000);
+    s8580.ctx.restoreShrineBlessing(who);
+    yes('I5: a reconnect inside the 30 minutes keeps the one blessing, not two',
+        blessing().shrine === RAVEN.Azura && plus('magicResist') === 5);
+    s8580.at(blessing().until + 100);
+    s8580.tick();
+    yes('I6: when the 30 minutes are up the magic resistance comes off', plus('magicResist') === 0);
+    s8580.ctx.restoreShrineBlessing(who);
+    yes('I7: a reconnect after it ran out clears the stored blessing',
+        blessing().shrine === undefined && blessing().until === 0);
+    yes('I8: the three shrines are answered by the server and none carries a spell',
+        Object.keys(RAVEN).every(function (k) {
+          const sh = s8580.ctx.SHRINES ? s8580.ctx.SHRINES[RAVEN[k]] : vm.runInContext('SHRINES', s8580.ctx)[RAVEN[k]];
+          return sh && sh.who === k && !sh.spell && sh.ms === 30 * 60000;
+        }));
+    yes('I9: the shared store was not touched', Object.keys(store).join() === saved.join());
   }
 }
 

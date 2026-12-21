@@ -56,7 +56,11 @@ if (fs.existsSync(lists)) {
     const book = read(bookPath);
     const spells = profession === 'mage';
     const section = spells ? book : book.split('## Every recipe\n')[1] || '';
-    const rows = section.split('\n').filter(line => /^\| /.test(line)).slice(2).map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
+    const lines = section.split('\n');
+    const rows = lines
+      .filter((line, i) => /^\| /.test(line) &&
+        !/^\|\s*:?-{3}/.test(line) && !/^\|\s*:?-{3}/.test(lines[i + 1] || ''))
+      .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
     check(rows.length > 0 && rows.every(row => row.length === (spells ? 3 : 9)), `${name}: missing or malformed book rows`);
     const asked = spells ? rows.filter(row => row[2]).length : rows.filter(row => row[7] === 'yes').length;
     const locks = spells ? 0 : rows.filter(row => row[6]).length;

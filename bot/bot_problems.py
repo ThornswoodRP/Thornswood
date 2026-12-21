@@ -19,6 +19,7 @@ from bot_base import DATA_DIR
 from bot_core import (REPORTS_EVERY, REPORTS_FILE, SITE, _role_tokens,
     _who_hits, as_typed, client, log)
 from bot_holds import _hold_ids, _rows
+from bot_rules_gate import MEMBER_IDS, MEMBER_NAMES
 from bot_reports import report_say
 from bot_tickets import field_said, is_staff
 from bot_testing import FINDINGS_NAME, _channel_named, _kind
@@ -60,8 +61,8 @@ PROBLEM_LABELS = [l.strip() for l in
                   os.environ.get('PROBLEM_LABELS', 'Tester report,area: triage').split(',')
                   if l.strip()]
 PROBLEMS_FILED = os.path.join(DATA_DIR, 'problems-filed.json')
-PROBLEM_CHANNEL = os.environ.get('PROBLEM_CHANNEL', '').strip().lower() or FINDINGS_NAME
-# Who may use the Discord panel: testers and staff.
+PROBLEM_CHANNEL = os.environ.get('PROBLEM_CHANNEL', '').strip().lower() or 'report-a-problem'
+# Who may use the Discord panel: members, testers and staff.
 _TESTER_RAW = [r.strip() for r in os.environ.get('TESTER_ROLES', 'Playtester').split(',')
                if r.strip()]
 TESTER_IDS, TESTER_NAMES = _role_tokens(_TESTER_RAW)
@@ -187,7 +188,7 @@ def github_file(title, body, labels):
        this, as for github_say. Returns the issue's number."""
     token = github_token()
     if not token:
-        raise RuntimeError('no GitHub token: none in GITHUB_TOKEN_FILE and no GITHUB_TOKEN in bot.env.json')
+        raise RuntimeError('no GitHub token: none in GITHUB_TOKEN_FILE')
     req = urllib.request.Request(
         '%s/repos/%s/issues' % (GITHUB_API, known_repo_now()),
         data=json.dumps({'title': title, 'body': body, 'labels': labels}).encode('utf-8'),
@@ -304,9 +305,9 @@ async def watch_problems():
 
 def problem_refusal(member, now):
     """Why this person may not send a problem from Discord now, or ''."""
-    if not (is_staff(member) or _who_hits(member, TESTER_IDS, TESTER_NAMES)):
-        return ('Report a problem is for playtesters and staff. Apply to playtest in '
-                '#apply-to-playtest, or ask in #get-help.')
+    if not (is_staff(member) or _who_hits(member, MEMBER_IDS, MEMBER_NAMES)
+            or _who_hits(member, TESTER_IDS, TESTER_NAMES)):
+        return 'Accept the rules to become a Member before reporting a problem.'
     seen = [t for t in _problems_by.get(member.id, []) if now - t < 3600]
     _problems_by[member.id] = seen
     if len(seen) >= PROBLEM_HOUR:

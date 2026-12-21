@@ -156,6 +156,42 @@ function Get-ThornswoodFarCommand {
     return $Exe + ' -NoProfile' + $policy + ' -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script)) + ' -OutputFormat Text'
 }
 
+# The text that defines the functions in $Name on the far side, each with
+# every function of this session that it calls, however deep, written
+# 'function NAME {' and its body, one after another (#9668). A script that
+# sends a function of its own to the box used to name it alone with
+# (Get-Command NAME).Definition, so a helper that function came to call was
+# not sent: from #5191 GamemodeId.ps1's Get-ThornswoodTablesTree calls
+# Get-ThornswoodGamemodeBlob, and Check-LiveGamemode.ps1 sent the first only,
+# so on the box it printed "The term 'Get-ThornswoodGamemodeBlob' is not
+# recognized" and built its verdict on that line. A function counts when it
+# was read from a file (a dot-sourced script's), so PowerShell's own
+# functions (mkdir, Clear-Host) and the box's own commands are never sent.
+# A name with no such function throws: nothing half sent goes out.
+function Get-ThornswoodFunctionText {
+    param([Parameter(Mandatory = $true)][string[]]$Name)
+    $order = New-Object 'System.Collections.Generic.List[string]'
+    $todo = New-Object 'System.Collections.Generic.Queue[string]'
+    foreach ($n in $Name) { $todo.Enqueue($n) }
+    $text = ''
+    while ($todo.Count) {
+        $n = $todo.Dequeue()
+        if ($order.Contains($n)) { continue }
+        $cmd = Get-Command -Name $n -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $cmd -or -not $cmd.ScriptBlock.File) { throw ('no function ' + $n + ' read from a file here to send. Nothing was sent.') }
+        $order.Add($n)
+        $text += 'function ' + $n + ' {' + "`n" + $cmd.Definition + "`n}`n"
+        $calls = $cmd.ScriptBlock.Ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.CommandAst] }, $true)
+        foreach ($c in $calls) {
+            $callee = $c.GetCommandName()
+            if (-not $callee -or $order.Contains($callee)) { continue }
+            $f = Get-Command -Name $callee -CommandType Function -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($f -and $f.ScriptBlock.File) { $todo.Enqueue($callee) }
+        }
+    }
+    return $text
+}
+
 # Runs $Script on the VPS and hands back what the far side printed (2>&1, the
 # same as every Remote here).
 #   -Target   user@host
@@ -280,9 +316,12 @@ function Start-ThornswoodRemote {
 #          any of $Script runs (#3214): a script that stops the bridge, or
 #          Caddy in front of it, started at once, cut the start's own session
 #          on its way out when it stopped them quickly enough. The start
-#          names the session's own sshd process in <File>.session; a run that
-#          finds one waits for it to exit, SessionWait seconds at most, and
-#          past that runs nothing and ends as END 1 after an ERROR line.
+#          names the session's own sshd process in <File>.session, by its
+#          id and when it was made (#5160); a run that finds one waits for
+#          that process to exit, SessionWait seconds at most, and past that
+#          runs nothing and ends as END 1 after an ERROR line. A process
+#          holding the id but made at another time is not the session, whose
+#          id Windows gave away once it ended, so it is not waited on.
 #   Read   what to send, any number of times, to read the run's report:
 #          REPORT NONE before there is one, else REPORT <n> and its n lines.
 #          The last is END <exit code> once the run is over, and the read
@@ -311,9 +350,15 @@ function Put([string]`$l) { [IO.File]::AppendAllText(`$log, `$l + "``r``n") }
 try {
   `$session = '$file.session'
   if (Test-Path -LiteralPath `$session) {
-    `$sid = [int]([IO.File]::ReadAllText(`$session).Trim())
+    # The session's sshd id and when it was made (#5160): a process holding
+    # that id now but made at another time is not the session, which has
+    # ended and whose id Windows gave away, so it is not waited on.
+    `$sid, `$born = ([IO.File]::ReadAllText(`$session).Trim() -split ' ')
+    `$sid = [int]`$sid
     Remove-Item -LiteralPath `$session -Force -EA SilentlyContinue
     `$p = Get-Process -Id `$sid -EA SilentlyContinue
+    `$q = Get-CimInstance Win32_Process -Filter ('ProcessId=' + `$sid) -EA SilentlyContinue
+    if (-not `$q -or `$q.CreationDate.ToUniversalTime().Ticks -ne [long]`$born) { `$p = `$null }
     if (`$p -and -not `$p.WaitForExit($($SessionWait * 1000))) { throw ('the ssh session that started this run (process ' + `$sid + ') did not end within $SessionWait s, so none of the run was started') }
   }
   `$global:LASTEXITCODE = 0
@@ -340,7 +385,7 @@ Get-ChildItem -LiteralPath '$Folder' -Filter 'thornswood-run-*' -File -EA Silent
 for (`$i = 0; `$i -lt 8 -and `$at; `$i++) {
   `$up = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$at.ParentProcessId) -EA SilentlyContinue
   if (-not `$up -or `$up.CreationDate -gt `$at.CreationDate) { break }
-  if (`$up.Name -match '^sshd(-session)?\.exe`$') { [IO.File]::WriteAllText('$file.session', [string]`$up.ProcessId); break }
+  if (`$up.Name -match '^sshd(-session)?\.exe`$') { [IO.File]::WriteAllText('$file.session', ([string]`$up.ProcessId + ' ' + `$up.CreationDate.ToUniversalTime().Ticks)); break }
   `$at = `$up
 }
 `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '$cmd' }

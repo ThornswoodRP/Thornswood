@@ -109,10 +109,34 @@ foreach ($e in $r.listeners) {
     $procOk = ($e.process -eq '*') -or ($procs -contains $e.process)
     Row 'listener' $item "$($e.bind) $($e.process)" (($kinds -join '+') + ' ' + ($procs -join '+')) ($bindOk -and $procOk)
 }
+# A range of ports one program opens and closes as it goes (#8953): a TURN
+# relay opens a port for each voice allocation, so a look at the box finds
+# whichever allocations are open then. Each range is read from the file that
+# sets it ("from", whose roles each give minPort and maxPort), so the record
+# never repeats it. A port in a range held by its own program is no row, open
+# or not; the same port held by anything else is one.
+$ranges = @(foreach ($g in @($r.listenerRanges)) {
+    if (-not $g) { continue }
+    $policy = Get-Content -LiteralPath (Join-Path $Repo $g.from) -Raw | ConvertFrom-Json
+    foreach ($p in $policy.roles.PSObject.Properties) {
+        [pscustomobject]@{ proto = $g.proto; process = $g.process; min = [int]$p.Value.minPort; max = [int]$p.Value.maxPort; name = $p.Name; from = $g.from }
+    }
+})
+function Get-ListenerRange($l) {
+    @($ranges | Where-Object { $_.proto -eq $l.proto -and [int]$l.port -ge $_.min -and [int]$l.port -le $_.max }) | Select-Object -First 1
+}
+$f.listeners | Where-Object { Get-ListenerRange $_ } | Group-Object { "$($_.proto) $($_.port)" } | ForEach-Object {
+    $g = Get-ListenerRange $_.Group[0]
+    $procs = @($_.Group | ForEach-Object { [string]$_.process } | Sort-Object -Unique)
+    if ($procs.Count -eq 1 -and $procs[0] -eq $g.process) { return }
+    $kinds = @($_.Group | ForEach-Object { Get-BindKind $_.address } | Sort-Object -Unique) -join '+'
+    Row 'listener' $_.Name "$($g.process) only, in $($g.name)'s $($g.min) to $($g.max) ($($g.from))" ($kinds + ' ' + ($procs -join '+')) $false
+}
+
 # Anything reachable from outside that the record does not name is a door
 # nobody wrote down: the any-address form or one of the box's own addresses.
 $named = @($r.listeners | ForEach-Object { "$($_.proto) $($_.port)" })
-$f.listeners | Where-Object { (Get-BindKind $_.address) -ne 'loopback' -and "$($_.proto) $($_.port)" -notin $named -and [int]$_.port -lt 49152 } |
+$f.listeners | Where-Object { (Get-BindKind $_.address) -ne 'loopback' -and "$($_.proto) $($_.port)" -notin $named -and -not (Get-ListenerRange $_) -and [int]$_.port -lt 49152 } |
     Group-Object { "$($_.proto) $($_.port)" } | ForEach-Object {
         $kinds = @($_.Group | ForEach-Object { Get-BindKind $_.address } | Sort-Object -Unique) -join '+'
         Row 'listener' $_.Name 'not listed in the record' ($kinds + ' ' + (@($_.Group.process | Sort-Object -Unique) -join '+')) $false
@@ -294,12 +318,44 @@ if ($f.PSObject.Properties.Name -contains 'edgeVersion') {
 } else { Row 'program' 'Microsoft Edge' 'collected' 'facts from before #3896 carry none' $false }
 
 # ---- TLS -------------------------------------------------------------------
-$site = @($f.certs | Where-Object { $_.subject -match 'thornswood\.net' })
-if (-not $site) { Row 'tls' 'thornswood.net' "valid, $($r.certMinDays)+ days" 'no certificate found' $false }
-else {
-    $best = $site | Sort-Object { [datetime]$_.notAfterUtc } -Descending | Select-Object -First 1
-    $days = [math]::Floor(([datetime]$best.notAfterUtc - $Now).TotalDays)
-    Row 'tls' 'thornswood.net' "valid, $($r.certMinDays)+ days" "$days days left" ($days -ge [int]$r.certMinDays)
+# The certificates Caddy serves, read from the folder the live Caddyfile's
+# storage line names (Get-ProdFacts.ps1, #7710). Until then the facts held the
+# copy Caddy left in the SYSTEM profile, so on 6 Dec this said 13 days left
+# while the certificates Caddy serves had been renewed on 13 and 14 Nov.
+#
+# Two rows for each name the record lists, each its own certificate: it is
+# valid for certMinDays more, and Caddy renewed it in time. Caddy renews a
+# certificate once a third of its life is left, so one with less than
+# certRenewBy of its life left is one whose renewal has been failing for
+# days, and the renewal row says so while weeks are still left. The site
+# needs both: cloudflared checks the certificate Caddy sends it, so a lapsed
+# one takes the site down (records/cloudflare-tunnel.json).
+function ConvertTo-Utc($v) { ([datetime]$v).ToUniversalTime() }
+$nowUtc = $Now.ToUniversalTime()
+$haveStore = $f.PSObject.Properties.Name -contains 'certStore'
+Row 'tls' 'store' "Caddy's storage folder, read from the live Caddyfile" $(if (-not $haveStore) { 'facts from before #7710 carry none' } elseif (-not $f.certStore) { 'the live Caddyfile names no storage folder' } else { [string]$f.certStore }) ($haveStore -and [bool]$f.certStore)
+$renewBy = [double]$r.certRenewBy
+foreach ($name in @($r.certNames)) {
+    $cn = '(^|,\s*)CN=' + [regex]::Escape($name) + '(,|$)'
+    $site = @($f.certs | Where-Object { $_.subject -match $cn })
+    if (-not $site) {
+        Row 'tls' $name "valid, $($r.certMinDays)+ days" 'no certificate found' $false
+        continue
+    }
+    $best = $site | Sort-Object { ConvertTo-Utc $_.notAfterUtc } -Descending | Select-Object -First 1
+    $end = ConvertTo-Utc $best.notAfterUtc
+    $days = [math]::Floor(($end - $nowUtc).TotalDays)
+    Row 'tls' $name "valid, $($r.certMinDays)+ days" "$days days left" ($days -ge [int]$r.certMinDays)
+    $want = "renewed by Caddy before less than $([math]::Round($renewBy * 100))% of its life is left"
+    if (-not (($best.PSObject.Properties.Name -contains 'notBeforeUtc') -and $best.notBeforeUtc)) {
+        Row 'renewal' $name $want 'facts from before #7710 carry no start date' $false
+        continue
+    }
+    $start = ConvertTo-Utc $best.notBeforeUtc
+    $life = ($end - $start).TotalDays
+    $leftPart = $(if ($life -gt 0) { ($end - $nowUtc).TotalDays / $life } else { 0 })
+    $said = "issued $([math]::Floor(($nowUtc - $start).TotalDays)) days ago, $([math]::Max(0, [math]::Round($leftPart * 100)))% of its $([math]::Round($life)) days left"
+    Row 'renewal' $name $want $said ($leftPart -ge $renewBy)
 }
 
 # ---- settings and environment (names only) ---------------------------------

@@ -30,6 +30,9 @@ and paired deployment remain the coordinator's review step.
   remain intact and resume normally when the mode ends. Flight still obeys
   restraints. Attacks retain the server's ownership, equipment, range and
   timing checks; a healing or zero-damage spell does not become an attack.
+- `/godmode speed on|off` toggles a 50-point movement speed bonus while god
+  mode is active. Restraints, ending god mode, and ending the staff session
+  remove the boost. Enable it again after restraints are lifted.
 - `/invisible on|off` hides the character's rendered body and nearby/party
   name tags. It does not change NPC perception or combat rules.
 - `/cleareffects` ends the current character's alcohol and drug effects,
@@ -43,6 +46,13 @@ and paired deployment remain the coordinator's review step.
 Flight and phasing are refused while frozen, cuffed or in a locked jail.
 Flight is revoked when any of those conditions begins. Modes are also revoked
 on logout, loss of the Playtester tier, expiry of the join pass or actor reassignment.
+Flight saves where it took off with the character (#8935): collision-free
+flight can reach a place inside a floor or wall, and a flight that ends with
+its owner's game gone (a quit, joining again, a server restart) has nobody to
+come down. The character's next load puts it back where the flight took off,
+the last place it stood. A flight that ends in its owner's game (turned off,
+a restraint, the pass running out, a reload) comes down where that game puts
+the character, and the takeoff is forgotten.
 Every successful command and each revocation uses the existing staff audit.
 Client errors are logged rather than reported as successful native actions.
 

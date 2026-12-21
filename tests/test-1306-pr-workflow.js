@@ -52,22 +52,40 @@ yes('the Main build still checks exact generated merchant role data',
     /python scripts\/dev\/Build-MerchantRoleTables\.py --check/.test(build) &&
     !/Check-MerchantRoleCandidate\.py/.test(build));
 // No workflow runs a pull request on the VPS, and none runs on
-// pull_request_target.
+// pull_request_target, but pr-events.yml (#8339): GitHub starts no
+// pull_request run for a pull request with a merge conflict, so that one
+// rings the board on pull_request_target, and is held here to having nothing
+// to give a pull request: no permission, no checkout, no action, no secret,
+// no token, and nothing of the event pasted into a script.
+const bell = read(path.join(WF, 'pr-events.yml'));
+yes('pr-events.yml is the one workflow on pull_request_target, with no permission, checkout, action, secret or token (#8339)',
+    JSON.stringify(triggers(bell)) === '["pull_request_target"]' && /\npermissions: \{\}\n/.test(bell) &&
+    !/\n\s+permissions:/.test(bell) && !/uses:|checkout|secrets\.|github\.token|GITHUB_TOKEN|GH_TOKEN/.test(code(bell)) &&
+    bell.split('run: |').slice(1).every(b => !/\$\{\{/.test(b)));
 const others = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).filter(f => {
   const t = read(path.join(WF, f));
   const tr = triggers(t);
-  if (tr.indexOf('pull_request_target') >= 0) { return true; }
+  if (tr.indexOf('pull_request_target') >= 0) { return f !== 'pr-events.yml'; }
   if (tr.indexOf('pull_request') < 0 || !/thornswood-vps/.test(code(t))) { return false; }
   return true;
 });
-yes('no workflow runs a pull request on the VPS (' + (others.join(', ') || 'none') + ')', others.length === 0);
+yes('no workflow runs a pull request on the VPS, and no other on pull_request_target (' + (others.join(', ') || 'none') + ')', others.length === 0);
+// #9482: and it names no environment, so the watch environment's secrets,
+// which only main may use, are out of its reach although its run is on main.
+yes('  pr-events.yml names no environment (#9482)', !/\n\s+environment:/.test(code(bell)));
+// A workflow's header that says none runs on pull_request_target is wrong
+// since #8339, and a security review leans on such a sentence (#9482).
+const saysNone = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).filter(f =>
+  /no[\s#]+workflow(?:[\s#]+here)?[\s#]+runs[\s#]+on[\s#]+pull_request_target\s*[.,;)]/i.test(read(path.join(WF, f))));
+yes('no workflow header says none runs on pull_request_target (' + (saysNone.join(', ') || 'none') + ')', saysNone.length === 0);
 // #3683, Patrick's A on q-3683-required-check: the one name main's ruleset
 // requires passes only when the build succeeded on GitHub's runner. The
 // repository is public since 30 Oct, so it no longer waits for that.
 const result = /\n  result:\n([\s\S]*)$/.exec(code(pr));
 const rj = result ? result[1] : '';
-yes('a "Build check result" job needs the pick, the tree checks, the build and the gate\'s shares on both platforms (#3683, #5292, #5293)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot\]\n/.test(rj));
+yes('a "Build check result" job needs the pick, the tree checks, the build and the gate\'s shares on both platforms (#3683, #5292, #5293), and waits for the queue\'s map (#5961)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot, map\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
+yes('  and never reads the map job\'s result: a map lost costs no merge (#5961)', !/needs\.map\./.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
 // On the queue's run it also reads whether the pull request was held after
 // it entered the queue (#7111), and whether a Claude branch that changes the
@@ -97,7 +115,8 @@ for (const [what, t] of [['main\'s build', build], ['the pull request build', pr
   const rest = at < 0 ? '' : t.slice(at + '\n  gate:\n'.length);
   const end = rest.search(/\n  \S/);
   const g = end < 0 ? rest : rest.slice(0, end + 1);
-  yes(what + ' runs the gate in its own job on GitHub\'s hosted Windows runner', /\n    runs-on: windows-latest\n/.test(g) && !/self-hosted/.test(code(g)));
+  // windows-2022, where the trace sees node's stats (#5961, #5183).
+  yes(what + ' runs the gate in its own job on GitHub\'s hosted Windows Server 2022 runner', /\n    runs-on: windows-2022\n/.test(g) && !/self-hosted/.test(code(g)));
   // How many is the pick job's SHARES (#5183), handed on as its output.
   const p = t.indexOf('\n  pick:\n');
   const pick = p < 0 || p > at ? '' : t.slice(p, at);

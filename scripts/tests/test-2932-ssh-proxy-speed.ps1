@@ -26,6 +26,13 @@
   not a check, so it is off the gate (tests\gate-excluded.txt); run it by
   name with harnesses.yml.
 
+  No port it uses is taken from the system and let go first (#1703, #9106):
+  the bridge and lag.js listen on port 0 and say the port they got, and
+  sshd, which takes no port 0, is given one this harness holds bound for it
+  (both sides set SO_REUSEADDR, so sshd shares the number, and nothing that
+  asks the system for a port is handed one still bound), and is used only
+  once it says it listens there.
+
   Windows only: it says NOT RUN elsewhere. The scratch folder, the sshd and
   every process it starts are gone when it ends.
 #>
@@ -43,26 +50,45 @@ $ssh = Join-Path $sshDir 'ssh.exe'; $scp = Join-Path $sshDir 'scp.exe'; $sshd = 
 $node = (Get-Command node -ErrorAction Stop).Source
 Write-Host ("ssh: " + (& $ssh -V 2>&1) + "; node " + (& $node -v) + "; " + [Environment]::OSVersion.VersionString + "; " + $env:USERNAME)
 
+# The first match of $pattern in the file a process writes, waiting up to
+# 10 s for it; '' when it never says it.
+function Wait-Said([string]$file, [string]$pattern) {
+    $stop = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $stop) {
+        $t = Get-Content -LiteralPath $file -Raw -ErrorAction SilentlyContinue
+        if ($t -and $t -match $pattern) { return $Matches }
+        Start-Sleep -Milliseconds 100
+    }
+    return $null
+}
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-2932-ssh-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Force -Path $tmp
 $script:procs = @()
+$hold = $null
 try {
     & $keygen -q -t ed25519 -N '' -f (Join-Path $tmp 'host') | Out-Null
     & $keygen -q -t ed25519 -N '' -f (Join-Path $tmp 'user') | Out-Null
     Copy-Item (Join-Path $tmp 'user.pub') (Join-Path $tmp 'authorized_keys')
-    $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $l.Start(); $port = $l.LocalEndpoint.Port; $l.Stop()
+    # A port for sshd, held bound (not listening) to the end, so the system
+    # hands it to nothing else; sshd binds it beside this with SO_REUSEADDR.
+    # This socket sets SO_REUSEADDR too: Windows lets a second socket share a
+    # port only when the first one also allows it (sshd was refused with
+    # Permission denied without it).
+    $hold = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
+    $hold.ExclusiveAddressUse = $false
+    $hold.SetSocketOption([Net.Sockets.SocketOptionLevel]::Socket, [Net.Sockets.SocketOptionName]::ReuseAddress, $true)
+    $hold.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+    $port = ([Net.IPEndPoint]$hold.LocalEndPoint).Port
     $fwd = $tmp.Replace('\', '/')
     @(
         "Port $port", 'ListenAddress 127.0.0.1', "HostKey $fwd/host", "AuthorizedKeysFile $fwd/authorized_keys",
         "PidFile $fwd/sshd.pid", 'StrictModes no', 'PasswordAuthentication no', "Subsystem sftp $($sshDir.Replace('\', '/'))/sftp-server.exe",
-        'LogLevel ERROR'
+        'LogLevel INFO'
     ) | Set-Content -LiteralPath (Join-Path $tmp 'sshd_config') -Encoding ascii
     $so = Join-Path $tmp 'sshd.out'
     $script:procs += Start-Process -FilePath $sshd -ArgumentList @('-D', '-e', '-f', "`"$tmp\sshd_config`"") -PassThru -RedirectStandardError $so
-    $up = $false
-    for ($i = 0; $i -lt 50 -and -not $up; $i++) {
-        try { $c = [Net.Sockets.TcpClient]::new('127.0.0.1', $port); $c.Close(); $up = $true } catch { Start-Sleep -Milliseconds 100 }
-    }
+    # Its own line, so what answers on the port is this sshd.
+    $up = $null -ne (Wait-Said $so ('Server listening on 127\.0\.0\.1 port ' + $port + '\b'))
     Yes "a throwaway sshd listens on 127.0.0.1:$port as this account" $up
     if (-not $up) { Write-Host ('      sshd said: ' + ((Get-Content -LiteralPath $so -Raw -ErrorAction SilentlyContinue) -replace '\s+', ' ')); throw 'no sshd' }
 
@@ -74,30 +100,33 @@ try {
     $token = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $sha = [Security.Cryptography.SHA256]::Create()
     [IO.File]::WriteAllText((Join-Path $tokens 'speed'), (-join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($token)) | ForEach-Object { $_.ToString('x2') })))
-    $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $l.Start(); $bport = $l.LocalEndpoint.Port; $l.Stop()
-    $env:THORNSWOOD_BRIDGE_PORT = "$bport"; $env:THORNSWOOD_BRIDGE_TOKENS = $tokens; $env:THORNSWOOD_BRIDGE_TARGET = "127.0.0.1:$port"
-    $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$Repo\scripts\vps\bridge\bridge.js`"") -PassThru -RedirectStandardOutput (Join-Path $tmp 'bridge.out')
-    Start-Sleep -Milliseconds 800
+    # On port 0, and the port it says it got.
+    $env:THORNSWOOD_BRIDGE_PORT = '0'; $env:THORNSWOOD_BRIDGE_TOKENS = $tokens; $env:THORNSWOOD_BRIDGE_TARGET = "127.0.0.1:$port"
+    $bout = Join-Path $tmp 'bridge.out'
+    $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$Repo\scripts\vps\bridge\bridge.js`"") -PassThru -RedirectStandardOutput $bout
+    $said = Wait-Said $bout 'box bridge listening on 127\.0\.0\.1:(\d+),'
+    Yes 'bridge.js listens on a port the system picked for it' ($null -ne $said)
+    if ($null -eq $said) { throw ('bridge.js never said its port: ' + (Get-Content -LiteralPath $bout -Raw -ErrorAction SilentlyContinue)) }
+    $bport = [int]$said[1]
     $env:THORNSWOOD_BOX_TOKEN = $token
     Remove-Item Env:\HTTPS_PROXY -ErrorAction SilentlyContinue; Remove-Item Env:\https_proxy -ErrorAction SilentlyContinue
 
-    # A link with a round trip, as the internet has: lag.js listens on a port
-    # and joins each connection to another port, holding every piece LAG ms
+    # A link with a round trip, as the internet has: lag.js listens on port 0,
+    # says the port it got, and joins each connection to another port, holding every piece LAG ms
     # each way, in order, with no limit on how much is in flight.
     $lag = Join-Path $tmp 'lag.js'
     [IO.File]::WriteAllText($lag, @'
-const net=require('net');const [to,ms,port]=[Number(process.argv[2]),Number(process.argv[3]),Number(process.argv[4])];
-net.createServer((a)=>{const b=net.connect(to,'127.0.0.1');a.setNoDelay(true);b.setNoDelay(true);
+const net=require('net');const [to,ms]=[Number(process.argv[2]),Number(process.argv[3])];
+const srv=net.createServer((a)=>{const b=net.connect(to,'127.0.0.1');a.setNoDelay(true);b.setNoDelay(true);
 for(const [x,y] of [[a,b],[b,a]]){x.on('data',(d)=>setTimeout(()=>y.write(d),ms));x.on('end',()=>setTimeout(()=>y.end(),ms));x.on('error',()=>y.destroy());}
-}).listen(port,'127.0.0.1');
+}).listen(0,'127.0.0.1',()=>console.log('lag listening on 127.0.0.1:'+srv.address().port));
 '@)
     function Start-Lag([int]$to, [int]$ms) {
-        $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0); $l.Start(); $p = $l.LocalEndpoint.Port; $l.Stop()
-        $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$lag`"", "$to", "$ms", "$p") -PassThru -RedirectStandardError (Join-Path $tmp "lag-$to.err")
-        for ($i = 0; $i -lt 100; $i++) {
-            try { $c = [Net.Sockets.TcpClient]::new('127.0.0.1', $p); $c.Close(); return $p } catch { Start-Sleep -Milliseconds 100 }
-        }
-        throw ('lag.js did not listen on ' + $p + ': ' + (Get-Content -LiteralPath (Join-Path $tmp "lag-$to.err") -Raw -ErrorAction SilentlyContinue))
+        $out = Join-Path $tmp "lag-$to.out"
+        $script:procs += Start-Process -FilePath $node -ArgumentList @("`"$lag`"", "$to", "$ms") -PassThru -RedirectStandardOutput $out -RedirectStandardError (Join-Path $tmp "lag-$to.err")
+        $said = Wait-Said $out 'lag listening on 127\.0\.0\.1:(\d+)'
+        if ($null -ne $said) { return [int]$said[1] }
+        throw ('lag.js never said its port: ' + (Get-Content -LiteralPath (Join-Path $tmp "lag-$to.err") -Raw -ErrorAction SilentlyContinue))
     }
     $lagMs = 20
     $lagSshd = Start-Lag $port $lagMs
@@ -144,6 +173,7 @@ for(const [x,y] of [[a,b],[b,a]]){x.on('data',(d)=>setTimeout(()=>y.write(d),ms)
         Remove-Item -LiteralPath $dst, $back -Force -ErrorAction SilentlyContinue
     }
 } finally {
+    if ($hold) { $hold.Dispose() }
     foreach ($p in $script:procs) { try { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } catch { Write-Host "      could not stop $($p.Id): $($_.Exception.Message)" } }
     Start-Sleep -Milliseconds 300
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

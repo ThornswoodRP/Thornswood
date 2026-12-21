@@ -79,6 +79,9 @@ namespace Thornswood
         readonly float[] panL = new float[Quantum], panR = new float[Quantum];
         readonly List<Source> work = new List<Source>();
         int mixAt = Quantum;
+        volatile bool silent;
+        public bool Silent => silent;
+        public void Silence() { silent = true; }
 
         /// <summary>The HRTF data's build, for the session to say when it fails.</summary>
         public Task Hrtf { get { return hrtf; } }
@@ -206,6 +209,7 @@ namespace Thornswood
         /// <remarks>Called by one thread only, the speakers'.</remarks>
         public void Render(Span<float> stereo, int frames)
         {
+            if (silent) { stereo.Slice(0, frames * 2).Clear(); return; }
             for (int i = 0; i < frames; i++)
             {
                 if (mixAt == Quantum) { RenderQuantum(); mixAt = 0; }
@@ -214,10 +218,16 @@ namespace Thornswood
                 stereo[2 * i] = l > 1 ? 1 : l < -1 ? -1 : l;
                 stereo[2 * i + 1] = r > 1 ? 1 : r < -1 ? -1 : r;
             }
+            if (silent) stereo.Slice(0, frames * 2).Clear();
             Meter.Rendered(stereo.Slice(0, frames * 2));
         }
 
-        public string AudioSummary(long intervalMs)
+        // The session's report (VoiceSession.Ping), on the meter's own reader.
+        public string AudioSummary(long intervalMs) { return AudioSummary(null, intervalMs); }
+
+        // A reader from Meter.NewReader counts on its own, so whoever reads
+        // it never cuts the session's report short, nor the other way (#9627).
+        public string AudioSummary(VoiceMeter.Reader reader, long intervalMs)
         {
             lock (gate)
                 foreach (var kv in sources)
@@ -225,7 +235,7 @@ namespace Thornswood
                     Source s = kv.Value;
                     Meter.State(kv.Key, s.GainTarget, s.Audible, System.Threading.Volatile.Read(ref s.Gain), s.Metres, s.Reason);
                 }
-            return Meter.Summary(intervalMs);
+            return reader == null ? Meter.Summary(intervalMs) : Meter.Summary(reader, intervalMs);
         }
 
         /// <summary>

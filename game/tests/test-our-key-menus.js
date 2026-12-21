@@ -70,6 +70,7 @@ const arbiter = between('  const claims = {};', TYPING);
 const middle = between(J_MARK, KEYS_OPEN);
 const ka = src.indexOf(KEYS_OPEN);
 const kb = ka < 0 ? -1 : src.indexOf(SHUT, ka);
+const actionPieces = require('../../tests/fixtures/look-actions')(src);
 const keys = (ka >= 0 && kb >= 0) ? src.slice(ka, kb + SHUT.length) : null;
 
 yes('the focus arbiter is in the plugin', arbiter !== null);
@@ -198,7 +199,9 @@ function rig(opts) {
   };
 
   const prelude =
+    actionPieces.bindings + actionPieces.press + '\n' +
     'let keysSeen = 0, sawAnyKey = true;\n' +
+    'let lookingAt = '+ JSON.stringify(opts.asks ? 'fixture' : '') + '; function nearList(){return {fixture:{}};}\n' +
     'function rememberKey() { }\n' +
     'function wantTyping(on, fill) { typed.push([on, fill]); }\n' +
     'function lookVerb() { }\n' +
@@ -211,6 +214,7 @@ function rig(opts) {
     // Hand over the letter (#1595), Activate on somebody you carry a letter
     // for. Nobody is looked at here; test-1595-deliver.js has the press.
     'function deliverPress() { return false; }\n' +
+    'function robPress() { return false; }\n' +
     // P on somebody not in your party asks them in (#1629). opts.asks puts
     // such a person under the crosshair; test-1629-party-gui.js has the ask.
     'function partyPress() { ' +

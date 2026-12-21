@@ -35,6 +35,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = Split-Path -Parent $Here
+. (Join-Path $Here 'Windows.ps1')
 
 $script:pass = 0
 $script:fail = 0
@@ -79,7 +80,7 @@ $t4359 = [IO.File]::ReadAllText((Join-Path $repo 'site/tests/test-4359-board-edi
 Yes '  the same five that test-4359 holds gone from the site' ($t4359.Contains("const GONE = ['board.json', 'active.md', 'archive.md', 'suggestions.md', 'todo.md'];"))
 
 function Run([string]$data, [string]$archive) {
-    $out = & pwsh -NoProfile -File $script -Data $data -Archive $archive 2>&1
+    $out = & (Get-BoxPowerShell) -NoProfile -NonInteractive -File $script -Data $data -Archive $archive 2>&1
     return [pscustomobject]@{ Code = $LASTEXITCODE; Out = @($out | ForEach-Object { "$_" }) }
 }
 
@@ -104,7 +105,7 @@ try {
     # ---- 4. on Windows ----------------------------------------------------
     Write-Host ''
     Write-Host 'run, on Windows'
-    if (-not $IsWindows) {
+    if (-not $OnWindows) {
         Write-Host 'SKIP  the move and the lock: the archive folder''s lock is a Windows access list, so the Windows shares run this part'
     } else {
         $data = Join-Path $tmp 'data'
