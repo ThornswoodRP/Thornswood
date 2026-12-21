@@ -506,6 +506,20 @@ if ($Of -gt 1 -or $planText) {
     } else {
         $run = (Split-Shares $gate $Of)[$Shard - 1]
         Say ('Share {0} of {1} of the whole gate: {2} of its {3} harnesses.' -f $Shard, $Of, $run.Count, $gate.Count)
+        # A pull request's trial trace (gate-map.yml) over a build of other
+        # inputs leaves out the content checks that build cannot check, as
+        # the pick does for the pull request's own shares: over the old
+        # build they say nothing of the change, and every one that boots
+        # the gamemode stopped on a table the change adds (#8984).
+        if ([string]$env:CONTENT_SAME -eq 'no') {
+            try { $stale = Get-ContentList -Stale } catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
+            $before = @($run).Count
+            $run = @($run | Where-Object { $stale -notcontains $_ })
+            if ($run.Count -lt $before) {
+                $whole = $false; $left = 'content'
+                Say ('{0} content checks of this share do not run here: the newest content build is not of this checkout''s inputs, and each reads one it changed (named above). The merge release runs every content check over the merge''s own build before anything carries it.' -f ($before - $run.Count))
+            }
+        }
     }
 } elseif ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
     $picked = Select-Affected
