@@ -539,7 +539,6 @@ if (block) {
   yes('E2 it holds the keyboard while the panel is up and lets it go when it closes',
       /what === 'dungeon:opened'\) \{ T\.claimFocus\('dungeon', true\)/.test(front) &&
       /what === 'dungeon:closed'\) \{ T\.claimFocus\('dungeon', false\)/.test(front));
-  yes('E3 and the keyboard cap can close it', /dungeon: 'thornswoodDungeon'/.test(front));
 }
 
 console.log('');

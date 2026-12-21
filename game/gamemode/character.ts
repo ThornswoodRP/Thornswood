@@ -2940,6 +2940,11 @@
     if (markers && markers.arrival) {
       try { markers.arrival(actorId); } catch (e) { clog('map markers at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // And the game is given back the character's favourites (#9059).
+    var favourites = g.__thornswoodFavourites;
+    if (favourites && favourites.arrival) {
+      try { favourites.arrival(actorId); } catch (e) { clog('favourites at arrival threw for', actorId.toString(16) + ':', e); }
+    }
     /*
       The trade window as the server holds it (#5464). A trade lives in memory
       and the window's view is a property the server keeps across a restart,
