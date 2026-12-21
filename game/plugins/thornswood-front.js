@@ -11562,30 +11562,23 @@
      Longer than any restart so far, and it only ever delays a quit. */
   const RESTART_GRACE_MS = 600000;
   /*
-    How long one probe may go unanswered before it counts as a strike.
+    How long one probe may go unanswered before it counts as a strike, given
+    to the request itself as its timeout (#9096).
 
-    The flag that says a probe is out used to be cleared only by that probe's
-    own answer, so one request that never came back switched this watchdog
-    off for the rest of the session. And a request can take a long time to
-    come back: the fork's HttpClient.cpp gives its httplib client no timeouts,
-    and cpp-httplib 0.40.0 defaults both the connect and the read timeout to
-    300 seconds. A server that accepts the connection and then says nothing
-    held each probe for five minutes, so twelve strikes took an hour. And a
-    request that throws on its worker thread never calls back at all: the
-    pool keeps the error in a future HttpClient.cpp never reads, so the flag
-    stayed set for good.
-
-    So a probe that has not answered in fifteen seconds is a probe that did
-    not answer: it counts as a strike and the next one goes out. Twelve of
-    those is three minutes, against two for a server that refuses outright.
-    Only clearing the flag was not enough, because the stuck requests would
-    still take five minutes each to fail. An answer that arrives after its
-    deadline still resets the count when it says the server is up, so a slow
-    reply is not an outage.
+    The engine's HttpClient used to have no timeout (cpp-httplib's default
+    is 300 seconds to connect and 300 for each read) and never called back
+    when a request threw, so this watchdog kept its own fifteen-second
+    deadline beside every probe. Since the fork's #9073 change the request
+    takes options.timeout in milliseconds and always calls back once, with
+    status 0 and the reason when no answer came. So a server that accepts
+    the connection and says nothing is a failed probe after fifteen seconds,
+    and the flag that says a probe is out is only ever cleared by its one
+    answer. Twelve of those is three minutes, against two for a server that
+    refuses outright.
 
     Never shorter than PROBE_MS. Every request waits on one pool of three
-    threads shared with every other plugin, and a shorter deadline stacks
-    more of them behind a server that has stopped answering.
+    threads shared with every other plugin, and a shorter timeout would let
+    more of them stack behind a server that has stopped answering.
   */
   const PROBE_DEADLINE_MS = 15000;
 
@@ -11599,7 +11592,7 @@
     if (serverBasesAsked && now - serverBasesAsked < 600000) { return; }
     serverBasesAsked = now;
     try {
-      probe.get('/server-bases.json', undefined, guard('bases', (res) => {
+      probe.get('/server-bases.json', { timeout: PROBE_DEADLINE_MS }, guard('bases', (res) => {
         if (!res || res.status < 200 || res.status >= 300) { return; }
         let list = [];
         try { list = (JSON.parse(String(res.body || '{}')) || {}).bases || []; }
@@ -11617,9 +11610,6 @@
   let strikes = 0;
   let probing = false;
   let lastProbe = 0;
-  /* When the probe now out was sent, and which one it is. See PROBE_DEADLINE_MS. */
-  let probeStartedAt = 0;
-  let probeSeq = 0;
   let leaving = 0;
   /* The game connection was closed for this outage, so a reconnect cannot
      put them back where they were standing. See the countdown above. */
@@ -11652,25 +11642,15 @@
       toldRestarting = 0;
       log('in a world again, watching the server again');
     }
-    if (probing && now - probeStartedAt > PROBE_DEADLINE_MS) {
-      probing = false;
-      log('the server has not answered in', PROBE_DEADLINE_MS / 1000, 'seconds');
-      strikes++;
-      onStrike();
-    }
     if (probing || leaving) return;
     if (now - lastProbe < PROBE_MS) return;
     lastProbe = now;
-    probeStartedAt = now;
     probing = true;
-    const seq = ++probeSeq;
     try {
-      probe.get('/online.json', undefined, guard('probe', (res) => {
-        // An answer to a probe the deadline already counted. If it says the
-        // server is up that still counts; if not, the strike is already in,
-        // and the flag belongs to the probe that went out after it.
-        const late = seq !== probeSeq || !probing;
-        if (!late) { probing = false; }
+      probe.get('/online.json', { timeout: PROBE_DEADLINE_MS }, guard('probe', (res) => {
+        // The one answer this probe gets: the server's, or status 0 with the
+        // reason when it did not answer in PROBE_DEADLINE_MS.
+        probing = false;
         const ok = res && res.status >= 200 && res.status < 500;
         if (ok) {
           // The server said it is going down on purpose. Remember that, so
@@ -11690,7 +11670,9 @@
           strikes = 0;
           return;
         }
-        if (late) { return; }
+        if (res && res.status === 0 && res.error) {
+          log('the server did not answer:', res.error);
+        }
         strikes++;
         onStrike();
       }));
@@ -11726,10 +11708,9 @@
       which is the bug entry 159 was about. The quit in the update tick above
       draws the message and the countdown, where game calls work.
 
-      The other way in is a probe that passed PROBE_DEADLINE_MS, which
-      checkServer counts from the update tick, where a note would work. It is
-      left to the same place anyway, so there is one message and one
-      countdown however the outage was noticed.
+      A probe that timed out arrives the same way, as status 0 from the
+      engine, so every outage is noticed here and the update tick draws its
+      one message and one countdown.
     */
     say('the server has gone down, going back to the menu');
     log('server unreachable', PROBE_STRIKES, 'times running, quitting to the main menu');
