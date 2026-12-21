@@ -13901,7 +13901,11 @@ log('gamemode loaded:',
       if (why !== writeFailed) { console.log('[thornswood] could not write ' + FILE + ': ' + why); }
       writeFailed = why;
     }
-    push();
+    // A change is posted once (#4362). Before, every write posted, and a
+    // write that failed was tried again every EVERY_MS with dirty still set,
+    // so the same book went to the site every four seconds until the disk
+    // took it.
+    if (unsent) { unsent = false; push(); }
     return wrote;
   }
 
@@ -13968,6 +13972,22 @@ log('gamemode loaded:',
     return { checked: ids, held: held };
   }
 
+  /*
+    The held report is measured on its own timer (#4362): once before the
+    first post and every HELD_EVERY_MS, not on every post. Every post carries
+    the last one measured, because the site reads held on each post when it
+    clears its deletion marks (#3677): a post with no held list would count
+    as this server holding none of them.
+  */
+  var heldLast = null;
+  var heldMeasured = false;
+  function measureHeld() {
+    heldLast = heldReport();
+    heldMeasured = true;
+  }
+
+  var unsent = false;
+
   var pushSaid = false;
   function push() {
     var conf;
@@ -13980,7 +14000,8 @@ log('gamemode loaded:',
     var u;
     try { u = new URL(String(conf.site).replace(/\/+$/, '') + '/api/roster'); } catch (e) { return; }
     var msg = { key: String(conf.key), who: book, server: serverName };
-    var rep = heldReport();
+    if (!heldMeasured) measureHeld();
+    var rep = heldLast;
     if (rep) { msg.checked = rep.checked; msg.held = rep.held; }
     var body = JSON.stringify(msg);
     try {
@@ -14004,13 +14025,14 @@ log('gamemode loaded:',
       req.end(body);
     } catch (e) { }
   }
-  setTimeout(push, 15000);
+  function pushHeld() { measureHeld(); push(); }
+  setTimeout(pushHeld, 15000);
   // The held report goes again every five minutes, a new character included.
   // Stored so a hot reload replaces it rather than adding another.
   if (globalThis.__thornswoodHeldPush) {
     try { clearInterval(globalThis.__thornswoodHeldPush); } catch (e) { }
   }
-  globalThis.__thornswoodHeldPush = setInterval(push, HELD_EVERY_MS);
+  globalThis.__thornswoodHeldPush = setInterval(pushHeld, HELD_EVERY_MS);
 
   var dirty = false;
 
@@ -14093,6 +14115,7 @@ log('gamemode loaded:',
             was.town !== row.town || was.where !== row.where || was.preview !== row.preview) {
           book[String(pid)] = row;
           dirty = true;
+          unsent = true;
         }
       } catch (e) { }
     }
@@ -39063,6 +39086,49 @@ module.exports = {
   }
 
   /*
+    THE END CHEST WAITS FOR THE BOSS (#8105). Patrick, 6 Dec 2026, tier 2:
+    "chest will not open without defeating the medium-level boss", so nobody
+    runs past everything for the loot; how they beat the place is theirs.
+    The end chest is the boss chest (BOSS_WORD), and its boss is any actor
+    the catalogue marks as the boss of the chest's own room (flag 4 of a
+    keep row, from Skyrim's Boss location ref type): in every place with a
+    pick of tiers the boss and its chest share a room (measured over the
+    masters on 7 Dec), and a tier copy carries its original's marks. A boss
+    the world does not hold now (switched off) is no guard. One the server
+    cannot read is taken as standing, so a fault keeps the chest shut rather
+    than open. The boss comes back on its own return, and its chest refills
+    on its own rest, so each run beats it again.
+  */
+  var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
+  var bossRooms = null;
+  function bossesIn(cell) {
+    if (!bossRooms) {
+      bossRooms = {};
+      var keep = populationKeep();
+      for (var i = 0; i < keep.length; i++) {
+        var row = keep[i];
+        if (!row || !row[0] || !((Number(row[11]) || 0) & 4)) continue;
+        var room = String(row[2] || '').toLowerCase();
+        (bossRooms[room] = bossRooms[room] || []).push(String(row[0]));
+      }
+    }
+    return bossRooms[String(cell || '').toLowerCase()] || [];
+  }
+  function bossStanding(cell) {
+    var bosses = bossesIn(cell);
+    for (var i = 0; i < bosses.length; i++) {
+      var id = 0, state = null;
+      try { id = idOf(bosses[i]); } catch (e) { id = 0; }
+      if (!id) continue;
+      try { state = mp.getNpcAIState(id); } catch (e2) { state = null; }
+      if (!state) return true;
+      if (state.isDisabled) continue;
+      if (!state.isDead) return true;
+    }
+    return false;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). The pile goes into the pack of the person
     who opened it, not into the container, because it pays once and to
@@ -39123,6 +39189,11 @@ module.exports = {
       return null;
     }
     var boss = BOSS_WORD.test(baseName);
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    if (boss && tier >= 2 && bossStanding(cell)) {
+      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+      return null;
+    }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : roll(payTierFor(tier, baseName), Math.random, boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null);
@@ -39440,6 +39511,7 @@ module.exports = {
     roll: roll,
     rollBody: rollBody,
     onChest: onChest,
+    bossesIn: bossesIn,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
@@ -39513,6 +39585,23 @@ module.exports = {
 // doors. The way out of a copy is the original's door out, so leaving comes
 // out where the place's door stands. Every other tiered place offers its one
 // tier, as before.
+//
+// THE PARTY'S LEADER DECIDES (#8998). Patrick, 13 Dec 2026, in the Main
+// playtest post: "Party Leader controls difficulty and decides when party
+// enters", and on 20 Dec (his page, q-8998-party-tier-picker, answer A):
+// the leader decides and round seven's Ready stays. So in a party of two or
+// more (social's partyOf):
+//   - only the leader picks the tier. Another member's panel shows the tier
+//     the leader picked at this door and a Ready button, and says the leader
+//     picks the tier and takes the party in;
+//   - the leader's Enter takes in, at the leader's tier, every member who is
+//     at the door and ready for that tier. A change of tier unreadies them;
+//   - nobody else in the party goes in on their own: a member's Enter goes
+//     nowhere while the leader is outside. Once the leader is inside one of
+//     the place's tiers, a member at the door is offered that tier only, and
+//     Enter takes them to the party.
+// The rule is read again on every press, so a panel left open from before a
+// change of leader goes only as the party now stands.
 //
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
@@ -39726,6 +39815,41 @@ module.exports = {
     });
   }
 
+  /*
+    The party rule for this person at this door (#8998): null for somebody
+    in no party of two or more; { leader: true } for its leader; for another
+    member { leaderAsk } (the leader's open ask at this door, if any) and
+    { follow: tier } once the leader is inside one of the place's tiers.
+  */
+  function partyRule(actorId, ask) {
+    var soc = g.__thornswoodSocial, pid = profileOf(actorId);
+    var party = soc && soc.partyOf && pid ? soc.partyOf(pid) : null;
+    if (!party || !party.members || party.members.length < 2 || !party.leader) return null;
+    if (Number(party.leader) === pid) return { leader: true, party: party };
+    var leaderActor = soc.actorForProfile ? soc.actorForProfile(Number(party.leader)) : 0;
+    var out = { leader: false, party: party, leaderActor: leaderActor || 0 };
+    if (!leaderActor || !ask) return out;
+    var leaderAsk = state.asked[leaderActor];
+    if (leaderAsk && leaderAsk.door === ask.door && Date.now() - leaderAsk.at < ASK_MS) out.leaderAsk = leaderAsk;
+    var where = cellOfActor(leaderActor);
+    var found = wayInOf(ask.desc || '');
+    if (where && found && !engineState(lower(ask.building))) {
+      for (var i = 0; i < found.place.tiers.length; i++) {
+        var t = Number(found.place.tiers[i]);
+        if (roomsOfTier(found.place, t)[where]) { out.follow = t; return out; }
+      }
+    } else if (where && placeOf(lower(ask.building))[where]) {
+      var running = engineState(lower(ask.building));
+      out.follow = running && running.tier || tierOfCell(lower(ask.building));
+    }
+    return out;
+  }
+
+  var WAITING = 'Your party\'s leader picks the tier and takes the party in. Press Ready and wait for them at the door.';
+  function followLine(tier) {
+    return 'Your party\'s leader is inside, in ' + TIER_WORD[tier] + '. Enter takes you to them.';
+  }
+
   function isReady(actorId, ask) {
     var value = state.asked[actorId];
     return !!(value && value.ready && value.door === ask.door && (value.tier||0)===(ask.tier||0) && Date.now() - value.at < ASK_MS && near(actorId, ask.door));
@@ -39765,6 +39889,14 @@ module.exports = {
     var at = offeredAt(cell, found), engine = at.engine, choices = at.tiers;
     var tier = ask && choices.indexOf(ask.tier) >= 0 ? ask.tier : engine && engine.tier || choices[0];
     if (ask && choices.indexOf(ask.tier) < 0) { ask.tier = tier; ask.ready = false; }
+    // The party's leader picks (#8998): a member sees the leader's tier, or
+    // the tier the party is in once the leader is inside.
+    var rule = ask ? partyRule(actorId, ask) : null;
+    var member = !!(rule && !rule.leader);
+    var shown = member && rule.follow ? rule.follow : member && rule.leaderAsk ? rule.leaderAsk.tier : tier;
+    if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
+    if (member && choices.indexOf(shown) >= 0) tier = shown;
+    if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
     var rooms = found && !engine ? roomsOfTier(found.place, tier) : placeOf(cell);
     var who = inside(rooms, actorId);
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
@@ -39772,14 +39904,18 @@ module.exports = {
     var room = found && !engine ? Object.keys(rooms)[0] : cell;
     var runs = tier === 1 && room && l && typeof l.runsLine === 'function' && !engine ? l.runsLine(actorId, room) : '';
     var members = partyAtDoor(actorId, ask);
-    var readyCount = members.filter(function (id) { return isReady(id, ask); }).length;
+    // Ready counts the members the leader takes in: everybody but the leader.
+    var leadAsk = rule && rule.leader ? ask : member ? rule.leaderAsk : ask;
+    var others = members.filter(function (id) { var r = partyRule(id, state.asked[id]); return !(r && r.leader); });
+    var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:choices.map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
-      partyCount: members.length, readyCount: readyCount, ready: !!(ask && ask.ready),
-      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (members.length < 2 || readyCount === members.length)
+      partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
+      canPick: !member, canReady: member && !rule.follow,
+      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (!member || !!rule.follow)
     };
   }
 
@@ -39914,17 +40050,42 @@ module.exports = {
 
   /*
     /dungeon tier <n>   the panel's button for a tier the door offers
-    /dungeon ready      the panel's Ready, for a party at the door
+    /dungeon ready      the panel's Ready, for a member waiting on the leader
     /dungeon refresh    the panel asking again while a party gets ready
-    /dungeon enter      the panel's Enter: the picked tier, the party with it
-    /dungeon solo       the panel's Go in without the party
+    /dungeon enter      the panel's Enter: the leader's tier, the ready party with it
     /dungeon back       the panel's Turn back, or Escape
     Nobody is told to type any of them (#8088).
   */
+  /*
+    The leader went in (#8998): a member who pressed this door and is still
+    at it now sees the party's tier with Enter to join it, and one who
+    walked away from it is told where the party went.
+  */
+  function tellParty(party, went, leadAsk, toProfile) {
+    var soc = g.__thornswoodSocial;
+    var found = wayInOf(leadAsk.desc);
+    var name = found ? String(found.place.name) : placeName(leadAsk.building);
+    (party.members || []).forEach(function (pid) {
+      var them = soc && soc.actorForProfile ? soc.actorForProfile(Number(pid)) : 0;
+      if (!them || went.indexOf(them) >= 0) return;
+      var value = state.asked[them];
+      if (!value || value.door !== leadAsk.door) return;
+      if (near(them, leadAsk.door)) { show(them, view(value.building, them, '')); return; }
+      toProfile(Number(pid), 'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[leadAsk.tier] + '. Press its door to join them.');
+    });
+  }
+
   function command(parts, actorId, profileId, toProfile) {
     var what = String((parts && parts[1]) || '').toLowerCase();
     if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
     var ask = state.asked[actorId];
+    var rule = ask ? partyRule(actorId, ask) : null;
+    var member = !!(rule && !rule.leader);
+    if (what === 'tier' && member) {
+      toProfile(profileId, 'Your party\'s leader picks the tier.');
+      if (ask) show(actorId, view(ask.building, actorId, ''));
+      return true;
+    }
     if(what==='tier' && ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
       var choice=Number(parts[2]);
       if(offeredAt(lower(ask.building), wayInOf(ask.desc)).tiers.indexOf(choice)>=0){
@@ -39933,6 +40094,7 @@ module.exports = {
       }
       return true;
     }
+    if (what === 'ready' && !member) return true;
     if (what === 'ready' && ask && Date.now() - ask.at < ASK_MS && near(actorId, ask.door)) {
       ask.ready = !ask.ready;
       refreshParty(actorId, ask);
@@ -39942,14 +40104,21 @@ module.exports = {
       show(actorId, view(ask.building, actorId, ''));
       return true;
     }
-    if (what === 'enter' || what === 'solo') {
-      var group = what === 'enter' && ask ? partyAtDoor(actorId, ask) : [];
-      if (group.length > 1 && !group.every(function (id) { return isReady(id, ask); })) {
-        toProfile(profileId, 'Everyone outside must be at the door and ready. You may go in alone.');
-        show(actorId, view(ask.building, actorId, 'Waiting for the party.'));
+    if (what === 'enter') {
+      // Somebody in a party goes in only behind its leader (#8998).
+      if (member && !rule.follow) {
+        toProfile(profileId, WAITING);
+        if (ask) show(actorId, view(ask.building, actorId, ''));
         return true;
       }
-      if (group.length < 2) group = [actorId];
+      if (member && ask) ask.tier = rule.follow;
+      // The leader takes in every member at the door who is ready for the leader's tier.
+      var group = [actorId];
+      if (rule && rule.leader && ask) {
+        partyAtDoor(actorId, ask).forEach(function (id) {
+          if (id !== actorId && isReady(id, ask)) group.push(id);
+        });
+      }
       if(ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
         var cell=lower(ask.building), director=g.__thornswoodDungeons, current=engineState(cell), l=loot();
         if(current && director && director.selectEntryTier) {
@@ -39963,11 +40132,13 @@ module.exports = {
           }
         }
       }
+      var leadAsk = rule && rule.leader && ask ? { door: ask.door, desc: ask.desc, building: ask.building, tier: ask.tier } : null;
       group.forEach(function (id) {
         var done = enter(id);
         if (done.line) toProfile(profileOf(id), done.line);
         show(id, { open: false });
       });
+      if (leadAsk) tellParty(rule.party, group, leadAsk, toProfile);
       return true;
     }
     if (what === 'back') {
