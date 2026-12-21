@@ -2642,12 +2642,23 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     it. Its lock is the server's (#9062): a press on claimed storage that is
     locked opens nothing and never reaches here (the engine refuses it
     first), and unlocked it opens for anybody, as an unlocked house does.
+    What stands in a held building is its holder's (#9507), locked or not,
+    so storageOpened refuses it to anybody without the building's key, deed
+    or master key. A press the property block cannot read is refused too: a
+    chest that might be somebody's is not opened on a guess.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
+    let storageNo = '';
     try {
-      prop.storageOpened(casterRefrId, refrId);
+      storageNo = prop.storageOpened(casterRefrId, refrId) || '';
     } catch (e) {
-      log('could not keep the storage claim at', Number(refrId).toString(16), 'alive:', e);
+      log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
+      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
+    }
+    if (storageNo) {
+      notify(casterRefrId, storageNo);
+      say(casterRefrId, storageNo);
+      return false;
     }
   }
   /*
@@ -2797,6 +2808,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // very much does: a chopping block is a FURN, and a FURN that reaches
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
+  // A sawmill's log pile is a FURN too (#9519), so it is answered here.
+  else if (isSawmill(baseDesc)) message = sawLog(casterRefrId, refrId);
   else if (SHRINES[baseDesc]) {
     if (!withinResourceReach(casterRefrId, refrId)) {
       message = 'Come closer to this shrine.';
@@ -3043,6 +3056,7 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
     if (id && !seen[id]) { seen[id] = true; ids.push(id); }
   }
   for (let i = 0; i < CHOPPING_BLOCKS.length; i++) { add(CHOPPING_BLOCKS[i]); }
+  for (let i = 0; i < SAWMILLS.length; i++) { add(SAWMILLS[i]); }
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }

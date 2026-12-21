@@ -13,7 +13,20 @@ Other harnesses check the retired scripts and their documentation.
   `tests\test-4811-dead-record-scripts.ps1` checks the two retired record scripts.
 - `tests\test-4215-stops-next-step.js`, `tests\test-4688-one-load-order-rule.ps1`
   and `tests\test-sunhelm-gone.js` read installer source. The service principals
-  test, `scripts\tests\test-2578-service-principals.ps1`, reads `Fix-Voice.ps1`.
+  test, `scripts\tests\test-2578-service-principals.ps1`, reads `Fix-Voice.ps1`,
+  and `tests\test-4140-ssh-reason-shown.ps1` checks that it shows ssh's own
+  reason when the box connection breaks.
+- `tests\test-4346-secrets-one-reader.ps1` reads `Undo-DiscordBuild.ps1` and
+  `Add-SkyrimUnbound.ps1` for the one secret prompt they share, and
+  `tests\test-5165-checkout-moves-engine.ps1` holds `Reset-History.ps1` to its
+  reason for not moving submodules (#4338).
+- `tests\test-4535-rebuild-record.js` reads the collection rebuild page, which
+  names `Fix-QuickLoot.ps1`, `Enable-MCM.ps1` and `Add-McmShortcut.ps1` as
+  retired here.
+
+Taking a script out of this folder means taking it out of each test named for
+it above or in the table, in the same change. `tests\test-4338-oneoff-readme.js`
+fails when a harness reads a script here and this page does not name it.
 
 The first scripts moved here from `tools\` on 25 September. The nine retired
 installers moved from `scripts\mods` in #4740.

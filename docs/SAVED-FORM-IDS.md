@@ -133,6 +133,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodStaffVisible` | staff-tools.ts | no form id | order |
 | `thornswoodTakenBack` | take-back.ts | no form id | state |
 | `thornswoodMapMarkers` | map-markers.ts | descriptors (the map markers found), since #9059 | state |
+| `thornswoodFavorites` | favourites.ts | descriptors (the items, spells and shouts marked favourite), since #9059 | state |
+| `thornswoodFavoritesShow` | favourites.ts | descriptors (the favourites to mark again), since #9059 | order |
 | `thornswoodMapMarkersShow` | map-markers.ts | descriptors (the map markers to put back on the map), since #9059 | order |
 | `thornswoodEnchantSlots` | the-benches.ts | no form id | order |
 | `thornswoodRecipesHidden` | the-benches.ts | plugin and local id pairs, descriptors | order |

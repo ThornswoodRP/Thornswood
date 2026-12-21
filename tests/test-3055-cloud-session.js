@@ -22,7 +22,9 @@
      sets the clone's core.hooksPath to .githooks, so the pre-push checks
      run before every push, and says so; --register sets nothing. #5191:
      it lays the newest content build over the clone
-     (Get-ContentBuild.ps1 -Newest) and says which key in one line; a lay
+     (Get-ContentBuild.ps1 -Newest) and says which key in one line, and
+     over a build of other inputs builds the tables that need no game from
+     the clone (Rebuild-RunnerTables.ps1, #9629) in that line; a lay
      that fails says so and the session still starts; --register lays
      nothing. Thornswood-Ops #446: the same file puts scripts/dev/cloud-bin
      first on PATH, once however often it is read, so the session's gh
@@ -126,10 +128,10 @@ else {
   function called() { return fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8') : ''; }
   // #5191: the lay, which would fetch a build and write over this clone.
   const layCalls = path.join(tmp, 'lay.txt');
-  function standLay(code) {
+  function standLay(code, key) {
     const p = path.join(bin, 'pwsh');
     fs.writeFileSync(p, '#!/bin/sh\necho "$*" >> \'' + layCalls + '\'\n' +
-      (code ? 'echo "STOP. stand-in lay said no"\n' : 'echo "TOOK abc FROM def: 1 files over this checkout"\necho "SAME KEY: this checkout is the build\'s"\n') +
+      (code ? 'echo "STOP. stand-in lay said no"\n' : 'echo "TOOK abc FROM def: 1 files over this checkout"\necho "' + (key || 'SAME') + ' KEY: this checkout is the build\'s"\n') +
       'exit ' + code + '\n');
     fs.chmodSync(p, 0o755);
   }
@@ -155,6 +157,17 @@ else {
     yes('C8 #5191: it lays the newest content build over the clone, and says which key (' + laid().trim() + ')',
       laid().trim() === '-NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest' &&
       r.stdout.indexOf('The newest content build is laid over this clone (SAME KEY).') >= 0);
+    // #9629: over a build of other inputs it builds the tables that need no
+    // game from the clone, in the same one line.
+    standLay(0, 'OTHER');
+    fs.rmSync(layCalls, { force: true });
+    r = run([], { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: path.join(tmp, 'other.env') });
+    yes('C11 #9629: over a build of other inputs it then builds the tables that need no game, still one line (' + laid().trim().split('\n').join(' / ') + ')',
+      r.status === 0 && r.stdout.trim().split('\n').length === 5 && r.stderr === '' &&
+      laid().trim() === '-NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest\n-NoProfile -File scripts/release/Rebuild-RunnerTables.ps1' &&
+      r.stdout.indexOf('The newest content build is laid over this clone (OTHER KEY), and the tables that need no game are built from the clone (#9629).') >= 0);
+    standLay(0);
+    fs.rmSync(layCalls, { force: true });
     let hooks = '';
     try { hooks = cp.execFileSync('git', ['--git-dir', fakeGit, 'config', 'core.hooksPath'], { encoding: 'utf8' }).trim(); }
     catch (e) { hooks = 'not set'; }

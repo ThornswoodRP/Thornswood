@@ -569,6 +569,23 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(a.aggression===0 || d>SIGHT) return false;
     return a.aggression===3 || a.aggression===2 || (a.aggression===1 && enemy);
   }
+  /*
+    WHETHER AN NPC IS HOSTILE TO A PERSON, AS THIS RUNTIME JUDGES IT (#9618):
+    a blow it remembers from them, the fight or flight it holds with them,
+    or hostile() starting one now. Staff's /killall asks this, so it ends
+    what would fight the staff member, the way the fight itself was chosen.
+    Until 21 Dec 2026 /killall read only aggression 2 and 3, so a wolf
+    (Unaggressive, hostile through its aggro radius) that downed a
+    character at Chillwind Depths' door was left standing.
+  */
+  function hostileTo(id,person) {
+    const a=actors.get(id);
+    if(!a) return false;
+    const s=factionData(nativeCall('getNpcAIState',id)),p=factionData(nativeCall('getNpcAIState',person));
+    if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
+    if(s.combatTarget===person) return true;
+    return hostile(s,p,distance(s.pos,p.pos),a.target===person);
+  }
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
       s.pos.length===3 && s.pos.every(Number.isFinite) && Array.isArray(s.rot) &&
@@ -967,9 +984,68 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return null;
   }
-  function ambient(a) {
+  /*
+    WORK HOURS (#4641). An NPC whose policy has work (a guild trader: the
+    population policy sets it) keeps its post in those hours: it stays within
+    work.radius of its home, and when the hours start somewhere else in its
+    home range it walks back on verified navigation. Outside them it walks its
+    whole home range, as every other NPC does at any hour.
+
+    The hour is the server's game clock: GameClock.h in the fork (#8449) makes
+    the game hour the UTC hour, and each person's sky is painted from that
+    same hour (TimeService, the GameHour global). The runtime's clock is
+    Date.now, so the hour is read from the time a step already took, with no
+    clock read of its own.
+  */
+  const DAY_MS=86400000,POST_SEARCH=1024;
+  // Reported once each: in its hours, with no verified route back to its post.
+  const postUnreachable=new Set();
+  function atWork(a,at) {
+    const w=a.policy && a.policy.work;
+    if(!w) return false;
+    const hour=(((at%DAY_MS)+DAY_MS)%DAY_MS)/3600000;
+    return w.from<=w.to ? hour>=w.from && hour<w.to : hour>=w.from || hour<w.to;
+  }
+  function atPost(a,pos) {
+    return distance(a.policy.home,pos)<=a.policy.work.radius;
+  }
+  // The way back to the post: the nearest triangle (by edges crossed) whose
+  // centre is at the post, over the same edges a walk may cross, inside the
+  // home range. Null when the post cannot be reached from here.
+  function routeToPost(a) {
+    const lifted=p=>p.map((v,j)=>v+(j===2 ? a.lift : 0));
+    const queue=[a.node],previous=new Map([[a.node,null]]);
+    for(let i=0;i<queue.length && i<POST_SEARCH;i++) {
+      const n=queue[i];
+      if(atPost(a,standAt(a,n.center))) {
+        const points=[lifted(n.center)];let at=n;
+        while(previous.get(at)) {const edge=previous.get(at);points.push(lifted(edge.middle));at=edge.from;}
+        return points.reverse();
+      }
+      for(const link of n.links) {
+        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
+            withinHome(a,standAt(a,link.middle)) && withinHome(a,standAt(a,link.node.center)) && passable(a,link.node)) {
+          previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
+        }
+      }
+    }
+    return null;
+  }
+  function ambient(a,at) {
+    let inside=p=>withinHome(a,p);
+    if(atWork(a,at)) {
+      if(atPost(a,a.pos)) inside=p=>withinHome(a,p) && atPost(a,p);
+      else {
+        const route=routeToPost(a);
+        if(route) {a.sequence++;a.path=route;postUnreachable.delete(a.id);return;}
+        if(!postUnreachable.has(a.id)) {
+          postUnreachable.add(a.id);
+          report('NPC '+a.id.toString(16)+' is in its work hours and has no verified route back to its post; it walks its home range');
+        }
+      }
+    }
     const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) &&
-      withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center)) && passable(a,l.node));
+      inside(standAt(a,l.middle)) && inside(standAt(a,l.node.center)) && passable(a,l.node));
     a.sequence++;
     if(links.length) {
       const link=links[(a.sequence+a.id)%links.length];
@@ -979,7 +1055,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // A triangle interior is a safe route even without an outgoing edge.
       const corner=a.node.points[a.sequence%3];
       const p=a.node.center.map((v,j)=>v*0.75+corner[j]*0.25+(j===2 ? a.lift : 0));
-      if(withinHome(a,p)) a.path=[p];
+      if(inside(p)) a.path=[p];
       else if(a.policy) {
         // A small home circle may fit wholly inside one large triangle.
         // Follow a short segment inside the current face and the home sphere.
@@ -1000,16 +1076,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
         // Vertical projection on a slope can leave the home sphere. The
         // current position is already on this face and inside the leash.
-        if(!withinHome(a,origin)) origin=a.pos.slice();
+        if(!inside(origin)) origin=a.pos.slice();
         const delta=p.map((v,j)=>v-origin[j]);
         let low=0,high=1;
         for(let i=0;i<20;i++) {
           const mid=(low+high)/2,point=origin.map((v,j)=>v+delta[j]*mid);
-          if(withinHome(a,point)) low=mid;else high=mid;
+          if(inside(point)) low=mid;else high=mid;
         }
         const local=origin.map((v,j)=>v+delta[j]*low*0.5);
         local[2]=npcSurface(a.node,local)+a.lift;
-        a.path=withinHome(a,local) ? [local] : [];
+        a.path=inside(local) ? [local] : [];
       }
     }
   }
@@ -1202,7 +1278,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       } else {
         if(a.mode==='return') a.path=[];
         a.mode='ambient';
-        if(!a.path.length && at>=a.dwell) ambient(a);
+        if(!a.path.length && at>=a.dwell) ambient(a,at);
       }
     }
     let pos=a.pos.slice(),speed=0;
@@ -1395,7 +1471,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
-  return {stop,start,enroll,forget,handover,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+  return {stop,start,enroll,forget,handover,hostileTo,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
     mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,

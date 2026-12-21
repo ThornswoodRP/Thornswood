@@ -321,7 +321,10 @@ function readClient(src) {
   if (!/gum_invocation_context_replace_nth_argument\(\s*ic\s*,\s*2\s*,/.test(body)) {
     throw new Error(FILES.blocker + ': OnSendEventEnter no longer replaces the event name');
   }
-  if (!/^\s*if\s*\(\s*Override::IsOverriden\(\)\s*\)\s*\{\s*return\s*;\s*\}/.test(body)) {
+  // Since fork 7f3ab90c (Thornswood #9073) the hook first marks, for its own
+  // leave half, that nothing was told yet (*EnterTold(ic) = false); that
+  // mark lets no event through and blocks none, so it is read past.
+  if (!/^\s*(?:\*\s*\w+\(\s*ic\s*\)\s*=\s*false\s*;\s*)*if\s*\(\s*Override::IsOverriden\(\)\s*\)\s*\{\s*return\s*;\s*\}/.test(body)) {
     throw new Error(FILES.blocker + ': OnSendEventEnter no longer starts by returning during a Skyrim Platform call');
   }
 
