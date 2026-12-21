@@ -146,6 +146,16 @@ function probe() {
   const net = require('net');
   const socks = new Set();
   let falses = 0;
+  // The position ticks the service has run (#9162): its one 200 ms timer.
+  let ticks = 0;
+  const every = global.setInterval;
+  global.setInterval = function (fn, ms) {
+    if (ms === 200 && typeof fn === 'function') {
+      const run = fn;
+      fn = function () { ticks++; return run.apply(this, arguments); };
+    }
+    return every.apply(this, [fn, ms].concat(Array.prototype.slice.call(arguments, 2)));
+  };
   const write = net.Socket.prototype.write;
   net.Socket.prototype.write = function () {
     socks.add(this);
@@ -162,7 +172,7 @@ function probe() {
     if (global.gc) global.gc();
     const m = process.memoryUsage();
     process.stdout.write('PROBE ' + JSON.stringify({
-      at: Date.now(), queue: queue, falses: falses,
+      at: Date.now(), queue: queue, falses: falses, ticks: ticks,
       held: m.heapUsed + m.external, rss: m.rss
     }) + String.fromCharCode(10));
   }, 250).unref();
@@ -292,8 +302,10 @@ function bodyOf(n) {
 const BODY = bodyOf(0);
 // The newest feed sent, so its answer can be waited for once the feeding stops.
 let lastFeed = Promise.resolve();
+// How many feeds the service has answered (#9162).
+let fed = 0;
 function feed() {
-  lastFeed = fetch(BASE + '/positions', { method: 'POST', body: bodyOf(++step) }).catch(() => { });
+  lastFeed = fetch(BASE + '/positions', { method: 'POST', body: bodyOf(++step) }).then(() => { fed++; }, () => { });
   return lastFeed;
 }
 
@@ -444,6 +456,8 @@ yes('only the roster is sent newest-only',
   const R = await open(100000);
   let roster = [];
   const got = [];
+  // How many of them were the whole view, which a tick sends after one it skipped.
+  let wholes = 0;
   // The largest position message it was sent, which is how much one tick
   // puts behind a socket that does not read.
   let posBytes = 0;
@@ -453,6 +467,7 @@ yes('only the roster is sent newest-only',
   read(R, (m) => {
     if (m.t === 'peers') roster = m.peers;
     if (m.t === 'pos' || m.t === 'moved') { got.push(Date.now()); posBytes = Math.max(posBytes, JSON.stringify(m).length); }
+    if (m.t === 'pos') wholes++;
     if (m.t === 'moved' && Array.isArray(m.gone)) mostGone = Math.max(mostGone, m.gone.length);
     if (m.t === 'chat') heard.push(m);
     if (m.t === 'pong') appPongs++;
@@ -493,9 +508,17 @@ yes('only the roster is sent newest-only',
   // Six seconds of it: thirty ticks the old code would have queued. A pause
   // for time itself, which stays: growth over time is what is measured.
   const gotBefore = got.length;
+  const wholesBefore = wholes, fedBefore = fed, droppedBefore = (await health()).droppedPositions;
+  const ticksBefore = probes[probes.length - 1].ticks;
   await sleep(6000);
   const gotDuring = got.length - gotBefore;
   const hStuck = await health();
+  await probed(1);
+  const ticksDuring = probes[probes.length - 1].ticks - ticksBefore;
+  const wholesDuring = wholes - wholesBefore;
+  console.log('      the one who keeps up: ' + gotDuring + ' positions (' + wholesDuring + ' whole views) over ' +
+              ticksDuring + ' ticks the service ran, ' + (fed - fedBefore) +
+              ' feeds answered, ' + (hStuck.droppedPositions - droppedBefore) + ' positions dropped');
 
   const after = probes.filter((p) => p.at >= backedAt);
   const from = after.find((p) => p.at >= backedAt + 1000) || after[0];
@@ -560,8 +583,19 @@ yes('only the roster is sent newest-only',
      passed. What this checks is that the drops are counted, not how soon. */
   yes('and counts the positions it was not sent',
       await until('a dropped position', async () => (await health()).droppedPositions > 0, BOUND_MS));
-  yes('somebody who keeps up is still sent positions every tick (' + gotDuring + ' in 6 s)',
-      gotDuring >= 20);
+  /*
+    Counted against the ticks the service ran, not the clock (#9162). It
+    used to want 20 positions in the six seconds, thirty ticks by the wall
+    clock, and on a starved Windows share the service ran a fraction of
+    them: 7 in 6 s there, and with every process stopped four tenths of
+    each half second here, 11 positions over the 13 ticks it ran, none
+    skipped. A tick sends this socket only what moved, and a tick that
+    skips it starts it again from the whole view (sendLossy), so no whole
+    view after its first is no tick skipped.
+  */
+  yes('somebody who keeps up is sent positions on the ticks the service ran and is never skipped (' +
+      gotDuring + ' over ' + ticksDuring + ' ticks, ' + wholesDuring + ' whole views)',
+      ticksDuring > 0 && gotDuring > 0 && wholesDuring === 0);
 
   /*
     A room filling and emptying at once, which is what a restart looks like
@@ -576,15 +610,26 @@ yes('only the roster is sent newest-only',
   const markR = probes.length;
   const baseQueue = probes.length ? probes[probes.length - 1].queue : 0;
   const crowd = await Promise.all(Array.from({ length: BURST }, (_, i) => open(200000 + i)));
+  /* What the room took, said on every run (#9139): how long the full roster
+     and then the emptied one took to reach the reader, how many it held when
+     a wait ended, and the longest gap between the position ticks it was sent
+     meanwhile, which is how far behind its 200 ms the service's tick ran. */
+  const gotFrom = got.length;
+  const filling = Date.now();
   crowd.forEach((c, i) => {
     read(c, () => { });
     send(c, { t: 'join', profileId: 200000 + i, name: ('Somebody passing through ' + i + ' ').padEnd(40, 'x') });
   });
   const full = await until('full', () => roster.length === BURST + 2, 5000);
+  const fullMs = Date.now() - filling, fullHeld = roster.length;
   const stays = crowd[0];
   const staysName = ('Somebody passing through 0 ').padEnd(40, 'x');
   for (const c of crowd) { if (c !== stays) { try { c.destroy(); } catch (e) { } } }
+  const emptying = Date.now();
   const empty = await until('emptied', () => roster.length === 3, 5000);
+  const emptyMs = Date.now() - emptying, emptyHeld = roster.length;
+  let tickGap = 0;
+  for (let i = Math.max(1, gotFrom); i < got.length; i++) tickGap = Math.max(tickGap, got[i] - got[i - 1]);
   // Two samples more from the probe, so the peak read below covers the
   // room emptying. It used to wait 600 ms for them (#1926).
   await probed(2);
@@ -593,6 +638,9 @@ yes('only the roster is sent newest-only',
   console.log('      ' + BURST + ' joined and ' + (BURST - 1) + ' left: queue ' + MB(baseQueue) +
               ' before, peak ' + MB(peakR) +
               ', ' + hR.skippedRosters + ' rosters replaced unsent');
+  console.log('      the reader was sent all ' + (BURST + 2) + ' ' + (full ? 'in ' + fullMs + ' ms' : 'not in ' + fullMs + ' ms (it held ' + fullHeld + ')') +
+              ' and the 3 left ' + (empty ? 'in ' + emptyMs + ' ms' : 'not in ' + emptyMs + ' ms (it held ' + emptyHeld + ')') +
+              ', its position ticks at most ' + tickGap + ' ms apart');
   yes('the room filled and all but one left', full && empty);
   yes('the stuck socket is not queued a roster for every join and leave',
       peakR - baseQueue < 64 * 1024);

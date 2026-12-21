@@ -13,7 +13,7 @@
 // the kits (#1384) and the treatments (#1383) are owned at the halves and ranks
 // their pages give, and the college book staves sit at their spell's rank,
 // Patrick's answer B on #1622, with heart stone on master. Thirteen until
-// Odin's spells went into the book (his page, 20 December 2026), eighty-two
+// Odin's spells went into the book (his page, 20 December 2026), eighty
 // since: every staff whose spell is in the book.
 //
 // The build itself reads the game's plugins and is not run here. Read only.
@@ -285,7 +285,7 @@ const staves = Object.keys(recipes.recipes).filter(function (k) {
   return r.owner === "Enchanter" && r.half === "Bladebinder";
 });
 const kept = staves.filter(function (k) { return recipes.recipes[k].book !== "cut"; });
-yes("the Bladebinder keeps eighty-two staves out of 161 (" + kept.length + " of " + staves.length + ")", kept.length === 82 && staves.length === 161);
+yes("the Bladebinder keeps eighty staves out of 161 (" + kept.length + " of " + staves.length + ")", kept.length === 80 && staves.length === 161);
 const spellOf = function (k) {
   const n = (recipes.recipes[k].needs || []).filter(function (x) { return x.function === 264; })[0];
   return n ? n.ofDesc : null;
@@ -296,21 +296,21 @@ const offRank = kept.filter(function (k) {
     !BLOCK || !BLOCK[k] || BLOCK[k].rank !== b.rank || !STAFF || !STAFF[sp] || STAFF[sp].rank !== b.rank;
 });
 offRank.forEach(function (k) { console.log("      not at its spell's rank: " + recipes.recipes[k].name); });
-yes("each of the eighty-two is named in RECIPE_RANK at its spell's rank in the college book, and recipes.json, the block and STAFF_SPELLS agree",
-  kept.length === 82 && offRank.length === 0);
+yes("each of the eighty is named in RECIPE_RANK at its spell's rank in the college book, and recipes.json, the block and STAFF_SPELLS agree",
+  kept.length === 80 && offRank.length === 0);
 const byRank = { novice: 0, advanced: 0, expert: 0, master: 0 };
 kept.forEach(function (k) { byRank[recipes.recipes[k].rank]++; });
-yes("so the book's staves sit novice 8, advanced 44, expert 30 (" + JSON.stringify(byRank) + ")",
-  byRank.novice === 8 && byRank.advanced === 44 && byRank.expert === 30 && byRank.master === 0);
+yes("so the book's staves sit novice 8, advanced 43, expert 29 (" + JSON.stringify(byRank) + ")",
+  byRank.novice === 8 && byRank.advanced === 43 && byRank.expert === 29 && byRank.master === 0);
 const namedStaves = Object.keys(RANK).filter(function (e) {
   const r = rowOf(e);
   return r && r.row.owner === "Enchanter" && r.row.half === "Bladebinder";
 });
-yes("RECIPE_RANK names no staff the Bladebinder page cuts", namedStaves.length === 82 &&
+yes("RECIPE_RANK names no staff the Bladebinder page cuts", namedStaves.length === 80 &&
   namedStaves.every(function (e) { const r = rowOf(e); return r && r.row.book !== "cut"; }));
 const cutStaves = staves.filter(function (k) { return recipes.recipes[k].book === "cut"; });
-yes("the 79 cut staves stay where their stone puts them, master by input cost",
-  cutStaves.length === 79 && cutStaves.every(function (k) {
+yes("the 81 cut staves stay where their stone puts them, master by input cost",
+  cutStaves.length === 81 && cutStaves.every(function (k) {
     const r = recipes.recipes[k];
     return r.rank === "master" && r.rankFrom === "what its inputs cost a producer";
   }));

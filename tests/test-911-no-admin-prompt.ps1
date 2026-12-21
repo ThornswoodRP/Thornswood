@@ -42,13 +42,18 @@ function Yes([string]$what, [bool]$cond) {
 
 # ------------------------------------------------ 1. listeners are loopback
 $cs = @(Get-ChildItem -LiteralPath $app -Filter *.cs -File)
+# A listener's address is in the file that opens it, as a literal handed
+# to Prefixes.Add or built from one and a port (Nexus's CallbackAddress).
 $prefixes = @()
-foreach ($file in $cs) {
-    foreach ($m in [regex]::Matches((Get-Content -LiteralPath $file.FullName -Raw), 'Prefixes\.Add\(\s*"([^"]*)"')) {
+$opens = @($cs | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw) -match 'new\s+HttpListener\s*\(' })
+foreach ($file in $opens) {
+    foreach ($m in [regex]::Matches((Get-Content -LiteralPath $file.FullName -Raw), '"(http://[^"]*)"\s*(?:\)|\+)')) {
         $prefixes += [pscustomobject]@{ File = $file.Name; Prefix = $m.Groups[1].Value }
     }
 }
-Yes 'the launcher has HttpListeners to check (voice push to talk, Discord sign in)' ($prefixes.Count -ge 2)
+$bare = @($opens | Where-Object { $n = $_.Name; -not ($prefixes | Where-Object { $_.File -eq $n }) })
+Yes 'the launcher has HttpListeners to check (Discord and Nexus sign in; the voice opens none since #4667)' ($opens.Count -ge 2)
+Yes ('each file that opens one names its address' + $(if ($bare) { ' (' + (($bare | ForEach-Object Name) -join ', ') + ')' } else { '' })) ($bare.Count -eq 0)
 $wide = @($prefixes | Where-Object { $_.Prefix -notmatch '^http://127\.0\.0\.1:' })
 Yes ('every HttpListener is on 127.0.0.1' + $(if ($wide) { ' (' + (($wide | ForEach-Object { $_.File + ' ' + $_.Prefix }) -join ', ') + ')' } else { '' })) ($wide.Count -eq 0)
 $raw = @($cs | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw) -match 'new\s+TcpListener|new\s+UdpClient\s*\(\s*\d|IPAddress\.Any|IPAddress\.IPv6Any' })

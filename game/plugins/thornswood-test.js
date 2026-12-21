@@ -165,6 +165,7 @@ let faceStay = false, faceUp = 0; // a ref face step that only turns, and how hi
 const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
 let faceTry = null;        // the bed and the spots beside it still to try
+let faceMove = null;       // a ref face step's move, until the character stands on its spot (#7480)
 let cellName = '';         // the name of the cell the character is in
 let gearAsk = null;        // an equip or sheathe step's work for update
 let gearDone = null;       // { ok, note } once update has done it
@@ -419,7 +420,19 @@ function faceDriver(desc) {
 // like a town's gate, is in memory before its cell is loaded, and the move
 // is what loads it. Papyrus angles are degrees, heading 0 north (+y),
 // turning clockwise.
+//
+// The turn waits for the move to land (#7480). On 6 Dec the move to the
+// Helgen north gate, 2,800 units off, needed a loading screen, and the turn
+// was asked in the same update: 7 s later the game had the character where
+// it stood before, and the server had sent it no teleport (skyrim-platform.log
+// holds only /tp's and the keep door's), so the game's own move was undone in
+// the game. A bed's or a driver's move, inside the loaded cells, landed with
+// the turn in the same update. So the turn is asked once the character
+// stands on the spot, and the step names where it stands; a move that never
+// lands fails the step at its timeout with that reading.
+const FACE_LANDED = 64;
 function faceNamedRef(desc, out, side) {
+  if (faceMove) { return faceMoveStep(); }
   const pc = sp.Game.getPlayer();
   if (!pc || !pc.getParentCell()) { return { ok: false, note: 'not in a cell' }; }
   const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(desc || ''));
@@ -436,8 +449,23 @@ function faceNamedRef(desc, out, side) {
   const sx = bx + Math.sin(h) * d * k, sy = by + Math.cos(h) * d * k;
   const was = Math.round(Math.hypot(pc.getPositionX() - bx, pc.getPositionY() - by));
   pc.setPosition(sx, sy, bz + 10);
-  pc.setAngle(0, 0, Math.atan2(bx - sx, by - sy) * 180 / Math.PI);
-  return { ok: true, note: 'before ' + refName(ref) + ', ' + d + ' units ' + (k > 0 ? 'in front' : 'behind') + ', it was ' + was + ' units off' };
+  faceMove = { sx: sx, sy: sy, sz: bz + 10, heading: Math.atan2(bx - sx, by - sy) * 180 / Math.PI, stood: '',
+               note: 'before ' + refName(ref) + ', ' + d + ' units ' + (k > 0 ? 'in front' : 'behind') + ', it was ' + was + ' units off' };
+  return null;
+}
+// Each update after the move: once the character is in the world and on the
+// move's spot, turn it to the reference and pass.
+function faceMoveStep() {
+  const m = faceMove, pc = sp.Game.getPlayer();
+  if (!pc || !inWorld) { return null; }
+  const x = pc.getPositionX(), y = pc.getPositionY(), z = pc.getPositionZ();
+  const off = Math.round(Math.hypot(x - m.sx, y - m.sy));
+  m.stood = 'stands at ' + Math.round(x) + ',' + Math.round(y) + ',' + Math.round(z) + ', ' + off + ' units from the spot ' +
+    Math.round(m.sx) + ',' + Math.round(m.sy) + ',' + Math.round(m.sz);
+  if (off > FACE_LANDED) { return null; }
+  pc.setAngle(0, 0, m.heading);
+  faceMove = null;
+  return { ok: true, note: m.note + ', ' + m.stood };
 }
 // Turn the character where it stands to look at the reference the step names,
 // "up" units above its own spot, without moving it (#7480). A move of the
@@ -672,7 +700,7 @@ sp.on('update', function () {
       if (faceAsked === 'driver') { faceDone = faceDriver(faceRef); }
       else if (faceAsked === 'ref') { faceDone = faceStay ? turnToRef(faceRef, faceUp) : faceNamedRef(faceRef, faceOut, faceSide); }
       else { faceDone = faceTry ? faceStep() : faceStart(faceAsked); }
-    } catch (e) { faceTry = null; faceDone = { ok: false, note: 'facing threw: ' + e }; }
+    } catch (e) { faceTry = null; faceMove = null; faceDone = { ok: false, note: 'facing threw: ' + e }; }
   }
   try {
     const pc = sp.Game.getPlayer();
@@ -1454,6 +1482,12 @@ sp.on('tick', function () {
         const done = faceDone;
         faceAsked = ''; faceDone = null;
         if (done.ok) { pass(done.note); } else { fail(done.note); }
+        return;
+      }
+      if (late && faceMove) {
+        const m = faceMove;
+        faceAsked = ''; faceMove = null;
+        fail('the move did not land in ' + limit + ' ms, ' + m.note + ': ' + (m.stood || 'the character was not in the world after it'));
         return;
       }
       if (late) { faceAsked = ''; faceTry = null; fail('no update came in ' + limit + ' ms to stand before a ' + s.what); }

@@ -1118,6 +1118,27 @@ foreach ($scan in @(1,23,36)) {
   yes('  passes and names it, with how far it was', !!front.st[0] && front.st[0].ok && /before a9d96 "Gate", 250 units in front, it was 2236 units off/.test(front.st[0].note));
   yes('  stands 250 units out along its own facing, above its feet', Math.round(front.at.x) === 1250 && Math.round(front.at.y) === 2000 && front.at.z === 110);
   yes('  turned to it, heading west (-90), looking level', !!front.at.angle && Math.round(front.at.angle[2]) === -90 && front.at.angle[0] === 0);
+  yes('  and names where it stands once the move has landed', !!front.st[0] && /stands at 1250,2000,110, 0 units from the spot 1250,2000,110/.test(front.st[0].note));
+  {
+    // A move the game does not carry out (#7480, 6 Dec): no turn, and the
+    // step fails at its timeout with where the character stands.
+    const g = game({ steps: [{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', timeout: 60 }, { do: 'end' }] });
+    g.box.skyrimPlatform.Game.getFormFromFile = function () { return north; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    let turned = null;
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function () { }, setAngle: function (x, y, z) { turned = [x, y, z]; }
+    };
+    for (let i = 0; i < 12; i++) { g.frame(16); }
+    const st = g.lines().filter(function (l) { return l.t === 'step'; });
+    yes('a ref move that does not land is never turned, and fails at its timeout saying where the character stands',
+        turned === null && !!st[0] && st[0].ok === false &&
+        /did not land in 60 ms, before a9d96 "Gate", 250 units in front, it was 2236 units off: stands at 0,0,0, 2358 units from the spot 1250,2000,110/.test(st[0].note));
+  }
   const back = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', side: -1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
@@ -1179,14 +1200,19 @@ foreach ($scan in @(1,23,36)) {
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
   const reads = list.filter(function (x) { return x.do === 'refs'; });
-  yes('helgen-gate.json reads both gates and the leaves of both gate models, twice, and never moves or walks the character',
-      reads.length === 2 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
+  yes('helgen-gate.json reads both gates and the leaves of both gate models, from the keep twice and before each gate, and never walks',
+      reads.length === 4 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
         ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
-      !list.some(function (x) { return (x.do === 'face' && x.stay !== true) || (x.do === 'key' && Number(x.code) === 17); }));
-  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face'; });
-  yes('  and turns to each gate where it stands, with a shot of each after the turn',
-      turns.length === 2 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
-      turns.every(function (o) { return o.x.what === 'ref' && o.x.stay === true && list.slice(o.k + 1, o.k + 3).some(function (y) { return y.do === 'shot'; }); }));
+      !list.some(function (x) { return x.do === 'key' && Number(x.code) === 17; }));
+  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.stay === true; });
+  yes('  turns to each gate where it stands, with a shot of each after the turn',
+      turns.length === 4 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
+      turns.every(function (o) { return o.x.what === 'ref' && list.slice(o.k + 1, o.k + 5).some(function (y) { return y.do === 'shot'; }); }));
+  const moves = list.filter(function (x) { return x.do === 'face' && x.stay !== true; });
+  yes('  and stands 400 units before each gate on its town side, the north gate in front and the east gate behind, a turn after each',
+      moves.length === 2 && moves[0].ref === 'a9d96:Skyrim.esm' && moves[0].side === 1 && moves[1].ref === 'aa79f:Skyrim.esm' && moves[1].side === -1 &&
+      moves.every(function (x) { return x.what === 'ref' && x.out === 400 && Number(x.timeout) >= 30000; }) &&
+      turns[2].x.ref === 'a9d96:Skyrim.esm' && turns[3].x.ref === 'aa79f:Skyrim.esm' && turns[2].k > list.indexOf(moves[0]) && turns[3].k > list.indexOf(moves[1]));
 }
 
 // A watch of creatures' bones (#8603: Falmer skirts that go up during a

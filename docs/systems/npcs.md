@@ -34,6 +34,12 @@ coasts, fish in suitable water, livestock on farms, and sewer creatures
 below the streets. A road encounter stays beside its road. Returning
 after death uses its home, not the nearest person or a temple.
 
+A fight is the one time an actor leaves its home circle. Whoever hurts it,
+or whomever it is already fighting, it follows anywhere in its own cell
+while they are in reach; a fight only starts inside the circle, and nobody
+is followed into another cell. When the fight ends it walks back into its
+circle and wanders there again.
+
 Falmer, chaurus and Dwemer machines live under the ground: in caves,
 dungeons and sewers, Blackreach and the Forgotten Vale, and nowhere
 else. A spot Skyrim fills from a leveled list keeps one creature, picked

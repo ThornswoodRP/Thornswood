@@ -36,8 +36,12 @@
   THE CONTRACT with thornswood-front.js:
     window.thornswoodSettings = {
  open(), close(), toggle(), isOpen(), setState(state) }
+    window.thornswoodSettings.setPing(ping)   a new ping while the panel is up (#9081)
     state  { fov: { value, min, max, def }, chatFade, chatChoices, needsBars, textSize, textChoices,
-             keys: { IniName: code }, mods: { id: code }, said }
+             keys: { IniName: code }, mods: { id: code }, said, ping }
+    ping   { last, average, lowest, loss, at } or null: the server's reading of this connection,
+           handed over by the gamemode every 5 s
+    The Connection tab also reads window.thornswoodPageSpeed, which thornswood-bridge.js keeps.
     page -> plugin  'settings:ready' | 'settings:opened' | 'settings:closed'
                     'settings:set <Name> <value>'  Fov, ChatFade, NeedsBars, TextSize, or an IniName with a scan code
 */
@@ -236,7 +240,8 @@
   var state = {
     fov: { value: 65, min: 60, max: 140, def: 65 },
     chatFade: 10, chatChoices: [5, 10, 15, 20, 0], needsBars: true,
-    keys: {}, lookActions:{keys:{},visible:{}}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: ''
+    keys: {}, lookActions:{keys:{},visible:{}}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: '',
+    ping: null
   };
 
   function tell(what) {
@@ -284,7 +289,8 @@
 
   var TABS = [
     { id: 'keys', title: 'Keys' },
-    { id: 'screen', title: 'Screen and chat' }
+    { id: 'screen', title: 'Screen and chat' },
+    { id: 'connection', title: 'Connection' }
   ];
 
   function build() {
@@ -497,6 +503,54 @@
     return out;
   }
 
+  /*
+    THE CONNECTION TAB (#9081): the person's ping to the game server and how
+    fast the panels' page is, the same numbers their session log carries, so
+    a lag report can say one. Read only: there is nothing to set here.
+  */
+  var PING_GOOD = 80;
+  var PING_SLOW = 150;
+
+  function pingWord(ms) {
+    if (ms <= PING_GOOD) { return 'Good.'; }
+    if (ms <= PING_SLOW) { return 'Fair: people and creatures may move a little late.'; }
+    return 'Slow: people and creatures will jump about, and what you do reaches the server late.';
+  }
+
+  function connectionHtml() {
+    var p = state.ping;
+    var out = '<div class="group">Ping to the game server</div>';
+    if (!p || typeof p.last !== 'number') {
+      out += '<p class="note">Not measured yet. The server measures it every few seconds once you are in the world.</p>';
+    } else {
+      out += '<div class="line"><span class="key" style="font-size:26px">' + esc(p.last) + ' ms</span>' +
+        '<span class="label">' + esc(pingWord(p.last)) + '</span></div>' +
+        '<p class="note">How long a message takes to reach the server and come back. Average ' + esc(p.average) +
+        ' ms over the last few readings, lowest ' + esc(p.lowest) + ' ms since you joined' +
+        (typeof p.loss === 'number' ? ', ' + esc(p.loss.toFixed(1)) + '% of packets lost' : '') +
+        '. Under ' + PING_GOOD + ' ms is good; over ' + PING_SLOW + ' ms you will notice it.</p>';
+    }
+    var s = window.thornswoodPageSpeed;
+    out += '<div class="group">How fast the panels are</div>';
+    if (!s || !s.at) {
+      out += '<p class="note">Measured every 30 seconds; the first reading is not in yet.</p>';
+    } else if (s.longTasks === null) {
+      out += '<p class="note">This browser cannot say when the panels are busy.</p>';
+    } else {
+      out += '<div class="line"><span class="key">' + esc(s.longTasks) + '</span><span class="label">' +
+        (s.longTasks === 1 ? 'pause' : 'pauses') + ' of 50 ms or more in the last ' + esc(s.seconds) + ' seconds' +
+        (s.longTasks ? ', the longest ' + esc(s.longestMs) + ' ms' : '') + '</span></div>' +
+        '<p class="note">While the panels are busy they do not move or answer a click. None is how it should be.</p>';
+    }
+    if (s && typeof s.loadMs === 'number') {
+      out += '<p class="note">The panels loaded in ' + esc((s.loadMs / 1000).toFixed(1)) + ' seconds' +
+        (typeof s.heapMb === 'number' ? ' and use ' + esc(s.heapMb) + ' MB' : '') + '.</p>';
+    }
+    out += '<p class="note">Both are written to your session log every 30 seconds, so when you report lag, ' +
+      'staff see the same numbers. Say the ping you see here in the report too.</p>';
+    return out;
+  }
+
   function draw() {
     if (!root) { return; }
     var nav = root.querySelector('#' + ID + '-nav');
@@ -515,7 +569,8 @@
       tabs[b].onclick = function () { listening = ''; tab = this.getAttribute('data-tab'); draw(); };
     }
     var top = body.scrollTop;
-    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() : (tab === 'look' ? lookHtml() : screenHtml()));
+    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() :
+      (tab === 'look' ? lookHtml() : (tab === 'connection' ? connectionHtml() : screenHtml())));
     body.scrollTop = top;
     wire(body);
     foot.textContent = state.said || 'Escape closes this.';
@@ -567,8 +622,15 @@
       if (window.thornswoodMenu && window.thornswoodMenu.setLook) window.thornswoodMenu.setLook(state.menuLook);
     }
     if (s.mods && typeof s.mods === 'object') { state.mods = s.mods; }
+    if (Object.prototype.hasOwnProperty.call(s, 'ping')) { state.ping = s.ping && typeof s.ping === 'object' ? s.ping : null; }
     state.said = typeof s.said === 'string' ? s.said : '';
     if (shown) { draw(); }
+  }
+
+  /* A new ping from the front, while the panel is up (#9081). */
+  function setPing(p) {
+    state.ping = p && typeof p === 'object' ? p : null;
+    if (shown && tab === 'connection' && !listening) { draw(); }
   }
 
   function open() {
@@ -606,7 +668,7 @@
       listening = '';
     },
     refresh: function () { if (shown) draw(); },
-    open: open, close: close, toggle: toggle, setState: setState,
+    open: open, close: close, toggle: toggle, setState: setState, setPing: setPing,
     captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
     // For the harness: the rows and the names, read rather than retyped.

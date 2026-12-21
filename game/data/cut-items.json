@@ -2,7 +2,7 @@
   "builtFrom": "game/data/recipes.json",
   "note": "References held out of the open craft book. recipes.json is not edited by the script that writes this file.",
   "counts": {
-    "cut": 3359,
+    "cut": 3361,
     "embassy": 19,
     "thalmor": 10,
     "kept": 591
@@ -16534,6 +16534,18 @@
       "why": "Staff whose spell is not in the college book (ODN_Ill_Command4_Spell_Dominate). Not found and not made."
     },
     {
+      "id": "2a818a:Odin - Skyrim Magic Overhaul.esp",
+      "name": "Staff of Vipers",
+      "plugin": "Odin - Skyrim Magic Overhaul.esp",
+      "half": "Bladebinder",
+      "owner": "Enchanter",
+      "family": "Staves",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Staff whose spell is not in the college book (ODN_Res_Poison2_Spell_Viperbolt). Not found and not made."
+    },
+    {
       "id": "17767:Dragonborn.esm",
       "name": "Greater Staff of Vipers",
       "plugin": "Dragonborn.esm",
@@ -16568,6 +16580,18 @@
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Res_Sun3_Spell_VampiresBane). Not found and not made."
+    },
+    {
+      "id": "2a818b:Odin - Skyrim Magic Overhaul.esp",
+      "name": "Staff of Tears",
+      "plugin": "Odin - Skyrim Magic Overhaul.esp",
+      "half": "Bladebinder",
+      "owner": "Enchanter",
+      "family": "Staves",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Staff whose spell is not in the college book (ODN_Res_Tap4_Spell_Enervate). Not found and not made."
     },
     {
       "id": "d1e98:Apocalypse - Magic of Skyrim.esp",
