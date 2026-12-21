@@ -5,7 +5,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $nightly = Join-Path $repo 'scripts\vps\vps-nightly-backup.ps1'
 $restore = Join-Path $repo 'scripts\vps\Restore-Backup.ps1'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
-if (-not $OnWindows) { Write-Host 'NOT RUN  the nightly backup stages under Windows'' TEMP and builds its paths with the \ separator, so it and its restore run only on Windows'; exit 0 }
+if (-not $OnWindows) { Write-Host 'NOT RUN  the nightly backup stages under a folder Windows'' rules lock and builds its paths with the \ separator, so it and its restore run only on Windows'; exit 0 }
 $boxPs = Get-BoxPowerShell
 $root = Join-Path ([IO.Path]::GetTempPath()) ('tw-backup-stream-' + [Guid]::NewGuid().ToString('N'))
 [void][IO.Directory]::CreateDirectory($root)
@@ -196,7 +196,7 @@ public sealed class BackupFaultStream : Stream {
                     # The server folders' turn and its note stay in the backup's folder on
                     # purpose (#3247, ServerFolderTurn.ps1); they are not archives.
                     $leftovers = @(Get-ChildItem -LiteralPath $failedOut -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'backup.log' -and $_.Name -notlike 'server-folders.turn*' }).Count
-                    $stages = @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count
+                    $stages = @(Get-ChildItem -LiteralPath $isolatedTemp, (Join-Path $failedOut 'temp') -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count
                     Yes "backup $mode failure closes handles and removes all temporary archives" ($code -ne 0 -and ($script:said -join ' ') -match "fixture $mode failure" -and $leftovers -eq 0 -and $stages -eq 0)
                 } else {
                     $code = Run $fixture @('-Backup', $enc[0].FullName, '-KeyFile', $key, '-CheckOnly', '-Work', $scratch, '-NoPause')
@@ -212,11 +212,11 @@ public sealed class BackupFaultStream : Stream {
         $sentinel = Put 'collision\thornswood-20261004-120000.zip.enc' 'previous backup must survive'
         $before = (Get-FileHash -LiteralPath $sentinel).Hash
         $code = Run $collisionScript ($common + @('-Out', $collisionOut, '-KeyFile', $key))
-        Yes 'publication collision preserves the earlier archive' ($code -ne 0 -and (Test-Path -LiteralPath $sentinel) -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and @(Get-ChildItem -LiteralPath $collisionOut -Filter '*.partial').Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*').Count -eq 0)
+        Yes 'publication collision preserves the earlier archive' ($code -ne 0 -and (Test-Path -LiteralPath $sentinel) -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and @(Get-ChildItem -LiteralPath $collisionOut -Filter '*.partial').Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp, (Join-Path $collisionOut 'temp') -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count -eq 0)
         # A -Plain run in the same second goes in plain\, never over or beside
         # the kept copy, and leaves that copy as it was (#4848).
         $code = Run $collisionScript ($common + @('-Out', $collisionOut, '-KeyFile', $key, '-Plain'))
-        Yes 'a -Plain run in the same second leaves the kept copy and writes only to plain\' ($code -eq 0 -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and (Test-Path -LiteralPath (Join-Path $collisionOut 'plain\thornswood-plain-20261004-120000.zip')) -and @(Get-ChildItem -LiteralPath $collisionOut -Filter 'thornswood-*.zip' -File).Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*').Count -eq 0)
+        Yes 'a -Plain run in the same second leaves the kept copy and writes only to plain\' ($code -eq 0 -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and (Test-Path -LiteralPath (Join-Path $collisionOut 'plain\thornswood-plain-20261004-120000.zip')) -and @(Get-ChildItem -LiteralPath $collisionOut -Filter 'thornswood-*.zip' -File).Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp, (Join-Path $collisionOut 'temp') -Filter 'thornswood-backup-*' -ErrorAction SilentlyContinue).Count -eq 0)
     } finally { $env:TEMP = $originalTemp }
 } finally {
     $resolved = [IO.Path]::GetFullPath($root)

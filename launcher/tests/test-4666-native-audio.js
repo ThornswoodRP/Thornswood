@@ -45,8 +45,8 @@ check('voice finds the chosen microphone by the picker\'s own rule, the saved na
   !/saved\(\)[^\n;]*\.Trim\(\)/.test(picker) && /public static bool Same\(/.test(picker));
 const startup = voice.slice(voice.indexOf('public static void Start('), voice.indexOf('static string FetchToken('));
 const open = startup.slice(0, startup.indexOf('public static void PlayCharacter('));
-check('opening the launcher starts its bridge without opening a voice session',
-  open.includes('StartPttListener()') && open.includes('StartFileChannel()') &&
+check('opening the launcher starts its bridge, the file channel and no port (#4667), without opening a voice session',
+  open.includes('StartFileChannel()') && !open.includes('StartPttListener(') &&
   !open.includes('new VoiceSession(') && !open.includes('Configure('));
 check('only a choice during play opens native voice, using the chosen character',
   /Chars\.ReadChoice\(out pickedAt\)[\s\S]*?if \(id <= 0\) return;[\s\S]*?chosenId = id;[\s\S]*?Voice\.PlayCharacter\(id, pickedAt\)/.test(choice) &&

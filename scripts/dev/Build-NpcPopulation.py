@@ -519,7 +519,10 @@ def pick_draw(context, ref, actor, target_kind=None):
     building's. Among those the pick is fixed by the placement's own id, so
     every build gives the same spot the same creature. The actor returned
     has the picked creature as its base, and listBase on the policy names the
-    list's head the plugins place, which Thornswood-Last.esp replaces. A spot
+    list's head the plugins place. Thornswood-Last.esp keeps that head and
+    each NPC under it that owns something of its own (factions, aggression,
+    scripts) as copies whose list step is the pick, so the spot is the NPC
+    its authors made, drawing this creature (#9465). A spot
     none of whose creatures belongs here is cut. An ambush placement (an
     ...Ambush... head) stays one whatever it draws.
 

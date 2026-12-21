@@ -15,13 +15,13 @@
        She names Torvar Guard of Windhelm, a role his account holds, and the
        office is his character's. Corvin cannot name anybody to anything.
     B  At a cell door of Windhelm Barracks, Corvin, no guard, cannot lock it.
-       Torvar opens it and locks it: law.json has the cell locked, the lock
-       list shuts it for Corvin and leaves it open for the guard, and Corvin
-       standing by hears it lock.
+       Torvar opens it and locks it: the server's one lock on the cell is
+       shut, for everybody, the guard too (#9062), law.json has the cell
+       locked, and Corvin standing by hears it lock.
     C  Corvin's honest client never sends the press on the locked cell. A
-       client whose lock script did not run sends it, and onActivate
-       refuses it: the cell stays shut and he is told only a guard opens it.
-       Torvar opens it.
+       client that sends it anyway is refused by the engine: the cell stays
+       shut. Torvar unlocks it with the lock key and it opens, then locks
+       it again.
     D  Corvin claims the ordinary building; Svana cannot take his holding.
        The claim grants no guard authority and leaves actual cells locked.
     E  A restart: the cell is still locked and Torvar still the guard. He
@@ -69,8 +69,8 @@ w.run(30000);
 const P = () => w.box().__thornswoodProperty;
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function law() { return w.readPrivate('law.json') || {}; }
-function shutFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(w.descOf(id)) >= 0; }
-function openFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(w.descOf(id)) >= 0; }
+// The server's one lock on the cell, the same for everybody (#9062).
+function locked(id) { return w.prop(id, 'isLocked') === true; }
 const hex = CELL.toString(16);
 
 // ------------------------------------------------------------ A. offices --
@@ -98,17 +98,22 @@ const b2 = w.activate(CELL, TORVAR);
 yes('B2 Torvar opens the cell door', b2.allowed && b2.opened);
 w.say(TORVAR, '/lock ' + hex);
 yes('B2 and locks it: law.json has the cell locked (' + last(TORVAR) + ')', (law().cells || {})[CELL_DESC] === true);
-yes('B2 the lock list shuts it for Corvin and leaves it open for the guard', shutFor(CORVIN, CELL) && openFor(TORVAR, CELL) && !shutFor(TORVAR, CELL));
+yes('B2 the server\'s lock on the cell is shut, for Corvin and the guard alike', locked(CELL) &&
+    !w.activate(CELL, TORVAR).opened);
 yes('B2 Corvin, standing by, hears it lock', w.heardSince(CORVIN, heardAt).indexOf('The cell door is locked.') >= 0);
 
 // ---------------------------------------------------------- C. shut in --
 yes('C1 Corvin\'s honest client never sends the press on the locked cell', w.honestActivate(CELL, CORVIN).notSent === true);
 heardAt = w.heard(CORVIN).length;
 const c2 = w.activate(CELL, CORVIN);
-yes('C2 a client whose lock did not run sends it: onActivate refuses and the cell stays shut', !c2.allowed && !c2.opened);
-yes('C2 and he is told only a guard opens it (' + w.heardSince(CORVIN, heardAt).join(' | ') + ')',
-    w.heardSince(CORVIN, heardAt).indexOf('The cell is locked, and only a guard of this hold opens it.') >= 0);
-yes('C3 Torvar opens it', w.activate(CELL, TORVAR).opened);
+yes('C2 a client that sends it anyway is refused by the engine and the cell stays shut', c2.locked === true && !c2.opened && locked(CELL));
+w.say(TORVAR, '/doorlook ' + hex);
+yes('C3 Torvar\'s door line offers Unlock at the cell (' + JSON.stringify(w.prop(TORVAR, 'thornswoodDoorLine')) + ')',
+    (w.prop(TORVAR, 'thornswoodDoorLine') || {}).x === 'unlock');
+w.say(TORVAR, '/unlock ' + hex);
+yes('C3 Torvar unlocks it and it opens', !locked(CELL) && w.activate(CELL, TORVAR).opened);
+w.say(TORVAR, '/lock ' + hex);
+yes('C3 and locks it again', locked(CELL) && (law().cells || {})[CELL_DESC] === true);
 
 // ----------------------------------------------------- D. the building --
 w.activate(FRONT, CORVIN);
@@ -138,12 +143,12 @@ yes('E1 the server restarts and the gamemode loads again', r.loaded);
 [SVANA, TORVAR, CORVIN].forEach(w.arrive);
 w.run(30000);
 yes('E1 the cell is still locked and Torvar still the guard', (law().cells || {})[CELL_DESC] === true && P().isGuard(3001, 'windhelm'));
-yes('E1 Corvin is still refused at it', !w.activate(CELL, CORVIN).allowed);
+yes('E1 the server kept the cell\'s lock over the restart, and Corvin is still refused at it',
+    locked(CELL) && !w.activate(CELL, CORVIN).opened);
 w.activate(CELL, TORVAR);
 w.say(TORVAR, '/unlock ' + hex);
 yes('E2 Torvar unlocks it (' + last(TORVAR) + ')', (law().cells || {})[CELL_DESC] === false);
-w.activate(FRONT, CORVIN); // any door sends his lock list again
-yes('E2 and it opens for Corvin', !shutFor(CORVIN, CELL) && w.activate(CELL, CORVIN).opened);
+yes('E2 and it opens for Corvin', !locked(CELL) && w.activate(CELL, CORVIN).opened);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
