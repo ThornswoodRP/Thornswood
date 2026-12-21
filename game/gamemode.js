@@ -40285,6 +40285,42 @@ module.exports = {
   }
 
   /*
+    A USED TRAP COMES BACK WHEN ITS PLACE HAS RESTED (#8918). An oil pool a
+    lamp set alight burns down and is put out, and a hanging lamp an arrow
+    dropped is gone: destruction keeps them that way on the server and in
+    every save (#8582). Skyrim brings them back when the cell resets, and
+    the scripts' OnReset mends them; this server has no cell reset, so the
+    first group through Bleak Falls Barrow used its traps up for everybody
+    after, for good.
+
+    The engine comes back with a reloot (fork, MpObjectReference DoReloot):
+    a reference given a reloot time is mended, shown again where a stage
+    disabled it, and sent OnReset when that time has passed since it was
+    first set off, and the time is saved with it, so a restart keeps it.
+    This answers the first stage of anything destruction takes (the
+    reference's OnDestructionStageChanged from 0) with its room's rest, the
+    same rest its chests and enemies keep: 30, 45, 60, 90 or 120 minutes by
+    tier. A room with no tier rests as tier 1 does.
+  */
+  function trapRestSeconds(cell) {
+    var tier = tierOf(cell);
+    return RETURN_MIN[tier ? clampTier(tier) : 1] * 60;
+  }
+  function onDestructionStage(refrId, oldStage) {
+    if (!refrId || Number(oldStage) !== 0) return false;
+    var cell = '';
+    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
+    var seconds = trapRestSeconds(cell);
+    try {
+      mp.set(refrId, 'relootTime', seconds);
+    } catch (e2) {
+      console.log('[dungeon] ' + (Number(refrId) >>> 0).toString(16) + ' set off, but its rest could not be set: ' + e2);
+      return false;
+    }
+    return true;
+  }
+
+  /*
     A DELETED CHARACTER OFF THE CHEST RECORD (#2351). Asked once, as this
     block loads, through __thornswoodRelease, with the list Delete-Person.ps1
     wrote. A
@@ -40331,6 +40367,8 @@ module.exports = {
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    onDestructionStage: onDestructionStage,
+    trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
@@ -40354,6 +40392,15 @@ module.exports = {
   };
 })();
 // ==== end thornswood dungeon loot ====
+
+/* A trap set off comes back when its room has rested (#8918). The handler
+   answers and never refuses: Papyrus OnDestructionStageChanged goes on to the
+   reference's own script either way. */
+mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestructionStageChanged', function (refrId, oldStage) {
+  var loot = globalThis.__thornswoodDungeonLoot;
+  if (loot && typeof loot.onDestructionStage === 'function') loot.onDestructionStage(refrId, oldStage);
+  return true;
+});
 
 // ---------------------------------------------------------------------------
 // THE DUNGEON DOOR ASKS FIRST (#8088).
@@ -63497,18 +63544,27 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   (Explosions::Detonate), once for each of its effects: (the
                   thing hit, the cause or else the exploding thing, the
                   effect).
+    OnReset       A reference destruction used, mended by its reloot
+                  (MpObjectReference::PutDestructionBack): (the reference).
+    OnTrapHit, OnTrapHitStart, OnTrapHitStop
+                  A trap touching a person near it, as their game reports it
+                  (ActionListener::OnTrapHit): Start when the touch begins,
+                  OnTrapHit while it goes on, Stop when it ends: (the trap,
+                  the person, then for the first two the game's speed, place
+                  and material, sent as 0, and whether it is the first touch).
 
   A FALSE HERE REFUSES NOTHING. MpForm::SendPapyrusEvent does not read what
   Fire returns, and PapyrusEventEvent::OnFireSuccess only hands the event to
   the world's Papyrus scripts. So on a false the hit still lands, the spell
   was already cast and the item was already added, and all that is stopped is
   the event reaching a lever's or a quest's own script. That is why nothing
-  here may ever return false to this family. This file listens to two
-  names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
+  here may ever return false to this family. This file's blocks listen to
+  two names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
   the durability block (#1384), a wound in the injury block (#1383) and a
   reanimate spell on a person's body (#1387); and OnSpellCast, one handler
   in the injury block, for a healing spell (#1383) and restoration strain
-  (#1387). The engine does not build the
+  (#1387). The dungeon loot block listens to OnDestructionStageChanged, to
+  time a set-off trap's coming back (#8918). The engine does not build the
   arguments for a name mp has no function for, so the rest of the family
   costs this file nothing.
 
