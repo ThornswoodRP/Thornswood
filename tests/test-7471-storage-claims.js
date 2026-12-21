@@ -13,7 +13,8 @@
 
   The real property block runs over a pretend engine: Breezehome held by
   Alice, a chest in Riverwood's inn nobody holds, a chest inside
-  Breezehome, a chest in a dungeon and a chest the server set down. Bob
+  Breezehome, a chest in a dungeon and a chest the server set down. The
+  chest inside Breezehome opens for Alice and whoever has its key (#9507). Bob
   claims the inn's chest with the lock key's line, Alice is refused it,
   Bob gives it up on K, Alice gives up Breezehome and her farm, and staff
   list and end Bob's claims with /unclaim. It also checks that everything
@@ -327,12 +328,33 @@ yes('C3 a chest nobody claimed is not locked by any of it', !locked(INN_BARREL))
 clock.t = T0 + 10 * DAY;
 opened(BOB, INN_CHEST);
 yes('C4 opening it keeps it: its clock starts again', W.storageHolder(INN_DESC).touched === T0 + 10 * DAY);
+yes('C4 claimed storage refuses nobody on the server: its lock is the server\'s (#9062)', opened(ALICE, INN_CHEST) === '');
 W = makeBlock();
 yes('C5 after a restart it is still Bob\'s, with the clock it had, and still locked', W.storageHolder(INN_DESC) &&
     W.storageHolder(INN_DESC).by === BOB.pid && W.storageHolder(INN_DESC).touched === T0 + 10 * DAY && locked(INN_CHEST));
 let rows = W.storageOf(BOB.pid);
 yes('C6 the property page row says what it is and the days left', rows.length === 1 && rows[0].s === INN_DESC &&
     rows[0].name === 'Storage in The Sleeping Giant, Whiterun' && rows[0].days === 14);
+
+// ------------------------------------------------- C. what stands in a held building (#9507)
+// Playtest 13: another person opened the storage inside a claimed house.
+// Breezehome is Alice's; its chest needs no claim and opens for Alice and
+// whoever has its key, and for nobody else, locked or not.
+yes('C7 the holder opens a chest in her house', opened(ALICE, HOUSE_CHEST) === '');
+said = opened(BOB, HOUSE_CHEST);
+yes('C8 anybody else is refused it, and is not told whose it is (' + said + ')',
+    !!said && /Breezehome, which somebody holds/.test(said) && said.indexOf('Alice') < 0);
+lines.push(said);
+refs[BOB.a].inventory = { entries: [{ baseId: idOf('15494:Thornswood-Content.esp'), count: 1, name: W.keyLabel(HOUSE) }] };
+yes('C9 the key to the house opens it, the way it opens the door', opened(BOB, HOUSE_CHEST) === '');
+refs[BOB.a].inventory = { entries: [{ baseId: idOf('15494:Thornswood-Content.esp'), count: 1, name: W.keyLabel(INN) }] };
+yes('C10 a key to another building does not', !!opened(BOB, HOUSE_CHEST));
+refs[BOB.a].inventory = { entries: [] };
+const heldHouse = W.holderOf(HOUSE), wasLocked = heldHouse.locked;
+heldHouse.locked = false;
+yes('C11 a house left unlocked lets people in, not into its storage', !!opened(BOB, HOUSE_CHEST));
+heldHouse.locked = wasLocked;
+yes('C12 a chest in a building nobody holds still opens for anybody', opened(BOB, INN_BARREL) === '');
 
 // ------------------------------------------------- D. giving storage up
 said = heard(say(ALICE, '/giveup storage ' + INN_DESC));
@@ -396,8 +418,8 @@ yes('F7 the chat knows the words, so none of them says "unknown command"',
     ['/storagelook', '/storage', '/giveup', '/unclaim'].every(function (w) { return gm.indexOf("'" + w + "'") >= 0; }));
 
 // ------------------------------------------------- G. the press, the bench, the release
-yes('G1 a press on a container tells the storage block, which refuses nothing: the server\'s lock does (#9062)',
-    /prop\.storageOpened\(casterRefrId, refrId\)/.test(gm) && !/storageNo/.test(gm));
+yes('G1 a press on a container asks the storage block, and is refused only on its word: a held building\'s chest (#9507)',
+    /storageNo = prop\.storageOpened\(casterRefrId, refrId\) \|\| '';/.test(gm) && /if \(storageNo\) \{[\s\S]{0,160}return false;/.test(gm));
 yes('G2 a bench does not draw from storage somebody else claimed', /claimedBy && claimedBy\.by !== pid\) \{ continue; \}/.test(propBlock));
 heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 let rel = null;
