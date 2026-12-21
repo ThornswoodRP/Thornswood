@@ -2781,13 +2781,25 @@ def creation_cellar_plan(cellar_path=CREATION_CELLAR, chargen_path=CHARGEN):
     return doc, doors, towns
 
 
-def creation_cellar(masters_dir, plugin_masters):
+def creation_cellar(masters_dir, plugin_masters, policy=None):
     """(the cell, {placement fid: (placement, cell)}, [door records]): the
     Frozen Hearth's cellar as the winning master has it, every placement in
-    it but those the table leaves and the markers, changed as the table says,
-    and the nine hold doors."""
+    it but those the table leaves, the markers and what the last plugin keeps
+    out of the world, changed as the table says, and the nine hold doors.
+
+    What the last plugin keeps out of the world (an item, a coin purse or a
+    body on the floor, #3077) it refuses in a Thornswood plugin of its own,
+    and stops the content build: copied here, the cellar's 46 floor items
+    did that (#9614, measured 21 Dec 2026: 2a134, the copy of a coin purse,
+    5d200). So the cellar leaves out what dungeon_copies.kept_off names, by
+    the last plugin's own rules read from the masters, as the tier copies do
+    (#9651). policy is the last plugin's, read from its file when not given."""
+    import dungeon_copies
     doc, doors, towns = creation_cellar_plan()
     last = last_plugin_module()
+    if policy is None:
+        with open(last.POLICY, encoding='utf-8') as f:
+            policy = json.load(f)
     names = [m.lower() for m in plugin_masters]
     if names[0] != 'skyrim.esm':
         raise ValueError('The creation cellar is copied in Skyrim.esm\'s numbering')
@@ -2827,6 +2839,13 @@ def creation_cellar(masters_dir, plugin_masters):
                       [(t, fields[t]) for t in CELLAR_CELL_KEEPS if t in fields])
     if set(leave) - set(placed) or set(swap) - set(placed) or set(move) - set(placed):
         raise ValueError('The creation cellar table names a placement the cellar does not have')
+    off = dungeon_copies.kept_off(last, dungeon_copies.Walked(last, masters_dir, plugin_masters), policy)
+    kept_out = {g for g in placed if fid_of(g) in off}
+    named = sorted((set(swap) | set(move)) & kept_out)
+    if named:
+        raise ValueError('The creation cellar table changes %s, which the last plugin keeps out of the world (%s), '
+                         'so the cellar leaves it out' % (', '.join('%x:%s' % (g[1], g[0]) for g in named),
+                                                          off[fid_of(named[0])][1]))
 
     def renumbered(src, value):
         # A form id in its own master's numbering, as this plugin numbers it.
@@ -2840,7 +2859,7 @@ def creation_cellar(masters_dir, plugin_masters):
         base = src.gid(struct.unpack('<I', dict(pairs)[b'NAME'])[0])
         # A trigger box (a primitive, XPRM) is a quest's, as the markers are:
         # Dawnguard's in this cellar wakes the vampire coffin it adds there.
-        if (g in leave or base in CELLAR_MARKERS or e.flags & (INITIALLY_DISABLED | DELETED_FLAG) or
+        if (g in leave or g in kept_out or base in CELLAR_MARKERS or e.flags & (INITIALLY_DISABLED | DELETED_FLAG) or
                 any(t == b'XPRM' for t, _ in pairs)):
             continue
         out = []
