@@ -10,8 +10,9 @@
 #
 # WHAT IT HOLDS. A workflow_run and a push run from main, and the checkout
 # is main's scripts/ops and its two verb lists (which say what the box runs)
-# with no credential kept, so no pull request's code runs here (no workflow
-# runs on pull_request_target, #1306). Nothing it does pushes, merges or
+# with no credential kept, so no pull request's code runs here (#1306; the
+# one workflow on pull_request_target, pr-events.yml, checks out nothing and
+# has no token, #8339, #9482). Nothing it does pushes, merges or
 # comments; the merge queue does the merge, as github-merge-queue[bot], so
 # main's push workflows run after it as they do for everybody's.
 #

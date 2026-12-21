@@ -122,6 +122,7 @@
     <Compile Include="$(ThornswoodApp)MainVersion.cs" />
     <Compile Include="$(ThornswoodApp)PathFence.cs" />
     <Compile Include="$(ThornswoodApp)Paths.cs" />
+    <Compile Include="$(ThornswoodApp)ProcessExit.cs" />
     <Compile Include="$(ThornswoodApp)Progress.cs" />
     <Compile Include="$(ThornswoodApp)ReleaseManifest.cs" />
     <Compile Include="$(ThornswoodApp)Secrets.cs" />

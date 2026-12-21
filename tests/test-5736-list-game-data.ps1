@@ -35,6 +35,10 @@
         Records only, Records needs it, anything but up to ten patterns of
         letters, digits, _ and * is refused, and the gate's rule for -Edids
         is the script's own pattern
+    L11 CellRefs -Cell (#8583) runs List-CellRefs.py --cell once for each
+        of up to four interior cells; -Cell goes with CellRefs only, not
+        beside -Near, anything but <hex id>:<plugin> is refused, and the
+        gate's rule for -Cell is the script's own pattern
     L10 DwemerWreckage and NewSeams (#8415) run their measurement with the
         server's plugins.txt and --pack, so the table comes back as text and
         nothing is written on the box, and each measurement takes --plugins
@@ -43,6 +47,9 @@
         ScriptCalls needs it, a name with a path or a space is refused, the
         gate's rule for -Scripts is the script's own pattern, and the verb
         reads the lister and the script reader it loads
+    L12 ModelTriggers (#8991) runs List-ModelTriggers.py --data {data}
+        --plugins {plugins} and takes no other parameter, and the verb
+        reads the lister
 
   Runs anywhere in PowerShell 7. Nothing connects to anything; the stand-in
   writes into a temp folder of its own.
@@ -118,6 +125,22 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     $r = Run @('-Lister', 'CellRefs', '-Near', '1a26f:Skyrim.esm,29255,-1992')
     Yes 'L5 a -Near that is not world,x,y,reach is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
 
+    $cells = '803:Dawnguard.esm,4401b:Skyrim.esm'
+    $r = Run @('-Lister', 'CellRefs', '-Cell', $cells)
+    Yes 'L11 CellRefs -Cell runs scripts/dev/List-CellRefs.py --data {data} --cell <each room>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and
+        (@($r.Got.arguments) -join ' ') -ceq '--data {data} --cell 803:Dawnguard.esm --cell 4401b:Skyrim.esm')
+    Yes 'L11 scripts/dev/List-CellRefs.py takes --cell' (
+        (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--cell'"))
+    $r = Run @('-Lister', 'CellRefs', '-Cell', $cells, '-Near', $spot)
+    Yes 'L11 -Cell beside -Near is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'ToolRecords', '-Cell', $cells)
+    Yes 'L11 -Cell with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    foreach ($bad in '803', '803:Dawnguard.esm,1:a.esm,2:b.esm,3:c.esm,4:d.esm', "803:JK's Castle Volkihar.esp", '../x:a.esm', '803:Dawnguard.esm;rm') {
+        $r = Run @('-Lister', 'CellRefs', '-Cell', $bad)
+        Yes "L11 -Cell $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
+    }
+
     $models = 'Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif,Effects/FXfireWithEmbers03.nif'
     $r = Run @('-Lister', 'ModelNodes', '-Models', $models)
     Yes 'L8 ModelNodes runs scripts/dev/List-ModelNodes.py --data {data} --models <the paths>' ($r.Got -and
@@ -139,6 +162,12 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         $r = Run @('-Lister', 'ScriptCalls', '-Scripts', $bad)
         Yes "L11 -Scripts $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
     }
+    $r = Run @('-Lister', 'ModelTriggers')
+    Yes 'L12 ModelTriggers runs scripts/dev/List-ModelTriggers.py --data {data} --plugins {plugins}' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-ModelTriggers.py' -and (@($r.Got.arguments) -join ' ') -ceq '--data {data} --plugins {plugins}')
+    Yes 'L12 ModelTriggers reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+    $r = Run @('-Lister', 'ModelTriggers', '-Models', $models)
+    Yes 'L12 -Models with ModelTriggers is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'ModelNodes')
     Yes 'L8 ModelNodes without -Models is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'CellRefs', '-Near', $spot, '-Models', $models)
@@ -203,6 +232,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L4 the verb runs this script' ($verbs.verbs.'List-GameData'.script -ceq 'scripts/mods/List-GameDataOnBox.ps1')
     $near = @((Get-Command $script).Parameters['Near'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L5 the gate''s rule for -Near is the script''s own pattern' ($near.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Near -ceq $near[0])
+    $cellRule = @((Get-Command $script).Parameters['Cell'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
+    Yes 'L11 the gate''s rule for -Cell is the script''s own pattern' ($cellRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Cell -ceq $cellRule[0])
     Yes 'L9 the gate''s rule for -Edids is the script''s own pattern' ($edidRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Edids -ceq $edidRule[0])
     Yes 'L9 L10 the verb names the new listers among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-Records.js' -and
@@ -221,6 +252,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/bsa.py')
     $pattern = @((Get-Command $script).Parameters['Scripts'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L11 the gate''s rule for -Scripts is the script''s own pattern' ($pattern.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Scripts -ceq $pattern[0])
+    Yes 'L12 the verb names List-ModelTriggers.py among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ModelTriggers.py')
     Yes 'L11 the verb names List-ScriptCalls.py and Audit-PapyrusEvents.py among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ScriptCalls.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Audit-PapyrusEvents.py')

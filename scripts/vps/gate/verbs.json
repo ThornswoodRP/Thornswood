@@ -344,6 +344,7 @@
     "Request-Restart": {
       "script": "scripts/vps/Request-Restart.ps1",
       "reads": [
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/vps/Restart-Server.ps1",
         "scripts/vps/RestartNotice.ps1",
         "scripts/vps/Send-Script.ps1",
@@ -414,6 +415,27 @@
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 10,
+      "fixed": ["-NoPause"],
+      "params": {
+        "Install": "switch",
+        "Status": "switch"
+      }
+    },
+    "Refresh-RunnerFirewall": {
+      "script": "scripts/vps/Refresh-RunnerFirewall.ps1",
+      "reads": [
+        "scripts/deploy/Install-Runner.ps1",
+        "scripts/vps/BoxFirewall.ps1",
+        "scripts/vps/Lock-Folder.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/admin/ShipAccess.ps1",
+        "scripts/vps/admin/admin.js",
+        "scripts/vps/admin/ops-access.js",
+        "scripts/vps/admin/ship-access.js"
+      ],
+      "timeoutMinutes": 15,
       "fixed": ["-NoPause"],
       "params": {
         "Install": "switch",
@@ -1167,6 +1189,7 @@
         "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
         "scripts/dev/List-ModelNodes.py",
+        "scripts/dev/List-ModelTriggers.py",
         "scripts/dev/List-Records.js",
         "scripts/dev/List-ScriptCalls.py",
         "scripts/dev/List-ToolRecords.py",
@@ -1203,8 +1226,9 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|AttackAnimations|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|NewSeams|Records|ScriptCalls|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|AttackAnimations|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|ModelTriggers|NewSeams|Records|ScriptCalls|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
+        "Cell": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl]){0,3}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Edids": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$",
         "Scripts": "^[A-Za-z0-9_]{1,64}(,[A-Za-z0-9_]{1,64}){0,39}$",
@@ -1227,6 +1251,7 @@
         "scripts/deploy/ServerArtifact.ps1",
         "scripts/deploy/ServerBuild.ps1",
         "scripts/deploy/ServerContent.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/dev/Check-Secrets.ps1",
         "scripts/dev/Check-Words.ps1",
         "scripts/dev/Close-Launcher.ps1",
@@ -1347,6 +1372,7 @@
         "scripts/deploy/ServerArtifact.ps1",
         "scripts/deploy/ServerBuild.ps1",
         "scripts/deploy/ServerContent.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/dev/Check-Secrets.ps1",
         "scripts/dev/Check-Words.ps1",
         "scripts/dev/Close-Launcher.ps1",
