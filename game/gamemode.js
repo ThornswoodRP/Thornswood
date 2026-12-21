@@ -39461,7 +39461,7 @@ module.exports = {
   }
   function kindOf(actorId, baseDesc) {
     var race = '';
-    try { race = typeof raceEdidOf === 'function' ? raceEdidOf(actorId) : ''; } catch (e) { race = ''; }
+    try { race = raceEdidOf(actorId); } catch (e) { race = ''; }
     var baseName = '';
     try { baseName = edidOf(idOf(baseDesc)); } catch (e2) { baseName = ''; }
     return enemyKind(race, baseName);
