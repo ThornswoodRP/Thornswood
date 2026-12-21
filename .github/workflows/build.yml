@@ -423,25 +423,6 @@ jobs:
           .\scripts\dev\Trace-Gate-Here.ps1 -Mode start
           if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the trace did not start, so this commit keeps no gate map'; exit 1 }
 
-      # THE QUEUE'S MAP (#5961). In the merge queue, and in a run by hand,
-      # the pick says trace=true and this share runs under the trace, as
-      # gate-map.yml's shares do, for the job "map". The trace takes 0.95 of
-      # a share's time untraced (gate-map.yml, job "trace"). Every trace step
-      # continues on error: a trace that fails costs this commit its map,
-      # never the share its verdict, which is its harnesses' alone.
-      - name: Start the trace for this commit's map
-        id: trace
-        if: ${{ needs.pick.outputs.trace == 'true' }}
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          # A probe whose file work is known runs under a trace of its own;
-          # every open must come back, or no map from this runner is kept.
-          .\scripts\dev\Trace-Gate-Here.ps1 -Mode selftest
-          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the trace''s self-test failed on this runner, so this commit keeps no gate map'; exit 1 }
-          .\scripts\dev\Trace-Gate-Here.ps1 -Mode start
-          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the trace did not start, so this commit keeps no gate map'; exit 1 }
-
       - name: Run the gate harnesses
         id: gate
         # Issue #8485. Its own limit, under the job's 30 minutes: a share that
