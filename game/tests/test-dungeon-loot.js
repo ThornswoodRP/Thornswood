@@ -670,7 +670,7 @@ if (block) {
   let bone = 0, all = 0, odd = [];
   const urnNames = ['bone meal', 'salt pile', 'imp stool', 'deathbell', 'nightshade', 'garlic', 'lavender',
     'blue mountain flower', 'red mountain flower', 'purple mountain flower', 'swamp fungal pod', 'glowing mushroom'];
-  let chestGear = 0, countsOk = true, endGear = true, mediumSeen = false;
+  let chestGear = 0, endGear = true, mediumSeen = false;
   for (let i = 0; i < 400; i++) {
     const t = 1 + (i % 4);
     const u = api.rollPile(t, 'urn', Math.random, 'barrow');

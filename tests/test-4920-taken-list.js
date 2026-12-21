@@ -125,7 +125,7 @@ function ask(box, root, part) {
 
   const first = load(root);
   const early = {};
-  PARTS.slice(1, -1).forEach(function (p) { early[p] = ask(first, root, p); });
+  PARTS.slice(1).filter(function (p) { return p !== 'merchants'; }).forEach(function (p) { early[p] = ask(first, root, p); });
   yes('R the first start lets go of the first request in every part as it loads',
       Object.keys(early).every(function (p) { return early[p].join() === String(P1); }));
 

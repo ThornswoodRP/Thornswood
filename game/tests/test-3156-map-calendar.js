@@ -70,6 +70,8 @@ global.WEATHER = { items: {} };
 global.holdOfCell = function () { return null; };
 global.nearestCapital = function () { return null; };
 global.WORLDSPACES = { has: function () { return false; } };
+// The season block reads the CLIMATE_CELLS table as it loads (#8984).
+global.table = function () { return {}; };
 
 const realLog = console.log;
 const realSetInterval = global.setInterval;
@@ -102,7 +104,7 @@ yes('the calendar property is made, seen by its owner only, with a client script
 yes('the pass runs on its own timer every 5 seconds', timers.length === 1 && timers[0].ms === 5000);
 
 const EPOCH = Date.UTC(2026, 9, 20, 6, 0, 0);
-if (S) { S.setEpoch(EPOCH); }
+if (S) { global.require = require; try { S.setEpoch(EPOCH); } finally { delete global.require; } }
 
 yes('turnsAt is a week after the count for the first season, and each later one turns a week on',
   !!S && S.turnsAt(EPOCH) === EPOCH + WEEK && S.turnsAt(EPOCH + WEEK - 1) === EPOCH + WEEK &&

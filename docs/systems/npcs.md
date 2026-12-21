@@ -34,6 +34,12 @@ coasts, fish in suitable water, livestock on farms, and sewer creatures
 below the streets. A road encounter stays beside its road. Returning
 after death uses its home, not the nearest person or a temple.
 
+A fight is the one time an actor leaves its home circle. Whoever hurts it,
+or whomever it is already fighting, it follows anywhere in its own cell
+while they are in reach; a fight only starts inside the circle, and nobody
+is followed into another cell. When the fight ends it walks back into its
+circle and wanders there again.
+
 Falmer, chaurus and Dwemer machines live under the ground: in caves,
 dungeons and sewers, Blackreach and the Forgotten Vale, and nowhere
 else. A spot Skyrim fills from a leveled list keeps one creature, picked
@@ -84,6 +90,26 @@ The 60 guild traders, one of each of the six roles in every hold, are listed by 
 Carriage and ferry drivers stay at stops outside city walls. They are
 the workers of the hold the stop sits in. The fare is that hold's. See
 [Carriages and ferries](carriages.md).
+
+## Work hours
+
+The kept NPCs keep hours of their own on the server's clock (#4641). It
+is the same hour everybody's sky shows: the game hour is the real hour in
+UTC, so a server day is a real day. A guild trader keeps its post from
+8 AM to 8 PM. In those hours it stays at its stall, within a few paces of
+the spot it trades from, and when the hours start somewhere else in its
+range it walks back there. From 8 PM to 8 AM nothing holds it there: it
+wanders its range as every other NPC does at any hour. Trading itself does not keep
+the hours: a trader buys and sells whenever you reach it. A trader whose
+stall the navigation cannot reach from where it stands goes on walking its
+range, and the server log names it once.
+
+That is the first piece of work the server gives them. The engine moves a
+server's NPC by its position, facing and pace only. It cannot yet show one
+sitting, sleeping, eating or working a forge, nor take one through a door
+into another place, so a day with those in it waits on the engine. No AI
+package of the game runs for a kept NPC, except the one that seats a coach
+driver.
 
 Thalmor patrols. 2 to 4, on the roads, at most 3 patrols, no coin.
 See [The Thalmor](thalmor.md).

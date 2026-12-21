@@ -448,6 +448,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     pos: mp.get(actorId, 'pos'),
     cameIn: cameInOf(actorId),
   };
+  try {
+    const economyDeath=globalThis.__thornswoodEconomy;
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
+  } catch(eRecord) { log('could not read death location for record:',eRecord); }
   // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
   const cairn = globalThis.__thornswoodSoulCairn;
   const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
@@ -465,8 +469,8 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       'hold=' + arrival.hold + '(' + arrival.via + ')',
       'ground=' + arrival.reason,
       // The door they came in by, when a worldspace of its own sent them to
-      // its hold or could not (#1909).
-      /^(came-in-by|own-world-no-)/.test(String(arrival.via))
+      // its hold or could not (#1909), or a room no table maps did (#9526).
+      /^(came-in-by|own-world-no-|last-hold)/.test(String(arrival.via))
         ? 'came-in=' + JSON.stringify(site.cameIn || null) : '',
       killerId ? 'killer=' + killerId : '');
 });

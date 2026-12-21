@@ -12,6 +12,7 @@ using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -62,12 +63,20 @@ namespace Thornswood
         /// <summary>The install folder once it is installed; null when closed without one.</summary>
         public Task<string> Done { get { return done.Task; } }
 
-        TextBlock txtBody, txtRoot, txtEarlier, txtRoom, txtSkyrim, txtOwn, txtStat;
+        TextBlock intro, txtBody, txtRoot, txtEarlier, txtRoom, txtSkyrim, txtOwn, txtStat, stepTitle, readySummary;
+        TextBlock[] stepNames;
+        Border[] seals;
         WrapPanel driveRow;
         Border rootBox, ownBox;
+        StackPanel readyPanel, followUp, stepPath;
+        Grid book, boxLayer;
+        Border spine;
         TextBox txtLog;
         ProgressBar bar;
-        Button btnGo, btnClose, btnPick, btnVortexPick, btnVortexForget;
+        Button btnGo, btnClose, btnPick, btnVortexPick, btnVortexForget, btnLog, btnCopyLog, btnSendLog;
+        TextBox supportNote;
+        enum Stage { Choices, Ready, Installing, Installed }
+        Stage stage;
         CheckBox chkOwn, chkAge;
         CheckBox[] agree;
         readonly List<DriveButton> driveButtons = new List<DriveButton>();
@@ -84,6 +93,7 @@ namespace Thornswood
         // What Windows asks of the window's look (#4409), and the frame the
         // window's own scroll viewer holds.
         readonly SystemLook look;
+        IBrush waxHighlight;
         ScrollViewer whole;
         Border frame;
 
@@ -110,6 +120,10 @@ namespace Thornswood
         bool installing;
         bool finished;
         string installedRoot;
+        // After a finished install, Close hands the folder to the launcher and
+        // the window stays up, saying what the launcher is doing, until Shell
+        // has its own window on screen and lets this one go (#7152).
+        bool handedOver, letGo;
         StreamWriter logFile;
         readonly object logLock = new object();
 
@@ -141,8 +155,8 @@ namespace Thornswood
             if (look == null) throw new ArgumentNullException(nameof(look));
             this.look = look;
             Title = Title_;
-            Width = 700;
-            Height = 800;
+            Width = 940;
+            Height = 720;
             MinWidth = 560;
             MinHeight = 520;
             CanResize = true;
@@ -164,7 +178,17 @@ namespace Thornswood
                 RequestedThemeVariant = contrast.Light ? ThemeVariant.Light : ThemeVariant.Dark;
             }
             else
+            {
                 Themes.Apply(this, "Forge");
+                // The log is the one control Fluent marks with focus by its
+                // own border, not the white ring round the rest, and Forge
+                // names no colour for it, so Fluent drew it in Windows' accent
+                // colour: whatever the person picked, as dark as the ground if
+                // they picked dark (#6390). Ink is the launcher's focus colour
+                // (#4725). The contrast theme names its own (Themes.Contrast).
+                ApplyBookColours();
+                RequestedThemeVariant = ThemeVariant.Light;
+            }
 
             steamRoot = fixture == null ? Steam.Path_() : fixture.SteamRoot;
             // The drive Thornswood goes on is the one Vortex deploys into,
@@ -197,7 +221,7 @@ namespace Thornswood
             if (fixture == null) BuildDrives();
             SetRoot(installRoot);
             SayOwnGame();
-            Gate();
+            ShowChoices();
 
             Bitmap art = Emblem();
             if (art != null) Icon = new WindowIcon(art);
@@ -208,14 +232,26 @@ namespace Thornswood
                 Avalonia.Platform.IPlatformHandle h = TryGetPlatformHandle();
                 if (h != null) Ask.Owner = h.Handle;
                 KeepOnScreen();
+                UpdateBookLayout();
                 // Focus on the first control, so the keyboard and a screen
                 // reader start somewhere and not on nothing (#4459).
                 btnPick.Focus(NavigationMethod.Tab);
+            };
+            SizeChanged += delegate { UpdateBookLayout(); };
+            Opened += delegate
+            {
+                AskBox.Attach(this, boxLayer, whole, new AskBox.Look
+                {
+                    Surface = "Vellum", Edge = "VellumMuted", Head = "VellumInk", Text = "VellumInk", Muted = "VellumMuted",
+                    Primary = "Seal", PrimaryInk = "SealInk", Button = "Card", ButtonInk = "Ink", ButtonEdge = "Line",
+                    Info = "Seal", Scale = look.TextScale
+                });
             };
             Closing += OnClosing;
             Closed += delegate
             {
                 Ask.Owner = IntPtr.Zero;
+                AskBox.Detach(this);
                 done.TrySetResult(installedRoot);
             };
             // What takes focus is scrolled into sight (#4409).
@@ -224,11 +260,84 @@ namespace Thornswood
             AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
         }
 
+        void ApplyBookColours()
+        {
+            // The setup starts in Forge. Its page is light and the spine uses
+            // the same theme's leather and gilt. Keep the stock controls legible
+            // against the page, including their keyboard focus and pressed states.
+            waxHighlight = B("Bad");
+            foreach (var pair in new (string, string)[] {
+                ("Panel", "Vellum"), ("Card", "Vellum"), ("CardHover", "VellumDeep"), ("Deep", "VellumDeep"),
+                ("Ink", "VellumInk"), ("Muted", "VellumMuted"), ("Faint", "VellumMuted"),
+                ("Line", "VellumMuted"), ("Accent", "Seal"), ("AccentInk", "SealInk"),
+                ("Warn", "VellumMuted"), ("Bad", "Seal"), ("Ok", "VellumInk"),
+                ("TextControlBorderBrushFocused", "VellumInk"), ("SystemControlFocusVisualPrimaryBrush", "VellumInk"),
+                ("SystemControlFocusVisualSecondaryBrush", "Vellum") })
+                Resources[pair.Item1] = B(pair.Item2);
+            foreach (string state in new[] { "", "PointerOver", "Pressed", "Disabled" })
+                foreach (string tick in new[] { "Checked", "Indeterminate", "Unchecked" })
+                {
+                    bool on = tick != "Unchecked";
+                    bool disabled = state == "Disabled";
+                    string key = tick + state;
+                    Resources["CheckBoxCheckBackgroundStroke" + key] = B(disabled ? "VellumMuted" : on ? "Seal" : "VellumInk");
+                    Resources["CheckBoxCheckBackgroundFill" + key] = B(disabled ? "VellumDeep" : on ? "Seal" : "Vellum");
+                    Resources["CheckBoxCheckGlyphForeground" + key] = B(disabled ? "VellumInk" : on ? "SealInk" : "Vellum");
+                }
+        }
+
         IBrush B(string name)
         {
             object v;
             if (this.TryFindResource(name, out v) && v is IBrush b) return b;
             throw new InvalidOperationException("Themes.Apply left no colour named " + name + ".");
+        }
+
+        IBrush LeatherSurface()
+        {
+            if (look.HighContrast) return B("Leather");
+            return new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0.8, 1, RelativeUnit.Relative),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(((ISolidColorBrush)B("LeatherHi")).Color, 0),
+                    new GradientStop(((ISolidColorBrush)B("Leather")).Color, 0.38),
+                    new GradientStop(((ISolidColorBrush)B("Bg")).Color, 1)
+                }
+            };
+        }
+
+        IBrush VellumSurface()
+        {
+            if (look.HighContrast) return B("Vellum");
+            return new RadialGradientBrush
+            {
+                Center = new RelativePoint(0.5, 0.4, RelativeUnit.Relative),
+                GradientOrigin = new RelativePoint(0.5, 0.4, RelativeUnit.Relative),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(((ISolidColorBrush)B("Vellum")).Color, 0.55),
+                    new GradientStop(((ISolidColorBrush)B("VellumDeep")).Color, 1)
+                }
+            };
+        }
+
+        IBrush WaxSurface()
+        {
+            if (look.HighContrast) return B("Seal");
+            return new RadialGradientBrush
+            {
+                Center = new RelativePoint(0.5, 0.5, RelativeUnit.Relative),
+                GradientOrigin = new RelativePoint(0.34, 0.28, RelativeUnit.Relative),
+                GradientStops = new GradientStops
+                {
+                    new GradientStop(((ISolidColorBrush)waxHighlight).Color, 0),
+                    new GradientStop(((ISolidColorBrush)B("Seal")).Color, 0.65),
+                    new GradientStop(((ISolidColorBrush)B("Leather")).Color, 1)
+                }
+            };
         }
 
         /// <summary>A text size at 100%, at the person's Windows text size.</summary>
@@ -305,38 +414,36 @@ namespace Thornswood
         {
             var outer = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto") };
 
-            // The head: the emblem, Setup, Thornswood and the accent rule.
-            var head = new Border { Background = B("Panel"), BorderBrush = B("Line"), BorderThickness = new Thickness(0, 0, 0, 1) };
-            // A wrap panel, so when the name is too wide beside the emblem, at
-            // a large text size in a narrow window, it goes under it (#4409).
-            var headRow = new WrapPanel { Margin = new Thickness(36, 24, 36, 22) };
-            Bitmap logo = Emblem();
-            if (logo != null) headRow.Children.Add(new Image { Source = logo, Width = 78, Height = 78, Margin = new Thickness(0, 0, 22, 0), VerticalAlignment = VerticalAlignment.Center });
-            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            names.Children.Add(new TextBlock { Text = "Setup", Foreground = B("Faint"), FontSize = S(13), FontFamily = new FontFamily("Constantia, Georgia"), Margin = new Thickness(1, 0, 0, 4) });
-            names.Children.Add(new TextBlock { Text = "Thornswood", Foreground = B("Ink"), FontSize = S(30), FontFamily = new FontFamily("Constantia, Georgia"), TextWrapping = TextWrapping.Wrap });
-            names.Children.Add(new Border { Height = 2, Width = 42, Background = B("Accent"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(2, 12, 0, 0) });
-            headRow.Children.Add(names);
-            head.Child = headRow;
+            var head = new Border();
+            var names = new StackPanel { Margin = new Thickness(32, 26, 32, 0), Spacing = 4 };
+            stepTitle = new TextBlock { Foreground = B("Ink"), FontSize = S(32), FontFamily = new FontFamily("Constantia, Georgia"), TextWrapping = TextWrapping.Wrap };
+            names.Children.Add(stepTitle);
+            var ornament = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), Width = 180, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
+            var leftRule = new Border { Height = 1, Background = B("VellumMuted"), VerticalAlignment = VerticalAlignment.Center };
+            var diamond = new Border { Width = 7, Height = 7, Margin = new Thickness(8, 0), Background = B("Seal"), RenderTransform = new RotateTransform(45) };
+            var rightRule = new Border { Height = 1, Background = B("VellumMuted"), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(diamond, 1); Grid.SetColumn(rightRule, 2);
+            ornament.Children.Add(leftRule); ornament.Children.Add(diamond); ornament.Children.Add(rightRule);
+            names.Children.Add(ornament);
+            head.Child = names;
             Grid.SetRow(head, 0);
             outer.Children.Add(head);
 
-            middle = new Grid { Margin = new Thickness(36, 24, 36, 0), RowDefinitions = new RowDefinitions("*,Auto,Auto") };
+            middle = new Grid { Margin = new Thickness(32, 16, 32, 0), RowDefinitions = new RowDefinitions("*,Auto,Auto") };
             // The text and the cards scroll. On a short screen, or once the
             // drive warning wraps to three lines, the boxes ran off the bottom
             // of a window that could not be scrolled.
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 6, 0) };
-            var body = new StackPanel();
+            var body = new StackPanel { Spacing = 8 };
 
             txtBody = new TextBlock
             {
                 Foreground = B("Muted"), FontSize = S(13), LineHeight = S(21), TextWrapping = TextWrapping.Wrap,
-                Text = "This puts Thornswood's own content on your PC. With the box for Thornswood's own Skyrim folder below left ticked, as it starts, it does not install into the Skyrim you already have on Steam, and that copy is left as it is, for you to play and mod however you like. Unticked, Thornswood's own content goes into that copy until the launcher makes the folder, and then the launcher takes it back out.\n\n" +
-                       "Thornswood only plays from its own game folder. The launcher builds it out of your Steam copy and what Vortex has deployed there, most of it as hard links that take no extra space, and copies of the few files other programs rewrite. Hard links only work inside one drive, so Thornswood goes on the same drive as Skyrim.\n\n" +
-                       "The mods themselves come from a collection on Nexus. Vortex installs them into a profile of their own, so switching back to your usual profile and running Purge Mods leaves your Skyrim where you started. The launcher has the link and walks you through it.\n\n" +
-                       "Nothing of Bethesda's is renamed or deleted. You need Steam running. Your Steam copy of Skyrim can be on any build: if it is not 1.6.1170, the build the server runs, the launcher's Downgrade button gets that build's files for Thornswood's own folder and leaves your Steam copy as it is.",
+                IsVisible = false,
             };
             body.Children.Add(txtBody);
+            intro = new TextBlock { Text = "Thornswood will install its content on your PC.", Foreground = B("Muted"), FontSize = S(12), TextWrapping = TextWrapping.Wrap };
+            body.Children.Add(intro);
 
             // Install to: the folder, Another folder, the drive buttons, and
             // the lines on Skyrim's drive and the room.
@@ -361,10 +468,15 @@ namespace Thornswood
             driveRow = new WrapPanel { Margin = new Thickness(0, 13, 0, 0) };
             rootStack.Children.Add(driveRow);
             txtSkyrim = Small(new Thickness(0, 11, 0, 0));
+            rootStack.Children.Add(Caption("Skyrim"));
+            rootStack.Children.Add(new TextBlock { Text = skyrimPath.Length == 0 ? "Steam copy not found" : skyrimPath, Foreground = B("Ink"), FontSize = S(12), TextWrapping = TextWrapping.Wrap });
+            Checks.AddressLibraryFile(skyrimPath, out string build);
+            if (build.Length > 0)
+                rootStack.Children.Add(new TextBlock { Text = "Build " + build + (build == "1.6.1170" ? "" : " · Downgrade later"), Foreground = B("Accent"), FontSize = S(12), TextWrapping = TextWrapping.Wrap });
             rootStack.Children.Add(txtSkyrim);
             txtRoom = Small(new Thickness(0, 8, 0, 0));
             rootStack.Children.Add(txtRoom);
-            rootBox = Card(rootStack, new Thickness(0, 20, 0, 0));
+            rootBox = Card(rootStack, new Thickness(0));
             body.Children.Add(rootBox);
 
             // Thornswood's own Skyrim folder, offered here as well as in the
@@ -373,22 +485,13 @@ namespace Thornswood
             // (Patrick, 12 Nov): the own folder is the default for everyone.
             var ownStack = new StackPanel();
             ownStack.Children.Add(Caption("Thornswood's own Skyrim folder"));
-            ownStack.Children.Add(new TextBlock
-            {
-                Foreground = B("Muted"), FontSize = S(11.5), LineHeight = S(18), TextWrapping = TextWrapping.Wrap,
-                Text = "Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on. Any other Vortex profile can then use the Steam copy without reaching Thornswood, and switching profiles in Vortex no longer takes Thornswood's mods away. The big files are links to Vortex's copies, so the collection is not on the disk twice. When Vortex deploys a newer Thornswood collection, the launcher brings it in by itself the next time it starts.",
-            });
-            chkOwn = Box("Give Thornswood a Skyrim folder of its own", new Thickness(0, 12, 0, 0));
+            chkOwn = Box("Give Thornswood a Skyrim folder of its own", new Thickness(0));
             chkOwn.IsChecked = true;
             chkOwn.IsCheckedChanged += delegate { SayOwnGame(); SayRoom(); };
             ownStack.Children.Add(chkOwn);
             txtOwn = Small(new Thickness(0, 8, 0, 0));
             txtOwn.LineHeight = S(18);
             ownStack.Children.Add(txtOwn);
-            var hint = Small(new Thickness(0, 12, 0, 0));
-            hint.LineHeight = S(18);
-            hint.Text = "The launcher finds the folder Vortex deploys into when it is in a Steam library. If it is somewhere else, choose it here: in Vortex, Mods, Open, Open Game Folder shows which one. Only the files Vortex lists in it are used, and the game itself always comes from the Steam copy.";
-            ownStack.Children.Add(hint);
             // A wrap panel, so at a large text size the second button goes
             // under the first rather than off the side of the card (#4409).
             var vortexRow = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
@@ -402,7 +505,7 @@ namespace Thornswood
             vortexRow.Children.Add(btnVortexPick);
             vortexRow.Children.Add(btnVortexForget);
             ownStack.Children.Add(vortexRow);
-            ownBox = Card(ownStack, new Thickness(0, 14, 0, 0));
+            ownBox = Card(ownStack, new Thickness(0));
             body.Children.Add(ownBox);
 
             // What the install says, shown in place of the two cards above
@@ -415,7 +518,7 @@ namespace Thornswood
             txtLog = new TextBox
             {
                 Margin = new Thickness(0, 16, 0, 0), IsVisible = false, IsReadOnly = true,
-                TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = S(11.5),
+                TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = S(12),
                 Padding = new Thickness(10, 8), Background = B("Deep"), Foreground = B("Muted"), BorderBrush = B("Line"), BorderThickness = new Thickness(1),
             };
             // A screen reader names the log by what it is, not by nothing
@@ -431,14 +534,14 @@ namespace Thornswood
             Grid.SetRow(logRoom, 1);
             middle.Children.Add(logRoom);
 
-            var statStack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
+            var statStack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4), Spacing = 4 };
             // The bar has an edge in Line, so its empty track shows in a
             // contrast theme too, where Deep is the window's own colour, and
             // grows with the text (#4409).
             bar = new ProgressBar { Height = S(7), MinHeight = S(7), Minimum = 0, Maximum = 1000, Foreground = B("Accent"), Background = B("Deep"), BorderBrush = B("Line"), BorderThickness = new Thickness(1), Margin = new Thickness(0, 20, 0, 0), IsVisible = false };
             statStack.Children.Add(bar);
             AutomationProperties.SetName(bar, "Install progress");
-            txtStat = new TextBlock { Foreground = B("Faint"), FontSize = S(11.5), FontFamily = new FontFamily("Cascadia Mono, Consolas"), Margin = new Thickness(0, 11, 0, 0), TextWrapping = TextWrapping.Wrap };
+            txtStat = new TextBlock { Foreground = B("Faint"), FontSize = S(12), FontFamily = new FontFamily("Cascadia Mono, Consolas"), Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap };
             statStack.Children.Add(txtStat);
             // The status line is a live region: each new line of the install
             // is said when it comes, without moving focus. With it off, as
@@ -459,8 +562,13 @@ namespace Thornswood
             // The buttons sit under the boxes, not beside them: beside, at a
             // large Windows text size, they left the boxes a column a word
             // or two wide (#4409).
-            var foot = new Border { Background = B("Panel"), BorderBrush = B("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(36, 18) };
+            var foot = new Border { BorderBrush = B("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(32, 14) };
             var footStack = new StackPanel();
+            readyPanel = new StackPanel { Spacing = 12, IsVisible = false };
+            readyPanel.Children.Add(Caption("Installing"));
+            readySummary = Small(new Thickness(0));
+            readyPanel.Children.Add(readySummary);
+            readyPanel.Children.Add(Caption("Before you install"));
             var boxes = new StackPanel();
             chkAge = Box(InstallAgreements.AgeWords, new Thickness(0));
             chkAge.IsCheckedChanged += delegate { Gate(); };
@@ -482,42 +590,130 @@ namespace Thornswood
                 row.Children.Add(link);
                 boxes.Children.Add(row);
             }
-            footStack.Children.Add(boxes);
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+            readyPanel.Children.Add(boxes);
+            body.Children.Add(readyPanel);
+            followUp = new StackPanel { Spacing = 6, IsVisible = false };
+            body.Children.Add(followUp);
+            var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+            btnLog = SmallButton("Show the log");
+            btnLog.IsVisible = false;
+            btnLog.Margin = new Thickness(0, 0, 8, 4);
+            btnLog.Click += delegate { ToggleLog(); };
+            btnCopyLog = SmallButton("Copy the log");
+            btnCopyLog.IsVisible = false;
+            btnCopyLog.Margin = new Thickness(0, 0, 8, 4);
+            btnCopyLog.Click += async delegate { await CopyLog(); };
+            btnSendLog = SmallButton("Send the log to staff");
+            btnSendLog.IsVisible = false;
+            btnSendLog.Margin = new Thickness(0, 0, 8, 4);
+            btnSendLog.Click += async delegate
+            {
+                if (!Discord.Linked) { if (await CopyLog()) OpenPage(InstallAgreements.Site + "/report"); return; }
+                if (!await Ask.YesNoAsync("Send the recent installation log and your note to staff?", Title_, yes: "Send report", no: "Not now")) return;
+                string text=txtLog.Text??"", note=supportNote.Text??"", ticket=Discord.Ticket;
+                if(text.Length>6500)text=text.Substring(text.Length-6500);
+                btnSendLog.IsEnabled=false;
+                txtStat.Text="Sending report…";
+                string id=await Task.Run(()=>SupportReport.Submit(ticket,"Installer support report",text,note,out _));
+                btnSendLog.IsEnabled=true;
+                txtStat.Text=id!=null?"Sent · Ticket "+id:"The server could not confirm the report. You can copy the log.";
+                if(id!=null){btnSendLog.IsVisible=false;supportNote.IsVisible=false;}
+            };
+            buttons.Children.Add(btnLog);
+            buttons.Children.Add(btnCopyLog);
+            buttons.Children.Add(btnSendLog);
             btnClose = new Button { Content = "Not now", Background = B("Card"), BorderBrush = B("Line"), Foreground = B("Ink"), Margin = new Thickness(0, 0, 10, 0), Padding = new Thickness(26, 11), FontSize = S(13) };
-            btnClose.Click += delegate { Close(); };
-            btnGo = new Button { Content = "Install", IsEnabled = false, Background = B("Accent"), BorderBrush = B("Accent"), Foreground = B("AccentInk"), FontWeight = FontWeight.SemiBold, Padding = new Thickness(26, 11), FontSize = S(13) };
-            btnGo.Click += delegate { Start(); };
+            btnClose.Click += delegate { BackOrClose(); };
+            btnGo = new Button { Content = "Install", IsEnabled = false, Background = B(look.HighContrast ? "Accent" : "Leather"), BorderBrush = B(look.HighContrast ? "Accent" : "Leather"), Foreground = B(look.HighContrast ? "AccentInk" : "Gilt"), FontWeight = FontWeight.SemiBold, Padding = new Thickness(26, 11), FontSize = S(13) };
+            btnGo.Click += delegate { Advance(); };
             buttons.Children.Add(btnClose);
             buttons.Children.Add(btnGo);
+            supportNote = new TextBox { PlaceholderText = "Optional note for staff", MaxLength = 1000, IsVisible = false, Margin = new Thickness(0, 0, 0, 8), FontSize = S(12) };
+            footStack.Children.Add(supportNote);
             footStack.Children.Add(buttons);
             foot.Child = footStack;
             Grid.SetRow(foot, 2);
             outer.Children.Add(foot);
 
-            frame = new Border { BorderBrush = B("Line"), BorderThickness = new Thickness(1), Child = outer };
+            book = new Grid { ColumnDefinitions = new ColumnDefinitions("220,*"), Background = VellumSurface() };
+            spine = BuildSpine();
+            book.Children.Add(spine);
+            Grid.SetColumn(outer, 1);
+            book.Children.Add(outer);
+            frame = new Border { BorderBrush = B("Line"), BorderThickness = new Thickness(1), Child = book };
             whole = new ScrollViewer
             {
                 VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
                 Content = frame,
             };
-            return whole;
+            boxLayer = new Grid { IsVisible = false };
+            var host = new Grid();
+            host.Children.Add(whole);
+            host.Children.Add(boxLayer);
+            UpdateBookLayout();
+            return host;
+        }
+
+        Border BuildSpine()
+        {
+            var rail = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(12) };
+            var brand = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(6, 12), Spacing = 6 };
+            Bitmap logo = Emblem();
+            if (logo != null) brand.Children.Add(new Image { Source = logo, Width = 84, Height = 84 });
+            brand.Children.Add(new TextBlock { Text = "Thornswood", FontFamily = new FontFamily("Constantia, Georgia"), FontSize = S(18), Foreground = B("Gilt"), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+            brand.Children.Add(new TextBlock { Text = "Setup", FontSize = S(12), Foreground = B("GiltMuted"), TextAlignment = TextAlignment.Center });
+            rail.Children.Add(brand);
+            stepPath = new StackPanel { Margin = new Thickness(6, 12), Spacing = 0 };
+            seals = new Border[4];
+            stepNames = new TextBlock[4];
+            string[] numerals = { "I", "II", "III", "IV" };
+            for (int i = 0; i < seals.Length; i++)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
+                var numeral = new TextBlock { Text = numerals[i], Foreground = B("SealInk"), FontSize = S(13), FontFamily = new FontFamily("Constantia, Georgia"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                seals[i] = new Border { Width = Math.Max(38, S(29)), Height = Math.Max(38, S(29)), CornerRadius = new CornerRadius(40), BorderBrush = B("GiltMuted"), BorderThickness = new Thickness(1), Child = numeral };
+                stepNames[i] = new TextBlock { Text = ((Stage)i).ToString(), FontFamily = new FontFamily("Constantia, Georgia"), FontSize = S(15), VerticalAlignment = VerticalAlignment.Center, Foreground = B("Gilt"), TextWrapping = TextWrapping.Wrap };
+                row.Children.Add(seals[i]);
+                row.Children.Add(stepNames[i]);
+                stepPath.Children.Add(row);
+                if (i + 1 < seals.Length)
+                {
+                    var stitch = new StackPanel { Spacing = 3, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(18, 4, 0, 4) };
+                    for (int dot = 0; dot < 3; dot++)
+                        stitch.Children.Add(new Border { Width = 2, Height = 2, CornerRadius = new CornerRadius(1), Background = B("GiltMuted") });
+                    stepPath.Children.Add(stitch);
+                }
+            }
+            Grid.SetRow(stepPath, 1);
+            rail.Children.Add(stepPath);
+            var version = new TextBlock { Text = Updater.Version, FontSize = S(12), Foreground = B("GiltMuted"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6) };
+            Grid.SetRow(version, 2);
+            rail.Children.Add(version);
+            return new Border { Background = LeatherSurface(), Padding = new Thickness(8), Child = new Border { BorderBrush = B("GiltMuted"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = rail } };
+        }
+
+        void UpdateBookLayout()
+        {
+            if (book == null) return;
+            bool compact = Width < 780 || look.TextScale > 1.25;
+            spine.IsVisible = !compact;
+            book.ColumnDefinitions[0].Width = new GridLength(compact ? 0 : 220);
         }
 
         TextBlock Caption(string text)
         {
-            return new TextBlock { Text = text, Foreground = B("Faint"), FontSize = S(12), FontFamily = new FontFamily("Constantia, Georgia"), Margin = new Thickness(0, 0, 0, 6) };
+            return new TextBlock { Text = text, Foreground = B("Faint"), FontSize = S(13), FontFamily = new FontFamily("Constantia, Georgia"), FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 0, 6) };
         }
 
         TextBlock Small(Thickness margin)
         {
-            return new TextBlock { Foreground = B("Faint"), FontSize = S(11.5), TextWrapping = TextWrapping.Wrap, Margin = margin };
+            return new TextBlock { Foreground = B("Faint"), FontSize = S(12), TextWrapping = TextWrapping.Wrap, Margin = margin };
         }
 
         Border Card(Control child, Thickness margin)
         {
-            return new Border { Margin = margin, Padding = new Thickness(17, 14), CornerRadius = new CornerRadius(2), Background = B("Card"), BorderBrush = B("Line"), BorderThickness = new Thickness(1), Child = child };
+            return new Border { Margin = margin, Padding = new Thickness(0, 5, 0, 5), Child = child };
         }
 
         Button SmallButton(string text)
@@ -535,7 +731,7 @@ namespace Thornswood
         }
 
         /// <summary>The emblem, compiled into the launcher as a resource.</summary>
-        static Bitmap Emblem()
+        internal static Bitmap Emblem()
         {
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.png"))
                 return s == null ? null : new Bitmap(s);
@@ -565,6 +761,12 @@ namespace Thornswood
             foreach (DriveInfo d in DriveInfo.GetDrives())
             {
                 long free;
+                if (d.DriveType == DriveType.Network)
+                {
+                    var unavailable = AddDrive(d.Name, -1);
+                    unavailable.Available = unavailable.IsEnabled = false;
+                    continue;
+                }
                 if (!InstallPlace.Offered(d.Name, d.DriveType, d.IsReady, skyrimDrive)) continue;
                 try { free = d.AvailableFreeSpace; }
                 catch (IOException) { continue; }
@@ -580,18 +782,22 @@ namespace Thornswood
         {
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = driveName.TrimEnd('\\'), FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = S(14), Foreground = B("Ink") });
-            sp.Children.Add(new TextBlock { Text = InstallPlace.Gb(free) + " free", FontSize = S(11), Foreground = B("Muted"), Margin = new Thickness(0, 3, 0, 0) });
+            string space = free < 0 ? "Network drive" : InstallPlace.Gb(free) + " free";
+            sp.Children.Add(new TextBlock { Text = space, FontSize = S(12), Foreground = B("Muted"), Margin = new Thickness(0, 3, 0, 0) });
+            if (free >= 0) sp.Children.Add(new TextBlock { Text = "Needs " + InstallPlace.Gb(InstallPlace.Needed), FontSize = S(12), Foreground = B("Muted") });
             // The one drive this install can work on gets said so on the
             // button itself, not only in the line underneath, because the
             // buttons are what a person reads before pressing one.
             bool skyrimHere = InstallPlace.SameDrive(driveName, skyrimDrive);
             if (skyrimHere)
-                sp.Children.Add(new TextBlock { Text = "Skyrim is here", FontSize = S(11), Foreground = B("Accent"), Margin = new Thickness(0, 2, 0, 0) });
+                sp.Children.Add(new TextBlock { Text = "Skyrim is here", FontSize = S(12), Foreground = B("Accent"), Margin = new Thickness(0, 2, 0, 0) });
+            else if (free >= 0)
+                sp.Children.Add(new TextBlock { Text = "Other drive", FontSize = S(12), Foreground = B("Muted"), Margin = new Thickness(0, 2, 0, 0) });
 
             string name = driveName;
             var b = new DriveButton
             {
-                Content = sp, Padding = new Thickness(15, 9), Margin = new Thickness(0, 0, 8, 8), MinWidth = 104,
+                Content = sp, Padding = new Thickness(15, 9), Margin = new Thickness(0, 0, 8, 8), MinWidth = 104, VerticalAlignment = VerticalAlignment.Top,
                 HorizontalContentAlignment = HorizontalAlignment.Left, Tag = name,
                 BorderBrush = B("Line"), Background = B("Deep"), Foreground = B("Ink"),
             };
@@ -599,7 +805,7 @@ namespace Thornswood
             // shows. Without this Avalonia names a button whose content is a
             // panel by its first line alone, so each drive was read as only
             // its letter, with no free space and no Skyrim is here (#4693).
-            AutomationProperties.SetName(b, InstallPlace.Letter(name) + ", " + InstallPlace.Gb(free) + " free" + (skyrimHere ? ", Skyrim is here" : ""));
+            AutomationProperties.SetName(b, InstallPlace.Letter(name) + ", " + space + (skyrimHere ? ", Skyrim is here" : ""));
             b.Click += delegate { SetRoot(Path.Combine(name, "Thornswood")); };
             driveRow.Children.Add(b);
             driveButtons.Add(b);
@@ -615,6 +821,7 @@ namespace Thornswood
         sealed class DriveButton : Button
         {
             bool chosen;
+            public bool Available = true;
 
             // Drawn with Button's own look: a subclass otherwise has none.
             protected override Type StyleKeyOverride { get { return typeof(Button); } }
@@ -680,7 +887,7 @@ namespace Thornswood
             string root = InstallPlace.DriveOf(installRoot);
             foreach (DriveButton b in driveButtons)
             {
-                bool on = string.Equals((string)b.Tag, root, StringComparison.OrdinalIgnoreCase);
+                bool on = b.Available && string.Equals((string)b.Tag, root, StringComparison.OrdinalIgnoreCase);
                 b.Background = B(on ? "CardHover" : "Deep");
                 b.BorderBrush = B(on ? "Accent" : "Line");
                 b.Chosen = on;
@@ -856,10 +1063,99 @@ namespace Thornswood
         void Gate()
         {
             if (btnGo == null || installing || finished) return;
+            if (stage == Stage.Choices)
+            {
+                btnGo.IsEnabled = InstallPlace.CanInstall(skyrimPath, true);
+                return;
+            }
             var all = new bool?[agree.Length + 1];
             all[0] = chkAge.IsChecked;
             for (int i = 0; i < agree.Length; i++) all[i + 1] = agree[i].IsChecked;
             btnGo.IsEnabled = InstallPlace.CanInstall(skyrimPath, InstallAgreements.AllTicked(all));
+        }
+
+        void SetStage(Stage value, bool stopped = false)
+        {
+            stage = value;
+            stepTitle.Text = stopped ? "Installation stopped" : value.ToString();
+            for (int i = 0; i < seals.Length; i++)
+            {
+                bool current = i == (int)value;
+                seals[i].Background = current && !stopped ? WaxSurface() : B(current ? "Seal" : i < (int)value ? "LeatherHi" : "Leather");
+                seals[i].BorderBrush = B(current ? "SealInk" : "GiltMuted");
+                ((TextBlock)seals[i].Child).Foreground = B(current ? "SealInk" : "Gilt");
+                stepNames[i].Foreground = B(current ? "Gilt" : "GiltMuted");
+                stepNames[i].FontWeight = current ? FontWeight.SemiBold : FontWeight.Normal;
+            }
+        }
+
+        void Advance()
+        {
+            if (stage == Stage.Choices) ShowReady();
+            else if (stage == Stage.Ready) Start();
+            else if (finished && installedRoot == null) ShowChoices();
+        }
+
+        void ShowChoices()
+        {
+            finished = false;
+            SetStage(Stage.Choices);
+            rootBox.IsVisible = ownBox.IsVisible = intro.IsVisible = true;
+            readyPanel.IsVisible = followUp.IsVisible = false;
+            txtBody.IsVisible = txtLog.IsVisible = bar.IsVisible = btnLog.IsVisible = btnCopyLog.IsVisible = btnSendLog.IsVisible = false;
+            txtStat.Text = "";
+            supportNote.IsVisible=false;
+            btnGo.IsVisible = btnGo.IsEnabled = btnClose.IsEnabled = btnPick.IsEnabled = chkOwn.IsEnabled = btnVortexPick.IsEnabled = btnVortexForget.IsEnabled = true;
+            chkAge.IsEnabled = true;
+            foreach (CheckBox c in agree) c.IsEnabled = true;
+            foreach (DriveButton b in driveButtons) b.IsEnabled = b.Available;
+            btnGo.Content = "Continue";
+            btnClose.Content = "Not now";
+            middle.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
+            middle.RowDefinitions[1].Height = GridLength.Auto;
+            Gate();
+            if (IsVisible) btnPick.Focus(NavigationMethod.Tab);
+        }
+
+        void ShowReady()
+        {
+            SetStage(Stage.Ready);
+            rootBox.IsVisible = ownBox.IsVisible = intro.IsVisible = false;
+            readyPanel.IsVisible = true;
+            readySummary.Text = installRoot + "\n" + (chkOwn.IsChecked == true ? "Thornswood's own Skyrim folder" : "Steam Skyrim folder") + "\n" + txtRoom.Text;
+            btnGo.Content = "Install";
+            btnClose.Content = "Back";
+            Gate();
+            if (IsVisible) chkAge.Focus(NavigationMethod.Tab);
+        }
+
+        void ToggleLog()
+        {
+            txtLog.IsVisible = !txtLog.IsVisible;
+            btnLog.Content = txtLog.IsVisible ? "Hide the log" : "Show the log";
+            middle.RowDefinitions[0].Height = txtLog.IsVisible ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+            middle.RowDefinitions[1].Height = txtLog.IsVisible ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+            if (txtLog.IsVisible)
+            {
+                txtLog.CaretIndex = txtLog.Text?.Length ?? 0;
+                txtLog.Focus(NavigationMethod.Tab);
+            }
+        }
+
+        async Task<bool> CopyLog()
+        {
+            if (Clipboard == null) return false;
+            try
+            {
+                await Clipboard.SetTextAsync(txtLog.Text ?? "");
+                txtStat.Text = "Log copied. Paste it into your report if you choose to send it.";
+                return true;
+            }
+            catch (Exception e)
+            {
+                txtStat.Text = Failure.Say("InstallWindow, copying the setup log", e);
+                return false;
+            }
         }
 
         /// <summary>The browser, on one of the site's own pages and nothing else.</summary>
@@ -875,50 +1171,155 @@ namespace Thornswood
 
         // ---------------------------------------------------------------- closing
 
-        void OnClosing(object sender, WindowClosingEventArgs e)
+        async void OnClosing(object sender, WindowClosingEventArgs e)
         {
-            if (!installing) return;
-            Ask.Tell("Thornswood is being installed and cannot be stopped part way, because that would leave it " +
-                     $"half moved. {InstallPlace.LauncherName} opens by itself when it is done.", Title_, Ask.Icon.Info);
+            if (boxLayer.Children.Count > 0) { e.Cancel = true; return; }
+            // Closing a finished install opens Thornswood (#7152). Until 7 Dec
+            // 2026 the window closed first, and the launcher then fetched the
+            // person's settings from the site for up to 4 seconds with nothing
+            // on screen. Close, Esc and the window's own X now hand the folder
+            // over and keep the window up until LetGo.
+            if (installedRoot != null && !letGo)
+            {
+                e.Cancel = true;
+                HandOver();
+                return;
+            }
+            if (!installing)
+            {
+                if (!letGo && !finished && !e.IsProgrammatic && e.CloseReason == WindowCloseReason.WindowClosing)
+                {
+                    e.Cancel = true;
+                    if (await ConfirmClose()) Close();
+                }
+                return;
+            }
+            // The window's X and Alt+F4 are Stop while it installs (#5272):
+            // the install stops before its next step or next file and the
+            // window then says what it did, with Close.
             e.Cancel = true;
+            AskStop();
+        }
+
+        async Task<bool> ConfirmClose()
+        {
+            return await Ask.YesNoAsync("Close setup?", Title_, Ask.Icon.Question, true, "Close setup", "Keep going");
+        }
+
+        async void BackOrClose()
+        {
+            if (installing) AskStop();
+            else if (stage == Stage.Ready) ShowChoices();
+            else if (finished || await ConfirmClose()) Close();
+        }
+
+        // ---------------------------------------------------------------- Stop
+        //
+        // Issue #5272. Not now was off for the whole install, so the only way
+        // out was the window's X, which said it could not be stopped. Now the
+        // same button is Stop the whole time, named for the step it is on
+        // (StopLabel). A press is asked of the install thread, which stops
+        // before its next step or the next file of its copy, the points where
+        // a failure already stops it and puts things back (InstallSteps).
+
+        volatile bool stopAsked;
+
+        /// <summary>What the button says while the install is on <paramref name="step"/>.</summary>
+        internal static string StopLabel(string step)
+        {
+            return step == InstallSteps.CopyStep ? "Stop copying" : "Stop";
+        }
+
+        void AskStop()
+        {
+            if (stopAsked) return;
+            stopAsked = true;
+            btnClose.IsEnabled = false;
+            btnClose.Content = "Stopping";
+            txtBody.Text = "Stopping. The install stops before its next step, or before the next file it copies, and then says what it did.";
+            Line("Stop pressed. The install stops before its next step, or before the next file it copies.");
+        }
+
+        void OnStep(string step)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (installing && !stopAsked) btnClose.Content = StopLabel(step);
+            });
+        }
+
+        void HandOver()
+        {
+            if (handedOver) return;
+            handedOver = true;
+            btnClose.IsEnabled = false;
+            btnCopyLog.IsVisible = btnLog.IsVisible = false;
+            txtLog.IsVisible = false;
+            txtBody.Text = "Opening Thornswood.";
+            txtStat.Text = "";
+            done.TrySetResult(installedRoot);
+        }
+
+        /// <summary>
+        /// Shell is fetching the person's launcher settings from the site
+        /// before it draws its own window (YourSettings.TakeLauncher): this
+        /// window says so while it waits (#7152).
+        /// </summary>
+        public void Fetching()
+        {
+            txtBody.Text = "Opening Thornswood. Fetching your launcher settings from thornswood.net first.";
+            bar.IsVisible = true;
+            bar.IsIndeterminate = true;
+        }
+
+        /// <summary>
+        /// Shell's own window is on screen, or the launcher is ending without
+        /// one (Shell.RunSetup): this one closes, once.
+        /// </summary>
+        public void LetGo()
+        {
+            if (letGo) return;
+            letGo = true;
+            Close();
         }
 
         // ---------------------------------------------------------------- keys
         //
         // Issue #4459. Enter and Esc work the window the way Windows' own
-        // dialogs do. Esc is Not now, or Close once an install has stopped,
-        // and does nothing while Close is off. Enter is Install, once every
+        // dialogs do. Esc is Not now, Stop while it installs (OnClosing turns
+        // the close into the stop, #5272), or Close once an install has
+        // stopped, and does nothing while the button is off (Stopping). Enter is Install, once every
         // box is ticked, unless focus is on another button: that button does
         // its own thing on Enter, as it always has. A tick box is not such a
         // button: Space ticks it, and Enter on it is Install, not a tick.
 
         void OnKeys(object sender, KeyEventArgs e)
         {
-            if (e.KeyModifiers != KeyModifiers.None) return;
+            if (boxLayer.Children.Count > 0 || e.KeyModifiers != KeyModifiers.None) return;
             if (e.Key == Key.Escape)
             {
                 if (!btnClose.IsEnabled) return;
                 e.Handled = true;
-                Close();
+                BackOrClose();
             }
             else if (e.Key == Key.Enter)
             {
                 if (FocusManager?.GetFocusedElement() is Button b && !(b is Avalonia.Controls.Primitives.ToggleButton)) return;
                 if (!btnGo.IsEnabled) return;
                 e.Handled = true;
-                Start();
+                Advance();
             }
         }
 
         // ---------------------------------------------------------------- Install
 
-        void Start()
+        async void Start()
         {
             // A second install beside the one already here is asked first
             // (#4751); No goes back to that one's folder.
             if (earlier != null && !InstallPlace.SameFolder(earlier, installRoot))
             {
-                if (!Ask.YesNo(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true))
+                if (!await Ask.YesNoAsync(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true, "Install here", "Use earlier folder"))
                 {
                     SetRoot(earlier);
                     return;
@@ -936,7 +1337,7 @@ namespace Thornswood
             string root = InstallPlace.DriveOf(installRoot);
             if (skyrimDrive.Length > 0 && !InstallPlace.SameDrive(skyrimDrive, root))
             {
-                if (!Ask.YesNo(InstallPlace.OtherDriveQuestion(skyrimDrive, root), Title_, Ask.Icon.Warning)) return;
+                if (!await Ask.YesNoAsync(InstallPlace.OtherDriveQuestion(skyrimDrive, root), Title_, Ask.Icon.Warning, true, "Install here", "Choose another drive")) return;
             }
             InstallPlace.Room shortOn;
             string refused = InstallPlace.Short(Rooms(), FreeOn, out shortOn);
@@ -963,8 +1364,10 @@ namespace Thornswood
             DateTime acceptedAt = DateTime.UtcNow;
 
             installing = true;
+            stopAsked = false;
+            txtLog.Text = "";
             btnGo.IsEnabled = false;
-            btnClose.IsEnabled = false;
+            btnClose.Content = StopLabel(null);
             btnPick.IsEnabled = false;
             chkAge.IsEnabled = false;
             foreach (CheckBox c in agree) c.IsEnabled = false;
@@ -987,18 +1390,22 @@ namespace Thornswood
         /// </summary>
         void ShowInstalling()
         {
+            SetStage(Stage.Installing);
+            intro.IsVisible = false;
             rootBox.IsVisible = false;
             ownBox.IsVisible = false;
-            txtLog.IsVisible = true;
-            middle.RowDefinitions[0].Height = GridLength.Auto;
-            middle.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
+            readyPanel.IsVisible = followUp.IsVisible = false;
+            txtBody.IsVisible = true;
+            txtLog.IsVisible = false;
+            btnLog.IsVisible = true;
+            btnLog.Content = "Show the log";
+            btnGo.IsVisible = false;
+            middle.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
+            middle.RowDefinitions[1].Height = GridLength.Auto;
             bar.IsVisible = true;
             bar.IsIndeterminate = true;
-            txtBody.Text = "Installing. You can follow the progress below.";
-            // Install, which had focus, is off now: focus goes to what the
-            // install says, so it is never left on nothing (#4459), and the
-            // window scrolls it into sight when it is too short for it all.
-            txtLog.Focus(NavigationMethod.Tab);
+            txtBody.Text = "Installing";
+            btnLog.Focus(NavigationMethod.Tab);
         }
 
         void Work(InstallChoice choice, DateTime acceptedAt)
@@ -1011,6 +1418,12 @@ namespace Thornswood
             bool written = false;
             try
             {
+                // The install folder is made so that only this account, the
+                // system and administrators can change what is in it, and one
+                // another account made first is not used (#4699).
+                if (!InstallRights.Make(choice.Root))
+                    throw new InstallStop(choice.Root + " was made by another account on this PC, which could change the files Thornswood runs from it. " +
+                                          $"Close and reopen {InstallPlace.SetupName} and choose another install location.");
                 Directory.CreateDirectory(profile);
                 // Every reason the steps note (Failure.Say and Why, through
                 // Swallow) goes to launcher.log, and before Paths.Init, which
@@ -1022,19 +1435,25 @@ namespace Thornswood
                 // The last run's log is kept beside this one, so a run after a
                 // stop never writes over what staff were asked for (#4746).
                 lock (logLock) logFile = InstallLog.Open(profile);
+                logOpened = DateTime.UtcNow;
                 written = true;
-                Log($"{InstallPlace.SetupName}, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+                Log(InstallLog.Header(InstallPlace.SetupName, DateTimeOffset.Now));
+                // The download is the browser's and the unpack Velopack's,
+                // both before this window opened, so neither is timed here.
+                // Velopack's own log times the unpack (#4737).
+                Log(InstallLog.Before(Velo.OwnLog()));
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
 
-                int stopped = fixture != null ? 0 : InstallSkyrim.Stop(q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
+                int stopped = fixture != null ? 0 : InstallSkyrim.Stop(q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")).GetAwaiter().GetResult());
                 if (stopped > 0) Line("Closed " + stopped + " Skyrim process" + (stopped == 1 ? "" : "es") + " that was still open");
 
                 // What was accepted, and when, before anything is installed.
                 Line("Noting what you accepted");
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
-                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
+                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")).GetAwaiter().GetResult(),
+                                             () => stopAsked, OnStep);
                 steps.Run();
                 if (steps.Bad > 0)
                     why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
@@ -1061,6 +1480,8 @@ namespace Thornswood
             }
             finally
             {
+                // The last line, with how long it all took (#4737).
+                Log(InstallLog.Took(why == null, DateTime.UtcNow - logOpened));
                 lock (logLock)
                 {
                     logFile?.Dispose();
@@ -1073,18 +1494,25 @@ namespace Thornswood
                 Dispatcher.UIThread.Post(() => ShowInstalled(choice.Root));
                 return;
             }
-            Dispatcher.UIThread.Post(() =>
-            {
-                installing = false;
-                finished = true;
-                bar.IsVisible = false;
-                txtBody.Text = why + "\n\n" + InstallLog.Where(log, written, Paths.LogFileFor(choice.Root));
-                txtStat.Text = "";
-                btnClose.IsEnabled = true;
-                btnClose.Content = "Close";
-                // Straight to Close, right under why it stopped (#4459).
-                btnClose.Focus(NavigationMethod.Tab);
-            });
+            Dispatcher.UIThread.Post(() => ShowStopped(why + "\n\n" + InstallLog.Where(log, written, Paths.LogFileFor(choice.Root))));
+        }
+
+        void ShowStopped(string why)
+        {
+            installing = false;
+            finished = true;
+            SetStage(Stage.Installing, true);
+            bar.IsVisible = false;
+            txtBody.IsVisible = true;
+            txtBody.Text = why;
+            txtStat.Text = "";
+            btnClose.IsEnabled = true;
+            btnClose.Content = "Close";
+            btnGo.IsVisible = btnGo.IsEnabled = true;
+            btnGo.Content = "Try again";
+            btnCopyLog.IsVisible = btnSendLog.IsVisible = true;
+            supportNote.IsVisible=true;
+            btnClose.Focus(NavigationMethod.Tab);
         }
 
         // The final log lines are the next steps, not just progress (#5273).
@@ -1094,21 +1522,45 @@ namespace Thornswood
             installedRoot = root;
             installing = false;
             finished = true;
+            SetStage(Stage.Installed);
             bar.IsIndeterminate = false;
             bar.Value = 1000;
-            txtLog.IsVisible = true;
-            txtBody.Text = $"Installed. Read the next steps below, then press Close to open {InstallPlace.LauncherName}.";
+            txtLog.IsVisible = false;
+            middle.RowDefinitions[0].Height = new GridLength(1, GridUnitType.Star);
+            middle.RowDefinitions[1].Height = GridLength.Auto;
+            txtBody.Text = root;
+            txtBody.IsVisible = true;
+            followUp.Children.Clear();
+            followUp.Children.Add(Caption("Next steps"));
+            // InstallSteps records the actual post-install checks and their
+            // next steps. Show those steps outside the optional log.
+            foreach (string line in (txtLog.Text ?? "").Split('\n'))
+            {
+                string item = line.Trim();
+                if (item.Length > 3 && char.IsDigit(item[0]) && item[1] == '.')
+                    followUp.Children.Add(new TextBlock { Text = item, Foreground = B("Ink"), FontSize = S(13), TextWrapping = TextWrapping.Wrap });
+            }
+            followUp.IsVisible = true;
+            btnGo.IsVisible = false;
+            btnLog.IsVisible = btnCopyLog.IsVisible = true;
+            btnSendLog.IsVisible = false;
+            supportNote.IsVisible=false;
+            btnLog.Content = "Show the log";
             txtStat.Text = "";
             btnClose.IsEnabled = true;
             btnClose.Content = "Close";
             btnClose.Focus(NavigationMethod.Tab);
         }
 
+        /// <summary>When this run's log opened, for its last line (InstallLog.Took).</summary>
+        DateTime logOpened;
+
+        /// <summary>One line to the log file only, with the time it was said (InstallLog.Stamped, #4737).</summary>
         void Log(string s)
         {
             lock (logLock)
             {
-                if (logFile != null) logFile.WriteLine(s);
+                if (logFile != null) logFile.WriteLine(InstallLog.Stamped(DateTime.Now, s));
             }
         }
 
@@ -1121,7 +1573,9 @@ namespace Thornswood
             {
                 txtLog.Text = (txtLog.Text ?? "") + s + "\n";
                 txtLog.CaretIndex = txtLog.Text.Length;
-                if (t.Trim('-').Length > 0) txtStat.Text = t;
+                if (t.Trim('-').Length > 0 && stage == Stage.Installing && !finished) txtStat.Text = t;
+                if (txtLog.IsVisible && stage == Stage.Installing && (Height < 620 || look.TextScale > 1.5))
+                    Dispatcher.UIThread.Post(() => { if (txtLog.IsVisible) ShowFocused(txtLog); }, DispatcherPriority.Background);
             });
         }
 

@@ -62,14 +62,19 @@ tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
 Ysgramor's Tomb are tier 5 only.
 
-At one of their doors the panel shows every tier the place offers, the
-lowest first. Each tier has its own enemies and chests line, says who is
-inside that tier, and has its own Enter. The lowest tier is the place as
-Skyrim has it, and its Enter goes in through the door. A higher tier is a
-copy of all the place's rooms in Thornswood-Content.esp, with everything
-that stands in them, its enemies at that tier. Its Enter puts you in that
-tier's copy of the room the door opens into, at the spot the door puts
-people in the original. The way out of a copy leads to the place's own door
+At one of their doors the panel shows a button for each tier the place
+offers, the lowest first and picked. The picked tier's enemies and chests
+lines are shown, and who is inside that tier. Enter goes in at the picked
+tier. The lowest tier is the place as Skyrim has it, and Enter goes in
+through the door. A higher tier is a copy of all the place's rooms in
+Thornswood-Content.esp, with everything that stands in them, its enemies at
+that tier. Enter puts you in that tier's copy of the room the door opens
+into, at the spot the door puts people in the original. In a party, only
+the leader picks the tier; the others see it and press Ready, and the
+leader's Enter takes every ready member at the door in with them. Nobody
+else in the party goes in alone: once the leader is inside, a member at the
+door is offered the party's tier and Enter takes them to it (#8998). A built dungeon over the same rooms offers its own tiers
+instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
@@ -123,11 +128,11 @@ not give one back, and a deleted character's runs go with them.
 ## How many go in
 
 Each tier says how many it is meant for. Tier 3 is best with 2 to 4
-people. Tier 4 needs 3 or more people from your party standing at the
-door, a few steps from it in the same place, and the panel says how many
-of you are there. Enter on tier 4 with fewer is refused and says how many
-are there; somebody at the door who is not in your party does not count.
-This holds at every door into a tier 4 place. Decided by Patrick on 6
+people. Tier 4 needs 3 or more people from your party going in together,
+and the panel says how many of you stand at the door. The leader's Enter
+takes in the members at the door who are ready, so on tier 4 it is refused,
+and says how many are going in, when fewer than 3 would go in together;
+somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
 December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
 recommends, and anybody may go in (Patrick, 7 December, #8107).
 
@@ -423,13 +428,21 @@ claw door ever opened for anybody.
   press, for everybody in the room, and for anybody who comes in later.
 - The pillar puzzle's lever opens its gate when every pillar stands the
   way the room's carvings show. Pulled while any is wrong, it opens
-  nothing. Skyrim fires darts at a wrong pull; the darts are not run.
+  nothing and sets off the traps the room ties to it, as Skyrim does: in
+  Bleak Falls Barrow, the four dart traps in the walls (#8493).
 - A claw door's keyhole needs the claw that fits it in the presser's
   pack, and opens the door when the three rings show the claw's
-  carving.
+  carving. Tried with the claw and the rings wrong, it sets off the
+  traps the room ties to it, if it has any. Without the claw it only
+  says so.
 - An open gate or door stays open, and its rings and pillars stop
   turning. After a server restart every puzzle is shut again, as Skyrim
   set it.
+
+The server sets a trap off for everybody in the room, the way the
+game's own lever script does. What the trap then does is the trap's own
+game script, so the darts and flames fly once the game's scripts run on
+the server (#8193) and the engine has every call those scripts make.
 
 Where each piece starts, where it is right, which rings a keyhole asks
 and which claw it wants are read from the game's own records, so every

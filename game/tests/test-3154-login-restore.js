@@ -119,7 +119,7 @@ const HOUSE = '16778:Skyrim.esm';
 yes('P0 the building table has the house this claims', gm.indexOf('"' + HOUSE + '":') >= 0);
 const ME = 0xff000800, PID = 1000;
 const HALL = 0xff000801;
-const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR, locked: true };
+const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR };
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: { [HOUSE]: CLAIM } }));
 function claimsOnDisk() {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).claims; }
@@ -298,8 +298,9 @@ const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thor
 // lesson goes out under a new stamp so the game is taught it again at each
 // arrival (#3480), and the pack's spoil clock looks at the pack at a login
 // and counts none of the time away (#4978). The down state is republished so
-// it does not inherit another character's controls.
-const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown'];
+// it does not inherit another character's controls. The found map markers go
+// out under a new stamp so the map is shown them again at each arrival (#9059).
+const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow'];
 function unstamped(v) {
   if (!v || typeof v !== 'object') { return v; }
   const o = Object.assign({}, v); delete o.at; return o;
@@ -365,6 +366,21 @@ function check(way, before, claims, back, away) {
   const moved = [];
   Object.keys(Object.assign({}, before, after)).forEach(function (k) {
     if (VIEWS.indexOf(k) >= 0) { return; }
+    if(k==='thornswoodPersonalRecord') {
+      const old=before[k]||{},next=after[k]||{};
+      const keys=['fish','ore','crops','carcasses','deaths','lastDeath'];
+      const a=old.holds||{},b=next.holds||{};
+      const total=z=>Object.values(z).reduce((n,v)=>n+v,0);
+      if(keys.some(key=>(old[key]||0)!==(next[key]||0))||Object.keys(a).some(key=>(b[key]||0)<a[key])||total(b)-total(a)>60000)moved.push(k);
+      return;
+    }
+    if (k === 'thornswoodPlayTime') {
+      // At most one pending 30-second checkpoint and the first 30 seconds back.
+      // The simulated time spent offline cannot inflate this durable counter.
+      const old = Number(before[k]) || 0, next = Number(after[k]) || 0;
+      if (!Number.isFinite(next) || next < old || next - old > 60000) moved.push(k);
+      return;
+    }
     if (CLOCKS.indexOf(k) >= 0) {
       if (!same(unstamped(before[k]), unstamped(after[k]))) { moved.push(k); }
       return;
@@ -432,6 +448,18 @@ lines = leaveAndBack('crash', function () {
   return { back: back, away: true };
 });
 yes('crash H their profession is said once for the login (' + lines + ')', lines === 1);
+
+const RC=proc.box.__thornswoodCharacter;
+const prior=RC.recordsFor(ME);
+yes('private record accepts only actual character activity and valid counts',RC.recordActivity(ME,'fish',4)&&RC.recordActivity(ME,'deaths',1,'riften')&&!RC.recordActivity(ME,'fish',-1)&&!RC.recordActivity(7,'fish',5));
+const nowRecord=RC.recordsFor(ME);
+yes('record counts awarded items separately from rank XP and death location',nowRecord.fish===prior.fish+4 && nowRecord.deaths===prior.deaths+1 && nowRecord.lastDeath==='riften');
+store.get(ME).thornswoodCommittedActivity={potions:2,sold:3,saleGold:40};
+yes('successful native activity is read without overwriting it',RC.recordsFor(ME).potions===2&&RC.recordsFor(ME).sold===3&&RC.recordsFor(ME).saleGold===40);
+yes('ordinary counters cannot mint native transaction statistics',!RC.recordActivity(ME,'sold',1)&&RC.recordActivity(ME,'fish',1)&&RC.recordsFor(ME).sold===3);
+const newRecord=copy(store.get(ME).thornswoodPersonalRecord);
+load(proc);
+yes('activity counters survive hot reloading the actual game source',proc.box.__thornswoodCharacter.recordsFor(ME).fish===newRecord.fish);
 
 // ------------------------------------------------ somebody in the hall --
 store.set(HALL, {

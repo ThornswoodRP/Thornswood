@@ -959,6 +959,23 @@ function thornswoodBooks(env) {
     }
     save();
     refresh();
+    // The same Read-authorized recipients as the journal, with personal
+    // boundaries honored and a server-controlled channel for the chat box.
+    var g = typeof globalThis !== 'undefined' ? globalThis : this;
+    if (typeof g.__thornswoodToProfile === 'function' && g.__thornswoodSocial) {
+      var soc = g.__thornswoodSocial;
+      var online = onlineMap();
+      Object.keys(online).forEach(function (key) {
+        var reader = Number(key);
+        if (!canSee(taken.book, reader) || !hasPerm(taken.book, reader, 'Read')) return;
+        var readerActor = soc.actorForProfile(reader);
+        if (!readerActor) return;
+        var record = soc.read(readerActor);
+        if (!record || (record.textOff && record.textOff[pid])) return;
+        var named = rolesOf(reader).staff ? myName(actorId, pid) : soc.nameSeenBy(readerActor, actorId);
+        g.__thornswoodToProfile(reader, '[' + taken.book.name + '] ' + named + ': ' + text, taken.book.kind);
+      });
+    }
     return 'Said in ' + taken.book.name + '.';
   }
 
@@ -1659,9 +1676,29 @@ function thornswoodBooks(env) {
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
     view: view,
+    journalOffices: function(pid) {
+      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id};}):[];
+    },
     noteTick: noteTick,
     shutdown: function () { active = false; pending = {}; },
+    membershipFacts: function (pid) {
+      return active ? store.filter(function (b) {return !!memberOf(b,pid);}).map(function(b){
+        var member=memberOf(b,pid);
+        return {name:b.name,kind:b.kind,rank:Number(b.owner)===Number(pid)?'Owner':member.role};
+      }) : [];
+    },
     books: function () { return active ? JSON.parse(JSON.stringify(store)) : []; },
+    // The Leader roles of the faction books this profile is a member of
+    // (#8583), read without copying the store: magic outside the College
+    // asks it whenever K is drawn.
+    factionsOf: function (pid) {
+      var out = [];
+      if (!active) { return out; }
+      for (var i = 0; i < store.length; i++) {
+        if (store[i].kind === 'faction' && store[i].leader && memberOf(store[i], pid)) { out.push(String(store[i].leader)); }
+      }
+      return out;
+    },
     guildPrice: guildPrice,
     catalog: catalog,
     rewardPrice: rewardPrice,
