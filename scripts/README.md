@@ -266,7 +266,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [release/Publish-VirusTotal.ps1](release/Publish-VirusTotal.ps1) | Optional manual tool: sends a file to VirusTotal, or says plainly that it is not sending and carries on. Not called from publish. |
 | [release/Read-JsonFile.ps1](release/Read-JsonFile.ps1) | ConvertFrom-ThornswoodJson: JSON text read from a file, parsed, or a stop that names the file. |
 | [release/Read-NexusFile.ps1](release/Read-NexusFile.ps1) | Reads one file of a Nexus mod with Patrick's Nexus API key and says what a change to records\collection.json needs from it (#5189). |
-| [release/Rebuild-RunnerTables.ps1](release/Rebuild-RunnerTables.ps1) | Rebuilds, from this checkout, the tables of the content build that need no game, when the build laid over it is of older inputs (#9629). |
+| [release/Rebuild-RunnerTables.ps1](release/Rebuild-RunnerTables.ps1) | Rebuilds, from this checkout, the tables of the content build that need no game, when the build laid over it is of older inputs (#9629). A step that reads a game step's table whose source changed since the build is left as the build's. |
 | [release/RecordShape.ps1](release/RecordShape.ps1) | The shape and version each high-risk JSON record must have, checked fail closed (#2180, first slice). docs\JSON-STATE-INVENTORY.md lists every critical JSON file, who writes it and who reads it. |
 | [release/Reference-List.ps1](release/Reference-List.ps1) | The reference load order a release carries (profile\plugins.txt and loadorder.txt), made from the commit's records. |
 | [release/Refresh-DevNews.ps1](release/Refresh-DevNews.ps1) | Marks the dev feed's notes DEV again against what main has published, and sets its mainVersion, with no release. |
