@@ -18,9 +18,16 @@
 // calls back at all, because BS_thread_pool keeps the error in a future that
 // HttpClient.cpp drops, so the flag stayed set for good.
 //
-// This cuts the real watchdog out of the plugin and runs it against a server
-// that never answers, one that answers late, and one that refuses at once, on a
-// clock the test controls.
+// The watchdog then kept its own fifteen-second deadline beside every probe.
+// Since the fork's #9073 change the engine's HttpClient takes options.timeout
+// and always calls back once, with status 0 and the reason when no answer came
+// (#9096). So the deadline is the request's timeout, and the watchdog keeps no
+// clock of its own for an ask that is out.
+//
+// This cuts the real watchdog out of the plugin and runs it against an
+// HttpClient that behaves as the engine's does now, on a clock the test
+// controls: a server that never answers, one that answers late, and one that
+// refuses at once.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -59,9 +66,12 @@ function harness(server) {
   const sent = [];
   const logs = [];
   const said = [];
+  // As the fork's HttpClient: each request calls back exactly once, with the
+  // server's answer, or with status 0 and "Read" once its timeout has passed
+  // with none. With no timeout it waits, as cpp-httplib's default did.
   const probe = {
     get: function (p, opts, cb) {
-      const req = { path: p, cb: cb, at: clock.t };
+      const req = { path: p, opts: opts, cb: cb, at: clock.t, done: false };
       sent.push(req);
       if (server) { server(req); }
     }
@@ -90,8 +100,18 @@ function harness(server) {
     '};');
   const api = fn(sp, 'test.invalid', 'http://test.invalid:3000', guard, log, say, FakeDate);
   api.clock = clock; api.sent = sent; api.logs = logs; api.said = said;
-  // One call of the plugin's update handler at time t.
-  api.at = function (t) { clock.t = t; api.check(t); };
+  // One frame at time t: the engine's tick delivers what timed out, then the
+  // plugin's update handler runs.
+  api.at = function (t) {
+    clock.t = t;
+    for (const req of sent) {
+      const timeout = req.opts && req.opts.timeout;
+      if (!req.done && timeout > 0 && t - req.at >= timeout) {
+        answer(req, 0, '', 'Read');
+      }
+    }
+    api.check(t);
+  };
   // Every frame from now until t, a quarter second apart.
   api.run = function (from, to, onEach) {
     for (let t = from; t <= to; t += 250) {
@@ -103,11 +123,13 @@ function harness(server) {
   return api;
 }
 
-// A request that was never sent has nothing to answer. Before the fix that is
-// most of them, and the run should say so in FAIL lines rather than crash.
-function answer(req, status, body) {
+// The engine's one answer to a request. A second answer to one request is a
+// bug in the test, never something the engine does.
+function answer(req, status, body, error) {
   if (!req) { return; }
-  req.cb({ status: status, body: body || '{}', error: '' });
+  if (req.done) { throw new Error('a request answered twice'); }
+  req.done = true;
+  req.cb({ status: status, body: body || '{}', error: error || '' });
 }
 
 if (block !== null) {
@@ -122,26 +144,28 @@ if (block !== null) {
     yes('the deadline is not shorter than one probe interval', h.deadline >= h.every);
   }
 
-  // S1: THE BUG. A probe that never calls back.
+  // S1: the ask carries the deadline as its timeout, and a server that never
+  //     answers is a strike once it passes.
   {
     const h = harness(null);
     const t0 = 1000000;
     h.at(t0);
     yes('S1 the first ask goes out', h.sent.length === 1);
     yes('S1 and it is to online.json', h.sent[0].path === '/online.json');
+    yes('S1 with the deadline as its timeout',
+        !!h.sent[0].opts && h.sent[0].opts.timeout === h.deadline);
     h.at(t0 + 10001);
     yes('S1 one probe interval later nothing more goes out while it is out',
         h.sent.length === 1);
-    h.at(t0 + 14999);
-    yes('S1 nor just before the deadline', h.sent.length === 1);
-    h.at(t0 + 30001);
-    yes('THE BUG: once the clock passes thirty seconds a second ask has gone out',
-        h.sent.length === 2);
-    yes('S1 and the ask that never answered counts as a strike', h.strikes() === 1);
-    yes('S1 and the log says the server did not answer in time',
-        h.logs.join('\n').indexOf('has not answered in') !== -1);
-    h.at(t0 + 30001 + h.deadline + 1);
-    yes('S1 and a third after the second one also goes quiet', h.sent.length === 3);
+    h.at(t0 + h.deadline - 1);
+    yes('S1 nor just before the timeout', h.sent.length === 1 && h.strikes() === 0);
+    h.at(t0 + h.deadline);
+    yes('S1 the ask the engine timed out counts as a strike', h.strikes() === 1);
+    yes('S1 and the next ask goes out at once', h.sent.length === 2);
+    yes('S1 the log says why the server did not answer',
+        h.logs.join('\n').indexOf('did not answer: Read') !== -1);
+    h.at(t0 + 2 * h.deadline);
+    yes('S1 a third after the second one also goes quiet', h.sent.length === 3);
     yes('S1 two strikes by then', h.strikes() === 2);
   }
 
@@ -154,9 +178,9 @@ if (block !== null) {
     yes('S2 a server that never answers is left in the end', left > 0);
     yes('S2 not before twelve probe intervals, so it is no quicker than a refusal',
         left - t0 >= h.max * h.every);
-    // A frame of slack for each deadline, because a deadline is only seen on
-    // the next frame after it passes.
-    yes('S2 but within twelve deadlines and a frame each, not an hour',
+    // A frame of slack for each timeout: the engine's answer is seen on the
+    // first frame after it.
+    yes('S2 but within twelve timeouts and a frame each, not an hour',
         left > 0 && left - t0 <= h.max * (h.deadline + 250));
     yes('S2 after twelve strikes', h.strikes() === h.max);
     yes('S2 and the person is told the server has gone down',
@@ -167,52 +191,49 @@ if (block !== null) {
     yes('S2 nothing more goes out once it is leaving', h.sent.length === n);
   }
 
-  // S3: an answer that comes late, but says the server is up, still counts.
-  //     A slow reply is not an outage.
+  // S3: an answer that comes slowly, inside the timeout, is an answer. A slow
+  //     reply is not an outage, and nothing more is asked while it is out.
   {
     const h = harness(null);
     const t0 = 3000000;
     h.at(t0);
-    h.at(t0 + h.deadline + 1);
-    h.at(t0 + 2 * h.deadline + 2);
-    yes('S3 two asks went unanswered past their deadlines', h.strikes() === 2);
+    h.at(t0 + h.deadline);
+    h.at(t0 + 2 * h.deadline);
+    yes('S3 two asks timed out', h.strikes() === 2);
     yes('S3 and a third is out', h.sent.length === 3 && h.probing());
-    answer(h.sent[0], 200);
-    yes('S3 the first answer turning up late resets the strikes', h.strikes() === 0);
+    h.at(t0 + 2 * h.deadline + h.every + 1);
+    yes('S3 no second ask is stacked on the one still out', h.sent.length === 3);
+    answer(h.sent[2], 200);
+    yes('S3 its answer resets the strikes', h.strikes() === 0);
     yes('S3 and the log says the server is answering again',
         h.logs.join('\n').indexOf('answering again') !== -1);
-    yes('S3 but it does not clear the flag for the ask that is out now',
-        h.probing() === true);
-    h.at(t0 + 2 * h.deadline + 2 + h.every + 1);
-    yes('S3 so no second ask is stacked on the one still out', h.sent.length === 3);
-    answer(h.sent[2], 200);
-    yes('S3 the current ask answering clears the flag', h.probing() === false);
+    yes('S3 and clears the flag', h.probing() === false);
   }
 
-  // S4: a late failure is not counted twice. The deadline already counted it.
+  // S4: every ask on the probe carries the same timeout, so none holds one
+  //     of the engine's three shared threads for five minutes. The
+  //     server-bases ask went with the second press (#9022).
   {
     const h = harness(null);
-    const t0 = 4000000;
-    h.at(t0);
-    h.at(t0 + h.deadline + 1);
-    yes('S4 one strike from the deadline', h.strikes() === 1);
-    answer(h.sent[0], 0);
-    yes('S4 the same ask failing later adds nothing', h.strikes() === 1);
-    yes('S4 and leaves the flag with the ask that is out now', h.probing() === true);
-    answer(h.sent[1], 0);
-    yes('S4 the current ask failing is a strike as before', h.strikes() === 2);
-    yes('S4 and clears its flag', h.probing() === false);
+    const block2 = block.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+    const asks = block2.match(/probe\.get\([^)]*/g) || [];
+    yes('S4 every probe ask has the timeout, and none asks for server-bases.json (' + asks.length + ')',
+        asks.length >= 1 && asks.every(function (a) { return /\{ timeout: PROBE_DEADLINE_MS \}/.test(a); }) &&
+        block2.indexOf('server-bases.json') < 0);
+    yes('S4 nothing threw in a run with no answers',
+        h.run(4000000, 4200000) >= 0 && h.logs.join('\n').indexOf('threw') === -1);
   }
 
-  // S5: a late failure after the deadline with no newer ask out yet, which is
-  //     what happens when that strike was the one that set leaving.
+  // S5: once leaving, no ask is out and nothing more is counted.
   {
     const h = harness(null);
     const t0 = 5000000;
     const left = h.run(t0, t0 + 3600000, function () { return h.leaving() > 0; });
     const k = h.strikes();
-    for (const req of h.sent) { answer(req, 0); }
-    yes('S5 late failures after leaving add no strikes', left > 0 && h.strikes() === k);
+    yes('S5 nothing is out when it leaves', left > 0 && !h.probing() &&
+        h.sent.every(function (r) { return r.done; }));
+    h.run(left + 250, left + 600000);
+    yes('S5 and no strike comes after it', h.strikes() === k);
     yes('S5 and nothing threw', h.logs.join('\n').indexOf('threw') === -1);
   }
 
@@ -234,12 +255,12 @@ if (block !== null) {
         left > 0 && h.sent.length === h.max);
     yes('S6 about two minutes after the first, as before',
         left - t0 >= (h.max - 1) * h.every && left - t0 <= h.max * h.every);
-    yes('S6 and no deadline line, because every ask was answered',
-        h.logs.join('\n').indexOf('has not answered in') === -1);
+    yes('S6 and no timeout line, because every ask was answered',
+        h.logs.join('\n').indexOf('did not answer: Read') === -1);
   }
 
   // S7: a server that said it was restarting and then goes quiet is waited
-  //     for, deadline or not, for as long as the grace lasts.
+  //     for, timed out or not, for as long as the grace lasts.
   {
     let first = true;
     const h = harness(function (req) {
@@ -263,16 +284,15 @@ if (block !== null) {
   const code = src
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/\/\/[^\n]*/g, ' ');
-  yes('the probe callback is still wrapped in guard',
-      /probe\.get\('\/online\.json', undefined, guard\('probe',/.test(code));
-  const setAt = code.indexOf('probeStartedAt = now');
-  const setFlag = code.indexOf('probing = true', setAt);
-  yes('probeStartedAt is set where the flag is set',
-      setAt > 0 && setFlag > setAt && setFlag - setAt < 60);
-  const test = code.indexOf('now - probeStartedAt > PROBE_DEADLINE_MS');
-  const ret = code.indexOf('if (probing || leaving) return;');
-  yes('and tested before the check that returns while an ask is out',
-      test > 0 && ret > test);
+  yes('the probe callback is still wrapped in guard, and the ask has its timeout',
+      /probe\.get\('\/online\.json', \{ timeout: PROBE_DEADLINE_MS \}, guard\('probe',/.test(code));
+  // #9096: the request's timeout is the only deadline. No clock of the
+  // watchdog's own for an ask that is out, and no way to set the flag but
+  // one answer.
+  const check = code.slice(code.indexOf('function checkServer('),
+                           code.indexOf('function onStrike('));
+  yes('checkServer keeps no deadline of its own',
+      check.length > 0 && !/PROBE_DEADLINE_MS\s*[<>]|probeStartedAt|probeSeq/.test(check));
 }
 
 console.log('');
