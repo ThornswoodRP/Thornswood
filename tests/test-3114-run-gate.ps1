@@ -422,6 +422,7 @@ exit 0
         if ($r.Asked -and $r.Asked.Only) { $ran += @(([string]$r.Asked.Only).Split(' ') | Where-Object { $_ }) }
         if ($r.Text -match '(\d+) content checks of this share do not run here') { $said += [int]$Matches[1] }
     }
+    Yes '  and a checkout of the whole history keeps it whole (it already holds the build''s commit)' ((([string](& git -C $sr rev-parse --is-shallow-repository)).Trim()) -eq 'false')
     Yes ('  shares with no plan, as a pull request''s trial trace runs them, leave the same ones out (' + ($ran -join ' ') + ')') ($ok -and ($ran -join ' ') -eq 'test-a.js' -and $said -eq 2)
     $env:CONTENT_SAME = 'yes'
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
