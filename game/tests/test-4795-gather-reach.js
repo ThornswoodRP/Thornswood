@@ -55,7 +55,7 @@ for (const name of HANDLERS) {
   yes(name + '() asks withinResourceReach', !!body && ASKS.test(body));
 }
 yes('the shrine choice retains the pressed shrine for the selected blessing',
-    /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc\)/.test(src) &&
+    /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc(, [^)]*)?\)/.test(src) &&
     /bless\(actorId, draft\.shrine, draft\.baseDesc\)/.test(src));
 yes('a spell of mining asks the same check on every swing, and no reach of its own',
     /if \(!withinResourceReach\(actorId, refrId\)\) \{\s*stopMining\(actorId\);/.test(topFn('mineOre') || '') &&

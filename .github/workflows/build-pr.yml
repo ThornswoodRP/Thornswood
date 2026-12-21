@@ -962,6 +962,15 @@ jobs:
           & python tests/test-7483-model-nodes.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the script call reader
+        shell: pwsh
+        run: |
+          # Issue #9022: scripts/dev/List-ScriptCalls.py, which names the
+          # engine functions a game script reaches, read against small .pex
+          # files it writes.
+          & python tests/test-9022-script-calls.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run the voice service's /health harness
         shell: pwsh
         run: |
@@ -980,6 +989,15 @@ jobs:
         shell: pwsh
         run: |
           & python tests/test-npc-population.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the dungeon tier copies
+        shell: pwsh
+        run: |
+          # Issues #8100 and #8101. scripts/mods/dungeon_copies.py over
+          # stand-in masters, the tier table's ids and ways in, the content
+          # plugin's writer and description, and the NPC catalogue's tiers.
+          & python tests/test-8100-tier-copies.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check our plugins are clean
