@@ -6,6 +6,8 @@ const path = require('node:path');
 const app = path.join(__dirname, '..', 'app');
 const setup = fs.readFileSync(path.join(app, 'InstallWindow.cs'), 'utf8');
 const shell = fs.readFileSync(path.join(app, 'Shell.cs'), 'utf8');
+const waiting = fs.readFileSync(path.join(app, 'Waiting.cs'), 'utf8');
+const ownUp = /static void OwnWindowUp\(\)\s*\{([\s\S]*?)\n        \}/.exec(waiting)?.[1] || '';
 let fails = 0;
 function check(label, ok) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`);
@@ -23,5 +25,6 @@ check('after success, closing hands the folder over and keeps the window up (#71
   /if \(installedRoot != null && !letGo\)\s*\{\s*e\.Cancel = true;\s*HandOver\(\);/.test(setup) && /done\.TrySetResult\(installedRoot\);/.test(handOver) &&
   (setup.match(/done\.TrySetResult/g) || []).length === 2);
 check('startup waits for the window result, and lets setup go only after its own window is shown (#7152)',
-  shell.includes('Pump(installing.Done)') && !/installing\??\.Close\(/.test(shell) && /win\.Show\(\);[\s\S]{0,200}if \(setup != null\) setup\.LetGo\(\);/.test(shell));
+  shell.includes('Pump(installing.Done)') && !/installing\??\.Close\(/.test(shell) && /win\.Show\(\);[\s\S]{0,200}OwnWindowUp\(\);/.test(shell) &&
+  /standIn = setup;/.test(waiting) && /if \(w is InstallWindow setup\) setup\.LetGo\(\);/.test(ownUp));
 process.exitCode = fails ? 1 : 0;
