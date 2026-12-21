@@ -88,6 +88,8 @@
     "reads": ["game/data/doors.json", "game/gamemode-tables/BUILDING_NAME.json", "game/data/data.json", "game/data/last-plugin.json"], "writes": ["game/data/building-holds.json", "game/gamemode-tables/BUILDING_HOLD.json"] },
   { "tool": "scripts/dev/Build-TownCells.py", "data": "--data", "plugins": null,
     "reads": ["game/data/last-plugin.json"], "writes": ["game/data/town-cells.json", "game/gamemode-tables/TOWN_CELLS.json"] },
+  { "tool": "scripts/dev/Build-ClimateCells.py", "data": "--data", "plugins": null,
+    "reads": ["game/data/last-plugin.json", "game/gamemode/season.ts"], "writes": ["game/data/climate-cells.json", "game/gamemode-tables/CLIMATE_CELLS.json"] },
   { "tool": "scripts/dev/Build-PalaceTable.py", "data": "--data", "plugins": null,
     "reads": ["game/data/doors.json", "game/gamemode-tables/BUILDING_HOLD.json", "game/data/last-plugin.json"], "writes": ["game/data/palaces.json", "game/gamemode-tables/PALACE_BUILDING.json"] },
   { "tool": "scripts/dev/Build-WoodworkingBenches.py", "data": "--data", "plugins": null,

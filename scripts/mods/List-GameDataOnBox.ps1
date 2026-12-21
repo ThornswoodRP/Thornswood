@@ -10,6 +10,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister KillMoveIdles'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ToolRecords -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Cell 803:Dawnguard.esm,4401b:Skyrim.esm'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ScriptCalls -Scripts defaultPuzzlePillarScript,HallofStoriesKeyholeScript'
@@ -28,6 +29,10 @@
   parent it follows and whether the game server keeps it. -Near is
   <world hex id>:<plugin>,<x>,<y>,<reach>, the spot a tester's report gives,
   and CellRefs is the only lister that takes it.
+  -Cell, in place of -Near (#8583), is up to four interior cells, each
+  <cell hex id>:<plugin>, and is List-CellRefs.py --cell: everything that
+  stands in each room, with its base, model and bounds, the measurement a
+  placement indoors starts from (a faction's altar in its hall).
 
   ModelNodes (#7483) is List-ModelNodes.py --models: every node, shape and
   light in up to four models (.nif), where each sits in the model, the
@@ -92,6 +97,12 @@ param(
     [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$')]
     [string]$Near = '',
 
+    # CellRefs only, in place of -Near: up to four interior cells, each
+    # <cell hex id>:<plugin>, comma separated (#8583: the rooms an altar
+    # stands in are interiors, which -Near, a worldspace's spot, cannot name).
+    [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl]){0,3}$')]
+    [string]$Cell = '',
+
     # ModelNodes only: up to four model paths under meshes, / between folders.
     [ValidatePattern('^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif){0,3}$')]
     [string]$Models = '',
@@ -126,7 +137,9 @@ $Listers = @{
                           '--categories', '{repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
     'DwemerWreckage' = @('scripts/dev/Measure-DwemerWreckage.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
-    'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
+    'CellRefs'      = if ($Cell) {
+                          @('scripts/dev/List-CellRefs.py', '--data', '{data}') + @($Cell -split ',' | ForEach-Object { '--cell'; $_ })
+                      } else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near) }
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
     'NewSeams'      = @('scripts/dev/Measure-NewSeams.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
@@ -134,8 +147,12 @@ $Listers = @{
     'ScriptCalls'   = @('scripts/dev/List-ScriptCalls.py', '--data', '{data}', '--plugins', '{plugins}', '--scripts', $Scripts)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
 }
-if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
-    Write-Host 'STOP. -Near goes with -Lister CellRefs, and CellRefs needs it. Nothing was run.'
+if (($Lister -ceq 'CellRefs') -ne ([bool]$Near -or [bool]$Cell)) {
+    Write-Host 'STOP. -Near or -Cell goes with -Lister CellRefs, and CellRefs needs one of them. Nothing was run.'
+    exit 1
+}
+if ($Near -and $Cell) {
+    Write-Host 'STOP. CellRefs takes -Near or -Cell, not both. Nothing was run.'
     exit 1
 }
 if (($Lister -ceq 'ModelNodes') -ne [bool]$Models) {
