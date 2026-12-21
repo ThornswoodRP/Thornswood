@@ -42,7 +42,7 @@ namespace Thornswood
         }
         internal sealed class Heard
         {
-            public Level Decoded = new Level(), Accepted = new Level();
+            public readonly Level Decoded = new Level(), Accepted = new Level();
         }
         sealed class Source
         {
