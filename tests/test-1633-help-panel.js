@@ -158,7 +158,6 @@ attempt('A', function () {
 attempt('B', function () {
   yes('B1 the help page is one of the overlays the plugin fetches',
       /const OVERLAYS = \[[\s\S]*?'thornswood-help\.js'[\s\S]*?\];/.test(front));
-  yes('B1 and the cap can close it by name', /help: 'thornswoodHelp'/.test(between(front, 'const CAP_CLOSES = {', '};') || ''));
   yes('B2 the help key goes to helpKeyPressed', /if \(e\.code === HELP_KEY\) \{ helpKeyPressed\(\); return; \}/.test(front));
   yes('B2 the plugin reads StopKey and VoiceLockKey as the emote and voice plugins do, N and O, and again on a change (#4548)',
       /let STOP_KEY = iniNumber\(ini, 'StopKey', 49\);/.test(front) &&

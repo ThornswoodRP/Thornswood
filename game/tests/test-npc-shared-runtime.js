@@ -1409,5 +1409,31 @@ test('A fight that ends puts the weapon away, and wandering does not draw it aga
   f.stop();
 });
 
+// #8546: a fight with a person that ends says why, once, in the server log.
+test('A fight that ends says why: the target left the cell', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{aggression:2}},
+    human:{100:{pos:[500,500,0]}}});
+  f.advance(3000);
+  assert.ok(f.moves.some(m => m.id === 1), 'the fight started');
+  f.states.get(100).cellOrWorld = 61;
+  f.advance(3000);
+  const lines = f.logs.filter(l => /stops fighting/.test(l));
+  assert.equal(lines.length, 1, 'one line: ' + lines.join(' | '));
+  assert.match(lines[0], /^NPC 1 stops fighting 64: the target left the cell; \d+ away, no home$/);
+  f.stop();
+});
+test('A fight that ends with no way to the target names the route limit', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
+    human:{100:{pos:[500,500,0]}}});
+  f.advance(3000);
+  f.states.get(1).combatTarget = 0;
+  f.states.get(100).pos = [5000,5000,0];
+  f.advance(3000);
+  const lines = f.logs.filter(l => /stops fighting/.test(l));
+  assert.equal(lines.length, 1, 'one line: ' + lines.join(' | '));
+  assert.match(lines[0], /stops fighting 64: nothing holds the fight: no blow to answer, and not hostile from where it stands; \d+ away, no home$/);
+  f.stop();
+});
+
 console.log(JSON.stringify({passed,failed}));
 process.exitCode = failed ? 1 : 0;
