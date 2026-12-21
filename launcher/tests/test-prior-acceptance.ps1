@@ -159,9 +159,27 @@ try {
     Yes 'a changed page hash asks again and rewrites the record' ($changedOk -and $script:asks -eq 1 -and $after -ne $before)
     Yes 'the new hash is the one just ticked' (($after | ConvertFrom-Json).pages.terms.sha256 -eq $hNew)
 
+    # The setup's age box (#4417). Setup's record keeps the statement that was
+    # ticked and when. The launcher never asks it, so a rewrite here carries it
+    # over as it was, and a record the launcher writes from nothing has none.
+    $ageWords = [regex]::Match($agree, 'AgeWords = "([^"]+)"').Groups[1].Value
+    $fromSetup = $T::ToJson([datetime]'2026-09-01T00:00:00Z', $same, [string[]]@($ageWords, '2026-09-01T00:00:00Z'))
+    Yes 'AgeOf reads the age statement and when it was ticked' (
+        (@($T::AgeOf($fromSetup)) -join '|') -eq ($ageWords + '|2026-09-01T00:00:00Z'))
+    Yes 'AgeOf finds none in a record with no age, or no record' ($null -eq $T::AgeOf($after) -and $null -eq $T::AgeOf($null))
+    Yes 'AgeOf takes no time that is not a UTC time' ($null -eq $T::AgeOf('{ "age": { "statement": "x", "ticked": "yesterday" } }'))
+    [IO.File]::WriteAllText($file, $fromSetup)
+    $script:asks = 0
+    $re = $T::Settle($prof, $changed, [Func[bool]]{ $script:asks = $script:asks + 1; return $true })
+    $kept = [IO.File]::ReadAllText($file) | ConvertFrom-Json
+    Yes 'a page change asked again keeps setup''s age statement and its time' (
+        $re -and $script:asks -eq 1 -and $kept.age.statement -eq $ageWords -and $kept.age.ticked -eq '2026-09-01T00:00:00Z' -and
+        $kept.pages.terms.sha256 -eq $hNew)
+    [IO.File]::WriteAllText($file, $after)
+
     # Empty hash: the site did not answer when it was written. A hash that can
     # be read now is a reason to ask. A site that does not answer now is not.
-    $empty = $T::ToJson([datetime]'2026-09-01T00:00:00Z', [string[]]@('', '', ''))
+    $empty = $T::ToJson([datetime]'2026-09-01T00:00:00Z', [string[]]@('', '', ''), $null)
     Yes 'an empty stored hash against a real page asks' ($T::NeedsAsk($empty, $same))
     Yes 'a real record against a site that does not answer does not ask' (-not $T::NeedsAsk($after, [string[]]@('', '', '')))
     Yes 'a complete record is not asked before the site has been read' (-not $T::NeedsAsk($after, $null))
@@ -169,7 +187,7 @@ try {
     Yes 'a note with only a time, and no pages, is asked' ($T::NeedsAsk('{ "accepted": "2026-09-29T00:00:00Z" }', $null))
 
     # The setup window's own shape, and the by-hand script's ConvertTo-Json shape.
-    $window = $T::ToJson([datetime]'2026-09-29T12:00:00Z', $same)
+    $window = $T::ToJson([datetime]'2026-09-29T12:00:00Z', $same, $null)
     Yes 'the launcher''s own record reads back' (-not $T::NeedsAsk($window, $same))
     $byHand = [ordered]@{
         accepted = '2026-09-29T00:00:00Z'
@@ -184,7 +202,7 @@ try {
 
     # Only the page that changed (#2616, Patrick 16 Oct): asked again only
     # when a page changed, and only that page.
-    $rec = $T::ToJson([datetime]'2026-10-16T00:00:00Z', $same)
+    $rec = $T::ToJson([datetime]'2026-10-16T00:00:00Z', $same, $null)
     $none = $T::Changed($rec, $same)
     Yes 'nothing changed: no page is marked' (-not ($none -contains $true))
     $onlyPriv = $T::Changed($rec, [string[]]@($hTerms, $hNew, $hRules))

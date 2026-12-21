@@ -135,15 +135,17 @@ let clock = 1000000;
 function rig(extraProp) {
   const w = world();
   const L = ledger(w.mp);
+  const timers = [];
   const box = {
     mp: w.mp, require, console: { log: function () { } },
-    Date: { now: function () { return clock; } }
+    Date: { now: function () { return clock; } },
+    setInterval(fn, ms) { timers.push({fn,ms}); return timers.length; }
   };
   box.globalThis = box;
   box.__thornswoodStaffState = { frozen: {} };
   box.__thornswoodProperty = Object.assign({ payFare: L.payFare, deposit: L.deposit }, extraProp || {});
   vm.runInNewContext(block, box);
-  return { w: w, L: L, C: box.__thornswoodCarriages, box: box };
+  return { w: w, L: L, C: box.__thornswoodCarriages, box: box, timers };
 }
 
 let C0 = null;
@@ -540,6 +542,21 @@ if (C0) {
     yes('reconnect recreates the boat and resumes the same paid ticket',paid===10&&trip&&markers.size===1&&moves(r).length===2);
     clock+=trip.durationMs;r.C.voyageTick();
     yes('arrival disembarks once and retires the vessel',!trip&&markers.size===0&&me.cell===dest.world&&me.pos.every((v,i)=>v===dest.pos[i])&&paid===10);
+  }
+  {
+    const r=rig({rideJourney:()=>null,finishRideJourney:()=>true});
+    const start=by('ilinalta:brittleshinpass');
+    person(r,start,10,0);
+    const mp=r.w.mp,oldGet=mp.get;
+    let onlineReads=0;
+    mp.get=(id,key)=>{if(id===0&&key==='onlinePlayers'){onlineReads++;return [ME];}return oldGet(id,key);};
+    const heartbeat=r.timers.find(t=>t.ms===500);
+    yes('the ferry carrier heartbeat runs every half second',!!heartbeat);
+    heartbeat.fn();clock+=500;heartbeat.fn();clock+=500;heartbeat.fn();
+    yes('with no ferry running the heartbeat discovers passengers only once per second',onlineReads===2);
+    r.box.__thornswoodLiveFerryDecks.set('active',{});
+    clock+=500;heartbeat.fn();
+    yes('an active ferry advances on the next half-second heartbeat',onlineReads===3);
   }
 
   // Real durable fare settlement joins a bounded sailing and assigns slots.
