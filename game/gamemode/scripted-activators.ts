@@ -717,10 +717,16 @@ const SHRINES = {
   full one 141a0 (ref 141a2) is disabled beside it. Dawnguard's own script
   on it belongs to a quest this server never runs, and the press is
   answered here and stops, as a shrine's is.
+
+  The Forsworn's is the Hagraven Altar in Druadach Redoubt Cave. Nothing in
+  the load order was one, so Thornswood-Content.esp stands an activator
+  (18033, scripts/mods/Add-ContentRecords.py HAGRAVEN_ALTAR) where
+  game/data/station-sites.json, kind altar, measures.
 */
 const FACTION_ALTARS = {
   '1419f:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
   '141a0:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '18033:Thornswood-Content.esp': { title: 'The Hagraven Altar', tradition: 'forsworn' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
@@ -2448,8 +2454,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     return retrievalBase ? false : undefined;
   }
   if (retrievalBase && (baseDesc !== retrievalBase || !kindIsContainer(baseDesc))) return false;
+  // Nothing in the creation cellar is used but its doors, and those only by
+  // the creation block (activateInHall in character-creation.ts).
   const chargen = globalThis.__thornswoodChargen;
-  if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
+  if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
 
   /*
     A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
@@ -3034,8 +3042,8 @@ function showsPick(refrId) {
   sent once to every connection: a character's connection is its GUID, the
   same identity join-pass.ts reads, and a new one is told again.
 
-  Benches, ordinary doors, plants and trees already wait by their type.
-  The hall's hold doors use activators, so they wait by their base.
+  Benches, ordinary doors, plants and trees already wait by their type, the
+  creation cellar's hold doors among them.
 */
 // The first Folgunthur room's lever placements share NorLever01 with other puzzles.
 const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
@@ -3076,7 +3084,6 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
-  for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
@@ -3174,7 +3181,6 @@ const PUZZLE_BASES = [
   }
   try {
     add(STATIONS.saltQuarry);
-    for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
     for (var shrine in SHRINES) { add(shrine); }
     for (var altar in FACTION_ALTARS) { add(altar); }
     for (var handPlant in HARVESTS) { add(handPlant); }

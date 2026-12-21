@@ -421,9 +421,6 @@ WEREWOLF_PERK_SCRIPT = b'DLC1_QF_CreatureDialogueWerew_00000E46'
 DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
-CHARGEN = os.path.join(ROOT, 'game', 'data', 'chargen.json')
-HALL = ('skyrim unbound.esp', 0x19BAD4)
-HALL_DOOR_MODEL = ('dawnguard.esm', 0x13B83)
 HARMUGSTAHL = ('skyrim.esm', 0x05F536)
 HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
@@ -498,7 +495,6 @@ YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
 YSGRAMOR_ENTRANCE_GATE = ('skyrim.esm', 0x0AB10B)
 YSGRAMOR_ENTRANCE_BASE = ('skyrim.esm', 0x024207)
 FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
-HALL_DOOR_SCALE = 0.53
 PLAYABLE_RIEKLING_RACES = (('playable rieklings.esp', 0x19F47), ('playable rieklings.esp', 0xA6746))
 PASSIVE_SPELL = 4  # SPEL SPIT spell type
 RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
@@ -2414,30 +2410,6 @@ def color_variants(plugins, policy):
     return races, eyes
 
 
-def hall_door_plan():
-    with open(CHARGEN, encoding='utf-8') as f:
-        data = json.load(f)
-    poses = data.get('hallDoors', {})
-    towns = {row['key']: row['hold'] for row in data['towns'].values() if row.get('start')}
-    if set(poses) != set(towns) or len(towns) != 9:
-        raise SystemExit('STOP. The Creation Hall needs one door per starting hold. Nothing was written.')
-    return [dict(row, town=town, name=towns[town], cell='%x:Skyrim Unbound.esp' % HALL[1])
-            for town, row in poses.items()]
-
-
-def hall_door_base(row, source, model):
-    fields = dict(subrecords(source.data(model)))
-    return pack_subrecords([(b'EDID', ('ThornswoodHallDoor_' + row['town']).encode('ascii') + b'\0'),
-                            (b'OBND', fields[b'OBND']), (b'FULL', row['name'].encode('latin1') + b'\0'),
-                            (b'MODL', fields[b'MODL'])])
-
-
-def hall_door_ref(row, base):
-    return pack_subrecords([(b'NAME', struct.pack('<I', base)),
-                            (b'XSCL', struct.pack('<f', HALL_DOOR_SCALE)),
-                            (b'DATA', struct.pack('<6f', *row['pos'], 0, 0, math.radians(row['yaw'])))])
-
-
 def throne_sources(plugins, win):
     """The winning record of each of THRONES that still carries the camera
     keyword: [(entry, edid)]. One no plugin carries any more is a STOP, and
@@ -2776,11 +2748,6 @@ def build(data_dir, tables_dir=None):
     if any(race is None or race.flags & DELETED for race in rieklings):
         raise SystemExit('STOP. Both playable Riekling races are needed. Nothing was written.')
     starting_spells = racial_starting_spells([race for race, _ in colors[0]] + rieklings, race_records, plugins)
-    hall_doors = hall_door_plan()
-    hall_cell = win.get((b'CELL', HALL))
-    hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
-    if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
-        raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     thrones = throne_sources(plugins, win)
     sack_bases = scenery_sack_bases(plugins, win)
     child_beds = child_bed_sources(plugins, win)
@@ -3316,7 +3283,6 @@ def build(data_dir, tables_dir=None):
     # a chain, by the NPCs under it and the pick, so spots that share a head
     # and a pick share its copies.
     taken = {row['id'] for row in new_table.get('seams', [])}
-    taken |= {ref_key(row[k])[1] for row in hall_doors for k in ('base', 'ref')}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
     head_ids = spot_head_ids(head_keys, taken)
@@ -3394,7 +3360,6 @@ def build(data_dir, tables_dir=None):
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
-    cells[HALL] = hall_cell
     cells[HARMUGSTAHL] = chest_light_cell
     cells[FOLGUNTHUR] = daynas_cell
     floor_cells -= set(hold_cells)
@@ -3485,13 +3450,6 @@ def build(data_dir, tables_dir=None):
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
             out['refr'].extend(placements)
             out['cont'] = [satchel]
-        for row in hall_doors:
-            base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
-            if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
-                raise SystemExit('STOP. Hall doors need their own ESL object IDs. Nothing was written.')
-            base = rn.own(base_key[1])
-            out['acti'].append((base, 0, hall_door_base(row, plugins[hall_model.pi], hall_model), hall_model))
-            out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
         candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
         out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
         daynas_base = rn.own(IVORY_CLAW_SOURCE_BASE)
@@ -3908,7 +3866,6 @@ def build(data_dir, tables_dir=None):
         'cellsAdded': len(new_seam_cells),
     }
     manifest['counts']['newSeams'] = len(new_seams)
-    manifest['hallDoors'] = hall_doors
     manifest['harmugstahlChestLight'] = {
         'ref': '%x:%s' % (HARMUGSTAHL_CHEST_LIGHT_ID, PLUGIN),
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
@@ -4610,9 +4567,6 @@ def verify(data_dir, plugin_bytes, manifest):
                   if tag == b'SPLO'] if after else None
         if actual != allowed:
             fails.append(f'Playable race {race} does not retain exactly its passive traits')
-    hall_doors = hall_door_plan()
-    if manifest.get('hallDoors') != hall_doors:
-        fails.append('the Creation Hall door manifest differs from the town plan')
     _, chest_light_pos = harmugstahl_chest_light(source_win, source_plugins)
     _, daynas_source_pos, claw = ivory_claw_source(source_plugins, source_win)
     clue_base = win.get((b'ACTI', (PLUGIN.lower(), IVORY_CLAW_SOURCE_BASE)))
@@ -4632,16 +4586,6 @@ def verify(data_dir, plugin_bytes, manifest):
         base = struct.unpack('<I', fields[b'NAME'])[0]
         if last.gid(base) != HARMUGSTAHL_CHEST_LIGHT or last.data(light) != harmugstahl_light_ref(base, chest_light_pos):
             fails.append('the Harmugstahl candlelight has the wrong base or position')
-    model = source_win.get((b'DOOR', HALL_DOOR_MODEL))
-    for row in hall_doors:
-        base = win.get((b'ACTI', ref_key(row['base'])))
-        ref = win.get((b'REFR', ref_key(row['ref'])))
-        if not model or not base or base.pi != last.index or last.data(base) != hall_door_base(row, plugins[model.pi], model):
-            fails.append('missing or wrong Creation Hall activator for %s' % row['town'])
-        if (not base or not ref or ref.pi != last.index or ref.flags or
-                not ref.ctx[1] or last.gid(ref.ctx[1]) != HALL or ref.ctx[2] != 9 or
-                last.data(ref) != hall_door_ref(row, base.fid)):
-            fails.append('missing or wrong unlinked Creation Hall placement for %s' % row['town'])
     # The leveled spots (#7482): every kept spot the catalogue picked a
     # creature for places that creature, in this plugin, and the manifest
     # lists exactly those.
