@@ -15,6 +15,22 @@
 //            shorter by rank. The body lies 15 minutes instead of 5 so the
 //            steps fit (HUNT_TUNING.bodySeconds).
 //   skill A  The Hunter rank decides how much comes off, as it did before.
+//   pelts A  A pelt has a quality, from the rank and the hunting knife.
+//   knife A  A better hunting knife gives more.
+//   items A  Hunterborn's own records: its pelts, parts and bones.
+//
+// HUNTERBORN'S PARTS. A body the hunt table joins to one of Hunterborn's
+// animals carries hb (scripts/dev/Build-HuntTable.ps1 reads them out of
+// Hunterborn.esp): its pelts worst to best (Poor, the game's own, Fine and
+// Flawless), its parts in three tiers worst to best, and its bones. Skin
+// gives one pelt, Harvest one tier of parts, and Butcher the body's meat and
+// its bones. Which pelt and which tier is the GRADE: the Hunter's rank counts
+// two and the knife's tier one, halved, so a novice with a plain knife gets
+// the poorest, a novice with an ebony knife or an advanced Hunter with a
+// plain one the next, and an expert with an ebony knife or any master the
+// best the animal has. A body Hunterborn has no animal for (a troll, a
+// spider) or that two of its animals match equally gives what
+// it gave before, split by kind as below.
 //
 // WHICH PART IS WHOSE. Each thing a body gives (its death items, the hunt
 // table) belongs to one step, read from the item itself: food, by the food
@@ -80,6 +96,17 @@ function createCarcassWork(env) {
   // somebody places it; the log says so once per race.
   const UNPLACED_SIZE = 2;
   const PANEL_PROPERTY = 'thornswoodCarcassView';
+  /*
+    Hunterborn's hunting knives, worst to best, the order of its list
+    _DS_FL_HuntingKnives (7420:Hunterborn.esp), read on 21 Dec (Ops
+    issues/9215.md): Stone, Bone, Iron, Steel, Dwarven, Elven, Orcish, Glass,
+    Ebony, Daedric, Dragonbone. A knife's tier is its third of the list:
+    Stone to Steel 0, Dwarven to Glass 1, Ebony to Dragonbone 2. The best
+    knife in the pack counts, and no knife counts as tier 0.
+  */
+  const HUNTING_KNIVES = ['1b481:Hunterborn.esp', '1b482:Hunterborn.esp', '6956:Hunterborn.esp', '7991:Hunterborn.esp',
+    '798c:Hunterborn.esp', '798e:Hunterborn.esp', '7990:Hunterborn.esp', '798f:Hunterborn.esp',
+    '798d:Hunterborn.esp', '798b:Hunterborn.esp', '7992:Hunterborn.esp'];
 
   const mp = env.mp;
   const state = env.state || { asked: {}, busy: {}, shownAt: 0 };
@@ -138,6 +165,58 @@ function createCarcassWork(env) {
     return Math.round((SECONDS.base + SECONDS.perSize * sizeOf(refrId)) * share * 1000);
   }
 
+  /* The best hunting knife in the pack: its place in HUNTING_KNIVES, or -1. */
+  function bestKnife(actorId) {
+    let inv = null;
+    try { inv = mp.get(actorId, 'inventory'); } catch (e) { return -1; }
+    const held = {};
+    ((inv && inv.entries) || []).forEach(function (e) { if (e && e.count > 0) held[e.baseId] = true; });
+    for (let i = HUNTING_KNIVES.length - 1; i >= 0; i--) {
+      const id = env.idOf(HUNTING_KNIVES[i]);
+      if (id && held[id]) return i;
+    }
+    return -1;
+  }
+
+  function knifeTier(actorId) {
+    const at = bestKnife(actorId);
+    return at < 0 ? 0 : Math.floor(at * 3 / HUNTING_KNIVES.length);
+  }
+
+  /* Which of `top + 1` pelts or tiers this Hunter gets: rank twice, knife once, halved. */
+  function gradeOf(actorId, top) {
+    const g = Math.floor((env.rankStep(actorId) * 2 + knifeTier(actorId)) / 2);
+    return Math.max(0, Math.min(top, g));
+  }
+
+  /*
+    What one step gives this Hunter on this body: rows of { item, name, count },
+    where a count of 0 means as many as the rank's pair rolls (the body's own
+    parts, as before) and any other count is Hunterborn's own.
+  */
+  function partsFor(actorId, body, step) {
+    if (step === 'dress' || !body) return [];
+    const gives = body.gives || [];
+    const bodyOwn = function (s) {
+      return gives.filter(function (g) { return stepOf(g.item) === s; })
+        .map(function (g) { return { item: g.item, name: g.name, count: 0 }; });
+    };
+    const hb = body.hb;
+    if (!hb) return bodyOwn(step);
+    const fixed = function (list) {
+      return (list || []).map(function (g) { return { item: g.item, name: g.name, count: Math.max(1, Number(g.count) || 1) }; });
+    };
+    if (step === 'skin') {
+      const pelts = hb.pelts || [];
+      return pelts.length ? fixed([pelts[gradeOf(actorId, pelts.length - 1)]]) : [];
+    }
+    if (step === 'harvest') {
+      const tiers = hb.parts || [];
+      return tiers.length ? fixed(tiers[gradeOf(actorId, tiers.length - 1)]) : [];
+    }
+    return bodyOwn('butcher').concat(fixed(hb.bones));
+  }
+
   function stockState(refrId) {
     const stock = env.stock();
     return stock && stock.steps ? stock.steps(refrId) : null;
@@ -151,10 +230,8 @@ function createCarcassWork(env) {
     const body = check && check.body;
     const done = stockState(ask.ref) || { dressed: false, steps: [] };
     const busy = state.busy[ask.ref] || null;
-    const gives = (body && body.gives) || [];
     const rows = STEPS.map(function (step) {
-      const parts = step === 'dress' ? [] : gives.filter(function (g) { return stepOf(g.item) === step; })
-        .map(function (g) { return g.name; });
+      const parts = partsFor(actorId, body, step).map(function (g) { return g.name; });
       const taken = step === 'dress' ? done.dressed : done.steps.indexOf(step) >= 0;
       let can = !busy && !taken && (step === 'dress' || (done.dressed && parts.length > 0));
       if (check && check.refusal) can = false;
@@ -301,9 +378,8 @@ function createCarcassWork(env) {
     if (!stock) return 'This carcass is unavailable for now.';
     const goods = [], took = [];
     let unloadable = false;
-    (check.body.gives || []).forEach(function (g) {
-      if (stepOf(g.item) !== step) return;
-      const n = env.randInt(check.pair[0], check.pair[1]);
+    partsFor(actorId, check.body, step).forEach(function (g) {
+      const n = g.count || env.randInt(check.pair[0], check.pair[1]);
       if (n <= 0) return;
       if (!env.idOf(g.item)) { unloadable = true; return; }
       goods.push({ item: g.item, count: n });
@@ -339,6 +415,7 @@ function createCarcassWork(env) {
   Object.keys(state.busy).forEach(function (ref) { arm(Number(ref)); });
 
   return { open: open, command: command, view: view, stepOf: stepOf, sizeOf: sizeOf, stepMs: stepMs,
+    partsFor: partsFor, gradeOf: gradeOf, knifeTier: knifeTier, HUNTING_KNIVES: HUNTING_KNIVES,
     STEPS: STEPS, SIZE_BY_RACE: SIZE_BY_RACE, SECONDS: SECONDS, PANEL_PROPERTY: PANEL_PROPERTY, state: state };
 }
 // CARCASS WORK END

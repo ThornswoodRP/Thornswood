@@ -18,6 +18,10 @@
        or the body standing back up ends it unpaid; a reload finishes it.
     E  The wiring: the build order, /carcass, the page in the front
        plugin, the commands page and the body's 15 minutes.
+    F  Hunterborn's parts: on a body the hunt table joins to one of its
+       animals, Skin gives one pelt and Harvest one tier of parts, by the
+       rank and the best hunting knife in the pack, and Butcher adds its
+       bones. A knife's tier is its third of Hunterborn's list.
 
   Read only.
 
@@ -44,7 +48,9 @@ vm.runInContext(gm.slice(begin, end), box);
 const create = box.createCarcassWork;
 
 const HIDE = '914ea:Skyrim.esm';
-const IDS = { '914ea:Skyrim.esm': 0x914ea, '3ad74:Skyrim.esm': 0x3ad74, '669a2:Skyrim.esm': 0x669a2, '3ad72:Skyrim.esm': 0x3ad72 };
+const IDS = { '914ea:Skyrim.esm': 0x914ea, '3ad74:Skyrim.esm': 0x3ad74, '669a2:Skyrim.esm': 0x669a2, '3ad72:Skyrim.esm': 0x3ad72,
+  'p0:Hunterborn.esp': 0x5000001, 'p2:Hunterborn.esp': 0x5000002, 'p3:Hunterborn.esp': 0x5000003,
+  'tooth:Hunterborn.esp': 0x5000010, 'claw:Hunterborn.esp': 0x5000011, 'heart:Hunterborn.esp': 0x5000012, 'bone:Hunterborn.esp': 0x5000013 };
 const WOLF = { name: 'Wolf', gives: [{ item: '3ad74:Skyrim.esm', name: 'Wolf Pelt' }, { item: '669a2:Skyrim.esm', name: 'Venison' }, { item: '3ad72:Skyrim.esm', name: 'Troll Fat' }] };
 
 /* Everything the block is handed, as plain values a check can turn. */
@@ -52,8 +58,11 @@ function world(opts) {
   opts = opts || {};
   const w = { time: 1000, timers: [], said: [], views: {}, logs: [], given: {}, credits: 0, rank: opts.rank || 0,
     race: opts.race === undefined ? 'WolfRace' : opts.race, near: true, dead: true, stockState: { dressed: false, steps: [] } };
+  w.body = opts.body || WOLF;
+  w.inv = opts.inv || [];
   w.mp = {
     makeProperty() {}, set(id, key, v) { if (key === 'thornswoodCarcassView') w.views[id] = v; },
+    get(id, key) { if (key === 'inventory') return { entries: w.inv }; throw new Error('no ' + key); },
     lookupEspmRecordById(id) {
       if (id !== 0x3ad74) return {};
       return { record: { type: 'MISC', fields: [{ type: 'KWDA', data: [0xea, 0x14, 0x09, 0x00] }] }, toGlobalRecordId: (x) => x };
@@ -72,7 +81,7 @@ function world(opts) {
   w.env = {
     mp: w.mp, now: () => w.time, setTimeout(fn, ms) { w.timers.push({ at: w.time + ms, fn }); }, state: w.state,
     stock: () => w.stock, hunts: { 'wolf:Skyrim.esm': WOLF }, foods: { '669a2:Skyrim.esm': { k: 'food' } },
-    gate() { if (!w.dead) return null; return w.near ? { body: WOLF, pair: [1, 1] } : { refusal: 'Come closer to this carcass.' }; },
+    gate() { if (!w.dead) return null; return w.near ? { body: w.body, pair: [1, 1] } : { refusal: 'Come closer to this carcass.' }; },
     idOf: (d) => IDS[d] || 0,
     give(actorId, goods) { goods.forEach((g) => { w.given[g.item] = (w.given[g.item] || 0) + g.count; }); return true; },
     gathered() {}, credit() { w.credits++; return ''; }, activity() {}, rankStep: () => w.rank,
@@ -163,6 +172,51 @@ before.work.open(7, 99, 'wolf:Skyrim.esm'); before.cmd('dress');
 const after = world({ state: kept });
 after.time = before.time; after.run(4000);
 yes('D11 a reload finishes a step under way, once', after.stockState.dressed === true && after.credits === 1 && Object.keys(kept.busy).length === 0);
+
+// ------------------------------------------------- F. Hunterborn's parts --
+const g = (item, name, count) => ({ item: item, name: name, count: count || 1 });
+const HB_WOLF = { name: 'Wolf', gives: WOLF.gives, hb: {
+  animal: 'Wolf', carcass: 'c:Hunterborn.esp',
+  pelts: [g('p0:Hunterborn.esp', 'Wolf Pelt (Poor)'), g('3ad74:Skyrim.esm', 'Wolf Pelt'), g('p2:Hunterborn.esp', 'Wolf Pelt (Fine)'),
+    g('p3:Hunterborn.esp', 'Wolf Pelt (Flawless)')],
+  parts: [[g('tooth:Hunterborn.esp', 'Canine Tooth')], [g('tooth:Hunterborn.esp', 'Canine Tooth'), g('claw:Hunterborn.esp', 'Wolf Claws')],
+    [g('tooth:Hunterborn.esp', 'Canine Tooth', 2), g('claw:Hunterborn.esp', 'Wolf Claws', 2), g('heart:Hunterborn.esp', 'Wolf Heart')]],
+  bones: [g('bone:Hunterborn.esp', 'Animal Bone, Small')] } };
+const knives = world().work.HUNTING_KNIVES;
+knives.forEach((d, i) => { IDS[d] = 0x6000000 + i; });
+const holding = (i) => [{ baseId: 0x6000000 + i, count: 1 }];
+function names(opts, step) {
+  const v = world(Object.assign({ body: HB_WOLF }, opts));
+  v.work.open(7, 99, 'wolf:Skyrim.esm');
+  return v.row(step).parts.join(', ');
+}
+yes('F1 Hunterborn lists eleven knives, Stone first and Dragonbone last', knives.length === 11 &&
+  knives[0] === '1b481:Hunterborn.esp' && knives[10] === '7992:Hunterborn.esp');
+const tiers = [0, 3, 4, 7, 8, 10].map((i) => world({ inv: holding(i) }).work.knifeTier(7));
+yes('F2 a knife\'s tier is its third of the list: Stone and Steel 0, Dwarven and Glass 1, Ebony and Dragonbone 2, none 0 (' +
+  tiers.join(' ') + ')', tiers.join(' ') === '0 0 1 1 2 2' && world().work.knifeTier(7) === 0);
+yes('F3 the best knife in the pack counts', world({ inv: holding(0).concat(holding(9)) }).work.knifeTier(7) === 2);
+yes('F4 a novice with no knife skins the poorest pelt and harvests the first tier (' + names({}, 'skin') + '; ' + names({}, 'harvest') + ')',
+  names({}, 'skin') === 'Wolf Pelt (Poor)' && names({}, 'harvest') === 'Canine Tooth');
+yes('F5 an ebony knife lifts a novice one grade, to the game\'s own pelt (' + names({ inv: holding(8) }, 'skin') + ')',
+  names({ inv: holding(8) }, 'skin') === 'Wolf Pelt' && names({ inv: holding(8) }, 'harvest') === 'Canine Tooth, Wolf Claws');
+yes('F6 an advanced Hunter with a plain knife gets the same as that novice', names({ rank: 1, inv: holding(2) }, 'skin') === 'Wolf Pelt');
+yes('F7 an expert with an ebony knife skins a flawless pelt; an expert with a plain one a fine one',
+  names({ rank: 2, inv: holding(8) }, 'skin') === 'Wolf Pelt (Flawless)' && names({ rank: 2 }, 'skin') === 'Wolf Pelt (Fine)');
+yes('F8 a master gets the best the animal has, the third tier of parts at most',
+  names({ rank: 3 }, 'skin') === 'Wolf Pelt (Flawless)' && names({ rank: 3 }, 'harvest') === 'Canine Tooth, Wolf Claws, Wolf Heart');
+yes('F9 Butcher gives the body\'s meat and its bones', names({}, 'butcher') === 'Venison, Animal Bone, Small');
+w = world({ body: HB_WOLF, rank: 3 });
+w.work.open(7, 99, 'wolf:Skyrim.esm');
+w.cmd('dress'); w.run(20000); w.cmd('harvest'); w.run(20000);
+yes('F10 Hunterborn\'s counts are given as listed, not rolled (' + JSON.stringify(w.given) + ')',
+  w.given['tooth:Hunterborn.esp'] === 2 && w.given['claw:Hunterborn.esp'] === 2 && w.given['heart:Hunterborn.esp'] === 1 &&
+  !w.given['3ad72:Skyrim.esm']);
+w.cmd('skin'); w.run(20000);
+yes('F11 Skin gives one pelt and not the body\'s own as well', w.given['p3:Hunterborn.esp'] === 1 && !w.given['3ad74:Skyrim.esm']);
+const bare = world({ body: { name: 'Fox', gives: [g('3ad74:Skyrim.esm', 'Fox Pelt')] }, rank: 3, inv: holding(10) });
+bare.work.open(7, 99, 'wolf:Skyrim.esm');
+yes('F12 a body Hunterborn has no animal for gives its own parts, whatever the knife', bare.row('skin').parts.join() === 'Fox Pelt');
 
 // ------------------------------------------------------------ E. wiring --
 const order = JSON.parse(read('game/gamemode/order.json')).parts;

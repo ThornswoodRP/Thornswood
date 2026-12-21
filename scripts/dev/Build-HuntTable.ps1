@@ -336,6 +336,41 @@ $LEFT_OUT = [ordered]@{
     '2173b:Dragonborn.esm' = 'DLC2EncNetchTest, a test netch Bethesda left in Dragonborn.esm: no record in the load order refers to it, so no levelled list names it and nothing in the world places it, and its death item is the mammoth''s, so it would hand a hunter a mammoth''s tusk and snout off a netch'
 }
 #
+# HUNTERBORN (#9215): Hunterborn.esp's own parts, pelts and carcasses, which a
+# Hunter takes off a body step by step in the carcass panel (carcass.ts).
+# Patrick answered "Hunterborn's own records" on 20 December, with its scripts
+# unused: the client blocks script events, so the plugin's records are what
+# the server uses and this table is where they are joined to the bodies.
+#
+# Read out of the plugin on 21 December (Ops issues/9215.md), not assumed:
+#   HB_MATS_LISTS  a list of 28 lists, one an animal, each named
+#                  HB_MATS_PREFIX + the animal (Bear, Wolf, ElkMale...).
+#                  Entries 0 to HB_PART_TIERS - 1 of an animal's list are its
+#                  parts, worst to best; entry HB_BONES_AT is its bones.
+#   HB_PELT_LISTS  the same 28 animals in the same order, each list its pelts
+#                  worst to best: Poor, the game's own pelt, Fine, Flawless.
+#                  Some animals have only three, and some none.
+#   HB_CARCASSES   the same 28 again, the carcass a body becomes when it is
+#                  carried.
+# The three are read by position, and a list whose length differs from the
+# others fails the run.
+#
+# WHICH BODY IS WHICH ANIMAL. Hunterborn decides it in its scripts (its race
+# array is 43 empty strings in the record), so the records alone have to
+# decide it here. They can: an animal's lists hold some of the game's own
+# items, its pelt in the second place above all, and a body gives those same
+# items. A body is the animal whose game items it gives the most of and lacks
+# the fewest of, among the animals whose game pelt it gives when it gives one.
+# Two animals that tie (the three mudcrab sizes give the same chitin) join
+# neither, and are listed; such a body keeps the parts it gave before.
+$HB_PLUGIN      = 'Hunterborn.esp'
+$HB_MATS_LISTS  = '_DS_FL_Mats__Lists'
+$HB_MATS_PREFIX = '_DS_FL_Mats_'
+$HB_PELT_LISTS  = '_DS_FL_PeltLists'
+$HB_CARCASSES   = '_DS_FL_CarcassObjects'
+$HB_PART_TIERS  = 3
+$HB_BONES_AT    = 3
+#
 # VALUE_RULES: where the gold value sits in each kind of record. Proved in the
 # header of Build-HarvestTable.ps1, against the prices these items actually
 # have in the game, and the same rules are used here so that a pelt and a
@@ -773,7 +808,7 @@ Write-Host 'records' -ForegroundColor Cyan
 # overrides a record replaces what an earlier one said about it, which is what
 # the game does.
 $ITEM_TYPES = @('MISC', 'INGR', 'ALCH', 'ARMO', 'WEAP', 'SLGM', 'KEYM', 'AMMO', 'BOOK', 'SCRL', 'LIGH')
-$wantLabels = @{ 'NPC_' = $true; 'RACE' = $true; 'KYWD' = $true; 'LVLI' = $true; 'LVLN' = $true; 'SPEL' = $true }
+$wantLabels = @{ 'NPC_' = $true; 'RACE' = $true; 'KYWD' = $true; 'LVLI' = $true; 'LVLN' = $true; 'SPEL' = $true; 'FLST' = $true }
 foreach ($t in $ITEM_TYPES) { $wantLabels[$t] = $true }
 
 $npcs  = New-Object System.Collections.Specialized.OrderedDictionary
@@ -784,6 +819,8 @@ $spels = @{}
 $lvli  = @{}
 $lvln  = @{}
 $items = @{}
+# FLST: the form lists, for Hunterborn's lists of what each animal gives
+$flst  = @{}
 
 # the subrecord census that proves RNAM is the race, counted again on every run
 $npcCount      = 0
@@ -855,6 +892,15 @@ foreach ($pl in $order) {
 
                     if ($type -eq 'KYWD') {
                         $kywds[$desc] = $edid
+                    } elseif ($type -eq 'FLST') {
+                        # LNAM is one form id, four bytes, an entry of the list
+                        $ent = New-Object 'System.Collections.Generic.List[string]'
+                        foreach ($s in $subs) {
+                            if ($s.Tag -eq 'LNAM' -and $s.Bytes.Length -eq 4) {
+                                $ent.Add((Desc-Of ([BitConverter]::ToUInt32($s.Bytes, 0)) $masters $pl))
+                            }
+                        }
+                        $flst[$desc] = [pscustomobject]@{ Desc = $desc; Edid = $edid; Entries = $ent.ToArray(); SeenIn = $pl }
                     } elseif ($type -eq 'SPEL') {
                         $spels[$desc] = $edid
                     } elseif ($type -eq 'RACE') {
@@ -1558,6 +1604,123 @@ if ($skipped.Count -gt 0) {
     foreach ($s in $skipped) { Note ("  left out: {0,-40} {1}" -f $s.Edid, $s.Why) }
 }
 
+# -------------------------------------------------------- Hunterborn's parts -
+
+Write-Host ''
+Write-Host "Hunterborn's parts" -ForegroundColor Cyan
+# The knobs say what each list is and how a body is joined to an animal.
+$flstByEdid = @{}
+foreach ($k in $flst.Keys) { $flstByEdid[[string]$flst[$k].Edid] = $flst[$k] }
+$hbAnimals = New-Object 'System.Collections.Generic.List[object]'
+$hbMissing = New-Object 'System.Collections.Generic.List[string]'
+
+# What a list gives for certain, the same rule as a death item, as the rows
+# the table writes: an item, its name and how many.
+function Hb-Gives([string]$listDesc) {
+    $acc = @{}
+    Certain-Yield $listDesc 1 $acc (@{}) 0
+    $out = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($k in ($acc.Keys | Sort-Object)) {
+        if (-not $items.ContainsKey($k)) { $script:hbMissing.Add($k); continue }
+        $out.Add([pscustomobject]@{ Desc = $k; Name = [string]$items[$k].Full; Count = [int]$acc[$k] })
+    }
+    return ,$out.ToArray()
+}
+
+$hbHere = @($HB_MATS_LISTS, $HB_PELT_LISTS, $HB_CARCASSES | Where-Object { $flstByEdid.ContainsKey($_) })
+if ($hbHere.Count -ne 3) {
+    Bad ("{0} is not in this build: {1} of its lists are missing, so no body would get its parts" -f $HB_PLUGIN,
+        (@($HB_MATS_LISTS, $HB_PELT_LISTS, $HB_CARCASSES | Where-Object { -not $flstByEdid.ContainsKey($_) }) -join ', '))
+} else {
+    $matsLists = @($flstByEdid[$HB_MATS_LISTS].Entries)
+    $peltLists = @($flstByEdid[$HB_PELT_LISTS].Entries)
+    $carcasses = @($flstByEdid[$HB_CARCASSES].Entries)
+    if ($matsLists.Count -ne $peltLists.Count -or $matsLists.Count -ne $carcasses.Count) {
+        Bad ("{0} holds {1} animals, {2} holds {3} and {4} holds {5}: the three are read by position and have to agree" -f `
+            $HB_MATS_LISTS, $matsLists.Count, $HB_PELT_LISTS, $peltLists.Count, $HB_CARCASSES, $carcasses.Count)
+    } else {
+        for ($x = 0; $x -lt $matsLists.Count; $x++) {
+            $ml = $flst[[string]$matsLists[$x]]
+            $pl = $flst[[string]$peltLists[$x]]
+            $cd = [string]$carcasses[$x]
+            if (-not $ml -or -not $pl -or -not $items.ContainsKey($cd)) {
+                Bad ("place {0} of the three lists names something that is not a list or an item in this build: {1}, {2}, {3}" -f `
+                    $x, $matsLists[$x], $peltLists[$x], $cd)
+                continue
+            }
+            $edid = [string]$ml.Edid
+            if (-not $edid.StartsWith($HB_MATS_PREFIX)) {
+                Bad ("place {0} of {1} is {2}, which is not named {3} and an animal" -f $x, $HB_MATS_LISTS, $edid, $HB_MATS_PREFIX)
+                continue
+            }
+            $animal = $edid.Substring($HB_MATS_PREFIX.Length)
+            $tiers = New-Object 'System.Collections.Generic.List[object]'
+            for ($t = 0; $t -lt $HB_PART_TIERS; $t++) {
+                if ($t -lt $ml.Entries.Count) { $tiers.Add((Hb-Gives ([string]$ml.Entries[$t]))) }
+                else { $tiers.Add(@()) }
+            }
+            $bones = @()
+            if ($HB_BONES_AT -lt $ml.Entries.Count) { $bones = Hb-Gives ([string]$ml.Entries[$HB_BONES_AT]) }
+            $pelts = New-Object 'System.Collections.Generic.List[object]'
+            foreach ($p in $pl.Entries) {
+                if (-not $items.ContainsKey([string]$p)) { $hbMissing.Add([string]$p); continue }
+                $pelts.Add([pscustomobject]@{ Desc = [string]$p; Name = [string]$items[[string]$p].Full; Count = 1 })
+            }
+            # the game's own items among them, which are how a body is joined
+            $game = @{}
+            $gamePelts = @{}
+            foreach ($g in $pelts) {
+                if (-not ([string]$g.Desc).EndsWith(':' + $HB_PLUGIN)) { $game[[string]$g.Desc] = $true; $gamePelts[[string]$g.Desc] = $true }
+            }
+            foreach ($list in (@($tiers.ToArray()) + ,@($bones))) {
+                foreach ($g in $list) { if (-not ([string]$g.Desc).EndsWith(':' + $HB_PLUGIN)) { $game[[string]$g.Desc] = $true } }
+            }
+            $hbAnimals.Add([pscustomobject]@{
+                Animal = $animal; Carcass = $cd; Pelts = $pelts.ToArray(); Parts = $tiers.ToArray(); Bones = $bones
+                Game = @($game.Keys); GamePelts = @($gamePelts.Keys)
+            })
+        }
+        Ok ("{0} animals read out of {1}" -f $hbAnimals.Count, $HB_PLUGIN)
+    }
+}
+if ($hbMissing.Count -gt 0) {
+    Bad ("{0} thing(s) Hunterborn's lists name are in no record in this build: {1}" -f $hbMissing.Count, (($hbMissing | Sort-Object -Unique) -join ', '))
+}
+
+# Each body joined to its animal, by the rule in the knobs.
+$hbOf = @{}
+$hbTied = New-Object 'System.Collections.Generic.List[string]'
+foreach ($d in @($table.Keys)) {
+    $gives = @{}
+    foreach ($g in $table[$d].Gives) { $gives[[string]$g.Desc] = $true }
+    $all = $hbAnimals.ToArray()
+    $cands = @($all | Where-Object { @($_.GamePelts | Where-Object { $gives.ContainsKey($_) }).Count -gt 0 })
+    if ($cands.Count -eq 0) { $cands = $all }
+    $best = New-Object 'System.Collections.Generic.List[object]'
+    $bestScore = [int]::MinValue
+    foreach ($a in $cands) {
+        $hit = @($a.Game | Where-Object { $gives.ContainsKey($_) }).Count
+        if ($hit -eq 0) { continue }
+        $score = $hit - ($a.Game.Count - $hit)
+        if ($score -gt $bestScore) { $best.Clear(); $best.Add($a); $bestScore = $score }
+        elseif ($score -eq $bestScore) { $best.Add($a) }
+    }
+    if ($best.Count -eq 1) { $hbOf[$d] = $best[0] }
+    elseif ($best.Count -gt 1) {
+        $hbTied.Add(([string]$table[$d].Name + ' (' + $d + ') could be ' + ((@($best | ForEach-Object { $_.Animal })) -join ' or ')))
+    }
+}
+Ok ("{0} of the {1} bodies are one of Hunterborn's animals" -f $hbOf.Count, $table.Count)
+foreach ($a in $hbAnimals) {
+    $n = @($hbOf.Keys | Where-Object { $hbOf[$_].Animal -eq $a.Animal }).Count
+    Note ("  {0,-14} {1,3} bodies   pelts {2}   parts {3}" -f $a.Animal, $n, $a.Pelts.Count,
+        ((@($a.Parts | ForEach-Object { @($_).Count })) -join '/'))
+}
+if ($hbTied.Count -gt 0) {
+    Note ("{0} bodies match two of Hunterborn's animals equally and keep the parts they gave before:" -f $hbTied.Count)
+    foreach ($t in $hbTied) { Note ("  " + $t) }
+}
+
 # the whole spread, so the bands above can be moved against real numbers
 $values = @{}
 foreach ($d in $table.Keys) {
@@ -1728,6 +1891,16 @@ function Gives-Json($gives) {
     }
     return '[' + ($parts -join ', ') + ']'
 }
+# Hunterborn's parts for a body that is one of its animals, written after the
+# body's own: ', "hb": {...}', or nothing for a body that is not.
+function Hb-Json([string]$d) {
+    if (-not $hbOf.ContainsKey($d)) { return '' }
+    $h = $hbOf[$d]
+    $tiers = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($t in $h.Parts) { $tiers.Add((Gives-Json $t)) }
+    return ', "hb": { "animal": ' + (JsonStr ([string]$h.Animal)) + ', "carcass": ' + (JsonStr ([string]$h.Carcass)) +
+           ', "pelts": ' + (Gives-Json $h.Pelts) + ', "parts": [' + ($tiers -join ', ') + '], "bones": ' + (Gives-Json $h.Bones) + ' }'
+}
 
 $docLines = New-Object 'System.Collections.Generic.List[string]'
 $docLines.Add('{')
@@ -1742,6 +1915,9 @@ $docLines.Add('  "yieldIs": ' + (JsonStr ('what the death item list in INAM give
 $docLines.Add('  "rankedBy": ' + (JsonStr 'the gold value of the best thing the body gives, the thresholds in RANK_BANDS at the top of the script') + ',')
 $docLines.Add('  "yield": ' + (JsonStr ('four pairs, novice first: the least and the most of EACH thing the body gives that a hunter of that rank takes. ' +
     'A pair of zeroes means that rank may not work that body at all. The same shape as the ore table and the salt quarry, which gives randInt(1, 1 + tier).')) + ',')
+$docLines.Add('  "hb": ' + (JsonStr ('on a body that is one of the animals of ' + $HB_PLUGIN + ', what its lists give: the carcass it becomes when carried, ' +
+    'its pelts worst to best, its parts in ' + $HB_PART_TIERS + ' tiers worst to best and its bones, each item with its name and how many. ' +
+    'A body is the animal whose game items it gives the most of and lacks the fewest of, among the animals whose game pelt it gives when it gives one.')) + ',')
 $docLines.Add('  "ranks": {')
 $rn = 0
 foreach ($band in $RANK_BANDS) {
@@ -1765,7 +1941,7 @@ foreach ($d in $table.Keys) {
     $e = $table[$d]
     $docLines.Add('    ' + (JsonStr ([string]$d)) + ': { "name": ' + (JsonStr ([string]$e.Name)) +
                   ', "rank": ' + (JsonStr ([string]$e.Rank)) + ', "yield": ' + $e.Yield +
-                  ', "gives": ' + (Gives-Json $e.Gives) + ' }' + $comma)
+                  ', "gives": ' + (Gives-Json $e.Gives) + (Hb-Json ([string]$d)) + ' }' + $comma)
 }
 $docLines.Add('  },')
 $docLines.Add('  "skipped": [')
@@ -1846,7 +2022,7 @@ foreach ($d in $table.Keys) {
     # backslash away from broken.
     $lines.Add('    ' + (JsonStr ([string]$d)) + ': { "name": ' + (JsonStr ([string]$e.Name)) +
                ', "rank": ' + (JsonStr ([string]$e.Rank)) + ', "yield": ' + $e.Yield +
-               ', "gives": ' + (Gives-Json $e.Gives) + ' }' + $comma)
+               ', "gives": ' + (Gives-Json $e.Gives) + (Hb-Json ([string]$d)) + ' }' + $comma)
 }
 $lines.Add('  };')
 $literal = $lines -join [Environment]::NewLine
@@ -1865,7 +2041,7 @@ if (-not $NoInstall -and $fail -eq 0) {
         $e = $table[$d]
         $rows.Add((JsonStr ([string]$d)) + ':{"name":' + (JsonStr ([string]$e.Name)) +
                   ',"rank":' + (JsonStr ([string]$e.Rank)) + ',"yield":' + $e.Yield +
-                  ',"gives":' + (Gives-Json $e.Gives) + '}')
+                  ',"gives":' + (Gives-Json $e.Gives) + (Hb-Json ([string]$d)) + '}')
     }
     $changed = Write-GamemodeTable 'HUNTS_BY_BASE' ('{' + ($rows -join ',') + '}')
     if ($changed) { Ok ("wrote {0} animals into {1}" -f $table.Count, (Get-GamemodeTableFile 'HUNTS_BY_BASE')) }

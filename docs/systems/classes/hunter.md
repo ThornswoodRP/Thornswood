@@ -48,6 +48,35 @@ works at 85 percent of a novice's time, expert at 70 and master at 55.
 A rabbit takes a novice 3 seconds a step; a mammoth takes a master
 about 5.
 
+### Hunterborn's parts
+
+An animal Hunterborn knows (a wolf, a deer, an elk, a bear, a sabre cat,
+a horse, a goat, a fox and the rest of its 28) gives Hunterborn's own
+parts instead of the game's:
+
+| Step | What it takes off an animal Hunterborn knows |
+| --- | --- |
+| Skin | One pelt, from Poor up to Flawless |
+| Harvest | One tier of parts: teeth, claws, eyes, a heart, fat, antlers |
+| Butcher | The meat and the bones |
+
+Which pelt and which tier you get is your grade. Your rank counts twice
+and your best hunting knife once. Hunterborn has eleven knives, worst to
+best: Stone, Bone, Iron, Steel, Dwarven, Elven, Orcish, Glass, Ebony,
+Daedric and Dragonbone. Stone to Steel is a plain knife, Dwarven to Glass
+a good one and Ebony to Dragonbone the best. So:
+
+| Hunter | Pelt | Parts |
+| --- | --- | --- |
+| Novice | Poor | First tier |
+| Novice with the best knife, or advanced | The game's own pelt | Second tier |
+| Advanced with the best knife, or expert | Fine | Third tier |
+| Expert with the best knife, or master | Flawless | Third tier |
+
+An animal with fewer pelts gives its best one at the top. A body
+Hunterborn has no animal for (a troll or a spider) gives what it
+always gave, split between the steps by kind.
+
 Stay within reach while the bar fills. Walk away, close the panel or
 let the body stand back up, and that step ends with nothing taken. The
 part stays on the body.
