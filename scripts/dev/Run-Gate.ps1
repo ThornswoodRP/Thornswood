@@ -111,7 +111,10 @@
   new sources to old tables and say nothing of the change. It names each,
   and the run is not the whole gate. The merge release runs every content
   check over the merge's own build before anything carries it, so none is
-  lost, only moved to where its build is.
+  lost, only moved to where its build is. Before any of that, each share
+  builds the tables that need no game from the checkout itself
+  (scripts\release\Rebuild-RunnerTables.ps1, #9629), so the code a pull
+  request changes is not held to main's copies of those.
 
 .PARAMETER Throttle
   The most harnesses at once, as Nightly-Harnesses.ps1 takes it.

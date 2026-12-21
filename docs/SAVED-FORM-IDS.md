@@ -88,6 +88,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodStallView` | market-stalls-bundle.ts | descriptor words (pack, found, goods prices), since #6245 | view |
 | `thornswoodMerchantView` | merchant-trading-bundle.ts | no form id, since #6245 | view |
 | `thornswoodModSettings` | mod-settings.ts | plugin and local id pairs | order |
+| `thornswoodPing` | small-helpers.ts | no form id | view |
 | `thornswoodBurnVisual` | needs.ts | no form id | order |
 | `thornswoodBurn` | needs.ts | no form id | order |
 | `thornswoodNeeds` | needs.ts | descriptors (the wells) | state |
@@ -99,7 +100,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodNpcActivity` | npc-server-runtime.ts | no form id, since #6245 | state |
 | `thornswoodDoor` | property.ts | descriptors (the door, the ground's cell) | state |
 | `thornswoodBench` | property.ts | descriptors (the bench keyword and the bench), since #6245 | state |
-| `thornswoodLocks` | property.ts | descriptors (doors and held cells), since #6245 | order |
+| `thornswoodOwnCells` | property.ts | descriptors (the interior cells of the buildings a character may pass), since #9062 | order |
 | `thornswoodDoorLine` | property.ts | descriptors (the doors), since #6245 | view |
 | `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
 | `thornswoodBoxView` | property.ts | no form id | view |

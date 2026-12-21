@@ -155,6 +155,8 @@ if ($ThornswoodNotHeld.Count) {
 # Held from here until it answers again, so the watchdog does not start it
 # while its files move; every way out below takes the hold away.
 Set-ThornswoodHold -Target $Task -Why 'resetting the NPCs' -By $HoldBy
+# Every save written first (#9056), so nothing of the world is half written.
+Request-ThornswoodSavedStop $held $Root
 Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
 foreach ($p in $held) { 'stopped pid ' + $p.Id + ', on UDP ' + $port }
 $still = @(Stop-ThornswoodProcessHeld $held)

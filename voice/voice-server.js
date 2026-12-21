@@ -676,7 +676,6 @@ const PLUGIN_REPORTS = [
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,
   /^\/tspicks \d+$/,
-  /^\/tspicked [0-9a-f]+$/,
   // A map marker the game found, by its desc (#9059).
   /^\/mapfound [0-9a-f]+:[^\s:][^:]*\.es[pml]$/i,
   // Favourites marked or taken off in a menu, each desc URI encoded (#9059).
@@ -1572,6 +1571,9 @@ class Sock {
     this.rxBytes = 0; this.txBytes = 0;
     this.pingTx = 0; this.pongRx = 0;
     this.appPingRx = 0; this.appPongTx = 0;
+    this.controlPongAt = null; this.appPingAt = null;
+    this.controlPingWrite = { enqueueAt: null, writeAt: null, queueBytes: null, written: 0, failed: 0 };
+    this.appPongWrite = { enqueueAt: null, writeAt: null, queueBytes: null, written: 0, failed: 0 };
     this.errorCode = '';
     this.closeCode = 0;
     live.add(this);
@@ -1605,7 +1607,24 @@ class Sock {
   /* A ping frame: FIN, opcode 9, no body. See the note over `live`. */
   ping() {
     if (this.closed) return;
-    try { this.pingTx++; this.write(Buffer.from([0x89, 0])); } catch (e) { this.close('write'); }
+    try { this.pingTx++; this.writeHeartbeat(Buffer.from([0x89, 0]), this.controlPingWrite); }
+    catch (e) { this.close('write'); }
+  }
+
+  // Node's callback confirms a local write, not delivery to the peer.
+  writeHeartbeat(buf, trace, done) {
+    trace.enqueueAt = performance.now();
+    trace.queueBytes = this.socket.writableLength;
+    try {
+      this.write(buf, (err) => {
+        if (err) trace.failed++;
+        else { trace.written++; trace.writeAt = performance.now(); }
+        if (done) done(err);
+      });
+    } catch (e) {
+      trace.failed++;
+      throw e;
+    }
   }
 
   /* Where what socket.write says is heard. See the note over QUEUE_CEILING.
@@ -1643,8 +1662,12 @@ class Sock {
     this.flushLatest();
     if (this.closed) { if (finish) finish(false); return; }
     try {
-      if (obj.t === 'pong') this.appPongTx++;
-      this.write(frame(JSON.stringify(obj)), finish && ((err) => finish(!err)));
+      const buf = frame(JSON.stringify(obj));
+      const complete = finish && ((err) => finish(!err));
+      if (obj.t === 'pong') {
+        this.appPongTx++;
+        this.writeHeartbeat(buf, this.appPongWrite, complete);
+      } else this.write(buf, complete);
     } catch (e) {
       this.close('write');
       if (finish) finish(false);
@@ -1721,13 +1744,18 @@ class Sock {
 
   summary(reason) {
     const now = performance.now();
+    const age = (at) => at === null ? null : Math.round(now - at);
+    const write = (trace) => ({ enqueueAgeMs: age(trace.enqueueAt), writeAgeMs: age(trace.writeAt),
+      queueBytes: trace.queueBytes, written: trace.written, failed: trace.failed });
     console.log(JSON.stringify({ event: 'voice_socket_closed', reason, peer: this.peer,
       ageMs: Math.round(now - this.startedAt), rxAgeMs: Math.round(now - this.rxAt),
       txAgeMs: Math.round(now - this.txAt), pingTx: this.pingTx, pongRx: this.pongRx,
       appPingRx: this.appPingRx, appPongTx: this.appPongTx,
       rxBytes: this.rxBytes, txBytes: this.txBytes, queuedBytes: this.socket.writableLength,
       backed: this.backed, previousTickLagMs: pingLoopLag,
-      sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode }));
+      sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode,
+      heartbeat: { controlPing: write(this.controlPingWrite), appPong: write(this.appPongWrite),
+        controlPongReadAgeMs: age(this.controlPongAt), appPingReadAgeMs: age(this.appPingAt) } }));
   }
 
   /* A close frame carrying code, then the socket closed. For a frame this
@@ -1882,7 +1910,7 @@ class Sock {
       }
       // A pong is the answer to OUR ping. Nothing to do with it: it has
       // already done its job by crossing the proxy in both directions.
-      if (op === 0xa) { this.pongRx++; continue; }
+      if (op === 0xa) { this.pongRx++; this.controlPongAt = performance.now(); continue; }
 
       /*
         A text or binary message, whole: one frame with FIN set, or the
@@ -1931,7 +1959,7 @@ class Sock {
       let msg = null;
       try { msg = JSON.parse(message.toString('utf8')); } catch (e) { continue; }
       if (!msg || !this.onmessage) continue;
-      if (msg.t === 'ping') this.appPingRx++;
+      if (msg.t === 'ping') { this.appPingRx++; this.appPingAt = performance.now(); }
       /*
         A fault in handling one message costs that one socket (#4206). It
         used to leave the process, and every socket in the room went with

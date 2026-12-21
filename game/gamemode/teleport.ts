@@ -192,7 +192,7 @@
   var HOLD_MAX = 20;
   var HOLD_ALL = 200;
   // The client's reports of a moment, never kept for later (see runsNow).
-  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked', '/mapfound'];
+  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/mapfound'];
   // Lines from a chat connection that did not prove who it is, logged at most
   // this often per profile (#410).
   var unprovenSaid = {};
@@ -727,7 +727,8 @@
   function searchThings(want) {
     var query=String(want||'').trim().toLowerCase().slice(0,80);
     if(!query)return [];
-    var idx=buildThings(),exact=byFormId(query),seen=new Set(),rows=[];
+    var idx=buildThings(),exact=byFormId(query,'item'),seen=new Set(),rows=[];
+    if(exact&&!exact.desc)exact=null;
     function include(item){
       if(seen.has(item.desc))return;
       if(exact?item.desc!==exact.desc:String(item.name).toLowerCase().indexOf(query)===-1)return;
@@ -770,7 +771,32 @@
     something with a digit in it, so no name is ever taken for an id. A bare
     id is a Skyrim.esm one, and it has to resolve in this load order.
   */
-  function byFormId(want) {
+  /*
+    WHAT A FORM ID MAY NAME (#6746, #9549). The id has to be a record of the
+    kind asked for: an item a pack can hold for /give and its kin, a creature
+    or a person for /spawn. On Main on 18 Dec 2026 "/give 100000", meant as
+    gold, read 100000 as an id and put two of 100000:Skyrim.esm in a pack,
+    a record that is not an item. No game can hold one, so every later
+    login's outfit restore waited on it and gave up (thornswood-outfit.log,
+    "pack-entries", baseId 1048576), and none of that person's changes of
+    clothes reached the server for two sessions: a cloak taken off came back
+    on, and the other person saw an outfit that was not theirs.
+  */
+  var ITEM_RECORDS = { ARMO: 1, WEAP: 1, AMMO: 1, MISC: 1, ALCH: 1, INGR: 1, BOOK: 1, KEYM: 1, SLGM: 1, SCRL: 1, LIGH: 1 };
+  var LIGHT_CARRIED = 0x2;
+  function recordKind(id) {
+    var res = null;
+    try { res = mp.lookupEspmRecordById(id); } catch (e) { res = null; }
+    var rec = res && res.record;
+    if (!rec || !rec.type) { return ''; }
+    if (rec.type !== 'LIGH') { return String(rec.type); }
+    // A light is an item only when it can be carried (a torch).
+    var data = null;
+    (rec.fields || []).forEach(function (f) { if (String(f.type) === 'DATA' && !data) { data = f.data; } });
+    var carried = data && data.length >= 16 && ((data[12] | (data[13] << 8)) & LIGHT_CARRIED);
+    return carried ? 'LIGH' : 'LIGH (not carried)';
+  }
+  function byFormId(want, kind) {
     var m = /^(?:0x)?([0-9a-f]{1,6})(?::(\S+\.es[mpl]))?$/i.exec(String(want).trim());
     // A digit in it, so a name like bed or cab is never taken for an id.
     if (!m || !/[0-9]/.test(m[1])) { return null; }
@@ -784,7 +810,12 @@
     var desc = parseInt(m[1], 16).toString(16) + ':' + file;
     var id = 0;
     try { id = idOf(desc); } catch (e) { id = 0; }
-    return id ? { name: desc, desc: desc } : null;
+    if (!id) { return null; }
+    var type = recordKind(id);
+    var actor = kind === 'actor';
+    if (actor ? type === 'NPC_' : ITEM_RECORDS[type] === 1) { return { name: desc, desc: desc }; }
+    return { why: (type ? desc + ' is a ' + type + ' record, not ' : 'No record has the id ' + desc + ', so it is not ') +
+      (actor ? 'a creature or a person.' : 'an item. For an amount of something, put the count after its name: /give gold 100000.') };
   }
 
   /** The town a building's hold is named after, or ''. */
@@ -2112,18 +2143,6 @@
       return;
     }
 
-    // A property door's lock opened on this person's machine: a pick
-    // (#2680). The property block checks it all again and sends the
-    // holder word if it counts.
-    if (word === '/tspicked') {
-      if (!needCharacter()) { return; }
-      var propPick = g.__thornswoodProperty;
-      if (propPick && propPick.picked) {
-        try { propPick.picked(actorId, profileId, parts[1]); } catch (ePick) { log('/tspicked failed:', ePick); }
-      }
-      return;
-    }
-
     if (word === '/where') {
       // A dev's and a tester's tool, refused to everybody else the way
       // /give and /spawn are (#1633).
@@ -2404,7 +2423,7 @@
       if (count > most) { count = most; }
 
       var hit = (word === '/give') ? findThing(want) : findBeast(want);
-      if (!hit.desc) { hit = byFormId(want) || hit; }
+      if (!hit.desc) { hit = byFormId(want, word === '/spawn' ? 'actor' : 'item') || hit; }
       if (!hit.desc) { toProfile(profileId, hit.why); return; }
 
       if (word === '/give') {
@@ -2651,10 +2670,12 @@
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
-    if (word === '/shrine-prayer' || word === '/shrine-blessing') {
+    if (word === '/shrine-prayer' || word === '/shrine-blessing' || word === '/shrine-study') {
       if (cmd.proven !== true || !needCharacter()) { return; }
       var prayers = g.__thornswoodAskStaff;
-      if (prayers && word === '/shrine-blessing') {
+      if (prayers && word === '/shrine-study') {
+        prayers.studyAtShrine(actorId, profileId, parts[1], toProfile);
+      } else if (prayers && word === '/shrine-blessing') {
         prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
       } else if (prayers) {
         prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);

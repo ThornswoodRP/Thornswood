@@ -119,7 +119,7 @@ const HOUSE = '16778:Skyrim.esm';
 yes('P0 the building table has the house this claims', gm.indexOf('"' + HOUSE + '":') >= 0);
 const ME = 0xff000800, PID = 1000;
 const HALL = 0xff000801;
-const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR, locked: true };
+const CLAIM = { by: PID, name: 'Tester', at: clock - DAY, touched: clock - HOUR };
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: { [HOUSE]: CLAIM } }));
 function claimsOnDisk() {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).claims; }
