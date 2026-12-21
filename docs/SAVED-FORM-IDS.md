@@ -88,6 +88,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodStallView` | market-stalls-bundle.ts | descriptor words (pack, found, goods prices), since #6245 | view |
 | `thornswoodMerchantView` | merchant-trading-bundle.ts | no form id, since #6245 | view |
 | `thornswoodModSettings` | mod-settings.ts | plugin and local id pairs | order |
+| `thornswoodPing` | small-helpers.ts | no form id | view |
 | `thornswoodBurnVisual` | needs.ts | no form id | order |
 | `thornswoodBurn` | needs.ts | no form id | order |
 | `thornswoodNeeds` | needs.ts | descriptors (the wells) | state |
