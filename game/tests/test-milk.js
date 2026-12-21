@@ -158,7 +158,7 @@ function world(opts) {
   };
   const names = ['classGate', 'addItem', 'creditWork', 'putBack', 'Date', 'benchGate',
     'notify', 'say', 'globalThis', 'mp', 'kindIsContainer', 'STATIONS', 'mineSalt',
-    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'bless', 'isCrop',
+    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'FACTION_ALTARS', 'bless', 'isCrop',
     'farmActivate', 'isFish', 'fish', 'isGame', 'game', 'isChickenNest', 'collectEgg',
     'isPlant', 'harvest', 'ALLOW',
     'isVein', 'mineOre', 'loot', 'log', 'ITEMS', 'floraHanded', 'isChurn', 'churn', 'isHive', 'hive',
@@ -183,7 +183,7 @@ function world(opts) {
       function () { },
       {},
       mp, never, {},
-      tag('mineSalt'), tag('burnCharcoal'), never, tag('chopWood'), {}, tag('bless'),
+      tag('mineSalt'), tag('burnCharcoal'), never, tag('chopWood'), {}, {}, tag('bless'),
       never, tag('farmActivate'),
       never, tag('fish'), never, tag('game'),
       never, function () { return null; },

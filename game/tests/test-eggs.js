@@ -190,7 +190,7 @@ function world(opts) {
   const loot = function () { rec.branch.push('loot'); return null; };
   const names = ['classGate', 'addItem', 'creditWork', 'putBack', 'Date', 'benchGate',
     'notify', 'say', 'globalThis', 'mp', 'kindIsContainer', 'STATIONS', 'mineSalt',
-    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'bless', 'isCrop',
+    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'FACTION_ALTARS', 'bless', 'isCrop',
     'farmActivate', 'isFish', 'fish', 'isGame', 'game', 'isPlant', 'harvest', 'ALLOW',
     'isVein', 'mineOre', 'loot', 'milk', 'log', 'ITEMS', 'floraHanded', 'isChurn', 'churn',
     'HARVESTS_BY_BASE', 'HARVESTS', 'isStation', 'GATHER_UNRANKED', 'isHive', 'hive'];
@@ -215,7 +215,7 @@ function world(opts) {
       function () { },
       {},
       mp, never, {},
-      tag('mineSalt'), tag('burnCharcoal'), never, tag('chopWood'), {}, tag('bless'),
+      tag('mineSalt'), tag('burnCharcoal'), never, tag('chopWood'), {}, {}, tag('bless'),
       never, tag('farmActivate'),
       never, tag('fish'), never, tag('game'),
       function (d) { return d === FLOWER; }, tag('harvest'),

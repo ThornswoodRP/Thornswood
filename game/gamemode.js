@@ -7888,6 +7888,27 @@ const SHRINES = {
   '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
 };
 
+/*
+  THE FACTION ALTARS (#8583), Patrick, 13 December: a faction's own place
+  is the semester for its members, as the College's study desks are for
+  everybody, and it teaches the master spells of the faction's list without
+  their tomes. A shrine above is a Daedric prince's and keeps its blessing
+  and prayer; an altar here belongs to no god, so its window holds the
+  Study button alone. Somebody who is not a member is told who studies
+  there and no window opens.
+
+  The Volkihar Clan's is the Blood Chalice in the hall of Volkihar Keep,
+  measured on the box on 21 December (List-GameData CellRefs, cell
+  803:Dawnguard.esm): the empty chalice 1419f stands at ref 141a1, and the
+  full one 141a0 (ref 141a2) is disabled beside it. Dawnguard's own script
+  on it belongs to a quest this server never runs, and the press is
+  answered here and stops, as a shrine's is.
+*/
+const FACTION_ALTARS = {
+  '1419f:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '141a0:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+};
+
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
   .filter(shrine => shrine.spell).map(shrine => shrine.spell.toLowerCase()));
 const SHRINE_BLESSING_PROPERTY = 'thornswoodShrineBlessing';
@@ -9994,6 +10015,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       }
     }
   }
+  else if (FACTION_ALTARS[baseDesc]) {
+    if (!withinResourceReach(casterRefrId, refrId)) {
+      message = 'Come closer to this altar.';
+    } else {
+      const altars = globalThis.__thornswoodAskStaff;
+      const altar = FACTION_ALTARS[baseDesc];
+      if (altars && altars.offerAltar) {
+        try { message = altars.offerAltar(casterRefrId, refrId, altar.title, baseDesc, altar.tradition) || null; }
+        catch (error) { log('could not open the faction altar:', error); }
+      }
+    }
+  }
   // A crop always falls through to the return false at the bottom, whatever
   // farmActivate answered. ProcessActivateNormal in the engine reads the produce
   // straight out of the FLOR or TREE record and hands it over, and it is only
@@ -10332,6 +10365,7 @@ const PUZZLE_BASES = [
     add(STATIONS.saltQuarry);
     for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
     for (var shrine in SHRINES) { add(shrine); }
+    for (var altar in FACTION_ALTARS) { add(altar); }
     for (var handPlant in HARVESTS) { add(handPlant); }
     // Every farm crop as well. A crop base missing from this list is pressed
     // twice for every press: once by the person and once by the client
@@ -79297,7 +79331,8 @@ module.exports = {
     mp.set(actorId, prayerProperty, {
       id: draft.id, deity: draft.deity, until: draft.until,
       choice: draft.choice || '', result: result || '', at: prayerAt,
-      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied
+      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied,
+      altar: !!draft.altar
     });
   }
 
@@ -79331,7 +79366,7 @@ module.exports = {
     return member.indexOf(tradition) !== -1 ? P.TRADITIONS[tradition].name : '';
   }
 
-  function offerPrayer(actorId, shrine, deity, baseDesc, tradition) {
+  function offerPrayer(actorId, shrine, deity, baseDesc, tradition, altar) {
     if (!withinResourceReach(actorId, shrine)) return;
     if (!g.__thornswoodShrineVisitTimer) {
       g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
@@ -79350,9 +79385,27 @@ module.exports = {
       draft.until = now + prayerLifetime;
     }
     draft.tradition = tradition || '';
+    draft.altar = !!altar;
     draft.study = studyOffered(actorId, draft.tradition);
     visits.open = draft;
     if (!draft.pending) showPrayer(actorId, draft, draft.result);
+  }
+
+  /*
+    A faction's altar (#8583, scripted-activators.ts FACTION_ALTARS): the
+    same window as a shrine's, holding only Study, and only for a member.
+    Anybody else gets the line that says who studies here, and no window.
+    title is what the window is headed, the altar's name.
+  */
+  function offerAltar(actorId, altar, title, baseDesc, tradition) {
+    if (!withinResourceReach(actorId, altar)) return '';
+    if (!studyOffered(actorId, tradition)) {
+      const P = g.__thornswoodProgression;
+      const t = P && P.TRADITIONS ? P.TRADITIONS[tradition] : null;
+      return t ? 'No: only members of ' + t.name + ' study here.' : '';
+    }
+    offerPrayer(actorId, altar, title, baseDesc, tradition, true);
+    return '';
   }
 
   function openShrineVisit(actorId, profileId, id, toProfile) {
@@ -79368,7 +79421,7 @@ module.exports = {
 
   function takeShrineBlessing(actorId, profileId, id, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
-    if (!draft || draft.pending || draft.choice) return;
+    if (!draft || draft.pending || draft.choice || draft.altar) return;
     draft.choice = 'blessing';
     draft.result = bless(actorId, draft.shrine, draft.baseDesc);
     if (draft.result) toProfile(profileId, draft.result);
@@ -79386,10 +79439,12 @@ module.exports = {
     draft.study = studyOffered(actorId, draft.tradition);
     const CO = g.__thornswoodCollege;
     if (!draft.study || !CO || !CO.traditionStudy) {
-      toProfile(profileId, 'Nobody studies at this shrine.');
+      toProfile(profileId, draft.altar ? 'Nobody studies here.' : 'Nobody studies at this shrine.');
       return;
     }
-    const line = CO.traditionStudy(actorId, draft.tradition, 'at the shrine of ' + draft.deity);
+    const where = draft.altar ? 'at ' + draft.deity.charAt(0).toLowerCase() + draft.deity.slice(1)
+      : 'at the shrine of ' + draft.deity;
+    const line = CO.traditionStudy(actorId, draft.tradition, where);
     if (!line) return;
     toProfile(profileId, line);
     draft.studyLine = line;
@@ -79413,7 +79468,7 @@ module.exports = {
 
   function submitPrayer(actorId, profileId, id, text, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
-    if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
+    if (!draft || draft.altar || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
     const said = String(text || '').trim().slice(0, 600);
     if (!said) { showPrayer(actorId, draft, 'Write your prayer first.'); return; }
     const no = refusal('prayer', profileId, '', Date.now());
@@ -79433,7 +79488,7 @@ module.exports = {
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, offerAltar, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();

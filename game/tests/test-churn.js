@@ -194,7 +194,7 @@ function world(opts) {
   };
   const names = ['classGate', 'addItem', 'creditWork', 'putBack', 'Date', 'benchGate',
     'notify', 'say', 'globalThis', 'mp', 'kindIsContainer', 'STATIONS', 'mineSalt',
-    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'bless', 'isCrop',
+    'burnCharcoal', 'isChoppingBlock', 'chopWood', 'SHRINES', 'FACTION_ALTARS', 'bless', 'isCrop',
     'farmActivate', 'isFish', 'fish', 'isGame', 'game', 'isChickenNest', 'collectEgg',
     'isPlant', 'harvest', 'ALLOW',
     'isVein', 'mineOre', 'loot', 'milk', 'log', 'ITEMS', 'floraHanded', 'isHive', 'hive'];
@@ -220,7 +220,7 @@ function world(opts) {
       {},
       mp, never, { saltQuarry: 'quarry:Test.esp', charcoalKiln: 'kiln:Test.esp' },
       tag('mineSalt'), tag('burnCharcoal'), function (d) { return d === 'block:Test.esp'; },
-      tag('chopWood'), {}, tag('bless'),
+      tag('chopWood'), {}, {}, tag('bless'),
       function (d) { return d === 'cabbage:Test.esp'; }, tag('farmActivate'),
       never, tag('fish'), never, tag('game'),
       never, function () { return null; },
