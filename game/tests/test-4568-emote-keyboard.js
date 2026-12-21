@@ -16,7 +16,7 @@ function rig(){
   const sp={on(name,fn){(events[name]||=([])).push(fn);},printConsole(){},
     Game:{getPlayer:()=>pc,getFormFromFile:()=>null},Utility:{isInMenuMode:()=>false},
     browser:{isFocused:()=>!!p.claimed},TESModPlatform:{setWeaponDrawnMode(){}},
-    hooks:{sendAnimationEvent:{add(){}}},Debug:{notification(){},sendAnimationEvent(_,name){played.push(name);}}};
+    hooks:{sendAnimationEvent:{add(){}}},hooksStorage:require('../../tests/hook-scripts').newHooksStorage(),Debug:{notification(){},sendAnimationEvent(_,name){played.push(name);}}};
   const io={readFileSync(file){
     if(/Thornswood\.ini$/.test(file))return '[Emotes]\n';
     if(/skymp5-client-settings\.txt$/.test(file))return JSON.stringify({'server-ip':JSON.parse(fs.readFileSync(path.join(root,'scripts/vps/vps.json'))).address});

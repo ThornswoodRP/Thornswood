@@ -70,6 +70,21 @@ WHAT IT PUTS IN THE PLUGIN
      faction with its draugr, became plain bandits and fought them on the
      server around the clock with nobody there (#8619).
 
+  1c. Every placed actor the catalogue KEEPS is overridden INITIALLY
+     DISABLED too (#8886), as the winning record exactly, every form id
+     moved, with its enable parent left out (a leveled spot of 1b the same
+     way). Skyrim loaded each kept actor's own copy in every person's game,
+     where it stood and ran its schedule until the server's copy took that
+     reference over or the world cleaner deleted it a moment later: 70 of
+     them in the only two Main sessions that logged the cleaner (10 and 11
+     Dec 2026), and Fihada's copy could walk into The Winking Skeever
+     (#8169). Now no game draws one on its own. The engine server makes the
+     kept ones all the same (setServerMadeNpcPlacements, which the gamemode
+     hands the catalogue's kept placements), and the engine client switches
+     its copy on when the server's copy takes it. The enable parent goes
+     because a child of one cannot be switched on by itself, and the server
+     never read it.
+
   2. Every vanilla quest (Skyrim.esm, Update.esm, Dawnguard.esm,
      HearthFires.esm, Dragonborn.esm), except the ones the policy file keeps
      (Patrick's decisions on #2468), is overridden so it can never start in anybody's
@@ -1057,11 +1072,20 @@ FIELDS = {
     # patrol fields on Skyrim's a400b. A linked
     # reference is its keyword then the reference, an activate parent the
     # reference then a delay, an enable parent the reference then its flags.
+    # Since #8886 every kept placed actor is copied the same way, so the
+    # table is xEdit's whole placed-NPC definition (wbDefinitionsTES5, ACHR):
+    # the horse, emittance, multibound and merchant container are form ids,
+    # the patrol topic (TNAM) too, the owner (XOWN) is a form id then its
+    # own bytes, and ragdoll, rotation, rank, count, radius, health,
+    # head-tracking weight, favor cost, the two sandbox marks and the linked
+    # reference colour are the record's own bytes.
     b'ACHR': {
-        'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'INAM'},
+        'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'INAM', b'TNAM', b'XHOR', b'XEMI', b'XMBR', b'XMRC'},
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,))},
-        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL'},
+        'head': (b'XOWN',),
+        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRGD', b'XRGB', b'XRNK', b'XCNT',
+                  b'XRDS', b'XHLP', b'XHTW', b'XFVC', b'XIS2', b'XIBS', b'XCLP'},
         'strings': set(),
         'drop': set(),
     },
@@ -1308,6 +1332,12 @@ def picked_spot(src, e, base, rn, strings, what):
     pairs = copy_record(src, e, rn, strings, what, raw[:at] + raw[at + 1:])
     pairs.insert(at, (b'NAME', struct.pack('<I', own_or_gid(rn, base))))
     return pairs
+
+
+def kept_off(pairs):
+    """A kept placed actor's override (#8886): its copied fields without its
+    enable parent. The record itself is written initially disabled."""
+    return [(t, b) for t, b in pairs if t != b'XESP']
 
 
 # A leveled spot's chain (#9465). An NPC's ACBS holds at 18 the groups it
@@ -3317,6 +3347,25 @@ def build(data_dir, tables_dir=None):
     picks = [(e, (own_key, head_ids[(chain, pick)]) if chain else pick, chain) for e, pick, chain in picks]
     for row, (_, base, chain) in zip(pick_rows, picks):
         row['base'] = desc_of(base, canon) if base[0] != own_key else '%x:%s' % (base[1], PLUGIN)
+    # 1c. The kept actors (#8886), switched off here so no person's game
+    # draws or runs the plugin's copy before the server's copy takes it. A
+    # leveled spot of 1b is switched off in its own override.
+    picked_at = {(e.pi, e.fid) for e, _, _ in picks}
+    kept, kept_rows = [], []
+    for row in catalogue['npcs']:
+        if not row['keep'] or row['ref'] == '14:Skyrim.esm':
+            continue
+        e = win.get((b'ACHR', ref_key(row['ref'])))
+        if e is None or e.flags & DELETED:
+            raise SystemExit('STOP. the catalogue keeps %s and no plugin places it. Rebuild the catalogue '
+                             'first (scripts/dev/Build-NpcPopulation.py). Nothing was written.' % row['ref'])
+        if plugins[e.pi].name.lower() in blocked or in_blocked_place(e):
+            raise SystemExit('STOP. the catalogue keeps %s, which a plugin policy never copies from '
+                             '(notCopiedFrom) places or holds, so it cannot be switched off here. Decide it on '
+                             '#8886. Nothing was written.' % row['ref'])
+        kept_rows.append(row['ref'])
+        if (e.pi, e.fid) not in picked_at:
+            kept.append(e)
     placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
     placed_overrides.append(ysgramor_gate)
     placed_overrides.append(harmugstahl_box)
@@ -3335,6 +3384,9 @@ def build(data_dir, tables_dir=None):
     # And the cells only the leveled spots need (#7482).
     had = set(cells)
     pick_cells = {stand(e) for e, _, _ in picks} - had
+    # And the ones only the kept actors need (#8886).
+    had = set(cells)
+    kept_cells = {stand(e) for e in kept} - had
     # The cells only the floor items need: what this adds to the records the
     # plugin copies from other authors (#2791), counted by who wins each.
     had = set(cells)
@@ -3545,11 +3597,19 @@ def build(data_dir, tables_dir=None):
             what = '%s NPC_ 0x%08X' % (src.name, e.fid)
             out['npc_'].append((rn.own(obj), e.flags & ~COMPRESSED,
                                 pack_subrecords(spot_head(src, e, template, rn, strings, what)), e))
+        # Switched off, like every kept actor (#8886).
         for e, base, _ in picks:
             src = plugins[e.pi]
             what = '%s ACHR 0x%08X' % (src.name, e.fid)
-            out['achr'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
-                                pack_subrecords(picked_spot(src, e, base, rn, strings, what)), e))
+            out['achr'].append((rn.one(src, e.fid, what), (e.flags & ~COMPRESSED) | DISABLED,
+                                pack_subrecords(kept_off(picked_spot(src, e, base, rn, strings, what))), e))
+        # A kept actor (#8886): the winning record as it stands, switched
+        # off, with no enable parent.
+        for e in kept:
+            src = plugins[e.pi]
+            what = '%s ACHR 0x%08X' % (src.name, e.fid)
+            out['achr'].append((rn.one(src, e.fid, what), (e.flags & ~COMPRESSED) | DISABLED,
+                                pack_subrecords(kept_off(copy_record(src, e, rn, strings, what))), e))
         # A floor item the same way: its base and its place, nothing else.
         # The same format disables hold-only resources and estate displays.
         for _, e, _ in floor + hold_off + elysium_off:
@@ -3756,6 +3816,9 @@ def build(data_dir, tables_dir=None):
                                     'template': ('%x:%s' % (t[1], PLUGIN) if t[0] == PLUGIN.lower()
                                                  else desc_of(t, canon))}
                                    for obj, e, t in spot_heads]},
+        # The kept actors (#8886): every placement the catalogue keeps,
+        # switched off here; the server makes them, each game takes them.
+        'keptOff': {'refs': sorted(kept_rows, key=ref_key), 'cellsAdded': len(kept_cells)},
         'gatesUnlocked': [desc_of(g, canon) for g in GATES],
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
@@ -4618,6 +4681,19 @@ def verify(data_dir, plugin_bytes, manifest):
         if base != ref_key(row['base']) or named_desc != (picked.get(k) or {}).get('base'):
             fails.append('leveled spot %s places %s, which is not the picked %s by the chain the manifest names'
                          % (k, named_desc, row['base']))
+    # The kept actors (#8886): every placement the catalogue keeps is
+    # switched off in this plugin, with no enable parent, and the manifest
+    # lists exactly those.
+    kept_wanted = sorted((r['ref'] for r in catalogue['npcs'] if r['keep'] and r['ref'] != '14:Skyrim.esm'),
+                         key=ref_key)
+    if (manifest.get('keptOff') or {}).get('refs') != kept_wanted:
+        fails.append('the kept actors in the manifest are not the ones the catalogue keeps')
+    for k in kept_wanted:
+        e = win.get((b'ACHR', ref_key(k)))
+        if e is None or e.pi != last.index or not e.flags & DISABLED:
+            fails.append('kept actor %s is not switched off by the plugin' % k)
+        elif b'XESP' in dict(subrecords(last.data(e))):
+            fails.append('kept actor %s still has an enable parent' % k)
     with open(RECIPES, encoding='utf-8') as f:
         source_catalogue = json.load(f)['recipes']
     with open(FOOD_GROUPS, encoding='utf-8') as f:
@@ -5049,6 +5125,8 @@ def main():
           'for them' % (len(manifest['leveledSpots']['picked']), manifest['leveledSpots']['cellsAdded']))
     print('  %d of their head NPCs copied so each keeps its own factions, aggression and scripts (#9465)'
           % len(manifest['leveledSpots']['heads']))
+    print('  %d kept actors switched off for the server to make (#8886); %d cells copied only for them'
+          % (len(manifest['keptOff']['refs']), manifest['keptOff']['cellsAdded']))
     print('  left as they are: %d deleted by a plugin, %d already off, %d authored corpses kept'
           % (len(manifest['refs']['deleted']), len(manifest['refs']['alreadyOff']),
              len(manifest['refs']['corpseKept'])))

@@ -104,6 +104,8 @@ function createWorldNpcRulesStore(api,settings,fs,path,log) {
       catch(error){log('World NPC rules could not be saved: '+error);return false;}}
   };
 }
+// How far a stray waiting to be tamed wanders from its den (#8109).
+const PET_LEASH=384;
 function createNpcPopulation(api,data,plugins,merchants,options) {
   const invoke=Reflect.apply;
   if(data.version!==1 || JSON.stringify(data.plugins)!==JSON.stringify(plugins))
@@ -235,6 +237,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A pet or a stray waiting to be tamed (#8109) carries {run, owner}
+  // ({run, owner, stay} when told to stay, which follows nobody) or
+  // {run, den} beside the spawn command's {run} marker, set by the pets block
+  // before admission. It is temporary like a spawn nobody kept (gone when it
+  // dies or the server starts again), joins no habitat bucket, is docile, and
+  // a pet's policy names whom it follows. Staff's kill and despawn lists
+  // leave it out: it is somebody's, or waiting to be.
+  api.makeProperty('thornswoodNpcPet',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   const patrolSlots=new Map(carried ? carried.patrolSlots : []);
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
@@ -263,12 +273,25 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       row:[null,road.bases[mark.slot],THALMOR_PATROL_WORLD,road.points[mark.slot].slice(),road.leash,
         road.returnMinutes,'enemy','road',road.tier,road.points.length,'patrol:'+road.id,0,'highelf']};
   }
+  // KEPT PLACEMENTS THE SERVER MAKES (#8886). Thornswood-Last.esp switches
+  // every kept placed actor off at the record too, the way it does the cut
+  // ones, so no person's own game draws the plugin's copy or runs its
+  // schedule before the server's copy takes that reference over (each was
+  // seen for a moment, then deleted by the world cleaner). The engine makes
+  // these few although their record starts disabled, and every game switches
+  // its copy on when the server's copy reaches it. An engine that cannot is
+  // a world with no kept NPCs, so activation fails and #4777 keeps the
+  // server closed until one that can is running.
+  const serverMade=Array.from(allowed.keys());
   let committed=false,closed=false,attempted=false;
   function commit() {
     if(closed) throw new Error('NPC population activation is revoked');
     if(committed) return true;
     if(attempted) throw new Error('NPC population commit was already attempted');
     attempted=true;
+    if(typeof api.setServerMadeNpcPlacements!=='function')
+      throw new Error('The engine cannot make the kept NPCs Thornswood-Last.esp switches off (setServerMadeNpcPlacements, #8886)');
+    invoke(api.setServerMadeNpcPlacements,api,[serverMade]);
     committed=true;
     return true;
   }
@@ -341,6 +364,11 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // Only trusted spawn commands set this private marker. They keep
         // authority and a saved home without joining a natural habitat cap.
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
+        const petMark=kept ? null : call('get',id,'thornswoodNpcPet');
+        if(petMark && typeof petMark==='object' && petMark.run===marker.run) {
+          rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 && petMark.stay!==true ? petMark.owner>>>0 : 0};
+          rule.row[4]=PET_LEASH;
+        }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
@@ -400,6 +428,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
       policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
     }
+    if(rule.pet) {policy.docile=true;policy.follow=rule.pet.owner;}
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     const kind=kindOf(rule);if(kind&&id>=0xff000000)kindCounts.set(kind,(kindCounts.get(kind)||0)+1);
@@ -497,6 +526,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(!entry || !entry.rule || !entry.rule.row) return false;
     // Hostile encounters and staff spawns only. Town residents, traders,
     // transport, farms and ambient creatures are never mass-kill targets.
+    if(entry.rule.pet) return false;
     return entry.rule.commanded===true || typeof entry.rule.patrol==='string' ||
       (entry.rule.row[6]==='enemy' &&
         ['dungeon','wilderness','cave','bandit-camp','sewer','giant-camp'].includes(entry.rule.row[7]));
@@ -504,7 +534,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // Every creature a spawn command made that is still held here, kept or
     // not, alive or dead: what staff's /despawn chooses from (#2623).
     const out=[];
-    for(const [id,entry] of configured) if(entry && entry.rule && entry.rule.commanded) out.push({id,keep:entry.rule.keep===true});
+    for(const [id,entry] of configured) if(entry && entry.rule && entry.rule.commanded && !entry.rule.pet) out.push({id,keep:entry.rule.keep===true});
     return out;
   }};
 }

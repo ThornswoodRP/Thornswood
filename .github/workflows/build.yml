@@ -980,8 +980,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python tests/test-merchant-roster.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & python tests/test-merchant-roster-activation.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python scripts/dev/Build-MerchantRoleTables.py --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

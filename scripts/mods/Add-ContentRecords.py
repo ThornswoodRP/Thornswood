@@ -519,8 +519,8 @@ CONTENTS = (
     # feasts and brews (#3152) share one row, which keeps the description
     # under its 512.
     (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned|Staple)\w+$'
-     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater)$'
-     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater)Effect$'
+     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater|DrinkCleanWater)$'
+     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater|CleanWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
@@ -1223,17 +1223,27 @@ WELL_BUCKET_BOUNDS = (-18, -18, 0, 18, 18, 46)
 RIVER_BUCKET = 0x5018031
 # RIVER WATER (#4790): the bottle the water bucket fills, a record of its own.
 # The client names what it drinks by record alone, so while every filled
-# bottle was Glacier Water (13f598:WindhelmSSE.esp, NEEDS.waterItems.full)
+# bottle was clean water (NEEDS.waterItems.full)
 # the server kept a count of where the water came from on the person who
 # filled it, and the count stayed behind when a bottle left the pack: a river
 # bottle handed on drank as clean water, and the giver's next clean bottle
 # drank as river water. The same reason spoiled food is its own record
 # (SPOILED_FOOD). A bottle of river water now is one wherever it goes, and
-# boiling at a cook fire turns it into Glacier Water. It wears Skyrim's Mead
+# boiling at a cook fire turns it into clean water. It wears Skyrim's Mead
 # bottle (34c5d:Skyrim.esm), read from the masters as a fine dish's look is,
 # is worth nothing, carries no vendor keyword, and its one effect is a script
 # effect with no script, as the spoiled food's is, saying what the server
 # does.
+#
+# CLEAN WATER (#9569): the bottle a well, a boil or an inn fills,
+# NEEDS.waterItems.full. Until 20 December 2026 it was Capital Windhelm
+# Expansion's Glacier Water (13f598:WindhelmSSE.esp), the only water record
+# in the load order, and Patrick took that mod out of the collection on 20
+# December (#9569), so the bottle is this plugin's own, made the way River
+# Water is: a vanilla bottle's look read from the masters (Skyrim's White
+# Wine, a clear bottle, 3133c:Skyrim.esm, so the two waters look apart), no
+# vendor keyword, and one script effect with no script saying what the
+# server does. It is worth what Glacier Water was, 5 gold.
 RIVER_WATER = 0x5018040
 RIVER_WATER_EFFECT = 0x5018041
 RIVER_WATER_EDID = 'ThornswoodFoodRiverWater'
@@ -1241,6 +1251,13 @@ RIVER_WATER_NAME = 'River Water'
 RIVER_WATER_LOOK = '34c5d:Skyrim.esm'
 RIVER_WATER_EFFECT_WORDS = ('Unboiled. It can foul you. A minute at a cook fire boils it '
                             'into clean water.')
+CLEAN_WATER = 0x5018042
+CLEAN_WATER_EFFECT = 0x5018043
+CLEAN_WATER_EDID = 'ThornswoodDrinkCleanWater'
+CLEAN_WATER_NAME = 'Clean Water'
+CLEAN_WATER_LOOK = '3133c:Skyrim.esm'
+CLEAN_WATER_VALUE = 5
+CLEAN_WATER_EFFECT_WORDS = 'Clean water, from a well, an inn or a boil. It quenches thirst.'
 # THE STUDY DESK (#1387). Patrick, 22 October 2026, A on #1387: a semester at
 # the College is taken at a study desk in the College halls, not a command.
 # Skyrim's NobleDesk01 (STAT 0xD70EC) is a static, which raises no activation,
@@ -1962,10 +1979,12 @@ def spoiled_records():
             (b'EFID', struct.pack('<I', SPOILED_EFFECT)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
 
 
-def river_water_records(masters_dir, plugin_masters, problems):
-    """River water and its effect (#4790). See RIVER_WATER. A look that
+def water_bottle(masters_dir, plugin_masters, problems, look_desc, fid, edid, name, value,
+                 effect, effect_edid, effect_name, effect_words):
+    """One water bottle and its effect: a look read from the masters, a
+    script effect with no script, no auto calc, a food item. A look that
     cannot be read is added to problems and nothing comes back."""
-    look = dish_look(masters_dir, RIVER_WATER_LOOK, plugin_masters, problems)
+    look = dish_look(masters_dir, look_desc, plugin_masters, problems)
     if look is None:
         return []
 
@@ -1976,15 +1995,31 @@ def river_water_records(masters_dir, plugin_masters, problems):
     data = bytearray(TEA_EFFECT_DATA)
     struct.pack_into('<I', data, 0, TEA_EFFECT_FLAGS)
     return [
-        own_record(b'MGEF', RIVER_WATER_EFFECT, [
-            (b'EDID', zstr('ThornswoodRiverWaterEffect')), (b'FULL', zstr('Unboiled')),
-            (b'DATA', bytes(data)), (b'SNDD', b''), (b'DNAM', zstr(RIVER_WATER_EFFECT_WORDS))]),
-        own_record(b'ALCH', RIVER_WATER, [
-            (b'EDID', zstr(RIVER_WATER_EDID))] + field(b'OBND') + [(b'FULL', zstr(RIVER_WATER_NAME))] +
+        own_record(b'MGEF', effect, [
+            (b'EDID', zstr(effect_edid)), (b'FULL', zstr(effect_name)),
+            (b'DATA', bytes(data)), (b'SNDD', b''), (b'DNAM', zstr(effect_words))]),
+        own_record(b'ALCH', fid, [
+            (b'EDID', zstr(edid))] + field(b'OBND') + [(b'FULL', zstr(name))] +
             field(b'MODL') + field(b'MODT') + field(b'YNAM') + field(b'ZNAM') + field(b'DATA') + [
-            # Worth nothing, no auto calc and a food item, no addiction, the mead's drinking sound.
-            (b'ENIT', struct.pack('<iIIfI', 0, 0x3, 0, 0.0, sound)),
-            (b'EFID', struct.pack('<I', RIVER_WATER_EFFECT)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
+            # No auto calc and a food item, no addiction, the bottle's drinking sound.
+            (b'ENIT', struct.pack('<iIIfI', value, 0x3, 0, 0.0, sound)),
+            (b'EFID', struct.pack('<I', effect)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
+
+
+def clean_water_records(masters_dir, plugin_masters, problems):
+    """Clean water and its effect (#9569). See CLEAN_WATER."""
+    return water_bottle(masters_dir, plugin_masters, problems, CLEAN_WATER_LOOK, CLEAN_WATER,
+                        CLEAN_WATER_EDID, CLEAN_WATER_NAME, CLEAN_WATER_VALUE, CLEAN_WATER_EFFECT,
+                        'ThornswoodCleanWaterEffect', 'Clean', CLEAN_WATER_EFFECT_WORDS)
+
+
+def river_water_records(masters_dir, plugin_masters, problems):
+    """River water and its effect (#4790). See RIVER_WATER. A look that
+    cannot be read is added to problems and nothing comes back. Worth
+    nothing."""
+    return water_bottle(masters_dir, plugin_masters, problems, RIVER_WATER_LOOK, RIVER_WATER,
+                        RIVER_WATER_EDID, RIVER_WATER_NAME, 0, RIVER_WATER_EFFECT,
+                        'ThornswoodRiverWaterEffect', 'Unboiled', RIVER_WATER_EFFECT_WORDS)
 
 
 def food_groups():
@@ -3558,6 +3593,7 @@ def main():
         quality_made = quality_records(args.masters, args.plugins, plugin_masters, problems)
         seasoned_made = seasoned_records(args.masters, args.plugins, plugin_masters, problems)
         water_made = river_water_records(args.masters, plugin_masters, problems)
+        water_made += clean_water_records(args.masters, plugin_masters, problems)
     except (KeyError, ValueError) as e:
         print('')
         print('STOP. game\\data\\food-groups.json has no usable cooking records (%s). '
