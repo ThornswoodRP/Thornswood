@@ -930,6 +930,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // A fight keeps to the actor's cell, not its home circle (#8985): see
   // update(). Anything else keeps to the home circle.
   function withinCell(a,pos,cell=a.cell) {
+    // A pet that follows its owner (#8109) has no home cell either: it goes
+    // through every door its owner does.
+    if(a.policy && a.policy.follow) return true;
     return !a.policy || cell===a.policy.cell;
   }
   // live: the state just read from the engine, where a person must be connected.
