@@ -13933,6 +13933,57 @@
   // ---------------------------------------------- end found map markers
 
   /*
+    ----------------------------------------------------- favourites (#9059)
+
+    THE CHARACTER'S FAVOURITES ARE KEPT ON THE SERVER.
+
+    Skyrim keeps which items, spells and shouts are favourites on the save,
+    and there is no save here, so the Favorites menu came up empty at every
+    login. A favourite is marked or taken off only in the Inventory, Magic or
+    Favorites menu, so the game's favourites (sp.getFavorites, fork, #9059)
+    are read as one of them opens and again as it closes, and what changed
+    goes to the server as /favs: "+<desc>" marked, "-<desc>" taken off, each
+    desc URI encoded, in lines of at most FAVS_LINE characters, under the
+    voice service's COMMAND_CHARS. The favourites block of the gamemode keeps
+    them and gives them back at arrival.
+  */
+  const FAVS_MENUS = ['InventoryMenu', 'MagicMenu', 'FavoritesMenu'];
+  const FAVS_LINE = 4000;
+  let favsBefore = null;
+  function favsNow() {
+    if (typeof sp.getFavorites !== 'function') { return null; }
+    const out = {};
+    for (const id of sp.getFavorites()) {
+      const desc = mapDesc(id);
+      if (desc) { out[desc] = true; }
+    }
+    return out;
+  }
+  sp.on('menuOpen', guard('favourites menu open', (e) => {
+    if (FAVS_MENUS.indexOf(e && e.name) < 0 || favsBefore) { return; }
+    favsBefore = favsNow();
+  }));
+  sp.on('menuClose', guard('favourites menu close', (e) => {
+    if (FAVS_MENUS.indexOf(e && e.name) < 0 || !favsBefore) { return; }
+    // Another of the three still open (Favorites over Inventory): wait for the last.
+    if (FAVS_MENUS.some((m) => m !== e.name && sp.Ui.isMenuOpen(m))) { return; }
+    const before = favsBefore;
+    favsBefore = null;
+    const after = favsNow();
+    if (!after) { return; }
+    const words = [];
+    for (const d in after) { if (!before[d]) { words.push('+' + encodeURIComponent(d)); } }
+    for (const d in before) { if (!after[d]) { words.push('-' + encodeURIComponent(d)); } }
+    let favsLine = '';
+    for (const w of words) {
+      if (favsLine && favsLine.length + 1 + w.length > FAVS_LINE) { tellServer(favsLine); favsLine = ''; }
+      favsLine = (favsLine || '/favs') + ' ' + w;
+    }
+    if (favsLine) { tellServer(favsLine); }
+  }));
+  // ----------------------------------------------------- end favourites
+
+  /*
     Write the game's real load order to disk, once, on the first update.
 
     The server compares its own list against this one POSITIONALLY, by name and

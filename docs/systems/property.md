@@ -433,7 +433,12 @@ The fire in the hearth is a fire. It warms the way any fire does on
 hotter.
 
 Chests and barrels in the building are storage. A claim does not add
-slots. A chest somebody claimed as their own storage before the building
+slots. They open for the holder and for whoever has the building's key,
+its deed or the master key cut for them, and for nobody else, whether the
+doors are locked or not: a guest let in, or anybody who walks into a house
+left unlocked, is told the chest is in a building somebody holds (#9507,
+playtest 13). A guard's way through a jail's doors does not open its
+chests. A chest somebody claimed as their own storage before the building
 was claimed stays theirs (see [Storage](#storage)), and the holder's
 bench does not draw from it. The server already owns containers. When a claim ends, the
 containers stay as they are for the next holder.

@@ -80,7 +80,7 @@
     { "modId": 51614, "fileId": 798770, "name": "True Directional Movement", "plugins": ["TrueDirectionalMovement.esp"] },
     { "modId": 53000, "fileId": 795510, "name": "MCM Helper", "plugins": ["MCMHelper.esp"] },
     { "modId": 57339, "fileId": 795580, "name": "FSMP 4.0.1", "plugins": [] },
-    { "modId": 59818, "fileId": 792670, "name": "CrashLogger", "plugins": [] },
+    { "modId": 59818, "fileId": 857043, "name": "CrashLogger", "plugins": [] },
     { "modId": 60033, "fileId": 248867, "name": "Nemesis Unlimited Behavior Engine", "plugins": [] },
     { "modId": 61007, "fileId": 351287, "name": "Oakwood", "plugins": ["AnotherOakwood.esp"] },
     { "modId": 62775, "fileId": 798218, "name": "TrueHUD", "plugins": ["TrueHUD.esl"] },
