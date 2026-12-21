@@ -558,7 +558,8 @@
     // Not in the book, and the file is not behind it: nothing to write.
     if (!had && !dirty) { return true; }
     delete book[key];
-    // write() sends the book to the site as well.
+    // A changed book is posted once, by write() (#4362).
+    unsent = true;
     dirty = !write();
     return !dirty;
   };
