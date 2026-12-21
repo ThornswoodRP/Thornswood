@@ -31,6 +31,9 @@
        who is a person is pushed;
     8. a commit the remote already has is not read again: a clean commit on
        top of one pushed before this check is pushed;
+    9. a branch that merges main is pushed although main holds a commit
+       from before this check: a commit another remote branch already has
+       is not read again either;
   and, read from this repository: build.yml parses through Check-Parse.ps1,
   so the hook and the build check read one list; the hook is stored LF and
   executable; and the guide says how a clone turns it on.
@@ -202,6 +205,18 @@ exit 0
     $null = GitOk -C $sr commit -q --allow-empty -m 'clean after it'
     $r = Push @('main')
     Yes "8. a commit the remote already has is not read again: the clean one on top is pushed (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'main') -eq (Head) -and $r.Text -notmatch 'session_old')
+
+    # 9
+    $null = GitOk -C $sr checkout -q -b topic
+    $null = GitOk -C $sr commit -q --allow-empty -m 'topic work'
+    $null = GitOk -C $sr push -q origin topic
+    $null = GitOk -C $sr checkout -q main
+    $null = GitOk -C $sr commit -q --allow-empty -m "Older main work`n`nCo-Authored-By: Claude Opus <noreply@anthropic.com>"
+    $null = GitOk -C $sr push -q --no-verify origin main
+    $null = GitOk -C $sr checkout -q topic
+    $null = GitOk -C $sr merge -q --no-edit main
+    $r = Push @('topic')
+    Yes "9. a branch that merges main is pushed although main holds a Claude co-author from before the check (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'refs/heads/topic') -eq (Head) -and $r.Text -notmatch 'co-author line naming Claude')
 } finally {
     Set-Location -LiteralPath $here
     [Environment]::SetEnvironmentVariable('THORNSWOOD_SCRATCH_ROOT', $keep)
