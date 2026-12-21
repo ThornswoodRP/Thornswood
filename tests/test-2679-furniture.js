@@ -86,12 +86,12 @@ const acr = read('scripts/mods/Add-ContentRecords.py');
     const row = BOOK[r.recipe + ':Thornswood-Content.esp'];
     const at = row && row.out === r.item + ':Thornswood-Content.esp' ? row : null;
     if (doc.limits.types[r.type]) {
-      if (!at || at.owner !== 'Woodworker' || at.half !== 'Woodwright') {
+      if (!at || at.owner !== 'Carpenter' || at.half !== 'Joiner') {
         all = false; console.log('      no Woodwright recipe row for ' + r.key);
       }
     } else if (at) { offs = false; }
   });
-  yes('RECIPES_BY_ID has a Woodwright row for every piece that is on', all);
+  yes('RECIPES_BY_ID has a Joiner row for every piece that is on', all);
   yes('RECIPES_BY_ID has no row for a piece that is off', offs);
   const recipes = JSON.parse(read('game/data/recipes.json'));
   const flat = JSON.stringify(recipes);

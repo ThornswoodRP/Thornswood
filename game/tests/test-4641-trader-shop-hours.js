@@ -20,7 +20,7 @@ function configure(role,title,extra) {
   return policy.configure(1,{pos:[10,20,30],cellOrWorld:60,isHuman:false});
 }
 check('a guild trader keeps its post from 8 AM to 8 PM, within 128 units of its home',()=>{
-  for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
+  for(const title of ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist']) {
     const policy=configure('trader',title,{merchantRoles:{'1:Skyrim.esm':title}});
     assert.ok(policy,title);
     assert.equal(JSON.stringify(policy.work),JSON.stringify({from:8,to:20,radius:128}),title);

@@ -43,7 +43,7 @@ are able to make at all.
 | **Smith** | **Platewright**, armour, or **Edgewright**, weapons |
 | **Enchanter** | **Bladebinder**, weapons, or **Wardweaver**, armour and apparel |
 | **Tailor** | **Liverywright**, robes and faction dress, or **Haberdasher**, common and fine clothing |
-| **Woodworker** | **Charburner**, firewood through to coke, or **Woodwright**, bows, arrows and instruments |
+| **Carpenter** | **Woodwright**, bows, arrows, instruments and handles, or **Joiner**, furniture |
 
 You get the **novice** work of your sister half for nothing. An Edgewright
 knows how to beat out a plain iron cuirass, because anybody who works a forge
@@ -144,7 +144,7 @@ smith below Master and the sister half included, mends to 100%.
 
 A piece is mended by the profession that makes it, at the bench it is made
 at: smiths mend weapons and armour at the forge, tailors mend clothing at the
-loom, a woodworker mends a bow at the woodworking bench. Either half of that
+loom, a carpenter mends a bow at the woodworking bench. Either half of that
 profession may mend it. A piece nobody makes, a unique or a dungeon find, is
 mended where its kit is made, by the trade that makes the kit. Anywhere else,
 the repair says where the piece is mended and by whom, and nothing is used.
@@ -247,6 +247,7 @@ verb that nobody else in the game has.
 | **Gatherer** | Gather material out of the world |
 | **Miner** | Mine |
 | **Farmer** | Farm |
+| **Woodcutter** | Chop firewood at a chopping block, and burn charcoal at the kiln |
 
 Those are exclusive, not preferential, and they have nothing to do with your
 profession. Somebody who took Miner gets nothing off a dead elk whatever they
@@ -255,8 +256,8 @@ want leather you know a hunter, and if you do not know one yet, that is the
 game telling you to go and meet people.
 
 Waiting on a class is the other way round from waiting on a profession. Until
-you pick one, none of the five is yours: every seam, carcass, plant, fishing
-spot and crop turns you away and tells you to press K and choose.
+you pick one, none of the six is yours: every seam, carcass, plant, fishing
+spot, crop and chopping block turns you away and tells you to press K and choose.
 
 ## Roleplay only (not Class or Profession)
 
@@ -278,7 +279,7 @@ Class and Profession. **Gatherer** and **Tailor** remain in the tables above.
 
 ## The tools
 
-Nine picks need a tool in your pack before the work happens: three of the
+Ten picks need a tool in your pack before the work happens: four of the
 classes and six of the professions. In the pack is enough; nothing has to be
 equipped.
 
@@ -287,7 +288,8 @@ equipped.
 | **Miner** | A pickaxe |
 | **Farmer** | A shovel |
 | **Fisher** | A crude fishing pole, or a fine or master one |
-| **Woodworker** | A woodcutter's axe, at the chopping block and at the bench |
+| **Woodcutter** | A woodcutter's axe, at the chopping block and at the kiln |
+| **Carpenter** | A woodcutter's axe, at the woodworking bench |
 | **Smith** | A hammer |
 | **Tailor** | A pair of shears |
 | **Cook** | A wooden ladle |
@@ -417,7 +419,7 @@ rank is worth the years rather than just a word over your head.
 | **Smith** | **Mastercraft.** Your own half's kit mends a piece to 120%, past new. Below Master it mends to 100% |
 | **Enchanter** | **Twin Souls.** Two enchantments on one item |
 | **Tailor** | **Master Weaver.** Each garment you make carries hidden armour, which gives back a tenth of every hit, or keeps the weather off; you pick which on K. It still weighs what clothing weighs |
-| **Woodworker** | **Master Carver.** Fires and kilns you work give the most warmth there is |
+| **Carpenter** | **Master Carver.** Fires and kilns you work give the most warmth there is |
 
 ### Taking an apprentice
 

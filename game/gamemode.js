@@ -32,7 +32,7 @@
 const STAFF_DATA = {
 "dungeon-tiers.json":{"issue":8100,"decided":"Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).","about":"The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn is every door from outside a place with copies into its rooms: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101).","copyIds":{"first":"200000","step":"4000"},"places":[{"name":"Redbelly Mine","hold":"the Rift","location":"1382e:Skyrim.esm","tiers":[1,2],"cells":["1382e:Skyrim.esm"],"waysIn":{"60c5f:Skyrim.esm":{"room":"1382e:Skyrim.esm","pos":[1521.3955078125,-340.5740966796875,217.80494689941406],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"200000","cells":{"1382e:Skyrim.esm":"200000:Thornswood-Content.esp"}}}},{"name":"Pinewatch","hold":"Falkreath","location":"1928a:Skyrim.esm","tiers":[1,2],"cells":["1522f:Skyrim.esm","1f359:Skyrim.esm"],"waysIn":{"15e65:Skyrim.esm":{"room":"1522f:Skyrim.esm","pos":[-1542.009521484375,-445.98187255859375,624],"rot":[0,0,-1.570786952972412]}},"copies":{"2":{"first":"204000","cells":{"1522f:Skyrim.esm":"204000:Thornswood-Content.esp","1f359:Skyrim.esm":"204001:Thornswood-Content.esp"}}}},{"name":"Folgunthur","hold":"Hjaalmarch","location":"19179:Skyrim.esm","tiers":[1,2],"cells":["15280:Skyrim.esm","ab531:Skyrim.esm"],"waysIn":{"15dc9:Skyrim.esm":{"room":"15280:Skyrim.esm","pos":[10830.5986328125,5827.40185546875,1296],"rot":[0,0,-0.7853981852531433]}},"copies":{"2":{"first":"208000","cells":{"15280:Skyrim.esm":"208000:Thornswood-Content.esp","ab531:Skyrim.esm":"208001:Thornswood-Content.esp"}}}},{"name":"Chillwind Depths","hold":"Hjaalmarch","location":"19154:Skyrim.esm","tiers":[1,2],"cells":["3e908:Skyrim.esm"],"waysIn":{"15d7d:Skyrim.esm":{"room":"3e908:Skyrim.esm","pos":[2216.749267578125,4959.0771484375,6305.5869140625],"rot":[0,0,-1.9499927759170532]}},"copies":{"2":{"first":"20c000","cells":{"3e908:Skyrim.esm":"20c000:Thornswood-Content.esp"}}}},{"name":"Harmugstahl","hold":"the Reach","location":"19194:Skyrim.esm","tiers":[1,2],"cells":["5f536:Skyrim.esm"],"waysIn":{"15e01:Skyrim.esm":{"room":"5f536:Skyrim.esm","pos":[3022.411865234375,3143.60986328125,50.54911804199219],"rot":[0,0,-3.1415927410125732]}},"copies":{"2":{"first":"210000","cells":{"5f536:Skyrim.esm":"210000:Thornswood-Content.esp"}}}},{"name":"Serpent's Bluff Redoubt","hold":"Whiterun","location":"192c4:Skyrim.esm","tiers":[1,2],"cells":["151fa:Skyrim.esm"],"waysIn":{"54b68:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[944,1408,477.987548828125],"rot":[0,0,1.408996820449829]},"5ce60:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[1976,-1536,832],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"214000","cells":{"151fa:Skyrim.esm":"214000:Thornswood-Content.esp"}}}},{"name":"Haemar's Shame","hold":"Falkreath","location":"1918f:Skyrim.esm","tiers":[1,2],"cells":["216bb:Skyrim.esm","15268:Skyrim.esm"],"waysIn":{"52537:Skyrim.esm":{"room":"15268:Skyrim.esm","pos":[4833.59375,1912.4342041015625,-197.6555633544922],"rot":[0,0,-1.5291998386383057]},"5253e:Skyrim.esm":{"room":"216bb:Skyrim.esm","pos":[1635.6455078125,-5952.63623046875,7167.77001953125],"rot":[0,0,-0.10000025480985641]}},"copies":{"2":{"first":"218000","cells":{"216bb:Skyrim.esm":"218000:Thornswood-Content.esp","15268:Skyrim.esm":"218001:Thornswood-Content.esp"}}}},{"name":"Geirmund's Hall","hold":"the Rift","location":"19188:Skyrim.esm","tiers":[1,2,3],"cells":["a5a71:Skyrim.esm"],"waysIn":{"15de7:Skyrim.esm":{"room":"a5a71:Skyrim.esm","pos":[-559.4869384765625,-368.5782165527344,469.62225341796875],"rot":[-0.0000023841860183893004,8.742288315488622e-8,0.0000014305115882962127]}},"copies":{"2":{"first":"21c000","cells":{"a5a71:Skyrim.esm":"21c000:Thornswood-Content.esp"}},"3":{"first":"220000","cells":{"a5a71:Skyrim.esm":"220000:Thornswood-Content.esp"}}}},{"name":"Kilkreath Ruins","hold":"Haafingar","location":"19260:Skyrim.esm","tiers":[1,2,3],"cells":["4624f:Skyrim.esm","27d1c:Skyrim.esm"],"waysIn":{"465a1:Skyrim.esm":{"room":"4624f:Skyrim.esm","pos":[1311.9696044921875,-2848.054443359375,896],"rot":[0,0,0]}},"copies":{"2":{"first":"224000","cells":{"4624f:Skyrim.esm":"224000:Thornswood-Content.esp","27d1c:Skyrim.esm":"224001:Thornswood-Content.esp"}},"3":{"first":"228000","cells":{"4624f:Skyrim.esm":"228000:Thornswood-Content.esp","27d1c:Skyrim.esm":"228001:Thornswood-Content.esp"}}}},{"name":"Bleak Falls Barrow","hold":"Falkreath","location":"18ee9:Skyrim.esm","tiers":[1,2,3,4],"cells":["371dd:Skyrim.esm","371de:Skyrim.esm"],"waysIn":{"15da5:Skyrim.esm":{"room":"371de:Skyrim.esm","pos":[-7329.4384765625,978.8897705078125,573.1339111328125],"rot":[0,0,1.5707985162734985]},"2893f:Skyrim.esm":{"room":"371dd:Skyrim.esm","pos":[-13484.37890625,-469.65704345703125,1688.04541015625],"rot":[0,0,1.5707980394363403]}},"copies":{"2":{"first":"22c000","cells":{"371dd:Skyrim.esm":"22c000:Thornswood-Content.esp","371de:Skyrim.esm":"22c001:Thornswood-Content.esp"}},"3":{"first":"230000","cells":{"371dd:Skyrim.esm":"230000:Thornswood-Content.esp","371de:Skyrim.esm":"230001:Thornswood-Content.esp"}},"4":{"first":"234000","cells":{"371dd:Skyrim.esm":"234000:Thornswood-Content.esp","371de:Skyrim.esm":"234001:Thornswood-Content.esp"}}}},{"name":"Labyrinthian","hold":"Hjaalmarch","location":"19262:Skyrim.esm","tiers":[5],"cells":["83559:Skyrim.esm","91872:Skyrim.esm","f2cab:Skyrim.esm"],"copies":{}},{"name":"Ysgramor's Tomb","hold":"Winterhold","location":"19265:Skyrim.esm","tiers":[5],"cells":["15254:Skyrim.esm"],"copies":{}}]},
 "furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT supports the existing marker-staged furniture path.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":true}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
-"merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},
+"merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Carpenter","role":"Carpenter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Carpenter","role":"Carpenter","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Carpenter","role":"Carpenter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Carpenter","role":"Carpenter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Carpenter","role":"Carpenter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Carpenter","role":"Carpenter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Carpenter","role":"Carpenter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Carpenter","role":"Carpenter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Carpenter","role":"Carpenter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Carpenter","role":"Carpenter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
 "property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"everySeconds":30},
 "thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp","bases":["23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b7:Immersive Patrols II.esp"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp","bases":["60f90:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp","bases":["60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60f9e:Immersive Patrols II.esp"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}
@@ -2410,7 +2410,7 @@ function rankStep(actorId, key) {
 //
 // Patrick, 20 September: 'if you choose miner you should start with a pickaxe,
 // unequipped is fine just in the inventory, the woodworker needs to start with
-// an axe', and 'let's make it so to be able to farm you need a hoe so give
+// an axe' (the Woodcutter class since #9572), and 'let's make it so to be able to farm you need a hoe so give
 // farmers a hoe'.
 //
 // SKYRIM HAS NO HOE. Measured on 20 September across the whole load order, the
@@ -2508,7 +2508,7 @@ const TOOLS = {
     broken: 'A smith can forge you another. There is nowhere else to get one now.',
     use: 'Press E on an ore vein or a salt seam to mine it.'
   },
-  woodworker: {
+  woodcutter: {
     give: '2f2f4:Skyrim.esm',
     accept: ['2f2f4:Skyrim.esm'],
     name: 'woodcutter\'s axe',
@@ -2540,9 +2540,10 @@ const TOOLS = {
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
     2026: each bench trade needs its own tool, worn out after 50 uses like a
     gathering tool. Keyed by the profession, which is the owner a recipe row
-    names, so benchToolKey reads the key straight off the row. The woodworker
-    already has one, the woodcutter's axe above, and it is the tool of their
-    bench work as well: one tool per trade.
+    names, so benchToolKey reads the key straight off the row. The Carpenter
+    works wood with the same woodcutter's axe the Woodcutter chops with
+    (#9572): Skyrim has no saw or chisel a person could carry, and the
+    Woodworker the Carpenter replaced worked its bench with that axe.
 
     Which item each is, read out of Skyrim's masters on the box with
     scripts\dev\List-ToolRecords.py on 26 October 2026. The smith's hammer and
@@ -2559,6 +2560,14 @@ const TOOLS = {
     'enchanter') and always has (docs/systems/merchant-geode-work.md: the
     Enchanter's tool rules apply), so it asks for the rune knife from now on.
   */
+  carpenter: {
+    give: '2f2f4:Skyrim.esm',
+    accept: ['2f2f4:Skyrim.esm'],
+    name: 'woodcutter\'s axe',
+    where: 'A smith forges them.',
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
+  },
   smith: {
     give: '5cae1:Skyrim.esm',
     accept: ['5cae1:Skyrim.esm'],
@@ -2627,7 +2636,7 @@ const NO_TOOL_TRADES = ['mage'];
   thing somebody owns once and becomes stock, which somebody has to make.
 
   FIFTY USES, the plan's number: classes.md "It has 50 uses", and the miner,
-  farmer, woodworker and fisher pages say the same (#1381). The pull request
+  farmer, woodcutter and fisher pages say the same (#1381). The pull request
   that closed #1381 changed only README.md, so the server kept 100 until
   #1588. The pick, the axe, the shovel and the pole all have 50, and so does
   the tool handed at creation, because a tool with nothing written on it is
@@ -4281,23 +4290,8 @@ function mineOre(actorId, refrId, baseDesc) {
   return '';
 }
 
-/**
- * Charcoal kiln: firewood in, graded charcoal out. The Charburner RANK sets
- * the grade.
- *
- * NOT a class verb, and this is the one gate that is a profession's rather
- * than a class's. classes.md gives the five classes loot, fish, gather, mine
- * and farm, and nothing else; the kiln takes firewood somebody already has and
- * turns it into charcoal, which is making rather than producing, and the
- * rulebook puts it under Woodworker: 'Charburner, firewood through to coke'.
- * So the question is canWork('charburner'), not canDo. A Woodwright answers
- * yes at novice, because 'you get the novice work of your sister half for
- * nothing', and gets the plain grade for the same reason: the grade is the
- * rank now, where it used to be the woodcutting manual's tier. 'Each rank
- * opens more of what you are able to make.'
- */
 /*
-  THE CHOPPING BLOCKS. THE WOODWRIGHT'S VERB, AND THE ONLY ONE THEY HAVE.
+  THE CHOPPING BLOCKS. THE WOODCUTTER'S VERB (#9572).
 
   Patrick, 21 September, correcting an earlier attempt of mine that overrode all
   three of these records into crafting benches: "The chopping block shouldn't be
@@ -4334,12 +4328,11 @@ function mineOre(actorId, refrId, baseDesc) {
   All four are here because a person cannot tell one chopping block from
   another, which is the same reason TOOLS.farmer accepts both shovels.
 
-  WHY IT IS THE WOODWRIGHT'S AND NOT THE WOODWORKER'S. The kiln gates on
-  'charburner' and a Woodwright gets its novice grade for nothing, because 'you
-  get the novice work of your sister half for nothing'. This is that rule the
-  other way round: the block is the Woodwright's and a Charburner may chop at
-  novice. Until today the Woodwright had no verb and no bench in the entire load
-  order, so half of the Woodworker was a title with nothing behind it.
+  WHY IT IS THE WOODCUTTER'S. Patrick, 20 Dec 2026 (#9572): "the Woodcutting
+  class is like the wood chopping and kil use and stuff". Chopping was the Woodwright
+  half's verb, with the Charburner allowed the novice yield as the sister
+  half; it is a class verb now, chop, asked with classGate like mine and farm,
+  and the yield climbs on the Woodcutter's own ladder.
 */
 const CHOPPING_BLOCKS = ['7022e:Skyrim.esm', 'a91bf:Skyrim.esm', '10f575:Skyrim.esm',
                          '3828b:Dragonborn.esm'];
@@ -4353,24 +4346,23 @@ function isChoppingBlock(baseDesc) {
 }
 
 /**
- * A chopping block: firewood out, and nothing in. The Woodwright's verb.
+ * A chopping block: firewood out, and nothing in. The Woodcutter's verb.
  *
  * NOT a bench and not a crafting menu. Patrick, 21 September: it is "just for
- * getting the firewood and not usable by non woodworkers". So it is answered
+ * getting the firewood and not usable by non woodworkers", and the Woodcutter
+ * took the woodworker's place at it (#9572). So it is answered
  * here the way the quarry and the kiln are, and the four records in Skyrim.esm
  * and Dragonborn.esm are left exactly as Bethesda wrote them. See CHOPPING_BLOCKS.
  *
  * THE YIELD RISES WITH THE RANK, the same shape mineSalt uses, because the whole
  * of the wood chain hangs off this: firewood is what the kiln burns and what a
- * handle is cut from, so a Master Woodwright supplying a village has to be worth
+ * handle is cut from, so a Master Woodcutter supplying a village has to be worth
  * more per swing than a novice. One to two at novice, up to one to five at
  * Master.
  *
- * THE AXE IS ASKED FOR under the profession rather than the half, which is what
- * the kiln does and for the same reason: both halves of the Woodworker are
- * woodworkers and neither of them chops wood without an axe. It also means the
- * axe wears here, which is the point of a tool that breaks: the trade that uses
- * it hardest is the one that buys the most of them.
+ * THE AXE IS ASKED FOR under the class, as the pickaxe is at a seam. It also
+ * means the axe wears here, which is the point of a tool that breaks: the
+ * trade that uses it hardest is the one that buys the most of them.
  */
 /*
   WHO IS STANDING AT WHICH BLOCK, AND WHEN THEY LAST PRESSED IT.
@@ -4419,7 +4411,7 @@ function choppedSwing(actorId) {
 }
 
 /*
-  THE SAWMILLS. LOGS INTO FIREWOOD, THE WOODWRIGHT'S SECOND STATION.
+  THE SAWMILLS. LOGS INTO FIREWOOD, THE WOODCUTTER'S SECOND STATION.
 
   Patrick, 20 Dec 2026, page card q-9519-sawmills, answer A: "design it, logs
   into firewood" (#9519: "Sawmills don't work"). Every lumber mill has one
@@ -4427,14 +4419,16 @@ function choppedSwing(actorId) {
   with ResourceObjectSawMillScript, which the server does not run, so a
   press did nothing.
 
-  THE DESIGN (docs/systems/professions/woodworker/woodwright.md, "The
-  sawmill"). A press on the log pile saws one of the mill's logs into
-  SAW.perLog firewood. The mill is the tool: no axe is asked for and none
-  wears. Who may work it is the chopping block's rule, a Woodwright, with a
-  Charburner at novice. One mill saws one log at a time, SAW.logMs long
-  whoever pressed it, so a crowd at one mill shares it, and the yield over
-  time (8 a log, one log every 8 seconds) is about the chopping block's. A
-  log is one piece of work on the half.
+  THE DESIGN (docs/systems/classes/woodcutter.md, "The sawmill"). A press
+  on the log pile saws one of the mill's logs into SAW.perLog firewood. The
+  mill is the tool: no axe is asked for and none wears. Who may work it is
+  the chopping block's rule, which since #9572 is the Woodcutter class's
+  (Patrick, 20 Dec 2026: "the Woodcutting class is like the wood chopping
+  and kil use and stuff"), so the class verb saw, asked with classGate as
+  chop is. One mill saws one log at a time, SAW.logMs long whoever pressed
+  it, so a crowd at one mill shares it, and the yield over time (8 a log,
+  one log every 8 seconds) is about the chopping block's. A log is one
+  piece of work on the class.
 
   NOT A SEAT. The press is answered here and goes no further, so nobody is
   sat down in a furniture whose script will never run; the base is one the
@@ -4453,10 +4447,8 @@ function isSawmill(baseDesc) {
 /** A press on a sawmill's log pile: a log sawn into firewood, or why not. */
 function sawLog(actorId, refrId) {
   if (!withinResourceReach(actorId, refrId)) { return 'Come closer to the sawmill.'; }
-  const half = halfGate(actorId, 'woodwright', 'novice',
-    'A sawmill is a woodworker\'s. Only a woodworker who took Woodwright can ' +
-    'work one, and a charburner gets the novice yield. Ask one.');
-  if (half) { return half; }
+  const cls = classGate(actorId, 'saw');
+  if (cls) { return cls; }
   const now = Date.now();
   const busy = SAW_BUSY_UNTIL[refrId] || 0;
   if (now < busy) {
@@ -4468,7 +4460,7 @@ function sawLog(actorId, refrId) {
   }
   SAW_BUSY_UNTIL[refrId] = now + SAW.logMs;
   economyGathered(actorId, ITEMS.firewood, SAW.perLog);
-  const rank = creditWork(actorId, 'woodwright');
+  const rank = creditWork(actorId, 'saw');
   return 'The saw cuts a log into ' + SAW.perLog + ' firewood.' + (rank ? ' ' + rank : '');
 }
 
@@ -4531,7 +4523,7 @@ function chopWood(actorId, refrId, fromSwing) {
     the block went off) ends that session with swingEnd, as before.
   */
   // Before the class and the axe, because this block is not work for anybody
-  // and telling a woodworker they lack a tool at one would be a lie.
+  // and telling a woodcutter they lack a tool at one would be a lie.
   // The reach before anything else (#4795), on a press and on every swing:
   // a /chopped from somebody who has walked away from the block is no split.
   if (!withinResourceReach(actorId, refrId)) {
@@ -4545,12 +4537,10 @@ function chopWood(actorId, refrId, fromSwing) {
     return 'Nobody works this block. There are others in ' + off + '.';
   }
 
-  const half = halfGate(actorId, 'woodwright', 'novice',
-    'A chopping block is a woodworker\'s. Only a woodworker who took Woodwright can ' +
-    'work one, and a charburner gets the novice yield. Ask one.');
-  if (half) { if (fromSwing) { swingEnd(actorId); } return half; }
+  const cls = classGate(actorId, 'chop');
+  if (cls) { if (fromSwing) { swingEnd(actorId); } return cls; }
 
-  const tool = toolGate(actorId, 'woodworker');
+  const tool = toolGate(actorId, 'woodcutter');
   if (tool) { if (fromSwing) { swingEnd(actorId); } return tool; }
 
   /*
@@ -4611,8 +4601,8 @@ function chopWood(actorId, refrId, fromSwing) {
     CHOP_AT[actorId] = { refrId: refrId, at: Date.now(), last: Date.now() };
   }
   economyGathered(actorId, ITEMS.firewood, yielded);
-  const rank = creditWork(actorId, 'woodwright');
-  const worn = wearTool(actorId, 'woodworker');
+  const rank = creditWork(actorId, 'chop');
+  const worn = wearTool(actorId, 'woodcutter');
   // Only when there is something worth interrupting them for, and the press
   // goes on being a press so Skyrim swings the axe.
   const saying = ((rank || '') + (rank && worn ? ' ' : '') + (worn || '')).trim();
@@ -4709,7 +4699,8 @@ holdNeverCopiedOff();
   and opens its menu for them; and on the client, where furniture is not
   blocked, opening the menu twice inside the window burned three firewood
   nobody asked to spend. Nothing here answers a kiln press now. benchGate
-  still refuses it to anybody who is not a woodworker, and the menu's rows go
+  still refuses it to anybody it does not open for (a Woodcutter, a
+  Woodwright, or a Joiner as the sister half), and the menu's rows go
   through mp.onCraft like every other bench: the half and rank on each row,
   the fit-to-make gate, and the work counted. game/tests/test-2337-kiln-menu.js
   holds it.
@@ -9900,9 +9891,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     all, so it goes on to the engine and the crafting menu opens the way it
     always has.
 
-    Our own kiln is a bench like the rest (#2337): a woodwright is allowed the
-    kiln's novice rows by the sister half rule, so the gate lets them through,
-    the menu opens, and mp.onCraft grades each row they make.
+    Our own kiln is a bench like the rest (#2337): its charcoal rows are the
+    Woodcutter class's (#9572) and its handles the Woodwright's, so the gate
+    lets either through, the menu opens, and mp.onCraft grades each row they
+    make.
   */
   const shut = benchGate(casterRefrId, baseDesc);
   if (shut) {
@@ -11326,8 +11318,10 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
   own tool, worn out after 50 uses like a gathering tool. The trade is the
   row's owner, the profession whose work it is, so a Smith making a novice
   tailor's row they were taught asks for the shears, because it is tailoring,
-  and a recipe nobody owns asks for nothing. The key is a key of TOOLS, or ''
-  when the work needs no tool: a Warrior's or a Mage's row, an unowned one.
+  and a recipe nobody owns asks for nothing. A class's bench row (#9572: the
+  Woodcutter's charcoal at the kiln) has no owner and asks for its class's
+  tool, the woodcutter's axe. The key is a key of TOOLS, or '' when the work
+  needs no tool: a Warrior's or a Mage's row, an unowned one.
 
   THE ROW THAT MAKES ITS OWN TRADE'S TOOL ASKS FOR NONE. Every tool the gate
   asks for is made at a bench by somebody holding a tool, so the chain has to
@@ -11341,7 +11335,7 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
 */
 function benchToolKey(row) {
   if (!row || typeof row !== 'object') { return ''; }
-  const key = String(row.owner || '').toLowerCase();
+  const key = String(row.owner || row.cls || '').toLowerCase();
   const tool = key ? toolFor(key) : null;
   if (!tool) { return ''; }
   if (tool.accept.indexOf(String(row.out || '')) !== -1) { return ''; }
@@ -11406,8 +11400,14 @@ function benchGate(actorId, baseDesc) {
   if (!s) { return null; }
 
   // No profession, nothing made, and the sentence says which key fixes it
-  // (NO_PROFESSION_AT_A_BENCH, #1037).
-  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
+  // (NO_PROFESSION_AT_A_BENCH, #1037). A class's own row (#4675) is the one
+  // thing at a bench that asks no profession, so a bench that holds one is
+  // asked about its rows first, and the profession sentence comes after.
+  const classRowHere = Array.isArray(bench.rows) && bench.rows.some(function (desc) {
+    const r = craftRow(desc);
+    return !!(r && r.cls);
+  });
+  if (!s.prof && !classRowHere) { return NO_PROFESSION_AT_A_BENCH; }
 
   /*
     THE DOOR ASKS THE CRAFT'S OWN QUESTION (#3080). Patrick, 21 October: "An
@@ -11447,6 +11447,7 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
   // because 'you cannot use that' with no second sentence sends people to the
@@ -11477,8 +11478,8 @@ function benchGate(actorId, baseDesc) {
   which (FUEL_BY_RECIPE), scripts/mods/Build-LastPlugin.py writes them into
   every recipe it copies, and a recipe of a plugin it never copies takes
   them in each person's game (RECIPES_SET_IN_GAME, below). The
-  Charcoal grade is Skyrim's own Charcoal, which the Charburner's kiln
-  makes.
+  Charcoal grade is Skyrim's own Charcoal, which a Woodcutter burns at the
+  kiln (#9572).
 */
 
 /** How many of one item a pack holds, every stack of it counted. */
@@ -11831,6 +11832,37 @@ function craftAnswer(actorId, row) {
   const halfName = C.nameOf ? C.nameOf(half) : half;
 
   /*
+    A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
+    a Hunter grinds bone meal from bones at the grain mill. A class is not a
+    profession, so the row names no owner and no half: "cls" names the class
+    and "rank" the rank of that class it asks for (RECIPE_CLASS in
+    scripts/dev/Build-RecipeTable.ps1, records/recipe-owners.json). It is asked
+    before the profession, because the class is the whole answer: a Hunter with
+    no profession yet still grinds, and a Smith who is no Hunter never does. The
+    work counts on the class's own ladder, as a carcass does.
+  */
+  if (row.cls) {
+    const cls = String(row.cls).toLowerCase();
+    const clsName = C.nameOf ? C.nameOf(cls) : cls;
+    // The own class, or the one extra class a Master taught (#9574).
+    if (s.cls !== cls && !(P.taughtClass && P.taughtClass(s, cls))) {
+      out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
+                    ' work, not a profession\'s, and you are ' +
+                    (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';
+      return out;
+    }
+    if (!P.canWork(s, cls, rank)) {
+      const have = P.rankOf(s, cls);
+      out.refusal = made + ' is ' + rankWord(rank) + ' ' + clsName + '\'s work' +
+                    (have ? ' and you are ' + rankWord(have) + ' ' + clsName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = cls;
+    return out;
+  }
+
+  /*
     NO PROFESSION, NOTHING MADE (#1037). Every row that reaches this gate is
     somebody's work, so a character with no profession is refused it and told
     to press K. What is nobody's work never gets here; see
@@ -11944,6 +11976,15 @@ function craftAnswer(actorId, row) {
   // a conversation rather than a menu.'
   const sister = s.half ? P.sisterOf(s.prof, s.half) : null;
   if (sister && sister === half) {
+    // A Master takes a sister half to Advanced and no further (Patrick,
+    // 20 Dec 2026, q-prof-learning-rules A, #9574).
+    const ceiling = P.TABLE.limits.sisterCeiling;
+    if (P.TABLE.ranks.indexOf(rank) > P.TABLE.ranks.indexOf(ceiling)) {
+      out.refusal = 'A ' + made + ' is ' + rankWord(rank) + ' ' + halfName + '\'s work, and ' + halfName +
+                    ' is your sister half. A Master takes a sister half to ' + rankWord(ceiling).replace(/^an? /, '') +
+                    ' and no further. Past that it is a ' + halfName + '\'s own work.';
+      return out;
+    }
     // Taken on by a Master who still stands (#1388): the rank is the wall now.
     const climbing = !!(C.masterFor && C.masterFor(actorId, s, half));
     out.refusal = climbing
@@ -18796,7 +18837,11 @@ log('gamemode loaded:',
     fisher:   { name: 'Fisher',   only: 'catch fish' },
     gatherer: { name: 'Gatherer', only: 'harvest flora and materials out of the world' },
     miner:    { name: 'Miner',    only: 'mine ore veins' },
-    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' }
+    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' },
+    // Patrick, 20 Dec 2026 (#9572): "the Woodcutting class is like the wood
+    // chopping and kil use and stuff". The chopping blocks are its verb and the
+    // charcoal kiln's rows are its own work (classWork in recipes.json).
+    woodcutter: { name: 'Woodcutter', only: 'chop firewood and burn it to charcoal' }
   };
 
   /*
@@ -18829,7 +18874,11 @@ log('gamemode loaded:',
                   perk: { key: 'twinsouls', name: 'Twin Souls' } },
     tailor:     { name: 'Tailor',     halves: { liverywright: 'Liverywright', haberdasher: 'Haberdasher' },
                   perk: { key: 'masterweaver', name: 'Master Weaver' } },
-    woodworker: { name: 'Woodworker', halves: { charburner: 'Charburner', woodwright: 'Woodwright' },
+    // Patrick, 20 Dec 2026 (#9572): the Carpenter "does all of the furniture
+    // and bows and arrows and stuff". It takes the Woodworker's place: the
+    // Woodwright keeps bows, arrows and woodwork, the Joiner makes the
+    // furniture a holder sets down, and the kiln went to the Woodcutter class.
+    carpenter:  { name: 'Carpenter',  halves: { woodwright: 'Woodwright', joiner: 'Joiner' },
                   perk: { key: 'mastercarver', name: 'Master Carver' } }
   };
 
@@ -18863,6 +18912,11 @@ log('gamemode loaded:',
   */
   var LIMITS = {
     secondaries: 2,       // novice in at most two other professions' halves
+    // One class besides your own, at novice, taught by a Master of it
+    // (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574).
+    extraClasses: 1,
+    // How far a Master takes the sister half: Advanced, no further (same answer).
+    sisterCeiling: 'advanced',
     mageStartSpells: 2,   // spell points a mage begins with
     mageMasterSpells: 2,  // more at Master, alongside the third school
     collegeSemester: 2,   // points a mage earns per semester at the College
@@ -19226,7 +19280,8 @@ log('gamemode loaded:',
         fisher:   { vigor: 1 },
         gatherer: { burden: 1 },
         miner:    { might: 1 },
-        farmer:   { endurance: 1 }
+        farmer:   { endurance: 1 },
+        woodcutter: { vitality: 1 }
       },
       professions: {
         warrior:    { vitality: 1, might: 1 },
@@ -19236,7 +19291,7 @@ log('gamemode loaded:',
         smith:      { might: 1, burden: 1 },
         enchanter:  { capacity: 1, ward: 1 },
         tailor:     { agility: 1, efficiency: 1 },
-        woodworker: { endurance: 1, burden: 1 }
+        carpenter:  { endurance: 1, burden: 1 }
       },
       halves: {
         bulwark: { resilience: 1 },   berserker: { might: 1 },
@@ -19245,7 +19300,7 @@ log('gamemode loaded:',
         platewright: { resilience: 1 }, edgewright: { precision: 1 },
         bladebinder: { potency: 1 },  wardweaver: { ward: 1 },
         liverywright: { efficiency: 1 }, haberdasher: { agility: 1 },
-        charburner: { toughness: 1 }, woodwright: { precision: 1 }
+        woodwright: { precision: 1 }, joiner: { toughness: 1 }
       },
       schools: {
         destruction: { potency: 1 },  restoration: { clarity: 1 },
@@ -19653,6 +19708,11 @@ log('gamemode loaded:',
       untaught   ['hearthcook']                 outside trades a Master ended.
                  Still counted: two in a life, and ending one does not open a
                  third (#1388)
+      classTaught ['fisher']                    a class besides their own, taught
+                 by a Master of it, novice only, at most LIMITS.extraClasses
+                 (#9574)
+      classUntaught ['fisher']                  a taught class that was ended.
+                 Still counted, as untaught is
       masters    { platewright: { id, name, at } }  who took this character
                  on, by the half: the sister half past novice, or an outside
                  trade they taught. id is the Master's actor (#1388)
@@ -19667,7 +19727,7 @@ log('gamemode loaded:',
                  none (#3265).
       tree       { vitality: 3, ... }           points spent per sub-skill
       points     4                              unspent tree points
-      work       { miner: 7, charburner: 2 }    yields handed out since the
+      work       { miner: 7, joiner: 2 }        yields handed out since the
                  last rank, under the same keys as ranks: a class where the
                  work is a class verb, a half where it is a profession's.
                  Reset to what is left over when a rank is reached.
@@ -19878,7 +19938,7 @@ log('gamemode loaded:',
   // ------------------------------------------------------------ the rules --
 
   /**
-    One class, from the five, and it is never changed.
+    One class, from the six. A change is changeChoice (#9573).
 
     The class gets standing at novice the moment it is taken, under its own
     key in ranks, because the class verb is work like any other and rank comes
@@ -19920,6 +19980,7 @@ log('gamemode loaded:',
     if (!own(CLASSES, cls)) { return no('no such class'); }
     var s = clone(state);
     if (s.cls === cls) { return no('that is already the current class'); }
+    if (taughtClass(s, cls)) { return no('a Master already taught you that class; end that on K before taking it as your own'); }
     if (s.cls && !own(CLASSES, s.cls)) { return no('the current class cannot be read'); }
     var invalid = removePlaced(s);
     if (invalid) { return no(invalid); }
@@ -19943,6 +20004,32 @@ log('gamemode loaded:',
     var paid = changeCount(state,kind) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
+  function placedTotal(s) {
+    var n = 0;
+    for (var k in (s && s.placed) || {}) { if (own(s.placed, k)) { n += Number(s.placed[k]) || 0; } }
+    return n;
+  }
+  /*
+    A CHANGE FREES THE OLD PICK'S POINTS. Patrick, 20 Dec 2026, answer A on
+    q-prof-change-points-2 (#9573): the points the old class or profession
+    placed come off the tree and come back as free points to spend anywhere,
+    and the new pick places none of its own. Points spent from ranks and from
+    creation stay where they were. Placed points are one map, so they are
+    taken off whole and the picks that did not change are placed again; what
+    is left over is what the changed pick had placed.
+  */
+  function freeChangedPlacement(before, next, kind) {
+    if (removePlaced(next)) { return; }
+    if (kind === 'class') {
+      if (next.prof) { place(next, 'professions', next.prof); }
+      if (next.half) { place(next, 'halves', next.half); }
+      for (var i = 0; i < (next.schools || []).length; i++) { place(next, 'schools', next.schools[i]); }
+    } else if (next.cls) {
+      place(next, 'classes', next.cls);
+    }
+    var freed = placedTotal(before) - placedTotal(next);
+    if (freed > 0) { next.points = (Number(next.points) || 0) + freed; }
+  }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
     if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
@@ -19952,6 +20039,7 @@ log('gamemode loaded:',
     if (!result.ok) return result;
     var next = result.state;
     spendPool(next,cost,'change:'+kind);
+    freeChangedPlacement(state, next, kind);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
@@ -20131,6 +20219,41 @@ log('gamemode loaded:',
     return yes(s);
   }
 
+  /** True when key is a class a Master taught this character (#9574). */
+  function taughtClass(state, key) {
+    return !!state && Array.isArray(state.classTaught) && state.classTaught.indexOf(key) !== -1;
+  }
+
+  /**
+    A Master of a class teaches somebody a second class, at novice, and never
+    further (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574). One in a
+    life: LIMITS.extraClasses. A taught class that was ended stays counted in
+    classUntaught, the way an outside trade does. who is the Master as the
+    server records them, so the Master who taught it is the one who can end it.
+  */
+  function teachClass(state, teacherState, cls, who) {
+    var s = clone(state);
+    if (!own(CLASSES, cls)) { return no('that is not a class'); }
+    if (!s.cls) { return no('they have not picked a class of their own yet'); }
+    if (s.cls === cls) { return no('that is their own class, and it climbs on their own work'); }
+    if (!teacherState || teacherState.cls !== cls || rankOf(teacherState, cls) !== 'master') {
+      return no('only a Master of that class can teach it, and you are not one');
+    }
+    if (taughtClass(s, cls)) { return no('they already know that'); }
+    var used = (s.classTaught || []).length + (s.classUntaught || []).length;
+    if (used >= LIMITS.extraClasses) {
+      return no('they have had their ' + (LIMITS.extraClasses === 1 ? 'one extra class' : LIMITS.extraClasses + ' extra classes') +
+                ', and that is all there is in a life');
+    }
+    s.classTaught = (s.classTaught || []).concat([cls]);
+    s.ranks[cls] = 'novice';
+    if (who) {
+      if (!s.masters) { s.masters = {}; }
+      s.masters[cls] = who;
+    }
+    return yes(s);
+  }
+
   /**
     A Master takes somebody on in their sister half (apprenticeship.md, "The
     sister half"). It costs nothing and it is not one of the two outside
@@ -20151,7 +20274,10 @@ log('gamemode loaded:',
     if (rankOf(masterState, half) !== 'master') {
       return no('only a Master of that half can take somebody on in it, and you are not one');
     }
-    if (rankOf(s, half) === 'master') { return no('they are a Master of it already'); }
+    if (rankIndex(rankOf(s, half)) >= rankIndex(LIMITS.sisterCeiling)) {
+      return no('they are ' + word(rankOf(s, half)) + ' in it already, and a Master takes a sister half no further than ' +
+                word(LIMITS.sisterCeiling));
+    }
     if (s.masters && own(s.masters, half)) { return no('they already have a Master in that'); }
     if (!s.masters) { s.masters = {}; }
     s.masters[half] = who || {};
@@ -20175,6 +20301,16 @@ log('gamemode loaded:',
     }
     delete s.masters[half];
     var out;
+    var ci = (s.classTaught || []).indexOf(half);
+    if (ci !== -1) {
+      s.classTaught.splice(ci, 1);
+      if (own(s.ranks, half)) { delete s.ranks[half]; }
+      if (s.work && own(s.work, half)) { delete s.work[half]; }
+      s.classUntaught = (s.classUntaught || []).concat([half]);
+      out = yes(s);
+      out.ended = 'class';
+      return out;
+    }
     var at = (s.taught || []).indexOf(half);
     if (at !== -1) {
       s.taught.splice(at, 1);
@@ -20206,10 +20342,14 @@ log('gamemode loaded:',
     if (!cur) { return no('no standing in that'); }
     if (cur === 'master') { return no('already a Master'); }
     if (s.taught.indexOf(half) !== -1) { return no('a trade learned from another profession never goes past novice'); }
+    if (taughtClass(s, half)) { return no('a class a Master taught you never goes past novice'); }
 
     var mine = s.half === half || s.schools.indexOf(half) !== -1;
     var sister = s.prof && sisterOf(s.prof, s.half) === half;
     if (sister && !mine) {
+      if (rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) {
+        return no('your sister half goes no further than ' + word(LIMITS.sisterCeiling));
+      }
       var ok = rankOf(masterState, half) === 'master';
       if (!ok) { return no('past novice in your sister half needs a Master of it to take you on'); }
     }
@@ -20244,7 +20384,8 @@ log('gamemode loaded:',
   }
 
   /** The class that owns a verb, or null when the verb is not a class's. */
-  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer' };
+  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer',
+                chop: 'woodcutter', saw: 'woodcutter' };
   function classFor(verb) {
     return own(VERBS, verb) ? VERBS[verb] : null;
   }
@@ -20296,6 +20437,9 @@ log('gamemode loaded:',
     var cur = rankOf(s, key);
     if (!cur) { return null; }
     if ((s.taught || []).indexOf(key) !== -1) { return null; }
+    if (taughtClass(s, key)) { return null; }
+    if (s.prof && s.half !== key && sisterOf(s.prof, s.half) === key &&
+        rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) { return null; }
     var next = RANKS[rankIndex(cur) + 1];
     return next || null;
   }
@@ -20376,7 +20520,7 @@ log('gamemode loaded:',
     sits at the threshold rather than running away, so the moment the Master
     turns up the next piece of work is the one that lands.
 
-    key is a class ('miner'), a half ('charburner') or a school, and it is
+    key is a class ('miner'), a half ('joiner') or a school, and it is
     also allowed to be the class verb ('mine'), which is resolved to its
     class here so a caller at a salt seam does not have to know the word.
 
@@ -21129,10 +21273,11 @@ log('gamemode loaded:',
     return rankIndex(have) >= rankIndex(rank || 'novice');
   }
 
-  /** The class verbs. The only question the five gates ask. */
+  /** The class verbs. The only question every class gate asks. */
   function canDo(state, verb) {
     var s = state || fresh();
-    return !!s.cls && s.cls === classFor(verb);
+    var cls = classFor(verb);
+    return !!s.cls && !!cls && (s.cls === cls || taughtClass(s, cls));
   }
 
   g.__thornswoodProgression = {
@@ -21141,6 +21286,7 @@ log('gamemode loaded:',
     pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
+    teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
@@ -30910,7 +31056,7 @@ module.exports = {
       }
       if (have < UPKEEP_WOOD_COUNT) {
         return 'Keeping ' + nameOf(w.building) + ' up takes ' + UPKEEP_WOOD_COUNT + ' Firewood, and you have ' +
-               (have ? have : 'none') + '. A woodwright splits it at a chopping block, or Mend takes a minute of work instead.';
+               (have ? have : 'none') + '. A woodcutter splits it at a chopping block, or Mend takes a minute of work instead.';
       }
       var left = UPKEEP_WOOD_COUNT;
       for (var j = entries.length - 1; j >= 0 && left > 0; j--) {
@@ -49324,8 +49470,8 @@ return module.exports;
   is no. It is the only writer of that property.
 
   IT IS ALSO THE ONE DOOR THE WORLD KNOCKS ON. A salt seam and a nirnroot ask
-  gate() whether this person's class owns that verb, a kiln asks gateHalf()
-  about the charburner half, and each of them calls credit() once the yield is
+  gate() whether this person's class owns that verb, a bench asks gateHalf()
+  about a profession's half, and each of them calls credit() once the yield is
   in somebody's hands, which is what counts the work and raises the rank. The
   stations hold no rules of their own: they know what was pressed and nothing
   about who is allowed to press it.
@@ -50834,7 +50980,7 @@ return module.exports;
 
     One sentence, the class that owns it named, and what to do about it,
     because 'you cannot do that' with no name in it is how a person ends up
-    thinking the server is broken. classes.md: the five verbs are exclusive,
+    thinking the server is broken. classes.md: the class verbs are exclusive,
     'if you want leather you know a hunter'.
   */
   var VERB_REFUSAL = {
@@ -50842,7 +50988,9 @@ return module.exports;
     fish: 'Only a fisher can fish. Ask one.',
     harvest: 'Only a gatherer can pull that out of the ground. Ask one.',
     mine: 'Only a miner can work a seam. Ask one.',
-    farm: 'Only a farmer can bring a crop in. Ask one.'
+    farm: 'Only a farmer can bring a crop in. Ask one.',
+    chop: 'Only a woodcutter can work a chopping block. Ask one.',
+    saw: 'Only a woodcutter can work a sawmill. Ask one.'
   };
 
   var NO_CLASS = 'You have not chosen a class yet. Press K and choose one.';
@@ -50858,9 +51006,9 @@ return module.exports;
   }
 
   /**
-    The same for a profession's half rather than a class verb: a kiln is
-    Charburner work, and a Woodwright gets the novice of it for nothing
-    because it is their sister half. The caller passes the sentence for
+    The same for a profession's half rather than a class verb: a woodworking
+    bench piece is Woodwright work, and a Joiner gets the novice of it for
+    nothing because it is their sister half. The caller passes the sentence for
     'you do not work that half', because only the caller knows what was
     pressed.
   */
@@ -51133,6 +51281,8 @@ return module.exports;
     if (!w) { return null; }
     var T = P.TABLE;
     if (T.schools.indexOf(w) !== -1) { return w; }
+    // A class, which a Master of it teaches at novice (#9574).
+    if (P.has(T.classes, w)) { return w; }
     for (var prof in T.professions) {
       if (!P.has(T.professions, prof)) { continue; }
       if (P.has(T.professions[prof].halves, w)) { return w; }
@@ -51206,17 +51356,24 @@ return module.exports;
     return (dx * dx + dy * dy + dz * dz) <= BESIDE.reach * BESIDE.reach ? half : '';
   }
 
-  /** Every half and school somebody holds at Master. A class is not taught. */
+  /*
+    Every half, school and class somebody holds at Master. A class is their
+    own class: a Master of it teaches it to somebody at novice (Patrick,
+    20 Dec 2026, q-prof-learning-rules A, #9574).
+  */
   function mastered(ms) {
     var out = [];
     var ranks = (ms && ms.ranks) || {};
     for (var k in ranks) {
       if (!P.has(ranks, k) || ranks[k] !== 'master') { continue; }
-      if (P.has(P.TABLE.classes, k)) { continue; }
+      if (P.has(P.TABLE.classes, k) && ms.cls !== k) { continue; }
       out.push(k);
     }
     return out;
   }
+
+  /** True when key is a class rather than a half or a school. */
+  function isClass(key) { return P.has(P.TABLE.classes, key); }
 
   /*
     The rules' answer for one half, as the arrangement it is for that person.
@@ -51224,6 +51381,11 @@ return module.exports;
     character gone) is not in the way of a new one.
   */
   function arrange(learnerId, ls, ms, half, who) {
+    if (isClass(half)) {
+      var c = P.teachClass(ls, ms, half, who);
+      c.kind = 'class';
+      return c;
+    }
     var own = ls && (ls.half === half || (ls.schools || []).indexOf(half) !== -1);
     var sister = (ls && ls.half) ? P.sisterOf(ls.prof, ls.half) : null;
     var r;
@@ -51300,15 +51462,18 @@ return module.exports;
       if (!P.has(masters, half)) { continue; }
       var rec = masters[half] || {};
       var outside = (s.taught || []).indexOf(half) !== -1;
-      stands[half] = outside || !!masterFor(actorId, s, half);
+      var taughtCls = P.taughtClass(s, half);
+      stands[half] = outside || taughtCls || !!masterFor(actorId, s, half);
       by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: String(rec.name || 'somebody'), half: half,
-                kind: outside ? 'outside' : 'sister', stands: stands[half] });
+                kind: taughtCls ? 'class' : (outside ? 'outside' : 'sister'), stands: stands[half] });
     }
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
-    var waits = (sister && P.rankOf(s, sister) !== 'master' && !stands[sister])
+    var ceiling = P.TABLE.limits.sisterCeiling;
+    var waits = (sister && P.nextRank(s, sister) && !stands[sister])
       ? { half: sister, rank: P.rankOf(s, sister) || 'novice' } : null;
-    return { took: took, by: by, mastered: mastered(s), sister: waits,
-             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries };
+    return { took: took, by: by, mastered: mastered(s), sister: waits, sisterCeiling: ceiling,
+             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries,
+             classUsed: (s.classTaught || []).length + (s.classUntaught || []).length, classOf: P.TABLE.limits.extraClasses };
   }
 
   /** What /apprentice on its own says: both sides of every arrangement this character is in. */
@@ -51326,20 +51491,25 @@ return module.exports;
     for (var half in masters) {
       if (!P.has(masters, half)) { continue; }
       var who = (masters[half] && masters[half].name) || 'somebody';
-      if ((s.taught || []).indexOf(half) !== -1) {
+      if ((s.taught || []).indexOf(half) !== -1 || P.taughtClass(s, half)) {
         out.push(who + ' taught you novice ' + nameOf(half) + '.');
       } else {
         out.push(who + ' has taken you on in ' + nameOf(half) +
                  (masterFor(actorId, s, half) ? ', your sister half.' : ', and that no longer stands.'));
       }
     }
-    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.rankOf(s, sister) !== 'master') {
+    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.nextRank(s, sister)) {
       out.push(nameOf(sister) + ', your sister half, waits at ' + (P.rankOf(s, sister) || 'novice') +
                ' until a Master of it takes you on.');
     }
     if (s.prof) {
       var used = (s.taught || []).length + (s.untaught || []).length;
       out.push(used + ' of your ' + P.TABLE.limits.secondaries + ' outside trades used in this life.');
+    }
+    if (s.cls) {
+      var clsUsed = (s.classTaught || []).length + (s.classUntaught || []).length;
+      out.push(clsUsed + ' of your ' + P.TABLE.limits.extraClasses + ' extra class' +
+               (P.TABLE.limits.extraClasses === 1 ? '' : 'es') + ' used in this life.');
     }
     out.push('K lists all of it under Masters and apprentices, each with End.');
     return out.join(' ');
@@ -51390,10 +51560,13 @@ return module.exports;
     if (o) { o.master = actorId; o.half = half; }
     var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
-      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
-        'It costs nothing and it is not one of your two outside trades.'
-      : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
-        'it never climbs past novice, and if it is ended the place does not come back.';
+      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice to ' +
+        rankName(P.TABLE.limits.sisterCeiling) + '. It costs nothing and it is not one of your two outside trades.'
+      : (r.kind === 'class'
+        ? me + ' offers to teach you novice ' + nameOf(half) + ' as a second class. It is your one extra class for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.'
+        : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.');
     try { if (typeof say === 'function') { say(them, asked + ' Accept or refuse on the prompt.'); } } catch (e) { }
     try { if (typeof notify === 'function') { notify(them, me + ' offers to take you on'); } } catch (e2) { }
     try { if (soc.push) { soc.push(them); soc.push(actorId); } } catch (e3) { }
@@ -51433,8 +51606,14 @@ return module.exports;
     clog(masterId.toString(16), 'took', actorId.toString(16), 'on in', half, '(' + r.kind + ')');
     if (r.kind === 'sister') {
       return { learner: who.name + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
-                        'and the ranks you earn stay yours if it ends. Either of you can end it on K.',
+                        'as far as ' + rankName(P.TABLE.limits.sisterCeiling) + ', and the ranks you earn stay yours ' +
+                        'if it ends. Either of you can end it on K.',
                master: name + ' is your apprentice in ' + nameOf(half) + '. K lists them, with End.' };
+    }
+    if (r.kind === 'class') {
+      return { learner: who.name + ' taught you novice ' + nameOf(half) + '. You can do its novice work beside your own ' +
+                        'class, and it never climbs past novice. It is your one extra class. Either of you can end it on K.',
+               master: 'You taught ' + name + ' novice ' + nameOf(half) + '. K lists them, with End.' };
     }
     var school = P.TABLE.schools.indexOf(half) !== -1;
     return { learner: who.name + ' taught you novice ' + nameOf(half) + '. ' +
@@ -51496,7 +51675,10 @@ return module.exports;
     writeState(actorId, m2);
     clog(actorId.toString(16), 'ended', end.id.toString(16), 'in', end.half, '(' + (ended || 'their side was already gone') + ')');
     var me = personName(actorId);
-    var told = (ended === 'outside')
+    var told = (ended === 'class')
+      ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice work is gone. It still counts as ' +
+        'your one extra class.'
+      : (ended === 'outside')
       ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice list is gone. It still counts as ' +
         'one of your two outside trades.' + spellsStay(end.half)
       : me + ' has ended your apprenticeship in ' + nameOf(end.half) + '. The ranks you earned in it stay; past them ' +
@@ -51508,9 +51690,9 @@ return module.exports;
              nameOf(end.half) + ', so nothing else changed.';
     }
     try { if (typeof say === 'function') { say(end.id, told); } } catch (e) { }
-    if (ended === 'outside') {
-      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from their book, and it ' +
-             'still counts as one of their two outside trades.';
+    if (ended === 'outside' || ended === 'class') {
+      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from them, and it ' +
+             'still counts as ' + (ended === 'class' ? 'their one extra class.' : 'one of their two outside trades.');
     }
     return 'You ended ' + end.name + '\'s apprenticeship in ' + nameOf(end.half) + '. The ranks they earned stay.';
   }
@@ -51556,13 +51738,17 @@ return module.exports;
       writeState(masterId, m2);
       try {
         if (typeof say === 'function') {
-          say(masterId, personName(actorId) + (r.ended === 'outside'
+          say(masterId, personName(actorId) + ((r.ended === 'outside' || r.ended === 'class')
             ? ' has ended the novice ' + nameOf(half) + ' you taught them.'
             : ' has ended their apprenticeship with you in ' + nameOf(half) + '.'));
         }
       } catch (e) { }
     }
     clog(actorId.toString(16), 'left', masterId.toString(16), 'in', half, '(' + r.ended + ')');
+    if (r.ended === 'class') {
+      return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice work is gone, and it still ' +
+             'counts as your one extra class.';
+    }
     if (r.ended === 'outside') {
       return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice list is gone, and it still ' +
              'counts as one of your two outside trades.' + spellsStay(half);
@@ -51627,7 +51813,7 @@ return module.exports;
     liverywright: [{ item: '6ce001:Update.esm', count: 2 }],
     haberdasher: [{ item: '3f7f8:Skyrim.esm', count: 1 }],
     woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
-    charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
+    joiner: [{ item: '6f993:Skyrim.esm', count: 2 }]
   };
   const mageStarterRobe = '10cff1:Skyrim.esm';
   const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
@@ -52080,7 +52266,7 @@ return module.exports;
       is written out over TOOLS.
 
       Here for the same reason the seed is here: this is the moment the server
-      learns somebody has become a Miner, a Woodworker or a Farmer, and it
+      learns somebody has become a Miner, a Woodcutter or a Farmer, and it
       cannot run twice, because this line is past the refusal above and neither
       pickClass nor pickProfession will take a second one.
 
@@ -52365,7 +52551,7 @@ return module.exports;
   var REACH = 400;
   // Each trade's guild trader, for the Cook's last line. A class, a warrior
   // and a mage have none of their own, and the line leaves it out.
-  var TRADE_ROLE = { smith: 'Smith', woodworker: 'Woodworker', tailor: 'Tailor',
+  var TRADE_ROLE = { smith: 'Smith', carpenter: 'Carpenter', tailor: 'Tailor',
                      enchanter: 'Enchanter', cook: 'Cook', alchemist: 'Alchemist' };
 
   try {
@@ -68217,7 +68403,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     */
     /*
       master is a Master Carver's fire or kiln (#1398):
-      docs/systems/professions/woodworker.md, "the hottest the warmth rules
+      docs/systems/professions/carpenter.md, "the hottest the warmth rules
       allow: +48 at your feet, and still 0 at 300". See carverFire().
     */
     /*
@@ -69885,13 +70071,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /*
     MASTER CARVER'S FIRE (#1398).
 
-    docs/systems/professions/woodworker.md: fires and kilns a master
-    woodworker builds or works are the hottest the warmth rules allow, 48 at
+    docs/systems/professions/carpenter.md: fires and kilns a master
+    carpenter builds or works are the hottest the warmth rules allow, 48 at
     your feet and still nothing at 300, where any other fire is 34.
 
     The server cannot see which fire is which: the client says only how far
     the nearest one is. So a fire is a Master Carver's while one is working
-    it: a master woodworker who is within reach of a fire, and you within
+    it: a master carpenter who is within reach of a fire, and you within
     reach of them in the same cell. That is the master's own fire, the kiln
     they burn at, and whoever is standing at it with them. Nobody builds a
     fire in this world yet, so working one is the whole of it today.
@@ -88344,7 +88530,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       throw new Error('Invalid NPC catalogue placement');
     if((row[6]==='transport' || row[13]!==undefined) &&
         !(row[6]==='transport' && ['Coach Driver','Village Coach Driver','Ferry Operator','Ship Captain'].includes(row[13])) &&
-        !(row[6]==='trader' && ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'].includes(row[13]) &&
+        !(row[6]==='trader' && ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'].includes(row[13]) &&
           data.merchantRoles && Object.prototype.hasOwnProperty.call(data.merchantRoles,row[0]) &&
           data.merchantRoles[row[0]]===row[13]))
       throw new Error('Invalid NPC role title');
@@ -91034,17 +91220,17 @@ const hash=value=>require('node:crypto').createHash('sha256').update(JSON.string
 // published or gone, and none is kept only to finish old promises (#7488).
 const publication=Object.freeze({
  'q-whiterun-smith-straps':'8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734',
- 'q-rift-woodworker-hunt-arrows':'84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89',
+ 'q-rift-carpenter-hunt-arrows':'cd592ba3cb759ee23ef4dd865592dd0c4f2161ab0bada121cebbf633ec9deecf',
  'q-falkreath-tailor-mourning-thread':'8dded80c9b0e56c8a18158136ca200481a444582a41cc98000fe8ad612ec0aef',
  'q-haafingar-cook-dock-supper':'cfd57250d82ce20c23fa8db5c802509e103d6dd8c0e0a55654b1ed4da12c8a11',
  'q-hjaalmarch-alchemist-marsh-poultices':'5b8b08e462680c7249f9359498a84f1e1ccbc7ff30020ed1d15fbdd204703652',
- 'q-whiterun-smith-spare-pick':'df7c54b9f75be97be6c525080c59640af7448efa017dc9d3ed0c7d5c649f00b0',
- 'q-rift-woodworker-spare-pole':'5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74',
+ 'q-whiterun-smith-spare-hafted-pick':'9062605b7b98b0154bdf4a94f6c1e14f394b3d1860a699b7ae2d016322b98a71',
+ 'q-rift-carpenter-spare-pole':'dfdcdc14acd56e04d3fbee6b9e0562d02955ee29b71b7dfce168fe9c39b87ca4',
  'q-falkreath-tailor-trail-boots':'c80cf0cfa03d0d7bbd02dac97a3ba10a92d6b112c6f18a21df6c77404e22acb1',
  'q-haafingar-cook-field-soup':'7f3e208a1bf02b1e44e007a77e18baa712e74a70c12c06efeea716f6af0210ac',
  'q-hjaalmarch-alchemist-cotton-dressings':'7dd3a8f94cecd900b4211180e69ed764bd684b32512d1d262ae97feb972b78a9',
- 'q-whiterun-smith-ebony-seam-account':'bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1',
- 'q-whiterun-woodworker-outfitter-reserve':'194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396',
+ 'q-whiterun-smith-ebony-seam-hafted-account':'307753f8957260f8fb286f721b9e3349f106350791aba81f7d6d6f73321d8e3a',
+ 'q-whiterun-carpenter-outfitter-reserve':'d530b6a98867584becb397a4a0ef303b39998783f57a64edaa2edc8ce797b2fa',
  'q-whiterun-tailor-winter-vestments':'68f0406f1fe3db80d3b820d13413c0419a960da038eef3a54ac103091d9af2e0',
  'q-whiterun-enchanter-ward-demonstration':'8f19b0da990fc2102dd312016717dc92a48f23d6bcfdec622aaf3adc621d169e',
  'q-whiterun-cook-mammoth-supper':'d8731860a77c3864c7b01ab6fa45c5311e0dfc1b68e8fbfec91e7b2b34fab5d4',
@@ -91053,9 +91239,9 @@ const publication=Object.freeze({
  'q-whiterun-enchanter-commission-rack':'531aabc2aaf3355f9867da014fb417e68b0a6171df577e82d7b39b61c5713787',
  'q-whiterun-smith-steel-blade-set':'b40b831c7c694b54bc1ae5d771e78136855044c542e78c02b492d0232970a43c',
  'q-whiterun-smith-glass-defence':'73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9',
- 'q-whiterun-woodworker-first-water-kit':'853bb28de7faec0ea0bdf90055369f01567e22b984055c9c835994db1c38ed06',
- 'q-whiterun-woodworker-orcish-bow-kit':'7bdfd4fe29bd068d09aca13dddb8622317c7dda4d7410a07876a0bce1799d72c',
- 'q-whiterun-woodworker-briquette-tools':'40fc07a8bd93a29fdaabc2cbbeb9fc97ac872cf2cafdbd8dfbe61341575c3507',
+ 'q-whiterun-carpenter-first-water-kit':'2888929026b5ba4a36f2f328334e469cbd22d6a64562b7a90b4a0ff00d1085cb',
+ 'q-whiterun-carpenter-orcish-bow-kit':'916e37b08ac16b2e079d1689e3a7e3f0bd1276e4713d6dcc44eb9f07668855c7',
+ 'q-whiterun-carpenter-briquette-tools':'29bd42f28aa3da4855182a00143239378446f3955c5ab6018f5f0be5e68ae69c',
  'q-whiterun-tailor-hunt-feast-ribbons':'ebc1fece8c87c358e29c25945d428355036fd4bfe89d2c220c4f630d78b9ad89',
  'q-whiterun-tailor-white-fur-trimmings':'c914eff5b96246ef00a834b319b63d4289ba6f8c925c85220d732a0ca083f4f4',
  'q-whiterun-enchanter-glass-blade-supplies':'9b7585d22ff171b69fdd036ac4a72b191f34797d92350b77dde6c766d24eab37',
@@ -91068,10 +91254,10 @@ const publication=Object.freeze({
  'q-solitude-smith-advanced-pack':'a936b59f39e8b373ed34abfcb20f74d86be86f898499c7a58c883636ba26ff82',
  'q-solitude-smith-expert-pack':'1248dc5c9dfdc74f40b8cc5b72144a0adf9c8304d9a57fce327d3a6d348bea49',
  'q-solitude-smith-master-pack':'90dca4108c5332d094513ff4142aeacda1f24cb28855f26fe9db1672a2f939f8',
- 'q-solitude-woodworker-novice-pack':'9d4be9b63ae4004de3c0e373b3c6562898a1ce3f4faf1eff27801cbcbaeb01d6',
- 'q-solitude-woodworker-advanced-pack':'920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364',
- 'q-solitude-woodworker-expert-pack':'155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3',
- 'q-solitude-woodworker-master-pack':'8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630',
+ 'q-solitude-carpenter-novice-pack':'f545b462cbc752a439a3537f98d16f5b5d8e0550814ee8314dca0f6be93575d7',
+ 'q-solitude-carpenter-advanced-pack':'be778bed6f09ebcea724a95d682425468da688b35c12c30e258236470655f880',
+ 'q-solitude-carpenter-expert-pack':'29e34beec01cc5040bf95fb3184fc76b009e20d44b83ca63d06dd2c13bbf127b',
+ 'q-solitude-carpenter-master-pack':'54c88b088d823e19724d13439e9615e0ace093efbe4d6d73d2305b51d2de94b0',
  'q-solitude-tailor-novice-pack':'7718d2e46ee41ff0927a0becf5fd97a059b0002080e5d3b28a33f468248f2f98',
  'q-solitude-tailor-advanced-pack':'4668d12d49c3fe23dff02dd5871509c1130d2261ac98a68ce357c712e60e5b0c',
  'q-solitude-tailor-expert-pack':'b6ed92b7064633296af367d7f3b3b18036398a89e0c85628e55b86130beb98ab',
@@ -91087,13 +91273,13 @@ const publication=Object.freeze({
  'q-solitude-alchemist-advanced-pack':'9d46ed0efd09231f0a4fead38e11656da078d8ebad8754f666d22066b57581b6',
  'q-solitude-alchemist-expert-pack':'cf44aa9385955b4b6809f97185835bb7717629d273be43a232130459928bce3b',
  'q-solitude-alchemist-master-pack':'589efdf2e21ec37049008224363e2134ed466f5f7e813e332b14992712dc49e4',
- 'q-riften-smith-novice-pack':'799e72457434b50abe416e28a426fb7d63e19959c560ba2fa03ccb68f1f595c9',
+ 'q-riften-smith-novice-hafted-pack':'144dafdcb7875da9105ff80b53e0b48c65c526c02ca36b31419788a88626e3cd',
  'q-riften-smith-advanced-steel-pack':'1543178fbac7b82b1cf20c1eb3579cae294a1f69b8462b81f49e5bb30aeb90ee',
  'q-riften-smith-expert-pack':'dd9207d3b7b50638c13c2c45d0e8c9208011cc2b3af4c0001774056ddbd446e2',
- 'q-riften-smith-master-pack':'960ffb77ff9876227791b587db6f244f2f3752d5bb48e83b112e4c92c69cf661',
- 'q-riften-woodworker-advanced-pack':'208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f',
- 'q-riften-woodworker-expert-pack':'9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b',
- 'q-riften-woodworker-master-pack':'7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc',
+ 'q-riften-smith-master-hafted-pack':'8fdead010345032d0e00c80c6dd9200a4e18d4cd147492371c61c42b66fac7a9',
+ 'q-riften-carpenter-advanced-pack':'a469afc6f6e1b5d6f26660f12782a42cd15e26240178eb402f17eb54ce4ad44e',
+ 'q-riften-carpenter-expert-pack':'11c772d779676d187f800c10fb23f130995d753efdaeb1b029d8045cbef0bbe3',
+ 'q-riften-carpenter-master-pack':'f29f1ef9eb51fe485bca46e28094c67b705f11dfdebdc79a61496afcd2cb4f8e',
  'q-riften-tailor-novice-pack':'9a6f05845f4e3505c35e8de8ee6b47e9f0c91e43feb855442488d8ba524a3d4a',
  'q-riften-tailor-expert-pack':'d4005b5d7ab22790e3d022ffe54ac4e747f08fabad834d4d43d47dcc911f1b5c',
  'q-riften-tailor-master-pack':'a81ebb7745dce40281a986fa5a69063481f3e1d04f789c335789fca2873e0acb',
@@ -91113,10 +91299,10 @@ const publication=Object.freeze({
  'q-markarth-smith-advanced-pack':'87e8c9c30ba6f6e7e5e3b341472a2b6062da8dcfe1c666ab6181135fa2ce9adc',
  'q-markarth-smith-expert-pack':'f625fb845bdfb50dcd5165480bd62f5049b31596ef30979b5a03faa412541afd',
  'q-markarth-smith-master-pack':'f84b5743cd33a4f24e6ce925d0a5065f2331230fb812b42af01b0d383280ea8c',
- 'q-markarth-woodworker-novice-pack':'4adee8f29afec5ced91698d8a736c7ca4a62f7407557e51207b8895968e0bec7',
- 'q-markarth-woodworker-advanced-charcoal-pack':'39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db',
- 'q-markarth-woodworker-expert-pack':'a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9',
- 'q-markarth-woodworker-master-pack':'36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f',
+ 'q-markarth-carpenter-novice-pack':'9b46b33cb663208dab38c6aceba0896286ea37516b55629b93f7208cf3cbe9bb',
+ 'q-markarth-carpenter-advanced-charcoal-pack':'dfc2b5a02adf0b3f5e8ce0885667d11e89a83d901e52b3aaf08076a0d280935e',
+ 'q-markarth-carpenter-expert-pack':'94c669eea76219d968c06fb270610b4304519d349d44c29106a2c8fa1e2bbb7a',
+ 'q-markarth-carpenter-master-pack':'b3c835473f8d3e6ef0adbcce4fe1c4b0c6335c6d660cb43533b424240f3ea80f',
  'q-markarth-tailor-novice-pack':'55d9e38c9d9f23513a68625ab21180e7b294b16fcedc162f377bee8eff409519',
  'q-markarth-tailor-advanced-pack':'7d5635a72afbe9ddd8c2c748f2525dbc6cceefe214aa1e6bf5244b0748ed2398',
  'q-markarth-tailor-expert-pack':'c293f4e1390df9b57f91277ebde26f73780a9a86636071eb1c2a9dedbc0a83df',
@@ -91137,10 +91323,10 @@ const publication=Object.freeze({
  'q-windhelm-smith-advanced-pack':'09b0c388e06431fa1a94873b15c1aa3318ab3f86bdfe29eb49c2d0f75345f990',
  'q-windhelm-smith-expert-pack':'e42626f4e0ff68665ec59564981abc69d7b920a400d3e1a7671e8ba6abc7adfa',
  'q-windhelm-smith-master-pack':'a23b21b4382aeba72e6f27faf233168aa193b74f37cb2f2730dd12b537bc5856',
- 'q-windhelm-woodworker-novice-pack':'284f69019f1bc2898c37911b5c1f6185cd1f71f8ceaacae1380851cb5b4adb44',
- 'q-windhelm-woodworker-advanced-pack':'bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87',
- 'q-windhelm-woodworker-expert-pack':'6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1',
- 'q-windhelm-woodworker-master-pack':'2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53',
+ 'q-windhelm-carpenter-novice-pack':'795ea2674d5b3a3c985e1f75ca0f8d71b6d4136b7273e608f566baab9082866c',
+ 'q-windhelm-carpenter-advanced-pack':'5225ec87fb953f726a0dcb91064a02d882f100a6def0fcf7fcdf094b3a704468',
+ 'q-windhelm-carpenter-expert-pack':'94fe4d43e7052f39edaa29b86344c9184ca508c47bf5579d1107b4d850b890c0',
+ 'q-windhelm-carpenter-master-pack':'0df03bf91c8e4150058f9ea0390c6a941ef855646cf2fe9e1666b707da172ef3',
  'q-windhelm-tailor-novice-pack':'1b4984a456826b71d70d334639578768cec392b9a4ec62bacbf59933445c5819',
  'q-windhelm-tailor-advanced-pack':'9ce7c986c16f8626b61f122f775b48dd0c85d2f7b02c476717c1f48abea838e1',
  'q-windhelm-tailor-expert-pack':'474a7ffe8324ca459f764dca61e70c08bcd5d69f98af3bfd6e828b48ab827acf',
@@ -91161,10 +91347,10 @@ const publication=Object.freeze({
  'q-morthal-smith-advanced-pack':'f962edfdd603eac06224d78061518d37130bbbc9e3f33cbc2dbe2257206493b5',
  'q-morthal-smith-expert-pack':'1c9198f80ab058a66c5fca7c3b4ccbebff160bde4e332d4342761214ba017c1e',
  'q-morthal-smith-master-pack':'1c0856eb4ea19e3884909770c96549f842f8037dd6450eee7edc74003a6fd56a',
- 'q-morthal-woodworker-novice-pack':'002475273ee2dd7fa2ddbd447bd5d4f129c7eeecb3ea3c687f0eba19d5d8b048',
- 'q-morthal-woodworker-advanced-charcoal-pack':'f37055f7d2e451bfd0f5445875e4b4363a906a2e6c0757883104f95cef5ea075',
- 'q-morthal-woodworker-expert-pack':'bcedc8c3b5f9bf6834bcebd21754c5552c70bc7ce1e66e134662847ffc813a9f',
- 'q-morthal-woodworker-master-pack':'1bed7eb80f8e4ab9115d0d4f6d8ce99f679a280a11971c671bfb44b40102c732',
+ 'q-morthal-carpenter-novice-pack':'29a6655db4c8731ea26ca0c22ce98769954b7777b2c0f92ebd8c35b73eada4de',
+ 'q-morthal-carpenter-advanced-charcoal-pack':'f2b84ffab6b9dbade17fc2aa57617fcdd3c07704ee33c494e281f26d0dc8f8ed',
+ 'q-morthal-carpenter-expert-pack':'9cee79624dceb576a45204c4a121123ab202feafd0401d8330eae6b3e8127fcd',
+ 'q-morthal-carpenter-master-pack':'cd6ec1297e5198781de0d3a6d20c204ce6143b0a7632d333b268c60ecdd76abe',
  'q-morthal-tailor-novice-pack':'f2f1259866112ec496b66de578bff4358cb9fb64c77fac8d8c83f4bd62204dca',
  'q-morthal-tailor-advanced-pack':'376772c77fc5bde3dab0de06dee537d78e474abb009ec7401028808c830024c6',
  'q-morthal-tailor-expert-pack':'12ce742d53bf80466e584b6e78b02a4758f7bba624e70fb62dc0464ba3174262',
@@ -91184,10 +91370,10 @@ const publication=Object.freeze({
  'q-dawnstar-smith-advanced-pack':'44d5a595a0316707d3bae739b32616c0481752b452a8c73ae7f44ffd31563617',
  'q-dawnstar-smith-expert-pack':'fec8ff97701ee1c5ef4907b3158f505c0d67ad796d660ae46822e3689f836cc0',
  'q-dawnstar-smith-master-pack':'89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c',
- 'q-dawnstar-woodworker-novice-pack':'7cb0c86c83a78ca2b6235bd5c2e9407e9bc8a3b13833705822482c0cc7dae165',
- 'q-dawnstar-woodworker-advanced-pack':'c8ff7d75c13bde14e106216e324b80a4c78443cd0c88db0809ce491877b61bf9',
- 'q-dawnstar-woodworker-expert-pack':'a38c012177e6400761276275bf657e86673c4c8636c4bf730ea603bba8d91585',
- 'q-dawnstar-woodworker-master-pack':'1ffe235287f7787bf4750ac5eba2d876ae5a2dd230dca67cb6904c8dcc29c1e2',
+ 'q-dawnstar-carpenter-novice-pack':'772d96d9da94a0386b4944f4e4a815db84b4d8f89615726e7711b445b3b49301',
+ 'q-dawnstar-carpenter-advanced-pack':'9e0ea7c5163aca827074b33c351aba7204fd25fb2996c4d6ac12cf300cdd3f46',
+ 'q-dawnstar-carpenter-expert-pack':'85334f09130ea32636ff0fd7625ac9343580fda441ce0b8c5a7c35e312bc593e',
+ 'q-dawnstar-carpenter-master-pack':'fd97a52340f3985d3619d7601111068e47c2a440f125cc4ee88ba9f9fb363c0f',
  'q-dawnstar-tailor-novice-pack':'744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5',
  'q-dawnstar-tailor-advanced-pack':'568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e',
  'q-dawnstar-tailor-expert-pack':'c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56',
@@ -91208,10 +91394,10 @@ const publication=Object.freeze({
  'q-winterhold-smith-advanced-pack':'cc4f7cf999db510c2be14272bc99487dad390ed129e0443f8b2e6a5e87c2560d',
  'q-winterhold-smith-expert-pack':'51cff239e682177b4b009cd0c5066c349115415c5428fdd1aa69e7a0081d9eb5',
  'q-winterhold-smith-master-pack':'30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57',
- 'q-winterhold-woodworker-novice-pack':'fd46d0f81ac6e3581c4f62b37b9008d0e116d521ba6a2e4302daff0b2b2019ef',
- 'q-winterhold-woodworker-advanced-charcoal-pack':'5863fa0d898a44f45d3bf119dea9a379a4ed02970b081089532c5d40f04c6086',
- 'q-winterhold-woodworker-expert-pack':'c9a5cd330412f208e95caa3348c7442be764d49bf36ea719524dbded5ea2f3ca',
- 'q-winterhold-woodworker-master-charcoal-pack':'aa830ac73eebc001ade2b77e1e0016039d9abd171a5a50274003a7f2bc73be43',
+ 'q-winterhold-carpenter-novice-pack':'e2af40c6a2f1bf7d3fe73288b579714ce04b16a9c2801d1ba38b693a3fc37a3d',
+ 'q-winterhold-carpenter-advanced-charcoal-pack':'7be6963c313b82470a7d941224cd6aa83192df76f2d5922a7da0e7a521e3a26a',
+ 'q-winterhold-carpenter-expert-pack':'e8bf62e98417cbc25391ee7241f793bab82a1a5086c67058ca31a76e7c2873fc',
+ 'q-winterhold-carpenter-master-charcoal-pack':'7b66925e65822375be5a6fed0fffc5203cd2d3942599561f3b547cf07d19b0d3',
  'q-winterhold-tailor-novice-pack':'189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f',
  'q-winterhold-tailor-advanced-pack':'27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240',
  'q-winterhold-tailor-expert-pack':'fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096',
@@ -91231,10 +91417,10 @@ const publication=Object.freeze({
  'q-falkreath-smith-advanced-pack':'bb4f3a9426d042c1ef2d41a809313e01625aa9e555a09ee4ea21f8b81c9ce0dd',
  'q-falkreath-smith-expert-pack':'88384a2bb3318d18edbc9922c5d82a09226635ed8cee36062698bc1d8b5492f5',
  'q-falkreath-smith-master-pack':'8ac58960b2f4afb88a4b47c2022b53da426f584e626933e6b72f4a6c23dbc864',
- 'q-falkreath-woodworker-novice-pack':'fa9cd9f6a07c3b356a5c3f7b531715d8966cdf39f9b545afabe44ace6aa310b8',
- 'q-falkreath-woodworker-advanced-pack':'2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2',
- 'q-falkreath-woodworker-expert-pack':'cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d',
- 'q-falkreath-woodworker-master-pack':'f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079',
+ 'q-falkreath-carpenter-novice-pack':'47c54fd48a82a755f58f62bc4b8cc184c99ba89aa673ecc1fc2b994517e2cb4c',
+ 'q-falkreath-carpenter-advanced-pack':'b060482deb40fbb11af1516ec467f65aeae2a0716e4a5504231f8cf7df586ff4',
+ 'q-falkreath-carpenter-expert-pack':'cb745c6c2879ac2d3c56d0cc552be195d95d65978d80af3810e45bdb67bd5ce6',
+ 'q-falkreath-carpenter-master-pack':'a71d5d2d2282518274460f53a3b3bcc5c8ba68c6d47f762f1c97f1afaf41e8ea',
  'q-falkreath-tailor-advanced-pack':'dd2cc788907e20b866eedb2ddb59d8f5ec8e4617d1082192b3e395f3e1f5ea3a',
  'q-falkreath-tailor-expert-pack':'02cd98c3597bc0b7ecb3f221c6801b564748a4a9390e74fad1b77a3a193032a6',
  'q-falkreath-tailor-master-pack':'01375b4ecc60908644582fcbf17a2f2dd52cb63a8bfc79984168090ad67d3db2',
@@ -91254,10 +91440,10 @@ const publication=Object.freeze({
  'q-ravenrock-smith-advanced-pack':'1c9d5d92d133817f9f66d1555973647a453ee6e0ca5c644c31042d1185240349',
  'q-ravenrock-smith-expert-pack':'5ab5397eb5e022661f65117b9c6f498e0069aa0ddf4fea0c2a77fecb548933b5',
  'q-ravenrock-smith-master-pack':'abe8a54f37f3582b65b2c9927ef875682db4d456927b26923f20fbafe599b1be',
- 'q-ravenrock-woodworker-novice-pack':'e9fc2b7a306c7b0797989072fbeaa41d064010cdb264bd062237309ea9d9fbdf',
- 'q-ravenrock-woodworker-advanced-pack':'da94953ec8afb3f15d463f4b49460affb20e2f8abda7eb26f565172b2694c04f',
- 'q-ravenrock-woodworker-expert-pack':'533da63e45c73ce8c5a4f1e9043ff26fce7c7808f4c08a7f8247136af496ea67',
- 'q-ravenrock-woodworker-master-pack':'c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15',
+ 'q-ravenrock-carpenter-novice-pack':'1c77c7107de4bbd91fecc79b41efe2e6413ec76b68fece7fa7e0edc474d2680d',
+ 'q-ravenrock-carpenter-advanced-pack':'948c2392160df4d9c92aa63d9949256ebf89a1375950c049cef742dc71ab4207',
+ 'q-ravenrock-carpenter-expert-pack':'928a40dbd3c8eaeca72e7606a24419413861572bd7e9e6332eeacf484e5ed493',
+ 'q-ravenrock-carpenter-master-pack':'31466aa9c368f1035e6b3b18cea2e123583ec83092c3973cea25f91375a9a4c5',
  'q-ravenrock-tailor-novice-pack':'4a0c6d949c831dfce0fc17a02d39d4d9c3f4fc56ed272d0e5324acac9b4e6eb4',
  'q-ravenrock-tailor-advanced-pack':'085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0',
  'q-ravenrock-tailor-expert-pack':'57685575017b85a2ccbc86412ab301d82566568cbeb8b02a43857a97f0820ae8',
@@ -91274,7 +91460,17 @@ const publication=Object.freeze({
  'q-ravenrock-alchemist-advanced-pack':'cc338394974eb6fac334fd139e52978a78ba98e7c59c4e828d981c1b80ba860f',
  'q-ravenrock-alchemist-expert-pack':'89d64e7cfea213847c26a8051c61b8d5720eee416b7107a0cdf9a4974140ef45',
  'q-ravenrock-alchemist-master-pack':'228a0e25516321fd72acab016f04a2bc3879c894cdf402b73ac8241b3fbee927',
- 'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
+ 'q-whiterun-woodcutter-forge-supply':'d2bca5c616b0c318956d81a0003aebda72ddb879bcc0d5f6ad98fed1e0293b3d',
+ 'q-whiterun-carpenter-tavern-seats':'74d7c63e93ba6adf940b6b878a0e454dda542e2d3224d871423c22a1855f3ebb',
+ 'q-solitude-carpenter-dock-table':'37186693e3674d9be52ce2bd50e710ac082d4f6452585efff58b031d98229569',
+ 'q-riften-carpenter-bunkhouse':'6aa77fe4e2cd57ead7fef6d4ba61b4d5de34e82259f8ce8c102d9b1f70ed52ba',
+ 'q-markarth-carpenter-storeroom':'bde69593097f8afa6cb351475d333892523358ca42a853957e7204095dd0820a',
+ 'q-windhelm-carpenter-fine-parlour':'306375cf314927bf947f531e08454359521a2bd9f1796335d2fed88ddf302e5f',
+ 'q-morthal-carpenter-travellers-kit':'0fe09fe0e857abe6b4434b488bbfcb8d3e0fc61d72f048b1bf8b1ca7b8da1aad',
+ 'q-dawnstar-carpenter-bedchamber':'5ade48a388739f026ea1cc98ac1dcaba6180ebc1f976892de1d1ff9b1922bdaf',
+ 'q-falkreath-carpenter-long-table':'12ed67cf4724e3d61bf9ecc5cd396202ea5b1dcf06b974ae34e0b66cba4bcaf0',
+ 'q-winterhold-carpenter-two-beds':'64fa51cf23c6b221e13ffd4305f4685f4e88a0acaf06ecb0ddcbb42bb5246aae',
+ 'q-ravenrock-carpenter-household':'fb2b37ba510c36b5e6ec3259bd82b196d068d57ace62c9e9fea50d14f1e4eab4'
 });
 function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
@@ -91745,7 +91941,10 @@ function createQuestEligibility(source) {
       function rankOf(name) { return missing('This work requires ' + title(gate.rank) + ' standing in ' + name + '.'); }
       if (field(gate, 'classKey') !== undefined) {
         var cls = table.classes[gate.classKey].name || title(gate.classKey);
-        if (field(state, 'cls') !== gate.classKey) return missing('This work requires the ' + cls + ' class.');
+        // The own class, or the one extra class a Master taught (#9574).
+        var taught = strings(field(state, 'classTaught')) || [];
+        if (field(state, 'cls') !== gate.classKey && taught.indexOf(gate.classKey) < 0)
+          return missing('This work requires the ' + cls + ' class.');
         return hasRank(gate.classKey) ? {ok:true} : rankOf(cls);
       }
       var profession = table.professions[gate.profession], name = profession.name || title(gate.profession);
@@ -91971,7 +92170,7 @@ const MERCHANT_ROLES = (function () { const module = {exports:{}};
 'use strict';
 // Role admission does not retire actors or write economy state.
 function prepareMerchantRoleStage(population,catalog,stage,native) {
-  const roles=['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  const roles=['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   const holds={whiterun:'Whiterun',solitude:'Haafingar',riften:'the Rift',markarth:'the Reach',
     windhelm:'Eastmarch',morthal:'Hjaalmarch',dawnstar:'the Pale',winterhold:'Winterhold',
     falkreath:'Falkreath',ravenrock:'Solstheim'};
@@ -92673,7 +92872,7 @@ var COMMISSIONS=typeof MERCHANT_COMMISSIONS!=='undefined'?MERCHANT_COMMISSIONS:r
 var QUEST_TRANSFER = typeof QUEST_TRANSACTIONS !== 'undefined' ? QUEST_TRANSACTIONS : require('./quest-transactions');
 
 function createRolePermissions(places, tables) {
-  var roles = ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  var roles = ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   var directions = ['buy','sell','supply'], compiled = new Map(), bindings = new Map();
   if (tables !== undefined) {
     if (!tables || typeof tables !== 'object' || Array.isArray(tables) ||

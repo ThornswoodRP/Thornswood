@@ -15,7 +15,7 @@ Every forge and every skyforge burns one charcoal. No charcoal of
 the grade the metal asks for, the piece is not made. The four grades
 are heat, not a discount. A higher grade burns hotter, and a higher
 metal needs more heat. Poor charcoal, charcoal, briquette, and coke
-are the grades a Charburner makes.
+are the grades a Woodcutter burns at the kiln.
 
 | Grade | Metals |
 | --- | --- |
@@ -42,7 +42,7 @@ dragon and Daedric ingots, are in [Cut items](../cut-items.md).
 
 A war axe, a battleaxe, a warhammer, and a mace are a metal head on a
 wooden haft. Each of those recipes takes 1 Tool Handle, on top of the
-ingots. The handle is novice Charburner work, 1 firewood, so it does
+ingots. The handle is novice Woodwright work, 1 firewood, so it does
 not raise the rank: the metal was already the dearest ingredient.
 Swords, greatswords, and daggers are a tang and a grip. Bows and
 staves are wood all the way through. None of those take a handle.

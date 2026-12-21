@@ -234,8 +234,8 @@ const L = P.TABLE.limits;
   yes('A2: a Master Cook teaches a Smith two outside trades, each at novice',
       a.ok && b.ok && P.rankOf(b.state, 'hearthcook') === 'novice' && P.rankOf(b.state, 'confectioner') === 'novice' &&
       b.state.masters.hearthcook.id === 7);
-  const mChar = { prof: 'woodworker', half: 'charburner', ranks: { charburner: 'master' } };
-  const third = b.ok ? P.teach(b.state, mChar, 'charburner', who) : { ok: true };
+  const mChar = { prof: 'carpenter', half: 'joiner', ranks: { joiner: 'master' } };
+  const third = b.ok ? P.teach(b.state, mChar, 'joiner', who) : { ok: true };
   yes('A2: a third outside trade is refused (' + third.why + ')', !third.ok && /2 outside trades/.test(third.why));
   yes('A2: a Master Edgewright cannot teach plate', !P.teach(cook, mEdge, 'platewright', who).ok);
 
@@ -243,7 +243,7 @@ const L = P.TABLE.limits;
   yes('A3: ending an outside trade takes its novice list away and keeps it counted',
       endA.ok && endA.ended === 'outside' && !P.rankOf(endA.state, 'hearthcook') &&
       endA.state.taught.indexOf('hearthcook') === -1 && endA.state.untaught.indexOf('hearthcook') !== -1);
-  const after = endA.ok ? P.teach(endA.state, mChar, 'charburner', who) : { ok: true };
+  const after = endA.ok ? P.teach(endA.state, mChar, 'joiner', who) : { ok: true };
   yes('A3: ending one does not open a third', !after.ok);
   yes('A3: only the Master on the record can end it', !P.release(b.state, 'hearthcook', 8).ok);
   const endS = P.release(t.state, 'platewright', 7);
@@ -308,14 +308,17 @@ yes('B4: the next piece of real work raises the sister half past the stuck thres
     (st(srv, LINA).points || 0) === pointsWas + 1);
 yes('B4: an advanced Platewright piece is made now', !srv.craft(LINA, ROW.plateAdvanced).refusal);
 const exp = srv.craft(LINA, ROW.plateExpert).refusal || '';
-yes('B4: an expert piece is not, and the line says rank comes from the work (' + exp + ')',
-    /A Master took you on in it, so rank comes from doing the work/.test(exp));
+yes('B4: an expert piece is not, and the line says a Master takes a sister half to Advanced and no further (' + exp + ')',
+    /A Master takes a sister half to Advanced and no further/.test(exp));
 
 // A restart: the agreement is on both characters, not in memory.
 srv = server(store, online, gone);
 work(srv, LINA, 'platewright', 250);
-yes('B5: after a restart the Master still counts, and 250 more pieces make her Expert',
-    P.rankOf(st(srv, LINA), 'platewright') === 'expert');
+// #9574 (Patrick, 20 Dec 2026): a Master takes the sister half to Advanced and no further.
+yes('B5: after a restart the Master still counts, and 250 more pieces leave her Advanced, waiting at the ceiling',
+    !!srv.C.masterFor(LINA, st(srv, LINA), 'platewright') &&
+    P.rankOf(st(srv, LINA), 'platewright') === 'advanced' && P.workDone(st(srv, LINA), 'platewright') === 250 &&
+    P.nextRank(st(srv, LINA), 'platewright') === null);
 
 lines = srv.type(MASTER, '/apprentice end Lina');
 yes('B6: /apprentice end <name> ends it (' + lines.join(' ') + ')',
@@ -327,8 +330,8 @@ yes('B6: Lina is told the ranks she earned stay', srv.said.some(function (x) {
 work(srv, LINA, 'platewright', 700);
 yes('B6: the rank she earned stays and the count waits at the next threshold again (' +
     P.workDone(st(srv, LINA), 'platewright') + ')',
-    P.rankOf(st(srv, LINA), 'platewright') === 'expert' && P.workDone(st(srv, LINA), 'platewright') === 600);
-yes('B6: an expert piece is still hers', !srv.craft(LINA, ROW.plateExpert).refusal);
+    P.rankOf(st(srv, LINA), 'platewright') === 'advanced' && P.workDone(st(srv, LINA), 'platewright') === 250);
+yes('B6: an advanced piece is still hers', !srv.craft(LINA, ROW.plateAdvanced).refusal);
 
 // The Master's side decides: ended there, or the Master's character gone, and nothing is handed in.
 srv.type(MASTER, '/apprentice Bryn');
@@ -362,7 +365,7 @@ yes('B8: ending a row whose person no longer names you only clears your list, an
 const CHEF = 0xff000111, SMITH = 0xff000112, KILN = 0xff000113, MAGE = 0xff000114, MAGE2 = 0xff000115;
 person(srv, CHEF, 'Hroki', 111, 'farmer', 'cook', 'hearthcook', function (s) { s.ranks.hearthcook = 'master'; s.ranks.confectioner = 'master'; });
 person(srv, SMITH, 'Sven', 112, 'miner', 'smith', 'edgewright');
-person(srv, KILN, 'Ash', 113, 'gatherer', 'woodworker', 'charburner', function (s) { s.ranks.charburner = 'master'; });
+person(srv, KILN, 'Ash', 113, 'gatherer', 'carpenter', 'joiner', function (s) { s.ranks.joiner = 'master'; });
 person(srv, MAGE, 'Tolfdir', 114, 'gatherer', 'mage', ['destruction', 'alteration'], function (s) { s.ranks.destruction = 'master'; });
 person(srv, MAGE2, 'Onmund', 115, 'gatherer', 'mage', ['restoration', 'illusion']);
 
@@ -453,7 +456,7 @@ const SMITH3 = 0xff000117;
 person(srv, SMITH3, 'Ulla', 117, 'miner', 'smith', 'platewright');
 srv.type(CHEF, '/apprentice Ulla hearthcook');
 const u = st(srv, SMITH3);
-u.taught = ['charburner', 'woodwright'];
+u.taught = ['joiner', 'woodwright'];
 srv.C.writeState(SMITH3, u);
 const ans = srv.answer(SMITH3, '/yes');
 yes('C8: an offer that no longer holds when it is answered writes nothing, and the Master is told why',

@@ -510,6 +510,9 @@ CONTENTS = (
      'own', 'fishing'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
     (r'COBJ ThornswoodRecipe(LinenWrap|RollOfPaper)$', 'own', 'linen'),
+    # Bone meal and dwarven oil (#4675) are materials other recipes ask for,
+    # under the materials group (#8465).
+    (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'materials'),
     # The treatments and the Physicker's potion recipes (#3470) are one word,
     # because the description has 512 bytes and a row of its own ran over.
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
@@ -526,7 +529,7 @@ CONTENTS = (
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
     (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'screen looks'),
     (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
-    (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
+    (r'BOOK ThornswoodPassage\w+$', 'own', 'passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
      'bows, arrows and bolts to the woodworking bench'),
@@ -1308,7 +1311,7 @@ INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
 # PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
 # makes a Roll of Paper from linen wrap at the loom (rag paper), and a
 # Charburner makes an Inkwell from charcoal at the charcoal kiln (lamp-black
-# ink). Until then nothing in the world made either, so no tome above could be
+# ink); since #9572 the kiln is the Woodcutter class's. Until then nothing in the world made either, so no tome above could be
 # written. One of each makes one, as the loom's other cotton recipes do; both
 # are novice work (records\recipe-owners.json names the half, since a MISC
 # output names no profession). game\tests\test-8423-paper-and-ink.js holds
@@ -1585,13 +1588,13 @@ CHARCOAL_VALUE, CHARCOAL_WEIGHT = 2, 0.5
 KEY_BOUNDS = (0, -12, -2, 0, 12, 2)
 MOLD_BOUNDS = (-12, -12, 0, 12, 12, 24)
 
-# The four grades of charcoal. docs/systems/professions/woodworker/charburner.md:
+# The four grades of charcoal. docs/systems/classes/woodcutter.md:
 # the kiln's ladder, what each grade takes and makes, and that the grades are
 # how hot a forge burns (smith.md). An item has no gold price here, so each
 # grade is worth and weighs what Skyrim's own charcoal does.
 # The Charcoal grade's recipe makes Skyrim's own Charcoal (Patrick's B on
 # #6726): the forge's recipes name it, so the charcoal found in the world is
-# the same thing the Charburner makes. Its record of this plugin stays, so a
+# the same thing the Woodcutter makes. Its record of this plugin stays, so a
 # stack made before then is still a thing in a pack, and nothing makes more.
 SKYRIM_CHARCOAL = 0x00033760
 CHARCOAL_GRADES = (
@@ -1691,9 +1694,40 @@ HORN = 0x000200B6         # Skyrim's Nord War Horn (MISC)
 HORKER_TUSK = 0x0003AD68  # Skyrim's Horker Tusk (MISC), a hunter's
 RECIPE_HORN = 0x501B00C
 
+# BONE MEAL AND DWARVEN OIL (#4675). Six Bonemold recipes and the Riekling
+# bone club ask for bone meal, and the Hearthcook's Dwemer Fire Paste asks for
+# dwarven oil, and nothing made either. Patrick, 26 Oct 2026, A on his report
+# page (#3132): a Hunter grinds bone meal from bones at the grain mill, and a
+# Smith draws dwarven oil from dwarven scrap at the smelter.
+#
+# The bones are the sabre cat's teeth. Measured in game/data/hunts.json on
+# 7 Dec 2026: the bone parts a hunt gives are Sabre Cat Tooth (14 bodies,
+# novice, advanced and expert), Horker Tusk (5, advanced), Bear Claws (15,
+# expert and master), Mammoth Tusk (5, master) and Skull (only Karhu, who is
+# not in the world). The tooth is the one a novice takes and every rank keeps
+# taking, so one tooth grinds into BONE_MEAL_MADE. The row is the Hunter's
+# class work and not a profession's: records/recipe-owners.json names it under
+# "class", and the craft gate asks the class (the-benches.ts craftAnswer).
+#
+# The scrap is Large Dwemer Plate Metal, the one scrap the smelter already
+# takes for a Dwarven Metal Ingot (DWARVEN_SCRAP_HIDDEN keeps the other five
+# off its menu), so the smelter asks for one kind of scrap and not two. The row
+# is the Smith's, named in records/recipe-owners.json as the ingot smelts are.
+# Nothing hands out the scrap yet (#8415), which Check-Makers.waiting.json says.
+# Form ids follow the five bow and staff blank recipes (#4644), 0x501B00D to
+# 0x501B011, which come after the horn.
+BONE_MEAL = 0x00034CDD            # Skyrim's Bone Meal (INGR)
+DWARVEN_OIL = 0x000F11C0          # Skyrim's Dwarven Oil (INGR)
+DWEMER_PLATE_LARGE = 0x000C8864   # Skyrim's Large Dwemer Plate Metal (MISC)
+GRAIN_MILL_KEYWORD = 0x0009C6DE   # isGrainMill, the BNAM of the flour recipe
+SMELTER_KEYWORD = 0x000A5CCE      # CraftingSmelter, the BNAM of every ingot smelt
+RECIPE_BONE_MEAL = 0x501B012
+RECIPE_DWARVEN_OIL = 0x501B013
+BONE_MEAL_MADE = 2
+
 # THE STATIONS.
 #
-# The charcoal kiln (charburner.md) is Skyrim's smelter marker furniture
+# The charcoal kiln (classes/woodcutter.md) is Skyrim's smelter marker furniture
 # (CraftingSmelterMarker1, FURN 0x9C6CE): its mesh, bounds, markers and
 # working animation, made a bench that makes things from a recipe list, under
 # Thornswood's kiln keyword in place of the smelter's.
@@ -2393,6 +2427,11 @@ def thornswood_records(clam, scrap):
         # Skyrim's own lockpick (#4646), THE LOCKPICK above.
         cobj(RECIPE_LOCKPICK, 'ThornswoodRecipeLockpick', [(IRON_INGOT, 1)], LOCKPICK, FORGE_KEYWORD,
              makes=LOCKPICKS_MADE),
+        # Bone meal and dwarven oil (#4675), BONE MEAL AND DWARVEN OIL above.
+        cobj(RECIPE_BONE_MEAL, 'ThornswoodRecipeBoneMeal', [(SABRE_CAT_TOOTH, 1)], BONE_MEAL,
+             GRAIN_MILL_KEYWORD, makes=BONE_MEAL_MADE),
+        cobj(RECIPE_DWARVEN_OIL, 'ThornswoodRecipeDwarvenOil', [(DWEMER_PLATE_LARGE, 1)], DWARVEN_OIL,
+             SMELTER_KEYWORD),
     ]
 
     def catch(fid, edid, name, produce):

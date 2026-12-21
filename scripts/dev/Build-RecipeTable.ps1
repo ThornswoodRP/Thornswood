@@ -472,7 +472,7 @@ $PROFESSIONS = [ordered]@{
     'Smith'      = @('Platewright', 'Edgewright')
     'Enchanter'  = @('Bladebinder', 'Wardweaver')
     'Tailor'     = @('Liverywright', 'Haberdasher')
-    'Woodworker' = @('Charburner', 'Woodwright')
+    'Carpenter'  = @('Woodwright', 'Joiner')
 }
 
 # WHETHER A PROFESSION MAKES THINGS BY RECIPE AT ALL, and the sentence that
@@ -495,7 +495,7 @@ $PROFESSION_CRAFTS = [ordered]@{
     'Smith'      = @{ Crafts = $true;  Why = '' }
     'Enchanter'  = @{ Crafts = $true;  Why = '' }
     'Tailor'     = @{ Crafts = $true;  Why = '' }
-    'Woodworker' = @{ Crafts = $true;  Why = '' }
+    'Carpenter'  = @{ Crafts = $true;  Why = '' }
 }
 
 # HALVES THAT ARE MEANT TO COME OUT EMPTY, each with the measured reason.
@@ -906,8 +906,10 @@ $STATION_VERBS = @(
     # would put Firewood and Butter on a class". Firewood was the fifth largest
     # unsupplied input in the table, 79 entries, and until chopWood existed
     # nothing in this world produced a single stick of it.
-    @{ Fn = 'chopWood';     Who = 'woodworker';
-       What = 'the chopping blocks, three in Skyrim.esm and Solstheim''s ash one in Dragonborn.esm, which are the Woodwright half''s: halfGate(actorId, ''woodwright''). Bethesda''s records are untouched and the verb is answered server side, because Patrick said on 21 September that a chopping block is "just for getting the firewood and not usable by non woodworkers".'},
+    # The Woodcutter class's verb since #9572 (Patrick, 20 Dec 2026: "the
+    # Woodcutting class is like the wood chopping and kiln use").
+    @{ Fn = 'chopWood';     Who = 'woodcutter';
+       What = 'the chopping blocks, three in Skyrim.esm and Solstheim''s ash one in Dragonborn.esm, which are the Woodcutter class''s: classGate(actorId, ''chop''). Bethesda''s records are untouched and the verb is answered server side, because Patrick said on 21 September that a chopping block is "just for getting the firewood and not usable by non woodworkers".'},
     # Added 24 September, and it is the other half of that same sentence. The
     # food rule in scripts\dev\Build-HarvestTable.ps1 took the churn off the gatherer
     # and gave it to nobody, which left Butter, 46 of the Cook's inputs, with no
@@ -2058,6 +2060,29 @@ foreach ($nameEntry in $RECIPE_NAMES.rank.PSObject.Properties) {
     $RECIPE_RANK[$nameEntry.Name] = $knob
 }
 
+# A ROW THAT IS A CLASS'S WORK RATHER THAN A PROFESSION'S (#4675).
+#
+# Patrick, 26 Oct 2026, A on his report page (#3132): a Hunter grinds bone
+# meal from bones at the grain mill. A Hunter is a class, and every row this
+# script owns is a half of a profession, with the ladders, the sister halves
+# and the counts below all read off that. So a class's row is not owned and is
+# not unowned either: it goes in $classRows, which carries the class and the
+# rank, and its RECIPES_BY_ID row says "cls" in place of an owner, so the
+# craft gate asks the class (craftAnswer in game\gamemode\the-benches.ts) and
+# the work counts on that class's ladder. The rank is named, because a class's
+# rank is the rank of what it takes out of the world and no bench or price
+# rule here reads that. The entries are in records\recipe-owners.json, under
+# "class", each with its Class, its Rank and its Why.
+$CLASSES = @('farmer', 'fisher', 'gatherer', 'hunter', 'miner', 'woodcutter')
+$RECIPE_CLASS = [ordered]@{}
+if ($RECIPE_NAMES.PSObject.Properties['class']) {
+    foreach ($nameEntry in $RECIPE_NAMES.class.PSObject.Properties) {
+        $knob = @{}
+        foreach ($field in $nameEntry.Value.PSObject.Properties) { $knob[$field.Name] = [string]$field.Value }
+        $RECIPE_CLASS[$nameEntry.Name] = $knob
+    }
+}
+
 $BENCH_OWNER = [ordered]@{
     'CraftingCookpot'         = @{ Owner = 'Cook';       Why = 'a cooking pot' }
     'BYOHCraftingOven'        = @{ Owner = 'Cook';       Why = 'the HearthFires oven' }
@@ -2071,8 +2096,11 @@ $BENCH_OWNER = [ordered]@{
     # claimed'. The build failed on it the first time the table was rebuilt,
     # with 'Woodworker/Charburner owns no recipes at all', and refused to write
     # game\data\recipes.json, which is the check doing its job.
-    'ThornswoodCraftingCharcoalKiln' = @{ Owner = 'Woodworker'; Half = 'Charburner'; Why = 'the charcoal kiln Thornswood-Content.esp already ships. classes.md gives the Charburner firewood through to coke in as many words, and this bench is that chain.' }
-    'ThornswoodCraftingWoodworking' = @{ Owner = 'Woodworker'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
+    # The kiln's charcoal and its inkwell are the Woodcutter class's since
+    # #9572, named in RECIPE_CLASS; what is left at it is the Tool Handle,
+    # which is Woodwright work (bows, arrows, handles).
+    'ThornswoodCraftingCharcoalKiln' = @{ Owner = 'Carpenter'; Half = 'Woodwright'; Why = 'the charcoal kiln Thornswood-Content.esp already ships. Its charcoal is the Woodcutter class''s, named in records\recipe-owners.json (#9572); the handles cut at it are the Woodwright''s.' }
+    'ThornswoodCraftingWoodworking' = @{ Owner = 'Carpenter'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
     'MCE_CraftingLoom'        = @{ Owner = 'Tailor';     Why = 'a loom, from MoreCraftableEquipment' }
     # The writing desk Thornswood-Content.esp ships for #4672. It makes the spell
     # tomes and nothing else, and every tome row is named in RECIPE_OWNER with
@@ -2129,7 +2157,7 @@ $TRADE_BENCHES = [ordered]@{
                                   'CraftingSmithingSharpeningWheel', 'DLC1LD_CraftingForgeAetherium', 'CraftingTanningRack')
                       Only = @{ 'CraftingTanningRack' = @('Leather') } }
     'Tailor'     = @{ Home = 'MCE_CraftingLoom'; Benches = @('MCE_CraftingLoom', 'CraftingTanningRack') }
-    'Woodworker' = @{ Home = 'ThornswoodCraftingWoodworking'
+    'Carpenter'  = @{ Home = 'ThornswoodCraftingWoodworking'
                       Benches = @('ThornswoodCraftingWoodworking', 'ThornswoodCraftingCharcoalKiln', 'DLC1CraftingDawnguard') }
     'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
@@ -3689,6 +3717,8 @@ $unowned  = New-Object System.Collections.Specialized.OrderedDictionary
 # the collection read as empty everywhere it was used afterwards, because the
 # other assignment had replaced the whole variable in between. Nothing errored.
 $refusedRows = New-Object System.Collections.Specialized.OrderedDictionary
+# See $RECIPE_CLASS: a row one class makes, at a rank of that class (#4675).
+$classRows = New-Object System.Collections.Specialized.OrderedDictionary
 $instrumentRows = New-Object 'System.Collections.Generic.List[string]'
 $tailorByName   = New-Object 'System.Collections.Generic.List[string]'
 $noOutput = 0
@@ -3797,6 +3827,20 @@ foreach ($desc in $recipes.Keys) {
         continue
     }
 
+    # 3a. A class's own work, named in RECIPE_CLASS (#4675). Before the bench
+    #     rules, because the bench it sits at (the grain mill) belongs to a
+    #     profession, and naming the row means what it says, as RECIPE_OWNER
+    #     does at 4a. It owns no half, so none of the ladders below count it.
+    if ($RECIPE_CLASS.Contains($r.Edid)) {
+        $named = $RECIPE_CLASS[$r.Edid]
+        $classRows[$desc] = [pscustomobject]@{
+            Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
+            Class = [string]$named.Class; Rank = [string]$named.Rank; Why = [string]$named.Why
+            Family = (FamilyOf $o $names)[0]; Count = $r.Count; InputList = $r.InputList
+        }
+        continue
+    }
+
     # 4. A bench that settles the profession on its own, and sometimes the half
     #    with it. The smelter is in this table with an empty owner, which is how
     #    a bench is declared open to everybody.
@@ -3865,7 +3909,7 @@ foreach ($desc in $recipes.Keys) {
             # Before the animation rule on purpose. An instrument is a WEAP
             # record with the animation type of a fist and no keywords at all,
             # so nothing further down this chain can tell it from a sword.
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is an instrument, and classes.md gives the Woodwright bows, arrows and instruments in one sentence'
             $instrumentRows.Add(("{0} -> {1} ({2}), animation type {3}, {4} keyword(s)" -f $r.Edid, $o.Name, $o.Edid, $o.WeapAnim, $names.Count))
         } elseif ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $SPEAR_WORDS) -or (MatchesWord $o.Name $SPEAR_WORDS)) -and
@@ -3873,13 +3917,13 @@ foreach ($desc in $recipes.Keys) {
             # Before the animation rule, like the instruments above: a spear
             # carries a two handed animation and so does a greatsword, so the
             # record cannot tell them apart and the name has to.
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is a spear or a pole, which is a shaft of wood with a head on it'
         } elseif ($o.WeapAnim -eq $WEAP_ANIM_STAFF) {
             $ownerName = 'Enchanter'; $half = 'Bladebinder'
             $reason = 'the output is a WEAP whose animation type is a staff, and a staff is an enchantment on a stick'
         } elseif ($WOODWRIGHT_TAKES_BOWS_AND_ARROWS -and ($o.WeapAnim -eq $WEAP_ANIM_BOW -or $o.WeapAnim -eq $WEAP_ANIM_CROSSBOW)) {
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is a WEAP whose animation type is a bow or a crossbow, and classes.md gives the Woodwright bows'
         } else {
             $ownerName = 'Smith'; $half = 'Edgewright'
@@ -3888,7 +3932,7 @@ foreach ($desc in $recipes.Keys) {
     }
     elseif ($o.Type -eq 'AMMO') {
         if ($WOODWRIGHT_TAKES_BOWS_AND_ARROWS) {
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is AMMO, which is arrows and bolts, and classes.md gives the Woodwright arrows'
         } else {
             $unowned[$desc] = [pscustomobject]@{
@@ -3982,7 +4026,7 @@ foreach ($desc in $recipes.Keys) {
         # never once been reached: that is why the poles sat here with the
         # ingots while the spears went where he asked.
         if ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $FISHING_POLE_WORDS) -or (MatchesWord $o.Name $FISHING_POLE_WORDS))) {
-            $ownerName = 'Woodworker'; $half = 'Woodwright'
+            $ownerName = 'Carpenter'; $half = 'Woodwright'
             $reason = 'the output is a fishing pole, a shaft of wood with a line on it, and a MISC record rather than a WEAP so the spear rule above never sees it'
         } else {
             $unowned[$desc] = [pscustomobject]@{
@@ -5425,6 +5469,30 @@ if ($badOwner.Count -gt 0) {
     Ok 'every owner is one of the professions in classes.md and every half is one of its two'
 }
 
+# every row named a class's work is in this load order, names one of the five
+# classes and one of the four ranks, and is in no other table (#4675)
+foreach ($edid in $RECIPE_CLASS.Keys) {
+    $named = $RECIPE_CLASS[$edid]
+    $found = @($classRows.Keys | Where-Object { $classRows[$_].Edid -ceq $edid })
+    if ($found.Count -ne 1) {
+        Bad ("records\recipe-owners.json names {0} a class's work and {1} row(s) of that editor id reached the class table: a named row has to be in the load order, once" -f $edid, $found.Count)
+        continue
+    }
+    if ($CLASSES -notcontains $named.Class) {
+        Bad ("{0} is named {1}'s work, and '{1}' is not one of the five classes in classes.md" -f $edid, $named.Class)
+    }
+    if ($RANKS -notcontains $named.Rank) {
+        Bad ("{0} is named {1}'s work at '{2}', which is not one of the four ranks" -f $edid, $named.Class, $named.Rank)
+    }
+    if ($owned.Contains($found[0]) -or $unowned.Contains($found[0]) -or $refusedRows.Contains($found[0])) {
+        Bad ("{0} is a class's row and is in another table as well" -f $edid)
+    }
+}
+if ($RECIPE_CLASS.Count -gt 0) {
+    Ok ("{0} row(s) are a class's work, named in records\recipe-owners.json: {1}" -f $classRows.Count,
+        (@($classRows.Keys | ForEach-Object { $classRows[$_].OutName + ' (' + $classRows[$_].Class + ', ' + $classRows[$_].Rank + ')' }) -join ', '))
+}
+
 # ------------------------------------------------------------- the counts ---
 
 Write-Host ''
@@ -5964,6 +6032,31 @@ foreach ($desc in $unowned.Keys) {
              $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) } else { '' }) +
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }
+$doc.Add('  },')
+# A row one class makes (#4675), keyed like the others. cls and rank are what
+# the craft gate asks; inputItems is each input and how many, as the owned rows
+# list them, so a reader of where an item comes from sees what it takes.
+$doc.Add('  "classWork": {')
+$n = 0
+foreach ($desc in $classRows.Keys) {
+    $n++
+    $comma = ','
+    if ($n -eq $classRows.Count) { $comma = '' }
+    $u = $classRows[$desc]
+    $ins = @($u.InputList | ForEach-Object {
+        $iname = ''
+        if ($items.ContainsKey($_.Desc)) { $iname = [string]$items[$_.Desc].Name }
+        '{ "item": ' + (JsonStr $_.Desc) + ', "name": ' + (JsonStr $iname) + ', "count": ' + $_.Count + ' }'
+    })
+    $doc.Add('    ' + (JsonStr $desc) + ': { "editorId": ' + (JsonStr $u.Edid) +
+             ', "out": ' + (JsonStr $u.OutDesc) + ', "name": ' + (JsonStr $u.OutName) +
+             ', "type": ' + (JsonStr $u.OutType) + ', "makes": ' + $u.Count +
+             ', "inputItems": [' + ($ins -join ', ') + ']' +
+             ', "bench": ' + (JsonStr $u.BenchDesc) + ', "benchName": ' + (JsonStr $u.BenchName) +
+             ', "cls": ' + (JsonStr $u.Class) + ', "rank": ' + (JsonStr $u.Rank) + ', "family": ' + (JsonStr $u.Family) +
+             $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) } else { '' }) +
+             ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
+}
 $doc.Add('  }')
 $doc.Add('}')
 # Joined with LF, as everything this writes is.
@@ -6120,6 +6213,16 @@ $staffLines.Add('  };')
 # And the refused rows, which carry a sentence instead of an owner. The gate
 # reads nobody before it reads anything else, so these never reach a question
 # about profession or rank: there is no rank at which a nail becomes useful.
+# A class's row (#4675): no owner and no half, and "cls" names the class whose
+# rank it asks, so craftAnswer asks the class and counts the work on its ladder.
+foreach ($desc in $classRows.Keys) {
+    $r = $classRows[$desc]
+    $blockRows.Add('    ' + (JsonStr $desc) + ': { "out": ' + (JsonStr $r.OutDesc) + ', "name": ' + (JsonStr $r.OutName) +
+                   ', "type": ' + (JsonStr $r.OutType) + ', "makes": ' + $r.Count +
+                   ', "owner": "", "half": "", "race": ""' +
+                   ', "rank": ' + (JsonStr $r.Rank) + ', "family": ' + (JsonStr $r.Family) +
+                   ', "open": true, "cls": ' + (JsonStr $r.Class) + ' },')
+}
 foreach ($desc in $refusedRows.Keys) {
     $r = $refusedRows[$desc]
     $nobodyWhy = $r.Why

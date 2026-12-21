@@ -52,8 +52,8 @@
       "sha256": "8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734"
     },
     {
-      "id": "q-rift-woodworker-hunt-arrows",
-      "sha256": "84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89"
+      "id": "q-rift-carpenter-hunt-arrows",
+      "sha256": "cd592ba3cb759ee23ef4dd865592dd0c4f2161ab0bada121cebbf633ec9deecf"
     },
     {
       "id": "q-falkreath-tailor-mourning-thread",
@@ -68,12 +68,12 @@
       "sha256": "5b8b08e462680c7249f9359498a84f1e1ccbc7ff30020ed1d15fbdd204703652"
     },
     {
-      "id": "q-whiterun-smith-spare-pick",
-      "sha256": "df7c54b9f75be97be6c525080c59640af7448efa017dc9d3ed0c7d5c649f00b0"
+      "id": "q-whiterun-smith-spare-hafted-pick",
+      "sha256": "9062605b7b98b0154bdf4a94f6c1e14f394b3d1860a699b7ae2d016322b98a71"
     },
     {
-      "id": "q-rift-woodworker-spare-pole",
-      "sha256": "5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74"
+      "id": "q-rift-carpenter-spare-pole",
+      "sha256": "dfdcdc14acd56e04d3fbee6b9e0562d02955ee29b71b7dfce168fe9c39b87ca4"
     },
     {
       "id": "q-falkreath-tailor-trail-boots",
@@ -88,12 +88,12 @@
       "sha256": "7dd3a8f94cecd900b4211180e69ed764bd684b32512d1d262ae97feb972b78a9"
     },
     {
-      "id": "q-whiterun-smith-ebony-seam-account",
-      "sha256": "bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1"
+      "id": "q-whiterun-smith-ebony-seam-hafted-account",
+      "sha256": "307753f8957260f8fb286f721b9e3349f106350791aba81f7d6d6f73321d8e3a"
     },
     {
-      "id": "q-whiterun-woodworker-outfitter-reserve",
-      "sha256": "194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396"
+      "id": "q-whiterun-carpenter-outfitter-reserve",
+      "sha256": "d530b6a98867584becb397a4a0ef303b39998783f57a64edaa2edc8ce797b2fa"
     },
     {
       "id": "q-whiterun-tailor-winter-vestments",
@@ -128,16 +128,16 @@
       "sha256": "73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9"
     },
     {
-      "id": "q-whiterun-woodworker-first-water-kit",
-      "sha256": "853bb28de7faec0ea0bdf90055369f01567e22b984055c9c835994db1c38ed06"
+      "id": "q-whiterun-carpenter-first-water-kit",
+      "sha256": "2888929026b5ba4a36f2f328334e469cbd22d6a64562b7a90b4a0ff00d1085cb"
     },
     {
-      "id": "q-whiterun-woodworker-orcish-bow-kit",
-      "sha256": "7bdfd4fe29bd068d09aca13dddb8622317c7dda4d7410a07876a0bce1799d72c"
+      "id": "q-whiterun-carpenter-orcish-bow-kit",
+      "sha256": "916e37b08ac16b2e079d1689e3a7e3f0bd1276e4713d6dcc44eb9f07668855c7"
     },
     {
-      "id": "q-whiterun-woodworker-briquette-tools",
-      "sha256": "40fc07a8bd93a29fdaabc2cbbeb9fc97ac872cf2cafdbd8dfbe61341575c3507"
+      "id": "q-whiterun-carpenter-briquette-tools",
+      "sha256": "29bd42f28aa3da4855182a00143239378446f3955c5ab6018f5f0be5e68ae69c"
     },
     {
       "id": "q-whiterun-tailor-hunt-feast-ribbons",
@@ -188,20 +188,20 @@
       "sha256": "90dca4108c5332d094513ff4142aeacda1f24cb28855f26fe9db1672a2f939f8"
     },
     {
-      "id": "q-solitude-woodworker-novice-pack",
-      "sha256": "9d4be9b63ae4004de3c0e373b3c6562898a1ce3f4faf1eff27801cbcbaeb01d6"
+      "id": "q-solitude-carpenter-novice-pack",
+      "sha256": "f545b462cbc752a439a3537f98d16f5b5d8e0550814ee8314dca0f6be93575d7"
     },
     {
-      "id": "q-solitude-woodworker-advanced-pack",
-      "sha256": "920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364"
+      "id": "q-solitude-carpenter-advanced-pack",
+      "sha256": "be778bed6f09ebcea724a95d682425468da688b35c12c30e258236470655f880"
     },
     {
-      "id": "q-solitude-woodworker-expert-pack",
-      "sha256": "155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3"
+      "id": "q-solitude-carpenter-expert-pack",
+      "sha256": "29e34beec01cc5040bf95fb3184fc76b009e20d44b83ca63d06dd2c13bbf127b"
     },
     {
-      "id": "q-solitude-woodworker-master-pack",
-      "sha256": "8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630"
+      "id": "q-solitude-carpenter-master-pack",
+      "sha256": "54c88b088d823e19724d13439e9615e0ace093efbe4d6d73d2305b51d2de94b0"
     },
     {
       "id": "q-solitude-tailor-novice-pack",
@@ -264,8 +264,8 @@
       "sha256": "589efdf2e21ec37049008224363e2134ed466f5f7e813e332b14992712dc49e4"
     },
     {
-      "id": "q-riften-smith-novice-pack",
-      "sha256": "799e72457434b50abe416e28a426fb7d63e19959c560ba2fa03ccb68f1f595c9"
+      "id": "q-riften-smith-novice-hafted-pack",
+      "sha256": "144dafdcb7875da9105ff80b53e0b48c65c526c02ca36b31419788a88626e3cd"
     },
     {
       "id": "q-riften-smith-advanced-steel-pack",
@@ -276,20 +276,20 @@
       "sha256": "dd9207d3b7b50638c13c2c45d0e8c9208011cc2b3af4c0001774056ddbd446e2"
     },
     {
-      "id": "q-riften-smith-master-pack",
-      "sha256": "960ffb77ff9876227791b587db6f244f2f3752d5bb48e83b112e4c92c69cf661"
+      "id": "q-riften-smith-master-hafted-pack",
+      "sha256": "8fdead010345032d0e00c80c6dd9200a4e18d4cd147492371c61c42b66fac7a9"
     },
     {
-      "id": "q-riften-woodworker-advanced-pack",
-      "sha256": "208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f"
+      "id": "q-riften-carpenter-advanced-pack",
+      "sha256": "a469afc6f6e1b5d6f26660f12782a42cd15e26240178eb402f17eb54ce4ad44e"
     },
     {
-      "id": "q-riften-woodworker-expert-pack",
-      "sha256": "9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b"
+      "id": "q-riften-carpenter-expert-pack",
+      "sha256": "11c772d779676d187f800c10fb23f130995d753efdaeb1b029d8045cbef0bbe3"
     },
     {
-      "id": "q-riften-woodworker-master-pack",
-      "sha256": "7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc"
+      "id": "q-riften-carpenter-master-pack",
+      "sha256": "f29f1ef9eb51fe485bca46e28094c67b705f11dfdebdc79a61496afcd2cb4f8e"
     },
     {
       "id": "q-riften-tailor-novice-pack",
@@ -368,20 +368,20 @@
       "sha256": "f84b5743cd33a4f24e6ce925d0a5065f2331230fb812b42af01b0d383280ea8c"
     },
     {
-      "id": "q-markarth-woodworker-novice-pack",
-      "sha256": "4adee8f29afec5ced91698d8a736c7ca4a62f7407557e51207b8895968e0bec7"
+      "id": "q-markarth-carpenter-novice-pack",
+      "sha256": "9b46b33cb663208dab38c6aceba0896286ea37516b55629b93f7208cf3cbe9bb"
     },
     {
-      "id": "q-markarth-woodworker-advanced-charcoal-pack",
-      "sha256": "39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db"
+      "id": "q-markarth-carpenter-advanced-charcoal-pack",
+      "sha256": "dfc2b5a02adf0b3f5e8ce0885667d11e89a83d901e52b3aaf08076a0d280935e"
     },
     {
-      "id": "q-markarth-woodworker-expert-pack",
-      "sha256": "a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9"
+      "id": "q-markarth-carpenter-expert-pack",
+      "sha256": "94c669eea76219d968c06fb270610b4304519d349d44c29106a2c8fa1e2bbb7a"
     },
     {
-      "id": "q-markarth-woodworker-master-pack",
-      "sha256": "36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f"
+      "id": "q-markarth-carpenter-master-pack",
+      "sha256": "b3c835473f8d3e6ef0adbcce4fe1c4b0c6335c6d660cb43533b424240f3ea80f"
     },
     {
       "id": "q-markarth-tailor-novice-pack",
@@ -464,20 +464,20 @@
       "sha256": "a23b21b4382aeba72e6f27faf233168aa193b74f37cb2f2730dd12b537bc5856"
     },
     {
-      "id": "q-windhelm-woodworker-novice-pack",
-      "sha256": "284f69019f1bc2898c37911b5c1f6185cd1f71f8ceaacae1380851cb5b4adb44"
+      "id": "q-windhelm-carpenter-novice-pack",
+      "sha256": "795ea2674d5b3a3c985e1f75ca0f8d71b6d4136b7273e608f566baab9082866c"
     },
     {
-      "id": "q-windhelm-woodworker-advanced-pack",
-      "sha256": "bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87"
+      "id": "q-windhelm-carpenter-advanced-pack",
+      "sha256": "5225ec87fb953f726a0dcb91064a02d882f100a6def0fcf7fcdf094b3a704468"
     },
     {
-      "id": "q-windhelm-woodworker-expert-pack",
-      "sha256": "6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1"
+      "id": "q-windhelm-carpenter-expert-pack",
+      "sha256": "94fe4d43e7052f39edaa29b86344c9184ca508c47bf5579d1107b4d850b890c0"
     },
     {
-      "id": "q-windhelm-woodworker-master-pack",
-      "sha256": "2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53"
+      "id": "q-windhelm-carpenter-master-pack",
+      "sha256": "0df03bf91c8e4150058f9ea0390c6a941ef855646cf2fe9e1666b707da172ef3"
     },
     {
       "id": "q-windhelm-tailor-novice-pack",
@@ -560,20 +560,20 @@
       "sha256": "1c0856eb4ea19e3884909770c96549f842f8037dd6450eee7edc74003a6fd56a"
     },
     {
-      "id": "q-morthal-woodworker-novice-pack",
-      "sha256": "002475273ee2dd7fa2ddbd447bd5d4f129c7eeecb3ea3c687f0eba19d5d8b048"
+      "id": "q-morthal-carpenter-novice-pack",
+      "sha256": "29a6655db4c8731ea26ca0c22ce98769954b7777b2c0f92ebd8c35b73eada4de"
     },
     {
-      "id": "q-morthal-woodworker-advanced-charcoal-pack",
-      "sha256": "f37055f7d2e451bfd0f5445875e4b4363a906a2e6c0757883104f95cef5ea075"
+      "id": "q-morthal-carpenter-advanced-charcoal-pack",
+      "sha256": "f2b84ffab6b9dbade17fc2aa57617fcdd3c07704ee33c494e281f26d0dc8f8ed"
     },
     {
-      "id": "q-morthal-woodworker-expert-pack",
-      "sha256": "bcedc8c3b5f9bf6834bcebd21754c5552c70bc7ce1e66e134662847ffc813a9f"
+      "id": "q-morthal-carpenter-expert-pack",
+      "sha256": "9cee79624dceb576a45204c4a121123ab202feafd0401d8330eae6b3e8127fcd"
     },
     {
-      "id": "q-morthal-woodworker-master-pack",
-      "sha256": "1bed7eb80f8e4ab9115d0d4f6d8ce99f679a280a11971c671bfb44b40102c732"
+      "id": "q-morthal-carpenter-master-pack",
+      "sha256": "cd6ec1297e5198781de0d3a6d20c204ce6143b0a7632d333b268c60ecdd76abe"
     },
     {
       "id": "q-morthal-tailor-novice-pack",
@@ -652,20 +652,20 @@
       "sha256": "89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c"
     },
     {
-      "id": "q-dawnstar-woodworker-novice-pack",
-      "sha256": "7cb0c86c83a78ca2b6235bd5c2e9407e9bc8a3b13833705822482c0cc7dae165"
+      "id": "q-dawnstar-carpenter-novice-pack",
+      "sha256": "772d96d9da94a0386b4944f4e4a815db84b4d8f89615726e7711b445b3b49301"
     },
     {
-      "id": "q-dawnstar-woodworker-advanced-pack",
-      "sha256": "c8ff7d75c13bde14e106216e324b80a4c78443cd0c88db0809ce491877b61bf9"
+      "id": "q-dawnstar-carpenter-advanced-pack",
+      "sha256": "9e0ea7c5163aca827074b33c351aba7204fd25fb2996c4d6ac12cf300cdd3f46"
     },
     {
-      "id": "q-dawnstar-woodworker-expert-pack",
-      "sha256": "a38c012177e6400761276275bf657e86673c4c8636c4bf730ea603bba8d91585"
+      "id": "q-dawnstar-carpenter-expert-pack",
+      "sha256": "85334f09130ea32636ff0fd7625ac9343580fda441ce0b8c5a7c35e312bc593e"
     },
     {
-      "id": "q-dawnstar-woodworker-master-pack",
-      "sha256": "1ffe235287f7787bf4750ac5eba2d876ae5a2dd230dca67cb6904c8dcc29c1e2"
+      "id": "q-dawnstar-carpenter-master-pack",
+      "sha256": "fd97a52340f3985d3619d7601111068e47c2a440f125cc4ee88ba9f9fb363c0f"
     },
     {
       "id": "q-dawnstar-tailor-novice-pack",
@@ -748,20 +748,20 @@
       "sha256": "30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57"
     },
     {
-      "id": "q-winterhold-woodworker-novice-pack",
-      "sha256": "fd46d0f81ac6e3581c4f62b37b9008d0e116d521ba6a2e4302daff0b2b2019ef"
+      "id": "q-winterhold-carpenter-novice-pack",
+      "sha256": "e2af40c6a2f1bf7d3fe73288b579714ce04b16a9c2801d1ba38b693a3fc37a3d"
     },
     {
-      "id": "q-winterhold-woodworker-advanced-charcoal-pack",
-      "sha256": "5863fa0d898a44f45d3bf119dea9a379a4ed02970b081089532c5d40f04c6086"
+      "id": "q-winterhold-carpenter-advanced-charcoal-pack",
+      "sha256": "7be6963c313b82470a7d941224cd6aa83192df76f2d5922a7da0e7a521e3a26a"
     },
     {
-      "id": "q-winterhold-woodworker-expert-pack",
-      "sha256": "c9a5cd330412f208e95caa3348c7442be764d49bf36ea719524dbded5ea2f3ca"
+      "id": "q-winterhold-carpenter-expert-pack",
+      "sha256": "e8bf62e98417cbc25391ee7241f793bab82a1a5086c67058ca31a76e7c2873fc"
     },
     {
-      "id": "q-winterhold-woodworker-master-charcoal-pack",
-      "sha256": "aa830ac73eebc001ade2b77e1e0016039d9abd171a5a50274003a7f2bc73be43"
+      "id": "q-winterhold-carpenter-master-charcoal-pack",
+      "sha256": "7b66925e65822375be5a6fed0fffc5203cd2d3942599561f3b547cf07d19b0d3"
     },
     {
       "id": "q-winterhold-tailor-novice-pack",
@@ -840,20 +840,20 @@
       "sha256": "8ac58960b2f4afb88a4b47c2022b53da426f584e626933e6b72f4a6c23dbc864"
     },
     {
-      "id": "q-falkreath-woodworker-novice-pack",
-      "sha256": "fa9cd9f6a07c3b356a5c3f7b531715d8966cdf39f9b545afabe44ace6aa310b8"
+      "id": "q-falkreath-carpenter-novice-pack",
+      "sha256": "47c54fd48a82a755f58f62bc4b8cc184c99ba89aa673ecc1fc2b994517e2cb4c"
     },
     {
-      "id": "q-falkreath-woodworker-advanced-pack",
-      "sha256": "2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2"
+      "id": "q-falkreath-carpenter-advanced-pack",
+      "sha256": "b060482deb40fbb11af1516ec467f65aeae2a0716e4a5504231f8cf7df586ff4"
     },
     {
-      "id": "q-falkreath-woodworker-expert-pack",
-      "sha256": "cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d"
+      "id": "q-falkreath-carpenter-expert-pack",
+      "sha256": "cb745c6c2879ac2d3c56d0cc552be195d95d65978d80af3810e45bdb67bd5ce6"
     },
     {
-      "id": "q-falkreath-woodworker-master-pack",
-      "sha256": "f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079"
+      "id": "q-falkreath-carpenter-master-pack",
+      "sha256": "a71d5d2d2282518274460f53a3b3bcc5c8ba68c6d47f762f1c97f1afaf41e8ea"
     },
     {
       "id": "q-falkreath-tailor-advanced-pack",
@@ -932,20 +932,20 @@
       "sha256": "abe8a54f37f3582b65b2c9927ef875682db4d456927b26923f20fbafe599b1be"
     },
     {
-      "id": "q-ravenrock-woodworker-novice-pack",
-      "sha256": "e9fc2b7a306c7b0797989072fbeaa41d064010cdb264bd062237309ea9d9fbdf"
+      "id": "q-ravenrock-carpenter-novice-pack",
+      "sha256": "1c77c7107de4bbd91fecc79b41efe2e6413ec76b68fece7fa7e0edc474d2680d"
     },
     {
-      "id": "q-ravenrock-woodworker-advanced-pack",
-      "sha256": "da94953ec8afb3f15d463f4b49460affb20e2f8abda7eb26f565172b2694c04f"
+      "id": "q-ravenrock-carpenter-advanced-pack",
+      "sha256": "948c2392160df4d9c92aa63d9949256ebf89a1375950c049cef742dc71ab4207"
     },
     {
-      "id": "q-ravenrock-woodworker-expert-pack",
-      "sha256": "533da63e45c73ce8c5a4f1e9043ff26fce7c7808f4c08a7f8247136af496ea67"
+      "id": "q-ravenrock-carpenter-expert-pack",
+      "sha256": "928a40dbd3c8eaeca72e7606a24419413861572bd7e9e6332eeacf484e5ed493"
     },
     {
-      "id": "q-ravenrock-woodworker-master-pack",
-      "sha256": "c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15"
+      "id": "q-ravenrock-carpenter-master-pack",
+      "sha256": "31466aa9c368f1035e6b3b18cea2e123583ec83092c3973cea25f91375a9a4c5"
     },
     {
       "id": "q-ravenrock-tailor-novice-pack",
@@ -1012,8 +1012,48 @@
       "sha256": "228a0e25516321fd72acab016f04a2bc3879c894cdf402b73ac8241b3fbee927"
     },
     {
-      "id": "q-whiterun-charburner-forge-supply",
-      "sha256": "52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b"
+      "id": "q-whiterun-woodcutter-forge-supply",
+      "sha256": "d2bca5c616b0c318956d81a0003aebda72ddb879bcc0d5f6ad98fed1e0293b3d"
+    },
+    {
+      "id": "q-whiterun-carpenter-tavern-seats",
+      "sha256": "74d7c63e93ba6adf940b6b878a0e454dda542e2d3224d871423c22a1855f3ebb"
+    },
+    {
+      "id": "q-solitude-carpenter-dock-table",
+      "sha256": "37186693e3674d9be52ce2bd50e710ac082d4f6452585efff58b031d98229569"
+    },
+    {
+      "id": "q-riften-carpenter-bunkhouse",
+      "sha256": "6aa77fe4e2cd57ead7fef6d4ba61b4d5de34e82259f8ce8c102d9b1f70ed52ba"
+    },
+    {
+      "id": "q-markarth-carpenter-storeroom",
+      "sha256": "bde69593097f8afa6cb351475d333892523358ca42a853957e7204095dd0820a"
+    },
+    {
+      "id": "q-windhelm-carpenter-fine-parlour",
+      "sha256": "306375cf314927bf947f531e08454359521a2bd9f1796335d2fed88ddf302e5f"
+    },
+    {
+      "id": "q-morthal-carpenter-travellers-kit",
+      "sha256": "0fe09fe0e857abe6b4434b488bbfcb8d3e0fc61d72f048b1bf8b1ca7b8da1aad"
+    },
+    {
+      "id": "q-dawnstar-carpenter-bedchamber",
+      "sha256": "5ade48a388739f026ea1cc98ac1dcaba6180ebc1f976892de1d1ff9b1922bdaf"
+    },
+    {
+      "id": "q-falkreath-carpenter-long-table",
+      "sha256": "12ed67cf4724e3d61bf9ecc5cd396202ea5b1dcf06b974ae34e0b66cba4bcaf0"
+    },
+    {
+      "id": "q-winterhold-carpenter-two-beds",
+      "sha256": "64fa51cf23c6b221e13ffd4305f4685f4e88a0acaf06ecb0ddcbb42bb5246aae"
+    },
+    {
+      "id": "q-ravenrock-carpenter-household",
+      "sha256": "fb2b37ba510c36b5e6ec3259bd82b196d068d57ace62c9e9fea50d14f1e4eab4"
     }
   ]
 }

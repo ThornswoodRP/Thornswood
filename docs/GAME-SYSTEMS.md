@@ -211,7 +211,7 @@ towns left without one.
 | [Smith](systems/professions/smith.md) | [Platewright](systems/professions/smith/platewright.md), [Edgewright](systems/professions/smith/edgewright.md) |
 | [Enchanter](systems/professions/enchanter.md) | [Bladebinder](systems/professions/enchanter/bladebinder.md), [Wardweaver](systems/professions/enchanter/wardweaver.md) |
 | [Tailor](systems/professions/tailor.md) | [Liverywright](systems/professions/tailor/liverywright.md), [Haberdasher](systems/professions/tailor/haberdasher.md) |
-| [Woodworker](systems/professions/woodworker.md) | [Charburner](systems/professions/woodworker/charburner.md), [Woodwright](systems/professions/woodworker/woodwright.md) |
+| [Carpenter](systems/professions/carpenter.md) | [Woodwright](systems/professions/carpenter/woodwright.md), [Joiner](systems/professions/carpenter/joiner.md) |
 
 [Classes](systems/classes.md). One class, separate from the profession.
 Until it is picked, every seam, carcass, plant, fishing spot and crop

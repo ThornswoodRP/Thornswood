@@ -164,13 +164,13 @@ function count(half, rank, race) {
 
   // A half with no row at the rank reached.
   const empty = ['advanced', 'expert', 'master'].map(function (rk) {
-    return ['physicker', 'blightbrewer', 'charburner', 'confectioner', 'liverywright', 'woodwright', 'bladebinder']
+    return ['physicker', 'blightbrewer', 'joiner', 'confectioner', 'liverywright', 'woodwright', 'bladebinder']
       .filter(function (h) { return count(h, rk, 'nord').n === 0; }).map(function (h) { return { h: h, rk: rk }; });
   }).reduce(function (a, b) { return a.concat(b); }, []);
   yes('D the table has a half with nothing at some rank', empty.length > 0);
   if (empty.length) {
     const e = empty[0];
-    const profOf = { physicker: 'alchemist', blightbrewer: 'alchemist', charburner: 'woodworker', woodwright: 'woodworker',
+    const profOf = { physicker: 'alchemist', blightbrewer: 'alchemist', joiner: 'carpenter', woodwright: 'carpenter',
                      confectioner: 'cook', liverywright: 'tailor', bladebinder: 'enchanter' };
     const E = 0xff000204;
     make(srv, E, profOf[e.h], e.h, function (s) {

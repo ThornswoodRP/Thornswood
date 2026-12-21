@@ -1,8 +1,9 @@
 // test-chopping-gate.js
 //
 // A press on Solstheim's ash chopping block is gated exactly as a press on the
-// common block is: firewood for a Woodwright, the Woodwright refusal for
-// anybody else.
+// common block is: firewood for a Woodcutter, the Woodcutter refusal for
+// anybody else. Chopping was the Woodwright half's verb until #9572 made it
+// the Woodcutter class's (Patrick, 20 Dec 2026).
 //
 // WHAT WAS FOUND. The chopping blocks fix of 24 September (#321) read every
 // placed block in the load order and saw that "Dragonborn.esm's
@@ -27,7 +28,7 @@
 //
 // So this RUNS the real activate handler out of the gamemode, with the real
 // chopping block section, the real bench gate and its tables, the real
-// halfGate and the character block's real gateHalf, and the real loot()
+// classGate and the character block's real gate, and the real loot()
 // that a press nobody claims falls through to. What is pretend: the people
 // (their trade and whether they carry an axe), the inventory write, and the
 // branches for shrines, crops, fish, game, plants and seams, which answer
@@ -82,6 +83,10 @@ const loot = cut('function loot(actorId, refrId, baseDesc) {', '\n}\n');
 const benchGate = cut('function benchGate(actorId, baseDesc) {', '\n}\n');
 const halfGate = cut('function halfGate(actorId, half, rank, refusal) {', '\n}\n');
 const gateHalf = cut('  function gateHalf(actorId, half, rank, refusal) {', '\n  }\n');
+const classGate = cut('function classGate(actorId, verb) {', '\n}\n');
+const gate = cut('  function gate(actorId, verb) {', '\n  }\n');
+const noClassM = /var NO_CLASS = '([^']*)';/.exec(src);
+const refusalM = /var VERB_REFUSAL = (\{[\s\S]*?\n  \});/.exec(src);
 const allowM = /^const ALLOW = \{ thornswoodAllow: true \};$/m.exec(src);
 const noProfM = /var NO_PROFESSION = '([^']*)';/.exec(src);
 const STATIONS = table('STATIONS');
@@ -143,15 +148,15 @@ const ASH_REFS = [0x0402b1a4, 0x0402c097, 0x04039d0f];
 
 const RANKS = ['novice', 'apprentice', 'adept', 'advanced', 'master'];
 const PEOPLE = {
-  // A Woodwright with a woodcutter's axe.
-  wright: { prof: 'woodworker', half: 'woodwright', ranks: { woodwright: 'novice' }, axe: true },
+  // A Woodcutter with a woodcutter's axe.
+  wright: { cls: 'woodcutter', prof: null, half: null, ranks: { woodcutter: 'novice' }, axe: true },
   // A Smith, Edgewright, a master of it, carrying an axe, so the only thing
   // that can refuse them at a block is the trade.
-  smith: { prof: 'smith', half: 'edgewright', ranks: { edgewright: 'master' }, axe: true },
+  smith: { cls: 'miner', prof: 'smith', half: 'edgewright', ranks: { edgewright: 'master' }, axe: true },
   // Somebody who has not pressed K yet.
-  fresh: { prof: null, half: null, ranks: {}, axe: true },
-  // A Woodwright who left the axe at home.
-  bare: { prof: 'woodworker', half: 'woodwright', ranks: { woodwright: 'novice' }, axe: false }
+  fresh: { cls: null, prof: null, half: null, ranks: {}, axe: true },
+  // A Woodcutter who left the axe at home.
+  bare: { cls: 'woodcutter', prof: null, half: null, ranks: { woodcutter: 'novice' }, axe: false }
 };
 const ACTOR = { wright: 0x14000001, smith: 0x14000002, fresh: 0x14000003, bare: 0x14000004 };
 const WHO = {};
@@ -194,12 +199,12 @@ function server() {
     'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'FACTION_ALTARS', 'bless',
     'isCrop', 'farmActivate', 'isFish', 'fish', 'isGame', 'game',
     'isPlant', 'harvest', 'putBack', 'isVein', 'mineOre',
-    'isCarcass', 'HUNTS_BY_BASE', 'classGate', 'swingEnd'
+    'isCarcass', 'HUNTS_BY_BASE', 'swingEnd', 'NO_CLASS', 'VERB_REFUSAL'
   ];
   // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
-  const body = 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + 'function idOf() { return 0; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
+  const body = 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + 'function idOf() { return 0; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + classGate + '\n' + gate + '\n' + benchGate + '\n' +
     loot + '\n' + chopping + '\n' +
-    'globalThis.__thornswoodCharacter = { gateHalf: gateHalf };\n' +
+    'globalThis.__thornswoodCharacter = { gateHalf: gateHalf, gate: gate };\n' +
     handler + '\n' +
     'return { press: mp.onActivate, swing: choppedSwing, CHOP_AT: CHOP_AT, ' +
     'isChoppingBlock: isChoppingBlock, blockIsOff: blockIsOff, ALLOW: ALLOW };';
@@ -215,6 +220,9 @@ function server() {
     STATIONS, ITEMS, BENCH_BY_BASE, BENCH_ACCESS, noProfM[1],
     function (id) { return WHO[id] || { prof: null, half: null, ranks: {} }; },
     {
+      // The class verbs a person has: their own class's (VERBS in the rules).
+      canDo: function (s, verb) { return verb === 'chop' && s.cls === 'woodcutter'; },
+      has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); },
       canWork: function (s, half, rank) {
         const have = s && s.ranks ? s.ranks[half] : null;
         if (!have) { return false; }
@@ -237,8 +245,8 @@ function server() {
     branch('isGame', false), branch('game', 'GAME'),
     branch('isPlant', false), branch('harvest', 'PLANT'), branch('putBack', undefined),
     branch('isVein', false), branch('mineOre', 'VEIN'),
-    branch('isCarcass', false), {}, branch('classGate', null),
-    function (id) { kicks.push(id); }
+    branch('isCarcass', false), {},
+    function (id) { kicks.push(id); }, noClassM[1], Function('return ' + refusalM[1])()
   );
 
   return {
@@ -255,7 +263,7 @@ function server() {
           .reduce(function (n, g) { return n + g.count; }, 0),
         other: given.filter(function (g) { return g.desc !== ITEMS.firewood; }).length,
         session: !!api.CHOP_AT[actor] && api.CHOP_AT[actor].refrId === refrId,
-        axeAsked: trail.indexOf('toolGate:woodworker') >= 0,
+        axeAsked: trail.indexOf('toolGate:woodcutter') >= 0,
         fellThrough: reads.indexOf('type') >= 0,
         kicked: kicks.indexOf(actor) >= 0,
         kickCount: kicks.length
@@ -274,51 +282,51 @@ function show(r) {
     (r.kicked ? ', kicked' : ', no-kick');
 }
 
-if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM && noProfM &&
+if (chopping && handler && loot && benchGate && halfGate && gateHalf && classGate && gate && noClassM && refusalM && allowM && noProfM &&
     STATIONS && ITEMS && BENCH_BY_BASE && BENCH_ACCESS) {
 
-  // G1: A WOODWRIGHT. Firewood at the common block, and exactly the same at
+  // G1: A WOODCUTTER. Firewood at the common block, and exactly the same at
   // each of the three ash blocks.
   {
     const s = server();
     const common = s.press('wright', 0x000b3949);
-    yes('G1 a Woodwright at the common block is paid and the press goes on (' + show(common) + ')',
+    yes('G1 a Woodcutter at the common block is paid and the press goes on (' + show(common) + ')',
         common.ret === 'let through' && common.firewood === 2 && common.told.length === 0 &&
         common.session && common.axeAsked && !common.fellThrough && !common.kicked);
     ASH_REFS.forEach(function (ref) {
       const s2 = server();
       const ash = s2.press('wright', ref);
-      yes('G1 a Woodwright at ash block ' + ref.toString(16) + ' gets exactly that (' + show(ash) + ')',
+      yes('G1 a Woodcutter at ash block ' + ref.toString(16) + ' gets exactly that (' + show(ash) + ')',
           same(ash, common));
     });
   }
 
-  // G2: SOMEBODY WHO IS NOT A WOODWORKER. Refused at the common block with
-  // the Woodwright line, before the axe is asked about, nothing handed over,
+  // G2: SOMEBODY WHO IS NOT A WOODCUTTER. Refused at the common block with
+  // the Woodcutter line, before the axe is asked about, nothing handed over,
   // and the press blocked. Nothing is undone: the client waited for this
   // answer (#4598), so no axe loop started on their machine. The same at ash.
   {
     const s = server();
     const common = s.press('smith', 0x000b3949);
-    yes('G2 a Smith at the common block is refused with the Woodwright line (' + show(common) + ')',
+    yes('G2 a Miner and Smith at the common block is refused with the Woodcutter line (' + show(common) + ')',
         common.ret === 'blocked' && common.firewood === 0 && common.other === 0 &&
-        common.told.length === 1 && /only a woodworker who took Woodwright/i.test(common.told[0]) &&
+        common.told.length === 1 && /only a woodcutter can work a chopping block/i.test(common.told[0]) &&
         !common.session && !common.axeAsked && !common.kicked);
     ASH_REFS.forEach(function (ref) {
       const s2 = server();
       const ash = s2.press('smith', ref);
-      yes('G2 a Smith at ash block ' + ref.toString(16) + ' is refused exactly the same (' + show(ash) + ')',
+      yes('G2 a Miner and Smith at ash block ' + ref.toString(16) + ' is refused exactly the same (' + show(ash) + ')',
           same(ash, common));
     });
   }
 
-  // G3: SOMEBODY WITH NO PROFESSION YET, and G4: A WOODWRIGHT WITHOUT AN AXE.
+  // G3: SOMEBODY WITH NO CLASS YET, and G4: A WOODCUTTER WITHOUT AN AXE.
   // The two other answers the gate has, both the same at the ash block.
   {
     const c3 = server().press('fresh', 0x000b3949);
     const a3 = server().press('fresh', ASH_REFS[0]);
-    yes('G3 no profession: told to press K at the common block (' + show(c3) + ')',
-        c3.ret === 'blocked' && c3.firewood === 0 && c3.told[0] === noProfM[1] && !c3.kicked);
+    yes('G3 no class: told to press K at the common block (' + show(c3) + ')',
+        c3.ret === 'blocked' && c3.firewood === 0 && c3.told[0] === noClassM[1] && !c3.kicked);
     yes('G3 and exactly the same at the ash block (' + show(a3) + ')', same(a3, c3));
 
     const c4 = server().press('bare', 0x000b3949);
@@ -330,7 +338,7 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
 
   // G5: THE SWINGS AFTER THE PRESS. The client reports each fall of the axe
   // as /chopped and choppedSwing credits it only to somebody the server has
-  // just watched press a block. At the ash block that is now the Woodwright.
+  // just watched press a block. At the ash block that is now the Woodcutter.
   {
     const s = server();
     s.press('wright', ASH_REFS[1]);
@@ -344,7 +352,7 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
     const t = server();
     t.press('smith', ASH_REFS[1]);
     t.clock.now += 1500;
-    yes('G5 and a Smith refused at it has no session to swing in',
+    yes('G5 and a Miner refused at it has no session to swing in',
         t.api.swing(ACTOR.smith) === null && t.given.length === 0);
   }
 

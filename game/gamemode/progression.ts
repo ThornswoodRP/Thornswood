@@ -46,7 +46,11 @@
     fisher:   { name: 'Fisher',   only: 'catch fish' },
     gatherer: { name: 'Gatherer', only: 'harvest flora and materials out of the world' },
     miner:    { name: 'Miner',    only: 'mine ore veins' },
-    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' }
+    farmer:   { name: 'Farmer',   only: 'plant and harvest crops' },
+    // Patrick, 20 Dec 2026 (#9572): "the Woodcutting class is like the wood
+    // chopping and kil use and stuff". The chopping blocks are its verb and the
+    // charcoal kiln's rows are its own work (classWork in recipes.json).
+    woodcutter: { name: 'Woodcutter', only: 'chop firewood and burn it to charcoal' }
   };
 
   /*
@@ -79,7 +83,11 @@
                   perk: { key: 'twinsouls', name: 'Twin Souls' } },
     tailor:     { name: 'Tailor',     halves: { liverywright: 'Liverywright', haberdasher: 'Haberdasher' },
                   perk: { key: 'masterweaver', name: 'Master Weaver' } },
-    woodworker: { name: 'Woodworker', halves: { charburner: 'Charburner', woodwright: 'Woodwright' },
+    // Patrick, 20 Dec 2026 (#9572): the Carpenter "does all of the furniture
+    // and bows and arrows and stuff". It takes the Woodworker's place: the
+    // Woodwright keeps bows, arrows and woodwork, the Joiner makes the
+    // furniture a holder sets down, and the kiln went to the Woodcutter class.
+    carpenter:  { name: 'Carpenter',  halves: { woodwright: 'Woodwright', joiner: 'Joiner' },
                   perk: { key: 'mastercarver', name: 'Master Carver' } }
   };
 
@@ -113,6 +121,11 @@
   */
   var LIMITS = {
     secondaries: 2,       // novice in at most two other professions' halves
+    // One class besides your own, at novice, taught by a Master of it
+    // (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574).
+    extraClasses: 1,
+    // How far a Master takes the sister half: Advanced, no further (same answer).
+    sisterCeiling: 'advanced',
     mageStartSpells: 2,   // spell points a mage begins with
     mageMasterSpells: 2,  // more at Master, alongside the third school
     collegeSemester: 2,   // points a mage earns per semester at the College
@@ -476,7 +489,8 @@
         fisher:   { vigor: 1 },
         gatherer: { burden: 1 },
         miner:    { might: 1 },
-        farmer:   { endurance: 1 }
+        farmer:   { endurance: 1 },
+        woodcutter: { vitality: 1 }
       },
       professions: {
         warrior:    { vitality: 1, might: 1 },
@@ -486,7 +500,7 @@
         smith:      { might: 1, burden: 1 },
         enchanter:  { capacity: 1, ward: 1 },
         tailor:     { agility: 1, efficiency: 1 },
-        woodworker: { endurance: 1, burden: 1 }
+        carpenter:  { endurance: 1, burden: 1 }
       },
       halves: {
         bulwark: { resilience: 1 },   berserker: { might: 1 },
@@ -495,7 +509,7 @@
         platewright: { resilience: 1 }, edgewright: { precision: 1 },
         bladebinder: { potency: 1 },  wardweaver: { ward: 1 },
         liverywright: { efficiency: 1 }, haberdasher: { agility: 1 },
-        charburner: { toughness: 1 }, woodwright: { precision: 1 }
+        woodwright: { precision: 1 }, joiner: { toughness: 1 }
       },
       schools: {
         destruction: { potency: 1 },  restoration: { clarity: 1 },
@@ -903,6 +917,11 @@
       untaught   ['hearthcook']                 outside trades a Master ended.
                  Still counted: two in a life, and ending one does not open a
                  third (#1388)
+      classTaught ['fisher']                    a class besides their own, taught
+                 by a Master of it, novice only, at most LIMITS.extraClasses
+                 (#9574)
+      classUntaught ['fisher']                  a taught class that was ended.
+                 Still counted, as untaught is
       masters    { platewright: { id, name, at } }  who took this character
                  on, by the half: the sister half past novice, or an outside
                  trade they taught. id is the Master's actor (#1388)
@@ -917,7 +936,7 @@
                  none (#3265).
       tree       { vitality: 3, ... }           points spent per sub-skill
       points     4                              unspent tree points
-      work       { miner: 7, charburner: 2 }    yields handed out since the
+      work       { miner: 7, joiner: 2 }        yields handed out since the
                  last rank, under the same keys as ranks: a class where the
                  work is a class verb, a half where it is a profession's.
                  Reset to what is left over when a rank is reached.
@@ -1128,7 +1147,7 @@
   // ------------------------------------------------------------ the rules --
 
   /**
-    One class, from the five, and it is never changed.
+    One class, from the six. A change is changeChoice (#9573).
 
     The class gets standing at novice the moment it is taken, under its own
     key in ranks, because the class verb is work like any other and rank comes
@@ -1170,6 +1189,7 @@
     if (!own(CLASSES, cls)) { return no('no such class'); }
     var s = clone(state);
     if (s.cls === cls) { return no('that is already the current class'); }
+    if (taughtClass(s, cls)) { return no('a Master already taught you that class; end that on K before taking it as your own'); }
     if (s.cls && !own(CLASSES, s.cls)) { return no('the current class cannot be read'); }
     var invalid = removePlaced(s);
     if (invalid) { return no(invalid); }
@@ -1193,6 +1213,32 @@
     var paid = changeCount(state,kind) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
+  function placedTotal(s) {
+    var n = 0;
+    for (var k in (s && s.placed) || {}) { if (own(s.placed, k)) { n += Number(s.placed[k]) || 0; } }
+    return n;
+  }
+  /*
+    A CHANGE FREES THE OLD PICK'S POINTS. Patrick, 20 Dec 2026, answer A on
+    q-prof-change-points-2 (#9573): the points the old class or profession
+    placed come off the tree and come back as free points to spend anywhere,
+    and the new pick places none of its own. Points spent from ranks and from
+    creation stay where they were. Placed points are one map, so they are
+    taken off whole and the picks that did not change are placed again; what
+    is left over is what the changed pick had placed.
+  */
+  function freeChangedPlacement(before, next, kind) {
+    if (removePlaced(next)) { return; }
+    if (kind === 'class') {
+      if (next.prof) { place(next, 'professions', next.prof); }
+      if (next.half) { place(next, 'halves', next.half); }
+      for (var i = 0; i < (next.schools || []).length; i++) { place(next, 'schools', next.schools[i]); }
+    } else if (next.cls) {
+      place(next, 'classes', next.cls);
+    }
+    var freed = placedTotal(before) - placedTotal(next);
+    if (freed > 0) { next.points = (Number(next.points) || 0) + freed; }
+  }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
     if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
@@ -1202,6 +1248,7 @@
     if (!result.ok) return result;
     var next = result.state;
     spendPool(next,cost,'change:'+kind);
+    freeChangedPlacement(state, next, kind);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
@@ -1381,6 +1428,41 @@
     return yes(s);
   }
 
+  /** True when key is a class a Master taught this character (#9574). */
+  function taughtClass(state, key) {
+    return !!state && Array.isArray(state.classTaught) && state.classTaught.indexOf(key) !== -1;
+  }
+
+  /**
+    A Master of a class teaches somebody a second class, at novice, and never
+    further (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574). One in a
+    life: LIMITS.extraClasses. A taught class that was ended stays counted in
+    classUntaught, the way an outside trade does. who is the Master as the
+    server records them, so the Master who taught it is the one who can end it.
+  */
+  function teachClass(state, teacherState, cls, who) {
+    var s = clone(state);
+    if (!own(CLASSES, cls)) { return no('that is not a class'); }
+    if (!s.cls) { return no('they have not picked a class of their own yet'); }
+    if (s.cls === cls) { return no('that is their own class, and it climbs on their own work'); }
+    if (!teacherState || teacherState.cls !== cls || rankOf(teacherState, cls) !== 'master') {
+      return no('only a Master of that class can teach it, and you are not one');
+    }
+    if (taughtClass(s, cls)) { return no('they already know that'); }
+    var used = (s.classTaught || []).length + (s.classUntaught || []).length;
+    if (used >= LIMITS.extraClasses) {
+      return no('they have had their ' + (LIMITS.extraClasses === 1 ? 'one extra class' : LIMITS.extraClasses + ' extra classes') +
+                ', and that is all there is in a life');
+    }
+    s.classTaught = (s.classTaught || []).concat([cls]);
+    s.ranks[cls] = 'novice';
+    if (who) {
+      if (!s.masters) { s.masters = {}; }
+      s.masters[cls] = who;
+    }
+    return yes(s);
+  }
+
   /**
     A Master takes somebody on in their sister half (apprenticeship.md, "The
     sister half"). It costs nothing and it is not one of the two outside
@@ -1401,7 +1483,10 @@
     if (rankOf(masterState, half) !== 'master') {
       return no('only a Master of that half can take somebody on in it, and you are not one');
     }
-    if (rankOf(s, half) === 'master') { return no('they are a Master of it already'); }
+    if (rankIndex(rankOf(s, half)) >= rankIndex(LIMITS.sisterCeiling)) {
+      return no('they are ' + word(rankOf(s, half)) + ' in it already, and a Master takes a sister half no further than ' +
+                word(LIMITS.sisterCeiling));
+    }
     if (s.masters && own(s.masters, half)) { return no('they already have a Master in that'); }
     if (!s.masters) { s.masters = {}; }
     s.masters[half] = who || {};
@@ -1425,6 +1510,16 @@
     }
     delete s.masters[half];
     var out;
+    var ci = (s.classTaught || []).indexOf(half);
+    if (ci !== -1) {
+      s.classTaught.splice(ci, 1);
+      if (own(s.ranks, half)) { delete s.ranks[half]; }
+      if (s.work && own(s.work, half)) { delete s.work[half]; }
+      s.classUntaught = (s.classUntaught || []).concat([half]);
+      out = yes(s);
+      out.ended = 'class';
+      return out;
+    }
     var at = (s.taught || []).indexOf(half);
     if (at !== -1) {
       s.taught.splice(at, 1);
@@ -1456,10 +1551,14 @@
     if (!cur) { return no('no standing in that'); }
     if (cur === 'master') { return no('already a Master'); }
     if (s.taught.indexOf(half) !== -1) { return no('a trade learned from another profession never goes past novice'); }
+    if (taughtClass(s, half)) { return no('a class a Master taught you never goes past novice'); }
 
     var mine = s.half === half || s.schools.indexOf(half) !== -1;
     var sister = s.prof && sisterOf(s.prof, s.half) === half;
     if (sister && !mine) {
+      if (rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) {
+        return no('your sister half goes no further than ' + word(LIMITS.sisterCeiling));
+      }
       var ok = rankOf(masterState, half) === 'master';
       if (!ok) { return no('past novice in your sister half needs a Master of it to take you on'); }
     }
@@ -1494,7 +1593,8 @@
   }
 
   /** The class that owns a verb, or null when the verb is not a class's. */
-  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer' };
+  var VERBS = { loot: 'hunter', fish: 'fisher', harvest: 'gatherer', mine: 'miner', farm: 'farmer',
+                chop: 'woodcutter', saw: 'woodcutter' };
   function classFor(verb) {
     return own(VERBS, verb) ? VERBS[verb] : null;
   }
@@ -1546,6 +1646,9 @@
     var cur = rankOf(s, key);
     if (!cur) { return null; }
     if ((s.taught || []).indexOf(key) !== -1) { return null; }
+    if (taughtClass(s, key)) { return null; }
+    if (s.prof && s.half !== key && sisterOf(s.prof, s.half) === key &&
+        rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) { return null; }
     var next = RANKS[rankIndex(cur) + 1];
     return next || null;
   }
@@ -1626,7 +1729,7 @@
     sits at the threshold rather than running away, so the moment the Master
     turns up the next piece of work is the one that lands.
 
-    key is a class ('miner'), a half ('charburner') or a school, and it is
+    key is a class ('miner'), a half ('joiner') or a school, and it is
     also allowed to be the class verb ('mine'), which is resolved to its
     class here so a caller at a salt seam does not have to know the word.
 
@@ -2379,10 +2482,11 @@
     return rankIndex(have) >= rankIndex(rank || 'novice');
   }
 
-  /** The class verbs. The only question the five gates ask. */
+  /** The class verbs. The only question every class gate asks. */
   function canDo(state, verb) {
     var s = state || fresh();
-    return !!s.cls && s.cls === classFor(verb);
+    var cls = classFor(verb);
+    return !!s.cls && !!cls && (s.cls === cls || taughtClass(s, cls));
   }
 
   g.__thornswoodProgression = {
@@ -2391,6 +2495,7 @@
     pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
+    teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,

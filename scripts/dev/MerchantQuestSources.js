@@ -11,10 +11,25 @@ function publicRecipe(source,reference,row) {
   row.inputItems.every(input=>input.suppliedBy&&ranks.includes(input.suppliedAt))&&
   (source.roles.evidence[row.out]||[]).includes(row.owner+':recipe:'+reference+':out');
 }
+// A class's own bench work (classWork in recipes.json, #4675): the charcoal a
+// Woodcutter burns at the kiln (#9572). No profession owns it, so the guild
+// trader that buys and sells it is the one Build-MerchantRoleTables.py names
+// for the class, and its evidence says so.
+const classFields=['cls','rank','out','makes','bench'];
+function publicClassWork(source,reference,row) {
+ return !!row&&typeof row.cls==='string'&&ranks.includes(row.rank)&&
+  classTrader(source,reference,row)!==null;
+}
+function classTrader(source,reference,row) {
+ const entry=(source.roles.evidence[row.out]||[]).find(value=>value.endsWith(':classwork:'+reference+':out'));
+ return entry?entry.slice(0,entry.indexOf(':')):null;
+}
 function producerMinimum(source) {
  const minimum=new Map(),put=(item,rank)=>minimum.set(item,Math.min(minimum.get(item)??9,rank));
  for(const [reference,row]of Object.entries(source.recipes))if(publicRecipe(source,reference,row))
   put(row.out,Math.max(ranks.indexOf(row.rank),...row.inputItems.map(input=>ranks.indexOf(input.suppliedAt))));
+ for(const [reference,row]of Object.entries(source.classWork||{}))if(publicClassWork(source,reference,row))
+  put(row.out,ranks.indexOf(row.rank));
  for(const row of Object.values(source.harvests))if(ranks.includes(row.rank))put(row.produce,ranks.indexOf(row.rank));
  for(const row of Object.values(source.ores))if(ranks.includes(row.rank))put(row.ore,ranks.indexOf(row.rank));
  return minimum;
@@ -56,7 +71,7 @@ function validateRankedQuests(doc,source) {
    if(!record||!table.buy.includes(good.item)||
      record.flags&0x20||['ARMO','WEAP'].includes(record.type)&&record.flags&4||
      !Number.isSafeInteger(good.count)||good.count<1||good.count>100000||
-     ['recipe','harvest','mining'].filter(key=>good[key]).length!==1)fail();
+     ['recipe','classWork','harvest','mining'].filter(key=>good[key]).length!==1)fail();
    types[good.item]=record.type;
    let rank;
    if(good.recipe) {
@@ -68,6 +83,14 @@ function validateRankedQuests(doc,source) {
     if(!Number.isSafeInteger(quantity)||quantity<1)fail();
     batches+=quantity;if(rank===3&&minimum.get(good.item)===3)masterBatches+=quantity;
     if(rank===2&&actual.owner==='Tailor'&&minimum.get(good.item)===2)expertBatches+=quantity;
+   }else if(good.classWork) {
+    const proof=good.classWork,actual=(source.classWork||{})[proof.reference];
+    if(!publicClassWork(source,proof.reference,actual)||actual.out!==good.item||
+      !copied(proof,{reference:proof.reference,...Object.fromEntries(classFields.map(key=>[key,actual[key]]))})||
+      classTrader(source,proof.reference,actual)!==merchant.role)fail();
+    rank=ranks.indexOf(actual.rank);const quantity=Math.ceil(good.count/actual.makes);
+    if(!Number.isSafeInteger(quantity)||quantity<1)fail();
+    batches+=quantity;if(rank===3&&minimum.get(good.item)===3)masterBatches+=quantity;
    }else if(good.harvest) {
     const proof=good.harvest,actual=source.harvests[proof.reference];
     if(!actual||!copied(proof,{reference:proof.reference,...actual})||actual.produce!==good.item||merchant.role!=='Alchemist')fail();

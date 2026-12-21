@@ -486,10 +486,10 @@ is still in disrepair for whoever presents the deed.
 ## Furniture
 
 A holder can furnish the place (#2679). Chairs, benches, a bar stool,
-beds, a bedroll and chests are items: a Woodwright makes them at the
+beds, a bedroll and chests are items: a Joiner makes them at the
 woodworking bench, and anybody can sell or buy one in an ordinary
 [Trade](trade.md). They are on
-[the Woodwright's list](lists/woodworker-woodwright.md).
+[the Joiner's list](lists/carpenter-joiner.md).
 
 Inside a building you hold, or whose deed or master key you carry, the
 inventory shows Arrange furniture on the lock key, X unless you changed

@@ -142,8 +142,10 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
   own tool, worn out after 50 uses like a gathering tool. The trade is the
   row's owner, the profession whose work it is, so a Smith making a novice
   tailor's row they were taught asks for the shears, because it is tailoring,
-  and a recipe nobody owns asks for nothing. The key is a key of TOOLS, or ''
-  when the work needs no tool: a Warrior's or a Mage's row, an unowned one.
+  and a recipe nobody owns asks for nothing. A class's bench row (#9572: the
+  Woodcutter's charcoal at the kiln) has no owner and asks for its class's
+  tool, the woodcutter's axe. The key is a key of TOOLS, or '' when the work
+  needs no tool: a Warrior's or a Mage's row, an unowned one.
 
   THE ROW THAT MAKES ITS OWN TRADE'S TOOL ASKS FOR NONE. Every tool the gate
   asks for is made at a bench by somebody holding a tool, so the chain has to
@@ -157,7 +159,7 @@ const BENCH_ACCESS = table('BENCH_ACCESS');
 */
 function benchToolKey(row) {
   if (!row || typeof row !== 'object') { return ''; }
-  const key = String(row.owner || '').toLowerCase();
+  const key = String(row.owner || row.cls || '').toLowerCase();
   const tool = key ? toolFor(key) : null;
   if (!tool) { return ''; }
   if (tool.accept.indexOf(String(row.out || '')) !== -1) { return ''; }
@@ -222,8 +224,14 @@ function benchGate(actorId, baseDesc) {
   if (!s) { return null; }
 
   // No profession, nothing made, and the sentence says which key fixes it
-  // (NO_PROFESSION_AT_A_BENCH, #1037).
-  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
+  // (NO_PROFESSION_AT_A_BENCH, #1037). A class's own row (#4675) is the one
+  // thing at a bench that asks no profession, so a bench that holds one is
+  // asked about its rows first, and the profession sentence comes after.
+  const classRowHere = Array.isArray(bench.rows) && bench.rows.some(function (desc) {
+    const r = craftRow(desc);
+    return !!(r && r.cls);
+  });
+  if (!s.prof && !classRowHere) { return NO_PROFESSION_AT_A_BENCH; }
 
   /*
     THE DOOR ASKS THE CRAFT'S OWN QUESTION (#3080). Patrick, 21 October: "An
@@ -263,6 +271,7 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
   // because 'you cannot use that' with no second sentence sends people to the
@@ -293,8 +302,8 @@ function benchGate(actorId, baseDesc) {
   which (FUEL_BY_RECIPE), scripts/mods/Build-LastPlugin.py writes them into
   every recipe it copies, and a recipe of a plugin it never copies takes
   them in each person's game (RECIPES_SET_IN_GAME, below). The
-  Charcoal grade is Skyrim's own Charcoal, which the Charburner's kiln
-  makes.
+  Charcoal grade is Skyrim's own Charcoal, which a Woodcutter burns at the
+  kiln (#9572).
 */
 
 /** How many of one item a pack holds, every stack of it counted. */
@@ -647,6 +656,37 @@ function craftAnswer(actorId, row) {
   const halfName = C.nameOf ? C.nameOf(half) : half;
 
   /*
+    A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
+    a Hunter grinds bone meal from bones at the grain mill. A class is not a
+    profession, so the row names no owner and no half: "cls" names the class
+    and "rank" the rank of that class it asks for (RECIPE_CLASS in
+    scripts/dev/Build-RecipeTable.ps1, records/recipe-owners.json). It is asked
+    before the profession, because the class is the whole answer: a Hunter with
+    no profession yet still grinds, and a Smith who is no Hunter never does. The
+    work counts on the class's own ladder, as a carcass does.
+  */
+  if (row.cls) {
+    const cls = String(row.cls).toLowerCase();
+    const clsName = C.nameOf ? C.nameOf(cls) : cls;
+    // The own class, or the one extra class a Master taught (#9574).
+    if (s.cls !== cls && !(P.taughtClass && P.taughtClass(s, cls))) {
+      out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
+                    ' work, not a profession\'s, and you are ' +
+                    (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';
+      return out;
+    }
+    if (!P.canWork(s, cls, rank)) {
+      const have = P.rankOf(s, cls);
+      out.refusal = made + ' is ' + rankWord(rank) + ' ' + clsName + '\'s work' +
+                    (have ? ' and you are ' + rankWord(have) + ' ' + clsName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = cls;
+    return out;
+  }
+
+  /*
     NO PROFESSION, NOTHING MADE (#1037). Every row that reaches this gate is
     somebody's work, so a character with no profession is refused it and told
     to press K. What is nobody's work never gets here; see
@@ -760,6 +800,15 @@ function craftAnswer(actorId, row) {
   // a conversation rather than a menu.'
   const sister = s.half ? P.sisterOf(s.prof, s.half) : null;
   if (sister && sister === half) {
+    // A Master takes a sister half to Advanced and no further (Patrick,
+    // 20 Dec 2026, q-prof-learning-rules A, #9574).
+    const ceiling = P.TABLE.limits.sisterCeiling;
+    if (P.TABLE.ranks.indexOf(rank) > P.TABLE.ranks.indexOf(ceiling)) {
+      out.refusal = 'A ' + made + ' is ' + rankWord(rank) + ' ' + halfName + '\'s work, and ' + halfName +
+                    ' is your sister half. A Master takes a sister half to ' + rankWord(ceiling).replace(/^an? /, '') +
+                    ' and no further. Past that it is a ' + halfName + '\'s own work.';
+      return out;
+    }
     // Taken on by a Master who still stands (#1388): the rank is the wall now.
     const climbing = !!(C.masterFor && C.masterFor(actorId, s, half));
     out.refusal = climbing

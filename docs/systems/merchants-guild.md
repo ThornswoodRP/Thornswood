@@ -1,6 +1,6 @@
 # Merchant's Guild
 
-Patrick's 12 October requirement is one Smith, Woodworker, Tailor, Enchanter,
+Patrick's 12 October requirement is one Smith, Carpenter, Tailor, Enchanter,
 Cook and Alchemist in each of the ten book holds, 60 guild NPCs total, each
 with its own trade table and hold-specific quest work. See
 [Six trades in each hold](merchant-expansion.md). That is the roster the
@@ -134,8 +134,8 @@ trader's shelf. An empty purse refuses a buy. An empty shelf refuses a
 sale. A supply turn-in is five of an item at that same buy price, paid
 from the same purse. Each character waits six hours after its completed
 supply before that trader offers the same supply again.
-Woodworker collection supplies accept woodworking stock, such as firewood
-and the instruments their recipes use. Imported ingots, leather and other
+Carpenter collection supplies accept woodworking stock, such as firewood,
+the Woodcutter's charcoal and the instruments their recipes use. Imported ingots, leather and other
 trades' materials remain available for ordinary buying and selling, but do
 not count as woodworking collection turn-ins.
 Scene quests and guild commissions are not paid from the purse.

@@ -90,6 +90,7 @@ Choosing places points. They cannot be moved.
 | Gatherer | Burden 1 |
 | Miner | Might 1 |
 | Farmer | Endurance 1 |
+| Woodcutter | Vitality 1 |
 | Warrior | Vitality 1, Might 1 |
 | Mage | Capacity 1, Clarity 1 |
 | Alchemist | Toughness 1, Clarity 1 |
@@ -97,7 +98,7 @@ Choosing places points. They cannot be moved.
 | Smith | Might 1, Burden 1 |
 | Enchanter | Capacity 1, Ward 1 |
 | Tailor | Agility 1, Efficiency 1 |
-| Woodworker | Endurance 1, Burden 1 |
+| Carpenter | Endurance 1, Burden 1 |
 | Bulwark | Resilience 1 |
 | Berserker | Might 1 |
 | Blightbrewer | Potency 1 |
@@ -110,13 +111,34 @@ Choosing places points. They cannot be moved.
 | Wardweaver | Ward 1 |
 | Liverywright | Efficiency 1 |
 | Haberdasher | Agility 1 |
-| Charburner | Toughness 1 |
 | Woodwright | Precision 1 |
+| Joiner | Toughness 1 |
 | Each mage school | 1 in that school's placed sub-skill: Destruction potency, Restoration clarity, Alteration ward, Conjuration capacity, Illusion efficiency |
 
 A class places 1, a profession 2, a half 1. A mage also places 1 per
 school they took. Nobody starts with more than a handful, and no
 sub-skill starts near the cap of 5.
+
+## Changing a class or a profession
+
+The Class and Profession pages of the Esc menu offer the change. The
+first change of each is free. Every later one costs skill points: 5, then 10, then 15, and
+5 more each time (Patrick, 16 and 20 December 2026, #9573). They can
+be made at any time once the character is made.
+
+A change starts the new class or profession at novice with its work at
+0, and the old one's ranks and work go. The tree stays. The points the
+old pick placed come off the tree and come back as free points to
+spend anywhere, and the new pick places none of its own (Patrick,
+20 December 2026, answer A on q-prof-change-points-2). A Miner who
+becomes a Hunter gets the Miner's 1 in Might back as a free point, not
+1 in Precision. Points spent from ranks and from the creation points
+stay where they are, so a change is also a way to earn more points:
+the new ladder hands a point at every rank again.
+
+A profession change needs every teaching arrangement on Masters and
+apprentices ended first. A class a Master taught you can be taken as
+your own class only after that teaching is ended.
 
 While you make a character, the class and profession you pick are not
 sent until Confirm, but the K panel's Skill tree already shows the points

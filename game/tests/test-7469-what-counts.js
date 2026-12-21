@@ -91,10 +91,10 @@ function rig(mine) {
 
 // B. Every class, half and school has a sentence.
 {
-  const classes = ['hunter', 'fisher', 'gatherer', 'miner', 'farmer'];
+  const classes = ['hunter', 'fisher', 'gatherer', 'miner', 'farmer', 'woodcutter'];
   const halves = ['bulwark', 'berserker', 'destruction', 'restoration', 'alteration', 'conjuration', 'illusion',
     'blightbrewer', 'physicker', 'hearthcook', 'confectioner', 'platewright', 'edgewright', 'bladebinder',
-    'wardweaver', 'liverywright', 'haberdasher', 'charburner', 'woodwright'];
+    'wardweaver', 'liverywright', 'haberdasher', 'woodwright', 'joiner'];
   const progress = {};
   classes.concat(halves).forEach((k) => { progress[k] = { next: 'advanced', done: 1, need: 100 }; });
   const p = rig({ creating: false, 'class': 'miner', profession: 'smith', half: 'platewright', schools: [],

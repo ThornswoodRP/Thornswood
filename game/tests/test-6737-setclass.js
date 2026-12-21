@@ -31,20 +31,31 @@ for (const server of ['dev', 'main']) {
   let changes = P.pickClass(P.fresh(), 'miner').state;
   changes.points=12; changes.ranks.miner='expert';
   let firstChange=P.changeChoice(changes,'class','hunter');
-  yes(server + ': ordinary class change is free once and loses old standing',
-    firstChange.ok && firstChange.state.points===12 && firstChange.state.ranks.hunter==='novice' &&
-    !firstChange.state.ranks.miner && P.changeCost(firstChange.state,'class')===5);
+  // #9573 (Patrick, 20 Dec 2026, q-prof-change-points-2 A): the old pick's placed
+  // points come back as free points, and the new pick places none of its own.
+  yes(server + ': ordinary class change is free once, loses old standing and frees the Miner\'s placed Might',
+    firstChange.ok && firstChange.state.points===13 && firstChange.state.ranks.hunter==='novice' &&
+    !firstChange.state.ranks.miner && P.changeCost(firstChange.state,'class')===5 &&
+    !firstChange.state.tree.might && !firstChange.state.tree.precision && !Object.keys(firstChange.state.placed).length);
   let secondChange=P.changeChoice(firstChange.state,'class','gatherer');
   yes(server + ': second class change costs five and raises the next cost to ten',
-    secondChange.ok && secondChange.state.points===7 && P.changeCost(secondChange.state,'class')===10);
+    secondChange.ok && secondChange.state.points===8 && P.changeCost(secondChange.state,'class')===10 &&
+    !secondChange.state.tree.burden);
   yes(server + ': insufficient points refuse a further class change without altering state',
     !P.changeChoice(secondChange.state,'class','miner').ok && secondChange.state.cls==='gatherer');
   let craft = P.pickProfession(P.fresh(),'warrior','berserker').state;
   craft.points=8;
   let profChange=P.changeChoice(craft,'profession','warrior','bulwark');
-  yes(server + ': profession choice has its own independent free change',
-    profChange.ok && profChange.state.points===8 && P.changeCost(profChange.state,'profession')===5 &&
-    P.changeCost(profChange.state,'class')===0);
+  yes(server + ': profession choice has its own independent free change, and frees the three points Warrior and Berserker placed',
+    profChange.ok && profChange.state.points===11 && P.changeCost(profChange.state,'profession')===5 &&
+    P.changeCost(profChange.state,'class')===0 && !profChange.state.tree.resilience && !profChange.state.tree.might &&
+    !profChange.state.tree.vitality);
+  let both = P.pickProfession(P.pickClass(P.fresh(),'miner').state,'smith','platewright').state;
+  both.tree.might += 1; both.points = 0;
+  let keepProf = P.changeChoice(both,'class','fisher');
+  yes(server + ': a class change frees only the class\'s point; the profession\'s placed points and points spent from ranks stay',
+    keepProf.ok && keepProf.state.points===1 && keepProf.state.tree.might===2 && keepProf.state.placed.might===1 &&
+    keepProf.state.placed.burden===1 && keepProf.state.placed.resilience===1 && !keepProf.state.tree.vigor);
 
   function state(actor) { return w.prop(actor, 'thornswoodCharacter'); }
   function rules(actor) { const s = state(actor); delete s.panel; delete s.asked; return JSON.stringify(s); }

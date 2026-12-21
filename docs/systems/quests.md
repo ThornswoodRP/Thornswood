@@ -105,7 +105,7 @@ case, not a letter a person wrote.
 
 | Quest | What the server checks | Gold | Cooldown | Trader |
 | --- | --- | --- | --- | --- |
-| The satchel | A satchel in a sack they name, by a road in this hold. | 20 | 3 hours | Whiterun Woodworker |
+| The satchel | A satchel in a sack they name, by a road in this hold. | 20 | 3 hours | Whiterun Carpenter |
 | The ledger | A book on a shelf they name. It grants no skill. | 30 | 6 hours | Whiterun Enchanter |
 | The signet | A ring in a chest they name. | 40 | 8 hours | Whiterun Smith |
 | The locket | A locket in an urn they name. | 45 | 10 hours | Falkreath Tailor |

@@ -49,7 +49,7 @@ yes('A  the-benches.ts refuses a temper at either bench',
 const pages = {
   edge: 'docs/systems/professions/smith/edgewright.md',
   plate: 'docs/systems/professions/smith/platewright.md',
-  wood: 'docs/systems/professions/woodworker/woodwright.md',
+  wood: 'docs/systems/professions/carpenter/woodwright.md',
   haber: 'docs/systems/professions/tailor/haberdasher.md',
   livery: 'docs/systems/professions/tailor/liverywright.md'
 };

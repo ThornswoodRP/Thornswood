@@ -88,7 +88,7 @@ const sceneBlock = (/var SCENE = \[([\s\S]*?)\n  \];/.exec(quests) || [])[1] || 
 const RETRIEVALS = (sceneBlock.match(/id: '([a-z]+)'[^\n]*kind: 'retrieval'/g) || []).map((m) => /id: '([a-z]+)'/.exec(m)[1]);
 const terms = read('scripts/dev/Build-MerchantRetrievalSources.py');
 const termBlock = (/TERMS = \[([\s\S]*?)\n\]/.exec(terms) || [])[1] || '';
-const TERM_ROWS = (termBlock.match(/\('([a-z]+)', [^\n]*'(Smith|Woodworker|Tailor|Enchanter|Cook|Alchemist)', \d+, \d+\)/g) || [])
+const TERM_ROWS = (termBlock.match(/\('([a-z]+)', [^\n]*'(Smith|Carpenter|Tailor|Enchanter|Cook|Alchemist)', \d+, \d+\)/g) || [])
   .map((m) => /\('([a-z]+)'/.exec(m)[1]);
 
 const staff = read('game/gamemode/staff.ts');

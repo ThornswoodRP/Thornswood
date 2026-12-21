@@ -456,7 +456,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
         embassyRows.length > 0 && remnantRows.length > 0 && embassyRows.length === CUT_COUNTS.embassy && remnantRows.length === CUT_COUNTS.thalmor);
     function who(row) {
       const half = String(RECIPES[row].half).toLowerCase();
-      const prof = { platewright: 'smith', edgewright: 'smith', liverywright: 'tailor', haberdasher: 'tailor', woodwright: 'woodworker' }[half];
+      const prof = { platewright: 'smith', edgewright: 'smith', liverywright: 'tailor', haberdasher: 'tailor', woodwright: 'carpenter' }[half];
       return master(prof, half);
     }
     const publicBench = embassyRows.concat(remnantRows).filter(function (k) {

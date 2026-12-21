@@ -228,7 +228,7 @@
     */
     /*
       master is a Master Carver's fire or kiln (#1398):
-      docs/systems/professions/woodworker.md, "the hottest the warmth rules
+      docs/systems/professions/carpenter.md, "the hottest the warmth rules
       allow: +48 at your feet, and still 0 at 300". See carverFire().
     */
     /*
@@ -1896,13 +1896,13 @@
   /*
     MASTER CARVER'S FIRE (#1398).
 
-    docs/systems/professions/woodworker.md: fires and kilns a master
-    woodworker builds or works are the hottest the warmth rules allow, 48 at
+    docs/systems/professions/carpenter.md: fires and kilns a master
+    carpenter builds or works are the hottest the warmth rules allow, 48 at
     your feet and still nothing at 300, where any other fire is 34.
 
     The server cannot see which fire is which: the client says only how far
     the nearest one is. So a fire is a Master Carver's while one is working
-    it: a master woodworker who is within reach of a fire, and you within
+    it: a master carpenter who is within reach of a fire, and you within
     reach of them in the same cell. That is the master's own fire, the kiln
     they burn at, and whoever is standing at it with them. Nobody builds a
     fire in this world yet, so working one is the whole of it today.

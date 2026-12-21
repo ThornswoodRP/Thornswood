@@ -14,7 +14,7 @@ vm.createContext(fixtureContext);
 vm.runInContext(fs.readFileSync(ffile,'utf8').split('const roleMarket=')[0]+';this.fixture={memoryPurses,worldOf};',fixtureContext);
 const fixture=fixtureContext.fixture,catalog=require('../../game/data/merchant-traders.json'),tables=require('../../game/data/merchant-role-tables.json');
 const raw=copy(bundle.commissionRows()),source=require('../../game/data/merchant-quests.json').quests.concat(require('../../game/data/merchant-ranked-quests.json').quests);
-assert.equal(raw.length,242);
+assert.equal(raw.length,252);
 for(const defect of ['missing','empty','hash','substitution','definition','grandfather']) {
  const damaged=copy(raw);if(defect==='missing')damaged.pop();if(defect==='empty')damaged.length=0;
  if(defect==='hash')damaged[0].sourceHash='0'.repeat(64);
@@ -76,13 +76,13 @@ function world(startingPurse=250) {
 }
 
 {
- const row=ranked.find(row=>row.id==='q-whiterun-charburner-forge-supply'),w=world();
+ const row=ranked.find(row=>row.id==='q-whiterun-woodcutter-forge-supply'),w=world();
  const check=()=>w.open(row).quests.find(offer=>offer.id===row.id);
- w.rank({v:1,prof:'woodworker',ranks:{woodwright:'novice'}});
- assert.equal(check().canTake,false,'the new order requires Charburner standing');
- w.rank({v:1,prof:'woodworker',ranks:{charburner:'novice'}});
+ w.rank({v:1,cls:'miner',prof:'carpenter',ranks:{miner:'master',woodwright:'novice'}});
+ assert.equal(check().canTake,false,'the new order requires Woodcutter standing');
+ w.rank({v:1,cls:'woodcutter',ranks:{woodcutter:'novice'}});
  const offer=check();
- assert.equal(offer.canTake,true,'the new order is open at Charburner Novice');
+ assert.equal(offer.canTake,true,'the new order is open at Woodcutter Novice');
  assert.match(w.command('quest','take',row.id,'@'+offer.quoteToken).text,/take the work/);
  row.goods.forEach(good=>{w.box.inv[10][good.itemId]=good.count;});
  w.command('quest','return',row.id,w.token(row));
@@ -249,9 +249,9 @@ console.log('PASS retired held work is listed at its trader and left without pay
 {
  // #9551: the first open of a trader says in the log what its Guild work
  // page held, by state, and names work the person cannot take with why.
- const row=ranked.find(row=>row.id==='q-whiterun-charburner-forge-supply'),w=world(),lines=[];
+ const row=ranked.find(row=>row.id==='q-whiterun-woodcutter-forge-supply'),w=world(),lines=[];
  w.deps.log=line=>lines.push(String(line));w.reload();
- w.rank({v:1,prof:'woodworker',ranks:{woodwright:'novice'}});
+ w.rank({v:1,cls:'miner',prof:'carpenter',ranks:{miner:'master',woodwright:'novice'}});
  w.open(row);
  const said=lines.filter(line=>line.startsWith('merchant work at '+row.merchantId.toString(16)+' for a: '));
  assert.equal(said.length,1,'one line for the open: '+lines.join(' | '));
@@ -259,7 +259,7 @@ console.log('PASS retired held work is listed at its trader and left without pay
  assert.match(said[0],new RegExp(row.id+' (locked|unavailable)'),'the work they cannot take is named');
  w.open(row);
  assert.equal(lines.filter(line=>line.startsWith('merchant work at ')).length,1,'opening it again at once says nothing more');
- w.rank({v:1,prof:'woodworker',ranks:{charburner:'novice'}});w.unit(null);w.clock(w.now()+10000);w.open(row);
+ w.rank({v:1,cls:'woodcutter',ranks:{woodcutter:'novice'}});w.unit(null);w.clock(w.now()+10000);w.open(row);
  const unpriced=lines.filter(line=>line.startsWith('merchant work at ')).pop();
  assert.match(unpriced,/Staff have set no reward for this work\./,'a commission with no reward says so: '+unpriced);
 }

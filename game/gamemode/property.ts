@@ -5030,7 +5030,7 @@
       }
       if (have < UPKEEP_WOOD_COUNT) {
         return 'Keeping ' + nameOf(w.building) + ' up takes ' + UPKEEP_WOOD_COUNT + ' Firewood, and you have ' +
-               (have ? have : 'none') + '. A woodwright splits it at a chopping block, or Mend takes a minute of work instead.';
+               (have ? have : 'none') + '. A woodcutter splits it at a chopping block, or Mend takes a minute of work instead.';
       }
       var left = UPKEEP_WOOD_COUNT;
       for (var j = entries.length - 1; j >= 0 && left > 0; j--) {

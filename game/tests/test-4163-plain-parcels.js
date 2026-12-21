@@ -42,7 +42,7 @@ function check(name, fn) {
   catch (error) { failed++; console.log('FAIL  ' + name + '\n      ' + error.message); }
 }
 
-const LINE = /^The (Smith|Woodworker|Tailor|Enchanter|Cook|Alchemist) in ((?:the )?[A-Z][a-z]+) needs (.+) for ([a-z -]+) supplies\. Bring the complete parcel back to this specialist\. Existing or traded goods qualify\.$/;
+const LINE = /^The (Smith|Carpenter|Tailor|Enchanter|Cook|Alchemist) in ((?:the )?[A-Z][a-z]+) needs (.+) for ([a-z -]+) supplies\. Bring the complete parcel back to this specialist\. Existing or traded goods qualify\.$/;
 const packs = ranked.filter((row) => /-pack$/.test(row.id));
 const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];

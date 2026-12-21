@@ -117,7 +117,7 @@ function open(api) {
 }
 
 function roleConfig(role) {
-  const tables=Object.fromEntries(['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']
+  const tables=Object.fromEntries(['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist']
     .map(name=>[name,{buy:[100],sell:[100],supply:[100]}]));
   tables.Tailor={buy:[101],sell:[101],supply:[]};
   return {roleTables:tables,places:{...places,'1:Skyrim.esm':{...places['1:Skyrim.esm'],role}}};
@@ -150,7 +150,7 @@ const roleMarket={catalog:prices.catalog,quote(hold,name){return name==='Free Sa
   assert.equal(merchant.world.inv[10][fine],1);
   assert.equal(merchant.world.inv[10][original],undefined);
 }
-for(const role of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
+for(const role of ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist']) {
   const configured=service({on:true},250,undefined,roleMarket,roleConfig(role));
   assert.equal(configured.api.questRole(1),role);
   assert.equal(configured.api.questRole(900),null,'unknown merchants have no quest role');

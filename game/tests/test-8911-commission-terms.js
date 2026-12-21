@@ -17,9 +17,12 @@
 //   4. The three hand-written Whiterun lines that did not give every count
 //      now do, and each is pinned again: the Smith's ebony seam account
 //      ("an ebony and silver parcel ... with a spare pick": four Ebony Ore,
-//      four Silver Ore and a Pickaxe), the Woodworker's outfitter reserve
+//      four Silver Ore and a Pickaxe), the Carpenter's outfitter reserve
 //      ("a full bundle of ebony arrows": twenty-four) and the Smith's glass
 //      defence ("and matching glass helmet": a matching glass helmet).
+//      Since #9572 the first two are re-issued under new ids (the Smith's
+//      names the Woodcutter as the class its firewood rests on, and the
+//      Woodworker is the Carpenter), so they are checked under those.
 'use strict';
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -75,7 +78,7 @@ const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'ei
 const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 const inWords = (n) => n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? '-' + ones[n % 10] : '');
 check('3. every commission\'s work line gives each good\'s count in words', () => {
-  assert.equal(ranked.length, 232);
+  assert.equal(ranked.length, 242);   // 232, and the Joiner's ten furniture jobs (#9572)
   const short = [];
   for (const row of ranked) {
     const text = row.text.toLowerCase();
@@ -91,16 +94,16 @@ check('3. every commission\'s work line gives each good\'s count in words', () =
 });
 
 check('4. the three hand-written lines give every count and are pinned again', () => {
-  const row = ranked.find((r) => r.id === 'q-whiterun-smith-ebony-seam-account');
+  const row = ranked.find((r) => r.id === 'q-whiterun-smith-ebony-seam-hafted-account');
   assert.ok(row);
   assert.deepEqual(row.goods.map((g) => [g.item, g.count]),
     [['5acdc:Skyrim.esm', 4], ['5acdf:Skyrim.esm', 4], ['e3c16:Skyrim.esm', 1]]);
   assert.equal(row.text, 'The Smith needs four Ebony Ore, four Silver Ore and a spare Pickaxe for the next furnace run and the mine. Bring the complete parcel.');
-  assert.match(ranked.find((r) => r.id === 'q-whiterun-woodworker-outfitter-reserve').text,
+  assert.match(ranked.find((r) => r.id === 'q-whiterun-carpenter-outfitter-reserve').text,
     /needs a master fishing pole and twenty-four ebony arrows for/);
   assert.match(ranked.find((r) => r.id === 'q-whiterun-smith-glass-defence').text,
     /needs a glass shield and a matching glass helmet\./);
-  for (const id of ['q-whiterun-smith-ebony-seam-account', 'q-whiterun-woodworker-outfitter-reserve', 'q-whiterun-smith-glass-defence']) {
+  for (const id of ['q-whiterun-smith-ebony-seam-hafted-account', 'q-whiterun-carpenter-outfitter-reserve', 'q-whiterun-smith-glass-defence']) {
     const pinned = ranked.find((r) => r.id === id);
     assert.equal(activation.find((p) => p.id === id).sha256, hash(pinned), id);
     assert.equal(publication[id], hash(pinned), id);

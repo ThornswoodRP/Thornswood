@@ -892,17 +892,17 @@ const hash=value=>require('node:crypto').createHash('sha256').update(JSON.string
 // published or gone, and none is kept only to finish old promises (#7488).
 const publication=Object.freeze({
  'q-whiterun-smith-straps':'8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734',
- 'q-rift-woodworker-hunt-arrows':'84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89',
+ 'q-rift-carpenter-hunt-arrows':'cd592ba3cb759ee23ef4dd865592dd0c4f2161ab0bada121cebbf633ec9deecf',
  'q-falkreath-tailor-mourning-thread':'8dded80c9b0e56c8a18158136ca200481a444582a41cc98000fe8ad612ec0aef',
  'q-haafingar-cook-dock-supper':'cfd57250d82ce20c23fa8db5c802509e103d6dd8c0e0a55654b1ed4da12c8a11',
  'q-hjaalmarch-alchemist-marsh-poultices':'5b8b08e462680c7249f9359498a84f1e1ccbc7ff30020ed1d15fbdd204703652',
- 'q-whiterun-smith-spare-pick':'df7c54b9f75be97be6c525080c59640af7448efa017dc9d3ed0c7d5c649f00b0',
- 'q-rift-woodworker-spare-pole':'5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74',
+ 'q-whiterun-smith-spare-hafted-pick':'9062605b7b98b0154bdf4a94f6c1e14f394b3d1860a699b7ae2d016322b98a71',
+ 'q-rift-carpenter-spare-pole':'dfdcdc14acd56e04d3fbee6b9e0562d02955ee29b71b7dfce168fe9c39b87ca4',
  'q-falkreath-tailor-trail-boots':'c80cf0cfa03d0d7bbd02dac97a3ba10a92d6b112c6f18a21df6c77404e22acb1',
  'q-haafingar-cook-field-soup':'7f3e208a1bf02b1e44e007a77e18baa712e74a70c12c06efeea716f6af0210ac',
  'q-hjaalmarch-alchemist-cotton-dressings':'7dd3a8f94cecd900b4211180e69ed764bd684b32512d1d262ae97feb972b78a9',
- 'q-whiterun-smith-ebony-seam-account':'bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1',
- 'q-whiterun-woodworker-outfitter-reserve':'194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396',
+ 'q-whiterun-smith-ebony-seam-hafted-account':'307753f8957260f8fb286f721b9e3349f106350791aba81f7d6d6f73321d8e3a',
+ 'q-whiterun-carpenter-outfitter-reserve':'d530b6a98867584becb397a4a0ef303b39998783f57a64edaa2edc8ce797b2fa',
  'q-whiterun-tailor-winter-vestments':'68f0406f1fe3db80d3b820d13413c0419a960da038eef3a54ac103091d9af2e0',
  'q-whiterun-enchanter-ward-demonstration':'8f19b0da990fc2102dd312016717dc92a48f23d6bcfdec622aaf3adc621d169e',
  'q-whiterun-cook-mammoth-supper':'d8731860a77c3864c7b01ab6fa45c5311e0dfc1b68e8fbfec91e7b2b34fab5d4',
@@ -911,9 +911,9 @@ const publication=Object.freeze({
  'q-whiterun-enchanter-commission-rack':'531aabc2aaf3355f9867da014fb417e68b0a6171df577e82d7b39b61c5713787',
  'q-whiterun-smith-steel-blade-set':'b40b831c7c694b54bc1ae5d771e78136855044c542e78c02b492d0232970a43c',
  'q-whiterun-smith-glass-defence':'73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9',
- 'q-whiterun-woodworker-first-water-kit':'853bb28de7faec0ea0bdf90055369f01567e22b984055c9c835994db1c38ed06',
- 'q-whiterun-woodworker-orcish-bow-kit':'7bdfd4fe29bd068d09aca13dddb8622317c7dda4d7410a07876a0bce1799d72c',
- 'q-whiterun-woodworker-briquette-tools':'40fc07a8bd93a29fdaabc2cbbeb9fc97ac872cf2cafdbd8dfbe61341575c3507',
+ 'q-whiterun-carpenter-first-water-kit':'2888929026b5ba4a36f2f328334e469cbd22d6a64562b7a90b4a0ff00d1085cb',
+ 'q-whiterun-carpenter-orcish-bow-kit':'916e37b08ac16b2e079d1689e3a7e3f0bd1276e4713d6dcc44eb9f07668855c7',
+ 'q-whiterun-carpenter-briquette-tools':'29bd42f28aa3da4855182a00143239378446f3955c5ab6018f5f0be5e68ae69c',
  'q-whiterun-tailor-hunt-feast-ribbons':'ebc1fece8c87c358e29c25945d428355036fd4bfe89d2c220c4f630d78b9ad89',
  'q-whiterun-tailor-white-fur-trimmings':'c914eff5b96246ef00a834b319b63d4289ba6f8c925c85220d732a0ca083f4f4',
  'q-whiterun-enchanter-glass-blade-supplies':'9b7585d22ff171b69fdd036ac4a72b191f34797d92350b77dde6c766d24eab37',
@@ -926,10 +926,10 @@ const publication=Object.freeze({
  'q-solitude-smith-advanced-pack':'a936b59f39e8b373ed34abfcb20f74d86be86f898499c7a58c883636ba26ff82',
  'q-solitude-smith-expert-pack':'1248dc5c9dfdc74f40b8cc5b72144a0adf9c8304d9a57fce327d3a6d348bea49',
  'q-solitude-smith-master-pack':'90dca4108c5332d094513ff4142aeacda1f24cb28855f26fe9db1672a2f939f8',
- 'q-solitude-woodworker-novice-pack':'9d4be9b63ae4004de3c0e373b3c6562898a1ce3f4faf1eff27801cbcbaeb01d6',
- 'q-solitude-woodworker-advanced-pack':'920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364',
- 'q-solitude-woodworker-expert-pack':'155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3',
- 'q-solitude-woodworker-master-pack':'8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630',
+ 'q-solitude-carpenter-novice-pack':'f545b462cbc752a439a3537f98d16f5b5d8e0550814ee8314dca0f6be93575d7',
+ 'q-solitude-carpenter-advanced-pack':'be778bed6f09ebcea724a95d682425468da688b35c12c30e258236470655f880',
+ 'q-solitude-carpenter-expert-pack':'29e34beec01cc5040bf95fb3184fc76b009e20d44b83ca63d06dd2c13bbf127b',
+ 'q-solitude-carpenter-master-pack':'54c88b088d823e19724d13439e9615e0ace093efbe4d6d73d2305b51d2de94b0',
  'q-solitude-tailor-novice-pack':'7718d2e46ee41ff0927a0becf5fd97a059b0002080e5d3b28a33f468248f2f98',
  'q-solitude-tailor-advanced-pack':'4668d12d49c3fe23dff02dd5871509c1130d2261ac98a68ce357c712e60e5b0c',
  'q-solitude-tailor-expert-pack':'b6ed92b7064633296af367d7f3b3b18036398a89e0c85628e55b86130beb98ab',
@@ -945,13 +945,13 @@ const publication=Object.freeze({
  'q-solitude-alchemist-advanced-pack':'9d46ed0efd09231f0a4fead38e11656da078d8ebad8754f666d22066b57581b6',
  'q-solitude-alchemist-expert-pack':'cf44aa9385955b4b6809f97185835bb7717629d273be43a232130459928bce3b',
  'q-solitude-alchemist-master-pack':'589efdf2e21ec37049008224363e2134ed466f5f7e813e332b14992712dc49e4',
- 'q-riften-smith-novice-pack':'799e72457434b50abe416e28a426fb7d63e19959c560ba2fa03ccb68f1f595c9',
+ 'q-riften-smith-novice-hafted-pack':'144dafdcb7875da9105ff80b53e0b48c65c526c02ca36b31419788a88626e3cd',
  'q-riften-smith-advanced-steel-pack':'1543178fbac7b82b1cf20c1eb3579cae294a1f69b8462b81f49e5bb30aeb90ee',
  'q-riften-smith-expert-pack':'dd9207d3b7b50638c13c2c45d0e8c9208011cc2b3af4c0001774056ddbd446e2',
- 'q-riften-smith-master-pack':'960ffb77ff9876227791b587db6f244f2f3752d5bb48e83b112e4c92c69cf661',
- 'q-riften-woodworker-advanced-pack':'208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f',
- 'q-riften-woodworker-expert-pack':'9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b',
- 'q-riften-woodworker-master-pack':'7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc',
+ 'q-riften-smith-master-hafted-pack':'8fdead010345032d0e00c80c6dd9200a4e18d4cd147492371c61c42b66fac7a9',
+ 'q-riften-carpenter-advanced-pack':'a469afc6f6e1b5d6f26660f12782a42cd15e26240178eb402f17eb54ce4ad44e',
+ 'q-riften-carpenter-expert-pack':'11c772d779676d187f800c10fb23f130995d753efdaeb1b029d8045cbef0bbe3',
+ 'q-riften-carpenter-master-pack':'f29f1ef9eb51fe485bca46e28094c67b705f11dfdebdc79a61496afcd2cb4f8e',
  'q-riften-tailor-novice-pack':'9a6f05845f4e3505c35e8de8ee6b47e9f0c91e43feb855442488d8ba524a3d4a',
  'q-riften-tailor-expert-pack':'d4005b5d7ab22790e3d022ffe54ac4e747f08fabad834d4d43d47dcc911f1b5c',
  'q-riften-tailor-master-pack':'a81ebb7745dce40281a986fa5a69063481f3e1d04f789c335789fca2873e0acb',
@@ -971,10 +971,10 @@ const publication=Object.freeze({
  'q-markarth-smith-advanced-pack':'87e8c9c30ba6f6e7e5e3b341472a2b6062da8dcfe1c666ab6181135fa2ce9adc',
  'q-markarth-smith-expert-pack':'f625fb845bdfb50dcd5165480bd62f5049b31596ef30979b5a03faa412541afd',
  'q-markarth-smith-master-pack':'f84b5743cd33a4f24e6ce925d0a5065f2331230fb812b42af01b0d383280ea8c',
- 'q-markarth-woodworker-novice-pack':'4adee8f29afec5ced91698d8a736c7ca4a62f7407557e51207b8895968e0bec7',
- 'q-markarth-woodworker-advanced-charcoal-pack':'39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db',
- 'q-markarth-woodworker-expert-pack':'a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9',
- 'q-markarth-woodworker-master-pack':'36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f',
+ 'q-markarth-carpenter-novice-pack':'9b46b33cb663208dab38c6aceba0896286ea37516b55629b93f7208cf3cbe9bb',
+ 'q-markarth-carpenter-advanced-charcoal-pack':'dfc2b5a02adf0b3f5e8ce0885667d11e89a83d901e52b3aaf08076a0d280935e',
+ 'q-markarth-carpenter-expert-pack':'94c669eea76219d968c06fb270610b4304519d349d44c29106a2c8fa1e2bbb7a',
+ 'q-markarth-carpenter-master-pack':'b3c835473f8d3e6ef0adbcce4fe1c4b0c6335c6d660cb43533b424240f3ea80f',
  'q-markarth-tailor-novice-pack':'55d9e38c9d9f23513a68625ab21180e7b294b16fcedc162f377bee8eff409519',
  'q-markarth-tailor-advanced-pack':'7d5635a72afbe9ddd8c2c748f2525dbc6cceefe214aa1e6bf5244b0748ed2398',
  'q-markarth-tailor-expert-pack':'c293f4e1390df9b57f91277ebde26f73780a9a86636071eb1c2a9dedbc0a83df',
@@ -995,10 +995,10 @@ const publication=Object.freeze({
  'q-windhelm-smith-advanced-pack':'09b0c388e06431fa1a94873b15c1aa3318ab3f86bdfe29eb49c2d0f75345f990',
  'q-windhelm-smith-expert-pack':'e42626f4e0ff68665ec59564981abc69d7b920a400d3e1a7671e8ba6abc7adfa',
  'q-windhelm-smith-master-pack':'a23b21b4382aeba72e6f27faf233168aa193b74f37cb2f2730dd12b537bc5856',
- 'q-windhelm-woodworker-novice-pack':'284f69019f1bc2898c37911b5c1f6185cd1f71f8ceaacae1380851cb5b4adb44',
- 'q-windhelm-woodworker-advanced-pack':'bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87',
- 'q-windhelm-woodworker-expert-pack':'6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1',
- 'q-windhelm-woodworker-master-pack':'2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53',
+ 'q-windhelm-carpenter-novice-pack':'795ea2674d5b3a3c985e1f75ca0f8d71b6d4136b7273e608f566baab9082866c',
+ 'q-windhelm-carpenter-advanced-pack':'5225ec87fb953f726a0dcb91064a02d882f100a6def0fcf7fcdf094b3a704468',
+ 'q-windhelm-carpenter-expert-pack':'94fe4d43e7052f39edaa29b86344c9184ca508c47bf5579d1107b4d850b890c0',
+ 'q-windhelm-carpenter-master-pack':'0df03bf91c8e4150058f9ea0390c6a941ef855646cf2fe9e1666b707da172ef3',
  'q-windhelm-tailor-novice-pack':'1b4984a456826b71d70d334639578768cec392b9a4ec62bacbf59933445c5819',
  'q-windhelm-tailor-advanced-pack':'9ce7c986c16f8626b61f122f775b48dd0c85d2f7b02c476717c1f48abea838e1',
  'q-windhelm-tailor-expert-pack':'474a7ffe8324ca459f764dca61e70c08bcd5d69f98af3bfd6e828b48ab827acf',
@@ -1019,10 +1019,10 @@ const publication=Object.freeze({
  'q-morthal-smith-advanced-pack':'f962edfdd603eac06224d78061518d37130bbbc9e3f33cbc2dbe2257206493b5',
  'q-morthal-smith-expert-pack':'1c9198f80ab058a66c5fca7c3b4ccbebff160bde4e332d4342761214ba017c1e',
  'q-morthal-smith-master-pack':'1c0856eb4ea19e3884909770c96549f842f8037dd6450eee7edc74003a6fd56a',
- 'q-morthal-woodworker-novice-pack':'002475273ee2dd7fa2ddbd447bd5d4f129c7eeecb3ea3c687f0eba19d5d8b048',
- 'q-morthal-woodworker-advanced-charcoal-pack':'f37055f7d2e451bfd0f5445875e4b4363a906a2e6c0757883104f95cef5ea075',
- 'q-morthal-woodworker-expert-pack':'bcedc8c3b5f9bf6834bcebd21754c5552c70bc7ce1e66e134662847ffc813a9f',
- 'q-morthal-woodworker-master-pack':'1bed7eb80f8e4ab9115d0d4f6d8ce99f679a280a11971c671bfb44b40102c732',
+ 'q-morthal-carpenter-novice-pack':'29a6655db4c8731ea26ca0c22ce98769954b7777b2c0f92ebd8c35b73eada4de',
+ 'q-morthal-carpenter-advanced-charcoal-pack':'f2b84ffab6b9dbade17fc2aa57617fcdd3c07704ee33c494e281f26d0dc8f8ed',
+ 'q-morthal-carpenter-expert-pack':'9cee79624dceb576a45204c4a121123ab202feafd0401d8330eae6b3e8127fcd',
+ 'q-morthal-carpenter-master-pack':'cd6ec1297e5198781de0d3a6d20c204ce6143b0a7632d333b268c60ecdd76abe',
  'q-morthal-tailor-novice-pack':'f2f1259866112ec496b66de578bff4358cb9fb64c77fac8d8c83f4bd62204dca',
  'q-morthal-tailor-advanced-pack':'376772c77fc5bde3dab0de06dee537d78e474abb009ec7401028808c830024c6',
  'q-morthal-tailor-expert-pack':'12ce742d53bf80466e584b6e78b02a4758f7bba624e70fb62dc0464ba3174262',
@@ -1042,10 +1042,10 @@ const publication=Object.freeze({
  'q-dawnstar-smith-advanced-pack':'44d5a595a0316707d3bae739b32616c0481752b452a8c73ae7f44ffd31563617',
  'q-dawnstar-smith-expert-pack':'fec8ff97701ee1c5ef4907b3158f505c0d67ad796d660ae46822e3689f836cc0',
  'q-dawnstar-smith-master-pack':'89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c',
- 'q-dawnstar-woodworker-novice-pack':'7cb0c86c83a78ca2b6235bd5c2e9407e9bc8a3b13833705822482c0cc7dae165',
- 'q-dawnstar-woodworker-advanced-pack':'c8ff7d75c13bde14e106216e324b80a4c78443cd0c88db0809ce491877b61bf9',
- 'q-dawnstar-woodworker-expert-pack':'a38c012177e6400761276275bf657e86673c4c8636c4bf730ea603bba8d91585',
- 'q-dawnstar-woodworker-master-pack':'1ffe235287f7787bf4750ac5eba2d876ae5a2dd230dca67cb6904c8dcc29c1e2',
+ 'q-dawnstar-carpenter-novice-pack':'772d96d9da94a0386b4944f4e4a815db84b4d8f89615726e7711b445b3b49301',
+ 'q-dawnstar-carpenter-advanced-pack':'9e0ea7c5163aca827074b33c351aba7204fd25fb2996c4d6ac12cf300cdd3f46',
+ 'q-dawnstar-carpenter-expert-pack':'85334f09130ea32636ff0fd7625ac9343580fda441ce0b8c5a7c35e312bc593e',
+ 'q-dawnstar-carpenter-master-pack':'fd97a52340f3985d3619d7601111068e47c2a440f125cc4ee88ba9f9fb363c0f',
  'q-dawnstar-tailor-novice-pack':'744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5',
  'q-dawnstar-tailor-advanced-pack':'568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e',
  'q-dawnstar-tailor-expert-pack':'c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56',
@@ -1066,10 +1066,10 @@ const publication=Object.freeze({
  'q-winterhold-smith-advanced-pack':'cc4f7cf999db510c2be14272bc99487dad390ed129e0443f8b2e6a5e87c2560d',
  'q-winterhold-smith-expert-pack':'51cff239e682177b4b009cd0c5066c349115415c5428fdd1aa69e7a0081d9eb5',
  'q-winterhold-smith-master-pack':'30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57',
- 'q-winterhold-woodworker-novice-pack':'fd46d0f81ac6e3581c4f62b37b9008d0e116d521ba6a2e4302daff0b2b2019ef',
- 'q-winterhold-woodworker-advanced-charcoal-pack':'5863fa0d898a44f45d3bf119dea9a379a4ed02970b081089532c5d40f04c6086',
- 'q-winterhold-woodworker-expert-pack':'c9a5cd330412f208e95caa3348c7442be764d49bf36ea719524dbded5ea2f3ca',
- 'q-winterhold-woodworker-master-charcoal-pack':'aa830ac73eebc001ade2b77e1e0016039d9abd171a5a50274003a7f2bc73be43',
+ 'q-winterhold-carpenter-novice-pack':'e2af40c6a2f1bf7d3fe73288b579714ce04b16a9c2801d1ba38b693a3fc37a3d',
+ 'q-winterhold-carpenter-advanced-charcoal-pack':'7be6963c313b82470a7d941224cd6aa83192df76f2d5922a7da0e7a521e3a26a',
+ 'q-winterhold-carpenter-expert-pack':'e8bf62e98417cbc25391ee7241f793bab82a1a5086c67058ca31a76e7c2873fc',
+ 'q-winterhold-carpenter-master-charcoal-pack':'7b66925e65822375be5a6fed0fffc5203cd2d3942599561f3b547cf07d19b0d3',
  'q-winterhold-tailor-novice-pack':'189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f',
  'q-winterhold-tailor-advanced-pack':'27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240',
  'q-winterhold-tailor-expert-pack':'fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096',
@@ -1089,10 +1089,10 @@ const publication=Object.freeze({
  'q-falkreath-smith-advanced-pack':'bb4f3a9426d042c1ef2d41a809313e01625aa9e555a09ee4ea21f8b81c9ce0dd',
  'q-falkreath-smith-expert-pack':'88384a2bb3318d18edbc9922c5d82a09226635ed8cee36062698bc1d8b5492f5',
  'q-falkreath-smith-master-pack':'8ac58960b2f4afb88a4b47c2022b53da426f584e626933e6b72f4a6c23dbc864',
- 'q-falkreath-woodworker-novice-pack':'fa9cd9f6a07c3b356a5c3f7b531715d8966cdf39f9b545afabe44ace6aa310b8',
- 'q-falkreath-woodworker-advanced-pack':'2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2',
- 'q-falkreath-woodworker-expert-pack':'cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d',
- 'q-falkreath-woodworker-master-pack':'f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079',
+ 'q-falkreath-carpenter-novice-pack':'47c54fd48a82a755f58f62bc4b8cc184c99ba89aa673ecc1fc2b994517e2cb4c',
+ 'q-falkreath-carpenter-advanced-pack':'b060482deb40fbb11af1516ec467f65aeae2a0716e4a5504231f8cf7df586ff4',
+ 'q-falkreath-carpenter-expert-pack':'cb745c6c2879ac2d3c56d0cc552be195d95d65978d80af3810e45bdb67bd5ce6',
+ 'q-falkreath-carpenter-master-pack':'a71d5d2d2282518274460f53a3b3bcc5c8ba68c6d47f762f1c97f1afaf41e8ea',
  'q-falkreath-tailor-advanced-pack':'dd2cc788907e20b866eedb2ddb59d8f5ec8e4617d1082192b3e395f3e1f5ea3a',
  'q-falkreath-tailor-expert-pack':'02cd98c3597bc0b7ecb3f221c6801b564748a4a9390e74fad1b77a3a193032a6',
  'q-falkreath-tailor-master-pack':'01375b4ecc60908644582fcbf17a2f2dd52cb63a8bfc79984168090ad67d3db2',
@@ -1112,10 +1112,10 @@ const publication=Object.freeze({
  'q-ravenrock-smith-advanced-pack':'1c9d5d92d133817f9f66d1555973647a453ee6e0ca5c644c31042d1185240349',
  'q-ravenrock-smith-expert-pack':'5ab5397eb5e022661f65117b9c6f498e0069aa0ddf4fea0c2a77fecb548933b5',
  'q-ravenrock-smith-master-pack':'abe8a54f37f3582b65b2c9927ef875682db4d456927b26923f20fbafe599b1be',
- 'q-ravenrock-woodworker-novice-pack':'e9fc2b7a306c7b0797989072fbeaa41d064010cdb264bd062237309ea9d9fbdf',
- 'q-ravenrock-woodworker-advanced-pack':'da94953ec8afb3f15d463f4b49460affb20e2f8abda7eb26f565172b2694c04f',
- 'q-ravenrock-woodworker-expert-pack':'533da63e45c73ce8c5a4f1e9043ff26fce7c7808f4c08a7f8247136af496ea67',
- 'q-ravenrock-woodworker-master-pack':'c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15',
+ 'q-ravenrock-carpenter-novice-pack':'1c77c7107de4bbd91fecc79b41efe2e6413ec76b68fece7fa7e0edc474d2680d',
+ 'q-ravenrock-carpenter-advanced-pack':'948c2392160df4d9c92aa63d9949256ebf89a1375950c049cef742dc71ab4207',
+ 'q-ravenrock-carpenter-expert-pack':'928a40dbd3c8eaeca72e7606a24419413861572bd7e9e6332eeacf484e5ed493',
+ 'q-ravenrock-carpenter-master-pack':'31466aa9c368f1035e6b3b18cea2e123583ec83092c3973cea25f91375a9a4c5',
  'q-ravenrock-tailor-novice-pack':'4a0c6d949c831dfce0fc17a02d39d4d9c3f4fc56ed272d0e5324acac9b4e6eb4',
  'q-ravenrock-tailor-advanced-pack':'085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0',
  'q-ravenrock-tailor-expert-pack':'57685575017b85a2ccbc86412ab301d82566568cbeb8b02a43857a97f0820ae8',
@@ -1132,7 +1132,17 @@ const publication=Object.freeze({
  'q-ravenrock-alchemist-advanced-pack':'cc338394974eb6fac334fd139e52978a78ba98e7c59c4e828d981c1b80ba860f',
  'q-ravenrock-alchemist-expert-pack':'89d64e7cfea213847c26a8051c61b8d5720eee416b7107a0cdf9a4974140ef45',
  'q-ravenrock-alchemist-master-pack':'228a0e25516321fd72acab016f04a2bc3879c894cdf402b73ac8241b3fbee927',
- 'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
+ 'q-whiterun-woodcutter-forge-supply':'d2bca5c616b0c318956d81a0003aebda72ddb879bcc0d5f6ad98fed1e0293b3d',
+ 'q-whiterun-carpenter-tavern-seats':'74d7c63e93ba6adf940b6b878a0e454dda542e2d3224d871423c22a1855f3ebb',
+ 'q-solitude-carpenter-dock-table':'37186693e3674d9be52ce2bd50e710ac082d4f6452585efff58b031d98229569',
+ 'q-riften-carpenter-bunkhouse':'6aa77fe4e2cd57ead7fef6d4ba61b4d5de34e82259f8ce8c102d9b1f70ed52ba',
+ 'q-markarth-carpenter-storeroom':'bde69593097f8afa6cb351475d333892523358ca42a853957e7204095dd0820a',
+ 'q-windhelm-carpenter-fine-parlour':'306375cf314927bf947f531e08454359521a2bd9f1796335d2fed88ddf302e5f',
+ 'q-morthal-carpenter-travellers-kit':'0fe09fe0e857abe6b4434b488bbfcb8d3e0fc61d72f048b1bf8b1ca7b8da1aad',
+ 'q-dawnstar-carpenter-bedchamber':'5ade48a388739f026ea1cc98ac1dcaba6180ebc1f976892de1d1ff9b1922bdaf',
+ 'q-falkreath-carpenter-long-table':'12ed67cf4724e3d61bf9ecc5cd396202ea5b1dcf06b974ae34e0b66cba4bcaf0',
+ 'q-winterhold-carpenter-two-beds':'64fa51cf23c6b221e13ffd4305f4685f4e88a0acaf06ecb0ddcbb42bb5246aae',
+ 'q-ravenrock-carpenter-household':'fb2b37ba510c36b5e6ec3259bd82b196d068d57ace62c9e9fea50d14f1e4eab4'
 });
 function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
@@ -1603,7 +1613,10 @@ function createQuestEligibility(source) {
       function rankOf(name) { return missing('This work requires ' + title(gate.rank) + ' standing in ' + name + '.'); }
       if (field(gate, 'classKey') !== undefined) {
         var cls = table.classes[gate.classKey].name || title(gate.classKey);
-        if (field(state, 'cls') !== gate.classKey) return missing('This work requires the ' + cls + ' class.');
+        // The own class, or the one extra class a Master taught (#9574).
+        var taught = strings(field(state, 'classTaught')) || [];
+        if (field(state, 'cls') !== gate.classKey && taught.indexOf(gate.classKey) < 0)
+          return missing('This work requires the ' + cls + ' class.');
         return hasRank(gate.classKey) ? {ok:true} : rankOf(cls);
       }
       var profession = table.professions[gate.profession], name = profession.name || title(gate.profession);
@@ -1829,7 +1842,7 @@ const MERCHANT_ROLES = (function () { const module = {exports:{}};
 'use strict';
 // Role admission does not retire actors or write economy state.
 function prepareMerchantRoleStage(population,catalog,stage,native) {
-  const roles=['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  const roles=['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   const holds={whiterun:'Whiterun',solitude:'Haafingar',riften:'the Rift',markarth:'the Reach',
     windhelm:'Eastmarch',morthal:'Hjaalmarch',dawnstar:'the Pale',winterhold:'Winterhold',
     falkreath:'Falkreath',ravenrock:'Solstheim'};
@@ -2531,7 +2544,7 @@ var COMMISSIONS=typeof MERCHANT_COMMISSIONS!=='undefined'?MERCHANT_COMMISSIONS:r
 var QUEST_TRANSFER = typeof QUEST_TRANSACTIONS !== 'undefined' ? QUEST_TRANSACTIONS : require('./quest-transactions');
 
 function createRolePermissions(places, tables) {
-  var roles = ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  var roles = ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   var directions = ['buy','sell','supply'], compiled = new Map(), bindings = new Map();
   if (tables !== undefined) {
     if (!tables || typeof tables !== 'object' || Array.isArray(tables) ||

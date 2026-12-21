@@ -4,7 +4,7 @@ const crypto=require('node:crypto');
 function createAlphaMerchantLedger(roster,population) {
   const fail=()=>{throw new Error('Alpha merchant reset source cannot be verified');};
   const identity=value=>typeof value==='string' && /^([1-9a-f][0-9a-f]{0,5}):[^:/\\\x00-\x1f\x7f]+\.(esm|esp|esl)$/i.test(value);
-  const roles=['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist'];
+  const roles=['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist'];
   const holds={whiterun:'Whiterun',solitude:'Haafingar',riften:'the Rift',markarth:'the Reach',windhelm:'Eastmarch',
     morthal:'Hjaalmarch',dawnstar:'the Pale',winterhold:'Winterhold',falkreath:'Falkreath',ravenrock:'Solstheim'};
   if(!roster || roster.version!==1 || roster.worldMode!=='existing' || !Array.isArray(roster.history) ||

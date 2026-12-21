@@ -796,7 +796,7 @@ if ($recipes) {
         Say ('    {0,5} entries  {1}' -f $loose[$nm], $nm)
     }
     Say '  Firewood came off this list on 21 September: chopWood in gamemode.js gives it to a'
-    Say '  woodworker at the four chopping blocks, and Build-RecipeTable reads that verb out of'
+    Say '  woodcutter at the four chopping blocks, and Build-RecipeTable reads that verb out of'
     Say '  the shipped file the same way it reads the kiln. Butter went the same way on 24 September:'
     Say '  churn() gives it to a farmer at the butter churn. If Butter is still in the list above,'
     Say '  recipes.json was built before that and wants building again.'

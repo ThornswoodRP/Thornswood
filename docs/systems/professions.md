@@ -17,7 +17,7 @@ counts, and the item list sit.
 | [Smith](professions/smith.md) | [Platewright](professions/smith/platewright.md), [Edgewright](professions/smith/edgewright.md) |
 | [Enchanter](professions/enchanter.md) | [Bladebinder](professions/enchanter/bladebinder.md), [Wardweaver](professions/enchanter/wardweaver.md) |
 | [Tailor](professions/tailor.md) | [Liverywright](professions/tailor/liverywright.md), [Haberdasher](professions/tailor/haberdasher.md) |
-| [Woodworker](professions/woodworker.md) | [Charburner](professions/woodworker/charburner.md), [Woodwright](professions/woodworker/woodwright.md) |
+| [Carpenter](professions/carpenter.md) | [Woodwright](professions/carpenter/woodwright.md), [Joiner](professions/carpenter/joiner.md) |
 
 ## Contents
 
@@ -108,7 +108,8 @@ Your own half, at or under your rank. It is made, and the work counts
 on that half.
 
 Your sister half, up to novice. It is made. It does not climb that
-half past novice unless a master of that half has you as an apprentice.
+half past novice unless a master of that half has you as an apprentice,
+and then only as far as Advanced.
 An Edgewright can beat out novice plate. A steel cuirass is not novice
 plate.
 
@@ -163,13 +164,14 @@ page.
 
 ## Apprentices
 
-The rules, the two arrangements, and what a taught novice can and
+The rules, the three arrangements, and what a taught novice can and
 cannot make are [Masters and apprentices](apprenticeship.md).
 
 A master decides who, and can end it. Nobody is owed one. The sister
-half, past novice, needs a master of that half and does not use one
-of the two outside trades. An outside trade is a novice list, twice
-in a life, and it never climbs.
+half, past novice, needs a master of that half, climbs to Advanced and
+no further, and does not use one of the two outside trades. An outside
+trade is a novice list, twice in a life, and it never climbs. A master
+of a class can also teach that class at novice, once in a life.
 
 ## Benches, in one picture
 
@@ -204,7 +206,7 @@ are made by whoever the bench opens for.
 | Oven | Hearthcook or Confectioner, from novice |
 | Cookpot | Hearthcook or Confectioner, from novice |
 | Grain mill | Hearthcook, at advanced |
-| Charcoal kiln | Charburner or Woodwright, from novice |
+| Charcoal kiln | Woodcutter, Woodwright, or Joiner, from novice |
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |
 | Staff enchanter | Bladebinder or Wardweaver, from novice |
@@ -227,7 +229,7 @@ A forge or a skyforge burns one charcoal, cheapest grade in the pack
 first. No charcoal, nothing is made. A war axe, a battleaxe, a
 warhammer, and a mace also take 1 Tool Handle. Swords, greatswords,
 daggers, bows, and staves do not. The handle is novice
-[Charburner](professions/woodworker/charburner.md) work, so listing it
+[Woodwright](professions/carpenter/woodwright.md) work, so listing it
 does not move the rank. The plugin rows still omit it. The server
 already removes one when the craft goes through.
 
@@ -254,7 +256,7 @@ is handed at the moment the profession is picked.
 | Cook | A wooden ladle (Skyrim's own) | A woodwright, at the woodworking bench, from firewood |
 | Alchemist | An alembic | A smith, at a forge, from two iron ingots |
 | Enchanter | A rune knife | A smith, at a forge, from an iron ingot and a leather strip |
-| Woodworker | The woodcutter's axe, the same one they chop with | A smith |
+| Carpenter | The woodcutter's axe, the tool of their bench work | A smith |
 
 The tool is the trade's, not the bench's: a recipe asks for the tool of
 the trade that owns it, so a smith making a tailor's novice row they

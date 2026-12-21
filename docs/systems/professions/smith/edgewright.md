@@ -22,7 +22,7 @@ forge and they do not take a tool handle.
 
 War axes, battleaxes, warhammers, maces, and the other-weapon rows
 take one tool handle as well as the charcoal. The handle is novice
-charburner work, 1 firewood, 5 gold, and it was not in the ingredients
+Woodwright work, 1 firewood, 5 gold, and it was not in the ingredients
 when the rank was chosen.
 
 The two tools a class pick starts with are novice forge work of their

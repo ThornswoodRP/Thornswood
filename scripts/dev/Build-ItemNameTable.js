@@ -66,8 +66,11 @@ function add(name, desc) {
   clashed[key] = true;
   if (better(desc, had.desc)) byName[key] = { name: clean, desc: desc };
 }
-for (const id of Object.keys(rows)) {
-  const r = rows[id];
+// A class's own bench work (classWork, #4675) is not in recipes: the charcoal
+// a Woodcutter burns (#9572) kept its name only while a profession owned it.
+const classRows = data.classWork || {};
+for (const id of Object.keys(rows).concat(Object.keys(classRows))) {
+  const r = rows[id] || classRows[id];
   add(r.name, r.out);
   for (const i of (r.inputItems || [])) add(i.name, i.item);
 }

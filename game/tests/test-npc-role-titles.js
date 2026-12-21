@@ -34,7 +34,7 @@ for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship
 }
 const {population:catalogue,builtVillages}=require('../../tests/fixtures/village-population.js')();
 const transport=catalogue.npcs.filter(row=>row.keep&&row.role==='transport');
-for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
+for(const title of ['Smith','Carpenter','Tailor','Enchanter','Cook','Alchemist']) {
  const names=[],api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=> '1:Skyrim.esm',
   get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction:(...args)=>names.push(args)};
  const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,360,'trader','city',null,4,'shop',0,'nord',title];

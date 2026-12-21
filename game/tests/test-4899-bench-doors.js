@@ -24,7 +24,7 @@
     B  from BENCH_ACCESS and RECIPES_BY_ID (the tables the gamemode loads),
        the half and the lowest rank each bench on the professions page opens
        for are the ones its "| Bench | Who |" table names;
-    C  the cook, Confectioner, Hearthcook, Charburner, Woodwright, tailor and
+    C  the cook, Confectioner, Hearthcook, Woodcutter, Woodwright, tailor and
        smith pages say the same of the mill, the cookpot, the kiln, the
        tanning rack and the skyforge.
 
@@ -81,7 +81,7 @@ function openers(bench) {
     bench.rows.forEach(function (d) {
       const row = Object.prototype.hasOwnProperty.call(RBI, d) ? RBI[d] : (Object.prototype.hasOwnProperty.call(KEPT, d) ? KEPT[d] : null);
       if (!row || row.nobody || row.race || row.roll) { return; }
-      give(row.half, row.rank);
+      give(row.half || row.cls, row.rank);
     });
   } else {
     Object.keys(bench.halves || {}).forEach(function (h) { give(h, bench.halves[h]); });
@@ -141,7 +141,7 @@ if (ACCESS && RBI) {
 // C: the prose.
 const P = (f) => flat(read('docs/systems/professions/' + f));
 const cook = P('cook.md'), conf = P('cook/confectioner.md'), hc = P('cook/hearthcook.md');
-const char = P('woodworker/charburner.md'), wood = P('woodworker/woodwright.md');
+const char = flat(read('docs/systems/classes/woodcutter.md')), wood = P('carpenter/woodwright.md');
 const tailor = P('tailor.md'), smith = P('smith.md');
 yes('C  the cook page says the cookpot opens for a Confectioner as the sister half',
   /The cookpot is the Hearthcook's, from novice, and opens for a Confectioner too, as the sister half/.test(cook));
@@ -153,7 +153,7 @@ yes('C  the Confectioner page says the mill is not theirs and the cookpot opens 
   /The cookpot is the Hearthcook's, and it opens for you as your sister half/.test(conf) && !/mills wheat they buy/.test(conf));
 yes('C  the Hearthcook page says the mill opens from advanced and not for a Confectioner',
   /the mill opens for you from advanced and not for a Confectioner/.test(hc) && !/a confectioner may mill their own/.test(hc));
-yes('C  the Charburner page says the kiln opens for a Woodwright too', /The kiln is your bench from novice\. It opens for a Woodwright too, from novice/.test(char));
+yes('C  the Woodcutter page says the kiln opens for a Woodwright too', /The kiln is your bench from novice\. It opens for a Woodwright too, for the Tool Handle and the Splint/.test(char));
 yes('C  the Woodwright page says the skyforge is not theirs and the kiln opens for them',
   /The skyforge is not: its Woodwright row was cut, and it opens for a Platewright at advanced\./.test(wood) &&
   /The kiln opens for you from novice/.test(wood) && !/shared with the smiths/.test(wood));

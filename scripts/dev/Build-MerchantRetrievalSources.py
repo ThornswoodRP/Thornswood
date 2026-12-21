@@ -23,7 +23,7 @@ C = P.C
 C.WANTED = tuple(dict.fromkeys(C.WANTED + (b'ACTI', b'CONT', b'MISC')))
 
 TERMS = [
-    ('satchel', "17dfdc:JK's Whiterun's Outskirts.esp", 'Whiterun', 'Woodworker', 20, 3),
+    ('satchel', "17dfdc:JK's Whiterun's Outskirts.esp", 'Whiterun', 'Carpenter', 20, 3),
     ('ledger', '17208:Thornswood-Content.esp', 'Whiterun', 'Enchanter', 30, 6),
     ('signet', 'c2a35:Skyrim.esm', 'Whiterun', 'Smith', 40, 8),
     ('locket', '3906d:Skyrim.esm', 'Falkreath', 'Tailor', 45, 10),

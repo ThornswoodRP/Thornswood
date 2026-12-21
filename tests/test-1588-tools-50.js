@@ -107,8 +107,8 @@ function nameOf(actor, desc) {
 }
 
 // Each tool, handed at the pick the way creation hands it, then worked: the
-// four gathering tools and the bench trades' five (#3162).
-const KINDS = ["miner", "farmer", "woodworker", "fisher", "smith", "tailor", "cook", "alchemist", "enchanter"];
+// five class tools and the bench trades' five (#3162, #9572).
+const KINDS = ["miner", "farmer", "woodcutter", "fisher", "carpenter", "smith", "tailor", "cook", "alchemist", "enchanter"];
 yes("TOOLS holds exactly these " + KINDS.length + " tools", ran && JSON.stringify(Object.keys(box.TOOLS).sort()) === JSON.stringify(KINDS.slice().sort()));
 let actor = 0x1000;
 KINDS.forEach(function (key) {
@@ -192,8 +192,8 @@ const minerWhere = whereThis("docs/systems/classes/miner.md");
 yes("miner.md Where this is says the pickaxe has 50 uses", !!minerWhere && /The pickaxe has 50 uses/.test(minerWhere) && !/100 uses/.test(minerWhere));
 const farmerWhere = whereThis("docs/systems/classes/farmer.md");
 yes("farmer.md Where this is says a shovel of 50 uses", !!farmerWhere && /a shovel of 50 uses are in the server/.test(farmerWhere) && !/100/.test(farmerWhere));
-const woodWhere = whereThis("docs/systems/professions/woodworker.md");
-yes("woodworker.md Where this is says the axe has 50 uses", !!woodWhere && /The axe has 50 uses/.test(woodWhere));
+const woodWhere = whereThis("docs/systems/professions/carpenter.md");
+yes("carpenter.md Where this is says the axe has 50 uses", !!woodWhere && /The axe has 50 uses/.test(woodWhere));
 yes("durability.md says the three wear out by use, 50 uses each",
   /The pickaxe, the woodcutter's axe and the shovel wear out by use instead, 50 uses each/.test(flat(read("docs/systems/durability.md"))));
 const site = flat(read("site/data/site/classes.md"));
@@ -202,7 +202,7 @@ yes("the public classes page no longer says a hundred", !/a hundred uses/i.test(
 
 const PAGES = ["docs/systems/classes.md", "docs/systems/creation.md", "docs/systems/durability.md",
   "docs/systems/classes/miner.md", "docs/systems/classes/farmer.md", "docs/systems/classes/fisher.md",
-  "docs/systems/professions/woodworker.md", "docs/systems/professions/woodworker/charburner.md",
+  "docs/systems/professions/carpenter.md", "docs/systems/classes/woodcutter.md",
   "site/data/site/classes.md"];
 PAGES.forEach(function (rel) {
   const t = flat(read(rel));
