@@ -48,6 +48,19 @@ works at 85 percent of a novice's time, expert at 70 and master at 55.
 A rabbit takes a novice 3 seconds a step; a mammoth takes a master
 about 5.
 
+### The hunting knife
+
+A body is worked with a hunting knife in your pack, the Hunter's tool the
+way a pickaxe is the Miner's (Patrick, 20 Dec 2026, #9215). With no knife
+the press on a body says so and no panel opens, and a step does not start,
+or is not paid, once the knife has left the pack. A new Hunter is handed an
+iron one at the class pick. Iron and better are forged by a smith.
+
+The knife has 50 uses, like every tool, and one is taken a body, at Field
+dress, the step that counts toward your rank. It warns at 15 left and
+breaks at the last. The best knife in your pack is the one that wears,
+because it is the one that grades your pelts and parts.
+
 ### Hunterborn's parts
 
 An animal Hunterborn knows (a wolf, a deer, an elk, a bear, a sabre cat,
@@ -152,8 +165,8 @@ they carried is the property rule, not this class.
 
 ## Where this is
 
-The verb, the carcass panel and its steps, the 15 minutes, the rank on
-the row, and the yields are in the server. The list is that table. A rack's wait is kept on the rack,
+The verb, the carcass panel and its steps, the hunting knife and its
+wear, the 15 minutes, the rank on the row, and the yields are in the server. The list is that table. A rack's wait is kept on the rack,
 shared by every hunter and kept through a restart (#1413), and a
 picked-clean rack says how long is left in minutes and hours (#1826).
 Until 5 October this page said the wait was your own and cleared by a

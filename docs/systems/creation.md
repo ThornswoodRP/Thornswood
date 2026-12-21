@@ -50,13 +50,14 @@ New characters receive two pieces of Bread and two bottles of clean water
 in the creation hall. The starting purse is 40 gold. The class or profession
 pick hands over its essential tool: a pickaxe for a Miner, a
 woodcutter's axe for a Woodworker, a shovel and seed for a Farmer, a
-crude fishing pole for a Fisher, and for the bench trades (#3162) a
+crude fishing pole for a Fisher, an iron hunting knife for a Hunter
+(#9215), and for the bench trades (#3162) a
 hammer for a Smith, a pair of shears for a Tailor, a wooden ladle for a
 Cook, an alembic for an Alchemist and a rune knife for an Enchanter. The
 tool has 50 uses. It works from the pack, and using or equipping it there
 does nothing, so the line that hands it over says so and names the press:
-E on an ore vein or a salt seam, a chopping block, an empty farm plot, or a
-salmon or a clam in the water, and for a bench tool that every piece of the
+E on an ore vein or a salt seam, a chopping block, an empty farm plot, a
+salmon or a clam in the water, or an animal body, and for a bench tool that every piece of the
 trade made at a bench asks for it (#7478).
 
 | Choice | Additional supplies |
@@ -168,9 +169,10 @@ played against each character in turn.
 ## Where this is
 
 The hall, the face, the K panel, the town, the waiting class and
-profession, the 40 gold, the first steps and the nine tools are in the server: the
+profession, the 40 gold, the first steps and the ten tools are in the server: the
 pickaxe, the woodcutter's axe, the shovel, the crude fishing pole
-a new fisher is handed, without which the water turns them away, and
+a new fisher is handed, without which the water turns them away, the
+hunting knife, without which an animal body cannot be worked, and
 the bench trades' hammer, pair of shears, wooden ladle, alembic and rune
 knife, without which their bench turns them away. The farmer's seed is
 handed with the shovel. The public

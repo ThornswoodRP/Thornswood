@@ -278,7 +278,7 @@ Class and Profession. **Gatherer** and **Tailor** remain in the tables above.
 
 ## The tools
 
-Nine picks need a tool in your pack before the work happens: three of the
+Ten picks need a tool in your pack before the work happens: four of the
 classes and six of the professions. In the pack is enough; nothing has to be
 equipped.
 
@@ -287,6 +287,7 @@ equipped.
 | **Miner** | A pickaxe |
 | **Farmer** | A shovel |
 | **Fisher** | A crude fishing pole, or a fine or master one |
+| **Hunter** | A hunting knife; a better one gives better pelts and parts |
 | **Woodworker** | A woodcutter's axe, at the chopping block and at the bench |
 | **Smith** | A hammer |
 | **Tailor** | A pair of shears |
@@ -298,7 +299,7 @@ You are handed yours the moment you pick. After that it wears with the work:
 each one has 50 uses in it, you are told when it is worn thin, and when it breaks the next one comes from a smith, or
 for a pole or a ladle from a woodwright. With no tool in your pack the seam, the
 plot, the water, the chopping block, the kiln and your trade's bench turn you
-away, and nothing hands you a free one.
+away, and so does an animal body, and nothing hands you a free one.
 
 A smith with no hammer is not stuck: a hammer is the one thing at the forge
 that needs no hammer to make, so a smith can always forge their own.

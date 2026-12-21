@@ -22,6 +22,10 @@
        animals, Skin gives one pelt and Harvest one tier of parts, by the
        rank and the best hunting knife in the pack, and Butcher adds its
        bones. A knife's tier is its third of Hunterborn's list.
+    G  The hunting knife is the Hunter's tool (TOOLS.hunter): no knife, no
+       panel, no step started and none paid; one use off it a body, at Field
+       dress; the best knife is the one that wears; the class pick hands the
+       iron one.
 
   Read only.
 
@@ -47,6 +51,10 @@ vm.createContext(box);
 vm.runInContext(gm.slice(begin, end), box);
 const create = box.createCarcassWork;
 
+// The Hunter's tool, as the tool block lists it: the knives the panel is handed.
+const toolRow = /\n  hunter: \{\s*give: '([^']+)',\s*accept: \[([^\]]+)\],\s*wears: 'best',/.exec(gm);
+const KNIVES = toolRow ? toolRow[2].split(',').map((d) => d.trim().replace(/^'|'$/g, '')) : [];
+
 const HIDE = '914ea:Skyrim.esm';
 const IDS = { '914ea:Skyrim.esm': 0x914ea, '3ad74:Skyrim.esm': 0x3ad74, '669a2:Skyrim.esm': 0x669a2, '3ad72:Skyrim.esm': 0x3ad72,
   'p0:Hunterborn.esp': 0x5000001, 'p2:Hunterborn.esp': 0x5000002, 'p3:Hunterborn.esp': 0x5000003,
@@ -60,6 +68,8 @@ function world(opts) {
     race: opts.race === undefined ? 'WolfRace' : opts.race, near: true, dead: true, stockState: { dressed: false, steps: [] } };
   w.body = opts.body || WOLF;
   w.inv = opts.inv || [];
+  w.knife = opts.knife === undefined ? true : opts.knife;
+  w.wears = 0;
   w.mp = {
     makeProperty() {}, set(id, key, v) { if (key === 'thornswoodCarcassView') w.views[id] = v; },
     get(id, key) { if (key === 'inventory') return { entries: w.inv }; throw new Error('no ' + key); },
@@ -86,7 +96,10 @@ function world(opts) {
     give(actorId, goods) { goods.forEach((g) => { w.given[g.item] = (w.given[g.item] || 0) + g.count; }); return true; },
     gathered() {}, credit() { w.credits++; return ''; }, activity() {}, rankStep: () => w.rank,
     raceOf: () => w.race, randInt: (a) => a, saidInOrder: (p) => p.join(' and '),
-    say(actorId, text) { w.said.push(text); }, log(...a) { w.logs.push(a.join(' ')); }
+    say(actorId, text) { w.said.push(text); }, log(...a) { w.logs.push(a.join(' ')); },
+    knives: KNIVES,
+    toolGate() { return w.knife ? null : 'You need a hunting knife in your pack for that.'; },
+    wearTool() { w.wears++; return w.wearSays || null; }
   };
   w.work = create(w.env);
   w.run = function (ms) {
@@ -217,6 +230,32 @@ yes('F11 Skin gives one pelt and not the body\'s own as well', w.given['p3:Hunte
 const bare = world({ body: { name: 'Fox', gives: [g('3ad74:Skyrim.esm', 'Fox Pelt')] }, rank: 3, inv: holding(10) });
 bare.work.open(7, 99, 'wolf:Skyrim.esm');
 yes('F12 a body Hunterborn has no animal for gives its own parts, whatever the knife', bare.row('skin').parts.join() === 'Fox Pelt');
+
+// ------------------------------------------------- G. the hunting knife --
+const NO_KNIFE = 'You need a hunting knife in your pack for that.';
+w = world({ knife: false });
+yes('G1 no knife: the press says so and no panel opens', w.work.open(7, 99, 'wolf:Skyrim.esm') === NO_KNIFE && !w.views[7] && !w.state.asked[7]);
+w = world();
+w.work.open(7, 99, 'wolf:Skyrim.esm');
+w.knife = false; w.cmd('dress');
+yes('G2 a knife put down with the panel open: the step does not start, and the panel says why',
+  !w.state.busy[99] && w.views[7].note === NO_KNIFE);
+w.knife = true; w.cmd('dress'); w.knife = false; w.run(20000);
+yes('G3 a knife put down while a step runs: it is not paid and nothing wears',
+  !w.stockState.dressed && w.wears === 0 && w.said.indexOf(NO_KNIFE) >= 0);
+w = world({ rank: 3 });
+w.wearSays = 'Your hunting knife is worn thin. It has a little work left in it.';
+w.work.open(7, 99, 'wolf:Skyrim.esm');
+w.cmd('dress'); w.run(20000);
+const dressedLine = w.said[w.said.length - 1];
+w.cmd('skin'); w.run(20000); w.cmd('harvest'); w.run(20000); w.cmd('butcher'); w.run(20000);
+yes('G4 one use a body, at Field dress, and its warning is said with the line (' + w.wears + ' uses; "' + dressedLine + '")',
+  w.wears === 1 && /^You field dress the Wolf\. Your hunting knife is worn thin\./.test(dressedLine));
+yes('G5 the tool block lists the eleven knives worst to best, hands the iron one and wears the best',
+  KNIVES.length === 11 && KNIVES[0] === '1b481:Hunterborn.esp' && KNIVES[10] === '7992:Hunterborn.esp' &&
+  toolRow[1] === '6956:Hunterborn.esp' && KNIVES[2] === toolRow[1]);
+yes('G6 the panel is handed that list, the Hunter\'s gate and the Hunter\'s wear',
+  /knives: TOOLS\.hunter\.accept,\s*toolGate: function \(actorId\) \{ return toolGate\(actorId, 'hunter'\); \},\s*wearTool: function \(actorId\) \{ return wearTool\(actorId, 'hunter'\); \}/.test(gm));
 
 // ------------------------------------------------------------ E. wiring --
 const order = JSON.parse(read('game/gamemode/order.json')).parts;

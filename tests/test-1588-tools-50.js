@@ -107,8 +107,9 @@ function nameOf(actor, desc) {
 }
 
 // Each tool, handed at the pick the way creation hands it, then worked: the
-// four gathering tools and the bench trades' five (#3162).
-const KINDS = ["miner", "farmer", "woodworker", "fisher", "smith", "tailor", "cook", "alchemist", "enchanter"];
+// four gathering tools, the bench trades' five (#3162) and the Hunter's
+// hunting knife (#9215).
+const KINDS = ["miner", "farmer", "woodworker", "fisher", "hunter", "smith", "tailor", "cook", "alchemist", "enchanter"];
 yes("TOOLS holds exactly these " + KINDS.length + " tools", ran && JSON.stringify(Object.keys(box.TOOLS).sort()) === JSON.stringify(KINDS.slice().sort()));
 let actor = 0x1000;
 KINDS.forEach(function (key) {
@@ -171,6 +172,23 @@ if (ran) {
   let at = 0;
   for (let i = 1; i <= 60 && !at; i++) { box.wearTool(n, "miner"); if (held(n, notched) === 0) { at = i; } }
   yes("another accepted pickaxe breaks at 50 too (" + at + ")", at === 50);
+
+  // The hunting knife wears the best one held (#9215, wears: 'best'): the
+  // panel grades the work by it, so the use comes off it, even past a worn
+  // stone knife carried beside it.
+  const h = actor++;
+  const knives = box.TOOLS.hunter.accept;
+  (inv[h] = []).push({ baseId: idFor(knives[0]), count: 1, name: "Tool (3 uses left)" });
+  box.addItem(h, knives[8], 1);
+  box.wearTool(h, "hunter");
+  yes("a Hunter carrying a worn stone knife and an ebony one wears the ebony one (" +
+    nameOf(h, knives[8]) + ", " + nameOf(h, knives[0]) + ")",
+    nameOf(h, knives[8]) === "Tool (49 uses left)" && nameOf(h, knives[0]) === "Tool (3 uses left)");
+  const m = actor++;
+  (inv[m] = []).push({ baseId: idFor(box.TOOLS.miner.accept[0]), count: 1 });
+  inv[m].push({ baseId: idFor(box.TOOLS.miner.accept[1]), count: 1, name: "Tool (3 uses left)" });
+  box.wearTool(m, "miner");
+  yes("every other tool still wears the most worn one first", nameOf(m, box.TOOLS.miner.accept[1]) === "Tool (2 uses left)");
 }
 
 // ------------------------------------------------------------ the pages

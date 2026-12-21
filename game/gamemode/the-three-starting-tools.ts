@@ -130,6 +130,35 @@ const TOOLS = {
     use: 'Press E on a salmon or a clam in the water to fish it. Plain water has nothing to catch.'
   },
   /*
+    THE HUNTER'S HUNTING KNIFE (#9215). Patrick's A on q-9215-hb-knife, 20 Dec
+    2026: "It is the Hunter's tool, like the Miner's pickaxe and the Fisher's
+    pole. A better knife gives more, and it wears down." Hunterborn's eleven
+    knives, in the order of its list _DS_FL_HuntingKnives (7420:Hunterborn.esp,
+    read 21 Dec, Ops issues/9215.md), WORST TO BEST: Stone, Bone, Iron, Steel,
+    Dwarven, Elven, Orcish, Glass, Ebony, Daedric, Dragonbone. The carcass
+    panel reads this list for the knife's tier (carcass.ts), so the order is
+    the point, and it is why the handout is not first.
+
+    THE BEST ONE WEARS (wears: 'best'). The grade comes off the best knife in
+    the pack, so the use comes off that one too, not the most worn: a Hunter
+    carrying a stone knife beside an ebony one is working with the ebony one.
+
+    Iron and up are forge recipes in Hunterborn.esp, made from an ingot and a
+    leather, so the recipe table gives them to the smith like every forged
+    blade. The handout is the iron one, the plainest a smith makes.
+  */
+  hunter: {
+    give: '6956:Hunterborn.esp',
+    accept: ['1b481:Hunterborn.esp', '1b482:Hunterborn.esp', '6956:Hunterborn.esp', '7991:Hunterborn.esp',
+             '798c:Hunterborn.esp', '798e:Hunterborn.esp', '7990:Hunterborn.esp', '798f:Hunterborn.esp',
+             '798d:Hunterborn.esp', '798b:Hunterborn.esp', '7992:Hunterborn.esp'],
+    wears: 'best',
+    name: 'hunting knife',
+    where: 'A smith forges them, from iron up.',
+    broken: 'A smith can forge you another.',
+    use: 'Press E on an animal body to work it in the carcass panel. A better knife gives better pelts and parts.'
+  },
+  /*
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
     2026: each bench trade needs its own tool, worn out after 50 uses like a
     gathering tool. Keyed by the profession, which is the owner a recipe row
@@ -492,17 +521,25 @@ mintedBy('tool wear', wornToolEntry);
   which puts the plain handout ahead of the quest items in every list: the
   Notched Pickaxe off the Throat of the World is not the one to wear because
   it happens to be first in the pack.
+
+  A TOOL WHOSE QUALITY COUNTS (wears: 'best', the hunting knife) wears the
+  best one held, last in accept order, because that is the one the work was
+  graded by; between two of that kind, the most worn.
 */
 function toolToWear(entries, tool, limit) {
   const ids = toolIds(tool);
+  const byBest = tool.wears === 'best';
   let at = -1, best = Infinity, rank = Infinity;
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i];
     if (!e || !(e.count > 0)) { continue; }
-    const r = ids.indexOf(e.baseId);
+    let r = ids.indexOf(e.baseId);
     if (r < 0) { continue; }
     const left = toolUsesLeft(e, limit);
-    if (left < best || (left === best && r < rank)) { at = i; best = left; rank = r; }
+    if (byBest) {
+      r = ids.length - r;
+      if (r < rank || (r === rank && left < best)) { at = i; best = left; rank = r; }
+    } else if (left < best || (left === best && r < rank)) { at = i; best = left; rank = r; }
   }
   return at;
 }

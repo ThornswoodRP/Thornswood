@@ -16,7 +16,13 @@
 //            steps fit (HUNT_TUNING.bodySeconds).
 //   skill A  The Hunter rank decides how much comes off, as it did before.
 //   pelts A  A pelt has a quality, from the rank and the hunting knife.
-//   knife A  A better hunting knife gives more.
+//   knife A  A hunting knife is the Hunter's tool, like the Miner's pickaxe:
+//            no knife in the pack, no work on a body (toolGate, refused at
+//            the press and again when a step starts and when it is paid). A
+//            better knife gives more, and it wears down: one use a body, at
+//            Field dress, the step that counts toward the rank, the way a
+//            seam takes one use off a pick (wearTool). The best knife in the
+//            pack is the one that grades the work and the one that wears.
 //   items A  Hunterborn's own records: its pelts, parts and bones.
 //
 // HUNTERBORN'S PARTS. A body the hunt table joins to one of Hunterborn's
@@ -97,16 +103,13 @@ function createCarcassWork(env) {
   const UNPLACED_SIZE = 2;
   const PANEL_PROPERTY = 'thornswoodCarcassView';
   /*
-    Hunterborn's hunting knives, worst to best, the order of its list
-    _DS_FL_HuntingKnives (7420:Hunterborn.esp), read on 21 Dec (Ops
-    issues/9215.md): Stone, Bone, Iron, Steel, Dwarven, Elven, Orcish, Glass,
-    Ebony, Daedric, Dragonbone. A knife's tier is its third of the list:
-    Stone to Steel 0, Dwarven to Glass 1, Ebony to Dragonbone 2. The best
-    knife in the pack counts, and no knife counts as tier 0.
+    Hunterborn's hunting knives, worst to best: the accept list of the
+    Hunter's tool (TOOLS.hunter in the tool block, which says where the order
+    was read), handed in as env.knives so there is one list. A knife's tier
+    is its third of the list: Stone to Steel 0, Dwarven to Glass 1, Ebony to
+    Dragonbone 2. The best knife in the pack counts.
   */
-  const HUNTING_KNIVES = ['1b481:Hunterborn.esp', '1b482:Hunterborn.esp', '6956:Hunterborn.esp', '7991:Hunterborn.esp',
-    '798c:Hunterborn.esp', '798e:Hunterborn.esp', '7990:Hunterborn.esp', '798f:Hunterborn.esp',
-    '798d:Hunterborn.esp', '798b:Hunterborn.esp', '7992:Hunterborn.esp'];
+  const HUNTING_KNIVES = env.knives || [];
 
   const mp = env.mp;
   const state = env.state || { asked: {}, busy: {}, shownAt: 0 };
@@ -181,6 +184,11 @@ function createCarcassWork(env) {
   function knifeTier(actorId) {
     const at = bestKnife(actorId);
     return at < 0 ? 0 : Math.floor(at * 3 / HUNTING_KNIVES.length);
+  }
+
+  /* The refusal when there is no hunting knife in the pack, else null. */
+  function noKnife(actorId) {
+    return env.toolGate ? env.toolGate(actorId) : null;
   }
 
   /* Which of `top + 1` pelts or tiers this Hunter gets: rank twice, knife once, halved. */
@@ -298,6 +306,8 @@ function createCarcassWork(env) {
     within reach and of a rank that may work it. '' means the panel went up.
   */
   function open(actorId, refrId, baseDesc) {
+    const lacking = noKnife(actorId);
+    if (lacking) return lacking;
     state.asked[actorId] = { ref: refrId, base: baseDesc };
     show(actorId, view(actorId, ''));
     return '';
@@ -319,6 +329,8 @@ function createCarcassWork(env) {
     const check = env.gate(actorId, ask.ref, ask.base);
     if (!check) { delete state.asked[actorId]; show(actorId, { open: false }); return 'The body is gone.'; }
     if (check.refusal) { show(actorId, view(actorId, check.refusal)); return ''; }
+    const lacking = noKnife(actorId);
+    if (lacking) { show(actorId, view(actorId, lacking)); return ''; }
     if (state.busy[ask.ref]) { show(actorId, view(actorId, '')); return ''; }
     const row = view(actorId, '').steps.filter(function (r) { return r.step === step; })[0];
     if (!row || !row.can) {
@@ -352,9 +364,10 @@ function createCarcassWork(env) {
     const ask = state.asked[actorId];
     const name = (env.hunts[busy.base] || {}).name || 'body';
     const check = env.gate(actorId, refrId, busy.base);
-    if (!ask || ask.ref !== refrId || !check || check.refusal) {
+    const lacking = check && !check.refusal ? noKnife(actorId) : null;
+    if (!ask || ask.ref !== refrId || !check || check.refusal || lacking) {
       const why = !check ? 'The ' + name + ' stood back up before you finished.' :
-        check.refusal || 'You stopped ' + DOING[busy.step] + ' the ' + name + '.';
+        check.refusal || lacking || 'You stopped ' + DOING[busy.step] + ' the ' + name + '.';
       env.say(actorId, why);
       showAll(refrId, actorId, why);
       return;
@@ -371,7 +384,8 @@ function createCarcassWork(env) {
     if (!result.ok) return 'Someone has already field dressed this ' + check.body.name + '.';
     env.activity(actorId);
     const rank = env.credit(actorId);
-    return 'You field dress the ' + check.body.name + '.' + (rank ? ' ' + rank : '');
+    const worn = env.wearTool ? env.wearTool(actorId) : null;
+    return 'You field dress the ' + check.body.name + '.' + (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
   }
 
   function take(actorId, refrId, step, check, stock) {
@@ -428,6 +442,10 @@ try {
     stock: function () { return globalThis.__thornswoodResourceStock || null; },
     hunts: HUNTS_BY_BASE, foods: (typeof FOODS !== 'undefined' && FOODS && FOODS.items) || {},
     gate: huntGate, idOf: idOf,
+    // The Hunter's tool (TOOLS.hunter): its knives worst to best, its gate and its wear.
+    knives: TOOLS.hunter.accept,
+    toolGate: function (actorId) { return toolGate(actorId, 'hunter'); },
+    wearTool: function (actorId) { return wearTool(actorId, 'hunter'); },
     // A part's goods in one inventory write, as every gathering pays, and
     // counted for the hold's economy.
     give: function carcassPart(actorId, goods) { return addItemsAtomic(actorId, goods); },
