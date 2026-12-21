@@ -303,8 +303,20 @@ function Get-ContentList([switch]$Stale) {
         if ($built -notmatch '^[0-9a-f]{40}$') { throw 'CONTENT_SAME is no and CONTENT_COMMIT names no commit, so there is no telling which inputs the build was made of' }
         # The build's commit, to measure the inputs from: a checkout of one
         # commit has no other. A public repository fetches it without a token.
+        # Only a shallow checkout fetches it shallow: --depth on a whole
+        # history cuts that history to the commits it names, and a gate
+        # harness that reads the history (test-page-changed.js, the privacy
+        # page's day) then stopped on a pull request's trial trace, which
+        # checks out every commit (#8984). One that has it fetches nothing.
         $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-        try { $f = @(& git -C $Repo fetch --quiet --no-tags --depth=1 origin $built 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $was }
+        try {
+            $null = & git -C $Repo cat-file -e ($built + '^{commit}') 2>&1
+            if ($LASTEXITCODE -ne 0) {
+                $shallow = ([string](& git -C $Repo rev-parse --is-shallow-repository 2>&1)).Trim() -eq 'true'
+                $depth = @(if ($shallow) { '--depth=1' })
+                $f = @(& git -C $Repo fetch --quiet --no-tags @depth origin $built 2>&1 | ForEach-Object { "$_" })
+            }
+        } finally { $ErrorActionPreference = $was }
         if ($LASTEXITCODE -ne 0) { throw ('the build''s commit ' + $built + ' could not be fetched: ' + ($f -join ' ')) }
         & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
     } else {
@@ -509,6 +521,20 @@ if ($Of -gt 1 -or $planText) {
     } else {
         $run = (Split-Shares $gate $Of)[$Shard - 1]
         Say ('Share {0} of {1} of the whole gate: {2} of its {3} harnesses.' -f $Shard, $Of, $run.Count, $gate.Count)
+        # A pull request's trial trace (gate-map.yml) over a build of other
+        # inputs leaves out the content checks that build cannot check, as
+        # the pick does for the pull request's own shares: over the old
+        # build they say nothing of the change, and every one that boots
+        # the gamemode stopped on a table the change adds (#8984).
+        if ([string]$env:CONTENT_SAME -eq 'no') {
+            try { $stale = Get-ContentList -Stale } catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
+            $before = @($run).Count
+            $run = @($run | Where-Object { $stale -notcontains $_ })
+            if ($run.Count -lt $before) {
+                $whole = $false; $left = 'content'
+                Say ('{0} content checks of this share do not run here: the newest content build is not of this checkout''s inputs, and each reads one it changed (named above). The merge release runs every content check over the merge''s own build before anything carries it.' -f ($before - $run.Count))
+            }
+        }
     }
 } elseif ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
     $picked = Select-Affected

@@ -1456,6 +1456,21 @@
     }
 
     /*
+      The carcass panel (#9215). Sent by its step buttons as /carcass dress,
+      skin, harvest or butcher, and by Close as /carcass close; nobody types
+      it. The carcass block (carcass.ts) answers it.
+    */
+    if (word === '/carcass') {
+      var carcassWork = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCarcass;
+      if (!carcassWork) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { carcassWork.command(parts, actorId, profileId, toProfile); } catch (eCarcass) {
+        log('/carcass threw:', eCarcass);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
       Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
       /dungeons alone opens the dungeon panel; its buttons send the rest.
       The dungeons block answers it, after the start poses block.
@@ -2075,6 +2090,19 @@
       character stands by that marker now. It answers nothing, because the
       game has already shown the marker.
     */
+    /*
+      Favourites marked or taken off in a menu (#9059). Not something anybody
+      types, and kept out of PLAYER_WORDS: the favourites block keeps a mark
+      only on what the character could mark. It answers nothing, because the
+      game has already shown the change.
+    */
+    if (word === '/favs') {
+      var fv = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFavourites;
+      if (fv && fv.changed && actorId) {
+        try { fv.changed(actorId, parts.slice(1)); } catch (e) { log('/favs could not be judged:', e); }
+      }
+      return true;
+    }
     if (word === '/mapfound') {
       var mm = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMapMarkers;
       if (mm && mm.found && actorId) {
