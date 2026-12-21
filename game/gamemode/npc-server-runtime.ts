@@ -569,6 +569,23 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(a.aggression===0 || d>SIGHT) return false;
     return a.aggression===3 || a.aggression===2 || (a.aggression===1 && enemy);
   }
+  /*
+    WHETHER AN NPC IS HOSTILE TO A PERSON, AS THIS RUNTIME JUDGES IT (#9618):
+    a blow it remembers from them, the fight or flight it holds with them,
+    or hostile() starting one now. Staff's /killall asks this, so it ends
+    what would fight the staff member, the way the fight itself was chosen.
+    Until 21 Dec 2026 /killall read only aggression 2 and 3, so a wolf
+    (Unaggressive, hostile through its aggro radius) that downed a
+    character at Chillwind Depths' door was left standing.
+  */
+  function hostileTo(id,person) {
+    const a=actors.get(id);
+    if(!a) return false;
+    const s=factionData(nativeCall('getNpcAIState',id)),p=factionData(nativeCall('getNpcAIState',person));
+    if(!validState(s) || !validState(p) || s.cellOrWorld!==p.cellOrWorld) return false;
+    if(s.combatTarget===person) return true;
+    return hostile(s,p,distance(s.pos,p.pos),a.target===person);
+  }
   function validState(s) {
     return s && Number.isInteger(s.cellOrWorld) && Array.isArray(s.pos) &&
       s.pos.length===3 && s.pos.every(Number.isFinite) && Array.isArray(s.rot) &&
@@ -817,16 +834,126 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     nearOrder=Array.from(near);nearCursor%=Math.max(1,nearOrder.length);wake();
     schedule(humanTick,1000);
   }
-  function pathTo(a,targetNode,targetPos) {
-    if(!withinHome(a,targetPos)) return null;
+  /*
+    WHY A FIGHT ENDS (#8546). On Main on 17 Dec 2026 a tester said the
+    draugr stop chasing as soon as you step a little away. A fight ends here
+    when its target dies or goes, leaves the cell, goes past 4096 or out of
+    the room the fight keeps to (#8985: the cell for a fight, the home
+    circle for one starting), stops being hostile, or has no way to it, and
+    nothing said which, so the cause could not be told from the server's
+    log. One line when a fight with a person ends, naming the reason, the
+    distance and the leash, so the next report says which rule it was.
+  */
+  const PATH_LIMIT=128;
+  // A fight keeps to the actor's cell, not its home circle (#8985): see
+  // update(). Anything else keeps to the home circle.
+  function withinCell(a,pos,cell=a.cell) {
+    return !a.policy || cell===a.policy.cell;
+  }
+  // live: the state just read from the engine, where a person must be connected.
+  function lostTarget(a,t,room,live) {
+    if(t.isDead) return 'the target died';
+    if(t.isDisabled) return 'the target is disabled';
+    if(live && t.isHuman && !t.isConnected) return 'the target left the game';
+    if(t.cellOrWorld!==a.cell) return 'the target left the cell';
+    if(distance(a.pos,t.pos)>4096) return 'the target is past 4096';
+    if(!room(a,t.pos)) return room===withinHome ? 'the target is past the leash' : 'it stands outside its home cell';
+    return '';
+  }
+  function fightEnded(a,why) {
+    const t=humans.get(a.target);
+    if(!t) return;
+    const home=a.policy ? Math.round(distance(a.policy.home,t.pos))+' from its home, leash '+a.policy.leash : 'no home';
+    report('NPC '+a.id.toString(16)+' stops fighting '+(a.target>>>0).toString(16)+': '+why+'; '+
+      Math.round(distance(a.pos,t.pos))+' away, '+home);
+  }
+  function pathTo(a,targetNode,targetPos,inside=withinHome) {
+    if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
-    for(let i=0;i<queue.length && i<128;i++) {
+    for(let i=0;i<queue.length && i<PATH_LIMIT;i++) {
       const n=queue[i];
       if(n===targetNode) {
         const edges=[];let at=n;
         while(previous.get(at)) {const edge=previous.get(at);edges.push(edge.middle);at=edge.from;}
         return edges.reverse().map(p=>p.map((v,j)=>v+(j===2 ? a.lift : 0))).concat([targetPos]);
+      }
+      for(const link of n.links) {
+        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
+            inside(a,standAt(a,link.middle)) && inside(a,standAt(a,link.node.center))) {
+          previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
+        }
+      }
+    }
+    return null;
+  }
+  // The way back into the home circle after a fight carried the actor out
+  // of it (#8985): the fewest triangles from where it stands to one whose
+  // point it would stand on is inside the circle, through the middle of each
+  // edge it crosses, as a chase's route goes. That point is the home itself
+  // on the triangle the home is on, else the triangle's centre. Each leg
+  // stays inside one triangle, so every step of it is on the navmesh. The
+  // search reads only what the actor's bank holds, once per walk home.
+  function routeHome(a) {
+    const home=a.policy.home,homeNode=locate(a.bank,home,a.state);
+    const goal=n=>{
+      if(n===homeNode) {const z=npcSurface(n,home);if(z!==null) {const p=standAt(a,[home[0],home[1],z]);if(withinHome(a,p)) return p;}}
+      const c=standAt(a,n.center);
+      return withinHome(a,c) ? c : null;
+    };
+    const queue=[a.node],previous=new Map([[a.node,null]]);
+    for(let i=0;i<queue.length;i++) {
+      const n=queue[i],end=goal(n);
+      if(end) {
+        const edges=[];let at=n;
+        while(previous.get(at)) {const edge=previous.get(at);edges.push(edge.middle);at=edge.from;}
+        return edges.reverse().map(p=>standAt(a,p)).concat([end]);
+      }
+      for(const link of n.links) {
+        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state)) {
+          previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
+        }
+      }
+    }
+    return null;
+  }
+  /*
+    WORK HOURS (#4641). An NPC whose policy has work (a guild trader: the
+    population policy sets it) keeps its post in those hours: it stays within
+    work.radius of its home, and when the hours start somewhere else in its
+    home range it walks back on verified navigation. Outside them it walks its
+    whole home range, as every other NPC does at any hour.
+
+    The hour is the server's game clock: GameClock.h in the fork (#8449) makes
+    the game hour the UTC hour, and each person's sky is painted from that
+    same hour (TimeService, the GameHour global). The runtime's clock is
+    Date.now, so the hour is read from the time a step already took, with no
+    clock read of its own.
+  */
+  const DAY_MS=86400000,POST_SEARCH=1024;
+  // Reported once each: in its hours, with no verified route back to its post.
+  const postUnreachable=new Set();
+  function atWork(a,at) {
+    const w=a.policy && a.policy.work;
+    if(!w) return false;
+    const hour=(((at%DAY_MS)+DAY_MS)%DAY_MS)/3600000;
+    return w.from<=w.to ? hour>=w.from && hour<w.to : hour>=w.from || hour<w.to;
+  }
+  function atPost(a,pos) {
+    return distance(a.policy.home,pos)<=a.policy.work.radius;
+  }
+  // The way back to the post: the nearest triangle (by edges crossed) whose
+  // centre is at the post, over the same edges a walk may cross, inside the
+  // home range. Null when the post cannot be reached from here.
+  function routeToPost(a) {
+    const lifted=p=>p.map((v,j)=>v+(j===2 ? a.lift : 0));
+    const queue=[a.node],previous=new Map([[a.node,null]]);
+    for(let i=0;i<queue.length && i<POST_SEARCH;i++) {
+      const n=queue[i];
+      if(atPost(a,standAt(a,n.center))) {
+        const points=[lifted(n.center)];let at=n;
+        while(previous.get(at)) {const edge=previous.get(at);points.push(lifted(edge.middle));at=edge.from;}
+        return points.reverse();
       }
       for(const link of n.links) {
         if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
@@ -837,9 +964,21 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     return null;
   }
-  function ambient(a) {
+  function ambient(a,at) {
+    let inside=p=>withinHome(a,p);
+    if(atWork(a,at)) {
+      if(atPost(a,a.pos)) inside=p=>withinHome(a,p) && atPost(a,p);
+      else {
+        const route=routeToPost(a);
+        if(route) {a.sequence++;a.path=route;postUnreachable.delete(a.id);return;}
+        if(!postUnreachable.has(a.id)) {
+          postUnreachable.add(a.id);
+          report('NPC '+a.id.toString(16)+' is in its work hours and has no verified route back to its post; it walks its home range');
+        }
+      }
+    }
     const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) &&
-      withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center)));
+      inside(standAt(a,l.middle)) && inside(standAt(a,l.node.center)));
     a.sequence++;
     if(links.length) {
       const link=links[(a.sequence+a.id)%links.length];
@@ -849,7 +988,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // A triangle interior is a safe route even without an outgoing edge.
       const corner=a.node.points[a.sequence%3];
       const p=a.node.center.map((v,j)=>v*0.75+corner[j]*0.25+(j===2 ? a.lift : 0));
-      if(withinHome(a,p)) a.path=[p];
+      if(inside(p)) a.path=[p];
       else if(a.policy) {
         // A small home circle may fit wholly inside one large triangle.
         // Follow a short segment inside the current face and the home sphere.
@@ -870,16 +1009,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
         // Vertical projection on a slope can leave the home sphere. The
         // current position is already on this face and inside the leash.
-        if(!withinHome(a,origin)) origin=a.pos.slice();
+        if(!inside(origin)) origin=a.pos.slice();
         const delta=p.map((v,j)=>v-origin[j]);
         let low=0,high=1;
         for(let i=0;i<20;i++) {
           const mid=(low+high)/2,point=origin.map((v,j)=>v+delta[j]*mid);
-          if(withinHome(a,point)) low=mid;else high=mid;
+          if(inside(point)) low=mid;else high=mid;
         }
         const local=origin.map((v,j)=>v+delta[j]*low*0.5);
         local[2]=npcSurface(a.node,local)+a.lift;
-        a.path=withinHome(a,local) ? [local] : [];
+        a.path=inside(local) ? [local] : [];
       }
     }
   }
@@ -900,7 +1039,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       a.paused=true;a.path=[];a.target=0;return;
     }
     a.paused=false;
-    if(!withinHome(a,s.pos,s.cellOrWorld)) {
+    // Another cell than its home's is never walked out of. Outside the home
+    // circle in its own cell is a fight that carried it there, or the walk
+    // back after one (#8985).
+    if(!withinCell(a,s.pos,s.cellOrWorld)) {
       nativeCall('stopNpcMovement',a.id);a.paused=true;a.path=[];a.target=0;return;
     }
     if(a.approach) {
@@ -939,14 +1081,14 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       on the edge of the radius, the "rather interesting motion" testers
       saw. The game keeps a combat target until it is lost, so an actor
       keeps the one hostility gave it (a.engaged, engaged here) until it
-      falls, leaves, goes further than 4096, stands outside the actor's
-      home, becomes its friend, or (in a fight) has no route, all checked
+      falls, leaves, goes further than 4096, leaves the actor's cell
+      (#8985: a fight may cross the home circle), becomes its friend, or (in a fight) has no route, all checked
       below.
       Anything that clears a.target (a pause, a displacement) ends it. A
       retaliation keeps its own end: the engine forgets the blow after 30
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
-    let target=0,targetState=null,retaliation=false,engaged=false;
+    let target=0,targetState=null,retaliation=false,engaged=false,why='';
     if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
@@ -976,16 +1118,27 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       }
     }
-    if(targetState && (targetState.isDead || targetState.isDisabled || targetState.cellOrWorld!==a.cell ||
-        distance(a.pos,targetState.pos)>4096 || !withinHome(a,targetState.pos))) {target=0;targetState=null;}
+    // Somebody who hurt it, or whom it is already fighting, is followed
+    // anywhere in its cell (#8985). Until 13 Dec 2026 they had to stand inside
+    // its home circle too, so a troll shot from 1,800 units away, outside its
+    // 1,536, stood still until it died. A fight still only starts inside the
+    // circle: what it guards is its home.
+    const fighting=retaliation || a.mode==='combat' && a.target===target;
+    const room=fighting ? withinCell : withinHome;
+    if(targetState) {
+      why=lostTarget(a,targetState,room);
+      if(why) {target=0;targetState=null;}
+    }
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
-        if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
-            distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
+        why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
+        if(why) {target=0;targetState=null;}
+        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {
+          why='it is no longer hostile';target=0;targetState=null;
+        }
         else targetState=live;
-      } catch(e) {target=0;targetState=null;}
+      } catch(e) {why='its state did not read';target=0;targetState=null;}
     }
     if(targetState) {
       // A shared edge may fit both reciprocal triangles. Prefer the current
@@ -1004,7 +1157,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       const flee=s.confidence===0;
       const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=flee || tn && reachable && pathTo(a,tn,destination);
+      const route=flee || tn && reachable && pathTo(a,tn,destination,room);
       if(route) {
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
@@ -1039,20 +1192,40 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
             if(nativeCall('serverNpcAttack',a.id,target)) attacks++;
           } else a.path=ahead;
         }
-      } else {target=0;targetState=null;}
+      } else {
+        why=!(s.meleeReach>0) ? 'it has no reach' : !tn ? 'the target stands off the navmesh' :
+          !reachable ? 'the target stands '+Math.round(Math.abs(destination[2]-targetState.pos[2]))+' above or below the navmesh' :
+          'no route found within '+PATH_LIMIT+' triangles';
+        target=0;targetState=null;
+      }
     }
     a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState) {
+      if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
-      if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
-      a.mode='ambient';a.target=0;
-      if(!a.path.length && at>=a.dwell) ambient(a);
+      if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
+      a.target=0;
+      // A fight that carried it out of its home circle ends with the walk
+      // back (#8985), the way the game's own actors go back to where they
+      // were after one.
+      if(!withinHome(a,a.pos)) {
+        if(a.mode!=='return' || !a.path.length) {
+          const route=routeHome(a);
+          if(!route) throw new Error('No walkable way back into the home leash');
+          a.path=route;a.dwell=0;
+        }
+        a.mode='return';
+      } else {
+        if(a.mode==='return') a.path=[];
+        a.mode='ambient';
+        if(!a.path.length && at>=a.dwell) ambient(a,at);
+      }
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' || a.mode==='return' ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
@@ -1066,7 +1239,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
     // A swimmer keeps its height over the bed, never above its depth.
     if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
-    if(!withinHome(a,pos)) throw new Error('Movement would leave the home leash');
+    // Only a fight or the walk back after one leaves the home circle (#8985).
+    if(!(a.mode==='combat' || a.mode==='return' ? withinCell(a,pos) : withinHome(a,pos)))
+      throw new Error('Movement would leave the home leash');
     if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
     }
@@ -1239,7 +1414,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
-  return {stop,start,enroll,forget,handover,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+  return {stop,start,enroll,forget,handover,hostileTo,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
     mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,

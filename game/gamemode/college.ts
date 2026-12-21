@@ -177,6 +177,37 @@
     return r.line;
   }
 
+  /*
+    A FACTION'S SEMESTER (#8583, Patrick, 13 December, A and B on
+    q-8583-teachers, B on q-8583-daedric). A member of a faction with its own
+    spell list takes a semester at that faction's place instead of the
+    College's desk: the same points, the same 24 hours, and the one clock,
+    so nobody takes both. The Daedric Cults' place is a Daedric shrine
+    (scripted-activators.ts SHRINES, tradition), offered in the shrine's
+    window. Answers the line for the chat; a refusal changes nothing.
+  */
+  function traditionStudy(actorId, key, where) {
+    var t = P.TRADITIONS[key];
+    if (!t) { return null; }
+    var C = char();
+    if (!C || !C.stateOf || !C.writeState) { return 'Magic is not running on this server right now.'; }
+    if (traditionsOf(actorId).indexOf(key) === -1) {
+      return 'No: only members of ' + t.name + ' study here.';
+    }
+    var r = P.study(C.stateOf(actorId), now(), t.name);
+    if (!r.ok) { return 'No: ' + r.why + '.'; }
+    var left = P.spellPoints(r.state);
+    var got = r.gained + (r.gained === 1 ? ' spell point' : ' spell points');
+    r.state.note = null;
+    C.writeState(actorId, r.state);
+    clog(hex(actorId), 'studied with', t.name, where, '+' + r.gained);
+    return 'A semester with ' + t.name + ', ' + where + ': ' + got +
+      (r.school ? ', for a Novice spell of ' + r.school.charAt(0).toUpperCase() + r.school.slice(1) + ' from its tome' : '') +
+      '. ' + (left ? 'You have ' + left + ' to spend.'
+                   : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
+      ' The next semester opens in ' + L.semesterHours + ' hours.';
+  }
+
   /** What the College page on K draws, or null for somebody magic is not open to. */
   function view(s) {
     if (!s) { return null; }
@@ -215,10 +246,55 @@
     return out;
   }
 
+  /*
+    MAGIC OUTSIDE THE COLLEGE (#8583): which traditions somebody belongs to.
+    A tradition is a faction (P.TRADITIONS, leader its Leader role), and its
+    members are the people in the faction book that role owns on J, which
+    its Leader keeps (docs/systems/factions.md). The books block holds them
+    by profile id; an empty list when it is not running.
+  */
+  function traditionsOf(actorId) {
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    return pid > 0 ? traditionsOfProfile(pid) : [];
+  }
+  function traditionsOfProfile(pid) {
+    var B = g.__thornswoodBooks;
+    var roles = [];
+    try { roles = (B && B.factionsOf) ? B.factionsOf(pid) : []; } catch (e) { roles = []; }
+    var out = [];
+    for (var key in P.TRADITIONS) {
+      if (own(P.TRADITIONS, key) && roles.indexOf(P.TRADITIONS[key].leader) !== -1) { out.push(key); }
+    }
+    return out;
+  }
+
+  /*
+    What the spell book page on K draws for a tradition (#8583): one entry
+    per tradition this character is in, with its spells that could be read,
+    or null for somebody in none.
+      [ { key, name, spells: [ { name, school, rank } ] } ]
+  */
+  function traditionView(member) {
+    if (!member || !member.length) { return null; }
+    var out = [];
+    for (var i = 0; i < member.length; i++) {
+      var t = P.TRADITIONS[member[i]];
+      if (!t) { continue; }
+      var spells = P.traditionSpells(member[i]).map(function (sp) {
+        return { name: sp.name, school: sp.school, rank: sp.rank };
+      });
+      out.push({ key: member[i], name: t.name, spells: spells });
+    }
+    return out.length ? out : null;
+  }
+
   /** True when this spell on this character is one the book does not grant. */
   function offBook(s, desc, kind) {
     if (!kind || kind.type !== SPELL_TYPE || !kind.school) { return false; }
-    if (P.spellByDesc(desc)) { return false; }
+    var listed = P.spellByDesc(desc);
+    // A tradition's spell (#8583) is granted only to somebody who learned it.
+    if (listed) { return !!listed.tradition && !P.knowsSpell(s, listed.name); }
     if (P.staffKnown && P.staffKnown(s).indexOf(desc) !== -1) { return false; }
     if (typeof INSTRUMENT_SPELL !== 'undefined' && String(INSTRUMENT_SPELL).toLowerCase() === String(desc).toLowerCase()) { return false; }
     return true;
@@ -700,6 +776,8 @@
     HALLS: HALLS, DESK_BASE: DESK_BASE, STRAIN: STRAIN, REANIMATE: REANIMATE,
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
     hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
+    traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
+    traditionStudy: traditionStudy,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
     reanimates: reanimates, hit: hit,
     isRestoration: isRestoration, cast: cast, effects: effects, strain: strain,

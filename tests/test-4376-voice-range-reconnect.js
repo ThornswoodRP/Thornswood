@@ -168,14 +168,13 @@ function listener(pid) {
         if (at < 0) return;
         shook = true;
         buf = buf.slice(at + 4);
-        clearTimeout(late);
         send(s, { t: 'join', profileId: pid, name: 'Listener ' + pid });
         resolve(room);
       }
       drain();
     });
     s.on('error', () => { });
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 function send(s, obj) {

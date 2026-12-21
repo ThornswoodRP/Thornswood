@@ -70,6 +70,8 @@ global.WEATHER = { items: {} };
 global.holdOfCell = function () { return null; };
 global.nearestCapital = function () { return null; };
 global.WORLDSPACES = { has: function () { return false; } };
+// The season block reads the CLIMATE_CELLS table as it loads (#8984).
+global.table = function () { return {}; };
 
 const realLog = console.log;
 const realSetInterval = global.setInterval;

@@ -25,7 +25,9 @@
        and a commit this checkout does not have: each says it cannot tell and
        why, and gives no deploy;
     E  the same file and tables still say MATCH and exit 0, and every
-       difference above exits 2;
+       difference above exits 2; the tables' tree is worked out on the far
+       side from a real table, so a helper it calls and was not sent shows
+       (#9668);
     F  the far side's line stays short of cmd.exe's 8191 characters.
 
   The runs need a stand-in ssh, which on Windows would have to be ssh.exe,
@@ -65,7 +67,10 @@ if ($OnWindows) {
         $co = Join-Path $T 'checkout'
         New-Item -ItemType Directory -Force -Path (Join-Path $co 'scripts') | Out-Null
         foreach ($d in 'vps', 'deploy', 'release') { Copy-Item -LiteralPath (Join-Path $repo ('scripts\' + $d)) -Destination (Join-Path $co ('scripts\' + $d)) -Recurse }
-        Put (Join-Path $co 'game/gamemode-tables/one.json') "{`"a`":1}`n"
+        # Named the way the gamemode's tables are (NAME.json in capitals), so the
+        # far side hashes it: a lower-case name is no table, and with none the
+        # tree never called Get-ThornswoodGamemodeBlob, which hid #9668.
+        Put (Join-Path $co 'game/gamemode-tables/ONE_TABLE.json') "{`"a`":1}`n"
         function G([string[]]$words) {
             $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
             try { $o = @(& git -C $co -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false @words 2>&1) } finally { $ErrorActionPreference = $eap }
