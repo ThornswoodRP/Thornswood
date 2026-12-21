@@ -83,7 +83,9 @@ The seam comes back for everybody at once, not per person.
 | Ebony, the gems, stalhrim, heart stone | One place each, below. A scarce quest opens it. The counts and the cooldown are on [Custom quests](../quests.md). The rank on the seam still applies. |
 
 Clicking again while the pick is still in the air is not a second
-swing. Nothing is said. The ore is not given twice.
+swing. Nothing is said. The ore is not given twice. Putting the pick
+down and pressing again starts a new swing only once the one in the
+air is over, so pressing fast is never quicker than swinging (#9512).
 
 Smelting the ore into an ingot is smith work, not the miner's. Each
 ingot is a novice Platewright row, which an Edgewright also works as

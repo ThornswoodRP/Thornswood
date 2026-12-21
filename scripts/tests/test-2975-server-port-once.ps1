@@ -59,10 +59,12 @@ Yes '  and Test-ThornswoodFromOutside' ($null -ne (Get-Command Test-ThornswoodFr
 $l = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
 $l.Start()
 $open = $l.LocalEndpoint.Port
-$s = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
-$s.Start()
-$shut = $s.LocalEndpoint.Port
-$s.Stop()
+# A port nothing answers on: bound and never listening, so a connection to it
+# is refused, and held to the end, so the system hands it to nothing else. One
+# taken and let go could be taken again before the check reaches it (#9106).
+$s = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
+$s.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+$shut = ([Net.IPEndPoint]$s.LocalEndPoint).Port
 
 $watch = [Diagnostics.Stopwatch]::StartNew()
 $r = Get-ThornswoodPortTry '127.0.0.1' $open
@@ -83,6 +85,7 @@ Yes 'refused and the witness refused too: not known, naming the witness' (-not $
 $o = Test-ThornswoodFromOutside 'no-such-box.invalid' $open $open
 Yes 'a try that threw: not known, saying why' (-not $o.Answered -and $o.NotKnown -like 'it could not be tried: *')
 $l.Stop()
+$s.Dispose()
 
 # ---- the two scripts, parsed -----------------------------------------------
 function Lift([string]$file, [string]$fromText, [string]$toText) {
