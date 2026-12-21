@@ -19,7 +19,7 @@ namespace Thornswood
     // else measuring a window of their own takes a reader with NewReader.
     sealed class VoiceMeter
     {
-        sealed class Level
+        internal sealed class Level
         {
             public long Samples, Nonfinite;
             public double Squares, Peak;
@@ -40,7 +40,7 @@ namespace Thornswood
             }
             public void Clear() { Samples = Nonfinite = 0; Squares = Peak = 0; }
         }
-        sealed class Heard
+        internal sealed class Heard
         {
             public Level Decoded = new Level(), Accepted = new Level();
         }
