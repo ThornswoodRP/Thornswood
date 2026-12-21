@@ -16,15 +16,17 @@
   section itself on the right, and one Confirm at the bottom. Plain sentences
   in it, not labels in capitals.
 
-  CREATION IS THE SAME PANEL. A new character stands in the hall and the
-  server opens this with two more sections, Home and Review. While creating
+  CREATION IS THE SAME PANEL. A new character stands in the creation cellar
+  and the server opens this with one more section, Review. While creating
   every card is a soft choice: a click marks it on the page and sends
   nothing, another click replaces it, and the section list reads the choice
-  in gold. Review, last in the list, shows every choice on one page and has
-  the one button, Begin, lit once a home is chosen. Confirm sends them all,
-  one pick each, profession, class, and the town last, because the town is
-  the pick that ends creation on the server. A home is the one choice that
-  has to be made before leaving the hall; class and profession can be left
+  in gold. Where to start is not on the panel: it is the cellar door the
+  person opens (Patrick, 20 Dec 2026: "remove the Panel's Hold pick and just
+  use the door"). Review, last in the list, sends them to the doors, and a
+  door opened brings the panel back on Review as the question whether they
+  are ready, with that door's hold. Its one button sends every choice, one
+  pick each, profession, class, and the town last, because the town is the
+  pick that ends creation on the server. Class and profession can be left
   for later with the last card in each of those sections and picked in the
   world from this same panel, one Confirm at a time. There is no Close
   button while creating. Escape and K keep it open until creation is
@@ -353,25 +355,25 @@
               { key: 'expert', name: 'Expert' }, { key: 'master', name: 'Master' }],
       schools: {
         destruction: { novice: ['Flames', 'Frostbite', 'Sparks'],
-                       advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
-                       expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
-                       master: ['Fire Storm', 'Blizzard', 'Lightning Storm'] },
-        restoration: { novice: ['Healing', 'Lesser Ward'],
-                       advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
-                       expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
-                       master: ['Guardian Circle', 'Bane of the Undead'] },
-        alteration:  { novice: ['Candlelight', 'Oakflesh'],
-                       advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing'],
-                       expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead'],
-                       master: ['Dragonhide', 'Mass Paralysis'] },
-        conjuration: { novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword'],
-                       advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow'],
-                       expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra'],
-                       master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall'] },
-        illusion:    { novice: ['Courage', 'Clairvoyance', 'Fury'],
-                       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility'],
-                       expert: ['Pacify', 'Rout', 'Call to Arms'],
-                       master: ['Harmony', 'Hysteria', 'Mayhem'] }
+                       advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak', 'Arctic Blast', 'Lightning Grasp', 'Taldam\'s Scorcher', 'Blazing Strikes', 'Charged Storm', 'Firehand', 'Flame Darts', 'Freezing Strikes', 'Frosthand', 'Ice Shards', 'Shocking Strikes', 'Stormhand'],
+                       expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms', 'Arctic Frost', 'Firebloom', 'Frostbloom', 'Shockbloom', 'Thundering Grasp', 'Wildfire'],
+                       master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury'] },
+        restoration: { novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
+                       advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+                       expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
+                       master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor'] },
+        alteration:  { novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
+                       advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+                       expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
+                       master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste'] },
+        conjuration: { novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
+                       advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
+                       expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
+                       master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall'] },
+        illusion:    { novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
+                       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
+                       expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
+                       master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave'] }
       }
     },
     /*
@@ -485,14 +487,9 @@
       lead: 'Hunger, thirst, rest and warmth, as the server counts them, and why your warmth is what it is. The four bars at the bottom left show the same meters as you play.',
       rows: []
     },
-    home: {
-      title: 'Starting Location',
-      lead: 'Your story begins in 4E 205. The Civil War and the Dragon Crisis have recently ended. Choose a town and you will arrive at a quiet spot in or near it.',
-      rows: []   // the server sends the towns while you are new
-    },
     review: {
       title: 'Review',
-      lead: 'What you have chosen. Confirm sends all of it to the server and takes you to your home town. A profession without its half, or a mage short of two schools, is not sent; it can be picked in the world.',
+      lead: 'Your story begins in 4E 205. The Civil War and the Dragon Crisis have recently ended. Each door of this cellar leads to a hold, and you will arrive at a quiet spot in or near its town. A profession without its half, or a mage short of two schools, is not sent; it can be picked in the world.',
       rows: []   // drawn from the choices, not from a table
     }
   };
@@ -661,10 +658,10 @@
   var guideAt = '';        // the profession the guides page is on; '' is your own, or the first
 
   // ---------------------------------------------------------------- state --
-  // Profession first, then class, then the tree, and the home last while
-  // creating: Patrick's order, 20 September. The home is the last thing
+  // Profession first, then class, then the tree, and Review last while
+  // creating: Patrick's order, 20 September. Where to start is the last thing
   // because confirming it is what ends creation.
-  var sections = ['profession', 'class', 'tree'];   // 'home' and 'review' are added while creating
+  var sections = ['profession', 'class', 'tree'];   // 'review' is added while creating
   var section = 'profession';
   var escHost = null;
   var rowAt = 0;
@@ -1161,12 +1158,48 @@
     return out;
   }
   function knownSpells() { return knownOf(mine); }
+  /*
+    Magic outside the College (#8583): the spells of each tradition this
+    character's faction books hold them in, as the server sends them under
+    mine.traditions, [{ key, name, spells: [{ name, school, rank }] }].
+    They sit in the book under their own school and rank, beside the
+    College's, and the server says no to anybody else who sends one.
+  */
+  function traditionRows() {
+    var got = mine && mine.traditions;
+    var out = [];
+    if (!Array.isArray(got)) return out;
+    got.forEach(function (t) {
+      if (!t || typeof t.name !== 'string' || !Array.isArray(t.spells)) return;
+      t.spells.forEach(function (sp) {
+        if (sp && typeof sp.name === 'string' && typeof sp.school === 'string' && RANK_ORDER.indexOf(sp.rank) >= 0) {
+          out.push({ name: sp.name, school: sp.school, rank: sp.rank, from: t.name });
+        }
+      });
+    });
+    return out;
+  }
+  /* The tradition a spell on the page belongs to, by its name, or ''. */
+  function traditionOf(name) {
+    var rows = traditionRows();
+    for (var i = 0; i < rows.length; i++) if (rows[i].name === name) return rows[i].from;
+    return '';
+  }
+  /* Every spell the page lists at one rank of one school: the College's, then a tradition's. */
+  function spellsAt(school, rankKey) {
+    var book = DATA.spells;
+    var names = (((book && book.schools[school]) || {})[rankKey] || []).slice();
+    traditionRows().forEach(function (r) {
+      if (r.school === school && r.rank === rankKey && names.indexOf(r.name) < 0) names.push(r.name);
+    });
+    return names;
+  }
   /* Does the book hold a spell of that rank in that school, granted or marked. */
   function holdsRank(school, rankKey) {
     var book = DATA.spells;
     if (!book || !book.schools[school]) return false;
     var have = knownSpells();
-    var names = book.schools[school][rankKey] || [];
+    var names = spellsAt(school, rankKey);
     for (var i = 0; i < names.length; i++) {
       if (have[names[i]] || marked[names[i]]) return true;
     }
@@ -1292,9 +1325,8 @@
     while (again) {
       again = false;
       bookSchools().forEach(function (sc) {
-        var byRank = book.schools[sc] || {};
         book.ranks.forEach(function (r) {
-          (byRank[r.key] || []).forEach(function (nm) {
+          spellsAt(sc, r.key).forEach(function (nm) {
             if (marked[nm] && lockedBecause(sc, r.key)) { marked[nm] = false; again = true; }
           });
         });
@@ -1675,8 +1707,8 @@
 
   /*
     "Choose later" is offered while creating, in Class and Profession, and
-    only while that one is still unset. Home never has it: a home is the one
-    choice that has to be made before leaving the hall. In the world there is
+    only while that one is still unset. Where to start never has it: a door
+    is the one choice that has to be made before leaving the cellar. In the world there is
     no later to choose; the cards are there and they send as they always did.
   */
   function laterOffered(sec) {
@@ -1707,16 +1739,16 @@
     var r = (p && p.row) ? rowOf('class', p.row) : null;
     return r ? { t: r.name, c: 'chosen' } : null;
   }
+  /* The hold of the cellar door last opened, as the server says it. */
   function softHome() {
-    var p = picked.home;
+    var doors = creating() && mine && mine.hallDoors;
     var towns = (mine && mine.towns) || [];
-    for (var i = 0; i < towns.length; i++) {
-      if (p && towns[i].key === p.row) return { t: towns[i].name, hold: towns[i].hold || '', c: 'chosen' };
+    for (var i = 0; doors && doors.town && i < towns.length; i++) {
+      if (towns[i].key === doors.town) return { key: towns[i].key, t: towns[i].name, hold: towns[i].hold || '', c: 'chosen' };
     }
     return null;
   }
   function countRows() {
-    if (section === 'home') return ((mine && mine.towns) || []).length;
     if (section === 'tree') return 15;
     if (section === 'spells') return bookRows().length;
     if (section === 'staff') return staffRows().length;
@@ -1756,7 +1788,6 @@
       return haveProf() || !!later.profession || !!(p && p.whole);
     }
     if (section === 'class') return haveClass() || !!later['class'] || !!softClass();
-    if (section === 'home') return haveHome() || !!softHome();
     return true;
   }
   function drawCreationNav() {
@@ -1828,8 +1859,8 @@
   function refreshSections(selectFirst) {
     // A mage gets the spell book, between Profession and Class, the moment
     // Mage is the profession: confirmed by the server, or still lit on the
-    // Profession card while creating. Home and Review are creation's own.
-    sections = creating() ? ['profession', 'class', 'tree', 'home', 'review'] : ['profession', 'class', 'tree'];
+    // Profession card while creating. Review is creation's own.
+    sections = creating() ? ['profession', 'class', 'tree', 'review'] : ['profession', 'class', 'tree'];
     if (isMage()) sections.splice(1, 0, 'spells');
     /*
       The recipe book sits where the spell book sits, right after Profession,
@@ -1855,7 +1886,7 @@
       one. In the world it comes after the tree; while creating, before Home,
       so Review stays last and its Confirm is still the one that sends.
     */
-    if (creating()) sections.splice(sections.indexOf('home') < 0 ? sections.length : sections.indexOf('home'), 0, 'guides');
+    if (creating()) sections.splice(sections.indexOf('review') < 0 ? sections.length : sections.indexOf('review'), 0, 'guides');
     else sections.push('guides');
     if (!creating() && bodyView()) sections.push('body');
     // The Alchemy journal (#3142), after Body: only once something was eaten or brewed.
@@ -1954,7 +1985,7 @@
     if (creating()) {
       elTitle.textContent = 'Begin your life in Thornswood';
       elWho.textContent = '';
-      elWho.appendChild(el('div', '', 'Use Next and Back to work through the tabs. Choose a Starting Location; class and profession can wait until later. Confirm in Review sends your choices and takes you there.'));
+      elWho.appendChild(el('div', '', 'Use Next and Back to work through the tabs; class and profession can wait until later. Where you start is the cellar door you open: Go to the doors on Review, open the door of a hold, and Begin.'));
       return;
     }
     elTitle.textContent = DATA[section] ? DATA[section].title : '';
@@ -1991,12 +2022,7 @@
       var halves = ownHalves().map(function (h) { return nameOf('profession', h); });
       return { t: nameOf('profession', mine.profession) + (halves.length ? ', ' + halves.join(' and ') : ''), c: 'set' };
     }
-    if (sec === 'home') {
-      if (haveHome()) return { t: cap(mine.home), c: 'set' };
-      soft = softHome();
-      return soft ? { t: soft.t, c: 'chosen' } : { t: 'choose one', c: 'need' };
-    }
-    if (sec === 'review') return (haveHome() || softHome()) ? { t: 'ready to begin', c: 'chosen' } : { t: 'needs a starting location', c: 'need' };
+    if (sec === 'review') return (haveHome() || softHome()) ? { t: 'ready to begin', c: 'chosen' } : { t: 'choose a door', c: 'need' };
     if (sec === 'spells') {
       var sp = pointsLeft();
       var m = markedCount();
@@ -2130,7 +2156,6 @@
     if (lead) elBody.appendChild(el('p', 'lead', lead));
     if (section === 'class') drawClass();
     else if (section === 'profession') drawProfession();
-    else if (section === 'home') drawHome();
     else if (section === 'spells') drawSpells();
     else if (section === 'staff') drawStaff();
     else if (section === 'college') drawCollege();
@@ -2154,10 +2179,9 @@
     var book = DATA.spells;
     if (!book) return out;
     schools.forEach(function (sc) {
-      var byRank = book.schools[sc];
-      if (!byRank) return;
+      if (!book.schools[sc]) return;
       book.ranks.forEach(function (r) {
-        (byRank[r.key] || []).forEach(function (name) { out.push({ school: sc, rank: r.key, name: name }); });
+        spellsAt(sc, r.key).forEach(function (name) { out.push({ school: sc, rank: r.key, name: name }); });
       });
     });
     return out;
@@ -2206,9 +2230,8 @@
       var schRank = rankOf(sc);
       if (schRank) head.appendChild(el('span', 'tag dim', RANK_NAMES[schRank] || cap(schRank)));
       col.appendChild(head);
-      var byRank = book.schools[sc] || {};
       book.ranks.forEach(function (r) {
-        var names = byRank[r.key] || [];
+        var names = spellsAt(sc, r.key);
         if (!names.length) return;
         col.appendChild(el('div', 'rankhead', r.name));
         var why = lockedBecause(sc, r.key);
@@ -2219,6 +2242,9 @@
           var row = el('div', 'spell' + (i === rowAt ? ' at' : '') + (got ? ' mine' : '') +
                        (marked[name] ? ' on' : '') + (shut ? ' shut' : ''));
           row.appendChild(el('span', 'spellname', name));
+          // A tradition's spell (#8583) says whose it is.
+          var from = traditionOf(name);
+          if (from) row.appendChild(el('span', 'tag dim', cap(from.replace(/^the /, ''))));
           row.appendChild(el('span', 'tag' + (got ? '' : (marked[name] ? ' gold' : ' dim')),
                              got ? 'yours' : (marked[name] ? 'marked' : (shut ? why : 'could take'))));
           // One handler, one rule: toggleMark says no to a spell that is
@@ -3291,55 +3317,24 @@
     card.appendChild(row);
   }
 
-  function drawHome() {
-    var towns = (mine && mine.towns) || [];
-    if (mine && mine.hallDoors && !haveHome()) {
-      var walk = el('button', 'tsbtn ghost', 'Choose at a door');
-      walk.type = 'button';
-      walk.onclick = function () { tell('pick', 'halldoor walk'); };
-      elBody.appendChild(walk);
-    }
-    var wrap = el('div', 'cards three');
-    var p = picked.home || {};
-    towns.forEach(function (t, i) {
-      var card = el('div', 'card' + (i === rowAt ? ' at' : '') + (haveHome() && mine.home === t.key ? ' mine' : ''));
-      var name = el('div', 'name', t.name);
-      if (haveHome() && mine.home === t.key) name.appendChild(el('span', 'tag', 'yours'));
-      else if (p.row === t.key) name.appendChild(el('span', 'tag gold', 'chosen'));
-      card.appendChild(name);
-      if (t.hold) card.appendChild(el('div', 'inn', t.hold));
-      card.onclick = function () { rowAt = i; if (!haveHome()) choose('home', t.key, []); draw(); };
-      wrap.appendChild(card);
-    });
-    if (!towns.length) elBody.appendChild(el('p', 'lead', 'The server has not sent the town list yet. Give it a moment.'));
-    elBody.appendChild(wrap);
-  }
-
   /*
-    A hold door pressed on the walk sends you there (#8978, #8979): the
-    server hands the door's hold with a new choice number and keeps the
-    walk, and this sends what Review's Confirm would, the marked picks and
-    then that hold (begin), with the panel left down. Review is where it
-    stands if the server says no and K or Escape brings the panel back.
+    A cellar door opened (Patrick, 20 Dec 2026): the server ends the walk and
+    hands the door's hold with a new choice number, its script opens the
+    panel, and this puts it on Review, which asks whether they are ready to
+    start there. Nothing is sent until its button is pressed. Going to the
+    doors puts the panel down, and K or Escape brings it back.
   */
   function applyHallDoorView(before) {
     var doors = creating() && mine.hallDoors;
     if (!doors) return;
     var previous = before && before.hallDoors;
-    var chosen = doors.choice && (!previous || previous.choice !== doors.choice) &&
-        mine.towns.some(function (town) { return town.key === doors.town; });
-    if (chosen) {
-      choose('home', doors.town, []);
-      goTo('review');
-    }
-    if (doors.walking) {
-      if (root.className !== 'gone') {
-        root.className = 'gone';
-        tell('closed');
-      }
-      if (chosen && !haveHome()) begin();
+    if (doors.choice && (!previous || previous.choice !== doors.choice) && softHome()) goTo('review');
+    if (doors.walking && root.className !== 'gone') {
+      root.className = 'gone';
+      tell('closed');
     }
   }
+  function walkToDoors() { tell('pick', 'halldoor walk'); }
 
   /*
     Review, the last section while creating: one row per choice, read from
@@ -3363,7 +3358,7 @@
     else out.push({ k: 'Class', v: later['class'] ? 'later' : 'not chosen yet', c: 'dim' });
     if (haveHome()) out.push({ k: 'Starting Location', v: cap(mine.home) + (holdOf(mine.home) ? ', ' + holdOf(mine.home) : ''), c: 'set' });
     else if ((soft = softHome())) out.push({ k: 'Starting Location', v: soft.t + (soft.hold ? ', ' + soft.hold : ''), c: 'chosen' });
-    else out.push({ k: 'Starting Location', v: 'not chosen yet', c: 'need' });
+    else out.push({ k: 'Starting Location', v: 'the door you open', c: 'need' });
     return out;
   }
   function drawStarterKit() {
@@ -3418,7 +3413,19 @@
     elBody.appendChild(el('p', 'lead', 'Skill tree: ' + (allocation.length ? allocation.join(' · ') : 'nothing allocated') +
       '. ' + (Number(mine && mine.points) || 0) + ' points unspent.'));
     drawStarterKit();
-    elBody.appendChild(el('p', 'lead', 'A Starting Location is required. Class and profession can wait until you are in the world. Confirm takes you to your starting location.'));
+    var door = softHome();
+    if (door && !haveHome()) {
+      elBody.appendChild(el('p', 'lead', 'Ready to begin in ' + door.t + (door.hold ? ', ' + door.hold : '') + '? ' +
+        'Anything you have not chosen yet, your class, your profession or where your skill points go, can be chosen ' +
+        'whenever you like from K once you are there.'));
+      var back = el('button', 'tsbtn ghost', 'Choose a different door');
+      back.type = 'button';
+      back.onclick = walkToDoors;
+      elBody.appendChild(back);
+    } else if (!haveHome()) {
+      elBody.appendChild(el('p', 'lead', 'Where you start is the door you open. Go to the doors and open the one for the ' +
+        'hold you want; this page comes back to ask whether you are ready.'));
+    }
   }
 
   function drawUnlocks() {
@@ -3585,7 +3592,9 @@
     var line = (cr && quitArmed) ? 'Your accepted choices are saved for next time.' : status || hint();
     // The spell book's own button says Learn, because what it sends is not a
     // choice about who you are: it is the spells you marked, one pick each.
-    var label = (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' :
+    var door = cr && section === 'review' ? softHome() : null;
+    var label = (cr && section === 'review') ? (door ? 'Begin in ' + door.t : 'Go to the doors') :
+      (!cr && section === 'spells') ? 'Learn' : ((!cr && section === 'staff') ? 'Unlock' :
       ((section === 'class' && haveClass() || section === 'profession' && haveProf()) && changeInfo(section) ? 'Change' : 'Confirm'));
     // The recipe book sends nothing, the same way the tree's plus buttons are
     // the tree's own sending, so neither carries a Confirm.
@@ -3660,8 +3669,9 @@
       return 'Mark the staff spells you want, then press Unlock. One staff spell point each, no tome needed.';
     }
     if (section === 'review') {
-      if (!(haveHome() || softHome())) return 'Pick a Starting Location first. Confirm sends everything you chose to the server.';
-      return 'Confirm sends everything you chose to the server and takes you to your starting location.';
+      var at = softHome();
+      if (!(haveHome() || at)) return 'Go to the doors puts this page away. Open the door of the hold you want to start in.';
+      return 'Begin in ' + (at ? at.t : cap(mine.home)) + ' sends everything you chose and takes you there.';
     }
     // The later lines are creation's: the mark is only ever set there.
     if (section === 'class') {
@@ -3676,7 +3686,6 @@
       if (creating()) return 'Pick a profession and its half and move on, or choose later and pick it in the world. Nothing is sent until Confirm.';
       return 'Pick a profession and its half, then confirm.';
     }
-    if (section === 'home') return haveHome() ? 'Starting Location is set.' : 'Pick the town you will start in, then press Next to Review. A Starting Location is required before you leave the hall.';
     return '';
   }
 
@@ -4026,7 +4035,7 @@
     setTimeout(function () { if (!pickInFlight(sec)) draw(); }, PENDING_MS + 50);
   }
   function canConfirm() {
-    if (creating()) return section === 'review' && !!softHome() && !homeInFlight();
+    if (creating()) return section === 'review' && !homeInFlight();
     if (section === 'spells') return canLearn();
     if (section === 'staff') return canUnlockStaff();
     if (pickInFlight(section)) return false;
@@ -4083,7 +4092,7 @@
 
   function confirm() {
     if (!canConfirm()) return;
-    if (creating()) { begin(); return; }
+    if (creating()) { if (softHome()) begin(); else walkToDoors(); return; }
     if (section === 'spells') { learn(); return; }
     if (section === 'staff') { unlockStaff(); return; }
     var p = picked[section], kind = section;
@@ -4118,7 +4127,7 @@
     if (pf && pf.whole && !haveProf()) send('profession', 'profession ' + picked.profession.row + ' ' + picked.profession.subs.join(','));
     markedNames().forEach(function (n) { send('spells', 'spell ' + n, n); });
     if (softClass() && !haveClass()) send('class', 'class ' + picked['class'].row);
-    send('home', 'town ' + picked.home.row);
+    send('home', 'town ' + softHome().key);
     status = 'Sent. The server is checking.'; statusKind = '';
     // Lit again when PENDING_MS is up, if no answer ever came.
     setTimeout(function () { if (!homeInFlight()) draw(); }, PENDING_MS + 50);
@@ -4464,11 +4473,10 @@
       else {
         // Enter on a row picks it. While creating that is the choice, and
         // Enter in Review is Begin; in the world the second Enter confirms.
-        var r = section === 'home' ? ((mine && mine.towns) || [])[rowAt] : rows()[rowAt];
+        var r = rows()[rowAt];
         var pp = picked.profession;
         if (!r && rowAt === rows().length && laterOffered(section)) { chooseLater(section); draw(); }
         else if (r && section === 'class' && !haveClass()) { choose('class', r.key, []); draw(); }
-        else if (r && section === 'home' && !haveHome()) { choose('home', r.key, []); draw(); }
         else if (r && section === 'profession' && creating() && !haveProf() && !(pp && pp.row === r.key)) { choose('profession', r.key, []); draw(); }
       }
       e.preventDefault(); return;

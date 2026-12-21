@@ -137,7 +137,15 @@ function rig(preview, patch) {
   let field = p.node('.forgetname');
   yes('delete confirmation belongs to the selected card', field && second.contains(field));
   if (field) {
-    field.focus(); field.value = 'Se'; field.oninput.call(field);
+    // A letter typed the way the game hands it to the page (#9558): the
+    // bridge refused every keypress while the choice said it was not open,
+    // and a refused keypress puts no character in the box.
+    field.focus();
+    const down = p.fire(field, 'keydown', 'S');
+    const press = p.fire(field, 'keypress', 'S');
+    yes('a letter typed into the delete confirmation is not refused with the bridge in the page',
+      !down.defaultPrevented && !press.defaultPrevented && !press.stopped, { down: down.defaultPrevented, press: press.defaultPrevented, stopped: press.stopped });
+    field.value = 'Se'; field.oninput.call(field);
     p.api.previewState(22, 'ready');
     yes('typing a confirmation updates its live button and retains the text', p.node('.danger').getAttribute('aria-disabled') === 'true' && field.value === 'Se');
     field.value = 'Sera'; field.oninput.call(field);

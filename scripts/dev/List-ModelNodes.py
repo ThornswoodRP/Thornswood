@@ -35,8 +35,16 @@ What it prints, one JSON object a line:
   {"block": n, "type": ..., "name": ..., "markers": [{"at": [x, y, z],
    "heading": degrees, "animation": n, "entry": n}, ...]}  for every
    furniture marker: where somebody sits, lies or stands to use it (#4672)
-  {"block": n, "type": ..., "collision": true}  for every collision object:
-   a model with none can be neither bumped into nor pointed at and pressed
+  {"block": n, "type": "bhk...", "bytes": n, "hex": ..., ...}  for every Havok
+   block. A collision object has "collision": true (a model with none can be
+   neither bumped into nor pointed at and pressed), "node", "nodeName" and
+   "body"; a body has "layer" and "layerName" (TRIGGER for a trigger
+   volume) and "shape"; a
+   box's "halfExtents", a convex shape's "min" and "max", a compressed
+   mesh's "min" and "max", in Skyrim's units (Havok's times 69.99). "hex"
+   is the block's first 96 bytes, for a field this does not read (#9022:
+   the server is to run pressure plates' and traps' own scripts, which need
+   the trigger each model carries in its collision).
 "at" is the block's own translation, "inModel" the same point with every
 parent's turn, scale and move applied (the model's root at 0, 0, 0).
 "sphere" is a drawn shape's bounding sphere the same way, its centre and
@@ -204,10 +212,6 @@ def nodes(b):
                               'heading': round(math.degrees(heading), 1), 'animation': anim, 'entry': entry})
             rows.append({'block': i, 'type': kind,
                          'name': strings[name_i] if 0 <= name_i < len(strings) else '', 'markers': marks})
-        elif kind.startswith('bhk') and kind.endswith('CollisionObject'):
-            # Something to bump into and to point at: a model with none cannot
-            # be pressed, whatever it draws (#4672: WriteTableStanding).
-            rows.append({'block': i, 'type': kind, 'collision': True})
     # The shader's own texture set (a lighting shader names it by reference).
     for row in rows:
         if row.get('type') == 'BSLightingShaderProperty' and not row['textures']:
@@ -232,10 +236,110 @@ def nodes(b):
             row['parent'] = parent.get(i)
             t, rot, s = placed(i)
             row['inModel'] = [round(v, 1) for v in t]
+            # The turn (rows) and scale with every parent's applied, so what
+            # hangs on the node (a trigger, #8991) can be placed too.
+            row['turnInModel'] = [[round(v, 4) for v in r] for r in rot]
+            row['scaleInModel'] = round(s, 4)
             if i in sphere:
                 c = apply(rot, sphere[i][:3])
                 # Where the shape is drawn: its centre and radius in the model.
                 row['sphere'] = [round(t[k] + s * c[k], 1) for k in range(3)] + [round(s * sphere[i][3], 1)]
+    return rows + collision(b, blocks, {r['block']: r.get('name', '') for r in rows if 'name' in r})
+
+
+# Havok's unit is a metre over 69.99 of Skyrim's (1 / 0.0142875).
+HAVOK = 69.99124
+# Skyrim's collision layers by number (nif.xml SkyrimLayer); a body on
+# TRIGGER is a trigger volume the game sends OnTriggerEnter and Leave for.
+LAYERS = {0: 'UNIDENTIFIED', 1: 'STATIC', 2: 'ANIMSTATIC', 3: 'TRANSPARENT', 4: 'CLUTTER', 5: 'WEAPON',
+          6: 'PROJECTILE', 7: 'SPELL', 8: 'BIPED', 9: 'TREES', 10: 'PROPS', 11: 'WATER', 12: 'TRIGGER',
+          13: 'TERRAIN', 14: 'TRAP', 15: 'NONCOLLIDABLE', 16: 'CLOUD_TRAP', 17: 'GROUND', 18: 'PORTAL',
+          19: 'DEBRIS_SMALL', 20: 'DEBRIS_LARGE', 21: 'ACOUSTIC_SPACE', 22: 'ACTORZONE', 23: 'PROJECTILEZONE',
+          24: 'GASTRAP', 25: 'SHELLCASING', 26: 'TRANSPARENT_SMALL', 27: 'INVISIBLE_WALL',
+          28: 'TRANSPARENT_SMALL_ANIM', 29: 'WARD', 30: 'CHARCONTROLLER', 31: 'STAIRHELPER',
+          32: 'DEADBIP', 33: 'BIPED_NO_CC', 34: 'AVOIDBOX', 35: 'COLLISIONBOX', 36: 'CAMERASPHERE',
+          37: 'DOORDETECTION', 38: 'CONEPROJECTILE', 39: 'CAMERAPICK', 40: 'ITEMPICK', 41: 'LINEOFSIGHT',
+          42: 'PATHPICK', 43: 'CUSTOMPICK1', 44: 'CUSTOMPICK2', 45: 'SPELLEXPLOSION', 46: 'DROPPINGPICK'}
+BODIES = {'bhkRigidBody', 'bhkRigidBodyT', 'bhkSimpleShapePhantom', 'bhkAabbPhantom'}
+
+
+def havok_transform(m):
+    """A Havok 4 by 4 transform (hkTransform, four columns of four floats:
+    three of the turn, then the move) as {"turn": rows, "move": [x, y, z] in
+    Skyrim's units}."""
+    turn = [[round(m[4 * col + row], 4) for col in range(3)] for row in range(3)]
+    return {'turn': turn, 'move': [round(m[12 + k] * HAVOK, 2) for k in range(3)]}
+
+
+def collision(b, blocks, names):
+    """One dict a Havok block (bhk...): a collision object's node and body,
+    a body's layer and shape, a shape's size in Skyrim's units, and the
+    block's first bytes in hex, so a reading this gets wrong can still be
+    read by hand. names maps a node block to its name."""
+    rows = []
+    for i, (kind, at, size) in enumerate(blocks):
+        if not kind.startswith('bhk'):
+            continue
+        row = {'block': i, 'type': kind, 'bytes': size, 'hex': b[at:at + min(size, 96)].hex()}
+        try:
+            if kind.endswith('CollisionObject'):
+                # Something to bump into and to point at: a model with none
+                # cannot be pressed, whatever it draws (#4672:
+                # WriteTableStanding).
+                row['collision'] = True
+                target, flags, body = struct.unpack_from('<iHi', b, at)
+                row.update({'node': target, 'nodeName': names.get(target, ''), 'flags': flags, 'body': body})
+            elif kind in BODIES:
+                shape, layer, part, group = struct.unpack_from('<iBBH', b, at)
+                row.update({'shape': shape, 'layer': layer, 'layerName': LAYERS.get(layer, '?')})
+                if kind == 'bhkSimpleShapePhantom':
+                    m = struct.unpack_from('<16f', b, at + 28 + 8)
+                    row['transformHex'] = [round(v, 4) for v in m]
+                    row['transform'] = havok_transform(m)
+            elif kind == 'bhkBoxShape':
+                hx, hy, hz = struct.unpack_from('<3f', b, at + 16)
+                row['halfExtents'] = [round(v * HAVOK, 1) for v in (hx, hy, hz)]
+            elif kind == 'bhkSphereShape':
+                row['radius'] = round(struct.unpack_from('<f', b, at + 4)[0] * HAVOK, 1)
+            elif kind == 'bhkConvexVerticesShape':
+                n = struct.unpack_from('<I', b, at + 32)[0]
+                if 0 < n < 4096 and 36 + 16 * n <= size:
+                    vs = [struct.unpack_from('<4f', b, at + 36 + 16 * k)[:3] for k in range(n)]
+                    row['vertices'] = n
+                    row['min'] = [round(min(v[c] for v in vs) * HAVOK, 1) for c in range(3)]
+                    row['max'] = [round(max(v[c] for v in vs) * HAVOK, 1) for c in range(3)]
+                    # Every point, and the planes that bound the shape (a
+                    # point is inside when nx*x + ny*y + nz*z + d <= 0), in
+                    # Skyrim's units, so a trigger of this shape can be
+                    # placed exactly (#8991).
+                    row['points'] = [[round(v[c] * HAVOK, 2) for c in range(3)] for v in vs]
+                    o = at + 36 + 16 * n
+                    m = struct.unpack_from('<I', b, o)[0] if o + 4 <= at + size else 0
+                    if 0 < m < 4096 and o + 4 + 16 * m <= at + size:
+                        row['normals'] = [[round(w, 5) for w in struct.unpack_from('<3f', b, o + 4 + 16 * k)] +
+                                          [round(struct.unpack_from('<f', b, o + 16 + 16 * k)[0] * HAVOK, 2)]
+                                          for k in range(m)]
+            elif kind in ('bhkConvexTransformShape', 'bhkTransformShape'):
+                row['shape'] = struct.unpack_from('<i', b, at)[0]
+                m = struct.unpack_from('<16f', b, at + 4 + 4 + 4 + 8)
+                row['translation'] = [round(m[12 + c] * HAVOK, 1) for c in range(3)]
+                row['transform'] = havok_transform(m)
+            elif kind == 'bhkListShape':
+                n = struct.unpack_from('<I', b, at)[0]
+                if n < 4096:
+                    row['shapes'] = list(struct.unpack_from('<%di' % n, b, at + 4))
+            elif kind == 'bhkMoppBvTreeShape':
+                row['shape'] = struct.unpack_from('<i', b, at)[0]
+            elif kind == 'bhkCompressedMeshShapeData':
+                lo = struct.unpack_from('<3f', b, at + 20)
+                hi = struct.unpack_from('<3f', b, at + 36)
+                row['min'] = [round(v * HAVOK, 1) for v in lo]
+                row['max'] = [round(v * HAVOK, 1) for v in hi]
+            elif kind == 'bhkCompressedMeshShape':
+                row['node'] = struct.unpack_from('<i', b, at)[0]
+        except struct.error:
+            row['unread'] = True
+        rows.append(row)
     return rows
 
 
