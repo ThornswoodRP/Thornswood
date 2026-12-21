@@ -18,6 +18,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [The door asks first](#the-door-asks-first)
 - [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
+- [How many go in](#how-many-go-in)
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
@@ -103,6 +104,17 @@ The door panel of a tier 1 place says how many runs you have left,
 whether your run there is still going, or that they are used. You can
 still go in. The runs are kept with the chests' record, so a restart does
 not give one back, and a deleted character's runs go with them.
+
+## How many go in
+
+Each tier says how many it is meant for. Tier 3 is best with 2 to 4
+people. Tier 4 needs 3 or more people from your party going in together,
+and the panel says how many of you stand at the door. The leader's Enter
+takes in the members at the door who are ready, so on tier 4 it is refused,
+and says how many are going in, when fewer than 3 would go in together;
+somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
+December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
+recommends, and anybody may go in (Patrick, 7 December, #8107).
 
 ## What opens
 
