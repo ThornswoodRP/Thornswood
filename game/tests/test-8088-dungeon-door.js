@@ -82,7 +82,7 @@ const REFS = {
   [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] }
 };
 const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17, PAL = 0x18;
-function world() {
+function world(extra) {
   const actors = {
     [ME]: { profileId: 100, cell: WORLD, pos: [130, 0, 0] },
     [FRIEND]: { profileId: 101, cell: BARROW, pos: [10, 0, 0] },
@@ -151,6 +151,7 @@ function world() {
   box.__thornswoodDungeonLoot = loot;
   box.__thornswoodSocial = social;
   box.__thornswoodProperty = { wayOut: function (d) { return d === DOOR_OUT; } };
+  Object.assign(box, extra || {});
   vm.createContext(box);
   vm.runInContext(block, box);
   W.api = box.__thornswoodDungeonEntry;
@@ -419,6 +420,54 @@ if (block) {
       W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }));
   W.actors[PAL].cell = TEMPLE;
   yes('G10 a party member in another cell is not at the door', api.partyHere(ME, 0xd7) === 2);
+}
+
+// ===================================================================== H. a built dungeon over a place with copies
+// Patrick, 20 Dec 2026: the tier copies rebuilt on the built dungeons, so
+// groups at different tiers are in the same dungeon at once. The director
+// (game/gamemode/dungeons.ts) runs each tier in its own rooms; the door
+// offers every tier, shuts one whose run is cooling down, and Enter goes in
+// by the tier's rooms: the door for the lowest, the copy for the rest.
+{
+  const picks = [];
+  const runs = { 2: { runId: 'r2', status: 'active', cooldownEndsAt: 0 }, 3: { runId: 'r3', status: 'cooldown', cooldownEndsAt: 1 } };
+  const director = {
+    entryState: function (cell) {
+      return cell === MINE.toLowerCase() ? { offered: [1, 2, 3], copies: true, runs: runs, tier: 1, status: 'cooldown', cooldownEndsAt: 1 } : null;
+    },
+    selectEntryTier: function (cell, tier) { picks.push(cell + ' ' + tier); return tier === 3 ? null : { id: 'run' + tier }; }
+  };
+  const W = world({ __thornswoodDungeons: director });
+  const api = W.api;
+  W.actors[FRIEND].cell = MINE3;   // the party member is already inside, so Enter takes ME alone
+  const last = function () { const all = W.views(ME); return all.length ? all[all.length - 1].v : null; };
+  const atDoor = function () { W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0]; W.sets.length = 0; W.calls.length = 0; picks.length = 0; };
+  atDoor();
+  const asked = api.pressed(ME, 0xd6, DOOR_MINE);
+  const v = last() || {};
+  yes('H1 the door asks even while the lowest tier\'s run cools down, and offers every tier at once',
+      asked === 'asked' && (v.offered || []).map(function (c) { return c.tier; }).join() === '1,2,3' && v.tier === 1);
+  yes('H2 a tier whose run is cooling down is shut, and the others are open',
+      v.offered[2].locked === true && !v.offered[1].locked && !v.offered[0].locked);
+  api.command(['/dungeon', 'tier', '2'], ME, 100, function () { });
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  const moved = W.sets.filter(function (x) { return x.id === ME && x.name === 'locationalData'; });
+  yes('H3 Enter at tier 2 asks the director for tier 2\'s run and puts them in the tier 2 copy, not through the door',
+      picks.join() === 'e1:skyrim.esm 2' && moved.length === 1 && moved[0].v.cellOrWorldDesc === MINE2 && W.calls.length === 0);
+  atDoor();
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('H4 Enter at tier 1 asks for tier 1\'s run and takes the door, the place as Skyrim has it',
+      picks.join() === 'e1:skyrim.esm 1' && W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE &&
+      !W.sets.some(function (x) { return x.name === 'locationalData'; }));
+  atDoor();
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'tier', '3'], ME, 100, function () { });
+  const shut = last();
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('H5 the shut tier cannot be entered: no Enter, no run, nobody moved',
+      shut.tier === 3 && shut.canEnter === false && W.calls.length === 0 && !W.sets.some(function (x) { return x.name === 'locationalData'; }) &&
+      /could not be reserved/.test(last().note || ''));
 }
 
 // ===================================================================== B. where onActivate asks
