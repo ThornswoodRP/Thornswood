@@ -31,6 +31,8 @@
        who is a person is pushed;
     8. a commit the remote already has is not read again: a clean commit on
        top of one pushed before this check is pushed;
+    9. nor is one another remote branch has: main merged into a branch is
+       pushed, though main holds a commit from before this check;
   and, read from this repository: build.yml parses through Check-Parse.ps1,
   so the hook and the build check read one list; the hook is stored LF and
   executable; and the guide says how a clone turns it on.
@@ -202,6 +204,14 @@ exit 0
     $null = GitOk -C $sr commit -q --allow-empty -m 'clean after it'
     $r = Push @('main')
     Yes "8. a commit the remote already has is not read again: the clean one on top is pushed (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'main') -eq (Head) -and $r.Text -notmatch 'session_old')
+
+    # 9
+    $null = GitOk -C $sr checkout -q -b feature HEAD~2
+    $null = GitOk -C $sr commit -q --allow-empty -m 'feature work'
+    $null = GitOk -C $sr push -q --no-verify origin feature
+    $null = GitOk -C $sr merge -q --no-edit main
+    $r = Push @('feature')
+    Yes "9. main merged into a branch is pushed: the commits main already has are not read again, though the branch's remote tip lacks them (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'feature') -eq (Head) -and $r.Text -notmatch 'session_old')
 } finally {
     Set-Location -LiteralPath $here
     [Environment]::SetEnvironmentVariable('THORNSWOOD_SCRATCH_ROOT', $keep)
