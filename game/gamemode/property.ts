@@ -10122,9 +10122,7 @@
       - not a trade ship's or a cart stop's crate, which opens its panel;
       - not in a building somebody holds: what is inside a held building
         is its holder's already (#6883), and the holder's own chests need
-        no claim of their own: they open for the holder and whoever has
-        the building's key, and nobody else (#9507, WHAT STANDS IN A HELD
-        BUILDING).
+        no claim of their own.
 
     A character claims one storage of their own, the way they claim one
     property (#6894), and it lapses on the same clock: 14 real days after
@@ -10414,7 +10412,7 @@
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
-    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return heldBuildingStorage(actorId, refrId); }
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
     var cell = '';
     try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) {
       plog('Could not read the current cell for storage ' + desc + ':', e);
@@ -10432,32 +10430,6 @@
       return '';
     }
     return 'Somebody has claimed this as their storage, and only they open it.';
-  }
-
-  /*
-    WHAT STANDS IN A HELD BUILDING (#9507). A building's storage needs no
-    claim of its own, because what is in a held building is its holder's
-    (#6883). Its doors were all that kept others out of it, and a door does
-    not hold once somebody is in: the holder left it unlocked, let a guest
-    in, or a door the lock missed. Playtest 13: another person opened the
-    storage inside a claimed house in Morthal. So a container standing in a
-    held building opens for whoever its doors open for when locked, and for
-    nobody else: the holder, and whoever holds its key, its deed or the
-    master key cut for them, which is how a holder gives somebody the house.
-    A guard's way through a jail's doors is no way into its chests, and a
-    house left unlocked lets people in, not into its storage. The cell the
-    container stands in now decides, so a chest the holder set down is
-    covered as well as the world's own.
-  */
-  function heldBuildingStorage(actorId, refrId) {
-    var cell = String(mp.get(refrId, 'worldOrCellDesc') || '');
-    var held = cell ? holderOf(cell) : null;
-    if (!held) { return ''; }
-    var pid = 0;
-    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
-    if (pid && held.by === pid) { return ''; }
-    if (holdsKey(actorId, cell) || holdsDeed(actorId, cell) || holdsMasterKey(actorId, cell)) { return ''; }
-    return 'This is in ' + nameOf(cell) + ', which somebody holds, and only they and whoever has its key open it.';
   }
 
   /*
