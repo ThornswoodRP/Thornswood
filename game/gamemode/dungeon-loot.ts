@@ -1089,6 +1089,11 @@
     } else if (!isLootContainer(baseName)) return null;
     var now = Date.now();
     var prior=ledger.entries[reference],last=prior ? prior.at : 0;
+    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
+    // that paid after the clear stays empty.
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    if (clearedAt && last >= clearedAt) return null;
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) {
       // A resting chest says so, so that it is never taken for one that

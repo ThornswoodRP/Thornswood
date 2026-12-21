@@ -364,6 +364,8 @@
       if (c.upkeep && typeof c.upkeep === 'object' && Number(c.upkeep.until) > 0) {
         row.upkeep = { until: Number(c.upkeep.until) };
       }
+      // A faction's base (#8110): the faction that holds it. See A FACTION'S BASE.
+      if (typeof c.faction === 'string' && /^[^\n]{1,96}$/.test(c.faction)) { row.faction = c.faction; }
 
       out[k] = row;
       kept++;
@@ -1223,6 +1225,96 @@
     not from the day they claimed it. Patrick: "if they don't enter the house for
     so long it gets taken". Somebody who lives somewhere keeps it.
   */
+  /*
+    A FACTION'S BASE (#8110). Patrick's design, 6 Dec 2026: some tier 5
+    dungeons, the Legends, are only for certain factions, and the faction
+    that clears one takes the place as its base (legends.ts). It is held the
+    way a claim is held: one claim on each of its rooms, in this register,
+    that lapses after lapseDays with nobody of the faction going in, and that
+    a steward and the court deal with like any other. What makes it the
+    faction's:
+      - faction on the claim names it, by the name of its member role in
+        Discord, and the claim's name is the faction's ("the Dawnguard");
+      - its holder (by) is the character of the account that holds the
+        faction's Leader role, as the faction's book is (staff-spells.ts);
+        when another account's character takes up the Leader role and opens
+        the door, the holding moves to it, as the book does;
+      - everybody whose account is in the faction passes its locked doors,
+        and each of them going in keeps it, as the holder going in keeps a
+        house (factionMember: the door's __thornswoodFactionsOf);
+      - it is nobody's one property of their own (ownClaimOf);
+      - no person claims a room of a faction's Legend for themselves. Until it
+        is cleared nobody does; once cleared and held by nobody (the clear was
+        a tie, or the faction's holding lapsed) a Leader of one of its
+        factions claims it at the door, for the faction.
+    No deed is handed for a faction's base: it moves with the Leader role,
+    not with a book in a pack. Its holder is handed the master key at the
+    door, as any holder without one is (A HOLDING FROM BEFORE MASTER KEYS).
+  */
+  function factionMember(profileId, faction) {
+    var f = g.__thornswoodFactionsOf;
+    if (!profileId || !faction || typeof f !== 'function') { return false; }
+    var mine = f(profileId);
+    return Array.isArray(mine) && mine.indexOf(faction) >= 0;
+  }
+  function leadsFaction(profileId, faction) {
+    var f = g.__thornswoodBookRoles;
+    var row = (profileId && typeof f === 'function') ? f(profileId) : null;
+    return !!(row && Array.isArray(row.leads) && row.leads.indexOf(faction + ' Leader') >= 0);
+  }
+  function factionName(faction) { return /^the /i.test(faction) ? faction : 'the ' + faction; }
+  /* The faction's Legend this building is a room of, or ''. */
+  function factionLegendOf(building) {
+    var L = g.__thornswoodLegends;
+    return (L && typeof L.factionPlace === 'function') ? L.factionPlace(building) : '';
+  }
+  var buildingByLower = null;
+  function buildingKey(room) {
+    if (!buildingByLower) {
+      buildingByLower = {};
+      for (var k in BUILDING_NAME) {
+        if (Object.prototype.hasOwnProperty.call(BUILDING_NAME, k)) { buildingByLower[k.toLowerCase()] = k; }
+      }
+    }
+    var low = String(room || '').toLowerCase();
+    return Object.prototype.hasOwnProperty.call(buildingByLower, low) ? buildingByLower[low] : '';
+  }
+  /*
+    Every room of the place that is a building becomes the faction's, held
+    by this character (legends.ts at the clear; claim() for a Leader at the
+    door). Answers how many, or 0 when the register could not be written,
+    and then nothing changed.
+  */
+  function grantFaction(rooms, faction, pid) {
+    if (!Array.isArray(rooms) || !faction || !(Number(pid) > 0)) { return 0; }
+    var now = Date.now();
+    var was = {}, done = [];
+    for (var i = 0; i < rooms.length; i++) {
+      var b = buildingKey(rooms[i]);
+      if (!b || done.indexOf(b) >= 0) { continue; }
+      if (Object.prototype.hasOwnProperty.call(claims, b)) { was[b] = claims[b]; }
+      claims[b] = { by: Number(pid), name: factionName(faction), faction: faction, at: now, touched: now,
+                    locked: false, upkeep: { until: now + UPKEEP_WEEK_MS } };
+      done.push(b);
+    }
+    if (!done.length) { return 0; }
+    if (!save()) {
+      for (var j = 0; j < done.length; j++) {
+        if (was[done[j]]) { claims[done[j]] = was[done[j]]; } else { delete claims[done[j]]; }
+      }
+      plog('could not save', factionName(faction) + '\'s base:', done.map(nameOf).join(', '));
+      return 0;
+    }
+    for (var k2 in was) {
+      if (Object.prototype.hasOwnProperty.call(was, k2) && was[k2].faction !== faction) {
+        plog(nameOf(k2), 'was held by', was[k2].name, '(profile ' + was[k2].by + ') and is now', factionName(faction) + '\'s base');
+      }
+    }
+    pushAll();
+    plog(done.map(nameOf).join(', '), 'held for', factionName(faction), 'by profile', pid);
+    return done.length;
+  }
+
   function holderOf(building) {
     if (!Object.prototype.hasOwnProperty.call(claims, building) || isPublicDungeon(building)) { return null; }
     var c = claims[building];
@@ -1266,6 +1358,10 @@
   function isPublicDungeon(building) {
     // Pinewatch's claim is the cabin. Its encounter uses the same tier table.
     if (building === '1522f:Skyrim.esm') { return false; }
+    // A faction's Legend is the faction's base once it is cleared (#8110,
+    // A FACTION'S BASE below), so it is not an ordinary dungeon open to all.
+    var legends = g.__thornswoodLegends;
+    if (legends && typeof legends.factionPlace === 'function' && legends.factionPlace(building)) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(building));
   }
@@ -1614,6 +1710,26 @@
 
     if (!held) { return; }
     /*
+      A FACTION'S BASE (#8110): its Leader's character holds it, so when the
+      Leader role is on another account now, that account's character opening
+      the door takes it over, as the faction's book does; and anybody of the
+      faction going in keeps it. See A FACTION'S BASE.
+    */
+    if (mine && held.faction && held.by !== mine && leadsFaction(mine, held.faction)) {
+      var wasBy = held.by;
+      held.by = mine;
+      delete held.master;
+      save();
+      pushAll();
+      plog(nameOf(building), 'is held for', factionName(held.faction), 'by profile', mine,
+           'now, who holds its Leader role (it was profile ' + wasBy + ')');
+    }
+    if (mine && held.faction && held.by !== mine && factionMember(mine, held.faction) &&
+        (Date.now() - held.touched) > 3600000) {
+      held.touched = Date.now();
+      save();
+    }
+    /*
       A HOLDING FROM BEFORE MASTER KEYS (#2254). A claim made before they
       existed was never handed one, so its holder is handed it at their own
       door, once: after that the claim names a master key and a lost one is
@@ -1695,6 +1811,17 @@
   */
   var doorLineStamp = 0;
 
+  /* Whether this person's Claim would take the faction's Legend: cleared, and they lead one of its factions (#8110). */
+  function factionClaimable(place, profileId) {
+    var L = g.__thornswoodLegends;
+    if (L.standing(place).state !== 'cleared') { return false; }
+    var factions = L.placeFactions(place);
+    for (var i = 0; i < factions.length; i++) {
+      if (leadsFaction(profileId, factions[i])) { return true; }
+    }
+    return false;
+  }
+
   function doorLine(actorId, profileId) {
     var v = null;
     try { v = mp.get(actorId, DOOR_PROPERTY); } catch (e) { v = null; }
@@ -1718,8 +1845,9 @@
     } else if (building && !isPublicDungeon(building)) {
       var held = holderOf(building);
       if (!held) {
-        var mayClaim = isStewardsClaim(building)
-          ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
+        var legendPlace = factionLegendOf(building);
+        var mayClaim = legendPlace ? factionClaimable(legendPlace, profileId)
+          : (isStewardsClaim(building) ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId));
         if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
@@ -1848,6 +1976,11 @@
                            '. Take it up with them, or with the court.');
       return true;
     }
+    // A room of a faction's Legend is the faction's to take (#8110). See A FACTION'S BASE.
+    if (factionLegendOf(building)) {
+      toProfile(profileId, claimForFaction(building, profileId));
+      return true;
+    }
     var stewards = isStewardsClaim(building);
     if (stewards && !canClaimStewardsClaim(profileId, building)) {
       toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
@@ -1916,6 +2049,32 @@
   }
 
   /*
+    A claim at a room of a faction's Legend that nobody holds (#8110): only
+    once the place is cleared, and only by a Leader of one of its factions,
+    for the faction. Answers what the person is told.
+  */
+  function claimForFaction(building, profileId) {
+    var L = g.__thornswoodLegends;
+    var place = factionLegendOf(building);
+    var factions = L.placeFactions(place);
+    var either = L.eitherFaction(factions);
+    var stand = L.standing(place);
+    if (stand.state !== 'cleared') {
+      return nameOf(building) + ' is a Legend only ' + either + ' may fight for, and whichever clears it ' +
+             'takes it as its base. Nobody claims it before then.';
+    }
+    for (var i = 0; i < factions.length; i++) {
+      if (!leadsFaction(profileId, factions[i])) { continue; }
+      var n = grantFaction(L.roomsOf(place), factions[i], profileId);
+      if (!n) { return 'The register could not save the claim. Ask staff to check it.'; }
+      return 'You claim ' + place + ' for ' + factionName(factions[i]) + '. Its people pass its locked doors, ' +
+             'and somebody of ' + factionName(factions[i]) + ' must go in at least once every ' + lapseDays() +
+             ' days or it goes back.';
+    }
+    return 'Only a Leader of ' + either + ' claims ' + place + ', for their faction.';
+  }
+
+  /*
     ONE PROPERTY OF THEIR OWN (#6894, Patrick, 26 Nov). One character
     claimed two Whiterun farm plots and a tavern. A character claims one
     property at its door; a steward grants any more (grant, below). So a
@@ -1935,7 +2094,7 @@
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || isStewardsClaim(b) || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || c.faction || isStewardsClaim(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -2483,7 +2642,8 @@
   }
   function holdsDeed(actorId, building) {
     var held = holderOf(building);
-    return !!held && holdsNamed(actorId, DEED, deedLabel(building, held.deed));
+    // A faction's base has no deed (#8110): it moves with the Leader role.
+    return !!held && !held.faction && holdsNamed(actorId, DEED, deedLabel(building, held.deed));
   }
 
   /** A named item into the pack, never stacked. See giveDeed for why. */
@@ -2646,6 +2806,8 @@
     if (!held) { return true; }
     if (!held.locked) { return true; }
     if (profileId && held.by === profileId) { return true; }
+    // A faction's base lets its people in (#8110). See A FACTION'S BASE.
+    if (held.faction && factionMember(profileId, held.faction)) { return true; }
     if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
@@ -2720,7 +2882,8 @@
     var own = [];
     for (var h in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, h)) { continue; }
-      if (profileId && claims[h] && claims[h].by === profileId && !isPublicDungeon(h)) {
+      if (profileId && claims[h] && !isPublicDungeon(h) && (claims[h].by === profileId ||
+          (claims[h].faction && factionMember(profileId, claims[h].faction)))) {
         if (idOf(h)) { own.push(String(h)); }
       }
     }
@@ -11059,6 +11222,8 @@
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
+    // A faction's base (#8110). See A FACTION'S BASE.
+    grantFaction: grantFaction, factionMember: factionMember,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.

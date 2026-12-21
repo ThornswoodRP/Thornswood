@@ -294,7 +294,9 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const touchedSrc = slice(gm, '  function noteDoor(actorId, doorDesc) {', '\n  }\n') +
                        slice(gm, '  function openedDoor(actorId, doorDesc) {', '\n  }\n');
     const lineSrc = slice(gm, '  function doorLine(actorId, profileId) {', '\n  }\n');
-    const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n');
+    // A faction's Legend is asked about first at a claim and at the door (#8110).
+    const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
+                       slice(gm, '  function factionLegendOf(building) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
     const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
