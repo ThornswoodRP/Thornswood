@@ -77,8 +77,12 @@
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send the /dungeon lines listed above command below.
-// A built dungeon (#9179) over the same rooms offers its own tiers instead,
-// and its run is the tier: Enter takes the door, never a copy.
+// A built dungeon (#9179) over the same rooms offers its own tiers instead.
+// Over a table place each tier is a run of its own in that tier's rooms
+// (dungeons.ts, inRooms), so groups at different tiers are in at once
+// (Patrick, 20 Dec 2026), and Enter goes in as above: the door for the
+// lowest, the copy for the rest. Anywhere else its one run is the tier, and
+// Enter takes the door.
 // ---------------------------------------------------------------------------
 // ==== thornswood dungeon entry ====
 (function () {
@@ -274,6 +278,12 @@
     return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
   }
 
+  /* A tier of a place with copies whose run is cooling down: its button is shut until the run ends. */
+  function coolingDown(engine, tier) {
+    var run = engine && engine.runs && engine.runs[tier];
+    return !!(run && run.status === 'cooldown');
+  }
+
   function engineState(cell) {
     var system = g.__thornswoodDungeons;
     return system && system.entryState ? system.entryState(cell) : null;
@@ -376,7 +386,8 @@
     if (member && ask && shown !== ask.tier && choices.indexOf(shown) >= 0) { ask.tier = shown; ask.ready = false; }
     if (member && choices.indexOf(shown) >= 0) tier = shown;
     if (member) note = note || (rule.follow ? followLine(rule.follow) : WAITING);
-    var rooms = found && !engine ? roomsOfTier(found.place, tier) : placeOf(cell);
+    var copies = found && (!engine || engine.copies);
+    var rooms = copies ? roomsOfTier(found.place, tier) : placeOf(cell);
     var who = inside(rooms, actorId);
     // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
@@ -389,13 +400,13 @@
     var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
-      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),
       canPick: !member, canReady: member && !rule.follow,
-      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && (!member || !!rule.follow)
+      canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
     };
   }
 
@@ -450,7 +461,7 @@
     if (p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
-    if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
+    if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
@@ -540,7 +551,7 @@
     var found = wayInOf(ask.desc);
     var at = offeredAt(lower(ask.building), found);
     var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
-    if (!at.engine && found && tier !== at.tiers[0]) return enterCopy(actorId, ask, tier);
+    if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
