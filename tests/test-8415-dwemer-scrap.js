@@ -125,7 +125,8 @@ function hand(race, gives) {
 {
   const ev = read('game/gamemode/event-handlers.ts');
   const at = ev.indexOf("mp.onDeath = guard('onDeath'");
-  const branch = ev.indexOf("if (st && st.prof === 'warrior' && st.half) {", at);
+  // A creature staff made with /spawn pays nothing (#4776), spoils included.
+  const branch = ev.indexOf("if (st && st.prof === 'warrior' && st.half && !staffSpawned) {", at);
   const credit = ev.indexOf('creditWork(kid, st.half, killPieces(actorId))', branch);
   const spoils = ev.indexOf('warriorSpoilsFor(kid, actorId)', branch);
   const close = ev.indexOf('\n        }\n', branch);
@@ -228,6 +229,12 @@ function hand(race, gives) {
   yes('A9 the miner page says an expert breaks the plate off the wreckage in the ruins, and none in Markarth',
     !!part && /at expert or above/.test(part) && /Large Dwemer Plate Metal/.test(part) && /Markarth/.test(part) &&
     /Below expert it gives nothing/.test(part));
+  yes('A10 the leveled spots\' own NPCs never take an id the wreckage table names',
+    !!last && /taken \|= \{row\['id'\] for row in wreck_table\.get\('wreckage', \[\]\)\}/.test(last) &&
+    last.indexOf("taken |= {row['id'] for row in wreck_table") < last.indexOf('head_ids = spot_head_ids(head_keys, taken)'));
+  yes('A11 the miner page\'s rank table has the plate at expert, with the table\'s ' + rows.length + ' heaps',
+    page.indexOf('| Large Dwemer plate | Expert | ' + rows.length + ' | 1, and a chance of one more |') >= 0 &&
+    !!part && part.indexOf('There are ' + rows.length + ' heaps') >= 0);
 }
 
 console.log('');

@@ -1293,7 +1293,8 @@ USE_TRAITS = 0x0001
 TEMPLATE_GROUPS = 0x1FFF
 # The copies take this plugin's own ids from the top down, so they never
 # meet the new seams, which take theirs from 0x800 up, nor the ids a table
-# names (the Creation Hall doors, the satchel, the Harmugstahl light).
+# names (the Dwemer wreckage, the Creation Hall doors, the satchel, the
+# Harmugstahl light).
 SPOT_HEAD_TOP = 0xFFF
 
 
@@ -3258,6 +3259,7 @@ def build(data_dir, tables_dir=None):
     # a chain, by the NPCs under it and the pick, so spots that share a head
     # and a pick share its copies.
     taken = {row['id'] for row in new_table.get('seams', [])}
+    taken |= {row['id'] for row in wreck_table.get('wreckage', [])}
     taken |= {ref_key(row[k])[1] for row in hall_doors for k in ('base', 'ref')}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
