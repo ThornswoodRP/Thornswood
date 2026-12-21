@@ -3,6 +3,13 @@
 In 4E 205, Thalmor characters can belong to the Remnant. Justiciar
 gear and Dominion banners are hostile markers under the rules below.
 
+The Aldmeri Dominion never signed the White Harbour Accord. The Accord
+is between the Kingdom of Skyrim and the Empire alone, and names the
+Dominion only as the enemy of both. Skyrim has made no peace with it,
+so the Thalmor war is still there to have. Where it stands is the
+world's stage, which staff move (the end of this page), and what it
+becomes is what people make of it.
+
 The history is on the site, in the world page. This page is what that
 means when somebody is standing in it.
 
