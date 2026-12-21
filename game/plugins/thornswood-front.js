@@ -1991,7 +1991,13 @@
     T.js('try{window.THORNSWOOD_AFK_ASK=' + AFK_WINDOW_S + ';' +
          'if(window.thornswoodAfk){window.THORNSWOOD_AFK_ASK=0;window.thornswoodAfk.ask(' + AFK_WINDOW_S + ');}}catch(e){}');
     inject('thornswood-afk.js');
-    T.claimFocus('afk', true);
+    // The keyboard goes to the window once it says it is drawn (afk:shown),
+    // so a page without it leaves the keyboard with the game (#9529).
+  }
+
+  /* The window says it is drawn: now it holds the keyboard, so its button can be clicked. */
+  function afkShown() {
+    if (afkAskAt) { T.claimFocus('afk', true); }
   }
 
   function afkClose() {
@@ -2102,17 +2108,17 @@
     still open over "Who are you today?", with the other person's name tag
     above it.
 
-    So every window that belongs to the world (each name in CAP_CLOSES but
+    So every window that belongs to the world (each name in WORLD_WINDOWS but
     the choice itself) is closed and its hold on the keyboard let go, and the
     name tags, the marks over heads and the needs bars go. Until #8932 only
     the main menu path took the tags down, and nothing closed the windows.
   */
   function worldOffScreen() {
-    const windows = Object.keys(CAP_CLOSES).filter(function (who) { return who !== 'select'; });
+    const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
     // One window's close failing must not leave the rest up, so each has its
     // own catch, and it says which window and why in the page's console.
     T.js(windows.map(function (who) {
-      const win = CAP_CLOSES[who];
+      const win = WORLD_WINDOWS[who];
       return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}' +
         'catch(e){console.error("leaving the world: the ' + who + ' window did not close:",e);}';
     }).join(''));
@@ -2898,43 +2904,36 @@
   }
 
   /*
-    WHEN EACH CLAIM WENT UP, so the cap below can cover all of them.
+    NO CLOCK ON A CLAIM (#9529). Until 20 December every claim but the chat
+    box's was taken back after two minutes, and its window closed with it:
+    the Esc menu shut itself under somebody reading it (a Main session on
+    18 December shows "the menu claim has held the keyboard for two minutes,
+    closing it and taking it back" at 01:04:37, two minutes to the
+    millisecond after menu:opened).
 
-    Focus withholds DirectInput, so a claim that goes up and never comes down
-    is indistinguishable from the game freezing: the keyboard stops reaching
-    the game AND stops reaching every plugin that would otherwise notice.
-    There were three watchdogs and every one of them tested claims.chat, so the
-    K panel and the emote wheel could each leave somebody with a dead keyboard
-    and nothing would ever take it back. Djinn has twice reported the game
-    going down with no crash log, once on pressing K.
-
-    Found by the audit of 21 September.
+    That cap was written for claims that went up and never came down, so the
+    keyboard stayed with a page that had nothing on it. Each way that
+    happened is now closed where it happens:
+      - every panel claims on its page's own "opened", once its window is
+        drawn and holding focus, so its Escape and its Close can always be
+        reached, and releases on that page's "closed";
+      - the wheel and the away window claim on the page's word that they are
+        drawn (__shown, afk:shown), not before (they claimed first and asked
+        the page after, so a page with no wheel kept the keyboard);
+      - a page that reloads takes every window with it, and every claim goes
+        with them (see 'bridge is up').
+    A panel's time on screen is the person's to choose.
   */
-  const claimedAt = {};
 
   /*
-    WHICH WINDOW EACH CLAIM BELONGS TO, so the cap below closes that one.
-
-    Until 24 September the cap closed something only for the skills claim,
-    and then it closed the party and journal windows along with it. A party,
-    journal or trade claim was released with its window left drawn and no
-    cursor, the same trap the cap was written to end. Found by the review of
-    the J journal.
-
-    The furniture panel claimed the keyboard and had no name here, so the
-    cap released it with the panel left drawn and its Escape and Close out of
-    reach (#4812). Every name that claims the keyboard, the chat box apart
-    (it has its own three watchdogs below), has its window here;
-    tests\test-4812-cap-closes-every-claim.js holds the two lists together.
-
-    The trade window's close hides it and leaves the trade to the server: the
-    next change to either pile draws it again, and so does H, or Trade on the
-    P panel, while the trade stands (#1628), which puts Walk away back. The
-    wheel's name is thornswoodEmotes, and the page's close sends __close so
-    the plugin's open follows (#1918). The select window is only ever capped
-    once its choice is no longer up.
+    EVERY WINDOW THAT BELONGS TO THE WORLD, by the name it claims the
+    keyboard under, so leaving the world closes each one (worldOffScreen,
+    #8932). It was the cap's list until #9529 took the cap away; nothing
+    closes a window from it on a clock. The wheel's name is thornswoodEmotes,
+    and the select window is the choice itself, which leaving the world
+    does not close.
   */
-  const CAP_CLOSES = {
+  const WORLD_WINDOWS = {
     skills: 'thornswoodSkills', party: 'thornswoodParty', journal: 'thornswoodJournal',
     board: 'thornswoodBoard', repair: 'thornswoodRepair', treat: 'thornswoodTreat', preserve: 'thornswoodPreserve',
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
@@ -2947,7 +2946,6 @@
   T.claimFocus = function (who, on) {
     if (!!claims[who] === !!on) return;
     claims[who] = !!on;
-    claimedAt[who] = on ? Date.now() : 0;
     // Logged every time, because a claim that goes up and does not come down is
     // indistinguishable from the game freezing: focus withholds DirectInput,
     // so the keyboard stops reaching the game AND stops reaching every plugin
@@ -6555,7 +6553,7 @@
     Tab menu, a container, a trader's barter, a book, the favourites on Q
     and every other menu in KEYBOARD_MENUS; and over our own panels (K, P,
     J, the trade window, a trader's wares, the board, help, the maneuvers,
-    the emote wheel and the rest of CAP_CLOSES) and the chat while it is
+    the emote wheel and every other panel that claims) and the chat while it is
     being typed in, which the page draws beneath it.
 
     So what is open is part of what it is drawn from: nothing that holds
@@ -8178,8 +8176,6 @@
       designer.pitch=Math.max(-1.45,Math.min(1.45,designer.pitch+(Math.max(-300,Math.min(300,Number(d.dy)||0))*.004)));
       designer.keys=Array.isArray(d.keys)?d.keys.filter(k=>['w','a','s','d'].includes(k)):[];
       designer.last=Date.now();
-      // A living, focused room editor may take longer than the stuck-focus cap.
-      if(claims.furniture && designer.live) claimedAt.furniture=designer.last;
     } else if (m[1]==='preview') {
       if (['ray','preview','clear'].includes(d.action) && Array.isArray(d.pos) && d.pos.length===3 && d.pos.every(Number.isFinite) && Array.isArray(d.screen) && d.screen.length===2 && d.screen.every(n=>Number.isFinite(n)&&n>=0&&n<=1) && typeof d.base==='string' && Number.isFinite(d.angle) && Math.abs(d.angle)<=360) designerPreview=d;
     }
@@ -11358,61 +11354,6 @@
       log('the chat box has held the keyboard for two minutes, taking it back');
     }
 
-    /*
-      THE SAME CAP FOR EVERY OTHER CLAIM, which had none at all.
-
-      The three watchdogs above all test claims.chat. The chat box is not the
-      only thing that takes the keyboard: the K panel claims 'skills' and the
-      emote wheel claims 'wheel', and neither had a way back. A panel that
-      never says it closed, a page that reloads with the wheel up, or any
-      throw between raising the claim and lowering it left the person unable to
-      move, with no key able to reach the plugin that would have fixed it.
-
-      Two minutes, the same number and the same reasoning: far longer than
-      anybody spends in a menu, far shorter than giving up on the game. The
-      claim is released by name so the log says which one it was, which is the
-      only evidence anybody will have next time.
-    */
-    /*
-      AND IT CLOSES THE PANEL, RATHER THAN ONLY DROPPING THE CLAIM.
-
-      Djinn, 22 September: a panel was up, F6 gave no cursor, and the only way
-      out was Task Manager. This loop is how that happens.
-
-      Taking the claim back without telling the page leaves the panel DRAWN
-      with nobody claiming focus. applyFocus then forces focus to match the
-      claims every frame, so pressing F6 raises it and the very next frame
-      puts it straight back down: the cursor never appears. And with focus
-      down the browser is sent no key, no click and no mouse move at all, so
-      the panel's own Escape and its Close button are both unreachable. The
-      only way out left was the K key, and nothing on screen says so.
-
-      Two minutes is a real session at the skills panel, not an anomaly: the
-      plugin log for 22 September shows a single sitting of 67 seconds, so
-      this fires on people who are simply reading.
-
-      So the panel is asked to close first and the claim follows. Now the
-      rescue leaves somebody looking at the world with their keyboard back,
-      which is what it was always meant to do.
-    */
-    for (const who in claimedAt) {
-      if (who === 'chat') { continue; }
-      // Sitting at the character choice is not a stuck keyboard, it is the one
-      // thing to do there. Only while it is up: see menuGone.
-      if (who === 'select' && choiceUp()) { continue; }
-      // Creation owns input until the server confirms it is complete.
-      // Reading its choices is not a stuck keyboard (#6431).
-      if (who === 'skills' && skillsCreating) { continue; }
-      if (!claims[who] || !claimedAt[who]) { continue; }
-      if (now - claimedAt[who] > 120000) {
-        log('the ' + who + ' claim has held the keyboard for two minutes, closing it and taking it back');
-        // Each window by its own name, and only that one: see CAP_CLOSES.
-        const win = CAP_CLOSES[who];
-        if (win) { T.js('try{window.' + win + '&&window.' + win + '.close();}catch(e){}'); }
-        T.claimFocus(who, false);
-      }
-    }
-
     checkServer(now);
     askServerBases(now);
 
@@ -11891,6 +11832,7 @@
     */
     // Are you still here (#1142); see the idle check.
     if (what === 'afk:here') { afkStillHere(); return; }
+    if (what === 'afk:shown') { afkShown(); return; }
     if (what.indexOf('afk:out') === 0) {
       // From the relay (the server moved them) or the page; the move itself
       // needs update, where quitToMainMenu can run.
@@ -12297,7 +12239,12 @@
         T.ready = false;
         shownPartyRequest = '';
         keepCommandKey(false);
-        try { T.claimFocus('chat', false); } catch (e) { }
+        // Every window went with the page, so every claim on one goes too
+        // (#9529): a claim left up here holds the keyboard for a window
+        // nobody can see or close.
+        for (const who of Object.keys(claims)) {
+          if (claims[who]) { try { T.claimFocus(who, false); } catch (e) { } }
+        }
       }
       return;
     }
@@ -13129,8 +13076,7 @@
     clock. A character who holds none has no rows, and the key says so.
 
     The panel holds the keyboard while it is up, under the 'maneuvers' claim,
-    so 1 to 8 reach the panel and not the game's own hotkeys. It says when it opens and closes, the same as every other panel,
-    and the cap closes it like the rest (CAP_CLOSES).
+    so 1 to 8 reach the panel and not the game's own hotkeys. It says when it opens and closes, the same as every other panel.
   */
   let maneuverRows = [];
 
@@ -13253,8 +13199,7 @@
     says, at once (helpToPage runs again on every change). E is the game's Activate, wherever that is bound.
 
     The panel holds the keyboard while it is up, under the 'help' claim, and
-    says when it opens and closes like every other panel; the cap closes it
-    like the rest (CAP_CLOSES). With the panel up the page hears this key
+    says when it opens and closes like every other panel. With the panel up the page hears this key
     and Escape and closes itself.
   */
   function helpKeys() {
