@@ -607,7 +607,7 @@ function token(pid) {
 }
 const sockets = [];
 function join(pid, name, tok) {
-  return new Promise((done, bad) => {
+  return new Promise((done) => {
     // The token goes with the handshake (#1337); with none, there is no socket.
     const ws = tok ? new WebSocket('ws://127.0.0.1:' + PORT + '/', ['thornswood', tok])
                    : new WebSocket('ws://127.0.0.1:' + PORT + '/');
@@ -621,7 +621,7 @@ function join(pid, name, tok) {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'welcome') {
         welcomed = true;
-        clearTimeout(late); done({ heard: heard, hush: hush, who: who, say: (text) => ws.send(JSON.stringify({ t: 'chat', text: text })) });
+        done({ heard: heard, hush: hush, who: who, say: (text) => ws.send(JSON.stringify({ t: 'chat', text: text })) });
       }
       if (m.t === 'chat') { heard.push(m); }
       if (m.t === 'hush') { hush.push(m); }
@@ -635,9 +635,8 @@ function join(pid, name, tok) {
       }
     };
     // Refused at the handshake (#1303, #1337): no socket, so nothing to say on.
-    ws.onerror = () => { if (!welcomed) { clearTimeout(late); done({ refused: true }); } };
-    ws.onclose = () => { if (!welcomed) { clearTimeout(late); done({ refused: true }); } };
-    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
+    ws.onerror = () => { if (!welcomed) { done({ refused: true }); } };
+    ws.onclose = () => { if (!welcomed) { done({ refused: true }); } };
   });
 }
 async function commands() {

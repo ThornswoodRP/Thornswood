@@ -281,6 +281,16 @@ jobs:
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
         uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       # THE QUEUE'S MAP (#5961). In the merge queue, and in a run by hand,
       # the pick says trace=true and this share runs under the trace, as
@@ -483,6 +493,16 @@ jobs:
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
         uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -946,6 +966,14 @@ jobs:
           & python tests/test-4650-armour-keywords.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the attack timing reader
+        shell: pwsh
+        run: |
+          # Issue #8986: scripts/dev/List-AttackAnimations.py read against a
+          # small archive and behaviour file it builds.
+          & python tests/test-8986-attack-animations.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check the cell flag reader
         shell: pwsh
         run: |
@@ -960,6 +988,24 @@ jobs:
           # Issue #7483: scripts/dev/List-ModelNodes.py read against a small
           # model in made-up archives, and List-CellRefs.py's bare deletes.
           & python tests/test-7483-model-nodes.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the script call reader
+        shell: pwsh
+        run: |
+          # Issue #9022: scripts/dev/List-ScriptCalls.py, which names the
+          # engine functions a game script reaches, read against small .pex
+          # files it writes.
+          & python tests/test-9022-script-calls.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the model trigger reader
+        shell: pwsh
+        run: |
+          # Issue #8991: scripts/dev/List-ModelTriggers.py, which lists every
+          # activator whose model carries a trigger volume, read against
+          # small plugins and models it writes.
+          & python tests/test-8991-model-triggers.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the voice service's /health harness
@@ -980,6 +1026,15 @@ jobs:
         shell: pwsh
         run: |
           & python tests/test-npc-population.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the dungeon tier copies
+        shell: pwsh
+        run: |
+          # Issues #8100 and #8101. scripts/mods/dungeon_copies.py over
+          # stand-in masters, the tier table's ids and ways in, the content
+          # plugin's writer and description, and the NPC catalogue's tiers.
+          & python tests/test-8100-tier-copies.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check our plugins are clean

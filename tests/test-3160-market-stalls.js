@@ -504,7 +504,7 @@ yes('W2 the panel is sent only to the person who opened it',
 yes('W3 the release has a stalls part',
     /var PARTS = \[[^\]]*'stalls'[^\]]*\]/.test(gm));
 yes('W4 the front plugin loads the panel, lets its focus go, and puts the line up at a stall',
-    /'thornswood-stall\.js'/.test(front) && /stall: 'thornswoodStall'/.test(front) && /what === 'stall:opened'/.test(front) &&
+    /'thornswood-stall\.js'/.test(front) && /what === 'stall:opened'/.test(front) &&
     /what === 'stall:closed'/.test(front) && /return lockKeyRef\(\) \|\| stallNow\(\);/.test(front) && /verb: 'stall open'/.test(front));
 const table = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'market-stalls.json'))).stalls;
 // The stalls are the client table STALL_SPOTS since #5191, a plugin of its

@@ -60,7 +60,7 @@ function between(start, end) {
 }
 
 // The claims, the menu questions and applyFocus, as test-f6-focus.js takes them.
-const arbiter = between('  const claims = {};', '  /*\n    WHEN EACH CLAIM WENT UP');
+const arbiter = between('  const claims = {};', '  /*\n    NO CLOCK ON A CLAIM');
 yes('the focus arbiter is in the plugin', arbiter !== null);
 if (!arbiter) { done(); } else {
 

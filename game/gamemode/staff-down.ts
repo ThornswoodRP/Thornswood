@@ -215,7 +215,8 @@
     }
     if (verb === 'wake') {
       if (!H.wake(them, 'staff let the wake happen')) {
-        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. They are still down.');
+        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. ' +
+          (H.read(them).down ? 'They are still down.' : 'The server kept them alive, so they are back on their feet.'));
         return true;
       }
       tell(whoPid, 'Staff let the wake happen: you wake at the temple.');

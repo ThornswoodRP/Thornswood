@@ -29,6 +29,11 @@
        person's settings from a slow stand-in site, off the window's thread,
        the window says it is fetching them from thornswood.net, with the bar
        moving. The launcher letting it go closes it.
+    7. An ordinary start with no install (#8483): a linked copy shows the
+       start window, titled Thornswood and saying it is fetching the
+       settings from thornswood.net with the bar moving, while a slow
+       stand-in site answers off the window's thread; it closes once the
+       launcher's own window is up. An unlinked copy shows no window.
 
   No screen is needed. The keyboard cases run on Linux and Windows. On
   Windows, the same driver also presses the actual Install button over a
@@ -67,7 +72,7 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
             if (-not $built) { Write-Host ('      ' + $said.Trim()) }
             Yes 'the headless window builds against that launcher' $built
             if ($built) {
-                $modes = @{ 'setup-keys' = 11 }   # 8 keyboard checks and the three of #7152
+                $modes = @{ 'setup-keys' = 12 }   # 8 keyboard checks, the three of #7152 and the one of #8483
                 if ($OnWindows) { $modes['setup-handoff'] = 2 }
                 else { Write-Host 'SKIP  the real install checks for a Windows drive letter' }
                 foreach ($mode in $modes.Keys) {
