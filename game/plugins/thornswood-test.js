@@ -42,6 +42,7 @@
 //   {"do":"watch","what":"activate","form":"64b3f:Skyrim.esm"}  was a press on it sent, is it picked
 //   {"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}  stand before that reference
 //   {"do":"refs","refs":["a9d96:Skyrim.esm"],"nodes":["DoorLeft"]}  what the game holds for each: drawn, open, loaded, its nodes
+//   {"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}  and the actor nearest each spot: sitting, its furniture, package, link
 //   {"do":"watch","what":"bones","race":"Falmer","nodes":["NPC LoinCloth_F_04"],"ms":120000}  creatures' bones against the pelvis (#8603)
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
@@ -497,6 +498,25 @@ function turnToRef(desc, up) {
 // spot, angle, scale and distance, with what is under the crosshair and where
 // the character stands. A measurement: written as one {"t":"refs",...} line
 // and passed, so a reference that cannot be read is a row that says why.
+// What the game says an actor is doing (#8934), for a refs row: its sit
+// state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the
+// furniture it uses, the AI package it runs, its linked reference (a coach
+// driver's package seats him on his) and whether its AI is on. Nothing for a
+// reference that is not an actor.
+function actorState(ref) {
+  let ac = null;
+  try { ac = sp.Actor.from(ref); } catch (e) { return { actor: 'threw: ' + e }; }
+  if (!ac) { return {}; }
+  const read = function (fn) { try { const v = fn(); return v === undefined ? null : v; } catch (e) { return 'threw: ' + e; } };
+  const idOf = function (f) { return f && typeof f === 'object' ? (read(function () { return f.getFormID(); }) >>> 0).toString(16) : (f === null ? '' : f); };
+  return {
+    sit: read(function () { return ac.getSitState(); }),
+    furniture: idOf(read(function () { return ac.getFurnitureReference(); })),
+    package: idOf(read(function () { return ac.getCurrentPackage(); })),
+    linked: idOf(read(function () { return ac.getLinkedRef(null); })),
+    ai: read(function () { return ac.isAIEnabled(); })
+  };
+}
 function readRefs(pc, s) {
   const read = function (fn) { try { const v = fn(); return v === undefined ? null : v; } catch (e) { return 'threw: ' + e; } };
   const round = function (v) { return typeof v === 'number' ? Math.round(v) : v; };
@@ -513,7 +533,7 @@ function readRefs(pc, s) {
     const base = read(function () { return ref.getBaseObject(); });
     const x = read(function () { return ref.getPositionX(); }), y = read(function () { return ref.getPositionY(); });
     const z = read(function () { return ref.getPositionZ(); });
-    rows.push({
+    rows.push(Object.assign({
       ref: desc, found: true, id: (read(function () { return ref.getFormID(); }) >>> 0).toString(16),
       base: base && typeof base === 'object' ? (read(function () { return base.getFormID(); }) >>> 0).toString(16) : null,
       name: base && typeof base === 'object' ? String(read(function () { return base.getName(); }) || '') : '',
@@ -527,7 +547,30 @@ function readRefs(pc, s) {
       angle: [round(read(function () { return ref.getAngleX(); })), round(read(function () { return ref.getAngleY(); })), round(read(function () { return ref.getAngleZ(); }))],
       cell: read(function () { const c = ref.getParentCell(); return c ? (c.getFormID() >>> 0).toString(16) : ''; }),
       dist: typeof x === 'number' && typeof y === 'number' && typeof z === 'number' ? Math.round(Math.hypot(x - px, y - py, z - pz)) : null
-    });
+    }, actorState(ref)));
+    // The actor nearest the reference's spot, `up` units above it, within
+    // `near` units (#8934: who stands where the server seats a coach driver,
+    // and whether the game has him in the seat). Whoever it is: the placed
+    // reference this game took for the server's NPC, or a copy it spawned
+    // (an id from ff000000 up), which has none of the placed one's links.
+    if (Number(s.near) > 0 && typeof x === 'number' && typeof y === 'number' && typeof z === 'number') {
+      const at = [x, y, z + (Number(s.up) || 0)];
+      const ac = read(function () { return sp.Game.findClosestActor(at[0], at[1], at[2], Number(s.near)); });
+      const row = rows[rows.length - 1];
+      if (!ac || typeof ac !== 'object') { row.nearest = null; } else {
+        const ax = read(function () { return ac.getPositionX(); }), ay = read(function () { return ac.getPositionY(); });
+        const az = read(function () { return ac.getPositionZ(); });
+        const nb = read(function () { return ac.getBaseObject(); });
+        row.nearest = Object.assign({
+          id: (read(function () { return ac.getFormID(); }) >>> 0).toString(16),
+          base: nb && typeof nb === 'object' ? (read(function () { return nb.getFormID(); }) >>> 0).toString(16) : null,
+          name: nb && typeof nb === 'object' ? String(read(function () { return nb.getName(); }) || '') : '',
+          pos: [round(ax), round(ay), round(az)],
+          angle: [round(read(function () { return ac.getAngleX(); })), round(read(function () { return ac.getAngleY(); })), round(read(function () { return ac.getAngleZ(); }))],
+          off: typeof ax === 'number' && typeof ay === 'number' && typeof az === 'number' ? Math.round(Math.hypot(ax - at[0], ay - at[1], az - at[2])) : null
+        }, actorState(ac));
+      }
+    }
     // Named nodes of its 3D (#7480: a gate's two leaves, DoorLeft and
     // DoorRight, against the frame they hang in): whether the node is there,
     // its scale, and its spot in the world and in its parent, as the game's
@@ -551,9 +594,14 @@ function readRefs(pc, s) {
   }
   let on = '';
   try { const r = sp.Game.getCurrentCrosshairRef(); on = r ? refName(r) : ''; } catch (e) { on = 'threw: ' + e; }
+  const nearNote = function (r) {
+    if (!('nearest' in r)) { return ''; }
+    if (!r.nearest) { return ', no actor within ' + s.near; }
+    return ', nearest actor ' + r.nearest.id + ' ' + r.nearest.off + ' off, sit ' + r.nearest.sit + ', furniture ' + r.nearest.furniture;
+  };
   write({ t: 'refs', label: String(s.label || ''), crosshair: on, stood: [Math.round(px), Math.round(py), Math.round(pz)], rows: rows });
   return { ok: true, note: (s.label ? s.label + ': ' : '') + rows.map(function (r) {
-    return !r.found ? r.ref + ' not found' : r.id + (r.name ? ' "' + r.name + '"' : '') + ' disabled ' + r.disabled + ', open ' + r.open + ', 3D ' + r.loaded + ', ' + r.dist + ' units off';
+    return !r.found ? r.ref + ' not found' : r.id + (r.name ? ' "' + r.name + '"' : '') + ' disabled ' + r.disabled + ', open ' + r.open + ', 3D ' + r.loaded + ', ' + r.dist + ' units off' + nearNote(r);
   }).join('; ') + '; ' + (on || 'nothing') + ' under the crosshair' };
 }
 // Equip an item from the pack (and draw it), or sheathe, in update, where
