@@ -137,14 +137,12 @@ namespace Thornswood
             string dir = args[0];
             Discord.Folder = dir;
 
-            // A port nothing else holds, on this machine only.
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            var listener = new HttpListener();
-            listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
-            listener.Start();
+            // The listener Connect opens, on the first of its twenty ports it
+            // can start on, held from then on (#9106).
+            int port;
+            var listener = Discord.OpenLoopback(out port);
+            Yes("Discord.OpenLoopback starts on one of 127.0.0.1:53120 to 53139 (" + port + ")", listener != null);
+            if (listener == null) return 1;
 
             const string code = "5e1f0c7a5e1f0c7a5e1f0c7a5e1f0c7a5e1f0c7a5e1f0c7a";
             bool called = false, ok = false;
