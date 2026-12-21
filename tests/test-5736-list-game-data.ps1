@@ -43,6 +43,9 @@
         ScriptCalls needs it, a name with a path or a space is refused, the
         gate's rule for -Scripts is the script's own pattern, and the verb
         reads the lister and the script reader it loads
+    L12 ModelTriggers (#8991) runs List-ModelTriggers.py --data {data}
+        --plugins {plugins} and takes no other parameter, and the verb
+        reads the lister
 
   Runs anywhere in PowerShell 7. Nothing connects to anything; the stand-in
   writes into a temp folder of its own.
@@ -139,6 +142,12 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         $r = Run @('-Lister', 'ScriptCalls', '-Scripts', $bad)
         Yes "L11 -Scripts $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
     }
+    $r = Run @('-Lister', 'ModelTriggers')
+    Yes 'L12 ModelTriggers runs scripts/dev/List-ModelTriggers.py --data {data} --plugins {plugins}' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-ModelTriggers.py' -and (@($r.Got.arguments) -join ' ') -ceq '--data {data} --plugins {plugins}')
+    Yes 'L12 ModelTriggers reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+    $r = Run @('-Lister', 'ModelTriggers', '-Models', $models)
+    Yes 'L12 -Models with ModelTriggers is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'ModelNodes')
     Yes 'L8 ModelNodes without -Models is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'CellRefs', '-Near', $spot, '-Models', $models)
@@ -221,6 +230,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/bsa.py')
     $pattern = @((Get-Command $script).Parameters['Scripts'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L11 the gate''s rule for -Scripts is the script''s own pattern' ($pattern.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Scripts -ceq $pattern[0])
+    Yes 'L12 the verb names List-ModelTriggers.py among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ModelTriggers.py')
     Yes 'L11 the verb names List-ScriptCalls.py and Audit-PapyrusEvents.py among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ScriptCalls.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Audit-PapyrusEvents.py')
