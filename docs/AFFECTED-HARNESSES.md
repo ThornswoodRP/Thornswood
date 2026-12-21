@@ -455,8 +455,8 @@ of 570 gate harnesses. Replayed over the last 40 merges, a fresh map ran
    `Affected-Harnesses.js pick` builds the map from the newest traces and
    measures the change from the traced tree's listing to the pull request's
    merge commit. Nothing is fetched. It prints why each chosen harness runs.
-   A gate with no map of its own, on One's runners or GitHub's hosted
-   runner, uses the map main's build handed on (item 7). It runs the whole
+   A gate with no map of its own, on GitHub's hosted runner (and on One's
+   runners until #9098 took them away), uses the map main's build handed on (item 7). It runs the whole
    gate when it has neither, when the map does not read, or when the change
    touches a forcing rule (section 4, now with `Run-Gate.ps1` and
    `Gate-Map.ps1`).

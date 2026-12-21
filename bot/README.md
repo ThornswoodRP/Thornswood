@@ -404,6 +404,13 @@ board themselves, from two places, and each one becomes an issue in
   required-tag forum with no available tag gets a repair message in the log
   and no post. `bot\tests\test-5241-problem-panel-tag.py` checks creation,
   restart reuse, Discord refusals and the library's tag-ID serialization.
+- `#test-findings`' tags: the plan gives it the five area tags (Launcher,
+  Installer, Discord, Website, In-Game), open to everyone (#9530). A run of
+  Apply-Discord adds one that is missing and opens one marked for moderators
+  only, since a forum that requires a tag takes no post from a tester who
+  can pick none. Every other tag, its id and the forum's require setting
+  stay as set in Discord; `-Check` says what a run would change.
+  `bot\tests\test-9530-findings-tags.py` checks it.
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the

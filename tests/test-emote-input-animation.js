@@ -5,10 +5,10 @@ const source=fs.readFileSync(path.join(__dirname,'../game/plugins/thornswood-emo
 const serverAddress=JSON.parse(fs.readFileSync(path.join(__dirname,'../scripts/vps/vps.json'),'utf8')).address;
 function fixture() {
   const handlers={},hooks=[],sent=[],labels=[],pins=[],nativeTasks=[];
-  let drawn=true,accepted=true,focused=false,busy=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
+  let speed=0,drawn=true,accepted=true,focused=false,busy=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
   class Clock extends Date { static now(){return time;} }
   function native(fn){if(!inUpdate)throw new Error('native outside update');return fn();}
-  const actor={getFormID:()=>0x14,isWeaponDrawn:()=>drawn,sheatheWeapon:()=>{waiting=true;if(!delay)drawn=false;},getParentCell:()=>null};
+  const actor={getFormID:()=>0x14,isWeaponDrawn:()=>drawn,sheatheWeapon:()=>{waiting=true;if(!delay)drawn=false;},getParentCell:()=>null,getAnimationVariableFloat:(name)=>native(()=>name==='Speed'?speed:0)};
   actor.getItemCount=()=>native(()=>1);
   const io={readFileSync(file){
     if(file.endsWith('skymp5-client-settings.txt'))return JSON.stringify({'server-ip':serverAddress});
@@ -29,7 +29,9 @@ function fixture() {
   const ctx={skyrimPlatform:sp,Thornswood:T,require:()=>io,Date:Clock,JSON,Math,Number};
   vm.createContext(ctx);pluginPass.load(ctx,source,{filename:'thornswood-emotes.js'});
   function emit(name,event){inUpdate=name==='update'||name==='buttonEvent';if(name==='update'&&waiting&&delay>0&&!--delay){drawn=false;waiting=false;}for(const fn of handlers[name]||[])fn(event);if(name==='update')while(nativeTasks.length)nativeTasks.shift()();inUpdate=false;}
-  return {sent,pins,labels,emit,reject(){accepted=false;},
+  return {sent,pins,labels,emit,reject(){accepted=false;},walkStick(v){speed=v;},
+    key(name){emit('buttonEvent',{device:0,code:17,isDown:true,isUp:false,isRepeating:false,heldDuration:0,userEventName:name});},
+    hookEvent(event){nativeTasks.push(()=>{const c={selfId:0x14,animEventName:event,animationSucceeded:true,storage:new Map()};hooks.forEach(h=>h.enter(c));sent.push(c.animEventName);hooks.forEach(h=>h.leave(c));});emit('update');},
     menu(open){busy=open;},
     consume(anim){sp.storage.thornswoodConsumeAnimation={anim,expires:time+8000};},
     focus(){focused=true;},delaySheathe(){delay=5;},interruptSheatheOnReset(){resetInterrupts=true;delay=5;},noAcknowledgement(){ack=false;},elapse(ms){time+=ms;},
@@ -109,4 +111,32 @@ for (const anim of ['idleEatingStandingStart', 'IdleDrinkPotion', 'idleDrinkingS
   const resets = consumption.sent.filter(event=>event==='IdleForceDefaultState').length;
   assert.equal(resets,anim==='IdleDrinkPotion'?1:2,'only looping idles need a timed exit');
 }
+// Walking ends an emote the way a jump does (#9502).
+const stops=f=>f.sent.filter(event=>event==='IdleForceDefaultState').length;
+function lute(){const f=fixture();f.emit('buttonEvent',{device:0,code:34,isDown:true,isUp:false});
+  f.emit('browserMessage',{arguments:['thornswood-emote','__play Lute']});
+  for(let i=0;i<4;i++)f.emit('update');assert.ok(f.sent.includes('IdleLuteStart'));return f;}
+const walkKey=lute();let before=stops(walkKey);
+walkKey.key('Forward');walkKey.emit('update');walkKey.emit('update');
+assert.equal(stops(walkKey),before+1,'a movement key ends a playing emote with one stop');
+walkKey.key('Strafe Left');walkKey.emit('update');walkKey.emit('update');
+assert.equal(stops(walkKey),before+1,'walking on after the emote ended sends nothing more');
+const stick=lute();before=stops(stick);
+stick.walkStick(80);stick.emit('update');stick.emit('update');stick.emit('update');
+assert.equal(stops(stick),before+1,'moving by the stick (the graph Speed) ends the emote once');
+const standing=lute();before=stops(standing);
+standing.key('Activate');standing.walkStick(0);for(let i=0;i<3;i++)standing.emit('update');
+assert.equal(stops(standing),before,'standing still or pressing another key leaves the emote playing');
+const jumped=lute();jumped.hookEvent('JumpStandingStart');before=stops(jumped);
+jumped.key('Forward');jumped.walkStick(80);for(let i=0;i<3;i++)jumped.emit('update');
+assert.equal(stops(jumped),before,'a jump already ended the emote, so walking after it sends no stop');
+const quiet=fixture();quiet.key('Forward');quiet.walkStick(80);for(let i=0;i<3;i++)quiet.emit('update');
+assert.equal(quiet.sent.length,0,'walking with no emote playing sends nothing');
+const eating=fixture();eating.consume('idleEatingStandingStart');for(let i=0;i<4;i++)eating.emit('update');before=stops(eating);
+eating.key('Forward');eating.emit('update');
+assert.equal(stops(eating),before,'eating or drinking is not a wheel emote, so walking leaves its own timer to end it');
+const stood=lute();stood.emit('buttonEvent',{device:0,code:49,isDown:true,isUp:false,isRepeating:false,heldDuration:0});
+for(let i=0;i<3;i++)stood.emit('update');before=stops(stood);
+stood.key('Forward');stood.emit('update');
+assert.equal(stops(stood),before,'N already stood you up, so walking after it sends no second stop');
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');

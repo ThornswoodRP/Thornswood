@@ -46,7 +46,12 @@ function fakeDoc() {
   const doc = {
     getElementById: function (id) { return made[id] || null; },
     createElement: function () {
-      return { id: '', style: { cssText: '', display: '' }, innerHTML: '' };
+      // The banner (#4846) puts its words in a child box as textContent, so
+      // an element keeps what is appended to it and the text it was given.
+      return {
+        id: '', style: { cssText: '', display: '' }, innerHTML: '', textContent: '', children: [],
+        appendChild: function (c) { this.children.push(c); return c; }
+      };
     },
     body: { appendChild: function (el) { made[el.id] = el; } }
   };
@@ -521,8 +526,12 @@ if (alert) {
     const el = r.made['ts-alert'];
     yes('S7 and builds a banner', !!el);
     if (el) {
-      yes('S7 carrying the words', el.innerHTML.indexOf('put back to the launcher') !== -1);
-      yes('S7 with no stray backslash', el.innerHTML.indexOf(BS) === -1);
+      // What the banner shows: its words are a child box's text, never HTML
+      // (#4846; test-4846-banner-plain-text.js holds that markup in them is
+      // not read).
+      const shown = el.textContent + el.children.map(function (c) { return c.textContent; }).join('');
+      yes('S7 carrying the words', shown.indexOf('put back to the launcher') !== -1);
+      yes('S7 with no stray backslash', shown.indexOf(BS) === -1 && el.innerHTML.indexOf(BS) === -1);
     }
   }
 

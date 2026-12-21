@@ -70,6 +70,14 @@ const others = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).filter(f => {
   return true;
 });
 yes('no workflow runs a pull request on the VPS, and no other on pull_request_target (' + (others.join(', ') || 'none') + ')', others.length === 0);
+// #9482: and it names no environment, so the watch environment's secrets,
+// which only main may use, are out of its reach although its run is on main.
+yes('  pr-events.yml names no environment (#9482)', !/\n\s+environment:/.test(code(bell)));
+// A workflow's header that says none runs on pull_request_target is wrong
+// since #8339, and a security review leans on such a sentence (#9482).
+const saysNone = fs.readdirSync(WF).filter(f => /\.ya?ml$/.test(f)).filter(f =>
+  /no[\s#]+workflow(?:[\s#]+here)?[\s#]+runs[\s#]+on[\s#]+pull_request_target\s*[.,;)]/i.test(read(path.join(WF, f))));
+yes('no workflow header says none runs on pull_request_target (' + (saysNone.join(', ') || 'none') + ')', saysNone.length === 0);
 // #3683, Patrick's A on q-3683-required-check: the one name main's ruleset
 // requires passes only when the build succeeded on GitHub's runner. The
 // repository is public since 30 Oct, so it no longer waits for that.

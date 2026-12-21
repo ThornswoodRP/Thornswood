@@ -4,14 +4,17 @@
   dungeon or a sewer that has a dungeon tier does not open it: the server
   sends this panel instead, naming the place, its tier, what that tier means
   for its enemies and chests, and how many people are inside now. Enter
-  goes in; Turn back, or Escape, leaves the door shut.
+  goes in; Turn back, or Escape, leaves the door shut. A door that offers a
+  pick of tiers (#8101, and a built dungeon's own) shows a button for each,
+  and the words are the picked tier's.
 
   THE CONTRACT with thornswood-front.js and the server, the shape the ride
   and drop box panels use:
 
     window.thornswoodDungeon = { open, close, isOpen, setData }
     page -> plugin  'dungeon:ready' | 'dungeon:opened' | 'dungeon:closed'
-    page -> server  '/dungeon enter' and '/dungeon back', through
+    page -> server  '/dungeon tier <n>', '/dungeon ready', '/dungeon refresh',
+                    '/dungeon enter', '/dungeon solo' and '/dungeon back', through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
 
