@@ -202,6 +202,20 @@ exit 0
     $null = GitOk -C $sr commit -q --allow-empty -m 'clean after it'
     $r = Push @('main')
     Yes "8. a commit the remote already has is not read again: the clean one on top is pushed (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'main') -eq (Head) -and $r.Text -notmatch 'session_old')
+
+    # 9
+    $null = GitOk -C $sr checkout -q -b work
+    Add-Content -LiteralPath (Join-Path $sr 'README.md') -Value 'Some work.'
+    $null = GitOk -C $sr add -A; $null = GitOk -C $sr commit -q -m 'work'
+    $r = Push @('work')
+    Yes "9. a branch of its own is pushed (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'refs/heads/work') -eq (Head))
+    $null = GitOk -C $sr checkout -q main
+    $null = GitOk -C $sr commit -q --allow-empty -m "Main's old one`n`nCo-Authored-By: Claude Opus <noreply@anthropic.com>"
+    $null = GitOk -C $sr push -q --no-verify origin main
+    $null = GitOk -C $sr checkout -q work
+    $null = GitOk -C $sr merge -q --no-edit main
+    $r = Push @('work')
+    Yes "   and once it merges main in, it is pushed: what main already has is not read again (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'refs/heads/work') -eq (Head) -and $r.Text -notmatch 'co-author line')
 } finally {
     Set-Location -LiteralPath $here
     [Environment]::SetEnvironmentVariable('THORNSWOOD_SCRATCH_ROOT', $keep)
