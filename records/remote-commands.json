@@ -1097,28 +1097,10 @@
                       "script":  "scripts/deploy/Install-Runner.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "if ($OffBox) { Remote (Get-GuardScript \u0027status\u0027) | ForEach-Object { Say \"  $_\" } }",
-                      "does":  "install-time or outside-the-gate work",
-                      "class":  "admin",
-                      "reason":  "sends GuardScript"
-                  },
-                  {
-                      "script":  "scripts/deploy/Install-Runner.ps1",
-                      "scope":  "\u003ctop\u003e",
-                      "via":  "Remote",
                       "anchor":  "if ($Lock) {",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
                       "reason":  "sends lockAll"
-                  },
-                  {
-                      "script":  "scripts/deploy/Install-Runner.ps1",
-                      "scope":  "\u003ctop\u003e",
-                      "via":  "Remote",
-                      "anchor":  "$said = @(Remote (Get-GuardScript \u0027apply\u0027 $blocks))",
-                      "does":  "install-time or outside-the-gate work",
-                      "class":  "admin",
-                      "reason":  "sends GuardScript"
                   },
                   {
                       "script":  "scripts/deploy/Install-Runner.ps1",

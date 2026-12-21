@@ -12,6 +12,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ScriptCalls -Scripts defaultPuzzlePillarScript,HallofStoriesKeyholeScript'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister AttackAnimations'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
@@ -30,8 +31,9 @@
   and CellRefs is the only lister that takes it.
 
   ModelNodes (#7483) is List-ModelNodes.py --models: every node, shape and
-  light in up to four models (.nif), where each sits in the model and the
-  textures its shaders draw with, read from Skyrim's archives the run links
+  light in up to four models (.nif), where each sits in the model, the
+  textures its shaders draw with, and its Havok collision (the layer, so a
+  trigger volume shows as TRIGGER, and each shape's size, #9022), read from Skyrim's archives the run links
   in (OnBox.ps1). -Models is the paths a base record's MODL gives, under
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
@@ -61,6 +63,17 @@
   record carries the Can't Wait flag, the one that makes Skyrim answer a bed
   with "You cannot sleep in this location", and the plugin that put it on.
 
+  ScriptCalls (#9022) is List-ScriptCalls.py --scripts: what each game
+  script named does, read out of its .pex in Skyrim's archives and the
+  script pack the run links in (OnBox.ps1): its properties, its states, the
+  calls each function and event makes, the words it passes, and every engine
+  function the scripts reach. The server is to run the game's scripts
+  (#5035), and a function it lacks stops a script, so the gamemode blocks
+  that answered puzzles, traps and plates by hand come out only once their
+  scripts' functions are measured against the fork. -Scripts is up to forty
+  script names, comma separated, and ScriptCalls is the only lister that
+  takes it.
+
   WHAT RUNS. Only a lister named here, by its short name, never a path: the
   gate's rule for -Lister is the same list. Each is run by Run-OnBox.ps1
   with --data '{data}', so it reads a copy of the chosen server's plugins in
@@ -78,7 +91,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'NewSeams', 'Records', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -92,6 +105,9 @@ param(
     # Records only: up to ten editor id patterns, * for any run of letters.
     [ValidatePattern('^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$')]
     [string]$Edids = '',
+    # ScriptCalls only: up to forty game script names, comma separated.
+    [ValidatePattern('^[A-Za-z0-9_]{1,64}(,[A-Za-z0-9_]{1,64}){0,39}$')]
+    [string]$Scripts = '',
 
     # Whose plugins: the live server's or the dev server's.
     [ValidateSet('dev', 'main')]
@@ -122,6 +138,7 @@ $Listers = @{
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
     'NewSeams'      = @('scripts/dev/Measure-NewSeams.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'Records'       = @('scripts/dev/List-Records.js', '--data', '{data}', '--plugins', '{plugins}', '--edids', $Edids)
+    'ScriptCalls'   = @('scripts/dev/List-ScriptCalls.py', '--data', '{data}', '--plugins', '{plugins}', '--scripts', $Scripts)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
 }
 if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
@@ -134,6 +151,10 @@ if (($Lister -ceq 'ModelNodes') -ne [bool]$Models) {
 }
 if (($Lister -ceq 'Records') -ne [bool]$Edids) {
     Write-Host 'STOP. -Edids goes with -Lister Records, and Records needs it. Nothing was run.'
+    exit 1
+}
+if (($Lister -ceq 'ScriptCalls') -ne [bool]$Scripts) {
+    Write-Host 'STOP. -Scripts goes with -Lister ScriptCalls, and ScriptCalls needs it. Nothing was run.'
     exit 1
 }
 $run = $Listers[$Lister]
