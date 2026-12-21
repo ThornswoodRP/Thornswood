@@ -131,8 +131,8 @@ function world() {
   }
 
   const names = ['benchGate', 'notify', 'say', 'globalThis', 'mp', 'noteCameIn', 'log',
-    'kindIsContainer', 'STATIONS', 'mineSalt', 'burnCharcoal', 'isChoppingBlock', 'chopWood',
-    'SHRINES', 'bless', 'isCrop', 'farmActivate', 'isFish', 'fish', 'ALLOW', 'floraHanded',
+    'kindIsContainer', 'STATIONS', 'mineSalt', 'burnCharcoal', 'isChoppingBlock', 'chopWood', 'isSawmill', 'sawLog',
+    'SHRINES', 'FACTION_ALTARS', 'bless', 'isCrop', 'farmActivate', 'isFish', 'fish', 'ALLOW', 'floraHanded',
     'putBack', 'isGame', 'game', 'isChickenNest', 'collectEgg', 'isChurn', 'churn', 'isHive',
     'hive', 'isPlant', 'harvest', 'isVein', 'mineOre', 'milk', 'loot',
     'isWorldProduce', 'worldProduce'];
@@ -143,8 +143,8 @@ function world() {
     function () { },
     {},
     mp, function () { }, function () { },
-    never, STATIONS, tag('mineSalt'), burn || tag('burnCharcoal'), never, tag('chopWood'),
-    {}, tag('bless'), never, tag('farmActivate'), never, tag('fish'), { thornswoodAllow: true },
+    never, STATIONS, tag('mineSalt'), burn || tag('burnCharcoal'), never, tag('chopWood'), never, tag('sawLog'),
+    {}, {}, tag('bless'), never, tag('farmActivate'), never, tag('fish'), { thornswoodAllow: true },
     never, function () { }, never, tag('game'), never, tag('collectEgg'), never, tag('churn'),
     never, tag('hive'), never, tag('harvest'), never, tag('mineOre'), nothing,
     function () { rec.branch.push('loot'); return null; },

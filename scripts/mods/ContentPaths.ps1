@@ -165,7 +165,6 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
             if (-not $path -or -not $scopes[$path]) { continue }
             switch -CaseSensitive ($scopes[$path].Value) {
                 'phase' { $proofs[$path] = Get-LoadOrderName $phase }
-                'masters' { $proofs[$path] = Get-LoadOrderName ($Order[0..4]) }
                 default { throw "content-tables.json has no valid order proof for $path" }
             }
         }
@@ -174,6 +173,31 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
         if (-not $proofs.ContainsKey($entry.Name)) { throw ('content-tables.json has no writer for order proof ' + $entry.Name) }
     }
     return $proofs
+}
+
+<#
+  THE RUNNER'S OWN STEPS (#9629). The steps of the chain a checkout can run
+  with no game: those that take no Data folder ("data") and no load order
+  ("plugins"), and whose files no step that does take one reads, reads back
+  or uses. A step whose table a box step reads stays the box's, or the box's
+  tables after it would be of other inputs than the table they read. In
+  chain order, as -Chain (content-tables.json, read with -AsHashtable) holds
+  them. Rebuild-RunnerTables.ps1 runs them over a laid build of older inputs.
+#>
+function Get-ThornswoodRunnerSteps($Chain) {
+    $steps = @($Chain['steps'])
+    $box = @($steps | Where-Object { $_['data'] -or $_['plugins'] })
+    $reads = @($box | ForEach-Object { @($_['reads']) + @($_['readsBack']) + @($_['uses']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $out = @()
+    foreach ($s in $steps) {
+        if ($s['data'] -or $s['plugins']) { continue }
+        $writes = @(@($s['writes']) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+        $read = $false
+        foreach ($w in $writes) { foreach ($r in $reads) { if (& $meets $w $r) { $read = $true; break } }; if ($read) { break } }
+        if (-not $read) { $out += , $s }
+    }
+    return , $out
 }
 
 function Assert-ThornswoodTableOrder([string]$Repo, [string]$Path, [string]$Expected) {

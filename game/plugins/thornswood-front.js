@@ -99,7 +99,7 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-menu.js'];
+                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -375,6 +375,7 @@
         '; longest frame ' + longestFrame + 'ms, ' + hitches + ' over ' + HITCH_MS + 'ms, ' +
         pauses + ' pause(s) of a second or more; ' +
         (menuAsks / Math.max(1, frames)).toFixed(2) + ' menu asks a frame; the client draws ' + drawnByClient());
+    log(readingsLine(now));
 
     for (const k in spent) {
       if (Object.prototype.hasOwnProperty.call(spent, k)) {
@@ -386,6 +387,80 @@
     longestFrame = 0;
     hitches = 0;
     pauses = 0;
+  }
+
+  /*
+    PING AND PAGE SPEED, IN THE SESSION LOG (#9081).
+
+    A lag report said "it lags" and nothing else: no ping was shown anywhere
+    and the page's own speed was never measured. Now this log, which the
+    launcher sends with the session, carries one line every thirty seconds
+    beside the frame line:
+
+      ping      this person's round trip to the game server as the server's
+                transport measured it, handed over by the gamemode every 5 s
+                (thornswoodPing): the newest, the transport's average of its
+                last five, the lowest since joining, and the packets lost
+                since joining
+      page      the panels' page, measured inside it by thornswood-bridge.js
+                and sent here every 30 s: the long tasks (stretches of 50 ms
+                or more when the page could do nothing else, so nothing on
+                it moved or answered a click) in the last 30 s, the longest,
+                how long the page took to load, and its script memory
+
+    READ IT AS: ping high everywhere is the person's link; a page line with
+    long tasks is the panels being slow, not the game or the server. The
+    Settings panel's Connection tab shows the same numbers to the person.
+  */
+  let pingNow = null;          // { last, average, lowest, loss, at } or null
+  let pageSpeed = null;        // the page's last report, or null
+  let settingsShown = false;   // the Settings panel is up, so a new ping goes to it
+
+  globalThis.thornswoodPing = function (v) {
+    if (!v || typeof v !== 'object') { return; }
+    const num = function (x) { const n = Number(x); return isFinite(n) && n >= 0 ? n : null; };
+    const last = num(v.last);
+    if (last === null) { return; }
+    pingNow = { last: last, average: num(v.average), lowest: num(v.lowest), loss: num(v.loss), at: Date.now() };
+    if (settingsShown) { pingToPage(); }
+  };
+
+  function pingToPage() {
+    T.js('window.thornswoodSettings&&window.thornswoodSettings.setPing&&window.thornswoodSettings.setPing(' +
+         JSON.stringify(pingNow) + ');');
+  }
+
+  /* The page's report, as the bridge sends it: 'page:speed {json}'. */
+  function heardPageSpeed(text) {
+    let v = null;
+    try {
+      v = JSON.parse(text);
+    } catch (e) {
+      log('page speed: the page sent what could not be read (' + e + '):', String(text).slice(0, 200));
+      return;
+    }
+    if (!v || typeof v !== 'object') { log('page speed: the page sent what could not be read:', String(text).slice(0, 200)); return; }
+    pageSpeed = v;
+  }
+
+  function readingsLine(now) {
+    const n = function (x) { return typeof x === 'number' && isFinite(x) ? x : null; };
+    let ping = 'ping not measured yet';
+    if (pingNow) {
+      ping = 'ping ' + pingNow.last + 'ms (average ' + pingNow.average + ', lowest ' + pingNow.lowest +
+             ', loss ' + (n(pingNow.loss) === null ? '?' : pingNow.loss.toFixed(1)) + '%, ' +
+             Math.round((now - pingNow.at) / 1000) + 's old)';
+    }
+    let page = 'page speed not reported yet';
+    const p = pageSpeed;
+    if (p) {
+      page = 'page: ' + (p.longTasks === null ? 'long tasks not measured by this browser'
+        : n(p.longTasks) + ' long task(s) in ' + n(p.seconds) + 's, longest ' + n(p.longestMs) + 'ms, ' +
+          n(p.blockedMs) + 'ms in all') +
+        ', loaded in ' + (n(p.loadMs) === null ? '?' : p.loadMs) + 'ms' +
+        (n(p.heapMb) === null ? '' : ', script memory ' + p.heapMb + ' MB');
+    }
+    return 'readings: ' + ping + '; ' + page;
   }
 
   T.log = log;
@@ -1916,7 +1991,13 @@
     T.js('try{window.THORNSWOOD_AFK_ASK=' + AFK_WINDOW_S + ';' +
          'if(window.thornswoodAfk){window.THORNSWOOD_AFK_ASK=0;window.thornswoodAfk.ask(' + AFK_WINDOW_S + ');}}catch(e){}');
     inject('thornswood-afk.js');
-    T.claimFocus('afk', true);
+    // The keyboard goes to the window once it says it is drawn (afk:shown),
+    // so a page without it leaves the keyboard with the game (#9529).
+  }
+
+  /* The window says it is drawn: now it holds the keyboard, so its button can be clicked. */
+  function afkShown() {
+    if (afkAskAt) { T.claimFocus('afk', true); }
   }
 
   function afkClose() {
@@ -1979,6 +2060,7 @@
 
   /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */
   function backToChoice(again) {
+    worldOffScreen();
     maneuverRows = [];
     maneuversToPage();
     // The choice the world left behind goes, so the page asks for a fresh one
@@ -2006,6 +2088,41 @@
     if (wasInWorld) {
       try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
     }
+    if (chooseAtMenu && PROFILE > 0) {
+      backToChoice({ id: PROFILE, name: '', switched: true });
+    } else {
+      worldOffScreen();
+    }
+  }
+
+  /*
+    THE WORLD LEAVES THE SCREEN WITH THE CONNECTION (#8932).
+
+    Every way out of the world (Change character, the idle check, a session
+    the server ended, a connection turned away, a save the game could not
+    build, the game's own main menu) closes the connection to the game
+    server and comes here, through backToChoice. What the world drew stays
+    drawn unless this game takes it down: the server closes a trade when a
+    side goes offline, but the window's close is a message on the connection
+    that has just gone, so on 13 Dec a trade window ("Trading with ...") was
+    still open over "Who are you today?", with the other person's name tag
+    above it.
+
+    So every window that belongs to the world (each name in WORLD_WINDOWS but
+    the choice itself) is closed and its hold on the keyboard let go, and the
+    name tags, the marks over heads and the needs bars go. Until #8932 only
+    the main menu path took the tags down, and nothing closed the windows.
+  */
+  function worldOffScreen() {
+    const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
+    // One window's close failing must not leave the rest up, so each has its
+    // own catch, and it says which window and why in the page's console.
+    T.js(windows.map(function (who) {
+      const win = WORLD_WINDOWS[who];
+      return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}' +
+        'catch(e){console.error("leaving the world: the ' + who + ' window did not close:",e);}';
+    }).join(''));
+    for (const who of windows) { T.claimFocus(who, false); }
     const tags = nameTags();
     if (tags) {
       for (const id of Object.values(tags)) {
@@ -2016,9 +2133,6 @@
     if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
     clearOverhead();
     T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
-    if (chooseAtMenu && PROFILE > 0) {
-      backToChoice({ id: PROFILE, name: '', switched: true });
-    }
   }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
@@ -2790,55 +2904,48 @@
   }
 
   /*
-    WHEN EACH CLAIM WENT UP, so the cap below can cover all of them.
+    NO CLOCK ON A CLAIM (#9529). Until 20 December every claim but the chat
+    box's was taken back after two minutes, and its window closed with it:
+    the Esc menu shut itself under somebody reading it (a Main session on
+    18 December shows "the menu claim has held the keyboard for two minutes,
+    closing it and taking it back" at 01:04:37, two minutes to the
+    millisecond after menu:opened).
 
-    Focus withholds DirectInput, so a claim that goes up and never comes down
-    is indistinguishable from the game freezing: the keyboard stops reaching
-    the game AND stops reaching every plugin that would otherwise notice.
-    There were three watchdogs and every one of them tested claims.chat, so the
-    K panel and the emote wheel could each leave somebody with a dead keyboard
-    and nothing would ever take it back. Djinn has twice reported the game
-    going down with no crash log, once on pressing K.
-
-    Found by the audit of 21 September.
+    That cap was written for claims that went up and never came down, so the
+    keyboard stayed with a page that had nothing on it. Each way that
+    happened is now closed where it happens:
+      - every panel claims on its page's own "opened", once its window is
+        drawn and holding focus, so its Escape and its Close can always be
+        reached, and releases on that page's "closed";
+      - the wheel and the away window claim on the page's word that they are
+        drawn (__shown, afk:shown), not before (they claimed first and asked
+        the page after, so a page with no wheel kept the keyboard);
+      - a page that reloads takes every window with it, and every claim goes
+        with them (see 'bridge is up').
+    A panel's time on screen is the person's to choose.
   */
-  const claimedAt = {};
 
   /*
-    WHICH WINDOW EACH CLAIM BELONGS TO, so the cap below closes that one.
-
-    Until 24 September the cap closed something only for the skills claim,
-    and then it closed the party and journal windows along with it. A party,
-    journal or trade claim was released with its window left drawn and no
-    cursor, the same trap the cap was written to end. Found by the review of
-    the J journal.
-
-    The furniture panel claimed the keyboard and had no name here, so the
-    cap released it with the panel left drawn and its Escape and Close out of
-    reach (#4812). Every name that claims the keyboard, the chat box apart
-    (it has its own three watchdogs below), has its window here;
-    tests\test-4812-cap-closes-every-claim.js holds the two lists together.
-
-    The trade window's close hides it and leaves the trade to the server: the
-    next change to either pile draws it again, and so does H, or Trade on the
-    P panel, while the trade stands (#1628), which puts Walk away back. The
-    wheel's name is thornswoodEmotes, and the page's close sends __close so
-    the plugin's open follows (#1918). The select window is only ever capped
-    once its choice is no longer up.
+    EVERY WINDOW THAT BELONGS TO THE WORLD, by the name it claims the
+    keyboard under, so leaving the world closes each one (worldOffScreen,
+    #8932). It was the cap's list until #9529 took the cap away; nothing
+    closes a window from it on a clock. The wheel's name is thornswoodEmotes,
+    and the select window is the choice itself, which leaving the world
+    does not close.
   */
-  const CAP_CLOSES = {
+  const WORLD_WINDOWS = {
     skills: 'thornswoodSkills', party: 'thornswoodParty', journal: 'thornswoodJournal',
     board: 'thornswoodBoard', repair: 'thornswoodRepair', treat: 'thornswoodTreat', preserve: 'thornswoodPreserve',
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
+    carcass: 'thornswoodCarcass'
   };
 
   T.claimFocus = function (who, on) {
     if (!!claims[who] === !!on) return;
     claims[who] = !!on;
-    claimedAt[who] = on ? Date.now() : 0;
     // Logged every time, because a claim that goes up and does not come down is
     // indistinguishable from the game freezing: focus withholds DirectInput,
     // so the keyboard stops reaching the game AND stops reaching every plugin
@@ -3447,6 +3554,87 @@
           : server === 0 ? 'made here, no server form holds it' : 'server forms not readable'));
   }));
 
+  /*
+    A BODY THAT DOES NOT FALL (#9534). On Main on 17 Dec 2026 a tester
+    killed a Draugr Wight and a Restless Draugr in Bleak Falls Barrow, both
+    run by the server, and neither fell over: each froze standing. The
+    server had them dead (the Restless Draugr's respawn was set 1800 s after
+    it died), and nothing in this game's logs said how its own copy died,
+    so the cause cannot be told yet: a death the game started and never
+    finished, or one it finished with the body held up.
+
+    Two lines for each death near this character. When the game starts the
+    death: the actor, its race, whether the server draws it, the killer,
+    and what it was doing (sitting, sleeping, a kill move, flying, its
+    package, the graph's own animation driven, stagger and attack flags),
+    and how high its pelvis stands over its feet. Three seconds later:
+    whether it is dead, whether the game finished the death, and how high
+    the pelvis is now. A body that fell has its pelvis near the floor; one
+    that froze keeps it where it stood. It only reads; every read is caught
+    on its own, so one the game refuses shows as "?".
+  */
+  const deathsFinished = new Set();
+  const DEATH_NEAR = 4096;
+  function deathRead(fn) {
+    try { return fn(); } catch (e) { return '?'; }
+  }
+  function deathYesNo(v) {
+    return v === true ? 'yes' : v === false ? 'no' : String(v);
+  }
+  function deathPelvisHeight(ac) {
+    const feet = deathRead(() => ac.getPositionZ());
+    let node = deathRead(() => sp.NetImmerse.getNodeWorldPositionZ(ac, 'NPC Pelvis [Pelv]', false));
+    if (typeof node !== 'number' || node === 0) {
+      node = deathRead(() => sp.NetImmerse.getNodeWorldPositionZ(ac, 'NPC Root [Root]', false));
+    }
+    return (typeof node === 'number' && node !== 0 && typeof feet === 'number')
+      ? String(Math.round(node - feet)) : 'none';
+  }
+  sp.on('deathEnd', guard('death finished', (e) => {
+    const ac = e && e.actorDying ? sp.Actor.from(e.actorDying) : null;
+    if (ac) { deathsFinished.add(ac.getFormID() >>> 0); }
+  }));
+  sp.on('deathStart', guard('death start', (e) => {
+    const ac = e && e.actorDying ? sp.Actor.from(e.actorDying) : null;
+    const pc = sp.Game.getPlayer();
+    if (!ac || !pc || ac.getFormID() === pc.getFormID()) { return; }
+    if (deathRead(() => ac.getDistance(pc)) > DEATH_NEAR) { return; }
+    const id = ac.getFormID() >>> 0;
+    deathsFinished.delete(id);
+    const base = ac.getBaseObject();
+    const race = ac.getRace();
+    const server = serverFormOf(id);
+    const killer = e.actorKiller ? (e.actorKiller.getFormID() >>> 0).toString(16) : 'none';
+    const pkg = deathRead(() => ac.getCurrentPackage());
+    const was = deathPelvisHeight(ac);
+    log('death start: ref ' + id.toString(16) +
+        ' base ' + formHex(base) + ' "' + (base ? base.getName() : '') + '"' +
+        ' race ' + formHex(race) + ' "' + (race ? race.getName() : '') + '"' +
+        '; ' + (server > 0 ? 'server form ' + (server >>> 0).toString(16)
+          : server === 0 ? 'made here' : 'server forms not readable') +
+        '; killer ' + killer +
+        '; sit ' + deathRead(() => ac.getSitState()) +
+        ' sleep ' + deathRead(() => ac.getSleepState()) +
+        ' kill move ' + deathYesNo(deathRead(() => ac.isInKillMove())) +
+        ' flying ' + deathRead(() => ac.getFlyingState()) +
+        ' package ' + (pkg && pkg !== '?' ? formHex(pkg) : pkg === '?' ? '?' : 'none') +
+        '; animation driven ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('bAnimationDriven'))) +
+        ' staggering ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('IsStaggering'))) +
+        ' attacking ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('IsAttacking'))) +
+        '; pelvis ' + was + ' over its feet');
+    sp.Utility.wait(3).then(guard('death after', () => {
+      const later = sp.Actor.from(sp.Game.getFormEx(id));
+      if (!later) {
+        log('death after 3 s: ref ' + id.toString(16) + ' is gone from this game');
+        return;
+      }
+      log('death after 3 s: ref ' + id.toString(16) +
+          ' dead ' + deathYesNo(deathRead(() => later.isDead())) +
+          ', the game finished the death ' + deathYesNo(deathsFinished.has(id)) +
+          '; pelvis ' + deathPelvisHeight(later) + ' over its feet (was ' + was + ')');
+    }));
+  }));
+
   sp.on('activate', guard('activate', (e) => {
     // Declared here, once, for the whole handler. It used to be declared
     // further down, after the door block, and a const is not usable
@@ -3758,7 +3946,7 @@
     settleOwnCells();
   }
 
-  // The lock script calls this on every change and heartbeat (property.ts).
+  // The own-cells script calls this on every change (ownScript in property.ts).
   globalThis.__thornswoodOwnCells = guard('own cells', wantOwnCells);
   sp.on('cellFullyLoaded', guard('own cells loaded', (e) => {
     settleOwnCells(e && e.cell ? e.cell.getFormID() : 0);
@@ -3770,26 +3958,19 @@
   }));
 
   /*
-    A lock that has just been opened is handed straight back to the server.
+    A lock that has just been opened here.
 
-    While a door or a chest is locked the client deliberately does not block it,
-    so Skyrim runs its own handling and the mini game appears. The bundle does
-    put the block back once the thing is no longer locked, but only the next time
-    it builds a view of that reference, which is long after the pick. In between,
-    the press that finishes the mini game is handled entirely by Skyrim: the chest
-    swings open here and nowhere else, so the server never made this person its
-    occupant and never sent the contents, and every item taken out of it is thrown
-    away on arrival. That is the chest that cannot be looted.
+    Handing the reference back to the server (its activation blocked again
+    the moment the lock opens, so the press that finishes the mini game goes
+    through the server and the chest's contents come from it) is the
+    engine's own now: its ActivationService sets the block again for every
+    lock change, and tells the server the lock opened (#9062), which tells
+    the gamemode who opened it and how (a pick is word for a property's
+    holder, #2680). What is left here is the line saying what the door was
+    doing.
 
-    So the block goes back on the moment the lock opens rather than whenever the
-    view is next made. This is the same flag the bundle would set itself, set
-    earlier, so it is not fighting it.
-
-    Containers and doors only. An unlocked display case is still Skyrim's.
+    Containers and doors only.
   */
-  // When each property door last told the server it opened (#2680), so one
-  // pick is one line.
-  const pickSaid = {};
   sp.on('lockChanged', guard('lockchanged', (e) => {
     const ref = e ? e.lockedObject : null;
     if (!ref) { return; }
@@ -3810,70 +3991,23 @@
 
     /*
       WHAT THE DOOR WAS DOING (#7029, #6475): its open state (1 open,
-      2 opening, 3 closed, 4 closing), its lock level and whether property
-      holds it shut here. This line is what found the hand-back loop: twelve
-      doors, all closed, reported twice a heartbeat because the lock script
-      locked each way in and then unlocked its way out, which in the game is
-      the same lock (property.ts, ONE LOCK FOR BOTH HALVES).
+      2 opening, 3 closed, 4 closing) and its lock level. This line is what
+      found the hand-back loop: twelve doors, all closed, reported twice a
+      heartbeat because each game locked a building's way in and then
+      unlocked its way out, which in the game is the same lock.
     */
     let doing = '';
     if (type === 29) {
-      let openState, level, held;
+      let openState, level;
       // A call that throws puts its error in the line in place of the value.
       try { openState = String(ref.getOpenState()); } catch (err) { openState = '? (' + err + ')'; }
       try { level = String(ref.getLockLevel()); } catch (err) { level = '? (' + err + ')'; }
-      try { const shut = globalThis.__thornswoodPropertyShut; held = shut ? (shut[id] ? 'yes' : 'no') : 'none'; } catch (err) { held = '? (' + err + ')'; }
-      doing = ' (open state ' + openState + ', lock level ' + level + ', held shut here ' + held + ')';
+      doing = ' (open state ' + openState + ', lock level ' + level + ')';
     }
 
-    try {
-      ref.blockActivation(true);
-      say('lock opened on ' + id.toString(16) + doing + ', handed it back to the server');
-    } catch (err) {
-      say('could not hand ' + id.toString(16) + ' back to the server: ' + err);
-    }
-
-    /*
-      A PROPERTY DOOR THAT OPENED HERE IS A PICK (#2680), and the server is
-      told, so its holder can be sent word. The lock script publishes the
-      doors the server shut to this person and takes a door off that list
-      before it opens one itself, so a door still on it that is open now was
-      opened by Skyrim's lockpicking. The server checks it all again.
-    */
-    if (type === 29 && id) {
-      let shutHere = null;
-      try { shutHere = globalThis.__thornswoodPropertyShut; } catch (err) { shutHere = null; }
-      const now = Date.now();
-      if (shutHere && shutHere[id] && !(pickSaid[id] && now - pickSaid[id] < 10000)) {
-        pickSaid[id] = now;
-        say('property door ' + id.toString(16) + ' opened on its lock, telling the server');
-        tellServer('/tspicked ' + id.toString(16));
-      }
-    }
+    say('lock opened on ' + id.toString(16) + doing);
   }));
 
-  /*
-    A lockpick that broke is reported to the server, because the server owns
-    the pack and Skyrim only destroyed it here.
-
-    Breaking a pick is a local event. The server's copy of the inventory still
-    holds it, and the re-apply a few seconds later hands it straight back, so
-    picks never ran out and a lock could be worked forever.
-
-    There is no message for this. All 34 message types in the protocol were
-    read and none of them say an item was destroyed. The only ones that shrink
-    a pack are put, take, drop, craft and a bow shot, and upstream solved the
-    same problem for arrows by adding a message type, which needs a client we
-    do not build. So this rides the one channel that already exists: the chat
-    overlay's socket to the voice service, which queues any line starting with
-    a slash for the gamemode to collect. It arrives a second or two late.
-
-    A broken pick leaves the local pack during the lockpicking menu with no
-    destination. Inventory reconciliation can also remove one locally with no
-    destination. Count a removal only within the menu's open and close events
-    (#8598), which arrive in the same native queue as the container event.
-  */
-  const LOCKPICK = 0xa;
   const toServer = [];
 
   /*
@@ -3948,6 +4082,73 @@
     say('watching for beds');
   } catch (e) {
     say('could not watch for beds: ' + e);
+  }
+
+  /*
+    WHAT A BED SENDS, MEASURED (#9525, #9514). Others still see somebody
+    lying down after they got up, until a door, and eyes stay shut after a
+    bedroll. Which animation events this character's graph is sent on
+    getting in and out of a bed, and which of them it took, is not in any
+    log, and neither is what another person's actor here is sent when they
+    get up. So: for four seconds after this character gets in or out of
+    furniture, every event its graph is sent is a line, with whether the
+    graph took it; the sit and sleep state is read on getting out and again
+    two seconds later; and an event about furniture sent to another person's
+    actor here is a line, once per name per person in ten seconds.
+  */
+  const FURNITURE_EVENT = /bed|chair|stool|bench|furniture|exit|getup|sleep|wake/i;
+  let furnitureLinesUntil = 0;
+  const remoteFurnitureSaid = {};
+  let furnitureHookFailed = false;
+  function readState(fn) {
+    try { return String(fn()); } catch (err) { return 'threw (' + err + ')'; }
+  }
+  function sitSleep(why) {
+    const pc = sp.Game.getPlayer();
+    say('furniture lines, ' + why + ': sit state ' + readState(() => pc.getSitState()) +
+        ', sleep state ' + readState(() => pc.getSleepState()));
+  }
+  try {
+    sp.on('furnitureEnter', guard('furniturelinesin', (e) => {
+      const actorId = e.actor ? e.actor.getFormID() : 0;
+      if (actorId === 0x14) { furnitureLinesUntil = Date.now() + 4000; }
+    }));
+    sp.on('furnitureExit', guard('furniturelinesout', (e) => {
+      const actorId = e.actor ? e.actor.getFormID() : 0;
+      if (actorId !== 0x14) { return; }
+      furnitureLinesUntil = Date.now() + 4000;
+      sitSleep('on getting out');
+      sp.Utility.wait(2).then(guard('furniturelineslater', () => sitSleep('two seconds after getting out')));
+    }));
+    sp.hooks.sendAnimationEvent.add({
+      enter: () => { },
+      leave: (ctx) => {
+        try {
+          const name = String(ctx.animEventName || '');
+          if (!name) { return; }
+          const id = ctx.selfId >>> 0;
+          if (id === 0x14) {
+            if (Date.now() <= furnitureLinesUntil) {
+              say('furniture lines, this character: ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
+            }
+            return;
+          }
+          if (id < 0xff000000 || !FURNITURE_EVENT.test(name)) { return; }
+          const k = id.toString(16) + ':' + name;
+          const now = Date.now();
+          if (remoteFurnitureSaid[k] && now - remoteFurnitureSaid[k] < 10000) { return; }
+          for (const old in remoteFurnitureSaid) {
+            if (now - remoteFurnitureSaid[old] >= 10000) { delete remoteFurnitureSaid[old]; }
+          }
+          remoteFurnitureSaid[k] = now;
+          say('furniture lines, person ' + id.toString(16) + ': ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
+        } catch (err) {
+          if (!furnitureHookFailed) { furnitureHookFailed = true; say('furniture lines stopped reading an event: ' + err); }
+        }
+      }
+    });
+  } catch (e) {
+    say('could not take furniture lines: ' + e);
   }
 
   /*
@@ -4131,40 +4332,21 @@
   let lockpicking = false;
   let lockCombatEvent = '';
   let lockCombatReported = false;
-  let lockpicksLeft = 0;
-  let closingPickPending = false;
-
-  function localLockpickCount() {
-    try {
-      const player = sp.Game.getPlayer();
-      const pick = sp.Game.getFormEx(LOCKPICK);
-      if (player && pick) { return player.getItemCount(pick); }
-    } catch (e) { /* If the pack cannot be read, there is no last-pick proof. */ }
-    return -1;
-  }
 
   sp.on('menuOpen', guard('lockpicking opens', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
     lockpicking = true;
     lockCombatReported = false;
-    lockpicksLeft = localLockpickCount();
-    closingPickPending = false;
   }));
   sp.on('menuClose', guard('lockpicking closes', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
-    // Running out can enqueue the close before the removal itself. Accept
-    // just the observed last pick for the rest of this native event batch.
-    closingPickPending = lockpicking && lockpicksLeft === 1 && localLockpickCount() === 0;
     lockpicking = false;
   }));
   sp.on('loadGame', guard('lockpicking resets', () => {
     lockpicking = false;
     lockCombatEvent = '';
-    lockpicksLeft = 0;
-    closingPickPending = false;
   }));
   sp.on('update', guard('lockpicking combat receipt', () => {
-    closingPickPending = false;
     if (!lockCombatEvent) { return; }
     say('lockpicking: blocked local combat animation ' + lockCombatEvent);
     lockCombatEvent = '';
@@ -4328,34 +4510,6 @@
     if (!due.length) { return; }
     afterAsked = afterAsked.filter((a) => a[1] > now);
     due.forEach((a) => afterLine(a[0]));
-  }));
-  sp.on('containerChanged', guard('picks', (e) => {
-    if ((!lockpicking && !closingPickPending) || !e) { return; }
-
-    let base = 0;
-    try { base = e.baseObj ? e.baseObj.getFormID() : 0; } catch (err) { return; }
-    if (base !== LOCKPICK) { return; }
-
-    // Nothing received it, so it was destroyed rather than moved.
-    let gone = false;
-    try { gone = !e.newContainer || e.newContainer.getFormID() === 0; } catch (err) { gone = true; }
-    if (!gone) { return; }
-
-    // And it came off this person, not out of a chest somewhere.
-    let mine = 0;
-    try { mine = sp.Game.getPlayer().getFormID(); } catch (err) { return; }
-    let from = 0;
-    try { from = e.oldContainer ? e.oldContainer.getFormID() : 0; } catch (err) { return; }
-    if (!mine || from !== mine) { return; }
-
-    const n = Math.max(1, Math.min(20, Number(e.numItems) || 1));
-    if (!lockpicking && n !== 1) { return; }
-    closingPickPending = false;
-    // Native inventory may already reflect even later queued breaks. Advance
-    // the opening count by the event delivered here, once for each event.
-    lockpicksLeft = Math.max(0, lockpicksLeft - n);
-    say('lockpick broke x' + n + ', asking the server to spend it');
-    tellServer('/tspicks ' + n);
   }));
 
   const CONSOLE_MENUS = ['Console Native UI Menu', 'Console'];
@@ -6397,7 +6551,7 @@
     Tab menu, a container, a trader's barter, a book, the favourites on Q
     and every other menu in KEYBOARD_MENUS; and over our own panels (K, P,
     J, the trade window, a trader's wares, the board, help, the maneuvers,
-    the emote wheel and the rest of CAP_CLOSES) and the chat while it is
+    the emote wheel and every other panel that claims) and the chat while it is
     being typed in, which the page draws beneath it.
 
     So what is open is part of what it is drawn from: nothing that holds
@@ -7445,7 +7599,8 @@
     if (type === CONTAINER_TYPE) {
       const st = storageLineNow(hex);
       if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
-      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+      // The verb is the server's: claim, or lock and unlock for its holder (#9062).
+      return { hex: hex, verb: st.x ? 'storage ' + (st.v || 'claim') : '', words: st.x, info: st.t };
     }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();
@@ -8019,8 +8174,6 @@
       designer.pitch=Math.max(-1.45,Math.min(1.45,designer.pitch+(Math.max(-300,Math.min(300,Number(d.dy)||0))*.004)));
       designer.keys=Array.isArray(d.keys)?d.keys.filter(k=>['w','a','s','d'].includes(k)):[];
       designer.last=Date.now();
-      // A living, focused room editor may take longer than the stuck-focus cap.
-      if(claims.furniture && designer.live) claimedAt.furniture=designer.last;
     } else if (m[1]==='preview') {
       if (['ray','preview','clear'].includes(d.action) && Array.isArray(d.pos) && d.pos.length===3 && d.pos.every(Number.isFinite) && Array.isArray(d.screen) && d.screen.length===2 && d.screen.every(n=>Number.isFinite(n)&&n>=0&&n<=1) && typeof d.base==='string' && Number.isFinite(d.angle) && Math.abs(d.angle)<=360) designerPreview=d;
     }
@@ -8359,6 +8512,64 @@
     the client nor any plugin here calls, starts them again), so a new tag
     never reuses an old id.
   */
+  /*
+    SOMEBODY WHO FLOATS, MEASURED (#9498). After a teleport, another person
+    was seen gliding where they walked instead of walking. Every two seconds
+    each person with a name tag here is read: one who moved more than a
+    hundred units since the last read while their graph's Speed is under
+    one is drawn without walking, and is a line with what their graph says,
+    once in thirty seconds a person. The cause is not known yet; this line
+    is the measurement.
+  */
+  const floatLast = {};
+  function readFloat(ac, name) {
+    try { return { value: ac.getAnimationVariableFloat(name), why: '' }; } catch (e) { return { value: NaN, why: 'threw ' + e }; }
+  }
+  const floatSaid = {};
+  let floatNextAt = 0;
+  sp.on('update', guard('floating people', () => {
+    const now = Date.now();
+    if (now < floatNextAt) { return; }
+    floatNextAt = now + 2000;
+    const tags = nameTags();
+    if (!tags) { return; }
+    const seen = {};
+    for (const key in tags) {
+      if (!Object.prototype.hasOwnProperty.call(tags, key)) { continue; }
+      const id = Number(key);
+      const ac = sp.Actor.from(sp.Game.getFormEx(id));
+      if (!ac) { continue; }
+      const hex = id.toString(16);
+      seen[hex] = true;
+      const at = [ac.getPositionX(), ac.getPositionY(), ac.getPositionZ()];
+      const was = floatLast[hex];
+      floatLast[hex] = at;
+      if (!was) { continue; }
+      const moved = Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]);
+      if (!(moved > 100)) { continue; }
+      const speedRead = readFloat(ac, 'Speed');
+      const speed = speedRead.value;
+      if (speed >= 1) { continue; }
+      if (floatSaid[hex] && now - floatSaid[hex] < 30000) { continue; }
+      floatSaid[hex] = now;
+      const read = (name, fn) => { try { return name + ' ' + fn(); } catch (e) { return name + ' threw'; } };
+      say('floating: person ' + hex + ' moved ' + Math.round(moved) + ' units in two seconds with graph Speed ' +
+          (Number.isFinite(speed) ? speed.toFixed(1) : 'unknown (' + speedRead.why + ')') + '; ' + [
+            read('3D', () => (ac.is3DLoaded() ? 'yes' : 'no')),
+            read('sit', () => ac.getSitState()),
+            read('sleep', () => ac.getSleepState()),
+            read('bAnimationDriven', () => (ac.getAnimationVariableBool('bAnimationDriven') ? 'yes' : 'no')),
+            read('bIsSynced', () => (ac.getAnimationVariableBool('bIsSynced') ? 'yes' : 'no')),
+            read('IsNPC', () => (ac.getAnimationVariableBool('IsNPC') ? 'yes' : 'no')),
+            read('currentDefaultState', () => ac.getAnimationVariableInt('currentDefaultState')),
+            read('dead', () => (ac.isDead() ? 'yes' : 'no'))
+          ].join(', '));
+    }
+    for (const hex in floatLast) {
+      if (!seen[hex]) { delete floatLast[hex]; delete floatSaid[hex]; }
+    }
+  }));
+
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
@@ -10194,88 +10405,6 @@
     } catch (err) { journalShutAt = 0; }
   }));
 
-  // ---------------------------------------------- QuickLoot's own file (#4511)
-  /*
-    QUICKLOOT'S MENU IS KEPT IN THE FILE QUICKLOOT ITSELF READS.
-
-    QuickLoot IE keeps every option of its menu in its script (QLIE_ShowInCombat,
-    the window, the columns, the keys) and nowhere else, except one file of its
-    own: Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json, its ConfigPath. It
-    reads that file at the start of every session, which does run here
-    (QuickLootIE.log: OnConfigInit, then ImportSettings), and it writes it only
-    from its Export settings button. So nobody's file existed, the import found
-    nothing and loaded the defaults, and every change was gone next time.
-    Measured 26 Nov 2026 from its compiled scripts.
-
-    SO WHEN THE JOURNAL CLOSES, where its menu lives, the file is written the
-    way that button writes it: QuickLootIEMCM's five ExportSettings_ steps with
-    its own ConfigPath, one after another, then JsonUtil.Save. Not
-    ExportSettings itself, which ends in a message box. The steps are the
-    script's own Papyrus, which callNative cannot run, so runScriptFunction
-    (engine fork, Thornswood #4511) runs them and says when each returned.
-
-    NOT BEFORE ITS OWN IMPORT. OnConfigInit sets IsInitialLoad to False once it
-    has read the file; a journal closed before that would write the defaults
-    over what was kept. So nothing is written while IsInitialLoad is not False.
-
-    The launcher keeps the file with the person's settings on thornswood.net
-    (YourSettings.cs), the way it keeps the MCM Helper menus' files.
-  */
-  const QLIE_PLUGIN = 'QuickLootIE.esp';
-  const QLIE_QUEST = 0x1;          // MCMQuickLootIE, the quest the menu is on
-  const QLIE_SCRIPT = 'QuickLootIEMCM';
-  const QLIE_STEPS = ['ExportSettings_General', 'ExportSettings_Display', 'ExportSettings_Sorting',
-                      'ExportSettings_Controls', 'ExportSettings_Compatibility'];
-  let qlieQuestId = 0;
-  let qlieWriting = false;
-  let qlieAgain = false;
-
-  function qlieQuest() {
-    if (qlieQuestId) { return qlieQuestId; }
-    try {
-      const form = sp.Game.getFormFromFile(QLIE_QUEST, QLIE_PLUGIN);
-      qlieQuestId = form ? form.getFormID() : 0;
-    } catch (e) { qlieQuestId = 0; }
-    return qlieQuestId;
-  }
-
-  function qlieDone(why) {
-    qlieWriting = false;
-    log('quickloot settings: ' + (why || 'written'));
-    if (qlieAgain) { qlieAgain = false; qlieWrite(); }
-  }
-
-  function qlieWrite() {
-    if (qlieWriting) { qlieAgain = true; return; }
-    const quest = qlieQuest();
-    if (!quest) { return; }
-    if (sp.getScriptProperty(quest, QLIE_SCRIPT, 'IsInitialLoad') !== false) { return; }
-    const file = sp.getScriptProperty(quest, QLIE_SCRIPT, 'ConfigPath');
-    if (typeof file !== 'string' || !file) { log('quickloot settings: its menu has no ConfigPath'); return; }
-    qlieWriting = true;
-    let i = 0;
-    // Each step starts when the one before it has returned; any throw ends
-    // the run with what it said, so the next close can write again.
-    const next = (ran) => {
-      try {
-        if (!ran) { qlieDone(QLIE_STEPS[i - 1] + ' did not run, so nothing was saved'); return; }
-        if (i < QLIE_STEPS.length) {
-          sp.runScriptFunction(quest, QLIE_SCRIPT, QLIE_STEPS[i++], [file])
-            .then(next, (err) => qlieDone(QLIE_STEPS[i - 1] + ' failed, so nothing was saved: ' + err));
-          return;
-        }
-        const saved = !!sp.callNative('JsonUtil', 'Save', undefined, file, false);
-        qlieDone(saved ? '' : 'JsonUtil.Save did not write ' + file);
-      } catch (e) { qlieDone('stopped: ' + (e && e.message ? e.message : e)); }
-    };
-    next(true);
-  }
-
-  sp.on('menuClose', guard('quickloot settings close', (e) => {
-    if (e && e.name === JOURNAL_MENU) { qlieWrite(); }
-  }));
-  // ---------------------------------------------- end QuickLoot's own file
-
   /*
     / OPENS THE CHAT WITH A SLASH IN IT, AND ONLY THE CHAT.
 
@@ -11281,66 +11410,10 @@
       log('the chat box has held the keyboard for two minutes, taking it back');
     }
 
-    /*
-      THE SAME CAP FOR EVERY OTHER CLAIM, which had none at all.
-
-      The three watchdogs above all test claims.chat. The chat box is not the
-      only thing that takes the keyboard: the K panel claims 'skills' and the
-      emote wheel claims 'wheel', and neither had a way back. A panel that
-      never says it closed, a page that reloads with the wheel up, or any
-      throw between raising the claim and lowering it left the person unable to
-      move, with no key able to reach the plugin that would have fixed it.
-
-      Two minutes, the same number and the same reasoning: far longer than
-      anybody spends in a menu, far shorter than giving up on the game. The
-      claim is released by name so the log says which one it was, which is the
-      only evidence anybody will have next time.
-    */
-    /*
-      AND IT CLOSES THE PANEL, RATHER THAN ONLY DROPPING THE CLAIM.
-
-      Djinn, 22 September: a panel was up, F6 gave no cursor, and the only way
-      out was Task Manager. This loop is how that happens.
-
-      Taking the claim back without telling the page leaves the panel DRAWN
-      with nobody claiming focus. applyFocus then forces focus to match the
-      claims every frame, so pressing F6 raises it and the very next frame
-      puts it straight back down: the cursor never appears. And with focus
-      down the browser is sent no key, no click and no mouse move at all, so
-      the panel's own Escape and its Close button are both unreachable. The
-      only way out left was the K key, and nothing on screen says so.
-
-      Two minutes is a real session at the skills panel, not an anomaly: the
-      plugin log for 22 September shows a single sitting of 67 seconds, so
-      this fires on people who are simply reading.
-
-      So the panel is asked to close first and the claim follows. Now the
-      rescue leaves somebody looking at the world with their keyboard back,
-      which is what it was always meant to do.
-    */
-    for (const who in claimedAt) {
-      if (who === 'chat') { continue; }
-      // Sitting at the character choice is not a stuck keyboard, it is the one
-      // thing to do there. Only while it is up: see menuGone.
-      if (who === 'select' && choiceUp()) { continue; }
-      // Creation owns input until the server confirms it is complete.
-      // Reading its choices is not a stuck keyboard (#6431).
-      if (who === 'skills' && skillsCreating) { continue; }
-      if (!claims[who] || !claimedAt[who]) { continue; }
-      if (now - claimedAt[who] > 120000) {
-        log('the ' + who + ' claim has held the keyboard for two minutes, closing it and taking it back');
-        // Each window by its own name, and only that one: see CAP_CLOSES.
-        const win = CAP_CLOSES[who];
-        if (win) { T.js('try{window.' + win + '&&window.' + win + '.close();}catch(e){}'); }
-        T.claimFocus(who, false);
-      }
-    }
-
     checkServer(now);
     askServerBases(now);
 
-    // Five seconds between saying so and doing it, so the line is readable and
-    // so a server that comes straight back up is not made into an outage.
+    // Five seconds between saying so and doing it, so the line is readable.
     /*
       AND THE LINE IS ON THE SCREEN, WITH THE COUNTDOWN.
 
@@ -11349,8 +11422,8 @@
       game does this." Until now the five seconds were a bare delay with
       nothing drawn, and the one sentence explaining them went to the log.
 
-      Drawn here, in update, and not where the outage is noticed: onStrike
-      says why a note there never reaches the screen.
+      Drawn here, in update, and in one place: checkServer's last lines say
+      why a note from a tick callback never reaches the screen.
 
       One line for each whole second, not one per frame, because
       Debug.notification queues every call and a frame's worth would still be
@@ -11456,65 +11529,56 @@
   //
   // When the server stops, which it does on purpose every time an update is
   // published, the client does not say so and does not put anybody back
-  // anywhere. It sits there, and after a moment the screen goes black, and the
-  // only way out is the task manager.
+  // anywhere. It sits there, trying to connect again, and after a moment the
+  // screen goes black, and the only way out is the task manager.
   //
-  // There is nothing in the client to hook for this, so it is asked directly.
-  // The server's resources folder (RESOURCE_URL: 3000 on the main server, 7788
-  // on dev) is the same HTTP the load order manifest comes from: if it answers, the server is up; if it stops answering several times
-  // in a row, it is not. Several, because one slow reply is not an outage and
-  // throwing somebody out of Windhelm over a dropped packet is worse than the
-  // thing being fixed.
-  const PROBE_MS = 10000;
   /*
-    Twelve, not four.
+    THE ENGINE'S CONNECTION EVENTS ARE WHAT IS WATCHED (#8956).
 
-    Four strikes is forty seconds, and a server deploy takes longer than that.
-    So did a restart people had been told to sit through: the countdown said
-    stay, the process went down for a minute, and everybody who did as they
-    were told was dropped to the main menu anyway. Two minutes is longer than
-    any restart this server has taken and still short enough that a real
-    outage is not a black screen forever.
+    This used to ask the server's resources folder for online.json every ten
+    seconds (RESOURCE_URL: 3000 on the main server, 7788 on dev) and quit to
+    the main menu after twelve asks in a row went unanswered. That is a
+    different connection from the game's: a new TCP connection to another
+    port each time, with its own name lookup, while the game talks to the
+    server over its one UDP connection. On 13 Dec 2026, on main, one tester's
+    PC could not open those reads for minutes at a time (its launcher's reads
+    of 3000 and 7788 timed out in the same minutes) while its game connection
+    stayed whole: the server measured a 29 ms ping, no loss and nothing
+    waiting to send. Twelve unanswered reads put testers back at the main
+    menu from a server that was up and a game that was still connected to
+    it, one of them a few seconds into a restart's five minute countdown
+    (#8999), which read as a restart with no warning.
 
-    And a countdown is not an outage at all. The gamemode writes "restarting"
-    into online.json while one is running, so the answer that arrives just
-    before the process stops says what is about to happen, and the strikes
-    that follow are ignored until it comes back.
+    So the outage is read from the game connection's own events, which the
+    fork's networkingService.ts leaves in storage.thornswoodConnection
+    ({ state, error, at, seq }) as they happen:
+      lost      the server closed the connection, or was not heard from for
+                the client's 60 s timeout (MpClientPlugin.cpp); skymp5-client
+                asks for a new connection at once.
+      failed    a new connection was asked for and nothing at the server's
+                address answered RakNet's handshake: the server is not there.
+      accepted  the server took the connection.
+    A failed connection while in a world is the outage, and the way back to
+    the menu starts on it. A lost connection the server takes again carries
+    on. There is no clock in this: every decision is one of those events.
+
+    A restart is the same. Restart mode puts everybody out at the end of its
+    countdown ("Get somewhere safe and log out"), and update mode's server
+    stops for the deploy; the countdown in chat and on screen is the warning,
+    and nothing more is read from online.json.
   */
-  const PROBE_STRIKES = 12;
-  /* How long a "restarting" seen in online.json keeps the probe patient.
-     Longer than any restart so far, and it only ever delays a quit. */
-  const RESTART_GRACE_MS = 600000;
-  /*
-    How long one probe may go unanswered before it counts as a strike.
-
-    The flag that says a probe is out used to be cleared only by that probe's
-    own answer, so one request that never came back switched this watchdog
-    off for the rest of the session. And a request can take a long time to
-    come back: the fork's HttpClient.cpp gives its httplib client no timeouts,
-    and cpp-httplib 0.40.0 defaults both the connect and the read timeout to
-    300 seconds. A server that accepts the connection and then says nothing
-    held each probe for five minutes, so twelve strikes took an hour. And a
-    request that throws on its worker thread never calls back at all: the
-    pool keeps the error in a future HttpClient.cpp never reads, so the flag
-    stayed set for good.
-
-    So a probe that has not answered in fifteen seconds is a probe that did
-    not answer: it counts as a strike and the next one goes out. Twelve of
-    those is three minutes, against two for a server that refuses outright.
-    Only clearing the flag was not enough, because the stuck requests would
-    still take five minutes each to fail. An answer that arrives after its
-    deadline still resets the count when it says the server is up, so a slow
-    reply is not an outage.
-
-    Never shorter than PROBE_MS. Every request waits on one pool of three
-    threads shared with every other plugin, and a shorter deadline stacks
-    more of them behind a server that has stopped answering.
-  */
-  const PROBE_DEADLINE_MS = 15000;
 
   let probe = null;
   try { probe = RESOURCE_URL ? new sp.HttpClient(RESOURCE_URL) : null; } catch (e) { probe = null; }
+
+  /*
+    How long the server-bases ask may go unanswered, given to the request
+    itself (#9096): since the fork's #9073 change HttpClient takes
+    options.timeout and always calls back once, with status 0 when no answer
+    came, so a server that says nothing does not hold one of the pool's three
+    threads for cpp-httplib's five-minute default.
+  */
+  const BASES_TIMEOUT_MS = 15000;
 
   // Asked for once, and again every ten minutes in case the server was
   // deployed while somebody was playing. Failure is silent and harmless.
@@ -11523,7 +11587,7 @@
     if (serverBasesAsked && now - serverBasesAsked < 600000) { return; }
     serverBasesAsked = now;
     try {
-      probe.get('/server-bases.json', undefined, guard('bases', (res) => {
+      probe.get('/server-bases.json', { timeout: BASES_TIMEOUT_MS }, guard('bases', (res) => {
         if (!res || res.status < 200 || res.status >= 300) { return; }
         let list = [];
         try { list = (JSON.parse(String(res.body || '{}')) || {}).bases || []; }
@@ -11538,12 +11602,23 @@
     } catch (e) { }
   }
 
-  let strikes = 0;
-  let probing = false;
-  let lastProbe = 0;
-  /* When the probe now out was sent, and which one it is. See PROBE_DEADLINE_MS. */
-  let probeStartedAt = 0;
-  let probeSeq = 0;
+  /*
+    The last connection event of the engine's (#8956), as networkingService.ts
+    left it, or null. By type: an unset key in storage is a function, not
+    undefined (#3333).
+  */
+  function connectionInStorage() {
+    try {
+      const c = sp.storage.thornswoodConnection;
+      return (c && typeof c === 'object') ? c : null;
+    } catch (e) { return null; }
+  }
+  /* The newest event already acted on. A hot reload does not act on an old
+     one again. */
+  let connectionSeen = Number((connectionInStorage() || {}).seq) || 0;
+  /* When the connection was lost in this world, 0 while it is whole. For the
+     log only: how long it was gone. */
+  let lostAt = 0;
   let leaving = 0;
   /* The game connection was closed for this outage, so a reconnect cannot
      put them back where they were standing. See the countdown above. */
@@ -11551,8 +11626,6 @@
   /* The last whole second the way-out countdown put on screen, 0 before the
      first. See the quit in the tick above, the only place that can draw it. */
   let leavingSaid = 0;
-  /* When the server last said a countdown was running. See PROBE_STRIKES. */
-  let toldRestarting = 0;
   /* The quit for an outage has run, and nothing is watched until the person
      is in a world again: there is no game connection left to lose (#4774).
      The world flag is set by the first arrival in the tick above; coming
@@ -11561,102 +11634,60 @@
   let quitFor = false;
 
   function checkServer(now) {
-    if (!probe || leaving) return;
+    const c = connectionInStorage();
+    const seq = c ? (Number(c.seq) || 0) : 0;
+    const fresh = seq > connectionSeen;
+    if (fresh) { connectionSeen = seq; }
+    if (leaving) return;
+    let here = false;
+    try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (quitFor) {
-      let here = false;
-      try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
       if (!here) return;
       // A new world, so a new watch: none of the last outage carries over.
       quitFor = false;
-      strikes = 0;
-      probing = false;
-      lastProbe = 0;
+      lostAt = 0;
       leftClosed = false;
       leavingSaid = 0;
-      toldRestarting = 0;
       log('in a world again, watching the server again');
     }
-    if (probing && now - probeStartedAt > PROBE_DEADLINE_MS) {
-      probing = false;
-      log('the server has not answered in', PROBE_DEADLINE_MS / 1000, 'seconds');
-      strikes++;
-      onStrike();
-    }
-    if (probing || leaving) return;
-    if (now - lastProbe < PROBE_MS) return;
-    lastProbe = now;
-    probeStartedAt = now;
-    probing = true;
-    const seq = ++probeSeq;
-    try {
-      probe.get('/online.json', undefined, guard('probe', (res) => {
-        // An answer to a probe the deadline already counted. If it says the
-        // server is up that still counts; if not, the strike is already in,
-        // and the flag belongs to the probe that went out after it.
-        const late = seq !== probeSeq || !probing;
-        if (!late) { probing = false; }
-        const ok = res && res.status >= 200 && res.status < 500;
-        if (ok) {
-          // The server said it is going down on purpose. Remember that, so
-          // the silence that follows is read as a restart and not an outage.
-          try {
-            const body = JSON.parse(String(res.body || '{}'));
-            if (body && body.restarting) {
-              if (!toldRestarting) {
-                log('the server says it is restarting, staying put');
-              }
-              toldRestarting = Date.now();
-            } else {
-              toldRestarting = 0;
-            }
-          } catch (e) { }
-          if (strikes) { log('the server is answering again'); }
-          strikes = 0;
-          return;
-        }
-        if (late) { return; }
-        strikes++;
-        onStrike();
-      }));
-    } catch (e) {
-      probing = false;
-      strikes++;
-      onStrike();
-    }
-  }
-
-  function onStrike() {
-    if (leaving) return;
-    // Told to expect this. A restart is not an outage, and the whole point of
-    // warning people was so they would not be thrown out for it.
-    if (toldRestarting && Date.now() - toldRestarting < RESTART_GRACE_MS) {
-      log('the server did not answer,', strikes, 'of', PROBE_STRIKES +
-          ', but it said it was restarting, so waiting');
+    if (!fresh) return;
+    const state = String(c.state || '');
+    const why = String(c.error || '');
+    if (state === 'accepted') {
+      if (lostAt) {
+        log('the game connection is back after', Math.round((now - lostAt) / 1000), 's');
+      }
+      lostAt = 0;
       return;
     }
-    if (strikes < PROBE_STRIKES) {
-      log('the server did not answer,', strikes, 'of', PROBE_STRIKES);
+    // Out of a world there is no game connection to watch: the choice, the
+    // menus and every way this file closes the connection on purpose clear
+    // the world flag first.
+    if (!here) {
+      lostAt = 0;
       return;
     }
+    if (state === 'lost') {
+      lostAt = now;
+      log('the game connection was lost (' + (why || 'no reason given') +
+          '); the engine is asking the server for a new one');
+      return;
+    }
+    if (state !== 'failed') return;
     leaving = Date.now();
     /*
       A LOG LINE, NOT A NOTE, AND ON PURPOSE.
 
-      This runs inside the probe's HttpClient callback, and SkyrimPlatform
-      delivers those from its tick (TickImpl in SkyrimPlatform.cpp, in the
-      fork), where there is no Papyrus VM. CallNativeApi.cpp throws "can't be
-      called in this context" for any game call without one, and note()
-      swallows that throw, so a note here would only ever reach the log again,
-      which is the bug entry 159 was about. The quit in the update tick above
-      draws the message and the countdown, where game calls work.
-
-      The other way in is a probe that passed PROBE_DEADLINE_MS, which
-      checkServer counts from the update tick, where a note would work. It is
-      left to the same place anyway, so there is one message and one
-      countdown however the outage was noticed.
+      The quit in the update tick above draws the message and the countdown,
+      where game calls work, so there is one message and one countdown however
+      the outage was noticed. A note from a tick callback would only ever reach
+      the log: SkyrimPlatform delivers those where there is no Papyrus VM, and
+      CallNativeApi.cpp throws "can't be called in this context" (entry 159).
     */
     say('the server has gone down, going back to the menu');
-    log('server unreachable', PROBE_STRIKES, 'times running, quitting to the main menu');
+    log('server unreachable: ' + (lostAt ? 'the game connection was lost ' +
+        Math.round((now - lostAt) / 1000) + ' s ago and ' : '') +
+        'nothing at the server\'s address answered a new connection, quitting to the main menu');
   }
 
   /*
@@ -11755,7 +11786,7 @@
       const startedWalking = walking && !skillsHallWalking;
       skillsHallWalking = walking;
       if (startedWalking) {
-        sp.Debug.notification('Activate a hold door to choose it. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
+        sp.Debug.notification('Open the door of the hold you want to start in. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
       }
     } catch (e) { }
   }
@@ -11833,6 +11864,7 @@
     */
     // Are you still here (#1142); see the idle check.
     if (what === 'afk:here') { afkStillHere(); return; }
+    if (what === 'afk:shown') { afkShown(); return; }
     if (what.indexOf('afk:out') === 0) {
       // From the relay (the server moved them) or the page; the move itself
       // needs update, where quitToMainMenu can run.
@@ -11985,6 +12017,11 @@
     if (what === 'dungeons:opened') { T.claimFocus('dungeons', true); return; }
     if (what === 'dungeons:closed') { T.claimFocus('dungeons', false); return; }
     if (what === 'dungeons:ready') { log('the built dungeons panel is in'); return; }
+    // The carcass panel (#9215): the server's view, sent when a Hunter's E on
+    // an animal body was held back; its step buttons go to the server.
+    if (what === 'carcass:opened') { T.claimFocus('carcass', true); return; }
+    if (what === 'carcass:closed') { T.claimFocus('carcass', false); return; }
+    if (what === 'carcass:ready') { log('the carcass panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -12013,6 +12050,11 @@
       tellServer('/shrine-blessing ' + what.slice('help:blessing '.length));
       return;
     }
+    // A faction's semester at its shrine (#8583).
+    if (what.indexOf('help:study ') === 0) {
+      tellServer('/shrine-study ' + what.slice('help:study '.length));
+      return;
+    }
     if (what.indexOf('help:prayer ') === 0) {
       tellServer('/shrine-prayer ' + what.slice('help:prayer '.length));
       return;
@@ -12024,8 +12066,10 @@
     }
     // The Settings panel (#3126): opened from Settings on the help, K, P and
     // J panels; every change it asks for is checked and written here.
-    if (what === 'settings:opened') { T.claimFocus('settings', true); settingsToPage(''); return; }
-    if (what === 'settings:closed') { T.claimFocus('settings', false); return; }
+    if (what === 'settings:opened') { settingsShown = true; T.claimFocus('settings', true); settingsToPage(''); return; }
+    if (what === 'settings:closed') { settingsShown = false; T.claimFocus('settings', false); return; }
+    // How fast the page is (#9081), from thornswood-bridge.js every 30 s.
+    if (what.indexOf('page:speed ') === 0) { heardPageSpeed(what.slice('page:speed '.length)); return; }
     if (what === 'settings:ready') { log('the settings panel is in'); settingsToPage(''); return; }
     if (what.indexOf('settings:set ') === 0) {
       const bits = what.slice('settings:set '.length).trim().split(/\s+/);
@@ -12227,7 +12271,12 @@
         T.ready = false;
         shownPartyRequest = '';
         keepCommandKey(false);
-        try { T.claimFocus('chat', false); } catch (e) { }
+        // Every window went with the page, so every claim on one goes too
+        // (#9529): a claim left up here holds the keyboard for a window
+        // nobody can see or close.
+        for (const who of Object.keys(claims)) {
+          if (claims[who]) { try { T.claimFocus(who, false); } catch (e) { } }
+        }
       }
       return;
     }
@@ -13059,8 +13108,7 @@
     clock. A character who holds none has no rows, and the key says so.
 
     The panel holds the keyboard while it is up, under the 'maneuvers' claim,
-    so 1 to 8 reach the panel and not the game's own hotkeys. It says when it opens and closes, the same as every other panel,
-    and the cap closes it like the rest (CAP_CLOSES).
+    so 1 to 8 reach the panel and not the game's own hotkeys. It says when it opens and closes, the same as every other panel.
   */
   let maneuverRows = [];
 
@@ -13183,8 +13231,7 @@
     says, at once (helpToPage runs again on every change). E is the game's Activate, wherever that is bound.
 
     The panel holds the keyboard while it is up, under the 'help' claim, and
-    says when it opens and closes like every other panel; the cap closes it
-    like the rest (CAP_CLOSES). With the panel up the page hears this key
+    says when it opens and closes like every other panel. With the panel up the page hears this key
     and Escape and closes itself.
   */
   function helpKeys() {
@@ -13412,7 +13459,8 @@
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
       chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
       textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, lookActions: lookActionState(), menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || ''
+      keys: keys, lookActions: lookActionState(), menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || '',
+      ping: pingNow
     };
   }
 
@@ -13866,6 +13914,57 @@
     tellServer('/mapfound ' + desc);
   }));
   // ---------------------------------------------- end found map markers
+
+  /*
+    ----------------------------------------------------- favourites (#9059)
+
+    THE CHARACTER'S FAVOURITES ARE KEPT ON THE SERVER.
+
+    Skyrim keeps which items, spells and shouts are favourites on the save,
+    and there is no save here, so the Favorites menu came up empty at every
+    login. A favourite is marked or taken off only in the Inventory, Magic or
+    Favorites menu, so the game's favourites (sp.getFavorites, fork, #9059)
+    are read as one of them opens and again as it closes, and what changed
+    goes to the server as /favs: "+<desc>" marked, "-<desc>" taken off, each
+    desc URI encoded, in lines of at most FAVS_LINE characters, under the
+    voice service's COMMAND_CHARS. The favourites block of the gamemode keeps
+    them and gives them back at arrival.
+  */
+  const FAVS_MENUS = ['InventoryMenu', 'MagicMenu', 'FavoritesMenu'];
+  const FAVS_LINE = 4000;
+  let favsBefore = null;
+  function favsNow() {
+    if (typeof sp.getFavorites !== 'function') { return null; }
+    const out = {};
+    for (const id of sp.getFavorites()) {
+      const desc = mapDesc(id);
+      if (desc) { out[desc] = true; }
+    }
+    return out;
+  }
+  sp.on('menuOpen', guard('favourites menu open', (e) => {
+    if (FAVS_MENUS.indexOf(e && e.name) < 0 || favsBefore) { return; }
+    favsBefore = favsNow();
+  }));
+  sp.on('menuClose', guard('favourites menu close', (e) => {
+    if (FAVS_MENUS.indexOf(e && e.name) < 0 || !favsBefore) { return; }
+    // Another of the three still open (Favorites over Inventory): wait for the last.
+    if (FAVS_MENUS.some((m) => m !== e.name && sp.Ui.isMenuOpen(m))) { return; }
+    const before = favsBefore;
+    favsBefore = null;
+    const after = favsNow();
+    if (!after) { return; }
+    const words = [];
+    for (const d in after) { if (!before[d]) { words.push('+' + encodeURIComponent(d)); } }
+    for (const d in before) { if (!after[d]) { words.push('-' + encodeURIComponent(d)); } }
+    let favsLine = '';
+    for (const w of words) {
+      if (favsLine && favsLine.length + 1 + w.length > FAVS_LINE) { tellServer(favsLine); favsLine = ''; }
+      favsLine = (favsLine || '/favs') + ' ' + w;
+    }
+    if (favsLine) { tellServer(favsLine); }
+  }));
+  // ----------------------------------------------------- end favourites
 
   /*
     Write the game's real load order to disk, once, on the first update.

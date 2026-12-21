@@ -300,7 +300,8 @@
     var settings = root.querySelector('#' + ID + '-settings');
     nav.style.display = prayerView ? 'none' : '';
     settings.hidden = !!prayerView;
-    root.querySelector('h2').textContent = prayerView ? 'Shrine of ' + prayerView.deity : 'Help';
+    root.querySelector('h2').textContent = prayerView
+      ? (prayerView.altar ? prayerView.deity : 'Shrine of ' + prayerView.deity) : 'Help';
     if (prayerView) {
       drawPrayer(body, foot);
       return;
@@ -369,7 +370,56 @@
     };
   }
 
+  /*
+    A faction's semester at its shrine (#8583): the server sends study, the
+    faction's name, only to a member when this shrine is that faction's
+    place; studyLine, what the last press said; and studied once a semester
+    was taken on this visit. Beside the blessing and
+    the prayer, so it is drawn under whichever of them is showing. A
+    faction's altar (altar true, the Volkihar Clan's Blood Chalice) has no
+    blessing or prayer, so its window is the Study row alone, headed with
+    the altar's name.
+  */
   function drawPrayer(body, foot) {
+    if (prayerView && prayerView.altar) {
+      body.removeAttribute('aria-labelledby');
+      body.innerHTML = '';
+      foot.textContent = 'You can close this any time.';
+    } else {
+      drawPrayerChoice(body, foot);
+    }
+    if (!prayerView || !prayerView.study || writingPrayer) { return; }
+    var row = document.createElement('div');
+    row.className = 'problem';
+    var said = document.createElement('p');
+    said.setAttribute('role', 'status');
+    if (prayerView.studied) {
+      said.textContent = prayerView.studyLine;
+      row.appendChild(said);
+      body.appendChild(row);
+      return;
+    }
+    said.textContent = prayerView.studyLine || ('A semester with ' + prayerView.study + ' is taken here.');
+    var go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'go';
+    go.id = ID + '-study';
+    go.textContent = 'Study';
+    go.onclick = function () {
+      if (Date.now() >= prayerView.until) {
+        said.textContent = prayerView.altar ? 'Come back here to study.' : 'Come back to this shrine to study.';
+        return;
+      }
+      go.disabled = true;
+      said.textContent = 'Studying.';
+      tell('study ' + prayerView.id);
+    };
+    row.appendChild(said);
+    row.appendChild(go);
+    body.appendChild(row);
+  }
+
+  function drawPrayerChoice(body, foot) {
     body.removeAttribute('aria-labelledby');
     var sent = prayerView.result === 'sent';
     if (prayerView.choice === 'blessing' || sent) {

@@ -16,6 +16,15 @@ firewood and one piece of work. Only a woodcutter works a block;
 anybody else is told to ask one. The emote called Chop wood is an
 animation. It does not fell a log and it does not count.
 
+## The sawmill
+
+Patrick, 20 Dec 2026 (#9519): a sawmill turns logs into firewood. Press
+the log pile at a lumber mill and the saw cuts one log into 8 firewood.
+The mill is the tool, so no axe is asked for and none wears. Who may
+work it is the chopping block's rule: only a woodcutter, and anybody
+else is told to ask one. One mill saws one log at a time, 8 seconds a
+log, whoever pressed it. One log is one piece of work on this class.
+
 ## The kiln
 
 The kiln is your bench from novice. It opens for a Woodwright too, for
@@ -69,6 +78,6 @@ You cannot chop without the axe.
 
 ## Where this is
 
-The chopping block and the kiln gate are in the server. The forge's
+The chopping block, the sawmill and the kiln gate are in the server. The forge's
 charcoal, by grade, is an ingredient of each recipe, written by
 Thornswood-Last.esp.

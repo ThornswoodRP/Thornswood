@@ -65,6 +65,16 @@
 // log. A pull request's own run is still read after it, for a merge made
 // before the queue.
 //
+// THE QUEUE'S NARROWED GATE (#5961, option 2 of Patrick's pick). Since then
+// the queue's run, given a map, runs only the harnesses its change from that
+// map reaches, and those that always run, and its shares say ", what the
+// change from the map reaches". It counts as the whole gate here, for the
+// queue's run only: every other harness has an entry in that map, so it
+// passed on the map's tree (one that failed always runs), and it read
+// nothing the change from that tree touches, so it makes the same calls on
+// this tree and passes again (scripts/dev/Affected-Harnesses.js, select).
+// A pull request's run is of an older main, so for it this still builds.
+//
 // WHY THE TREE IS ENOUGH. actions/checkout fetches one commit, so a check
 // sees the same files and no history on both builds; what differs is the
 // commit's own id, message and date, the branch name and the event, and no
@@ -90,13 +100,14 @@ const CHECKS = 'Tree checks';
 // The gate runs beside the launcher job in shares since 31 Oct 2026 (build.yml,
 // the job "gate"): "Gate harnesses (n of N)", one job for each n from 1 to N,
 // with ", what the change reaches" before the bracket when the pick gave the
-// shares only that (#5183).
-const GATE = /^Gate harnesses \((\d+) of (\d+)(, what the change reaches|, content checks at release)?\)$/;
+// shares only that (#5183), and in the queue ", what the change from the map
+// reaches" (#5961).
+const GATE = /^Gate harnesses \((\d+) of (\d+)(, what the change reaches|, content checks at release|, what the change from the map reaches)?\)$/;
 
 // The gate's Linux shares since #5293 (build.yml, the job "gate-linux"):
 // "Gate harnesses on Linux (n of N)", the same way, for the harnesses the
 // nightly map says need nothing from Windows.
-const GATE_LINUX = /^Gate harnesses on Linux \((\d+) of (\d+)(, what the change reaches|, content checks at release)?\)$/;
+const GATE_LINUX = /^Gate harnesses on Linux \((\d+) of (\d+)(, what the change reaches|, content checks at release|, what the change from the map reaches)?\)$/;
 // The one check main's ruleset requires, written into build-pr.yml by
 // scripts/dev/Build-PrWorkflow.js. It passes only when every job above it
 // passed or was skipped for the reason the pick gave, so its success is what
@@ -113,6 +124,10 @@ const RESULT = 'Build check result';
 // 46306620137 after the queue's 46305994406). A pull request's own run is
 // of an older main, so for it this still means main builds.
 const CONTENT_LEFT = ', content checks at release';
+// What a merge queue run's share says when the pick ran only what the
+// queue's change from the newest map reaches (#5961; the header says why that
+// counts for the queue's run). It may leave out stale content checks too.
+const MAP_LEFT = ', what the change from the map reaches';
 
 // '' when one platform's shares are all there and passed, or why not; none
 // at all is '' here, and gateShares says whether that is enough. queue: the
@@ -126,7 +141,8 @@ function platformShares(jobs, re, where, queue) {
     if (Number(s.m[2]) !== of) { return 'its gate shares' + where + ' do not agree how many there are'; }
     if (s.x.conclusion !== 'success') { return 'gate share ' + s.m[1] + ' of ' + of + where + ' did not pass'; }
     if (s.m[3] === CONTENT_LEFT && !queue) { return 'its gate left out content checks and it is not the merge queue\'s run, so main runs the whole gate'; }
-    if (s.m[3] && s.m[3] !== CONTENT_LEFT) { return 'its gate ran only what its change can reach, so main runs the whole gate'; }
+    if (s.m[3] === MAP_LEFT && !queue) { return 'its gate ran only what its change from the map reaches and it is not the merge queue\'s run, so main runs the whole gate'; }
+    if (s.m[3] && s.m[3] !== CONTENT_LEFT && s.m[3] !== MAP_LEFT) { return 'its gate ran only what its change can reach, so main runs the whole gate'; }
     seen.add(Number(s.m[1]));
   }
   for (let n = 1; n <= of; n++) { if (!seen.has(n)) { return 'gate share ' + n + ' of ' + of + where + ' is not in it'; } }
@@ -258,4 +274,4 @@ async function main(argv, env, get) {
 }
 
 if (require.main === module) { main(process.argv.slice(2), process.env).then(() => { process.exitCode = 0; }, () => { process.exitCode = 0; }); }
-module.exports = { CONTENT_LEFT: CONTENT_LEFT, find: find, main: main, treesInLog: treesInLog, gateShares: gateShares, RESULT: RESULT, GATE_LINUX: GATE_LINUX, WORKFLOW: WORKFLOW, JOBS: JOBS, STEP: STEP, CHECKS: CHECKS, MARK: MARK, GATE: GATE };
+module.exports = { CONTENT_LEFT: CONTENT_LEFT, MAP_LEFT: MAP_LEFT, find: find, main: main, treesInLog: treesInLog, gateShares: gateShares, RESULT: RESULT, GATE_LINUX: GATE_LINUX, WORKFLOW: WORKFLOW, JOBS: JOBS, STEP: STEP, CHECKS: CHECKS, MARK: MARK, GATE: GATE };

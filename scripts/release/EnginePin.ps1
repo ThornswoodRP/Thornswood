@@ -311,7 +311,8 @@ function Get-EnginePinValue($Object, [string]$Name) {
 # What engine-pin.yml does on this tick, from GitHub's answers through $Get
 # and the commit main pins ($Pin). One of:
 #   pinned     main pins the fork's head: nothing to do
-#   aside      another open pull request moves engine/skymp: it goes first
+#   aside      another open pull request moves engine/skymp past main's pin,
+#              or off its line: it goes first
 #   ready      engine-pin/next already pins the head and is not behind main
 #              (Pr says whether a pull request is open from it)
 #   building   the fork is still building the head, and no earlier head
@@ -399,7 +400,22 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueu
         $ref = [string](Get-EnginePinValue (Get-EnginePinValue $p 'head') 'ref')
         if ($ref -eq $EnginePinBranch) { $ours = $p; continue }
         $files = @(& $Get ("repos/{0}/pulls/{1}/files?per_page=100" -f $EnginePinThornswood, $p.number) | ForEach-Object { $_ })
-        if (@($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' }).Count) {
+        $moves = @($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' }) | Select-Object -First 1
+        if (-not $moves) { continue }
+        # The files list compares the pull request with the main it was made
+        # on, so a pull request that pinned a fork commit main has pinned
+        # since still lists engine/skymp. It no longer moves anything, and
+        # standing aside for it held every pin back for as long as it stayed
+        # open: on 20 Dec 2026 draft #9355 pinned 340b7e4d, main pinned the
+        # same commit at 5:37 PM UTC, and every look after said aside while
+        # the fork's fixes merged behind it. Its entry's sha is the commit the
+        # pull request pins; it goes first only when that is not main's pin
+        # and not behind it.
+        $to = ([string](Get-EnginePinValue $moves 'sha')).ToLowerInvariant()
+        $how = ''
+        if ($to -eq $Pin) { $how = 'identical' }
+        elseif ($to -match '^[0-9a-f]{40}$') { $how = [string](Get-EnginePinValue (& $Get ("repos/{0}/compare/{1}...{2}" -f $fork, $Pin, $to)) 'status') }
+        if ($how -ne 'identical' -and $how -ne 'behind') {
             $r.Pr = [int]$p.number
             return (Done 'aside' ("pull request #{0} ({1}) moves engine/skymp, so it goes first and this waits until it is merged or closed" -f $p.number, $p.html_url))
         }
@@ -582,12 +598,18 @@ function Read-EnginePinBody([string]$Title, [string]$Body) {
 # ending at the next block of either
 # kind or where done-on-merge.yml ends one, by the same rules as
 # bot/pr_tasks.py, #8117), turned into the
-# shape done-on-merge.yml reads in a pull request here. And the release note
-# the pin carries (plan part 8): each fork pull request has its own
-# "Release note:" line, held to the rules by the fork's own check, and
-# the pin's is those joined (PrNote.Join), so Collect-ReleaseNotes.ps1
-# reads an engine fix in a release the way it reads any other change.
-# ReleaseNote is that joined note, '' when every one says none; NoNote names
+# shape done-on-merge.yml reads in a pull request here.
+#
+# THE RELEASE NOTE (plan part 8, #8338). Each fork pull request has its own
+# "Release note:" line, held to the rules by the fork's own check. The pin
+# is one pull request, so it carries one note in the shape every pull
+# request's note has (PrNote.Read, NoteRules.ShapeProblems): one title, then
+# "- " lines. The title is the first note's headline, and the lines are every
+# note's own "- " lines, in merge order. Until #8338 the notes were joined
+# with PrNote.Join, which is a release's join: it writes every later
+# headline as a "- " line, so the pin's one note carried other notes' titles
+# as if they were changes, and a release joined them a second time.
+# ReleaseNote is that note, '' when every one says none; NoNote names
 # the fork pull requests with no line, which the pin's body says so a person
 # writes the line there, rather than any being taken as none.
 #
@@ -673,7 +695,17 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
         if ($w.Kind -eq 'none') { $noTask.Add(('No test task for #{0}: {1}' -f $i, $(if ([string]$w.Text) { $w.Text } else { 'nobody would notice this fix.' }))) }
         elseif ($w.Kind -eq 'more') { $moreToCome.Add(('More to come on #{0}: {1}' -f $i, $w.Text)) }
     }
+    # One note (header, THE RELEASE NOTE): the first headline, then every
+    # note's own lines, each once.
+    $note = New-Object System.Collections.Generic.List[string]
+    $said = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($b in $noted) {
+        $r = [Thornswood.ReleaseNotes.PrNote]::Read($b)
+        if ($r.None -or -not $r.Headline) { continue }
+        if (-not $note.Count) { $note.Add($r.Headline); [void]$said.Add($r.Headline.Trim().ToLowerInvariant()) }
+        foreach ($d in $r.Details) { if ($said.Add(($d -replace '^\s*-\s*', '').Trim().ToLowerInvariant())) { $note.Add($d) } }
+    }
     return [pscustomobject]@{ PullRequests = $lines.ToArray(); Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); Count = $prs.Count
                               NoTestTask = $noTask.ToArray(); MoreToCome = $moreToCome.ToArray(); NotOpen = $notOpen.ToArray()
-                              ReleaseNote = [Thornswood.ReleaseNotes.PrNote]::Join($noted.ToArray()); NoNote = $noNote.ToArray() }
+                              ReleaseNote = ($note -join "`n"); NoNote = $noNote.ToArray() }
 }

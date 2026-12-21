@@ -160,7 +160,7 @@ function join(profileId, name) {
       if (m.t === 'chat') { heard.push(m); }
     };
     ws.onerror = () => fail2(new Error('could not join'));
-    setTimeout(() => fail2(new Error('no welcome')), 4000);
+    ws.addEventListener('close', (ev) => fail2(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 

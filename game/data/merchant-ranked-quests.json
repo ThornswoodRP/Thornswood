@@ -7,7 +7,7 @@
     {
       "id": "q-whiterun-smith-ebony-seam-hafted-account",
       "name": "An ebony seam's account",
-      "text": "The Smith needs an ebony and silver parcel for the next furnace run, with a spare pick for the mine. Bring the complete parcel.",
+      "text": "The Smith needs four Ebony Ore, four Silver Ore and a spare Pickaxe for the next furnace run and the mine. Bring the complete parcel.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -133,7 +133,7 @@
     {
       "id": "q-whiterun-carpenter-outfitter-reserve",
       "name": "An outfitter's last reserve",
-      "text": "The Carpenter needs a master fishing pole and a full bundle of ebony arrows for an outfitter's reserve. Bring both parts.",
+      "text": "The Carpenter needs a master fishing pole and twenty-four ebony arrows for an outfitter's reserve. Bring both parts.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -1059,7 +1059,7 @@
     {
       "id": "q-whiterun-smith-glass-defence",
       "name": "A glass defence set",
-      "text": "The Smith needs a glass shield and matching glass helmet. Bring both pieces for the defence set.",
+      "text": "The Smith needs a glass shield and a matching glass helmet. Bring both pieces for the defence set.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",

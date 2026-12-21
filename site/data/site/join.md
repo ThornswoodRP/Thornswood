@@ -109,7 +109,7 @@ collection's mods are marked adult, and Nexus hides the collection until you
 turn on adult content in your Nexus Mods settings. In some countries Nexus
 asks you to verify your age first. Second, on a free account Vortex opens
 each file's page on Nexus and you press **Slow download** there, once for
-each file: 120 files, from 112 mods. A Premium account downloads them without
+each file: 119 files, from 112 mods. A Premium account downloads them without
 pressing anything.
 
 After that, Vortex takes it from there: it makes a profile for Thornswood,
@@ -163,18 +163,19 @@ Dragon Crisis. Think about where your character was during those events and
 what they need now. The [world guide](https://thornswood.net/world) explains
 the setting.
 
-A new character arrives in a quiet stone hall in a tunic and boots, and the
+A new character arrives in the creation cellar in a tunic and boots, and the
 race menu opens. That is where you make your face and give your character a
 name that belongs in Skyrim.
 
 When you close it, the panel behind **K** opens on its own. It holds the three
-choices on the [Professions](/classes) page, your class, your profession and
-the half of it you will make your own, and the town you start in: Whiterun,
-Riften, Solitude, Windhelm, Markarth, Falkreath, Morthal, Dawnstar or
-Winterhold.
+choices on the [Professions](/classes) page: your class, your profession and
+the half of it you will make your own.
 
-Only the town has to be chosen before you leave the hall, and choosing it
-sends you there. You arrive at a quiet spot in or near the town, not in its
+Where you start is the cellar door you open. There are nine, one for each
+hold: Whiterun, Riften, Solitude, Windhelm, Markarth, Falkreath, Morthal,
+Dawnstar and Winterhold. Press **Go to the doors** on the panel's Review page,
+open the door of the hold you want, and the panel asks whether you are ready.
+Press **Begin** and you arrive at a quiet spot in or near that town, not in its
 inn: the stables or the carriage stop at Whiterun, Solitude, Windhelm and
 Riften, Understone Keep in Markarth, and a quiet corner of each of the other
 four. The town cannot be changed afterwards.

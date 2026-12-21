@@ -196,7 +196,7 @@ function server() {
     'mp', 'guard', 'globalThis', 'log', 'notify', 'say', 'Date',
     'STATIONS', 'ITEMS', 'BENCH_BY_BASE', 'BENCH_ACCESS', 'NO_PROFESSION',
     'stateOf', 'P', 'toolGate', 'addItem', 'creditWork', 'wearTool',
-    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'bless',
+    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'FACTION_ALTARS', 'bless',
     'isCrop', 'farmActivate', 'isFish', 'fish', 'isGame', 'game',
     'isPlant', 'harvest', 'putBack', 'isVein', 'mineOre',
     'isCarcass', 'HUNTS_BY_BASE', 'swingEnd', 'NO_CLASS', 'VERB_REFUSAL'
@@ -239,7 +239,7 @@ function server() {
     function () { return null; },
     branch('kindIsContainer', false),
     branch('mineSalt', 'SALT'), branch('burnCharcoal', 'KILN'),
-    {}, branch('bless', 'SHRINE'),
+    {}, {}, branch('bless', 'SHRINE'),
     branch('isCrop', false), branch('farmActivate', 'CROP'),
     branch('isFish', false), branch('fish', 'FISH'),
     branch('isGame', false), branch('game', 'GAME'),

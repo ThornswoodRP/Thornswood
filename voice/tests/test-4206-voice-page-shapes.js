@@ -124,12 +124,12 @@ function join(profileId, name, raw) {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       got.push(m);
       if (m.t === 'welcome') {
-        clearTimeout(late); done({ got: got, welcome: m, closed: () => closed, send: (o) => ws.send(typeof o === 'string' ? o : JSON.stringify(o)) });
+        done({ got: got, welcome: m, closed: () => closed, send: (o) => ws.send(typeof o === 'string' ? o : JSON.stringify(o)) });
       }
     };
     ws.onclose = () => { closed = true; };
     ws.onerror = () => bad(new Error('could not join'));
-    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
+    ws.addEventListener('close', (ev) => bad(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 

@@ -246,3 +246,21 @@ console.log('PASS '+ranked.length+' ranked compiled parcel jobs: actual gates, c
  assert.match(w.command('quest','abandon',row.id,token).text,/Quest work is unavailable|Choose the work/);
 }
 console.log('PASS retired held work is listed at its trader and left without payment');
+{
+ // #9551: the first open of a trader says in the log what its Guild work
+ // page held, by state, and names work the person cannot take with why.
+ const row=ranked.find(row=>row.id==='q-whiterun-woodcutter-forge-supply'),w=world(),lines=[];
+ w.deps.log=line=>lines.push(String(line));w.reload();
+ w.rank({v:1,cls:'miner',prof:'carpenter',ranks:{miner:'master',woodwright:'novice'}});
+ w.open(row);
+ const said=lines.filter(line=>line.startsWith('merchant work at '+row.merchantId.toString(16)+' for a: '));
+ assert.equal(said.length,1,'one line for the open: '+lines.join(' | '));
+ assert.match(said[0],/\d+ unavailable|\d+ locked/);
+ assert.match(said[0],new RegExp(row.id+' (locked|unavailable)'),'the work they cannot take is named');
+ w.open(row);
+ assert.equal(lines.filter(line=>line.startsWith('merchant work at ')).length,1,'opening it again at once says nothing more');
+ w.rank({v:1,cls:'woodcutter',ranks:{woodcutter:'novice'}});w.unit(null);w.clock(w.now()+10000);w.open(row);
+ const unpriced=lines.filter(line=>line.startsWith('merchant work at ')).pop();
+ assert.match(unpriced,/Staff have set no reward for this work\./,'a commission with no reward says so: '+unpriced);
+}
+console.log('PASS a trader\'s first open logs what its work page held');

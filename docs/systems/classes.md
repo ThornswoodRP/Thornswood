@@ -32,7 +32,7 @@ you may take out of the world.
 | [Gatherer](classes/gatherer.md) | Take a reagent | [lists/gatherer.md](lists/gatherer.md) |
 | [Miner](classes/miner.md) | Swing a pickaxe at a seam | [lists/miner.md](lists/miner.md) |
 | [Farmer](classes/farmer.md) | Sow and bring in a plot | [lists/farmer.md](lists/farmer.md) |
-| [Woodcutter](classes/woodcutter.md) | Chop at a chopping block, and burn charcoal at the kiln | [lists/class-work.md](lists/class-work.md) for the kiln |
+| [Woodcutter](classes/woodcutter.md) | Chop at a chopping block, saw logs at a sawmill, and burn charcoal at the kiln | [lists/class-work.md](lists/class-work.md) for the kiln |
 
 Each list is written with every content build, and its first line
 gives how many rows and placed records the build holds. This page

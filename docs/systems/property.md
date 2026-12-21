@@ -106,7 +106,10 @@ has none in the game's data.
 ## A jail's guards
 
 Whoever holds a jail, or a building you have to go through to reach one,
-the hold's guards still pass its locked doors to their cells (#5969).
+the hold's guards still unlock it with the lock key, the way its holder
+does, so a claim never locks them out of their cells (#5969). Unlocked,
+it is open for everybody (#9062), and a guard does not lock it again:
+that stays the holder's, a key's and the deed's.
 Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
 through their barracks or guardhouse, and Windhelm's through the Palace of
 the Kings or the Palace Underworks.
@@ -125,7 +128,8 @@ typed, and you need not stand there.
   rent you owed on it stays yours (#3950).
 - A farm given up is ground anybody can claim. What is growing on it stays
   in the ground.
-- Storage given up opens for anybody, with what is in it left in it.
+- Storage given up unlocks and opens for anybody, with what is in it left
+  in it.
 
 Staff end any of them from anywhere with `/unclaim` (see
 [Staff commands](../guide/staff-commands.md#claims)): `/unclaim <person>`
@@ -142,9 +146,13 @@ the crosshair says Claim this as your storage on the lock key, X unless you
 changed it. Press it and it is yours. Nothing in it moves, and nothing is
 typed.
 
-From then on only you open it: anybody else who presses it is told it is
-claimed storage, and not whose. A bench in the building it stands in does
-not draw from it for anybody but you. Opening it keeps it, and it lapses
+Claiming it locks it, for everyone (#9062, Patrick, 14 Dec). Look at it
+and the lock key's line says Unlock your storage, or Lock your storage
+once it is open, and only you see those. Unlocked, anybody can open it,
+the way anybody can walk into an unlocked house. Locked, anybody else has
+to pick the lock, and a pick opens it for everybody until you lock it
+again. A bench in the building it stands in does not draw from it for
+anybody but you. Opening it keeps it, and it lapses
 like a house: 14 real days after you last opened it, it is anybody's again,
 with what is in it left in it. It is on the property page of K with the
 days it has left, and Give it up.
@@ -203,9 +211,20 @@ friend, does not clear a debt.
 
 The holder locks and unlocks it with the same key at the door. On an
 unlocked door the line says Lock, on a locked one Unlock, and the key
-does what the line says. Whoever carries the deed may turn it too. A
-lock reaches everybody on the next moment the list changes. A door
-whose cell was not loaded yet is caught within 4 seconds of it loading.
+does what the line says. Whoever carries its key, master key or deed may
+turn it too. A lock is the same for everybody (#9062, Patrick, 14 Dec:
+"if it's locked it should be locked for everyone"). Locked, the holder
+finds it locked too until they unlock it, and anybody without a key has
+to pick the lock. A pick, or a key, opens it for everybody. The server
+keeps the lock, so it stays as it was left over a restart.
+
+A lock keeps people out and never shuts them in. The game keeps one lock
+for both halves of a front door, so a house locked from the street is
+locked from the hallway too. Patrick, 14 Dec: "they can exit the door but
+it won't unlock it, just locked only from the outside". So anybody inside
+a locked building walks out through its doors as if they were open, and
+the lock stays shut behind them: only the holder, a key, the master key or
+the deed unlocks it. A cell door has no such latch.
 
 A key comes off a key mold. A smith forges a blank mold at a forge out
 of one iron ingot. Look at the door with a blank in your pack and a line
@@ -414,7 +433,12 @@ The fire in the hearth is a fire. It warms the way any fire does on
 hotter.
 
 Chests and barrels in the building are storage. A claim does not add
-slots. A chest somebody claimed as their own storage before the building
+slots. They open for the holder and for whoever has the building's key,
+its deed or the master key cut for them, and for nobody else, whether the
+doors are locked or not: a guest let in, or anybody who walks into a house
+left unlocked, is told the chest is in a building somebody holds (#9507,
+playtest 13). A guard's way through a jail's doors does not open its
+chests. A chest somebody claimed as their own storage before the building
 was claimed stays theirs (see [Storage](#storage)), and the holder's
 bench does not draw from it. The server already owns containers. When a claim ends, the
 containers stay as they are for the next holder.
@@ -695,24 +719,20 @@ it opens the board's panel. A price list is left from that
 panel. The book stays in the journal. The guild average of those
 copies is kept.
 
-Word to the holder (#2680) is the property block's word section. When
-a door the server shut to you opens on your machine, the front plugin
-sends `/tspicked` with the door's id. The lock script takes a door off
-its published list before it opens that door itself, so only a pick is
-reported. The server counts a report only when all of these hold:
+Word to the holder (#2680) is the property block's word section. The
+server opens a lock only for somebody at it with its key or a lockpick,
+and says who opened it and how through `mp.onLockOpened` (#9062), which
+`picked` answers. A pick counts only when all of these hold:
 - the door is a property door, not a way out and not a cell
-- the building is held and locked
+- the building is held
 - you have no key, master key or deed
-- you are within `reach` of the door in its cell, or already inside
-  the building
-- you carry a lockpick in the server's copy of your pack
 
-Every report is logged as `[property] word:`, with who reported it, so
+Every pick is logged as `[property] word:`, with who picked it, so
 staff and the court can see it. `claim()` records a deed's word for the
 old holder. The limits are `game/data/property-word.json`: per kind
 `on`, `delayMinutes`, `describe`, and for picks `samePickerMinutes`, plus
-`bundle`, `perHolderPerDay` (0 means no limit), `maxPending`, `keepDays`,
-`reach`, `needLockpick` and `everySeconds`. Anything missing or wrong
+`bundle`, `perHolderPerDay` (0 means no limit), `maxPending`, `keepDays`
+and `everySeconds`. Anything missing or wrong
 there keeps the default and is logged. The words wait in the register,
 `private/property.json`, under `word`, so a restart keeps them and a
 wipe moves them aside. A word that has gone out is kept only while the
@@ -722,8 +742,9 @@ limits count it. `game\tests\test-2680-holder-word.js` drives all of it.
 
 Storage and giving a claim up (#7471) are the property block's storage
 section: `storage` in the register, keyed by the container's form by
-plugin, with `storageLine`, `storageClaim`, `storageOpened` (asked by
-`onActivate` before anything else answers a container), `giveUpCmd` and
+plugin, with `storageLine`, `storageClaim`, `storageLock` (the holder's
+lock key, #9062), `storageOpened` (the holder opening it keeps it, asked
+by `onActivate`), `giveUpCmd` and
 `unclaimFor`, which the staff block's `/unclaim` calls. A farm given up is
 `giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
 it.

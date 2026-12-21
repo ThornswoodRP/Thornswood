@@ -341,12 +341,15 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('globalThis', 'isSteward', 'here', 'holderOf', 'nameOf', 'claims', 'save', 'pushAll', 'plog',
         'redrawPanel', 'OFFICE_AT_DOOR', 'notStewardHere', 'isStaffHere', 'settleAs',
         // What an evicted holder owed stays theirs (#3950): tests/test-3893-rent-arrears.js; no rent here.
-        'keepOwed', evictSrc + '\nreturn evict;');
+        'keepOwed',
+        // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
+        'claimEnded', evictSrc + '\nreturn evict;');
       // Staff at any door (settleAs, #2551) is test-2551-building-holds.js's: here the steward settles as steward.
       const evict = fn({ __thornswoodEmbassy: E }, function () { return true; }, function () { return building; },
         function () { return claims[building] || null; }, function (b) { return b; }, claims,
         function () { }, function () { }, function () { }, function () { }, 'Stand at the door.', function () { return null; },
-        function () { return false; }, function () { return { as: 'steward' }; }, function () { });
+        function () { return false; }, function () { return { as: 'steward' }; }, function () { },
+        function () { });
       evict(0x14, STEWARD, function (p, line) { told.push(line); });
       return { told: told.join(' '), claims: claims };
     }
@@ -391,19 +394,23 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('g', 'mp', 'DOOR_PROPERTY', 'DOOR_MEMORY_MS', 'buildingOf', 'holderOf', 'holdsDeed',
         'nameOf', 'doorsOf', 'idOf', 'DOOR_LINE_PROPERTY', 'plog', 'doorLineStamp',
         // No cell door at the embassy (#502).
-        'jailHoldOf', 'isGuard', 'cellLocked', 'ownClaimOf', citySrc + '\n' + dungeonSrc + '\n' + lineSrc + '\nreturn doorLine;');
+        'jailHoldOf', 'isGuard', 'cellLocked', 'ownClaimOf',
+        // The building's lock is the server's one lock (#9062), open here, on its one way in; who may turn it is the holder.
+        'buildingLocked', 'mayTurn', 'waysIn', citySrc + '\n' + dungeonSrc + '\n' + lineSrc + '\nreturn doorLine;');
       const doorLine = fn({ __thornswoodEmbassy: E },
         { get: function () { return { door: 'door', at: Date.now() }; }, set: function (a, p, v) { line = v; } },
         'thornswoodDoor', 60000, function () { return building; }, function () { return held || null; },
         function () { return false; }, function (b) { return b; }, function () { return ['5cb0:The Great City of Solitude.esp']; },
         function () { return 0x5cb0; }, 'thornswoodDoorLine', function () { }, 0,
-        function () { return null; }, function () { return false; }, function () { return false; }, function () { return null; });
+        function () { return null; }, function () { return false; }, function () { return false; }, function () { return null; },
+        function () { return false; }, function (actorId, pid) { return !!held && held.by === pid; },
+        function (b) { return ['5cb0:The Great City of Solitude.esp']; });
       doorLine(0x14, 50);
       return line;
     }
     yes('B5 an empty embassy offers an ordinary claim', lineAt(EMBASSY, null).x === 'claim');
     yes('B5 and any other door nobody holds offers the claim as before', lineAt(HOUSE, null).x === 'claim');
-    yes('B5 a claim somebody made there before is still theirs to lock', lineAt(EMBASSY, { by: 50, locked: false }).x === 'lock');
+    yes('B5 a claim somebody made there before is still theirs to lock', lineAt(EMBASSY, { by: 50 }).x === 'lock');
   }
 
   // ------------------------------------------- the bench, by the roll --

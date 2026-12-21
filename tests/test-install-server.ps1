@@ -544,6 +544,7 @@ function Install([string]$zip, [string[]]$more) {
 # root, with its output going to server.log through cmd.
 $stubJs = @'
 const fs = require('fs');
+const path = require('path');
 const dgram = require('dgram');
 const net = require('net');
 const root = process.cwd();
@@ -555,7 +556,18 @@ const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = gm.indexOf('udp-only') < 0 ? net.createServer(function (c) { c.end(); }).listen(res, '127.0.0.1') : null;
 console.log('listening on ' + s.port);
-setTimeout(function () { udp.close(); if (tcp) tcp.close(); }, 600000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
+const watch = setInterval(function () { if (askedToStop()) { end(); } }, 250);
+const life = setTimeout(end, 600000);
 '@
 
 $script:zipN = 0
@@ -1087,6 +1099,8 @@ try {
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
         foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
         foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        # And the parts the artifact builds gamemode.js from (#5348).
+        Copy-Item -LiteralPath (Join-Path $Here 'game/gamemode') -Destination (Join-Path $pubRepo 'game') -Recurse -Force
         $laidThere = [ordered]@{}
         foreach ($n in $laidHere) {
             $from = Join-Path $Here $n
