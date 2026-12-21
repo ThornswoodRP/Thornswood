@@ -33,8 +33,9 @@
   beside it.
 
   It also reads the message of every commit the push sends that no remote
-  branch has yet (the commits between the remote's tip and the pushed one,
-  or every commit not on a remote branch for a new branch), and refuses a
+  branch has yet (the commits after the remote's tip that no other remote
+  branch holds either, so a merge of main brings none of main's own), and
+  refuses a
   message with a Claude-Session: line, a link to a Claude session, or a
   Co-Authored-By: line naming Claude, Cursor or Anthropic. WHY: Patrick's
   answers on #3693 (no session links in the public history) and #5231 (only
@@ -97,7 +98,10 @@ if ($Commit) {
             $null = & git -C $Repo cat-file -e ($remote + '^{commit}') 2>$null
             $known = ($LASTEXITCODE -eq 0)
         }
-        if ($known) { $new = @(& git -C $Repo rev-list ($remote + '..' + $s) 2>$null) }
+        # Only what no remote branch has yet: a merge of main into a branch
+        # brings main's commits, which the remote holds already and which
+        # this check never reads again (#9457).
+        if ($known) { $new = @(& git -C $Repo rev-list $s --not $remote --remotes 2>$null) }
         else { $new = @(& git -C $Repo rev-list $s --not --remotes 2>$null) }
         if ($LASTEXITCODE -ne 0) { Stop-Here ("git could not list the commits {0} sends." -f $parts[0]) }
         Add-Sent $new
