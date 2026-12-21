@@ -13,7 +13,7 @@ function test(name, run) { run(); checks++; console.log('PASS  ' + name); }
 function setup() {
   const rows = new Map([[10, {profileId: 123, pos: [0,0,0], angle: [0,0,0], worldOrCellDesc: '3c:Skyrim.esm', isDead: false,
     isGodMode: false,npc:{runtimeLifeIdentity:'actor-10-life-1'}}], [20, {profileId: 456}]]);
-  const writes = [], said = [], records = [], properties = {}, natives = [], timers = [], teleports = [], hostility = [];
+  const writes = [], said = [], records = [], properties = {}, natives = [], timers = [], teleports = [];
   let staff = true, tester = true, admin = true, cuffed = false, jailed = false, clearCount = 0;
   const context = {console, Date, Math, Number, Object, Array, JSON, String, WORDS:[],serverRunId:()=> 'test-run',
     log: (...args) => said.push(args.join(' ')), guard: (_, fn) => fn,
@@ -27,7 +27,11 @@ function setup() {
     __thornswoodNeeds: {clearIntoxication: () => { clearCount++; },settle:()=>{},godmodeChanged:()=>{},refreshEffects:()=>{}},
     __thornswoodNpcPopulation: {staffKillable: () => true},
     // The NPC runtime's judgment of a fight toward the person asking (#9618).
-    __thornswoodNpcRuntime: {hostileTo: (id, person) => { hostility.push([id, person]); return rows.get(id).npc.hostileTo === person; }},
+    // It keeps each question it was asked in asked.
+    __thornswoodNpcRuntime: (() => {
+      const asked = [];
+      return {asked, hostileTo: (id, person) => { asked.push([id, person]); return rows.get(id).npc.hostileTo === person; }};
+    })(),
     __thornswoodStuck: {teleported:(pid,actor)=>teleports.push([pid,actor])},
     __thornswoodStaff: {
       unproven: (cmd, pid) => !cmd || cmd.proven !== true ? 'unproven' :
@@ -61,7 +65,7 @@ function setup() {
   const tools = context.__thornswoodStaffTools;
   const run = (word, args = [], cmd = {proven:true}, pid = 123, actor = 10) =>
     context.__thornswoodCommandTools.command(cmd, word, [word].concat(args), pid, actor);
-  return {context, tools, rows, writes, said, records, properties, natives, timers, teleports, hostility, run,
+  return {context, tools, rows, writes, said, records, properties, natives, timers, teleports, run,
     staff: v => {staff = v;}, tester:v=>{tester=v;}, admin:v=>{admin=v;}, cuffs: v => {cuffed = v;}, jail: v => {jailed = v;}, cleared: () => clearCount};
 }
 test('only a proven, currently admitted playtest actor can use tools', () => {
@@ -220,7 +224,8 @@ test('killall ends an Unaggressive NPC the runtime judges hostile to the staff m
   w.rows.set(31,npc([100,0,0],{aggression:3,hostileTo:20}));
   w.run('/killall');
   assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
-  assert.ok(w.hostility.length > 0 && w.hostility.every(([, person]) => person === 10), JSON.stringify(w.hostility));
+  const asked = w.context.__thornswoodNpcRuntime.asked;
+  assert.ok(asked.length > 0 && asked.every(([, person]) => person === 10), JSON.stringify(asked));
 });
 test('killall ends nothing while the NPC runtime is not there to judge (#9618)', () => {
   const w = setup();
