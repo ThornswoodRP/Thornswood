@@ -167,6 +167,16 @@ try {
     yes('a fresh owner payload for the same sky is applied and then cached for its own frames',
       reconnect.forces() === 2 && reconnect.calls.length === afterReconnect);
 
+    // #8984: walking into a square of another climate whose roll is the
+    // same sky is a new value with the sky already on screen.
+    const otherClimate = Object.assign({}, nextPayload, { climate: nextPayload.climate + ' next door', at: nextPayload.at + 1 });
+    const beforeOther = reconnect.calls.length;
+    reconnect.run(otherClimate);
+    yes('a new climate under the sky already applied forces nothing (#8984)',
+      reconnect.forces() === 2 && reconnect.calls.length === beforeOther && reconnect.state.thornswoodSkyPayload === otherClimate);
+    reconnect.run(JSON.parse(JSON.stringify(otherClimate)));
+    yes('that value decoded afresh, as a native load does, forces it again', reconnect.forces() === 3);
+
     // A worldspace with its own sky (#4319) is the one empty sky.
     reconnect.run({ desc: '', at: 10 });
     const ownSkyPayload = { desc: '', at: 10 };

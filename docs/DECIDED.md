@@ -1249,3 +1249,6 @@ removal again:
   never shipped.** SkyUI's and SkyHUD's page terms (patches that need the
   original file, credit for changes) change nothing. 26 Oct 2026,
   [#3800](https://github.com/EvilPatrick06/Thornswood/issues/3800#issuecomment-6431656924).
+- **The staff announcement channel stays #staff-news; it is not renamed
+  #staff-announcements.** (dec_bew3zKJs2XsY9OzZHCdnTg) 20 Dec 2026,
+  [#9488](https://github.com/ThornswoodRP/Thornswood/issues/9488#issuecomment-7891181320).

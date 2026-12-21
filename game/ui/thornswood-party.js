@@ -261,6 +261,21 @@
         continue;
       }
 
+      /*
+        ANOTHER PLACE HAS NO DISTANCE (#9542). A position is only a position
+        inside its own cell or worldspace: every interior has its own
+        coordinates, which have nothing to do with Tamriel's or with the next
+        room's. In Ysgramor's Tomb the tester was inside and Alva was still
+        on the far side of the door, and the strip took one place's numbers
+        from the other's and said 2 km. Somebody in another place is named,
+        in the gold, as somewhere else, with no arrow and no distance.
+      */
+      if (String(them.cell) !== String(mine.cell)) {
+        bits.push('<span style="margin:0 14px;color:#e9d19b">' + name +
+          ' <span style="color:' + STRIP_MUTED + ';font-size:13px">elsewhere</span></span>');
+        continue;
+      }
+
       var dx = them.pos[0] - mine.pos[0];
       var dy = them.pos[1] - mine.pos[1];
       var dz = them.pos[2] - mine.pos[2];
@@ -275,12 +290,10 @@
       var far = metres >= 1000;
       var reads = far ? (Math.round(metres / 100) / 10) + ' km'
                       : Math.round(metres) + ' m';
-      var sameRoom = String(them.cell) === String(mine.cell);
-
       bits.push(
-        '<span style="margin:0 14px;color:' + (sameRoom ? '#9fcf92' : '#e9d19b') + '">' +
+        '<span style="margin:0 14px;color:#9fcf92">' +
         '<span style="font-size:18px">' + arrowFor(rel) + '</span> ' +
-        name + ' <span style="color:' + STRIP_MUTED + ';font-size:13px">' + reads + (sameRoom ? ', same room' : '') + '</span>' +
+        name + ' <span style="color:' + STRIP_MUTED + ';font-size:13px">' + reads + ', same room</span>' +
         '</span>');
     }
 

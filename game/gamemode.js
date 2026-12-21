@@ -30,10 +30,11 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
+"dungeon-tiers.json":{"issue":8100,"decided":"Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).","about":"The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn is every door from outside a place with copies into its rooms: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101).","copyIds":{"first":"200000","step":"4000"},"places":[{"name":"Redbelly Mine","hold":"the Rift","location":"1382e:Skyrim.esm","tiers":[1,2],"cells":["1382e:Skyrim.esm"],"waysIn":{"60c5f:Skyrim.esm":{"room":"1382e:Skyrim.esm","pos":[1521.3955078125,-340.5740966796875,217.80494689941406],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"200000","cells":{"1382e:Skyrim.esm":"200000:Thornswood-Content.esp"}}}},{"name":"Pinewatch","hold":"Falkreath","location":"1928a:Skyrim.esm","tiers":[1,2],"cells":["1522f:Skyrim.esm","1f359:Skyrim.esm"],"waysIn":{"15e65:Skyrim.esm":{"room":"1522f:Skyrim.esm","pos":[-1542.009521484375,-445.98187255859375,624],"rot":[0,0,-1.570786952972412]}},"copies":{"2":{"first":"204000","cells":{"1522f:Skyrim.esm":"204000:Thornswood-Content.esp","1f359:Skyrim.esm":"204001:Thornswood-Content.esp"}}}},{"name":"Folgunthur","hold":"Hjaalmarch","location":"19179:Skyrim.esm","tiers":[1,2],"cells":["15280:Skyrim.esm","ab531:Skyrim.esm"],"waysIn":{"15dc9:Skyrim.esm":{"room":"15280:Skyrim.esm","pos":[10830.5986328125,5827.40185546875,1296],"rot":[0,0,-0.7853981852531433]}},"copies":{"2":{"first":"208000","cells":{"15280:Skyrim.esm":"208000:Thornswood-Content.esp","ab531:Skyrim.esm":"208001:Thornswood-Content.esp"}}}},{"name":"Chillwind Depths","hold":"Hjaalmarch","location":"19154:Skyrim.esm","tiers":[1,2],"cells":["3e908:Skyrim.esm"],"waysIn":{"15d7d:Skyrim.esm":{"room":"3e908:Skyrim.esm","pos":[2216.749267578125,4959.0771484375,6305.5869140625],"rot":[0,0,-1.9499927759170532]}},"copies":{"2":{"first":"20c000","cells":{"3e908:Skyrim.esm":"20c000:Thornswood-Content.esp"}}}},{"name":"Harmugstahl","hold":"the Reach","location":"19194:Skyrim.esm","tiers":[1,2],"cells":["5f536:Skyrim.esm"],"waysIn":{"15e01:Skyrim.esm":{"room":"5f536:Skyrim.esm","pos":[3022.411865234375,3143.60986328125,50.54911804199219],"rot":[0,0,-3.1415927410125732]}},"copies":{"2":{"first":"210000","cells":{"5f536:Skyrim.esm":"210000:Thornswood-Content.esp"}}}},{"name":"Serpent's Bluff Redoubt","hold":"Whiterun","location":"192c4:Skyrim.esm","tiers":[1,2],"cells":["151fa:Skyrim.esm"],"waysIn":{"54b68:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[944,1408,477.987548828125],"rot":[0,0,1.408996820449829]},"5ce60:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[1976,-1536,832],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"214000","cells":{"151fa:Skyrim.esm":"214000:Thornswood-Content.esp"}}}},{"name":"Haemar's Shame","hold":"Falkreath","location":"1918f:Skyrim.esm","tiers":[1,2],"cells":["216bb:Skyrim.esm","15268:Skyrim.esm"],"waysIn":{"52537:Skyrim.esm":{"room":"15268:Skyrim.esm","pos":[4833.59375,1912.4342041015625,-197.6555633544922],"rot":[0,0,-1.5291998386383057]},"5253e:Skyrim.esm":{"room":"216bb:Skyrim.esm","pos":[1635.6455078125,-5952.63623046875,7167.77001953125],"rot":[0,0,-0.10000025480985641]}},"copies":{"2":{"first":"218000","cells":{"216bb:Skyrim.esm":"218000:Thornswood-Content.esp","15268:Skyrim.esm":"218001:Thornswood-Content.esp"}}}},{"name":"Geirmund's Hall","hold":"the Rift","location":"19188:Skyrim.esm","tiers":[1,2,3],"cells":["a5a71:Skyrim.esm"],"waysIn":{"15de7:Skyrim.esm":{"room":"a5a71:Skyrim.esm","pos":[-559.4869384765625,-368.5782165527344,469.62225341796875],"rot":[-0.0000023841860183893004,8.742288315488622e-8,0.0000014305115882962127]}},"copies":{"2":{"first":"21c000","cells":{"a5a71:Skyrim.esm":"21c000:Thornswood-Content.esp"}},"3":{"first":"220000","cells":{"a5a71:Skyrim.esm":"220000:Thornswood-Content.esp"}}}},{"name":"Kilkreath Ruins","hold":"Haafingar","location":"19260:Skyrim.esm","tiers":[1,2,3],"cells":["4624f:Skyrim.esm","27d1c:Skyrim.esm"],"waysIn":{"465a1:Skyrim.esm":{"room":"4624f:Skyrim.esm","pos":[1311.9696044921875,-2848.054443359375,896],"rot":[0,0,0]}},"copies":{"2":{"first":"224000","cells":{"4624f:Skyrim.esm":"224000:Thornswood-Content.esp","27d1c:Skyrim.esm":"224001:Thornswood-Content.esp"}},"3":{"first":"228000","cells":{"4624f:Skyrim.esm":"228000:Thornswood-Content.esp","27d1c:Skyrim.esm":"228001:Thornswood-Content.esp"}}}},{"name":"Bleak Falls Barrow","hold":"Falkreath","location":"18ee9:Skyrim.esm","tiers":[1,2,3,4],"cells":["371dd:Skyrim.esm","371de:Skyrim.esm"],"waysIn":{"15da5:Skyrim.esm":{"room":"371de:Skyrim.esm","pos":[-7329.4384765625,978.8897705078125,573.1339111328125],"rot":[0,0,1.5707985162734985]},"2893f:Skyrim.esm":{"room":"371dd:Skyrim.esm","pos":[-13484.37890625,-469.65704345703125,1688.04541015625],"rot":[0,0,1.5707980394363403]}},"copies":{"2":{"first":"22c000","cells":{"371dd:Skyrim.esm":"22c000:Thornswood-Content.esp","371de:Skyrim.esm":"22c001:Thornswood-Content.esp"}},"3":{"first":"230000","cells":{"371dd:Skyrim.esm":"230000:Thornswood-Content.esp","371de:Skyrim.esm":"230001:Thornswood-Content.esp"}},"4":{"first":"234000","cells":{"371dd:Skyrim.esm":"234000:Thornswood-Content.esp","371de:Skyrim.esm":"234001:Thornswood-Content.esp"}}}},{"name":"Labyrinthian","hold":"Hjaalmarch","location":"19262:Skyrim.esm","tiers":[5],"cells":["83559:Skyrim.esm","91872:Skyrim.esm","f2cab:Skyrim.esm"],"copies":{}},{"name":"Ysgramor's Tomb","hold":"Winterhold","location":"19265:Skyrim.esm","tiers":[5],"cells":["15254:Skyrim.esm"],"copies":{}}]},
 "furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT supports the existing marker-staged furniture path.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":true}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
 "merchant-traders.json":{"version":1,"count":60,"byRef":{"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"19819:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a72:Skyrim.esm","world":null,"pos":[-956.6340942382812,40.37268829345703,0]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"19820:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a71:Skyrim.esm","world":null,"pos":[-1780.5196533203125,-213.12753295898438,0]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6bd:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a84:Skyrim.esm","world":null,"pos":[1059.6475830078125,-685.9676513671875,272]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1a6c8:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a7f:Skyrim.esm","world":null,"pos":[776.2649536132812,-141.60394287109375,0.5329856872558594]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa60:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[766.6536865234375,-157.17758178710938,272]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1aa65:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cd:Skyrim.esm","world":null,"pos":[1011.3145751953125,-188.5603485107422,272]},"1aa6b:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ca:Skyrim.esm","world":null,"pos":[561.6044921875,-102.49917602539062,272]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c190:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13812:Skyrim.esm","world":null,"pos":[-1342.5081787109375,-84.75286865234375,-0.000003814697265625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"4e0b3:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd4:Skyrim.esm","world":null,"pos":[126.46509552001953,396.2760009765625,64]}}},
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
-"property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"reach":400,"needLockpick":true,"everySeconds":30},
+"property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"everySeconds":30},
 "thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in the Pale (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in Haafingar (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in Hjaalmarch (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}
 };
 
@@ -104,7 +105,7 @@ const WELLS = table('WELLS');
 const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');
 const FOODS = table('FOODS');
-const FOOD_GROUPS = {"items":{"10211a:Skyrim.esm":"raw","10394d:Skyrim.esm":"ingredient","10d666:Skyrim.esm":"ingredient","117ff:HearthFires.esm":"cooked","11801:HearthFires.esm":"cooked","1391d:Dawnguard.esm":"drugs","14dc4:Dawnguard.esm":"ingredient","18001:Thornswood-Content.esp":"tea","18002:Thornswood-Content.esp":"tea","18003:Thornswood-Content.esp":"tea","19010:Thornswood-Content.esp":"soup","19011:Thornswood-Content.esp":"cooked","19012:Thornswood-Content.esp":"cooked","19013:Thornswood-Content.esp":"cooked","19014:Thornswood-Content.esp":"cooked","19015:Thornswood-Content.esp":"soup","19016:Thornswood-Content.esp":"soup","19017:Thornswood-Content.esp":"soup","19018:Thornswood-Content.esp":"soup","19019:Thornswood-Content.esp":"cooked","1901a:Thornswood-Content.esp":"soup","1901b:Thornswood-Content.esp":"soup","1901c:Thornswood-Content.esp":"cooked","1901d:Thornswood-Content.esp":"cooked","1901e:Thornswood-Content.esp":"soup","1901f:Thornswood-Content.esp":"soup","19020:Thornswood-Content.esp":"soup","19021:Thornswood-Content.esp":"soup","19022:Thornswood-Content.esp":"soup","19023:Thornswood-Content.esp":"cooked","19024:Thornswood-Content.esp":"cooked","19025:Thornswood-Content.esp":"cooked","19026:Thornswood-Content.esp":"cooked","19027:Thornswood-Content.esp":"cooked","19028:Thornswood-Content.esp":"cooked","19029:Thornswood-Content.esp":"cooked","1902a:Thornswood-Content.esp":"cooked","1902b:Thornswood-Content.esp":"cooked","1902c:Thornswood-Content.esp":"cooked","1902d:Thornswood-Content.esp":"cooked","1902e:Thornswood-Content.esp":"soup","1902f:Thornswood-Content.esp":"soup","19030:Thornswood-Content.esp":"cooked","19031:Thornswood-Content.esp":"cooked","19032:Thornswood-Content.esp":"cooked","19033:Thornswood-Content.esp":"cooked","19034:Thornswood-Content.esp":"cooked","19035:Thornswood-Content.esp":"cooked","19036:Thornswood-Content.esp":"cooked","19037:Thornswood-Content.esp":"cooked","19038:Thornswood-Content.esp":"cooked","19039:Thornswood-Content.esp":"cooked","1903a:Thornswood-Content.esp":"cooked","1903b:Thornswood-Content.esp":"cooked","1903c:Thornswood-Content.esp":"cooked","1903d:Thornswood-Content.esp":"cooked","1903e:Thornswood-Content.esp":"cooked","1903f:Thornswood-Content.esp":"cooked","19040:Thornswood-Content.esp":"cooked","19041:Thornswood-Content.esp":"cooked","19042:Thornswood-Content.esp":"cooked","19043:Thornswood-Content.esp":"cooked","19044:Thornswood-Content.esp":"cooked","19045:Thornswood-Content.esp":"cooked","19046:Thornswood-Content.esp":"soup","19047:Thornswood-Content.esp":"soup","19048:Thornswood-Content.esp":"soup","19049:Thornswood-Content.esp":"soup","1904a:Thornswood-Content.esp":"soup","1904b:Thornswood-Content.esp":"soup","1904c:Thornswood-Content.esp":"soup","1904d:Thornswood-Content.esp":"soup","1904e:Thornswood-Content.esp":"cooked","1a010:Thornswood-Content.esp":"feast","1a011:Thornswood-Content.esp":"feast","1a012:Thornswood-Content.esp":"feast","1a013:Thornswood-Content.esp":"feast","1a030:Thornswood-Content.esp":"feast","1a031:Thornswood-Content.esp":"feast","1a032:Thornswood-Content.esp":"feast","1a033:Thornswood-Content.esp":"feast","1a040:Thornswood-Content.esp":"ale","1a041:Thornswood-Content.esp":"ale","1a042:Thornswood-Content.esp":"ale","1a043:Thornswood-Content.esp":"ale","1c000:Thornswood-Content.esp":"soup","1c001:Thornswood-Content.esp":"soup","1c003:Thornswood-Content.esp":"soup","1c004:Thornswood-Content.esp":"soup","1c006:Thornswood-Content.esp":"soup","1c007:Thornswood-Content.esp":"soup","1c009:Thornswood-Content.esp":"soup","1c00a:Thornswood-Content.esp":"soup","1c00c:Thornswood-Content.esp":"cooked","1c00d:Thornswood-Content.esp":"cooked","1c00f:Thornswood-Content.esp":"cooked","1c010:Thornswood-Content.esp":"cooked","1c012:Thornswood-Content.esp":"soup","1c013:Thornswood-Content.esp":"soup","1c015:Thornswood-Content.esp":"soup","1c016:Thornswood-Content.esp":"soup","1c018:Thornswood-Content.esp":"cooked","1c019:Thornswood-Content.esp":"cooked","1c01b:Thornswood-Content.esp":"cooked","1c01c:Thornswood-Content.esp":"cooked","1c01e:Thornswood-Content.esp":"cooked","1c01f:Thornswood-Content.esp":"cooked","1c021:Thornswood-Content.esp":"cooked","1c022:Thornswood-Content.esp":"cooked","1c024:Thornswood-Content.esp":"cooked","1c025:Thornswood-Content.esp":"cooked","1c027:Thornswood-Content.esp":"cooked","1c028:Thornswood-Content.esp":"cooked","1c02a:Thornswood-Content.esp":"cooked","1c02b:Thornswood-Content.esp":"cooked","1c02d:Thornswood-Content.esp":"cooked","1c02e:Thornswood-Content.esp":"cooked","1c030:Thornswood-Content.esp":"cooked","1c031:Thornswood-Content.esp":"cooked","1c033:Thornswood-Content.esp":"cooked","1c034:Thornswood-Content.esp":"cooked","1c036:Thornswood-Content.esp":"cooked","1c037:Thornswood-Content.esp":"cooked","1c039:Thornswood-Content.esp":"cooked","1c03a:Thornswood-Content.esp":"cooked","1c03c:Thornswood-Content.esp":"cooked","1c03d:Thornswood-Content.esp":"cooked","1c03f:Thornswood-Content.esp":"cooked","1c040:Thornswood-Content.esp":"cooked","1c042:Thornswood-Content.esp":"cooked","1c043:Thornswood-Content.esp":"cooked","1c045:Thornswood-Content.esp":"cooked","1c046:Thornswood-Content.esp":"cooked","1c048:Thornswood-Content.esp":"cooked","1c049:Thornswood-Content.esp":"cooked","1c04b:Thornswood-Content.esp":"cooked","1c04c:Thornswood-Content.esp":"cooked","1c04e:Thornswood-Content.esp":"cooked","1c04f:Thornswood-Content.esp":"cooked","1c051:Thornswood-Content.esp":"cooked","1c052:Thornswood-Content.esp":"cooked","1c054:Thornswood-Content.esp":"cooked","1c055:Thornswood-Content.esp":"cooked","1c057:Thornswood-Content.esp":"cooked","1c058:Thornswood-Content.esp":"cooked","1c05a:Thornswood-Content.esp":"cooked","1c05b:Thornswood-Content.esp":"cooked","1c05d:Thornswood-Content.esp":"cooked","1c05e:Thornswood-Content.esp":"cooked","1c060:Thornswood-Content.esp":"cooked","1c061:Thornswood-Content.esp":"cooked","1c063:Thornswood-Content.esp":"cooked","1c064:Thornswood-Content.esp":"cooked","1c066:Thornswood-Content.esp":"soup","1c067:Thornswood-Content.esp":"soup","1c069:Thornswood-Content.esp":"soup","1c06a:Thornswood-Content.esp":"soup","1c06c:Thornswood-Content.esp":"soup","1c06d:Thornswood-Content.esp":"soup","1c06f:Thornswood-Content.esp":"soup","1c070:Thornswood-Content.esp":"soup","1c072:Thornswood-Content.esp":"soup","1c073:Thornswood-Content.esp":"soup","1c075:Thornswood-Content.esp":"soup","1c076:Thornswood-Content.esp":"soup","1c078:Thornswood-Content.esp":"soup","1c079:Thornswood-Content.esp":"soup","1c07b:Thornswood-Content.esp":"soup","1c07c:Thornswood-Content.esp":"soup","1c07e:Thornswood-Content.esp":"cooked","1c07f:Thornswood-Content.esp":"cooked","1c081:Thornswood-Content.esp":"cooked","1c082:Thornswood-Content.esp":"cooked","1c084:Thornswood-Content.esp":"soup","1c085:Thornswood-Content.esp":"soup","1c087:Thornswood-Content.esp":"soup","1c088:Thornswood-Content.esp":"soup","1c08a:Thornswood-Content.esp":"soup","1c08b:Thornswood-Content.esp":"soup","1c08d:Thornswood-Content.esp":"soup","1c08e:Thornswood-Content.esp":"soup","1c090:Thornswood-Content.esp":"cooked","1c091:Thornswood-Content.esp":"cooked","1c093:Thornswood-Content.esp":"cooked","1c094:Thornswood-Content.esp":"cooked","1c096:Thornswood-Content.esp":"soup","1c097:Thornswood-Content.esp":"soup","1c099:Thornswood-Content.esp":"soup","1c09a:Thornswood-Content.esp":"soup","1c09c:Thornswood-Content.esp":"soup","1c09d:Thornswood-Content.esp":"soup","1c09f:Thornswood-Content.esp":"soup","1c0a0:Thornswood-Content.esp":"soup","1c0a2:Thornswood-Content.esp":"soup","1c0a3:Thornswood-Content.esp":"soup","1c0a5:Thornswood-Content.esp":"soup","1c0a6:Thornswood-Content.esp":"soup","1c0a8:Thornswood-Content.esp":"soup","1c0a9:Thornswood-Content.esp":"soup","1c0ab:Thornswood-Content.esp":"soup","1c0ac:Thornswood-Content.esp":"soup","1c0ae:Thornswood-Content.esp":"soup","1c0af:Thornswood-Content.esp":"soup","1c0b1:Thornswood-Content.esp":"soup","1c0b2:Thornswood-Content.esp":"soup","1c0b4:Thornswood-Content.esp":"cooked","1c0b5:Thornswood-Content.esp":"cooked","1c0b7:Thornswood-Content.esp":"cooked","1c0b8:Thornswood-Content.esp":"cooked","1c0ba:Thornswood-Content.esp":"cooked","1c0bb:Thornswood-Content.esp":"cooked","1c0bd:Thornswood-Content.esp":"cooked","1c0be:Thornswood-Content.esp":"cooked","1c0c0:Thornswood-Content.esp":"cooked","1c0c1:Thornswood-Content.esp":"cooked","1c0c3:Thornswood-Content.esp":"cooked","1c0c4:Thornswood-Content.esp":"cooked","1c0c6:Thornswood-Content.esp":"cooked","1c0c7:Thornswood-Content.esp":"cooked","1c0c9:Thornswood-Content.esp":"cooked","1c0ca:Thornswood-Content.esp":"cooked","1c0cc:Thornswood-Content.esp":"cooked","1c0cd:Thornswood-Content.esp":"cooked","1c0cf:Thornswood-Content.esp":"cooked","1c0d0:Thornswood-Content.esp":"cooked","1c0d2:Thornswood-Content.esp":"soup","1c0d3:Thornswood-Content.esp":"soup","1c0d5:Thornswood-Content.esp":"soup","1c0d6:Thornswood-Content.esp":"soup","1c0d8:Thornswood-Content.esp":"soup","1c0d9:Thornswood-Content.esp":"soup","1c0db:Thornswood-Content.esp":"soup","1c0dc:Thornswood-Content.esp":"soup","1c0de:Thornswood-Content.esp":"soup","1c0df:Thornswood-Content.esp":"soup","1c0e1:Thornswood-Content.esp":"soup","1c0e2:Thornswood-Content.esp":"soup","1c0e4:Thornswood-Content.esp":"soup","1c0e5:Thornswood-Content.esp":"soup","1c0e7:Thornswood-Content.esp":"soup","1c0e8:Thornswood-Content.esp":"soup","1c0ea:Thornswood-Content.esp":"soup","1c0eb:Thornswood-Content.esp":"soup","1c0ed:Thornswood-Content.esp":"soup","1c0ee:Thornswood-Content.esp":"soup","1c0f0:Thornswood-Content.esp":"soup","1c0f1:Thornswood-Content.esp":"soup","1c0f3:Thornswood-Content.esp":"soup","1c0f4:Thornswood-Content.esp":"soup","1c0f6:Thornswood-Content.esp":"soup","1c0f7:Thornswood-Content.esp":"soup","1c0f9:Thornswood-Content.esp":"soup","1c0fa:Thornswood-Content.esp":"soup","1c0fc:Thornswood-Content.esp":"soup","1c0fd:Thornswood-Content.esp":"soup","1c0ff:Thornswood-Content.esp":"soup","1c100:Thornswood-Content.esp":"soup","1c102:Thornswood-Content.esp":"cooked","1c103:Thornswood-Content.esp":"cooked","1c105:Thornswood-Content.esp":"cooked","1c106:Thornswood-Content.esp":"cooked","206e7:Dragonborn.esm":"ingredient","3533:HearthFires.esm":"cooked","3534:HearthFires.esm":"drink","3537:HearthFires.esm":"cooked","3538:HearthFires.esm":"ingredient","3539:HearthFires.esm":"cooked","353a:HearthFires.esm":"cooked","353b:HearthFires.esm":"cooked","353c:HearthFires.esm":"ingredient","353d:HearthFires.esm":"soup","353e:HearthFires.esm":"soup","353f:HearthFires.esm":"cooked","3540:HearthFires.esm":"raw","3541:HearthFires.esm":"cooked","3bd14:Dragonborn.esm":"raw","3bd15:Dragonborn.esm":"raw","3cd5b:Dragonborn.esm":"soup","3cf72:Dragonborn.esm":"cooked","3d125:Dragonborn.esm":"raw","3f4bd:Skyrim.esm":"drugs","57a7a:Skyrim.esm":"drugs","64b2e:Skyrim.esm":"ingredient","64b2f:Skyrim.esm":"ingredient","64b30:Skyrim.esm":"cooked","64b31:Skyrim.esm":"prepared","64b32:Skyrim.esm":"prepared","64b33:Skyrim.esm":"prepared","64b34:Skyrim.esm":"prepared","64b35:Skyrim.esm":"prepared","64b36:Skyrim.esm":"prepared","64b38:Skyrim.esm":"cooked","64b39:Skyrim.esm":"prepared","64b3a:Skyrim.esm":"cooked","64b3b:Skyrim.esm":"cooked","64b3c:Skyrim.esm":"cooked","64b3d:Skyrim.esm":"cooked","64b3e:Skyrim.esm":"cooked","64b3f:Skyrim.esm":"ingredient","64b40:Skyrim.esm":"ingredient","64b41:Skyrim.esm":"ingredient","64b42:Skyrim.esm":"ingredient","64b43:Skyrim.esm":"cooked","65c37:Skyrim.esm":"ale","65c38:Skyrim.esm":"ale","65c39:Skyrim.esm":"ale","65c97:Skyrim.esm":"cooked","65c98:Skyrim.esm":"prepared","65c99:Skyrim.esm":"raw","65c9a:Skyrim.esm":"raw","65c9b:Skyrim.esm":"raw","65c9c:Skyrim.esm":"raw","65c9d:Skyrim.esm":"raw","65c9e:Skyrim.esm":"raw","65c9f:Skyrim.esm":"raw","669a2:Skyrim.esm":"raw","669a3:Skyrim.esm":"prepared","669a4:Skyrim.esm":"raw","669a5:Skyrim.esm":"ingredient","721e8:Skyrim.esm":"cooked","7224c:Skyrim.esm":"cooked","7224e:Skyrim.esm":"cooked","722b0:Skyrim.esm":"cooked","722bb:Skyrim.esm":"cooked","722bd:Skyrim.esm":"cooked","722c2:Skyrim.esm":"cooked","722c7:Skyrim.esm":"cooked","80d:Gourmet.esp":"cooked","810:Gourmet.esp":"cooked","815:Gourmet.esp":"cooked","816:Gourmet.esp":"soup","817:Gourmet.esp":"soup","818:Gourmet.esp":"soup","81c:Gourmet.esp":"soup","822:Gourmet.esp":"ale","8aa:Gourmet.esp":"cooked","8ac:Gourmet.esp":"raw","8ae:Gourmet.esp":"raw","8b1:Gourmet.esp":"soup","8b3:Gourmet.esp":"soup","8e2:Gourmet.esp":"cooked","8e4:Gourmet.esp":"cooked","8ea:Gourmet.esp":"soup","8eb:Gourmet.esp":"soup","8f5:Gourmet.esp":"soup","8f6:Gourmet.esp":"soup","8f7:Gourmet.esp":"soup","901:Gourmet.esp":"cooked","902:Gourmet.esp":"cooked","903:Gourmet.esp":"cooked","936:Gourmet.esp":"drugs","981:Gourmet.esp":"cooked","9db:HearthFires.esm":"cooked","9dc:HearthFires.esm":"cooked","9df:Gourmet.esp":"soup","9e0:Gourmet.esp":"soup","9e1:Gourmet.esp":"soup","9e2:Gourmet.esp":"soup","9e3:Gourmet.esp":"soup","9e4:Gourmet.esp":"soup","9e5:Gourmet.esp":"soup","9e6:Gourmet.esp":"soup","aed90:Skyrim.esm":"drugs","cadfb:Skyrim.esm":"prepared","cd614:Skyrim.esm":"cooked","dc172:Skyrim.esm":"drugs","e8448:Skyrim.esm":"cooked","e8947:Skyrim.esm":"cooked","eba01:Skyrim.esm":"soup","eba02:Skyrim.esm":"soup","eba03:Skyrim.esm":"raw","edb2e:Skyrim.esm":"raw","f2011:Skyrim.esm":"raw","f4314:Skyrim.esm":"soup","f4315:Skyrim.esm":"soup","f431b:Skyrim.esm":"soup","f431c:Skyrim.esm":"soup","f431d:Skyrim.esm":"soup","f431e:Skyrim.esm":"soup","f4320:Skyrim.esm":"cooked"},"strip":{"groups":["raw","cooked","soup","ingredient","prepared","drink"],"keep":{}},"season":{"plain":{"soup":"warm"},"extras":{"34d22:Skyrim.esm":"guard","34cdf:Skyrim.esm":"stamina"},"dishes":{"1c000:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c002:Thornswood-Content.esp"},"1c001:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c003:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c005:Thornswood-Content.esp"},"1c004:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c006:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c008:Thornswood-Content.esp"},"1c007:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c009:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c00b:Thornswood-Content.esp"},"1c00a:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c00c:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c00e:Thornswood-Content.esp"},"1c00d:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c00f:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c011:Thornswood-Content.esp"},"1c010:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c012:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34d22:Skyrim.esm","recipe":"1c014:Thornswood-Content.esp"},"1c013:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34d22:Skyrim.esm"},"1c015:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34cdf:Skyrim.esm","recipe":"1c017:Thornswood-Content.esp"},"1c016:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34cdf:Skyrim.esm"},"1c018:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34d22:Skyrim.esm","recipe":"1c01a:Thornswood-Content.esp"},"1c019:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34d22:Skyrim.esm"},"1c01b:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34cdf:Skyrim.esm","recipe":"1c01d:Thornswood-Content.esp"},"1c01c:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34cdf:Skyrim.esm"},"1c01e:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c020:Thornswood-Content.esp"},"1c01f:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c021:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c023:Thornswood-Content.esp"},"1c022:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c024:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c026:Thornswood-Content.esp"},"1c025:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c027:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c029:Thornswood-Content.esp"},"1c028:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c02a:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c02c:Thornswood-Content.esp"},"1c02b:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c02d:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c02f:Thornswood-Content.esp"},"1c02e:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c030:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c032:Thornswood-Content.esp"},"1c031:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c033:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c035:Thornswood-Content.esp"},"1c034:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c036:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c038:Thornswood-Content.esp"},"1c037:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c039:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c03b:Thornswood-Content.esp"},"1c03a:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c03c:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c03e:Thornswood-Content.esp"},"1c03d:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c03f:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c041:Thornswood-Content.esp"},"1c040:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c042:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c044:Thornswood-Content.esp"},"1c043:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c045:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c047:Thornswood-Content.esp"},"1c046:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c048:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c04a:Thornswood-Content.esp"},"1c049:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c04b:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c04d:Thornswood-Content.esp"},"1c04c:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c04e:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c050:Thornswood-Content.esp"},"1c04f:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c051:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c053:Thornswood-Content.esp"},"1c052:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c054:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c056:Thornswood-Content.esp"},"1c055:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c057:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c059:Thornswood-Content.esp"},"1c058:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c05a:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c05c:Thornswood-Content.esp"},"1c05b:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c05d:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c05f:Thornswood-Content.esp"},"1c05e:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c060:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c062:Thornswood-Content.esp"},"1c061:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c063:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c065:Thornswood-Content.esp"},"1c064:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c066:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c068:Thornswood-Content.esp"},"1c067:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c069:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c06b:Thornswood-Content.esp"},"1c06a:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c06c:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c06e:Thornswood-Content.esp"},"1c06d:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c06f:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c071:Thornswood-Content.esp"},"1c070:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c072:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c074:Thornswood-Content.esp"},"1c073:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c075:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c077:Thornswood-Content.esp"},"1c076:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c078:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c07a:Thornswood-Content.esp"},"1c079:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c07b:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c07d:Thornswood-Content.esp"},"1c07c:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c07e:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c080:Thornswood-Content.esp"},"1c07f:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c081:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c083:Thornswood-Content.esp"},"1c082:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c084:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c086:Thornswood-Content.esp"},"1c085:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c087:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c089:Thornswood-Content.esp"},"1c088:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c08a:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c08c:Thornswood-Content.esp"},"1c08b:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c08d:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c08f:Thornswood-Content.esp"},"1c08e:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c090:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c092:Thornswood-Content.esp"},"1c091:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c093:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c095:Thornswood-Content.esp"},"1c094:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c096:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c098:Thornswood-Content.esp"},"1c097:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c099:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c09b:Thornswood-Content.esp"},"1c09a:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c09c:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c09e:Thornswood-Content.esp"},"1c09d:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c09f:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0a1:Thornswood-Content.esp"},"1c0a0:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0a2:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0a4:Thornswood-Content.esp"},"1c0a3:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0a5:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0a7:Thornswood-Content.esp"},"1c0a6:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0a8:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0aa:Thornswood-Content.esp"},"1c0a9:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0ab:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0ad:Thornswood-Content.esp"},"1c0ac:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0ae:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0b0:Thornswood-Content.esp"},"1c0af:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0b1:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0b3:Thornswood-Content.esp"},"1c0b2:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0b4:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0b6:Thornswood-Content.esp"},"1c0b5:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0b7:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0b9:Thornswood-Content.esp"},"1c0b8:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0ba:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0bc:Thornswood-Content.esp"},"1c0bb:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0bd:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0bf:Thornswood-Content.esp"},"1c0be:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0c0:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0c2:Thornswood-Content.esp"},"1c0c1:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0c3:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0c5:Thornswood-Content.esp"},"1c0c4:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0c6:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0c8:Thornswood-Content.esp"},"1c0c7:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0c9:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0cb:Thornswood-Content.esp"},"1c0ca:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0cc:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0ce:Thornswood-Content.esp"},"1c0cd:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0cf:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0d1:Thornswood-Content.esp"},"1c0d0:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0d2:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0d4:Thornswood-Content.esp"},"1c0d3:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0d5:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0d7:Thornswood-Content.esp"},"1c0d6:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0d8:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0da:Thornswood-Content.esp"},"1c0d9:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0db:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0dd:Thornswood-Content.esp"},"1c0dc:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0de:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0e0:Thornswood-Content.esp"},"1c0df:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0e1:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0e3:Thornswood-Content.esp"},"1c0e2:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0e4:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0e6:Thornswood-Content.esp"},"1c0e5:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0e7:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0e9:Thornswood-Content.esp"},"1c0e8:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0ea:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0ec:Thornswood-Content.esp"},"1c0eb:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0ed:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0ef:Thornswood-Content.esp"},"1c0ee:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0f0:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0f2:Thornswood-Content.esp"},"1c0f1:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0f3:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0f5:Thornswood-Content.esp"},"1c0f4:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0f6:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0f8:Thornswood-Content.esp"},"1c0f7:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0f9:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0fb:Thornswood-Content.esp"},"1c0fa:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0fc:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0fe:Thornswood-Content.esp"},"1c0fd:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0ff:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c101:Thornswood-Content.esp"},"1c100:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c102:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c104:Thornswood-Content.esp"},"1c103:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c105:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c107:Thornswood-Content.esp"},"1c106:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34cdf:Skyrim.esm"}},"recipes":{"353d:HearthFires.esm":"3542:HearthFires.esm","353e:HearthFires.esm":"3543:HearthFires.esm","353f:HearthFires.esm":"3544:HearthFires.esm","3cd5b:Dragonborn.esm":"3cd5d:Dragonborn.esm","3cf72:Dragonborn.esm":"81e:Gourmet.esp","64b3b:Skyrim.esm":"f4310:Skyrim.esm","64b3c:Skyrim.esm":"8af:Gourmet.esp","721e8:Skyrim.esm":"f4309:Skyrim.esm","7224c:Skyrim.esm":"f430a:Skyrim.esm","7224e:Skyrim.esm":"f430b:Skyrim.esm","722b0:Skyrim.esm":"f430c:Skyrim.esm","722bb:Skyrim.esm":"f430d:Skyrim.esm","722bd:Skyrim.esm":"f4311:Skyrim.esm","722c2:Skyrim.esm":"f430f:Skyrim.esm","722c7:Skyrim.esm":"f430e:Skyrim.esm","810:Gourmet.esp":"811:Gourmet.esp","815:Gourmet.esp":"813:Gourmet.esp","816:Gourmet.esp":"81b:Gourmet.esp","817:Gourmet.esp":"81a:Gourmet.esp","818:Gourmet.esp":"819:Gourmet.esp","81c:Gourmet.esp":"81d:Gourmet.esp","8aa:Gourmet.esp":"8ab:Gourmet.esp","8b1:Gourmet.esp":"8bb:Gourmet.esp","8b3:Gourmet.esp":"8ba:Gourmet.esp","8e4:Gourmet.esp":"8e5:Gourmet.esp","8ea:Gourmet.esp":"8ec:Gourmet.esp","8eb:Gourmet.esp":"8ed:Gourmet.esp","8f5:Gourmet.esp":"8f8:Gourmet.esp","8f6:Gourmet.esp":"8f9:Gourmet.esp","8f7:Gourmet.esp":"8fa:Gourmet.esp","901:Gourmet.esp":"904:Gourmet.esp","902:Gourmet.esp":"905:Gourmet.esp","903:Gourmet.esp":"906:Gourmet.esp","e8448:Skyrim.esm":"8ad:Gourmet.esp","e8947:Skyrim.esm":"f4308:Skyrim.esm","eba01:Skyrim.esm":"f4312:Skyrim.esm","eba02:Skyrim.esm":"3cd5c:Dragonborn.esm","f4314:Skyrim.esm":"f4313:Skyrim.esm","f4315:Skyrim.esm":"f4316:Skyrim.esm","f431b:Skyrim.esm":"f431a:Skyrim.esm","f431c:Skyrim.esm":"f4318:Skyrim.esm","f431d:Skyrim.esm":"f4317:Skyrim.esm","f431e:Skyrim.esm":"f4319:Skyrim.esm","f4320:Skyrim.esm":"812:Gourmet.esp"}},"quality":{"burnt":"19000:Thornswood-Content.esp","fine":{"117ff:HearthFires.esm":"19031:Thornswood-Content.esp","11801:HearthFires.esm":"19032:Thornswood-Content.esp","1a010:Thornswood-Content.esp":"1a030:Thornswood-Content.esp","1a011:Thornswood-Content.esp":"1a031:Thornswood-Content.esp","1a012:Thornswood-Content.esp":"1a032:Thornswood-Content.esp","1a013:Thornswood-Content.esp":"1a033:Thornswood-Content.esp","1c000:Thornswood-Content.esp":"1c001:Thornswood-Content.esp","1c003:Thornswood-Content.esp":"1c004:Thornswood-Content.esp","1c006:Thornswood-Content.esp":"1c007:Thornswood-Content.esp","1c009:Thornswood-Content.esp":"1c00a:Thornswood-Content.esp","1c00c:Thornswood-Content.esp":"1c00d:Thornswood-Content.esp","1c00f:Thornswood-Content.esp":"1c010:Thornswood-Content.esp","1c012:Thornswood-Content.esp":"1c013:Thornswood-Content.esp","1c015:Thornswood-Content.esp":"1c016:Thornswood-Content.esp","1c018:Thornswood-Content.esp":"1c019:Thornswood-Content.esp","1c01b:Thornswood-Content.esp":"1c01c:Thornswood-Content.esp","1c01e:Thornswood-Content.esp":"1c01f:Thornswood-Content.esp","1c021:Thornswood-Content.esp":"1c022:Thornswood-Content.esp","1c024:Thornswood-Content.esp":"1c025:Thornswood-Content.esp","1c027:Thornswood-Content.esp":"1c028:Thornswood-Content.esp","1c02a:Thornswood-Content.esp":"1c02b:Thornswood-Content.esp","1c02d:Thornswood-Content.esp":"1c02e:Thornswood-Content.esp","1c030:Thornswood-Content.esp":"1c031:Thornswood-Content.esp","1c033:Thornswood-Content.esp":"1c034:Thornswood-Content.esp","1c036:Thornswood-Content.esp":"1c037:Thornswood-Content.esp","1c039:Thornswood-Content.esp":"1c03a:Thornswood-Content.esp","1c03c:Thornswood-Content.esp":"1c03d:Thornswood-Content.esp","1c03f:Thornswood-Content.esp":"1c040:Thornswood-Content.esp","1c042:Thornswood-Content.esp":"1c043:Thornswood-Content.esp","1c045:Thornswood-Content.esp":"1c046:Thornswood-Content.esp","1c048:Thornswood-Content.esp":"1c049:Thornswood-Content.esp","1c04b:Thornswood-Content.esp":"1c04c:Thornswood-Content.esp","1c04e:Thornswood-Content.esp":"1c04f:Thornswood-Content.esp","1c051:Thornswood-Content.esp":"1c052:Thornswood-Content.esp","1c054:Thornswood-Content.esp":"1c055:Thornswood-Content.esp","1c057:Thornswood-Content.esp":"1c058:Thornswood-Content.esp","1c05a:Thornswood-Content.esp":"1c05b:Thornswood-Content.esp","1c05d:Thornswood-Content.esp":"1c05e:Thornswood-Content.esp","1c060:Thornswood-Content.esp":"1c061:Thornswood-Content.esp","1c063:Thornswood-Content.esp":"1c064:Thornswood-Content.esp","1c066:Thornswood-Content.esp":"1c067:Thornswood-Content.esp","1c069:Thornswood-Content.esp":"1c06a:Thornswood-Content.esp","1c06c:Thornswood-Content.esp":"1c06d:Thornswood-Content.esp","1c06f:Thornswood-Content.esp":"1c070:Thornswood-Content.esp","1c072:Thornswood-Content.esp":"1c073:Thornswood-Content.esp","1c075:Thornswood-Content.esp":"1c076:Thornswood-Content.esp","1c078:Thornswood-Content.esp":"1c079:Thornswood-Content.esp","1c07b:Thornswood-Content.esp":"1c07c:Thornswood-Content.esp","1c07e:Thornswood-Content.esp":"1c07f:Thornswood-Content.esp","1c081:Thornswood-Content.esp":"1c082:Thornswood-Content.esp","1c084:Thornswood-Content.esp":"1c085:Thornswood-Content.esp","1c087:Thornswood-Content.esp":"1c088:Thornswood-Content.esp","1c08a:Thornswood-Content.esp":"1c08b:Thornswood-Content.esp","1c08d:Thornswood-Content.esp":"1c08e:Thornswood-Content.esp","1c090:Thornswood-Content.esp":"1c091:Thornswood-Content.esp","1c093:Thornswood-Content.esp":"1c094:Thornswood-Content.esp","1c096:Thornswood-Content.esp":"1c097:Thornswood-Content.esp","1c099:Thornswood-Content.esp":"1c09a:Thornswood-Content.esp","1c09c:Thornswood-Content.esp":"1c09d:Thornswood-Content.esp","1c09f:Thornswood-Content.esp":"1c0a0:Thornswood-Content.esp","1c0a2:Thornswood-Content.esp":"1c0a3:Thornswood-Content.esp","1c0a5:Thornswood-Content.esp":"1c0a6:Thornswood-Content.esp","1c0a8:Thornswood-Content.esp":"1c0a9:Thornswood-Content.esp","1c0ab:Thornswood-Content.esp":"1c0ac:Thornswood-Content.esp","1c0ae:Thornswood-Content.esp":"1c0af:Thornswood-Content.esp","1c0b1:Thornswood-Content.esp":"1c0b2:Thornswood-Content.esp","1c0b4:Thornswood-Content.esp":"1c0b5:Thornswood-Content.esp","1c0b7:Thornswood-Content.esp":"1c0b8:Thornswood-Content.esp","1c0ba:Thornswood-Content.esp":"1c0bb:Thornswood-Content.esp","1c0bd:Thornswood-Content.esp":"1c0be:Thornswood-Content.esp","1c0c0:Thornswood-Content.esp":"1c0c1:Thornswood-Content.esp","1c0c3:Thornswood-Content.esp":"1c0c4:Thornswood-Content.esp","1c0c6:Thornswood-Content.esp":"1c0c7:Thornswood-Content.esp","1c0c9:Thornswood-Content.esp":"1c0ca:Thornswood-Content.esp","1c0cc:Thornswood-Content.esp":"1c0cd:Thornswood-Content.esp","1c0cf:Thornswood-Content.esp":"1c0d0:Thornswood-Content.esp","1c0d2:Thornswood-Content.esp":"1c0d3:Thornswood-Content.esp","1c0d5:Thornswood-Content.esp":"1c0d6:Thornswood-Content.esp","1c0d8:Thornswood-Content.esp":"1c0d9:Thornswood-Content.esp","1c0db:Thornswood-Content.esp":"1c0dc:Thornswood-Content.esp","1c0de:Thornswood-Content.esp":"1c0df:Thornswood-Content.esp","1c0e1:Thornswood-Content.esp":"1c0e2:Thornswood-Content.esp","1c0e4:Thornswood-Content.esp":"1c0e5:Thornswood-Content.esp","1c0e7:Thornswood-Content.esp":"1c0e8:Thornswood-Content.esp","1c0ea:Thornswood-Content.esp":"1c0eb:Thornswood-Content.esp","1c0ed:Thornswood-Content.esp":"1c0ee:Thornswood-Content.esp","1c0f0:Thornswood-Content.esp":"1c0f1:Thornswood-Content.esp","1c0f3:Thornswood-Content.esp":"1c0f4:Thornswood-Content.esp","1c0f6:Thornswood-Content.esp":"1c0f7:Thornswood-Content.esp","1c0f9:Thornswood-Content.esp":"1c0fa:Thornswood-Content.esp","1c0fc:Thornswood-Content.esp":"1c0fd:Thornswood-Content.esp","1c0ff:Thornswood-Content.esp":"1c100:Thornswood-Content.esp","1c102:Thornswood-Content.esp":"1c103:Thornswood-Content.esp","1c105:Thornswood-Content.esp":"1c106:Thornswood-Content.esp","3533:HearthFires.esm":"19029:Thornswood-Content.esp","3537:HearthFires.esm":"1902a:Thornswood-Content.esp","3539:HearthFires.esm":"1902b:Thornswood-Content.esp","353a:HearthFires.esm":"1902c:Thornswood-Content.esp","353b:HearthFires.esm":"1902d:Thornswood-Content.esp","353d:HearthFires.esm":"1902e:Thornswood-Content.esp","353e:HearthFires.esm":"1902f:Thornswood-Content.esp","353f:HearthFires.esm":"19030:Thornswood-Content.esp","3cd5b:Dragonborn.esm":"19010:Thornswood-Content.esp","3cf72:Dragonborn.esm":"19011:Thornswood-Content.esp","64b30:Skyrim.esm":"19033:Thornswood-Content.esp","64b38:Skyrim.esm":"19034:Thornswood-Content.esp","64b3a:Skyrim.esm":"19035:Thornswood-Content.esp","64b3b:Skyrim.esm":"19036:Thornswood-Content.esp","64b3c:Skyrim.esm":"19037:Thornswood-Content.esp","64b3d:Skyrim.esm":"19038:Thornswood-Content.esp","64b3e:Skyrim.esm":"19039:Thornswood-Content.esp","64b43:Skyrim.esm":"1903a:Thornswood-Content.esp","65c97:Skyrim.esm":"1903b:Thornswood-Content.esp","721e8:Skyrim.esm":"1903c:Thornswood-Content.esp","7224c:Skyrim.esm":"1903d:Thornswood-Content.esp","7224e:Skyrim.esm":"1903e:Thornswood-Content.esp","722b0:Skyrim.esm":"1903f:Thornswood-Content.esp","722bb:Skyrim.esm":"19040:Thornswood-Content.esp","722bd:Skyrim.esm":"19041:Thornswood-Content.esp","722c2:Skyrim.esm":"19042:Thornswood-Content.esp","722c7:Skyrim.esm":"19043:Thornswood-Content.esp","80d:Gourmet.esp":"19012:Thornswood-Content.esp","810:Gourmet.esp":"19013:Thornswood-Content.esp","815:Gourmet.esp":"19014:Thornswood-Content.esp","816:Gourmet.esp":"19015:Thornswood-Content.esp","817:Gourmet.esp":"19016:Thornswood-Content.esp","818:Gourmet.esp":"19017:Thornswood-Content.esp","81c:Gourmet.esp":"19018:Thornswood-Content.esp","8aa:Gourmet.esp":"19019:Thornswood-Content.esp","8b1:Gourmet.esp":"1901a:Thornswood-Content.esp","8b3:Gourmet.esp":"1901b:Thornswood-Content.esp","8e2:Gourmet.esp":"1901c:Thornswood-Content.esp","8e4:Gourmet.esp":"1901d:Thornswood-Content.esp","8ea:Gourmet.esp":"1901e:Thornswood-Content.esp","8eb:Gourmet.esp":"1901f:Thornswood-Content.esp","8f5:Gourmet.esp":"19020:Thornswood-Content.esp","8f6:Gourmet.esp":"19021:Thornswood-Content.esp","8f7:Gourmet.esp":"19022:Thornswood-Content.esp","901:Gourmet.esp":"19023:Thornswood-Content.esp","902:Gourmet.esp":"19024:Thornswood-Content.esp","903:Gourmet.esp":"19025:Thornswood-Content.esp","981:Gourmet.esp":"19026:Thornswood-Content.esp","9db:HearthFires.esm":"19027:Thornswood-Content.esp","9dc:HearthFires.esm":"19028:Thornswood-Content.esp","e8448:Skyrim.esm":"19044:Thornswood-Content.esp","e8947:Skyrim.esm":"19045:Thornswood-Content.esp","eba01:Skyrim.esm":"19046:Thornswood-Content.esp","eba02:Skyrim.esm":"19047:Thornswood-Content.esp","f4314:Skyrim.esm":"19048:Thornswood-Content.esp","f4315:Skyrim.esm":"19049:Thornswood-Content.esp","f431b:Skyrim.esm":"1904a:Thornswood-Content.esp","f431c:Skyrim.esm":"1904b:Thornswood-Content.esp","f431d:Skyrim.esm":"1904c:Thornswood-Content.esp","f431e:Skyrim.esm":"1904d:Thornswood-Content.esp","f4320:Skyrim.esm":"1904e:Thornswood-Content.esp"}},"feasts":{"1a010:Thornswood-Content.esp":"stamina","1a011:Thornswood-Content.esp":"guard","1a012:Thornswood-Content.esp":"stamina","1a013:Thornswood-Content.esp":"warm"},"inSeason":{"45c28:Skyrim.esm":["spring","summer"],"6ac4a:Skyrim.esm":["summer","autumn"],"1b3bd:Skyrim.esm":["autumn","winter"],"5076e:Skyrim.esm":["winter","spring"]},"spoil":{"days":{"raw":7,"ingredient":7,"cooked":14,"soup":14,"prepared":14,"feast":14},"keeps":{"10394d:Skyrim.esm":"Honey","14dc4:Dawnguard.esm":"Soul Husk","3538:HearthFires.esm":"Sack of Flour","64b31:Skyrim.esm":"Goat Cheese Wedge","64b32:Skyrim.esm":"Eidar Cheese Wedge","64b33:Skyrim.esm":"Goat Cheese Wheel","64b34:Skyrim.esm":"Eidar Cheese Wheel","64b35:Skyrim.esm":"Sliced Goat Cheese Wheel","64b36:Skyrim.esm":"Sliced Eidar Cheese Wheel","64b39:Skyrim.esm":"Long Taffy Treat","669a3:Skyrim.esm":"Mammoth Cheese Bowl","cadfb:Skyrim.esm":"Spiced Beef"},"extra":{"3534:HearthFires.esm":7,"353c:HearthFires.esm":14,"19000:Thornswood-Content.esp":14},"preserve":["raw"],"salt":"34cdf:Skyrim.esm","firewood":"6f993:Skyrim.esm","spoiled":"19100:Thornswood-Content.esp","names":{"10211a:Skyrim.esm":"Mammoth Snout","10d666:Skyrim.esm":"Gourd","117ff:HearthFires.esm":"Jazbay Dumpling","11801:HearthFires.esm":"Snowberry Dumpling","19000:Thornswood-Content.esp":"Burnt Meal","19010:Thornswood-Content.esp":"Fine Ash Yam Soup","19011:Thornswood-Content.esp":"Fine Cooked Boar Meat","19012:Thornswood-Content.esp":"Fine Juniper Berry Dumpling","19013:Thornswood-Content.esp":"Fine Mammoth Cheese Fondue","19014:Thornswood-Content.esp":"Fine Eidar Cheese Fondue","19015:Thornswood-Content.esp":"Fine Ash Hopper Stew","19016:Thornswood-Content.esp":"Fine Boar Stew","19017:Thornswood-Content.esp":"Fine Mammoth Stew","19018:Thornswood-Content.esp":"Fine Goat Stew","19019:Thornswood-Content.esp":"Fine Cooked Dog","1901a:Thornswood-Content.esp":"Fine Gourd Soup","1901b:Thornswood-Content.esp":"Fine Carrot Soup","1901c:Thornswood-Content.esp":"Fine Roasted Carrots","1901d:Thornswood-Content.esp":"Fine Roasted Yams","1901e:Thornswood-Content.esp":"Fine Rabbit Stew","1901f:Thornswood-Content.esp":"Fine Pheasant Stew","19020:Thornswood-Content.esp":"Fine Mushroom Stew","19021:Thornswood-Content.esp":"Fine Wild Mushroom Stew","19022:Thornswood-Content.esp":"Fine Glowing Mushroom Stew","19023:Thornswood-Content.esp":"Fine Roasted Mushrooms","19024:Thornswood-Content.esp":"Fine Roasted Wild Mushrooms","19025:Thornswood-Content.esp":"Fine Roasted Glowing Mushroom","19026:Thornswood-Content.esp":"Fine Jelly Dumpling","19027:Thornswood-Content.esp":"Fine Braided Bread","19028:Thornswood-Content.esp":"Fine Garlic Bread","19029:Thornswood-Content.esp":"Fine Apple Dumpling","1902a:Thornswood-Content.esp":"Fine Potato Bread","1902b:Thornswood-Content.esp":"Fine Juniper Berry Crostata","1902c:Thornswood-Content.esp":"Fine Jazbay Crostata","1902d:Thornswood-Content.esp":"Fine Snowberry Crostata","1902e:Thornswood-Content.esp":"Fine Potato Soup","1902f:Thornswood-Content.esp":"Fine Clam Chowder","19030:Thornswood-Content.esp":"Fine Steamed Mudcrab Legs","19031:Thornswood-Content.esp":"Fine Jazbay Dumpling","19032:Thornswood-Content.esp":"Fine Snowberry Dumpling","19033:Thornswood-Content.esp":"Fine Boiled Creme Treat","19034:Thornswood-Content.esp":"Fine Honey Nut Treat","19035:Thornswood-Content.esp":"Fine Baked Potatoes","19036:Thornswood-Content.esp":"Fine Salmon Steak","19037:Thornswood-Content.esp":"Fine Slaughterfish Steak","19038:Thornswood-Content.esp":"Fine Sweet Roll","19039:Thornswood-Content.esp":"Fine Grilled Leeks","1903a:Thornswood-Content.esp":"Fine Apple Pie","1903b:Thornswood-Content.esp":"Fine Bread Loaf","1903c:Thornswood-Content.esp":"Fine Cooked Beef","1903d:Thornswood-Content.esp":"Fine Goat Roast","1903e:Thornswood-Content.esp":"Fine Horker Loaf","1903f:Thornswood-Content.esp":"Fine Horse Haunch","19040:Thornswood-Content.esp":"Fine Mammoth Steak","19041:Thornswood-Content.esp":"Fine Venison Chop","19042:Thornswood-Content.esp":"Fine Rabbit Haunch","19043:Thornswood-Content.esp":"Fine Pheasant Roast","19044:Thornswood-Content.esp":"Fine Cooked Skeever","19045:Thornswood-Content.esp":"Fine Grilled Chicken Breast","19046:Thornswood-Content.esp":"Fine Cabbage and Tomato Soup","19047:Thornswood-Content.esp":"Fine Cabbage Soup","19048:Thornswood-Content.esp":"Fine Beef Stew","19049:Thornswood-Content.esp":"Fine Horker Stew","1904a:Thornswood-Content.esp":"Fine Cabbage Potato Soup","1904b:Thornswood-Content.esp":"Fine Tomato Soup","1904c:Thornswood-Content.esp":"Fine Venison Stew","1904d:Thornswood-Content.esp":"Fine Vegetable Soup","1904e:Thornswood-Content.esp":"Fine Goat Cheese Fondue","1a010:Thornswood-Content.esp":"First Planting Loaf","1a011:Thornswood-Content.esp":"Midyear Jazbay Tart","1a012:Thornswood-Content.esp":"Harvest's End Roast","1a013:Thornswood-Content.esp":"Saturalia Spice Cake","1a030:Thornswood-Content.esp":"Fine First Planting Loaf","1a031:Thornswood-Content.esp":"Fine Midyear Jazbay Tart","1a032:Thornswood-Content.esp":"Fine Harvest's End Roast","1a033:Thornswood-Content.esp":"Fine Saturalia Spice Cake","1c000:Thornswood-Content.esp":"Garlic Potato Soup","1c001:Thornswood-Content.esp":"Fine Garlic Potato Soup","1c003:Thornswood-Content.esp":"Salted Potato Soup","1c004:Thornswood-Content.esp":"Fine Salted Potato Soup","1c006:Thornswood-Content.esp":"Garlic Clam Chowder","1c007:Thornswood-Content.esp":"Fine Garlic Clam Chowder","1c009:Thornswood-Content.esp":"Salted Clam Chowder","1c00a:Thornswood-Content.esp":"Fine Salted Clam Chowder","1c00c:Thornswood-Content.esp":"Garlic Steamed Mudcrab Legs","1c00d:Thornswood-Content.esp":"Fine Garlic Steamed Mudcrab Legs","1c00f:Thornswood-Content.esp":"Salted Steamed Mudcrab Legs","1c010:Thornswood-Content.esp":"Fine Salted Steamed Mudcrab Legs","1c012:Thornswood-Content.esp":"Garlic Ash Yam Soup","1c013:Thornswood-Content.esp":"Fine Garlic Ash Yam Soup","1c015:Thornswood-Content.esp":"Salted Ash Yam Soup","1c016:Thornswood-Content.esp":"Fine Salted Ash Yam Soup","1c018:Thornswood-Content.esp":"Garlic Cooked Boar Meat","1c019:Thornswood-Content.esp":"Fine Garlic Cooked Boar Meat","1c01b:Thornswood-Content.esp":"Salted Cooked Boar Meat","1c01c:Thornswood-Content.esp":"Fine Salted Cooked Boar Meat","1c01e:Thornswood-Content.esp":"Garlic Salmon Steak","1c01f:Thornswood-Content.esp":"Fine Garlic Salmon Steak","1c021:Thornswood-Content.esp":"Salted Salmon Steak","1c022:Thornswood-Content.esp":"Fine Salted Salmon Steak","1c024:Thornswood-Content.esp":"Garlic Slaughterfish Steak","1c025:Thornswood-Content.esp":"Fine Garlic Slaughterfish Steak","1c027:Thornswood-Content.esp":"Salted Slaughterfish Steak","1c028:Thornswood-Content.esp":"Fine Salted Slaughterfish Steak","1c02a:Thornswood-Content.esp":"Garlic Cooked Beef","1c02b:Thornswood-Content.esp":"Fine Garlic Cooked Beef","1c02d:Thornswood-Content.esp":"Salted Cooked Beef","1c02e:Thornswood-Content.esp":"Fine Salted Cooked Beef","1c030:Thornswood-Content.esp":"Garlic Goat Roast","1c031:Thornswood-Content.esp":"Fine Garlic Goat Roast","1c033:Thornswood-Content.esp":"Salted Goat Roast","1c034:Thornswood-Content.esp":"Fine Salted Goat Roast","1c036:Thornswood-Content.esp":"Garlic Horker Loaf","1c037:Thornswood-Content.esp":"Fine Garlic Horker Loaf","1c039:Thornswood-Content.esp":"Salted Horker Loaf","1c03a:Thornswood-Content.esp":"Fine Salted Horker Loaf","1c03c:Thornswood-Content.esp":"Garlic Horse Haunch","1c03d:Thornswood-Content.esp":"Fine Garlic Horse Haunch","1c03f:Thornswood-Content.esp":"Salted Horse Haunch","1c040:Thornswood-Content.esp":"Fine Salted Horse Haunch","1c042:Thornswood-Content.esp":"Garlic Mammoth Steak","1c043:Thornswood-Content.esp":"Fine Garlic Mammoth Steak","1c045:Thornswood-Content.esp":"Salted Mammoth Steak","1c046:Thornswood-Content.esp":"Fine Salted Mammoth Steak","1c048:Thornswood-Content.esp":"Garlic Venison Chop","1c049:Thornswood-Content.esp":"Fine Garlic Venison Chop","1c04b:Thornswood-Content.esp":"Salted Venison Chop","1c04c:Thornswood-Content.esp":"Fine Salted Venison Chop","1c04e:Thornswood-Content.esp":"Garlic Rabbit Haunch","1c04f:Thornswood-Content.esp":"Fine Garlic Rabbit Haunch","1c051:Thornswood-Content.esp":"Salted Rabbit Haunch","1c052:Thornswood-Content.esp":"Fine Salted Rabbit Haunch","1c054:Thornswood-Content.esp":"Garlic Pheasant Roast","1c055:Thornswood-Content.esp":"Fine Garlic Pheasant Roast","1c057:Thornswood-Content.esp":"Salted Pheasant Roast","1c058:Thornswood-Content.esp":"Fine Salted Pheasant Roast","1c05a:Thornswood-Content.esp":"Garlic Mammoth Cheese Fondue","1c05b:Thornswood-Content.esp":"Fine Garlic Mammoth Cheese Fondue","1c05d:Thornswood-Content.esp":"Salted Mammoth Cheese Fondue","1c05e:Thornswood-Content.esp":"Fine Salted Mammoth Cheese Fondue","1c060:Thornswood-Content.esp":"Garlic Eidar Cheese Fondue","1c061:Thornswood-Content.esp":"Fine Garlic Eidar Cheese Fondue","1c063:Thornswood-Content.esp":"Salted Eidar Cheese Fondue","1c064:Thornswood-Content.esp":"Fine Salted Eidar Cheese Fondue","1c066:Thornswood-Content.esp":"Garlic Ash Hopper Stew","1c067:Thornswood-Content.esp":"Fine Garlic Ash Hopper Stew","1c069:Thornswood-Content.esp":"Salted Ash Hopper Stew","1c06a:Thornswood-Content.esp":"Fine Salted Ash Hopper Stew","1c06c:Thornswood-Content.esp":"Garlic Boar Stew","1c06d:Thornswood-Content.esp":"Fine Garlic Boar Stew","1c06f:Thornswood-Content.esp":"Salted Boar Stew","1c070:Thornswood-Content.esp":"Fine Salted Boar Stew","1c072:Thornswood-Content.esp":"Garlic Mammoth Stew","1c073:Thornswood-Content.esp":"Fine Garlic Mammoth Stew","1c075:Thornswood-Content.esp":"Salted Mammoth Stew","1c076:Thornswood-Content.esp":"Fine Salted Mammoth Stew","1c078:Thornswood-Content.esp":"Garlic Goat Stew","1c079:Thornswood-Content.esp":"Fine Garlic Goat Stew","1c07b:Thornswood-Content.esp":"Salted Goat Stew","1c07c:Thornswood-Content.esp":"Fine Salted Goat Stew","1c07e:Thornswood-Content.esp":"Garlic Cooked Dog","1c07f:Thornswood-Content.esp":"Fine Garlic Cooked Dog","1c081:Thornswood-Content.esp":"Salted Cooked Dog","1c082:Thornswood-Content.esp":"Fine Salted Cooked Dog","1c084:Thornswood-Content.esp":"Garlic Gourd Soup","1c085:Thornswood-Content.esp":"Fine Garlic Gourd Soup","1c087:Thornswood-Content.esp":"Salted Gourd Soup","1c088:Thornswood-Content.esp":"Fine Salted Gourd Soup","1c08a:Thornswood-Content.esp":"Garlic Carrot Soup","1c08b:Thornswood-Content.esp":"Fine Garlic Carrot Soup","1c08d:Thornswood-Content.esp":"Salted Carrot Soup","1c08e:Thornswood-Content.esp":"Fine Salted Carrot Soup","1c090:Thornswood-Content.esp":"Garlic Roasted Yams","1c091:Thornswood-Content.esp":"Fine Garlic Roasted Yams","1c093:Thornswood-Content.esp":"Salted Roasted Yams","1c094:Thornswood-Content.esp":"Fine Salted Roasted Yams","1c096:Thornswood-Content.esp":"Garlic Rabbit Stew","1c097:Thornswood-Content.esp":"Fine Garlic Rabbit Stew","1c099:Thornswood-Content.esp":"Salted Rabbit Stew","1c09a:Thornswood-Content.esp":"Fine Salted Rabbit Stew","1c09c:Thornswood-Content.esp":"Garlic Pheasant Stew","1c09d:Thornswood-Content.esp":"Fine Garlic Pheasant Stew","1c09f:Thornswood-Content.esp":"Salted Pheasant Stew","1c0a0:Thornswood-Content.esp":"Fine Salted Pheasant Stew","1c0a2:Thornswood-Content.esp":"Garlic Mushroom Stew","1c0a3:Thornswood-Content.esp":"Fine Garlic Mushroom Stew","1c0a5:Thornswood-Content.esp":"Salted Mushroom Stew","1c0a6:Thornswood-Content.esp":"Fine Salted Mushroom Stew","1c0a8:Thornswood-Content.esp":"Garlic Wild Mushroom Stew","1c0a9:Thornswood-Content.esp":"Fine Garlic Wild Mushroom Stew","1c0ab:Thornswood-Content.esp":"Salted Wild Mushroom Stew","1c0ac:Thornswood-Content.esp":"Fine Salted Wild Mushroom Stew","1c0ae:Thornswood-Content.esp":"Garlic Glowing Mushroom Stew","1c0af:Thornswood-Content.esp":"Fine Garlic Glowing Mushroom Stew","1c0b1:Thornswood-Content.esp":"Salted Glowing Mushroom Stew","1c0b2:Thornswood-Content.esp":"Fine Salted Glowing Mushroom Stew","1c0b4:Thornswood-Content.esp":"Garlic Roasted Mushrooms","1c0b5:Thornswood-Content.esp":"Fine Garlic Roasted Mushrooms","1c0b7:Thornswood-Content.esp":"Salted Roasted Mushrooms","1c0b8:Thornswood-Content.esp":"Fine Salted Roasted Mushrooms","1c0ba:Thornswood-Content.esp":"Garlic Roasted Wild Mushrooms","1c0bb:Thornswood-Content.esp":"Fine Garlic Roasted Wild Mushrooms","1c0bd:Thornswood-Content.esp":"Salted Roasted Wild Mushrooms","1c0be:Thornswood-Content.esp":"Fine Salted Roasted Wild Mushrooms","1c0c0:Thornswood-Content.esp":"Garlic Roasted Glowing Mushroom","1c0c1:Thornswood-Content.esp":"Fine Garlic Roasted Glowing Mushroom","1c0c3:Thornswood-Content.esp":"Salted Roasted Glowing Mushroom","1c0c4:Thornswood-Content.esp":"Fine Salted Roasted Glowing Mushroom","1c0c6:Thornswood-Content.esp":"Garlic Cooked Skeever","1c0c7:Thornswood-Content.esp":"Fine Garlic Cooked Skeever","1c0c9:Thornswood-Content.esp":"Salted Cooked Skeever","1c0ca:Thornswood-Content.esp":"Fine Salted Cooked Skeever","1c0cc:Thornswood-Content.esp":"Garlic Grilled Chicken Breast","1c0cd:Thornswood-Content.esp":"Fine Garlic Grilled Chicken Breast","1c0cf:Thornswood-Content.esp":"Salted Grilled Chicken Breast","1c0d0:Thornswood-Content.esp":"Fine Salted Grilled Chicken Breast","1c0d2:Thornswood-Content.esp":"Garlic Cabbage and Tomato Soup","1c0d3:Thornswood-Content.esp":"Fine Garlic Cabbage and Tomato Soup","1c0d5:Thornswood-Content.esp":"Salted Cabbage and Tomato Soup","1c0d6:Thornswood-Content.esp":"Fine Salted Cabbage and Tomato Soup","1c0d8:Thornswood-Content.esp":"Garlic Cabbage Soup","1c0d9:Thornswood-Content.esp":"Fine Garlic Cabbage Soup","1c0db:Thornswood-Content.esp":"Salted Cabbage Soup","1c0dc:Thornswood-Content.esp":"Fine Salted Cabbage Soup","1c0de:Thornswood-Content.esp":"Garlic Beef Stew","1c0df:Thornswood-Content.esp":"Fine Garlic Beef Stew","1c0e1:Thornswood-Content.esp":"Salted Beef Stew","1c0e2:Thornswood-Content.esp":"Fine Salted Beef Stew","1c0e4:Thornswood-Content.esp":"Garlic Horker Stew","1c0e5:Thornswood-Content.esp":"Fine Garlic Horker Stew","1c0e7:Thornswood-Content.esp":"Salted Horker Stew","1c0e8:Thornswood-Content.esp":"Fine Salted Horker Stew","1c0ea:Thornswood-Content.esp":"Garlic Cabbage Potato Soup","1c0eb:Thornswood-Content.esp":"Fine Garlic Cabbage Potato Soup","1c0ed:Thornswood-Content.esp":"Salted Cabbage Potato Soup","1c0ee:Thornswood-Content.esp":"Fine Salted Cabbage Potato Soup","1c0f0:Thornswood-Content.esp":"Garlic Tomato Soup","1c0f1:Thornswood-Content.esp":"Fine Garlic Tomato Soup","1c0f3:Thornswood-Content.esp":"Salted Tomato Soup","1c0f4:Thornswood-Content.esp":"Fine Salted Tomato Soup","1c0f6:Thornswood-Content.esp":"Garlic Venison Stew","1c0f7:Thornswood-Content.esp":"Fine Garlic Venison Stew","1c0f9:Thornswood-Content.esp":"Salted Venison Stew","1c0fa:Thornswood-Content.esp":"Fine Salted Venison Stew","1c0fc:Thornswood-Content.esp":"Garlic Vegetable Soup","1c0fd:Thornswood-Content.esp":"Fine Garlic Vegetable Soup","1c0ff:Thornswood-Content.esp":"Salted Vegetable Soup","1c100:Thornswood-Content.esp":"Fine Salted Vegetable Soup","1c102:Thornswood-Content.esp":"Garlic Goat Cheese Fondue","1c103:Thornswood-Content.esp":"Fine Garlic Goat Cheese Fondue","1c105:Thornswood-Content.esp":"Salted Goat Cheese Fondue","1c106:Thornswood-Content.esp":"Fine Salted Goat Cheese Fondue","206e7:Dragonborn.esm":"Ash Yam","3533:HearthFires.esm":"Apple Dumpling","3534:HearthFires.esm":"Jug of Milk","3537:HearthFires.esm":"Potato Bread","3539:HearthFires.esm":"Juniper Berry Crostata","353a:HearthFires.esm":"Jazbay Crostata","353b:HearthFires.esm":"Snowberry Crostata","353c:HearthFires.esm":"Butter","353d:HearthFires.esm":"Potato Soup","353e:HearthFires.esm":"Clam Chowder","353f:HearthFires.esm":"Steamed Mudcrab Legs","3540:HearthFires.esm":"Mudcrab Legs","3541:HearthFires.esm":"Salmon Steak","3bd14:Dragonborn.esm":"Boar Meat","3bd15:Dragonborn.esm":"Ash Hopper Meat","3cd5b:Dragonborn.esm":"Ash Yam Soup","3cf72:Dragonborn.esm":"Cooked Boar Meat","3d125:Dragonborn.esm":"Ash Hopper Leg","64b2e:Skyrim.esm":"Red Apple","64b2f:Skyrim.esm":"Green Apple","64b30:Skyrim.esm":"Boiled Creme Treat","64b38:Skyrim.esm":"Honey Nut Treat","64b3a:Skyrim.esm":"Baked Potatoes","64b3b:Skyrim.esm":"Salmon Steak","64b3c:Skyrim.esm":"Slaughterfish Steak","64b3d:Skyrim.esm":"Sweet Roll","64b3e:Skyrim.esm":"Grilled Leeks","64b3f:Skyrim.esm":"Cabbage","64b40:Skyrim.esm":"Carrot","64b41:Skyrim.esm":"Potato","64b42:Skyrim.esm":"Tomato","64b43:Skyrim.esm":"Apple Pie","65c97:Skyrim.esm":"Bread Loaf","65c98:Skyrim.esm":"Bread","65c99:Skyrim.esm":"Raw Beef","65c9a:Skyrim.esm":"Goat Meat","65c9b:Skyrim.esm":"Horker Meat","65c9c:Skyrim.esm":"Horse Meat","65c9d:Skyrim.esm":"Pheasant Breast","65c9e:Skyrim.esm":"Raw Rabbit Leg","65c9f:Skyrim.esm":"Salmon Meat","669a2:Skyrim.esm":"Venison","669a4:Skyrim.esm":"Mammoth Snout","669a5:Skyrim.esm":"Leek","721e8:Skyrim.esm":"Cooked Beef","7224c:Skyrim.esm":"Goat Roast","7224e:Skyrim.esm":"Horker Loaf","722b0:Skyrim.esm":"Horse Haunch","722bb:Skyrim.esm":"Mammoth Steak","722bd:Skyrim.esm":"Venison Chop","722c2:Skyrim.esm":"Rabbit Haunch","722c7:Skyrim.esm":"Pheasant Roast","80d:Gourmet.esp":"Juniper Berry Dumpling","810:Gourmet.esp":"Mammoth Cheese Fondue","815:Gourmet.esp":"Eidar Cheese Fondue","816:Gourmet.esp":"Ash Hopper Stew","817:Gourmet.esp":"Boar Stew","818:Gourmet.esp":"Mammoth Stew","81c:Gourmet.esp":"Goat Stew","8aa:Gourmet.esp":"Cooked Dog","8ac:Gourmet.esp":"Skeever Meat","8ae:Gourmet.esp":"Slaughterfish Meat","8b1:Gourmet.esp":"Gourd Soup","8b3:Gourmet.esp":"Carrot Soup","8e2:Gourmet.esp":"Roasted Carrots","8e4:Gourmet.esp":"Roasted Yams","8ea:Gourmet.esp":"Rabbit Stew","8eb:Gourmet.esp":"Pheasant Stew","8f5:Gourmet.esp":"Mushroom Stew","8f6:Gourmet.esp":"Wild Mushroom Stew","8f7:Gourmet.esp":"Glowing Mushroom Stew","901:Gourmet.esp":"Roasted Mushrooms","902:Gourmet.esp":"Roasted Wild Mushrooms","903:Gourmet.esp":"Roasted Glowing Mushroom","981:Gourmet.esp":"Jelly Dumpling","9db:HearthFires.esm":"Braided Bread","9dc:HearthFires.esm":"Garlic Bread","9df:Gourmet.esp":"Hot Goat Stew","9e0:Gourmet.esp":"Hot Mammoth Stew","9e1:Gourmet.esp":"Hot Pheasant Stew","9e2:Gourmet.esp":"Hot Rabbit Stew","9e3:Gourmet.esp":"Hot Mushroom Stew","9e4:Gourmet.esp":"Hot Wild Mushroom Stew","9e5:Gourmet.esp":"Hot Glowing Mushroom Stew","9e6:Gourmet.esp":"Hot Ash Hopper Stew","cd614:Skyrim.esm":"Homecooked Meal","e8448:Skyrim.esm":"Cooked Skeever","e8947:Skyrim.esm":"Grilled Chicken Breast","eba01:Skyrim.esm":"Cabbage and Tomato Soup","eba02:Skyrim.esm":"Cabbage Soup","eba03:Skyrim.esm":"Clam Meat","edb2e:Skyrim.esm":"Dog Meat","f2011:Skyrim.esm":"Chicken Breast","f4314:Skyrim.esm":"Beef Stew","f4315:Skyrim.esm":"Horker Stew","f431b:Skyrim.esm":"Cabbage Potato Soup","f431c:Skyrim.esm":"Tomato Soup","f431d:Skyrim.esm":"Venison Stew","f431e:Skyrim.esm":"Vegetable Soup","f4320:Skyrim.esm":"Goat Cheese Fondue"}}};
+const FOOD_GROUPS = {"items":{"10211a:Skyrim.esm":"raw","10394d:Skyrim.esm":"ingredient","10d666:Skyrim.esm":"ingredient","117ff:HearthFires.esm":"cooked","11801:HearthFires.esm":"cooked","12010f:WindhelmSSE.esp":"prepared","12f9c4:WindhelmSSE.esp":"ingredient","1391d:Dawnguard.esm":"drugs","13f593:WindhelmSSE.esp":"ale","14dc4:Dawnguard.esm":"ingredient","17167b:WindhelmSSE.esp":"drink","18001:Thornswood-Content.esp":"tea","18002:Thornswood-Content.esp":"tea","18003:Thornswood-Content.esp":"tea","19010:Thornswood-Content.esp":"soup","19011:Thornswood-Content.esp":"cooked","19012:Thornswood-Content.esp":"cooked","19013:Thornswood-Content.esp":"cooked","19014:Thornswood-Content.esp":"cooked","19015:Thornswood-Content.esp":"soup","19016:Thornswood-Content.esp":"soup","19017:Thornswood-Content.esp":"soup","19018:Thornswood-Content.esp":"soup","19019:Thornswood-Content.esp":"cooked","1901a:Thornswood-Content.esp":"soup","1901b:Thornswood-Content.esp":"soup","1901c:Thornswood-Content.esp":"cooked","1901d:Thornswood-Content.esp":"cooked","1901e:Thornswood-Content.esp":"soup","1901f:Thornswood-Content.esp":"soup","19020:Thornswood-Content.esp":"soup","19021:Thornswood-Content.esp":"soup","19022:Thornswood-Content.esp":"soup","19023:Thornswood-Content.esp":"cooked","19024:Thornswood-Content.esp":"cooked","19025:Thornswood-Content.esp":"cooked","19026:Thornswood-Content.esp":"cooked","19027:Thornswood-Content.esp":"cooked","19028:Thornswood-Content.esp":"cooked","19029:Thornswood-Content.esp":"cooked","1902a:Thornswood-Content.esp":"cooked","1902b:Thornswood-Content.esp":"cooked","1902c:Thornswood-Content.esp":"cooked","1902d:Thornswood-Content.esp":"cooked","1902e:Thornswood-Content.esp":"soup","1902f:Thornswood-Content.esp":"soup","19030:Thornswood-Content.esp":"cooked","19031:Thornswood-Content.esp":"cooked","19032:Thornswood-Content.esp":"cooked","19033:Thornswood-Content.esp":"cooked","19034:Thornswood-Content.esp":"cooked","19035:Thornswood-Content.esp":"cooked","19036:Thornswood-Content.esp":"cooked","19037:Thornswood-Content.esp":"cooked","19038:Thornswood-Content.esp":"cooked","19039:Thornswood-Content.esp":"cooked","1903a:Thornswood-Content.esp":"cooked","1903b:Thornswood-Content.esp":"cooked","1903c:Thornswood-Content.esp":"cooked","1903d:Thornswood-Content.esp":"cooked","1903e:Thornswood-Content.esp":"cooked","1903f:Thornswood-Content.esp":"cooked","19040:Thornswood-Content.esp":"cooked","19041:Thornswood-Content.esp":"cooked","19042:Thornswood-Content.esp":"cooked","19043:Thornswood-Content.esp":"cooked","19044:Thornswood-Content.esp":"cooked","19045:Thornswood-Content.esp":"cooked","19046:Thornswood-Content.esp":"soup","19047:Thornswood-Content.esp":"soup","19048:Thornswood-Content.esp":"soup","19049:Thornswood-Content.esp":"soup","1904a:Thornswood-Content.esp":"soup","1904b:Thornswood-Content.esp":"soup","1904c:Thornswood-Content.esp":"soup","1904d:Thornswood-Content.esp":"soup","1904e:Thornswood-Content.esp":"cooked","1a010:Thornswood-Content.esp":"feast","1a011:Thornswood-Content.esp":"feast","1a012:Thornswood-Content.esp":"feast","1a013:Thornswood-Content.esp":"feast","1a030:Thornswood-Content.esp":"feast","1a031:Thornswood-Content.esp":"feast","1a032:Thornswood-Content.esp":"feast","1a033:Thornswood-Content.esp":"feast","1a040:Thornswood-Content.esp":"ale","1a041:Thornswood-Content.esp":"ale","1a042:Thornswood-Content.esp":"ale","1a043:Thornswood-Content.esp":"ale","1c000:Thornswood-Content.esp":"soup","1c001:Thornswood-Content.esp":"soup","1c003:Thornswood-Content.esp":"soup","1c004:Thornswood-Content.esp":"soup","1c006:Thornswood-Content.esp":"soup","1c007:Thornswood-Content.esp":"soup","1c009:Thornswood-Content.esp":"soup","1c00a:Thornswood-Content.esp":"soup","1c00c:Thornswood-Content.esp":"cooked","1c00d:Thornswood-Content.esp":"cooked","1c00f:Thornswood-Content.esp":"cooked","1c010:Thornswood-Content.esp":"cooked","1c012:Thornswood-Content.esp":"soup","1c013:Thornswood-Content.esp":"soup","1c015:Thornswood-Content.esp":"soup","1c016:Thornswood-Content.esp":"soup","1c018:Thornswood-Content.esp":"cooked","1c019:Thornswood-Content.esp":"cooked","1c01b:Thornswood-Content.esp":"cooked","1c01c:Thornswood-Content.esp":"cooked","1c01e:Thornswood-Content.esp":"cooked","1c01f:Thornswood-Content.esp":"cooked","1c021:Thornswood-Content.esp":"cooked","1c022:Thornswood-Content.esp":"cooked","1c024:Thornswood-Content.esp":"cooked","1c025:Thornswood-Content.esp":"cooked","1c027:Thornswood-Content.esp":"cooked","1c028:Thornswood-Content.esp":"cooked","1c02a:Thornswood-Content.esp":"cooked","1c02b:Thornswood-Content.esp":"cooked","1c02d:Thornswood-Content.esp":"cooked","1c02e:Thornswood-Content.esp":"cooked","1c030:Thornswood-Content.esp":"cooked","1c031:Thornswood-Content.esp":"cooked","1c033:Thornswood-Content.esp":"cooked","1c034:Thornswood-Content.esp":"cooked","1c036:Thornswood-Content.esp":"cooked","1c037:Thornswood-Content.esp":"cooked","1c039:Thornswood-Content.esp":"cooked","1c03a:Thornswood-Content.esp":"cooked","1c03c:Thornswood-Content.esp":"cooked","1c03d:Thornswood-Content.esp":"cooked","1c03f:Thornswood-Content.esp":"cooked","1c040:Thornswood-Content.esp":"cooked","1c042:Thornswood-Content.esp":"cooked","1c043:Thornswood-Content.esp":"cooked","1c045:Thornswood-Content.esp":"cooked","1c046:Thornswood-Content.esp":"cooked","1c048:Thornswood-Content.esp":"cooked","1c049:Thornswood-Content.esp":"cooked","1c04b:Thornswood-Content.esp":"cooked","1c04c:Thornswood-Content.esp":"cooked","1c04e:Thornswood-Content.esp":"cooked","1c04f:Thornswood-Content.esp":"cooked","1c051:Thornswood-Content.esp":"cooked","1c052:Thornswood-Content.esp":"cooked","1c054:Thornswood-Content.esp":"cooked","1c055:Thornswood-Content.esp":"cooked","1c057:Thornswood-Content.esp":"cooked","1c058:Thornswood-Content.esp":"cooked","1c05a:Thornswood-Content.esp":"cooked","1c05b:Thornswood-Content.esp":"cooked","1c05d:Thornswood-Content.esp":"cooked","1c05e:Thornswood-Content.esp":"cooked","1c060:Thornswood-Content.esp":"cooked","1c061:Thornswood-Content.esp":"cooked","1c063:Thornswood-Content.esp":"cooked","1c064:Thornswood-Content.esp":"cooked","1c066:Thornswood-Content.esp":"soup","1c067:Thornswood-Content.esp":"soup","1c069:Thornswood-Content.esp":"soup","1c06a:Thornswood-Content.esp":"soup","1c06c:Thornswood-Content.esp":"soup","1c06d:Thornswood-Content.esp":"soup","1c06f:Thornswood-Content.esp":"soup","1c070:Thornswood-Content.esp":"soup","1c072:Thornswood-Content.esp":"soup","1c073:Thornswood-Content.esp":"soup","1c075:Thornswood-Content.esp":"soup","1c076:Thornswood-Content.esp":"soup","1c078:Thornswood-Content.esp":"soup","1c079:Thornswood-Content.esp":"soup","1c07b:Thornswood-Content.esp":"soup","1c07c:Thornswood-Content.esp":"soup","1c07e:Thornswood-Content.esp":"cooked","1c07f:Thornswood-Content.esp":"cooked","1c081:Thornswood-Content.esp":"cooked","1c082:Thornswood-Content.esp":"cooked","1c084:Thornswood-Content.esp":"soup","1c085:Thornswood-Content.esp":"soup","1c087:Thornswood-Content.esp":"soup","1c088:Thornswood-Content.esp":"soup","1c08a:Thornswood-Content.esp":"soup","1c08b:Thornswood-Content.esp":"soup","1c08d:Thornswood-Content.esp":"soup","1c08e:Thornswood-Content.esp":"soup","1c090:Thornswood-Content.esp":"cooked","1c091:Thornswood-Content.esp":"cooked","1c093:Thornswood-Content.esp":"cooked","1c094:Thornswood-Content.esp":"cooked","1c096:Thornswood-Content.esp":"soup","1c097:Thornswood-Content.esp":"soup","1c099:Thornswood-Content.esp":"soup","1c09a:Thornswood-Content.esp":"soup","1c09c:Thornswood-Content.esp":"soup","1c09d:Thornswood-Content.esp":"soup","1c09f:Thornswood-Content.esp":"soup","1c0a0:Thornswood-Content.esp":"soup","1c0a2:Thornswood-Content.esp":"soup","1c0a3:Thornswood-Content.esp":"soup","1c0a5:Thornswood-Content.esp":"soup","1c0a6:Thornswood-Content.esp":"soup","1c0a8:Thornswood-Content.esp":"soup","1c0a9:Thornswood-Content.esp":"soup","1c0ab:Thornswood-Content.esp":"soup","1c0ac:Thornswood-Content.esp":"soup","1c0ae:Thornswood-Content.esp":"soup","1c0af:Thornswood-Content.esp":"soup","1c0b1:Thornswood-Content.esp":"soup","1c0b2:Thornswood-Content.esp":"soup","1c0b4:Thornswood-Content.esp":"cooked","1c0b5:Thornswood-Content.esp":"cooked","1c0b7:Thornswood-Content.esp":"cooked","1c0b8:Thornswood-Content.esp":"cooked","1c0ba:Thornswood-Content.esp":"cooked","1c0bb:Thornswood-Content.esp":"cooked","1c0bd:Thornswood-Content.esp":"cooked","1c0be:Thornswood-Content.esp":"cooked","1c0c0:Thornswood-Content.esp":"cooked","1c0c1:Thornswood-Content.esp":"cooked","1c0c3:Thornswood-Content.esp":"cooked","1c0c4:Thornswood-Content.esp":"cooked","1c0c6:Thornswood-Content.esp":"cooked","1c0c7:Thornswood-Content.esp":"cooked","1c0c9:Thornswood-Content.esp":"cooked","1c0ca:Thornswood-Content.esp":"cooked","1c0cc:Thornswood-Content.esp":"cooked","1c0cd:Thornswood-Content.esp":"cooked","1c0cf:Thornswood-Content.esp":"cooked","1c0d0:Thornswood-Content.esp":"cooked","1c0d2:Thornswood-Content.esp":"soup","1c0d3:Thornswood-Content.esp":"soup","1c0d5:Thornswood-Content.esp":"soup","1c0d6:Thornswood-Content.esp":"soup","1c0d8:Thornswood-Content.esp":"soup","1c0d9:Thornswood-Content.esp":"soup","1c0db:Thornswood-Content.esp":"soup","1c0dc:Thornswood-Content.esp":"soup","1c0de:Thornswood-Content.esp":"soup","1c0df:Thornswood-Content.esp":"soup","1c0e1:Thornswood-Content.esp":"soup","1c0e2:Thornswood-Content.esp":"soup","1c0e4:Thornswood-Content.esp":"soup","1c0e5:Thornswood-Content.esp":"soup","1c0e7:Thornswood-Content.esp":"soup","1c0e8:Thornswood-Content.esp":"soup","1c0ea:Thornswood-Content.esp":"soup","1c0eb:Thornswood-Content.esp":"soup","1c0ed:Thornswood-Content.esp":"soup","1c0ee:Thornswood-Content.esp":"soup","1c0f0:Thornswood-Content.esp":"soup","1c0f1:Thornswood-Content.esp":"soup","1c0f3:Thornswood-Content.esp":"soup","1c0f4:Thornswood-Content.esp":"soup","1c0f6:Thornswood-Content.esp":"soup","1c0f7:Thornswood-Content.esp":"soup","1c0f9:Thornswood-Content.esp":"soup","1c0fa:Thornswood-Content.esp":"soup","1c0fc:Thornswood-Content.esp":"soup","1c0fd:Thornswood-Content.esp":"soup","1c0ff:Thornswood-Content.esp":"soup","1c100:Thornswood-Content.esp":"soup","1c102:Thornswood-Content.esp":"cooked","1c103:Thornswood-Content.esp":"cooked","1c105:Thornswood-Content.esp":"cooked","1c106:Thornswood-Content.esp":"cooked","206e7:Dragonborn.esm":"ingredient","2844d3:Triumvirate - Mage Archetypes.esp":"potion","3206fc:WindhelmSSE.esp":"ale","3533:HearthFires.esm":"cooked","3534:HearthFires.esm":"drink","3537:HearthFires.esm":"cooked","3538:HearthFires.esm":"ingredient","3539:HearthFires.esm":"cooked","353a:HearthFires.esm":"cooked","353b:HearthFires.esm":"cooked","353c:HearthFires.esm":"ingredient","353d:HearthFires.esm":"soup","353e:HearthFires.esm":"soup","353f:HearthFires.esm":"cooked","3540:HearthFires.esm":"raw","3541:HearthFires.esm":"cooked","3bd14:Dragonborn.esm":"raw","3bd15:Dragonborn.esm":"raw","3cd5b:Dragonborn.esm":"soup","3cf72:Dragonborn.esm":"cooked","3d125:Dragonborn.esm":"raw","3f4bd:Skyrim.esm":"drugs","4477e9:WindhelmSSE.esp":"prepared","4477ea:WindhelmSSE.esp":"prepared","57a7a:Skyrim.esm":"drugs","64b2e:Skyrim.esm":"ingredient","64b2f:Skyrim.esm":"ingredient","64b30:Skyrim.esm":"cooked","64b31:Skyrim.esm":"prepared","64b32:Skyrim.esm":"prepared","64b33:Skyrim.esm":"prepared","64b34:Skyrim.esm":"prepared","64b35:Skyrim.esm":"prepared","64b36:Skyrim.esm":"prepared","64b38:Skyrim.esm":"cooked","64b39:Skyrim.esm":"prepared","64b3a:Skyrim.esm":"cooked","64b3b:Skyrim.esm":"cooked","64b3c:Skyrim.esm":"cooked","64b3d:Skyrim.esm":"cooked","64b3e:Skyrim.esm":"cooked","64b3f:Skyrim.esm":"ingredient","64b40:Skyrim.esm":"ingredient","64b41:Skyrim.esm":"ingredient","64b42:Skyrim.esm":"ingredient","64b43:Skyrim.esm":"cooked","65c37:Skyrim.esm":"ale","65c38:Skyrim.esm":"ale","65c39:Skyrim.esm":"ale","65c97:Skyrim.esm":"cooked","65c98:Skyrim.esm":"prepared","65c99:Skyrim.esm":"raw","65c9a:Skyrim.esm":"raw","65c9b:Skyrim.esm":"raw","65c9c:Skyrim.esm":"raw","65c9d:Skyrim.esm":"raw","65c9e:Skyrim.esm":"raw","65c9f:Skyrim.esm":"raw","669a2:Skyrim.esm":"raw","669a3:Skyrim.esm":"prepared","669a4:Skyrim.esm":"raw","669a5:Skyrim.esm":"ingredient","721e8:Skyrim.esm":"cooked","7224c:Skyrim.esm":"cooked","7224e:Skyrim.esm":"cooked","722b0:Skyrim.esm":"cooked","722bb:Skyrim.esm":"cooked","722bd:Skyrim.esm":"cooked","722c2:Skyrim.esm":"cooked","722c7:Skyrim.esm":"cooked","80d:Gourmet.esp":"cooked","810:Gourmet.esp":"cooked","815:Gourmet.esp":"cooked","816:Gourmet.esp":"soup","817:Gourmet.esp":"soup","818:Gourmet.esp":"soup","81c:Gourmet.esp":"soup","822:Gourmet.esp":"ale","8aa:Gourmet.esp":"cooked","8ac:Gourmet.esp":"raw","8ae:Gourmet.esp":"raw","8b1:Gourmet.esp":"soup","8b3:Gourmet.esp":"soup","8e2:Gourmet.esp":"cooked","8e4:Gourmet.esp":"cooked","8ea:Gourmet.esp":"soup","8eb:Gourmet.esp":"soup","8f5:Gourmet.esp":"soup","8f6:Gourmet.esp":"soup","8f7:Gourmet.esp":"soup","901:Gourmet.esp":"cooked","902:Gourmet.esp":"cooked","903:Gourmet.esp":"cooked","936:Gourmet.esp":"drugs","981:Gourmet.esp":"cooked","9db:HearthFires.esm":"cooked","9dc:HearthFires.esm":"cooked","9df:Gourmet.esp":"soup","9e0:Gourmet.esp":"soup","9e1:Gourmet.esp":"soup","9e2:Gourmet.esp":"soup","9e3:Gourmet.esp":"soup","9e4:Gourmet.esp":"soup","9e5:Gourmet.esp":"soup","9e6:Gourmet.esp":"soup","aed90:Skyrim.esm":"drugs","cadfb:Skyrim.esm":"prepared","cd614:Skyrim.esm":"cooked","dc172:Skyrim.esm":"drugs","e8448:Skyrim.esm":"cooked","e8947:Skyrim.esm":"cooked","eba01:Skyrim.esm":"soup","eba02:Skyrim.esm":"soup","eba03:Skyrim.esm":"raw","edb2e:Skyrim.esm":"raw","f2011:Skyrim.esm":"raw","f4314:Skyrim.esm":"soup","f4315:Skyrim.esm":"soup","f431b:Skyrim.esm":"soup","f431c:Skyrim.esm":"soup","f431d:Skyrim.esm":"soup","f431e:Skyrim.esm":"soup","f4320:Skyrim.esm":"cooked"},"strip":{"groups":["raw","cooked","soup","ingredient","prepared","drink"],"keep":{"12f9c4:WindhelmSSE.esp":"Sack of Frostwheat Flour: Resist Frost 3 for 60s","12010f:WindhelmSSE.esp":"Frostwheat Bread: Resist Frost 5 for 60s","17167b:WindhelmSSE.esp":"Snowberry Juice: Resist Frost 5 for 30s"}},"season":{"plain":{"soup":"warm"},"extras":{"34d22:Skyrim.esm":"guard","34cdf:Skyrim.esm":"stamina"},"dishes":{"1c000:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c002:Thornswood-Content.esp"},"1c001:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c003:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c005:Thornswood-Content.esp"},"1c004:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c006:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c008:Thornswood-Content.esp"},"1c007:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c009:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c00b:Thornswood-Content.esp"},"1c00a:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c00c:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c00e:Thornswood-Content.esp"},"1c00d:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c00f:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c011:Thornswood-Content.esp"},"1c010:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c012:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34d22:Skyrim.esm","recipe":"1c014:Thornswood-Content.esp"},"1c013:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34d22:Skyrim.esm"},"1c015:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34cdf:Skyrim.esm","recipe":"1c017:Thornswood-Content.esp"},"1c016:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34cdf:Skyrim.esm"},"1c018:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34d22:Skyrim.esm","recipe":"1c01a:Thornswood-Content.esp"},"1c019:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34d22:Skyrim.esm"},"1c01b:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34cdf:Skyrim.esm","recipe":"1c01d:Thornswood-Content.esp"},"1c01c:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34cdf:Skyrim.esm"},"1c01e:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c020:Thornswood-Content.esp"},"1c01f:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c021:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c023:Thornswood-Content.esp"},"1c022:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c024:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c026:Thornswood-Content.esp"},"1c025:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c027:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c029:Thornswood-Content.esp"},"1c028:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c02a:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c02c:Thornswood-Content.esp"},"1c02b:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c02d:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c02f:Thornswood-Content.esp"},"1c02e:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c030:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c032:Thornswood-Content.esp"},"1c031:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c033:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c035:Thornswood-Content.esp"},"1c034:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c036:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c038:Thornswood-Content.esp"},"1c037:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c039:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c03b:Thornswood-Content.esp"},"1c03a:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c03c:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c03e:Thornswood-Content.esp"},"1c03d:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c03f:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c041:Thornswood-Content.esp"},"1c040:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c042:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c044:Thornswood-Content.esp"},"1c043:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c045:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c047:Thornswood-Content.esp"},"1c046:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c048:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c04a:Thornswood-Content.esp"},"1c049:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c04b:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c04d:Thornswood-Content.esp"},"1c04c:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c04e:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c050:Thornswood-Content.esp"},"1c04f:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c051:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c053:Thornswood-Content.esp"},"1c052:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c054:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c056:Thornswood-Content.esp"},"1c055:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c057:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c059:Thornswood-Content.esp"},"1c058:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c05a:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c05c:Thornswood-Content.esp"},"1c05b:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c05d:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c05f:Thornswood-Content.esp"},"1c05e:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c060:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c062:Thornswood-Content.esp"},"1c061:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c063:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c065:Thornswood-Content.esp"},"1c064:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c066:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c068:Thornswood-Content.esp"},"1c067:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c069:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c06b:Thornswood-Content.esp"},"1c06a:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c06c:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c06e:Thornswood-Content.esp"},"1c06d:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c06f:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c071:Thornswood-Content.esp"},"1c070:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c072:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c074:Thornswood-Content.esp"},"1c073:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c075:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c077:Thornswood-Content.esp"},"1c076:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c078:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c07a:Thornswood-Content.esp"},"1c079:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c07b:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c07d:Thornswood-Content.esp"},"1c07c:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c07e:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c080:Thornswood-Content.esp"},"1c07f:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c081:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c083:Thornswood-Content.esp"},"1c082:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c084:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c086:Thornswood-Content.esp"},"1c085:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c087:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c089:Thornswood-Content.esp"},"1c088:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c08a:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c08c:Thornswood-Content.esp"},"1c08b:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c08d:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c08f:Thornswood-Content.esp"},"1c08e:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c090:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c092:Thornswood-Content.esp"},"1c091:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c093:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c095:Thornswood-Content.esp"},"1c094:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c096:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c098:Thornswood-Content.esp"},"1c097:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c099:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c09b:Thornswood-Content.esp"},"1c09a:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c09c:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c09e:Thornswood-Content.esp"},"1c09d:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c09f:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0a1:Thornswood-Content.esp"},"1c0a0:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0a2:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0a4:Thornswood-Content.esp"},"1c0a3:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0a5:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0a7:Thornswood-Content.esp"},"1c0a6:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0a8:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0aa:Thornswood-Content.esp"},"1c0a9:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0ab:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0ad:Thornswood-Content.esp"},"1c0ac:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0ae:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0b0:Thornswood-Content.esp"},"1c0af:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0b1:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0b3:Thornswood-Content.esp"},"1c0b2:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0b4:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0b6:Thornswood-Content.esp"},"1c0b5:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0b7:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0b9:Thornswood-Content.esp"},"1c0b8:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0ba:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0bc:Thornswood-Content.esp"},"1c0bb:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0bd:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0bf:Thornswood-Content.esp"},"1c0be:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0c0:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0c2:Thornswood-Content.esp"},"1c0c1:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0c3:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0c5:Thornswood-Content.esp"},"1c0c4:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0c6:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0c8:Thornswood-Content.esp"},"1c0c7:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0c9:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0cb:Thornswood-Content.esp"},"1c0ca:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0cc:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0ce:Thornswood-Content.esp"},"1c0cd:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0cf:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0d1:Thornswood-Content.esp"},"1c0d0:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0d2:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0d4:Thornswood-Content.esp"},"1c0d3:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0d5:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0d7:Thornswood-Content.esp"},"1c0d6:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0d8:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0da:Thornswood-Content.esp"},"1c0d9:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0db:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0dd:Thornswood-Content.esp"},"1c0dc:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0de:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0e0:Thornswood-Content.esp"},"1c0df:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0e1:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0e3:Thornswood-Content.esp"},"1c0e2:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0e4:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0e6:Thornswood-Content.esp"},"1c0e5:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0e7:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0e9:Thornswood-Content.esp"},"1c0e8:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0ea:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0ec:Thornswood-Content.esp"},"1c0eb:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0ed:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0ef:Thornswood-Content.esp"},"1c0ee:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0f0:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0f2:Thornswood-Content.esp"},"1c0f1:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0f3:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0f5:Thornswood-Content.esp"},"1c0f4:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0f6:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0f8:Thornswood-Content.esp"},"1c0f7:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0f9:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0fb:Thornswood-Content.esp"},"1c0fa:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0fc:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0fe:Thornswood-Content.esp"},"1c0fd:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0ff:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c101:Thornswood-Content.esp"},"1c100:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c102:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c104:Thornswood-Content.esp"},"1c103:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c105:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c107:Thornswood-Content.esp"},"1c106:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34cdf:Skyrim.esm"}},"recipes":{"353d:HearthFires.esm":"3542:HearthFires.esm","353e:HearthFires.esm":"3543:HearthFires.esm","353f:HearthFires.esm":"3544:HearthFires.esm","3cd5b:Dragonborn.esm":"3cd5d:Dragonborn.esm","3cf72:Dragonborn.esm":"81e:Gourmet.esp","64b3b:Skyrim.esm":"f4310:Skyrim.esm","64b3c:Skyrim.esm":"8af:Gourmet.esp","721e8:Skyrim.esm":"f4309:Skyrim.esm","7224c:Skyrim.esm":"f430a:Skyrim.esm","7224e:Skyrim.esm":"f430b:Skyrim.esm","722b0:Skyrim.esm":"f430c:Skyrim.esm","722bb:Skyrim.esm":"f430d:Skyrim.esm","722bd:Skyrim.esm":"f4311:Skyrim.esm","722c2:Skyrim.esm":"f430f:Skyrim.esm","722c7:Skyrim.esm":"f430e:Skyrim.esm","810:Gourmet.esp":"811:Gourmet.esp","815:Gourmet.esp":"813:Gourmet.esp","816:Gourmet.esp":"81b:Gourmet.esp","817:Gourmet.esp":"81a:Gourmet.esp","818:Gourmet.esp":"819:Gourmet.esp","81c:Gourmet.esp":"81d:Gourmet.esp","8aa:Gourmet.esp":"8ab:Gourmet.esp","8b1:Gourmet.esp":"8bb:Gourmet.esp","8b3:Gourmet.esp":"8ba:Gourmet.esp","8e4:Gourmet.esp":"8e5:Gourmet.esp","8ea:Gourmet.esp":"8ec:Gourmet.esp","8eb:Gourmet.esp":"8ed:Gourmet.esp","8f5:Gourmet.esp":"8f8:Gourmet.esp","8f6:Gourmet.esp":"8f9:Gourmet.esp","8f7:Gourmet.esp":"8fa:Gourmet.esp","901:Gourmet.esp":"904:Gourmet.esp","902:Gourmet.esp":"905:Gourmet.esp","903:Gourmet.esp":"906:Gourmet.esp","e8448:Skyrim.esm":"8ad:Gourmet.esp","e8947:Skyrim.esm":"f4308:Skyrim.esm","eba01:Skyrim.esm":"f4312:Skyrim.esm","eba02:Skyrim.esm":"3cd5c:Dragonborn.esm","f4314:Skyrim.esm":"f4313:Skyrim.esm","f4315:Skyrim.esm":"f4316:Skyrim.esm","f431b:Skyrim.esm":"f431a:Skyrim.esm","f431c:Skyrim.esm":"f4318:Skyrim.esm","f431d:Skyrim.esm":"f4317:Skyrim.esm","f431e:Skyrim.esm":"f4319:Skyrim.esm","f4320:Skyrim.esm":"812:Gourmet.esp"}},"quality":{"burnt":"19000:Thornswood-Content.esp","fine":{"117ff:HearthFires.esm":"19031:Thornswood-Content.esp","11801:HearthFires.esm":"19032:Thornswood-Content.esp","1a010:Thornswood-Content.esp":"1a030:Thornswood-Content.esp","1a011:Thornswood-Content.esp":"1a031:Thornswood-Content.esp","1a012:Thornswood-Content.esp":"1a032:Thornswood-Content.esp","1a013:Thornswood-Content.esp":"1a033:Thornswood-Content.esp","1c000:Thornswood-Content.esp":"1c001:Thornswood-Content.esp","1c003:Thornswood-Content.esp":"1c004:Thornswood-Content.esp","1c006:Thornswood-Content.esp":"1c007:Thornswood-Content.esp","1c009:Thornswood-Content.esp":"1c00a:Thornswood-Content.esp","1c00c:Thornswood-Content.esp":"1c00d:Thornswood-Content.esp","1c00f:Thornswood-Content.esp":"1c010:Thornswood-Content.esp","1c012:Thornswood-Content.esp":"1c013:Thornswood-Content.esp","1c015:Thornswood-Content.esp":"1c016:Thornswood-Content.esp","1c018:Thornswood-Content.esp":"1c019:Thornswood-Content.esp","1c01b:Thornswood-Content.esp":"1c01c:Thornswood-Content.esp","1c01e:Thornswood-Content.esp":"1c01f:Thornswood-Content.esp","1c021:Thornswood-Content.esp":"1c022:Thornswood-Content.esp","1c024:Thornswood-Content.esp":"1c025:Thornswood-Content.esp","1c027:Thornswood-Content.esp":"1c028:Thornswood-Content.esp","1c02a:Thornswood-Content.esp":"1c02b:Thornswood-Content.esp","1c02d:Thornswood-Content.esp":"1c02e:Thornswood-Content.esp","1c030:Thornswood-Content.esp":"1c031:Thornswood-Content.esp","1c033:Thornswood-Content.esp":"1c034:Thornswood-Content.esp","1c036:Thornswood-Content.esp":"1c037:Thornswood-Content.esp","1c039:Thornswood-Content.esp":"1c03a:Thornswood-Content.esp","1c03c:Thornswood-Content.esp":"1c03d:Thornswood-Content.esp","1c03f:Thornswood-Content.esp":"1c040:Thornswood-Content.esp","1c042:Thornswood-Content.esp":"1c043:Thornswood-Content.esp","1c045:Thornswood-Content.esp":"1c046:Thornswood-Content.esp","1c048:Thornswood-Content.esp":"1c049:Thornswood-Content.esp","1c04b:Thornswood-Content.esp":"1c04c:Thornswood-Content.esp","1c04e:Thornswood-Content.esp":"1c04f:Thornswood-Content.esp","1c051:Thornswood-Content.esp":"1c052:Thornswood-Content.esp","1c054:Thornswood-Content.esp":"1c055:Thornswood-Content.esp","1c057:Thornswood-Content.esp":"1c058:Thornswood-Content.esp","1c05a:Thornswood-Content.esp":"1c05b:Thornswood-Content.esp","1c05d:Thornswood-Content.esp":"1c05e:Thornswood-Content.esp","1c060:Thornswood-Content.esp":"1c061:Thornswood-Content.esp","1c063:Thornswood-Content.esp":"1c064:Thornswood-Content.esp","1c066:Thornswood-Content.esp":"1c067:Thornswood-Content.esp","1c069:Thornswood-Content.esp":"1c06a:Thornswood-Content.esp","1c06c:Thornswood-Content.esp":"1c06d:Thornswood-Content.esp","1c06f:Thornswood-Content.esp":"1c070:Thornswood-Content.esp","1c072:Thornswood-Content.esp":"1c073:Thornswood-Content.esp","1c075:Thornswood-Content.esp":"1c076:Thornswood-Content.esp","1c078:Thornswood-Content.esp":"1c079:Thornswood-Content.esp","1c07b:Thornswood-Content.esp":"1c07c:Thornswood-Content.esp","1c07e:Thornswood-Content.esp":"1c07f:Thornswood-Content.esp","1c081:Thornswood-Content.esp":"1c082:Thornswood-Content.esp","1c084:Thornswood-Content.esp":"1c085:Thornswood-Content.esp","1c087:Thornswood-Content.esp":"1c088:Thornswood-Content.esp","1c08a:Thornswood-Content.esp":"1c08b:Thornswood-Content.esp","1c08d:Thornswood-Content.esp":"1c08e:Thornswood-Content.esp","1c090:Thornswood-Content.esp":"1c091:Thornswood-Content.esp","1c093:Thornswood-Content.esp":"1c094:Thornswood-Content.esp","1c096:Thornswood-Content.esp":"1c097:Thornswood-Content.esp","1c099:Thornswood-Content.esp":"1c09a:Thornswood-Content.esp","1c09c:Thornswood-Content.esp":"1c09d:Thornswood-Content.esp","1c09f:Thornswood-Content.esp":"1c0a0:Thornswood-Content.esp","1c0a2:Thornswood-Content.esp":"1c0a3:Thornswood-Content.esp","1c0a5:Thornswood-Content.esp":"1c0a6:Thornswood-Content.esp","1c0a8:Thornswood-Content.esp":"1c0a9:Thornswood-Content.esp","1c0ab:Thornswood-Content.esp":"1c0ac:Thornswood-Content.esp","1c0ae:Thornswood-Content.esp":"1c0af:Thornswood-Content.esp","1c0b1:Thornswood-Content.esp":"1c0b2:Thornswood-Content.esp","1c0b4:Thornswood-Content.esp":"1c0b5:Thornswood-Content.esp","1c0b7:Thornswood-Content.esp":"1c0b8:Thornswood-Content.esp","1c0ba:Thornswood-Content.esp":"1c0bb:Thornswood-Content.esp","1c0bd:Thornswood-Content.esp":"1c0be:Thornswood-Content.esp","1c0c0:Thornswood-Content.esp":"1c0c1:Thornswood-Content.esp","1c0c3:Thornswood-Content.esp":"1c0c4:Thornswood-Content.esp","1c0c6:Thornswood-Content.esp":"1c0c7:Thornswood-Content.esp","1c0c9:Thornswood-Content.esp":"1c0ca:Thornswood-Content.esp","1c0cc:Thornswood-Content.esp":"1c0cd:Thornswood-Content.esp","1c0cf:Thornswood-Content.esp":"1c0d0:Thornswood-Content.esp","1c0d2:Thornswood-Content.esp":"1c0d3:Thornswood-Content.esp","1c0d5:Thornswood-Content.esp":"1c0d6:Thornswood-Content.esp","1c0d8:Thornswood-Content.esp":"1c0d9:Thornswood-Content.esp","1c0db:Thornswood-Content.esp":"1c0dc:Thornswood-Content.esp","1c0de:Thornswood-Content.esp":"1c0df:Thornswood-Content.esp","1c0e1:Thornswood-Content.esp":"1c0e2:Thornswood-Content.esp","1c0e4:Thornswood-Content.esp":"1c0e5:Thornswood-Content.esp","1c0e7:Thornswood-Content.esp":"1c0e8:Thornswood-Content.esp","1c0ea:Thornswood-Content.esp":"1c0eb:Thornswood-Content.esp","1c0ed:Thornswood-Content.esp":"1c0ee:Thornswood-Content.esp","1c0f0:Thornswood-Content.esp":"1c0f1:Thornswood-Content.esp","1c0f3:Thornswood-Content.esp":"1c0f4:Thornswood-Content.esp","1c0f6:Thornswood-Content.esp":"1c0f7:Thornswood-Content.esp","1c0f9:Thornswood-Content.esp":"1c0fa:Thornswood-Content.esp","1c0fc:Thornswood-Content.esp":"1c0fd:Thornswood-Content.esp","1c0ff:Thornswood-Content.esp":"1c100:Thornswood-Content.esp","1c102:Thornswood-Content.esp":"1c103:Thornswood-Content.esp","1c105:Thornswood-Content.esp":"1c106:Thornswood-Content.esp","3533:HearthFires.esm":"19029:Thornswood-Content.esp","3537:HearthFires.esm":"1902a:Thornswood-Content.esp","3539:HearthFires.esm":"1902b:Thornswood-Content.esp","353a:HearthFires.esm":"1902c:Thornswood-Content.esp","353b:HearthFires.esm":"1902d:Thornswood-Content.esp","353d:HearthFires.esm":"1902e:Thornswood-Content.esp","353e:HearthFires.esm":"1902f:Thornswood-Content.esp","353f:HearthFires.esm":"19030:Thornswood-Content.esp","3cd5b:Dragonborn.esm":"19010:Thornswood-Content.esp","3cf72:Dragonborn.esm":"19011:Thornswood-Content.esp","64b30:Skyrim.esm":"19033:Thornswood-Content.esp","64b38:Skyrim.esm":"19034:Thornswood-Content.esp","64b3a:Skyrim.esm":"19035:Thornswood-Content.esp","64b3b:Skyrim.esm":"19036:Thornswood-Content.esp","64b3c:Skyrim.esm":"19037:Thornswood-Content.esp","64b3d:Skyrim.esm":"19038:Thornswood-Content.esp","64b3e:Skyrim.esm":"19039:Thornswood-Content.esp","64b43:Skyrim.esm":"1903a:Thornswood-Content.esp","65c97:Skyrim.esm":"1903b:Thornswood-Content.esp","721e8:Skyrim.esm":"1903c:Thornswood-Content.esp","7224c:Skyrim.esm":"1903d:Thornswood-Content.esp","7224e:Skyrim.esm":"1903e:Thornswood-Content.esp","722b0:Skyrim.esm":"1903f:Thornswood-Content.esp","722bb:Skyrim.esm":"19040:Thornswood-Content.esp","722bd:Skyrim.esm":"19041:Thornswood-Content.esp","722c2:Skyrim.esm":"19042:Thornswood-Content.esp","722c7:Skyrim.esm":"19043:Thornswood-Content.esp","80d:Gourmet.esp":"19012:Thornswood-Content.esp","810:Gourmet.esp":"19013:Thornswood-Content.esp","815:Gourmet.esp":"19014:Thornswood-Content.esp","816:Gourmet.esp":"19015:Thornswood-Content.esp","817:Gourmet.esp":"19016:Thornswood-Content.esp","818:Gourmet.esp":"19017:Thornswood-Content.esp","81c:Gourmet.esp":"19018:Thornswood-Content.esp","8aa:Gourmet.esp":"19019:Thornswood-Content.esp","8b1:Gourmet.esp":"1901a:Thornswood-Content.esp","8b3:Gourmet.esp":"1901b:Thornswood-Content.esp","8e2:Gourmet.esp":"1901c:Thornswood-Content.esp","8e4:Gourmet.esp":"1901d:Thornswood-Content.esp","8ea:Gourmet.esp":"1901e:Thornswood-Content.esp","8eb:Gourmet.esp":"1901f:Thornswood-Content.esp","8f5:Gourmet.esp":"19020:Thornswood-Content.esp","8f6:Gourmet.esp":"19021:Thornswood-Content.esp","8f7:Gourmet.esp":"19022:Thornswood-Content.esp","901:Gourmet.esp":"19023:Thornswood-Content.esp","902:Gourmet.esp":"19024:Thornswood-Content.esp","903:Gourmet.esp":"19025:Thornswood-Content.esp","981:Gourmet.esp":"19026:Thornswood-Content.esp","9db:HearthFires.esm":"19027:Thornswood-Content.esp","9dc:HearthFires.esm":"19028:Thornswood-Content.esp","e8448:Skyrim.esm":"19044:Thornswood-Content.esp","e8947:Skyrim.esm":"19045:Thornswood-Content.esp","eba01:Skyrim.esm":"19046:Thornswood-Content.esp","eba02:Skyrim.esm":"19047:Thornswood-Content.esp","f4314:Skyrim.esm":"19048:Thornswood-Content.esp","f4315:Skyrim.esm":"19049:Thornswood-Content.esp","f431b:Skyrim.esm":"1904a:Thornswood-Content.esp","f431c:Skyrim.esm":"1904b:Thornswood-Content.esp","f431d:Skyrim.esm":"1904c:Thornswood-Content.esp","f431e:Skyrim.esm":"1904d:Thornswood-Content.esp","f4320:Skyrim.esm":"1904e:Thornswood-Content.esp"}},"feasts":{"1a010:Thornswood-Content.esp":"stamina","1a011:Thornswood-Content.esp":"guard","1a012:Thornswood-Content.esp":"stamina","1a013:Thornswood-Content.esp":"warm"},"inSeason":{"45c28:Skyrim.esm":["spring","summer"],"6ac4a:Skyrim.esm":["summer","autumn"],"1b3bd:Skyrim.esm":["autumn","winter"],"5076e:Skyrim.esm":["winter","spring"]},"spoil":{"days":{"raw":7,"ingredient":7,"cooked":14,"soup":14,"prepared":14,"feast":14},"keeps":{"10394d:Skyrim.esm":"Honey","12f9c4:WindhelmSSE.esp":"Sack of Frostwheat Flour","14dc4:Dawnguard.esm":"Soul Husk","3538:HearthFires.esm":"Sack of Flour","4477ea:WindhelmSSE.esp":"Nord Chocolate","64b31:Skyrim.esm":"Goat Cheese Wedge","64b32:Skyrim.esm":"Eidar Cheese Wedge","64b33:Skyrim.esm":"Goat Cheese Wheel","64b34:Skyrim.esm":"Eidar Cheese Wheel","64b35:Skyrim.esm":"Sliced Goat Cheese Wheel","64b36:Skyrim.esm":"Sliced Eidar Cheese Wheel","64b39:Skyrim.esm":"Long Taffy Treat","669a3:Skyrim.esm":"Mammoth Cheese Bowl","cadfb:Skyrim.esm":"Spiced Beef"},"extra":{"3534:HearthFires.esm":7,"353c:HearthFires.esm":14,"19000:Thornswood-Content.esp":14},"preserve":["raw"],"salt":"34cdf:Skyrim.esm","firewood":"6f993:Skyrim.esm","spoiled":"19100:Thornswood-Content.esp","names":{"10211a:Skyrim.esm":"Mammoth Snout","10d666:Skyrim.esm":"Gourd","117ff:HearthFires.esm":"Jazbay Dumpling","11801:HearthFires.esm":"Snowberry Dumpling","12010f:WindhelmSSE.esp":"Frostwheat Bread","19000:Thornswood-Content.esp":"Burnt Meal","19010:Thornswood-Content.esp":"Fine Ash Yam Soup","19011:Thornswood-Content.esp":"Fine Cooked Boar Meat","19012:Thornswood-Content.esp":"Fine Juniper Berry Dumpling","19013:Thornswood-Content.esp":"Fine Mammoth Cheese Fondue","19014:Thornswood-Content.esp":"Fine Eidar Cheese Fondue","19015:Thornswood-Content.esp":"Fine Ash Hopper Stew","19016:Thornswood-Content.esp":"Fine Boar Stew","19017:Thornswood-Content.esp":"Fine Mammoth Stew","19018:Thornswood-Content.esp":"Fine Goat Stew","19019:Thornswood-Content.esp":"Fine Cooked Dog","1901a:Thornswood-Content.esp":"Fine Gourd Soup","1901b:Thornswood-Content.esp":"Fine Carrot Soup","1901c:Thornswood-Content.esp":"Fine Roasted Carrots","1901d:Thornswood-Content.esp":"Fine Roasted Yams","1901e:Thornswood-Content.esp":"Fine Rabbit Stew","1901f:Thornswood-Content.esp":"Fine Pheasant Stew","19020:Thornswood-Content.esp":"Fine Mushroom Stew","19021:Thornswood-Content.esp":"Fine Wild Mushroom Stew","19022:Thornswood-Content.esp":"Fine Glowing Mushroom Stew","19023:Thornswood-Content.esp":"Fine Roasted Mushrooms","19024:Thornswood-Content.esp":"Fine Roasted Wild Mushrooms","19025:Thornswood-Content.esp":"Fine Roasted Glowing Mushroom","19026:Thornswood-Content.esp":"Fine Jelly Dumpling","19027:Thornswood-Content.esp":"Fine Braided Bread","19028:Thornswood-Content.esp":"Fine Garlic Bread","19029:Thornswood-Content.esp":"Fine Apple Dumpling","1902a:Thornswood-Content.esp":"Fine Potato Bread","1902b:Thornswood-Content.esp":"Fine Juniper Berry Crostata","1902c:Thornswood-Content.esp":"Fine Jazbay Crostata","1902d:Thornswood-Content.esp":"Fine Snowberry Crostata","1902e:Thornswood-Content.esp":"Fine Potato Soup","1902f:Thornswood-Content.esp":"Fine Clam Chowder","19030:Thornswood-Content.esp":"Fine Steamed Mudcrab Legs","19031:Thornswood-Content.esp":"Fine Jazbay Dumpling","19032:Thornswood-Content.esp":"Fine Snowberry Dumpling","19033:Thornswood-Content.esp":"Fine Boiled Creme Treat","19034:Thornswood-Content.esp":"Fine Honey Nut Treat","19035:Thornswood-Content.esp":"Fine Baked Potatoes","19036:Thornswood-Content.esp":"Fine Salmon Steak","19037:Thornswood-Content.esp":"Fine Slaughterfish Steak","19038:Thornswood-Content.esp":"Fine Sweet Roll","19039:Thornswood-Content.esp":"Fine Grilled Leeks","1903a:Thornswood-Content.esp":"Fine Apple Pie","1903b:Thornswood-Content.esp":"Fine Bread Loaf","1903c:Thornswood-Content.esp":"Fine Cooked Beef","1903d:Thornswood-Content.esp":"Fine Goat Roast","1903e:Thornswood-Content.esp":"Fine Horker Loaf","1903f:Thornswood-Content.esp":"Fine Horse Haunch","19040:Thornswood-Content.esp":"Fine Mammoth Steak","19041:Thornswood-Content.esp":"Fine Venison Chop","19042:Thornswood-Content.esp":"Fine Rabbit Haunch","19043:Thornswood-Content.esp":"Fine Pheasant Roast","19044:Thornswood-Content.esp":"Fine Cooked Skeever","19045:Thornswood-Content.esp":"Fine Grilled Chicken Breast","19046:Thornswood-Content.esp":"Fine Cabbage and Tomato Soup","19047:Thornswood-Content.esp":"Fine Cabbage Soup","19048:Thornswood-Content.esp":"Fine Beef Stew","19049:Thornswood-Content.esp":"Fine Horker Stew","1904a:Thornswood-Content.esp":"Fine Cabbage Potato Soup","1904b:Thornswood-Content.esp":"Fine Tomato Soup","1904c:Thornswood-Content.esp":"Fine Venison Stew","1904d:Thornswood-Content.esp":"Fine Vegetable Soup","1904e:Thornswood-Content.esp":"Fine Goat Cheese Fondue","1a010:Thornswood-Content.esp":"First Planting Loaf","1a011:Thornswood-Content.esp":"Midyear Jazbay Tart","1a012:Thornswood-Content.esp":"Harvest's End Roast","1a013:Thornswood-Content.esp":"Saturalia Spice Cake","1a030:Thornswood-Content.esp":"Fine First Planting Loaf","1a031:Thornswood-Content.esp":"Fine Midyear Jazbay Tart","1a032:Thornswood-Content.esp":"Fine Harvest's End Roast","1a033:Thornswood-Content.esp":"Fine Saturalia Spice Cake","1c000:Thornswood-Content.esp":"Garlic Potato Soup","1c001:Thornswood-Content.esp":"Fine Garlic Potato Soup","1c003:Thornswood-Content.esp":"Salted Potato Soup","1c004:Thornswood-Content.esp":"Fine Salted Potato Soup","1c006:Thornswood-Content.esp":"Garlic Clam Chowder","1c007:Thornswood-Content.esp":"Fine Garlic Clam Chowder","1c009:Thornswood-Content.esp":"Salted Clam Chowder","1c00a:Thornswood-Content.esp":"Fine Salted Clam Chowder","1c00c:Thornswood-Content.esp":"Garlic Steamed Mudcrab Legs","1c00d:Thornswood-Content.esp":"Fine Garlic Steamed Mudcrab Legs","1c00f:Thornswood-Content.esp":"Salted Steamed Mudcrab Legs","1c010:Thornswood-Content.esp":"Fine Salted Steamed Mudcrab Legs","1c012:Thornswood-Content.esp":"Garlic Ash Yam Soup","1c013:Thornswood-Content.esp":"Fine Garlic Ash Yam Soup","1c015:Thornswood-Content.esp":"Salted Ash Yam Soup","1c016:Thornswood-Content.esp":"Fine Salted Ash Yam Soup","1c018:Thornswood-Content.esp":"Garlic Cooked Boar Meat","1c019:Thornswood-Content.esp":"Fine Garlic Cooked Boar Meat","1c01b:Thornswood-Content.esp":"Salted Cooked Boar Meat","1c01c:Thornswood-Content.esp":"Fine Salted Cooked Boar Meat","1c01e:Thornswood-Content.esp":"Garlic Salmon Steak","1c01f:Thornswood-Content.esp":"Fine Garlic Salmon Steak","1c021:Thornswood-Content.esp":"Salted Salmon Steak","1c022:Thornswood-Content.esp":"Fine Salted Salmon Steak","1c024:Thornswood-Content.esp":"Garlic Slaughterfish Steak","1c025:Thornswood-Content.esp":"Fine Garlic Slaughterfish Steak","1c027:Thornswood-Content.esp":"Salted Slaughterfish Steak","1c028:Thornswood-Content.esp":"Fine Salted Slaughterfish Steak","1c02a:Thornswood-Content.esp":"Garlic Cooked Beef","1c02b:Thornswood-Content.esp":"Fine Garlic Cooked Beef","1c02d:Thornswood-Content.esp":"Salted Cooked Beef","1c02e:Thornswood-Content.esp":"Fine Salted Cooked Beef","1c030:Thornswood-Content.esp":"Garlic Goat Roast","1c031:Thornswood-Content.esp":"Fine Garlic Goat Roast","1c033:Thornswood-Content.esp":"Salted Goat Roast","1c034:Thornswood-Content.esp":"Fine Salted Goat Roast","1c036:Thornswood-Content.esp":"Garlic Horker Loaf","1c037:Thornswood-Content.esp":"Fine Garlic Horker Loaf","1c039:Thornswood-Content.esp":"Salted Horker Loaf","1c03a:Thornswood-Content.esp":"Fine Salted Horker Loaf","1c03c:Thornswood-Content.esp":"Garlic Horse Haunch","1c03d:Thornswood-Content.esp":"Fine Garlic Horse Haunch","1c03f:Thornswood-Content.esp":"Salted Horse Haunch","1c040:Thornswood-Content.esp":"Fine Salted Horse Haunch","1c042:Thornswood-Content.esp":"Garlic Mammoth Steak","1c043:Thornswood-Content.esp":"Fine Garlic Mammoth Steak","1c045:Thornswood-Content.esp":"Salted Mammoth Steak","1c046:Thornswood-Content.esp":"Fine Salted Mammoth Steak","1c048:Thornswood-Content.esp":"Garlic Venison Chop","1c049:Thornswood-Content.esp":"Fine Garlic Venison Chop","1c04b:Thornswood-Content.esp":"Salted Venison Chop","1c04c:Thornswood-Content.esp":"Fine Salted Venison Chop","1c04e:Thornswood-Content.esp":"Garlic Rabbit Haunch","1c04f:Thornswood-Content.esp":"Fine Garlic Rabbit Haunch","1c051:Thornswood-Content.esp":"Salted Rabbit Haunch","1c052:Thornswood-Content.esp":"Fine Salted Rabbit Haunch","1c054:Thornswood-Content.esp":"Garlic Pheasant Roast","1c055:Thornswood-Content.esp":"Fine Garlic Pheasant Roast","1c057:Thornswood-Content.esp":"Salted Pheasant Roast","1c058:Thornswood-Content.esp":"Fine Salted Pheasant Roast","1c05a:Thornswood-Content.esp":"Garlic Mammoth Cheese Fondue","1c05b:Thornswood-Content.esp":"Fine Garlic Mammoth Cheese Fondue","1c05d:Thornswood-Content.esp":"Salted Mammoth Cheese Fondue","1c05e:Thornswood-Content.esp":"Fine Salted Mammoth Cheese Fondue","1c060:Thornswood-Content.esp":"Garlic Eidar Cheese Fondue","1c061:Thornswood-Content.esp":"Fine Garlic Eidar Cheese Fondue","1c063:Thornswood-Content.esp":"Salted Eidar Cheese Fondue","1c064:Thornswood-Content.esp":"Fine Salted Eidar Cheese Fondue","1c066:Thornswood-Content.esp":"Garlic Ash Hopper Stew","1c067:Thornswood-Content.esp":"Fine Garlic Ash Hopper Stew","1c069:Thornswood-Content.esp":"Salted Ash Hopper Stew","1c06a:Thornswood-Content.esp":"Fine Salted Ash Hopper Stew","1c06c:Thornswood-Content.esp":"Garlic Boar Stew","1c06d:Thornswood-Content.esp":"Fine Garlic Boar Stew","1c06f:Thornswood-Content.esp":"Salted Boar Stew","1c070:Thornswood-Content.esp":"Fine Salted Boar Stew","1c072:Thornswood-Content.esp":"Garlic Mammoth Stew","1c073:Thornswood-Content.esp":"Fine Garlic Mammoth Stew","1c075:Thornswood-Content.esp":"Salted Mammoth Stew","1c076:Thornswood-Content.esp":"Fine Salted Mammoth Stew","1c078:Thornswood-Content.esp":"Garlic Goat Stew","1c079:Thornswood-Content.esp":"Fine Garlic Goat Stew","1c07b:Thornswood-Content.esp":"Salted Goat Stew","1c07c:Thornswood-Content.esp":"Fine Salted Goat Stew","1c07e:Thornswood-Content.esp":"Garlic Cooked Dog","1c07f:Thornswood-Content.esp":"Fine Garlic Cooked Dog","1c081:Thornswood-Content.esp":"Salted Cooked Dog","1c082:Thornswood-Content.esp":"Fine Salted Cooked Dog","1c084:Thornswood-Content.esp":"Garlic Gourd Soup","1c085:Thornswood-Content.esp":"Fine Garlic Gourd Soup","1c087:Thornswood-Content.esp":"Salted Gourd Soup","1c088:Thornswood-Content.esp":"Fine Salted Gourd Soup","1c08a:Thornswood-Content.esp":"Garlic Carrot Soup","1c08b:Thornswood-Content.esp":"Fine Garlic Carrot Soup","1c08d:Thornswood-Content.esp":"Salted Carrot Soup","1c08e:Thornswood-Content.esp":"Fine Salted Carrot Soup","1c090:Thornswood-Content.esp":"Garlic Roasted Yams","1c091:Thornswood-Content.esp":"Fine Garlic Roasted Yams","1c093:Thornswood-Content.esp":"Salted Roasted Yams","1c094:Thornswood-Content.esp":"Fine Salted Roasted Yams","1c096:Thornswood-Content.esp":"Garlic Rabbit Stew","1c097:Thornswood-Content.esp":"Fine Garlic Rabbit Stew","1c099:Thornswood-Content.esp":"Salted Rabbit Stew","1c09a:Thornswood-Content.esp":"Fine Salted Rabbit Stew","1c09c:Thornswood-Content.esp":"Garlic Pheasant Stew","1c09d:Thornswood-Content.esp":"Fine Garlic Pheasant Stew","1c09f:Thornswood-Content.esp":"Salted Pheasant Stew","1c0a0:Thornswood-Content.esp":"Fine Salted Pheasant Stew","1c0a2:Thornswood-Content.esp":"Garlic Mushroom Stew","1c0a3:Thornswood-Content.esp":"Fine Garlic Mushroom Stew","1c0a5:Thornswood-Content.esp":"Salted Mushroom Stew","1c0a6:Thornswood-Content.esp":"Fine Salted Mushroom Stew","1c0a8:Thornswood-Content.esp":"Garlic Wild Mushroom Stew","1c0a9:Thornswood-Content.esp":"Fine Garlic Wild Mushroom Stew","1c0ab:Thornswood-Content.esp":"Salted Wild Mushroom Stew","1c0ac:Thornswood-Content.esp":"Fine Salted Wild Mushroom Stew","1c0ae:Thornswood-Content.esp":"Garlic Glowing Mushroom Stew","1c0af:Thornswood-Content.esp":"Fine Garlic Glowing Mushroom Stew","1c0b1:Thornswood-Content.esp":"Salted Glowing Mushroom Stew","1c0b2:Thornswood-Content.esp":"Fine Salted Glowing Mushroom Stew","1c0b4:Thornswood-Content.esp":"Garlic Roasted Mushrooms","1c0b5:Thornswood-Content.esp":"Fine Garlic Roasted Mushrooms","1c0b7:Thornswood-Content.esp":"Salted Roasted Mushrooms","1c0b8:Thornswood-Content.esp":"Fine Salted Roasted Mushrooms","1c0ba:Thornswood-Content.esp":"Garlic Roasted Wild Mushrooms","1c0bb:Thornswood-Content.esp":"Fine Garlic Roasted Wild Mushrooms","1c0bd:Thornswood-Content.esp":"Salted Roasted Wild Mushrooms","1c0be:Thornswood-Content.esp":"Fine Salted Roasted Wild Mushrooms","1c0c0:Thornswood-Content.esp":"Garlic Roasted Glowing Mushroom","1c0c1:Thornswood-Content.esp":"Fine Garlic Roasted Glowing Mushroom","1c0c3:Thornswood-Content.esp":"Salted Roasted Glowing Mushroom","1c0c4:Thornswood-Content.esp":"Fine Salted Roasted Glowing Mushroom","1c0c6:Thornswood-Content.esp":"Garlic Cooked Skeever","1c0c7:Thornswood-Content.esp":"Fine Garlic Cooked Skeever","1c0c9:Thornswood-Content.esp":"Salted Cooked Skeever","1c0ca:Thornswood-Content.esp":"Fine Salted Cooked Skeever","1c0cc:Thornswood-Content.esp":"Garlic Grilled Chicken Breast","1c0cd:Thornswood-Content.esp":"Fine Garlic Grilled Chicken Breast","1c0cf:Thornswood-Content.esp":"Salted Grilled Chicken Breast","1c0d0:Thornswood-Content.esp":"Fine Salted Grilled Chicken Breast","1c0d2:Thornswood-Content.esp":"Garlic Cabbage and Tomato Soup","1c0d3:Thornswood-Content.esp":"Fine Garlic Cabbage and Tomato Soup","1c0d5:Thornswood-Content.esp":"Salted Cabbage and Tomato Soup","1c0d6:Thornswood-Content.esp":"Fine Salted Cabbage and Tomato Soup","1c0d8:Thornswood-Content.esp":"Garlic Cabbage Soup","1c0d9:Thornswood-Content.esp":"Fine Garlic Cabbage Soup","1c0db:Thornswood-Content.esp":"Salted Cabbage Soup","1c0dc:Thornswood-Content.esp":"Fine Salted Cabbage Soup","1c0de:Thornswood-Content.esp":"Garlic Beef Stew","1c0df:Thornswood-Content.esp":"Fine Garlic Beef Stew","1c0e1:Thornswood-Content.esp":"Salted Beef Stew","1c0e2:Thornswood-Content.esp":"Fine Salted Beef Stew","1c0e4:Thornswood-Content.esp":"Garlic Horker Stew","1c0e5:Thornswood-Content.esp":"Fine Garlic Horker Stew","1c0e7:Thornswood-Content.esp":"Salted Horker Stew","1c0e8:Thornswood-Content.esp":"Fine Salted Horker Stew","1c0ea:Thornswood-Content.esp":"Garlic Cabbage Potato Soup","1c0eb:Thornswood-Content.esp":"Fine Garlic Cabbage Potato Soup","1c0ed:Thornswood-Content.esp":"Salted Cabbage Potato Soup","1c0ee:Thornswood-Content.esp":"Fine Salted Cabbage Potato Soup","1c0f0:Thornswood-Content.esp":"Garlic Tomato Soup","1c0f1:Thornswood-Content.esp":"Fine Garlic Tomato Soup","1c0f3:Thornswood-Content.esp":"Salted Tomato Soup","1c0f4:Thornswood-Content.esp":"Fine Salted Tomato Soup","1c0f6:Thornswood-Content.esp":"Garlic Venison Stew","1c0f7:Thornswood-Content.esp":"Fine Garlic Venison Stew","1c0f9:Thornswood-Content.esp":"Salted Venison Stew","1c0fa:Thornswood-Content.esp":"Fine Salted Venison Stew","1c0fc:Thornswood-Content.esp":"Garlic Vegetable Soup","1c0fd:Thornswood-Content.esp":"Fine Garlic Vegetable Soup","1c0ff:Thornswood-Content.esp":"Salted Vegetable Soup","1c100:Thornswood-Content.esp":"Fine Salted Vegetable Soup","1c102:Thornswood-Content.esp":"Garlic Goat Cheese Fondue","1c103:Thornswood-Content.esp":"Fine Garlic Goat Cheese Fondue","1c105:Thornswood-Content.esp":"Salted Goat Cheese Fondue","1c106:Thornswood-Content.esp":"Fine Salted Goat Cheese Fondue","206e7:Dragonborn.esm":"Ash Yam","3533:HearthFires.esm":"Apple Dumpling","3534:HearthFires.esm":"Jug of Milk","3537:HearthFires.esm":"Potato Bread","3539:HearthFires.esm":"Juniper Berry Crostata","353a:HearthFires.esm":"Jazbay Crostata","353b:HearthFires.esm":"Snowberry Crostata","353c:HearthFires.esm":"Butter","353d:HearthFires.esm":"Potato Soup","353e:HearthFires.esm":"Clam Chowder","353f:HearthFires.esm":"Steamed Mudcrab Legs","3540:HearthFires.esm":"Mudcrab Legs","3541:HearthFires.esm":"Salmon Steak","3bd14:Dragonborn.esm":"Boar Meat","3bd15:Dragonborn.esm":"Ash Hopper Meat","3cd5b:Dragonborn.esm":"Ash Yam Soup","3cf72:Dragonborn.esm":"Cooked Boar Meat","3d125:Dragonborn.esm":"Ash Hopper Leg","4477e9:WindhelmSSE.esp":"Nord Rolled Cake","64b2e:Skyrim.esm":"Red Apple","64b2f:Skyrim.esm":"Green Apple","64b30:Skyrim.esm":"Boiled Creme Treat","64b38:Skyrim.esm":"Honey Nut Treat","64b3a:Skyrim.esm":"Baked Potatoes","64b3b:Skyrim.esm":"Salmon Steak","64b3c:Skyrim.esm":"Slaughterfish Steak","64b3d:Skyrim.esm":"Sweet Roll","64b3e:Skyrim.esm":"Grilled Leeks","64b3f:Skyrim.esm":"Cabbage","64b40:Skyrim.esm":"Carrot","64b41:Skyrim.esm":"Potato","64b42:Skyrim.esm":"Tomato","64b43:Skyrim.esm":"Apple Pie","65c97:Skyrim.esm":"Bread Loaf","65c98:Skyrim.esm":"Bread","65c99:Skyrim.esm":"Raw Beef","65c9a:Skyrim.esm":"Goat Meat","65c9b:Skyrim.esm":"Horker Meat","65c9c:Skyrim.esm":"Horse Meat","65c9d:Skyrim.esm":"Pheasant Breast","65c9e:Skyrim.esm":"Raw Rabbit Leg","65c9f:Skyrim.esm":"Salmon Meat","669a2:Skyrim.esm":"Venison","669a4:Skyrim.esm":"Mammoth Snout","669a5:Skyrim.esm":"Leek","721e8:Skyrim.esm":"Cooked Beef","7224c:Skyrim.esm":"Goat Roast","7224e:Skyrim.esm":"Horker Loaf","722b0:Skyrim.esm":"Horse Haunch","722bb:Skyrim.esm":"Mammoth Steak","722bd:Skyrim.esm":"Venison Chop","722c2:Skyrim.esm":"Rabbit Haunch","722c7:Skyrim.esm":"Pheasant Roast","80d:Gourmet.esp":"Juniper Berry Dumpling","810:Gourmet.esp":"Mammoth Cheese Fondue","815:Gourmet.esp":"Eidar Cheese Fondue","816:Gourmet.esp":"Ash Hopper Stew","817:Gourmet.esp":"Boar Stew","818:Gourmet.esp":"Mammoth Stew","81c:Gourmet.esp":"Goat Stew","8aa:Gourmet.esp":"Cooked Dog","8ac:Gourmet.esp":"Skeever Meat","8ae:Gourmet.esp":"Slaughterfish Meat","8b1:Gourmet.esp":"Gourd Soup","8b3:Gourmet.esp":"Carrot Soup","8e2:Gourmet.esp":"Roasted Carrots","8e4:Gourmet.esp":"Roasted Yams","8ea:Gourmet.esp":"Rabbit Stew","8eb:Gourmet.esp":"Pheasant Stew","8f5:Gourmet.esp":"Mushroom Stew","8f6:Gourmet.esp":"Wild Mushroom Stew","8f7:Gourmet.esp":"Glowing Mushroom Stew","901:Gourmet.esp":"Roasted Mushrooms","902:Gourmet.esp":"Roasted Wild Mushrooms","903:Gourmet.esp":"Roasted Glowing Mushroom","981:Gourmet.esp":"Jelly Dumpling","9db:HearthFires.esm":"Braided Bread","9dc:HearthFires.esm":"Garlic Bread","9df:Gourmet.esp":"Hot Goat Stew","9e0:Gourmet.esp":"Hot Mammoth Stew","9e1:Gourmet.esp":"Hot Pheasant Stew","9e2:Gourmet.esp":"Hot Rabbit Stew","9e3:Gourmet.esp":"Hot Mushroom Stew","9e4:Gourmet.esp":"Hot Wild Mushroom Stew","9e5:Gourmet.esp":"Hot Glowing Mushroom Stew","9e6:Gourmet.esp":"Hot Ash Hopper Stew","cd614:Skyrim.esm":"Homecooked Meal","e8448:Skyrim.esm":"Cooked Skeever","e8947:Skyrim.esm":"Grilled Chicken Breast","eba01:Skyrim.esm":"Cabbage and Tomato Soup","eba02:Skyrim.esm":"Cabbage Soup","eba03:Skyrim.esm":"Clam Meat","edb2e:Skyrim.esm":"Dog Meat","f2011:Skyrim.esm":"Chicken Breast","f4314:Skyrim.esm":"Beef Stew","f4315:Skyrim.esm":"Horker Stew","f431b:Skyrim.esm":"Cabbage Potato Soup","f431c:Skyrim.esm":"Tomato Soup","f431d:Skyrim.esm":"Venison Stew","f431e:Skyrim.esm":"Vegetable Soup","f4320:Skyrim.esm":"Goat Cheese Fondue"}}};
 const COOKED_DISHES = {
   "3cd5b:Dragonborn.esm": 118784,
   "3cf72:Dragonborn.esm": 118785,
@@ -795,6 +796,120 @@ try { (function () {
   }, EVERY_MS), loop: loop, beat: beat };
 })(); } catch (e) { log('the minute line is off: ' + e); }
 
+// ==== thornswood ping ====
+/*
+  EACH PERSON'S OWN PING, HANDED TO THEM (#9081).
+
+  A tester who said "it lags" had no number to say with it: no ping was
+  shown anywhere in the game, and the server's "net:" line above was in a
+  log only staff read. The transport measures each connection's round trip
+  (the engine pings every connection every 5 s since fork PR #387; before
+  it the reading was the one taken as they connected), so every 5 s each
+  person on is handed theirs: last, the newest; average, the transport's
+  over its last five; lowest since they connected; loss, the share of
+  packets lost since then. Only to its owner, and only when it changed, so
+  a steady link is quiet. The front writes it to the session log every 30
+  seconds and the Settings panel's Connection tab shows it.
+
+  updateOwner runs on every frame of the owner's game, so it hands a reading
+  over once: n counts the server's readings, and ctx.state keeps the last n
+  handed over. Only marked handed over once the front's hook is there, and
+  marked before the hook is called, so a hook that throws is written once to
+  the client's own log (the update service logs what a script throws)
+  instead of on every frame.
+
+  A connection the engine has no user for reads as user 65535: the engine's
+  InvalidUserId is ~0 in an unsigned short, never -1. getConnectionStats
+  throws for a user that left between the two calls; that is said in the log
+  with whose it was, and the others are still handed theirs.
+*/
+try { (function () {
+  const PROP = 'thornswoodPing';
+  const EVERY_MS = 5000;
+  const g = globalThis;
+  if (g.__thornswoodPing) { clearInterval(g.__thornswoodPing.timer); }
+  const told = {};
+  let n = 0;
+
+  function pingScript() {
+    return [
+      '(function(){',
+      '  var v = ctx.value;',
+      '  var st = ctx.state;',
+      '  if (!v || typeof v !== "object" || !st) { return; }',
+      '  if (st.thornswoodPing === v.n) { return; }',
+      '  if (typeof globalThis === "undefined" || typeof globalThis.thornswoodPing !== "function") { return; }',
+      '  st.thornswoodPing = v.n;',
+      '  globalThis.thornswoodPing({ last: Number(v.last), average: Number(v.average),',
+      '    lowest: Number(v.lowest), loss: Number(v.loss) });',
+      '})();'
+    ].join('\n');
+  }
+
+  mp.makeProperty(PROP, {
+    isVisibleByOwner: true,
+    isVisibleByNeighbors: false,
+    updateOwner: pingScript(),
+    updateNeighbor: ''
+  });
+
+  /* The reading for one connection, or null when there is none yet. */
+  function reading(stats) {
+    if (!stats || typeof stats !== 'object') { return null; }
+    const last = Number(stats.lastPingMs);
+    if (!isFinite(last) || last < 0) { return null; }
+    const average = Number(stats.averagePingMs);
+    const lowest = Number(stats.lowestPingMs);
+    return {
+      last: Math.round(last),
+      average: isFinite(average) && average >= 0 ? Math.round(average) : Math.round(last),
+      lowest: isFinite(lowest) && lowest >= 0 ? Math.round(lowest) : Math.round(last),
+      loss: Math.round(Math.max(0, Number(stats.packetLoss) || 0) * 1000) / 10
+    };
+  }
+
+  const NO_USER = 0xFFFF;
+
+  function pass() {
+    if (typeof mp.getConnectionStats !== 'function') { return; }
+    const people = mp.get(0, 'onlinePlayers') || [];
+    const here = {};
+    for (let i = 0; i < people.length; i++) {
+      const actor = people[i];
+      here[actor] = true;
+      const user = mp.getUserByActor(actor);
+      if (typeof user !== 'number' || user < 0 || user === NO_USER) { continue; }
+      let stats = null;
+      try {
+        stats = mp.getConnectionStats(user);
+      } catch (e) {
+        log('ping: no reading for ' + (actor >>> 0).toString(16) + ' (user ' + user + '), not handed one: ' + e);
+        continue;
+      }
+      const v = reading(stats);
+      if (!v) { continue; }
+      const sig = v.last + '|' + v.average + '|' + v.lowest + '|' + v.loss;
+      if (told[actor] === sig) { continue; }
+      v.n = ++n;
+      try {
+        mp.set(actor, PROP, v);
+        told[actor] = sig;
+      } catch (e) {
+        log('ping: could not hand ' + (actor >>> 0).toString(16) + ' their ping: ' + e);
+      }
+    }
+    for (const gone in told) {
+      if (Object.prototype.hasOwnProperty.call(told, gone) && !here[gone]) { delete told[gone]; }
+    }
+  }
+
+  g.__thornswoodPing = { prop: PROP, pass: pass, reading: reading, script: pingScript, told: told,
+                         timer: setInterval(counted('ping to its owner', function () {
+                           try { pass(); } catch (e) { log('ping: the pass failed, nobody was told: ' + e); }
+                         }), EVERY_MS) };
+})(); } catch (e) { log('ping: off, nobody is handed theirs: ' + e); }
+// ==== end thornswood ping ====
+
 /** Runtime form id for a descriptor, or 0 if the plugin is not loaded. */
 function idOf(descriptor) {
   try {
@@ -1295,7 +1410,19 @@ function resolveArrival(site) {
   let via = hold ? 'cell' : null;
   let reason = 'own-ground';
 
-  // 3. Died outdoors, in Tamriel's coordinates (step 1 took every other
+  // 3. Died in a room the table does not map (#9526): the hold they were last
+  //    in, which the door they came in by wrote (lastHold, see nextCameIn).
+  //    A room's numbers are its own, so measured against the capitals they
+  //    always fell nearest Whiterun's, about 23,000 units from the middle of
+  //    the map, and every death in such a room (a Dawnguard dungeon, a room
+  //    of Thornswood-Content.esp, a building DATA.cellToHold leaves out) woke
+  //    in Whiterun's temple, whichever hold it was in.
+  if (!hold && !outdoors && site.cameIn && site.cameIn.lastHold) {
+    hold = site.cameIn.lastHold;
+    via = 'last-hold';
+  }
+
+  // 4. Died outdoors, in Tamriel's coordinates (step 1 took every other
   //    worldspace): nearest of the nine hold capitals. Resolving the HOLD
   //    first is what keeps the mapping in charge. Dawnstar proves it: Solitude
   //    is closer as the crow flies, but the Pale answers to Windhelm.
@@ -1305,7 +1432,7 @@ function resolveArrival(site) {
   }
 
   if (hold) {
-    // 4. An interior's coordinates are local to that cell, so a borrowed door
+    // 5. An interior's coordinates are local to that cell, so a borrowed door
     //    is measured from the hold's capital instead. See holdWake.
     const a = holdWake(hold, outdoors ? pos : (capitalPos(hold) || pos), reason, via);
     if (a) return a;
@@ -3188,8 +3315,10 @@ function alertScript() {
     '    try { sp.Debug.notification(String(v.text)); } catch (e) { }',
     /*
       And the banner. Built as one string here and handed to the overlay, so
-      the page is never asked to have a function for it. JSON.stringify does
-      the quoting, which is why nothing in the text has to be escaped by hand.
+      the page is never asked to have a function for it. JSON.stringify quotes
+      the text for that string, and the page sets it as the box's textContent,
+      never its HTML, so a "<" or "&" in it (a restart reason, #4846) shows as
+      typed instead of being read as markup.
     */
     '    var body = JSON.stringify(String(v.text));',
     '    var ms = Number(v.ms) || 9000;',
@@ -3213,10 +3342,12 @@ function alertScript() {
     '      "d.style.cssText=\'position:fixed;left:0;right:0;top:30%;z-index:2147483600;" +',
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
-    '      "d.innerHTML=\'<div style=\\\\\'display:inline-block;padding:16px 30px;" +',
+    '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
+    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
     '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
     '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
-    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\\\\\'>\' + " + body + " + \'</div>\';" +',
+    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
+    '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
     '      "clearTimeout(window.__tsAlertT);" +',
     '      "window.__tsAlertT=setTimeout(function(){try{d.style.display=\'none\';}catch(e){}}," + ms + ");" +',
@@ -3305,7 +3436,7 @@ const SWING_UNEQUIP_MOST_MS = 3000;
   holds a value. The state guard lets a start settle across several frames
   and sends each animation once.
 
-  Written as one string for the same reason lockScript is: the script cannot be
+  Written as one string for the same reason doorLineScript is: the script cannot be
   changed once the property is made, so a change here needs a server restart,
   which a deploy is.
 */
@@ -3504,7 +3635,7 @@ function swing(actorId, anim, lands, opts) {
       log('could not ask', actorId.toString(16), 'for a swing animation:', e);
     }
   }
-  SWING_IN_AIR[actorId] = true;
+  pickUp(actorId, o.hold ? SWING_MS : SWING_MS + 1000);
   // A held swing is cleared by whoever is holding it, through swingEnd. A
   // timer that cleared it would put the pick away in the middle of the spell
   // it was asked to hold.
@@ -3544,7 +3675,16 @@ function swingEnd(actorId, tool) {
   var runtime;
   try { runtime = mp.getActorRuntimeIdentity(actorId); } catch (e) { }
   if (SWING_CLEAR[actorId]) { clearTimeout(SWING_CLEAR[actorId]); delete SWING_CLEAR[actorId]; }
-  delete SWING_IN_AIR[actorId];
+  /*
+    THE PICK IN THE AIR STAYS IN THE AIR (#9512). Putting the pick down ends
+    the spell, not the strike already on its way down: that strike still
+    lands and pays, out of the seam its press took from. This used to clear
+    the mark here, so the press after the one that stopped the spell found
+    nobody swinging and started a new spell at once, and its strike paid too.
+    Two presses were an ore with no swing between them, and a tester pressing
+    fast took about eleven iron ore in six seconds. The mark runs out on its
+    own when the swing is over (pickUp), and not before.
+  */
   // And cleared behind it, so nothing replays at the next login.
   const cleanupTimer = setTimeout(function () {
     if (SWING_CLEAR[actorId] !== cleanupTimer) return;
@@ -3565,8 +3705,10 @@ function swingEnd(actorId, tool) {
 
 const SWING_QUIET = {};
 const SWING_CLEAR = {};
-/* Who has a pick in the air right now. See swinging(). */
+/* When the pick each person has in the air is over, by the clock. See swinging(). */
 const SWING_IN_AIR = {};
+/* The pick goes up now, for ms. Every strike sets it: the first and each held one. */
+function pickUp(actorId, ms) { SWING_IN_AIR[actorId] = Date.now() + ms; }
 
 /*
   Is this person already mid swing?
@@ -3576,7 +3718,7 @@ const SWING_IN_AIR = {};
   strike, it is the same strike clicked twice, and it used to be worth a second
   piece of ore. This is what a branch asks so it can ignore it.
 */
-function swinging(actorId) { return !!SWING_IN_AIR[actorId]; }
+function swinging(actorId) { return (SWING_IN_AIR[actorId] || 0) > Date.now(); }
 
 /*
   ==================== ONE PRESS IS A SPELL OF MINING ======================
@@ -4072,6 +4214,7 @@ function mineOre(actorId, refrId, baseDesc) {
   if (swungThisSpell <= 1) {
     swing(actorId, SWING_MINE, function () { lands(); }, { hold: true, tool: pick });
   } else {
+    pickUp(actorId, SWING_MS);
     setTimeout(guard('mineLands', function () { lands(); }), SWING_LAND_MS);
   }
   };
@@ -6985,8 +7128,8 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       'hold=' + arrival.hold + '(' + arrival.via + ')',
       'ground=' + arrival.reason,
       // The door they came in by, when a worldspace of its own sent them to
-      // its hold or could not (#1909).
-      /^(came-in-by|own-world-no-)/.test(String(arrival.via))
+      // its hold or could not (#1909), or a room no table maps did (#9526).
+      /^(came-in-by|own-world-no-|last-hold)/.test(String(arrival.via))
         ? 'came-in=' + JSON.stringify(site.cameIn || null) : '',
       killerId ? 'killer=' + killerId : '');
 });
@@ -7723,7 +7866,7 @@ const SHRINES = {
   'd987d:Skyrim.esm': { spell: 'fb999:Skyrim.esm', who: 'Stendarr' },
   '100780:Skyrim.esm': { spell: 'fb99a:Skyrim.esm', who: 'Talos' },
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
-  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
+  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal', tradition: 'daedric' },
   /*
     THE RAVEN ROCK TEMPLE SHRINES (#8580), Patrick's decision of 10 December:
     Azura 5% magic resistance, Boethiah 5% one-handed damage, Mephala 5%
@@ -7735,10 +7878,14 @@ const SHRINES = {
     another shrine's blessing or letting this one run out takes them off.
     OneHandedPowerMod is the engine's name for the value Fortify One-handed
     raises, "one-handed weapons do X% more damage".
+
+    tradition: the faction whose semester this shrine's window also offers
+    to its members (#8583, Patrick, 13 December): a Daedric prince's shrine
+    is the Daedric Cults' place, as the study desks are the College's.
   */
-  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000 },
-  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000 },
-  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000 },
+  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
@@ -9645,58 +9792,16 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       if (doorDesc) {
         prop.touched(casterRefrId, doorDesc);
         /*
-          THE SECOND HALF OF A LOCK, and the half that is not trusting anybody.
-
-          The first half is on the client: the server writes which doors are shut
-          to this person and a script on their machine locks them, which is what
-          makes Skyrim's own lockpicking game appear. That is the half that is
-          meant to run.
-
-          Measured in the fork on 21 September, in activationService.ts: a press
-          on a LOCKED reference is never announced to the server. So if this line
-          is reached at all for a door somebody may not pass, the door was NOT
-          locked on their client, which means the script did not run. A plugin
-          that failed to load is one reason and a client somebody has changed is
-          the other, and this cannot tell them apart and does not need to.
-
-          So the honest client gets a lock it can pick and the dishonest one gets
-          a door that does not open.
-
-          A WAY OUT IS NEVER REFUSED, because a lock keeps people out and never
-          shuts them in. Somebody pressing the inside half of a front door, or
-          the door up out of a cellar, is already in. See WAY_OUT.
+          A LOCKED DOOR IS THE SERVER'S TO REFUSE (#9062). A claimed
+          building's lock and a cell's are the one lock the server keeps for
+          every door, so a press on one that is shut is refused by the
+          engine before onActivate is raised, for everybody alike: an honest
+          game never sends it, and one that comes anyway is refused and told
+          it is locked. So every press that reaches here goes through: the
+          door was open, its key opened it, or it is a latched way out, which
+          stays locked. Who may turn the lock is the property block's
+          (setLock, lockCell).
         */
-        /*
-          A CELL A GUARD LOCKED (#502), refused the same way: the cell is
-          locked in this person's game unless the client half did not run.
-          A cell door is a way out of the jail building, so the building's
-          check below never looks at it.
-        */
-        if (prop.jailHoldOf && prop.jailHoldOf(doorDesc)) {
-          let cpid = 0;
-          try { cpid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { cpid = 0; }
-          if (!prop.mayPassCell(casterRefrId, cpid, doorDesc)) {
-            const no = 'The cell is locked, and only a guard of this hold opens it.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked cell door', doorDesc,
-                '(the client lock did not run)');
-            return false;
-          }
-        }
-        const shutTo = prop.buildingOf(doorDesc);
-        if (shutTo && prop.mayPass && !(prop.wayOut && prop.wayOut(doorDesc))) {
-          let pid = 0;
-          try { pid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { pid = 0; }
-          if (!prop.mayPass(casterRefrId, pid, shutTo)) {
-            const no = prop.nameOf(shutTo) + ' is locked and you have no key.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked door into',
-                prop.nameOf(shutTo), '(the client lock did not run)');
-            return false;
-          }
-        }
       }
     } catch (e) {
       // No descriptor for this reference. Nothing about property can be said,
@@ -9704,31 +9809,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
-    STORAGE SOMEBODY CLAIMED (#7471) opens for its holder alone, and the
-    holder opening it is what keeps it. Before the spoils, the quests and
-    the dull clock below, because a refused press opens nothing and none of
-    them has anything to do for it. A press the property block cannot read
-    is refused too: a chest that might be somebody's is not opened on a
-    guess.
+    STORAGE SOMEBODY CLAIMED (#7471): the holder opening it is what keeps
+    it. Its lock is the server's (#9062): a press on claimed storage that is
+    locked opens nothing and never reaches here (the engine refuses it
+    first), and unlocked it opens for anybody, as an unlocked house does.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
-    let storageNo = '';
     try {
-      storageNo = prop.storageOpened(casterRefrId, refrId);
+      prop.storageOpened(casterRefrId, refrId);
     } catch (e) {
-      log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
-      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
-    }
-    if (storageNo) {
-      notify(casterRefrId, storageNo);
-      say(casterRefrId, storageNo);
-      return false;
+      log('could not keep the storage claim at', Number(refrId).toString(16), 'alive:', e);
     }
   }
   /*
     THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
-    block. After the locks, so a door shut to this person says so and asks
-    nothing, and before the door they came in by, so a press the panel held
+    block. Before the door they came in by, so a press the panel held
     back is not one they came in by. The panel's Enter presses the door
     again for them, and that press is let through here.
   */
@@ -9879,7 +9974,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     } else {
       const prayers = globalThis.__thornswoodAskStaff;
       if (prayers && prayers.offerPrayer) {
-        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc); }
+        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc, SHRINES[baseDesc].tradition || ''); }
         catch (error) { log('could not offer shrine prayer:', error); }
       }
     }
@@ -18303,6 +18398,155 @@ log('gamemode loaded:',
   var SPELL_IDS = table('SPELL_IDS');
 
   /*
+    MAGIC OUTSIDE THE COLLEGE (#8583). Patrick, 13 December 2026, on his
+    page: q-8583-spells A, three short lists of a tradition's own spells,
+    taken from spells already in the load order that the College's book does
+    not list; q-8583-daedric B, the Daedric list belongs to a Daedric Cults
+    faction with a Leader role. docs/systems/magic.md, "Magic outside the
+    College".
+
+    A tradition spell is learned under the same three gates as the book's
+    (a spell point, the rank in its school, a spell of that school one rank
+    down), and only by a member of that faction's book on J, which the
+    faction's Leader keeps. The College never teaches one, and dungeon loot
+    never drops their tomes (the loot block hands out only the Skyrim tomes
+    it lists).
+
+    Each spell is named here with the tome that teaches it, a form id desc
+    read out of the load order's records by Build-ItemNameTable
+    (game/gamemode-tables/ADMIN_ITEMS.json, "Spell Tome: <name>"). The spell
+    itself, its form id, school and rank, are read out of that tome's record
+    when the server first asks (setTraditionReader, from the spell tomes
+    block), the same reading a tome gets when somebody reads it, so no form
+    id here is typed from memory. A spell whose tome cannot be read is not
+    offered and not granted, and the log says which.
+
+    The names are the spells' own, the ones their tomes carry, because a
+    Dawnguard spell's record keeps its name in a string table the server does
+    not read. leader is the faction's Leader role in Discord (bot/factions.json
+    and Apply-Discord's faction_roles): the faction book on J that role owns
+    is the membership list.
+  */
+  var TRADITIONS = {
+    volkihar: {
+      name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
+      tomes: {
+        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
+        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
+        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
+        'Black Hand': 'a2725:Skyrim.esm',
+        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
+        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
+        'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Boneman': '45b0:Dawnguard.esm',
+        'Conjure Mistman': '45b1:Dawnguard.esm',
+        'Conjure Wrathman': '45b2:Dawnguard.esm'
+      }
+    },
+    forsworn: {
+      name: 'the Forsworn', leader: 'Forsworn Leader',
+      tomes: {
+        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
+        'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
+        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
+        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
+        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
+        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
+        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
+        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
+        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
+        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
+        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+      }
+    },
+    daedric: {
+      name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
+      tomes: {
+        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+      }
+    }
+  };
+
+  /*
+    tomeDesc -> { desc, school, rank } of the spell that tome teaches, or
+    null. The spell tomes block sets it, because it owns the record readers.
+    Each tome is read once, the first time a spell of it is asked about, and
+    the answer kept: the server's records are open before a person can ask.
+  */
+  var traditionReader = null;
+  var traditionRead = {};
+  function setTraditionReader(fn) {
+    traditionReader = (typeof fn === 'function') ? fn : null;
+    traditionRead = {};
+  }
+
+  /** The tradition key and the spell's own name for a name somebody gave, or null. */
+  function traditionName(name) {
+    var want = String(name || '').trim().toLowerCase();
+    if (!want) { return null; }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      var tomes = TRADITIONS[key].tomes;
+      for (var spell in tomes) {
+        if (own(tomes, spell) && spell.toLowerCase() === want) { return { tradition: key, name: spell }; }
+      }
+    }
+    return null;
+  }
+
+  /** A tradition spell as the rules want it, { name, school, rank, desc, tradition, tome }, or null. */
+  function traditionSpell(name) {
+    var t = traditionName(name);
+    if (!t) { return null; }
+    var tome = TRADITIONS[t.tradition].tomes[t.name];
+    if (!own(traditionRead, t.name)) {
+      if (!traditionReader) { return null; }
+      var got = null;
+      try { got = traditionReader(tome) || null; } catch (e) { got = null; }
+      if (!got || !got.desc || SCHOOLS.indexOf(got.school) === -1 || RANKS.indexOf(got.rank) === -1) { got = null; }
+      // A record never changes under a running server, so a tome read once,
+      // or found unreadable once, is answered from here after that.
+      traditionRead[t.name] = got;
+    }
+    var got2 = traditionRead[t.name];
+    if (!got2) { return null; }
+    var got = got2;
+    return { name: t.name, school: got.school, rank: got.rank, desc: got.desc, tradition: t.tradition, tome: tome };
+  }
+
+  /** Every spell of a tradition that could be read, in the order its list gives them. */
+  function traditionSpells(key) {
+    var out = [];
+    if (!own(TRADITIONS, key)) { return out; }
+    var tomes = TRADITIONS[key].tomes;
+    for (var spell in tomes) {
+      if (!own(tomes, spell)) { continue; }
+      var got = traditionSpell(spell);
+      if (got) { out.push(got); }
+    }
+    return out;
+  }
+
+  /** A member of that tradition, by the list of keys the caller read off the faction books. */
+  function memberOf(member, key) {
+    return Array.isArray(member) && member.indexOf(key) !== -1;
+  }
+
+  function notMember(spell) {
+    var r = no(spell.name + ' is a spell of ' + TRADITIONS[spell.tradition].name +
+               ', and only its members learn it');
+    r.notMember = true;
+    return r;
+  }
+
+  /*
     HOW MUCH WORK A RANK TAKES, AND WHAT A RANK GIVES. The tuning knob.
 
     THE RULEBOOK DOES NOT SET THESE. classes.md says rank comes from doing the
@@ -19721,7 +19965,8 @@ log('gamemode loaded:',
         }
       }
     }
-    return null;
+    // A tradition's own spell (#8583), when its tome can be read.
+    return traditionSpell(want);
   }
 
   /**
@@ -19732,12 +19977,11 @@ log('gamemode loaded:',
   function knowsRank(state, school, rank) {
     var s = state || fresh();
     var known = (s.spells && s.spells.known) || [];
-    var book = own(SPELLS, school) ? SPELLS[school] : {};
-    var names = (own(book, rank) && book[rank]) || [];
     for (var i = 0; i < known.length; i++) {
-      for (var j = 0; j < names.length; j++) {
-        if (known[i] === names[j]) { return true; }
-      }
+      // A tradition spell (#8583) is a spell of its school like any other,
+      // so it opens the rank above it in that school.
+      var spell = spellAt(known[i]);
+      if (spell && spell.school === school && spell.rank === rank) { return true; }
     }
     return false;
   }
@@ -19825,13 +20069,17 @@ log('gamemode loaded:',
         return MASTER_TOMES[key];
       }
     }
-    return '';
+    var t = traditionName(want);
+    return t ? TRADITIONS[t.tradition].tomes[t.name] : '';
   }
 
-  function pickSpell(state, name, holdsTome) {
+  function pickSpell(state, name, holdsTome, member) {
     var s = clone(state);
     var spell = spellAt(name);
     if (!spell) { return no('no such spell'); }
+    // A tradition's spell is its members' (#8583): member is the list of
+    // traditions whose faction book holds this character.
+    if (spell.tradition && !memberOf(member, spell.tradition)) { return notMember(spell); }
 
     var mine = schoolsOf(s);
     if (!mine.length) {
@@ -19962,7 +20210,22 @@ log('gamemode loaded:',
         return spellAt(name);
       }
     }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      for (var spell in TRADITIONS[key].tomes) {
+        if (!own(TRADITIONS[key].tomes, spell)) { continue; }
+        var t = traditionSpell(spell);
+        if (t && String(t.desc).toLowerCase() === want) { return t; }
+      }
+    }
     return null;
+  }
+
+  /** The form id desc a spell is put on a character with: the book's (SPELL_IDS), or a tradition's, or ''. */
+  function spellDesc(name) {
+    if (own(SPELL_IDS, name) && SPELL_IDS[name]) { return String(SPELL_IDS[name]); }
+    var t = traditionSpell(name);
+    return t ? t.desc : '';
   }
 
   function word(key) { return String(key).charAt(0).toUpperCase() + String(key).slice(1); }
@@ -20005,7 +20268,7 @@ log('gamemode loaded:',
     three that stands in the way. A spell already in the book is a no with
     why 'you already know that one' and nothing missing.
   */
-  function learnFromTome(state, spell) {
+  function learnFromTome(state, spell, member) {
     if (!spell || !spell.name || SCHOOLS.indexOf(spell.school) === -1 || rankIndex(spell.rank) < 0) {
       return no('that tome\'s spell has no school and rank the rules can read');
     }
@@ -20017,6 +20280,7 @@ log('gamemode loaded:',
       off.offBook = true;
       return off;
     }
+    if (listed.tradition && !memberOf(member, listed.tradition)) { return notMember(listed); }
     var missing = tomeMissing(s, spell);
     if (missing.length) {
       var r = no('missing ' + missing.map(function (m) { return m.what; }).join(', '));
@@ -20041,7 +20305,9 @@ log('gamemode loaded:',
     var known = (s.spells && s.spells.known) || [];
     var keep = [], gone = [];
     for (var i = 0; i < known.length; i++) {
-      if (spellAt(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
+      // A tradition spell (#8583) stays by its name, so a record that could
+      // not be read this once never takes a learned spell back.
+      if (spellAt(known[i]) || traditionName(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
     }
     var out = yes(s);
     out.removed = gone;
@@ -20087,13 +20353,13 @@ log('gamemode loaded:',
     return parts.join(' and ');
   }
 
-  function study(state, now) {
+  function study(state, now, giver) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
     if (mage && !(s.schools || []).length) { return no('pick your schools first'); }
     if (!mage && !schoolsOf(s).length) {
-      return no('the College hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
+      return no((giver || 'the College') + ' hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
     }
     var opens = semesterOpens(s);
     if (opens && t < opens) {
@@ -20342,7 +20608,9 @@ log('gamemode loaded:',
     placedIn: placedIn, has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
-    rankForLevel: rankForLevel, spellByDesc: spellByDesc,
+    rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
+    TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
+    traditionSpells: traditionSpells, traditionName: traditionName,
     tomeMissing: tomeMissing, learnFromTome: learnFromTome,
     study: study, bookClean: bookClean, semesterOpens: semesterOpens, hoursAndMinutes: hoursAndMinutes,
     placesLeft: placesLeft, OFF_BOOK: OFF_BOOK,
@@ -20378,8 +20646,9 @@ log('gamemode loaded:',
   10 from clear onto snow. Clear does not go under 10. If it would, the
   rest comes off rain. A mild climate moves 5 from snow onto clear, and
   snow may land on 0. Winterhold, the Pale, and the high mountains are
-  the snowy climates. The high mountains are height above 6,000 units,
-  the same cut the temperature page uses for height. Whiterun, the Rift
+  the snowy climates. The high mountains are the squares of the map
+  whose land is mostly above 6,000 units, the same cut the temperature
+  page uses for height (#8984, below). Whiterun, the Rift
   and Falkreath are the mild climates. Every other climate uses the
   table as it is written.
 
@@ -20782,7 +21051,47 @@ log('gamemode loaded:',
     return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
   }
 
-  function climateOf(actorId, n) {
+  /*
+    ONE CLIMATE FOR EACH SQUARE OF THE MAP (#8984). Patrick, 20 Dec 2026,
+    A on q-8984-climate-edges. Until then the climate was the person's own
+    height, above HIGH for the high mountains, and otherwise the hold
+    capital nearest the very point they stood on, both read again on every
+    needs tick. On 16 Dec somebody walking a slope near Riften at 6,132 to
+    6,283 units had the Rift's sky, the mountains' and the Rift's again
+    forced on them in three seconds, and the line halfway between two
+    capitals did the same.
+
+    Now a square of the map, an exterior cell of 4,096 units a side, has
+    one climate. It is the high mountains when most of its land is above
+    HIGH: the CLIMATE_CELLS table, which scripts/dev/Build-ClimateCells.py
+    reads out of the plugins' land, names those squares for Tamriel and for
+    Solstheim. Any other square of Tamriel is the climate of the capital
+    nearest the square's middle, and any other square of Solstheim is
+    Solstheim's own. The walled cities lie in Tamriel's coordinates and read
+    Tamriel's squares. So the climate changes only where somebody walks into
+    a square of another climate, whatever their height or their step.
+  */
+  var CLIMATE_CELLS = table('CLIMATE_CELLS');
+  var TAMRIEL = '3c:Skyrim.esm';
+  var SQUARE = 4096;
+  var mountain = {};
+  Object.keys(CLIMATE_CELLS).forEach(function (w) {
+    var set = mountain[w.toLowerCase()] = {};
+    (CLIMATE_CELLS[w] || []).forEach(function (sq) { set[sq] = true; });
+  });
+
+  function squareClimate(world, pos) {
+    var p = (pos && typeof pos.length === 'number') ? { x: Number(pos[0]), y: Number(pos[1]) } : pos;
+    if (!p || !isFinite(p.x) || !isFinite(p.y)) { return null; }
+    var sx = Math.floor(p.x / SQUARE), sy = Math.floor(p.y / SQUARE);
+    var squares = mountain[world.toLowerCase()] || {};
+    if (squares[sx + ',' + sy]) { return 'mountains'; }
+    if (world.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
+    if (typeof nearestCapital !== 'function') { return null; }
+    return nearestCapital({ x: (sx + 0.5) * SQUARE, y: (sy + 0.5) * SQUARE });
+  }
+
+  function climateOf(actorId) {
     var cell = '';
     var pos = null;
     try {
@@ -20791,20 +21100,21 @@ log('gamemode loaded:',
     } catch (e) { cell = ''; }
     // Its own numbers mean nothing on the mainland's map, height included.
     if (ownSky(cell)) { return OWN_SKY; }
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
-    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return squareClimate(SOLSTHEIM, pos) || 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
         ? WORLDSPACES.has(cell) : false;
     } catch (e2) { outdoors = false; }
     var hold = null;
-    if (!outdoors) {
-      try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
-    }
-    if (!hold && pos) {
-      var p = (pos && typeof pos.length === 'number') ? { x: pos[0], y: pos[1] } : pos;
-      try { if (typeof nearestCapital === 'function') { hold = nearestCapital(p); } } catch (e4) { hold = hold; }
+    if (outdoors) {
+      hold = squareClimate(TAMRIEL, pos);
+    } else {
+      // A room: the hold that claims it, else the capital nearest its numbers.
+      if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); }
+      if (!hold && pos && typeof nearestCapital === 'function') {
+        hold = nearestCapital(typeof pos.length === 'number' ? { x: pos[0], y: pos[1] } : pos);
+      }
     }
     return hold || 'open';
   }
@@ -20821,6 +21131,13 @@ log('gamemode loaded:',
       // The owner state survives a native load in the same client. A freshly
       // decoded property must apply again even when its sky hasn't changed.
       '    if (st.thornswoodSkyId === id && st.thornswoodSkyPayload === v) { return; }',
+      // A new value with the sky already applied is a new climate under the
+      // same sky (#8984): nothing to force, the sky on screen is that one.
+      // Only the same value decoded afresh, which a native load does, forces
+      // it again.
+      '    var was = st.thornswoodSkyPayload;',
+      '    if (st.thornswoodSkyId === id && was && typeof was === "object" &&',
+      '        (was.climate !== v.climate || was.at !== v.at)) { st.thornswoodSkyPayload = v; return; }',
       // Cache the payload only after the native operation completes. Loading
       // can temporarily make the native weather form unavailable.
       '    if (!id) {',
@@ -20958,7 +21275,7 @@ log('gamemode loaded:',
       if (inside) { pushClimate(actorId, inside); }
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
-    var climate = climateOf(actorId, n);
+    var climate = climateOf(actorId);
     if (climate === OWN_SKY) {
       pushClimate(actorId, climate);
       return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
@@ -21021,7 +21338,7 @@ log('gamemode loaded:',
     climateOf: climateOf,
     // Whether the season reaches where this actor or container stands:
     // false in a worldspace with coordinates of its own (#4319).
-    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
+    seasonHere: function (id) { return climateOf(id) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
@@ -21045,12 +21362,21 @@ log('gamemode loaded:',
     }
   };
   /*
-    The spawn hook is this block's alone since #8085 took durability's
-    pre-#1651 record pass out. A failure is logged with the actor and the
-    login goes on, under the sky stored at logout.
+    The spawn hook is this block's since #8085 took durability's pre-#1651
+    record pass out. A session that ended in staff flight is first set down
+    where the flight took off (#8935, the staff tools block), so the sky
+    below is written for where the character will stand. A failure in either
+    is logged with the actor and the login goes on: under the place and the
+    sky stored at logout.
   */
   g.__thornswoodSpawn = g.__thornswoodSpawn || {};
   g.__thornswoodSpawn.loading = function (actorId) {
+    try {
+      var staffTools = g.__thornswoodStaffTools;
+      if (staffTools && typeof staffTools.loading === 'function') { staffTools.loading(actorId); }
+    } catch (e1) {
+      slog('staff tools could not set', Number(actorId).toString(16), 'down where its flight took off:', e1);
+    }
     try { loading(actorId); } catch (e) {
       slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
@@ -24872,15 +25198,14 @@ module.exports = {
     } catch (e) { }
     try {
       /*
-        The one property here the client reads. Visible to its owner and to
-        nobody else: which doors are shut to you is nobody else's business, and
-        telling a neighbour would be telling them which houses you cannot get
-        into. The script cannot be changed once the property is made, so a
-        changed lockScript needs a server restart, which a deploy is.
+        Visible to its owner and to nobody else: which buildings are yours is
+        nobody else's business. The script cannot be changed once the
+        property is made, so a changed ownScript needs a server restart,
+        which a deploy is.
       */
-      mp.makeProperty(LOCK_PROPERTY, {
+      mp.makeProperty(OWN_PROPERTY, {
         isVisibleByOwner: true, isVisibleByNeighbors: false,
-        updateOwner: lockScript(), updateNeighbor: ''
+        updateOwner: ownScript(), updateNeighbor: ''
       });
     } catch (e) { }
     try {
@@ -25088,11 +25413,12 @@ module.exports = {
         valid claim.
 
         Found by the audit of 21 September. Each one is rebuilt rather than
-        trusted, the same as the four above: a lock is a boolean, ground has to
-        look like ground, and a rent row has to be four numbers.
+        trusted, the same as the four above: ground has to look like ground,
+        and a rent row has to be four numbers. The lock is no longer the
+        register's: the server keeps it on the doors themselves, over a
+        restart too (#9062), so a locked field on disk is not read.
       */
-      var row = { by: by, name: String(c.name || 'somebody'), at: at, touched: touched,
-                  locked: !!c.locked };
+      var row = { by: by, name: String(c.name || 'somebody'), at: at, touched: touched };
 
       // Ground is a cell descriptor and a point in it, or it is not ground.
       if (c.ground && typeof c.ground === 'object' && c.ground.cell &&
@@ -25574,28 +25900,27 @@ module.exports = {
     #2551); isGuard reads the role through officesOfProfile.
 
     A CELL IS THE ONE LOCK THAT SHUTS PEOPLE IN. Every other lock here keeps
-    people out and never shuts them in (shutFor, WAY_OUT); a cell door is a
-    way out of the jail building, so a claim's lock never turns on one. A
-    jail is for shutting somebody in, which is what Patrick asked for, so
-    the cells have their own lock, and only a guard of the hold turns it.
-    The two halves are the house lock's: the doors shut to a person are
-    pushed to their game, which locks them there and keeps lockpicking, and
-    a press on a shut cell that reaches the server anyway is refused
-    (mayPassCell, in onActivate). A guard of the hold always has every cell
-    of their hold open in their own game. A cell no guard has turned is as
-    the game ships it, and the server pushes nothing for it.
+    people out and never shuts them in (waysIn, latchWaysOut); a cell
+    door is a way out of the jail building, so a claim's lock never turns on
+    one. A jail is for shutting somebody in, which is what Patrick asked for,
+    so only a guard of the hold turns a cell's lock, with the lock key at its
+    door, and a cell has no latch. It is the one lock the server keeps for
+    everybody (HOW A LOCK WORKS HERE, #9062): locked, it is locked for the
+    guard too until they unlock it, and a pick opens it for everybody. A cell
+    no guard has turned is as the game ships it, which the server reads from
+    the plugins. law.cells keeps which cells a guard locked, for
+    lockedJailHere.
   */
   // Written by scripts\dev\Build-JailTable.py from the load order into
   // their table files. JAIL_DOOR: every door inside a hold's jail, to the hold.
-  // JAIL_NAME: each hold's jail, by name. JAIL_SHUT: the doors the game
-  // ships locked, which is what a cell is until a guard turns it.
+  // JAIL_NAME: each hold's jail, by name. (No list of the doors the game
+  // ships locked: the server reads those locks from the plugins, #9062.)
   // JAIL_BUILDING: each jail building, to its hold. JAIL_KEY: every key
   // the game made for a cell door, to the hold of its jail. JAIL_ROAD: each
   // building on the road in to a jail, to the holds whose jail it leads to
   // (#5969, guardsPass below).
   var JAIL_DOOR = table('JAIL_DOOR');
   var JAIL_NAME = table('JAIL_NAME');
-  var JAIL_SHUT = table('JAIL_SHUT');
   var JAIL_BUILDING = table('JAIL_BUILDING');
   var JAIL_KEY = table('JAIL_KEY');
   var JAIL_ROAD = table('JAIL_ROAD');
@@ -25807,16 +26132,18 @@ module.exports = {
     own cells (measured on the stand-in server with the whole gamemode).
     Dawnstar's and Morthal's jails are the same, and Windhelm Barracks is
     reached only through the Palace of the Kings or the Palace Underworks.
-    So the hold's guards pass the jail building and the road in to it
+    So the hold's guards unlock the jail building and the road in to it
     (JAIL_ROAD, the buildings on the shortest ways from open ground to the
     jail, out of Build-JailTable.py) whatever lock a claim put on them, the
-    way the holder and a key do (mayPass). Nobody else does, and the claim,
-    its deed and its keys are untouched.
+    way the holder and a key do (mayPass): the lock key at its door unlocks
+    it, for everybody (#9062). A guard does not lock it again (mayLock): that
+    stays the holder's, the key's and the deed's. Nobody else does, and the
+    claim, its deed and its keys are untouched.
 
     THE GAME'S JAIL KEYS. Each cell door's lock names a key the game made
-    (JAIL_KEY), and a key in somebody's pack opens that lock in their own
-    game, guard or no guard, because the server never sees a press on a
-    locked door. So the keys are not handed out: measured on 12 October, the
+    (JAIL_KEY), and a key in somebody's pack opens that lock for everybody,
+    guard or no guard: the server opens a lock for whoever carries its key
+    (#9062). So the keys are not handed out: measured on 12 October, the
     load order has them on the cut guards and jailors, on two quests that do
     not run, in two containers in the editor's test cell, and lying on the
     floor in four places, three of them inside the Morthal, Dawnstar and
@@ -25874,48 +26201,19 @@ module.exports = {
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
     var hold = jailOfBuilding(cell);
     if (!hold || isGuard(profileId, hold)) { return null; }
+    // A cell a guard locked, which nobody has picked open since (#9062).
     for (var d in law.cells) {
-      if (Object.prototype.hasOwnProperty.call(law.cells, d) && law.cells[d] === true && JAIL_DOOR[d] === hold) {
+      if (Object.prototype.hasOwnProperty.call(law.cells, d) && law.cells[d] === true && JAIL_DOOR[d] === hold &&
+          lockedNow(d)) {
         return JAIL_NAME[hold];
       }
     }
     return null;
   }
 
-  /** Whether a cell door is locked: as a guard last left it, or as the game ships it. */
+  /** Whether a cell door is locked, for everybody: the server's lock (#9062). */
   function cellLocked(doorDesc) {
-    var d = String(doorDesc || '');
-    if (Object.prototype.hasOwnProperty.call(law.cells, d)) { return law.cells[d] === true; }
-    return Object.prototype.hasOwnProperty.call(JAIL_SHUT, d);
-  }
-
-  /*
-    May this person go through this cell door. A guard of its hold always
-    may. A cell no guard has turned is the game's, and the server does not
-    refuse what it never locked. Otherwise it is whatever a guard left it.
-  */
-  function mayPassCell(actorId, profileId, doorDesc) {
-    var hold = jailHoldOf(doorDesc);
-    if (!hold) { return true; }
-    if (isGuard(profileId, hold)) { return true; }
-    var d = String(doorDesc);
-    if (!Object.prototype.hasOwnProperty.call(law.cells, d)) { return true; }
-    return law.cells[d] !== true;
-  }
-
-  /*
-    The cells, onto one person's shut and open lists. A guard of the hold
-    gets every cell of it open. Anybody else gets the cells a guard has
-    turned, as they were left; the rest stay as the game ships them.
-  */
-  function cellLists(profileId, shut, open) {
-    for (var d in JAIL_DOOR) {
-      if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) { continue; }
-      if (!idOf(d)) { continue; }
-      if (isGuard(profileId, JAIL_DOOR[d])) { open.push(String(d)); continue; }
-      if (!Object.prototype.hasOwnProperty.call(law.cells, d)) { continue; }
-      (law.cells[d] === true ? shut : open).push(String(d));
-    }
+    return lockedNow(String(doorDesc || ''));
   }
 
   /** The cell door a key press names, by the form id the crosshair gives, or null. */
@@ -25929,9 +26227,10 @@ module.exports = {
 
   /*
     A guard locks or unlocks a cell (#502). The lock key at a cell door,
-    while the cell door is the door they just opened, the way a house is
-    locked at its door: /lock or /unlock with the door's id, which nobody is
-    told to type. Only a guard of the jail's hold.
+    while the cell door is the door they just opened or are looking at, the
+    way a house is locked at its door: /lock or /unlock with the door's id,
+    which nobody is told to type. Only a guard of the jail's hold. It turns
+    the server's lock, for everybody (#9062).
   */
   function lockCell(actorId, profileId, toProfile, on, doorDesc, fromOffice) {
     var hold = jailHoldOf(doorDesc);
@@ -25956,18 +26255,24 @@ module.exports = {
       toProfile(profileId, 'The cell is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    var had=Object.prototype.hasOwnProperty.call(law.cells,doorDesc),prior=law.cells[doorDesc];
-    law.cellTimes=law.cellTimes||{};var priorTime=law.cellTimes[doorDesc];
-    law.cells[doorDesc]=!!on;
-    if(on)law.cellTimes[doorDesc]=Date.now();else delete law.cellTimes[doorDesc];
-    if(saveLaw()===false){if(had)law.cells[doorDesc]=prior;else delete law.cells[doorDesc];if(priorTime)law.cellTimes[doorDesc]=priorTime;else delete law.cellTimes[doorDesc];toProfile(profileId,'Could not save the cell lock.');return true;}
-
-    pushAll();
+    if (!turnLock(doorDesc, on)) {
+      toProfile(profileId, 'The cell\'s lock did not turn, so nothing changed. Ask staff to check it.');
+      return true;
+    }
+    law.cells[doorDesc] = !!on;
+    law.cellTimes = law.cellTimes || {};
+    if (on) { law.cellTimes[doorDesc] = Date.now(); } else { delete law.cellTimes[doorDesc]; }
+    // The lock itself is the engine's and is saved there; this is only the
+    // record of which cells a guard locked, and when. Said as it is, not
+    // turned back: saveLaw logs why it could not write.
+    if (saveLaw() === false) {
+      toProfile(profileId, 'The cell is ' + (on ? 'locked' : 'unlocked') + ', but the jail record could not be written. Ask staff to check the server log.');
+    }
     var who = personName(actorId);
     plog('law: a guard of', hold, '(' + who + ', profile ' + profileId + ')', on ? 'locked' : 'unlocked',
          'cell door', doorDesc, 'in', JAIL_NAME[hold]);
     toProfile(profileId, on
-      ? 'You lock the cell. Only a guard of this hold opens it now; anybody else has to pick the lock.'
+      ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
       : 'You unlock the cell. It opens for anybody now.');
     var said = on ? 'The cell door is locked.' : 'The cell door is unlocked.';
     var online = [];
@@ -26006,17 +26311,8 @@ module.exports = {
       keepOwed(building, c, c.touched + days * 86400000);
       delete claims[building];
       save();
-      /*
-        AND PUSH IT, WHICH THIS WAS THE ONLY CLAIM CHANGE NOT DOING.
-
-        Every other mutation in this block pushes: claiming, the deed
-        transfer, locking and eviction. A lapse did not, so a locked house
-        that lapsed stayed locked on every client until something else
-        happened to trigger a push. And it could not be the door itself that
-        fixed it, because a locked reference is never announced to this
-        server at all, on purpose, so pressing the very door that is wrongly
-        shut is the one action that cannot put it right.
-      */
+      // Its lock goes with it (claimEnded), and nobody's list holds it now.
+      claimEnded(building);
       pushAll();
       plog('the claim on', nameOf(building), 'held by', c.name, 'lapsed after', days,
            'days with nobody going in');
@@ -26267,7 +26563,8 @@ module.exports = {
     var refrId = parseInt(raw, 16);
     var desc = '';
     try { desc = String(mp.getDescFromId(refrId) || ''); } catch (e) { desc = ''; }
-    if (!desc || !buildingOf(desc)) { return true; }
+    // A building's door, or a cell door, which a guard turns from outside the cell (#9062).
+    if (!desc || (!buildingOf(desc) && !jailHoldOf(desc))) { return true; }
     var far = distanceTo(actorId, refrId);
     if (far < 0 || far > MOLD_REACH) { return true; }
     noteDoor(actorId, desc);
@@ -26280,15 +26577,10 @@ module.exports = {
     if (!building) { return; }
     noteDoor(actorId, doorDesc);
     /*
-      AND TELL THEM WHICH DOORS ARE SHUT TO THEM, here and not on a tick.
-
-      A door is the only place a lock matters and this runs at every one of
-      them, so somebody always has the current answer by the time they are
-      standing in front of the next door. The alternative is a timer that runs
-      for everybody all the time to catch a thing that changes a few times a day.
-
-      It is a small write, and it is the same write pushAll does when a lock is
-      turned. Between the two, a person is never more than one doorway behind.
+      AND TELL THEM WHICH BUILDINGS ARE THEIRS (#6883), here and not on a
+      tick: a door is where it matters, so somebody always has the current
+      answer by the time they are inside. It is the same small write
+      pushAll does when a claim changes.
     */
     var mine = 0;
     try { mine = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { mine = 0; }
@@ -26355,7 +26647,7 @@ module.exports = {
       // Keep the field and deed number with the building when it changes hands.
       // And its upkeep (#4564): a place in disrepair is still in disrepair in the next hands.
       claims[building] = { by: mine, name: who2, at: now2, touched: now2,
-                           locked: !!held.locked, ground: held.ground,
+                           ground: held.ground,
                            upkeep: { until: upkeepUntil(held) } };
       if (held.deed) { claims[building].deed = held.deed; }
       if (keepRent) { claims[building].rent = keepRent; }
@@ -26451,8 +26743,9 @@ module.exports = {
     the line under the crosshair says and nothing else:
 
       x     'claim' when the building is unheld and their own claim is unused; 'lock' or 'unlock' when
-            they hold it or carry its deed, which is who setLock lets turn
-            it; '' for anybody else, which draws no line
+            they may turn it that way (mayTurn: mayLock to lock, mayPass to
+            unlock), which is who setLock lets turn it;
+            '' for anybody else, which draws no line
       n     the building's name, for the line
       d     every door of the building as the form id the crosshair hands
             back, in hex, so the line is up at either half of a front door
@@ -26495,9 +26788,10 @@ module.exports = {
         var mayClaim = isStewardsClaim(building)
           ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
         if (mayClaim) line.x = 'claim';
-      } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
-                 holdsMasterKey(actorId, building)) {
-        line.x = held.locked ? 'unlock' : 'lock';
+      } else if (waysIn(building).length) {
+        // A building whose every door is a way through has no lock to offer.
+        var shut = buildingLocked(building);
+        if (mayTurn(actorId, profileId, building, !shut)) { line.x = shut ? 'unlock' : 'lock'; }
       }
       if (line.x) {
         line.n = nameOf(building);
@@ -26662,7 +26956,7 @@ module.exports = {
       return true;
     }
     claims[building] = { by: profileId, name: who, at: now, touched: now,
-                         locked: false, ground: ground, deed: deed,
+                         ground: ground, deed: deed,
                          upkeep: { until: now + UPKEEP_WEEK_MS } };
     deedCut = deed;
     if (!save()) {
@@ -26764,7 +27058,7 @@ module.exports = {
     }
     var now = Date.now();
     var by = personName(actorId);
-    claims[building] = { by: pid, name: whoName, at: now, touched: now, locked: false,
+    claims[building] = { by: pid, name: whoName, at: now, touched: now,
                          ground: groundHere(actorId), deed: deed,
                          granted: { by: profileId, name: by, at: now },
                          upkeep: { until: now + UPKEEP_WEEK_MS } };
@@ -26832,267 +27126,154 @@ module.exports = {
   var FORGE = '88105:Skyrim.esm';
 
   /*
-    HOW A LOCK ACTUALLY WORKS HERE, because it is not what anybody would guess.
+    HOW A LOCK WORKS HERE (#9062). Patrick, 14 Dec: "if it's locked it should
+    be locked for everyone", and "if it gets picked or unlocked it should be
+    unlocked for everyone". So a claimed building's lock, a cell's and claimed
+    storage's are the one lock the server keeps for every door and container
+    (the engine's MpObjectReference::IsLocked, read and turned here through
+    the isLocked property). The server tells every game near it, so the
+    lockpicking game appears for anybody at a locked door, refuses a press on
+    a lock that is shut, keeps it over a restart, and opens it for everybody
+    when somebody picks it or carries its key.
 
-    MEASURED IN THE FORK, 21 September, in activationService.ts: the client does
-    not tell the server about a press on a LOCKED reference at all. The Thornswood
-    patch there returns before it sends, on purpose, so that Skyrim keeps the
-    reference and runs its own lockpicking game. That is exactly what Patrick
-    asked for: "They should be able to pick the door still".
+    Until then each person's game was told which doors were shut to them
+    alone, so a holder walked through their own locked door while everybody
+    else found it locked, and a lock one person picked stayed locked for the
+    next. That per-person list and the script that locked each game's copy are
+    gone. What is per person is only who may turn a lock: the holder, a key,
+    the deed or the master key turn a building's with the lock key at its door
+    (setLock), a guard of the hold turns a cell's (lockCell), and the holder
+    turns their storage's (storageLock).
 
-    So a lock cannot be a thing the server does when somebody presses a door. The
-    door has to already be locked on their client before they touch it, and each
-    client has its own copy of the world, so a door can be locked for one person
-    and open for another without either of them seeing the other's version.
-
-    THAT MAKES IT TWO HALVES AND BOTH ARE HERE.
-
-    The first is the push below: the server writes, to each person, the doors
-    they should find locked, and an updateOwner script runs on their machine and
-    calls lock() on each one. That is what makes the lockpicking game appear.
-
-    The second is the refusal in onActivate. If the client half never runs, which
-    is a plugin that failed to load or a client that has been changed on purpose,
-    then the door is NOT locked there, the press DOES reach the server, and the
-    server refuses it. So the honest client gets a lock it can pick and the
-    dishonest one gets a door that does not open. Neither half is trusted to be
-    the only one.
+    A LOCK KEEPS PEOPLE OUT AND NEVER SHUTS THEM IN. The game keeps one lock
+    for both halves of a door that teleports (measured 30 Nov, #7029), so a
+    house locked from the street is locked from the hallway too. Patrick, 14
+    Dec, on the page: "they can exit the door but it won't unlock it, just
+    locked only from the outside". So each way out of a building has a latch
+    (the engine's lockLatch, MpObjectReference::HasLockLatch): anybody inside
+    goes out through it while the lock is shut, and it stays locked behind
+    them. lockBuilding sets the latch when it locks. A cell is the one lock
+    that is meant to shut people in, so a cell door has no latch.
   */
-  var LOCK_PROPERTY = 'thornswoodLocks';
 
   /*
-    HOW OFTEN THE DOORS ARE RE-LOCKED, and why it is a heartbeat rather than
-    once.
-
-    updateOwner runs EVERY FRAME in skymp5-client, not on change; the reading
-    is written out in full over mp.makeProperty(SWING_PROPERTY). Three scripts
-    ride that channel. The swing and the skills panel were both given a state
-    guard on 22 September and this one was deliberately left alone, because it
-    looked load bearing and nobody had checked.
-
-    CHECKED, 23 September: IT IS. The comment inside the script says "a door in
-    a cell nobody has loaded does not resolve... the tick below comes back to
-    it", and there is no tick below. pushAll says so itself: "Done on a change
-    rather than on a tick: a lock is changed a handful of times a day and there
-    is nothing to poll for." So the ONLY thing that ever catches a door whose
-    cell streams in afterwards is this script being run again, and a plain edge
-    trigger would leave those doors unlocked with nothing anywhere to notice.
-
-    SO IT KEEPS RUNNING AGAIN, four seconds apart instead of sixty times a
-    second. That is the same behaviour a hundred and forty times cheaper: a
-    door that loads a moment later is locked within four seconds, a cell that
-    unloads and comes back is caught the same way, and a person standing in
-    Whiterun stops paying a resolve and a lock call per door per frame.
-
-    AND A CHANGE IS STILL INSTANT. The stamp is compared first, so locking a
-    door reaches everybody on the next frame rather than up to four seconds
-    later. The heartbeat is only for the doors that were not there yet.
+    THE BUILDINGS A CHARACTER HOLDS, AS THEIR INTERIOR CELLS (#6883), for the
+    client to make each building and what is in it theirs, so its storage is
+    not theft. Visible to its owner only. The front plugin's
+    __thornswoodOwnCells takes the list and gives back any cell no longer in
+    it. A stamp, so a list that changed is handed over on the next frame and
+    an unchanged one costs a comparison.
   */
-  var LOCK_EVERY_MS = 4000;
+  var OWN_PROPERTY = 'thornswoodOwnCells';
 
-  /*
-    ONE LOCK FOR BOTH HALVES OF A LOAD DOOR (#7029).
-
-    Skyrim keeps a single lock for the two halves of a door that teleports:
-    locking either half locks the pair, unlocking either half unlocks it, and
-    the game's lockChanged event names the half that carries the lock,
-    whichever half was called. Measured 30 Nov from a tester's main session
-    of 27 Nov (launcher 1.3.136, the #7142 line): on every heartbeat twelve
-    property doors came back "opened" twice, all closed (open state 3), every
-    one a way in that property shuts, and two of the twelve ids were the
-    inside halves of their pairs, which are on no shut list at all and can
-    only have been reported by their outside halves' lock.
-
-    So the heartbeat used to undo itself. The shut list locked the way in,
-    the open list then found the way out reading locked (it is the same
-    lock) and unlocked it, which unlocked the way in too. Every four seconds,
-    for every locked building in the world, whether anybody was near it or
-    not: two lock calls and two lockChanged events a door, the front plugin
-    answering each with a line, a blockActivation and, every ten seconds, a
-    pick report the server rightly refused. And the door was never locked:
-    the lockpicking game a locked house is meant to give never appeared,
-    and only the server's refusal kept anybody out.
-
-    THE PAIR FOLLOWS THE SIDE THIS PERSON IS ON. A lock keeps people out and
-    never shuts them in, and with one lock to the pair that can only mean:
-    locked while they are outside, open while they are inside. The server
-    sends each building shut to this person as a side group: its doors in
-    (shut), its ways out (out) and the building itself (in, the interior cell
-    the doors in open into, or a town gate's name, which is no cell). This
-    person is inside it while they stand in that cell, or on the side a way
-    out of it stands on: in its cell for a door indoors, in its worldspace
-    and out of doors for a town gate's inner leaf. Then:
-      - a door in is locked only while they are outside, and while they are
-        inside it is off the published shut list and unlocked if it is ours
-        (the claim's), so they can always walk out;
-      - a way out is unlocked only from the side it leads out of, so from
-        outside nothing is asked of a way out at all, and the lock its pair
-        carries holds.
-    And because which side they are on is part of what the script decides,
-    a change of cell runs it at once, like a changed list: walking out locks
-    the door behind them on that frame, not up to four seconds later.
-  */
-  function lockScript() {
+  function ownScript() {
     return [
       '(function(){',
       '  try {',
       '    var v = ctx.value;',
-      '    if (!v || !v.shut) { return; }',
+      '    if (!v || !Array.isArray(v.own)) { return; }',
       '    var st = ctx.state;',
-      '    var sp = ctx.sp;',
-      // Where this person stands, read only while a building is shut to
-      // them (the side groups), because it decides which of its doors lock.
-      '    var sided = Array.isArray(v.sides) && v.sides.length > 0;',
-      '    var here = 0, indoors = false, world = 0;',
-      '    if (sided) {',
-      '      try {',
-      '        var me = sp.Game.getPlayer();',
-      '        var pc = me ? me.getParentCell() : null;',
-      '        if (pc) { here = pc.getFormID(); indoors = !!pc.isInterior(); }',
-      '        var ws = me ? me.getWorldSpace() : null;',
-      '        world = ws ? ws.getFormID() : 0;',
-      // Not knowing where they are is outside: every door in stays locked.
-      '      } catch (e0) { here = 0; indoors = false; world = 0; }',
-      '    }',
-      '    var place = here + "/" + world;',
-      '    if (st) {',
-      '      var now = Date.now();',
-      // The list changed or they changed side: do it now. Otherwise only on
-      // the heartbeat.
-      '      if (st.thornswoodLockStamp === v.at && st.thornswoodLockPlace === place &&',
-      '          (now - (st.thornswoodLockAt || 0)) < ' + LOCK_EVERY_MS + ') { return; }',
-      '      st.thornswoodLockStamp = v.at;',
-      '      st.thornswoodLockPlace = place;',
-      '      st.thornswoodLockAt = now;',
-      '    }',
-      // No state at all is the old behaviour, every frame, which is correct
-      // and expensive. Failing that way round is the right one: a door that
-      // is not locked is a house anybody can walk into.
-      // The lists come by plugin (#6245), as this game's form ids once per
-      // stamp, so the heartbeat works no harder than it did on raw ids.
+      '    if (st && st.thornswoodOwnStamp === v.at) { return; }',
+      '    if (st) { st.thornswoodOwnStamp = v.at; }',
+      // The cells come by plugin (#6245), as this game's form ids.
       '    var idOfDesc = ' + clientIdOfDesc() + ';',
-      '    var asIds = function (list) { return Array.isArray(list) ? list.map(function (d) { return idOfDesc(sp, d); }).filter(Boolean) : []; };',
-      '    var lists = (st && st.thornswoodLockLists && st.thornswoodLockLists.at === v.at) ? st.thornswoodLockLists : null;',
-      '    if (!lists) {',
-      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own),',
-      '        sides: (sided ? v.sides : []).map(function (g) { return { shut: asIds(g && g.shut), out: asIds(g && g.out), cell: idOfDesc(sp, g && g.in) }; }),',
-      '        sideOf: {} };',
-      '      if (st) { st.thornswoodLockLists = lists; }',
-      '    }',
-      // The side a way out stands on: its cell indoors, its worldspace out
-      // of doors. A door does not move, so it is read once a stamp, and not
-      // kept until its reference resolves.
-      '    var sideOf = function (w) {',
-      '      if (lists.sideOf[w]) { return lists.sideOf[w]; }',
-      '      try {',
-      '        var r0 = sp.ObjectReference.from(sp.Game.getFormEx(w));',
-      '        var c0 = r0 ? r0.getParentCell() : null;',
-      '        if (!c0) { return null; }',
-      '        var w0 = r0.getWorldSpace();',
-      '        lists.sideOf[w] = { cell: c0.getFormID(), indoors: !!c0.isInterior(), world: w0 ? w0.getFormID() : 0 };',
-      '        return lists.sideOf[w];',
-      '      } catch (e4) { return null; }',
-      '    };',
-      '    var onSide = function (w) {',
-      '      var s = sideOf(w);',
-      '      if (!s) { return false; }',
-      '      return s.indoors ? (indoors && here === s.cell) : (!indoors && !!world && world === s.world);',
-      '    };',
-      // The doors in of each building they are inside of, and the ways out
-      // they are not standing on the side of.
-      '    var inside = new Set(), away = new Set();',
-      '    for (var g = 0; g < lists.sides.length; g++) {',
-      '      var grp = lists.sides[g], inIt = !!grp.cell && indoors && here === grp.cell;',
-      '      for (var k = 0; k < grp.out.length; k++) {',
-      '        if (onSide(grp.out[k])) { inIt = true; } else { away.add(grp.out[k]); }',
-      '      }',
-      '      if (inIt) { for (var q = 0; q < grp.shut.length; q++) { inside.add(grp.shut[q]); } }',
-      '    }',
-      // Only undo locks this script put on an unlocked ordinary claim door.
-      // The jail list and a lock already present in the game are not ours.
-      '    var claimShut = Array.isArray(v.claimShut) ? new Set(lists.claimShut) : null;',
-      '    var applied = st && claimShut ? (st.thornswoodClaimLocks || (st.thornswoodClaimLocks = {})) : null;',
-      // Remember which form ids property wants shut (#615), published for
-      // anything on the client that asks whether a door is property's to hold.
-      '    var shutMap = {};',
-      '    for (var i = 0; i < lists.shut.length; i++) {',
-      // A door in of a building they are inside of is a way out for now
-      // (#7029): not shut to them, and the claim's lock comes off it so the
-      // pair it shares a lock with lets them out. Off the published list
-      // first, so the unlock is not read as a pick.
-      '      if (inside.has(lists.shut[i])) {',
-      '        try {',
-      '          var ri = claimShut && claimShut.has(lists.shut[i]) ? sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i])) : null;',
-      '          if (ri && ri.isLocked() === true) {',
-      '            try { var pubi = globalThis.__thornswoodPropertyShut; if (pubi) { delete pubi[lists.shut[i]]; } } catch (e5) { /* no list yet: nothing to read as a pick */ }',
-      '            ri.lock(false, false);',
-      '          }',
-      '        } catch (e) { /* not resolved yet: the next beat comes back to it */ }',
-      '        continue;',
-      '      }',
-      '      shutMap[lists.shut[i]] = true;',
-      '      try {',
-      '        var r = sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i]));',
-      // A door in a cell nobody has loaded does not resolve, and there is
-      // nothing to lock until it does. The heartbeat comes back to it.
-      // ONLY A DOOR IN THE WRONG STATE IS TOUCHED (#963). lock() fires the
-      // game's lockChanged event even when nothing changes, and the front
-      // plugin answers every one with a log line and a blockActivation. If
-      // isLocked cannot be read the door is locked anyway, so this fails
-      // shut.
-      '        if (r) { var was = null; try { was = r.isLocked(); } catch (e2) { }',
-      '          if (was !== true) {',
-      '            r.lock(true, false);',
-      '            if (was === false && applied && claimShut.has(lists.shut[i])) { applied[lists.shut[i]] = true; }',
-      '          } }',
-      '      } catch (e) { }',
-      '    }',
-      // A claim removed from the register no longer contributes an open
-      // entry. Restore the lock we applied once its reference is available.
-      '    var open = lists.open.slice();',
-      '    var explicitOpen = applied ? new Set(open) : null;',
-      '    if (applied) {',
-      '      Object.keys(applied).forEach(function (key) {',
-      '        var id = Number(key);',
-      // Still the claim's while they are inside: it locks again behind them.
-      '        if (inside.has(id)) { return; }',
-      '        if (shutMap[id]) {',
-      '          if (!claimShut.has(id)) { delete applied[id]; }',
-      '        } else if (!explicitOpen.has(id)) { open.push(id); }',
-      '      });',
-      '    }',
-      '    for (var j = 0; j < open.length; j++) {',
-      '      try {',
-      '        var door = open[j];',
-      '        var o = sp.ObjectReference.from(sp.Game.getFormEx(door));',
-      // OFF THE PUBLISHED LIST BEFORE IT OPENS (#2680). The front plugin
-      // reads a door on __thornswoodPropertyShut that opens as a pick, so
-      // a door this script opens is taken off the list first.
-      '        try { var pub = globalThis.__thornswoodPropertyShut; if (pub) { delete pub[door]; } } catch (e3) { }',
-      // A way out is opened only from the side it leads out of (#7029).
-      // From the other side its lock is its pair's, a door in that is
-      // meant to hold.
-      '        if (away.has(door)) { delete shutMap[door]; continue; }',
-      '        if (o) { var shut = true; try { shut = o.isLocked(); } catch (e2) {',
-      '            if (explicitOpen && !explicitOpen.has(door)) { continue; }',
-      '          }',
-      '          if (shut !== false) { o.lock(false, false); }',
-      '          if (applied) { delete applied[door]; } }',
-      '        delete shutMap[door];',
-      '      } catch (e) { }',
-      '    }',
-      '    try { globalThis.__thornswoodPropertyShut = shutMap; } catch (e) { }',
-      // The buildings this character holds (#6883): the front plugin makes
-      // them and what is in them theirs, and gives back any no longer held.
-      '    try {',
-      '      globalThis.__thornswoodPropertyOwn = lists.own;',
-      '      if (typeof globalThis.__thornswoodOwnCells === "function") { globalThis.__thornswoodOwnCells(lists.own); }',
-      // The plugin's hook is guard()ed and logs its own failure; this only
-      // keeps the doors above locked if the hand over itself throws.
-      '    } catch (e) { /* the doors above are already done */ }',
+      '    var own = v.own.map(function (d) { return idOfDesc(ctx.sp, d); }).filter(Boolean);',
+      '    globalThis.__thornswoodPropertyOwn = own;',
+      '    if (typeof globalThis.__thornswoodOwnCells === "function") { globalThis.__thornswoodOwnCells(own); }',
+      // The plugin's hook is guard()ed and logs its own failure.
       '  } catch (e) { }',
       '})();'
     ].join('\n');
+  }
+
+  /* Whether the server keeps this door or container locked, by its plugin form (#6245). */
+  function lockedNow(desc) {
+    var id = idOf(desc);
+    if (!id) { return false; }
+    try { return mp.get(id, 'isLocked') === true; } catch (e) {
+      plog('could not read the lock of', desc + ':', e);
+      return false;
+    }
+  }
+
+  /* Lock or unlock one door or container for everybody. Answers whether the server took it. */
+  function turnLock(desc, on) {
+    var id = idOf(desc);
+    if (!id) { return false; }
+    try {
+      mp.set(id, 'isLocked', !!on);
+      return true;
+    } catch (e) {
+      plog('could not', on ? 'lock' : 'unlock', desc + ':', e);
+      return false;
+    }
+  }
+
+  /*
+    A building's ways in: its doors that are neither a way out (WAY_OUT) nor
+    a cell door, which is the cell lock's. Locking these locks the building,
+    the inside half of a front door with them, since the pair is one lock.
+  */
+  function waysIn(building) {
+    var doors = doorsOf(building), out = [];
+    for (var i = 0; i < doors.length; i++) {
+      if (!idOf(doors[i]) || wayOut(doors[i]) || jailHoldOf(doors[i])) { continue; }
+      out.push(String(doors[i]));
+    }
+    return out;
+  }
+
+  /* Whether a building is locked: any of its ways in the server keeps locked. */
+  function buildingLocked(building) {
+    var doors = waysIn(building);
+    for (var i = 0; i < doors.length; i++) {
+      if (lockedNow(doors[i])) { return true; }
+    }
+    return false;
+  }
+
+  /*
+    Lock or unlock every way in of a building. Answers whether the server
+    took every one. Locking it latches its ways out first (latchWaysOut), so
+    nobody inside is shut in.
+  */
+  function lockBuilding(building, on) {
+    var doors = waysIn(building), ok = true;
+    if (on && !latchWaysOut(building)) { return false; }
+    for (var i = 0; i < doors.length; i++) {
+      if (!turnLock(doors[i], on)) { ok = false; }
+    }
+    return ok;
+  }
+
+  /*
+    The latch on every way out of a building that is no cell door: anybody
+    inside goes out through it while the lock is shut, and it stays locked
+    (HOW A LOCK WORKS HERE). The engine keeps a latch only on a door that
+    teleports and saves it, so setting it again changes nothing. Answers
+    whether the server took every one.
+  */
+  function latchWaysOut(building) {
+    var doors = doorsOf(building), ok = true;
+    for (var i = 0; i < doors.length; i++) {
+      var id = idOf(doors[i]);
+      if (!id || !wayOut(doors[i]) || jailHoldOf(doors[i])) { continue; }
+      try { mp.set(id, 'lockLatch', true); } catch (e) {
+        plog('could not latch', doors[i], 'of', nameOf(building) + ':', e);
+        ok = false;
+      }
+    }
+    return ok;
+  }
+
+  /*
+    A CLAIM THAT ENDS UNLOCKS ITS DOORS (the lapse, giving it up, an eviction
+    and a character's release): its holder's lock goes with the claim.
+  */
+  function claimEnded(building) {
+    if (!lockBuilding(building, false)) {
+      plog('the doors of', nameOf(building), 'could not all be unlocked as its claim ended');
+    }
   }
 
   /*
@@ -27398,12 +27579,8 @@ module.exports = {
   }
 
   /*
-    May this person walk through that building's doors.
-
-    The holder always may, and a key always does. Nothing else: a building nobody
-    has claimed is open, and a claimed building that has not been locked is open,
-    because Patrick settled that "the door is only locked if the person locked
-    the door".
+    May this person turn that building's lock: lock it, or unlock it for
+    everybody (#9062). The holder may, and so does whoever carries its key.
 
     THE DEED IS NOT A KEY and that is deliberate. A deed in the pack is checked
     here as well, because somebody who has just stolen one and has not yet had
@@ -27411,14 +27588,13 @@ module.exports = {
     A stolen key gets you in; a stolen deed gets you in and eventually gets you
     the house, and the second half of that is its own piece of work.
 
-    A GUARD AT THEIR OWN JAIL (#5969). A guard of the hold passes its jail
-    building and the buildings on the road in to it, locked or not, so no
-    claim shuts the hold's guards out of their cells (guardsPass).
+    A GUARD AT THEIR OWN JAIL (#5969). A guard of the hold turns the lock of
+    its jail building and the buildings on the road in to it, so no claim
+    shuts the hold's guards out of their cells (guardsPass).
   */
   function mayPass(actorId, profileId, building) {
     var held = holderOf(building);
-    if (!held) { return true; }
-    if (!held.locked) { return true; }
+    if (!held) { return false; }
     if (profileId && held.by === profileId) { return true; }
     if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
@@ -27426,6 +27602,28 @@ module.exports = {
     // A master key while the person it was cut for holds it (#2254).
     if (holdsMasterKey(actorId, building)) { return true; }
     return false;
+  }
+
+  /*
+    Who may LOCK a held building: everybody who may unlock it except the
+    guards of the jail road (#5969). A guard passes through a held building
+    on the road to the jail and so unlocks it, for everyone, the way any
+    unlocking is (#9062); a guard never shuts somebody's house. The holder,
+    a key, the deed and a master key lock as they unlock.
+  */
+  function mayLock(actorId, profileId, building) {
+    var held = holderOf(building);
+    if (!held) { return false; }
+    if (profileId && held.by === profileId) { return true; }
+    if (holdsKey(actorId, building)) { return true; }
+    if (holdsDeed(actorId, building)) { return true; }
+    if (holdsMasterKey(actorId, building)) { return true; }
+    return false;
+  }
+
+  /** Whether this person may turn the building's lock to on (lock) or off (unlock). */
+  function mayTurn(actorId, profileId, building, on) {
+    return on ? mayLock(actorId, profileId, building) : mayPass(actorId, profileId, building);
   }
 
   /*
@@ -27438,67 +27636,19 @@ module.exports = {
   }
 
   /*
-    Every door of every building this person should find locked.
-
-    A LOCK KEEPS PEOPLE OUT AND NEVER SHUTS THEM IN. Both halves of a front
-    door answer with the house, so this used to lock the inside half too, and
-    a guest or a burglar inside when the holder locked up found every way out
-    locked. Measured on 24 September: 3,326 of the 4,891 doors in the table
-    stand inside their own building, in 812 of the 852 buildings, and 124 more
-    stand in a room, a cellar or a lodging, whose only road to open ground is
-    through the building. So a way out
-    is on the open list for everybody, which is what the holder already had,
-    and only the doors that let somebody in are shut.
-
-    For a door that teleports, the game keeps one lock for both its halves
-    (measured 30 Nov, #7029), so its way out cannot stand unlocked beside a
-    locked way in. There "open" means open from the inside: the client opens
-    the pair while this person is inside the building and locks it while
-    they are outside, from the side groups below.
+    The buildings this character holds, as their interior cells (#6883). A
+    lapsed claim is gone from claims once holderOf has read it, so each is
+    asked through holderOf.
   */
-  function shutFor(actorId, profileId) {
-    var shut = [], open = [], sides = [];
-    for (var b in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, b) || isPublicDungeon(b)) { continue; }
-      var doors = doorsOf(b);
-      var pass = mayPass(actorId, profileId, b);
-      /*
-        AND WHICH SIDE OF IT IS INSIDE (#7029). The two halves of a load door
-        are one lock in the game, so the way in cannot be locked while its
-        way out stays open. The client locks the pair while this person is
-        outside and opens it while they are inside, and inside is the
-        building's own cell or the side one of its ways out stands on. So
-        each building shut to them goes with its doors in, its ways out and
-        itself (lockScript, ONE LOCK FOR BOTH HALVES).
-      */
-      var side = pass ? null : { shut: [], out: [], in: String(b) };
-      for (var i = 0; i < doors.length; i++) {
-        // A cell door stands in the jail building and is a way out of it, so
-        // a claim on the jail would open it for everybody. It is the cell
-        // lock's, below (#502). Each door by its plugin (#6245).
-        if (!idOf(doors[i]) || jailHoldOf(doors[i])) { continue; }
-        var out = !pass && wayOut(doors[i]);
-        (pass || out ? open : shut).push(String(doors[i]));
-        if (side) { side[out ? 'out' : 'shut'].push(String(doors[i])); }
-      }
-      if (side && side.shut.length) { sides.push(side); }
-    }
-    var claimShut = shut.slice();
-    cellLists(profileId, shut, open);
-    /*
-      AND THE BUILDINGS THIS CHARACTER HOLDS, as their interior cells (#6883),
-      for the client to make the building and what is in it theirs, so its
-      storage is not theft. After the loop, because mayPass asked holderOf of
-      every claim and a lapsed one is gone from claims by now.
-    */
+  function ownedBy(profileId) {
     var own = [];
+    if (!profileId) { return own; }
     for (var h in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, h)) { continue; }
-      if (profileId && claims[h] && claims[h].by === profileId && !isPublicDungeon(h)) {
-        if (idOf(h)) { own.push(String(h)); }
-      }
+      if (!Object.prototype.hasOwnProperty.call(claims, h) || isPublicDungeon(h)) { continue; }
+      var held = holderOf(h);
+      if (held && held.by === profileId && idOf(h)) { own.push(String(h)); }
     }
-    return { shut: shut, open: open, own: own, claimShut: claimShut, sides: sides };
+    return own;
   }
 
   /*
@@ -27522,26 +27672,19 @@ module.exports = {
     return Object.prototype.hasOwnProperty.call(doorIndex, building) ? doorIndex[building] : [];
   }
 
-  /** Tell one person which doors are shut to them. */
+  /** Tell one person which buildings are theirs (#6883). */
   function push(actorId, profileId) {
     try {
-      /*
-        STAMPED, because the script on the other end now asks whether the list
-        has changed. Without it every push looks identical to the last one and
-        a door somebody just locked would wait for the heartbeat.
-      */
-      var v = shutFor(actorId, profileId);
-      v.at = Date.now();
-      mp.set(actorId, LOCK_PROPERTY, v);
+      mp.set(actorId, OWN_PROPERTY, { at: Date.now(), own: ownedBy(profileId) });
     } catch (e) {
-      plog('could not push the locks to', actorId.toString(16) + ':', e);
+      plog('could not tell', actorId.toString(16), 'which buildings are theirs:', e);
     }
   }
 
   /*
-    Tell everybody, because one person locking a door changes what every other
-    person in the world sees. Done on a change rather than on a tick: a lock is
-    changed a handful of times a day and there is nothing to poll for.
+    Tell everybody which buildings are theirs, on a change to the claims
+    rather than on a tick: a claim changes a handful of times a day and
+    there is nothing to poll for.
   */
   function pushAll() {
     var online = [];
@@ -27554,6 +27697,12 @@ module.exports = {
     }
   }
 
+  /*
+    The lock key at a building's door: lock it or unlock it, for everybody
+    (#9062). Whoever may unlock it (mayPass) unlocks it, and the same less
+    the jail road's guards (mayLock) lock it. Anybody else inside
+    goes out through its latch and leaves it locked (HOW A LOCK WORKS HERE).
+  */
   function setLock(actorId, profileId, toProfile, on) {
     var building = here(actorId);
     if (!building) {
@@ -27566,27 +27715,36 @@ module.exports = {
                            (on ? 'lock' : 'unlock') + '. It can be claimed at its door for nothing.');
       return true;
     }
-    // The holder, the deed, or its master key (#2254) turns the lock.
-    if (held.by !== profileId && !holdsDeed(actorId, building) &&
-        !holdsMasterKey(actorId, building)) {
+    if (!mayTurn(actorId, profileId, building, on)) {
       toProfile(profileId, nameOf(building) + ' is held by ' + held.name +
-                           '. A lock is the holder\'s to turn.');
+                           '. Its lock is turned by its holder, or with its key or deed.');
       return true;
     }
-    if (!!held.locked === !!on) {
+    // Every door of it a way through (WAY_OUT): it has no lock to turn.
+    if (!waysIn(building).length) {
+      toProfile(profileId, nameOf(building) + ' has no door of its own to lock: every door of it is a way through.');
+      return true;
+    }
+    if (buildingLocked(building) === !!on) {
       toProfile(profileId, nameOf(building) + ' is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
-    held.locked = !!on;
-    save();
-    pushAll();
-    plog(nameOf(building), on ? 'locked' : 'unlocked', 'by', held.name);
+    if (!lockBuilding(building, on)) {
+      // Said as it is, not turned back: the log names each door that refused.
+      plog(nameOf(building), 'did not', on ? 'lock' : 'unlock', 'on every door for', personName(actorId),
+           '(profile ' + profileId + ')');
+      toProfile(profileId, 'The lock of ' + nameOf(building) + ' did not turn on every door. Ask staff to check it.');
+      doorLine(actorId, profileId);
+      return true;
+    }
+    plog(nameOf(building), on ? 'locked' : 'unlocked', 'by',
+         personName(actorId), '(profile ' + profileId + '), held by', held.name);
     toProfile(profileId, lockLine(building, on, true));
+    doorLine(actorId, profileId);
     /*
       #615 and #2256: after locking, say so plainly, for you and everyone, so
-      nobody wonders whether it is locked only for them. It is: the lock is the
-      building's, not the holder's view of it. pushAll already sends the shut
-      list; this is the spoken line.
+      nobody wonders whether it is locked only for them. It is not: the lock
+      is the building's, the same for everybody.
 
       To the people standing near enough to see the door (LOCK_HEARD), not to
       the whole server: before #2256 every lock in Skyrim was announced to
@@ -27616,7 +27774,8 @@ module.exports = {
     var name = nameOf(building);
     if (on) {
       return (mine ? 'You lock ' + name + '. ' : '') + name + ' is locked for everyone now. ' +
-             'Only a key to it, its master key or its deed opens it; anybody else has to pick the lock.';
+             'Its holder, or whoever carries its key, master key or deed, unlocks it with the lock key; ' +
+             'anybody else has to pick the lock.';
     }
     return (mine ? 'You unlock ' + name + '. ' : '') + name + ' is open to everyone now.';
   }
@@ -34089,10 +34248,9 @@ module.exports = {
 
     WHY NOBODY WAS TOLD BEFORE. A locked reference is never announced to this
     server (activationService.ts in the fork), so that Skyrim's own
-    lockpicking runs, and the only thing that ever saw a lock open was the
-    front plugin's lockChanged handler, which said nothing. A presented deed
-    was kept quiet on purpose (the deed in claim()), because a notice at the
-    moment turns a theft into an alarm.
+    lockpicking runs, and until #9062 the server never heard a lock open. A
+    presented deed was kept quiet on purpose (the deed in claim()), because
+    a notice at the moment turns a theft into an alarm.
 
     SO THE WORD IS LATE, AND IT COMES FROM SOMEBODY IN THE WORLD. A runner
     from the steward's office of the building's hold, or a neighbour where no
@@ -34103,14 +34261,12 @@ module.exports = {
     The log keeps who, for staff and the court, the way every other property
     act is logged.
 
-    THE PICK IS A CLIENT'S REPORT, /tspicked with the door's id, so it is
-    checked here before it counts (picked, below): a property door that is
-    not a way out or a cell, held and locked, the reporter with no way through
-    it, standing at it or already inside, and carrying a lockpick. So a
-    changed client can at most report a pick it could have made, and the
-    limits below hold even that down. They are staff data,
-    game/data/property-word.json; anything missing or wrong there is
-    WORD_DEFAULTS, and the log says so.
+    THE PICK IS THE SERVER'S OWN: the engine opens a lock only for somebody
+    at it with its key or a lockpick, and says so through mp.onLockOpened
+    (#9062). A pick counts here (picked, below) at a way in of a held
+    building, by somebody with no way through it. The limits below hold the
+    word down. They are staff data, game/data/property-word.json; anything
+    missing or wrong there is WORD_DEFAULTS, and the log says so.
 
     THE BOOK is the register's word key (wordBook, read beside the claims), so
     a restart keeps a word that has not gone out and a wipe moves it aside
@@ -34121,9 +34277,8 @@ module.exports = {
     pick: { on: true, delayMinutes: 20, describe: true, samePickerMinutes: 360 },
     deed: { on: true, delayMinutes: 10, describe: true },
     bundle: true, perHolderPerDay: 6, maxPending: 20, keepDays: 14,
-    reach: 400, needLockpick: true, everySeconds: 30
+    everySeconds: 30
   };
-  var LOCKPICK_DESC = 'a:Skyrim.esm';
 
   /* What the log says a report came to. */
   var WORD_SAID = {
@@ -34189,11 +34344,9 @@ module.exports = {
         if (k === 'pick') { num(s, 'samePickerMinutes', out[k], 0, k + '.'); }
       });
       flag(doc, 'bundle', out, '');
-      flag(doc, 'needLockpick', out, '');
       num(doc, 'perHolderPerDay', out, 0, '');
       num(doc, 'maxPending', out, 1, '');
       num(doc, 'keepDays', out, 1, '');
-      num(doc, 'reach', out, 1, '');
       num(doc, 'everySeconds', out, 5, '');
       if (bad.length) {
         plog('word: property-word.json has', bad.join(', '), 'wrong, so those keep the defaults');
@@ -34281,73 +34434,45 @@ module.exports = {
     return 'new';
   }
 
-  /* A lockpick in the server's copy of the pack. A pick that opens a lock is not spent. */
-  function holdsLockpick(actorId) {
-    var baseId = idOf(LOCKPICK_DESC);
-    var inv = null;
-    try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
-    var entries = (inv && inv.entries) || [];
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      if (e && e.baseId === baseId && e.count > 0) { return true; }
-    }
-    return false;
-  }
+  /*
+    A LOCK OPENED (#9062). The engine's onLockOpened (fork LockOpenedEvent)
+    says the server opened a lock, for everybody: (the door or container,
+    who opened it, 'key' or 'lockpick'). It reports and cannot refuse: the
+    lock is open already, and a lock is refused in the engine, which opens it
+    only for somebody at it with its key or a lockpick.
+  */
+  mp.onLockOpened = guard('onLockOpened', function (refrId, actorId, how) {
+    picked(refrId, actorId, how);
+    return true;
+  });
 
   /*
-    At the door or already through it. The report rides the chat socket and
-    arrives a second or two late, and a picked load door has usually taken the
-    person inside by then, so the building's own cell counts as well as
-    standing within reach of the door in its cell.
+    A pick of a building's lock, for word to its holder (#2680): a lockpick
+    at a way in of a held building, not a cell, by somebody with no way
+    through it. Answers which of WORD_SAID it came to, or why it did not
+    count.
   */
-  function atPickedDoor(actorId, doorId, building, reach) {
-    var cell = '';
-    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
-    if (!cell) { return false; }
-    if (cell === building) { return true; }
-    try {
-      var dc = String(mp.get(doorId, 'worldOrCellDesc') || '');
-      if (!dc || dc !== cell) { return false; }
-      var pa = mp.get(actorId, 'pos'), pb = mp.get(doorId, 'pos');
-      if (!pa || !pb) { return false; }
-      var dx = pa[0] - pb[0], dy = pa[1] - pb[1], dz = pa[2] - pb[2];
-      return (dx * dx + dy * dy + dz * dz) <= reach * reach;
-    } catch (e2) { return false; }
-  }
-
-  /*
-        /tspicked 1a2b3        the door's form id, in hex
-
-    NOBODY TYPES THIS. The front plugin sends it when a door the server shut
-    to this person opens on their machine, which is a pick (the lock script
-    takes a door off that list before it opens one itself). Every check is
-    made again here and a report that fails one is logged and counts for
-    nothing. Answers which of WORD_SAID it came to, or why it did not count.
-  */
-  function picked(actorId, profileId, idText) {
+  function picked(refrId, actorId, how) {
+    if (String(how) !== 'lockpick') { return 'not a pick'; }
     var now = Date.now();
     var R = wordRules();
-    profileId = Number(profileId) || 0;
+    var profileId = 0;
+    try { profileId = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { profileId = 0; }
     var who = personName(actorId);
     function no(why) {
-      plog('word: a pick reported by', who, '(profile ' + profileId + ') did not count:', why);
+      plog('word: a pick by', who, '(profile ' + profileId + ') did not count:', why);
       return why;
     }
     if (!R.pick.on) { return 'off'; }
-    var id = parseInt(String(idText || ''), 16);
-    if (!(id > 0)) { return no('it named no door'); }
     var desc = '';
-    try { desc = String(mp.getDescFromId(id) || ''); } catch (e) { desc = ''; }
+    try { desc = String(mp.getDescFromId(Number(refrId) >>> 0) || ''); } catch (e) { desc = ''; }
     var building = desc ? buildingOf(desc) : null;
-    if (!building) { return no('that is not a door of a building'); }
+    if (!building) { return 'not a door of a building'; }
     if (wayOut(desc)) { return no('that door is a way out of ' + nameOf(building)); }
     if (jailHoldOf(desc)) { return no('that is a cell door'); }
     var held = holderOf(building);
     if (!held) { return no(nameOf(building) + ' is held by nobody'); }
-    if (!held.locked) { return no(nameOf(building) + ' is not locked'); }
-    if (mayPass(actorId, profileId, building)) { return no('they may go through ' + nameOf(building) + '\'s doors anyway'); }
-    if (!atPickedDoor(actorId, id, building, R.reach)) { return no('they are not at that door or inside ' + nameOf(building)); }
-    if (R.needLockpick && !holdsLockpick(actorId)) { return no('they carry no lockpick'); }
+    if (mayPass(actorId, profileId, building)) { return no('they may turn ' + nameOf(building) + '\'s lock anyway'); }
     var r = recordWord('pick', building, held.by, actorId, profileId, now);
     plog('word:', who, '(profile ' + profileId + ') picked the lock of', nameOf(building), 'held by',
          held.name, '(profile ' + held.by + '):', WORD_SAID[r] || r);
@@ -34637,8 +34762,14 @@ module.exports = {
     // Storage (#7471): the line at a container, and the lock key claiming it. See STORAGE.
     if (word === '/storagelook') { return storageLine(actorId, profileId, parts && parts[1]); }
     if (word === '/storage') {
-      if (String((parts && parts[1]) || '').toLowerCase() === 'claim') {
+      var storageVerb = String((parts && parts[1]) || '').toLowerCase();
+      if (storageVerb === 'claim') {
         storageClaim(actorId, profileId, toProfile, parts[2]);
+        return storageLine(actorId, profileId, parts[2]);
+      }
+      // The holder's lock key at their storage (#9062). See storageLock.
+      if (storageVerb === 'lock' || storageVerb === 'unlock') {
+        storageLock(actorId, profileId, toProfile, storageVerb === 'lock', parts[2]);
         return storageLine(actorId, profileId, parts[2]);
       }
       return giveUpCmd(['/giveup', 'storage'].concat((parts || []).slice(2)), actorId, profileId, toProfile);
@@ -34881,11 +35012,13 @@ module.exports = {
     Storage is a container the world already has: a chest, a barrel, a
     sack, a wardrobe. Look at one and the lock key's line says Claim this
     as your storage when it may be claimed, and the key claims it, with
-    nothing typed. From then on only its holder opens it: the server
-    refuses the press for anybody else (storageOpened, from onActivate),
-    and a bench in the building that holds it does not draw from it for
-    anybody but its holder (stockFor). Nothing in it moves when it is
-    claimed or given up.
+    nothing typed. Claiming it locks it, for everyone (#9062, Patrick, 14
+    Dec: "let's make it so that players can lock their claimed storages").
+    Its holder unlocks it and locks it again with the lock key at it
+    (storageLock), and anybody else has to pick the lock, which opens it for
+    everybody, the way a house's lock works (HOW A LOCK WORKS HERE). A bench
+    in the building that holds it does not draw from it for anybody but its
+    holder (stockFor). Nothing in it moves when it is claimed or given up.
 
     What may be claimed, and why each of the others may not:
       - a container placed by the plugins. One the server set down (a
@@ -34946,6 +35079,8 @@ module.exports = {
     if (days > 0 && (Date.now() - c.touched) > days * 86400000) {
       delete storage[desc];
       save();
+      // Its lock goes with the claim, as a building's does (claimEnded).
+      turnLock(desc, false);
       plog('the storage', c.label, 'held by', c.name, 'lapsed after', days, 'days with nobody opening it');
       return null;
     }
@@ -35070,8 +35205,10 @@ module.exports = {
 
       ref  the container, by its plugin (#6245), so a line never shows at another
       t    what it is: your storage, somebody's, or why it is nobody's
-      x    'Claim this as your storage' when the lock key would claim it,
-           with 'and give up <yours>' never: one is given up on K first
+      x    what the lock key does, in words: 'Claim this as your storage'
+           when it would claim it (one is given up on K first, never here),
+           or 'Lock your storage' or 'Unlock your storage' for its holder
+      v    which of them: 'claim', 'lock' or 'unlock', for /storage
 
     A container out of reach, or not a container, writes a line with no
     words, which takes it down. The rules stay in storageClaim, which the
@@ -35083,7 +35220,7 @@ module.exports = {
     raw = String(raw || '').toLowerCase();
     var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
     storageLineStamp = Math.max(storageLineStamp + 1, Date.now());
-    var line = { at: storageLineStamp, ref: refrId ? containerDesc(refrId) : '', t: '', x: '' };
+    var line = { at: storageLineStamp, ref: refrId ? containerDesc(refrId) : '', t: '', x: '', v: '' };
     var at = refrId ? storageAt(refrId, profileId) : null;
     var far = at ? distanceTo(actorId, refrId) : -1;
     if (at && far >= 0 && far <= STORAGE_REACH) {
@@ -35092,15 +35229,20 @@ module.exports = {
         // Only a reason worth reading: an ordinary chest in somebody's house says nothing.
         line.t = '';
       } else if (held && held.by === profileId) {
-        line.t = 'Your storage. Only you open it, and it stays yours while you keep opening it.';
+        var shut = lockedNow(at.desc);
+        line.t = 'Your storage, ' + (shut ? 'locked for everyone' : 'unlocked for anybody') +
+                 '. It stays yours while you keep opening it.';
+        line.x = shut ? 'Unlock your storage' : 'Lock your storage';
+        line.v = shut ? 'unlock' : 'lock';
       } else if (held) {
-        line.t = 'Claimed storage. Only whoever claimed it opens it.';
+        line.t = lockedNow(at.desc) ? 'Claimed storage, locked.' : 'Claimed storage.';
       } else if (profileId) {
         var mine = storageHeldBy(profileId);
         if (mine.length >= STORAGE_PER_CHARACTER) {
           line.t = 'You hold ' + storage[mine[0]].label + ' already. Give it up on the property page of K to claim this one.';
         } else {
           line.x = 'Claim this as your storage';
+          line.v = 'claim';
         }
       }
     }
@@ -35124,7 +35266,7 @@ module.exports = {
       // The container comes by plugin (#6245); the front plugin compares hex.
       '    var hexOf = ' + clientHexOfDesc() + ';',
       '    globalThis.thornswoodStorageLine = { stamp: v.at, seen: Date.now(),',
-      '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), x: String(v.x || "") };',
+      '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), x: String(v.x || ""), v: String(v.v || "") };',
       '  } catch (e) { /* a value the client cannot read leaves no line, and the server line still holds */ }',
       '})();'
     ].join('\n');
@@ -35153,7 +35295,7 @@ module.exports = {
     var held = storageHolder(at.desc);
     if (held) {
       toProfile(profileId, held.by === profileId ? 'This is your storage already.'
-                                                 : 'Somebody has claimed this already, and only they open it.');
+                                                 : 'Somebody has claimed this already.');
       return true;
     }
     var mine = storageHeldBy(profileId);
@@ -35171,8 +35313,13 @@ module.exports = {
       toProfile(profileId, 'The register could not save your claim, so nothing changed. Ask staff to check it.');
       return true;
     }
-    plog(who, 'claimed', storage[at.desc].label, '(' + at.desc + ')');
-    toProfile(profileId, 'You claim this as your storage. Only you open it now, and what is in it stays as it is. ' +
+    // Claimed storage starts locked, for everyone (#9062).
+    var locked = turnLock(at.desc, true);
+    plog(who, 'claimed', storage[at.desc].label, '(' + at.desc + ')', locked ? 'and locked it' : 'and its lock did not turn');
+    toProfile(profileId, 'You claim this as your storage, and what is in it stays as it is. ' +
+              (locked ? 'It is locked for everyone now: you unlock it and lock it again with the lock key, ' +
+                        'and anybody else has to pick the lock. '
+                      : 'Its lock did not turn, so it is not locked. Ask staff to check it. ') +
               'It stays yours while you keep opening it, and goes back after ' + lapseDays() +
               ' days with nobody opening it.');
     redrawPanel(actorId);
@@ -35180,30 +35327,58 @@ module.exports = {
   }
 
   /*
-    A press on a container, from onActivate: '' to let it open, or the
-    line that says why it does not. The holder opening it is what keeps it,
-    the way opening a front door keeps a house.
+    The lock key at your own storage: /storage lock <id> or /storage unlock
+    <id> (#9062). Only its holder, standing at it. It turns the server's
+    lock, for everybody: unlocked, anybody opens it; locked, anybody else
+    has to pick it.
+  */
+  function storageLock(actorId, profileId, toProfile, on, raw) {
+    raw = String(raw || '').toLowerCase();
+    var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
+    var desc = refrId ? containerDesc(refrId) : '';
+    var held = desc ? storageHolder(desc) : null;
+    if (!held || !profileId || held.by !== profileId) {
+      toProfile(profileId, 'Only whoever claimed this storage locks and unlocks it.');
+      return true;
+    }
+    var far = distanceTo(actorId, refrId);
+    if (far < 0 || far > STORAGE_REACH) {
+      toProfile(profileId, 'Stand at your storage to ' + (on ? 'lock' : 'unlock') + ' it.');
+      return true;
+    }
+    if (lockedNow(desc) === !!on) {
+      toProfile(profileId, 'Your storage is already ' + (on ? 'locked' : 'unlocked') + '.');
+      return true;
+    }
+    if (!turnLock(desc, on)) {
+      toProfile(profileId, 'The lock of your storage did not turn, so nothing changed. Ask staff to check it.');
+      return true;
+    }
+    held.touched = Date.now();
+    save();
+    plog(held.name, on ? 'locked' : 'unlocked', held.label, '(' + desc + ')');
+    toProfile(profileId, on
+      ? 'You lock your storage, for everyone. Anybody else has to pick the lock.'
+      : 'You unlock your storage. Anybody can open it until you lock it again.');
+    return true;
+  }
+
+  /*
+    A press on a container, from onActivate. The holder opening it is what
+    keeps it, the way opening a front door keeps a house. Nothing is
+    refused here: the engine refuses a press on a locked one (#9062).
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
-    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
-    var cell = '';
-    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) {
-      plog('Could not read the current cell for storage ' + desc + ':', e);
-    }
-    // The current cell rules govern access even when a previous build let
-    // somebody claim this dungeon chest. Leave the saved claim alone.
-    if (isPublicDungeonStorage(cell || storage[desc].cell)) { return ''; }
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return; }
     var c = storageHolder(desc);
-    if (!c) { return ''; }
+    if (!c) { return; }
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (pid && c.by === pid) {
       c.touched = Date.now();
       save();
-      return '';
     }
-    return 'Somebody has claimed this as their storage, and only they open it.';
   }
 
   /*
@@ -35215,8 +35390,8 @@ module.exports = {
     A building given up ends the way an eviction ends it: its deed, master
     key and mold stop working for it, its doors unlock, what is inside
     stays, and rent owed on it stays owed (#3950). A farm is the farming
-    block's own claim. Storage given up opens for anybody again, with what
-    is in it left in it.
+    block's own claim. Storage given up unlocks and opens for anybody again,
+    with what is in it left in it.
   */
   function giveUpCmd(parts, actorId, profileId, toProfile) {
     var what = String((parts && parts[1]) || '').toLowerCase();
@@ -35254,6 +35429,7 @@ module.exports = {
       if (debts === null) { delete arrears[building]; } else { arrears[building] = JSON.parse(debts); }
       return { ended: false, line: 'The register could not be written, so ' + nameOf(building) + ' is still held. Ask staff to check it.' };
     }
+    claimEnded(building);
     pushAll();
     plog(held.name, byStaff ? 'had their claim on' : 'gave up', nameOf(building), byStaff ? 'ended by staff' : '');
     return { ended: true, name: placeOf(building),
@@ -35273,6 +35449,7 @@ module.exports = {
       storage[desc] = c;
       return { ended: false, line: 'The register could not be written, so ' + c.label + ' is still yours. Ask staff to check it.' };
     }
+    turnLock(desc, false);
     plog(c.name, byStaff ? 'had their storage ended by staff:' : 'gave up', c.label, '(' + desc + ')');
     return { ended: true, name: c.label,
              line: (byStaff ? 'Staff ended your claim on ' : 'You give up ') + c.label +
@@ -35387,6 +35564,7 @@ module.exports = {
     keepOwed(building, held, Date.now());
     delete claims[building];
     save();
+    claimEnded(building);
     pushAll();
     if (how.as === 'staff' || (parts&&parts[1])) {
       staffRecord('evict', actorId, profileId, building, held, settleWhere(building));
@@ -35713,7 +35891,7 @@ module.exports = {
     var b;
     for (b in claims) {
       if (!has(claims, b)) { continue; }
-      if (mine(claims[b].by)) { delete claims[b]; c.claims++; reg = true; continue; }
+      if (mine(claims[b].by)) { delete claims[b]; claimEnded(b); c.claims++; reg = true; continue; }
       if (claims[b].master && mine(claims[b].master.for)) { delete claims[b].master; c.masterKeys++; reg = true; }
     }
     // Rent they still owed on a place they no longer held (#3893) goes with them.
@@ -35806,7 +35984,7 @@ module.exports = {
     }
     // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
     for (var sd in storage) {
-      if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; c.storage++; reg = true; }
+      if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; turnLock(sd, false); c.storage++; reg = true; }
     }
     var words = [];
     for (var wi = 0; wi < wordBook.list.length; wi++) {
@@ -35833,15 +36011,18 @@ module.exports = {
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
-    setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass,
+    setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
     liveMold: liveMold,
     // The master key (#2254). See MASTER KEYS in locks and keys.
     holdsMasterKey: holdsMasterKey, masterLabel: masterLabel, liveMaster: liveMaster,
     masterKeysOf: masterKeysOf, MASTER_KEY: MASTER_KEY,
-    giveNamed: giveNamed, doorsOf: doorsOf, shutFor: shutFor, push: push,
+    giveNamed: giveNamed, doorsOf: doorsOf, push: push, ownedBy: ownedBy,
     wayOut: wayOut,
+    // The one lock the server keeps for everybody (#9062). See HOW A LOCK WORKS HERE.
+    lockedNow: lockedNow, turnLock: turnLock, waysIn: waysIn, buildingLocked: buildingLocked,
+    lockBuilding: lockBuilding, latchWaysOut: latchWaysOut, claimEnded: claimEnded, OWN_PROPERTY: OWN_PROPERTY,
     // Word to the holder (#2680): a picked lock and a presented deed.
     picked: picked, recordWord: recordWord, wordTick: wordTick, wordText: wordText,
     wordWhen: wordWhen, wordRules: wordRules, lookOf: lookOf, WORD_DEFAULTS: WORD_DEFAULTS,
@@ -35852,7 +36033,7 @@ module.exports = {
     takeBlankMold: takeBlankMold, blankMoldsExist: blankMoldsExist,
     keyLabel: keyLabel, moldLabel: moldLabel, deedLabel: deedLabel, placeOf: placeOf,
     LABEL_NO: LABEL_NO,
-    KEY: KEY, MOLD: MOLD, LOCK_PROPERTY: LOCK_PROPERTY,
+    KEY: KEY, MOLD: MOLD,
     BENCH_PROPERTY: BENCH_PROPERTY, FORGE: FORGE,
     lapseDays: lapseDays, DEED: DEED, DOOR_MEMORY_MS: DOOR_MEMORY_MS,
     coversGround: coversGround, groundHere: groundHere,
@@ -35867,7 +36048,7 @@ module.exports = {
     // What a deleted character held, let go at server start (#2351).
     release: release,
     isGuard: isGuard, guardHoldsOf: guardHoldsOf, jailHoldOf: jailHoldOf, cellLocked: cellLocked,
-    mayPassCell: mayPassCell, lockCell: lockCell,
+    lockCell: lockCell,
     jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
     rideJourney: function(pid) { return rideJourneys[String(pid)] || null; },
@@ -35898,7 +36079,7 @@ module.exports = {
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
-    storageLine: storageLine, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
+    storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
@@ -38242,6 +38423,36 @@ module.exports = {
   };
 
   /*
+    THE PLACES WITH A PICK OF TIERS (#8100, #8101). Patrick, 6 Dec 2026: a
+    dungeon offers a pick of tiers at its door, one copy of each tier per
+    dungeon. game/data/dungeon-tiers.json names those places, their rooms and
+    the copy of every room for each tier past the lowest
+    (scripts/mods/dungeon_copies.py writes the copies into
+    Thornswood-Content.esp). Their rooms pay by that table, not by CELLS: the
+    place as Skyrim has it is its lowest tier, and each copy is its own tier.
+    The population catalogue gives their enemies the same tiers
+    (Build-NpcPopulation.py, dungeon_tier_rooms), and the door panel reads the
+    places from here (dungeon-entry.ts), so the three cannot say different
+    things. On a server the file is not beside the gamemode; STAFF_DATA
+    carries it (#2873).
+  */
+  var TIER_PLACES = (function () {
+    var fs = require('fs'), path = require('path');
+    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
+    return doc.places || [];
+  })();
+  var TIER_ROOMS = {};
+  TIER_PLACES.forEach(function (place) {
+    place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var cells = place.copies[t].cells;
+      Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
+    });
+  });
+
+  /*
     NO POTION IN THE PILE (#3470). Patrick, 26 Oct 2026, A on the report
     page: a bottle the alchemy lab brews is a new form, never one of
     Skyrim's potion records, so a potion here was one nobody could make.
@@ -38462,6 +38673,7 @@ module.exports = {
 
   function tierOf(desc) {
     var key = String(desc || '').toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(TIER_ROOMS, key)) return TIER_ROOMS[key];
     return CELLS[key] || 0;
   }
 
@@ -39106,6 +39318,7 @@ module.exports = {
     onBody: onBody,
     onStand: onStand,
     tierOf: tierOf,
+    TIER_PLACES: TIER_PLACES,
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
     runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
@@ -39160,9 +39373,26 @@ module.exports = {
 // person who walked away from the door, or into another place, is told to
 // press it again. Nothing is retried.
 //
+// A PICK OF TIERS (#8101). Patrick, 6 Dec 2026: the tier is picked at the
+// door, and there is one copy of each tier per dungeon, live on the server
+// only while somebody is in it. A door that is one of a place's ways in, in
+// game/data/dungeon-tiers.json (read through the dungeon loot block's
+// TIER_PLACES), offers every tier the place has: a button for each, the
+// picked tier's enemies, chests and who is inside its rooms, and one Enter. The
+// lowest tier is the place as Skyrim has it and is entered by the door, as
+// above. A higher tier is its copy in Thornswood-Content.esp
+// (scripts/mods/dungeon_copies.py): Enter puts the person in that tier's copy
+// of the room the door opens into, at the spot the door's own teleport puts
+// people in the original, which the content build checks against the masters'
+// doors. The way out of a copy is the original's door out, so leaving comes
+// out where the place's door stands. Every other tiered place offers its one
+// tier, as before.
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
-// does, and its buttons send /dungeon enter and /dungeon back.
+// does, and its buttons send the /dungeon lines listed above command below.
+// A built dungeon (#9179) over the same rooms offers its own tiers instead,
+// and its run is the tier: Enter takes the door, never a copy.
 // ---------------------------------------------------------------------------
 // ==== thornswood dungeon entry ====
 (function () {
@@ -39294,6 +39524,41 @@ module.exports = {
     return out;
   }
 
+  /*
+    The places with a pick of tiers, by each of their ways in: lower-case door
+    desc to { place, way }. Read once from the dungeon loot block's table.
+  */
+  var waysIn = null;
+  function wayInOf(doorDesc) {
+    if (!waysIn) {
+      waysIn = {};
+      var l = loot();
+      var places = (l && l.TIER_PLACES) || [];
+      for (var i = 0; i < places.length; i++) {
+        var ways = places[i].waysIn || {};
+        for (var door in ways) {
+          if (Object.prototype.hasOwnProperty.call(ways, door)) waysIn[lower(door)] = { place: places[i], way: ways[door] };
+        }
+      }
+    }
+    return waysIn[lower(doorDesc)] || null;
+  }
+
+  /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
+  function roomsOfTier(place, tier) {
+    var out = {};
+    if (Number(tier) === Number(place.tiers[0])) {
+      for (var i = 0; i < place.cells.length; i++) out[lower(place.cells[i])] = true;
+      return out;
+    }
+    var copy = (place.copies || {})[String(tier)];
+    var cells = (copy && copy.cells) || {};
+    for (var c in cells) {
+      if (Object.prototype.hasOwnProperty.call(cells, c)) out[lower(cells[c])] = true;
+    }
+    return out;
+  }
+
   /* What people call the place: the building's name, read out of its cell. */
   function placeName(building) {
     var table = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
@@ -39326,7 +39591,10 @@ module.exports = {
     if (!party || party.members.length < 2 || !ask) return [];
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+    // Inside is any room of the place, a table place's copies too (#8101).
     var insidePlace = placeOf(lower(ask.building));
+    var found = wayInOf(ask.desc || '');
+    if (found) found.place.tiers.forEach(function (t) { Object.assign(insidePlace, roomsOfTier(found.place, t)); });
     return online.filter(function (other) {
       return party.members.indexOf(profileOf(other)) >= 0 && !insidePlace[cellOfActor(other)];
     });
@@ -39346,23 +39614,42 @@ module.exports = {
     return others;
   }
 
-  /* What the panel shows for this door. */
-  function view(building, actorId, note) {
-    var cell = lower(building);
+  /*
+    The tiers this door offers, the lowest first: a built dungeon's own
+    (#9179, its run picks the tier), else a table place's, each a copy
+    (#8101), else the one tier of its cell.
+  */
+  function offeredAt(cell, found) {
     var engine = engineState(cell);
-    var ask=state.asked[actorId];
-    var choices=engine && engine.offered || [engine && engine.tier || tierOfCell(cell)];
-    var tier=ask && choices.indexOf(ask.tier)>=0?ask.tier:engine && engine.tier || tierOfCell(cell);
-    if(ask && choices.indexOf(ask.tier)<0){ask.tier=tier;ask.ready=false;}
-    var who = inside(placeOf(cell), actorId);
-    // Tier 1: how many of the character's runs are left (#8103).
+    if (engine) return { engine: engine, tiers: engine.offered || [engine.tier] };
+    if (found) return { engine: null, tiers: found.place.tiers.map(Number) };
+    return { engine: null, tiers: [tierOfCell(cell)] };
+  }
+
+  /*
+    What the panel shows for this door: a button for each tier it offers,
+    and the picked tier's enemies, chests and who is inside its rooms. A
+    table place counts the picked tier's own rooms, its copy for a higher
+    tier; anywhere else the whole place.
+  */
+  function view(building, actorId, note, doorDesc) {
+    var cell = lower(building);
+    var ask = state.asked[actorId];
+    var found = wayInOf(doorDesc || (ask && ask.desc) || '');
+    var at = offeredAt(cell, found), engine = at.engine, choices = at.tiers;
+    var tier = ask && choices.indexOf(ask.tier) >= 0 ? ask.tier : engine && engine.tier || choices[0];
+    if (ask && choices.indexOf(ask.tier) < 0) { ask.tier = tier; ask.ready = false; }
+    var rooms = found && !engine ? roomsOfTier(found.place, tier) : placeOf(cell);
+    var who = inside(rooms, actorId);
+    // Tier 1: how many of the character's runs are left (#8103), read in the tier's first room.
     var l = loot();
-    var runs = tier === 1 && l && typeof l.runsLine === 'function' && !engine ? l.runsLine(actorId, cell) : '';
+    var room = found && !engine ? Object.keys(rooms)[0] : cell;
+    var runs = tier === 1 && room && l && typeof l.runsLine === 'function' && !engine ? l.runsLine(actorId, room) : '';
     var members = partyAtDoor(actorId, ask);
     var readyCount = members.filter(function (id) { return isReady(id, ask); }).length;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     return {
-      open: true, name: placeName(building), tier: tier, offered:choices.map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:choices.map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
       partyCount: members.length, readyCount: readyCount, ready: !!(ask && ask.ready),
@@ -39422,8 +39709,9 @@ module.exports = {
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
     if (dungeonState && dungeonState.status === 'cooldown') { return ''; }
-    state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier:dungeonState&&dungeonState.tier||tierOfCell(cell) };
-    show(actorId, view(building, actorId, ''));
+    var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
+    state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
+    show(actorId, view(building, actorId, '', doorDesc));
     if (partyAtDoor(actorId, state.asked[actorId]).length > 1) refreshParty(actorId, state.asked[actorId]);
     dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
@@ -39439,12 +39727,51 @@ module.exports = {
     } catch (e) { return false; }
   }
 
-  /* Enter: the same door pressed again for this person, and let through. */
+  /*
+    Enter a higher tier: the person is put in that tier's copy of the room the
+    door opens into, where the door puts people in the original. The table's
+    rot is radians, as the door's teleport has it; the server's is degrees.
+  */
+  function enterCopy(actorId, ask, tier) {
+    var found = wayInOf(ask.desc);
+    var copy = found && (found.place.copies || {})[String(tier)];
+    var room = copy && copy.cells ? copy.cells[found.way.room] : '';
+    if (!room) {
+      dlog('no tier', tier, 'copy of', found ? found.way.room : '?', 'behind', ask.desc);
+      return { line: 'That tier has no way in here. Tell staff with /helpme.', close: true };
+    }
+    var deg = 180 / Math.PI;
+    try {
+      mp.set(actorId, 'locationalData', {
+        cellOrWorldDesc: room,
+        pos: [found.way.pos[0], found.way.pos[1], found.way.pos[2]],
+        rot: [found.way.rot[0] * deg, found.way.rot[1] * deg, found.way.rot[2] * deg]
+      });
+    } catch (e) {
+      dlog('Enter tier', tier, 'at', ask.desc, 'for', Number(actorId).toString(16), 'did not go:', String(e));
+      return { line: 'The door did not open. Tell staff with /helpme.', close: true };
+    }
+    var stuck = g.__thornswoodStuck;
+    if (stuck && stuck.resetTrail) stuck.resetTrail(actorId);
+    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building), 'at tier', tier, '(' + room + ')');
+    return { line: '', close: true };
+  }
+
+  /*
+    Enter: the tier picked at the door (ask.tier). A built dungeon's tier,
+    and a table place's lowest, is the same door pressed again for this
+    person, and let through; a table place's higher tier is its copy
+    (enterCopy).
+  */
   function enter(actorId) {
     var ask = state.asked[actorId];
     delete state.asked[actorId];
     if (!ask) return { line: 'Press the door again to go in.', close: true };
     if (Date.now() - ask.at > ASK_MS || !near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    var found = wayInOf(ask.desc);
+    var at = offeredAt(lower(ask.building), found);
+    var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
+    if (!at.engine && found && tier !== at.tiers[0]) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
@@ -39460,17 +39787,21 @@ module.exports = {
   }
 
   /*
-    /dungeon enter   the panel's Enter
-    /dungeon back    the panel's Turn back, or Escape
-    Nobody is told to type either (#8088).
+    /dungeon tier <n>   the panel's button for a tier the door offers
+    /dungeon ready      the panel's Ready, for a party at the door
+    /dungeon refresh    the panel asking again while a party gets ready
+    /dungeon enter      the panel's Enter: the picked tier, the party with it
+    /dungeon solo       the panel's Go in without the party
+    /dungeon back       the panel's Turn back, or Escape
+    Nobody is told to type any of them (#8088).
   */
   function command(parts, actorId, profileId, toProfile) {
     var what = String((parts && parts[1]) || '').toLowerCase();
     if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
     var ask = state.asked[actorId];
     if(what==='tier' && ask && Date.now()-ask.at<ASK_MS && near(actorId,ask.door)) {
-      var stateAtDoor=engineState(lower(ask.building)), choice=Number(parts[2]);
-      if(stateAtDoor && stateAtDoor.offered && stateAtDoor.offered.indexOf(choice)>=0){
+      var choice=Number(parts[2]);
+      if(offeredAt(lower(ask.building), wayInOf(ask.desc)).tiers.indexOf(choice)>=0){
         ask.tier=choice;ask.ready=false;
         refreshParty(actorId,ask);show(actorId,view(ask.building,actorId,''));
       }
@@ -39523,7 +39854,7 @@ module.exports = {
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
     insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH
   };
 })();
@@ -48043,7 +48374,7 @@ return module.exports;
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
-        rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
+        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
@@ -48073,7 +48404,7 @@ return module.exports;
         if (seen[mb]) { continue; }
         seen[mb] = true;
         var mh = W.holderOf(mb);
-        rows.push({ name: W.placeOf(mb), mine: false, locked: !!(mh && mh.locked),
+        rows.push({ name: W.placeOf(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
                     keyed: true, master: true, by: mh ? mh.name : null, b: mb });
       }
       // Then the places somebody let you into. A key to a building you already
@@ -48092,7 +48423,7 @@ return module.exports;
           if (label !== W.keyLabel(b2) || seen[b2]) { continue; }
           seen[b2] = true;
           var h2 = W.holderOf(b2);
-          rows.push({ name: W.placeOf(b2), mine: false, locked: !!(h2 && h2.locked),
+          rows.push({ name: W.placeOf(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
                       keyed: true, by: h2 ? h2.name : null, b: b2 });
           break;
         }
@@ -48480,6 +48811,15 @@ return module.exports;
       var PKV = g.__thornswoodPerks;
       var perkClocks = (PKV && PKV.clocks && actorId) ? PKV.clocks(actorId, s) : null;
       if (perkClocks) { view.perkClocks = perkClocks; }
+      /*
+        Magic outside the College (#8583): each tradition this character's
+        faction books hold them in, with its spells, for the spell book page.
+        The college block owns the reading and loads after this one.
+      */
+      var CO = g.__thornswoodCollege;
+      var trad = (CO && CO.traditionView && CO.traditionsOf && actorId)
+        ? CO.traditionView(CO.traditionsOf(actorId)) : null;
+      if (trad) { view.traditions = trad; }
       // Masters and apprentices (#1634): see apprenticeView.
       var taughtView = apprenticeView(actorId, s);
       if (taughtView) { view.apprentice = taughtView; }
@@ -49195,8 +49535,10 @@ return module.exports;
     // hasOwnProperty, not a bare lookup: a spell called 'constructor' would
     // otherwise find something on Object.prototype and hand a function to
     // Papyrus as a form id.
-    var desc = Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name)
-      ? P.SPELL_IDS[name] : null;
+    // The book's id (SPELL_IDS), or a tradition spell's read off its tome
+    // (#8583).
+    var desc = P.spellDesc ? (P.spellDesc(name) || null)
+      : (Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name) ? P.SPELL_IDS[name] : null);
     if (!desc) {
       clog('no form id for', name, 'yet, so it is known and not granted');
       return false;
@@ -50099,8 +50441,21 @@ return module.exports;
           }
           holdsTome = held > 0;
         }
-        r = P.pickSpell(s, wanted, holdsTome);
-        if (r.ok && bookWanted && bookWanted.rank === 'master') {
+        // The traditions this character's faction books hold them in (#8583).
+        var collegeBlock = g.__thornswoodCollege;
+        var member = (collegeBlock && collegeBlock.traditionsOf) ? collegeBlock.traditionsOf(actorId) : [];
+        // A faction's place teaches its spells (#8583, A on q-8583-teachers):
+        // standing there, a master spell of its list needs no tome.
+        var placeTeaches = false;
+        if (!holdsTome && bookWanted && bookWanted.tradition) {
+          var placeBlock = g.__thornswoodAskStaff;
+          try {
+            placeTeaches = !!(placeBlock && placeBlock.atFactionPlace &&
+                              placeBlock.atFactionPlace(actorId, bookWanted.tradition));
+          } catch (ePlace) { placeTeaches = false; }
+        }
+        r = P.pickSpell(s, wanted, holdsTome || placeTeaches, member);
+        if (r.ok && bookWanted && bookWanted.rank === 'master' && !placeTeaches) {
           var spentTome = false;
           try {
             spentTome = !!(typeof takeItemById === 'function' &&
@@ -53164,7 +53519,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       return enchNote ? { refused: false, line: 'You know ' + spell.name + ' already.' + enchNote } : null;
     }
 
-    var r = P.learnFromTome(s, spell);
+    var r = P.learnFromTome(s, spell, traditionsOf(actorId));
     if (!r.ok) {
       tlog(Number(actorId).toString(16), 'was refused', spell.name, spell.desc + ':', r.why);
       if (outsider) {
@@ -53212,11 +53567,50 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   }
 
   /*
+    MAGIC OUTSIDE THE COLLEGE (#8583). The spell a tradition's tome teaches,
+    for the rules' TRADITIONS list: { desc, school, rank } read out of the
+    tome's BOOK record and its SPEL record, the same reading tomeSpell gives
+    a tome somebody reads, or null. Kept apart from tomeSpell because that
+    one asks the rules for the spell by its desc, and the rules ask this.
+    A tome that cannot be read is said once in the log.
+  */
+  var traditionMissed = {};
+  function readTradition(tomeDesc) {
+    var id = 0;
+    try { id = Number(mp.getIdFromDesc(String(tomeDesc))) || 0; } catch (e) { id = 0; }
+    var book = lookup(id);
+    var data = field(book, 'DATA');
+    var out = null;
+    if (book && book.record && String(book.record.type) === 'BOOK' && data && (data[0] & TEACHES_SPELL)) {
+      var spellId = globalOf(book, u32(data, 4));
+      var desc = '';
+      try { desc = String(mp.getDescFromId(spellId) || ''); } catch (e) { desc = ''; }
+      var res = lookup(spellId);
+      var sr = res ? schoolAndRank(g.__thornswoodProgression, res) : null;
+      if (desc && sr && sr.school && sr.rank) { out = { desc: desc, school: sr.school, rank: sr.rank }; }
+    }
+    if (!out && !traditionMissed[tomeDesc]) {
+      traditionMissed[tomeDesc] = true;
+      tlog('could not read the spell of the tradition tome', tomeDesc + ', so it is not offered');
+    }
+    return out;
+  }
+  if (g.__thornswoodProgression && g.__thornswoodProgression.setTraditionReader) {
+    g.__thornswoodProgression.setTraditionReader(readTradition);
+  }
+
+  /** The traditions this reader belongs to (#8583), from the college block's reading of the faction books. */
+  function traditionsOf(actorId) {
+    var college = g.__thornswoodCollege;
+    try { return (college && college.traditionsOf) ? college.traditionsOf(actorId) : []; } catch (e) { return []; }
+  }
+
+  /*
     The record readers, for the college block (#1387): what kind of spell is
     on a character, and whether a spell raises the dead.
   */
   g.__thornswoodTomes = {
-    tomeSpell: tomeSpell, read: read, refusalLine: refusalLine, nameOf: nameOf,
+    tomeSpell: tomeSpell, read: read, refusalLine: refusalLine, nameOf: nameOf, readTradition: readTradition,
     schoolAndRank: function (spellRes) { return schoolAndRank(g.__thornswoodProgression, spellRes); },
     record: { lookup: lookup, field: field, fieldsOf: fieldsOf, u32: u32, globalOf: globalOf }
   };
@@ -53402,6 +53796,37 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return r.line;
   }
 
+  /*
+    A FACTION'S SEMESTER (#8583, Patrick, 13 December, A and B on
+    q-8583-teachers, B on q-8583-daedric). A member of a faction with its own
+    spell list takes a semester at that faction's place instead of the
+    College's desk: the same points, the same 24 hours, and the one clock,
+    so nobody takes both. The Daedric Cults' place is a Daedric shrine
+    (scripted-activators.ts SHRINES, tradition), offered in the shrine's
+    window. Answers the line for the chat; a refusal changes nothing.
+  */
+  function traditionStudy(actorId, key, where) {
+    var t = P.TRADITIONS[key];
+    if (!t) { return null; }
+    var C = char();
+    if (!C || !C.stateOf || !C.writeState) { return 'Magic is not running on this server right now.'; }
+    if (traditionsOf(actorId).indexOf(key) === -1) {
+      return 'No: only members of ' + t.name + ' study here.';
+    }
+    var r = P.study(C.stateOf(actorId), now(), t.name);
+    if (!r.ok) { return 'No: ' + r.why + '.'; }
+    var left = P.spellPoints(r.state);
+    var got = r.gained + (r.gained === 1 ? ' spell point' : ' spell points');
+    r.state.note = null;
+    C.writeState(actorId, r.state);
+    clog(hex(actorId), 'studied with', t.name, where, '+' + r.gained);
+    return 'A semester with ' + t.name + ', ' + where + ': ' + got +
+      (r.school ? ', for a Novice spell of ' + r.school.charAt(0).toUpperCase() + r.school.slice(1) + ' from its tome' : '') +
+      '. ' + (left ? 'You have ' + left + ' to spend.'
+                   : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
+      ' The next semester opens in ' + L.semesterHours + ' hours.';
+  }
+
   /** What the College page on K draws, or null for somebody magic is not open to. */
   function view(s) {
     if (!s) { return null; }
@@ -53440,10 +53865,55 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return out;
   }
 
+  /*
+    MAGIC OUTSIDE THE COLLEGE (#8583): which traditions somebody belongs to.
+    A tradition is a faction (P.TRADITIONS, leader its Leader role), and its
+    members are the people in the faction book that role owns on J, which
+    its Leader keeps (docs/systems/factions.md). The books block holds them
+    by profile id; an empty list when it is not running.
+  */
+  function traditionsOf(actorId) {
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    return pid > 0 ? traditionsOfProfile(pid) : [];
+  }
+  function traditionsOfProfile(pid) {
+    var B = g.__thornswoodBooks;
+    var roles = [];
+    try { roles = (B && B.factionsOf) ? B.factionsOf(pid) : []; } catch (e) { roles = []; }
+    var out = [];
+    for (var key in P.TRADITIONS) {
+      if (own(P.TRADITIONS, key) && roles.indexOf(P.TRADITIONS[key].leader) !== -1) { out.push(key); }
+    }
+    return out;
+  }
+
+  /*
+    What the spell book page on K draws for a tradition (#8583): one entry
+    per tradition this character is in, with its spells that could be read,
+    or null for somebody in none.
+      [ { key, name, spells: [ { name, school, rank } ] } ]
+  */
+  function traditionView(member) {
+    if (!member || !member.length) { return null; }
+    var out = [];
+    for (var i = 0; i < member.length; i++) {
+      var t = P.TRADITIONS[member[i]];
+      if (!t) { continue; }
+      var spells = P.traditionSpells(member[i]).map(function (sp) {
+        return { name: sp.name, school: sp.school, rank: sp.rank };
+      });
+      out.push({ key: member[i], name: t.name, spells: spells });
+    }
+    return out.length ? out : null;
+  }
+
   /** True when this spell on this character is one the book does not grant. */
   function offBook(s, desc, kind) {
     if (!kind || kind.type !== SPELL_TYPE || !kind.school) { return false; }
-    if (P.spellByDesc(desc)) { return false; }
+    var listed = P.spellByDesc(desc);
+    // A tradition's spell (#8583) is granted only to somebody who learned it.
+    if (listed) { return !!listed.tradition && !P.knowsSpell(s, listed.name); }
     if (P.staffKnown && P.staffKnown(s).indexOf(desc) !== -1) { return false; }
     return true;
   }
@@ -53924,6 +54394,8 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     HALLS: HALLS, DESK_BASE: DESK_BASE, STRAIN: STRAIN, REANIMATE: REANIMATE,
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
     hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
+    traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
+    traditionStudy: traditionStudy,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
     reanimates: reanimates, hit: hit,
     isRestoration: isRestoration, cast: cast, effects: effects, strain: strain,
@@ -56510,6 +56982,17 @@ function thornswoodBooks(env) {
       }) : [];
     },
     books: function () { return active ? JSON.parse(JSON.stringify(store)) : []; },
+    // The Leader roles of the faction books this profile is a member of
+    // (#8583), read without copying the store: magic outside the College
+    // asks it whenever K is drawn.
+    factionsOf: function (pid) {
+      var out = [];
+      if (!active) { return out; }
+      for (var i = 0; i < store.length; i++) {
+        if (store[i].kind === 'faction' && store[i].leader && memberOf(store[i], pid)) { out.push(String(store[i].leader)); }
+      }
+      return out;
+    },
     guildPrice: guildPrice,
     catalog: catalog,
     rewardPrice: rewardPrice,
@@ -56641,7 +57124,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // Report a problem on the help panel (#3155): the button's
                // line, never typed and not in PLAYER_WORDS. It goes on the
                // board through the site and the bot; see the asking staff block.
-               '/problem', '/shrine-prayer', '/shrine-blessing',
+               '/problem', '/shrine-prayer', '/shrine-blessing', '/shrine-study',
                // Out of a wedged spot; see the stuck block after it.
                '/stuck',
                // The four needs bars said as one line of text, for somebody
@@ -56712,9 +57195,6 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
                '/tp', '/goto', '/face', '/restart', '/shutdown', '/tspicks',
-               // A property door's lock opening on the client, a pick (#2680):
-               // the front plugin's, never typed.
-               '/tspicked',
                // Playtesters', like /tp, and gated the same way. Deliberately
                // absent from PLAYER_WORDS: naming them in /help would be an
                // invitation, and the gate answers everybody else anyway.
@@ -57096,7 +57576,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   var HOLD_MAX = 20;
   var HOLD_ALL = 200;
   // The client's reports of a moment, never kept for later (see runsNow).
-  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked', '/mapfound'];
+  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/mapfound'];
   // Lines from a chat connection that did not prove who it is, logged at most
   // this often per profile (#410).
   var unprovenSaid = {};
@@ -57631,7 +58111,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   function searchThings(want) {
     var query=String(want||'').trim().toLowerCase().slice(0,80);
     if(!query)return [];
-    var idx=buildThings(),exact=byFormId(query),seen=new Set(),rows=[];
+    var idx=buildThings(),exact=byFormId(query,'item'),seen=new Set(),rows=[];
+    if(exact&&!exact.desc)exact=null;
     function include(item){
       if(seen.has(item.desc))return;
       if(exact?item.desc!==exact.desc:String(item.name).toLowerCase().indexOf(query)===-1)return;
@@ -57674,7 +58155,32 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     something with a digit in it, so no name is ever taken for an id. A bare
     id is a Skyrim.esm one, and it has to resolve in this load order.
   */
-  function byFormId(want) {
+  /*
+    WHAT A FORM ID MAY NAME (#6746, #9549). The id has to be a record of the
+    kind asked for: an item a pack can hold for /give and its kin, a creature
+    or a person for /spawn. On Main on 18 Dec 2026 "/give 100000", meant as
+    gold, read 100000 as an id and put two of 100000:Skyrim.esm in a pack,
+    a record that is not an item. No game can hold one, so every later
+    login's outfit restore waited on it and gave up (thornswood-outfit.log,
+    "pack-entries", baseId 1048576), and none of that person's changes of
+    clothes reached the server for two sessions: a cloak taken off came back
+    on, and the other person saw an outfit that was not theirs.
+  */
+  var ITEM_RECORDS = { ARMO: 1, WEAP: 1, AMMO: 1, MISC: 1, ALCH: 1, INGR: 1, BOOK: 1, KEYM: 1, SLGM: 1, SCRL: 1, LIGH: 1 };
+  var LIGHT_CARRIED = 0x2;
+  function recordKind(id) {
+    var res = null;
+    try { res = mp.lookupEspmRecordById(id); } catch (e) { res = null; }
+    var rec = res && res.record;
+    if (!rec || !rec.type) { return ''; }
+    if (rec.type !== 'LIGH') { return String(rec.type); }
+    // A light is an item only when it can be carried (a torch).
+    var data = null;
+    (rec.fields || []).forEach(function (f) { if (String(f.type) === 'DATA' && !data) { data = f.data; } });
+    var carried = data && data.length >= 16 && ((data[12] | (data[13] << 8)) & LIGHT_CARRIED);
+    return carried ? 'LIGH' : 'LIGH (not carried)';
+  }
+  function byFormId(want, kind) {
     var m = /^(?:0x)?([0-9a-f]{1,6})(?::(\S+\.es[mpl]))?$/i.exec(String(want).trim());
     // A digit in it, so a name like bed or cab is never taken for an id.
     if (!m || !/[0-9]/.test(m[1])) { return null; }
@@ -57688,7 +58194,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var desc = parseInt(m[1], 16).toString(16) + ':' + file;
     var id = 0;
     try { id = idOf(desc); } catch (e) { id = 0; }
-    return id ? { name: desc, desc: desc } : null;
+    if (!id) { return null; }
+    var type = recordKind(id);
+    var actor = kind === 'actor';
+    if (actor ? type === 'NPC_' : ITEM_RECORDS[type] === 1) { return { name: desc, desc: desc }; }
+    return { why: (type ? desc + ' is a ' + type + ' record, not ' : 'No record has the id ' + desc + ', so it is not ') +
+      (actor ? 'a creature or a person.' : 'an item. For an amount of something, put the count after its name: /give gold 100000.') };
   }
 
   /** The town a building's hold is named after, or ''. */
@@ -59003,18 +59514,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return;
     }
 
-    // A property door's lock opened on this person's machine: a pick
-    // (#2680). The property block checks it all again and sends the
-    // holder word if it counts.
-    if (word === '/tspicked') {
-      if (!needCharacter()) { return; }
-      var propPick = g.__thornswoodProperty;
-      if (propPick && propPick.picked) {
-        try { propPick.picked(actorId, profileId, parts[1]); } catch (ePick) { log('/tspicked failed:', ePick); }
-      }
-      return;
-    }
-
     if (word === '/where') {
       // A dev's and a tester's tool, refused to everybody else the way
       // /give and /spawn are (#1633).
@@ -59295,7 +59794,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (count > most) { count = most; }
 
       var hit = (word === '/give') ? findThing(want) : findBeast(want);
-      if (!hit.desc) { hit = byFormId(want) || hit; }
+      if (!hit.desc) { hit = byFormId(want, word === '/spawn' ? 'actor' : 'item') || hit; }
       if (!hit.desc) { toProfile(profileId, hit.why); return; }
 
       if (word === '/give') {
@@ -59542,10 +60041,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
-    if (word === '/shrine-prayer' || word === '/shrine-blessing') {
+    if (word === '/shrine-prayer' || word === '/shrine-blessing' || word === '/shrine-study') {
       if (cmd.proven !== true || !needCharacter()) { return; }
       var prayers = g.__thornswoodAskStaff;
-      if (prayers && word === '/shrine-blessing') {
+      if (prayers && word === '/shrine-study') {
+        prayers.studyAtShrine(actorId, profileId, parts[1], toProfile);
+      } else if (prayers && word === '/shrine-blessing') {
         prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
       } else if (prayers) {
         prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
@@ -73298,6 +73799,20 @@ module.exports = {
     if (!write(actorId, rec)) { return false; }
     try {
       mp.set(actorId, 'percentages', { health: 0, magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
+      // A write the engine takes but keeps them alive through (god mode
+      // keeps health, #9000) is no death either. Until 13 Dec 2026 this
+      // said the wake had happened: the record held neither a down nor a
+      // death while their own machine still held them down, and everybody
+      // else saw them standing (#8992).
+      // They are alive and the down is over, so they are stood up where
+      // they are, with the health the engine kept.
+      if (mp.get(actorId, 'isDead') !== true) {
+        rec.wake = false;
+        write(actorId, rec);
+        redraw(actorId);
+        rise(actorId, 'the engine kept them alive through the wake');
+        return false;
+      }
       return true;
     } catch (e) {
       hlog('could not let the death of', actorId.toString(16), 'through:', e);
@@ -73326,7 +73841,10 @@ module.exports = {
     if (rec.wounds.length) { did.push('the wounds'); }
     if (rec.crooked.arm || rec.crooked.leg) { did.push('the crooked bone'); }
     if (rec.ills.length) { did.push('the sickness'); }
-    var wasDown = !!rec.down;
+    // A wake not yet through (rec.wake) is a body still held down on their
+    // own machine, so it is stood up too (#8992: staff healed somebody whose
+    // wake god mode had refused, and they stayed held down at full health).
+    var wasDown = !!rec.down || !!rec.wake;
     if (did.length) {
       rec.down = null; rec.wake = false;
       rec.wounds = []; rec.crooked = {}; rec.ills = [];
@@ -73736,7 +74254,8 @@ module.exports = {
     hlog(doerId.toString(16), 'tended', targetId.toString(16) + ':', what);
     if (p.rise) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
     if (said.giveUp && !wake(targetId, 'gave up')) {
-      return { ok: false, line: 'The server could not let that through. You are still down.' };
+      return { ok: false, line: read(targetId).down ? 'The server could not let that through. You are still down.' :
+        'The server kept you alive, so you are back on your feet.' };
     }
     return { ok: true, line: said.line, them: self ? '' : said.them, gaveUp: !!said.giveUp };
   }
@@ -74072,13 +74591,74 @@ module.exports = {
     ].join('\n');
   }
 
+  /*
+    DOWN, ON EVERYBODY ELSE'S MACHINE (#8992). Somebody down lay on the
+    ground on their own screen and stood or walked on everybody else's. The
+    pose reached the others only as an animation event: the owner's game
+    sends BleedoutStart, and the engine keeps one animation per person, the
+    last event their body's graph took (AnimationSource in the client), and
+    hands that one to each game that draws the body later. A downed body
+    keeps being sent events while it crawls, and the next one the graph
+    takes replaces BleedoutStart. Measured on main on 13 Dec 2026: one
+    person went down at 1:44:55 PM, and their own front log says their body
+    was sent Collision_RecoilStop at 1:45:34, then Collision_WeightResetEnd
+    and TDM_Turn_180, none of them the pose and none in the engine's list of
+    events it does not relay. A game that drew that body after the graph
+    took one of them (coming near, a load, the body coming back into view)
+    was handed that event and not the pose, so it drew the body standing,
+    and its crawl, which goes out as walking, as a walk.
+
+    So the down is the record here, not the event: everybody else's game
+    plays the pose on the body once when the record says down, and once each
+    time that body is loaded near them, since a fresh body does not keep a
+    pose played on the last one (the cuffs' bound idle works the same way,
+    game/gamemode/cuffs.ts). When the record says up it ends the pose it
+    played, once.
+  */
+  function downNeighborScript() {
+    return [
+      '(function(){',
+      '  var sp = ctx.sp, st = ctx.state, v = ctx.value;',
+      '  if (!st) { return; }',
+      '  function step(what, f) {',
+      '    try { f(); } catch (e) {',
+      '      var seen = st.thornswoodDownLookReported || (st.thornswoodDownLookReported = {});',
+      '      if (seen[what]) { return; }',
+      '      seen[what] = true;',
+      '      sp.printConsole("[thornswood] down nearby: could not " + what + ": " + e);',
+      '    }',
+      '  }',
+      '  step("look at the downed record nearby", function () {',
+      '    var a = sp.Actor.from(ctx.refr);',
+      '    if (!a) { return; }',
+      '    var down = !!(v && v.down);',
+      '    var at = v ? v.at : 0;',
+      '    var changed = st.thornswoodDownLookAt !== at || st.thornswoodDownLook !== down;',
+      '    st.thornswoodDownLookAt = at;',
+      '    st.thornswoodDownLook = down;',
+      '    if (!down) {',
+      '      if (changed && st.thornswoodDownLookShown) {',
+      '        st.thornswoodDownLookShown = false;',
+      '        step("end the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStop"); });',
+      '      }',
+      '      return;',
+      '    }',
+      '    if (!a.is3DLoaded()) { st.thornswoodDownLookShown = false; return; }',
+      '    if (!changed && st.thornswoodDownLookShown) { return; }',
+      '    st.thornswoodDownLookShown = true;',
+      '    step("play the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStart"); });',
+      '  });',
+      '})();'
+    ].join('\n');
+  }
+
   try {
     mp.makeProperty(DOWN_PROPERTY, {
-      // The owner's machine holds them; a neighbour sees the record, for the look prompt.
+      // The owner's machine holds them; everybody else's draws the pose (#8992) and reads the record for the look prompt.
       isVisibleByOwner: true,
       isVisibleByNeighbors: true,
       updateOwner: downScript(),
-      updateNeighbor: ''
+      updateNeighbor: downNeighborScript()
     });
   } catch (e) {
     // Already made by a previous load. The script cannot change until a restart, which a deploy is.
@@ -78678,7 +79258,8 @@ module.exports = {
     prayerAt = Math.max(Date.now(), prayerAt + 1);
     mp.set(actorId, prayerProperty, {
       id: draft.id, deity: draft.deity, until: draft.until,
-      choice: draft.choice || '', result: result || '', at: prayerAt
+      choice: draft.choice || '', result: result || '', at: prayerAt,
+      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied
     });
   }
 
@@ -78697,7 +79278,22 @@ module.exports = {
   if (g.__thornswoodShrineVisitTimer) clearInterval(g.__thornswoodShrineVisitTimer);
   g.__thornswoodShrineVisitTimer = null;
 
-  function offerPrayer(actorId, shrine, deity, baseDesc) {
+  /*
+    The faction semester a shrine's window offers (#8583): the faction's name
+    when this shrine is that faction's place and the visitor is one of its
+    members, '' otherwise. Asked at each press, so a member taken in or put
+    out since the last visit sees it the next time.
+  */
+  function studyOffered(actorId, tradition) {
+    const CO = g.__thornswoodCollege;
+    const P = g.__thornswoodProgression;
+    if (!tradition || !CO || !CO.traditionsOf || !P || !P.TRADITIONS || !P.TRADITIONS[tradition]) return '';
+    let member = [];
+    try { member = CO.traditionsOf(actorId); } catch (e) { member = []; }
+    return member.indexOf(tradition) !== -1 ? P.TRADITIONS[tradition].name : '';
+  }
+
+  function offerPrayer(actorId, shrine, deity, baseDesc, tradition) {
     if (!withinResourceReach(actorId, shrine)) return;
     if (!g.__thornswoodShrineVisitTimer) {
       g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
@@ -78715,6 +79311,8 @@ module.exports = {
     } else {
       draft.until = now + prayerLifetime;
     }
+    draft.tradition = tradition || '';
+    draft.study = studyOffered(actorId, draft.tradition);
     visits.open = draft;
     if (!draft.pending) showPrayer(actorId, draft, draft.result);
   }
@@ -78739,6 +79337,42 @@ module.exports = {
     showPrayer(actorId, draft, draft.result);
   }
 
+  /*
+    The faction's semester at its shrine (#8583). Beside the blessing and the
+    prayer, not instead of one: a semester keeps its own 24-hour clock, the
+    one the College's desks share. Once a visit.
+  */
+  function studyAtShrine(actorId, profileId, id, toProfile) {
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.studied) return;
+    draft.study = studyOffered(actorId, draft.tradition);
+    const CO = g.__thornswoodCollege;
+    if (!draft.study || !CO || !CO.traditionStudy) {
+      toProfile(profileId, 'Nobody studies at this shrine.');
+      return;
+    }
+    const line = CO.traditionStudy(actorId, draft.tradition, 'at the shrine of ' + draft.deity);
+    if (!line) return;
+    toProfile(profileId, line);
+    draft.studyLine = line;
+    draft.studied = line.indexOf('No: ') !== 0;
+    showPrayer(actorId, draft, draft.result);
+  }
+
+  /*
+    Is this character, a member of this faction, standing at a place of the
+    faction's with its window open (#8583)? The place teaches the faction's spells: a master spell of
+    the faction's list is learned there without its tome (character.ts, the
+    spell pick).
+  */
+  function atFactionPlace(actorId, tradition) {
+    const visits = prayers.get(actorId);
+    const draft = visits && visits.open;
+    return !!(tradition && draft && visits.get(draft.shrine) === draft && draft.tradition === tradition &&
+              draft.until > Date.now() && withinResourceReach(actorId, draft.shrine) &&
+              studyOffered(actorId, tradition));
+  }
+
   function submitPrayer(actorId, profileId, id, text, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
     if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
@@ -78761,7 +79395,7 @@ module.exports = {
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();
@@ -80580,7 +81214,7 @@ module.exports = {
         return true;
       }
       var beast = look.findBeast(a.want);
-      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want) || beast; }
+      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want, 'actor') || beast; }
       if (!beast.desc) { tell(pid, beast.why); return true; }
       var baseId = idOf(beast.desc);
       if (!baseId) { tell(pid, beast.name + '\'s plugin is not in this load order.'); return true; }
@@ -83057,7 +83691,8 @@ module.exports = {
     }
     if (verb === 'wake') {
       if (!H.wake(them, 'staff let the wake happen')) {
-        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. They are still down.');
+        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. ' +
+          (H.read(them).down ? 'They are still down.' : 'The server kept them alive, so they are back on their feet.'));
         return true;
       }
       tell(whoPid, 'Staff let the wake happen: you wake at the temple.');
@@ -87052,8 +87687,13 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     nearOrder=Array.from(near);nearCursor%=Math.max(1,nearOrder.length);wake();
     schedule(humanTick,1000);
   }
-  function pathTo(a,targetNode,targetPos) {
-    if(!withinHome(a,targetPos)) return null;
+  // A fight keeps to the actor's cell, not its home circle (#8985): see
+  // update(). Anything else keeps to the home circle.
+  function withinCell(a,pos,cell=a.cell) {
+    return !a.policy || cell===a.policy.cell;
+  }
+  function pathTo(a,targetNode,targetPos,inside=withinHome) {
+    if(!inside(a,targetPos)) return null;
     if(a.node===targetNode) return [targetPos];
     const queue=[a.node],previous=new Map([[a.node,null]]);
     for(let i=0;i<queue.length && i<128;i++) {
@@ -87065,7 +87705,37 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
       for(const link of n.links) {
         if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
-            withinHome(a,standAt(a,link.middle)) && withinHome(a,standAt(a,link.node.center))) {
+            inside(a,standAt(a,link.middle)) && inside(a,standAt(a,link.node.center))) {
+          previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
+        }
+      }
+    }
+    return null;
+  }
+  // The way back into the home circle after a fight carried the actor out
+  // of it (#8985): the fewest triangles from where it stands to one whose
+  // point it would stand on is inside the circle, through the middle of each
+  // edge it crosses, as a chase's route goes. That point is the home itself
+  // on the triangle the home is on, else the triangle's centre. Each leg
+  // stays inside one triangle, so every step of it is on the navmesh. The
+  // search reads only what the actor's bank holds, once per walk home.
+  function routeHome(a) {
+    const home=a.policy.home,homeNode=locate(a.bank,home,a.state);
+    const goal=n=>{
+      if(n===homeNode) {const z=npcSurface(n,home);if(z!==null) {const p=standAt(a,[home[0],home[1],z]);if(withinHome(a,p)) return p;}}
+      const c=standAt(a,n.center);
+      return withinHome(a,c) ? c : null;
+    };
+    const queue=[a.node],previous=new Map([[a.node,null]]);
+    for(let i=0;i<queue.length;i++) {
+      const n=queue[i],end=goal(n);
+      if(end) {
+        const edges=[];let at=n;
+        while(previous.get(at)) {const edge=previous.get(at);edges.push(edge.middle);at=edge.from;}
+        return edges.reverse().map(p=>standAt(a,p)).concat([end]);
+      }
+      for(const link of n.links) {
+        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -87135,7 +87805,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       a.paused=true;a.path=[];a.target=0;return;
     }
     a.paused=false;
-    if(!withinHome(a,s.pos,s.cellOrWorld)) {
+    // Another cell than its home's is never walked out of. Outside the home
+    // circle in its own cell is a fight that carried it there, or the walk
+    // back after one (#8985).
+    if(!withinCell(a,s.pos,s.cellOrWorld)) {
       nativeCall('stopNpcMovement',a.id);a.paused=true;a.path=[];a.target=0;return;
     }
     if(a.approach) {
@@ -87174,8 +87847,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       on the edge of the radius, the "rather interesting motion" testers
       saw. The game keeps a combat target until it is lost, so an actor
       keeps the one hostility gave it (a.engaged, engaged here) until it
-      falls, leaves, goes further than 4096, stands outside the actor's
-      home, becomes its friend, or (in a fight) has no route, all checked
+      falls, leaves, goes further than 4096, leaves the actor's cell
+      (#8985: a fight may cross the home circle), becomes its friend, or (in a fight) has no route, all checked
       below.
       Anything that clears a.target (a pause, a displacement) ends it. A
       retaliation keeps its own end: the engine forgets the blow after 30
@@ -87211,13 +87884,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       }
     }
+    // Somebody who hurt it, or whom it is already fighting, is followed
+    // anywhere in its cell (#8985). Until 13 Dec 2026 they had to stand inside
+    // its home circle too, so a troll shot from 1,800 units away, outside its
+    // 1,536, stood still until it died. A fight still only starts inside the
+    // circle: what it guards is its home.
+    const fighting=retaliation || a.mode==='combat' && a.target===target;
+    const room=fighting ? withinCell : withinHome;
     if(targetState && (targetState.isDead || targetState.isDisabled || targetState.cellOrWorld!==a.cell ||
-        distance(a.pos,targetState.pos)>4096 || !withinHome(a,targetState.pos))) {target=0;targetState=null;}
+        distance(a.pos,targetState.pos)>4096 || !room(a,targetState.pos))) {target=0;targetState=null;}
     if(targetState) {
       try {
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
-            distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
+            distance(a.pos,live.pos)>4096 || !room(a,live.pos)) {target=0;targetState=null;}
         else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
@@ -87239,7 +87919,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       const flee=s.confidence===0;
       const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=flee || tn && reachable && pathTo(a,tn,destination);
+      const route=flee || tn && reachable && pathTo(a,tn,destination,room);
       if(route) {
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
@@ -87282,12 +87962,26 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // The fight or the flight is over: the weapon goes away in every game
       // (#7312). Nothing else puts it away, and every move carries it, so
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
-      if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
-      a.mode='ambient';a.target=0;
-      if(!a.path.length && at>=a.dwell) ambient(a);
+      if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
+      a.target=0;
+      // A fight that carried it out of its home circle ends with the walk
+      // back (#8985), the way the game's own actors go back to where they
+      // were after one.
+      if(!withinHome(a,a.pos)) {
+        if(a.mode!=='return' || !a.path.length) {
+          const route=routeHome(a);
+          if(!route) throw new Error('No walkable way back into the home leash');
+          a.path=route;a.dwell=0;
+        }
+        a.mode='return';
+      } else {
+        if(a.mode==='return') a.path=[];
+        a.mode='ambient';
+        if(!a.path.length && at>=a.dwell) ambient(a);
+      }
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' || a.mode==='return' ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
@@ -87301,7 +87995,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       (s.swims || Math.abs(pos[2]-npcSurface(n,pos)-a.lift)<2));
     // A swimmer keeps its height over the bed, never above its depth.
     if(node && s.swims) pos[2]=Math.min(npcSurface(node,pos)+a.lift,s.swimTop);
-    if(!withinHome(a,pos)) throw new Error('Movement would leave the home leash');
+    // Only a fight or the walk back after one leaves the home circle (#8985).
+    if(!(a.mode==='combat' || a.mode==='return' ? withinCell(a,pos) : withinHome(a,pos)))
+      throw new Error('Movement would leave the home leash');
     if(!node || (node!==a.node && !a.node.links.some(l=>l.node===node))) {
       throw new Error('Movement crossed an unverified navigation edge');
     }
@@ -91295,6 +91991,7 @@ function questItemBlocked(baseId) {
   }
   var WORDS = ['/fly', '/phase', '/godmode', '/invisible', '/cleareffects', '/killall'];
   var OWNER = 'thornswoodStaffTools', VISIBLE = 'thornswoodStaffVisible';
+  var TAKEOFF = 'private.thornswoodStaffTakeoff';
   var REACH = 1500, MOST = 40, PHASE = 256;
   var GODMODE_SPEED = 50;
   var active = {}, serial = Number(g.__thornswoodStaffToolsSerial) || 0;
@@ -91334,13 +92031,49 @@ function questItemBlocked(baseId) {
     if (property.lockedJailHere(actor, pid)) { return 'A guard has a cell locked here.'; }
     return '';
   }
-  function publish(actor, row) {
+  /*
+    WHERE A FLIGHT TOOK OFF (#8935). Flight has no collisions, so the place a
+    flight reaches can be inside a floor or a wall: on Main on 13 Dec a
+    character in god mode ended 60 units under Jorrvaskr's floor, quit, and
+    joined again. The server had saved that place and loaded the character
+    into it, under the floor, and it fell out of the world.
+
+    A flight that ends in its owner's game comes down where that game puts
+    the character. A flight that ends with the game gone (a quit, joining
+    again, a server restart) has nobody to come down, so the place it reached
+    is not one the character stands at. The last place the character stood
+    is where the flight took off: saved with the character when flight
+    starts, forgotten when the owner's game ends it, and the place the
+    character loads at when a session ended in the air (loading below).
+  */
+  function takeoff(actor, flying, inGame) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (flying) { if (!saved) { mp.set(actor, TAKEOFF, place(actor)); } return; }
+    if (saved && inGame) { mp.set(actor, TAKEOFF, null); }
+  }
+  function loading(actor) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (!saved) { return; }
+    mp.set(actor, 'locationalData', {cellOrWorldDesc:saved.desc, pos:saved.pos.slice(), rot:saved.rot.slice()});
+    mp.set(actor, TAKEOFF, null);
+    var pid = Number(mp.get(actor, 'profileId')), stuck = g.__thornswoodStuck;
+    if (stuck && stuck.teleported) { stuck.teleported(pid, actor); }
+    log('staff tools: ' + Number(actor).toString(16) + ' left the game in flight; it loads where the flight took off, ' +
+        saved.desc + ' ' + saved.pos.map(Math.round).join(','));
+  }
+  function publish(actor, row, gone) {
     var seq = ++serial; g.__thornswoodStaffToolsSerial = serial;
     row.flight = (row.fly === true || row.godmode === true) && !movementRefusal(row.pid,Number(actor));
+    takeoff(actor, row.flight, !gone);
     var current = pass(row.pid), until = current ? Number(current.x) : 0;
     row.until = until;
     mp.set(actor, OWNER, {fly: row.flight, godmode: row.godmode === true, seq: seq,run:RUN,until:until});
     mp.set(actor, VISIBLE, {invisible: row.invisible === true, seq: seq,run:RUN,until:until});
+  }
+  function inGame(actor, row) {
+    var online = mp.get(0, 'onlinePlayers');
+    return Array.isArray(online) && online.indexOf(Number(actor)) >= 0 &&
+      !!row.life && mp.getActorRuntimeIdentity(Number(actor)) === row.life;
   }
   function revoke(actor, row, why) {
     row.speed = false;
@@ -91352,7 +92085,12 @@ function questItemBlocked(baseId) {
       try { if (needs && needs.godmodeChanged) { needs.godmodeChanged(Number(actor)); } }
       catch (e) { log('staff tools: needs could not redraw after revocation: ' + e); }
     }
-    publish(actor, {});
+    // A session that cannot be read as the owner's game is taken as ended:
+    // the takeoff is kept for the next load, and the revocation goes on.
+    var gone = true;
+    try { gone = !inGame(actor, row); }
+    catch (e) { log('staff tools: could not read whether ' + actor + ' is in its owner\'s game; its takeoff is kept: ' + e); }
+    publish(actor, {}, gone);
     delete active[actor];
     report('/tools-off', row.pid, Number(actor), why);
   }
@@ -91497,6 +92235,15 @@ function questItemBlocked(baseId) {
           modeNeeds.settle(actor);
           mp.set(actor,'isGodMode',on);
           if (!on) { row.speed = false; }
+          // Patrick, 13 Dec 2026 (#8995, answer A): god mode on somebody down
+          // stands them up the way a stabilize does. A body god mode keeps
+          // alive cannot have its down end in the death the clock waits for.
+          // The dead are refused above (permitted) and stay dead.
+          var hurt = g.__thornswoodHurt;
+          if (on && hurt && hurt.read && hurt.standUp && hurt.read(actor).down) {
+            var stood = hurt.standUp(actor, 'god mode');
+            if (stood) { tell(pid, stood); }
+          }
         }
         row[key] = on; active[actor] = row; publish(actor,row);
         if (key === 'godmode') { modeNeeds.godmodeChanged(actor); }
@@ -91588,7 +92335,7 @@ function questItemBlocked(baseId) {
   if (g.__thornswoodStaffToolsTimer) { clearInterval(g.__thornswoodStaffToolsTimer); }
   g.__thornswoodStaffToolsTimer = setInterval(guard('staffToolAuthority',tick),1000);
   g.__thornswoodStaffTools = {words:WORDS,command:command,tick:tick,ownerScript:ownerScript,visibilityScript:visibilityScript,
-    speedBonus:speedBonus,
+    speedBonus:speedBonus,loading:loading,
     isInvisible:function(actor){var row=active[actor];return !!(row && row.invisible && pass(row.pid) && Number(pass(row.pid).x)>Date.now());},
     shutdown:shutdown};
   g.__thornswoodCommandTools.register('scene-tools',{

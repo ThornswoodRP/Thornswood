@@ -469,8 +469,8 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       'hold=' + arrival.hold + '(' + arrival.via + ')',
       'ground=' + arrival.reason,
       // The door they came in by, when a worldspace of its own sent them to
-      // its hold or could not (#1909).
-      /^(came-in-by|own-world-no-)/.test(String(arrival.via))
+      // its hold or could not (#1909), or a room no table maps did (#9526).
+      /^(came-in-by|own-world-no-|last-hold)/.test(String(arrival.via))
         ? 'came-in=' + JSON.stringify(site.cameIn || null) : '',
       killerId ? 'killer=' + killerId : '');
 });

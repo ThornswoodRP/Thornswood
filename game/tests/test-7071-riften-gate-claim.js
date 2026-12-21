@@ -47,7 +47,7 @@ function world() {
     BUILDING_BY_DOOR: byDoor,
     BUILDING_NAME: { [EMBASSY]: 'The Embassy' },
     BUILDING_HOLD: { [RIFT]: 'riften', [WHITE]: 'whiterun' },
-    WAY_OUT: {}, JAIL_BUILDING: {}, JAIL_DOOR: {}, JAIL_NAME: {}, JAIL_SHUT: {}
+    WAY_OUT: {}, JAIL_BUILDING: {}, JAIL_DOOR: {}, JAIL_NAME: {}
   };
   for (const [hold, building, door] of jails) {
     byDoor[door] = building;
@@ -55,7 +55,6 @@ function world() {
     tables.JAIL_BUILDING[building] = hold;
     tables.JAIL_DOOR[door] = hold;
     tables.JAIL_NAME[hold] = hold + ' jail';
-    tables.JAIL_SHUT[door] = 1;
   }
   files.set(key(path.join('private', 'law.json')), JSON.stringify({
     cells: Object.fromEntries(jails.map(row => [row[2], true])),
@@ -77,6 +76,8 @@ function world() {
     ...jails.map(row => row[2]), EMBASSY_DOOR, 'abcdef:Skyrim.esm']) {
     refs.set(idOf(desc), { worldOrCellDesc: '16bb4:Skyrim.esm', pos: [0, 0, 0] });
   }
+  // The cells a guard locked, locked on the server (#9062), as law.json says.
+  for (const row of jails) { refs.get(idOf(row[2])).isLocked = true; }
   const copy = value => value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value;
   const mp = {
     makeProperty() {},
@@ -109,7 +110,8 @@ function world() {
     return told;
   }
   function look(actor, desc) { return command(actor, '/doorlook', [idOf(desc).toString(16)]); }
-  return { property, refs, players, idOf, command, look };
+  function latched(desc) { return !!refs.get(idOf(desc)) && refs.get(idOf(desc)).lockLatch === true; }
+  return { property, refs, players, idOf, command, look, latched };
 }
 
 for (const desc of [...inside, ...outside]) {
@@ -130,9 +132,11 @@ for (const desc of [...inside, ...outside]) {
 {
   const w = world(), [a, b] = w.players;
   w.look(a, outside[0]); w.command(a, '/claim'); w.command(a, '/lock');
-  const locks = w.property.shutFor(b, 502);
-  yes('a locked claim still governs both existing outside leaves', outside.every(d => locks.shut.includes(d)));
-  yes('both inside leaves remain open for safe egress', inside.every(d => w.property.wayOut(d) && locks.open.includes(d) && !locks.shut.includes(d)));
+  // #9062: the lock is the server's, the same for everybody.
+  yes('a locked claim locks both existing outside leaves on the server, and the other person may not unlock them',
+    outside.every(d => w.property.lockedNow(d)) && !w.property.mayPass(b, 502, RIFT));
+  yes('both inside leaves are ways out, latched for safe egress: anybody inside walks out and the gate stays locked',
+    inside.every(d => w.property.wayOut(d) && w.latched(d)));
   yes('Whiterun keeps its existing shared property', w.property.buildingOf('1b1f1:Skyrim.esm') === WHITE && w.property.buildingOf('1b1f3:Skyrim.esm') === WHITE);
   yes('Whiterun keeps its inside egress leaf', w.property.wayOut('1b1f3:Skyrim.esm'));
 }
@@ -149,7 +153,7 @@ for (const [hold, building, door] of jails) {
   const w = world(), a = w.players[0]; w.look(a, outside[0]); w.command(a, '/claim');
   yes(hold + ': active guard cell control stays separate from the gate claim',
     w.property.buildingOf(door) === building && w.property.jailHoldOf(door) === hold &&
-    w.property.cellLocked(door) && !w.property.mayPassCell(a, 501, door));
+    w.property.cellLocked(door) && !w.property.isGuard(501, hold));
 }
 {
   const w = world();
