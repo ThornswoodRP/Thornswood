@@ -252,6 +252,90 @@
       "name": "gold",
       "issue": "#9133",
       "why": "Read on the box, 14 Dec 2026: an open recipe (the Seadog earrings, at 110 gold) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2e504:Skyrim.esm",
+      "name": "Black Soul Gem",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "319e4:Skyrim.esm",
+      "name": "Troll Skull",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ad5b:Skyrim.esm",
+      "name": "Daedra Heart",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ad63:Skyrim.esm",
+      "name": "Ectoplasm",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ada3:Skyrim.esm",
+      "name": "Dragon Scales",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "6bc0a:Skyrim.esm",
+      "name": "Large Antlers",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "7a91b:Skyrim.esm",
+      "name": "Unenchanted Illusion Staff",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "7e646:Skyrim.esm",
+      "name": "Unenchanted Alteration Staff",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "889:MoreCraftableEquipment.esp",
+      "name": "Giant Clothes (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "88a:MoreCraftableEquipment.esp",
+      "name": "Giant Legwraps (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "88b:MoreCraftableEquipment.esp",
+      "name": "Giant Bracers (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "aed90:Skyrim.esm",
+      "name": "Sleeping Tree Sap",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "b18cd:Skyrim.esm",
+      "name": "Human Heart",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "e7ed0:Skyrim.esm",
+      "name": "Hawk Feathers",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
     }
   ],
   "exempt": [

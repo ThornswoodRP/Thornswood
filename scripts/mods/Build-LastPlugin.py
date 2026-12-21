@@ -989,10 +989,19 @@ FIELDS = {
         'dlstrings': {b'DESC'},
         'drop': set(),
     },
+    # Since #9509 every child bed is a copy of its adult bed, so the table is
+    # xEdit's whole furniture definition (wbDefinitionsTES5, FURN): the
+    # interaction keyword, associated spell (NAM1) and each marker's keyword
+    # (FNMK) are form ids; a marker's index (ENAM), its disabled entry points
+    # (NAM0), the entry points (FNPR) and the marker model (XMRK) are the
+    # record's own bytes. Seven of Skyrim's adult beds carry ENAM and NAM0,
+    # which stopped the content build (21 Dec 2026).
     b'FURN': {
-        'fid': {b'KNAM'},
+        'fid': {b'KNAM', b'NAM1', b'FNMK'},
         'array': {b'KWDA'},
-        'plain': {b'EDID', b'OBND', b'MODL', b'MODT', b'KSIZ', b'PNAM', b'FNAM', b'MNAM', b'WBDT', b'FNPR'},
+        'plain': {b'EDID', b'OBND', b'MODL', b'MODT', b'KSIZ', b'PNAM', b'FNAM', b'MNAM', b'WBDT', b'FNPR',
+                  b'ENAM', b'NAM0', b'XMRK'},
+        'swaps': {b'MODS'},
         'strings': {b'FULL'},
         'drop': set(),
     },
@@ -3381,9 +3390,15 @@ def build(data_dir, tables_dir=None):
         if e is None or e.flags & DELETED:
             raise SystemExit('STOP. the catalogue keeps %s and no plugin places it. Rebuild the catalogue '
                              'first (scripts/dev/Build-NpcPopulation.py). Nothing was written.' % row['ref'])
-        if plugins[e.pi].name.lower() in blocked or in_blocked_place(e):
+        # A kept actor standing in a cell or world a never-copied plugin
+        # wins is switched off like any other: its cell is copied from the
+        # plugin below, and step 6 stops the build if that plugin changes
+        # the place, the same way a leveled spot of 1b stands there (aedc7,
+        # the giant at Sleeping Tree Camp, in Immersive Armors' 1520a). Only
+        # a placement that plugin itself wins cannot be copied.
+        if plugins[e.pi].name.lower() in blocked:
             raise SystemExit('STOP. the catalogue keeps %s, which a plugin policy never copies from '
-                             '(notCopiedFrom) places or holds, so it cannot be switched off here. Decide it on '
+                             '(notCopiedFrom) places, so it cannot be switched off here. Decide it on '
                              '#8886. Nothing was written.' % row['ref'])
         kept_rows.append(row['ref'])
         if (e.pi, e.fid) not in picked_at:
