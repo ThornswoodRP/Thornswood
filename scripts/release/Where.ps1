@@ -103,7 +103,7 @@
   THE LAUNCHER INSTALL, issues #3003 and #6207. Install reads the folder
   recorded by InstallPlace.cs in %LOCALAPPDATA%\Thornswood\install-root.txt,
   or C:\Thornswood when there is no valid record. THORNSWOOD_INSTALL still
-  overrides it for build runners. Dev is a channel of this same install.
+  overrides it, for a harness's scratch install. Dev is a channel of this same install.
   Until 21 October six
   scripts (Publish-Update, Repair-Manifest, Sync-Client, Go, Deploy-Gamemode
   and Check-CollectionRules) each carried a pasted Find-Root with this rule,
@@ -194,14 +194,11 @@ function Find-InstallRoot {
     return 'C:\Thornswood'
 }
 
-# A build runner off the box names its own install folder (#3860): on One the
-# rule above finds Patrick's own game, C:\Thornswood, which is his to play
-# from and which the runner's account is denied, so a build there stopped on
-# "Access to the path 'C:\Thornswood\Launcher\Thornswood.exe' is denied".
-# Install-Runner.ps1 -OffBox writes THORNSWOOD_INSTALL into the runner's .env,
-# a folder under the runner's own root, so its jobs answer from there, as a
-# box runner does from a machine with no install at all, and nothing a build
-# runs ever looks in, or writes to, the install people play from.
+# THORNSWOOD_INSTALL names the install outright. A harness points it at a
+# scratch install of its own (tests\test-where.ps1 and others), so nothing it
+# runs ever looks in, or writes to, the install people play from. Until #9098
+# One's off-box build runners set it in their .env for the same reason
+# (#3860).
 function Get-InstallRoot {
     if ($env:THORNSWOOD_INSTALL) { return $env:THORNSWOOD_INSTALL }
     return Find-InstallRoot
