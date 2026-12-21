@@ -2459,6 +2459,80 @@ def throne_override(plugins, entry, edid, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, edited)), entry)
 
 
+# THE LOOKS FURNITURE TAKES FROM ANOTHER (#9215, furnitureLooks in the policy).
+# Hunterborn's Scrimshaw is Skyrim's sitting spot, SitCrossLeggedMarker.nif,
+# which has a furniture marker and no collision (the box's model lister, 21 Dec
+# 2026), so nobody sees it or can press E on it: Hunterborn opens it with a
+# power at your feet. Ours stands beside a tanning rack, so it takes the look
+# of a station the row names: the model, its bounds and its markers, and that
+# station's keywords but the ones the row leaves (its own bench keyword). Its
+# name, its bench keyword and its workbench type stay its own, so it keeps its
+# recipes and its menu.
+FURNITURE_LOOK_FIELDS = (b'OBND', b'MODL', b'MODT', b'MNAM', b'FNPR')
+
+
+def furniture_look_sources(policy, plugins, win):
+    """[(furniture entry, look entry, row)] for every row of furnitureLooks.
+    Either record missing, deleted, or not of the editor id the row names is
+    a STOP: what the furniture would become is not known."""
+    out = []
+    for row in (policy.get('furnitureLooks') or {}).get('furniture', []):
+        pair = []
+        for field, name in (('furniture', 'edid'), ('look', 'lookEdid')):
+            entry = win.get((b'FURN', ref_key(row[field])))
+            if entry is None or entry.flags & DELETED:
+                raise SystemExit('STOP. the policy names the furniture %s %s and no plugin has it. Nothing was written.'
+                                 % (row[field], row[name]))
+            edid = dict(subrecords(plugins[entry.pi].data(entry))).get(b'EDID', b'').rstrip(b'\0').decode('latin1')
+            if edid != row[name]:
+                raise SystemExit('STOP. %s is %s, not the furniture the policy names (%s). Nothing was written.'
+                                 % (row[field], edid or 'unnamed', row[name]))
+            pair.append(entry)
+        out.append((pair[0], pair[1], row))
+    return out
+
+
+def furniture_look_override(plugins, furniture, look, row, rn, strings):
+    """The furniture's winning record with the look's model, bounds and
+    markers, and the look's keywords but those the row leaves added after its
+    own; every other field its own."""
+    fsrc, lsrc = plugins[furniture.pi], plugins[look.pi]
+    what = '%s %s' % (row['edid'], row['furniture'])
+    mine = copy_record(fsrc, furniture, rn, strings, what)
+    theirs = copy_record(lsrc, look, rn, strings, what + ' (its look)')
+    taken = dict((t, b) for t, b in theirs if t in FURNITURE_LOOK_FIELDS)
+    if b'MODL' not in taken or b'FNPR' not in taken:
+        raise SystemExit('STOP. %s has no model or no markers to give %s. Nothing was written.'
+                         % (row['look'], row['edid']))
+    left = set(rn.gid(ref_key(k)) for k in row.get('lookKeywordsLeft', []))
+    def ids(pairs):
+        b = dict(pairs).get(b'KWDA', b'')
+        return list(struct.unpack('<%dI' % (len(b) // 4), b))
+    keywords = ids(mine)
+    for k in ids(theirs):
+        if k not in left and k not in keywords:
+            keywords.append(k)
+    out = []
+    for t, b in mine:
+        if t in FURNITURE_LOOK_FIELDS or t in (b'KSIZ', b'KWDA'):
+            continue
+        out.append((t, b))
+    # Bethesda's order for a FURN's fields.
+    order = [b'EDID', b'VMAD', b'OBND', b'FULL', b'MODL', b'MODT', b'DEST', b'KSIZ', b'KWDA', b'PNAM',
+             b'FNAM', b'KNAM', b'MNAM', b'WBDT', b'NAM1', b'ENAM', b'NAM0', b'FNMK', b'FNPR', b'XMRK']
+    merged = dict(out)
+    merged.update(taken)
+    if keywords:
+        merged[b'KSIZ'] = struct.pack('<I', len(keywords))
+        merged[b'KWDA'] = struct.pack('<%dI' % len(keywords), *keywords)
+    unknown = [t for t in merged if t not in order]
+    if unknown:
+        raise SystemExit('STOP. %s carries %s, which this does not know where to put. Nothing was written.'
+                         % (what, ', '.join(t.decode() for t in unknown)))
+    pairs = [(t, merged[t]) for t in order if t in merged]
+    return (rn.one(fsrc, furniture.fid, what), furniture.flags & ~COMPRESSED, pack_subrecords(pairs), furniture)
+
+
 def child_bed_sources(plugins, win):
     """Every winning FURN whose EDID names BedChild, with the winning FURN
     whose EDID is the same without "Child": [(child entry, adult entry,
@@ -2721,6 +2795,7 @@ def build(data_dir, tables_dir=None):
     thrones = throne_sources(plugins, win)
     sack_bases = scenery_sack_bases(plugins, win)
     child_beds = child_bed_sources(plugins, win)
+    furniture_looks = furniture_look_sources(policy, plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -3392,7 +3467,9 @@ def build(data_dir, tables_dir=None):
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
                'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones] +
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
-                        for child, adult, edid in child_beds],
+                        for child, adult, edid in child_beds] +
+                       [furniture_look_override(plugins, furniture, look, row, rn, strings)
+                        for furniture, look, row in furniture_looks],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
@@ -4590,6 +4667,13 @@ def verify(data_dir, plugin_bytes, manifest):
         furniture = [made for made in last.walk({b'FURN'}) if made.fid == fid]
         if len(furniture) != 1 or furniture[0].flags != flags or last.data(furniture[0]) != data:
             fails.append('the child bed %s must be its adult bed in everything but its EDID' % edid)
+    for furn, look, row in furniture_look_sources(policy, source_plugins, source_win):
+        fid, flags, data, _ = furniture_look_override(
+            source_plugins, furn, look, row, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        furniture = [made for made in last.walk({b'FURN'}) if made.fid == fid]
+        if len(furniture) != 1 or furniture[0].flags != flags or last.data(furniture[0]) != data:
+            fails.append('the furniture %s must carry the look of %s and keep its own name and recipes'
+                         % (row['edid'], row['lookEdid']))
     source_gate = ysgramor_entrance_source(source_plugins, source_win)
     gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
     gate_flags = (source_gate.flags & ~COMPRESSED) | DISABLED

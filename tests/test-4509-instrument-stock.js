@@ -32,7 +32,10 @@ function yes(what, cond) {
 }
 
 const WEAPON = /^(d62|1d9b|287f):PlayFluteLuteDrum\.esp$/i;
-const { recipes } = require('../game/data/last-plugin-policy.json').recipesHidden;
+// The policy hides other plugins' recipes as well (Hunterborn's, #9215); these
+// checks are about the instruments, so they read the instrument rows alone.
+const recipes = require('../game/data/last-plugin-policy.json').recipesHidden.recipes
+  .filter(row => /:PlayFluteLuteDrum\.esp$/i.test(row.recipe));
 const OWN = [
   { name: 'Flute', out: 'daba7:Skyrim.esm' },
   { name: 'Lute', out: 'dabab:Skyrim.esm' },

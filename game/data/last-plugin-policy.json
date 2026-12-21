@@ -170,11 +170,55 @@
  },
  "recipesHidden": {
   "issue": 4509,
-  "why": "Patrick, 9 Nov 2026, option A on the instruments card (issue 4509): the flute, lute and drum people own are Skyrim's own, which cannot be equipped, not PlayFluteLuteDrum.esp's weapons, whose equip and playing are record scripts our client never runs. These three recipes turn Skyrim's instruments into those weapons, and PlayFluteLuteDrum.esp loads after Thornswood-Content.esp, so each is copied here with the condition that is never true, and no bench lists it. The Woodwright makes Skyrim's own three from Thornswood-Content.esp's recipes instead.",
+  "why": "Patrick, 9 Nov 2026, option A on the instruments card (issue 4509): the flute, lute and drum people own are Skyrim's own, which cannot be equipped, not PlayFluteLuteDrum.esp's weapons, whose equip and playing are record scripts our client never runs. These three recipes turn Skyrim's instruments into those weapons, and PlayFluteLuteDrum.esp loads after Thornswood-Content.esp, so each is copied here with the condition that is never true, and no bench lists it. The Woodwright makes Skyrim's own three from Thornswood-Content.esp's recipes instead. Hunterborn.esp's Scrimshaw recipes that cannot work here are hidden the same way (#9215; Patrick, 21 Dec 2026, A on q-9215-hb-bonerank), each with its own reason, and the rest are Hunter work by rank in records\\recipe-owners.json.",
   "recipes": [
    {"recipe": "1838:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponFlute"},
    {"recipe": "2de4:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponLute"},
-   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"}
+   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"},
+   {"recipe": "115ebb:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Crude_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ebc:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Crude__Bone_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ebd:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Honed_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ebe:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Honed__Bone_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ebf:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Hunters_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ec0:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Hunters__Bone_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ec1:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Perfect_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ec2:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Perfect__Bone_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ec3:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Stalkers_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ec4:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Arrow_Stalkers__Bone_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eaa:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_AnimalBoneLarge_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eab:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_AnimalBoneSmall_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eac:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_AnimalBoneSuperb_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115ead:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_AntlersDoe_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eae:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_AntlersGreat_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eaf:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_AntlersLarge_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb0:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_AntlersSmall_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb1:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_BearClaws_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb2:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_BearTooth_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb3:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_BullHorn_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb4:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_CanineTooth_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "45f08:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_EngravedBone_Hircine", "issue": 9215, "why": "an engraved bone, or breaking one down: its blessing is Hunterborn's own script, which our client never runs, so it would do nothing."},
+   {"recipe": "45f09:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_EngravedBone_Julianos", "issue": 9215, "why": "an engraved bone, or breaking one down: its blessing is Hunterborn's own script, which our client never runs, so it would do nothing."},
+   {"recipe": "45f0a:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_EngravedBone_Kynareth", "issue": 9215, "why": "an engraved bone, or breaking one down: its blessing is Hunterborn's own script, which our client never runs, so it would do nothing."},
+   {"recipe": "115eb5:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_HorkerTusk_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb7:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_MammothTuskSuperb_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb6:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_MammothTusk_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb8:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_SabrecatClaws_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eb9:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_SabrecatTooth_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "115eba:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Bits_WolfClaws_X5", "issue": 9215, "why": "the same recipe as its plain one, five at a time, and one row of each is enough (q-9215-hb-bonerank)."},
+   {"recipe": "d925d:Hunterborn.esp", "edid": "_DS_Recipe_Bone_DiviningKnife", "issue": 9215, "why": "the divining knife works through Hunterborn's own scripts, which our client never runs."},
+   {"recipe": "2618b:Hunterborn.esp", "edid": "_DS_Recipe_Bone_EngravedBoneHircine", "issue": 9215, "why": "an engraved bone, or breaking one down: its blessing is Hunterborn's own script, which our client never runs, so it would do nothing."},
+   {"recipe": "2618c:Hunterborn.esp", "edid": "_DS_Recipe_Bone_EngravedBoneJulianos", "issue": 9215, "why": "an engraved bone, or breaking one down: its blessing is Hunterborn's own script, which our client never runs, so it would do nothing."},
+   {"recipe": "2618d:Hunterborn.esp", "edid": "_DS_Recipe_Bone_EngravedBoneKynareth", "issue": 9215, "why": "an engraved bone, or breaking one down: its blessing is Hunterborn's own script, which our client never runs, so it would do nothing."},
+   {"recipe": "240cbc:Hunterborn.esp", "edid": "_DS_Recipe_Bone_WarHorn", "issue": 9215, "why": "the war horn is blown through Hunterborn's own script, which our client never runs."},
+   {"recipe": "1344e3:Hunterborn.esp", "edid": "_DS_Recipe_Bone_Weapon_Bow_Heartwood", "issue": 9215, "why": "its heartwood and bone blood come only from Hunterborn's scripted rites, which our client never runs, so nobody could gather them."}
+  ]
+ },
+ "furnitureLooks": {
+  "issue": 9215,
+  "why": "Patrick, 21 Dec 2026, A on q-9215-hb-scrimshawlook: Hunterborn's Scrimshaw stands beside each town's tanning rack on Skyrim's armour workbench model, named Scrimshaw, and the Hunter stands at it to carve. Hunterborn gives it Skyrim's sitting spot (SitCrossLeggedMarker.nif), which has a furniture marker and no collision (the box's model lister, 21 Dec 2026), so as Hunterborn made it nobody could see it or press E on it. It takes the workbench's model, bounds, markers and keywords, all but the workbench's own bench keyword, and keeps its name, its bench keyword and its workbench type, so its recipes and its menu are Hunterborn's.",
+  "furniture": [
+   {"furniture": "25c08:Hunterborn.esp", "edid": "_DS_FURN_Scrimshaw", "look": "d932f:Skyrim.esm", "lookEdid": "CraftingBlacksmithArmorWorkbench",
+    "lookKeywordsLeft": ["adb78:Skyrim.esm"]}
   ]
  },
  "holdOnly": {

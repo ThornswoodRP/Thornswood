@@ -240,9 +240,15 @@ KINDS = {
     # (BNAM _DS_KW_CraftingScrimshaw 25c09, read in Hunterborn.esp on 21 Dec
     # 2026). Its record is Hunterborn.esp's, which is not a master of the
     # content plugin, so the server stands every one (search, 'stand').
-    # Somebody works it from in front, where the lab's user stands.
+    # Thornswood-Last.esp gives it Skyrim's armour workbench model (Patrick,
+    # 21 Dec 2026, A on q-9215-hb-scrimshawlook; furnitureLooks in
+    # game\data\last-plugin-policy.json), whose one furniture marker is at
+    # x -61.8 facing +x (Furniture\BlacksmithWorkbench01.nif in Skyrim -
+    # Meshes0.bsa, read by the box's model lister on 21 Dec 2026): the carver
+    # stands at the table's left end, outside its collision, which reaches x
+    # -26.3.
     'scrimshaw': {'base': 0x25C08, 'plugin': 'Hunterborn.esp', 'edid': '_DS_FURN_Scrimshaw', 'name': 'scrimshaw bench',
-                  'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+                  'user': (-95.0, -30.0, -30.0, 30.0), 'flat': 8.0, 'reach': 900, 'step': 16},
 }
 
 RULES = {
