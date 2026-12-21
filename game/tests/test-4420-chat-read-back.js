@@ -70,7 +70,8 @@ const bridge = read(BRIDGE);
 /* The expression Chrome runs: the chat, the bridge, and every step, with what
    each one left on screen. */
 function expression() {
-  return '(' + (async function (BRIDGE) {
+  return C.readText + ';\n(' + (async function (BRIDGE_AT) {
+    var BRIDGE = readText(BRIDGE_AT);
     var f = await new Promise(function (ok) {
       var fr = document.createElement('iframe');
       fr.style.cssText = 'position:absolute;left:0;top:0;border:0;width:1920px;height:1080px';
@@ -204,7 +205,7 @@ function expression() {
     out.sheet = (doc.getElementById('thornswood-chat-trim') || {}).textContent || '';
     f.remove();
     return out;
-  }).toString() + ')(' + JSON.stringify(bridge) + ')';
+  }).toString() + ')(' + JSON.stringify(C.fileUrl(BRIDGE)) + ')';
 }
 
 async function main() {
@@ -249,7 +250,7 @@ async function main() {
     !/overflow:hidden/.test(bridge.split('cursor:none')[0].split("css.textContent")[1] || '') &&
     !/The old lines are not lost/.test(bridge));
   yes('G the bridge holds 50 lines, by name', /var LINES_KEPT = 50;/.test(bridge) &&
-    /window\.chatMessages\.length > LINES_KEPT/.test(bridge) && !/chatMessages\.length > 50/.test(bridge));
+    /allChatMessages\.length > LINES_KEPT/.test(bridge) && !/chatMessages\.length > 50/.test(bridge));
   yes('G the sheet\'s note says older lines are gone', /Lines older than LINES_KEPT\s*\*\s*are gone\./.test(bridge));
   const help = read(path.join(ROOT, 'game', 'ui', 'thornswood-help.js'));
   yes('G the help\'s Talking topic names Page Up, Page Down and the last 50 lines',

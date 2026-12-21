@@ -27,8 +27,11 @@ function carryKey(populationData) {
   const from=text.indexOf(marker('POPULATION POLICY')),to=text.indexOf(marker('SERVER RUNTIME',true),from);
   const at=text.lastIndexOf(marker('SERVER STARTUP')),until=text.indexOf(marker('SERVER STARTUP',true),at);
   if(from<0 || to<0 || at<0 || until<0) throw new Error('the NPC blocks are not in the loading file');
+  const fs=require('fs'),path=require('path');
+  let patrolSettings='';
+  try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).digest('hex');
+    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -121,8 +124,11 @@ try {
       run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
+      // #6620: each coach driver's seat on his carriage, from the carriages block.
+      seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
-      key,carry:carried ? populationCarry : null});
+      key,carry:carried ? populationCarry : null,log,
+      staffSettings:cfgNpc});
     current();
     // Each step it schedules is counted on the minute line (#385).
     runtime = startSharedNpcServerRuntime(

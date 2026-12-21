@@ -34,6 +34,21 @@ coasts, fish in suitable water, livestock on farms, and sewer creatures
 below the streets. A road encounter stays beside its road. Returning
 after death uses its home, not the nearest person or a temple.
 
+A fight is the one time an actor leaves its home circle. Whoever hurts it,
+or whomever it is already fighting, it follows anywhere in its own cell
+while they are in reach; a fight only starts inside the circle, and nobody
+is followed into another cell. When the fight ends it walks back into its
+circle and wanders there again.
+
+Falmer, chaurus and Dwemer machines live under the ground: in caves,
+dungeons and sewers, Blackreach and the Forgotten Vale, and nowhere
+else. A spot Skyrim fills from a leveled list keeps one creature, picked
+once among the creatures on that list that belong where the spot is, so
+the server and every game show the same creature there. A marsh spot
+that could once come out as a chaurus is a spider or a troll now.
+A trader or a ride stop whose looks come from a list is not drawn: what
+it is comes from its own base, so it stays a trader with its own wares.
+
 Only Merchant's Guild traders and a small, suitable animal population
 belong inside city walls. Vanilla courts, priests, guards, soldiers and
 other town fillers are cut. Wildlife or enemies that vanilla did not
@@ -93,7 +108,13 @@ new vanilla pile. See [Dungeon loot](dungeon-loot.md#bodies).
 
 Nobody can pickpocket an NPC, so its pockets cannot be emptied that way
 either; pickpocketing is between people only, with Skyrim's own steal
-window (Patrick, 26 Nov 2026, #6622).
+window (Patrick, 26 Nov 2026, #6622). It is called Rob (#8599). While you
+sneak within reach of another person, the prompt that appears when you
+look at them shows E, Rob, and Skyrim's own Pickpocket line is gone. E
+opens their pack in the steal window once the server has checked you are
+still sneaking, within 256 units and in the same place. Worn pieces stay on
+their wearer, and the person robbed is told only of a take that went
+through.
 
 Deliberate assignments remain separate, even when they use the same item
 as an inherited weapon. Guild purses and purchased stock still belong to

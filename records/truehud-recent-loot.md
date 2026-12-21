@@ -58,8 +58,39 @@ and `0` written as true and false for boolean settings.
 | RecentLoot | fRecentLootY | 0.85 | 0.85 | Vertical anchor |
 
 There is no key for the width of a row or for fitting a row to its text.
-A change to either is a change to the mod itself, which the permissions
-below do not allow without asking.
+
+## Why it sits short of the right edge on a wide screen
+
+Read from the source at the commit above (6 December 2026).
+
+- `TrueHUDMenu` loads its movie with `LoadMovieEx` and no scale mode, so it
+  gets `kShowAll` (the default of `BSScaleformManager::LoadMovie_Impl` in
+  CommonLibSSE). The 16:9 stage is drawn centred at full height, and a wider
+  screen shows space beyond both side edges of the stage.
+- `RecentLoot::UpdatePosition` in `src/Widgets/RecentLoot.cpp` reads the
+  visible frame rectangle into `rect` and never uses it. It anchors the widget
+  at the movie's own stage width times `fRecentLootX`, and its height times
+  `fRecentLootY`. `PlayerWidget::UpdatePosition` does the same for its
+  combined widget.
+- So `fRecentLootX` = 1 is the right edge of the centred 16:9 stage, not of
+  the screen. At the reported 2576 by 1078 that is
+  0.5 + 0.5 x (16/9) / (2576/1078) = 0.872 of the way across, which is where
+  the screenshot on #613 shows the boxes end (about 81 to 87% across). On a
+  16:9 screen the stage is the screen, which is why it looks right there.
+- No value of `fRecentLootX` is right for every screen, because the same value
+  lands in a different place at each aspect ratio.
+
+The fix is in `UpdatePosition`: anchor at `rect.left + width x X` and
+`rect.top + height x Y` of the visible rectangle, in both widgets.
+
+## Why the boxes are wide
+
+`TrueHUD_RecentLootEntry.as` sets the item's text field to
+`textAutoSize = "shrink"`: the field and the box behind it keep the width drawn
+in the entry symbol in `swf/TrueHUD_Widgets.fla`, and a long name shrinks its
+text to fit instead of the box growing or shrinking with the name. Nothing in
+the code sizes the box, so a box that fits its name needs a named background
+in that symbol and a line in `updateName` that sizes it to `ItemText.textWidth`.
 
 ## What the permissions allow
 
@@ -68,23 +99,23 @@ November 2026):
 
 - Upload: "You are not allowed to upload this file to other sites under any
   circumstances." So neither Thornswood's site nor its launcher may carry a
-  copy of `settings.ini`, changed or not.
+  copy of the Nexus file or its `settings.ini`, changed or not.
 - Modification: "You must get permission from me before you are allowed to
-  modify my files to improve it." So a changed copy of the mod's own
-  `settings.ini` needs Ersh's permission first.
+  modify my files to improve it."
 - Assets: they may be used with credit, but not in anything sold.
+
+The source repository is licensed differently (read 6 December 2026): its
+`COPYING` is the GNU GPL version 3, and `EXCEPTIONS` adds a modding exception
+and a linking exception. The GPL lets anyone change the source and hand out a
+build of it, with its source, under the same licence. The page's terms are about
+the files uploaded to Nexus. Whether Thornswood ships its own GPL build against
+the page's request to ask first is a decision for the owner, on #4555.
 
 ## Options for the popup
 
-- Use the existing TrueHUD menu to test a smaller widget and a different X/Y
-  anchor. Scale shrinks the text and icons with the boxes. Compare the result
-  at 16:9 and on the 21:9 layout from the report before selecting a default.
-- An original, optional launcher preset could place only the approved scale
-  and anchor keys in the local `Data/MCM/Settings/TrueHUD.ini` on request.
-  It would preserve other keys and any values the person already set. This
-  uses TrueHUD's existing per-user settings file and keeps the archive and
-  its default INI intact. The shipping rule still excludes that local file.
-- Keeping text and icons at their present size while making only the boxes
-  narrower or fitting them to each item name takes a widget change. That can
-  go upstream to Ersh, or use an original Thornswood widget. TrueHUD reads
-  the two settings paths above and supplies no independent row-width key.
+Both causes are in TrueHUD's code, so the fix is a changed TrueHUD: the
+anchor fix above and a box that fits its name. Either it goes to Ersh as a
+change to the mod and Thornswood updates to his release, or Thornswood builds
+its own copy from the GPL source and ships that in place of the Nexus file.
+Changing `fRecentLootX` or `fRecentLootScale` for each screen does not remove
+either cause.

@@ -164,6 +164,17 @@ namespace Thornswood
             l.Add(new Rule(P("OpenAnimationReplacer.ini"), "UI", "bShowWelcomeBanner", "false", "the animation replacer banner over the main menu") { Mod = 92109 });
             l.Add(new Rule(P("OpenAnimationReplacer.ini"), "UI", "bEnableAnimationQueueProgressBar", "false", "the animation loading bar over the main menu") { Mod = 92109 });
 
+            // SKSE Menu Framework's window, where TrueHUD, Precision and the
+            // other newer mods keep their settings, never opens. Patrick, 16
+            // December 2026 (#9209): nobody, staff included, opens or changes
+            // a mod's settings; the server sets them. OFF takes the binding
+            // away on the keyboard and on a gamepad, and nothing else in this
+            // build opens the window. The file is the mod's own (its archive
+            // ships it with the key on F1), so it is written in under
+            // [General] where it is missing.
+            l.Add(new Rule(P("SKSEMenuFramework.ini"), "General", "ToggleMode", "OFF", "no key opens the mod settings window") { Mod = 120352 });
+            l.Add(new Rule(P("SKSEMenuFramework.ini"), "General", "ToggleModeGamePad", "OFF", "no gamepad button opens the mod settings window") { Mod = 120352 });
+
             // SkyrimPlatform's own log at its normal level, and no text window
             // beside the game. Patrick, 28 September (#963). Both installs here
             // had trace (0) and the window on: 16,324 lines in six minutes,

@@ -20,7 +20,8 @@
     P  the plugin: light, exactly the declared new records, the manifest's bytes
     A  every actor the catalogue cuts is switched off here or listed with
        why it is not; every one switched off is off, with nothing that could
-       switch it on again
+       switch it on again; every kept spot drawn from a leveled list places
+       the creature the catalogue picked for it (#7482)
     Q  every vanilla quest the manifest stops cannot start; the kept ones
        are exactly the policy's and are not in the plugin
     G  the gate, door and arrival talk the manifest lists is all stopped or
@@ -78,7 +79,7 @@ function subs(d) {
 
 const made = lastPlugin.made();
 const esp = made.buf;
-if (!esp) { console.log('SKIP  P, A3, A4, Q1, Q2, Q4b: ' + made.why); }
+if (!esp) { console.log('SKIP  P, A3, A4, A7, Q1, Q2, Q4b: ' + made.why); }
 // A check that reads the plugin's records, only where it was made.
 function yesR(w, c) { if (esp) { yes(w, c()); } }
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
@@ -133,11 +134,78 @@ function fidOf(desc) {
 }
 
 const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidOf(row.ref));
+if (manifest.questSatchels?.length) {
+  ownExpected.push('CONT:' + fidOf('ff3:Thornswood-Last.esp'));
+}
 for (const row of (manifest.hallDoors || [])) {
   ownExpected.push('ACTI:' + fidOf(row.base), 'REFR:' + fidOf(row.ref));
 }
-yesR('P8 the plugin owns exactly the measured seams and declared hall doors', () =>
+if (manifest.harmugstahlChestLight) {
+  ownExpected.push('REFR:' + fidOf(manifest.harmugstahlChestLight.ref));
+}
+const daynasClue = manifest.folgunthurIvoryClaw;
+if (daynasClue) {
+  ownExpected.push('ACTI:' + fidOf(daynasClue.base), 'REFR:' + fidOf(daynasClue.ref));
+}
+yesR('P8 the plugin owns exactly the measured seams, hall doors, chest light and Ivory Claw pickup', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
+yesR('the Ivory Dragon Claw stands on its original ledge independently of the actor or quest', () => {
+  if (!daynasClue || daynasClue.positionSource !== '861a1:Skyrim.esm') return false;
+  const base = recs['ACTI:' + fidOf(daynasClue.base)];
+  const ref = recs['REFR:' + fidOf(daynasClue.ref)];
+  if (!base || !ref || base.flags || ref.flags) return false;
+  const fields = Object.fromEntries(base.subs.map(({t, b}) => [t, b]));
+  const placed = Object.fromEntries(ref.subs.map(({t, b}) => [t, b]));
+  return !fields.VMAD && !placed.XESP && !placed.VMAD &&
+    fields.FULL?.toString('latin1') === 'Ivory Dragon Claw\0' &&
+    fields.RNAM?.toString('latin1') === 'Take\0' &&
+    fields.MODL?.toString('latin1') === 'Clutter\\Ruins\\RuinsDragonClawIvory.nif\0' &&
+    placed.NAME?.readUInt32LE(0) === fidOf(daynasClue.base) &&
+    [5929.91357421875, 9054.873046875, 830.3544921875].every((value, i) =>
+      placed.DATA?.readFloatLE(i * 4) === value && daynasClue.pos[i] === value);
+});
+
+// #7468. The Palace of the Kings throne keeps its model and sitting markers.
+yesR('the Windhelm throne keeps its seat and drops only the camera keyword', () => {
+  const throne = recs['FURN:' + fidOf('10f636:Skyrim.esm')];
+  if (!throne || recs['REFR:' + fidOf('94124:Skyrim.esm')]) { return false; }
+  const fields = Object.fromEntries(throne.subs.map(({ t, b }) => [t, b]));
+  return fields.KSIZ?.readUInt32LE(0) === 2 && fields.KWDA?.length === 8 &&
+    fields.KWDA.readUInt32LE(0) === fidOf('6e9c7:Skyrim.esm') &&
+    fields.KWDA.readUInt32LE(4) === fidOf('10651b:Skyrim.esm') &&
+    fields.MODL?.toString('latin1') === 'Furniture\\Windhelm\\WindhelmThrone.nif\0' &&
+    fields.KNAM?.readUInt32LE(0) === fidOf('13794:Skyrim.esm') &&
+    fields.MNAM?.readUInt32LE(0) === 0x40000001 &&
+    fields.FNPR?.readUInt32LE(0) === 0x00010001;
+});
+
+// #8981. Every throne a person sits on drops the camera keyword, not only
+// Windhelm's: a tester sat on Dawnstar's on 13 Dec 2026 and could not look round.
+yesR('every throne drops the camera keyword and keeps its seat', () => {
+  const thrones = ['10f636:Skyrim.esm', '7fbc2:Skyrim.esm', 'b244b:Skyrim.esm', '1075fe:Skyrim.esm',
+    '107355:Skyrim.esm', '107354:Skyrim.esm', '107353:Skyrim.esm', '107352:Skyrim.esm', '107351:Skyrim.esm',
+    '985c2:Skyrim.esm', '5e511:Skyrim.esm', '19a7d:Dawnguard.esm'];
+  const force = fidOf('a56d8:Skyrim.esm');
+  return thrones.every(desc => {
+    const throne = recs['FURN:' + fidOf(desc)];
+    if (!throne) { return false; }
+    const fields = Object.fromEntries(throne.subs.map(({ t, b }) => [t, b]));
+    const kw = fields.KWDA || Buffer.alloc(0);
+    for (let i = 0; i < kw.length; i += 4) { if (kw.readUInt32LE(i) === force) { return false; } }
+    return !!fields.MODL && !!fields.FNPR && (fields.KSIZ ? fields.KSIZ.readUInt32LE(0) * 4 === kw.length : !fields.KWDA);
+  });
+});
+
+// #8631. The first passage stays open without moving or replacing the gate.
+yesR('Ysgramor’s entrance gate starts disabled without its vanilla quest script', () => {
+  const gate = recs['REFR:' + fidOf('ab10b:Skyrim.esm')];
+  if (!gate || !(gate.flags & DISABLED) || gate.flags & DELETED ||
+      gate.subs.map(({ t }) => t).join(',') !== 'NAME,DATA' ||
+      recs['REFR:' + fidOf('ab105:Skyrim.esm')]) { return false; }
+  const [{ b: base }, { b: position }] = gate.subs;
+  return base.readUInt32LE(0) === fidOf('24207:Skyrim.esm') && position.length === 24 &&
+    [256, 512, -384].every((value, index) => position.readFloatLE(index * 4) === value);
+});
 
 // #4612. Only the frost effect should remain in each winning food override.
 const foodEffects = policy.foodEffects;
@@ -164,6 +232,25 @@ if (foodEffects) {
   }
 }
 
+// #4650. Every armour piece armourMaterials names wins here carrying the
+// material keyword its crafting menu group and its warmth are read from.
+const armourPieces = (policy.armourMaterials || {}).pieces || [];
+for (const row of armourPieces) {
+  yesR(row.name + ' (' + row.armour + ') carries ' + row.keyword, () => {
+    const m = (manifest.armourMaterials || []).find((r) => r.armour === row.armour && r.keyword === row.keyword);
+    const piece = recs['ARMO:' + fidOf(row.armour)];
+    if (!m || !piece || piece.flags & DELETED) { return false; }
+    const kw = fidOf(m.keywordId);
+    const ids = piece.subs.filter((s) => s.t === 'KWDA').map((s) => {
+      const out = [];
+      for (let i = 0; i + 4 <= s.b.length; i += 4) { out.push(s.b.readUInt32LE(i)); }
+      return out;
+    }).flat();
+    const size = piece.subs.find((s) => s.t === 'KSIZ');
+    return kw !== null && ids.indexOf(kw) >= 0 && size && size.b.readUInt32LE(0) === ids.length;
+  });
+}
+
 // ---------------------------------------------------------------- A
 const cut = catalogue.npcs.filter((r) => !r.keep && r.ref !== '14:Skyrim.esm');
 const lists = manifest.refs;
@@ -175,12 +262,49 @@ for (const k of ['disabled', 'deleted', 'alreadyOff', 'corpseKept', 'heldByServe
 yes('A1 the catalogue cuts ' + cut.length + ' placed actors, and each is in exactly one of the manifest\'s lists',
     twice === 0 && cut.every((r) => listed[r.ref]) && Object.keys(listed).length === cut.length);
 const corpses = cut.filter((r) => r.reason === 'Authored corpse, not a living encounter' &&
-                              listed[r.ref] !== 'deleted' && listed[r.ref] !== 'alreadyOff');
+                              listed[r.ref] !== 'deleted' && listed[r.ref] !== 'alreadyOff' && listed[r.ref] !== 'heldByServer');
 if (policy.corpses.action === 'keep') {
   yes('A2 the policy keeps the authored corpses, and those ' + corpses.length + ' are the only ones left on',
       lists.corpseKept.length === corpses.length && corpses.every((r) => listed[r.ref] === 'corpseKept'));
+} else if (policy.corpses.action === 'remove-scenery') {
+  // Build-LastPlugin verifies the actual live dependencies against the source
+  // plugins. Independently check that this policy partitions the catalogue and
+  // that the plugin has no override disabling a body the manifest preserves.
+  const corpseRefs = new Set(corpses.map((r) => r.ref));
+  yes('A2 the scenery policy cuts unneeded bodies and leaves a protected subset of the authored corpses',
+      lists.corpseKept.length > 0 && lists.corpseKept.length < corpseRefs.size &&
+      lists.corpseKept.every((ref) => corpseRefs.has(ref) && !recs['ACHR:' + fidOf(ref)]) &&
+      corpses.every((r) => listed[r.ref] === 'corpseKept' || listed[r.ref] === 'disabled'));
+} else if (policy.corpses.action === 'remove-all') {
+  yes('A2 all pre-placed dead actors are removed, including the previously scripted ones',
+      corpses.length > 0 && lists.corpseKept.length === 0 &&
+      corpses.every((r) => listed[r.ref] === 'disabled') &&
+      ['861a1:Skyrim.esm', '6c6ce:WindhelmSSE.esp'].every((ref) => listed[ref] === 'disabled'));
+  const models = manifest.corpseModelsOff || [];
+  yes('A2b corpse models include Geirmund, with the mod quest objects listed separately',
+      models.includes('a6075:Skyrim.esm') && models.length === manifest.floorItems.byType['corpse model'] &&
+      new Set(models).size === models.length &&
+      JSON.stringify(manifest.questSatchels) === JSON.stringify(['10e4c6:Arena - Markarth Side.esp', '6c6c9:WindhelmSSE.esp']));
+  yesR('A2c corpse models are disabled in the plugin, including the Geirmund container', () =>
+    models.every((ref) => {
+      const record = recs['REFR:' + fidOf(ref)];
+      return record && (record.flags & DISABLED) && !(record.flags & DELETED) &&
+        record.subs.every((field) => ['EDID', 'NAME', 'DATA'].includes(field.t));
+    }));
+  yesR('A2d satchels preserve the quest alias, enable parent and both items from Tedril', () => {
+    const [relic, tedril] = manifest.questSatchels.map((ref) => recs['REFR:' + fidOf(ref)]);
+    const bag = recs['CONT:' + fidOf('ff3:Thornswood-Last.esp')];
+    const field = (r, tag) => r.subs.find((s) => s.t === tag)?.b;
+    return relic && tedril && bag && !((relic.flags | tedril.flags | bag.flags) & (DISABLED | DELETED)) &&
+      field(relic, 'NAME').readUInt32LE() === fidOf('acd6f:Skyrim.esm') &&
+      field(relic, 'XESP').readUInt32LE() === fidOf('113607:Arena - Markarth Side.esp') &&
+      field(tedril, 'NAME').readUInt32LE() === bag.fid && !field(tedril, 'VMAD') &&
+      field(bag, 'COCT').readUInt32LE() === 2 &&
+      JSON.stringify(bag.subs.filter((s) => s.t === 'CNTO').map((s) => [s.b.readUInt32LE(), s.b.readUInt32LE(4)])) ===
+        JSON.stringify([[fidOf('6c6d0:WindhelmSSE.esp'), 1], [fidOf('2cec2e:WindhelmSSE.esp'), 1]]);
+  });
 } else {
-  yes('A2 the policy cuts the authored corpses, and none is left on', lists.corpseKept.length === 0);
+  yes('A2 the corpse policy is recognized', false);
 }
 let off = 0, bad = [];
 for (const d of lists.disabled) {
@@ -192,8 +316,26 @@ for (const d of lists.disabled) {
 yesR('A3 all ' + lists.disabled.length + ' switched off: initially disabled, keeping only their base and place, ' +
     'with no enable parent, script or link that could switch one on' + (bad.length ? ' (not: ' + bad.slice(0, 5).join(', ') + ')' : ''),
     () => off === lists.disabled.length && lists.disabled.length > 0);
+// #7482: a kept spot drawn from a leveled list places the creature the
+// catalogue picked for it, as the winning record with only its base changed.
+const picked = (manifest.leveledSpots || {}).picked || [];
+const wanted = catalogue.npcs.filter((r) => r.keep && r.listBase && r.base !== r.listBase);
+const pickedBy = {};
+for (const p of picked) { pickedBy[p.ref] = p; }
+yes('A6 the leveled spots the manifest lists (' + picked.length + ') are the ones the catalogue picked a creature for',
+    picked.length === wanted.length &&
+    wanted.every((r) => pickedBy[r.ref] && pickedBy[r.ref].draws === r.base && pickedBy[r.ref].list === r.listBase));
+let pbad = [];
+for (const p of picked) {
+  const r = recs['ACHR:' + fidOf(p.ref)];
+  const name = r ? r.subs.find((s) => s.t === 'NAME') : null;
+  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.draws)) { pbad.push(p.ref); }
+}
+yesR('A7 each leveled spot stands in the plugin, on, with its picked creature as its base' +
+    (pbad.length ? ' (not: ' + pbad.slice(0, 5).join(', ') + ')' : ''), () => pbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
-yesR('A4 the plugin switches off nothing else: ' + achr + ' placed actors', () => achr === lists.disabled.length);
+yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors',
+    () => achr === lists.disabled.length + picked.length);
 const guard = catalogue.npcs.find((r) => r.name === 'Whiterun Guard' && !r.keep && listed[r.ref] === 'disabled');
 yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : ''), !!guard);
 
@@ -201,20 +343,22 @@ yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : 
 const qrecs = Object.keys(recs).filter((k) => k.startsWith('QUST:')).map((k) => recs[k]);
 const stopped = manifest.quests.stopped, kept = manifest.quests.kept, modStopped = manifest.quests.modStopped;
 const propped = manifest.questScriptProperties || [];
-yesR('Q1 every quest in the plugin is one the manifest stops (' + (qrecs.length - propped.length) + '), or one whose ' +
-    'script properties the policy sets (' + propped.length + ', game/tests/test-3101-unbound-start-gear.js)',
-    () => qrecs.length === stopped.length + modStopped.length + propped.length &&
-    stopped.concat(modStopped, propped).every((q) => recs['QUST:' + fidOf(q.quest)]));
-const proppedFids = new Set(propped.map((q) => fidOf(q.quest)));
+const werewolfQuest = 'e46:Skyrim.esm';
+const stoppedQuests = stopped.concat(modStopped);
+const contentQuests = stoppedQuests.concat(propped).map((q) => q.quest).concat(werewolfQuest);
+yesR('Q1 the plugin overrides only stopped quests, quest script properties, and the werewolf voice quest',
+    () => qrecs.length === contentQuests.length &&
+    contentQuests.every((quest) => recs['QUST:' + fidOf(quest)]));
+const stoppedFids = new Set(stoppedQuests.map((q) => fidOf(q.quest)));
 let qbad = [];
-for (const r of qrecs.filter((x) => !proppedFids.has(x.fid))) {
+for (const r of qrecs.filter((x) => stoppedFids.has(x.fid))) {
   const t = r.subs.map((s) => s.t);
   const dnam = r.subs.find((s) => s.t === 'DNAM').b;
   const n = t.indexOf('NEXT');
   if ((dnam.readUInt16LE(0) & 1) || n < 0 || t.lastIndexOf('NEXT') !== n || !r.subs[n + 1] ||
       r.subs[n + 1].t !== 'CTDA' || !r.subs[n + 1].b.equals(NEVER_TRUE)) { qbad.push(r.fid.toString(16)); }
 }
-yesR('Q2 none starts with the game, and the first Story Manager condition of each is never true' +
+yesR('Q2 stopped quests never start with the game and their first Story Manager condition is never true' +
     (qbad.length ? ' (not: ' + qbad.slice(0, 5).join(', ') + ')' : ''), () => qbad.length === 0);
 yes('Q3 the vanilla list holds only vanilla quests', stopped.every((q) => VANILLA.indexOf(q.quest.split(':')[1].toLowerCase()) >= 0));
 const modPolicy = (policy.modQuestsStopped || []).map((q) => q.quest + ' ' + q.edid);
@@ -228,6 +372,11 @@ yes('Q3c Patrick\'s 12 Oct answers: barter, carriages, followers, courier and th
     decided.every((d) => stopped.some((q) => q.quest === d)));
 yes('Q3d ...and the creature voices are the only quests kept',
     kept.length > 0 && kept.every((q) => q.edid.startsWith('CreatureDialogue')));
+yesR('Q3e the werewolf quest keeps its voice fields without vanilla perk stages', () => {
+  const voice = recs['QUST:' + fidOf(werewolfQuest)];
+  return kept.some((q) => q.quest === werewolfQuest) && voice &&
+    voice.subs.map((subrecord) => subrecord.t).join(',') === 'EDID,FULL,DNAM,CTDA,NEXT,ANAM';
+});
 const keptNames = policy.questsKept.map((q) => q.quest);
 yes('Q4 every quest the policy keeps is kept (' + keptNames.length + ' by name)',
     keptNames.every((k) => kept.some((q) => q.quest === k)));

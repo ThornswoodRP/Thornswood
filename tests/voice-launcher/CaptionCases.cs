@@ -1,0 +1,66 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading;
+
+namespace Thornswood
+{
+    static class CaptionCases
+    {
+        // Fake local speech engine. It verifies the pipe carries a bounded
+        // 16kHz PCM batch, never a recording path or live microphone handle.
+        public static int Engine()
+        {
+            Console.WriteLine("ready");
+            string line;
+            while ((line = Console.ReadLine()) != null)
+            {
+                var pcm = Convert.FromBase64String(line);
+                Console.WriteLine(pcm.Length >= 6400 && pcm.Length <= 64000
+                    ? Convert.ToBase64String(Encoding.UTF8.GetBytes("fixture caption"))
+                    : "-");
+                Array.Clear(pcm);
+            }
+            return 0;
+        }
+
+        static Process OpenFixture()
+        {
+            var process = new ProcessStartInfo(Environment.ProcessPath)
+            {
+                UseShellExecute = false, RedirectStandardInput = true,
+                RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
+            };
+            // The harness is launched using dotnet, not its generated apphost.
+            if (Path.GetFileNameWithoutExtension(Environment.ProcessPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                process.ArgumentList.Add(typeof(CaptionCases).Assembly.Location);
+            process.ArgumentList.Add("--caption-engine-fixture");
+            return Process.Start(process);
+        }
+
+        public static int Run()
+        {
+            string text = "";
+            using var got = new ManualResetEventSlim();
+            using var captions = new VoiceCaptions(value => { text = value; got.Set(); },
+                _ => { text = "unavailable"; got.Set(); }, OpenFixture);
+            var sample = new float[960];
+            for (int i = 0; i < 20; i++) captions.Frame(sample);
+            if (got.Wait(200)) return 1; // neither capture nor caption without PTT
+            captions.Talking(true);
+            for (int i = 0; i < 20; i++) captions.Frame(sample);
+            captions.Talking(false);
+            if (!got.Wait(5000) || text != "fixture caption") return 2;
+            got.Reset();
+            captions.Talking(true);
+            for (int i = 0; i < 20; i++) captions.Frame(sample);
+            captions.Reset(); // silence, account change or explicit off
+            captions.Talking(false);
+            if (got.Wait(200)) return 3;
+            Console.WriteLine("Caption worker: PTT only, local bounded PCM, reset cancels a partial recording.");
+            return 0;
+        }
+    }
+}
+

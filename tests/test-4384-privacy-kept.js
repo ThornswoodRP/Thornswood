@@ -94,7 +94,6 @@ const KEPT = {
   thornswoodNpcHome: { not: 'an NPC, its home (npc-population-policy.ts)' },
   thornswoodNpcCommanded: { not: 'an NPC staff spawned (npc-population-policy.ts)' },
   thornswoodNpcPatrol: { not: 'a patrol member, its road (npc-population-policy.ts)' },
-  thornswoodNpcRoutine: { not: 'an NPC, its routine (npc-server-runtime.ts)' },
   thornswoodNpcActivity: { not: 'an NPC, what it is doing (npc-server-runtime.ts)' },
   thornswoodDoor: { page: 'the last door and bench it used' },
   thornswoodBench: { page: 'the last door and bench it used' },
@@ -133,7 +132,29 @@ const KEPT = {
   thornswoodRecipeCounts: { page: ORDERS },
   thornswoodCartView: { page: PANELS },
   thornswoodShipView: { page: PANELS },
-  thornswoodTrade: { page: PANELS }
+  thornswoodTrade: { page: PANELS },
+  thornswoodLastRide: { page: 'the last ride or crossing it took' },
+  thornswoodFerryDeckMarker: { page: 'the last ride or crossing it took' },
+  thornswoodDungeons: { page: PANELS },
+  thornswoodDungeonZone: { page: PANELS },
+  thornswoodPlayerBase: { page: 'its base skills and attributes' },
+  thornswoodPlayTime: { page: 'when each was last played and for how long' },
+  thornswoodCommittedActivity: { page: 'the potions it has made and what it has sold' },
+  thornswoodBowReservation: { page: MARKS },
+  thornswoodPersonalRecord: { page: 'how often it has died, by hold' },
+  thornswoodRieklingSkirmish: { page: MARKS },
+  thornswoodShrineBlessing: { page: 'the blessing it carries' },
+  thornswoodEventRewards: { page: 'the events it was rewarded for' },
+  thornswoodEventsView: { page: PANELS },
+  thornswoodConsumedAnimation: { page: ORDERS },
+  thornswoodPing: { page: PANELS },
+  thornswoodMenu: { page: PANELS },
+  thornswoodAnnouncement: { page: PANELS },
+  thornswoodStaffWorld: { page: PANELS },
+  thornswoodMapMarkers: { page: 'the places it has found on the map' },
+  thornswoodMapMarkersShow: { page: ORDERS },
+  thornswoodCartJourney: { page: PANELS },
+  thornswoodTradeReceipts: { page: 'its last ten trades: the name of the character it traded with' }
 };
 
 // ------------------------------------------- 1. every property kept
@@ -165,12 +186,16 @@ const SOCIAL = {
   textOff: 'chat text',
   namesOff: 'name over their head',
   namesAll: 'whether you hid every name',
+  blocked: 'who you blocked',
+  captionShare: 'whether others see your voice as words',
+  captionSee: 'whether you see theirs',
   journals: 'your journals',
   at: null   // the time of the last save, about nobody
 };
 const social = read('game/gamemode/social.ts');
-// One line, and no value in it holds a comma: { friends: {}, muted: {}, ... }.
-const fresh = /function fresh\(\) \{\s*return \{(.*)\};/.exec(social);
+// No value in it holds a comma: { friends: {}, muted: {}, ... }, maybe over
+// lines and after a comment.
+const fresh = /function fresh\(\) \{(?:\s*\/\/[^\n]*)*\s*return \{([^;]*)\};/.exec(social);
 const fields = fresh ? fresh[1].split(',').map((x) => x.split(':')[0].trim()).filter(Boolean) : [];
 yes('social.ts keeps the journals, friends list and mutes in one place, fresh() (' + fields.join(', ') + ')',
     fields.indexOf('journals') >= 0 && fields.indexOf('friends') >= 0 && fields.indexOf('muted') >= 0);
@@ -188,8 +213,11 @@ yes('the page says your name is on the lists of people who added or muted you',
     said('friends and mute lists of the people who added or muted you'));
 
 // ------------------------------------- 3. deletion takes them with the character
+// write() sets it with mp.set on that actor's own id, and on no other.
+const writeBody = /function write\(actorId, s\) \{([\s\S]*?)\n  \}/.exec(social);
 yes('thornswoodSocial is written on the character itself',
-    /function write\(actorId, s\) \{[\s\S]{0,80}mp\.set\(actorId, SOCIAL_PROPERTY, s\)/.test(social));
+    !!writeBody && /mp\.set\(actorId, SOCIAL_PROPERTY, s\)/.test(writeBody[1]) &&
+    !/mp\.set\((?!actorId,)/.test(writeBody[1]));
 const serverLog = read('scripts/vps/Server-Log.js');
 yes('a deletion deletes each of their change forms before the engine starts (Server-Log.js startDeletions)',
     /function startDeletions\(/.test(serverLog) && /changeForms/.test(serverLog));

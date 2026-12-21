@@ -307,7 +307,8 @@ function finish() {
   const post = (route, obj, xff) => fetch(base + route, {
     method: 'POST',
     headers: Object.assign({ 'Content-Type': 'application/json' },
-                           xff ? { 'X-Forwarded-For': xff } : {}),
+                           xff ? { 'X-Forwarded-For': xff } : {},
+                           obj && obj.key ? { 'X-Thornswood-Key': obj.key } : {}),
     body: JSON.stringify(obj)
   });
   const INBOX = path.join(dir, 'data', 'for-bot', 'inbox.json');

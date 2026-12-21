@@ -170,6 +170,30 @@ $TaskMark = '^\s*test task\s*:'
 $HandLine = '^Fixed by ([0-9a-fA-F]{7,40}) \(pull request #(\d+)\)\.'
 $HandAuthors = @('OWNER', 'MEMBER', 'COLLABORATOR')
 $NoTaskLine = '(?m)^No test task: nobody would notice this fix\.\s*$'
+# Only the test task's own lines go on the issue (#8127), read with
+# done-on-merge.yml's grammar: a "Release note:" or "Whose work:" line ends
+# the task, and after a blank line it goes on only with a line of its own (a
+# numbered step, "What should happen:", "What it checks:", "Server:" or
+# "Build:"). A block that
+# done-on-merge wrote before that grammar, or a person's Fixed by comment,
+# can hold the pull request's Release note block and draft notes under the
+# test task; until 6 Dec 2026 this posted them for testers as they were.
+$FieldLine = '(?i)^\s*(?:Release note|Whose work)\s*:'
+$OwnLine = '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'
+function Get-OwnLines([string]$Task) {
+    $all = @(($Task -replace "`r`n", "`n") -split "`n")
+    $keep = New-Object System.Collections.Generic.List[string]
+    $keep.Add($all[0])
+    $gap = $false
+    for ($i = 1; $i -lt $all.Count; $i++) {
+        $l = $all[$i]
+        if ($l -match $FieldLine) { break }
+        if ($gap -and $l.Trim() -and $l -notmatch $OwnLine) { break }
+        $keep.Add($l)
+        $gap = -not $l.Trim()
+    }
+    return (($keep -join "`n").Trim())
+}
 # Dev when "Server: Dev" is the line under the title, as the bot reads it.
 function Kind-Of([string[]]$Lines) {
     if ($Lines.Count -gt 1 -and $Lines[1] -match '^\s*server\s*:\s*dev\s*$') { return 'Dev' }
@@ -419,6 +443,7 @@ foreach ($card in $done) {
     }
     $fence = [regex]::Match($body, '(?ms)^```\n(.*?)\n```\s*$')
     $task = if ($fence.Success) { $fence.Groups[1].Value.Trim() } else { '' }
+    if ($task -match $TaskMark) { $task = Get-OwnLines $task }
     $none = $byHand -and $task -notmatch $TaskMark -and $body -match $NoTaskLine
     if ($task -notmatch $TaskMark -and -not $none) {
         Say "  #${n}: $whose holds no Test task: block and does not say it needs none, so there is nothing to close it with" 'Red'

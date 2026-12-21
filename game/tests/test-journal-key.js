@@ -88,6 +88,7 @@ const J_MARK = '  // ------------------------------------------------ J is our j
 const arbiter = between('  const claims = {};', TYPING);
 const ka = src.indexOf(KEYS_OPEN);
 const kb = ka < 0 ? -1 : src.indexOf(SHUT, ka);
+const actionPieces = require('../../tests/fixtures/look-actions')(src);
 const keys = (ka >= 0 && kb >= 0) ? src.slice(ka, kb + SHUT.length) : null;
 // Absent on the code before the change, which is the point: the rest still
 // runs, and the J scenarios show what that code does. The two hooks the key
@@ -244,7 +245,9 @@ function rig(opts) {
   const clockDate = { now: function () { return clock.t; } };
 
   const prelude =
+    actionPieces.bindings + actionPieces.press + '\n' +
     'let keysSeen = 0, sawAnyKey = false;\n' +
+    'let lookingAt = ""; function nearList(){return {};}\n' +
     'function rememberKey() { }\n' +
     'function wantTyping() { }\n' +
     'function lookVerb() { }\n' +
@@ -256,6 +259,7 @@ function rig(opts) {
     // Hand over the letter (#1595), Activate on somebody you carry a letter
     // for. Nobody is looked at here; test-1595-deliver.js has the press.
     'function deliverPress() { return false; }\n' +
+    'function robPress() { return false; }\n' +
     'let hallDoorEscapeAt = 0; function returnFromHallWalk() { return false; }\n' +
     // The same key's check in the inventory (#1384). No inventory is open
     // here, so it passes every key on as well.

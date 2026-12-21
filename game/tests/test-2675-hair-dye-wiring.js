@@ -96,7 +96,7 @@ const topFns = ['function unfitToMake(actorId, workbenchId) {', 'function minted
   'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
 const atomic = lift('function addItemsAtomic(', '\n}\n');
 const bodyConsts = lift('const BODY_APPEARANCE_FIELDS', "'name'];") + '\nconst BODY_WEIGHT_MIN = 0;\nconst BODY_WEIGHT_MAX = 100;\nconst BODY_WEIGHT_DEFAULT = 50;\n';
-const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+) \}/.exec(gm);
+const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+)[,} ]/.exec(gm);
 yes('S0 the hair dye block and the needs and item helpers are found',
     !!blockSrc && needsFns.every(Boolean) && topFns.every(Boolean) && !!atomic && !!boilSecs && !!fireReach);
 if (fail) done();
@@ -155,6 +155,7 @@ function world() {
   const offers = {};
   g.__thornswoodSocial = {
     SOCIAL: { offerFor: 45000 }, offers: offers,
+    standingOffer(pid) { return offers[pid] || null; },
     profileOf: (a) => (W.profiles || {})[a] || 0,
     nameOfPerson: (a) => (W.names || {})[a] || 'Somebody',
     // Everybody here knows everybody: what a stranger is told is
@@ -267,6 +268,8 @@ const BOWL = idFor(DATA.item);
       !/\.steeps\b/.test(gm), String(deletes));
   const v = W.HD.view(A);
   yes('S12 K\'s view lists the dye carried', !!v && v.dyes.length === 1 && v.dyes[0].id === 'brown' && v.dyes[0].count === 2 && v.steeping === null);
+  yes('S12 carried dyes expose authored colour swatches',v.dyes[0].colour === '#4a3020');
+
   W.HD.pressed(A, COOK);
   yes('S13 nothing to steep and nothing carried: no view', world().HD.view(A) === null);
 }
@@ -459,7 +462,10 @@ const BOWL = idFor(DATA.item);
   yes('M3 takeItem never takes a dye for a bowl', W.ctx.takeItem(A, DATA.item, 2) === false && count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
   yes('M4 takeItemById neither', W.ctx.takeItemById(A, BOWL, 2) === false && W.ctx.takeItemById(A, BOWL, 1) === true &&
       count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
-  yes('M5 addItemsAtomic leaves the dye alone', /entry\.baseId===good\.baseId && !mintedEntry\(entry\)/.test(atomic));
+  W.mp.set(A, 'inventory', { entries: [{ baseId: BOWL, count: 2, name: 'Brown Hair Dye' }] });
+  const paid = W.ctx.addItemsAtomic(A, [{ item: DATA.item, count: 3 }]);
+  e = W.mp.get(A, 'inventory').entries;
+  yes('M5 addItemsAtomic leaves the dye alone', paid && count(e, BOWL, 'Brown Hair Dye') === 2 && count(e, BOWL) === 3);
   yes('M6 a named entry nobody registered is still the plain item (condition in a name, #1719)',
       W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Bowl (worn)' }) === false && W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Brown Hair Dye' }) === true);
   yes('M7 the registry is keyed, so a reload replaces the hair dye\'s test', Object.keys(W.g.__thornswoodMinted).join() === 'hair dye');
@@ -482,7 +488,7 @@ const BOWL = idFor(DATA.item);
   // and then whether the entry is the plain piece the book prices (#4721).
   yes('M10 the merchant counts, carry and take all ask minted',
       /function offShelf\(entry\) \{ return minted\(entry\) \|\| /.test(MT) && /if \(offShelf\(entry\)\) return;/.test(MT) &&
-      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /npcBuys \? offShelf : minted\)/.test(MT) && /minted: minted,/.test(MT));
+      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /npcBuys \? offShelf : minted, npcBuys \? deps\.baseDish : undefined\)/.test(MT) && /minted: minted,/.test(MT));
   yes('M11 the gamemode hands merchants mintedEntry, and the bundle matches', /minted: mintedEntry,/.test(gm) &&
       cp.spawnSync(process.execPath, [path.join(REPO, 'scripts', 'dev', 'Build-MerchantGamemode.js'), '--check'], { cwd: REPO }).status === 0);
 }
@@ -520,10 +526,10 @@ const BOWL = idFor(DATA.item);
       /'\/hairdye offer ' \+ who\.id \+ ' ' \+ d\.id/.test(SK));
   yes('U3 K takes the look prompt\'s person through dyeFor', /dyeFor: function \(who\)/.test(SK) && /dyeTarget = null;   \/\/ and the same/.test(SK));
   yes('U4 P has Dye hair only with dyes, and its words', /dyeButtons\(nr\.id\)/.test(PA) && /verb === 'dye'\) \{ net\('\/hairdye offer '/.test(PA) &&
-      /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA) && /data\.offer\.kind === 'dye' \? 'offers to dye your hair with '/.test(PA));
-  yes('U5 the look prompt offers Dye their hair on hd, and K is Take on\'s first', /row\.hd && !\(Array\.isArray\(row\.a\)/.test(FR) &&
+      /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA));
+  yes('U5 the look prompt offers Dye their hair independently of apprentice eligibility', /row\.hd \? keyRow\('Hair',/.test(FR) &&
       /'\|' \+ \(row\.hd \|\| 0\) \+/.test(FR) &&
-      FR.indexOf('apprenticePress()) { return; }') < FR.indexOf('hairDyePress()) { return; }') && /(?:const|let) HAIR_DYE_KEY = SKILLS_KEY;/.test(FR));
+      FR.indexOf("lookMatches('Apprentice',e) && apprenticePress()") < FR.indexOf("lookMatches('Hair',e) && hairDyePress()") && /(?:const|let) HAIR_DYE_KEY = SKILLS_KEY;/.test(FR));
   yes('U6 the front does not poll the hair colour: the redraw belongs to the engine fork', !/guard\('hair colour'/.test(FR) &&
       !/hairReadAt|hairSeen/.test(FR));
   // The panels run in a browser; make sure what was added parses.

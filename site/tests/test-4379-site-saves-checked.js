@@ -89,7 +89,7 @@ for (const n of SHOTS) meta[n] = { orig: n, by: 'Djinn', note: '', at: NOW };
 fs.writeFileSync(path.join(UP, 'uploads.json'), JSON.stringify(meta));
 const shown = (n) => ({ name: n, url: '/shot/' + n, by: 'Djinn' });
 fs.writeFileSync(path.join(DATA, 'gallery.json'), JSON.stringify([shown('b-shot.png'), shown('d-shot.png')]));
-const waiting = (n) => ({ name: n, by: 'Djinn', note: '', at: NOW, from: 'web' });
+const waiting = (n) => ({ name: n, by: 'Djinn', note: '', alt: 'A test picture', at: NOW, from: 'web' });
 fs.writeFileSync(path.join(DATA, 'gallery-pending.json'), JSON.stringify([waiting('a-shot.png'), waiting('c-shot.png')]));
 fs.writeFileSync(path.join(DATA, 'gallery-reports.json'), JSON.stringify([
   { id: 'r1', name: 'b-shot.png', why: 'harness', at: NOW, from: 'web' },

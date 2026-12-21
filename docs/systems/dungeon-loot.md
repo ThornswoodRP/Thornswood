@@ -13,11 +13,24 @@ of a dungeon or anywhere else. What this pays is created by the
 server, the same way a scene quest creates its reward, and goes into
 the pack of the person who opened the chest. See [Gold](gold.md).
 
+## Contents
+
+- [The door asks first](#the-door-asks-first)
+- [A pick of tiers](#a-pick-of-tiers)
+- [Three tier 1 runs](#three-tier-1-runs)
+- [What opens](#what-opens)
+- [Spell tomes](#spell-tomes)
+- [Dungeon exclusive](#dungeon-exclusive)
+- [Mines](#mines)
+- [Bodies](#bodies)
+- [Puzzles](#puzzles)
+- [Where this is](#where-this-is)
+
 ## The door asks first
 
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
-names the place and says it is active. It shows the tier, out of four,
+names the place and says it is active. It shows the tier, out of five,
 and what that tier means: how much tougher its enemies are, and how much
 gold its chests hold and how soon they fill again. It says how many other
 people are inside now, and how many of them are in your party. Nobody is
@@ -33,11 +46,57 @@ the same thing. The enemies there have that tier too:
 | 2 | a quarter more | a tenth more |
 | 3 | half again | a fifth more |
 | 4 | twice | about a third more |
+| 5 | two and a half times | half again |
+
+## A pick of tiers
+
+Some places offer more than one tier (#8100, #8101). Patrick settled on
+6 December 2026 that the tier is picked at the door, with one copy of each
+tier per dungeon that is live on the server only while somebody is in it.
+The places, the tiers each offers and its doors in are in
+`game/data/dungeon-tiers.json`. The first ten Patrick approved offer
+tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
+also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
+Ysgramor's Tomb are tier 5 only.
+
+At one of their doors the panel shows a button for each tier the place
+offers, the lowest first and picked. The picked tier's enemies and chests
+lines are shown, and who is inside that tier. Enter goes in at the picked
+tier. The lowest tier is the place as Skyrim has it, and Enter goes in
+through the door. A higher tier is a copy of all the place's rooms in
+Thornswood-Content.esp, with everything that stands in them, its enemies at
+that tier. Enter puts you in that tier's copy of the room the door opens
+into, at the spot the door puts people in the original. A party at the door
+picks one tier and each says Ready before Enter takes them in together, or
+one goes in alone. A built dungeon over the same rooms offers its own tiers
+instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
+outside. The chests in a copy pay at the copy's tier, and the copy rests on
+its own.
 
 A place is every room with a tier joined to it by doors. A door between
 two rooms of one place never asks, and neither does the way out. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
+
+## Three tier 1 runs
+
+Tier 1 is for getting started. Each character gets three tier 1 runs,
+then moves on (Patrick, 6 and 10 December 2026, #8103). It counts per
+character, because a second character needs the same start the first
+one did.
+
+A run is a visit to one tier 1 place that pays. The first chest there
+that pays you starts it. Every chest and body in that place keeps it going
+until 30 minutes pass with nothing paying you there. Inside a run each
+chest pays you once, so waiting for a chest to fill again is not more of
+the same run. A chest in another tier 1 place starts another run. Once your three are used, a tier 1 chest
+or body pays you nothing and says so, and stays as it was for whoever
+comes next. Tier 2 and up pay as before.
+
+The door panel of a tier 1 place says how many runs you have left,
+whether your run there is still going, or that they are used. You can
+still go in. The runs are kept with the chests' record, so a restart does
+not give one back, and a deleted character's runs go with them.
 
 ## What opens
 
@@ -47,32 +106,32 @@ shelf, or a crate does not pay. A burnt body left in the world is a
 person, not an urn, and does not pay. A container somebody placed does
 not pay. The world's copy of that container does.
 
+Pinewatch's cabin has one cupboard that pays five gold and a loaf of
+bread after the cabin bandit falls. The cupboard shares the usual reward
+cooldown with everyone who opens it.
+
 The same container pays once, to the person who opens it. Everybody
 else shares that pile by handing it over themselves. It pays again
 after the place has rested. The rest is the population rest for that
-tier.
+tier. A chest opened while it rests says it is empty for now and how
+many minutes are left before it fills again (#8606). The boss chest
+says it is the end chest of the dungeon when it pays, so that it is
+never mistaken for an ordinary chest near it.
 
 | Tier | Gold | Rest | Tome | Exclusive | Tomes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 5 to 15 | 30 minutes | 22 in 100 | 5 in 100 | novice |
-| 2 | 12 to 35 | 45 minutes | 32 in 100 | 9 in 100 | novice |
-| 3 | 25 to 70 | 60 minutes | 42 in 100 | 14 in 100 | novice, rarely master |
-| 4 | 50 to 120 | 90 minutes | 55 in 100 | 22 in 100 | novice, or master |
-| 5 | 100 to 250 | 120 minutes | 65 in 100 | 30 in 100 | novice or master, half each |
+| 1 | 5 to 15 | 30 minutes | None | 5 in 100 | None |
+| 2 | 12 to 35 | 45 minutes | None | 9 in 100 | None |
+| 3 | 25 to 70 | 60 minutes | 8 in 100 | 14 in 100 | novice, rarely master |
+| 4 | 50 to 120 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
+| 5 | 100 to 250 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
 
-The boss chest at the end of a place pays one tier above the place:
-its gold, goods, tome and exclusive rolls are the next row's. A boss
-chest in a tier 5 place has no row above it and pays tier 5, with the
-exclusive roll made a second time. Tier 5 is the Legend tier of the
-dungeon tier design Patrick settled on 6 December 2026 (#8102); until
-then tier 4 was the top, and its boss chests paid tier 4. Every boss chest holds a spell tome
-or a dungeon exclusive for certain: when neither roll comes up, one of
-the two is put in, the tome or the exclusive in proportion to their
-chances on that row. It rests for the place's own time, like every
-other chest there. A boss chest is one whose record Skyrim names as
-the boss's: 33 containers in the load order, such as the draugr,
-bandit, Falmer and Riekling boss chests. Decided by Patrick on 12
-October 2026.
+The boss chest at the end of a dungeon uses the next reward tier for gold,
+goods and exclusives. It rolls for tomes using that same reward tier in
+Tier 3 and higher dungeons. In Tier 5, it keeps the Tier 5 rewards and
+makes a second exclusive roll. Every boss chest awards a dungeon exclusive
+if its rolls produce neither a tome nor an exclusive. A boss chest uses the
+dungeon's own rest timer, just like every other chest there.
 
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,
@@ -93,9 +152,9 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 
 ## Spell tomes
 
-This is how a tome gets into a pack when nobody handed one over. The
-chest rolls novice tomes, and from tier 3 up it can also roll a
-master tome. Apprentice, adept, and expert tomes are not in this roll.
+Dungeon chests and enemies can drop spell tomes from Tier 3 onward.
+The drop pool includes novice and master tomes. Apprentice, adept and
+expert tomes come from other sources.
 
 A person who is not a mage can learn from a tome only after a master
 has apprenticed them, and then only a novice spell, and only two, in
@@ -184,6 +243,85 @@ carries one common supply. Anything good on it is rare:
 
 A person is not searched. A hunter carcass stays on the hunter path
 and is not paid again here.
+
+## Puzzles
+
+The claw doors and the pillar puzzles are run by the server (#8106), in
+the rooms Skyrim made and in every tier copy of them. Skyrim runs them
+with game scripts, which this server does not run, so before this each
+ring or pillar turned on the presser's own screen only, and no gate or
+claw door ever opened for anybody.
+
+- A ring of a claw door, or a puzzle pillar, turns one place each
+  press, for everybody in the room, and for anybody who comes in later.
+- The pillar puzzle's lever opens its gate when every pillar stands the
+  way the room's carvings show. Pulled while any is wrong, it opens
+  nothing and sets off the traps the room ties to it, as Skyrim does: in
+  Bleak Falls Barrow, the four dart traps in the walls (#8493).
+- A claw door's keyhole needs the claw that fits it in the presser's
+  pack, and opens the door when the three rings show the claw's
+  carving. Tried with the claw and the rings wrong, it sets off the
+  traps the room ties to it, if it has any. Without the claw it only
+  says so.
+- An open gate or door stays open, and its rings and pillars stop
+  turning. After a server restart every puzzle is shut again, as Skyrim
+  set it.
+
+The server sets a trap off for everybody in the room, the way the
+game's own lever script does. What the trap then does is the trap's own
+game script, so the darts and flames fly once the game's scripts run on
+the server (#8193) and the engine has every call those scripts make.
+
+Where each piece starts, where it is right, which rings a keyhole asks
+and which claw it wants are read from the game's own records, so every
+claw door (17) and pillar puzzle (4) in the base game and its add-ons
+runs the same way.
+
+Some single levers open a hidden way the same way, run by the server for
+everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
+the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
+between the boss and the entrance, opens that wall, and it stays open.
+
+The round plate on the altar in Serpent's Bluff Redoubt holds the small
+gate behind it open (#8589). The server checks the plate once a second:
+while somebody stands on it, or something dropped lies on it, the plate
+sinks and the gate opens for everybody. Once the plate is clear again the
+gate shuts. A thing dropped counts where it was dropped, at the feet of
+whoever dropped it. So to hold the gate, drop it while standing on the
+plate. After a restart the gate is shut until somebody steps on the plate.
+
+Folgunthur's claw keyholes and controls are run the same way (#8594).
+With the Ivory Dragon Claw in the pack, a keyhole turns, and three seconds
+later it opens what it is wired to, for everybody. The claw stays in the
+pack. Without it, the keyhole says what it takes.
+
+- In the pillar room past the entrance, the two gates stand open, as
+  Skyrim places them. Their chains and keyholes leave them open. One
+  keyhole, or the pull bar beside it, opens the small secret door.
+- In the lower halls, two keyholes each sink the gate of poles beside
+  them.
+- Beside the shaft, either of two levers turns the two rotating doors:
+  the open one shuts and the shut one opens.
+
+What opens stays open, and after a restart it is put back as it was.
+
+A gate that Skyrim places open stands open (#8778). In Skyrim, a game
+script stands each gate in its start pose as the room loads, and that
+script never ran here, so these gates stood shut. Among them are gates
+of poles in Saarthal, Mzinchaleft and Japhet's Folly. The first time
+anybody comes near such a gate, the server stands it open for everybody.
+Bridges that Skyrim places raised stay lowered and walkable until their
+levers are run. A gate that one of the puzzles above moves keeps the
+puzzle's state.
+
+Harmugstahl's four levers (#8609) are run by the server too. Each lever
+flips a set of the four gate poles in front of them, as Skyrim's script
+does: the first flips poles one and two, the second one to three, the
+third two to four, and the fourth three and four. With all four open, the
+gate of twelve poles behind them sinks and the invisible wall in front of
+it goes, for everybody. Skyrim keeps that puzzle on a marker the server
+does not load, so before this nothing could take the wall away. Solved, it
+stays solved, across restarts too.
 
 ## Where this is
 

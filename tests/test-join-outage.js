@@ -86,6 +86,8 @@ const putJson = (f, v) => { files[f] = v; return true; };
 const bansNow = () => ({ table: jsonFile(BANS, {}) || {}, broken: '' });
 const BANS_BROKEN_WHY = '';
 const readTicket = (t) => (String(t || '').startsWith('tk:') ? { d: String(t).slice(3), n: 'From the ticket' } : null);
+// A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+const makeTicket = (d) => 'tk:' + d;
 const body = async (req) => req.body;
 // What lib/http.js bodyObject does (#4382): JSON, and an object.
 const bodyObject = async (req) => {

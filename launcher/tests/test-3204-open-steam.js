@@ -13,24 +13,10 @@
 // Steam started by hand left "Steam not running" up until somebody changed
 // page.
 //
-// THE FIX. The window has BtnOpenSteam on the Ready card, shown by
-// UpdateReadySummary whenever the Steam row is one of the failing rows, and
-// Shell.OpenSteam opens Steam's window through steam://open/main
-// (Downgrade.AskSteam, which falls back to steam.exe itself). The window's two
-// second tick asks Checks.SteamStillRunning, a watch on steam.exe's handle the
-// way GameStillRunning watches the game (#978), and redraws the rows when the
-// answer differs from what the Steam row last said.
-//
-// What this checks:
-//   A. MainWindow.axaml: BtnOpenSteam is on the Ready card, starts hidden,
-//      and has a row of its own under the words.
-//   B. Shell.cs: the button is found, pressing it runs OpenSteam, OpenSteam asks
-//      Steam for steam://open/main, and UpdateReadySummary shows it only while
-//      the Steam row fails.
-//   C. Shell.cs: DrawStatus records what the Steam row said, and the tick
-//      redraws when Steam's answer differs from it, only while not playing.
-//   D. Checks.cs: the Steam row is named by SteamRow, and SteamStillRunning is
-//      a Watched over steam.exe.
+// The failed Steam check has its own Open Steam action, alongside each other
+// failed check on the Ready card. It opens steam://open/main through
+// Downgrade.AskSteam. The window's two-second watch redraws the list when
+// Steam starts or stops. Check the card's action routing and watch.
 //
 // Read only.
 'use strict';
@@ -69,27 +55,28 @@ function lift(text, head) {
 
 // ============================================== A. the button on the card
 const cardAt = xaml.indexOf('x:Name="DotReady"');
-const cardEnd = xaml.indexOf('</Grid>', cardAt);
-const card = cardAt >= 0 && cardEnd > cardAt ? xaml.slice(xaml.lastIndexOf('<Grid>', cardAt), cardEnd) : '';
+const cardEnd = xaml.indexOf('</Border>', cardAt);
+const card = cardAt >= 0 && cardEnd > cardAt ? xaml.slice(cardAt, cardEnd) : '';
 yes('the window has the Ready card', card.length > 0);
-const btn = (/<Button x:Name="BtnOpenSteam"[^>]*\/>/.exec(card) || [''])[0];
-yes('the Ready card has the Open Steam button', btn.length > 0);
-yes('it says "Open Steam"', btn.includes('Content="Open Steam"'));
-yes('it starts hidden, so it shows only when Shell says Steam is not running', btn.includes('IsVisible="False"'));
-yes('it sits on a row of its own under the words', btn.includes('Grid.Row="1"') && /<RowDefinition Height="Auto"\/>\s*<RowDefinition Height="Auto"\/>/.test(card));
+const list = (/<StackPanel x:Name="ReadyList"[^>]*\/>/.exec(card) || [''])[0];
+yes('the Ready card starts with a hidden list of actionable checks', list.includes('IsVisible="False"'));
+yes('the Ready card no longer duplicates the Steam action at the bottom', !card.includes('BtnOpenSteam'));
 
-// ============================================== B. pressing it opens Steam
-yes('Shell finds the button', shellCs.includes('btnOpenSteam = win.BtnOpenSteam;'));
-yes('pressing it runs OpenSteam', shellCs.includes('btnOpenSteam.Click += delegate { OpenSteam(); };'));
+// ============================================== B. pressing the row opens Steam
+const labels = lift(shellCs, 'static string CheckAction(Check check)');
+const actions = lift(shellCs, 'static void ActOnCheck(Check check)');
+yes('the Steam check says Open Steam', !!labels && labels.includes('if (check.Name == Checks.SteamRow) return "Open Steam";'));
+yes('pressing it runs OpenSteam', !!actions && actions.includes('case "Open Steam": OpenSteam();'));
 const open = lift(shellCs, 'static void OpenSteam()');
 yes('Shell has OpenSteam', !!open);
 yes('OpenSteam opens Steam\'s window through its link, falling back to steam.exe (Downgrade.AskSteam)',
     !!open && open.includes('Downgrade.AskSteam("steam://open/main", Log)'));
 yes('and says what happened either way', !!open && (open.match(/Log\("/g) || []).length === 2);
 const summary = lift(shellCs, 'static void UpdateReadySummary(List<Check> blocking)');
-yes('UpdateReadySummary shows the button while the Steam row is one of the failing rows',
-    !!summary && /foreach \(Check c in blocking\) if \(c\.Name == Checks\.SteamRow\) steamDown = true;/.test(summary) &&
-    /bool want = steamDown;\s*if \(btnOpenSteam\.IsVisible != want\) btnOpenSteam\.IsVisible = want;/.test(summary));
+yes('UpdateReadySummary includes an actionable row for every failed check, including Steam',
+    !!summary && summary.includes('for (int i = 0; i < blocking.Count; i++)') &&
+    summary.includes('FillActionRow((Grid)readyList.Children[i], check, ProblemWords(check), CheckAction(check)') &&
+    summary.includes('ActOnCheck((Check)selected)'));
 
 // ============================================== C. Steam starting or closing redraws
 const draw = lift(shellCs, 'static bool DrawStatus()');

@@ -110,6 +110,7 @@ Yes 'Publish-Server sends ServerReadyWait.ps1 beside the installer, and refuses 
 
 # ---- run, against a scratch folder ------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'OwnProcesses.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs need Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -415,9 +416,9 @@ finally {
     if (Test-Path -LiteralPath $pidLog) {
         foreach ($id in @(Get-Content -LiteralPath $pidLog)) {
             $proc = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$id) -EA SilentlyContinue
-            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) {
-                Stop-Process -Id ([int]$id) -Force -EA SilentlyContinue
-            }
+            # By the mark of what CIM found, not the number: it may end after
+            # the look, and its number go to another harness's process (#7922).
+            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) { Stop-MarkedProcess (Get-ProcessMark $proc) }
         }
     }
     Start-Sleep -Milliseconds 300

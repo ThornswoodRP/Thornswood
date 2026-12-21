@@ -172,8 +172,7 @@ Chars.cs 7
 Checks.cs 18
 ClientRuntime.cs 1
 CrashDump.cs 1
-Discord.cs 13
-Display.cs 3
+Discord.cs 12
 Door.cs 1
 Downgrade.cs 7
 Gallery.cs 2
@@ -192,8 +191,8 @@ OwnGameKinds.cs 2
 Presence.cs 2
 Roster.cs 3
 Shell.cs 6
-ShellChars.cs 2
-SkyMp.cs 3
+ShellChars.cs 1
+SkyMp.cs 2
 Steam.cs 1
 SteamUpdates.cs 4
 Swap.cs 1
@@ -201,7 +200,7 @@ Sync.cs 3
 ThornIni.cs 2
 Uninstall.cs 14
 Verify.cs 4
-Voice.cs 7
+Voice.cs 6
 VoiceIce.cs 1
 #
 # THE SCRIPTS, since #2711 (18 Oct). Check-Swallow.ps1 counts the PowerShell
@@ -329,7 +328,7 @@ scripts\vps\Write-BotToken.ps1 1
 # Each line below is that file's count today, its allowance, so it can only
 # go down; converting one lowers its line.
 game\gamemode\alchemy.ts 3
-game\gamemode\asking-staff.ts 6
+game\gamemode\asking-staff.ts 5
 game\gamemode\carriages.ts 3
 game\gamemode\character-creation.ts 2
 game\gamemode\character-roster.ts 6
@@ -337,7 +336,7 @@ game\gamemode\character.ts 9
 game\gamemode\college.ts 4
 game\gamemode\company-terms.ts 5
 game\gamemode\contracts.ts 2
-game\gamemode\cuffs.ts 2
+game\gamemode\cuffs.ts 1
 game\gamemode\custom-quests.ts 3
 game\gamemode\door.ts 7
 game\gamemode\durability.ts 4
@@ -354,10 +353,10 @@ game\gamemode\join-pass.ts 1
 game\gamemode\map-calendar.ts 2
 game\gamemode\market-stalls-bundle.ts 6
 game\gamemode\merchant-trading-bundle.ts 7
-game\gamemode\mod-settings.ts 6
-game\gamemode\needs.ts 21
-game\gamemode\npc-server-runtime.ts 2
-game\gamemode\property.ts 40
+game\gamemode\mod-settings.ts 4
+game\gamemode\needs.ts 19
+game\gamemode\npc-server-runtime.ts 1
+game\gamemode\property.ts 39
 game\gamemode\scripted-activators.ts 8
 game\gamemode\season.ts 5
 game\gamemode\server-manifest.ts 1
@@ -370,28 +369,28 @@ game\gamemode\staff-spells.ts 11
 game\gamemode\staff.ts 9
 game\gamemode\strength-weapons.ts 1
 game\gamemode\stuck.ts 7
-game\gamemode\teleport.ts 14
+game\gamemode\teleport.ts 13
 game\gamemode\thalmor-patrols.ts 4
 game\gamemode\the-benches.ts 2
 game\gamemode\the-three-starting-tools.ts 18
 game\gamemode\trade-carts-bundle.ts 6
 game\gamemode\trade-dock-bundle.ts 6
-game\gamemode\trade.ts 15
+game\gamemode\trade.ts 13
 game\gamemode\voice-feed.ts 7
 game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
 game\plugins\thornswood-emotes.js 6
-game\plugins\thornswood-front.js 182
+game\plugins\thornswood-front.js 179
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
-game\plugins\thornswood-voice.js 6
+game\plugins\thornswood-voice.js 4
 game\quest-transactions.js 1
 game\ui\thornswood-afk.js 1
 game\ui\thornswood-board.js 2
 game\ui\thornswood-box.js 1
-game\ui\thornswood-bridge.js 19
-game\ui\thornswood-chat.js 17
+game\ui\thornswood-bridge.js 17
+game\ui\thornswood-chat.js 15
 game\ui\thornswood-emotes.js 3
 game\ui\thornswood-furniture.js 2
 game\ui\thornswood-help.js 2
@@ -410,7 +409,7 @@ game\ui\thornswood-skills.js 5
 game\ui\thornswood-stall.js 2
 game\ui\thornswood-trade.js 2
 game\ui\thornswood-treat.js 2
-game\ui\thornswood-voice.js 22
+game\ui\thornswood-voice.js 7
 launcher\move\Program.cs 2
 tools\DeployAgent\Agent.cs 4
 tools\DeployAgent\AppControl.cs 2

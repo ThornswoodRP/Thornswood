@@ -29,16 +29,19 @@
   tests/test-thornswood-keys.js holds the three (this list, the template and
   the plugins' own defaults) together. The keys of the other mods (SkyUI,
   True Directional Movement, Better Third Person Selection) are shown as
-  they are set, read by the front from MCM Helper's files, and are changed
-  on each mod's own page under Mod Configuration, because MCM Helper keeps
-  its settings in memory and writes them back over anything else on the way
-  out. The mod settings window's key is SKSE Menu Framework's own, and is
-  changed inside that window.
+  they are set, read by the front from MCM Helper's files, and nobody
+  changes them: the server sets every mod's settings, and no mod settings
+  menu opens, for staff either (Patrick, 16 December 2026, #9209).
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodSettings = { open(), close(), toggle(), isOpen(), setState(state) }
+    window.thornswoodSettings = {
+ open(), close(), toggle(), isOpen(), setState(state) }
+    window.thornswoodSettings.setPing(ping)   a new ping while the panel is up (#9081)
     state  { fov: { value, min, max, def }, chatFade, chatChoices, needsBars, textSize, textChoices,
-             keys: { IniName: code }, mods: { id: code }, said }
+             keys: { IniName: code }, mods: { id: code }, said, ping }
+    ping   { last, average, lowest, loss, at } or null: the server's reading of this connection,
+           handed over by the gamemode every 5 s
+    The Connection tab also reads window.thornswoodPageSpeed, which thornswood-bridge.js keeps.
     page -> plugin  'settings:ready' | 'settings:opened' | 'settings:closed'
                     'settings:set <Name> <value>'  Fov, ChatFade, NeedsBars, TextSize, or an IniName with a scan code
 */
@@ -46,7 +49,7 @@
   if (window.thornswoodSettings) { return; }
 
   var ID = 'ts-settings';
-  var shown = false;
+  var shown = false, escHost = null;
   var root = null;
   var tab = 'keys';
   var listening = '';      // the IniName waiting for a key, or ''
@@ -56,6 +59,14 @@
     template's scan code. The words are what the launcher's Controls page
     said, without the launcher.
   */
+  var LOOK_ACTIONS = [
+    ['Trade','Trade',35], ['Invite','Invite to party',25], ['Friend','Add or remove friend',21],
+    ['Mute','Mute or unmute',38], ['Treat','Tend their wounds',45], ['Letter','Hand over letter',18],
+    ['Rob','Rob',1042], ['Apprentice','Take on as apprentice',37], ['Hair','Dye their hair',1061],
+    ['Contract','Write or read a contract',2085], ['Mold','Press key mold into lock',22], ['Sleep','Let sleep here',1046]
+  ];
+  function actionCode(row) { return state.lookActions.keys.hasOwnProperty(row[0]) ? state.lookActions.keys[row[0]] : row[2]; }
+  function chordInput() { return /^(?:MenuTab_|LookAction)/.test(listening); }
   var KEYS = [
     { ini: 'ChatKey', def: 28, group: 'Panels and chat', label: 'Talk in chat',
       what: 'Hands the keyboard to the chat box and puts the cursor in it. Escape gives it back to the game.' },
@@ -64,7 +75,7 @@
     { ini: 'HelpKey', def: 65, group: 'Panels and chat', label: 'Help',
       what: 'Opens the help panel: talking, people, living, work, land and getting help, with every key named as it is bound here. Help on the K, P and J panels opens it too, and its Settings opens this panel.' },
     { ini: 'SkillsKey', def: 37, group: 'Panels and chat', label: 'Profession, class and skill tree',
-      what: 'Your profession, your class and the skill tree. A Master looking at somebody they could take on as an apprentice sees this key named under the crosshair. Looking at anybody else, it writes a contract with them.' },
+      what: 'Your profession, your class and the skill tree. Look actions have their own bindings below.' },
     { ini: 'PartyKey', def: 25, group: 'Panels and chat', label: 'Friends and party',
       what: 'Who your friends are, who is online, your party, and the bonus for working together.' },
     { ini: 'JournalKey', def: 36, group: 'Panels and chat', label: 'Journals',
@@ -72,16 +83,20 @@
     { ini: 'ManeuverKey', def: 10, group: 'Panels and chat', label: 'A warrior\'s maneuvers',
       what: 'Opens a small panel with the maneuvers you hold. Press a number or click one to start it.' },
 
-    { ini: 'FriendKey', def: 21, group: 'People and places', label: 'Add or remove a friend',
-      what: 'While you are looking at somebody, asks them to be friends, or takes them off your list.' },
-    { ini: 'TradeWithKey', def: 35, group: 'People and places', label: 'Offer a trade',
-      what: 'While you are looking at somebody, offers to trade. In your inventory, while you have a wound to tend, the same key opens the panel that tends it.' },
-    { ini: 'MuteThemKey', def: 38, group: 'People and places', label: 'Mute somebody',
-      what: 'While you are looking at somebody, stops you hearing them. Yours only: they are not told.' },
-    { ini: 'MoldKey', def: 22, group: 'People and places', label: 'Press a key mold into a lock',
-      what: 'While you are looking at a building\'s door with a blank key mold in your pack, presses it into the lock. Looking at somebody inside a building you hold, lets them sleep there for a night, or ends their night. In your inventory, with a repair kit in your pack, opens the repair panel.' },
+    { ini: 'FriendKey', def: 21, group: 'People and places', label: 'Preserve food',
+      what: 'Preserve food while the inventory is open. The friend action has its own binding below.' },
+    { ini: 'TradeWithKey', def: 35, group: 'People and places', label: 'Tend your wounds',
+      what: 'In your inventory, opens treatment for your own wounds. The trade action has its own binding below.' },
+    { ini: 'AcceptRequestKey', def: 201, group: 'People and places', label: 'Accept a request',
+      what: 'Accepts the request shown on screen while you are in the world.' },
+    { ini: 'RefuseRequestKey', def: 209, group: 'People and places', label: 'Refuse a request',
+      what: 'Turns down the request shown on screen while you are in the world.' },
+    { ini: 'MuteThemKey', def: 38, group: 'People and places', label: 'Mute somebody (legacy binding)',
+      what: 'Existing profiles use this value until a separate Mute look-action key is saved.' },
+    { ini: 'MoldKey', def: 22, group: 'People and places', label: 'Furniture, master keys and repair',
+      what: 'Move furniture, cut a master key or open the repair panel in inventory. Key molding and sleep invitations have their own bindings below.' },
     { ini: 'LockKey', def: 45, group: 'People and places', label: 'Claim, lock or unlock a door',
-      what: 'At a door of the building you just opened, claims the building when nobody holds it, and locks or unlocks it when it is yours. At a forge, carrying a key mold pressed into a door, it cuts a key from the mold. At a crop, it claims the farm around it. Looking at somebody with a wound to tend, opens the panel that tends it.' },
+      what: 'At a door of the building you just opened, claims the building when nobody holds it, and locks or unlocks it when it is yours. At a forge, carrying a key mold pressed into a door, it cuts a key from the mold. At a crop, it claims the farm around it. Treating another person uses the separate action binding below.' },
 
     { ini: 'WheelKey', def: 34, group: 'Emote wheel', label: 'The emote wheel',
       what: 'Eight quick slots in the middle, and every emote in a list you can search. While the wheel is open, 1 to 8 play a slot.' },
@@ -104,46 +119,41 @@
   ];
 
   /*
-    THE OTHER MODS' KEYS, shown as they are set and changed where they live.
-    id is what the front reads them under (MOD_KEYS in thornswood-front.js).
+    THE OTHER MODS' KEYS, shown as the server set them. id is what the front
+    reads them under (MOD_KEYS in thornswood-front.js).
   */
-  var MCM = '\'s page under Mod Configuration, in the pause menu.';
   var MODS = [
-    { id: 'menu', group: 'Mod settings', label: 'The mod settings window',
-      what: 'TrueHUD, Precision and the rest of the newer mods. Its key is changed in that window\'s own settings.' },
-    { id: 'search', group: 'Inventory (SkyUI)', label: 'Search', what: 'Types into the search box of any inventory, container or barter list. Changed on SkyUI' + MCM },
-    { id: 'switchtab', group: 'Inventory (SkyUI)', label: 'Switch column', what: 'Jumps between the two halves of a container or a trade. Changed on SkyUI' + MCM },
-    { id: 'equipmode', group: 'Inventory (SkyUI)', label: 'Equip mode', what: 'Held down, equips to the other hand. Changed on SkyUI' + MCM },
-    { id: 'favadd', group: 'Favourites (SkyUI)', label: 'Add to a group', what: 'In the favourites menu, puts the highlighted item into a group. Changed on SkyUI' + MCM },
-    { id: 'favuse', group: 'Favourites (SkyUI)', label: 'Equip a whole group', what: 'In the favourites menu, equips everything in the highlighted group. Changed on SkyUI' + MCM },
-    { id: 'favicon', group: 'Favourites (SkyUI)', label: 'Set a group\'s icon', what: 'In the favourites menu, changes a group\'s icon. Changed on SkyUI' + MCM },
-    { id: 'favstate', group: 'Favourites (SkyUI)', label: 'Change how a group equips', what: 'In the favourites menu, switches between equip, unequip and toggle. Changed on SkyUI' + MCM },
-    { id: 'favfocus', group: 'Favourites (SkyUI)', label: 'Move between items and groups', what: 'In the favourites menu, moves between the item list and the group list. Changed on SkyUI' + MCM },
-    { id: 'favhot1', group: 'Favourites (SkyUI)', label: 'Group 1 in the world', what: 'Equips favourites group one without opening anything. Changed on SkyUI' + MCM },
-    { id: 'favhot2', group: 'Favourites (SkyUI)', label: 'Group 2 in the world', what: 'Equips favourites group two. Changed on SkyUI' + MCM },
-    { id: 'favhot3', group: 'Favourites (SkyUI)', label: 'Group 3 in the world', what: 'Equips favourites group three. Changed on SkyUI' + MCM },
-    { id: 'favhot4', group: 'Favourites (SkyUI)', label: 'Group 4 in the world', what: 'Equips favourites group four. Changed on SkyUI' + MCM },
-    { id: 'lock', group: 'Combat (True Directional Movement)', label: 'Lock on', what: 'Holds the camera on whatever you are aiming at. Changed on True Directional Movement' + MCM },
-    { id: 'lockleft', group: 'Combat (True Directional Movement)', label: 'Switch target left', what: 'Moves the lock to the next thing on your left. Changed on True Directional Movement' + MCM },
-    { id: 'lockright', group: 'Combat (True Directional Movement)', label: 'Switch target right', what: 'Moves the lock to the next thing on your right. Changed on True Directional Movement' + MCM },
-    { id: 'lockbehind', group: 'Combat (True Directional Movement)', label: 'Look past your target', what: 'Swings the camera behind whatever you are locked on to. Changed on True Directional Movement' + MCM },
-    { id: 'cyclehold', group: 'Reaching things (Better Third Person Selection)', label: 'Cycle modifier', what: 'Held down, the two keys below step through everything you could reach. Changed on Better Third Person Selection' + MCM },
-    { id: 'cycleup', group: 'Reaching things (Better Third Person Selection)', label: 'Next thing', what: 'With the modifier held, moves the activate prompt to the next thing in range. Changed on Better Third Person Selection' + MCM },
-    { id: 'cycledown', group: 'Reaching things (Better Third Person Selection)', label: 'Previous thing', what: 'With the modifier held, moves the activate prompt back one. Changed on Better Third Person Selection' + MCM }
+    { id: 'search', group: 'Inventory (SkyUI)', label: 'Search', what: 'Types into the search box of any inventory, container or barter list.' },
+    { id: 'switchtab', group: 'Inventory (SkyUI)', label: 'Switch column', what: 'Jumps between the two halves of a container or a trade.' },
+    { id: 'equipmode', group: 'Inventory (SkyUI)', label: 'Equip mode', what: 'Held down, equips to the other hand.' },
+    { id: 'favadd', group: 'Favourites (SkyUI)', label: 'Add to a group', what: 'In the favourites menu, puts the highlighted item into a group.' },
+    { id: 'favuse', group: 'Favourites (SkyUI)', label: 'Equip a whole group', what: 'In the favourites menu, equips everything in the highlighted group.' },
+    { id: 'favicon', group: 'Favourites (SkyUI)', label: 'Set a group\'s icon', what: 'In the favourites menu, changes a group\'s icon.' },
+    { id: 'favstate', group: 'Favourites (SkyUI)', label: 'Change how a group equips', what: 'In the favourites menu, switches between equip, unequip and toggle.' },
+    { id: 'favfocus', group: 'Favourites (SkyUI)', label: 'Move between items and groups', what: 'In the favourites menu, moves between the item list and the group list.' },
+    { id: 'favhot1', group: 'Favourites (SkyUI)', label: 'Group 1 in the world', what: 'Equips favourites group one without opening anything.' },
+    { id: 'favhot2', group: 'Favourites (SkyUI)', label: 'Group 2 in the world', what: 'Equips favourites group two.' },
+    { id: 'favhot3', group: 'Favourites (SkyUI)', label: 'Group 3 in the world', what: 'Equips favourites group three.' },
+    { id: 'favhot4', group: 'Favourites (SkyUI)', label: 'Group 4 in the world', what: 'Equips favourites group four.' },
+    { id: 'lock', group: 'Combat (True Directional Movement)', label: 'Lock on', what: 'Holds the camera on whatever you are aiming at.' },
+    { id: 'lockleft', group: 'Combat (True Directional Movement)', label: 'Switch target left', what: 'Moves the lock to the next thing on your left.' },
+    { id: 'lockright', group: 'Combat (True Directional Movement)', label: 'Switch target right', what: 'Moves the lock to the next thing on your right.' },
+    { id: 'lockbehind', group: 'Combat (True Directional Movement)', label: 'Look past your target', what: 'Swings the camera behind whatever you are locked on to.' },
+    { id: 'cyclehold', group: 'Reaching things (Better Third Person Selection)', label: 'Cycle modifier', what: 'Held down, the two keys below step through everything you could reach.' },
+    { id: 'cycleup', group: 'Reaching things (Better Third Person Selection)', label: 'Next thing', what: 'With the modifier held, moves the activate prompt to the next thing in range.' },
+    { id: 'cycledown', group: 'Reaching things (Better Third Person Selection)', label: 'Previous thing', what: 'With the modifier held, moves the activate prompt back one.' }
   ];
 
   /*
     BOUND INSIDE THE GAME, AND WORTH KNOWING: the rows the launcher's
     Controls page ended on, which are not keys anybody sets here. QuickLoot
-    is the example of a mod with its own page under Mod Configuration
-    (QuickLootIEMCM.pex is in the build); tests/test-sunhelm-gone.js checks
-    that no mod named here has left the collection.
+    is one of them; tests/test-sunhelm-gone.js checks that no mod named here
+    has left the collection, and that no row sends anybody to a mod settings
+    menu.
   */
   var ALSO = [
-    { group: 'Bound inside the game', key: 'Mod Configuration',
-      what: 'In the pause menu: the classic SkyUI settings pages. QuickLoot and the older mods live here, and this is where their keys are changed.' },
     { group: 'Bound inside the game', key: 'E  /  R at a container',
-      what: 'Loot without opening anything. Your Activate key takes the highlighted item, R takes the lot. Changed on QuickLoot\'s page under Mod Configuration.' },
+      what: 'Loot without opening anything. Your Activate key takes the highlighted item, R takes the lot.' },
     { group: 'Bound inside the game', key: 'Your Activate key',
       what: 'Picks up, talks, opens. Skyrim\'s own, under Settings, Controls in the pause menu.' },
     { group: 'Worth knowing', key: 'Esc',
@@ -175,11 +185,19 @@
     264: 'Wheel up', 265: 'Wheel down'
   };
 
+  function bindingName(code) {
+    if (code < 1024) return nameOf(code);
+    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + nameOf(code % 1024);
+  }
+  function withModifiers(code, ev) {
+    if (!chordInput()) return code;
+    return code + (ev.shiftKey ? 1024 : 0) + (ev.ctrlKey ? 2048 : 0) + (ev.altKey ? 4096 : 0);
+  }
   function nameOf(code) {
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
     var n = Number(code);
-    if (!(n >= 0)) { return 'not bound'; }
+    if (!(n > 0)) { return 'not bound'; }   // no key has code 0 or below (#8518)
     return DIK[n] || ('code ' + n);
   }
 
@@ -222,7 +240,8 @@
   var state = {
     fov: { value: 65, min: 60, max: 140, def: 65 },
     chatFade: 10, chatChoices: [5, 10, 15, 20, 0], needsBars: true,
-    keys: {}, mods: {}, said: ''
+    keys: {}, lookActions:{keys:{},visible:{}}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: '',
+    ping: null
   };
 
   function tell(what) {
@@ -270,7 +289,8 @@
 
   var TABS = [
     { id: 'keys', title: 'Keys' },
-    { id: 'screen', title: 'Screen and chat' }
+    { id: 'screen', title: 'Screen and chat' },
+    { id: 'connection', title: 'Connection' }
   ];
 
   function build() {
@@ -301,17 +321,18 @@
       var k = String(ev.key || '');
       if (listening) {
         if (ev.preventDefault) { ev.preventDefault(); }
-        if (k === 'Escape') { listening = ''; state.said = 'Left it as it was.'; draw(); return; }
+        if (k === 'Escape') { if (ev.stopPropagation) ev.stopPropagation(); listening = ''; state.said = 'Left it as it was.'; draw(); return; }
+        if (chordInput() && ['Shift','Control','Alt'].indexOf(k) >= 0) return;
         var code = codeOfKey(ev);
         if (code < 0) {
           state.said = 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.';
           draw();
           return;
         }
-        answer(code);
+        answer(withModifiers(code, ev));
         return;
       }
-      if (k === 'Escape') {
+      if (k === 'Escape' && !escHost) {
         if (ev.preventDefault) { ev.preventDefault(); }
         close();
       }
@@ -323,25 +344,43 @@
       right and middle are never taken.
     */
     document.addEventListener('mousedown', function (ev) {
-      if (!shown || !listening) { return; }
-      if (ev.button === 3 || ev.button === 4) {
-        if (ev.preventDefault) { ev.preventDefault(); }
-        answer(ev.button === 3 ? 259 : 260);
+      if (ev.button === 1 && chordInput()) {
+        if (ev.preventDefault) ev.preventDefault();
+        answer(withModifiers(258,ev));
+      } else if ((ev.button === 3 || ev.button === 4) && chordInput()) {
+        if (ev.preventDefault) ev.preventDefault();
+        answer(withModifiers(ev.button === 3 ? 259 : 260,ev));
+      } else if (ev.button === 3 || ev.button === 4) {
+        if (captureThumbButton(ev.button === 3 ? 259 : 260) && ev.preventDefault) { ev.preventDefault(); }
       }
     });
     return root;
   }
 
+  function captureThumbButton(code, chord) {
+    if (!shown || !listening || (code !== 259 && code !== 260)) { return false; }
+    answer(chordInput() && Number(chord) > 0 ? chord : code);
+    return true;
+  }
+
   function answer(code) {
     var ini = listening;
     listening = '';
-    state.said = 'Setting ' + labelOf(ini).toLowerCase() + ' to ' + nameOf(code) + '.';
+    state.said = 'Setting ' + labelOf(ini).toLowerCase() + ' to ' + bindingName(code) + '.';
     draw();
     tell('set ' + ini + ' ' + code);
   }
 
   function labelOf(ini) {
     for (var k = 0; k < KEYS.length; k++) { if (KEYS[k].ini === ini) { return KEYS[k].label; } }
+    var action = LOOK_ACTIONS.filter(function(row){return ini === 'LookAction'+row[0];})[0];
+    if (action) return action[1];
+    var match = /^MenuTab_(.+)_([12])$/.exec(ini);
+    if (match && window.thornswoodMenu && window.thornswoodMenu.availableTabs) {
+      var key = match[1].replace(/_/g,'-');
+      var tab = window.thornswoodMenu.availableTabs().filter(function (t) { return t.key === key; })[0];
+      if (tab) return tab.label;
+    }
     return ini;
   }
 
@@ -359,6 +398,13 @@
         '<button data-key="' + esc(r.ini) + '"' + (wait ? ' class="go"' : '') + '>' +
         (wait ? 'Listening' : 'Change') + '</button></div>';
     }
+    out += '<div class="group">Look actions</div><p class="note">These controls apply only while you have an appropriate target under your crosshair. Modifiers and mouse thumb buttons are supported.</p>';
+    LOOK_ACTIONS.forEach(function(row){
+      var name='LookAction'+row[0], code=actionCode(row), wait=listening===name;
+      var clash=LOOK_ACTIONS.some(function(other){return other!==row && actionCode(other)===code;});
+      out += '<div class="row"><div class="key">'+esc(wait?'press a key':bindingName(code))+'</div><div class="label">'+esc(row[1])+
+        (clash?' <span class="what">Shared</span>':'')+'</div><button data-key="'+name+'"'+(wait?' class="go"':'')+'>'+(wait?'Listening':'Change')+'</button></div>';
+    });
     group = '';
     for (var m = 0; m < MODS.length; m++) {
       var o = MODS[m];
@@ -380,8 +426,40 @@
     return out;
   }
 
+  function lookHtml() {
+    var out = '<div class="group">Theme</div><div class="line">';
+    ['Hearth','Steel','Parchment','Package'].forEach(function (name,i) {
+      out += '<button data-theme="' + i + '"' + (state.menuLook.theme === i ? ' class="go"' : '') + '>' + name + '</button>';
+    });
+    out += '</div><div class="group">Display</div>';
+    [['MenuTextSize','Text size','text',11,22],['MenuOpacity','Opacity','opacity',70,100],
+     ['MenuCorners','Corners','corners',0,16],['MenuWidth','Menu width','width',900,1600]].forEach(function (r) {
+      out += '<div class="line"><label>' + r[1] + ' <input type="number" aria-label="' + r[1] +
+        '" data-look="' + r[0] + '" min="' + r[3] + '" max="' + r[4] + '" step="1" value="' + state.menuLook[r[2]] + '"></label></div>';
+    });
+    return out;
+  }
+  function tabSettingsHtml() {
+    var menu = window.thornswoodMenu;
+    var available = menu && menu.availableTabs ? menu.availableTabs() : [];
+    var out = '', group = '';
+    available.forEach(function (tab) {
+      if (group !== tab.group) { group = tab.group; out += '<div class="group">' + esc(group) + '</div>'; }
+      var bindings = state.menuTabs[tab.key] || [0,0];
+      out += '<div class="row"><div class="label">' + esc(tab.label) + '</div><div class="key">';
+      for (var i=0;i<2;i++) {
+        var name = 'MenuTab_' + tab.key.replace(/-/g,'_') + '_' + (i+1);
+        out += '<button data-key="' + esc(name) + '">' + esc(listening === name ? 'Listening' : bindingName(bindings[i])) +
+          '</button>' + (bindings[i] ? '<button aria-label="Clear ' + esc(tab.label) + ' key ' + (i+1) +
+          '" data-clear-key="' + esc(name) + '">Clear</button>' : '') + ' ';
+      }
+      out += '</div></div>';
+    });
+    return out;
+  }
   function screenHtml() {
     var f = state.fov;
+    var first = escHost && window.thornswoodMenu && window.thornswoodMenu.firstStepsState();
     var out = '<div class="group">Field of view</div>' +
       '<div class="line"><input type="range" id="' + ID + '-fov" aria-label="Field of view" min="' + f.min + '" max="' + f.max +
       '" step="1" value="' + f.value + '"><span class="key" id="' + ID + '-fovnum">' + f.value + '</span>' +
@@ -412,15 +490,64 @@
       '<p class="note">Hunger, Thirst, Rest and Temp. Hidden, your needs carry on as before, the Body page on ' +
       esc(nameOf(state.keys.hasOwnProperty('SkillsKey') ? state.keys.SkillsKey : 37)) +
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
-    if (state.mods.menu) {
-      out += '<div class="group">Loot popup</div>' +
-        '<p class="note">Open the mod settings window with ' + esc(nameOf(state.mods.menu)) +
-        ' and choose TrueHUD, then Recent Loot. For a smaller popup near the bottom right, try ' +
-        'Recent Loot Scale 0.82, Anchor X 0.97 and Anchor Y 0.93. Scale also shrinks the text and icons. ' +
-        'Keep a note of your current values if you want to switch back.</p>';
-    }
+    out += '<div class="group">Look prompt rows</div><p class="note">Choose which available actions appear near your crosshair. Hiding a row leaves its key working.</p>';
+    LOOK_ACTIONS.forEach(function(row){
+      var shown=state.lookActions.visible[row[0]]!==false;
+      out += '<div class="row"><span></span><div class="label">'+esc(row[1])+'</div><button aria-pressed="'+shown+'" data-look-show="'+row[0]+'" data-visible="'+(shown?'0':'1')+'">'+(shown?'Shown':'Hidden')+'</button></div>';
+    });
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
+    if (first) out += '<div class="group">First steps</div><div class="line"><span class="key">' +
+      esc(first === 'shown' ? 'Shown' : 'Hidden') + '</span><button data-firststeps="' +
+      (first === 'shown' ? 'hide' : 'show') + '">' + (first === 'shown' ? 'Put away' : 'Show First steps') + '</button></div>';
+    return out;
+  }
+
+  /*
+    THE CONNECTION TAB (#9081): the person's ping to the game server and how
+    fast the panels' page is, the same numbers their session log carries, so
+    a lag report can say one. Read only: there is nothing to set here.
+  */
+  var PING_GOOD = 80;
+  var PING_SLOW = 150;
+
+  function pingWord(ms) {
+    if (ms <= PING_GOOD) { return 'Good.'; }
+    if (ms <= PING_SLOW) { return 'Fair: people and creatures may move a little late.'; }
+    return 'Slow: people and creatures will jump about, and what you do reaches the server late.';
+  }
+
+  function connectionHtml() {
+    var p = state.ping;
+    var out = '<div class="group">Ping to the game server</div>';
+    if (!p || typeof p.last !== 'number') {
+      out += '<p class="note">Not measured yet. The server measures it every few seconds once you are in the world.</p>';
+    } else {
+      out += '<div class="line"><span class="key" style="font-size:26px">' + esc(p.last) + ' ms</span>' +
+        '<span class="label">' + esc(pingWord(p.last)) + '</span></div>' +
+        '<p class="note">How long a message takes to reach the server and come back. Average ' + esc(p.average) +
+        ' ms over the last few readings, lowest ' + esc(p.lowest) + ' ms since you joined' +
+        (typeof p.loss === 'number' ? ', ' + esc(p.loss.toFixed(1)) + '% of packets lost' : '') +
+        '. Under ' + PING_GOOD + ' ms is good; over ' + PING_SLOW + ' ms you will notice it.</p>';
+    }
+    var s = window.thornswoodPageSpeed;
+    out += '<div class="group">How fast the panels are</div>';
+    if (!s || !s.at) {
+      out += '<p class="note">Measured every 30 seconds; the first reading is not in yet.</p>';
+    } else if (s.longTasks === null) {
+      out += '<p class="note">This browser cannot say when the panels are busy.</p>';
+    } else {
+      out += '<div class="line"><span class="key">' + esc(s.longTasks) + '</span><span class="label">' +
+        (s.longTasks === 1 ? 'pause' : 'pauses') + ' of 50 ms or more in the last ' + esc(s.seconds) + ' seconds' +
+        (s.longTasks ? ', the longest ' + esc(s.longestMs) + ' ms' : '') + '</span></div>' +
+        '<p class="note">While the panels are busy they do not move or answer a click. None is how it should be.</p>';
+    }
+    if (s && typeof s.loadMs === 'number') {
+      out += '<p class="note">The panels loaded in ' + esc((s.loadMs / 1000).toFixed(1)) + ' seconds' +
+        (typeof s.heapMb === 'number' ? ' and use ' + esc(s.heapMb) + ' MB' : '') + '.</p>';
+    }
+    out += '<p class="note">Both are written to your session log every 30 seconds, so when you report lag, ' +
+      'staff see the same numbers. Say the ping you see here in the report too.</p>';
     return out;
   }
 
@@ -434,13 +561,16 @@
       html += '<button data-tab="' + TABS[t].id + '"' + (TABS[t].id === tab ? ' class="go"' : '') + '>' +
         esc(TABS[t].title) + '</button>';
     }
+    if (escHost) html += '<button data-tab="look"' + (tab === 'look' ? ' class="go"' : '') + '>Look</button>';
+    if (escHost) html += '<button data-tab="panels"' + (tab === 'panels' ? ' class="go"' : '') + '>Panel keys</button>';
     nav.innerHTML = html;
     var tabs = nav.querySelectorAll('button[data-tab]');
     for (var b = 0; b < tabs.length; b++) {
       tabs[b].onclick = function () { listening = ''; tab = this.getAttribute('data-tab'); draw(); };
     }
     var top = body.scrollTop;
-    body.innerHTML = tab === 'keys' ? keysHtml() : screenHtml();
+    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() :
+      (tab === 'look' ? lookHtml() : (tab === 'connection' ? connectionHtml() : screenHtml())));
     body.scrollTop = top;
     wire(body);
     foot.textContent = state.said || 'Escape closes this.';
@@ -456,6 +586,14 @@
       state.said = 'Press the key you want for ' + labelOf(listening).toLowerCase() + ', or Escape to leave it.';
       draw();
     });
+    each('button[data-look-show]', function () { tell('set LookShow' + this.getAttribute('data-look-show') + ' ' + this.getAttribute('data-visible')); });
+    each('button[data-theme]', function () { tell('set MenuTheme ' + this.getAttribute('data-theme')); });
+    var lookFields = body.querySelectorAll('input[data-look]');
+    for (var li=0;li<lookFields.length;li++) lookFields[li].onchange = function () {
+      tell('set ' + this.getAttribute('data-look') + ' ' + this.value);
+    };
+    each('button[data-firststeps]', function () { window.thornswoodMenu.firstSteps(this.getAttribute('data-firststeps') === 'show'); });
+    each('button[data-clear-key]', function () { tell('set ' + this.getAttribute('data-clear-key') + ' 0'); });
     each('button[data-fade]', function () { tell('set ChatFade ' + this.getAttribute('data-fade')); });
     each('button[data-bars]', function () { tell('set NeedsBars ' + this.getAttribute('data-bars')); });
     each('button[data-text]', function () { tell('set TextSize ' + this.getAttribute('data-text')); });
@@ -477,12 +615,26 @@
     if (s.chatChoices && s.chatChoices.length) { state.chatChoices = s.chatChoices; }
     if (typeof s.needsBars === 'boolean') { state.needsBars = s.needsBars; }
     if (s.keys && typeof s.keys === 'object') { state.keys = s.keys; }
+    if (s.lookActions && typeof s.lookActions === 'object') state.lookActions = s.lookActions;
+    if (s.menuTabs && typeof s.menuTabs === 'object') state.menuTabs = s.menuTabs;
+    if (s.menuLook && typeof s.menuLook === 'object') {
+      state.menuLook = s.menuLook;
+      if (window.thornswoodMenu && window.thornswoodMenu.setLook) window.thornswoodMenu.setLook(state.menuLook);
+    }
     if (s.mods && typeof s.mods === 'object') { state.mods = s.mods; }
+    if (Object.prototype.hasOwnProperty.call(s, 'ping')) { state.ping = s.ping && typeof s.ping === 'object' ? s.ping : null; }
     state.said = typeof s.said === 'string' ? s.said : '';
     if (shown) { draw(); }
   }
 
+  /* A new ping from the front, while the panel is up (#9081). */
+  function setPing(p) {
+    state.ping = p && typeof p === 'object' ? p : null;
+    if (shown && tab === 'connection' && !listening) { draw(); }
+  }
+
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('settings')) return; }
     build();
     listening = '';
     state.said = '';
@@ -494,6 +646,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     shown = false;
     listening = '';
@@ -504,7 +657,19 @@
   function toggle() { if (shown) { close(); } else { open(); } }
 
   window.thornswoodSettings = {
-    open: open, close: close, toggle: toggle, setState: setState,
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      if (tab === 'panels' || tab === 'look') tab = 'keys';
+      listening = '';
+    },
+    refresh: function () { if (shown) draw(); },
+    open: open, close: close, toggle: toggle, setState: setState, setPing: setPing,
+    captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
     // For the harness: the rows and the names, read rather than retyped.
     KEYS: KEYS, MODS: MODS, nameOf: nameOf

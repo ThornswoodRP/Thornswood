@@ -484,7 +484,7 @@ for _h in HOLDS:
 # THE OFFICES A JARL GIVES (#2551). Patrick, 15 Oct: each hold has a Court, a
 # Steward and its Guards, and they are Discord roles, so the role is the one
 # truth for who holds one, in the game and here. That hold's Jarl gives and
-# takes them, from the bot's office panel or from the Office page in the game,
+# takes them, from the bot's office panel or from the Office tab in the game,
 # and the bot sets the role either way. "Steward of <Hold>" replaces the one
 # shared steward office the game kept by itself. The role is on the account,
 # and the game keeps which one character of the account holds the office
@@ -750,10 +750,10 @@ PLAN = [
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
  ('Tickets', [
-   dict(kind='text',  name='get-help',       key='HELP',   mode='membersread',
-        topic="It will not install, start or connect. Open a ticket below."),
-   dict(kind='text',  name='report-someone', key='REPORT', mode='membersread',
-        topic='Something happened and it should not have. Only you and staff see it.'),
+   dict(kind='text', name='report-a-problem', key='PROBLEMS', mode='membersread',
+        topic='Report a game, launcher or website problem to the development team.'),
+   dict(kind='text', name='tickets', key='TICKETS', mode='membersread',
+        topic='Choose help, reporting, or an application. Your ticket thread is private.'),
  ]),
  # RENAMED 28 Nov 2026, before the wipe of 29 Nov (Patrick: "News needs
  # changed to Updates, News pings to Updates pings, Updates needs changed to
@@ -1214,7 +1214,7 @@ RETIRED = [
     # from before #ticket-log. Both deleted by Patrick's choice (#3317, page
     # card q-3317-ticket-split, A). -Prune leaves a channel with a thread
     # still open in it (open_threads), so no open ticket goes with it.
-    'tickets-and-applications', 'tickets',
+    'tickets-and-applications', 'get-help', 'report-someone',
     # Every Jarl and faction Leader with the council, and the one faction
     # panel, until each faction got its own category and seats channel
     # (#3317, page card q-3317-faction-category). Its old panel says where
@@ -1337,7 +1337,7 @@ DOC_BOT_NEEDS = BOT_NEEDS + ('create_public_threads', 'send_messages_in_threads'
 
 
 # The channels bot.py opens ticket threads in, by their keys in PLAN.
-TICKET_KEYS = ('HELP', 'REPORT', 'PLAYTEST', 'SEATS', 'JOBS')
+TICKET_KEYS = ('TICKETS', 'PLAYTEST', 'SEATS', 'JOBS')
 
 
 def bot_needs(spec):
@@ -4142,6 +4142,21 @@ async def audit(guild):
     except discord.HTTPException as e:
         line("Discord's audit log could not be read (%s)" % refused(e))
 
+    # Who deleted a forum post, for as long as Discord keeps it (#8128). The
+    # bot keeps a record of each post it makes in #test-tasks,
+    # #dev-test-tasks and #known-issues; a post somebody else deletes leaves
+    # that record standing, so this says who took each one down and when.
+    print("\n  Forum posts and threads deleted, the last %d days (all Discord "
+          "keeps), oldest first" % THREAD_LOG_DAYS, flush=True)
+    try:
+        gone = await thread_delete_lines(guild)
+        for w in gone:
+            line(w)
+        if not gone:
+            line('nothing')
+    except discord.HTTPException as e:
+        line("Discord's audit log could not be read (%s)" % refused(e))
+
     # What bot.env.json is written with (#3317): Install-Bot takes these as
     # they are, and nothing else on the server says a role's id.
     print('\n  Role ids, for bot.env.json', flush=True)
@@ -5115,6 +5130,34 @@ async def audit_log_lines(guild, days=AUDIT_LOG_DAYS):
         out.append('%s  %s  %s  %s%s%s' % (
             e.created_at.strftime('%Y-%m-%d %H:%M UTC'), who, e.action.name.replace('_', ' '),
             target, (': ' + words) if words else '',
+            ('  (' + e.reason + ')') if getattr(e, 'reason', None) else ''))
+    return out
+
+
+# Discord keeps its audit log for 45 days.
+THREAD_LOG_DAYS = 45
+
+
+async def thread_delete_lines(guild, days=THREAD_LOG_DAYS):
+    """One line per thread (a forum post included) deleted in the last days,
+       oldest first: when, who, the thread's name and the channel it was in,
+       as the audit log's before values say them."""
+    import datetime
+    after = discord.utils.utcnow() - datetime.timedelta(days=days)
+    chans = dict((c.id, c.name) for c in guild.channels)
+    out = []
+    async for e in guild.audit_logs(limit=None, after=after, oldest_first=True,
+                                    action=discord.AuditLogAction.thread_delete):
+        who = getattr(e.user, 'name', None) or str(getattr(e, 'user_id', '?'))
+        if getattr(e.user, 'bot', False):
+            who += ' (bot)'
+        before = e.changes.before
+        name = getattr(before, 'name', None) or getattr(e.target, 'name', None) \
+            or str(getattr(e.target, 'id', '?'))
+        parent = getattr(before, 'parent_id', None) or getattr(e.target, 'parent_id', None)
+        where = ('in #' + chans.get(int(parent), str(parent))) if parent else ''
+        out.append('%s  %s  deleted "%s" %s%s' % (
+            e.created_at.strftime('%Y-%m-%d %H:%M UTC'), who, name, where,
             ('  (' + e.reason + ')') if getattr(e, 'reason', None) else ''))
     return out
 

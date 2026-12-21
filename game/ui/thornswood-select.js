@@ -32,9 +32,9 @@
   for exactly that and logs in as that profile. thornswood-front.js hears the
   same message and writes the choice to disk for the launcher, which fetches
   the voice token for it and keeps the books. A delete is a line to the
-  plugin, 'select:forget <id>', which the launcher reads the same way and
-  drops the character from its list; the character itself stays on the
-  server, the way the old launcher's Delete worked.
+  plugin, 'select:forget <request>', which the launcher reads the same way and
+  requests deletion with typed confirmation. The site retires the number
+  and the selected server releases the character and holdings at restart.
 
   MUSIC: the launcher passes a file name when the build carries the theme,
   and the page plays it on a loop from the menu through the loading screen.
@@ -58,6 +58,10 @@
   var at = 0;
   var sent = false;
   var asking = 0;        // the profile id a delete is being confirmed for, or 0
+  var forgetText = '';
+  var forgetInput = null;
+  var forgetPrompt = 0;
+  var previewProfile = 0;
   var askedAt = 0;       // when the confirm strip went up
 
   function tell(what) {
@@ -83,6 +87,9 @@
     'background:#0b0907;',
     'font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
+    '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
+    '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
+    '#ts-select.preview-live .panel{width:min(860px,49vw);background:rgba(9,8,6,.94)}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
@@ -142,6 +149,8 @@
     '#ts-select .confirm{position:absolute;inset:0;background:rgba(40,12,10,.96);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 30px}',
     '#ts-select .confirm .q{font-size:18px;color:#f6e9c8;line-height:1.4}',
     '#ts-select .confirm .q small{display:block;font-size:13.5px;color:rgba(228,217,191,.7);margin-top:4px}',
+    '#ts-select .forgetname{display:block;width:min(100%,320px);margin-top:8px;padding:6px 10px;background:#171210;color:#f6e9c8;border:1px solid rgba(198,170,109,.55);font:inherit}',
+    '#ts-select .btn2[aria-disabled="true"]{opacity:.4}',
     '#ts-select .confirm .b{display:flex;gap:10px}',
     '#ts-select .btn2{border:1px solid rgba(198,170,109,.6);padding:10px 22px;font-size:13px;letter-spacing:.2em;text-transform:uppercase;',
     'color:#e9d19b;background:rgba(0,0,0,.3);white-space:nowrap}',
@@ -155,6 +164,8 @@
     '#ts-select .line{display:none;text-align:center;padding:34px 44px 10px}',
     '#ts-select .line .place{font-size:40px;color:#f6e9c8;line-height:1.15}',
     '#ts-select .line .why{font-size:16px;line-height:1.55;color:rgba(228,217,191,.72);margin:14px auto 0;max-width:680px}',
+    '#ts-select .capacity,#ts-select .eta{font-size:16px;color:#e9d19b;text-align:center;padding:8px 12px}',
+    '#ts-select .capacity.full{border-top:1px solid rgba(198,170,109,.55);border-bottom:1px solid rgba(198,170,109,.55);background:rgba(120,40,30,.35)}',
     '#ts-select.waiting .line{display:block}',
     // Join now shows only when it is their turn (Patrick, 29 Sep: nothing to do while waiting,
     // only at their turn, and a minute to do it).
@@ -266,9 +277,9 @@
     '<div class="panel">' +
       '<div class="head"><div><div class="eyebrow">Thornswood</div><div class="title">Who are you today?</div></div>' +
       '<div class="count"></div></div>' +
-      '<div class="ended"></div>' +
+      '<div class="ended"></div><div class="capacity" style="display:none"></div>' +
       '<div class="list"></div>' +
-      '<div class="line"><div class="away" style="display:none"></div><div class="place"></div><div class="why"></div>' +
+      '<div class="line"><div class="away" style="display:none"></div><div class="place"></div><div class="eta"></div><div class="why"></div>' +
         '<div class="turnrow"><button class="btn2 turn" type="button">Join now</button></div>' +
         '<div class="otherrow" style="display:none"><button class="btn2 other" type="button">Choose another character</button></div></div>' +
       '<div class="foot"><div class="status"></div>' +
@@ -339,6 +350,7 @@
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
+    previewSelection();
     if (!sent && elStatus.textContent === LOADING_WORDS) elStatus.textContent = '';
     tell('the front is in, so the slots can be picked');
   }
@@ -637,8 +649,27 @@
     return false;
   }
 
+  function previewClose() {
+    previewProfile = 0;
+    root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview-close'); } catch (e) { console.warn('Character preview close failed', e); }
+  }
+  function previewSelection() {
+    var e = slots()[at];
+    var id = frontIn && !introPhase && !sent && !waiting && e && e.c && e.c.preview && !e.c.pk && !e.c.banned && !e.c.gone ? e.id : 0;
+    if (id === previewProfile) return;
+    if (!id) { if (previewProfile) previewClose(); return; }
+    previewProfile = id; root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview',id); } catch (e) { console.warn('Character preview request failed', e); }
+  }
+  function previewResult(id, state) {
+    if (Number(id) !== previewProfile || sent || waiting) return;
+    root.classList.toggle('preview-live',state === 'ready');
+  }
+
   function draw() {
-    elList.textContent = '';
+    var into = document.createElement('div');
+    forgetInput = null;
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
     var taken = list.filter(function (e) { return !!e.c && !e.c.pk; }).length;
@@ -694,20 +725,35 @@
         stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
         card.appendChild(stats);
         var bin = el('div', 'bin');
-        bin.title = 'Forget this character';
+        bin.title = 'Delete this character';
         bin.innerHTML = BIN;
         bin.onmousedown = function (ev) { downOn = 'bin'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
         bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id, 'the bin'); };
         card.appendChild(bin);
         if (asking === e.id) {
           var strip = el('div', 'confirm');
-          var q = el('div', 'q', 'Forget ' + (c.name || 'this character') + '?');
-          q.appendChild(el('small', '', 'This launcher drops it from the list. The character itself stays on the server.'));
+          strip.setAttribute('data-row-key', 'forget-' + forgetPrompt);
+          var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
+          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now and clears its saves and claims when this server restarts.'));
+          var entry = el('input', 'forgetname');
+          entry.type = 'text';
+          entry.placeholder = 'Type ' + (c.name || 'Unnamed character');
+          entry.setAttribute('aria-label', 'Type the character name to confirm');
+          entry.value = forgetText;
+          forgetInput = entry;
+          q.appendChild(entry);
           strip.appendChild(q);
           var b = el('div', 'b');
-          var yes = el('div', 'btn2 danger', 'Forget');
+          var yes = el('div', 'btn2 danger', 'Delete permanently');
           yes.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-          yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); answered('confirmed by the Forget button'); forget(e.id); };
+          yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); } };
+          yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          entry.oninput = function () {
+            forgetText = this.value;
+            var button = this.parentNode.parentNode.querySelector('.danger');
+            if (button) button.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          };
+          entry.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           var no2 = el('div', 'btn2', 'Keep');
           no2.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           no2.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); answered('kept, by the Keep button'); asking = 0; draw(); };
@@ -736,9 +782,18 @@
         if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
         at = i; asking = 0; draw(); play();
       };
-      elList.appendChild(card);
+      card.setAttribute('data-row-key', 'slot-' + e.n + '-' + e.id);
+      into.appendChild(card);
     });
+    if (window.thornswoodDialog && window.thornswoodDialog.patch) {
+      var findLive = window.thornswoodDialog.patch(elList, into, 'slots');
+      if (forgetInput) forgetInput = findLive(forgetInput);
+    } else {
+      elList.textContent = '';
+      while (into.firstChild) elList.appendChild(into.firstChild);
+    }
     if (!sent) elStatus.textContent = frontIn ? '' : LOADING_WORDS;
+    previewSelection();
   }
 
   /* Put the confirm strip up on a slot, by index, and by id when it is known. */
@@ -749,6 +804,8 @@
     if (!e || !e.c) return;
     at = i;
     asking = id === null || id === undefined ? Number(e.c.profileId) || 0 : id;
+    forgetText = '';
+    forgetPrompt++;
     askedHow(how);
     draw();
   }
@@ -774,11 +831,20 @@
   }
 
   function forget(id) {
+    if (!forgetMatches(id)) return;
+    var confirmation = forgetText;
     asking = 0;
+    forgetText = '';
+    forgetInput = null;
     chars = chars.filter(function (c) { return Number(c.profileId) !== id; });
     if (last === id) last = 0;
-    tell('forget ' + id);
+    tell('forget ' + JSON.stringify({ id: id, name: confirmation, at: Date.now() }));
     draw();
+  }
+
+  function forgetMatches(id) {
+    var character = chars.find(function (c) { return Number(c.profileId) === id; });
+    return !!character && forgetText === (character.name || 'Unnamed character');
   }
 
   /*
@@ -817,6 +883,34 @@
     return n + (t === 1 ? 'st' : t === 2 ? 'nd' : t === 3 ? 'rd' : 'th');
   }
   var elPlace = root.querySelector('.line .place');
+  var elCapacity = root.querySelector('.capacity');
+  var elEta = root.querySelector('.line .eta');
+  var etaUntil = 0, etaClock = 0;
+  function capacity(info) {
+    if (!elCapacity || !info || !Number(info.cap || info.publicCap || info.max)) return;
+    var publicCap = Number(info.cap || info.publicCap || info.max);
+    var staff = Number(info.staffNow) || 0, staffMax = Number(info.staffCap) || 0;
+    var publicNow = Math.max(0, (Number(info.now) || 0) - staff);
+    elCapacity.textContent = (info.full === true || publicNow >= publicCap ? 'World full · ' : '') +
+      publicNow + ' of ' + publicCap + ' online' + (staffMax ? ' · Staff ' + staff + ' of ' + staffMax : '');
+    elCapacity.className = 'capacity' + (info.full === true || publicNow >= publicCap ? ' full' : '');
+    elCapacity.style.display = '';
+  }
+  function setEta(seconds) {
+    if (!elEta) return;
+    if (etaClock) { clearInterval(etaClock); etaClock = 0; }
+    etaUntil = Number(seconds) > 0 ? Date.now() + Number(seconds) * 1000 : 0;
+    function tick() {
+      var left = Math.ceil((etaUntil - Date.now()) / 1000);
+      elEta.textContent = left > 0 ? 'About ' + Math.floor(left / 60) + ' min ' + (left % 60) + ' s until your turn' : 'Wait estimate unavailable';
+    }
+    tick();
+    if (etaUntil) etaClock = setInterval(tick, 1000);
+  }
+  function clearEta() {
+    if (etaClock) { clearInterval(etaClock); etaClock = 0; }
+    if (elEta) elEta.textContent = '';
+  }
   var elWhy = root.querySelector('.line .why');
   var elTitle = root.querySelector('.title');
   var KEEP_OPEN = 'You do not need to do anything while you wait: just keep the game open. ' +
@@ -830,6 +924,7 @@
   }
   /* Their turn: Join now, with the seconds the server holds the seat. */
   function turn(secs) {
+    clearEta();
     var until = Date.now() + Math.max(0, Number(secs) || 60) * 1000;
     var first = !turnUntil;
     if (!turnUntil || until < turnUntil) turnUntil = until;   // the server's clock wins
@@ -862,6 +957,7 @@
   function lineSays(what) {
     frontHere();
     what = what || {};
+    capacity(what);
     if (!waiting) {
       waiting = true;
       sent = true;
@@ -872,6 +968,7 @@
     }
     if (Number(what.id) > 0 && !picked) picked = Number(what.id);
     if (Number(what.place) > 0) {
+      setEta(what.eta);
       if (turnUntil) turnOff();   // back in line: the turn is over
       // Place against how many are waiting, both from the server, redrawn
       // each time either moves (Patrick, 29 Sep: the place against the
@@ -979,6 +1076,7 @@
       return;
     }
     sent = true;
+    previewClose();
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
     joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
@@ -1102,6 +1200,7 @@
       strayKey('the keys are going to another window, not the game');
       return;
     }
+    if (forgetInput && document.activeElement === forgetInput && asking && ev.key !== 'Enter' && ev.key !== 'Escape') return;
     if (keysSaidAt && (heldKeys.length || !keysFresh())) {
       if (keyActs(ev.key)) ev.preventDefault();
       holdKey(ev.key);
@@ -1145,7 +1244,7 @@
     var n = list.length;
     if (asking) {
       if (key === 'Escape') { answered('kept, by Escape'); asking = 0; draw(); return true; }
-      if (key === 'Enter') { answered('confirmed by Enter'); forget(asking); return true; }
+      if (key === 'Enter') { if (forgetMatches(asking)) { answered('confirmed by Enter'); forget(asking); } return true; }
       return false;
     }
     if (key === 'ArrowDown') { at = n ? (at + 1) % n : 0; draw(); return true; }
@@ -1153,7 +1252,7 @@
     if (key === 'Enter') { play(); return true; }
     if (key === 'Delete') {
       var e = list[at];
-      if (e && e.c) { asking = e.id; askedHow('the Delete key'); draw(); }
+      if (e && e.c) { asking = e.id; forgetText = ''; askedHow('the Delete key'); draw(); }
       return true;
     }
     if (/^[1-9]$/.test(key)) {
@@ -1224,14 +1323,21 @@
 
   window.thornswoodSelect = {
     play: play,
+    previewState: previewResult,
     acked: onAcked,
     // The front, once a second while this page is up: whether the game is the
     // window Windows is sending the keys to. See keysCount above.
     // And at once with the same n when the page asks 'select:keycheck <n>'.
     keys: keysSay,
-    close: function () { root.className = 'gone'; },
+    close: function () { previewClose(); root.className = 'gone'; },
+    stopMusic: function () {
+      if (!audio) return;
+      try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) { tell('music stop failed'); }
+      audio = null;
+    },
     // The front's answer to 'select:want' (#481): a seat, or wait in line.
     go: go,
+    capacity: capacity,
     line: lineSays
   };
   fit();

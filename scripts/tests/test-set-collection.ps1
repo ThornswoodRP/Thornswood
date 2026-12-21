@@ -143,15 +143,14 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  only the install merges the package''s config.json, so an update leaves an installed launcher''s own' ($mergers.Count -eq 1 -and $mergers[0].Name -eq 'InstallSteps.cs')
 
     # 6. Refusals write nothing.
-    foreach ($c in @(@{ L = 'a blank address'; U = '   '; W = 'Nothing given' }, @{ L = 'a non web address'; U = 'ftp://x/y'; W = 'not a web address' })) {
+    foreach ($c in @(@{ L = 'a blank address'; U = '   '; W = 'Nothing given' }, @{ L = 'a non web address'; U = 'ftp://x/y'; W = 'not a Nexus collection page' },
+                     @{ L = 'an address off nexusmods.com (#4729)'; U = 'https://example.com/c'; W = 'not a Nexus collection page' },
+                     @{ L = 'a Nexus page that is not a collection (#4729)'; U = 'https://www.nexusmods.com/skyrimspecialedition/mods/12604'; W = 'not a Nexus collection page' })) {
         Reset
         $before = [IO.File]::ReadAllText((Join-Path $Root 'config.json'))
         $r = Run @('-Url', $c.U, '-ReleaseDir', $Rel, '-NoPush')
         Yes ("{0} is refused and nothing is written" -f $c.L) ($r.Code -eq 1 -and $r.Out -match $c.W -and [IO.File]::ReadAllText((Join-Path $Root 'config.json')) -eq $before -and $null -eq (J (Join-Path $Rel 'version.json')).PSObject.Properties['collectionUrl'])
     }
-    Reset
-    $r = Run @('-Url', 'https://example.com/c', '-ReleaseDir', $Rel, '-NoPush')
-    Yes 'an address off nexusmods.com is warned about but set' ($r.Code -eq 0 -and $r.Out -match 'not a nexusmods\.com address' -and (J (Join-Path $Root 'config.json')).CollectionUrl -eq 'https://example.com/c')
 
     # 7. No config.json: stop before the feed.
     Reset

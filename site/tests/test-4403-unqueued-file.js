@@ -96,7 +96,7 @@ let PORT = 0;
 function submit(name) {
   return new Promise((done) => {
     const req = http.request({ host: '127.0.0.1', port: PORT, method: 'POST', agent: false,
-      path: '/api/gallery/submit?name=' + encodeURIComponent(name) + '&by=Ada',
+      path: '/api/gallery/submit?name=' + encodeURIComponent(name) + '&by=Ada&alt=A%20test%20picture',
       headers: { 'content-type': 'image/png', 'content-length': PNG.length, cookie: memberCookie(), origin: 'http://127.0.0.1:' + PORT } }, (res) => {
       let text = '';
       res.on('data', (d) => { text += d; });

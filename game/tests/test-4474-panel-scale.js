@@ -75,17 +75,21 @@ const PANELS = {
 const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 
 const scalePath = path.join(UI, 'thornswood-scale.js');
+// Where each script is, for the page to read itself (tests/chrome-audio.js:
+// nothing read from disk goes over the DevTools socket, CodeQL alert 334).
 const sources = {
-  bridge: read(path.join(UI, 'thornswood-bridge.js')),
-  scale: fs.existsSync(scalePath) ? read(scalePath) : '',
+  bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')),
+  scale: fs.existsSync(scalePath) ? C.fileUrl(scalePath) : '',
   panels: {}
 };
-for (const f of Object.keys(PANELS)) { sources.panels[f] = read(path.join(UI, f)); }
+for (const f of Object.keys(PANELS)) { sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 /* The expression Chrome runs: every panel at every size and text size, each in a
    frame of its own, measured once drawn. */
 function expression() {
-  return '(' + (async function (S, PANELS, SIZES) {
+  return C.readText + ';\n(' + (async function (AT, PANELS, SIZES) {
+    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', panels: {} };
+    Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame(w, h) {
       return new Promise(function (ok) {
         var f = document.createElement('iframe');
@@ -178,14 +182,14 @@ async function main() {
   yes('E the Settings panel offers the text sizes and asks the front to set TextSize',
       /data-text="/.test(settings) && /tell\('set TextSize ' \+/.test(settings) && /state\.textChoices/.test(settings));
   yes('E the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
-      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /TextSize\\s\*=/.test(front) &&
+      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
       /TEXT_SIZE_CHOICES\.indexOf\(v\) >= 0 \? v : 100/.test(front));
   yes('E the front writes TextSize from the panel, 100 taking its line out',
       /name === 'TextSize'/.test(front) && /value = v === 100 \? null : String\(v\);/.test(front));
   yes('E the front hands the page textSize and has every panel fitted again',
       /c\.textSize=' \+ TEXT_SIZE/.test(front) && /window\.thornswoodScale\.settings\(\)/.test(front) &&
       (front.match(/textSize: TEXT_SIZE/g) || []).length === 3);
-  const scale = sources.scale;
+  const scale = fs.existsSync(scalePath) ? read(scalePath) : '';
   yes('E the page\'s choices are the front\'s', /var TEXT_CHOICES = \[100, 115, 130, 150\];/.test(scale));
   done();
 }

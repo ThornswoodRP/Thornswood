@@ -398,6 +398,22 @@ try {
 }
 '@
     [IO.File]::WriteAllText($worker, $workerBody, $utf8)
+    # The workers of a round that ended without writing their ready marker.
+    function EndedEarly($procs, $dir) {
+        for ($i = 0; $i -lt $procs.Count; $i++) {
+            if ($procs[$i].HasExited -and -not (Test-Path -LiteralPath (Join-Path $dir ('ready-' + $i + '.txt')))) { $i }
+        }
+    }
+    # One worker's PowerShell, exit code and what it wrote to its error stream.
+    function WorkerSaid($procs, $dir, $i, $shells) {
+        $p = $procs[$i]
+        $exit = if ($p.HasExited) { 'exit ' + $p.ExitCode } else { 'still running' }
+        $err = Join-Path $dir ('stderr-' + $i + '.txt')
+        $said = if (Test-Path -LiteralPath $err) { ((Get-Content -LiteralPath $err -Raw) + '').Trim() } else { '' }
+        if ($said.Length -gt 600) { $said = $said.Substring(0, 600) + '...' }
+        'worker ' + $i + ' (' + [IO.Path]::GetFileNameWithoutExtension($shells[$i % [Math]::Max(1, $shells.Count)]) + '), ' + $exit +
+            $(if ($said) { ': ' + ($said -replace '\s*\r?\n\s*', ' / ') } else { ', nothing on its error stream' })
+    }
     Yes 'a PowerShell to start workers with is here' ($shells.Count -gt 0)
     $count = 8
     foreach ($round in 1..3) {
@@ -419,13 +435,23 @@ try {
                     '-Result', ('"' + (Join-Path $dir ('result-' + $i + '.txt')) + '"'),
                     '-Ready', ('"' + (Join-Path $dir ('ready-' + $i + '.txt')) + '"'), '-Gate', ('"' + $gate + '"')) `
                     -RedirectStandardOutput (Join-Path $dir ('stdout-' + $i + '.txt')) -RedirectStandardError (Join-Path $dir ('stderr-' + $i + '.txt'))
+                # Its handle is taken now, so its exit code can be read after it ends.
+                $null = $procs[-1].Handle
             } finally { $env:PSModulePath = $savedPath }
         }
         # The harness waits for every worker to be loaded, then opens the gate.
+        # A worker that ended before it was ready never will be, so the wait
+        # stops at once and says which worker, under which PowerShell, with
+        # its exit code and what it wrote, rather than waiting out its 120
+        # seconds for a marker that cannot come (#8022).
         $until = [DateTime]::UtcNow.AddSeconds(120)
-        while (@(Get-ChildItem -LiteralPath $dir -Filter 'ready-*.txt').Count -lt $count -and [DateTime]::UtcNow -lt $until -and @($procs | Where-Object { -not $_.HasExited }).Count) {
+        while (@(Get-ChildItem -LiteralPath $dir -Filter 'ready-*.txt').Count -lt $count -and [DateTime]::UtcNow -lt $until -and
+               -not @(EndedEarly $procs $dir).Count) {
             Start-Sleep -Milliseconds 20
         }
+        $early = @(EndedEarly $procs $dir)
+        Yes "round ${round}: no worker ended before it was ready" ($early.Count -eq 0)
+        foreach ($i in $early) { Write-Host ('  ' + (WorkerSaid $procs $dir $i $shells)) }
         [IO.File]::WriteAllText($gate, 'go')
         Wait-Process -Id @($procs | ForEach-Object { $_.Id }) -Timeout 120 -ErrorAction SilentlyContinue
         $texts = @()
@@ -437,7 +463,9 @@ try {
         $ok = @($texts | Where-Object { $_.StartsWith('OK|') })
         $editions = @($ok | ForEach-Object { $_.Split('|')[4] } | Sort-Object -Unique) -join ' and '
         Yes "round ${round}: all $count runs released at once finished ($($ok.Count) did, under $editions)" ($ok.Count -eq $count)
-        foreach ($t in @($texts | Where-Object { -not $_.StartsWith('OK|') })) { Write-Host ("  " + $t) }
+        for ($i = 0; $i -lt $count; $i++) {
+            if (-not $texts[$i].StartsWith('OK|') -and $early -notcontains $i) { Write-Host ('  ' + $texts[$i] + ' | ' + (WorkerSaid $procs $dir $i $shells)) }
+        }
         $shas = @($ok | ForEach-Object { $_.Split('|')[1] } | Sort-Object -Unique)
         $folders = @($ok | ForEach-Object { $_.Split('|')[2] } | Sort-Object -Unique)
         Yes "  every run has the same artifact and folder (round $round)" ($ok.Count -eq $count -and $shas.Count -eq 1 -and $shas[0] -eq $good.Sha256 -and $folders.Count -eq 1)

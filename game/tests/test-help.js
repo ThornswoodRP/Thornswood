@@ -13,9 +13,9 @@
 // the menu and its six topics are the help panel, game/ui/thornswood-help.js,
 // on its own key and on Help on the K, P and J panels; test-1633-help-panel.js
 // holds the panel. What is left here is the half worth a harness from the
-// start: /help, /commands and a word nobody has are answered with one line,
-// helpLine, that says where the panel is and names the commands people still
-// type, and a tester's own commands to a tester alone. A reply that names /tp
+// start: /help, /commands and a word nobody has share helpLine, which says
+// where the panel is and names the commands people still type. /help and
+// /commands also look up the command list for the caller's tier. A reply that names /tp
 // to somebody who will be refused /tp is worse than saying nothing: it is the
 // first thing a new person learns about this server and it is a no.
 //
@@ -54,22 +54,26 @@ yes('PLAYER_WORDS is read, ' + PLAYER_WORDS.length + ' words', PLAYER_WORDS.leng
   Everything it needs is passed in: whether this profile is a playtester, what
   they are called, the list, and somewhere for the answer to land.
 */
-function run(body, word, parts, playtester) {
+function run(body, word, parts, role) {
   if (!body || !helpLine) { return []; }
   const said = [];
+  const tools = { command: (_, name) => said.push(name) };
   const fn = new Function(
-    'word', 'parts', 'toProfile', 'isPlaytester', 'roleOf', 'profileId', 'PLAYER_WORDS', 'String',
+    'word', 'parts', 'toProfile', 'isPlaytester', 'roleOf', 'profileId', 'PLAYER_WORDS',
+    'String', 'commandTools', 'actorId', 'isAdmin', 'isStaff', 'cmd',
     helpLine + '\n' + body.replace(/\n\s*$/, '') + '\n');
   fn(word, parts,
      function (pid, line) { said.push(String(line)); },
-     function () { return !!playtester; },
-     function () { return 'a playtester'; },
-     11, PLAYER_WORDS, String);
+     function () { return !!role; },
+     function () { return role; },
+     11, PLAYER_WORDS, String, tools, 12,
+     function () { return role === 'admin'; },
+     function () { return role === 'staff' || role === 'admin'; }, {});
   return said;
 }
-function ask(line, playtester) {
+function ask(line, role) {
   const parts = line.split(' ');
-  return run(help, parts[0], parts, playtester);
+  return run(help, parts[0], parts, role);
 }
 
 if (help && helpLine) {
@@ -95,11 +99,15 @@ if (help && helpLine) {
   // ------------------------------------------- filtered the same way twice
   {
     const plain = ask('/help', false)[0] || '';
-    const staff = ask('/help', true)[0] || '';
+    const staff = ask('/help', 'playtester')[0] || '';
     yes('an ordinary person is not told about /tp, /give, /spawn or /where',
         !/\/(tp|give|spawn|where)\b/.test(plain));
     yes('a playtester is', /\/tp <place>/.test(staff) && /\/give and \/spawn/.test(staff) && /\/where says where you stand/.test(staff));
-    yes('and is told what they are', /a playtester/.test(staff));
+    yes('and is told what they are', /You are playtester/.test(staff));
+    yes('help and its alias show the highest applicable command list',
+        ask('/help', 'playtester')[1] === '/testhelp' &&
+        ask('/commands', 'staff')[1] === '/staffhelp' &&
+        ask('/help', 'admin')[1] === '/adminhelp');
   }
 }
 
@@ -109,7 +117,7 @@ if (help && helpLine) {
   const fallback = c >= 0 ? src.slice(c, src.indexOf('\n', c) + 1) : '';
   yes('there is a reply for a command nobody has', !!fallback);
   const said = run(fallback, '/fish', ['/fish'], false);
-  const tester = run(fallback, '/fish', ['/fish'], true);
+  const tester = run(fallback, '/fish', ['/fish'], 'playtester');
   yes('it says there is no such word, then the same line /help gives',
       said.length === 1 && said[0] === 'No command called /fish. ' + (ask('/help', false)[0] || '-'));
   /*
