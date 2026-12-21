@@ -58,7 +58,7 @@ let ORES = null;
 try { ORES = new Function('return ' + oresSrc.slice('  var ORES_BY_BASE = '.length).replace(/;$/, ''))(); } catch (e) { ORES = null; }
 // 581 veins of the load order, and the Dwemer wreckage's (#8415) once the
 // content plugin carries it.
-yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581 + (oresJson.ores['18033:Thornswood-Content.esp'] ? 1 : 0));
+yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581 + (oresJson.ores['18034:Thornswood-Content.esp'] ? 1 : 0));
 const names = {};
 Object.keys(ORES || {}).forEach(function (k) { names[ORES[k].name] = ORES[k]; });
 

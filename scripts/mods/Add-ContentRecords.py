@@ -1270,8 +1270,8 @@ STUDY_DESK = 0x5018032
 # says "Mine" on the crosshair as a vein does. Where each one stands is
 # game/data/dwemer-wreckage.json, measured by
 # scripts/dev/Measure-DwemerWreckage.js, placed by
-# scripts/mods/Build-LastPlugin.py (step 10d).
-DWEMER_WRECKAGE = 0x5018033
+# scripts/mods/Build-LastPlugin.py (step 10e).
+DWEMER_WRECKAGE = 0x5018034
 DWEMER_WRECKAGE_MODEL = 'Dungeons\\Dwemer\\Rubble\\DweRubblePile07.nif'
 DWEMER_WRECKAGE_BOUNDS = (-141, -131, 0, 138, 139, 124)
 # THE INN'S COOKING POT (#6893): Skyrim's own CraftingCookingPotSm, the pot

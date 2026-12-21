@@ -2250,7 +2250,7 @@ def new_seam_places(table, plugins, win, canon, blocked):
 # vein (scripts/mods/Add-ContentRecords.py, THE DWEMER WRECKAGE).
 DWEMER_WRECKAGE = os.path.join(ROOT, 'game', 'data', 'dwemer-wreckage.json')
 DWEMER_WRECKAGE_IDS = (0xE00, 0xEFF)
-DWEMER_WRECKAGE_BASE = ('thornswood-content.esp', 0x018033)
+DWEMER_WRECKAGE_BASE = ('thornswood-content.esp', 0x018034)
 
 
 def wreckage_places(table, plugins, win, blocked):

@@ -7,7 +7,7 @@ This holds the two builders' parts on small records made here, without the
 game:
 
   1  scripts/mods/Add-ContentRecords.py writes the wreckage vein: an ACTI
-     of Thornswood-Content.esp's own (0x018033) carrying MineOreScript with
+     of Thornswood-Content.esp's own (0x018034) carrying MineOreScript with
      its one property, Ore, set to Skyrim's Large Dwemer Plate Metal, the
      way Skyrim's own veins carry it, with the rubble pile's model and
      bounds and the word Mine on its prompt;
@@ -66,8 +66,8 @@ def stops(fn, *a):
 # ------------------------------------------------------------------ 1 --
 rec = cr.dwemer_wreckage_record()
 pairs = dict(bl.subrecords(rec.data))
-yes('1a the wreckage vein is an ACTI of the content plugin\'s own, 0x018033',
-    rec.tag == b'ACTI' and rec.fid == (len(cr.PLUGIN_MASTERS) << 24 | 0x018033) and rec.fid == cr.DWEMER_WRECKAGE)
+yes('1a the wreckage vein is an ACTI of the content plugin\'s own, 0x018034',
+    rec.tag == b'ACTI' and rec.fid == (len(cr.PLUGIN_MASTERS) << 24 | 0x018034) and rec.fid == cr.DWEMER_WRECKAGE)
 yes('1b its editor id and name', pairs.get(b'EDID') == b'ThornswoodActivatorDwemerWreckage\0' and
     pairs.get(b'FULL') == b'Dwemer Wreckage\0' and pairs.get(b'RNAM') == b'Mine\0')
 yes('1c the rubble pile\'s model and bounds',
@@ -130,7 +130,7 @@ yes('2a a row whose scrap lies where it was measured is placed in its cell',
     len(got) == 1 and got[0][1] == ('skyrim.esm', CELL) and got[0][2].fid == SCRAP)
 yes('2b an empty table places nothing', bl.wreckage_places({'wreckage': []}, PLUGINS, world(), set()) == [])
 yes('2c the wreckage takes 0xE00 to 0xEFF, clear of the new seams and the fixed records',
-    bl.DWEMER_WRECKAGE_IDS == (0xE00, 0xEFF) and bl.DWEMER_WRECKAGE_BASE == ('thornswood-content.esp', 0x018033))
+    bl.DWEMER_WRECKAGE_IDS == (0xE00, 0xEFF) and bl.DWEMER_WRECKAGE_BASE == ('thornswood-content.esp', 0x018034))
 yes('2d an id below 0xE00 stops the build', 'outside 0xE00 to 0xEFF' in
     stops(bl.wreckage_places, {'wreckage': [row(id=0xDFF)]}, PLUGINS, world(), set()))
 yes('2e an id above 0xEFF (a fixed record\'s) stops the build', 'outside 0xE00 to 0xEFF' in
