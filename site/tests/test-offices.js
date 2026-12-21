@@ -119,6 +119,8 @@ function evict(opts) {
     'isStewardOf', 'BUILDING_HOLD', 'HOLD_TOWN', 'g', 'personName',
     // What an evicted holder owed stays theirs (#3950): tests/test-3893-rent-arrears.js; no rent here.
     'keepOwed',
+    // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
+    'claimEnded',
     ownHoldSrc.join('\n') + '\n' + evictBlock + '\nreturn evict;');
   const call = fn(
     null, null, null,
@@ -137,9 +139,10 @@ function evict(opts) {
     buildingHold, { whiterun: 'Whiterun', riften: 'Riften' },
     // Nobody here is staff: staff at any door is test-2551-building-holds.js's.
     { __thornswoodIsStaff: function () { return false; } }, function () { return 'somebody'; },
-    function () { });
+    function () { },
+    function (b) { pushed.ended = (pushed.ended || []).concat([b]); });
   call(0xff000058, opts.by, function (pid, m) { told.push(m); });
-  return { told: told, claims: claims, pushes: pushed.n, redraws: pushed.redraws || 0 };
+  return { told: told, claims: claims, pushes: pushed.n, redraws: pushed.redraws || 0, ended: pushed.ended || [] };
 }
 
 if (readerSrc.every(function (s) { return !!s; })) {
@@ -192,6 +195,7 @@ if (evictBlock !== null) {
     yes('S6 somebody who is not a steward cannot end a claim',
         r.claims[HOUSE] && r.claims[HOUSE].by === ALICE);
     yes('S6 and is told the rule', r.told[0] === 'Only a steward ends a claim.');
+    yes('S6 and the lock is left as it was (#9062)', r.ended.length === 0);
   }
 
   {
@@ -202,6 +206,7 @@ if (evictBlock !== null) {
     yes('S7 and the person who lost it is named to the steward',
         r.told[0].indexOf('Alice') !== -1);
     yes('S7 and the steward\'s Office page is written again', r.redraws === 1);
+    yes('S7 and its lock goes with the claim (#9062)', r.ended.length === 1 && r.ended[0] === HOUSE);
   }
 
   {
