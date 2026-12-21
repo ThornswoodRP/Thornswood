@@ -41,7 +41,7 @@ namespace Thornswood
     /// </summary>
     static class Failure
     {
-        enum Kind { Ours, InUse, Denied, Missing, Full, TooLong, Offline, NotStarted, Unreadable, Other }
+        enum Kind { Ours, InUse, Denied, Missing, Full, TooLong, Offline, NotStarted, Unreadable, PortTaken, NoListen, Other }
 
         /// <summary>
         /// Where a stop sends people for help, with the link that gets them
@@ -98,7 +98,7 @@ namespace Thornswood
             if (ex == null) return next ? "It stopped without saying why. If it happens again, send your launcher log to staff in " + StaffDiscord + "." : "it stopped without saying why";
             Kind kind = KindOf(ex);
             if (kind == Kind.Ours) return next ? ex.Message.Trim() : ex.Message.Trim().TrimEnd('.');
-            string name = Name(ex, what);
+            string name = kind == Kind.PortTaken || kind == Kind.NoListen ? (what ?? "the port it listens on") : Name(ex, what);
             switch (kind)
             {
                 case Kind.InUse:
@@ -122,6 +122,12 @@ namespace Thornswood
                 case Kind.NotStarted:
                     return "Windows could not start " + name +
                         (next ? ". Check that it is still installed, then try again." : "");
+                case Kind.PortTaken:
+                    return "another program on this PC is already using " + name +
+                        (next ? ". Close the program that uses it, or restart your PC, then try again." : "");
+                case Kind.NoListen:
+                    return "Windows would not let the launcher listen on " + name + " (error " + ((HttpListenerException)ex).ErrorCode + ")" +
+                        (next ? ". Restart your PC, then try again, and if it happens again, send your launcher log to staff in " + StaffDiscord + "." : "");
                 case Kind.Unreadable:
                     return name + " could not be read, because what is in it is not what the launcher expects" +
                         (next ? ". Press Fix on Diagnostics to put it back, then try again." : "");
@@ -152,10 +158,23 @@ namespace Thornswood
                   LockViolation = unchecked((int)0x80070021), HandleDiskFull = unchecked((int)0x80070027),
                   DiskFull = unchecked((int)0x80070070), BadNetPath = unchecked((int)0x80070035);
 
+        // A port another program holds, as each listener says it (#6378):
+        // HttpListener on Windows says ERROR_SHARING_VIOLATION when a socket
+        // holds the port and ERROR_ALREADY_EXISTS when another listener has
+        // the same address; on Linux and macOS it says EADDRINUSE, 98 and 48;
+        // a socket says WSAEADDRINUSE.
+        static readonly int[] PortHeld = { 32, 183, 98, 48, 10048 };
+
         static Kind KindOf(Exception ex)
         {
             Type t = ex.GetType();
             if (t == typeof(Exception) || t.Namespace == "Thornswood") return Kind.Ours;
+            // Before the Win32Exception below, which both of these are: a port
+            // is not a file, and a listener that failed did not start one.
+            var listen = ex as HttpListenerException;
+            if (listen != null) return Array.IndexOf(PortHeld, listen.ErrorCode) >= 0 ? Kind.PortTaken : Kind.NoListen;
+            var socket = ex as SocketException;
+            if (socket != null && socket.SocketErrorCode == SocketError.AddressAlreadyInUse) return Kind.PortTaken;
             int h = ex.HResult;
             // A Win32Exception (Process.Start, Process.Kill) carries Windows'
             // own error number, not an HRESULT: the same numbers, unwrapped.

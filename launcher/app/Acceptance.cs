@@ -178,22 +178,50 @@ namespace Thornswood
             return Write(profileDir, DateTime.UtcNow, Merge(json, current, changed));
         }
 
+        /// <summary>
+        /// Writes the record. The age statement the setup's record keeps
+        /// (#4417) is carried over from the record already there, so a page
+        /// asked again here does not drop it. This window has no age box, so
+        /// a record it writes from nothing has none.
+        /// </summary>
         public static bool Write(string profileDir, DateTime at, string[] shas)
         {
             string path = PathOf(profileDir);
+            string[] age = AgeOf(Read(profileDir));
             Directory.CreateDirectory(profileDir);
-            File.WriteAllText(path, ToJson(at, shas), new UTF8Encoding(false));
+            File.WriteAllText(path, ToJson(at, shas, age), new UTF8Encoding(false));
             return File.Exists(path);
         }
 
-        /// <summary>The setup window's shape: accepted, pages, about. No name, no machine.</summary>
-        public static string ToJson(DateTime at, string[] shas)
+        /// <summary>
+        /// The age statement a record holds, as { statement, ticked }, or null
+        /// when it holds none. Read back only in the shape the setup writes
+        /// (InstallAgreements.Json): the statement's words and a UTC time.
+        /// </summary>
+        public static string[] AgeOf(string json)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
+            Match m = Regex.Match(json, "\"age\"\\s*:\\s*\\{[^{}]*\\}");
+            if (!m.Success) return null;
+            Match said = Regex.Match(m.Value, "\"statement\"\\s*:\\s*\"([^\"\\\\\\x00-\\x1f]+)\"");
+            Match when = Regex.Match(m.Value, "\"ticked\"\\s*:\\s*\"(\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ)\"");
+            if (!said.Success || !when.Success) return null;
+            return new string[] { said.Groups[1].Value, when.Groups[1].Value };
+        }
+
+        /// <summary>
+        /// The setup window's shape: accepted, the age statement when age
+        /// holds one (AgeOf), pages, about. No name, no machine.
+        /// </summary>
+        public static string ToJson(DateTime at, string[] shas, string[] age)
         {
             string[] hex = Hexes(shas);
             var sb = new StringBuilder();
             sb.Append("{\n");
             sb.Append("  \"accepted\": \"" + at.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",
                       System.Globalization.CultureInfo.InvariantCulture) + "\",\n");
+            if (age != null && age.Length == 2)
+                sb.Append("  \"age\": { \"statement\": \"" + age[0] + "\", \"ticked\": \"" + age[1] + "\" },\n");
             sb.Append("  \"pages\": {\n");
             for (int i = 0; i < Pages.Length; i++)
             {
@@ -202,7 +230,9 @@ namespace Thornswood
             }
             sb.Append("  },\n");
             sb.Append("  \"about\": \"Ticked in the Thornswood launcher. sha256 is of each page's text as " +
-                      Site + "/api/page/<name> served it then, and is empty when the site did not answer.\"\n");
+                      Site + "/api/page/<name> served it then, and is empty when the site did not answer." +
+                      (age != null && age.Length == 2 ? " age is the statement ticked in Thornswood Setup, kept as a record of it, not as proof of age." : "") +
+                      "\"\n");
             sb.Append("}\n");
             return sb.ToString();
         }
