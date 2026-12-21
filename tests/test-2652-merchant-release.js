@@ -347,7 +347,7 @@ try {
     vm.runInContext(releaseSrc, f1.box, { filename: 'gamemode.js (release)' });
     f1.box.__thornswoodRelease('merchants', f1.purses.release);
     yes('F1 a save that fails writes nothing', fs.readFileSync(fileOf(dir2), 'utf8') === keep);
-    yes('F2 the part waits, said in the log', f1.logged.some(function (l) { return /release: merchants stopped: .*its part waits for the next start/.test(l); }) &&
+    yes('F2 the part waits, said in the log', f1.logged.some(function (l) { return /release: merchants stopped: .*its part runs again on the next turn/.test(l); }) &&
         !('merchants' in JSON.parse(fs.readFileSync(path.join(dir2, 'private', 'deleted-characters.taken.json'), 'utf8')).done));
     let revoked = false;
     try { f1.purses.read(9); } catch (e) { revoked = /unavailable/.test(String(e.message)); }
