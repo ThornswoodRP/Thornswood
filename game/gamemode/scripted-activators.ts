@@ -200,6 +200,9 @@ const FISH_TUNING = {
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
 
+// The staff rule page edits the same live tuning used by catches and traps.
+globalThis.__thornswoodFishingRules = FISH_TUNING;
+
 /** True when this base is one of the water records in the generated table
  *  above. Never a bare lookup, for the reason own() in the progression block
  *  was written: the descriptor names a record in the world, and '__proto__'
@@ -306,6 +309,7 @@ const GAME_TUNING = {
   },
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
+globalThis.__thornswoodHangingGameRules=GAME_TUNING;
 
 /** True when this base is one of the hanging game records in the generated
  *  table above. Never a bare lookup, for the reason own() in the progression
@@ -676,7 +680,7 @@ const SHRINES = {
   'd987d:Skyrim.esm': { spell: 'fb999:Skyrim.esm', who: 'Stendarr' },
   '100780:Skyrim.esm': { spell: 'fb99a:Skyrim.esm', who: 'Talos' },
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
-  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
+  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal', tradition: 'daedric' },
   /*
     THE RAVEN ROCK TEMPLE SHRINES (#8580), Patrick's decision of 10 December:
     Azura 5% magic resistance, Boethiah 5% one-handed damage, Mephala 5%
@@ -688,10 +692,14 @@ const SHRINES = {
     another shrine's blessing or letting this one run out takes them off.
     OneHandedPowerMod is the engine's name for the value Fortify One-handed
     raises, "one-handed weapons do X% more damage".
+
+    tradition: the faction whose semester this shrine's window also offers
+    to its members (#8583, Patrick, 13 December): a Daedric prince's shrine
+    is the Daedric Cults' place, as the study desks are the College's.
   */
-  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000 },
-  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000 },
-  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000 },
+  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
@@ -1453,7 +1461,7 @@ function collectFishTrap(actorId, refrId) {
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
     return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
-  if (got > 0) { economyGathered(actorId, caught.produce, got); }
+  if (got > 0) { economyGathered(actorId, caught.produce, got); globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got); }
   let raised = null;
   try { raised = creditWork(actorId, 'fish'); } catch (e2) { raised = null; }
   const word = season && season.yieldWord ? season.yieldWord() : '';
@@ -1629,6 +1637,7 @@ function fish(actorId, refrId, baseDesc) {
   }
   // A pearl bed's or a longfin water's catch is quest work, the quest's count.
   if (!selected) { economyGathered(actorId, caught.produce, got); }
+  if(got>0)globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got);
   const rank = creditWork(actorId, 'fish');
   const worn = wearTool(actorId, 'fisher');
   /*
@@ -2231,6 +2240,7 @@ function loot(actorId, refrId, baseDesc) {
     if(!quests || typeof quests.dressMammoth!=='function')return 'This mammoth ground is unavailable for now.';
     const result=quests.dressMammoth(actorId,refrId,baseDesc);
     if(!result || !result.ok)return result && result.text || 'This mammoth ground is unavailable for now.';
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
     const rank=creditWork(actorId,'loot');
     return result.text+(rank?' '+rank:'');
   }
@@ -2315,6 +2325,7 @@ function loot(actorId, refrId, baseDesc) {
   const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
   if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
   for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
+  globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
   const rank = creditWork(actorId, 'loot');
   const short = unloadable
     ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
@@ -2610,58 +2621,16 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       if (doorDesc) {
         prop.touched(casterRefrId, doorDesc);
         /*
-          THE SECOND HALF OF A LOCK, and the half that is not trusting anybody.
-
-          The first half is on the client: the server writes which doors are shut
-          to this person and a script on their machine locks them, which is what
-          makes Skyrim's own lockpicking game appear. That is the half that is
-          meant to run.
-
-          Measured in the fork on 21 September, in activationService.ts: a press
-          on a LOCKED reference is never announced to the server. So if this line
-          is reached at all for a door somebody may not pass, the door was NOT
-          locked on their client, which means the script did not run. A plugin
-          that failed to load is one reason and a client somebody has changed is
-          the other, and this cannot tell them apart and does not need to.
-
-          So the honest client gets a lock it can pick and the dishonest one gets
-          a door that does not open.
-
-          A WAY OUT IS NEVER REFUSED, because a lock keeps people out and never
-          shuts them in. Somebody pressing the inside half of a front door, or
-          the door up out of a cellar, is already in. See WAY_OUT.
+          A LOCKED DOOR IS THE SERVER'S TO REFUSE (#9062). A claimed
+          building's lock and a cell's are the one lock the server keeps for
+          every door, so a press on one that is shut is refused by the
+          engine before onActivate is raised, for everybody alike: an honest
+          game never sends it, and one that comes anyway is refused and told
+          it is locked. So every press that reaches here goes through: the
+          door was open, its key opened it, or it is a latched way out, which
+          stays locked. Who may turn the lock is the property block's
+          (setLock, lockCell).
         */
-        /*
-          A CELL A GUARD LOCKED (#502), refused the same way: the cell is
-          locked in this person's game unless the client half did not run.
-          A cell door is a way out of the jail building, so the building's
-          check below never looks at it.
-        */
-        if (prop.jailHoldOf && prop.jailHoldOf(doorDesc)) {
-          let cpid = 0;
-          try { cpid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { cpid = 0; }
-          if (!prop.mayPassCell(casterRefrId, cpid, doorDesc)) {
-            const no = 'The cell is locked, and only a guard of this hold opens it.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked cell door', doorDesc,
-                '(the client lock did not run)');
-            return false;
-          }
-        }
-        const shutTo = prop.buildingOf(doorDesc);
-        if (shutTo && prop.mayPass && !(prop.wayOut && prop.wayOut(doorDesc))) {
-          let pid = 0;
-          try { pid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { pid = 0; }
-          if (!prop.mayPass(casterRefrId, pid, shutTo)) {
-            const no = prop.nameOf(shutTo) + ' is locked and you have no key.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked door into',
-                prop.nameOf(shutTo), '(the client lock did not run)');
-            return false;
-          }
-        }
       }
     } catch (e) {
       // No descriptor for this reference. Nothing about property can be said,
@@ -2669,31 +2638,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
-    STORAGE SOMEBODY CLAIMED (#7471) opens for its holder alone, and the
-    holder opening it is what keeps it. Before the spoils, the quests and
-    the dull clock below, because a refused press opens nothing and none of
-    them has anything to do for it. A press the property block cannot read
-    is refused too: a chest that might be somebody's is not opened on a
-    guess.
+    STORAGE SOMEBODY CLAIMED (#7471): the holder opening it is what keeps
+    it. Its lock is the server's (#9062): a press on claimed storage that is
+    locked opens nothing and never reaches here (the engine refuses it
+    first), and unlocked it opens for anybody, as an unlocked house does.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
-    let storageNo = '';
     try {
-      storageNo = prop.storageOpened(casterRefrId, refrId);
+      prop.storageOpened(casterRefrId, refrId);
     } catch (e) {
-      log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
-      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
-    }
-    if (storageNo) {
-      notify(casterRefrId, storageNo);
-      say(casterRefrId, storageNo);
-      return false;
+      log('could not keep the storage claim at', Number(refrId).toString(16), 'alive:', e);
     }
   }
   /*
     THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
-    block. After the locks, so a door shut to this person says so and asks
-    nothing, and before the door they came in by, so a press the panel held
+    block. Before the door they came in by, so a press the panel held
     back is not one they came in by. The panel's Enter presses the door
     again for them, and that press is let through here.
   */
@@ -2721,6 +2680,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   } catch (e) {
     log('came in: the press by', casterRefrId.toString(16), 'was not written:', e);
+  }
+  /*
+    A BUILT DUNGEON'S CHEST (the dungeons block, the Server Mechanics
+    package). Before the spoils block: a chest picked for a draft is taken
+    by the press, and a reward chest stays shut until its run is cleared.
+    Only for a person; a press it cannot read goes on.
+  */
+  const builtDungeons = globalThis.__thornswoodDungeons;
+  if (builtDungeons && builtDungeons.pressed && casterRefrId) {
+    let heldBy = '';
+    try { heldBy = builtDungeons.pressed(casterRefrId, refrId); } catch (e) {
+      log('the built dungeon chest at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      heldBy = '';
+    }
+    if (heldBy) return false;
   }
   /*
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
@@ -2829,7 +2803,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     } else {
       const prayers = globalThis.__thornswoodAskStaff;
       if (prayers && prayers.offerPrayer) {
-        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc); }
+        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc, SHRINES[baseDesc].tradition || ''); }
         catch (error) { log('could not offer shrine prayer:', error); }
       }
     }
@@ -2917,9 +2891,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     // everybody else and for a dead cow, so loot() and the fall through stay
     // exactly as they were for those presses.
     /*
-      E ON A GUILD TRADER OPENS THE PANEL. /merchant with the id still works.
+      E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    const rides = globalThis.__thornswoodCarriages;
+    if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
+      notify(casterRefrId, line);
+      say(casterRefrId, line);
+    })) return false;
     const merchants = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMerchantTrade;
     if (merchants && merchants.activate) {
       let opened = null;

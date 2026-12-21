@@ -16,6 +16,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 ## Contents
 
 - [The door asks first](#the-door-asks-first)
+- [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
@@ -29,7 +30,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
-names the place and says it is active. It shows the tier, out of four,
+names the place and says it is active. It shows the tier, out of five,
 and what that tier means: how much tougher its enemies are, and how much
 gold its chests hold and how soon they fill again. It says how many other
 people are inside now, and how many of them are in your party. Nobody is
@@ -45,6 +46,32 @@ the same thing. The enemies there have that tier too:
 | 2 | a quarter more | a tenth more |
 | 3 | half again | a fifth more |
 | 4 | twice | about a third more |
+| 5 | two and a half times | half again |
+
+## A pick of tiers
+
+Some places offer more than one tier (#8100, #8101). Patrick settled on
+6 December 2026 that the tier is picked at the door, with one copy of each
+tier per dungeon that is live on the server only while somebody is in it.
+The places, the tiers each offers and its doors in are in
+`game/data/dungeon-tiers.json`. The first ten Patrick approved offer
+tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
+also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
+Ysgramor's Tomb are tier 5 only.
+
+At one of their doors the panel shows a button for each tier the place
+offers, the lowest first and picked. The picked tier's enemies and chests
+lines are shown, and who is inside that tier. Enter goes in at the picked
+tier. The lowest tier is the place as Skyrim has it, and Enter goes in
+through the door. A higher tier is a copy of all the place's rooms in
+Thornswood-Content.esp, with everything that stands in them, its enemies at
+that tier. Enter puts you in that tier's copy of the room the door opens
+into, at the spot the door puts people in the original. A party at the door
+picks one tier and each says Ready before Enter takes them in together, or
+one goes in alone. A built dungeon over the same rooms offers its own tiers
+instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
+outside. The chests in a copy pay at the copy's tier, and the copy rests on
+its own.
 
 A place is every room with a tier joined to it by doors. A door between
 two rooms of one place never asks, and neither does the way out. A
@@ -229,13 +256,21 @@ claw door ever opened for anybody.
   press, for everybody in the room, and for anybody who comes in later.
 - The pillar puzzle's lever opens its gate when every pillar stands the
   way the room's carvings show. Pulled while any is wrong, it opens
-  nothing. Skyrim fires darts at a wrong pull; the darts are not run.
+  nothing and sets off the traps the room ties to it, as Skyrim does: in
+  Bleak Falls Barrow, the four dart traps in the walls (#8493).
 - A claw door's keyhole needs the claw that fits it in the presser's
   pack, and opens the door when the three rings show the claw's
-  carving.
+  carving. Tried with the claw and the rings wrong, it sets off the
+  traps the room ties to it, if it has any. Without the claw it only
+  says so.
 - An open gate or door stays open, and its rings and pillars stop
   turning. After a server restart every puzzle is shut again, as Skyrim
   set it.
+
+The server sets a trap off for everybody in the room, the way the
+game's own lever script does. What the trap then does is the trap's own
+game script, so the darts and flames fly once the game's scripts run on
+the server (#8193) and the engine has every call those scripts make.
 
 Where each piece starts, where it is right, which rings a keyhole asks
 and which claw it wants are read from the game's own records, so every

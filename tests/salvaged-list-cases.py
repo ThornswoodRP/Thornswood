@@ -66,7 +66,7 @@ def copy_tree(dest):
             os.makedirs(into, exist_ok=True)
             for name in files:
                 shutil.copyfile(os.path.join(here, name), os.path.join(into, name))
-    for f in ('game/data/station-sites.json', 'game/content/Thornswood-Content.esp'):
+    for f in ('game/data/station-sites.json', 'game/data/village-drivers.json', 'game/content/Thornswood-Content.esp'):
         os.makedirs(os.path.dirname(os.path.join(dest, f)), exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, f), os.path.join(dest, f))
 
@@ -94,6 +94,11 @@ with open(os.path.join(ROOT, 'game', 'data', 'station-sites.json'), encoding='ut
     sites_text = f.read()
 yes('main\'s station table stands a study desk in the hall',
     json.loads(sites_text)['sites'].get(HALL_SITE, {}).get('cell') == HALL)
+VILLAGE_CELL = '96bc:Skyrim.esm'
+yes('the authored Darkwater driver uses the original master cell hash',
+    main_rows[VILLAGE_CELL]['disposition'] == "Bethesda's" and
+    len(main_rows[VILLAGE_CELL]['bethesdaSha256']) == 64 and
+    'village-drivers.json' in main_rows[VILLAGE_CELL]['why'])
 
 tmp_root = os.environ.get('TEST_TMP') or tempfile.gettempdir()
 os.makedirs(tmp_root, exist_ok=True)
@@ -177,6 +182,37 @@ try:
             r['bethesdaSha256'] = main_rows[HALL]['bethesdaSha256']
     yes('E and the list is main\'s, but for that hash',
         (json.dumps(back, indent=1, ensure_ascii=True) + '\n').encode('utf-8') == main_list)
+
+    # Removing an authored coach must drop its now-unused master cell again;
+    # putting it back requires the current official master, without importing
+    # the old salvaged record or its bytes from the historical plugin.
+    village = os.path.join(dest, 'game', 'data', 'village-drivers.json')
+    vanilla_village = read(village)
+    with open(out, 'wb') as f:
+        f.write(main_list)
+    drivers = json.loads(vanilla_village)
+    drivers['drivers'] = [r for r in drivers['drivers'] if r['cell'] != VILLAGE_CELL]
+    with open(village, 'w', encoding='utf-8') as f:
+        json.dump(drivers, f)
+    gone = run(dest, '--masters', no_game)
+    gone_rows = rows(read(out))
+    yes('G removing the coach drops just its old master cell',
+        gone.returncode == 0 and gone_rows[VILLAGE_CELL]['disposition'] == 'dropped' and
+        'bethesdaSha256' not in gone_rows[VILLAGE_CELL] and
+        all(gone_rows[k] == main_rows[k] for k in main_rows if k != VILLAGE_CELL))
+    with open(village, 'wb') as f:
+        f.write(vanilla_village)
+    waiting = read(out)
+    missing = run(dest, '--masters', no_game)
+    yes('G restoring the coach requires the winning master and refuses any write until found',
+        missing.returncode != 0 and '96bc' in missing.stdout + missing.stderr and read(out) == waiting)
+    asked.clear()
+    restored = tool.update('the-masters')
+    cell = next(r for r in restored['records'] if r['formId'] == VILLAGE_CELL)
+    yes('G the restored cell uses the newly verified winning master hash only',
+        len(asked) == 1 and [k[1] & 0xFFFFFF for k in asked[0][1]] == [0x96bc] and
+        cell['bethesdaSha256'] == hashlib.sha256(rest).hexdigest() and
+        cell['dataSha256'] == main_rows[VILLAGE_CELL]['dataSha256'])
 
     # F. The full rebuild is still there, and needs a full clone.
     f_run = run(dest, '--history', '--masters', no_game)

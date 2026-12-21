@@ -195,6 +195,15 @@ const TOOLS = {
 };
 
 /*
+  THE BENCH TRADES THAT NEED NO TOOL. Patrick, 15 Dec 2026: the Mage, whose
+  bench is the writing desk (tomes, #8434), needs no tool; #3162's rule that
+  each bench trade has its own tool holds for every other one. A row its
+  owner has no TOOLS entry for asks for nothing (benchToolKey), so this list
+  only says which trades are meant to be that way.
+*/
+const NO_TOOL_TRADES = ['mage'];
+
+/*
   NO TOOL IS HANDED OUT AGAIN. Until 21 September a seam, a block, a kiln or a
   plot handed a free tool to anybody with none, once every TOOL_AGAIN_HOURS
   (twelve), through offerTool. Patrick, that day: tools come from a smith, and
@@ -747,6 +756,7 @@ function isVein(baseDesc) {
 const ALLOW = { thornswoodAllow: true };
 
 const DEPOSIT_SIZE = 20;
+globalThis.__thornswoodMiningRules={depositSize:DEPOSIT_SIZE};
 const SWING_PROPERTY = 'thornswoodSwing';
 
 /*
@@ -918,8 +928,10 @@ function alertScript() {
     '    try { sp.Debug.notification(String(v.text)); } catch (e) { }',
     /*
       And the banner. Built as one string here and handed to the overlay, so
-      the page is never asked to have a function for it. JSON.stringify does
-      the quoting, which is why nothing in the text has to be escaped by hand.
+      the page is never asked to have a function for it. JSON.stringify quotes
+      the text for that string, and the page sets it as the box's textContent,
+      never its HTML, so a "<" or "&" in it (a restart reason, #4846) shows as
+      typed instead of being read as markup.
     */
     '    var body = JSON.stringify(String(v.text));',
     '    var ms = Number(v.ms) || 9000;',
@@ -943,10 +955,12 @@ function alertScript() {
     '      "d.style.cssText=\'position:fixed;left:0;right:0;top:30%;z-index:2147483600;" +',
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
-    '      "d.innerHTML=\'<div style=\\\\\'display:inline-block;padding:16px 30px;" +',
+    '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
+    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
     '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
     '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
-    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\\\\\'>\' + " + body + " + \'</div>\';" +',
+    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
+    '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
     '      "clearTimeout(window.__tsAlertT);" +',
     '      "window.__tsAlertT=setTimeout(function(){try{d.style.display=\'none\';}catch(e){}}," + ms + ");" +',
@@ -1035,7 +1049,7 @@ const SWING_UNEQUIP_MOST_MS = 3000;
   holds a value. The state guard lets a start settle across several frames
   and sends each animation once.
 
-  Written as one string for the same reason lockScript is: the script cannot be
+  Written as one string for the same reason doorLineScript is: the script cannot be
   changed once the property is made, so a change here needs a server restart,
   which a deploy is.
 */
@@ -1234,7 +1248,7 @@ function swing(actorId, anim, lands, opts) {
       log('could not ask', actorId.toString(16), 'for a swing animation:', e);
     }
   }
-  SWING_IN_AIR[actorId] = true;
+  pickUp(actorId, o.hold ? SWING_MS : SWING_MS + 1000);
   // A held swing is cleared by whoever is holding it, through swingEnd. A
   // timer that cleared it would put the pick away in the middle of the spell
   // it was asked to hold.
@@ -1274,7 +1288,16 @@ function swingEnd(actorId, tool) {
   var runtime;
   try { runtime = mp.getActorRuntimeIdentity(actorId); } catch (e) { }
   if (SWING_CLEAR[actorId]) { clearTimeout(SWING_CLEAR[actorId]); delete SWING_CLEAR[actorId]; }
-  delete SWING_IN_AIR[actorId];
+  /*
+    THE PICK IN THE AIR STAYS IN THE AIR (#9512). Putting the pick down ends
+    the spell, not the strike already on its way down: that strike still
+    lands and pays, out of the seam its press took from. This used to clear
+    the mark here, so the press after the one that stopped the spell found
+    nobody swinging and started a new spell at once, and its strike paid too.
+    Two presses were an ore with no swing between them, and a tester pressing
+    fast took about eleven iron ore in six seconds. The mark runs out on its
+    own when the swing is over (pickUp), and not before.
+  */
   // And cleared behind it, so nothing replays at the next login.
   const cleanupTimer = setTimeout(function () {
     if (SWING_CLEAR[actorId] !== cleanupTimer) return;
@@ -1295,8 +1318,10 @@ function swingEnd(actorId, tool) {
 
 const SWING_QUIET = {};
 const SWING_CLEAR = {};
-/* Who has a pick in the air right now. See swinging(). */
+/* When the pick each person has in the air is over, by the clock. See swinging(). */
 const SWING_IN_AIR = {};
+/* The pick goes up now, for ms. Every strike sets it: the first and each held one. */
+function pickUp(actorId, ms) { SWING_IN_AIR[actorId] = Date.now() + ms; }
 
 /*
   Is this person already mid swing?
@@ -1306,7 +1331,7 @@ const SWING_IN_AIR = {};
   strike, it is the same strike clicked twice, and it used to be worth a second
   piece of ore. This is what a branch asks so it can ignore it.
 */
-function swinging(actorId) { return !!SWING_IN_AIR[actorId]; }
+function swinging(actorId) { return (SWING_IN_AIR[actorId] || 0) > Date.now(); }
 
 /*
   ==================== ONE PRESS IS A SPELL OF MINING ======================
@@ -1419,6 +1444,7 @@ const DEPOSIT_BACK_MIN = {
   'malachite ore': 30,
   'shellbug chitin': 30
 };
+if(globalThis.__thornswoodMiningRules)globalThis.__thornswoodMiningRules.renew=DEPOSIT_BACK_MIN;
 const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).map(function (k) {
   return DEPOSIT_BACK_MIN[k];
 }));
@@ -1426,7 +1452,7 @@ const DEPOSIT_BACK_LONGEST = Math.max.apply(null, Object.keys(DEPOSIT_BACK_MIN).
 function depositBackMs(name) {
   const n = String(name || '').toLowerCase().trim();
   const min = Object.prototype.hasOwnProperty.call(DEPOSIT_BACK_MIN, n)
-    ? DEPOSIT_BACK_MIN[n] : DEPOSIT_BACK_LONGEST;
+    ? DEPOSIT_BACK_MIN[n] : globalThis.__thornswoodMiningRules ? Math.max(...Object.values(DEPOSIT_BACK_MIN)) : DEPOSIT_BACK_LONGEST;
   return min * 60000;
 }
 
@@ -1440,13 +1466,13 @@ function depositBackMs(name) {
 function depositLeft(refrId, backMs) {
   let d = null;
   try { d = mp.get(refrId, DEPOSIT_PROPERTY); } catch (e) { d = null; }
-  if (!d || typeof d !== 'object') { return DEPOSIT_SIZE; }
+  if (!d || typeof d !== 'object') { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   const left = Number(d.left);
   const at = Number(d.at) || 0;
-  if (!(left >= 0)) { return DEPOSIT_SIZE; }
+  if (!(left >= 0)) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   if (left > 0) { return left; }
   // Empty, so the only question is whether it has had long enough.
-  if (at && (Date.now() - at) >= backMs) { return DEPOSIT_SIZE; }
+  if (at && (Date.now() - at) >= backMs) { return globalThis.__thornswoodMiningRules?.depositSize || DEPOSIT_SIZE; }
   return 0;
 }
 
@@ -1754,9 +1780,11 @@ function mineOre(actorId, refrId, baseDesc) {
       If it was the last one there, this swing is the one that ends the seam.
     */
     economyGathered(actorId, seam.ore, yielded);
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',yielded);
     const extra = oreExtra(seam, rankStep(actorId, 'miner'), Math.random());
     if (extra && depositLeft(refrId, backMs) > 0 && addItem(actorId, extra.ore, 1)) {
       economyGathered(actorId, extra.ore, 1);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'ore',1);
       if (takeFromDeposit(refrId, backMs) === 1) { took = 1; }
     }
     const rank = creditWork(actorId, 'mine');
@@ -1799,6 +1827,7 @@ function mineOre(actorId, refrId, baseDesc) {
   if (swungThisSpell <= 1) {
     swing(actorId, SWING_MINE, function () { lands(); }, { hold: true, tool: pick });
   } else {
+    pickUp(actorId, SWING_MS);
     setTimeout(guard('mineLands', function () { lands(); }), SWING_LAND_MS);
   }
   };
@@ -1945,6 +1974,7 @@ const CHOP_AT = {};
 /* A press is good for this long. Longer than anybody chops in one go, short
    enough that it is not a licence to type the word an hour later. */
 const CHOP_WINDOW_MS = 120000;
+globalThis.__thornswoodWoodcuttingRules={perSplit:2};
 /* The fastest an axe falls. Two a second is not an axe, it is a chat macro. */
 const CHOP_MIN_MS = 1200;
 
@@ -2080,7 +2110,7 @@ function chopWood(actorId, refrId, fromSwing) {
     swing needs the client to tell the server each time the axe falls, and that
     is a plugin change and its own entry.
   */
-  const yielded = 2;
+  const yielded = globalThis.__thornswoodWoodcuttingRules?.perSplit || 2;
   if (!addItem(actorId, ITEMS.firewood, yielded)) {
     if (fromSwing) { swingEnd(actorId); }
     return 'The block gives up firewood and there is nothing in this load order to ' +

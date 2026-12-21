@@ -57,11 +57,24 @@
 
   TWO LANES (#6231). Beside that pipe the read lane listens on \\.\pipe\thornswood-gate-read, in a
   runspace of this same process, with a checkout of its own,
-  C:\Thornswood-Gate\repo-read. It answers a ping at once, saying what the
+  C:\Thornswood-Gate\repo-read. It answers a ping, saying what the
   other lane runs, and runs a verb main's verbs.json marks onlyReads, one
   read at a time. Any other line it answers with @CHANGE and what the other
   lane runs, and Gate.ps1 takes the line there. The deploy agent (Gate.cs)
   asks the first pipe for everything, and takes its turn there.
+  The read pipe takes its callers in turn the same way as the first one
+  (a lane of its own, -Lane readaccept): a caller that comes while a read
+  runs is told what runs and how many wait before it, and is answered when
+  its turn comes.
+  WHY. Until 13 Dec 2026 the read lane made its pipe again only after a
+  read ended, so any caller, a ping or a verb that changes the box included
+  (every line goes to this pipe first), that came while a read ran was
+  refused after Gate.ps1's 20 seconds. Measured 13 Dec 18:20-18:35 UTC in
+  the ops repository's Box runs: a Read-SessionLogs held the read lane from
+  18:23:06 to 18:24:38 and three Box runs asked at 18:23:07, 18:23:18 and
+  18:23:22 were each refused 21 seconds later; another held it from
+  18:28:14 to 18:30:02 and the three asked inside that time were refused
+  the same way. Every run asked while no read ran answered.
   WHY. Measured 15 Nov 2026: all 30 Box-Runs refused that day with "the
   gate broker did not answer in 20 seconds" asked while a Build-Content run
   held this pipe, the one the deploy agent starts for each merge to main's
@@ -83,9 +96,9 @@
   PowerShell 7 (pwsh), which its task starts since #5356 (Update-Gate.ps1).
 #>
 # -Lane and -Shared are this file's own: the change lane starts the read
-# lane and the lane that takes its callers with them (TURNS and TWO LANES
-# above). The task passes neither.
-param([string]$Root = 'C:\Thornswood-Gate', [ValidateSet('change', 'read', 'accept')][string]$Lane = 'change', [hashtable]$Shared = $null)
+# lane and the lanes that take each one's callers with them (TURNS and TWO
+# LANES above). The task passes neither.
+param([string]$Root = 'C:\Thornswood-Gate', [ValidateSet('change', 'read', 'accept', 'readaccept')][string]$Lane = 'change', [hashtable]$Shared = $null)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -95,17 +108,18 @@ $Cfg = [IO.File]::ReadAllText((Join-Path $Root 'gate.json')) | ConvertFrom-Json
 # Each lane its own checkout, so a read never finds the files of a build
 # being thrown away under it.
 $Repo = Join-Path $Root $(if ($Lane -eq 'read') { 'repo-read' } else { 'repo' })
-$PipeName = if ($Lane -eq 'read') { 'thornswood-gate-read' } else { 'thornswood-gate' }
+$PipeName = if ($Lane -eq 'read' -or $Lane -eq 'readaccept') { 'thornswood-gate-read' } else { 'thornswood-gate' }
 $LaneTag = if ($Lane -eq 'read') { ' read' } else { '' }
 # What the lanes share: whether the process is handing over, what the change
 # lane runs now (a ping says it), the callers in line for it, how many
-# callers it has taken and not yet answered (Owed, under TurnLock), and one
-# lock for gate.log.
-if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Holds = ''; Owed = 0; TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); LogLock = (New-Object object) }) }
-# One change to Owed, under its lock; returns what it was before.
-function Step-Owed([int]$By) {
+# callers it has taken and not yet answered (Owed, under TurnLock), the same
+# three for the read lane (ReadHolds, ReadLine, ReadOwed), and one lock for
+# gate.log.
+if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Holds = ''; Owed = 0; TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); ReadHolds = ''; ReadOwed = 0; ReadLine = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); LogLock = (New-Object object) }) }
+# One change to Owed (or ReadOwed), under its lock; returns what it was before.
+function Step-Owed([int]$By, [string]$Key = 'Owed') {
     [Threading.Monitor]::Enter($Shared.TurnLock)
-    try { $was = [int]$Shared.Owed; $Shared.Owed = $was + $By; return $was }
+    try { $was = [int]$Shared[$Key]; $Shared[$Key] = $was + $By; return $was }
     finally { [Threading.Monitor]::Exit($Shared.TurnLock) }
 }
 $Runs = Join-Path $Root 'runs'
@@ -224,6 +238,10 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     $si.RedirectStandardError = $true
     $si.StandardOutputEncoding = $Utf8
     $si.StandardErrorEncoding = $Utf8
+    # How long each child ran goes in gate.log, so a run that was slow says
+    # which step it waited on (#8859: a checkout once took 35 s where it
+    # takes 2 to 3, and nothing said which of its git steps was slow).
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $p = [Diagnostics.Process]::Start($si)
     # Nothing on its input: a script that would ask a question reads the end.
     $p.StandardInput.Close()
@@ -238,6 +256,7 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
             Send ('| the gate ended it: it ran past its ' + $Minutes + ' minutes')
             Invoke-Short "$env:SystemRoot\System32\taskkill.exe" @('/T', '/F', '/PID', [string]$p.Id) | Out-Null
             $p.WaitForExit(30000) | Out-Null
+            Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended -1, past its ' + $Minutes + ' minutes, after ' + $clock.ElapsedMilliseconds + ' ms')
             return -1
         }
         if ($next.Wait(1000)) {
@@ -248,12 +267,15 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     }
     $p.WaitForExit()
     if ($errs.Wait(30000)) { foreach ($e in @($errs.Result -split "\r?\n" | Where-Object { $_.Trim() })) { Send ('| ' + $e) } }
+    Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended ' + $p.ExitCode + ' after ' + $clock.ElapsedMilliseconds + ' ms')
     return $p.ExitCode
 }
 
-# The checkout, at the tip of main on GitHub. Returns the commit, or '' with
-# what went wrong sent.
-function Update-Checkout {
+# Main fetched from GitHub, its tip as refs/remotes/origin/main. Returns the
+# commit, or '' with what went wrong sent. Nothing is checked out: a line the
+# read lane hands on is run from the change lane's own checkout, so the read
+# lane checks out only for a verb it runs itself (#8859).
+function Update-Main {
     $git = [string]$Cfg.git
     # The first run clones, as SYSTEM, so the checkout is SYSTEM's own and
     # git's ownership check never stops a later run.
@@ -268,24 +290,65 @@ function Update-Checkout {
         # and Ship read owner/name from this origin, and a clone made before
         # the move to ThornswoodRP kept the old one (#5184).
         @('-C', $Repo, 'remote', 'set-url', 'origin', ([string]$Cfg.remote)),
-        @('-C', $Repo, 'fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main'),
-        @('-C', $Repo, 'checkout', '--quiet', '--force', '--detach', 'refs/remotes/origin/main'),
-        @('-C', $Repo, 'clean', '-ffdxq'),
-        # A checkout moves its submodules only when told to, so a fetched
-        # engine\skymp stayed at the pin before and every verb's freshness
-        # check refused the checkout once main moved the pin (31 Oct, b21c4eb9
-        # left behind by befb8364). This brings each fetched submodule to the
-        # commit main pins; one never fetched here stays unfetched. Each
-        # fetched one is first pointed at the address main's .gitmodules gives
-        # it, so a moved fork is fetched under its new name (#5184).
-        @('-C', $Repo, 'submodule', 'sync', '--quiet'),
-        @('-C', $Repo, 'submodule', 'update', '--checkout', '--force', '--depth', '1'))) {
+        @('-C', $Repo, 'fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main'))) {
         $c = Invoke-Child $git $step $Root 10
         if ($c -ne 0) { Send ('| git ' + $step[2] + ' ended ' + $c + ', so main could not be read'); return '' }
     }
-    $o = Invoke-Short $git @('-C', $Repo, 'rev-parse', 'HEAD')
+    $o = Invoke-Short $git @('-C', $Repo, 'rev-parse', 'refs/remotes/origin/main')
     if ($o.Code -ne 0 -or ($o.Out -join '') -notmatch '^[0-9a-f]{40}$') { return '' }
     return ($o.Out -join '')
+}
+
+# The checkout moved to one fetched commit, with its submodules. Returns
+# $true, or $false with what went wrong sent.
+function Set-Checkout([string]$Commit) {
+    $git = [string]$Cfg.git
+    $steps = @(
+        @('-C', $Repo, 'checkout', '--quiet', '--force', '--detach', $Commit),
+        @('-C', $Repo, 'clean', '-ffdxq'))
+    # A checkout moves its submodules only when told to, so a fetched
+    # engine\skymp stayed at the pin before and every verb's freshness
+    # check refused the checkout once main moved the pin (31 Oct, b21c4eb9
+    # left behind by befb8364). This brings each fetched submodule to the
+    # commit main pins; one never fetched here stays unfetched. Each
+    # fetched one is first pointed at the address main's .gitmodules gives
+    # it, so a moved fork is fetched under its new name (#5184).
+    # Both steps touch only a submodule fetched here, whose url is in the
+    # checkout's own config. With none, they change nothing and were two
+    # thirds of each checkout's time on a busy Windows runner, 2.8 s of 4.1 s
+    # (#8859), so they run only when there is one.
+    $fetched = Invoke-Short $git @('-C', $Repo, 'config', '--local', '--get-regexp', '^submodule\..*\.url$')
+    if ($fetched.Code -eq 0) {
+        $steps += ,@('-C', $Repo, 'submodule', 'sync', '--quiet')
+        $steps += ,@('-C', $Repo, 'submodule', 'update', '--checkout', '--force', '--depth', '1')
+    }
+    foreach ($step in $steps) {
+        $c = Invoke-Child $git $step $Root 10
+        if ($c -ne 0) { Send ('| git ' + $step[2] + ' ended ' + $c + ' on ' + $Commit); return $false }
+    }
+    $o = Invoke-Short $git @('-C', $Repo, 'rev-parse', 'HEAD')
+    return ($o.Code -eq 0 -and ($o.Out -join '') -ceq $Commit)
+}
+
+# One file of a fetched commit, written to $Path byte for byte, without
+# checking the commit out. Returns $true, or $false with what went wrong sent.
+function Save-CommitFile([string]$Commit, [string]$File, [string]$Path) {
+    $si = New-Object Diagnostics.ProcessStartInfo
+    $si.FileName = [string]$Cfg.git
+    $si.Arguments = Join-ThornswoodGateArgs @('-C', $Repo, 'cat-file', 'blob', ($Commit + ':' + $File))
+    $si.WorkingDirectory = $Root
+    $si.UseShellExecute = $false
+    $si.CreateNoWindow = $true
+    $si.RedirectStandardOutput = $true
+    $si.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($si)
+    $errs = $p.StandardError.ReadToEndAsync()
+    $out = New-Object IO.MemoryStream
+    $p.StandardOutput.BaseStream.CopyTo($out)
+    $p.WaitForExit()
+    if ($p.ExitCode -ne 0) { Send ('| git cat-file ended ' + $p.ExitCode + ' for ' + $File + ' at ' + $Commit + ': ' + $errs.Result.Trim()); return $false }
+    [IO.File]::WriteAllBytes($Path, $out.ToArray())
+    return $true
 }
 
 # The checkout moved to the commit of main a live line named, when main has
@@ -299,16 +362,7 @@ function Use-NamedBuild([string]$Build) {
     if ($c -ne 0) { Send ('| git fetch ended ' + $c + ', so it is not known whether ' + $Build + ' is on main'); return '' }
     $on = Invoke-Short $git @('-C', $Repo, 'merge-base', '--is-ancestor', $Build, 'refs/remotes/origin/main')
     if ($on.Code -ne 0) { Send ('| ' + $Build + ' is not one of main''s last 300 commits'); return '' }
-    foreach ($step in @(
-        @('-C', $Repo, 'checkout', '--quiet', '--force', '--detach', $Build),
-        @('-C', $Repo, 'clean', '-ffdxq'),
-        @('-C', $Repo, 'submodule', 'sync', '--quiet'),
-        @('-C', $Repo, 'submodule', 'update', '--checkout', '--force', '--depth', '1'))) {
-        $c = Invoke-Child $git $step $Root 10
-        if ($c -ne 0) { Send ('| git ' + $step[2] + ' ended ' + $c + ' on ' + $Build); return '' }
-    }
-    $o = Invoke-Short $git @('-C', $Repo, 'rev-parse', 'HEAD')
-    if ($o.Code -ne 0 -or ($o.Out -join '') -cne $Build) { return '' }
+    if (-not (Set-Checkout $Build)) { return '' }
     return $Build
 }
 
@@ -375,20 +429,33 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
     $script:Transcript = Join-Path $run 'output.txt'
     $started = Get-Date
     Log ('START ' + $id + $LaneTag + ' [' + $shown + ']')
-    if ($Lane -eq 'change') { $Shared.Holds = $shown + ' (run ' + $id + ', since ' + $started.ToUniversalTime().ToString('HH:mm:ss') + ' UTC)' }
+    $holding = $shown + ' (run ' + $id + ', since ' + $started.ToUniversalTime().ToString('HH:mm:ss') + ' UTC)'
+    if ($Lane -eq 'change') { $Shared.Holds = $holding } else { $Shared.ReadHolds = $holding }
     Send ('| gate run ' + $id + ': ' + $shown)
-    $commit = Update-Checkout
+    $commit = Update-Main
     if (-not $commit) { Send '@END 66'; Log ('END ' + $id + ' 66 main could not be read'); return }
     Send ('| main at ' + $commit)
-    # The verbs as main has them now, from the checkout just fetched, never
-    # from anything the caller sent.
+    # The verbs as main has them now, from the commit just fetched, never
+    # from anything the caller sent. The change lane reads them from its
+    # checkout of that commit. The read lane reads the same file straight
+    # from the commit and checks out only for a verb it runs itself: a line
+    # it hands on runs from the change lane's checkout, so checking one out
+    # here as well only kept the caller waiting (#8859).
     $verbsAt = Join-Path $Repo 'scripts\vps\gate\verbs.json'
+    if ($Lane -eq 'read') {
+        $verbsAt = Join-Path $run 'verbs.json'
+        if (-not (Save-CommitFile $commit 'scripts/vps/gate/verbs.json' $verbsAt)) { Send '@END 66'; Log ('END ' + $id + ' 66 main''s verbs.json could not be read'); return }
+    } elseif (-not (Set-Checkout $commit)) { Send '@END 66'; Log ('END ' + $id + ' 66 main could not be checked out'); return }
     try { $req = Test-ThornswoodGateRequest -Line $line -Verbs (Read-ThornswoodGateVerbs $verbsAt) }
     catch { $req = [pscustomobject]@{ Ok = $false; Why = ('main''s verbs.json could not be read: ' + $_.Exception.Message + ' Nothing was run.') } }
     if (-not $req.Ok) { Send ('@REFUSED ' + $req.Why); Send '@END 64'; Log ('END ' + $id + ' 64 REFUSED [' + $shown + '] ' + $req.Why); return }
     # The read lane runs only what main marks onlyReads; anything else goes
     # to the lane that runs one verb at a time, with what that lane runs now.
     if ($Lane -eq 'read' -and $req.Lane -ne 'read') { Send ('@CHANGE ' + [string]$Shared.Holds); Log ('END ' + $id + ' handed to the change lane, which runs ' + $(if ($Shared.Holds) { [string]$Shared.Holds } else { 'nothing' })); return }
+    if ($Lane -eq 'read') {
+        if (-not (Set-Checkout $commit)) { Send '@END 66'; Log ('END ' + $id + ' 66 main could not be checked out'); return }
+        $verbsAt = Join-Path $Repo 'scripts\vps\gate\verbs.json'
+    }
     # A live verb runs only from the build it was named for (GateRules.ps1,
     # Build). A merge that landed after Patrick gave his word is not that
     # build, so when main has moved on, the checkout goes back to the named
@@ -434,11 +501,18 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
 }
 
 # The lane that takes callers for the pipe that runs one verb at a time
-# (TURNS above): an instance listens at all times, and each caller that
+# (TURNS above), and the same for the read lane's pipe (-Lane readaccept,
+# TWO LANES above): an instance listens at all times, and each caller that
 # connects is put in line, told first what it waits for when it has to wait.
 # Until the change lane hands over (below).
-if ($Lane -eq 'accept') {
-    Log 'BROKER takes callers in turn'
+if ($Lane -eq 'accept' -or $Lane -eq 'readaccept') {
+    $ForRead = $Lane -eq 'readaccept'
+    # By key: an if that returned the collection itself would enumerate it.
+    $InLine = $Shared[$(if ($ForRead) { 'ReadLine' } else { 'Line' })]
+    $OwedKey = if ($ForRead) { 'ReadOwed' } else { 'Owed' }
+    $HoldsKey = if ($ForRead) { 'ReadHolds' } else { 'Holds' }
+    $Taker = if ($ForRead) { 'the read lane''s lane that takes callers' } else { 'the lane that takes callers' }
+    Log $(if ($ForRead) { 'BROKER read lane takes callers in turn' } else { 'BROKER takes callers in turn' })
     $next = $null
     # The caller taken and not yet in line: if this lane ends before it is,
     # the catch below tells it so, rather than leaving it on a pipe nobody
@@ -455,20 +529,20 @@ if ($Lane -eq 'accept') {
             $next = New-GatePipe $PipeName 255 $false
             # Callers taken before this one and not yet answered: the one
             # that runs, if one does, and those in line.
-            $before = Step-Owed 1
+            $before = Step-Owed 1 $OwedKey
             $busy = $before -gt 0
             if ($busy) {
-                $holds = [string]$Shared.Holds
+                $holds = [string]$Shared[$HoldsKey]
                 $ahead = $before - 1
-                $said = '| waits its turn: the gate runs ' + $(if ($holds) { $holds } else { 'another verb' }) + $(if ($ahead -gt 0) { ', and ' + $ahead + ' more wait before this one' } else { '' })
+                $said = '| waits its turn: ' + $(if ($ForRead) { 'the read lane runs ' } else { 'the gate runs ' }) + $(if ($holds) { $holds } else { $(if ($ForRead) { 'another read' } else { 'another verb' }) }) + $(if ($ahead -gt 0) { ', and ' + $ahead + ' more wait before this one' } else { '' })
                 try {
                     $w = New-Object IO.StreamWriter($came, $Utf8, 4096, $true)
                     $w.NewLine = "`n"
                     $w.WriteLine($said)
                     $w.Flush()
-                } catch { [void](Step-Owed -1); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); $came = $null; continue }
+                } catch { [void](Step-Owed -1 $OwedKey); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); $came = $null; continue }
             }
-            $Shared.Line.Add([pscustomobject]@{ Pipe = $came; Waited = $busy })
+            $InLine.Add([pscustomobject]@{ Pipe = $came; Waited = $busy })
             $came = $null
         }
     }
@@ -479,12 +553,12 @@ if ($Lane -eq 'accept') {
         # so the change lane still ends the broker and its task starts it.
         $ended = $_
         $why = $ended.Exception.Message
-        Log ('ERROR the lane that takes callers ended: ' + $why)
+        Log ('ERROR ' + $Taker + ' ended: ' + $why)
         if ($came) {
             try {
                 $w = New-Object IO.StreamWriter($came, $Utf8, 4096, $true)
                 $w.NewLine = "`n"
-                $w.WriteLine('@REFUSED the gate''s lane that takes callers ended as this verb came: ' + $why + '. Nothing was run; ask again once the gate has started again.')
+                $w.WriteLine('@REFUSED the gate''s ' + $Taker.Substring(4) + ' ended as this verb came: ' + $why + '. Nothing was run; ask again once the gate has started again.')
                 $w.WriteLine('@END 65')
                 $w.Flush()
                 Log 'REFUSED the caller it had taken: the lane ended before it was in line, and nothing was run for it'
@@ -496,23 +570,24 @@ if ($Lane -eq 'accept') {
         throw $ended
     }
     finally { if ($next) { $next.Dispose() } }
-    Log 'BROKER takes no more callers'
+    Log $(if ($ForRead) { 'BROKER read lane takes no more callers' } else { 'BROKER takes no more callers' })
     return
 }
 
-# The read lane: the same requests, on its own pipe, with its own checkout,
-# until the change lane hands over (below).
+# The read lane: the same requests, from the callers its own lane takes in
+# turn (readaccept above), with its own checkout, until the change lane
+# hands over (below).
 if ($Lane -eq 'read') {
     Log 'BROKER read lane started'
     while (-not $Shared.Stop) {
-        $pipe = New-GatePipe $PipeName
-        try {
-            $wait = $pipe.WaitForConnectionAsync()
-            while (-not $wait.Wait(1000)) { if ($Shared.Stop) { break } }
-            if ($wait.IsCompleted) { Invoke-Request $pipe }
-        }
+        $turn = $null
+        if (-not $Shared.ReadLine.TryTake([ref]$turn, 1000)) { continue }
+        $pipe = $turn.Pipe
+        try { Invoke-Request $pipe $turn.Waited }
         catch { Log ('ERROR read lane: ' + $_.Exception.Message) }
         finally {
+            $Shared.ReadHolds = ''
+            [void](Step-Owed -1 'ReadOwed')
             try { if ($pipe.IsConnected) { $pipe.WaitForPipeDrain(); $pipe.Disconnect() } } catch { Log ('HUNG UP before the answer was read: ' + $_.Exception.Message) }
             $pipe.Dispose()
         }
@@ -538,7 +613,6 @@ $readLane = [powershell]::Create()
 $readLane.Runspace = $readSpace
 [void]$readLane.AddCommand($PSCommandPath).AddParameter('Root', $Root).AddParameter('Lane', 'read').AddParameter('Shared', $Shared)
 $readRun = $readLane.BeginInvoke()
-$readSaid = $false
 # The lane that takes callers, the same way.
 $acceptSpace = [runspacefactory]::CreateRunspace($readState)
 $acceptSpace.Open()
@@ -546,6 +620,13 @@ $acceptLane = [powershell]::Create()
 $acceptLane.Runspace = $acceptSpace
 [void]$acceptLane.AddCommand($PSCommandPath).AddParameter('Root', $Root).AddParameter('Lane', 'accept').AddParameter('Shared', $Shared)
 $acceptRun = $acceptLane.BeginInvoke()
+# And the lane that takes the read lane's callers.
+$readAcceptSpace = [runspacefactory]::CreateRunspace($readState)
+$readAcceptSpace.Open()
+$readAcceptLane = [powershell]::Create()
+$readAcceptLane.Runspace = $readAcceptSpace
+[void]$readAcceptLane.AddCommand($PSCommandPath).AddParameter('Root', $Root).AddParameter('Lane', 'readaccept').AddParameter('Shared', $Shared)
+$readAcceptRun = $readAcceptLane.BeginInvoke()
 function Why-Ended($lane) { ((@($lane.Streams.Error | ForEach-Object { $_.ToString() }) -join ' ') + ' ' + $(if ($lane.InvocationStateInfo.Reason) { $lane.InvocationStateInfo.Reason.Message })).Trim() }
 $exit = 0
 while ($true) {
@@ -553,10 +634,20 @@ while ($true) {
     $turn = $null
     while (-not $Shared.Line.TryTake([ref]$turn, 1000)) {
         # A lane that takes no callers leaves every caller at Gate.ps1's
-        # connect, so the broker ends and its task starts it again.
-        if ($acceptRun.IsCompleted) { break }
+        # connect, so the broker ends and its task starts it again. Every
+        # line comes to the read lane's pipe first, so the same holds for
+        # the lane that takes the read lane's callers.
+        # The read lane too: the callers its lane takes would wait for it
+        # for ever.
+        if ($acceptRun.IsCompleted -or $readAcceptRun.IsCompleted -or $readRun.IsCompleted) { break }
     }
-    if (-not $turn) { Log ('ERROR the lane that takes callers ended: ' + (Why-Ended $acceptLane)); $exit = 1; break }
+    if (-not $turn) {
+        if ($readRun.IsCompleted) { Log ('ERROR the read lane ended: ' + (Why-Ended $readLane)) }
+        elseif ($readAcceptRun.IsCompleted) { Log ('ERROR the read lane''s lane that takes callers ended: ' + (Why-Ended $readAcceptLane)) }
+        else { Log ('ERROR the lane that takes callers ended: ' + (Why-Ended $acceptLane)) }
+        $exit = 1
+        break
+    }
     $pipe = $turn.Pipe
     try { Invoke-Request $pipe $turn.Waited }
     catch { Log ('ERROR ' + $_.Exception.Message) }
@@ -566,9 +657,9 @@ while ($true) {
         try { if ($pipe.IsConnected) { $pipe.WaitForPipeDrain(); $pipe.Disconnect() } } catch { Log ('HUNG UP before the answer was read: ' + $_.Exception.Message) }
         $pipe.Dispose()
     }
-    # A read lane that ended on its own says why here, once: its pings and
-    # reads are refused until the broker starts again.
-    if ($readRun.IsCompleted -and -not $readSaid) { $readSaid = $true; Log ('ERROR the read lane ended: ' + (Why-Ended $readLane)) }
+    # A read lane that ended on its own leaves the callers its lane takes
+    # waiting for ever, so the broker ends and its task starts it again.
+    if ($readRun.IsCompleted) { Log ('ERROR the read lane ended: ' + (Why-Ended $readLane)); $exit = 1; break }
     $onDisk = Get-ThornswoodGateFileLine $Root
     if ($onDisk -cne $StartedOn) { Log ('BROKER handing over: its files on disk are now ' + $onDisk); break }
 }
@@ -577,6 +668,7 @@ while ($true) {
 # Update-Gate's task (or the task's own restart) starts the broker again.
 $Shared.Stop = $true
 if (-not $acceptRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) { Log 'the lane that takes callers had not stopped 30 seconds after the hand over, so it ends with the broker' }
+if (-not $readAcceptRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) { Log 'the read lane''s lane that takes callers had not stopped 30 seconds after the hand over, so it ends with the broker' }
 # Callers still in line were never started. The files that would have
 # answered them are gone from disk, so nothing old runs for them: each is
 # told so and asks the new broker, which Gate.ps1's connect reaches.
@@ -595,4 +687,19 @@ while ($Shared.Line.TryTake([ref]$left)) {
     $p.Dispose()
 }
 if (-not $readRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromMinutes(20))) { Log 'the read lane still ran a read 20 minutes after the hand over, so it ends with the broker' }
+# The same for callers in line for the read lane.
+$left = $null
+while ($Shared.ReadLine.TryTake([ref]$left)) {
+    $p = $left.Pipe
+    try {
+        $w = New-Object IO.StreamWriter($p, $Utf8, 4096, $true)
+        $w.NewLine = "`n"
+        $w.WriteLine('@REFUSED the gate stopped before this line''s turn on the read lane came. Nothing was run; ask again.')
+        $w.WriteLine('@END 65')
+        $w.Flush()
+        $p.WaitForPipeDrain()
+        Log 'REFUSED a caller in line for the read lane: the gate stopped before its turn came'
+    } catch { Log ('REFUSED a caller in line for the read lane: the gate stopped before its turn came, and the caller could not be told so: ' + $_.Exception.Message) }
+    $p.Dispose()
+}
 exit $exit

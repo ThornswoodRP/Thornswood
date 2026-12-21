@@ -83,6 +83,7 @@ const FNS = {
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
   addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
   mintedEntry: fnOf('function mintedEntry(entry) {'),

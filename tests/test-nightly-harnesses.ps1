@@ -13,8 +13,11 @@
        each one once, and none twice;
     2. a harness that passes, one that fails, one past its clock (named in
        its header) and one that leaves a process running are each printed
-       as they end, what was left running is ended, and the summary names the two that failed, the one that
-       timed out as such, the slowest, and exits 1. Each also says when it
+       as they end, what was left running is ended and fails the one that
+       left it (#6056), and the summary names the three that failed, the one
+       that timed out as such and the one that left a process by what it
+       left, the slowest, and exits 1; a share whose one fault is a process
+       left running is red. Each also says when it
        starts, with its clock, before the line it ends with (#8485). A
        lasting change at the checkout's root fails the share and keeps the
        evidence;
@@ -39,16 +42,17 @@
        still every one; a harness whose
        header says RUNS ALONE runs after the rest with nothing beside it;
        on Windows each line says the processor time and the processes the
-       harness used, which its job object counted, children included;
+       harness used, which its job object counted, children included; a
+       harness tests\gate-excluded.txt names runs alone after the rest too,
+       as only the gate's have run side by side, and nightly.yml runs its
+       shares side by side this way (#6088);
     8. -StartLog (#3114) adds a line of JSON as each harness starts, with
        its process id and start time, and as it ends, with its exit code and
        whether it said SKIP, for scripts\dev\Trace-Gate-Here.ps1 to read.
-    9. a heavy harness the script names (#4981, test-2914-nexus-scripts.ps1)
-       gets a 600 s clock on an off-box runner (thornswood-pr-*, as
-       scripts\dev\Run-Gate.ps1 tells One's runners from the box's), and the
-       line it ends with and the summary say so and why; on the box, on
-       GitHub's runner and off a runner it keeps 300 s, and so does every
-       harness the list does not name.
+    9. no runner gets a longer clock for its name: the off-box clock One's
+       runners had (#4981) went with them (#9098, #9159), so a harness on a
+       runner still called thornswood-pr-* keeps 300 s like everywhere else,
+       and the script keeps no list of heavy harnesses for it.
    10. no pwsh it starts rewrites PowerShell's shared start-up profile
        (#5752): it sets DOTNET_MultiCoreJitNoProfileGather=1 before any
        harness starts, and a pwsh started with that reads the profile but
@@ -149,7 +153,7 @@ try {
     Yes '  each says when it starts, with its clock, before the line it ends with (#8485)' ($startsFirst -and $r.Said -match '(?m)^started test-3-hang\.js, on a 3 s clock\s*$')
     Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
     Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
-    Yes '  what one left running is killed and named' ($r.Said -match '::warning file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
+    Yes '  what one left running is killed and named, as a failure (#6056)' ($r.Said -match '::error file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
     $left = $(if (Test-Path -LiteralPath $leftPid) { [int]([IO.File]::ReadAllText($leftPid)) } else { 0 })
     # Off Windows a killed process whose parent ended stays in /proc as a
     # zombie (state Z) until init collects it, so that counts as ended.
@@ -160,7 +164,7 @@ try {
     # Nothing is stopped here by that number: once the run has ended it, the
     # number may be another harness's process (#7922). What this harness
     # leaves running the gate ends at its end, by its own job or mark.
-    Yes '  the summary names both that failed, the one that timed out as such' ($r.Said -match '(?m)^2 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\)\s*$')
+    Yes '  the summary names the three that failed, the one that timed out and the one that left a process as such' ($r.Said -match '(?m)^3 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\), test-4-leaves\.js \(left node running\)\s*$')
     # Which ran longest is the machine's to say: on a busy runner the
     # PowerShell one can take longer than the 3 s clock the hang is
     # killed on. So the line is held to the times printed above it: every
@@ -173,6 +177,16 @@ try {
     for ($i = 1; $i -lt $listed.Count; $i++) { if ($listed[$i].Secs -gt $listed[$i - 1].Secs) { $inOrder = $false } }
     $same = $listed.Count -eq $ran.Count -and -not @($listed | Where-Object { -not $ran.ContainsKey($_.Name) -or $ran[$_.Name] -ne $_.Secs }).Count
     Yes ('  and the slowest, longest first, with the times above (' + $slow + ')') ($ran.Count -eq 4 -and $same -and $inOrder -and $r.Said -match '(?m)^all of them, added up: \d+s, in \d+s')
+    # #6056: a process left running holds files and ports the next harness
+    # meets (#5925); as a warning on a green share it was read past for weeks.
+    $lb = Join-Path $work 'leaves'
+    $leftPid2 = Join-Path $work 'left2.pid'
+    Put (Join-Path $lb 'tests\test-1-leaves.js') ("const { spawn } = require('child_process');`n" +
+        "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });`n" +
+        "require('fs').writeFileSync(" + ($leftPid2 | ConvertTo-Json) + ", String(c.pid));`n" +
+        "c.unref();`nconsole.log('PASS  all it checks');`nprocess.exitCode = 0;`n")
+    $r = Run $lb @()
+    Yes "a share whose one harness passed but left a process running is red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'PASS  all it checks' -and $r.Said -match '(?m)^1 harness\(es\) failed: test-1-leaves\.js \(left node running\)\s*$')
 
     # ---- 3. the budget ----------------------------------------------------------
     $c = Join-Path $work 'budget'
@@ -312,6 +326,33 @@ try {
     }
     $r = Run $d @('-Throttle', '0')
     Yes "  a throttle that is not 1 to 16 is refused before anything runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
+    # Off the gate, alone (#6088): the nightly runs every harness side by
+    # side, and one tests\gate-excluded.txt names has never run beside
+    # another, so it runs as RUNS ALONE does, whether in tests\ or beside
+    # its product.
+    $x = Join-Path $work 'offgate'
+    foreach ($n in 'a', 'b', 'c') {
+        Put (Join-Path $x "tests\test-$n.js") ($mk + "const me=path.join(dir,'$n');fs.writeFileSync(me,'');" +
+            "setTimeout(()=>{console.log('SAW '+(fs.readdirSync(dir).length-1));fs.unlinkSync(me);process.exitCode = 0;},1500);`n")
+    }
+    # Each off the gate leaves a mark too, and sorts first, so one at a
+    # time from the start it would run beside the gate's.
+    foreach ($p in 'tests\test-0-off.js', 'voice\tests\test-0-off.js') {
+        $mkHere = $(if ($p.StartsWith('voice')) { $mk.Replace("path.join(__dirname,'..','marks')", "path.join(__dirname,'..','..','marks')") } else { $mk })
+        Put (Join-Path $x $p) ($mkHere + "const n=fs.readdirSync(dir).length;const me=path.join(dir,'off-'+path.basename(path.dirname(__dirname)));fs.writeFileSync(me,'');" +
+            "setTimeout(()=>{const m=fs.readdirSync(dir).length-1;fs.unlinkSync(me);console.log('OFF SAW '+(n+m));process.exitCode = n+m?1:0;},700);`n")
+    }
+    Put (Join-Path $x 'tests\gate-excluded.txt') "# name  reason`ntest-0-off.js  a stand-in off the gate`nvoice/tests/test-0-off.js  another, beside its product`n"
+    $r = Run $x @('-Throttle', '3', '-BusyFrom', $busy)
+    $ran = @(Ran $r.Said)
+    $saw = @([regex]::Matches($r.Said, '(?m)^SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+    $offSaw = @([regex]::Matches($r.Said, '(?m)^OFF SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+    Yes ("  harnesses the gate leaves out run alone, after the rest, and green (exit $($r.Code), ran " + ($ran -join ', ') + ')') ($r.Code -eq 0 -and $ran.Count -eq 5 -and
+        ((@($ran | Select-Object -Last 2) | Sort-Object) -join ',') -eq 'test-0-off.js,voice/tests/test-0-off.js' -and $offSaw.Count -eq 2 -and -not @($offSaw | Where-Object { $_ -gt 0 }).Count)
+    Yes ('  while the gate''s still run side by side (saw ' + ($saw -join ' ') + ')') ($saw.Count -eq 3 -and @($saw | Where-Object { $_ -gt 0 }).Count -ge 2)
+    Yes '  and the summary counts them with the ones that run alone' ($r.Said -match '(?m)^3 at a time; 2 run alone, after the rest')
+    $yRun = [regex]::Match($y, "(?m)^\s+\.\\scripts\\dev\\Nightly-Harnesses\.ps1 -Shard .*$").Value
+    Yes '  nightly.yml runs its shares side by side, a core each and up to six (#6088)' ($yRun -match ' -Throttle 6 ' -and $yRun -match ([regex]::Escape('-Share ([Math]::Min(6, [Environment]::ProcessorCount))')))
 
     # ---- 8. the start log (-StartLog, #3114) --------------------------------
     $s = Join-Path $work 'startlog'
@@ -337,39 +378,24 @@ try {
         (@($byName['test-2-skip.js'].skips) -join '|') -eq 'SKIP  not here|NOT RUN  that either' -and @($byName['test-1-ok.js'].skips).Count -eq 0)
     Yes '  and how many lines it began with PASS or ok' ($ends.Count -eq 3 -and $byName['test-1-ok.js'].passes -eq 1 -and $byName['test-2-skip.js'].passes -eq 1 -and $byName['test-3-red.ps1'].passes -eq 0)
 
-    # ---- 9. a longer clock for heavy harnesses off the box (#4981) ----------
+    # ---- 9. no longer clock off the box (#4981, #9159) ------------------
     # The budget proves the clock: with 400 s, a 600 s clock does not fit
     # and the harness is not started, where a 300 s one does and runs.
     $hv = Join-Path $work 'heavy'
     Put (Join-Path $hv 'tests\test-2914-nexus-scripts.ps1') "Write-Host 'PASS  stand-in'`nexit 0`n"
-    Put (Join-Path $hv 'tests\test-other.ps1') "Write-Host 'PASS  stand-in'`nexit 0`n"
     $runnerWas = $env:RUNNER_NAME
     try {
-        $env:RUNNER_NAME = 'thornswood-pr-one'
-        $r = Run $hv @('-Only', 'test-2914-nexus-scripts.ps1')
-        Yes "off the box (thornswood-pr-one) the heavy harness runs and passes (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said) -join ',') -eq 'test-2914-nexus-scripts.ps1')
-        Yes '  its line says it had the 600 s clock, off the box' ($r.Said -match '(?m)^--- test-2914-nexus-scripts\.ps1  \([0-9.]+s, on a 600 s clock off the box[,)]')
-        Yes '  and the summary names it, its clock, the runner and why' ($r.Said -match '(?m)^longer clock off the box: test-2914-nexus-scripts\.ps1 600 s; thornswood-pr-one is an off-box runner, where these heavy harnesses run slower than on the box \(#4981\)\s*$')
-        $r = Run $hv @('-Only', 'test-2914-nexus-scripts.ps1', '-BudgetSeconds', '400')
-        Yes "  with 400 s to run in, its 600 s clock does not fit and it is not started (exit $($r.Code))" ($r.Code -eq 1 -and -not (Ran $r.Said).Count -and $r.Said -match '::error file=.*?test-2914-nexus-scripts\.ps1::not run, out of time: \d+s used of 400s and its clock is 600s')
-        $r = Run $hv @('-Only', 'test-other.ps1', '-BudgetSeconds', '400')
-        Yes "  a harness the list does not name keeps 300 s off the box (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said) -join ',') -eq 'test-other.ps1' -and $r.Said -notmatch 'longer clock' -and $r.Said -notmatch '600 s')
-        foreach ($name in 'thornswood-vps-2', 'GitHub Actions 7', '') {
+        foreach ($name in 'thornswood-pr-one', 'thornswood-vps-2', 'GitHub Actions 7', '') {
             $env:RUNNER_NAME = $name
             $where = $(if ($name) { $name } else { 'no runner' })
             $r = Run $hv @('-Only', 'test-2914-nexus-scripts.ps1', '-BudgetSeconds', '400')
-            Yes "  on $where it keeps 300 s: it fits in 400 s, runs and passes, and nothing says longer (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said) -join ',') -eq 'test-2914-nexus-scripts.ps1' -and $r.Said -notmatch 'longer clock' -and $r.Said -notmatch 'off the box')
+            Yes "on $where the once heavy harness keeps 300 s: it fits in 400 s, runs and passes, and nothing says off the box (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said) -join ',') -eq 'test-2914-nexus-scripts.ps1' -and $r.Said -notmatch 'longer clock' -and $r.Said -notmatch 'off the box')
         }
     } finally {
         if ($null -eq $runnerWas) { Remove-Item Env:\RUNNER_NAME -ErrorAction SilentlyContinue } else { $env:RUNNER_NAME = $runnerWas }
     }
-    # The list is one place in the script, and names real harnesses only.
     $src = [IO.File]::ReadAllText($script)
-    $list = [regex]::Match($src, '(?ms)^\$OFF_BOX_CLOCK = @\{(.*?)^\}')
-    $named = @([regex]::Matches($list.Groups[1].Value, "(?m)^\s*'([^']+)'\s*=\s*(\d+)") | ForEach-Object { [pscustomobject]@{ Name = $_.Groups[1].Value; Secs = [int]$_.Groups[2].Value } })
-    Yes ('the heavy harnesses are one list in Nightly-Harnesses.ps1 ($OFF_BOX_CLOCK), naming test-2914-nexus-scripts.ps1 at 600 s (' + (@($named | ForEach-Object { $_.Name + ' ' + $_.Secs }) -join ', ') + ')') ($list.Success -and @($named | Where-Object { $_.Name -eq 'test-2914-nexus-scripts.ps1' -and $_.Secs -eq 600 }).Count -eq 1)
-    Yes '  every name on it is a harness here, and no clock on it is past 600 s' ($named.Count -and -not @($named | Where-Object { -not (Test-Path -LiteralPath (Join-Path $repo ('tests\' + $_.Name))) -or $_.Secs -gt 600 -or $_.Secs -le 300 }).Count)
-    Yes '  and the box is told from One by the runner name, as Run-Gate.ps1 does' ($src -match "\[string\]\`$env:RUNNER_NAME -like 'thornswood-pr-\*'" -and [IO.File]::ReadAllText((Join-Path $repo 'scripts\dev\Run-Gate.ps1')) -match "\[string\]\`$env:RUNNER_NAME -like 'thornswood-pr-\*'")
+    Yes '  and Nightly-Harnesses.ps1 keeps no off-box list and reads no runner name for a clock' ($src -notmatch 'OFF_BOX_CLOCK' -and $src -notmatch 'RUNNER_NAME')
 
     # 10. The start-up profile (#5752).
     $src = [IO.File]::ReadAllText($script)

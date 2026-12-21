@@ -13,6 +13,12 @@
 #>
 #Requires -Version 7
 
+# The Skyrim.ccc plugins the servers load (records\creation-plugins.json,
+# docs\LOAD-ORDER-MOVE.md), when the reader is beside this file. A scratch
+# copy without it names none.
+$script:ThornswoodCreationLib = Join-Path $PSScriptRoot 'CreationPlugins.ps1'
+if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:ThornswoodCreationLib }
+
 <#
   The repository paths a content run reads, -Paths, and the paths it may
   write, -Watch, for the chain of content-tables.json and -Tool, at -Repo.
@@ -213,6 +219,23 @@ function Get-ThornswoodContentOrder {
         }
     }
     $names = Get-ThornswoodServerOrder $record $recorded $drop
+    # The Skyrim.ccc plugins records\creation-plugins.json names, in that
+    # record's order (Skyrim.ccc's own), straight after the five masters,
+    # where the game loads them whatever any list says. Every plugin after
+    # them moves up one index of its kind: the keep-the-world move,
+    # docs\LOAD-ORDER-MOVE.md, which is the one way a plugin goes anywhere
+    # but the end of its kind here.
+    $creation = @()
+    if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) {
+        $creation = [string[]]@(Read-ThornswoodCreationPlugins $Repo | ForEach-Object { $_.Name })
+    }
+    if ($creation.Count) {
+        $base = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
+        if ($names.Count -lt 5 -or ($names[0..4] -join '|') -ine ($base -join '|')) { throw 'records\load-order.json does not start with the five masters, so there is no telling where the Creation Club plugins go.' }
+        $isCreation = @{}
+        foreach ($c in $creation) { $isCreation[$c.ToLowerInvariant()] = $true }
+        $names = [string[]]@(@($names[0..4]) + $creation + @($names | Select-Object -Skip 5 | Where-Object { -not $isCreation.ContainsKey($_.ToLowerInvariant()) }))
+    }
     $was = @{}
     foreach ($n in $recorded) { $was[$n.ToLowerInvariant()] = $true }
     $now = @{}
@@ -245,7 +268,7 @@ function Format-ThornswoodLoadOrderRecord {
     $lines.Add('{')
     $lines.Add('  "version": 1,')
     $lines.Add('  "issue": 5191,')
-    $lines.Add('  "what": "The load order the servers run and every content build reads, at the collection revision records/collection-plugins.json names: the five masters first and Thornswood-Last.esp last. A plugin a revision adds goes on the end of its kind and none moves to another index (docs/LIGHT-ORDER-DRIFT.md). scripts/mods/Set-LoadOrder.ps1 writes it in the pull request that moves the records to a new revision, and tests/test-5191-load-order.ps1 fails while it is another revision''s.",')
+    $lines.Add('  "what": "The load order the servers run and every content build reads, at the collection revision records/collection-plugins.json names: the five masters first and Thornswood-Last.esp last. A plugin a revision adds goes on the end of its kind and none moves to another index (docs/LIGHT-ORDER-DRIFT.md), but for a Skyrim.ccc plugin records/creation-plugins.json names, which goes in straight after the masters, where the game loads it (docs/LOAD-ORDER-MOVE.md). scripts/mods/Set-LoadOrder.ps1 writes it in the pull request that moves the records to a new revision, and tests/test-5191-load-order.ps1 fails while it is another revision''s.",')
     $lines.Add('  "builtBy": "scripts/mods/Set-LoadOrder.ps1",')
     $lines.Add('  "collection": "' + (& $esc $Slug) + '",')
     $lines.Add('  "revision": ' + $Revision + ',')

@@ -101,7 +101,9 @@ function page(cfg) {
     MutationObserver: function () { this.observe = function () { }; },
     addEventListener: function () { },
     skyrimPlatform: { sendMessage: function () { }, widgets: { set: function (l) { drawn.push(l); } } },
-    JSON: JSON, Math: Math, Array: Array, String: String, Number: Number, Object: Object
+    JSON: JSON, Math: Math, Array: Array, String: String, Number: Number, Object: Object,
+    // Every page has performance; the bridge reads its load timings (#9081).
+    performance: require('perf_hooks').performance
   };
   win.window = win;
   if (cfg !== undefined) { win.THORNSWOOD = cfg; }
@@ -326,7 +328,12 @@ for (const s of [5, 15, 20]) {
   const end = b < 0 ? -1 : front.indexOf('\n', b);
   yes('thornswood-front.js reads ChatFade and NeedsBars', a >= 0 && b > a && end > b);
   if (a >= 0 && b > a && end > b) {
-    const code = front.slice(a, end + 1);
+    // chatFadeOf reads through iniNumber, the one reader of Thornswood.ini
+    // the front shares with every other reader of it (#8518), so it comes too.
+    const ia = front.indexOf('  function iniNumber(text, key, fallback) {');
+    const ib = ia < 0 ? -1 : front.indexOf('\n  }\n', ia);
+    yes('thornswood-front.js has iniNumber for them', ia >= 0 && ib > ia);
+    const code = (ia >= 0 && ib > ia ? front.slice(ia, ib + 4) : '') + front.slice(a, end + 1);
     const read = function (ini) {
       return new Function('ini', code + '\nreturn [CHAT_FADE, NEEDS_BARS];')(ini);
     };

@@ -70,28 +70,33 @@ Fast travel is off. The carriage and ferry mod is in the collection.
 The patch that keeps drivers out of the rebuilt gates is in the
 collection with it.
 
-The server keeps the route list: the 27 drivers the collection
-places. That is nine carriages, the North Coast, Lake Honrich, Lake
+The server keeps the route list for 46 drivers: 19 standing village
+coach drivers, nine seated drivers in the hold capitals, the North Coast, Lake Honrich, Lake
 Ilinalta and Solstheim ferries, and the Northern Maiden between
 Windhelm and Raven Rock. Pressing E on a driver opens the panel of
-that driver's stops and fares (`game/ui/thornswood-ride.js`, #1635).
+that driver's stops and fares (`game/ui/thornswood-ride.js`, #1635). The
+normal server activation and the compatibility NPC press resolve the same
+server driver. Its confirmed reference is mapped to the current local actor
+so the fare panel replaces only that driver's vanilla dialogue.
 Ride takes the fare into the departure hold's drop box, as real gold
 (#2298), and moves you,
 once. A short pack is refused and keeps its gold, and the panel stays
 open with the reason. Walking out of reach of the driver closes it.
 The fares are the table above.
 
-The stops nobody drives from are on the list too: the villages, the
-Hearthfire homes, the Thalmor Embassy, and the small ferry landings
-(Windstad Manor and Frostflow Lighthouse on the coast, Honeyside on
-Lake Honrich, Lakeview Manor and Ilinalta's Deep on Lake Ilinalta,
-Bujold's Retreat and Northshore Landing on Solstheim). Each puts you
+The stops nobody drives from are the small ferry landings (Frostflow Lighthouse on
+the coast, Honeyside on Lake Honrich, Ilinalta's Deep on Lake
+Ilinalta, Bujold's Retreat and Northshore Landing on Solstheim). Each puts you
 down on the mod's own arrival marker. A village belongs to the hold
 the mod files it under, so Whiterun's carriage takes you to Riverwood
 or Rorikstead for 10, and every other carriage takes you there for 20.
-Nobody drives from one of these, so the ride back starts at a driver.
+A village coach driver also offers the ride back. The small ferry landings still require a walk to a driver for the return journey.
 Icewater Jetty is not on the list: the mod sails there only for
 somebody who talks their way to Castle Volkihar.
+
+The roads near Windstad Manor, Lakeview Manor and Heljarchen Hall have
+coach service. The stops are on the existing road markers, outside the
+house plots.
 
 The mod's own conversation still opens on the same press, and it does
 not ask the ledger. The panel waits for it and opens when it closes.

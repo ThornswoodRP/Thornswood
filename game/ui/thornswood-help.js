@@ -38,7 +38,8 @@
   it without being asked for.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodHelp = { open(topic), close(), toggle(), isOpen(), setKeys(names) }
+    window.thornswoodHelp = {
+ open(topic), close(), toggle(), isOpen(), setKeys(names) }
     page -> plugin  'help:ready' | 'help:opened' | 'help:closed' |
                     'help:problem <what went wrong>'
 */
@@ -46,7 +47,7 @@
   if (window.thornswoodHelp) { return; }
 
   var ID = 'ts-help';
-  var shown = false;
+  var shown = false, escHost = null;
   // What is typed in the problem box, kept across redraws (#3155).
   var problemDraft = '';
   var prayerView = null;
@@ -84,6 +85,7 @@
         'Start a line with /me for what your character does, or /do for what there is to see. ' +
           '/w whispers it, and /s or /y shouts it.',
         '/ooc and what you meant is out of character, to whoever is near you.',
+        '/p and your message are for your current party anywhere in the world.',
         '/roll 20 rolls a twenty sided die, and /roll 6x3 three six sided ones. The server ' +
           'rolls it, so nobody can make a number up.',
         k.command + ' opens the chat with the slash already typed.'
@@ -153,7 +155,7 @@
           'holds, and locks or unlocks one you hold. At a crop the same key claims the farm ' +
           'around it.',
         k.skills + ' lists what you hold and the rent owed. A Jarl, a steward, a guard or ' +
-          'somebody on a Court has an Office page on ' + k.skills + '. The offices are Discord ' +
+          'somebody on a Court has an Office tab on the Esc menu, which Escape opens. The offices are Discord ' +
           'roles, and the Jarl of a hold names its Court, its Steward and its Guards there.',
         'To let somebody sleep in a building you hold, look at them inside it and press ' +
           k.mold + '.',
@@ -271,7 +273,7 @@
       thornswood-bridge.js), which is why every panel here answers its own.
     */
     document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
+      if (!shown || escHost) { return; }
       var k = String(ev.key || '');
       // A letter typed in the problem box is a letter, even the help key's.
       var typing = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
@@ -367,7 +369,44 @@
     };
   }
 
+  /*
+    A faction's semester at its shrine (#8583): the server sends study, the
+    faction's name, only to a member when this shrine is that faction's
+    place; studyLine, what the last press said; and studied once a semester
+    was taken on this visit. Beside the blessing and
+    the prayer, so it is drawn under whichever of them is showing.
+  */
   function drawPrayer(body, foot) {
+    drawPrayerChoice(body, foot);
+    if (!prayerView || !prayerView.study || writingPrayer) { return; }
+    var row = document.createElement('div');
+    row.className = 'problem';
+    var said = document.createElement('p');
+    said.setAttribute('role', 'status');
+    if (prayerView.studied) {
+      said.textContent = prayerView.studyLine;
+      row.appendChild(said);
+      body.appendChild(row);
+      return;
+    }
+    said.textContent = prayerView.studyLine || ('A semester with ' + prayerView.study + ' is taken here.');
+    var go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'go';
+    go.id = ID + '-study';
+    go.textContent = 'Study';
+    go.onclick = function () {
+      if (Date.now() >= prayerView.until) { said.textContent = 'Come back to this shrine to study.'; return; }
+      go.disabled = true;
+      said.textContent = 'Studying.';
+      tell('study ' + prayerView.id);
+    };
+    row.appendChild(said);
+    row.appendChild(go);
+    body.appendChild(row);
+  }
+
+  function drawPrayerChoice(body, foot) {
     body.removeAttribute('aria-labelledby');
     var sent = prayerView.result === 'sent';
     if (prayerView.choice === 'blessing' || sent) {
@@ -457,12 +496,14 @@
       prayerDraft = '';
       writingPrayer = false;
     }
+    if (escHost && window.thornswoodMenu) window.thornswoodMenu.close();
     prayerView = view;
     prayerPending = false;
     open();
   }
 
   function open(which) {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting && !prayerView) { if (window.thornswoodMenu.openExisting('help', which)) return; }
     build();
     if (typeof which === 'string' && find(which)) { topic = which; }
     draw();
@@ -474,6 +515,7 @@
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     shown = false;
     prayerView = null;
@@ -500,6 +542,15 @@
   }
 
   window.thornswoodHelp = {
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      if (typeof key === 'string' && find(key)) topic = key;
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+    },
     open: open, close: close, toggle: toggle, setKeys: setKeys, prayer: prayer,
     isOpen: function () { return shown; }
   };
