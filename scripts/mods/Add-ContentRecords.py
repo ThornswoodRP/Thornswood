@@ -474,9 +474,9 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    # The well bucket and the water bucket are both buckets, and the town
-    # passages are passages: shorter words, because the description has 512
-    # bytes and bone meal and dwarven oil (#4675) ran it over by 9.
+    # Both buckets give water. With every row's words the description must fit
+    # its 512 (test-8100): this row's lost word (#8100), "dungeons" and
+    # "screen looks" are what let the dungeon copies and the drivers fit.
     (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'buckets'),
     # The study desks, the writing desk and the tomes written at it (#4672) are
     # one row, because the description has 512 bytes.
@@ -487,13 +487,19 @@ CONTENTS = (
     # other placement), so those rows' words already say them.
     (r'CELL ThornswoodFerryCabin', 'own', 'ferry cabins'),
     (r'(REFR|CELL|WRLD) ', 'own', None),
+    # The dungeon tier copies (#8100): the rooms the words name, and the
+    # things placed in them and their navmeshes, which those words say too.
+    (r'DUNGEON ', 'own', 'dungeons'),
     (r'ACHR ThornswoodCoach\w+$', 'own', 'drivers'),
+    (r'(ACHR|NAVM|NAVI) ', 'own', None),
     (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
     (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
     (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
+    # The handles are tools too, and "tools" alone is what lets bone meal and
+    # dwarven oil (#4675) fit the description's 512 bytes.
     (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
-     'own', 'tools and handles'),
+     'own', 'tools'),
     (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
     (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
     (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
@@ -518,7 +524,7 @@ CONTENTS = (
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
-    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
+    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'screen looks'),
     (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
     (r'BOOK ThornswoodPassage\w+$', 'own', 'passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
@@ -2839,6 +2845,27 @@ def put_placement(tree, rec, cell, stamp):
     temp.kids.insert(at, rec)
 
 
+def put_tier_copies(tree, cells, navi, stamp):
+    """The dungeon tier copies (#8100): each room in its interior block and
+    sub-block (the last and the second to last decimal digit of its object
+    id, as the game's own files have them), its persistent things in its
+    persistent children and the rest, navmeshes among them, in its temporary
+    children, each list in form id order; and the navmesh info."""
+    if navi:
+        top = next(k for k in tree if isinstance(k, Grup) and k.label[:4] == b'NAVI')
+        top.kids.append(Rec(b'NAVI', navi[1], navi[0], FORM_TAIL, navi[2]))
+    for (fid, flags, data), kids in cells:
+        obj = fid & 0xFFFFFF
+        ctx = ((2, struct.pack('<i', obj % 10)), (3, struct.pack('<i', (obj // 10) % 10)), False)
+        put_cell(tree, Rec(b'CELL', flags, fid, FORM_TAIL, data), ctx, None, stamp)
+        kids_at, i = find_cell(tree, fid)
+        children = children_of(kids_at, i, 6, stamp)
+        for gtype, persistent in ((8, True), (9, False)):
+            these = [Rec(tag, f, k, FORM_TAIL, d) for k, tag, f, d, p in kids if p == persistent]
+            if these:
+                children.kids.append(new_group(struct.pack('<I', fid), gtype, stamp, these))
+
+
 def cnto(base, count):
     return struct.pack('<II', base, count)
 
@@ -3128,7 +3155,7 @@ PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm'
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
 NEXT_OBJECT_ID = 0x00E8005A
-GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
+GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'NAVI', b'CELL', b'WRLD',
                b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
@@ -3484,6 +3511,32 @@ def main():
         if len(data.get(b'XCLC', b'')) < 8 or struct.unpack_from('<ii', data[b'XCLC']) != tuple(math.floor(x / 4096) for x in row['pos'][:2]):
             raise ValueError("Village driver's marker crosses its measured cell: " + row['key'])
 
+    # THE DUNGEON TIER COPIES (#8100): every room of each tier a place offers
+    # past its lowest, with what stands in it. See scripts\mods\dungeon_copies.py.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import dungeon_copies
+    try:
+        tier_cells, tier_navi, tier_plan = dungeon_copies.build(
+            last_plugin_module(), args.masters, plugin_masters, own_index,
+            lambda d: local_fid(d, plugin_masters, PLUGIN),
+            lambda fids: bethesdas_world_records(args.masters, plugin_masters, [(b'CELL', f) for f in fids]))
+    except ValueError as e:
+        print('')
+        print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
+        return 1
+    tier_records = []
+    for (cfid, cflags, cdata), kids in tier_cells:
+        tier_records.append(Rec(b'CELL', cflags, cfid, FORM_TAIL, cdata))
+        tier_records += [Rec(tag, flags, fid, FORM_TAIL, data) for fid, tag, flags, data, _ in kids]
+    if tier_navi:
+        tier_records.append(Rec(b'NAVI', tier_navi[1], tier_navi[0], FORM_TAIL, tier_navi[2]))
+    clash = {r.fid for r in tier_records} & ({r.fid for r in records} | ferry_cell_ids | set(want))
+    if clash:
+        print('')
+        print('STOP. the dungeon tier copies take 0x%07X, which this plugin writes already. Nothing was written.'
+              % min(clash))
+        return 1
+
     # THE FILE. The top groups in their order, each record in the order this
     # writes them; then the worlds, the cells in their blocks and the
     # placements in their cells, each in its sorted place.
@@ -3498,6 +3551,10 @@ def main():
             tags.append(r.tag)
     if copies or ferry_cells:
         tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
+    if tier_cells:
+        tags += [t for t in (b'CELL',) if t not in tags]
+    if tier_navi:
+        tags.append(b'NAVI')
     tree = [Grup(t + b'\x00' * 8 + GROUP_STAMP, []) for t in GROUP_ORDER if t in tags]
     for r in records:
         next(g for g in tree if g.label[:4] == r.tag).kids.append(r)
@@ -3514,6 +3571,7 @@ def main():
         put_cell(tree, cell, ctx, None, GROUP_STAMP)
     for f in sorted(want):
         put_placement(tree, want[f], want_cell[f], GROUP_STAMP)
+    put_tier_copies(tree, tier_cells, tier_navi, GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
@@ -3527,6 +3585,8 @@ def main():
         return 1
     keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in holds]
     keys += ['%s ' % tag.decode() for tag, _ in copies]
+    keys += ['DUNGEON ' for _ in tier_cells[:1]]
+    keys += ['%s %s' % (r.tag.decode(), r.editor_id()) for r in tier_records]
     description, unnamed = description_of(keys)
     if unnamed:
         print('')
@@ -3541,7 +3601,7 @@ def main():
               '(#2993). Shorten the words in CONTENTS. Nothing was written.'
               % (len(description) + 1, DESCRIPTION_MOST))
         return 1
-    built = len(holds) + len(copies)
+    built = len(holds) + len(copies) + len(tier_records)
     head = header(description, header_count(tree))
     out = head + b''.join(k.bytes() for k in tree)
 
@@ -3564,6 +3624,8 @@ def main():
     print('  %d village coach driver placements' % len(driver_rows))
     print('  %d ferry cabins, %d fixtures' % (len(ferry_cells), len(ferry_refs)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
+    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s'
+          % (len(tier_plan), len(tier_cells), len(tier_records), ', and their navmesh info' if tier_navi else ''))
     print('  the header\'s description: %s' % description.decode('ascii'))
 
     print('')
@@ -3579,14 +3641,15 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells:
+    for r in records + ferry_cells + tier_records:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
     if orphan_groups(tree):
         problems.append('a cell or world group is left without its record')
     # THE PLACEMENTS ARE THE STATION TABLE'S, each in its cell, and no other.
-    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree))
+    tier_rooms = {c.fid for c in tier_records if c.tag == b'CELL'}
+    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree) if cell not in tier_rooms)
     if sorted(there) != sorted(want) or any(there[f][0].data != want[f].data or there[f][1] != want_cell[f]
                                             for f in want):
         problems.append("the placements are not the station table's, each in its cell")

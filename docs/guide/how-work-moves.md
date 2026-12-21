@@ -283,8 +283,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the armour material keywords Thornswood-Last.esp gives
   - Check the cell flag reader
   - Check the model node reader
+  - Check the script call reader
   - Run the voice service's /health harness
   - Check NPC population policy
+  - Check the dungeon tier copies
   - Check our plugins are clean
   - Check the launcher UI thread
   - Parse every game script

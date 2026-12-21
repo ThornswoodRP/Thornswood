@@ -69,7 +69,14 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('cave', 'LocTypeCave'), ('dungeon', 'LocTypeDungeon'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
 TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45},
-         3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90}}
+         3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90},
+         5: {'cap': 24, 'returnMinutes': 120}}
+# The dungeon tiers (#8100, Patrick's design of 6 Dec 2026): a place the table
+# names is the tier it is offered at, not the tier its inhabitants' levels
+# make it. Its own rooms are its lowest tier and each copy's rooms the copy's,
+# and each copy has an encounter cap of its own: the copies keep the place's
+# location, so without that every tier of a place shared the original's.
+DUNGEON_TIERS = HERE.parent.parent / 'game' / 'data' / 'dungeon-tiers.json'
 # (Location, room, placement). Bleak Falls Sanctum has a regular draugr
 # facing the main chamber. Reserve its place in the dungeon's shared cap
 # before the exterior and Temple fill it by reference order (#8642).
@@ -349,6 +356,39 @@ def classify(context, ref, actor):
     return result
 
 
+def dungeon_tier_rooms(path=DUNGEON_TIERS):
+    """({cell, lower case: tier}, [(original room, its copy)]) for every room of
+    every place the dungeon tier table names: the place's own rooms at its
+    lowest tier and each copy's rooms at the copy's (#8100)."""
+    with open(path, encoding='utf-8') as fh:
+        table = json.load(fh)
+    rooms, copies = {}, []
+    for place in table['places']:
+        for cell in place['cells']:
+            rooms[cell.lower()] = place['tiers'][0]
+        for tier, copy_ in (place.get('copies') or {}).items():
+            for original, cell in copy_['cells'].items():
+                rooms[cell.lower()] = int(tier)
+                copies.append((original.lower(), cell.lower()))
+    return rooms, copies
+
+
+def copy_habitat_annotations(context, copies):
+    """An authored habitat on an original room holds for the same room of each
+    copy (#8100), whose group is the copy's room where it was the room's own:
+    a copy is its original's rooms, and without it a mine whose room is its
+    own place would read as a plain interior in its copies and lose its
+    enemies."""
+    annotations = context.habitat_annotations
+    cells = {cell.lower(): cell for cell in context.cells}
+    for original, copy_ in copies:
+        row = annotations.get(cells.get(original))
+        there = cells.get(copy_)
+        if row and there:
+            annotations[there] = dict(row, form=there,
+                                      location=there if row['location'] == row['form'] else row['location'])
+
+
 def list_draws(context, base, depth=0):
     """Every creature a placed actor of base can come out as, when it takes
     its traits from a leveled list (#7482), or None when it takes them from
@@ -463,6 +503,10 @@ def cap_bucket(row):
     """The shared cap a kept row counts against, as (key, cap), or (None, None)."""
     habitat, role, species = row['habitat'], row['role'], row.get('species')
     place = row.get('location') or row.get('cell')
+    # A tier copy keeps its place's location, so its rows count against a
+    # cap of the copy's own (#8100).
+    if row.get('dungeonTier'):
+        place = (place, 'tier', row['dungeonTier'])
     def tile():
         pos = row['pos']
         return (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
@@ -680,7 +724,7 @@ def place_rules(policy):
         return json.load(fh).get('placeHolds') or {}
 
 
-def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY):
+def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY, dungeon_tiers=DUNGEON_TIERS):
     order = [os.path.basename(p) for p in paths]
     if len({p.lower() for p in order}) != len(order):
         raise ValueError('Duplicate plugins in the load order')
@@ -720,6 +764,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         raise SystemExit('STOP. ' + stop + '. Nothing was written.')
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
+    rooms, copies = dungeon_tier_rooms(dungeon_tiers)
+    copy_habitat_annotations(context, copies)
     rows = []
     targets = published_target_kinds()
     village = {}
@@ -769,6 +815,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     for r in rows:
         if r['tier']:
             r['tier'] = location_tiers[r['location']]
+        if not r['world'] and (r['cell'] or '').lower() in rooms:
+            r['tier'] = r['dungeonTier'] = rooms[r['cell'].lower()]
         if r['role'] == 'trader':
             minutes = 360
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':
