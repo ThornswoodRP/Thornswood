@@ -91,7 +91,22 @@ function createSharedResourceStock(api, now) {
     if(!before.dressed || before.steps.includes(name)) return {ok:false,waitMs:0};
     return grantReserved(ref,before,{...before,steps:before.steps.concat([name])},grant,fence);
   }
-  return {left,take,recordDeath,recordRespawn,dress,steps,part};
+  /*
+    The whole body carried off (#9215, carcass.ts): only before Field dress
+    and before any part, and then every step of this life is taken with it.
+  */
+  function carry(ref,grant,fence) {
+    if(fence && fence()!==true)return {ok:false,waitMs:0};
+    if(api.get(ref,'isDead')!==true) return {ok:false,waitMs:0};
+    let before=read(ref);
+    const generation=lifeGeneration(ref);
+    if(!before.dead || generation!==undefined && before.generation!==generation) {
+      if(recordDeath(ref,fence)===false)return {ok:false,waitMs:0};before=read(ref);
+    }
+    if(before.dressed || before.steps.length) return {ok:false,waitMs:0};
+    return grantReserved(ref,before,{...before,dressed:true,steps:PARTS.slice()},grant,fence);
+  }
+  return {left,take,recordDeath,recordRespawn,dress,steps,part,carry};
 }
 // SHARED RESOURCE STOCK END
 

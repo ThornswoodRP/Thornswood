@@ -210,6 +210,8 @@ try {
       yes("the wolf's bones and the carcass it becomes are Hunterborn's",
         Array.isArray(w.bones) && w.bones.length === 1 && w.bones[0].name === "Animal Bone, Small" &&
         /:Hunterborn\.esp$/.test(w.bones[0].item) && /:Hunterborn\.esp$/.test(w.carcass || ""));
+      yes("the carcass carries its name and the body its race, which sizes it (" + w.carcassName + ", " + w.race + ")",
+        w.carcassName === "Wolf Carcass" && w.race === "WolfRace");
       yes("the wolf still gives its own pelt as before", row(N.wolf).gives.length === 1 && row(N.wolf).gives[0].name === "Wolf Pelt");
       yes("the gamemode's table file carries the same Hunterborn parts",
         JSON.stringify(gt[N.wolf.toString(16) + ":Skyrim.esm"].hb) === JSON.stringify(w));

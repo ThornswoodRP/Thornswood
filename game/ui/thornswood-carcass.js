@@ -13,7 +13,8 @@
 
     window.thornswoodCarcass = { open, close, isOpen, setData }
     page -> plugin  'carcass:ready' | 'carcass:opened' | 'carcass:closed'
-    page -> server  '/carcass dress|skin|harvest|butcher' and '/carcass close',
+    page -> server  '/carcass dress|skin|harvest|butcher', '/carcass carry'
+                    (Carry, or Pick up on a dropped carcass) and '/carcass close',
                     through window.thornswoodNet.say; nobody is told to type
                     them (Patrick, 4 Oct: no chat commands for what people do).
 
@@ -134,6 +135,13 @@
       }
       out += '</div>';
     });
+    // Carry, or Pick up on a dropped carcass: a row like a step, its button
+    // sending /carcass carry the same way (carrying, 21 Dec 2026).
+    if (d.carry && typeof d.carry === 'object') {
+      out += '<div class="step"><b>' + esc(d.carry.label) + '</b>' +
+        '<button class="go" data-step="carry"' + (d.carry.can ? '' : ' disabled') + '>' + esc(d.carry.label) + '</button>' +
+        '<span class="what">' + esc(d.carry.what) + '</span></div>';
+    }
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
     Array.prototype.forEach.call(root.querySelectorAll('[data-step]'), function (button) {
       button.onclick = function () {

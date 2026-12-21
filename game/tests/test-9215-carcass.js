@@ -26,6 +26,13 @@
        panel, no step started and none paid; one use off it a body, at Field
        dress; the best knife is the one that wears; the class pick hands the
        iron one.
+    H  Carrying (Patrick's answers on the page, 21 Dec 2026): a Hunter
+       carries a small or medium body, anyone else a small one, size 3 and
+       up is worked where it fell; a body is carried only before Field
+       dress, as Hunterborn's carcass item, and is out of the world until it
+       stands back up. A dropped carcass: anyone picks up one they may
+       carry, a Hunter gets the panel with Pick up, its steps are kept on it
+       and it is gone once worked; spoiled, Butcher gives only its bones.
 
   Read only.
 
@@ -60,6 +67,9 @@ const IDS = { '914ea:Skyrim.esm': 0x914ea, '3ad74:Skyrim.esm': 0x3ad74, '669a2:S
   'p0:Hunterborn.esp': 0x5000001, 'p2:Hunterborn.esp': 0x5000002, 'p3:Hunterborn.esp': 0x5000003,
   'tooth:Hunterborn.esp': 0x5000010, 'claw:Hunterborn.esp': 0x5000011, 'heart:Hunterborn.esp': 0x5000012, 'bone:Hunterborn.esp': 0x5000013 };
 const WOLF = { name: 'Wolf', gives: [{ item: '3ad74:Skyrim.esm', name: 'Wolf Pelt' }, { item: '669a2:Skyrim.esm', name: 'Venison' }, { item: '3ad72:Skyrim.esm', name: 'Troll Fat' }] };
+// The hunt table every world is handed; section F and H add Hunterborn's rows.
+const HUNTS = { 'wolf:Skyrim.esm': WOLF };
+const ONLY_HUNTERS = 'Only a Hunter can work a carcass.';
 
 /* Everything the block is handed, as plain values a check can turn. */
 function world(opts) {
@@ -70,9 +80,19 @@ function world(opts) {
   w.inv = opts.inv || [];
   w.knife = opts.knife === undefined ? true : opts.knife;
   w.wears = 0;
+  // References: 99 the body, 500 a carcass dropped on the ground.
+  w.props = { 99: { isDisabled: false } };
+  w.cls = opts.cls === undefined ? true : opts.cls;
+  w.picked = []; w.removed = [];
   w.mp = {
-    makeProperty() {}, set(id, key, v) { if (key === 'thornswoodCarcassView') w.views[id] = v; },
-    get(id, key) { if (key === 'inventory') return { entries: w.inv }; throw new Error('no ' + key); },
+    makeProperty() {},
+    set(id, key, v) { if (key === 'thornswoodCarcassView') { w.views[id] = v; return; } (w.props[id] = w.props[id] || {})[key] = v; },
+    get(id, key) {
+      if (key === 'inventory') return { entries: w.inv };
+      if (w.props[id] && Object.prototype.hasOwnProperty.call(w.props[id], key)) return w.props[id][key];
+      if (key === 'pickupName' && w.noPickupName) throw new Error('no pickupName');
+      return undefined;
+    },
     lookupEspmRecordById(id) {
       if (id !== 0x3ad74) return {};
       return { record: { type: 'MISC', fields: [{ type: 'KWDA', data: [0xea, 0x14, 0x09, 0x00] }] }, toGlobalRecordId: (x) => x };
@@ -85,13 +105,34 @@ function world(opts) {
       if (!w.dead || !w.stockState.dressed || w.stockState.steps.indexOf(name) >= 0) return { ok: false };
       if (grant() === false) return { ok: false };
       w.stockState.steps.push(name); return { ok: true };
+    },
+    carry(ref, grant) {
+      if (!w.dead || w.stockState.dressed || w.stockState.steps.length) return { ok: false };
+      if (grant() === false) return { ok: false };
+      w.stockState = { dressed: true, steps: ['skin', 'harvest', 'butcher'] }; return { ok: true };
     }
   };
   w.state = opts.state || { asked: {}, busy: {}, shownAt: 0 };
   w.env = {
     mp: w.mp, now: () => w.time, setTimeout(fn, ms) { w.timers.push({ at: w.time + ms, fn }); }, state: w.state,
-    stock: () => w.stock, hunts: { 'wolf:Skyrim.esm': WOLF }, foods: { '669a2:Skyrim.esm': { k: 'food' } },
-    gate() { if (!w.dead) return null; return w.near ? { body: w.body, pair: [1, 1] } : { refusal: 'Come closer to this carcass.' }; },
+    stock: () => w.stock, hunts: HUNTS, foods: { '669a2:Skyrim.esm': { k: 'food' } },
+    gate() {
+      if (!w.dead) return null;
+      if (!w.near) return { refusal: 'Come closer to this carcass.' };
+      return w.env.workGate(7, w.body);
+    },
+    workGate(actorId, row) {
+      if (w.cls === false) return { refusal: ONLY_HUNTERS, body: row, hunter: false };
+      if (w.rankRefused) return { refusal: 'This ' + row.name + ' takes an expert Hunter.', body: row, hunter: true };
+      return { body: row, pair: [1, 1] };
+    },
+    reach: () => w.near,
+    // The engine's pickup: the press is asked again, and let through it is picked up.
+    activate(ref, actorId) {
+      if (w.work.pressedItem(actorId, ref, w.props[ref].baseDesc) !== '') return;
+      w.props[ref].isDisabled = true; w.picked.push(ref);
+    },
+    remove(ref) { w.removed.push(ref); w.props[ref].isDisabled = true; },
     idOf: (d) => IDS[d] || 0,
     give(actorId, goods) { goods.forEach((g) => { w.given[g.item] = (w.given[g.item] || 0) + g.count; }); return true; },
     gathered() {}, credit() { w.credits++; return ''; }, activity() {}, rankStep: () => w.rank,
@@ -113,6 +154,7 @@ function world(opts) {
   };
   w.cmd = (what) => w.work.command(['/carcass', what], 7, 7, (pid, line) => w.said.push(line));
   w.row = (step) => (w.views[7].steps || []).filter((r) => r.step === step)[0] || {};
+  w.drop = (base, name) => { w.props[500] = { isDisabled: false, baseDesc: base, pickupName: name }; };
   return w;
 }
 
@@ -189,7 +231,7 @@ yes('D11 a reload finishes a step under way, once', after.stockState.dressed ===
 // ------------------------------------------------- F. Hunterborn's parts --
 const g = (item, name, count) => ({ item: item, name: name, count: count || 1 });
 const HB_WOLF = { name: 'Wolf', gives: WOLF.gives, hb: {
-  animal: 'Wolf', carcass: 'c:Hunterborn.esp',
+  animal: 'Wolf', carcass: 'c:Hunterborn.esp', carcassName: 'Wolf Carcass', race: 'WolfRace',
   pelts: [g('p0:Hunterborn.esp', 'Wolf Pelt (Poor)'), g('3ad74:Skyrim.esm', 'Wolf Pelt'), g('p2:Hunterborn.esp', 'Wolf Pelt (Fine)'),
     g('p3:Hunterborn.esp', 'Wolf Pelt (Flawless)')],
   parts: [[g('tooth:Hunterborn.esp', 'Canine Tooth')], [g('tooth:Hunterborn.esp', 'Canine Tooth'), g('claw:Hunterborn.esp', 'Wolf Claws')],
@@ -257,12 +299,115 @@ yes('G5 the tool block lists the eleven knives worst to best, hands the iron one
 yes('G6 the panel is handed that list, the Hunter\'s gate and the Hunter\'s wear',
   /knives: TOOLS\.hunter\.accept,\s*toolGate: function \(actorId\) \{ return toolGate\(actorId, 'hunter'\); \},\s*wearTool: function \(actorId\) \{ return wearTool\(actorId, 'hunter'\); \}/.test(gm));
 
+// ------------------------------------------------------------- H. carrying --
+const HB_HARE = { name: 'Hare', rank: 'novice', gives: [g('669a2:Skyrim.esm', 'Venison')], hb: {
+  animal: 'Hare', carcass: 'ch:Hunterborn.esp', carcassName: 'Hare Carcass', race: 'HareRace',
+  pelts: [g('p0:Hunterborn.esp', 'Hare Pelt (Poor)')], parts: [[g('tooth:Hunterborn.esp', 'Hare Foot')]],
+  bones: [g('bone:Hunterborn.esp', 'Animal Bone, Small')] } };
+IDS['c:Hunterborn.esp'] = 0x5000020; IDS['ch:Hunterborn.esp'] = 0x5000021;
+HUNTS['hbwolf:Skyrim.esm'] = HB_WOLF; HUNTS['hare:Skyrim.esm'] = HB_HARE;
+HUNTS['icewolf:Skyrim.esm'] = Object.assign({}, HB_WOLF, { name: 'Ice Wolf', rank: 'advanced' });
+const carry = () => (w.views[7] && w.views[7].carry) || {};
+
+w = world({ body: HB_WOLF });
+w.work.open(7, 99, 'hbwolf:Skyrim.esm');
+yes('H1 a Hunter at an untouched wolf (size 2) may carry it', carry().label === 'Carry' && carry().can === true);
+w.cmd('carry');
+yes('H2 Carry puts Hunterborn\'s carcass in the pack, takes every step of the body and puts it out of the world (' +
+  w.said.slice(-1)[0] + ')',
+  w.given['c:Hunterborn.esp'] === 1 && w.stockState.dressed === true && w.stockState.steps.length === 3 &&
+  w.props[99].isDisabled === true && !!w.props[99].thornswoodCarriedOff && w.views[7].open === false &&
+  w.said.slice(-1)[0] === 'You pick up the Wolf Carcass.');
+w.work.onStand(99);
+yes('H3 the body stands back up into the world, and the mark goes', w.props[99].isDisabled === false && !w.props[99].thornswoodCarriedOff);
+const untouched = world(); untouched.work.onStand(99);
+yes('H3 a body never carried off is left as it is', untouched.props[99].isDisabled === false);
+
+w = world({ body: HB_WOLF });
+w.work.open(7, 99, 'hbwolf:Skyrim.esm'); w.cmd('dress'); w.run(20000);
+yes('H4 once Field dressed it is worked where it lies (' + carry().what + ')', carry().can === false && /opened/.test(carry().what));
+w.cmd('carry');
+yes('H4 and Carry is refused', !w.given['c:Hunterborn.esp'] && w.props[99].isDisabled === false);
+
+w = world({ body: HB_WOLF, race: 'BearBrownRace' });
+w.work.open(7, 99, 'hbwolf:Skyrim.esm');
+yes('H5 size 3 and up is worked where it fell (' + carry().what + ')', carry().can === false && /Too big/.test(carry().what));
+
+w = world({ body: HB_WOLF, cls: false });
+yes('H6 anyone else at a medium body is told only a Hunter works it, and no panel opens',
+  w.work.open(7, 99, 'hbwolf:Skyrim.esm') === ONLY_HUNTERS && !w.views[7]);
+w = world({ body: HB_HARE, race: 'HareRace', cls: false, knife: false });
+yes('H7 anyone may carry a small one: the panel opens with Carry and no step',
+  w.work.open(7, 99, 'hare:Skyrim.esm') === '' && carry().can === true && w.views[7].steps.every((r) => !r.can) &&
+  w.views[7].note === ONLY_HUNTERS);
+w.cmd('carry');
+yes('H7 and carries it off, with no knife needed', w.given['ch:Hunterborn.esp'] === 1 && w.props[99].isDisabled === true);
+w = world({ body: HB_WOLF, knife: false });
+yes('H8 a Hunter with no knife may still carry, and the panel says why the steps wait',
+  w.work.open(7, 99, 'hbwolf:Skyrim.esm') === '' && carry().can === true && w.views[7].note === NO_KNIFE);
+
+w = world({ cls: false });
+w.drop('ch:Hunterborn.esp', 'Hare Carcass (5 days left)');
+yes('H9 anyone\'s press on a small dropped carcass is let through to the engine\'s pickup',
+  w.work.pressedItem(7, 500, 'ch:Hunterborn.esp') === '');
+w.drop('c:Hunterborn.esp', 'Wolf Carcass (5 days left)');
+yes('H9 a medium one is a Hunter\'s (' + w.work.pressedItem(7, 500, 'c:Hunterborn.esp') + ')',
+  w.work.pressedItem(7, 500, 'c:Hunterborn.esp') === 'Only a Hunter can carry a Wolf Carcass.');
+yes('H9 anything that is no carcass is left alone', w.work.pressedItem(7, 501, '3ad74:Skyrim.esm') === null);
+
+w = world();
+w.drop('c:Hunterborn.esp', 'Wolf Carcass (5 days left)');
+yes('H10 a Hunter\'s press on a dropped carcass opens the panel with Pick up',
+  w.work.pressedItem(7, 500, 'c:Hunterborn.esp') === 'asked' && w.views[7].name === 'Wolf Carcass' &&
+  carry().label === 'Pick up' && carry().can === true && w.row('dress').can === true);
+yes('H10 the lowest rank of the wolves that share the carcass works it', w.work.rowOfCarcass('c:Hunterborn.esp') === 'hbwolf:Skyrim.esm' &&
+  JSON.stringify(w.work.carcassOf('c:Hunterborn.esp')) === '{"name":"Wolf Carcass"}' && w.work.carcassOf('3ad74:Skyrim.esm') === null);
+w.cmd('carry');
+yes('H11 Pick up presses it again for them and the engine picks it up (' + w.said.slice(-1)[0] + ')',
+  w.picked.length === 1 && w.views[7].open === false && w.said.slice(-1)[0] === 'You pick up the Wolf Carcass.');
+
+w = world({ rank: 3 });
+w.drop('c:Hunterborn.esp', 'Wolf Carcass (5 days left)');
+w.work.pressedItem(7, 500, 'c:Hunterborn.esp');
+w.cmd('dress'); w.run(20000);
+yes('H12 a dropped carcass is field dressed as a body is, its own steps kept on it',
+  w.props[500].thornswoodCarcassWork.dressed === true && w.credits === 1 && w.wears === 1 && w.stockState.dressed === false);
+yes('H12 and once opened it is not picked up', carry().can === false);
+w.cmd('skin'); w.run(20000); w.cmd('harvest'); w.run(20000);
+yes('H13 a fresh one gives its pelt and parts', w.given['p3:Hunterborn.esp'] === 1 && w.given['heart:Hunterborn.esp'] === 1 && !w.removed.length);
+w.cmd('butcher'); w.run(20000);
+yes('H13 its meat and bones, and then it is gone', w.given['669a2:Skyrim.esm'] === 1 && w.given['bone:Hunterborn.esp'] === 1 &&
+  w.removed.length === 1 && w.views[7].open === false);
+
+w = world({ rank: 3 });
+w.drop('c:Hunterborn.esp', 'Wolf Carcass (spoiled)');
+w.work.pressedItem(7, 500, 'c:Hunterborn.esp');
+yes('H14 a spoiled carcass says so, and Butcher lists only its bones (' + w.row('butcher').parts.join(', ') + ')',
+  w.views[7].name === 'Wolf Carcass (spoiled)' && w.row('butcher').parts.join(', ') === 'Animal Bone, Small' &&
+  w.row('skin').parts.join(', ') === 'Wolf Pelt (Flawless)');
+w.cmd('dress'); w.run(20000); w.cmd('butcher'); w.run(20000);
+yes('H14 and gives no meat', !w.given['669a2:Skyrim.esm'] && w.given['bone:Hunterborn.esp'] === 1);
+w = world();
+w.noPickupName = true;
+w.drop('c:Hunterborn.esp', 'x'); delete w.props[500].pickupName;
+yes('H15 when the engine cannot say the name it lies with, the carcass is refused, not guessed (' +
+  w.work.pressedItem(7, 500, 'c:Hunterborn.esp') + ')', w.work.pressedItem(7, 500, 'c:Hunterborn.esp') === 'This carcass is unavailable for now.');
+w = world({ body: HB_WOLF });
+w.drop('c:Hunterborn.esp', 'Wolf Carcass (5 days left)');
+w.work.pressedItem(7, 500, 'c:Hunterborn.esp'); w.cmd('dress'); w.props[500].isDisabled = true; w.run(20000);
+yes('H16 a carcass taken while it is being worked gives nothing (' + w.said.slice(-1)[0] + ')',
+  !w.props[500].thornswoodCarcassWork && w.said.slice(-1)[0] === 'The Wolf Carcass was taken before you finished.');
+w = world({ race: 'MammothRace' });
+w.drop('ch:Hunterborn.esp', 'Hare Carcass (5 days left)');
+w.work.pressedItem(7, 500, 'ch:Hunterborn.esp'); w.cmd('dress');
+yes('H17 a dropped carcass is timed by its own animal\'s size, a hare\'s 3 seconds (' + w.row('dress').of + ' ms)', w.row('dress').of === 3000);
+
 // ------------------------------------------------------------ E. wiring --
 const order = JSON.parse(read('game/gamemode/order.json')).parts;
 yes('E1 the block is built right after the scripted activators, whose huntGate it is handed',
   order.indexOf('carcass.ts') === order.indexOf('scripted-activators.ts') + 1);
 yes('E2 the press opens the panel: loot() hands a Hunter\'s press to it after huntGate',
-  /const check = huntGate\(actorId, refrId, baseDesc\);[\s\S]{0,400}work\.open\(actorId, refrId, baseDesc\)/.test(gm));
+  /const check = huntGate\(actorId, refrId, baseDesc\);[\s\S]{0,600}work\.open\(actorId, refrId, baseDesc\)/.test(gm));
 yes('E3 /carcass goes to the block', /if \(word === '\/carcass'\) \{[\s\S]{0,300}carcassWork\.command\(parts, actorId, profileId, toProfile\)/.test(gm));
 const front = read('game/plugins/thornswood-front.js');
 yes('E4 the front plugin loads the page and holds the keyboard while it is open',
@@ -272,10 +417,33 @@ const page = read('game/ui/thornswood-carcass.js');
 yes('E5 the page sends /carcass <step> and /carcass close, and nothing else',
   /net\('\/carcass ' \+ button\.getAttribute\('data-step'\)\)/.test(page) && /net\('\/carcass close'\)/.test(page) &&
   (page.match(/net\('/g) || []).length === 2);
-yes('E6 the commands page has the line, never typed', /\| `\/carcass dress`, `skin`, `harvest`, `butcher`, `\/carcass close` \|[^\n]*Never typed/.test(read('docs/systems/commands.md')));
 yes('E7 the body lies 15 minutes', /const HUNT_TUNING = \{\s*bodySeconds: 900\s*\};/.test(gm));
 yes('E8 the hunter page says so', /lies for 15 minutes/.test(read('docs/systems/classes/hunter.md')) &&
   /## The carcass panel/.test(read('docs/systems/classes/hunter.md')));
+
+const stockSrc = gm.slice(gm.indexOf('// SHARED RESOURCE STOCK BEGIN'), gm.indexOf('// SHARED RESOURCE STOCK END'));
+const sbox = {}; vm.createContext(sbox); vm.runInContext(stockSrc, sbox);
+const props = {}; let dead = true;
+const realStock = sbox.createSharedResourceStock({ makeProperty() {}, get: (r, k) => k === 'isDead' ? dead : props[k],
+  set: (r, k, v) => { props[k] = v; } }, () => 1000);
+let granted = 0;
+const first = realStock.carry(99, () => { granted++; return true; });
+yes('E9 the shared stock carries a body off once a life, every step with it',
+  first.ok && granted === 1 && JSON.stringify(realStock.steps(99)) === '{"dressed":true,"steps":["skin","harvest","butcher"]}' &&
+  !realStock.carry(99, () => true).ok && !realStock.dress(99, () => true).ok);
+dead = false; realStock.recordRespawn(99); dead = true;
+realStock.dress(99, () => true);
+yes('E9 and not once the next life is field dressed', !realStock.carry(99, () => true).ok);
+const act = gm.slice(gm.indexOf("mp.onActivate = guard('onActivate'"));
+yes('E10 a press asks the carcass block about a dropped carcass before anything else claims it',
+  /carcassWork\.pressedItem\(casterRefrId, refrId, baseDesc\)/.test(act) &&
+  act.indexOf('carcassWork.pressedItem') < act.indexOf('chargen.activateHallDoor') &&
+  /if \(carcassLine === ''\) return;/.test(act));
+yes('E11 a body carried off comes back when it stands up', /carcassWork\.onStand\(actorId\)/.test(gm.slice(gm.indexOf("mp.onRespawn = guard('onRespawn'"))));
+yes('E12 the page draws Carry and Pick up as a step whose button sends /carcass carry',
+  /data-step="carry"/.test(page) && /d\.carry\.label/.test(page));
+yes('E13 the commands page has /carcass carry, never typed', /\| `\/carcass dress`, `skin`, `harvest`, `butcher`, `carry`, `\/carcass close` \|[^\n]*Never typed/.test(read('docs/systems/commands.md')));
+yes('E14 the hunter page says who carries what', /## Carrying a carcass/.test(read('docs/systems/classes/hunter.md')));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

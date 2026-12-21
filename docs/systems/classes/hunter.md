@@ -100,6 +100,34 @@ someone else is at it. A step with nothing on that animal says so and
 cannot be pressed: a rabbit has only meat, a spider only what is
 harvested.
 
+## Carrying a carcass
+
+An animal Hunterborn knows can be carried off whole, as its carcass, to
+be worked later somewhere else:
+
+| Size | Who may carry it |
+| --- | --- |
+| Small (a hare, a chicken, a skeever, a mudcrab) | Anyone, to bring it to a Hunter |
+| Medium (a deer, a wolf, a fox, a goat, a dog) | A Hunter |
+| Anything bigger | Nobody: it is worked where it fell |
+
+The carcass panel has a Carry button for it. Somebody who is not a
+Hunter sees the panel only for a body they may carry, and only that
+button works for them. A body is carried only before it is field
+dressed and while nobody is at a step on it. Once it is opened it is
+finished where it lies. A body carried off is gone from the world until
+it stands back up.
+
+Drop the carcass and press E on it to work it: the same panel opens,
+with a Pick up button instead of Carry. Its steps are kept on the
+carcass, and once nothing more comes off it, it is gone. Anybody who is
+not a Hunter just picks up a small one.
+
+A carried carcass goes off like raw meat: 7 days while it is in a pack
+of somebody online, or in a chest, and it does not age on the ground
+([spoilage](../spoilage.md)). A spoiled carcass gives no meat. Butcher
+gives only its bones, and its pelt and parts are as good as ever.
+
 Three mammoths are not ordinary bodies. The three at Bleakwind Basin
 are dressed only through the
 [mammoth-ground work](../merchant-mammoth-work.md), which the Whiterun
@@ -166,7 +194,7 @@ they carried is the property rule, not this class.
 ## Where this is
 
 The verb, the carcass panel and its steps, the hunting knife and its
-wear, the 15 minutes, the rank on the row, and the yields are in the server. The list is that table. A rack's wait is kept on the rack,
+wear, carrying and the dropped carcass, the 15 minutes, the rank on the row, and the yields are in the server. The list is that table. A rack's wait is kept on the rack,
 shared by every hunter and kept through a restart (#1413), and a
 picked-clean rack says how long is left in minutes and hours (#1826).
 Until 5 October this page said the wait was your own and cleared by a

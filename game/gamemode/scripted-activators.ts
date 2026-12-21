@@ -2249,7 +2249,9 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
-  if (check.refusal) return check.refusal;
+  // A refusal that names the body may still let this person carry it off
+  // (#9215): the panel decides, and says the refusal when they cannot.
+  if (check.refusal && !check.body) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
   if (!work) return 'This carcass is unavailable for now.';
@@ -2292,9 +2294,20 @@ function huntGate(actorId, refrId, baseDesc) {
   const body = HUNTS_BY_BASE[baseDesc];
   if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.' };
   if(!globalThis.__thornswoodResourceStock) return { refusal: 'This carcass is unavailable for now.' };
+  return huntWorkGate(actorId, body);
+}
 
+/**
+ * Whether this person may work this row of the hunt table: a body, or a
+ * carcass carried off one and dropped (#9215, carcass.ts). { body, pair }
+ * as huntGate says, or a refusal that still names the body and whether the
+ * person is a Hunter, because who may CARRY a carcass is not who may work it
+ * (Patrick's answers on the page, 21 Dec 2026: a Hunter carries small and
+ * medium bodies, anyone else small ones).
+ */
+function huntWorkGate(actorId, body) {
   const refusal = classGate(actorId, 'loot');
-  if (refusal) return { refusal: refusal };
+  if (refusal) return { refusal: refusal, body: body, hunter: false };
 
   /*
     The rank, refused by name. The pair of zeroes is what decides it, not a
@@ -2308,7 +2321,7 @@ function huntGate(actorId, refrId, baseDesc) {
   const pair = (body.yield && body.yield[step]) || [0, 0];
   if (pair[0] <= 0 && pair[1] <= 0) {
     return { refusal: 'This ' + body.name + ' takes ' + rankWord(body.rank) +
-           ' Hunter. Work the bodies you can until you are one.' };
+           ' Hunter. Work the bodies you can until you are one.', body: body, hunter: true };
   }
   // The pair is how many of EACH thing the body gives, rolled once for each
   // when the step that takes it is finished, so a master takes more of every
@@ -2427,6 +2440,28 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     return retrievalBase ? false : undefined;
   }
   if (retrievalBase && (baseDesc !== retrievalBase || !kindIsContainer(baseDesc))) return false;
+
+  /*
+    A CARCASS CARRIED OFF A BODY AND DROPPED (#9215, carcass.ts). Anyone may
+    pick up one they may carry, through the engine's own pickup; a Hunter
+    who may work it gets the carcass panel; anybody else is told why not.
+    Anything that is no dropped carcass answers null and goes on down.
+  */
+  const carcassWork = globalThis.__thornswoodCarcass;
+  if (carcassWork && carcassWork.pressedItem) {
+    let carcassLine = null;
+    try {
+      carcassLine = carcassWork.pressedItem(casterRefrId, refrId, baseDesc);
+    } catch (e) {
+      log('the carcass at', Number(refrId).toString(16), 'threw, so it was not picked up:', e);
+      carcassLine = 'This carcass is unavailable for now. Tell staff with /helpme.';
+    }
+    if (carcassLine === '') return;
+    if (carcassLine !== null) {
+      if (carcassLine !== 'asked') { notify(casterRefrId, carcassLine); say(casterRefrId, carcassLine); }
+      return false;
+    }
+  }
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 

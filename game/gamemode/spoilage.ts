@@ -169,6 +169,8 @@
     var table = api.table || {};
     var lives = {};
     var names = {};
+    // Carcass records: spoiled in place, never swapped for the spoiled food.
+    var carcasses = {};
 
     /*
       The days a record keeps, or 0 for never: FOOD_GROUPS.spoil's rule, the
@@ -185,6 +187,15 @@
       try { original = String(api.plainOfCooked?.(desc) || ''); } catch (e) { original = ''; }
       var name = table.names[original || desc];
       var life = name ? lifeOfDesc(original || desc) : 0;
+      // A carcass carried off a body goes off on the raw meat clock (#9215,
+      // Patrick's spoil A on the page, 21 Dec): its name is the hunt table's.
+      var carcass = null;
+      try { carcass = (!life && api.carcassOf) ? api.carcassOf(desc) : null; } catch (e) { carcass = null; }
+      if (carcass) {
+        name = carcass.name;
+        life = Number(table.days && table.days.raw) || 0;
+        carcasses[baseId] = !!life;
+      }
       lives[baseId] = life;
       names[baseId] = life ? (original ? 'Cook-made ' : '') + name : '';
       return life;
@@ -297,7 +308,9 @@
         var left = Math.min(had, life) - turned;
         if (left <= 0) {
           gone.push({ name: bareName(e), count: Number(e.count) || 0 });
-          out.push({ baseId: spoiledId(), count: Number(e.count) || 0, name: bareName(e) + ' (spoiled)' });
+          // A carcass keeps its own record: Butcher gives only its bones then,
+          // and the pelt and the parts keep (carcass.ts).
+          out.push({ baseId: carcasses[e.baseId] ? e.baseId : spoiledId(), count: Number(e.count) || 0, name: bareName(e) + ' (spoiled)' });
           continue;
         }
         out.push(withLeft(e, left));
@@ -838,6 +851,10 @@
     },
     plainOfFine: plainOfFine,
     plainOfCooked: plainOfCooked,
+    carcassOf: function (desc) {
+      var work = g.__thornswoodCarcass;
+      return work && work.carcassOf ? work.carcassOf(desc) : null;
+    },
     inventory: entriesOf,
     setInventory: writeInventory,
     packClock: function (id) { return mp.get(id, PACK_PROPERTY) || null; },

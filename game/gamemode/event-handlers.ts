@@ -516,6 +516,11 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onStand) bodyLoot.onStand(actorId);
     } catch (eBody) { /* standing up still happens if the pile cannot be cleared */ }
+    // A body carried off as a carcass comes back into the world (#9215).
+    try {
+      var carcassWork = globalThis.__thornswoodCarcass;
+      if (carcassWork && carcassWork.onStand) carcassWork.onStand(actorId);
+    } catch (eCarried) { log('respawn', actorId.toString(16), 'could not be put back after it was carried off:', eCarried); }
     // Native OnFireSuccess clears isDead after this event returns.
     setTimeout(function () {
       try {

@@ -59,6 +59,13 @@ never which line of it. With "Venison (spoiled)" and
 "Venison (3 days left)" both Venison, the server could not tell which
 one went down.
 
+A carcass carried off an animal body is the one thing that spoils as
+itself. It goes off on the raw meat clock, and at 0 it stays the same
+carcass, named "Wolf Carcass (spoiled)", because nobody eats a carcass:
+it is worked. A spoiled carcass gives no meat when it is butchered,
+only its bones, and its pelt and parts keep (Patrick, on his report
+page on 21 December; [Hunter](classes/hunter.md#carrying-a-carcass)).
+
 ## Two clocks
 
 **A pack counts only while its owner is online.** Every minute the

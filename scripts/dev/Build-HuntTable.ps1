@@ -1898,7 +1898,10 @@ function Hb-Json([string]$d) {
     $h = $hbOf[$d]
     $tiers = New-Object 'System.Collections.Generic.List[string]'
     foreach ($t in $h.Parts) { $tiers.Add((Gives-Json $t)) }
+    $carcassName = ''
+    if ($items.ContainsKey([string]$h.Carcass)) { $carcassName = [string]$items[[string]$h.Carcass].Full }
     return ', "hb": { "animal": ' + (JsonStr ([string]$h.Animal)) + ', "carcass": ' + (JsonStr ([string]$h.Carcass)) +
+           ', "carcassName": ' + (JsonStr $carcassName) + ', "race": ' + (JsonStr ([string]$detail[$d].race)) +
            ', "pelts": ' + (Gives-Json $h.Pelts) + ', "parts": [' + ($tiers -join ', ') + '], "bones": ' + (Gives-Json $h.Bones) + ' }'
 }
 
@@ -1915,7 +1918,7 @@ $docLines.Add('  "yieldIs": ' + (JsonStr ('what the death item list in INAM give
 $docLines.Add('  "rankedBy": ' + (JsonStr 'the gold value of the best thing the body gives, the thresholds in RANK_BANDS at the top of the script') + ',')
 $docLines.Add('  "yield": ' + (JsonStr ('four pairs, novice first: the least and the most of EACH thing the body gives that a hunter of that rank takes. ' +
     'A pair of zeroes means that rank may not work that body at all. The same shape as the ore table and the salt quarry, which gives randInt(1, 1 + tier).')) + ',')
-$docLines.Add('  "hb": ' + (JsonStr ('on a body that is one of the animals of ' + $HB_PLUGIN + ', what its lists give: the carcass it becomes when carried, ' +
+$docLines.Add('  "hb": ' + (JsonStr ('on a body that is one of the animals of ' + $HB_PLUGIN + ', what its lists give: the carcass it becomes when carried and that carcass' + "'" + 's name, the body' + "'" + 's race (its size, in carcass.ts), ' +
     'its pelts worst to best, its parts in ' + $HB_PART_TIERS + ' tiers worst to best and its bones, each item with its name and how many. ' +
     'A body is the animal whose game items it gives the most of and lacks the fewest of, among the animals whose game pelt it gives when it gives one.')) + ',')
 $docLines.Add('  "ranks": {')

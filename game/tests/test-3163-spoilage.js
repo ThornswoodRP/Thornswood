@@ -128,6 +128,9 @@ descFor(WOOD, S.firewood);
 descFor(SWORD, '12eb7:Skyrim.esm');
 descFor(POTION, '3eae3:Skyrim.esm');
 descFor(SPOILED, S.spoiled);
+// A carcass carried off a body (#9215): the carcass block names it.
+const CARCASS = 0x7000001;
+descFor(CARCASS, 'c:Hunterborn.esp');
 void HONEY;
 const ID = {};
 Object.keys(DESC).forEach(function (id) { ID[DESC[id]] = Number(id); });
@@ -147,6 +150,7 @@ function world() {
     groupOfDesc: function (desc) { return own(GROUPS.items, desc) ? GROUPS.items[desc] : ''; },
     plainOfCooked: function (desc) { return desc === DESC[COOKED_SOUP] ? DESC[SOUP] : ''; },
     plainOfFine: function (desc) { return own(FINE_TO_PLAIN, desc) ? FINE_TO_PLAIN[desc] : ''; },
+    carcassOf: function (desc) { return desc === DESC[CARCASS] ? { name: 'Wolf Carcass' } : null; },
     inventory: function (id) { return w.inv[id] ? JSON.parse(JSON.stringify(w.inv[id])) : null; },
     setInventory: function (id, entries) {
       if (w.failWrite) { return false; }
@@ -225,6 +229,13 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
         e(VENISON, 1, 'Grandma\'s Venison'), e(SWORD, 1, 'Iron Sword (85%)')])) && r3.gone.length === 0);
   const r4 = w.rot.aged([e(VENISON, 1, 'Venison (40 days left)')], 0);
   yes('D5 a piece past its life by its name comes down to its life', r4.entries[0].name === 'Venison (7 days left)');
+  const r5 = w.rot.aged([e(CARCASS, 1)], 0);
+  yes('D6 a carcass carried off a body goes on the raw meat clock, under its own name (#9215)',
+      w.rot.lifeOf(CARCASS) === S.days.raw && r5.entries[0].name === 'Wolf Carcass (7 days left)');
+  const r6 = w.rot.aged([e(CARCASS, 1, 'Wolf Carcass (1 day left)')], 1);
+  yes('D6 and spoils in place: its own record, named spoiled, and said',
+      r6.entries.length === 1 && r6.entries[0].baseId === CARCASS && r6.entries[0].name === 'Wolf Carcass (spoiled)' &&
+      r6.gone.length === 1 && w.rot.aged(r6.entries, 40).entries[0].name === 'Wolf Carcass (spoiled)');
 })();
 
 // -------------------------------------------------------- E. the pack --
@@ -557,6 +568,8 @@ yes('I7 the inventory line reads "Salt or smoke your food" above the furniture l
 yes('I8 the panel\'s buttons send /preserve salt and /preserve smoke with the row, and nothing tells anyone to type them',
     /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' @' \+ count \+ ' ' \+ row\.name\)/.test(ui) &&
     !/type \/preserve/i.test(ui) && !/type \/preserve/i.test(front));
+yes('I9 a carcass\'s name and life are the carcass block\'s (#9215)',
+    /carcassOf: function \(desc\) \{\s*var work = g\.__thornswoodCarcass;\s*return work && work\.carcassOf \? work\.carcassOf\(desc\) : null;/.test(block));
 yes('I9 the server\'s view reaches the page through its property', /window\.thornswoodPreserve\.setData\(d\)/.test(block));
 
 const needs = slice(gm, '// ==== thornswood needs: hunger, thirst and exhaustion ====', '// ==== end thornswood needs ====') || '';
