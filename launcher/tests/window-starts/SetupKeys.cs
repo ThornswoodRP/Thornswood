@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Threading;
@@ -93,13 +94,19 @@ namespace Thornswood.Tests
             {
                 Window w = Open();
                 Task<string> done = Done(w);
+                var painted = typeof(App).Assembly.GetType("Thornswood.Ask").GetField("Painted", BindingFlags.Static | BindingFlags.Public);
+                object previous = painted.GetValue(null);
                 try
                 {
+                    painted.SetValue(null, Reply(painted.FieldType, 1));
+                    Press(w, PhysicalKey.Escape);
+                    if (done.IsCompleted) throw new InvalidOperationException("cancel did not keep the window open");
+                    painted.SetValue(null, Reply(painted.FieldType, 0));
                     Press(w, PhysicalKey.Escape);
                     if (!done.IsCompleted) throw new InvalidOperationException("the window is still open");
                     if (done.Result != null) throw new InvalidOperationException("it closed with a folder, " + done.Result);
                 }
-                finally { if (!done.IsCompleted) w.Close(); }
+                finally { painted.SetValue(null, previous); if (!done.IsCompleted) w.Close(); }
             });
         }
 
@@ -115,9 +122,11 @@ namespace Thornswood.Tests
                 // Skyrim's drive is cleared, so no question about another
                 // drive is asked, and the folder is the planted one.
                 Set(w, "skyrimDrive", "");
+                Set(w, "earlier", null);
                 // Supply the discovery result without pointing at a real Steam install.
                 Set(w, "skyrimPath", Path.Combine(Path.GetTempPath(), "skyrim-fixture"));
                 Set(w, "installRoot", "C:\\Thornswood\0planted");
+                winType.GetMethod("ShowReady", Any).Invoke(w, null);
                 var age = (CheckBox)Field(w, "chkAge");
                 age.IsChecked = true;
                 foreach (CheckBox c in (CheckBox[])Field(w, "agree")) c.IsChecked = true;
@@ -126,9 +135,9 @@ namespace Thornswood.Tests
                 if (!age.Focus(NavigationMethod.Tab)) throw new InvalidOperationException("the tick box took no focus");
                 Settle(w);
                 Press(w, PhysicalKey.Enter);
-                started = ((Control)Field(w, "txtLog")).IsVisible;
+                started = ((Control)Field(w, "btnLog")).IsVisible && !((Control)Field(w, "txtLog")).IsVisible;
                 if (age.IsChecked != true) throw new InvalidOperationException("Enter unticked the box instead");
-                if (!started) throw new InvalidOperationException("the install did not start: its log is not shown");
+                if (!started) throw new InvalidOperationException("the install did not start with an optional log");
             });
             if (w == null) return;
             try
@@ -137,7 +146,7 @@ namespace Thornswood.Tests
                 {
                     if (!started) throw new InvalidOperationException("the install never started");
                     object now = Focused(w);
-                    if (!ReferenceEquals(now, Field(w, "txtLog")) && !ReferenceEquals(now, Field(w, "btnClose")))
+                    if (!ReferenceEquals(now, Field(w, "btnLog")) && !ReferenceEquals(now, Field(w, "btnClose")))
                         throw new InvalidOperationException("focus is on " + Name(now));
                 });
                 Check("when the install stops, focus moves to Close", () =>
@@ -176,7 +185,7 @@ namespace Thornswood.Tests
             Check("successful setup holds its next steps and gives Close the keyboard", () =>
             {
                 w = Open();
-                const string next = "Installed.\n\nNext, in the launcher:\nPress Play.";
+                const string next = "Installed.\n\nNext, in the launcher:\n1. Press Play.";
                 winType.GetMethod("ShowInstalling", Any).Invoke(w, null);
                 var log = (TextBox)Field(w, "txtLog");
                 log.Text = next;
@@ -184,7 +193,7 @@ namespace Thornswood.Tests
                 Settle(w);
                 Task<string> done = Done(w);
                 var close = (Button)Field(w, "btnClose");
-                if (done.IsCompleted || !log.IsEffectivelyVisible || log.Text != next)
+                if (done.IsCompleted || log.IsEffectivelyVisible || log.Text != next || !((StackPanel)Field(w, "followUp")).Children.OfType<TextBlock>().Any(x => x.Text == "1. Press Play."))
                     throw new InvalidOperationException("the next steps did not stay on screen");
                 if (!Acts(close) || !Equals(close.Content, "Close") || !ReferenceEquals(Focused(w), close))
                     throw new InvalidOperationException("Close did not take focus");
@@ -243,6 +252,49 @@ namespace Thornswood.Tests
                     throw new InvalidOperationException("while the site was slow the window said \"" + (said ?? "nothing") + "\"");
                 if (!spinning) throw new InvalidOperationException("the bar did not show the wait");
             });
+            Check("an ordinary start shows the start window while it fetches the settings, and it goes once the launcher's window is up (#8483)", () =>
+            {
+                Type shell = typeof(App).Assembly.GetType("Thornswood.Shell", true);
+                MethodInfo take = shell.GetMethod("TakeSettings", BindingFlags.Static | BindingFlags.NonPublic);
+                MethodInfo pump = shell.GetMethod("Pump", BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(typeof(string));
+                MethodInfo up = shell.GetMethod("OwnWindowUp", BindingFlags.Static | BindingFlags.NonPublic);
+                FieldInfo standIn = shell.GetField("standIn", BindingFlags.Static | BindingFlags.NonPublic);
+                if (up == null || standIn == null) throw new InvalidOperationException("Shell has no OwnWindowUp or standIn");
+                // Not linked: no site, so no window.
+                var straight = (Task<string>)take.Invoke(null, new object[] { null, (Func<string>)(() => null), false });
+                if (!straight.IsCompleted || standIn.GetValue(null) != null) throw new InvalidOperationException("an unlinked start put a window up or did not fetch straight away");
+                // Linked: the stand-in site answers only after the start
+                // window has been read from the window's own thread.
+                string said = null, title = null;
+                bool shown = false, spinning = false, offThread = false;
+                Func<string> slowSite = () =>
+                {
+                    offThread = !Dispatcher.UIThread.CheckAccess();
+                    Dispatcher.UIThread.Invoke(() =>
+                    {
+                        var start = standIn.GetValue(null) as Window;
+                        if (start == null || start.GetType().Name != "StartWindow") return;
+                        shown = start.IsVisible;
+                        title = start.Title;
+                        said = start.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).FirstOrDefault(t => t != null && t.Length > 0);
+                        ProgressBar bar = start.GetVisualDescendants().OfType<ProgressBar>().FirstOrDefault();
+                        spinning = bar != null && bar.IsEffectivelyVisible && bar.IsIndeterminate;
+                    });
+                    return null;
+                };
+                pump.Invoke(null, new object[] { take.Invoke(null, new object[] { null, slowSite, true }) });
+                if (!offThread) throw new InvalidOperationException("the fetch ran on the window's thread, so the start window could not draw while it waited");
+                if (!shown) throw new InvalidOperationException("no start window was on screen while the site was slow");
+                if (title != "Thornswood") throw new InvalidOperationException("the start window is titled \"" + title + "\"");
+                if (said == null || !said.Contains("Fetching your launcher settings from thornswood.net"))
+                    throw new InvalidOperationException("while the site was slow the start window said \"" + (said ?? "nothing") + "\"");
+                if (!spinning) throw new InvalidOperationException("the start window's bar did not show the wait");
+                var left = (Window)standIn.GetValue(null);
+                up.Invoke(null, null);
+                Settle(left);
+                if (left.IsVisible) throw new InvalidOperationException("the start window stayed up after the launcher's window was");
+                if (standIn.GetValue(null) != null) throw new InvalidOperationException("OwnWindowUp kept the start window");
+            });
             Check("once the launcher's window is up, it lets the install window go", () =>
             {
                 if (w == null) throw new InvalidOperationException("the window is not up");
@@ -254,6 +306,11 @@ namespace Thornswood.Tests
         }
 
         // ------------------------------------------------------------ helpers
+
+        static Delegate Reply(Type callback, int result)
+        {
+            return Expression.Lambda(callback, Expression.Constant(Task.FromResult(result)), Expression.Parameter(callback.GetGenericArguments()[0])).Compile();
+        }
 
         static Window Open()
         {

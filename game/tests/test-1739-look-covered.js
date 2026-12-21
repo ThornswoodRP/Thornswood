@@ -107,6 +107,7 @@ function rig() {
   const prelude =
     "const FRIEND_NAME = 'Y', TRADE_NAME = 'H', MUTE_NAME = 'L', PARTY_NAME = 'P', SLEEP_NAME = 'U';\n" +
     "const APPRENTICE_NAME = 'K', HAIR_DYE_NAME = 'K', CONTRACT_NAME = 'K', TREAT_NAME = 'X';\n" +
+    "const ini=''; function iniNumber(t,k,d){return d;} function keyName(c){return String.fromCharCode(65+(c%26));}\n" +
     "function deliverName() { return 'E'; }\n" +
     menus + '\n' + anyClaim + gameMenuOpen + cache + escapeHtml + look +
     '\nreturn { looking: function () { return lookingAt; }, busyMenuOpen: busyMenuOpen };';

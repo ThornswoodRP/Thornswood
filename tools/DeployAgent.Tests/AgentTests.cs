@@ -467,7 +467,16 @@ sealed class FakeServer : IDisposable
 sealed class FakeControl(FakeServer s) : IServerControl
 {
     public int Stops, Starts;
+    /// <summary>Each saved stop asked (Thornswood #9056): the pid, the stop
+    /// file named, and how many ends (Stop) came before it.</summary>
+    public readonly List<(int Pid, string File, int StopsBefore)> SavedStops = new();
     public List<int> UdpHolders(int port) => s.Running ? [4242] : [];
+    public string AskSavedStop(int pid, string stopFile, TimeSpan within)
+    {
+        SavedStops.Add((pid, stopFile, Stops));
+        s.Running = false;
+        return $"pid {pid} wrote every save and stopped";
+    }
     public List<string> Stop(string task, IReadOnlyList<int> pids, TimeSpan within) { Stops++; s.Running = false; return []; }
     public void Start(string task) { Starts++; s.Start(); }
     public bool TcpAnswers(int port) => s.Running;
@@ -820,6 +829,29 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("server-", string.Join(",", gh.Downloaded));
     }
 
+    /// <summary>Thornswood #9056: the running server is asked to write every
+    /// save and stop (stop.json in its data folder, naming its pid) before
+    /// anything ends it, and the file is gone once it has.</summary>
+    [Fact]
+    public async Task ASwapAsksTheServerToWriteItsSavesBeforeItIsEnded()
+    {
+        var (a, gh, s, server, _) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB);
+        PinRelease(gh, "build-7", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-7\"}");
+        await a.Pass("dev", default);
+        Assert.Equal("success", (string)gh.Last(id)!["state"]!);
+        var ctl = (FakeControl)server.Control;
+        var asked = Assert.Single(ctl.SavedStops);
+        Assert.Equal(4242, asked.Pid);
+        Assert.Equal(Path.Join(server.DataDir(), "stop.json"), asked.File);
+        Assert.Equal(0, asked.StopsBefore);
+        Assert.Contains("pid 4242 wrote every save and stopped", s.Read(Path.Join("data", $"deploy-{id}.log")));
+        Assert.False(File.Exists(Path.Join(server.DataDir(), "stop.json")));
+    }
+
     // ---- a restart is said before it happens (#5784) -------------------------
 
     /// <summary>restart-&lt;env&gt;.json as the bot reads it.</summary>
@@ -895,6 +927,40 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "in_progress,failure");
         Assert.Equal(RestartNotice.Back, (string?)Notice(cfg, "dev")["state"]);
         Assert.InRange(Assert.Single(waits).TotalSeconds, 55, 60);
+    }
+
+    [Fact]
+    public async Task StaffRestartConsumesOnceAndConfirmsTheSameBuild()
+    {
+        var (_, _, s, server, _) = Make();
+        var folder = Path.Combine(s.Root,"private"); Directory.CreateDirectory(folder);
+        var request = Path.Combine(folder,"staff-restart-request.json");
+        var receipt = Path.Combine(folder,"staff-restart-receipt.json");
+        string body = JsonSerializer.Serialize(new { id = new string('a',32), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), realm = "dev", seconds = 60, by = 7, why = "Maintenance" });
+        File.WriteAllText(request, body);
+        await server.StaffRestart(said.Add, CancellationToken.None);
+        Assert.False(File.Exists(request));
+        using (var r = JsonDocument.Parse(File.ReadAllText(receipt))) Assert.Equal("complete",r.RootElement.GetProperty("state").GetString());
+        var control = (FakeControl)server.Control;
+        Assert.Equal(1,control.Stops); Assert.Equal(1,control.Starts); Assert.True(s.Running);
+        File.WriteAllText(request,body);
+        await server.StaffRestart(said.Add,CancellationToken.None);
+        Assert.Equal(1,control.Stops); Assert.False(File.Exists(request));
+        File.WriteAllText(request,JsonSerializer.Serialize(new { id = new string('b',32), at = DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeMilliseconds(), realm = "dev", seconds = 60, by = 7, why = "Expired" }));
+        await server.StaffRestart(said.Add,CancellationToken.None);
+        using (var r = JsonDocument.Parse(File.ReadAllText(receipt))) Assert.Equal("refused",r.RootElement.GetProperty("state").GetString());
+        Assert.Equal(1,control.Stops);
+    }
+
+    [Fact]
+    public async Task StaffRestartNeverProcessesAMainRequest()
+    {
+        var (_, _, s, _) = MakeMain();
+        var folder = Path.Combine(s.Root,"private"); Directory.CreateDirectory(folder);
+        var request = Path.Combine(folder,"staff-restart-request.json"); File.WriteAllText(request,"{}");
+        await made!.StaffRestart(said.Add,CancellationToken.None);
+        Assert.True(File.Exists(request)); Assert.True(s.Running);
+        Assert.Equal(0,((FakeControl)made.Control).Stops);
     }
 
     [Fact]

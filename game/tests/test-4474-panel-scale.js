@@ -70,7 +70,9 @@ const PANELS = {
   'thornswood-journal.js': 'thornswoodJournal.open()',
   'thornswood-skills.js': 'thornswoodSkills.open()',
   // The door into a dungeon (#8088).
-  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })"
+  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
+  // The carcass panel (#9215).
+  'thornswood-carcass.js': "thornswoodCarcass.setData({ open: true, name: 'Sabre Cat', note: 'You field dress the Sabre Cat.', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: true, empty: false, can: false }, { step: 'skin', label: 'Skin', parts: ['Sabre Cat Pelt'], done: false, empty: false, can: false, busy: true, ms: 2000, of: 4000 }, { step: 'harvest', label: 'Harvest', parts: ['Sabre Cat Tooth', 'Eye of Sabre Cat'], done: false, empty: false, can: false }, { step: 'butcher', label: 'Butcher', parts: [], done: false, empty: true, can: false }] })",
 };
 const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 
@@ -182,7 +184,7 @@ async function main() {
   yes('E the Settings panel offers the text sizes and asks the front to set TextSize',
       /data-text="/.test(settings) && /tell\('set TextSize ' \+/.test(settings) && /state\.textChoices/.test(settings));
   yes('E the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
-      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /TextSize\\s\*=/.test(front) &&
+      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
       /TEXT_SIZE_CHOICES\.indexOf\(v\) >= 0 \? v : 100/.test(front));
   yes('E the front writes TextSize from the panel, 100 taking its line out',
       /name === 'TextSize'/.test(front) && /value = v === 100 \? null : String\(v\);/.test(front));

@@ -78,7 +78,7 @@ w.run(30000);
 
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function said(a, line) { const n = w.heard(a).length; w.say(a, line); return w.heardSince(a, n).join(' | '); }
-const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/roll', '/needs'];
+const STAY = ['/stuck', '/helpme', '/report', '/me', '/do', '/w', '/s', '/y', '/ooc', '/p', '/roll', '/needs'];
 const GOLD = w.idOf('f:Skyrim.esm');
 const PICK = w.idOf('a:Skyrim.esm');
 const WOLF = '10fe05:Skyrim.esm';    // what /spawn wolf names

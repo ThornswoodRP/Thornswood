@@ -166,6 +166,7 @@ on:
       - 'docs/systems/who-makes-it.md'
       - 'tests/fixtures/merchant-retrieval-records.json'
       - 'scripts/deploy/ServerOrder.ps1'
+      - 'scripts/release/Get-ScratchDir.ps1'
       - 'scripts/release/Read-JsonFile.ps1'
       - 'scripts/release/RecordShape.ps1'
       - 'scripts/release/App-Part.ps1'
@@ -383,40 +384,10 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Install the libraries used by the staff bot checks
-        shell: pwsh
-        run: |
-          python -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: -r bot/requirements.txt
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Install the pinned ESLint used by the lint check
-        shell: pwsh
-        run: |
-          $cache = Join-Path ([IO.Path]::GetTempPath()) 'herald-lint'
-          npm install --prefix $cache --no-save --no-audit --no-fund --silent eslint@9.39.5
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Put .NET and NuGet's packages on the work drive
-        shell: pwsh
-        run: |
-          "DOTNET_INSTALL_DIR=$env:RUNNER_TEMP\dotnet" >> $env:GITHUB_ENV
-          "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget" >> $env:GITHUB_ENV
-      - name: Take the .NET SDK from main's cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}\dotnet
-          key: dotnet-${{ runner.os }}-sdk
-          restore-keys: dotnet-${{ runner.os }}-sdk
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
       - name: Run the content checks
         shell: pwsh
         env:
@@ -459,18 +430,10 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
       - name: Run the content checks
         shell: pwsh
         env:
@@ -537,6 +500,8 @@ jobs:
     outputs:
       tag: ${{ steps.names.outputs.tag }}
       dev: ${{ steps.devdeploy.outputs.id }}
+      # The build it kept, which name-content names for the checks (#8283).
+      content: ${{ steps.kept.outputs.artifact-id }}
     steps:
       # The whole history: the launcher's number is the time its sources last
       # changed on main (LauncherVersion.ps1), which a shallow clone cannot say.
@@ -561,6 +526,7 @@ jobs:
       # Get-ContentBuild.ps1 -Newest), newest first. Reading it needs Actions
       # read only, which a pull request's token has.
       - name: Keep what was taken
+        id: kept
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: content-dev
@@ -687,8 +653,8 @@ jobs:
 
       # What the install reads beside the game files on the first start
       # (Build-SetupFiles.ps1), from the record the game files were built
-      # over, once for each channel's package: config.json and applied.txt
-      # are the channel's own. Built on every run, before the launcher step,
+      # over, once for each channel's package: config.json is the channel's
+      # own. Built on every run, before the launcher step,
       # because a change to them alone is a new package (MergeRelease.ps1,
       # THE FILES BESIDE GAME; #6298).
       - name: Build the files the install reads beside the game files
@@ -987,7 +953,7 @@ jobs:
             Get-ChildItem -LiteralPath $env:LAUNCHER_DIR -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pack $_.Name) }
             Copy-Item -LiteralPath $game -Destination (Join-Path $pack 'Game') -Recurse
             # Beside Game, what the install reads on the first start
-            # (InstallSteps.cs): config.json, profile\, applied.txt, the
+            # (InstallSteps.cs): config.json, profile\, the
             # source note and the licence texts, this channel's.
             $setupDir = $(if ($ch -eq 'dev') { $env:SETUP_DEV_DIR } else { $env:SETUP_MAIN_DIR })
             $setupList = $(if ($ch -eq 'dev') { $env:SETUP_DEV_LIST } else { $env:SETUP_MAIN_LIST })
@@ -1295,6 +1261,49 @@ jobs:
   # four runs stopped on red content checks while about a dozen fixes merged,
   # and the only sign was each run's own red mark, which nobody reads, so a
   # stopped release looked like one nobody started. A run that went for a
+  # THE NEWEST BUILD'S NAME (#8283). Every check lays the newest build a
+  # release kept (.github/actions/lay-content), and until #8283 found it by
+  # listing the artifacts named content-dev in the middle of the check: one
+  # HTTP 502 on that list (26 Nov, #7115; 7 Dec, run 47760607926) stopped the
+  # check and the merge queue dropped its pull request. So the release names
+  # the build it kept in the repository variable CONTENT_DEV_NEWEST, which a
+  # job receives with its own start, and no check lists the builds.
+  # Set-NewestContent.ps1 writes only a newer run's build over an older one.
+  # The run's own token cannot write a variable; the pin robot's can (its
+  # Variables write, records/github-apps.json), and its key is in engine-pin,
+  # main only. It runs when the release kept a build, even if a later step of
+  # the release failed: the build was held whole and is main's newest.
+  name-content:
+    name: Name the kept content build for the checks
+    needs: release
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.outputs.content != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: engine-pin
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The pin robot's token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PIN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PIN_APP_KEY }}
+
+      - name: Name it
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          KEPT: ${{ needs.release.outputs.content }}
+        run: |
+          ./scripts/release/Set-NewestContent.ps1 -Server dev -Artifact $env:KEPT -Run $env:GITHUB_RUN_ID
+          exit $LASTEXITCODE
+
   # release (its content job ran, on main) says on the board how it ended:
   # one "The Dev release stopped" issue while releases stop, added to by each
   # one that does, closed by the first whose Deployment the box ran on Dev
@@ -1306,7 +1315,7 @@ jobs:
   # 10:00 UTC on 7 Dec every Content Deployment failed and nothing did.
   board:
     name: Say on the board whether the release reached Dev
-    needs: [content, checks-pick, checks, checks-linux, release]
+    needs: [content, checks-pick, checks, checks-linux, release, name-content]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.content.result != 'skipped' || (github.event_name == 'deployment_status' && github.event.deployment.environment == 'Content' && (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') && !github.event.deployment.payload.queued)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1322,7 +1331,7 @@ jobs:
           persist-credentials: false
 
       - name: Put a stopped release on the board
-        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.release.result == 'failure' }}
+        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.release.result == 'failure' || needs.name-content.result == 'failure' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
