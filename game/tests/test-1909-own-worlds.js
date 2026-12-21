@@ -256,10 +256,13 @@ if (typeof wired.noteCameIn === 'function') {
 }
 yes('noteCameIn writes the record on the character through the property, and only when it changes', wroteOnce);
 const onAct = sliceFn(gm, '\nmp.onActivate = guard(', '\n});') || '';
-const lockAt = onAct.indexOf('is locked and you have no key.');
+// A door shut to them never reaches onActivate: the engine refuses the press
+// first (#9062, MpObjectReference::LockLetsPress), so the door written is one
+// they went through, and onActivate refuses no lock of its own.
 const noteAt = onAct.indexOf('noteCameIn(casterRefrId, mp.getDescFromId(refrId))');
-yes('onActivate writes the door for a person, after the lock refuses a door they may not pass',
-  noteAt > 0 && lockAt > 0 && noteAt > lockAt && /'profileId'\)\) > 0\) \{\s*noteCameIn/.test(onAct));
+yes('onActivate writes the door for a person, and refuses no lock itself (the engine refuses a shut one before it)',
+  noteAt > 0 && onAct.indexOf('is locked and you have no key.') === -1 &&
+  /'profileId'\)\) > 0\) \{\s*noteCameIn/.test(onAct));
 yes('the property is made, and both death paths hand the record to resolveArrival',
   /mp\.makeProperty\(CAME_IN_PROPERTY,/.test(gm) && (gm.match(/cameIn: cameInOf\(actorId\),/g) || []).length === 2);
 

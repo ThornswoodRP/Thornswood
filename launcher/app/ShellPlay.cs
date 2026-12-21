@@ -383,6 +383,10 @@ namespace Thornswood
                 string snapshot = CrashDump.Apply(cfg);
                 if (snapshot != null) Log(snapshot);
                 foreach (string note in Enforce.Said) Log(note);
+                // A person's old mod menu values out of the own folder, so the
+                // mods run on Thornswood's (#9210).
+                string menus = ModMenuFiles.TakeOut();
+                if (menus != null) Log(menus);
 
                 // Written fresh every launch so the address and port the client
                 // reads are whatever the launcher is showing. SkyMP has no join
@@ -398,7 +402,7 @@ namespace Thornswood
                 // is read off this machine and written into this machine's ini.
                 // The person's settings first, from their Discord account
                 // (#5939): the keys, the in-game panel, the emote wheel and the
-                // mod menus are written over the files the game reads, then a
+                // favourite groups are written over the files the game reads, then a
                 // PC with none gets the template, then this PC's microphone.
                 // The site not handing them over stops Play: a game started
                 // on this PC's old settings would send them back over the

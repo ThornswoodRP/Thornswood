@@ -111,7 +111,8 @@ function newHook(globals) {
 
   /* One event, as the game sends it: every script in the order added, each
      matched against the name as the ones before left it, then every leave,
-     then the handlers with the name the game got. Returns that name. */
+     then the handlers with the name the game got. Returns that name.
+     succeeded may be a function of that name: whether the graph took it. */
   function send(selfId, name, succeeded) {
     const original = String(name || '');
     let current = original;
@@ -127,9 +128,10 @@ function newHook(globals) {
         if (e.script.leave) { ran.push({ e: e, ctx: ctx }); }
       }
     }
+    const took = typeof succeeded === 'function' ? !!succeeded(current) : !!succeeded;
     for (const r of ran) {
       r.ctx.animEventName = current;
-      r.ctx.animationSucceeded = !!succeeded;
+      r.ctx.animationSucceeded = took;
       try { r.e.script.leave(r.ctx); } catch (err) { errors.push(err); }
     }
     if (original) {
@@ -138,7 +140,7 @@ function newHook(globals) {
         if (!e.handler || !matches(e, selfId, current)) { continue; }
         const ctx = { selfId: selfId, animEventName: current, originalEventName: original, time: time, storage: new Map() };
         if (e.handler.enter) { e.handler.enter(ctx); }
-        ctx.animationSucceeded = !!succeeded;
+        ctx.animationSucceeded = took;
         if (e.handler.leave) { e.handler.leave(ctx); }
       }
     }

@@ -16,6 +16,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 ## Contents
 
 - [The door asks first](#the-door-asks-first)
+- [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
@@ -29,7 +30,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
-names the place and says it is active. It shows the tier, out of four,
+names the place and says it is active. It shows the tier, out of five,
 and what that tier means: how much tougher its enemies are, and how much
 gold its chests hold and how soon they fill again. It says how many other
 people are inside now, and how many of them are in your party. Nobody is
@@ -45,6 +46,34 @@ the same thing. The enemies there have that tier too:
 | 2 | a quarter more | a tenth more |
 | 3 | half again | a fifth more |
 | 4 | twice | about a third more |
+| 5 | two and a half times | half again |
+
+## A pick of tiers
+
+Some places offer more than one tier (#8100, #8101). Patrick settled on
+6 December 2026 that the tier is picked at the door, with one copy of each
+tier per dungeon that is live on the server only while somebody is in it.
+The places, the tiers each offers and its doors in are in
+`game/data/dungeon-tiers.json`. The first ten Patrick approved offer
+tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
+also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
+Ysgramor's Tomb are tier 5 only.
+
+At one of their doors the panel shows a button for each tier the place
+offers, the lowest first and picked. The picked tier's enemies and chests
+lines are shown, and who is inside that tier. Enter goes in at the picked
+tier. The lowest tier is the place as Skyrim has it, and Enter goes in
+through the door. A higher tier is a copy of all the place's rooms in
+Thornswood-Content.esp, with everything that stands in them, its enemies at
+that tier. Enter puts you in that tier's copy of the room the door opens
+into, at the spot the door puts people in the original. In a party, only
+the leader picks the tier; the others see it and press Ready, and the
+leader's Enter takes every ready member at the door in with them. Nobody
+else in the party goes in alone: once the leader is inside, a member at the
+door is offered the party's tier and Enter takes them to it (#8998). A built dungeon over the same rooms offers its own tiers
+instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
+outside. The chests in a copy pay at the copy's tier, and the copy rests on
+its own.
 
 A place is every room with a tier joined to it by doors. A door between
 two rooms of one place never asks, and neither does the way out. A
@@ -105,6 +134,17 @@ Tier 3 and higher dungeons. In Tier 5, it keeps the Tier 5 rewards and
 makes a second exclusive roll. Every boss chest awards a dungeon exclusive
 if its rolls produce neither a tome nor an exclusive. A boss chest uses the
 dungeon's own rest timer, just like every other chest there.
+
+From tier 2 up, the boss chest is the end chest, and it stays shut
+until the boss of its room is beaten. Whoever opens it is told so, and
+it pays nothing and starts no rest until the boss is down. How the boss
+is beaten is up to them: by a fight, by stealth or by a trap. The boss
+comes back on its own return time, and once the chest has refilled it
+waits for the boss again. The boss is the actor Skyrim marks as the
+place's boss, and the population cap never cuts it. A boss the world
+does not hold, such as one a quest would have switched on, does not
+guard its chest. Tier 1 is for scavenging, so its end chest opens for
+whoever reaches it. Decided by Patrick on 6 December 2026 (#8105).
 
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,
