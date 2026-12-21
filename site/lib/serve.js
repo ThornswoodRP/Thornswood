@@ -397,7 +397,7 @@ async function handle(req, res) {
      the first thing either asks after the wipe. Here, as the ask comes in and
      below the question above, so each of those routes reads linked.json
      after it and a page on another site starts nothing. */
-  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters' || route === '/api/character-deletions' || route === '/dev/api/character-deletions') takeWipeRequests();
+  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters' || route === '/api/live' || route === '/dev/api/live') takeWipeRequests();
 
   // A page load (GET, HEAD was made GET above) waits SUBMIT_WAIT_MS (#1096).
   // A Submit waits that same short time (#467). Every other signed-in request,
@@ -3136,20 +3136,6 @@ async function handle(req, res) {
   */
   // Character deletion is fetched only by the authenticated game host at
   // startup. Acknowledgments name the world whose release has finished.
-  if ((route === '/api/character-deletions' || route === '/dev/api/character-deletions') && req.method === 'POST') {
-    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
-    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
-    let o = {};
-    try { o = await bodyObject(req, 1024 * 1024); } catch (e) { passBodyFailure(e); }
-    const finished = o.finished;
-    if (!Array.isArray(finished) || !finished.every((n) => Number.isSafeInteger(n) && n > 0)) return sendJson(res, 400, { error: 'bad receipts' });
-    const linked = jsonFile(LINKED, {});
-    const srv = route.startsWith('/dev/') ? 'dev' : 'main';
-    const queue = chars.deletionQueue(linked, srv, finished);
-    if (queue.changed && !putJson(LINKED, linked)) return sendJson(res, 500, { error: 'could not save' });
-    return sendJson(res, 200, { ok: true, pending: queue.pending });
-  }
-
   // Dev's door.json names the site as https://thornswood.net/dev, so its
   // roster lands on /dev/api/roster (#955).
   if ((route === '/api/roster' || route === '/dev/api/roster') && req.method === 'POST') {

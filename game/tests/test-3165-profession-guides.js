@@ -262,9 +262,11 @@ const fresh = { profession: null, half: null, 'class': null, ranks: {}, tree: {}
 api.open();
 api.setData(null, { panel: fresh });
 const crNav = navNames();
-yes('C6 while creating the guides sit before Starting Location and Review stays last (' + crNav.join(', ') + ')',
-    crNav.indexOf('Profession guides') >= 0 && crNav.indexOf('Profession guides') === crNav.indexOf('Starting Location') - 1 &&
-    crNav[crNav.length - 1] === 'Review');
+// Where to start is a door of the creation cellar now (Patrick, 20 Dec 2026),
+// so no Starting Location tab: the guides sit right before Review.
+yes('C6 while creating the guides sit right before Review, which stays last, and no Starting Location tab (' + crNav.join(', ') + ')',
+    crNav.indexOf('Profession guides') >= 0 && crNav.indexOf('Profession guides') === crNav.length - 2 &&
+    crNav[crNav.length - 1] === 'Review' && crNav.indexOf('Starting Location') < 0);
 openNav('Profession');
 const cookCard = all(body).filter(function (n) { return /\bcard\b/.test(n.className) && /^Cook/.test(n.textContent); })[0];
 if (cookCard) cookCard.onclick();
@@ -309,12 +311,6 @@ pressNext(); forward.push(activeName());
 yes('C7 Skill tree requires no pick', activeName() === 'Skill tree' && !next.disabled);
 pressNext(); forward.push(activeName());
 yes('C7 Profession guides requires no pick', activeName() === 'Profession guides' && !next.disabled);
-pressNext(); forward.push(activeName());
-yes('C7 Starting Location greys Next until a town is chosen', activeName() === 'Starting Location' && next.disabled);
-pressNext();
-yes('C7 disabled Next cannot skip Starting Location', activeName() === 'Starting Location');
-all(body).filter(function (n) { return /\bcard\b/.test(n.className) && /^Whiterun/.test(n.textContent); })[0].onclick();
-yes('C7 selecting a town updates Next immediately', !next.disabled);
 pressNext(); forward.push(activeName());
 yes('C7 traversal matches every rendered tab in order', ['Profession'].concat(forward).join('|') === navNames().join('|'));
 yes('C7 Review replaces Next with Confirm, and navigation sent nothing', activeName() === 'Review' && next.style.display === 'none' && confirmBtn.style.display !== 'none' && !/\boff\b/.test(confirmBtn.className) && sentPage.length === sendsBefore && saidLines.length === linesBefore);
