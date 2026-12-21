@@ -29,6 +29,17 @@
 // before it takes the name, as ModlistFetch.ByAddress does. Every request
 // names the launcher and its version, as Nexus's API rules ask.
 //
+// THE NEXUS REVIEW BUILD. Nexus registers an app only once its staff have
+// tried "a testing build of your application which can be used with a
+// personal API key" (Nexus's API Acceptable Use Policy, Registration
+// process), and the same policy forbids a public app from taking people's
+// personal API keys. So the launcher everybody runs signs in with OAuth only,
+// and one build of its own, built with -p:NexusReview=true by
+// .github/workflows/nexus-review.yml and handed to Nexus's staff, also takes
+// a personal API key (UseKey): Nexus's validate.json says whose key it is and
+// whether the account is Premium, and every API call sends it as the apikey
+// header, as Nexus's API reference says. The key is kept as the tokens are.
+//
 // tests\test-6244-nexus.ps1 holds it against a stand-in for Nexus on
 // 127.0.0.1.
 
@@ -37,6 +48,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -60,7 +72,19 @@ namespace Thornswood
             public DateTime Ends;
             public string Name;
             public bool Premium;
+            public string Key;
         }
+
+        /// <summary>
+        /// True only in the Nexus review build (THE NEXUS REVIEW BUILD,
+        /// above), the one build that takes a personal API key. Not readonly,
+        /// so a harness can try both; nothing in the launcher writes it.
+        /// </summary>
+#if NEXUS_REVIEW
+        internal static bool ReviewBuild = true;
+#else
+        internal static bool ReviewBuild = false;
+#endif
 
         // Where Nexus is. Not readonly, so a harness can point them at its
         // own stand-in; nothing in the launcher writes them.
@@ -73,8 +97,14 @@ namespace Thornswood
         /// </summary>
         internal static string ClientId = "";
 
-        /// <summary>The address Nexus sends the browser back to, registered with the client id.</summary>
-        internal const int Port = 53150;
+        /// <summary>
+        /// The address Nexus sends the browser back to, registered with the
+        /// client id. Below 32768, so outside Windows' dynamic range (49152
+        /// to 65535) and Linux's (32768 to 60999): an outgoing connection on
+        /// the same PC is given a port from those, and 53150, the port it had
+        /// here, sat in both and could already be held (#6378).
+        /// </summary>
+        internal const int Port = 18150;
         internal static string Back { get { return CallbackAddress(Port); } }
         static string CallbackAddress(int port) { return "http://127.0.0.1:" + port + "/nexus"; }
         const string Scope = "openid profile";
@@ -101,7 +131,40 @@ namespace Thornswood
             }
         }
 
-        /// <summary>Forgets the account's tokens.</summary>
+        /// <summary>
+        /// Signs in with a personal API key, in the Nexus review build only:
+        /// Nexus says whose key it is and whether the account is Premium, and
+        /// the key is kept, sealed, for the downloads. Throws ModlistStop with
+        /// the reason, keeping nothing.
+        /// </summary>
+        public static Account UseKey(string key)
+        {
+            if (!ReviewBuild) throw new ModlistStop("This launcher signs in to Nexus in your browser only. A personal API key is taken only by the build made for Nexus Mods' review.");
+            key = (key ?? "").Trim();
+            if (key.Length == 0) throw new ModlistStop("Paste your personal API key from the API Access page of your Nexus Mods account first.");
+            foreach (char ch in key)
+                if (ch <= ' ' || ch > '~') throw new ModlistStop("That is not a Nexus API key: a key is one line of letters, digits and signs, with no spaces.");
+            var k = new Kept { Key = key, Ends = DateTime.MaxValue };
+            HttpRequestMessage req = Request(HttpMethod.Get, Api + "/users/validate.json");
+            req.Headers.TryAddWithoutValidation("apikey", key);
+            try
+            {
+                using (JsonDocument d = Json(req, "the API key"))
+                {
+                    JsonElement r = d.RootElement;
+                    k.Name = Str(r, "name") ?? "";
+                    k.Premium = r.ValueKind == JsonValueKind.Object && r.TryGetProperty("is_premium", out JsonElement p) && p.ValueKind == JsonValueKind.True;
+                }
+            }
+            // What Json and Http.Send throw: Nexus's refusal, no answer in
+            // time, a broken connection, an answer that is not JSON.
+            catch (Exception ex) when (ex is NexusRefused || ex is HttpRequestException || ex is TimeoutException || ex is OperationCanceledException || ex is IOException || ex is JsonException)
+            { throw new ModlistStop("Nexus did not take that API key: " + Failure.Why("Nexus.UseKey", ex) + "."); }
+            Write(k);
+            return new Account { Name = k.Name, Premium = k.Premium };
+        }
+
+        /// <summary>Forgets the account's tokens, or its API key.</summary>
         public static void SignOut()
         {
             lock (gate)
@@ -128,8 +191,11 @@ namespace Thornswood
             return SignInOnLoopbackPort(open, wait, Port);
         }
 
-        // The harness shares its stand-in's ephemeral port. Normal sign-in
-        // always listens on the port registered with Nexus.
+        // Listens on 127.0.0.1:port, 0 for a port the system picks, which a
+        // harness asks for so nothing else can take the port before the
+        // listener holds it (#9106). Normal sign in always listens on the
+        // port registered with Nexus. A TcpListener, not an HttpListener,
+        // because an HttpListener cannot listen on a port the system picks.
         internal static Account SignInOnLoopbackPort(Action<string> open, TimeSpan wait, int port)
         {
             if (string.IsNullOrEmpty(ClientId))
@@ -138,13 +204,12 @@ namespace Thornswood
             string challenge = Url64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
             string state = Url64(RandomNumberGenerator.GetBytes(24));
 
-            string callback = CallbackAddress(port);
-            var listener = new HttpListener();
-            listener.Prefixes.Add(callback + "/");
+            var listener = new TcpListener(IPAddress.Loopback, port);
             try { listener.Start(); }
-            catch (Exception ex) { throw new ModlistStop("The Nexus sign in could not listen on port " + port + " for Nexus's answer: " + Failure.Why("Nexus.SignIn, listen", ex) + "."); }
+            catch (Exception ex) { throw new ModlistStop("The Nexus sign in could not wait for Nexus's answer: " + Failure.Why("Nexus.SignIn, listen", ex, "port " + port) + "."); }
             try
             {
+                string callback = CallbackAddress(((IPEndPoint)listener.LocalEndpoint).Port);
                 string page = Users + "/oauth/authorize?response_type=code" +
                               "&client_id=" + Uri.EscapeDataString(ClientId) +
                               "&redirect_uri=" + Uri.EscapeDataString(callback) +
@@ -162,52 +227,101 @@ namespace Thornswood
             }
             finally
             {
-                try { listener.Stop(); listener.Close(); }
+                try { listener.Stop(); }
                 catch (Exception ex) { Swallow.Note("Nexus.SignIn, stop listening", ex); }
             }
+        }
+
+        // What the browser asked for: the path and the query's fields.
+        sealed class Asked
+        {
+            public string Path = "";
+            public readonly Dictionary<string, string> Query = new Dictionary<string, string>(StringComparer.Ordinal);
+            public string Get(string name) { string v; return Query.TryGetValue(name, out v) ? v : null; }
+        }
+
+        // The request line of one HTTP request, its headers read and dropped.
+        // Null when it is not a request this can read.
+        static Asked ReadAsked(Stream s)
+        {
+            var r = new StreamReader(s, Encoding.ASCII, false, 1024, true);
+            string first = r.ReadLine();
+            string line;
+            while (!string.IsNullOrEmpty(line = r.ReadLine())) { }
+            if (first == null) return null;
+            string[] parts = first.Split(' ');
+            if (parts.Length != 3 || parts[0] != "GET" || !parts[1].StartsWith("/", StringComparison.Ordinal)) return null;
+            var a = new Asked();
+            string target = parts[1];
+            int q = target.IndexOf('?');
+            a.Path = Uri.UnescapeDataString(q < 0 ? target : target.Substring(0, q));
+            if (q >= 0)
+            {
+                foreach (string kv in target.Substring(q + 1).Split('&'))
+                {
+                    if (kv.Length == 0) continue;
+                    int i = kv.IndexOf('=');
+                    string k = Uri.UnescapeDataString((i < 0 ? kv : kv.Substring(0, i)).Replace('+', ' '));
+                    string v = i < 0 ? "" : Uri.UnescapeDataString(kv.Substring(i + 1).Replace('+', ' '));
+                    if (!a.Query.ContainsKey(k)) a.Query[k] = v;
+                }
+            }
+            return a;
         }
 
         // The code Nexus sends the browser back with. A request that is not
         // from this machine, not to the address, or without this sign in's
         // state is answered and ignored, and the wait goes on.
-        static string WaitForCode(HttpListener listener, string state, TimeSpan wait)
+        static string WaitForCode(TcpListener listener, string state, TimeSpan wait)
         {
             DateTime end = DateTime.UtcNow + wait;
             while (true)
             {
                 TimeSpan left = end - DateTime.UtcNow;
                 if (left <= TimeSpan.Zero) throw new ModlistStop("Nexus did not send the browser back within " + (int)wait.TotalMinutes + " minutes, so the sign in stopped. Press Sign in to Nexus again.");
-                var next = listener.GetContextAsync();
+                var next = listener.AcceptTcpClientAsync();
                 if (!next.Wait(left)) continue;
-                HttpListenerContext ctx = next.Result;
-                var q = ctx.Request.QueryString;
-                bool here = ctx.Request.RemoteEndPoint != null && IPAddress.IsLoopback(ctx.Request.RemoteEndPoint.Address);
-                bool mine = here && ctx.Request.Url.AbsolutePath == "/nexus" && q["state"] == state;
-                string error = mine ? q["error"] : null;
-                string code = mine ? q["code"] : null;
-                bool good = mine && error == null && !string.IsNullOrEmpty(code);
-                Answer(ctx, good ? "Signed in" : mine ? "Not signed in" : "Not this one",
-                       good ? "You can close this and go back to the launcher."
-                            : mine ? "Nexus said no. Close this and look at the launcher."
-                                   : "That did not come from the launcher's Sign in to Nexus, so it was ignored.");
-                if (!mine) continue;
-                if (error != null) throw new ModlistStop("Nexus did not sign you in: " + (q["error_description"] ?? error) + ".");
-                if (!good) throw new ModlistStop("Nexus sent the browser back without a sign in code.");
-                return code;
+                using (TcpClient c = next.Result)
+                {
+                    Asked q;
+                    NetworkStream s;
+                    try
+                    {
+                        c.ReceiveTimeout = AnswerMs;
+                        c.SendTimeout = AnswerMs;
+                        s = c.GetStream();
+                        q = ReadAsked(s);
+                    }
+                    catch (Exception ex) { Swallow.Note("Nexus.SignIn, read the browser's request", ex); continue; }
+                    var from = c.Client.RemoteEndPoint as IPEndPoint;
+                    bool here = from != null && IPAddress.IsLoopback(from.Address);
+                    bool mine = here && q != null && q.Path == "/nexus" && q.Get("state") == state;
+                    string error = mine ? q.Get("error") : null;
+                    string code = mine ? q.Get("code") : null;
+                    bool good = mine && error == null && !string.IsNullOrEmpty(code);
+                    Answer(s, good ? "Signed in" : mine ? "Not signed in" : "Not this one",
+                           good ? "You can close this and go back to the launcher."
+                                : mine ? "Nexus said no. Close this and look at the launcher."
+                                       : "That did not come from the launcher's Sign in to Nexus, so it was ignored.");
+                    if (!mine) continue;
+                    if (error != null) throw new ModlistStop("Nexus did not sign you in: " + (q.Get("error_description") ?? error) + ".");
+                    if (!good) throw new ModlistStop("Nexus sent the browser back without a sign in code.");
+                    return code;
+                }
             }
         }
 
-        static void Answer(HttpListenerContext ctx, string title, string line)
+        static void Answer(Stream s, string title, string line)
         {
             try
             {
                 byte[] b = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>Thornswood</title>" +
                     "<body style=\"background:#12150F;color:#DDE3D5;font:15px/1.6 system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center\">" +
                     "<div><h1 style=\"color:#C9A24B;font-weight:600\">" + title + "</h1><p>" + line + "</p></div></body>");
-                ctx.Response.ContentType = "text/html; charset=utf-8";
-                ctx.Response.ContentLength64 = b.Length;
-                ctx.Response.OutputStream.Write(b, 0, b.Length);
-                ctx.Response.Close();
+                byte[] h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + b.Length + "\r\nConnection: close\r\n\r\n");
+                s.Write(h, 0, h.Length);
+                s.Write(b, 0, b.Length);
+                s.Flush();
             }
             catch (Exception ex) { Swallow.Note("Nexus.Answer, the browser's page", ex); }
         }
@@ -312,9 +426,13 @@ namespace Thornswood
             using (var w = new Utf8JsonWriter(ms))
             {
                 w.WriteStartObject();
-                w.WriteString("access", k.Access);
-                if (k.Refresh != null) w.WriteString("refresh", k.Refresh);
-                w.WriteString("ends", k.Ends.ToString("o"));
+                if (k.Key != null) w.WriteString("key", k.Key);
+                else
+                {
+                    w.WriteString("access", k.Access);
+                    if (k.Refresh != null) w.WriteString("refresh", k.Refresh);
+                    w.WriteString("ends", k.Ends.ToString("o"));
+                }
                 w.WriteString("name", k.Name ?? "");
                 w.WriteBoolean("premium", k.Premium);
                 w.WriteEndObject();
@@ -350,6 +468,17 @@ namespace Thornswood
                 using (JsonDocument d = JsonDocument.Parse(text))
                 {
                     JsonElement r = d.RootElement;
+                    // A key is the review build's alone; any other build
+                    // reads it as nobody signed in.
+                    string key = Str(r, "key");
+                    if (!string.IsNullOrEmpty(key))
+                        return ReviewBuild ? new Kept
+                        {
+                            Key = key,
+                            Ends = DateTime.MaxValue,
+                            Name = Str(r, "name") ?? "",
+                            Premium = r.TryGetProperty("premium", out JsonElement kp) && kp.ValueKind == JsonValueKind.True,
+                        } : null;
                     DateTime ends;
                     if (string.IsNullOrEmpty(Str(r, "access")) || !DateTime.TryParse(Str(r, "ends"), null, System.Globalization.DateTimeStyles.RoundtripKind, out ends)) return null;
                     return new Kept
@@ -378,6 +507,7 @@ namespace Thornswood
         {
             Kept k = Read();
             if (k == null) throw new ModlistStop("Nobody is signed in to Nexus here. Press Sign in to Nexus.");
+            if (k.Key != null) throw new ModlistStop("Nexus is signed in here with a personal API key, which has no token.");
             if (k.Ends > DateTime.UtcNow.AddMinutes(1)) return k.Access;
             if (string.IsNullOrEmpty(k.Refresh)) throw new ModlistStop("The Nexus sign in has run out. Press Sign in to Nexus again.");
             Kept n = Trade(new[] { "grant_type", "refresh_token", "client_id", ClientId, "refresh_token", k.Refresh }, k,
@@ -397,12 +527,13 @@ namespace Thornswood
         public static void Download(ModlistArchive a, string downloads, Action<long> onBytes)
         {
             if (a == null || a.Kind != "nexus") throw new ModlistStop("Only a Nexus file of the modlist is downloaded from Nexus.");
-            Account who = Who;
+            Kept who = Read();
             if (who == null) throw new ModlistStop("Nobody is signed in to Nexus here. Press Sign in to Nexus, or download " + a.Say() + " with Manual Download.");
             if (!who.Premium) throw new ModlistStop("Nexus gives files straight to a Premium account only, so " + a.Say() + " is downloaded with Manual Download.");
             string link;
             HttpRequestMessage req = Request(HttpMethod.Get, Api + "/games/skyrimspecialedition/mods/" + a.ModId + "/files/" + a.FileId + "/download_link.json");
-            req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token());
+            if (who.Key != null) req.Headers.TryAddWithoutValidation("apikey", who.Key);
+            else req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token());
             try
             {
                 using (JsonDocument d = Json(req, "the link for " + a.Say()))

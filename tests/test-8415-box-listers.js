@@ -15,13 +15,17 @@
 //      carry it has it: name, model, bounds, value, a script's properties
 //      with the record an object property names, a recipe's inputs, output
 //      and count; a pattern matches whole and without case; a pattern it
-//      cannot take is refused.
+//      cannot take is refused. A pattern that names a room prints every
+//      reference in it with a door's teleport, lock, ref types and enable
+//      parent, and the door on the other side (#8854).
 //   W  Measure-DwemerWreckage.js finds the scrap from the ingot's recipe,
 //      takes only a Dwemer ruin a door chain reaches, skips scrap that is
 //      gone, switched off or beside a door, takes at most four a cell, the
 //      farthest first and each 800 units from the rest, writes the scrap's
-//      heading alone, gives ids from 0xE00, keeps the id of a row whose
-//      scrap has not moved, and prints the table packed.
+//      heading alone, gives ids from 0xE00 to 0xEFF, keeps the id of a row
+//      whose scrap has not moved, and prints the table packed. A cell built
+//      of the kit is a ruin only when its location, or one it stands in,
+//      carries LocSetDwarvenRuin: Markarth's palace is built of it too.
 //   S  Measure-NewSeams.js takes --plugins: the five masters, then the
 //      file's plugins, no sha256 asked of them, Thornswood-Last.esp left out.
 'use strict';
@@ -83,16 +87,25 @@ const ref = (fid, base, pos, extra, flags) =>
 
 const KIT = 0x100, CAVE = 0x101, SCRAP = 0x200, NOTSCRAP = 0x201, INGOT = 0xdb8a2, DOOR = 0x400, VEIN = 0x500;
 const WORLD = 0x600, OUTSIDE = 0x601, OUT_DOOR = 0x602, RUIN = 0x700, IN_DOOR = 0x702, SHUT = 0x800;
+// A palace built of the same kit a door reaches, whose location is a
+// dwelling's, and the ruin's location: a room of it, standing in the ruin.
+const TOWN = 0x880, TOWN_DOOR = 0x881, OUT_DOOR2 = 0x603;
+const RUIN_SET = 0x130f0, DWELLING = 0x130dc, RUIN_LOC = 0x900, RUIN_ROOM = 0x901, TOWN_LOC = 0x902;
 const scrapAt = { 0x720: [100, 0, 0], 0x721: [1000, 0, 0], 0x722: [1200, 0, 0], 0x723: [3000, 0, 0],
                   0x724: [5000, 0, 0], 0x725: [7000, 0, 0], 0x726: [9000, 0, 0], 0x727: [11000, 0, 0] };
 function skyrim(moved) {
-  const ruinKids = [ref(IN_DOOR, DOOR, [0, 0, 0], [sub('XTEL', Buffer.concat([u32(OUT_DOOR), Buffer.alloc(28)]))])];
+  const ruinKids = [ref(IN_DOOR, DOOR, [0, 0, 0], [sub('XTEL', Buffer.concat([u32(OUT_DOOR), Buffer.alloc(28)])),
+    sub('XLOC', Buffer.concat([Buffer.from([50, 0, 0, 0]), u32(KIT), Buffer.alloc(12)])), sub('XLRT', u32(0x130f7, 0x130f8)),
+    sub('XESP', u32(KIT, 1))])];
   for (let i = 0; i < 25; i++) { ruinKids.push(ref(0x740 + i, KIT, [i * 10, 500, 0])); }
   for (const [k, p] of Object.entries(scrapAt)) {
     const fid = Number(k);
     const flags = fid === 0x724 ? 0x800 : fid === 0x727 ? 0x20 : 0;
     ruinKids.push(ref(fid, SCRAP, moved && fid === 0x726 ? [9100, 0, 0] : p, [], flags));
   }
+  const townKids = [ref(TOWN_DOOR, DOOR, [0, 0, 0], [sub('XTEL', Buffer.concat([u32(OUT_DOOR2), Buffer.alloc(28)]))]),
+                    ref(0x882, SCRAP, [2000, 0, 0]), ref(0x883, SCRAP, [4000, 0, 0])];
+  for (let i = 0; i < 25; i++) { townKids.push(ref(0x890 + i, KIT, [i * 10, 500, 0])); }
   const shutKids = [ref(0x810, SCRAP, [0, 0, 0])];
   for (let i = 0; i < 25; i++) { shutKids.push(ref(0x820 + i, KIT, [i * 10, 0, 0])); }
   return plugin([], [
@@ -104,13 +117,20 @@ function skyrim(moved) {
                      rec('MISC', NOTSCRAP, [sub('EDID', z('OreTest')), sub('DATA', Buffer.concat([u32(40), f32(1)]))]),
                      rec('MISC', INGOT, [sub('EDID', z('IngotDwarven')), sub('DATA', Buffer.concat([u32(30), f32(1)]))])]),
     grup('DOOR', 0, [rec('DOOR', DOOR, [sub('EDID', z('DoorTest'))])]),
+    grup('KYWD', 0, [rec('KYWD', RUIN_SET, [sub('EDID', z('LocSetDwarvenRuin'))]),
+                     rec('KYWD', DWELLING, [sub('EDID', z('LocTypeDwelling'))])]),
+    grup('LCTN', 0, [rec('LCTN', RUIN_LOC, [sub('EDID', z('DweRuinTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(RUIN_SET))]),
+                     rec('LCTN', RUIN_ROOM, [sub('EDID', z('DweRuinTestRoomLocation')), sub('PNAM', u32(RUIN_LOC))]),
+                     rec('LCTN', TOWN_LOC, [sub('EDID', z('DwePalaceTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(DWELLING))])]),
     grup('ACTI', 0, [rec('ACTI', VEIN, [sub('EDID', z('MineOreTest01')), sub('VMAD', vmadOre(NOTSCRAP)),
                                          sub('MODL', z('Landscape\\Mining\\Vein01.nif'))])]),
     grup('COBJ', 0, [rec('COBJ', 0x300, [sub('EDID', z('RecipeIngotDwarvenScrapTest')), sub('COCT', u32(1)),
                                           sub('CNTO', u32(SCRAP, 2)), sub('CNAM', u32(INGOT)), sub('NAM1', Buffer.from([1, 0]))])]),
     grup('CELL', 0, [
-      rec('CELL', RUIN, [sub('EDID', z('DweRuinTest')), sub('DATA', Buffer.from([1, 0]))]),
+      rec('CELL', RUIN, [sub('EDID', z('DweRuinTest')), sub('DATA', Buffer.from([1, 0])), sub('XLCN', u32(RUIN_ROOM))]),
       grup(RUIN, 6, [grup(RUIN, 9, ruinKids)]),
+      rec('CELL', TOWN, [sub('EDID', z('DwePalaceTest')), sub('DATA', Buffer.from([1, 0])), sub('XLCN', u32(TOWN_LOC))]),
+      grup(TOWN, 6, [grup(TOWN, 9, townKids)]),
       rec('CELL', SHUT, [sub('EDID', z('DweShutTest')), sub('DATA', Buffer.from([1, 0]))]),
       grup(SHUT, 6, [grup(SHUT, 9, shutKids)]),
     ]),
@@ -118,7 +138,8 @@ function skyrim(moved) {
       rec('WRLD', WORLD, [sub('EDID', z('TestWorld'))]),
       grup(WORLD, 1, [rec('CELL', OUTSIDE, [sub('DATA', Buffer.from([0, 0]))]),
                       grup(OUTSIDE, 6, [grup(OUTSIDE, 9, [ref(OUT_DOOR, DOOR, [0, 0, 0],
-                        [sub('XTEL', Buffer.concat([u32(IN_DOOR), Buffer.alloc(28)]))])])])]),
+                        [sub('XTEL', Buffer.concat([u32(IN_DOOR), f32(1.5, -2.25, 64, 0, 0, 3.1415927)]))]),
+                        ref(OUT_DOOR2, DOOR, [50, 0, 0], [sub('XTEL', Buffer.concat([u32(TOWN_DOOR), Buffer.alloc(28)]))])])])]),
     ]),
   ]);
 }
@@ -166,6 +187,19 @@ try {
   yes('R5 a pattern matches the whole editor id, without case, and one that matches nothing says 0',
     /== dwarvenscrap\*: 1 record\(s\)/.test(out) && /== Nothing\*: 0 record\(s\)/.test(out) && !/IngotDwarven  won/.test(out));
   yes('R6 the subrecords are listed in order with their sizes', /subrecords EDID:\d+ FULL:\d+ MODL:\d+ DATA:8/.test(out));
+  // A room (#8854): its references, a door's teleport, lock, ref types and
+  // parent, and the door on the other side, wherever it stands.
+  const room = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'dweruintest']).stdout;
+  yes('R8 a pattern that names a room prints the room and every reference in it',
+    /== dweruintest: 1 room\(s\)/.test(room) && /CELL 700:Skyrim\.esm DweRuinTest  won by Skyrim\.esm  34 reference\(s\)/.test(room) &&
+    /REFR 740:Skyrim\.esm 100:Skyrim\.esm STAT DweHallKit01  by Skyrim\.esm  at 0 500 0 rot 0 0 0\.75/.test(room));
+  yes('R8 a door says where it leads, its lock, its ref types and its enable parent',
+    /REFR 702:Skyrim\.esm 400:Skyrim\.esm DOOR DoorTest .*teleport to 602:Skyrim\.esm \(not in the load order\) at 0 0 0 rot 0 0 0  lock level 50 key 100:Skyrim\.esm STAT DweHallKit01  ref types 130f7:Skyrim\.esm \(not in the load order\); 130f8:Skyrim\.esm \(not in the load order\)  enable parent 100:Skyrim\.esm STAT DweHallKit01 \(opposite\)/.test(room));
+  yes('R8 the door on the other side is printed too, with its own teleport, the floats as the plugin holds them',
+    /the other side of 702:Skyrim\.esm, in 601:skyrim\.esm:/.test(room) &&
+    /REFR 602:Skyrim\.esm 400:Skyrim\.esm DOOR DoorTest .*teleport to 702:Skyrim\.esm \(not in the load order\) at 1\.5 -2\.25 64 rot 0 0 3\.1415927410125732/.test(room));
+  yes('R8 a deleted or disabled reference in the room says so',
+    /REFR 727:Skyrim\.esm .* deleted/.test(room) && /REFR 724:Skyrim\.esm .* starts disabled/.test(room));
   const bad = node(['scripts/dev/List-Records.js', '--data', data, '--edids', 'a.b']);
   yes('R7 a pattern of anything but letters, digits, _ and * is refused', bad.status !== 0 && /STOP\./.test(bad.stdout));
 
@@ -184,7 +218,11 @@ try {
     JSON.stringify(froms) === JSON.stringify(['721:Skyrim.esm', '726:Skyrim.esm', '723:Skyrim.esm', '725:Skyrim.esm']));
   yes('W5 each stands where its scrap lay, turned about the vertical only',
     t.wreckage.every(r => JSON.stringify(r.pos) === JSON.stringify(r.fromAt) && r.rot[0] === 0 && r.rot[1] === 0 && r.rot[2] === 0.75));
-  yes('W6 ids from 0xE00, in order', JSON.stringify(t.wreckage.map(r => r.id)) === JSON.stringify([0xE00, 0xE01, 0xE02, 0xE03]));
+  yes('W6 ids from 0xE00, in order, and the table says they end at 0xEFF, clear of the plugin\'s fixed records',
+    JSON.stringify(t.wreckage.map(r => r.id)) === JSON.stringify([0xE00, 0xE01, 0xE02, 0xE03]) &&
+    !!t.rules && JSON.stringify(t.rules.ids) === JSON.stringify([0xE00, 0xEFF]));
+  yes('W9 a cell of the Dwemer kit whose location is no Dwarven ruin\'s (a palace, a dwelling) takes none, and is counted',
+    /not a Dwemer ruin's location, so left out: 1/.test(W.stdout) && !t.wreckage.some(r => r.cell === '880:Skyrim.esm'));
   const packed = /----- dwemer-wreckage\.json, gzip, base64 -----\n([\s\S]*?)\n----- end -----/.exec(W.stdout);
   yes('W7 --pack prints the same table, gzipped in base64',
     !!packed && zlib.gunzipSync(Buffer.from(packed[1].replace(/\n/g, ''), 'base64')).toString('utf8') === fs.readFileSync(table, 'utf8'));

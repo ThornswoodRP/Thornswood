@@ -1097,28 +1097,10 @@
                       "script":  "scripts/deploy/Install-Runner.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "if ($OffBox) { Remote (Get-GuardScript \u0027status\u0027) | ForEach-Object { Say \"  $_\" } }",
-                      "does":  "install-time or outside-the-gate work",
-                      "class":  "admin",
-                      "reason":  "sends GuardScript"
-                  },
-                  {
-                      "script":  "scripts/deploy/Install-Runner.ps1",
-                      "scope":  "\u003ctop\u003e",
-                      "via":  "Remote",
                       "anchor":  "if ($Lock) {",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
                       "reason":  "sends lockAll"
-                  },
-                  {
-                      "script":  "scripts/deploy/Install-Runner.ps1",
-                      "scope":  "\u003ctop\u003e",
-                      "via":  "Remote",
-                      "anchor":  "$said = @(Remote (Get-GuardScript \u0027apply\u0027 $blocks))",
-                      "does":  "install-time or outside-the-gate work",
-                      "class":  "admin",
-                      "reason":  "sends GuardScript"
                   },
                   {
                       "script":  "scripts/deploy/Install-Runner.ps1",
@@ -1286,7 +1268,7 @@
                       "script":  "scripts/deploy/Remirror-Site-Feed.ps1",
                       "scope":  "Send-Asset",
                       "via":  "scp",
-                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh $local \"$User@${Vps}:$Root/$prefix/assets/$sha.part\" }",
+                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh $local \"$User@${Vps}:$Root/$prefix/$box/$sha.part\" }",
                       "does":  "writes the feed, news or files store",
                       "class":  "feed-send",
                       "reason":  "writes the feed, news or files store"
@@ -1565,7 +1547,7 @@
                       "script":  "scripts/oneoff/Fix-Voice.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261",
+                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "reinstalls the voice task",
                       "class":  "admin",
                       "reason":  "Register-ScheduledTask"
@@ -1790,7 +1772,7 @@
                       "script":  "scripts/release/Go.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261",
+                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -1916,7 +1898,7 @@
                       "script":  "scripts/release/Publish-Server.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = @(Invoke-ThornswoodNative { \u0026 ssh @ssh $target \"pwsh -NoProfile -EncodedCommand $enc\" } | ForEach-Object { \"$_\".Trim() })",
+                      "anchor":  "$out = @(Invoke-ThornswoodNative { \u0026 ssh @ssh $target $farLine } | ForEach-Object { \"$_\".Trim() })",
                       "does":  "seeds the server root",
                       "class":  "admin",
                       "reason":  "first install, writes outside any stage"
@@ -2240,8 +2222,8 @@
                       "script":  "scripts/vps/Restart-Server.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "Stop-ScheduledTask -TaskName \u0027$($it.Task)\u0027 -EA SilentlyContinue",
-                      "does":  "starts or stops a named Thornswood task",
+                      "anchor":  "Set-ThornswoodHold -Target \u0027$($it.Task)\u0027 -Why \u0027restarting it\u0027 -By `$HoldBy",
+                      "does":  "starts or stops a named Thornswood task; a game server is first asked to write every save and stop (#9056)",
                       "class":  "task-start-stop",
                       "reason":  "starts or stops a named Thornswood task"
                   },

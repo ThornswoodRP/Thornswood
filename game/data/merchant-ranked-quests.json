@@ -7,7 +7,7 @@
     {
       "id": "q-whiterun-smith-ebony-seam-account",
       "name": "An ebony seam's account",
-      "text": "The Smith needs an ebony and silver parcel for the next furnace run, with a spare pick for the mine. Bring the complete parcel.",
+      "text": "The Smith needs four Ebony Ore, four Silver Ore and a spare Pickaxe for the next furnace run and the mine. Bring the complete parcel.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -133,7 +133,7 @@
     {
       "id": "q-whiterun-woodworker-outfitter-reserve",
       "name": "An outfitter's last reserve",
-      "text": "The Woodworker needs a master fishing pole and a full bundle of ebony arrows for an outfitter's reserve. Bring both parts.",
+      "text": "The Woodworker needs a master fishing pole and twenty-four ebony arrows for an outfitter's reserve. Bring both parts.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -1059,7 +1059,7 @@
     {
       "id": "q-whiterun-smith-glass-defence",
       "name": "A glass defence set",
-      "text": "The Smith needs a glass shield and matching glass helmet. Bring both pieces for the defence set.",
+      "text": "The Smith needs a glass shield and a matching glass helmet. Bring both pieces for the defence set.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -2522,9 +2522,9 @@
       }
     },
     {
-      "id": "q-solitude-smith-novice-parcel",
+      "id": "q-solitude-smith-novice-pack",
       "name": "Stormcloak Cuirass and Stormcloak Helmet",
-      "text": "The Smith in Haafingar needs 1 Stormcloak Cuirass and 1 Stormcloak Helmet for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Haafingar needs a Stormcloak Cuirass and a Stormcloak Helmet for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -2663,9 +2663,9 @@
       }
     },
     {
-      "id": "q-solitude-smith-advanced-parcel",
+      "id": "q-solitude-smith-advanced-pack",
       "name": "Dawnguard Boots and Stormcloak Cuirass",
-      "text": "The Smith in Haafingar needs 2 Dawnguard Boots and 1 Stormcloak Cuirass for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Haafingar needs two pairs of Dawnguard Boots and a Stormcloak Cuirass for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -2823,9 +2823,9 @@
       }
     },
     {
-      "id": "q-solitude-smith-expert-parcel",
+      "id": "q-solitude-smith-expert-pack",
       "name": "Glass Shield and Glass Warhammer",
-      "text": "The Smith in Haafingar needs 2 Glass Shield and 2 Glass Warhammer for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Haafingar needs two Glass Shields and two Glass Warhammers for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -2974,9 +2974,9 @@
       }
     },
     {
-      "id": "q-solitude-smith-master-parcel",
+      "id": "q-solitude-smith-master-pack",
       "name": "Stalhrim Light Helmet and Glass Gauntlets",
-      "text": "The Smith in Haafingar needs 2 Stalhrim Light Helmet and 2 Glass Gauntlets for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Haafingar needs two Stalhrim Light Helmets and two pairs of Glass Gauntlets for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -3143,9 +3143,9 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-novice-parcel",
+      "id": "q-solitude-woodworker-novice-pack",
       "name": "Fish Trap and Splint",
-      "text": "The Woodworker in Haafingar needs 1 Fish Trap and 1 Splint for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Haafingar needs a Fish Trap and a Splint for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -3264,9 +3264,9 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-advanced-parcel",
+      "id": "q-solitude-woodworker-advanced-pack",
       "name": "Orcish Arrow and Crude Fishing Pole",
-      "text": "The Woodworker in Haafingar needs 48 Orcish Arrow and 1 Crude Fishing Pole for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Haafingar needs forty-eight Orcish Arrows and a Crude Fishing Pole for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -3392,9 +3392,9 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-expert-parcel",
+      "id": "q-solitude-woodworker-expert-pack",
       "name": "Glass Bow and Glass Arrow",
-      "text": "The Woodworker in Haafingar needs 2 Glass Bow and 48 Glass Arrow for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Haafingar needs two Glass Bows and forty-eight Glass Arrows for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -3518,9 +3518,9 @@
       }
     },
     {
-      "id": "q-solitude-woodworker-master-parcel",
+      "id": "q-solitude-woodworker-master-pack",
       "name": "Ebony Bow and Glass Bow",
-      "text": "The Woodworker in Haafingar needs 2 Ebony Bow and 2 Glass Bow for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Haafingar needs two Ebony Bows and two Glass Bows for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -3633,9 +3633,9 @@
       }
     },
     {
-      "id": "q-solitude-tailor-novice-parcel",
+      "id": "q-solitude-tailor-novice-pack",
       "name": "Red Robes and Archmage's Robes",
-      "text": "The Tailor in Haafingar needs 1 Red Robes and 1 Archmage's Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Haafingar needs a set of Red Robes and a set of Archmage's Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -3728,9 +3728,9 @@
       }
     },
     {
-      "id": "q-solitude-tailor-advanced-parcel",
+      "id": "q-solitude-tailor-advanced-pack",
       "name": "Wedding Wreath and Grey Robes",
-      "text": "The Tailor in Haafingar needs 2 Wedding Wreath and 1 Grey Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Haafingar needs two Wedding Wreaths and a set of Grey Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -3834,9 +3834,9 @@
       }
     },
     {
-      "id": "q-solitude-tailor-expert-parcel",
-      "name": "Fur Cloak (Snowy Sabre) and Green Robes",
-      "text": "The Tailor in Haafingar needs 2 Fur Cloak (Snowy Sabre) and 2 Green Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-solitude-tailor-expert-pack",
+      "name": "Snowy Sabre Fur Cloak and Green Robes",
+      "text": "The Tailor in Haafingar needs two snowy sabre Fur Cloaks and two sets of Green Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -3940,9 +3940,9 @@
       }
     },
     {
-      "id": "q-solitude-tailor-master-parcel",
-      "name": "Fur Cloak (White) and Fur Cloak (Snowy Sabre)",
-      "text": "The Tailor in Haafingar needs 3 Fur Cloak (White) and 3 Fur Cloak (Snowy Sabre) for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-solitude-tailor-master-pack",
+      "name": "White and Snowy Sabre Fur Cloaks",
+      "text": "The Tailor in Haafingar needs three white Fur Cloaks and three snowy sabre Fur Cloaks for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -4065,9 +4065,9 @@
       }
     },
     {
-      "id": "q-solitude-enchanter-novice-parcel",
+      "id": "q-solitude-enchanter-novice-pack",
       "name": "Hooded Necromancer Robes and Hooded Green Robes",
-      "text": "The Enchanter in Haafingar needs 1 Hooded Necromancer Robes and 1 Hooded Green Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Haafingar needs a set of Hooded Necromancer Robes and a set of Hooded Green Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -4168,9 +4168,9 @@
       }
     },
     {
-      "id": "q-solitude-enchanter-advanced-steel-parcel",
+      "id": "q-solitude-enchanter-advanced-steel-pack",
       "name": "Steel Helmet and Hooded Red Robes",
-      "text": "The Enchanter in Haafingar needs 2 Steel Helmet and 1 Hooded Red Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Haafingar needs two Steel Helmets and a set of Hooded Red Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -4288,9 +4288,9 @@
       }
     },
     {
-      "id": "q-solitude-enchanter-expert-parcel",
+      "id": "q-solitude-enchanter-expert-pack",
       "name": "Glass Helmet and Mythic Dawn Robes",
-      "text": "The Enchanter in Haafingar needs 2 Glass Helmet and 2 Mythic Dawn Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Haafingar needs two Glass Helmets and two sets of Mythic Dawn Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -4427,9 +4427,9 @@
       }
     },
     {
-      "id": "q-solitude-enchanter-master-parcel",
+      "id": "q-solitude-enchanter-master-pack",
       "name": "Stalhrim Boots and Ragged Robes",
-      "text": "The Enchanter in Haafingar needs 2 Stalhrim Boots and 2 Ragged Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Haafingar needs two pairs of Stalhrim Boots and two sets of Ragged Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -4552,9 +4552,9 @@
       }
     },
     {
-      "id": "q-solitude-cook-advanced-parcel",
+      "id": "q-solitude-cook-advanced-pack",
       "name": "Braided Bread and Potato Bread",
-      "text": "The Cook in Haafingar needs 2 Braided Bread and 1 Potato Bread for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Haafingar needs two loaves of Braided Bread and a loaf of Potato Bread for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -4735,9 +4735,9 @@
       }
     },
     {
-      "id": "q-solitude-cook-expert-parcel",
-      "name": "Cabbage and Tomato Soup and Bread Loaf",
-      "text": "The Cook in Haafingar needs 2 Cabbage and Tomato Soup and 2 Bread Loaf for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-solitude-cook-expert-pack",
+      "name": "Cabbage and Tomato Soup with Bread Loaf",
+      "text": "The Cook in Haafingar needs two bowls of Cabbage and Tomato Soup and two Bread Loaves for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -4906,9 +4906,9 @@
       }
     },
     {
-      "id": "q-solitude-cook-master-parcel",
+      "id": "q-solitude-cook-master-pack",
       "name": "Mammoth Stew and Braided Bread",
-      "text": "The Cook in Haafingar needs 2 Mammoth Stew and 2 Braided Bread for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Haafingar needs two bowls of Mammoth Stew and two loaves of Braided Bread for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -5087,9 +5087,9 @@
       }
     },
     {
-      "id": "q-solitude-alchemist-novice-parcel",
+      "id": "q-solitude-alchemist-novice-pack",
       "name": "Namira's Rot and Hanging Moss",
-      "text": "The Alchemist in Haafingar needs 3 Namira's Rot and 3 Hanging Moss for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Haafingar needs three clusters of Namira's Rot and three clumps of Hanging Moss for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -5138,9 +5138,9 @@
       }
     },
     {
-      "id": "q-solitude-alchemist-advanced-parcel",
+      "id": "q-solitude-alchemist-advanced-pack",
       "name": "Purple Mountain Flower and Blue Mountain Flower",
-      "text": "The Alchemist in Haafingar needs 4 Purple Mountain Flower and 4 Blue Mountain Flower for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Haafingar needs four Purple Mountain Flowers and four Blue Mountain Flowers for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -5189,9 +5189,9 @@
       }
     },
     {
-      "id": "q-solitude-alchemist-expert-parcel",
+      "id": "q-solitude-alchemist-expert-pack",
       "name": "Elves Ear and Blue Mountain Flower",
-      "text": "The Alchemist in Haafingar needs 5 Elves Ear and 5 Blue Mountain Flower for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Haafingar needs five Elves Ears and five Blue Mountain Flowers for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -5240,9 +5240,9 @@
       }
     },
     {
-      "id": "q-solitude-alchemist-master-parcel",
+      "id": "q-solitude-alchemist-master-pack",
       "name": "Ash Creep Cluster and Yellow Mountain Flower",
-      "text": "The Alchemist in Haafingar needs 6 Ash Creep Cluster and 6 Yellow Mountain Flower for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Haafingar needs six Ash Creep Clusters and six Yellow Mountain Flowers for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -5291,9 +5291,9 @@
       }
     },
     {
-      "id": "q-riften-smith-novice-parcel",
+      "id": "q-riften-smith-novice-pack",
       "name": "Fur Helmet and Woodcutter's Axe",
-      "text": "The Smith in the Rift needs 1 Fur Helmet and 1 Woodcutter's Axe for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Rift needs a Fur Helmet and a Woodcutter's Axe for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -5402,9 +5402,9 @@
       }
     },
     {
-      "id": "q-riften-smith-advanced-steel-parcel",
+      "id": "q-riften-smith-advanced-steel-pack",
       "name": "Steel Armor and Leather Bracers",
-      "text": "The Smith in the Rift needs 2 Steel Armor and 1 Leather Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Rift needs two suits of Steel Armor and a pair of Leather Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -5525,9 +5525,9 @@
       }
     },
     {
-      "id": "q-riften-smith-expert-parcel",
+      "id": "q-riften-smith-expert-pack",
       "name": "Elven Helmet and Fur Bracers",
-      "text": "The Smith in the Rift needs 2 Elven Helmet and 2 Fur Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Rift needs two Elven Helmets and two pairs of Fur Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -5668,9 +5668,9 @@
       }
     },
     {
-      "id": "q-riften-smith-master-parcel",
+      "id": "q-riften-smith-master-pack",
       "name": "Stalhrim Battleaxe and Woodcutter's Axe",
-      "text": "The Smith in the Rift needs 2 Stalhrim Battleaxe and 2 Woodcutter's Axe for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Rift needs two Stalhrim Battleaxes and two Woodcutter's Axes for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -5793,9 +5793,9 @@
       }
     },
     {
-      "id": "q-riften-woodworker-advanced-parcel",
+      "id": "q-riften-woodworker-advanced-pack",
       "name": "Nordic Bow and Crude Fishing Pole",
-      "text": "The Woodworker in the Rift needs 2 Nordic Bow and 1 Crude Fishing Pole for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Rift needs two Nordic Bows and a Crude Fishing Pole for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -5922,9 +5922,9 @@
       }
     },
     {
-      "id": "q-riften-woodworker-expert-parcel",
+      "id": "q-riften-woodworker-expert-pack",
       "name": "Fine Fishing Pole and Crude Fishing Pole",
-      "text": "The Woodworker in the Rift needs 2 Fine Fishing Pole and 2 Crude Fishing Pole for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Rift needs two Fine Fishing Poles and two Crude Fishing Poles for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -6065,9 +6065,9 @@
       }
     },
     {
-      "id": "q-riften-woodworker-master-parcel",
+      "id": "q-riften-woodworker-master-pack",
       "name": "Master Fishing Pole and Fine Fishing Pole",
-      "text": "The Woodworker in the Rift needs 2 Master Fishing Pole and 2 Fine Fishing Pole for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Rift needs two Master Fishing Poles and two Fine Fishing Poles for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -6220,9 +6220,9 @@
       }
     },
     {
-      "id": "q-riften-tailor-novice-parcel",
+      "id": "q-riften-tailor-novice-pack",
       "name": "Fur-lined Boots and Leather Cape",
-      "text": "The Tailor in the Rift needs 1 Fur-lined Boots and 1 Leather Cape for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in the Rift needs a pair of Fur-lined Boots and a Leather Cape for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -6363,9 +6363,9 @@
       }
     },
     {
-      "id": "q-riften-tailor-expert-parcel",
-      "name": "Fur Cloak (Brown) and Fur Cloak (Black)",
-      "text": "The Tailor in the Rift needs 2 Fur Cloak (Brown) and 2 Fur Cloak (Black) for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-riften-tailor-expert-pack",
+      "name": "Brown and Black Fur Cloaks",
+      "text": "The Tailor in the Rift needs two brown Fur Cloaks and two black Fur Cloaks for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -6488,9 +6488,9 @@
       }
     },
     {
-      "id": "q-riften-tailor-master-parcel",
-      "name": "Fur Cloak (Snowy Sabre) and Fur Cloak (Vale Sabre)",
-      "text": "The Tailor in the Rift needs 3 Fur Cloak (Snowy Sabre) and 3 Fur Cloak (Vale Sabre) for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-riften-tailor-master-pack",
+      "name": "Snowy Sabre and Vale Sabre Fur Cloaks",
+      "text": "The Tailor in the Rift needs three snowy sabre Fur Cloaks and three vale sabre Fur Cloaks for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -6613,9 +6613,9 @@
       }
     },
     {
-      "id": "q-riften-enchanter-novice-parcel",
+      "id": "q-riften-enchanter-novice-pack",
       "name": "Leather Armor and Fur-Trimmed Cloak",
-      "text": "The Enchanter in the Rift needs 1 Leather Armor and 1 Fur-Trimmed Cloak for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Rift needs a suit of Leather Armor and a Fur-Trimmed Cloak for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -6739,9 +6739,9 @@
       }
     },
     {
-      "id": "q-riften-enchanter-advanced-parcel",
+      "id": "q-riften-enchanter-advanced-pack",
       "name": "Dawnguard Heavy Armor and Leather Bracers",
-      "text": "The Enchanter in the Rift needs 2 Dawnguard Heavy Armor and 1 Leather Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Rift needs two suits of Dawnguard Heavy Armor and a pair of Leather Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -6884,9 +6884,9 @@
       }
     },
     {
-      "id": "q-riften-enchanter-expert-parcel",
-      "name": "Fur Cloak (White) and Fur Helmet",
-      "text": "The Enchanter in the Rift needs 2 Fur Cloak (White) and 2 Fur Helmet for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-riften-enchanter-expert-pack",
+      "name": "White Fur Cloak and Fur Helmet",
+      "text": "The Enchanter in the Rift needs two white Fur Cloaks and two Fur Helmets for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -7002,9 +7002,9 @@
       }
     },
     {
-      "id": "q-riften-enchanter-master-parcel",
-      "name": "Ebony Helmet and Fur Cloak (Snowy Sabre)",
-      "text": "The Enchanter in the Rift needs 2 Ebony Helmet and 2 Fur Cloak (Snowy Sabre) for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-riften-enchanter-master-pack",
+      "name": "Ebony Helmet and Snowy Sabre Fur Cloak",
+      "text": "The Enchanter in the Rift needs two Ebony Helmets and two snowy sabre Fur Cloaks for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -7128,9 +7128,9 @@
       }
     },
     {
-      "id": "q-riften-cook-novice-parcel",
+      "id": "q-riften-cook-novice-pack",
       "name": "Slaughterfish Steak and Venison Stew",
-      "text": "The Cook in the Rift needs 1 Slaughterfish Steak and 1 Venison Stew for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Rift needs a Slaughterfish Steak and a bowl of Venison Stew for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -7287,9 +7287,9 @@
       }
     },
     {
-      "id": "q-riften-cook-advanced-parcel",
+      "id": "q-riften-cook-advanced-pack",
       "name": "Juniper Berry Crostata and Slaughterfish Steak",
-      "text": "The Cook in the Rift needs 2 Juniper Berry Crostata and 1 Slaughterfish Steak for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Rift needs two Juniper Berry Crostatas and a Slaughterfish Steak for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -7447,9 +7447,9 @@
       }
     },
     {
-      "id": "q-riften-cook-expert-parcel",
+      "id": "q-riften-cook-expert-pack",
       "name": "Wild Mushroom Stew and Venison Stew",
-      "text": "The Cook in the Rift needs 2 Wild Mushroom Stew and 2 Venison Stew for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Rift needs two bowls of Wild Mushroom Stew and two bowls of Venison Stew for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -7628,9 +7628,9 @@
       }
     },
     {
-      "id": "q-riften-cook-master-parcel",
+      "id": "q-riften-cook-master-pack",
       "name": "Mammoth Stew and Juniper Berry Crostata",
-      "text": "The Cook in the Rift needs 2 Mammoth Stew and 2 Juniper Berry Crostata for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Rift needs two bowls of Mammoth Stew and two Juniper Berry Crostatas for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -7810,9 +7810,9 @@
       }
     },
     {
-      "id": "q-riften-alchemist-novice-parcel",
+      "id": "q-riften-alchemist-novice-pack",
       "name": "Juniper Berries and Lavender",
-      "text": "The Alchemist in the Rift needs 3 Juniper Berries and 3 Lavender for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Rift needs three Juniper Berries and three sprigs of Lavender for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -7861,9 +7861,9 @@
       }
     },
     {
-      "id": "q-riften-alchemist-advanced-parcel",
+      "id": "q-riften-alchemist-advanced-pack",
       "name": "Mora Tapinella and Juniper Berries",
-      "text": "The Alchemist in the Rift needs 4 Mora Tapinella and 4 Juniper Berries for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Rift needs four clusters of Mora Tapinella and four Juniper Berries for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -7912,9 +7912,9 @@
       }
     },
     {
-      "id": "q-riften-alchemist-expert-parcel",
+      "id": "q-riften-alchemist-expert-pack",
       "name": "Elves Ear and Juniper Berries",
-      "text": "The Alchemist in the Rift needs 5 Elves Ear and 5 Juniper Berries for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Rift needs five Elves Ears and five Juniper Berries for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -7963,9 +7963,9 @@
       }
     },
     {
-      "id": "q-riften-alchemist-master-parcel",
+      "id": "q-riften-alchemist-master-pack",
       "name": "Ash Creep Cluster and Mora Tapinella",
-      "text": "The Alchemist in the Rift needs 6 Ash Creep Cluster and 6 Mora Tapinella for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Rift needs six Ash Creep Clusters and six clusters of Mora Tapinella for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -8014,9 +8014,9 @@
       }
     },
     {
-      "id": "q-markarth-smith-novice-parcel",
+      "id": "q-markarth-smith-novice-pack",
       "name": "Iron Mace and Iron War Axe",
-      "text": "The Smith in the Reach needs 1 Iron Mace and 1 Iron War Axe for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Reach needs an Iron Mace and an Iron War Axe for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -8125,9 +8125,9 @@
       }
     },
     {
-      "id": "q-markarth-smith-advanced-parcel",
+      "id": "q-markarth-smith-advanced-pack",
       "name": "Banded Iron Armor and Corundum Ingot",
-      "text": "The Smith in the Reach needs 2 Banded Iron Armor and 1 Corundum Ingot for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Reach needs two suits of Banded Iron Armor and a Corundum Ingot for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -8235,9 +8235,9 @@
       }
     },
     {
-      "id": "q-markarth-smith-expert-parcel",
+      "id": "q-markarth-smith-expert-pack",
       "name": "Glass Shield and Iron Shield",
-      "text": "The Smith in the Reach needs 2 Glass Shield and 2 Iron Shield for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Reach needs two Glass Shields and two Iron Shields for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -8366,9 +8366,9 @@
       }
     },
     {
-      "id": "q-markarth-smith-master-parcel",
+      "id": "q-markarth-smith-master-pack",
       "name": "Ebony Dagger and Steel War Axe",
-      "text": "The Smith in the Reach needs 2 Ebony Dagger and 2 Steel War Axe for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Reach needs two Ebony Daggers and two Steel War Axes for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -8505,9 +8505,9 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-novice-parcel",
+      "id": "q-markarth-woodworker-novice-pack",
       "name": "Iron Arrow and Poor Charcoal",
-      "text": "The Woodworker in the Reach needs 24 Iron Arrow and 1 Poor Charcoal for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Reach needs twenty-four Iron Arrows and a piece of Poor Charcoal for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -8602,9 +8602,9 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-advanced-charcoal-parcel",
+      "id": "q-markarth-woodworker-advanced-charcoal-pack",
       "name": "Charcoal and Iron Arrow",
-      "text": "The Woodworker in the Reach needs 2 Charcoal and 24 Iron Arrow for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Reach needs two pieces of Charcoal and twenty-four Iron Arrows for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -8699,9 +8699,9 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-expert-parcel",
+      "id": "q-markarth-woodworker-expert-pack",
       "name": "Charcoal Briquette and Steel Bolt",
-      "text": "The Woodworker in the Reach needs 2 Charcoal Briquette and 20 Steel Bolt for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Reach needs two Charcoal Briquettes and twenty Steel Bolts for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -8811,9 +8811,9 @@
       }
     },
     {
-      "id": "q-markarth-woodworker-master-parcel",
+      "id": "q-markarth-woodworker-master-pack",
       "name": "Coke and Charcoal Briquette",
-      "text": "The Woodworker in the Reach needs 2 Coke and 2 Charcoal Briquette for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Reach needs two pieces of Coke and two Charcoal Briquettes for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -8896,9 +8896,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-novice-parcel",
+      "id": "q-markarth-tailor-novice-pack",
       "name": "Psijic Boots and Temple Priest Hood",
-      "text": "The Tailor in the Reach needs 1 Psijic Boots and 1 Temple Priest Hood for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in the Reach needs a pair of Psijic Boots and a Temple Priest Hood for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -9025,9 +9025,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-advanced-parcel",
+      "id": "q-markarth-tailor-advanced-pack",
       "name": "Wedding Wreath and Greybeard's Boots",
-      "text": "The Tailor in the Reach needs 2 Wedding Wreath and 1 Greybeard's Boots for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in the Reach needs two Wedding Wreaths and a pair of Greybeard's Boots for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -9151,9 +9151,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-expert-parcel",
+      "id": "q-markarth-tailor-expert-pack",
       "name": "Gilded Wristguards and Red Cowl",
-      "text": "The Tailor in the Reach needs 2 Gilded Wristguards and 2 Red Cowl for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in the Reach needs two pairs of Gilded Wristguards and two Red Cowls for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -9277,9 +9277,9 @@
       }
     },
     {
-      "id": "q-markarth-tailor-master-parcel",
-      "name": "Gilded Wristguards and Fur Cloak (Snowy Sabre)",
-      "text": "The Tailor in the Reach needs 3 Gilded Wristguards and 3 Fur Cloak (Snowy Sabre) for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-markarth-tailor-master-pack",
+      "name": "Gilded Wristguards and Snowy Sabre Fur Cloak",
+      "text": "The Tailor in the Reach needs three pairs of Gilded Wristguards and three snowy sabre Fur Cloaks for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -9422,9 +9422,9 @@
       }
     },
     {
-      "id": "q-markarth-enchanter-novice-parcel",
+      "id": "q-markarth-enchanter-novice-pack",
       "name": "Iron Boots and Iron Armor",
-      "text": "The Enchanter in the Reach needs 1 Iron Boots and 1 Iron Armor for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Reach needs a pair of Iron Boots and a suit of Iron Armor for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -9533,9 +9533,9 @@
       }
     },
     {
-      "id": "q-markarth-enchanter-advanced-parcel",
+      "id": "q-markarth-enchanter-advanced-pack",
       "name": "Steel Plate Helmet and Iron Shield",
-      "text": "The Enchanter in the Reach needs 2 Steel Plate Helmet and 1 Iron Shield for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Reach needs two Steel Plate Helmets and an Iron Shield for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -9676,9 +9676,9 @@
       }
     },
     {
-      "id": "q-markarth-enchanter-expert-parcel",
+      "id": "q-markarth-enchanter-expert-pack",
       "name": "Gilded Wristguards and Steel Plate Helmet",
-      "text": "The Enchanter in the Reach needs 2 Gilded Wristguards and 2 Steel Plate Helmet for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Reach needs two pairs of Gilded Wristguards and two Steel Plate Helmets for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -9846,9 +9846,9 @@
       }
     },
     {
-      "id": "q-markarth-enchanter-master-parcel",
+      "id": "q-markarth-enchanter-master-pack",
       "name": "Nordic Carved Gauntlets and Steel Armor",
-      "text": "The Enchanter in the Reach needs 2 Nordic Carved Gauntlets and 2 Steel Armor for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Reach needs two pairs of Nordic Carved Gauntlets and two suits of Steel Armor for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -10009,9 +10009,9 @@
       }
     },
     {
-      "id": "q-markarth-cook-novice-parcel",
+      "id": "q-markarth-cook-novice-pack",
       "name": "Beef Stew and Grilled Chicken Breast",
-      "text": "The Cook in the Reach needs 1 Beef Stew and 1 Grilled Chicken Breast for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Reach needs a bowl of Beef Stew and a Grilled Chicken Breast for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -10168,9 +10168,9 @@
       }
     },
     {
-      "id": "q-markarth-cook-advanced-parcel",
+      "id": "q-markarth-cook-advanced-pack",
       "name": "Ash Yam Soup and Boiled Creme Treat",
-      "text": "The Cook in the Reach needs 2 Ash Yam Soup and 1 Boiled Creme Treat for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Reach needs two bowls of Ash Yam Soup and a Boiled Creme Treat for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -10345,9 +10345,9 @@
       }
     },
     {
-      "id": "q-markarth-cook-expert-parcel",
+      "id": "q-markarth-cook-expert-pack",
       "name": "Glowing Mushroom Stew and Roasted Wild Mushrooms",
-      "text": "The Cook in the Reach needs 2 Glowing Mushroom Stew and 2 Roasted Wild Mushrooms for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Reach needs two bowls of Glowing Mushroom Stew and two plates of Roasted Wild Mushrooms for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -10515,9 +10515,9 @@
       }
     },
     {
-      "id": "q-markarth-cook-master-parcel",
+      "id": "q-markarth-cook-master-pack",
       "name": "Mammoth Steak and Rabbit Haunch",
-      "text": "The Cook in the Reach needs 2 Mammoth Steak and 2 Rabbit Haunch for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Reach needs two Mammoth Steaks and two Rabbit Haunches for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -10652,9 +10652,9 @@
       }
     },
     {
-      "id": "q-markarth-alchemist-novice-parcel",
+      "id": "q-markarth-alchemist-novice-pack",
       "name": "Imp Stool and Frost Mirriam",
-      "text": "The Alchemist in the Reach needs 3 Imp Stool and 3 Frost Mirriam for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Reach needs three Imp Stools and three sprigs of Frost Mirriam for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -10703,9 +10703,9 @@
       }
     },
     {
-      "id": "q-markarth-alchemist-advanced-parcel",
+      "id": "q-markarth-alchemist-advanced-pack",
       "name": "Scaly Pholiota and White Cap",
-      "text": "The Alchemist in the Reach needs 4 Scaly Pholiota and 4 White Cap for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Reach needs four clusters of Scaly Pholiota and four White Caps for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -10754,9 +10754,9 @@
       }
     },
     {
-      "id": "q-markarth-alchemist-expert-parcel",
+      "id": "q-markarth-alchemist-expert-pack",
       "name": "Nightshade and Bleeding Crown",
-      "text": "The Alchemist in the Reach needs 5 Nightshade and 5 Bleeding Crown for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Reach needs five sprigs of Nightshade and five Bleeding Crowns for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -10805,9 +10805,9 @@
       }
     },
     {
-      "id": "q-markarth-alchemist-master-parcel",
+      "id": "q-markarth-alchemist-master-pack",
       "name": "Ash Creep Cluster and Poultice",
-      "text": "The Alchemist in the Reach needs 6 Ash Creep Cluster and 2 Poultice for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Reach needs six Ash Creep Clusters and two Poultices for stone-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -10884,9 +10884,9 @@
       }
     },
     {
-      "id": "q-windhelm-smith-novice-parcel",
+      "id": "q-windhelm-smith-novice-pack",
       "name": "Fur Boots and Stormcloak Officer Bracers",
-      "text": "The Smith in Eastmarch needs 1 Fur Boots and 1 Stormcloak Officer Bracers for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Eastmarch needs a pair of Fur Boots and a pair of Stormcloak Officer Bracers for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -11100,9 +11100,9 @@
       }
     },
     {
-      "id": "q-windhelm-smith-advanced-parcel",
+      "id": "q-windhelm-smith-advanced-pack",
       "name": "Steel Shield and Fur Armor",
-      "text": "The Smith in Eastmarch needs 2 Steel Shield and 1 Fur Armor for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Eastmarch needs two Steel Shields and a suit of Fur Armor for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -11231,9 +11231,9 @@
       }
     },
     {
-      "id": "q-windhelm-smith-expert-parcel",
+      "id": "q-windhelm-smith-expert-pack",
       "name": "Stormcloak Officer Helmet and Steel Armor",
-      "text": "The Smith in Eastmarch needs 2 Stormcloak Officer Helmet and 2 Steel Armor for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Eastmarch needs two Stormcloak Officer Helmets and two suits of Steel Armor for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -11395,9 +11395,9 @@
       }
     },
     {
-      "id": "q-windhelm-smith-master-parcel",
+      "id": "q-windhelm-smith-master-pack",
       "name": "Stalhrim Shield and Stormcloak Officer Helmet",
-      "text": "The Smith in Eastmarch needs 2 Stalhrim Shield and 2 Stormcloak Officer Helmet for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Eastmarch needs two Stalhrim Shields and two Stormcloak Officer Helmets for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -11565,9 +11565,9 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-novice-parcel",
+      "id": "q-windhelm-woodworker-novice-pack",
       "name": "Crude Fishing Pole and Leather Strips",
-      "text": "The Woodworker in Eastmarch needs 1 Crude Fishing Pole and 4 Leather Strips for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Eastmarch needs a Crude Fishing Pole and four Leather Strips for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -11674,9 +11674,9 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-advanced-parcel",
+      "id": "q-windhelm-woodworker-advanced-pack",
       "name": "Steel Bolt and Steel Ingot",
-      "text": "The Woodworker in Eastmarch needs 20 Steel Bolt and 1 Steel Ingot for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Eastmarch needs twenty Steel Bolts and a Steel Ingot for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -11797,9 +11797,9 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-expert-parcel",
+      "id": "q-windhelm-woodworker-expert-pack",
       "name": "Glass Bow and Steel Ingot",
-      "text": "The Woodworker in Eastmarch needs 2 Glass Bow and 2 Steel Ingot for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Eastmarch needs two Glass Bows and two Steel Ingots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -11914,9 +11914,9 @@
       }
     },
     {
-      "id": "q-windhelm-woodworker-master-parcel",
+      "id": "q-windhelm-woodworker-master-pack",
       "name": "Coke and Poor Charcoal",
-      "text": "The Woodworker in Eastmarch needs 2 Coke and 2 Poor Charcoal for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Eastmarch needs two pieces of Coke and two pieces of Poor Charcoal for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -11999,9 +11999,9 @@
       }
     },
     {
-      "id": "q-windhelm-tailor-novice-parcel",
+      "id": "q-windhelm-tailor-novice-pack",
       "name": "Fur-lined Boots and Fur-Trimmed Cloak",
-      "text": "The Tailor in Eastmarch needs 1 Fur-lined Boots and 1 Fur-Trimmed Cloak for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Eastmarch needs a pair of Fur-lined Boots and a Fur-Trimmed Cloak for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -12161,9 +12161,9 @@
       }
     },
     {
-      "id": "q-windhelm-tailor-advanced-parcel",
+      "id": "q-windhelm-tailor-advanced-pack",
       "name": "Wedding Wreath and Fur-lined Boots",
-      "text": "The Tailor in Eastmarch needs 2 Wedding Wreath and 1 Fur-lined Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Eastmarch needs two Wedding Wreaths and a pair of Fur-lined Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -12315,9 +12315,9 @@
       }
     },
     {
-      "id": "q-windhelm-tailor-expert-parcel",
-      "name": "Fur Cloak (Brown) and Fur-lined Boots",
-      "text": "The Tailor in Eastmarch needs 2 Fur Cloak (Brown) and 2 Fur-lined Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-windhelm-tailor-expert-pack",
+      "name": "Brown Fur Cloak and Fur-lined Boots",
+      "text": "The Tailor in Eastmarch needs two brown Fur Cloaks and two pairs of Fur-lined Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -12469,9 +12469,9 @@
       }
     },
     {
-      "id": "q-windhelm-tailor-master-parcel",
-      "name": "Fur Cloak (Black) and Fur Cloak (White)",
-      "text": "The Tailor in Eastmarch needs 3 Fur Cloak (Black) and 3 Fur Cloak (White) for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-windhelm-tailor-master-pack",
+      "name": "Black and White Fur Cloaks",
+      "text": "The Tailor in Eastmarch needs three black Fur Cloaks and three white Fur Cloaks for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -12594,9 +12594,9 @@
       }
     },
     {
-      "id": "q-windhelm-enchanter-novice-parcel",
+      "id": "q-windhelm-enchanter-novice-pack",
       "name": "Fur Armor and Fur Boots",
-      "text": "The Enchanter in Eastmarch needs 1 Fur Armor and 1 Fur Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Eastmarch needs a suit of Fur Armor and a pair of Fur Boots for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -12776,9 +12776,9 @@
       }
     },
     {
-      "id": "q-windhelm-enchanter-advanced-parcel",
+      "id": "q-windhelm-enchanter-advanced-pack",
       "name": "Steel Plate Boots and Steel Armor",
-      "text": "The Enchanter in Eastmarch needs 2 Steel Plate Boots and 1 Steel Armor for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Eastmarch needs two pairs of Steel Plate Boots and a suit of Steel Armor for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -12939,9 +12939,9 @@
       }
     },
     {
-      "id": "q-windhelm-enchanter-expert-parcel",
-      "name": "Fur Cloak (Brown) and Steel Helmet",
-      "text": "The Enchanter in Eastmarch needs 2 Fur Cloak (Brown) and 2 Steel Helmet for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-windhelm-enchanter-expert-pack",
+      "name": "Brown Fur Cloak and Steel Helmet",
+      "text": "The Enchanter in Eastmarch needs two brown Fur Cloaks and two Steel Helmets for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -13077,9 +13077,9 @@
       }
     },
     {
-      "id": "q-windhelm-enchanter-master-parcel",
+      "id": "q-windhelm-enchanter-master-pack",
       "name": "Ebony Boots and Steel Shield",
-      "text": "The Enchanter in Eastmarch needs 2 Ebony Boots and 2 Steel Shield for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Eastmarch needs two pairs of Ebony Boots and two Steel Shields for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -13216,9 +13216,9 @@
       }
     },
     {
-      "id": "q-windhelm-cook-novice-parcel",
+      "id": "q-windhelm-cook-novice-pack",
       "name": "Beef Stew and Rabbit Stew",
-      "text": "The Cook in Eastmarch needs 1 Beef Stew and 1 Rabbit Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Eastmarch needs a bowl of Beef Stew and a bowl of Rabbit Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -13397,9 +13397,9 @@
       }
     },
     {
-      "id": "q-windhelm-cook-advanced-parcel",
+      "id": "q-windhelm-cook-advanced-pack",
       "name": "Snowberry Crostata and Goat Stew",
-      "text": "The Cook in Eastmarch needs 2 Snowberry Crostata and 1 Goat Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Eastmarch needs two Snowberry Crostatas and a bowl of Goat Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -13579,9 +13579,9 @@
       }
     },
     {
-      "id": "q-windhelm-cook-expert-parcel",
+      "id": "q-windhelm-cook-expert-pack",
       "name": "Wild Mushroom Stew and Rabbit Stew",
-      "text": "The Cook in Eastmarch needs 2 Wild Mushroom Stew and 2 Rabbit Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Eastmarch needs two bowls of Wild Mushroom Stew and two bowls of Rabbit Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -13760,9 +13760,9 @@
       }
     },
     {
-      "id": "q-windhelm-cook-master-parcel",
+      "id": "q-windhelm-cook-master-pack",
       "name": "Mammoth Stew and Pheasant Stew",
-      "text": "The Cook in Eastmarch needs 2 Mammoth Stew and 2 Pheasant Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Eastmarch needs two bowls of Mammoth Stew and two bowls of Pheasant Stew for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -13941,9 +13941,9 @@
       }
     },
     {
-      "id": "q-windhelm-alchemist-novice-parcel",
+      "id": "q-windhelm-alchemist-novice-pack",
       "name": "Imp Stool and Tundra Cotton",
-      "text": "The Alchemist in Eastmarch needs 3 Imp Stool and 3 Tundra Cotton for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Eastmarch needs three Imp Stools and three tufts of Tundra Cotton for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -13992,9 +13992,9 @@
       }
     },
     {
-      "id": "q-windhelm-alchemist-advanced-parcel",
+      "id": "q-windhelm-alchemist-advanced-pack",
       "name": "Snowberries and Emperor Parasol Moss",
-      "text": "The Alchemist in Eastmarch needs 4 Snowberries and 4 Emperor Parasol Moss for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Eastmarch needs four Snowberries and four clumps of Emperor Parasol Moss for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -14043,9 +14043,9 @@
       }
     },
     {
-      "id": "q-windhelm-alchemist-expert-parcel",
+      "id": "q-windhelm-alchemist-expert-pack",
       "name": "Nightshade and Snowberries",
-      "text": "The Alchemist in Eastmarch needs 5 Nightshade and 5 Snowberries for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Eastmarch needs five sprigs of Nightshade and five Snowberries for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -14094,9 +14094,9 @@
       }
     },
     {
-      "id": "q-windhelm-alchemist-master-parcel",
+      "id": "q-windhelm-alchemist-master-pack",
       "name": "Ash Creep Cluster and Snowberries",
-      "text": "The Alchemist in Eastmarch needs 6 Ash Creep Cluster and 6 Snowberries for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Eastmarch needs six Ash Creep Clusters and six Snowberries for cold-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -14145,9 +14145,9 @@
       }
     },
     {
-      "id": "q-morthal-smith-novice-parcel",
+      "id": "q-morthal-smith-novice-pack",
       "name": "Stormcloak Helmet and Stormcloak Officer Armor",
-      "text": "The Smith in Hjaalmarch needs 1 Stormcloak Helmet and 1 Stormcloak Officer Armor for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Hjaalmarch needs a Stormcloak Helmet and a suit of Stormcloak Officer Armor for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -14305,9 +14305,9 @@
       }
     },
     {
-      "id": "q-morthal-smith-advanced-parcel",
+      "id": "q-morthal-smith-advanced-pack",
       "name": "Orcish Warhammer and Stormcloak Officer Bracers",
-      "text": "The Smith in Hjaalmarch needs 2 Orcish Warhammer and 1 Stormcloak Officer Bracers for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Hjaalmarch needs two Orcish Warhammers and a pair of Stormcloak Officer Bracers for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -14470,9 +14470,9 @@
       }
     },
     {
-      "id": "q-morthal-smith-expert-parcel",
+      "id": "q-morthal-smith-expert-pack",
       "name": "Stormcloak Officer Helmet and Stormcloak Helmet",
-      "text": "The Smith in Hjaalmarch needs 2 Stormcloak Officer Helmet and 2 Stormcloak Helmet for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Hjaalmarch needs two Stormcloak Officer Helmets and two Stormcloak Helmets for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -14629,9 +14629,9 @@
       }
     },
     {
-      "id": "q-morthal-smith-master-parcel",
+      "id": "q-morthal-smith-master-pack",
       "name": "Ebony War Axe and Steel Warhammer",
-      "text": "The Smith in Hjaalmarch needs 2 Ebony War Axe and 2 Steel Warhammer for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Hjaalmarch needs two Ebony War Axes and two Steel Warhammers for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -14768,9 +14768,9 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-novice-parcel",
+      "id": "q-morthal-woodworker-novice-pack",
       "name": "Crude Fishing Pole and Iron Ingot",
-      "text": "The Woodworker in Hjaalmarch needs 1 Crude Fishing Pole and 1 Iron Ingot for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Hjaalmarch needs a Crude Fishing Pole and an Iron Ingot for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -14876,9 +14876,9 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-advanced-charcoal-parcel",
+      "id": "q-morthal-woodworker-advanced-charcoal-pack",
       "name": "Charcoal and Crossbow",
-      "text": "The Woodworker in Hjaalmarch needs 2 Charcoal and 1 Crossbow for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Hjaalmarch needs two pieces of Charcoal and a Crossbow for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -14988,9 +14988,9 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-expert-parcel",
+      "id": "q-morthal-woodworker-expert-pack",
       "name": "Falmer Arrow and Nordic Bow",
-      "text": "The Woodworker in Hjaalmarch needs 96 Falmer Arrow and 2 Nordic Bow for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Hjaalmarch needs ninety-six Falmer Arrows and two Nordic Bows for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -15113,9 +15113,9 @@
       }
     },
     {
-      "id": "q-morthal-woodworker-master-parcel",
+      "id": "q-morthal-woodworker-master-pack",
       "name": "Coke and Tool Handle",
-      "text": "The Woodworker in Hjaalmarch needs 2 Coke and 2 Tool Handle for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Hjaalmarch needs two pieces of Coke and two Tool Handles for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -15198,9 +15198,9 @@
       }
     },
     {
-      "id": "q-morthal-tailor-novice-parcel",
+      "id": "q-morthal-tailor-novice-pack",
       "name": "Fur-Trimmed Cloak and Archmage's Hood",
-      "text": "The Tailor in Hjaalmarch needs 1 Fur-Trimmed Cloak and 1 Archmage's Hood for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Hjaalmarch needs a Fur-Trimmed Cloak and an Archmage's Hood for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -15320,9 +15320,9 @@
       }
     },
     {
-      "id": "q-morthal-tailor-advanced-parcel",
+      "id": "q-morthal-tailor-advanced-pack",
       "name": "Wedding Wreath and Fur-Trimmed Cloak",
-      "text": "The Tailor in Hjaalmarch needs 2 Wedding Wreath and 1 Fur-Trimmed Cloak for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Hjaalmarch needs two Wedding Wreaths and a Fur-Trimmed Cloak for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -15453,9 +15453,9 @@
       }
     },
     {
-      "id": "q-morthal-tailor-expert-parcel",
-      "name": "Fur Cloak (Snowy Sabre) and Fur-Trimmed Cloak",
-      "text": "The Tailor in Hjaalmarch needs 2 Fur Cloak (Snowy Sabre) and 2 Fur-Trimmed Cloak for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-morthal-tailor-expert-pack",
+      "name": "Snowy Sabre Fur Cloak and Fur-Trimmed Cloak",
+      "text": "The Tailor in Hjaalmarch needs two snowy sabre Fur Cloaks and two Fur-Trimmed Cloaks for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -15586,9 +15586,9 @@
       }
     },
     {
-      "id": "q-morthal-tailor-master-parcel",
-      "name": "Fur Cloak (Black) and Fur Cloak (Snowy Sabre)",
-      "text": "The Tailor in Hjaalmarch needs 3 Fur Cloak (Black) and 3 Fur Cloak (Snowy Sabre) for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-morthal-tailor-master-pack",
+      "name": "Black and Snowy Sabre Fur Cloaks",
+      "text": "The Tailor in Hjaalmarch needs three black Fur Cloaks and three snowy sabre Fur Cloaks for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -15711,9 +15711,9 @@
       }
     },
     {
-      "id": "q-morthal-enchanter-novice-parcel",
+      "id": "q-morthal-enchanter-novice-pack",
       "name": "Fur-Trimmed Cloak and Stormcloak Helmet",
-      "text": "The Enchanter in Hjaalmarch needs 1 Fur-Trimmed Cloak and 1 Stormcloak Helmet for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Hjaalmarch needs a Fur-Trimmed Cloak and a Stormcloak Helmet for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -15852,9 +15852,9 @@
       }
     },
     {
-      "id": "q-morthal-enchanter-advanced-parcel",
+      "id": "q-morthal-enchanter-advanced-pack",
       "name": "Chitin Shield and Stormcloak Officer Boots",
-      "text": "The Enchanter in Hjaalmarch needs 2 Chitin Shield and 1 Stormcloak Officer Boots for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Hjaalmarch needs two Chitin Shields and a pair of Stormcloak Officer Boots for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -16022,9 +16022,9 @@
       }
     },
     {
-      "id": "q-morthal-enchanter-expert-parcel",
-      "name": "Fur Cloak (White) and Stormcloak Officer Armor",
-      "text": "The Enchanter in Hjaalmarch needs 2 Fur Cloak (White) and 2 Stormcloak Officer Armor for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-morthal-enchanter-expert-pack",
+      "name": "White Fur Cloak and Stormcloak Officer Armor",
+      "text": "The Enchanter in Hjaalmarch needs two white Fur Cloaks and two suits of Stormcloak Officer Armor for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -16174,9 +16174,9 @@
       }
     },
     {
-      "id": "q-morthal-enchanter-master-parcel",
+      "id": "q-morthal-enchanter-master-pack",
       "name": "Nordic Carved Armor and Stormcloak Officer Helmet",
-      "text": "The Enchanter in Hjaalmarch needs 2 Nordic Carved Armor and 2 Stormcloak Officer Helmet for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Hjaalmarch needs two suits of Nordic Carved Armor and two Stormcloak Officer Helmets for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -16350,9 +16350,9 @@
       }
     },
     {
-      "id": "q-morthal-cook-novice-parcel",
+      "id": "q-morthal-cook-novice-pack",
       "name": "Roasted Mushrooms and Cooked Beef",
-      "text": "The Cook in Hjaalmarch needs 1 Roasted Mushrooms and 1 Cooked Beef for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Hjaalmarch needs a plate of Roasted Mushrooms and a portion of Cooked Beef for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -16491,9 +16491,9 @@
       }
     },
     {
-      "id": "q-morthal-cook-advanced-parcel",
+      "id": "q-morthal-cook-advanced-pack",
       "name": "Roasted Wild Mushrooms and Roasted Mushrooms",
-      "text": "The Cook in Hjaalmarch needs 2 Roasted Wild Mushrooms and 1 Roasted Mushrooms for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Hjaalmarch needs two plates of Roasted Wild Mushrooms and a plate of Roasted Mushrooms for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -16650,9 +16650,9 @@
       }
     },
     {
-      "id": "q-morthal-cook-expert-parcel",
+      "id": "q-morthal-cook-expert-pack",
       "name": "Mushroom Stew and Roasted Glowing Mushroom",
-      "text": "The Cook in Hjaalmarch needs 2 Mushroom Stew and 2 Roasted Glowing Mushroom for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Hjaalmarch needs two bowls of Mushroom Stew and two Roasted Glowing Mushrooms for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -16820,9 +16820,9 @@
       }
     },
     {
-      "id": "q-morthal-cook-master-parcel",
+      "id": "q-morthal-cook-master-pack",
       "name": "Mammoth Steak and Roasted Mushrooms",
-      "text": "The Cook in Hjaalmarch needs 2 Mammoth Steak and 2 Roasted Mushrooms for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Hjaalmarch needs two Mammoth Steaks and two plates of Roasted Mushrooms for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -16968,9 +16968,9 @@
       }
     },
     {
-      "id": "q-morthal-alchemist-advanced-parcel",
+      "id": "q-morthal-alchemist-advanced-pack",
       "name": "Deathbell and Glowing Mushroom",
-      "text": "The Alchemist in Hjaalmarch needs 4 Deathbell and 4 Glowing Mushroom for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Hjaalmarch needs four Deathbells and four Glowing Mushrooms for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -17019,9 +17019,9 @@
       }
     },
     {
-      "id": "q-morthal-alchemist-expert-parcel",
+      "id": "q-morthal-alchemist-expert-pack",
       "name": "Nirnroot and Glowing Mushroom",
-      "text": "The Alchemist in Hjaalmarch needs 5 Nirnroot and 5 Glowing Mushroom for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Hjaalmarch needs five Nirnroots and five Glowing Mushrooms for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -17070,9 +17070,9 @@
       }
     },
     {
-      "id": "q-morthal-alchemist-master-parcel",
+      "id": "q-morthal-alchemist-master-pack",
       "name": "Ash Creep Cluster and Swamp Fungal Pod",
-      "text": "The Alchemist in Hjaalmarch needs 6 Ash Creep Cluster and 6 Swamp Fungal Pod for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Hjaalmarch needs six Ash Creep Clusters and six Swamp Fungal Pods for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -17120,9 +17120,9 @@
       }
     },
     {
-      "id": "q-dawnstar-smith-novice-parcel",
+      "id": "q-dawnstar-smith-novice-pack",
       "name": "Stormcloak Cuirass and Fur Boots",
-      "text": "The Smith in the Pale needs 1 Stormcloak Cuirass and 1 Fur Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Pale needs a Stormcloak Cuirass and a pair of Fur Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -17317,9 +17317,9 @@
       }
     },
     {
-      "id": "q-dawnstar-smith-advanced-parcel",
+      "id": "q-dawnstar-smith-advanced-pack",
       "name": "Orcish Battleaxe and Stormcloak Helmet",
-      "text": "The Smith in the Pale needs 2 Orcish Battleaxe and 1 Stormcloak Helmet for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Pale needs two Orcish Battleaxes and a Stormcloak Helmet for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -17463,9 +17463,9 @@
       }
     },
     {
-      "id": "q-dawnstar-smith-expert-parcel",
+      "id": "q-dawnstar-smith-expert-pack",
       "name": "Stormcloak Officer Helmet and Fur Boots",
-      "text": "The Smith in the Pale needs 2 Stormcloak Officer Helmet and 2 Fur Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Pale needs two Stormcloak Officer Helmets and two pairs of Fur Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -17678,9 +17678,9 @@
       }
     },
     {
-      "id": "q-dawnstar-smith-master-parcel",
+      "id": "q-dawnstar-smith-master-pack",
       "name": "Stalhrim Greatsword and Steel Greatsword",
-      "text": "The Smith in the Pale needs 2 Stalhrim Greatsword and 2 Steel Greatsword for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in the Pale needs two Stalhrim Greatswords and two Steel Greatswords for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -17823,9 +17823,9 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-novice-parcel",
+      "id": "q-dawnstar-woodworker-novice-pack",
       "name": "Fish Trap and Iron Ingot",
-      "text": "The Woodworker in the Pale needs 1 Fish Trap and 1 Iron Ingot for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Pale needs a Fish Trap and an Iron Ingot for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -17932,9 +17932,9 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-advanced-parcel",
+      "id": "q-dawnstar-woodworker-advanced-pack",
       "name": "Orichalcum Ingot and Fish Trap",
-      "text": "The Woodworker in the Pale needs 2 Orichalcum Ingot and 1 Fish Trap for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Pale needs two Orichalcum Ingots and a Fish Trap for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -18041,9 +18041,9 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-expert-parcel",
+      "id": "q-dawnstar-woodworker-expert-pack",
       "name": "Fine Fishing Pole and Fish Trap",
-      "text": "The Woodworker in the Pale needs 2 Fine Fishing Pole and 2 Fish Trap for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Pale needs two Fine Fishing Poles and two Fish Traps for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -18185,9 +18185,9 @@
       }
     },
     {
-      "id": "q-dawnstar-woodworker-master-parcel",
+      "id": "q-dawnstar-woodworker-master-pack",
       "name": "Master Fishing Pole and Crude Fishing Pole",
-      "text": "The Woodworker in the Pale needs 2 Master Fishing Pole and 2 Crude Fishing Pole for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in the Pale needs two Master Fishing Poles and two Crude Fishing Poles for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -18329,9 +18329,9 @@
       }
     },
     {
-      "id": "q-dawnstar-tailor-novice-parcel",
+      "id": "q-dawnstar-tailor-novice-pack",
       "name": "Fur-Trimmed Cloak and Ulfric's Boots",
-      "text": "The Tailor in the Pale needs 1 Fur-Trimmed Cloak and 1 Ulfric's Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in the Pale needs a Fur-Trimmed Cloak and a pair of Ulfric's Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -18463,9 +18463,9 @@
       }
     },
     {
-      "id": "q-dawnstar-tailor-advanced-parcel",
+      "id": "q-dawnstar-tailor-advanced-pack",
       "name": "Silver Ingot and Fur-lined Boots",
-      "text": "The Tailor in the Pale needs 2 Silver Ingot and 1 Fur-lined Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in the Pale needs two Silver Ingots and a pair of Fur-lined Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -18597,9 +18597,9 @@
       }
     },
     {
-      "id": "q-dawnstar-tailor-expert-parcel",
-      "name": "Fur Cloak (Vale Sabre) and Fur-Trimmed Cloak",
-      "text": "The Tailor in the Pale needs 2 Fur Cloak (Vale Sabre) and 2 Fur-Trimmed Cloak for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-dawnstar-tailor-expert-pack",
+      "name": "Vale Sabre Fur Cloak and Fur-Trimmed Cloak",
+      "text": "The Tailor in the Pale needs two vale sabre Fur Cloaks and two Fur-Trimmed Cloaks for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -18730,9 +18730,9 @@
       }
     },
     {
-      "id": "q-dawnstar-tailor-master-parcel",
-      "name": "Fur Cloak (Black) and Fur Cloak (Vale Sabre)",
-      "text": "The Tailor in the Pale needs 3 Fur Cloak (Black) and 3 Fur Cloak (Vale Sabre) for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-dawnstar-tailor-master-pack",
+      "name": "Black and Vale Sabre Fur Cloaks",
+      "text": "The Tailor in the Pale needs three black Fur Cloaks and three vale sabre Fur Cloaks for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -18855,9 +18855,9 @@
       }
     },
     {
-      "id": "q-dawnstar-enchanter-novice-parcel",
+      "id": "q-dawnstar-enchanter-novice-pack",
       "name": "Stormcloak Helmet and Fur Boots",
-      "text": "The Enchanter in the Pale needs 1 Stormcloak Helmet and 1 Fur Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Pale needs a Stormcloak Helmet and a pair of Fur Boots for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -19052,9 +19052,9 @@
       }
     },
     {
-      "id": "q-dawnstar-enchanter-advanced-parcel",
+      "id": "q-dawnstar-enchanter-advanced-pack",
       "name": "Dawnguard Heavy Boots and Fur Armor",
-      "text": "The Enchanter in the Pale needs 2 Dawnguard Heavy Boots and 1 Fur Armor for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Pale needs two pairs of Dawnguard Heavy Boots and a suit of Fur Armor for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -19197,9 +19197,9 @@
       }
     },
     {
-      "id": "q-dawnstar-enchanter-expert-parcel",
-      "name": "Fur Cloak (Black) and Fur Armor",
-      "text": "The Enchanter in the Pale needs 2 Fur Cloak (Black) and 2 Fur Armor for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-dawnstar-enchanter-expert-pack",
+      "name": "Black Fur Cloak and Fur Armor",
+      "text": "The Enchanter in the Pale needs two black Fur Cloaks and two suits of Fur Armor for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -19315,9 +19315,9 @@
       }
     },
     {
-      "id": "q-dawnstar-enchanter-master-parcel",
+      "id": "q-dawnstar-enchanter-master-pack",
       "name": "Stalhrim Gauntlets and Stormcloak Officer Bracers",
-      "text": "The Enchanter in the Pale needs 2 Stalhrim Gauntlets and 2 Stormcloak Officer Bracers for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in the Pale needs two pairs of Stalhrim Gauntlets and two pairs of Stormcloak Officer Bracers for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -19486,9 +19486,9 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-novice-parcel",
+      "id": "q-dawnstar-cook-novice-pack",
       "name": "Gourd Soup and Carrot Soup",
-      "text": "The Cook in the Pale needs 1 Gourd Soup and 1 Carrot Soup for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Pale needs a bowl of Gourd Soup and a bowl of Carrot Soup for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -19645,9 +19645,9 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-advanced-parcel",
+      "id": "q-dawnstar-cook-advanced-pack",
       "name": "Snowberry Dumpling and Snowberry Crostata",
-      "text": "The Cook in the Pale needs 2 Snowberry Dumpling and 1 Snowberry Crostata for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Pale needs two Snowberry Dumplings and a Snowberry Crostata for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -19817,9 +19817,9 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-expert-parcel",
+      "id": "q-dawnstar-cook-expert-pack",
       "name": "Vegetable Soup and Snowberry Crostata",
-      "text": "The Cook in the Pale needs 2 Vegetable Soup and 2 Snowberry Crostata for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Pale needs two bowls of Vegetable Soup and two Snowberry Crostatas for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -19999,9 +19999,9 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-master-parcel",
+      "id": "q-dawnstar-cook-master-pack",
       "name": "Mammoth Steak and Snowberry Crostata",
-      "text": "The Cook in the Pale needs 2 Mammoth Steak and 2 Snowberry Crostata for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in the Pale needs two Mammoth Steaks and two Snowberry Crostatas for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -20159,9 +20159,9 @@
       }
     },
     {
-      "id": "q-dawnstar-alchemist-novice-parcel",
+      "id": "q-dawnstar-alchemist-novice-pack",
       "name": "Lavender and Ashen Grass Pod",
-      "text": "The Alchemist in the Pale needs 3 Lavender and 3 Ashen Grass Pod for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Pale needs three sprigs of Lavender and three Ashen Grass Pods for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -20210,9 +20210,9 @@
       }
     },
     {
-      "id": "q-dawnstar-alchemist-advanced-parcel",
+      "id": "q-dawnstar-alchemist-advanced-pack",
       "name": "Snowberries and Nordic Barnacle",
-      "text": "The Alchemist in the Pale needs 4 Snowberries and 4 Nordic Barnacle for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Pale needs four Snowberries and four Nordic Barnacles for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -20261,9 +20261,9 @@
       }
     },
     {
-      "id": "q-dawnstar-alchemist-expert-parcel",
+      "id": "q-dawnstar-alchemist-expert-pack",
       "name": "Nightshade and Emperor Parasol Moss",
-      "text": "The Alchemist in the Pale needs 5 Nightshade and 5 Emperor Parasol Moss for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Pale needs five sprigs of Nightshade and five clumps of Emperor Parasol Moss for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -20312,9 +20312,9 @@
       }
     },
     {
-      "id": "q-dawnstar-alchemist-master-parcel",
+      "id": "q-dawnstar-alchemist-master-pack",
       "name": "Ash Creep Cluster and Imp Stool",
-      "text": "The Alchemist in the Pale needs 6 Ash Creep Cluster and 6 Imp Stool for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in the Pale needs six Ash Creep Clusters and six Imp Stools for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -20363,9 +20363,9 @@
       }
     },
     {
-      "id": "q-winterhold-smith-novice-parcel",
+      "id": "q-winterhold-smith-novice-pack",
       "name": "Stormcloak Helmet and Stormcloak Officer Bracers",
-      "text": "The Smith in Winterhold needs 1 Stormcloak Helmet and 1 Stormcloak Officer Bracers for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Winterhold needs a Stormcloak Helmet and a pair of Stormcloak Officer Bracers for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -20523,9 +20523,9 @@
       }
     },
     {
-      "id": "q-winterhold-smith-advanced-parcel",
+      "id": "q-winterhold-smith-advanced-pack",
       "name": "Forsworn Armor and Stormcloak Cuirass",
-      "text": "The Smith in Winterhold needs 2 Forsworn Armor and 1 Stormcloak Cuirass for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Winterhold needs two suits of Forsworn Armor and a Stormcloak Cuirass for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -20656,9 +20656,9 @@
       }
     },
     {
-      "id": "q-winterhold-smith-expert-parcel",
+      "id": "q-winterhold-smith-expert-pack",
       "name": "Stormcloak Officer Helmet and Stormcloak Officer Boots",
-      "text": "The Smith in Winterhold needs 2 Stormcloak Officer Helmet and 2 Stormcloak Officer Boots for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Winterhold needs two Stormcloak Officer Helmets and two pairs of Stormcloak Officer Boots for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -20834,9 +20834,9 @@
       }
     },
     {
-      "id": "q-winterhold-smith-master-parcel",
+      "id": "q-winterhold-smith-master-pack",
       "name": "Stalhrim Light Bracers and Stormcloak Officer Armor",
-      "text": "The Smith in Winterhold needs 2 Stalhrim Light Bracers and 2 Stormcloak Officer Armor for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Winterhold needs two pairs of Stalhrim Light Bracers and two suits of Stormcloak Officer Armor for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -21005,9 +21005,9 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-novice-parcel",
+      "id": "q-winterhold-woodworker-novice-pack",
       "name": "Splint and Poor Charcoal",
-      "text": "The Woodworker in Winterhold needs 1 Splint and 1 Poor Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Winterhold needs a Splint and a piece of Poor Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -21102,9 +21102,9 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-advanced-charcoal-parcel",
+      "id": "q-winterhold-woodworker-advanced-charcoal-pack",
       "name": "Nordic Bow and Charcoal",
-      "text": "The Woodworker in Winterhold needs 2 Nordic Bow and 1 Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Winterhold needs two Nordic Bows and a piece of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -21208,9 +21208,9 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-expert-parcel",
+      "id": "q-winterhold-woodworker-expert-pack",
       "name": "Elven Bow and Nordic Bow",
-      "text": "The Woodworker in Winterhold needs 2 Elven Bow and 2 Nordic Bow for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Winterhold needs two Elven Bows and two Nordic Bows for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -21335,9 +21335,9 @@
       }
     },
     {
-      "id": "q-winterhold-woodworker-master-charcoal-parcel",
+      "id": "q-winterhold-woodworker-master-charcoal-pack",
       "name": "Coke and Charcoal",
-      "text": "The Woodworker in Winterhold needs 2 Coke and 2 Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Winterhold needs two pieces of Coke and two pieces of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -21420,9 +21420,9 @@
       }
     },
     {
-      "id": "q-winterhold-tailor-novice-parcel",
+      "id": "q-winterhold-tailor-novice-pack",
       "name": "Hooded Black Robes and Grey Robes",
-      "text": "The Tailor in Winterhold needs 1 Hooded Black Robes and 1 Grey Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Winterhold needs a set of Hooded Black Robes and a set of Grey Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -21515,9 +21515,9 @@
       }
     },
     {
-      "id": "q-winterhold-tailor-advanced-parcel",
+      "id": "q-winterhold-tailor-advanced-pack",
       "name": "Wedding Wreath and Vampire Robes",
-      "text": "The Tailor in Winterhold needs 2 Wedding Wreath and 1 Vampire Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Winterhold needs two Wedding Wreaths and a set of Vampire Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -21692,9 +21692,9 @@
       }
     },
     {
-      "id": "q-winterhold-tailor-expert-parcel",
-      "name": "Fur Cloak (Snowy Sabre) and Archmage's Robes",
-      "text": "The Tailor in Winterhold needs 2 Fur Cloak (Snowy Sabre) and 2 Archmage's Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-winterhold-tailor-expert-pack",
+      "name": "Snowy Sabre Fur Cloak and Archmage's Robes",
+      "text": "The Tailor in Winterhold needs two snowy sabre Fur Cloaks and two sets of Archmage's Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -21806,9 +21806,9 @@
       }
     },
     {
-      "id": "q-winterhold-tailor-master-parcel",
-      "name": "Fur Cloak (Brown) and Fur Cloak (Vale Sabre)",
-      "text": "The Tailor in Winterhold needs 3 Fur Cloak (Brown) and 3 Fur Cloak (Vale Sabre) for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-winterhold-tailor-master-pack",
+      "name": "Brown and Vale Sabre Fur Cloaks",
+      "text": "The Tailor in Winterhold needs three brown Fur Cloaks and three vale sabre Fur Cloaks for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -21931,9 +21931,9 @@
       }
     },
     {
-      "id": "q-winterhold-enchanter-advanced-parcel",
+      "id": "q-winterhold-enchanter-advanced-pack",
       "name": "Chitin Helmet and Ragged Robes",
-      "text": "The Enchanter in Winterhold needs 2 Chitin Helmet and 1 Ragged Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Winterhold needs two Chitin Helmets and a set of Ragged Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -22055,9 +22055,9 @@
       }
     },
     {
-      "id": "q-winterhold-enchanter-expert-parcel",
+      "id": "q-winterhold-enchanter-expert-pack",
       "name": "Stormcloak Officer Helmet and Ragged Robes",
-      "text": "The Enchanter in Winterhold needs 2 Stormcloak Officer Helmet and 2 Ragged Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Winterhold needs two Stormcloak Officer Helmets and two sets of Ragged Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -22187,9 +22187,9 @@
       }
     },
     {
-      "id": "q-winterhold-enchanter-master-parcel",
+      "id": "q-winterhold-enchanter-master-pack",
       "name": "Stalhrim Shield and Archmage's Robes",
-      "text": "The Enchanter in Winterhold needs 2 Stalhrim Shield and 2 Archmage's Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Winterhold needs two Stalhrim Shields and two sets of Archmage's Robes for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -22320,9 +22320,9 @@
       }
     },
     {
-      "id": "q-winterhold-cook-novice-parcel",
+      "id": "q-winterhold-cook-novice-pack",
       "name": "Gourd Soup and Potato Soup",
-      "text": "The Cook in Winterhold needs 1 Gourd Soup and 1 Potato Soup for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Winterhold needs a bowl of Gourd Soup and a bowl of Potato Soup for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -22479,9 +22479,9 @@
       }
     },
     {
-      "id": "q-winterhold-cook-advanced-parcel",
+      "id": "q-winterhold-cook-advanced-pack",
       "name": "Tomato Soup and Carrot Soup",
-      "text": "The Cook in Winterhold needs 2 Tomato Soup and 1 Carrot Soup for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Winterhold needs two bowls of Tomato Soup and a bowl of Carrot Soup for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -22638,9 +22638,9 @@
       }
     },
     {
-      "id": "q-winterhold-cook-expert-parcel",
+      "id": "q-winterhold-cook-expert-pack",
       "name": "Vegetable Soup and Snowberry Dumpling",
-      "text": "The Cook in Winterhold needs 2 Vegetable Soup and 2 Snowberry Dumpling for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Winterhold needs two bowls of Vegetable Soup and two Snowberry Dumplings for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -22809,9 +22809,9 @@
       }
     },
     {
-      "id": "q-winterhold-cook-master-parcel",
+      "id": "q-winterhold-cook-master-pack",
       "name": "Mammoth Stew and Gourd Soup",
-      "text": "The Cook in Winterhold needs 2 Mammoth Stew and 2 Gourd Soup for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Winterhold needs two bowls of Mammoth Stew and two bowls of Gourd Soup for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -22979,9 +22979,9 @@
       }
     },
     {
-      "id": "q-winterhold-alchemist-novice-parcel",
+      "id": "q-winterhold-alchemist-novice-pack",
       "name": "Scathecraw and Grass Pod",
-      "text": "The Alchemist in Winterhold needs 3 Scathecraw and 3 Grass Pod for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Winterhold needs three sprigs of Scathecraw and three Grass Pods for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -23030,9 +23030,9 @@
       }
     },
     {
-      "id": "q-winterhold-alchemist-advanced-parcel",
+      "id": "q-winterhold-alchemist-advanced-pack",
       "name": "Snowberries and Dragon's Tongue",
-      "text": "The Alchemist in Winterhold needs 4 Snowberries and 4 Dragon's Tongue for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Winterhold needs four Snowberries and four sprigs of Dragon's Tongue for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -23081,9 +23081,9 @@
       }
     },
     {
-      "id": "q-winterhold-alchemist-expert-parcel",
+      "id": "q-winterhold-alchemist-expert-pack",
       "name": "Elves Ear and Snowberries",
-      "text": "The Alchemist in Winterhold needs 5 Elves Ear and 5 Snowberries for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Winterhold needs five Elves Ears and five Snowberries for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -23132,9 +23132,9 @@
       }
     },
     {
-      "id": "q-winterhold-alchemist-master-parcel",
+      "id": "q-winterhold-alchemist-master-pack",
       "name": "Ash Creep Cluster and Elves Ear",
-      "text": "The Alchemist in Winterhold needs 6 Ash Creep Cluster and 6 Elves Ear for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Winterhold needs six Ash Creep Clusters and six Elves Ears for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -23183,9 +23183,9 @@
       }
     },
     {
-      "id": "q-falkreath-smith-novice-parcel",
+      "id": "q-falkreath-smith-novice-pack",
       "name": "Fur Boots and Stormcloak Officer Boots",
-      "text": "The Smith in Falkreath needs 1 Fur Boots and 1 Stormcloak Officer Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Falkreath needs a pair of Fur Boots and a pair of Stormcloak Officer Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -23399,9 +23399,9 @@
       }
     },
     {
-      "id": "q-falkreath-smith-advanced-parcel",
+      "id": "q-falkreath-smith-advanced-pack",
       "name": "Nordic Shield and Fur Boots",
-      "text": "The Smith in Falkreath needs 2 Nordic Shield and 1 Fur Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Falkreath needs two Nordic Shields and a pair of Fur Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -23601,9 +23601,9 @@
       }
     },
     {
-      "id": "q-falkreath-smith-expert-parcel",
+      "id": "q-falkreath-smith-expert-pack",
       "name": "Stormcloak Officer Helmet and Fur Armor",
-      "text": "The Smith in Falkreath needs 2 Stormcloak Officer Helmet and 2 Fur Armor for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Falkreath needs two Stormcloak Officer Helmets and two suits of Fur Armor for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -23745,9 +23745,9 @@
       }
     },
     {
-      "id": "q-falkreath-smith-master-parcel",
+      "id": "q-falkreath-smith-master-pack",
       "name": "Ebony Boots and Fur Boots",
-      "text": "The Smith in Falkreath needs 2 Ebony Boots and 2 Fur Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Falkreath needs two pairs of Ebony Boots and two pairs of Fur Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -23935,9 +23935,9 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-novice-parcel",
+      "id": "q-falkreath-woodworker-novice-pack",
       "name": "Leather Strips and Iron Arrow",
-      "text": "The Woodworker in Falkreath needs 4 Leather Strips and 24 Iron Arrow for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Falkreath needs four Leather Strips and twenty-four Iron Arrows for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -24033,9 +24033,9 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-advanced-parcel",
+      "id": "q-falkreath-woodworker-advanced-pack",
       "name": "Steel Bolt and Orichalcum Ingot",
-      "text": "The Woodworker in Falkreath needs 20 Steel Bolt and 1 Orichalcum Ingot for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Falkreath needs twenty Steel Bolts and an Orichalcum Ingot for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -24145,9 +24145,9 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-expert-parcel",
+      "id": "q-falkreath-woodworker-expert-pack",
       "name": "Elven Bow and Crude Fishing Pole",
-      "text": "The Woodworker in Falkreath needs 2 Elven Bow and 2 Crude Fishing Pole for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Falkreath needs two Elven Bows and two Crude Fishing Poles for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -24274,9 +24274,9 @@
       }
     },
     {
-      "id": "q-falkreath-woodworker-master-parcel",
+      "id": "q-falkreath-woodworker-master-pack",
       "name": "Ebony Bow and Crude Fishing Pole",
-      "text": "The Woodworker in Falkreath needs 2 Ebony Bow and 2 Crude Fishing Pole for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Falkreath needs two Ebony Bows and two Crude Fishing Poles for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -24391,9 +24391,9 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-advanced-parcel",
+      "id": "q-falkreath-tailor-advanced-pack",
       "name": "Silver Ingot and Fur-Trimmed Cloak",
-      "text": "The Tailor in Falkreath needs 2 Silver Ingot and 1 Fur-Trimmed Cloak for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Falkreath needs two Silver Ingots and a Fur-Trimmed Cloak for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -24504,9 +24504,9 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-expert-parcel",
-      "name": "Fur Cloak (Black) and Fur-Trimmed Cloak",
-      "text": "The Tailor in Falkreath needs 2 Fur Cloak (Black) and 2 Fur-Trimmed Cloak for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-falkreath-tailor-expert-pack",
+      "name": "Black Fur Cloak and Fur-Trimmed Cloak",
+      "text": "The Tailor in Falkreath needs two black Fur Cloaks and two Fur-Trimmed Cloaks for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -24637,9 +24637,9 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-master-parcel",
-      "name": "Fur Cloak (Brown) and Fur Cloak (Snowy Sabre)",
-      "text": "The Tailor in Falkreath needs 3 Fur Cloak (Brown) and 3 Fur Cloak (Snowy Sabre) for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-falkreath-tailor-master-pack",
+      "name": "Brown and Snowy Sabre Fur Cloaks",
+      "text": "The Tailor in Falkreath needs three brown Fur Cloaks and three snowy sabre Fur Cloaks for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -24761,9 +24761,9 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-novice-parcel",
+      "id": "q-falkreath-enchanter-novice-pack",
       "name": "Fur Boots and Fur Helmet",
-      "text": "The Enchanter in Falkreath needs 1 Fur Boots and 1 Fur Helmet for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Falkreath needs a pair of Fur Boots and a Fur Helmet for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -24943,9 +24943,9 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-advanced-parcel",
+      "id": "q-falkreath-enchanter-advanced-pack",
       "name": "Scaled Boots and Fur-lined Boots",
-      "text": "The Enchanter in Falkreath needs 2 Scaled Boots and 1 Fur-lined Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Falkreath needs two pairs of Scaled Boots and a pair of Fur-lined Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -25122,9 +25122,9 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-expert-parcel",
-      "name": "Fur Cloak (Vale Sabre) and Stormcloak Officer Helmet",
-      "text": "The Enchanter in Falkreath needs 2 Fur Cloak (Vale Sabre) and 2 Stormcloak Officer Helmet for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-falkreath-enchanter-expert-pack",
+      "name": "Vale Sabre Fur Cloak and Stormcloak Officer Helmet",
+      "text": "The Enchanter in Falkreath needs two vale sabre Fur Cloaks and two Stormcloak Officer Helmets for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -25273,9 +25273,9 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-master-parcel",
+      "id": "q-falkreath-enchanter-master-pack",
       "name": "Nordic Carved Armor and Stormcloak Officer Armor",
-      "text": "The Enchanter in Falkreath needs 2 Nordic Carved Armor and 2 Stormcloak Officer Armor for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Falkreath needs two suits of Nordic Carved Armor and two suits of Stormcloak Officer Armor for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -25450,9 +25450,9 @@
       }
     },
     {
-      "id": "q-falkreath-cook-novice-parcel",
+      "id": "q-falkreath-cook-novice-pack",
       "name": "Venison Stew and Venison Chop",
-      "text": "The Cook in Falkreath needs 1 Venison Stew and 1 Venison Chop for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Falkreath needs a bowl of Venison Stew and a Venison Chop for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -25602,9 +25602,9 @@
       }
     },
     {
-      "id": "q-falkreath-cook-advanced-parcel",
+      "id": "q-falkreath-cook-advanced-pack",
       "name": "Ash Yam Soup and Venison Stew",
-      "text": "The Cook in Falkreath needs 2 Ash Yam Soup and 1 Venison Stew for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Falkreath needs two bowls of Ash Yam Soup and a bowl of Venison Stew for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -25789,9 +25789,9 @@
       }
     },
     {
-      "id": "q-falkreath-cook-expert-parcel",
+      "id": "q-falkreath-cook-expert-pack",
       "name": "Mushroom Stew and Venison Stew",
-      "text": "The Cook in Falkreath needs 2 Mushroom Stew and 2 Venison Stew for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Falkreath needs two bowls of Mushroom Stew and two bowls of Venison Stew for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -25970,9 +25970,9 @@
       }
     },
     {
-      "id": "q-falkreath-cook-master-parcel",
+      "id": "q-falkreath-cook-master-pack",
       "name": "Mammoth Stew and Apple Pie",
-      "text": "The Cook in Falkreath needs 2 Mammoth Stew and 2 Apple Pie for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Falkreath needs two bowls of Mammoth Stew and two Apple Pies for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -26152,9 +26152,9 @@
       }
     },
     {
-      "id": "q-falkreath-alchemist-novice-parcel",
+      "id": "q-falkreath-alchemist-novice-pack",
       "name": "Emperor Parasol Moss and Hanging Moss",
-      "text": "The Alchemist in Falkreath needs 3 Emperor Parasol Moss and 3 Hanging Moss for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Falkreath needs three clumps of Emperor Parasol Moss and three clumps of Hanging Moss for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -26203,9 +26203,9 @@
       }
     },
     {
-      "id": "q-falkreath-alchemist-advanced-parcel",
+      "id": "q-falkreath-alchemist-advanced-pack",
       "name": "Physicker's Remedy and Emperor Parasol Moss",
-      "text": "The Alchemist in Falkreath needs 2 Physicker's Remedy and 4 Emperor Parasol Moss for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Falkreath needs two Physicker's Remedies and four clumps of Emperor Parasol Moss for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -26282,9 +26282,9 @@
       }
     },
     {
-      "id": "q-falkreath-alchemist-expert-parcel",
+      "id": "q-falkreath-alchemist-expert-pack",
       "name": "Nightshade and Hanging Moss",
-      "text": "The Alchemist in Falkreath needs 5 Nightshade and 5 Hanging Moss for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Falkreath needs five sprigs of Nightshade and five clumps of Hanging Moss for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -26333,9 +26333,9 @@
       }
     },
     {
-      "id": "q-falkreath-alchemist-master-parcel",
+      "id": "q-falkreath-alchemist-master-pack",
       "name": "Ash Creep Cluster and Nightshade",
-      "text": "The Alchemist in Falkreath needs 6 Ash Creep Cluster and 6 Nightshade for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Falkreath needs six Ash Creep Clusters and six sprigs of Nightshade for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -26384,9 +26384,9 @@
       }
     },
     {
-      "id": "q-ravenrock-smith-novice-parcel",
+      "id": "q-ravenrock-smith-novice-pack",
       "name": "Leather Helmet and Iron Boots",
-      "text": "The Smith in Solstheim needs 1 Leather Helmet and 1 Iron Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Solstheim needs a Leather Helmet and a pair of Iron Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -26495,9 +26495,9 @@
       }
     },
     {
-      "id": "q-ravenrock-smith-advanced-parcel",
+      "id": "q-ravenrock-smith-advanced-pack",
       "name": "Chitin Heavy Helmet and Chitin Helmet",
-      "text": "The Smith in Solstheim needs 2 Chitin Heavy Helmet and 1 Chitin Helmet for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Solstheim needs two Chitin Heavy Helmets and a Chitin Helmet for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -26656,9 +26656,9 @@
       }
     },
     {
-      "id": "q-ravenrock-smith-expert-parcel",
+      "id": "q-ravenrock-smith-expert-pack",
       "name": "Falmer Shield and Nordic War Axe",
-      "text": "The Smith in Solstheim needs 2 Falmer Shield and 2 Nordic War Axe for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Solstheim needs two Falmer Shields and two Nordic War Axes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -26801,9 +26801,9 @@
       }
     },
     {
-      "id": "q-ravenrock-smith-master-parcel",
+      "id": "q-ravenrock-smith-master-pack",
       "name": "Stalhrim Warhammer and Nordic Battleaxe",
-      "text": "The Smith in Solstheim needs 2 Stalhrim Warhammer and 2 Nordic Battleaxe for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Smith in Solstheim needs two Stalhrim Warhammers and two Nordic Battleaxes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -26946,9 +26946,9 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-novice-parcel",
+      "id": "q-ravenrock-woodworker-novice-pack",
       "name": "Crude Fishing Pole and Iron Arrow",
-      "text": "The Woodworker in Solstheim needs 1 Crude Fishing Pole and 24 Iron Arrow for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Solstheim needs a Crude Fishing Pole and twenty-four Iron Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -27066,9 +27066,9 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-advanced-parcel",
+      "id": "q-ravenrock-woodworker-advanced-pack",
       "name": "Nordic Arrow and Nordic Bow",
-      "text": "The Woodworker in Solstheim needs 48 Nordic Arrow and 1 Nordic Bow for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Solstheim needs forty-eight Nordic Arrows and a Nordic Bow for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -27211,9 +27211,9 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-expert-parcel",
+      "id": "q-ravenrock-woodworker-expert-pack",
       "name": "Glass Bow and Nordic Arrow",
-      "text": "The Woodworker in Solstheim needs 2 Glass Bow and 48 Nordic Arrow for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Solstheim needs two Glass Bows and forty-eight Nordic Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -27356,9 +27356,9 @@
       }
     },
     {
-      "id": "q-ravenrock-woodworker-master-parcel",
+      "id": "q-ravenrock-woodworker-master-pack",
       "name": "Master Fishing Pole and Nordic Arrow",
-      "text": "The Woodworker in Solstheim needs 2 Master Fishing Pole and 48 Nordic Arrow for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Woodworker in Solstheim needs two Master Fishing Poles and forty-eight Nordic Arrows for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -27516,9 +27516,9 @@
       }
     },
     {
-      "id": "q-ravenrock-tailor-novice-parcel",
+      "id": "q-ravenrock-tailor-novice-pack",
       "name": "Black Robes and Boots",
-      "text": "The Tailor in Solstheim needs 1 Black Robes and 1 Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Solstheim needs a set of Black Robes and a pair of Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -27615,9 +27615,9 @@
       }
     },
     {
-      "id": "q-ravenrock-tailor-advanced-parcel",
+      "id": "q-ravenrock-tailor-advanced-pack",
       "name": "Silver Ingot and Temple Priest Robes",
-      "text": "The Tailor in Solstheim needs 2 Silver Ingot and 1 Temple Priest Robes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Tailor in Solstheim needs two Silver Ingots and a set of Temple Priest Robes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -27723,9 +27723,9 @@
       }
     },
     {
-      "id": "q-ravenrock-tailor-expert-parcel",
-      "name": "Fur Cloak (Black) and Psijic Robes",
-      "text": "The Tailor in Solstheim needs 2 Fur Cloak (Black) and 2 Psijic Robes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-ravenrock-tailor-expert-pack",
+      "name": "Black Fur Cloak and Psijic Robes",
+      "text": "The Tailor in Solstheim needs two black Fur Cloaks and two sets of Psijic Robes for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -27837,9 +27837,9 @@
       }
     },
     {
-      "id": "q-ravenrock-tailor-master-parcel",
-      "name": "Gilded Wristguards and Fur Cloak (Vale Sabre)",
-      "text": "The Tailor in Solstheim needs 3 Gilded Wristguards and 3 Fur Cloak (Vale Sabre) for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-ravenrock-tailor-master-pack",
+      "name": "Gilded Wristguards and Vale Sabre Fur Cloak",
+      "text": "The Tailor in Solstheim needs three pairs of Gilded Wristguards and three vale sabre Fur Cloaks for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -27982,9 +27982,9 @@
       }
     },
     {
-      "id": "q-ravenrock-enchanter-novice-parcel",
+      "id": "q-ravenrock-enchanter-novice-pack",
       "name": "Hooded Archmage's Robes and Boots",
-      "text": "The Enchanter in Solstheim needs 1 Hooded Archmage's Robes and 1 Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Solstheim needs a set of Hooded Archmage's Robes and a pair of Boots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -28096,9 +28096,9 @@
       }
     },
     {
-      "id": "q-ravenrock-enchanter-advanced-parcel",
+      "id": "q-ravenrock-enchanter-advanced-pack",
       "name": "Chitin Bracers and Chitin Heavy Gauntlets",
-      "text": "The Enchanter in Solstheim needs 2 Chitin Bracers and 1 Chitin Heavy Gauntlets for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Solstheim needs two pairs of Chitin Bracers and a pair of Chitin Heavy Gauntlets for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -28257,9 +28257,9 @@
       }
     },
     {
-      "id": "q-ravenrock-enchanter-expert-parcel",
+      "id": "q-ravenrock-enchanter-expert-pack",
       "name": "Falmer Helmet and Chitin Bracers",
-      "text": "The Enchanter in Solstheim needs 2 Falmer Helmet and 2 Chitin Bracers for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Solstheim needs two Falmer Helmets and two pairs of Chitin Bracers for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -28407,9 +28407,9 @@
       }
     },
     {
-      "id": "q-ravenrock-enchanter-master-parcel",
+      "id": "q-ravenrock-enchanter-master-pack",
       "name": "Nordic Carved Armor and Chitin Bracers",
-      "text": "The Enchanter in Solstheim needs 2 Nordic Carved Armor and 2 Chitin Bracers for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Enchanter in Solstheim needs two suits of Nordic Carved Armor and two pairs of Chitin Bracers for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -28575,9 +28575,9 @@
       }
     },
     {
-      "id": "q-ravenrock-cook-novice-parcel",
+      "id": "q-ravenrock-cook-novice-pack",
       "name": "Clam Chowder and Cooked Beef",
-      "text": "The Cook in Solstheim needs 1 Clam Chowder and 1 Cooked Beef for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Solstheim needs a bowl of Clam Chowder and a portion of Cooked Beef for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -28727,9 +28727,9 @@
       }
     },
     {
-      "id": "q-ravenrock-cook-advanced-parcel",
+      "id": "q-ravenrock-cook-advanced-pack",
       "name": "Ash Hopper Stew and Ash Yam Soup",
-      "text": "The Cook in Solstheim needs 2 Ash Hopper Stew and 1 Ash Yam Soup for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Solstheim needs two bowls of Ash Hopper Stew and a bowl of Ash Yam Soup for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -28914,9 +28914,9 @@
       }
     },
     {
-      "id": "q-ravenrock-cook-expert-parcel",
+      "id": "q-ravenrock-cook-expert-pack",
       "name": "Cabbage Potato Soup and Roasted Yams",
-      "text": "The Cook in Solstheim needs 2 Cabbage Potato Soup and 2 Roasted Yams for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Solstheim needs two bowls of Cabbage Potato Soup and two plates of Roasted Yams for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -29084,9 +29084,9 @@
       }
     },
     {
-      "id": "q-ravenrock-cook-master-parcel",
+      "id": "q-ravenrock-cook-master-pack",
       "name": "Mammoth Steak and Sweet Roll",
-      "text": "The Cook in Solstheim needs 2 Mammoth Steak and 2 Sweet Roll for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Cook in Solstheim needs two Mammoth Steaks and two Sweet Rolls for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",
@@ -29233,9 +29233,9 @@
       }
     },
     {
-      "id": "q-ravenrock-alchemist-novice-parcel",
+      "id": "q-ravenrock-alchemist-novice-pack",
       "name": "Trama Root and Ashen Grass Pod",
-      "text": "The Alchemist in Solstheim needs 3 Trama Root and 3 Ashen Grass Pod for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Solstheim needs three Trama Roots and three Ashen Grass Pods for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "novice",
@@ -29284,9 +29284,9 @@
       }
     },
     {
-      "id": "q-ravenrock-alchemist-advanced-parcel",
+      "id": "q-ravenrock-alchemist-advanced-pack",
       "name": "Nordic Barnacle and Trama Root",
-      "text": "The Alchemist in Solstheim needs 4 Nordic Barnacle and 4 Trama Root for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Solstheim needs four Nordic Barnacles and four Trama Roots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -29335,9 +29335,9 @@
       }
     },
     {
-      "id": "q-ravenrock-alchemist-expert-parcel",
+      "id": "q-ravenrock-alchemist-expert-pack",
       "name": "Nirnroot and Nordic Barnacle",
-      "text": "The Alchemist in Solstheim needs 5 Nirnroot and 5 Nordic Barnacle for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Solstheim needs five Nirnroots and five Nordic Barnacles for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "expert",
@@ -29386,9 +29386,9 @@
       }
     },
     {
-      "id": "q-ravenrock-alchemist-master-parcel",
+      "id": "q-ravenrock-alchemist-master-pack",
       "name": "Ash Creep Cluster and Trama Root",
-      "text": "The Alchemist in Solstheim needs 6 Ash Creep Cluster and 6 Trama Root for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "text": "The Alchemist in Solstheim needs six Ash Creep Clusters and six Trama Roots for ash-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "master",

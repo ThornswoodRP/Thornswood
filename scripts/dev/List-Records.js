@@ -32,6 +32,22 @@
   count (NAM1), keywords (KWDA), and the subrecords in order with their
   sizes. A record a field points at is named with its type and editor id.
 
+  A ROOM (#8854). A pattern that matches an interior cell's editor id prints
+  the cell and every reference placed in it, as the last plugin to carry
+  each has it: its base (named), where it stands (x y z, then the rotation in
+  radians), and where the record has them a door's teleport (XTEL: the door
+  it leads to and the spot it puts you on, the six floats exactly as the
+  plugin holds them), a lock (XLOC: its level and key), the location ref
+  types (XLRT: Boss, BossContainer and the rest, which say a place's boss
+  and end chest) and the enable parent (XESP). Then each door a teleport
+  names that stands outside the rooms printed, wherever it is, the same way,
+  so both halves of every way in are read. The dungeon tiers' answers of
+  13 Dec 2026 (the end chest's lock from tier 2, the bosses each tier
+  places, Morokei's chamber, Kilkreath Temple's doors) are measured with
+  this, from a cloud session through the gate, not on One:
+
+    pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister Records -Edids BleakFallsBarrow02,KilkreathRuins01'
+
   WHAT IT READS. The five masters in --data, then each plugin --plugins
   (plugins.txt, '*' before an active one) names, in that order. Not
   Thornswood-Last.esp, which the content build makes from the rest.
@@ -142,6 +158,50 @@ function walk(pl, visit) {
   }
 }
 
+// The rooms and references: the CELL and WRLD groups only, each record with
+// the cell its group says it is placed in (a cell's children, persistent,
+// temporary and distant groups are labelled with the cell's id).
+function walkPlaced(pl, visit, enter) {
+  const buf = pl.buf;
+  const stack = [[pl.start, buf.length, null]];
+  while (stack.length) {
+    const top = stack[stack.length - 1];
+    if (top[0] + 24 > top[1]) { stack.pop(); continue; }
+    const off = top[0];
+    const t = buf.toString('latin1', off, off + 4);
+    const size = buf.readUInt32LE(off + 4);
+    if (t === 'GRUP') {
+      top[0] = off + size;
+      const gtype = buf.readInt32LE(off + 12);
+      const label = buf.toString('latin1', off + 8, off + 12);
+      if (gtype === 0 && label !== 'CELL' && label !== 'WRLD') { continue; }
+      let cell = top[2];
+      if (gtype === 6 || gtype === 8 || gtype === 9 || gtype === 10) {
+        cell = gid(pl, buf.readUInt32LE(off + 8)).toLowerCase();
+        if (enter && !enter(cell)) { continue; }
+      }
+      stack.push([off + 24, off + size, cell]);
+    } else {
+      top[0] = off + 24 + size;
+      visit(t, off, top[2]);
+    }
+  }
+}
+
+// What a placed reference says: base, place, door, lock, ref types, parent.
+function placed(pl, off) {
+  const out = { base: null, pos: null, tel: null, lock: null, types: [], parent: null, opposite: false };
+  for (const [s, d] of subs(body(pl.buf, off))) {
+    if (s === 'NAME' && d.length >= 4) { out.base = gid(pl, d.readUInt32LE(0)); }
+    else if (s === 'DATA' && d.length >= 24) { out.pos = [0, 1, 2, 3, 4, 5].map(i => d.readFloatLE(i * 4)); }
+    else if (s === 'XTEL' && d.length >= 28) { out.tel = { to: gid(pl, d.readUInt32LE(0)), spot: [0, 1, 2, 3, 4, 5].map(i => d.readFloatLE(4 + i * 4)) }; }
+    else if (s === 'XLOC' && d.length >= 8) { const key = d.readUInt32LE(4); out.lock = { level: d[0], key: key ? gid(pl, key) : null }; }
+    else if (s === 'XLRT') { for (let i = 0; i + 4 <= d.length; i += 4) { out.types.push(gid(pl, d.readUInt32LE(i))); } }
+    else if (s === 'XESP' && d.length >= 8) { out.parent = gid(pl, d.readUInt32LE(0)); out.opposite = !!(d.readUInt32LE(4) & 1); }
+  }
+  return out;
+}
+
 function matcher(p) {
   return new RegExp('^' + p.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$', 'i');
 }
@@ -212,6 +272,50 @@ function main() {
       }
     });
   }
+  // The rooms a pattern names, by the cell's editor id (interior cells only:
+  // an exterior cell is a patch of a worldspace, not a place).
+  const cells = new Map();
+  for (const pl of plugins) {
+    walkPlaced(pl, (t, off) => {
+      if (t !== 'CELL') { return; }
+      let edid = '', inside = false;
+      for (const [s, d] of subs(body(pl.buf, off))) {
+        if (s === 'EDID') { edid = zstr(d); } else if (s === 'DATA' && d.length >= 1) { inside = !!(d[0] & 1); }
+      }
+      const k = gid(pl, pl.buf.readUInt32LE(off + 12)).toLowerCase();
+      const was = cells.get(k);
+      edid = edid || (was && was.edid) || '';
+      if (!was && !(inside && edid && pats.some(x => x.re.test(edid)))) { return; }
+      cells.set(k, { id: gid(pl, pl.buf.readUInt32LE(off + 12)), edid, win: pl.name, carriers: ((was && was.carriers) || []).concat(pl.name) });
+    }, () => false);
+  }
+  // Their references, the last plugin's copy of each; then the doors their
+  // teleports lead to that stand anywhere else.
+  const refs = new Map();
+  const keep = (pl, off, cell) => {
+    const id = gid(pl, pl.buf.readUInt32LE(off + 12));
+    const k = id.toLowerCase();
+    const r = placed(pl, off);
+    const was = refs.get(k);
+    // A plugin that deletes a reference may write it bare: it keeps the base
+    // and place the one before gave it.
+    if (was) { for (const f of ['base', 'pos']) { if (r[f] === null) { r[f] = was[f]; } } }
+    refs.set(k, Object.assign(r, { id, t: pl.buf.toString('latin1', off, off + 4), cell, by: pl.name,
+      flags: pl.buf.readUInt32LE(off + 8), carriers: ((was && was.carriers) || []).concat(pl.name) }));
+  };
+  if (cells.size) {
+    for (const pl of plugins) {
+      walkPlaced(pl, (t, off, cell) => { if ((t === 'REFR' || t === 'ACHR') && cells.has(cell)) { keep(pl, off, cell); } }, (c) => cells.has(c));
+    }
+    const away = new Set([...refs.values()].filter(r => r.tel).map(r => r.tel.to.toLowerCase()).filter(k => !refs.has(k)));
+    if (away.size) {
+      for (const pl of plugins) {
+        walkPlaced(pl, (t, off, cell) => {
+          if (t === 'REFR' && away.has(gid(pl, pl.buf.readUInt32LE(off + 12)).toLowerCase())) { keep(pl, off, cell); }
+        });
+      }
+    }
+  }
   const named = (g) => {
     if (!g) { return 'none'; }
     const r = index.get(g.toLowerCase());
@@ -252,14 +356,65 @@ function main() {
         else if ((s === 'CNAM' || s === 'BNAM') && t === 'COBJ' && d.length >= 4) { console.log('  ' + s + ' ' + named(gid(pl, d.readUInt32LE(0)))); }
         else if (s === 'NAM1' && t === 'COBJ' && d.length >= 2) { console.log('  NAM1 makes ' + d.readUInt16LE(0)); }
         else if (s === 'KWDA') { for (let i = 0; i + 4 <= d.length; i += 4) { kw.push(named(gid(pl, d.readUInt32LE(i)))); } }
+        // A form list's entries, in order (#9215: a mod that keeps its
+        // tables in lists, one list per animal, is read by these).
+        else if (s === 'LNAM' && t === 'FLST' && d.length >= 4) { console.log('  LNAM ' + named(gid(pl, d.readUInt32LE(0)))); }
+        // A levelled list's entries: level, what, how many.
+        else if (s === 'LVLO' && d.length >= 12) {
+          console.log('  LVLO level ' + d.readUInt16LE(0) + ', ' + d.readUInt16LE(8) + ' x ' + named(gid(pl, d.readUInt32LE(4))));
+        }
+        // An effect, then its magnitude, area and duration.
+        else if (s === 'EFID' && d.length >= 4) { console.log('  EFID ' + named(gid(pl, d.readUInt32LE(0)))); }
+        else if (s === 'EFIT' && d.length >= 12) {
+          console.log('  EFIT magnitude ' + Number(d.readFloatLE(0).toFixed(3)) + ', area ' + d.readUInt32LE(4) + ', duration ' + d.readUInt32LE(8));
+        }
+        // A quest's flags: whether it starts with the game, which is what
+        // decides whether its scripts run on a client at all.
+        else if (s === 'DNAM' && t === 'QUST' && d.length >= 2) {
+          const q = d.readUInt16LE(0);
+          console.log('  DNAM flags 0x' + q.toString(16) + ((q & 1) ? ', starts with the game' : ', does not start with the game'));
+        }
+        // A message box's text and its buttons, in order.
+        else if ((s === 'DESC' || s === 'ITXT') && t === 'MESG') {
+          console.log('  ' + s + ' ' + (pl.localized && d.length === 4 ? 'string ' + d.readUInt32LE(0) : zstr(d)));
+        }
+        // A global's value.
+        else if (s === 'FLTV' && t === 'GLOB' && d.length >= 4) { console.log('  FLTV ' + Number(d.readFloatLE(0).toFixed(4))); }
       }
       if (kw.length) { console.log('  KWDA ' + kw.join('; ')); }
       console.log('  subrecords ' + fields.map(([s, d]) => s + ':' + d.length).join(' '));
     }
+    const rooms = [...cells.entries()].filter(([, c]) => re.test(c.edid)).sort((x, y) => x[0] < y[0] ? -1 : 1);
+    if (rooms.length) { console.log('== ' + p + ': ' + rooms.length + ' room(s)' + (rooms.length > a.most ? ', the first ' + a.most + ' printed' : '')); }
+    for (const [k, c] of rooms.slice(0, a.most)) {
+      const mine = [...refs.values()].filter(r => r.cell === k).sort((x, y) => x.id < y.id ? -1 : 1);
+      console.log('CELL ' + c.id + ' ' + c.edid + '  won by ' + c.win + '  ' + mine.length + ' reference(s)');
+      for (const r of mine) { console.log(refLine(r, named)); }
+      for (const r of mine.filter(x => x.tel && refs.has(x.tel.to.toLowerCase()) && refs.get(x.tel.to.toLowerCase()).cell !== k)) {
+        const o = refs.get(r.tel.to.toLowerCase());
+        const there = o.cell && cells.has(o.cell) ? cells.get(o.cell).id + ' ' + cells.get(o.cell).edid : (o.cell || 'no cell');
+        console.log('  the other side of ' + r.id + ', in ' + there + ':');
+        console.log('  ' + refLine(o, named));
+      }
+    }
   }
+}
+
+// One reference as a line: the floats as the plugin holds them, unrounded
+// (a float32 printed as a double reads back to the same bits).
+function refLine(r, named) {
+  const bits = [r.t + ' ' + r.id + ' ' + named(r.base) + '  by ' + r.by];
+  if (r.flags & 0x20) { bits.push('deleted'); }
+  if (r.flags & 0x800) { bits.push('starts disabled'); }
+  if (r.pos) { bits.push('at ' + r.pos.slice(0, 3).join(' ') + ' rot ' + r.pos.slice(3).join(' ')); }
+  if (r.tel) { bits.push('teleport to ' + named(r.tel.to) + ' at ' + r.tel.spot.slice(0, 3).join(' ') + ' rot ' + r.tel.spot.slice(3).join(' ')); }
+  if (r.lock) { bits.push('lock level ' + r.lock.level + ' key ' + (r.lock.key ? named(r.lock.key) : 'none')); }
+  if (r.types.length) { bits.push('ref types ' + r.types.map(named).join('; ')); }
+  if (r.parent) { bits.push('enable parent ' + named(r.parent) + (r.opposite ? ' (opposite)' : '')); }
+  return '  ' + bits.join('  ');
 }
 
 if (require.main === module) {
   try { main(); } catch (e) { console.log('STOP. ' + e.message + '. Nothing was read.'); process.exitCode = 1; }
 }
-module.exports = { matcher, order, vmad };
+module.exports = { matcher, order, vmad, placed };

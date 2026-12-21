@@ -71,6 +71,11 @@ param(
     [switch]$FullLoadOrder,      # list everything, indices be damned. for bisecting
     [switch]$Vortex,             # read the Steam game and the Thornswood Vortex profile's list (#4804)
     [switch]$NewOrder,           # take the plugin list's order as it is, for a world being wiped
+    # Put the Skyrim.ccc plugins records\creation-plugins.json names where the
+    # game loads them, ahead of plugins the world already holds, and keep the
+    # world: the saves keep every form by plugin (docs\LOAD-ORDER-MOVE.md).
+    # Without it such an order is refused, as before, naming what would move.
+    [switch]$KeepWorldMove,
     # Write only the load order this run would give the server, to this file,
     # as { "loadOrder": [paths] }, and nothing into the build: the order a new
     # collection revision makes, before Thornswood-Last.esp is built against
@@ -606,10 +611,12 @@ if ($missing.Count) {
 
 # ---- the order the server already runs stays ------------------------------
 #
-# The world database keys every changed form on fileIdx * 0x01000000 plus the
-# local id, and fileIdx is the position in this list. Move a plugin and every
-# saved chest, door and body from every plugin after it points at the wrong
-# record. So the order is not this machine's plugin list's to decide once a
+# Until #6237 the world database keyed every changed form on fileIdx *
+# 0x01000000 plus the local id, fileIdx being the position in this list, so
+# moving a plugin pointed every saved chest, door and body from every plugin
+# after it at the wrong record. The saves keep forms by plugin now, but every
+# client, log line and register that holds a raw id still reads it by place,
+# so the order is still not this machine's plugin list's to decide once a
 # world exists: the list the server already has is kept as it is, a plugin
 # that is new goes on the end, and a plugin that is gone is said out loud,
 # because everything after it moves up one and that is the one move nothing
@@ -653,7 +660,17 @@ if ($loadsLight) {
     # Its own place is last, put there below, so the kept order is read
     # without it and it is never counted as gone.
     $keptPrior = @($prior | Where-Object { -not ($lastHeld -and $_ -ieq $lastName) })
-    $so = Get-ThornswoodServerOrder $sequence ([string[]]$ccc) $info ([string[]]$keptPrior)
+    # The Skyrim.ccc plugins a keep-the-world move may put in ahead of the
+    # plugins the world holds: the repository's word, never this machine's.
+    # A copy of this script without its reader (a harness's scratch tree)
+    # names none, which is the refusal it always had.
+    $creation = @()
+    $creationLib = Join-Path $Here '..\mods\CreationPlugins.ps1'
+    if (Test-Path -LiteralPath $creationLib) {
+        . $creationLib
+        $creation = @(Read-ThornswoodCreationPlugins (Join-Path $Here '..\..') | ForEach-Object { $_.Name })
+    }
+    $so = Get-ThornswoodServerOrder $sequence ([string[]]$ccc) $info ([string[]]$keptPrior) ([string[]]$creation)
     $keep = @($so.Order)
     if ($prior.Count) {
         Write-Host ("  order kept from the server's own list, full and light apart: {0} full and {1} light, {2} full and {3} light new on the end of their own kind, {4} gone" -f `
@@ -667,6 +684,33 @@ if ($loadsLight) {
     }
     foreach ($a in $so.AddedFull)  { Write-Host "    + $a" -ForegroundColor Green }
     foreach ($a in $so.AddedLight) { Write-Host "    + $a (light)" -ForegroundColor Green }
+    # A KEEP-THE-WORLD MOVE (docs\LOAD-ORDER-MOVE.md). A Skyrim.ccc plugin
+    # records\creation-plugins.json names goes where the game loads it, and
+    # every kept plugin of its kind after it moves up one index. The world
+    # and the gamemode's registers keep forms by plugin (#6237, #6245), so
+    # the engine and the gamemode give each saved form its new id when they
+    # read it; the clients follow the order the release ships. It still
+    # moves every id a client, a log or a register that kept a raw number
+    # holds, so it is never quiet: it goes only with -KeepWorldMove, after
+    # the world check and the rehearsal that page names.
+    $inserted = @(@($so.InsertedFull) + @($so.InsertedLight) | Where-Object { $_ })
+    if ($prior.Count -and $inserted.Count) {
+        foreach ($a in $so.InsertedFull)  { Write-Host "    + $a   in where the game loads it, after the five masters" -ForegroundColor Green }
+        foreach ($a in $so.InsertedLight) { Write-Host "    + $a (light)   in where the game loads it, ahead of the light plugins" -ForegroundColor Green }
+        $fullMoves = @($so.Moved | Where-Object { -not $_.Light })
+        $lightMoves = @($so.Moved | Where-Object { $_.Light })
+        Write-Host ("  this moves {0} full and {1} light plugin(s) the world already holds:" -f $fullMoves.Count, $lightMoves.Count) -ForegroundColor Yellow
+        foreach ($m in $fullMoves)  { Write-Host ("    {0}   full index 0x{1:x2} to 0x{2:x2}" -f $m.Name, $m.From, $m.To) -ForegroundColor Yellow }
+        foreach ($m in $lightMoves) { Write-Host ("    {0}   light index 0x{1:x3} to 0x{2:x3}" -f $m.Name, $m.From, $m.To) -ForegroundColor Yellow }
+        if (-not $KeepWorldMove) {
+            Write-Host ''
+            Write-Host ("  STOP. {0} goes in ahead of plugins the world already holds." -f ($inserted -join ', ')) -ForegroundColor Red
+            Write-Host '  The world keeps its forms by plugin, so it can be kept, but the move is a step of its own:' -ForegroundColor Red
+            Write-Host '  run the world check and the rehearsal docs\LOAD-ORDER-MOVE.md names, then run this again with -KeepWorldMove.' -ForegroundColor Red
+            throw 'a Skyrim.ccc plugin goes in ahead of the live order without -KeepWorldMove'
+        }
+        Write-Host '  -KeepWorldMove: the world is kept, and its forms follow their plugins' -ForegroundColor Cyan
+    }
     # The saves keep every form a character holds by its plugin's name, not its
     # place (the fork's StableIds, #6237), so a plugin gone from the order moves
     # nothing saved. What came from the gone plugin itself is dropped only when
@@ -683,7 +727,9 @@ if ($loadsLight) {
         Write-Host '  The game loads a master, and a Skyrim.ccc plugin, ahead of the rest of its kind whatever the' -ForegroundColor Red
         Write-Host '  list says, so it cannot go on the end of an order the world is already keyed to.' -ForegroundColor Red
         Write-Host '  Either take it out of the collection, or wipe the world and rebuild the' -ForegroundColor Red
-        Write-Host '  order with -NewOrder, which re-keys everything on purpose.' -ForegroundColor Red
+        Write-Host '  order with -NewOrder, which re-keys everything on purpose. A Skyrim.ccc plugin' -ForegroundColor Red
+        Write-Host '  can instead go in where the game loads it with the world kept: name it in' -ForegroundColor Red
+        Write-Host '  records\creation-plugins.json and follow docs\LOAD-ORDER-MOVE.md.' -ForegroundColor Red
         throw 'a plugin the game loads ahead of its kind cannot be appended to the live order'
     }
     # The server's order is the one the last plugin was built against, or it
@@ -1072,35 +1118,25 @@ $s | Add-Member -NotePropertyName damageMultFormulaSettings -NotePropertyValue (
 
 Write-Host ("  damage: an NPC hitting a person x{0}, a person hitting an NPC x{1}" -f $HitsOnPeople, $HitsOnNpcs) -ForegroundColor DarkGray
 # Where a brand new character first appears, which is also where the gamemode
-# runs character creation. Skyrim Unbound's own creation room is the right
-# answer on this setup: a new game already puts everybody there, so the client
-# and the server agree from the first frame instead of arguing about it. The
-# Whiterun gate this used to point at was the published SkyMP spawn, and it is
-# still the fallback, but it is outdoors and half a world away from where the
-# client actually starts.
+# runs character creation: the creation cellar Thornswood-Content.esp holds
+# (Patrick, 20 Dec 2026, when Skyrim Unbound left the collection), on the
+# spot game\data\chargen.json names, so the client and the server agree from
+# the first frame. Get-ThornswoodCreationStart (ServerOrder.ps1) is that spot.
 #
 # The form id is computed rather than written down. SkyMP resolves
 # fileIdx * 0x01000000 + shortFormId, so a literal would rot the moment the
 # load order moved. fileIdx is the plugin's place among the full plugins of
 # this array: every plugin in it, until an engine that loads light plugins
 # lists them too, and they take no full index (#1715).
-$hallPlugin = 'Skyrim Unbound.esp'
-$hallLocal  = 0x19BAD4                      # SkyrimUnboundRoom01
+$hallPlugin = 'Thornswood-Content.esp'
 $lightName = $null
 if ($loadsLight) { $lightName = { param($n) [bool]($info[$n] -and $info[$n].Light) } }
 $hallIdx = Get-ThornswoodFullIndex ([string[]]$paths) $lightName $hallPlugin
-if ($hallIdx -ge 0) {
-    $hallId = ($hallIdx * 0x01000000) + $hallLocal
-    $start = [pscustomobject]@{
-        pos = @(3755.7, -495.7, -207.7); worldOrCell = ('0x{0:X8}' -f $hallId); angleZ = 180
-    }
-    $startNote = "the Unbound creation room, $hallPlugin at index $hallIdx, form 0x{0:X8}" -f $hallId
-} else {
-    $start = [pscustomobject]@{
-        pos = @(22659, -8697, -3594); worldOrCell = '0x1a26f'; angleZ = 268
-    }
-    $startNote = "Whiterun's main gate; $hallPlugin is not in the load order"
+if ($hallIdx -lt 0) {
+    throw "$hallPlugin is not a full plugin of this load order, so a new character has no creation cellar to start in. The server settings were not written."
 }
+$start = Get-ThornswoodCreationStart $hallIdx
+$startNote = "the creation cellar, $hallPlugin at index $hallIdx, form $($start.worldOrCell)"
 $s | Add-Member -NotePropertyName startPoints -NotePropertyValue @($start) -Force
 
 # Set-Content -Encoding UTF8 writes a byte order mark under Windows PowerShell

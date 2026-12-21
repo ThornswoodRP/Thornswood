@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -301,8 +301,32 @@ const JOURNAL_COMMAND_CHARS = 25000;
 // proven says this connection's join token checked out, which the gamemode's
 // staff commands require (#412).
 function commandOut(c) {
-  return { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
-           relay: c.relay === true };
+  const out = { id: c.id, profileId: c.profileId, name: c.name, text: c.text, at: c.at, proven: c.proven === true,
+                relay: c.relay === true };
+  if (c.reportChat) out.reportChat = c.reportChat;
+  return out;
+}
+
+// Keep only recent nearby text actually written to this proven game socket.
+// The bounded memory is not a second chat log and is dropped with the socket.
+const REPORT_WINDOW_MS = 120000;
+const REPORT_CHAT_LINES = 20;
+function recentReportChat(peer, now) {
+  if (!peer || !peer.proven || !peer.ws.reportChat) return [];
+  return peer.ws.reportChat.filter(row => row.at <= now && row.at >= now - REPORT_WINDOW_MS).slice(-REPORT_CHAT_LINES);
+}
+function deliverReportChat(recipient, sender, copy, local) {
+  if (!local || !recipient.proven || !sender || !sender.proven || !actorOf(recipient.profileId) || !actorOf(sender.profileId)) {
+    recipient.ws.send(copy); return;
+  }
+  recipient.ws.send(copy, function(written) {
+    if (!written || recipient.ws.closed) return;
+    const row = { at: copy.at, profile: Number(copy.profileId), name: String(copy.name).slice(0,60),
+                  kind: String(copy.kind || 'say').slice(0,20), text: String(copy.text || '').slice(0,400) };
+    const rows = recentReportChat(recipient, Date.now());
+    rows.push(row);
+    recipient.ws.reportChat = rows.slice(-REPORT_CHAT_LINES);
+  });
 }
 
 /*
@@ -476,6 +500,112 @@ function chatDay(at) {
    typed (#2251): the lock key's /lock used to sit in the log looking typed.
    It is the client's own word, so it labels the line and nothing else: the
    command is logged either way, and run either way. */
+/*
+  A PRIVATE GAME NOTICE, HANDED TO ONE PERSON'S CHAT (/say-targeted, #8797).
+
+  handOff writes the line to every chat connection of the profile and
+  answers how that went: accepted once one write completes, send_failed if
+  connections matched and none completed, no_matching_connection if none
+  matched. Accepted is the socket write, not a line seen on a screen.
+
+  A caller that keeps a cursor (the cart driver told what was taken, #8172)
+  moves it only on accepted, so a reply lost after the write left it unsure,
+  and its next pass asked again and the line arrived twice. So a notice can
+  carry its place in the caller's own record, { stream, seq }: seq numbers
+  the notices of one stream (a cart) in the order the caller makes them, and
+  the notice at seq says everything up to seq. The relay keeps, per profile
+  and stream, the newest seq a write was accepted for, and answers accepted
+  for that seq or an older one without writing it again. The same notice
+  asked again while its first write is still out waits for that write's
+  answer rather than starting a second.
+
+  The record is kept in the chat folder, which the service may write, so a
+  restart between the write and the caller's next pass does not send it
+  again. One number per profile and stream: it never grows with the notices.
+*/
+const NOTICE_FILE = process.env.THORNSWOOD_NOTICE_FILE || path.join(CHAT_DIR, 'notices-told.json');
+const noticesTold = (function () {
+  try {
+    const doc = JSON.parse(fs.readFileSync(NOTICE_FILE, 'utf8'));
+    if (doc && typeof doc === 'object' && !Array.isArray(doc)) return doc;
+  } catch (e) {
+    if (e && e.code !== 'ENOENT') console.log('[voice] could not read ' + NOTICE_FILE + ': ' + e.message);
+  }
+  return {};
+})();
+const noticesOut = new Map();
+
+function noticeOf(n) {
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+  if (typeof n.stream !== 'string' || !n.stream.length || n.stream.length > 100) return null;
+  if (!Number.isSafeInteger(n.seq) || n.seq < 0) return null;
+  return { stream: n.stream, seq: n.seq };
+}
+
+function toldUpTo(profileId, stream) {
+  const mine = Object.prototype.hasOwnProperty.call(noticesTold, String(profileId)) ? noticesTold[String(profileId)] : null;
+  if (!mine || !Object.prototype.hasOwnProperty.call(mine, stream)) return -1;
+  return Number.isSafeInteger(mine[stream]) ? mine[stream] : -1;
+}
+
+function markTold(profileId, stream, seq) {
+  if (toldUpTo(profileId, stream) >= seq) return;
+  const key = String(profileId);
+  if (!Object.prototype.hasOwnProperty.call(noticesTold, key)) noticesTold[key] = {};
+  noticesTold[key][stream] = seq;
+  try {
+    if (!fs.existsSync(path.dirname(NOTICE_FILE))) fs.mkdirSync(path.dirname(NOTICE_FILE), { recursive: true });
+    const part = NOTICE_FILE + '.part';
+    fs.writeFileSync(part, JSON.stringify(noticesTold));
+    fs.renameSync(part, NOTICE_FILE);
+  } catch (e) {
+    // The write was accepted and this process still knows it; only a restart
+    // before the caller's next pass would send it again.
+    console.log('[voice] could not write ' + NOTICE_FILE + ': ' + (e && e.message));
+  }
+}
+
+function handOff(profileId, text) {
+  const sockets = [];
+  for (const [, p] of peers) {
+    if (Number(p.profileId) === profileId) sockets.push(p.ws);
+  }
+  if (!sockets.length) return Promise.resolve('no_matching_connection');
+  const out = {
+    t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+    text: text.slice(0, 400), at: Date.now()
+  };
+  return new Promise((resolve) => {
+    let left = sockets.length;
+    let accepted = false;
+    for (const ws of sockets) {
+      ws.send(out, (sent) => {
+        left--;
+        if (accepted) return;
+        if (sent) {
+          accepted = true;
+          resolve('accepted');
+        } else if (!left) {
+          resolve('send_failed');
+        }
+      });
+    }
+  });
+}
+
+function noticeHandOff(profileId, notice, text) {
+  if (toldUpTo(profileId, notice.stream) >= notice.seq) return Promise.resolve('accepted');
+  const key = profileId + '\n' + notice.stream + '\n' + notice.seq;
+  if (noticesOut.has(key)) return noticesOut.get(key);
+  const going = handOff(profileId, text).then((result) => {
+    noticesOut.delete(key);
+    if (result === 'accepted') markTold(profileId, notice.stream, notice.seq);
+    return result;
+  });
+  noticesOut.set(key, going);
+  return going;
+}
+
 function chatWrite(kind, peerId, me, text, via) {
   try {
     if (!fs.existsSync(CHAT_DIR)) fs.mkdirSync(CHAT_DIR, { recursive: true });
@@ -545,8 +675,10 @@ const PLUGIN_REPORTS = [
   /^\/burn [01]$/,
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,
-  /^\/tspicks \d+$/,
-  /^\/tspicked [0-9a-f]+$/,
+  // A map marker the game found, by its desc (#9059).
+  /^\/mapfound [0-9a-f]+:[^\s:][^:]*\.es[pml]$/i,
+  // Favourites marked or taken off in a menu, each desc URI encoded (#9059).
+  /^\/favs(?: [+-][0-9a-f]+%3A[A-Za-z0-9%._~!*'()-]+)+$/,
   /^\/furniture look$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,
@@ -582,10 +714,13 @@ function pluginReport(text) {
    command. Every "/line" still goes to the game server: this decides the log
    and nothing else. */
 function commandLogText(me, text, press) {
+  if (/^\/report(?:\s|$)/i.test(text)) return '/report [private player report]';
+  if (/^\/menustaff\s+reports(?:\s|$)/i.test(text)) return '/menustaff reports [private staff request]';
   if (/^\/shrine-prayer(?:\s|$)/i.test(text)) return '/shrine-prayer [private prayer]';
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';
+  if (/^\/event-v1(?:\s|$)/i.test(text)) return '/event-v1 [private event action]';
   if (/^\/journal-write-v1(?:\s|$)/i.test(text)) return '/journal-write-v1 [private page]';
   if (press === true && pluginReport(text)) return '';
   if (/^\/joinpass\b/i.test(text)) return '/joinpass [pass]';
@@ -741,7 +876,7 @@ function hearers(myId, me, reach) {
  * here, as { t: 'caption', text }. This decides who sees it and nothing
  * else: it does not make words out of anything, and it does not keep them.
  *
- * OFF UNLESS THORNSWOOD_CAPTIONS IS on, and /health says which it is. The
+ * ON unless THORNSWOOD_CAPTIONS is off; /health reports the setting. The
  * decisions on #2475 and #4605 are made (18 Oct): the audio never leaves the
  * speaker's PC, your own voice as words is off until you turn it on, seeing
  * other people's is on unless you turn it off, captions are kept nowhere,
@@ -794,7 +929,7 @@ function captionNumber(v, fallback) {
   const n = Number(String(v == null ? '' : v).trim());
   return String(v == null ? '' : v).trim() !== '' && isFinite(n) && n >= 0 ? n : fallback;
 }
-const CAPTIONS = String(process.env.THORNSWOOD_CAPTIONS || '').trim().toLowerCase() === 'on';
+const CAPTIONS = String(process.env.THORNSWOOD_CAPTIONS || 'on').trim().toLowerCase() === 'on';
 const CAPTION_BURST = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_BURST, 3));
 const CAPTION_REFILL_MS = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_REFILL_MS, 1000));
 const CAPTION_TAIL_MS = captionNumber(process.env.THORNSWOOD_CAPTION_TAIL_MS, 2000);
@@ -1435,6 +1570,9 @@ class Sock {
     this.rxBytes = 0; this.txBytes = 0;
     this.pingTx = 0; this.pongRx = 0;
     this.appPingRx = 0; this.appPongTx = 0;
+    this.controlPongAt = null; this.appPingAt = null;
+    this.controlPingWrite = { enqueueAt: null, writeAt: null, queueBytes: null, written: 0, failed: 0 };
+    this.appPongWrite = { enqueueAt: null, writeAt: null, queueBytes: null, written: 0, failed: 0 };
     this.errorCode = '';
     this.closeCode = 0;
     live.add(this);
@@ -1468,7 +1606,24 @@ class Sock {
   /* A ping frame: FIN, opcode 9, no body. See the note over `live`. */
   ping() {
     if (this.closed) return;
-    try { this.pingTx++; this.write(Buffer.from([0x89, 0])); } catch (e) { this.close('write'); }
+    try { this.pingTx++; this.writeHeartbeat(Buffer.from([0x89, 0]), this.controlPingWrite); }
+    catch (e) { this.close('write'); }
+  }
+
+  // Node's callback confirms a local write, not delivery to the peer.
+  writeHeartbeat(buf, trace, done) {
+    trace.enqueueAt = performance.now();
+    trace.queueBytes = this.socket.writableLength;
+    try {
+      this.write(buf, (err) => {
+        if (err) trace.failed++;
+        else { trace.written++; trace.writeAt = performance.now(); }
+        if (done) done(err);
+      });
+    } catch (e) {
+      trace.failed++;
+      throw e;
+    }
   }
 
   /* Where what socket.write says is heard. See the note over QUEUE_CEILING.
@@ -1506,8 +1661,12 @@ class Sock {
     this.flushLatest();
     if (this.closed) { if (finish) finish(false); return; }
     try {
-      if (obj.t === 'pong') this.appPongTx++;
-      this.write(frame(JSON.stringify(obj)), finish && ((err) => finish(!err)));
+      const buf = frame(JSON.stringify(obj));
+      const complete = finish && ((err) => finish(!err));
+      if (obj.t === 'pong') {
+        this.appPongTx++;
+        this.writeHeartbeat(buf, this.appPongWrite, complete);
+      } else this.write(buf, complete);
     } catch (e) {
       this.close('write');
       if (finish) finish(false);
@@ -1584,13 +1743,18 @@ class Sock {
 
   summary(reason) {
     const now = performance.now();
+    const age = (at) => at === null ? null : Math.round(now - at);
+    const write = (trace) => ({ enqueueAgeMs: age(trace.enqueueAt), writeAgeMs: age(trace.writeAt),
+      queueBytes: trace.queueBytes, written: trace.written, failed: trace.failed });
     console.log(JSON.stringify({ event: 'voice_socket_closed', reason, peer: this.peer,
       ageMs: Math.round(now - this.startedAt), rxAgeMs: Math.round(now - this.rxAt),
       txAgeMs: Math.round(now - this.txAt), pingTx: this.pingTx, pongRx: this.pongRx,
       appPingRx: this.appPingRx, appPongTx: this.appPongTx,
       rxBytes: this.rxBytes, txBytes: this.txBytes, queuedBytes: this.socket.writableLength,
       backed: this.backed, previousTickLagMs: pingLoopLag,
-      sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode }));
+      sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode,
+      heartbeat: { controlPing: write(this.controlPingWrite), appPong: write(this.appPongWrite),
+        controlPongReadAgeMs: age(this.controlPongAt), appPingReadAgeMs: age(this.appPingAt) } }));
   }
 
   /* A close frame carrying code, then the socket closed. For a frame this
@@ -1745,7 +1909,7 @@ class Sock {
       }
       // A pong is the answer to OUR ping. Nothing to do with it: it has
       // already done its job by crossing the proxy in both directions.
-      if (op === 0xa) { this.pongRx++; continue; }
+      if (op === 0xa) { this.pongRx++; this.controlPongAt = performance.now(); continue; }
 
       /*
         A text or binary message, whole: one frame with FIN set, or the
@@ -1794,7 +1958,7 @@ class Sock {
       let msg = null;
       try { msg = JSON.parse(message.toString('utf8')); } catch (e) { continue; }
       if (!msg || !this.onmessage) continue;
-      if (msg.t === 'ping') this.appPingRx++;
+      if (msg.t === 'ping') { this.appPingRx++; this.appPingAt = performance.now(); }
       /*
         A fault in handling one message costs that one socket (#4206). It
         used to leave the process, and every socket in the room went with
@@ -2066,7 +2230,7 @@ function onJoin(ws, msg, profileId) {
 
   ws.send({ t: 'welcome', peer: id, profileId: profileId });
   if (profileId && silencedLeft(profileId, Date.now())) {
-    ws.send({ t: 'hush', profileId: profileId, on: true });
+    ws.send({ t: 'hush', profileId: profileId, on: true, remainingMs: silencedLeft(profileId, Date.now()) });
   }
   // Its caption choices, to every connection of the profile (#7843).
   tellCaptions(profileId);
@@ -2976,6 +3140,32 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  /*
+    Who is speaking now, for the site's live page for staff (#9079), which
+    asks it on this box. Loopback only, like the gamemode's routes, so a
+    request Caddy carried in is refused: who is talking right now is staff's
+    to see and nobody else's. One row a profile with an open microphone, on
+    any of its connections, with the name the position feed gave it and how
+    loudly it speaks; silenced says the service is holding it back.
+  */
+  if (req.method === 'GET' && route === '/speakers') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    const now = Date.now();
+    const seen = new Set();
+    const speakers = [];
+    for (const [, p] of peers) {
+      const pid = Number(p.profileId) || 0;
+      if (!pid || !p.talking || seen.has(pid)) continue;
+      seen.add(pid);
+      const at = positions.get(pid);
+      speakers.push({ profileId: pid, name: String((at && at.name) || ''), mode: String(p.mode || 'local'),
+                      silenced: silencedLeft(pid, now) > 0 });
+    }
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify({ speakers: speakers, at: now }));
+    return;
+  }
+
   // /choose, /choices and /claimed lived here until 20 September: the
   // launcher's creation choice, waiting for the gamemode to collect it. Gone
   // with the launcher's selector; the picks ride the command queue below.
@@ -3037,7 +3227,7 @@ const server = http.createServer((req, res) => {
       for (const pid of silenced.keys()) {
         const clear = { t: 'headclear', profileId: pid };
         const hush = { t: 'hush', profileId: Number(pid), on: true };
-        for (const [, p] of peers) { p.ws.send(clear); p.ws.send(hush); }   // see tellHush
+        for (const [, p] of peers) { p.ws.send(clear); p.ws.send(Number(p.profileId) === pid ? { ...hush, remainingMs: silencedLeft(pid, now) } : hush); }   // see tellHush
       }
       for (const pid of before) {
         if (!silenced.has(pid)) tellHush(pid, false);
@@ -3084,6 +3274,7 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {
@@ -3105,33 +3296,16 @@ const server = http.createServer((req, res) => {
         res.writeHead(400).end('need profile and text');
         return;
       }
-      const sockets = [];
-      for (const [, p] of peers) {
-        if (Number(p.profileId) === profileId) sockets.push(p.ws);
+      const notice = doc.notice == null ? null : noticeOf(doc.notice);
+      if (doc.notice != null && !notice) {
+        res.writeHead(400).end('a notice is { stream, seq }');
+        return;
       }
       function answer(result) {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result }));
       }
-      if (!sockets.length) { answer('no_matching_connection'); return; }
-
-      const out = {
-        t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
-        text: doc.text.slice(0, 400), at: Date.now()
-      };
-      let left = sockets.length;
-      let accepted = false;
-      for (const ws of sockets) {
-        ws.send(out, (sent) => {
-          left--;
-          if (accepted) return;
-          if (sent) {
-            accepted = true;
-            answer('accepted');
-          } else if (!left) {
-            answer('send_failed');
-          }
-        });
-      }
+      if (!notice) { handOff(profileId, doc.text).then(answer); return; }
+      noticeHandOff(profileId, notice, doc.text).then(answer);
     });
     return;
   }
@@ -3654,15 +3828,19 @@ server.on('upgrade', (req, socket, head) => {
         };
         const heard = hearers(myId, me, floated.reach);
         const targets = heard ? heard.to : [me].filter(Boolean);
-        let sent = 0;
+        // Who heard it is other people who were sent it (#4813): not the
+        // speaker's own second connection (the game's chat and the
+        // launcher's voice page are both theirs), and not anybody who has
+        // the speaker's text off, who is sent nothing.
+        const others = new Set();
         for (const p of targets) {
           if (!p || !p.ws) continue;
           if (p !== me && textBlocked(p.profileId, out.profileId)) continue;
           // The speaker's name as this reader knows it (#7476).
-          p.ws.send(Object.assign({}, out, { name: nameFor(p, me) }));
-          sent++;
+          deliverReportChat(p,me,Object.assign({},out,{name:nameFor(p,me)}),!!(heard&&heard.placed&&inSpeech(me.profileId,p.profileId,floated.reach)));
+          if (Number(p.profileId) !== Number(out.profileId)) others.add(Number(p.profileId));
         }
-        if (sent <= 1) {
+        if (others.size === 0) {
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
                     text: heard && heard.placed ? 'Nobody near enough to hear that.'
                                                 : 'Your character is not in the world yet, so nobody heard that.' });
@@ -3725,7 +3903,8 @@ server.on('upgrade', (req, socket, head) => {
           text: text,
           at: Date.now(),
           offers: 0,
-          proven: !!(me && me.proven)
+          proven: !!(me && me.proven),
+          reportChat: /^\/report(?:\s|$)/i.test(text)&&me&&me.proven ? recentReportChat(me,Date.now()) : undefined
         });
         return;
       }
@@ -3775,23 +3954,26 @@ server.on('upgrade', (req, socket, head) => {
       };
       // The box stays worldwide while the range switch is off, and local
       // while it is on. The line above the head is local either way, and
-      // you always get your own.
+      // you always get your own. Answers whether this was somebody else who
+      // was sent the line, which is what "nobody heard" counts (#4813).
       function deliver(p) {
-        if (!p || !p.ws) return;
-        if (p !== me && textBlocked(p.profileId, profileId)) return;
+        if (!p || !p.ws) return false;
+        if (p !== me && textBlocked(p.profileId, profileId)) return false;
         // The speaker's name as this reader knows it (#7476).
         const copy = Object.assign({}, out, { name: nameFor(p, me) });
         if (head && inSpeech(profileId, p.profileId, headlines.SPEECH)) {
           copy.head = head;
           copy.actor = actor;
         }
-        p.ws.send(copy);
+        deliverReportChat(p,me,copy,inSpeech(profileId,p.profileId,CHAT_RANGE||headlines.SPEECH));
+        return Number(p.profileId) !== Number(profileId);
       }
       if (CHAT_RANGE) {
         const heard = hearers(myId, me, CHAT_RANGE);
         if (heard) {
-          for (const p of heard.to) deliver(p);
-          if (heard.to.length <= 1) {
+          const others = new Set();
+          for (const p of heard.to) if (deliver(p)) others.add(Number(p.profileId));
+          if (others.size === 0) {
             ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
                       text: heard.placed ? 'Nobody near enough to hear that.'
                                          : 'Your character is not in the world yet, so nobody heard that.' });

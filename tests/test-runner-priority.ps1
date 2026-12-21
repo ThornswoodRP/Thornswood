@@ -237,7 +237,10 @@ try {
                               -Principal $mine -ErrorAction Stop | Out-Null
     } catch { $skip = 'a task could not be registered for ' + $me + ': ' + $_.Exception.Message }
     if (-not $skip) {
-        Write-Host ('a scratch task at priority ' + (Get-ScheduledTask -TaskName $name).Settings.Priority + ', ' + $name)
+        # Read by name through the Task Scheduler's own interface: the
+        # Get-ScheduledTask cmdlet walks every task, and the walk fails when a
+        # harness beside this one removes its own task (#7414, #7849).
+        Write-Host ('a scratch task at priority ' + (Get-ScratchTaskFolder).GetTask($name).Definition.Settings.Priority + ', ' + $name)
         Start-ScheduledTask -TaskName $name
         for ($i = 0; $i -lt 40 -and -not $child; $i++) {
             Start-Sleep -Milliseconds 500

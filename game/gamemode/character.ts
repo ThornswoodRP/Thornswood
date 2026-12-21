@@ -44,6 +44,40 @@
   if (!P) { console.log('[thornswood character] the rules block is missing, nothing registered'); return; }
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
+  var PLAYER_BASE_PROPERTY = 'thornswoodPlayerBase';
+  // An owner-only derived view, separate from earned character knowledge.
+  // A staff rule edit must never rewrite the character's saved progression.
+  try {
+    mp.makeProperty(PLAYER_BASE_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: '(function(){try{var f=globalThis.Thornswood;if(f&&f.playerBase)f.playerBase(ctx.value);}catch(e){ctx.sp.printConsole("Player base update failed: "+e);}})();',
+      updateNeighbor: ''
+    });
+  } catch (e) { console.log('[thornswood character] player base property registration:', e); }
+
+  function refreshPlayerBase(actorId) {
+    if (!('getPlayerBaseValues' in mp) || typeof mp.getPlayerBaseValues !== 'function') return false;
+    try {
+      var values = mp.getPlayerBaseValues(actorId);
+      if (!values) return false;
+      var last = mp.get(actorId, PLAYER_BASE_PROPERTY);
+      if (JSON.stringify(last) !== JSON.stringify(values)) mp.set(actorId, PLAYER_BASE_PROPERTY, values);
+      return true;
+    } catch (e) {
+      clog('could not send player base to', actorId.toString(16), e);
+      return false;
+    }
+  }
+  var PLAYED_PROPERTY = 'thornswoodPlayTime';
+  var RECORD_PROPERTY = 'thornswoodPersonalRecord';
+  var COMMITTED_ACTIVITY_PROPERTY = 'thornswoodCommittedActivity';
+  var RECORD_KEYS = ['fish','ore','crops','carcasses','deaths'];
+  var ACTIVITY_KEYS = ['potions','sold','saleGold'];
+  try { mp.makeProperty(COMMITTED_ACTIVITY_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
+  var RECORD_HOLDS = ['falkreath','solitude','morthal','windhelm','whiterun','winterhold','dawnstar','markarth','riften','ravenrock','elsewhere'];
+  try { mp.makeProperty(RECORD_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
+  var playedSessions = g.__thornswoodPlayedSessions || (g.__thornswoodPlayedSessions = new Map());
+  try { mp.makeProperty(PLAYED_PROPERTY,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); } catch(e) { /* already registered */ }
   var SKIRMISH_PROPERTY = 'thornswoodRieklingSkirmish';
   var SKIRMISH_SPEED = 15;
   var SKIRMISH_DURATION = 8000;
@@ -497,8 +531,8 @@
         seen[b] = true;
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
-                                 owed: Number(held.rent.owed) || 0 } : null;
-        rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
+                                 owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
+        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
@@ -528,7 +562,7 @@
         if (seen[mb]) { continue; }
         seen[mb] = true;
         var mh = W.holderOf(mb);
-        rows.push({ name: W.placeOf(mb), mine: false, locked: !!(mh && mh.locked),
+        rows.push({ name: W.placeOf(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
                     keyed: true, master: true, by: mh ? mh.name : null, b: mb });
       }
       // Then the places somebody let you into. A key to a building you already
@@ -547,7 +581,7 @@
           if (label !== W.keyLabel(b2) || seen[b2]) { continue; }
           seen[b2] = true;
           var h2 = W.holderOf(b2);
-          rows.push({ name: W.placeOf(b2), mine: false, locked: !!(h2 && h2.locked),
+          rows.push({ name: W.placeOf(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
                       keyed: true, by: h2 ? h2.name : null, b: b2 });
           break;
         }
@@ -571,6 +605,8 @@
       if (a.mine !== b.mine) { return a.mine ? -1 : 1; }
       return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
     });
+    var stalls=g.__thornswoodStalls;
+    if(stalls&&stalls.ownerClaims)rows=rows.concat(stalls.ownerClaims(actorId,profileId));
     return rows;
   }
 
@@ -843,7 +879,16 @@
         server has them. In the world every pick is already sent and in tree.
       */
       placing: creating && P.TUNING ? P.TUNING.placed : undefined,
+      starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
+      pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
+      skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
+      pointEffects:P.TUNING&&P.TUNING.perPoint,
+      unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
+      changeChoices: !creating && P.changeCost ? {
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+      } : undefined,
       perks: P.perks(s),
       /*
         What the tree adds up to, for the client to apply: only the values
@@ -889,8 +934,9 @@
       // The last refusal, so the panel can say why under itself. The chat
       // line says the same; the panel cannot read the chat.
       note: s.note || null,
-      // While creating, the panel opens itself and shows the town list; the
-      // moment the home is chosen this flips and the panel closes.
+      // While creating, the panel opens itself, and the towns name the town
+      // and hold of the cellar door last opened (hallDoors); the moment the
+      // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
       hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
@@ -924,6 +970,15 @@
       var PKV = g.__thornswoodPerks;
       var perkClocks = (PKV && PKV.clocks && actorId) ? PKV.clocks(actorId, s) : null;
       if (perkClocks) { view.perkClocks = perkClocks; }
+      /*
+        Magic outside the College (#8583): each tradition this character's
+        faction books hold them in, with its spells, for the spell book page.
+        The college block owns the reading and loads after this one.
+      */
+      var CO = g.__thornswoodCollege;
+      var trad = (CO && CO.traditionView && CO.traditionsOf && actorId)
+        ? CO.traditionView(CO.traditionsOf(actorId)) : null;
+      if (trad) { view.traditions = trad; }
       // Masters and apprentices (#1634): see apprenticeView.
       var taughtView = apprenticeView(actorId, s);
       if (taughtView) { view.apprentice = taughtView; }
@@ -1016,6 +1071,7 @@
       '      if (front && typeof front.localCritterClass === "function") front.localCritterClass(v && typeof v === "object" ? v["class"] : null);',
       '    } catch (critterError) { ctx.sp.printConsole("Torchbug class delivery failed: " + critterError); }',
       '    if (!v || typeof v !== "object") { return; }',
+      '    globalThis.thornswoodPaidUnlocks = v.unlocks && typeof v.unlocks === "object" ? v.unlocks : null;',
       // No panel on the value means the write moved a counter and nothing
       // the panel draws, so the browser is not touched at all. See drawn().
       '    if (!v.panel) { return; }',
@@ -1087,6 +1143,136 @@
     return lastSent;
   }
 
+  /* Session time is a private field on the character. Each checkpoint counts only
+     a continuously observed, authenticated session. Missing historical time is unknown. */
+  function recordValue(actorId) {
+    var raw=mp.get(actorId,RECORD_PROPERTY)||{},out={};
+    RECORD_KEYS.forEach(function(k){var n=Number(raw[k]);out[k]=Number.isSafeInteger(n)&&n>=0?n:0;});
+    out.lastDeath=typeof raw.lastDeath==='string'?raw.lastDeath.slice(0,100):'';
+    out.holds={};
+    RECORD_HOLDS.forEach(function(k){var n=Number(raw.holds&&raw.holds[k]);if(Number.isSafeInteger(n)&&n>0)out.holds[k]=n;});
+    return out;
+  }
+  function recordActivity(actorId,key,count,detail) {
+    if(RECORD_KEYS.indexOf(key)<0||!Number.isSafeInteger(count)||count<1)return false;
+    try {
+      if(!(Number(mp.get(actorId,'profileId'))>0))return false;
+      var doc=recordValue(actorId);doc[key]=Math.min(Number.MAX_SAFE_INTEGER,doc[key]+count);
+      if(key==='deaths')doc.lastDeath=String(detail||'').slice(0,100);
+      mp.set(actorId,RECORD_PROPERTY,doc);return true;
+    }catch(e){clog('could not record character activity',key,e);return false;}
+  }
+  function holdHere(actorId){
+    try {var economy=g.__thornswoodEconomy;var key=economy&&economy.holdOf&&economy.holdOf(actorId);return RECORD_HOLDS.indexOf(key)>=0?key:'elsewhere';}
+    catch(e){return 'elsewhere';}
+  }
+  function flushHolds(actorId,session){
+    if(playedIdentity(actorId)!==session.identity||!session.holds||!Object.keys(session.holds).length)return;
+    var doc=recordValue(actorId);
+    Object.keys(session.holds).forEach(function(k){doc.holds[k]=Math.min(Number.MAX_SAFE_INTEGER,(doc.holds[k]||0)+session.holds[k]);});
+    mp.set(actorId,RECORD_PROPERTY,doc);session.holds={};
+  }
+  function recordsFor(actorId){
+    var doc=recordValue(actorId),session=playedSessions.get(actorId);
+    if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
+    var committed=mp.get(actorId,COMMITTED_ACTIVITY_PROPERTY)||{};
+    ACTIVITY_KEYS.forEach(function(k){var n=committed[k];if(Number.isSafeInteger(n)&&n>=0)doc[k]=n;});
+    var stalls=g.__thornswoodStalls;
+    if(stalls && typeof stalls.salesOf==='function') {
+      var market=stalls.salesOf(actorId);doc.stallSold=market.sold;doc.stallGold=market.gold;
+    }
+    return doc;
+  }
+  function flushPlayed(actorId, session) {
+    if (playedIdentity(actorId) !== session.identity) return;
+    if (!session.carry) { flushHolds(actorId,session); return; }
+    var total = Number(mp.get(actorId, PLAYED_PROPERTY));
+    if (!Number.isFinite(total) || total < 0) total = 0;
+    mp.set(actorId, PLAYED_PROPERTY, total + session.carry);
+    session.carry = 0;
+    flushHolds(actorId,session);
+  }
+
+  function playedIdentity(actorId) {
+    var pid = Number(mp.get(actorId, 'profileId'));
+    if (!pid) return '';
+    return String(pid) + ':' + (typeof mp.getActorRuntimeIdentity === 'function' ? String(mp.getActorRuntimeIdentity(actorId)) : '');
+  }
+
+  function playedTick(online, now) {
+    for (var actor of playedSessions.keys()) {
+      if (!online.has(actor)) {
+        try { flushPlayed(actor, playedSessions.get(actor)); } catch (e) { /* actor was already removed */ }
+        playedSessions.delete(actor);
+      }
+    }
+    var cg = g.__thornswoodChargen;
+    for (var actorId of online) {
+      try {
+        var profile = Number(mp.get(actorId, 'profileId'));
+        var trust = g.__thornswoodPassTrusts;
+        if (!profile || (trust && !trust(profile)) || (cg && cg.inCreation && cg.inCreation(actorId))) {
+          playedSessions.delete(actorId);
+          continue;
+        }
+        var identity = playedIdentity(actorId);
+        var previous = playedSessions.get(actorId);
+        if (!previous || previous.identity !== identity) {
+          playedSessions.set(actorId, {identity: identity, at: now, carry: 0, hold:holdHere(actorId), holds:{}});
+          continue;
+        }
+        var step = now - previous.at;
+        previous.at = now;
+        var hold=holdHere(actorId);
+        if (step > 0 && step <= 5000) {
+          previous.carry += step;
+          if(previous.hold===hold){previous.holds=previous.holds||{};previous.holds[hold]=(previous.holds[hold]||0)+step;}
+        }
+        previous.hold=hold;
+        if (previous.carry >= 30000) flushPlayed(actorId, previous);
+      } catch (e) { clog('could not checkpoint character play time', actorId, e); }
+    }
+  }
+
+  function identityTime(actorId) {
+    var played = Number(mp.get(actorId, PLAYED_PROPERTY));
+    var creation = mp.get(actorId, 'thornswoodChargen');
+    var session = playedSessions.get(actorId);
+    return {
+      created: creation && creation.stage === 'done' && Number.isFinite(creation.at) ? creation.at : null,
+      trackedMs: (Number.isFinite(played) && played > 0 ? played : 0) + (session && session.identity === playedIdentity(actorId) ? session.carry : 0)
+    };
+  }
+
+  // Permanent purchases are available on Dev with the matching native engine.
+  // The realm setting can disable them without removing earned unlocks.
+  // The separate scoped test mode does not spend or grant permanent points.
+  function mountedPolicy(actorId, s) {
+    s.mountPolicy = 0;
+    s.mountPurchases = 0;
+    delete s.mountTest;
+    if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
+    try {
+      var settings = mp.getServerSettings() || {};
+      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
+      if (settings.thornswoodMountedSkillsEnabled !== false) {
+        s.mountPolicy = 1;
+        s.mountPurchases = 1;
+      }
+      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
+        var desc = mp.getDescFromId(actorId);
+        var profile = Number(mp.get(actorId,'profileId'));
+        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
+          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
+        });
+        if (test) {
+          s.mountPolicy = 1;
+          s.mountTest = {ride:true,saddle:test.saddle===true};
+        }
+      }
+    } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
+  }
+
   function writeState(actorId, s, redraw, nativeTome) {
     var expected = null;
     writeResults[actorId] = false;
@@ -1110,6 +1296,24 @@
       s = active.state;
     }
     s.v = 1;
+    // New records explicitly opt in to the matching native unlock policy.
+    if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
+    // A pre-upgrade merchant purchase may still be waiting for its credit.
+    // New purchases use the native capacity reservation; install the bow gate
+    // only after all older pending work for this character has settled.
+    if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function' && s.bowPolicy !== 1) {
+      var merchantTrade = g.__thornswoodMerchantTrade;
+      try { if (merchantTrade && merchantTrade.questReady(actorId)) s.bowPolicy = 1; }
+      catch (eBow) { /* Old pending purchases must finish before opt-in. */ }
+    }
+    // The native server owns water geometry and worn heavy armour. Old
+    // engines keep the option unavailable and do not charge skill points.
+    s.swimPolicy = 0;
+    if ('supportsHeavyArmourSwimming' in mp && typeof mp.supportsHeavyArmourSwimming === 'function') {
+      try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
+      catch (eSwim) { /* Capability must be positively confirmed. */ }
+    }
+    mountedPolicy(actorId, s);
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -1123,20 +1327,51 @@
     if (view && !view.creating) {
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var race = '';
+      try {
+        var appearance = mp.get(actorId, 'appearance');
+        race = appearance && g.__thornswoodRaceName ? g.__thornswoodRaceName(appearance.raceId) : '';
+      } catch (eIdentity) { race = ''; }
+      view.identity = { profile: pid, name: personName(actorId), race: race };
+      try { var books=g.__thornswoodBooks; if(books&&books.membershipFacts)view.identity.memberships=books.membershipFacts(pid); }catch(eMembership){clog('could not read membership facts',eMembership);}
+      try { var facts=g.__thornswoodOwnRoleFacts; if(facts)view.identity.discord=facts(pid); }catch(eRoles){clog('could not read role facts',eRoles);}
+      var quests=g.__thornswoodQuests,property=g.__thornswoodProperty;
+      try {
+        if(pid>0)view.activeQuests={board:property&&property.jobsOf?property.jobsOf(pid,true):[],guild:quests&&quests.activeView?quests.activeView(actorId):[]};
+      } catch(eQuests) { clog('could not read the quests for the panel:',eQuests); }
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
       /*
-        The Office page (#1638), for anybody who holds an office or is staff
+        The Office tab (#1638), for anybody who holds an office or is staff
         (#2551), and left off for everybody else. The property block owns the offices, which
         are Discord roles on the account since #2551, so it needs only the
         actor and the profile; it never asks stateOf, which from inside
         writeState would ask for itself. See officeView.
       */
+      var dungeonRoles=g.__thornswoodCommandRoles;
+      view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
+      var staffWorld=g.__thornswoodStaffWorld;
+      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
+      view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
-      if (desk) { view.officePage = desk; }
+      if (desk) {
+        var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
+        try {
+          if (desk.staff && (g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','admin'):role&&role.admin&&role.admin(pid)) && questRules && questRules.staffSettings) {
+            desk.quests=questRules.staffSettings();
+          }
+        } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
+        view.officePage = desk;
+        var offices=[];
+        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
+        view.identity.offices=offices;
+      }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.
       var HD = g.__thornswoodHairDye;
+      if (view.identity && HD && HD.colourView) {
+        try { view.identity.hair=HD.colourView(actorId); } catch(eHair) { view.identity.hair=null; }
+      }
       var dyePage = null;
       try { dyePage = (HD && HD.view) ? HD.view(actorId) : null; } catch (eDye) { dyePage = null; }
       if (dyePage) { view.hairDye = dyePage; }
@@ -1145,6 +1380,7 @@
       var firstSteps = null;
       try { firstSteps = (FS && FS.view) ? FS.view(actorId, s) : null; } catch (eSteps) { firstSteps = null; }
       if (firstSteps) { view.firstSteps = firstSteps; }
+      view.firstStepsAvailable = !!(FS && FS.available && FS.available(actorId));
       // The Alchemy journal page (#3142): what was eaten and brewed, or nothing at all.
       var AJ = g.__thornswoodAlchemy;
       var alchemyPage = null;
@@ -1167,8 +1403,26 @@
         redraw again. K asks for the panel outright as it opens (/pick
         refresh), so the page reads as of that moment.
       */
+      if (view && view.identity) {
+        var gold = null;
+        try {
+          var pack = mp.get(actorId, 'inventory');
+          if (pack && Array.isArray(pack.entries)) gold = pack.entries.reduce(function (total, entry) {
+            return total + (entry && entry.baseId === 0xf ? Math.max(0, Number(entry.count) || 0) : 0);
+          }, 0);
+        } catch (ePack) { gold = null; }
+        view.identity.gold = gold;
+        try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs;view.records=recordsFor(actorId); }catch(eTime){clog('could not read character time',eTime);}
+        var tradeApi=g.__thornswoodTrade;
+        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[]};
+      }
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
+      var H = g.__thornswoodHurt;
+      if (view && !view.creating && H && H.read && H.lines) {
+        var health = H.read(actorId);
+        if (health) view.health = H.lines(health, Date.now());
+      }
       s.panel = view;
       s.sent = sentNow();
     } else {
@@ -1221,6 +1475,7 @@
         is written on every write, sent or not: a login, a restart and a
         character put on the actor all write the character.
       */
+      refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
     }
@@ -1439,8 +1694,10 @@
     // hasOwnProperty, not a bare lookup: a spell called 'constructor' would
     // otherwise find something on Object.prototype and hand a function to
     // Papyrus as a form id.
-    var desc = Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name)
-      ? P.SPELL_IDS[name] : null;
+    // The book's id (SPELL_IDS), or a tradition spell's read off its tome
+    // (#8583).
+    var desc = P.spellDesc ? (P.spellDesc(name) || null)
+      : (Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name) ? P.SPELL_IDS[name] : null);
     if (!desc) {
       clog('no form id for', name, 'yet, so it is known and not granted');
       return false;
@@ -2059,6 +2316,54 @@
   };
   const mageStarterRobe = '10cff1:Skyrim.esm';
   const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
+  function starterGoods(kind, prof, half) {
+    return (kind === 'class' ? starterClassGoods[prof] : starterProfessionGoods[prof] || starterProfessionGoods[half]) || [];
+  }
+  function starterRobe(actorId) {
+    return typeof raceOf === 'function' && raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+  }
+
+  // The Review page can change its soft picks without writing server state;
+  // send the actual grant catalog only during creation. No kit is issued here.
+  function starterKitCatalog(actorId) {
+    var clothing = g.__thornswoodChargen;
+    var spoils = g.__thornswoodSpoils;
+    var farm = g.__thornswoodFarming;
+    var property = g.__thornswoodProperty;
+    function describe(goods) {
+      return goods.map(function (entry) {
+        var name = entry.name;
+        // The two petty gems share a display name in the generated name table.
+        if (!name && entry.item === '2e4e3:Skyrim.esm') name = 'Filled Petty Soul Gem';
+        if (!name && property && property.baseItemName) name = property.baseItemName(idOf(entry.item));
+        return { item: entry.item, name: name || entry.item, count: entry.count };
+      });
+    }
+    function tool(key) {
+      if (typeof toolFor !== 'function') return [];
+      var found = toolFor(key);
+      return found ? [{ item: found.give, name: found.name, count: 1, uses: key === 'fisher' ? POLE_USES : TOOL_USES }] : [];
+    }
+    var basics = clothing && clothing.startingBasics ? describe(clothing.startingBasics(actorId)) : [];
+    var gold = spoils && spoils.startingPurse ? spoils.startingPurse(actorId) : null;
+    if (gold) basics.unshift({ item: mp.getDescFromId(spoils.GOLD), name: 'Gold', count: gold });
+    var classes = {}, professions = {};
+    for (var cls in P.TABLE.classes) {
+      var goods = starterGoods('class', cls);
+      if (cls === 'farmer' && farm && farm.startingSeedGoods) goods = goods.concat(farm.startingSeedGoods());
+      classes[cls] = tool(cls).concat(describe(goods));
+    }
+    for (var prof in P.TABLE.professions) {
+      if (prof === 'mage') {
+        professions.mage = describe([{ item: starterRobe(actorId), count: 1 }]);
+        continue;
+      }
+      for (var half of P.halvesOf(prof)) {
+        professions[half] = tool(prof).concat(describe(starterGoods('profession', prof, half)));
+      }
+    }
+    return { basics: basics, gold: gold, classes: classes, professions: professions };
+  }
 
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
@@ -2194,10 +2499,14 @@
       if (what === 'firststeps') {
         var FSH = g.__thornswoodFirstSteps;
         var hid = false;
-        try { hid = !!(FSH && FSH.hide && String(parts[2] || '').toLowerCase() === 'hide' && FSH.hide(actorId)); }
+        var firstAction = String(parts[2] || '').toLowerCase();
+        try {
+          if (FSH && firstAction === 'hide' && FSH.hide) hid = FSH.hide(actorId);
+          if (FSH && firstAction === 'show' && FSH.show) hid = FSH.show(actorId);
+        }
         catch (eHide) { hid = false; clog('first steps threw at put away:', eHide); }
         writeState(actorId, s, true);
-        if (hid) { toProfile(profileId, 'Put away. The first steps are off your panel.'); }
+        if (hid) { toProfile(profileId, firstAction === 'show' ? 'First steps are available again.' : 'Put away. The first steps are off your panel.'); }
         return true;
       }
       if (what === 'later') {
@@ -2232,7 +2541,20 @@
         clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
         return true;
       }
-      if (what === 'class') {
+      if (what === 'changeclass' || what === 'changeprofession') {
+        about = what;
+        var kind = what === 'changeclass' ? 'class' : 'profession';
+        var choice = String(parts[2] || '').toLowerCase();
+        var detail = String(parts[3] || '').toLowerCase();
+        var half = choice === 'mage' ? detail.split(',') : mapHalf(detail);
+        r = creating ? {ok:false,why:'finish making your character first'} : P.changeChoice(s,kind,choice,half);
+        if (r.ok && kind === 'profession') {
+          var knowledge = g.__thornswoodCharacterKnowledge;
+          var prepared = knowledge && knowledge.prepare ? knowledge.prepare(r.state) : {ok:false,why:'the spell service is unavailable'};
+          if (!prepared.ok) r = {ok:false,why:prepared.why};
+          else r.state = prepared.state;
+        }
+      } else if (what === 'class') {
         about = 'class';
         r = P.pickClass(s, String(parts[2] || '').toLowerCase());
       } else if (what === 'profession') {
@@ -2249,6 +2571,11 @@
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
+          // Where to start is chosen by the cellar door gone through, and
+          // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
+          // pick and just use the door").
+          r = { ok: false, why: 'open the door of the hold you want to start in first' };
         } else {
           var s2 = P.clone(s);
           s2.home = town;
@@ -2278,8 +2605,21 @@
           }
           holdsTome = held > 0;
         }
-        r = P.pickSpell(s, wanted, holdsTome);
-        if (r.ok && bookWanted && bookWanted.rank === 'master') {
+        // The traditions this character's faction books hold them in (#8583).
+        var collegeBlock = g.__thornswoodCollege;
+        var member = (collegeBlock && collegeBlock.traditionsOf) ? collegeBlock.traditionsOf(actorId) : [];
+        // A faction's place teaches its spells (#8583, A on q-8583-teachers):
+        // standing there, a master spell of its list needs no tome.
+        var placeTeaches = false;
+        if (!holdsTome && bookWanted && bookWanted.tradition) {
+          var placeBlock = g.__thornswoodAskStaff;
+          try {
+            placeTeaches = !!(placeBlock && placeBlock.atFactionPlace &&
+                              placeBlock.atFactionPlace(actorId, bookWanted.tradition));
+          } catch (ePlace) { placeTeaches = false; }
+        }
+        r = P.pickSpell(s, wanted, holdsTome || placeTeaches, member);
+        if (r.ok && bookWanted && bookWanted.rank === 'master' && !placeTeaches) {
           var spentTome = false;
           try {
             spentTome = !!(typeof takeItemById === 'function' &&
@@ -2331,6 +2671,14 @@
       } else if (what === 'spend') {
         about = 'spend';
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
+      } else if (what === 'unlock') {
+        about = 'spend';
+        var unlock = String(parts[2]||'').toLowerCase();
+        if (unlock === 'ride' || unlock === 'saddle') mountedPolicy(actorId, s);
+        r = P.buyUnlock(s, unlock);
+      } else if (what === 'refund') {
+        about = 'spend';
+        r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
       } else {
         toProfile(profileId, 'Pick what? class, profession, spell, staffspell or town.');
         return true;
@@ -2449,13 +2797,14 @@
       }
     }
 
-    let goods = about === 'class' ? starterClassGoods[st.cls] :
-                  about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
+    let goods = about === 'class' ? starterGoods('class', st.cls) :
+                  about === 'profession' ? starterGoods('profession', st.prof, st.half) : [];
+    if (!goods.length) goods = null;
     const choseMage = about === 'profession' && st.prof === 'mage';
     if (goods || choseMage) {
       try {
         if (choseMage) {
-          const robe = raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+          const robe = starterRobe(actorId);
           const robeId = idOf(robe);
           const inventory = mp.get(actorId, 'inventory');
           if (!inventory || !Array.isArray(inventory.entries)) { throw new Error('Inventory unavailable'); }
@@ -2540,7 +2889,10 @@
     // first one and none of the others, and the panel would never re-open for
     // somebody who closed it while they were still choosing. A redraw carries
     // a new sent, so the client's script draws it and opens the panel (#1730).
-    writeState(actorId, stateOf(actorId), true);
+    var state = stateOf(actorId);
+    if (g.__thornswoodChargen && g.__thornswoodChargen.isChoosing(actorId))
+      state = P.creationPoints(state);
+    writeState(actorId, state, true);
   }
 
   /*
@@ -2589,6 +2941,16 @@
     if (alchemy && alchemy.arrival) {
       try { alchemy.arrival(actorId); } catch (e) { clog('alchemy at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // And the map is shown the markers the character found (#9059).
+    var markers = g.__thornswoodMapMarkers;
+    if (markers && markers.arrival) {
+      try { markers.arrival(actorId); } catch (e) { clog('map markers at arrival threw for', actorId.toString(16) + ':', e); }
+    }
+    // And the game is given back the character's favourites (#9059).
+    var favourites = g.__thornswoodFavourites;
+    if (favourites && favourites.arrival) {
+      try { favourites.arrival(actorId); } catch (e) { clog('favourites at arrival threw for', actorId.toString(16) + ':', e); }
+    }
     /*
       The trade window as the server holds it (#5464). A trade lives in memory
       and the window's view is a property the server keeps across a restart,
@@ -2622,8 +2984,8 @@
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick,
-    beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
+    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,

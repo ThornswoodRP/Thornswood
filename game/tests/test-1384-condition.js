@@ -593,6 +593,17 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
       v.kits.every(function (k) { return !k.made && k.count === 0; }) && v.rows[0].can === false);
 }
 
+{
+  const w = world();
+  w.states[PERSON] = EDGE_NOVICE;
+  w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 3, name: 'Iron Sword (40%)' },
+                     { baseId: WEAPON_KIT, count: 2 }];
+  const said = w.api.panel(PERSON, ['mend-all']);
+  yes('mend all repairs only as many pieces as kits, preserving the remaining stack',
+      /2 pieces mended/.test(said) && w.count(PERSON, IRON_SWORD, '') === 2 &&
+      w.count(PERSON, IRON_SWORD, 'Iron Sword (40%)') === 1 && w.count(PERSON, WEAPON_KIT) === 0);
+}
+
 // ---------------------------------------------------------- the dull clock --
 
 function stocked(w) {
@@ -946,8 +957,8 @@ yes('/repair is a word the server answers for the key and the panel, and nobody 
   yes('the inventory key sends /repair, shuts the inventory and is armed only with the inventory open',
       /if \(e\.code === MOLD_KEY && repairPress\(\)\) \{ return; \}/.test(front) &&
       /function repairPress\(\) \{[\s\S]*?isMenuOpen\(INVENTORY_MENU\)[\s\S]*?closeMenu\(INVENTORY_MENU\)[\s\S]*?tellServer\('\/repair'\)/.test(front));
-  yes('the panel is loaded, claims the keyboard while it is open, and the cap can close it',
-      front.indexOf("'thornswood-repair.js'") !== -1 && /repair: 'thornswoodRepair'/.test(front) &&
+  yes('the panel is loaded, and claims the keyboard while it is open',
+      front.indexOf("'thornswood-repair.js'") !== -1 &&
       /'repair:opened'\) \{ T\.claimFocus\('repair', true\)/.test(front) &&
       /'repair:closed'\) \{ T\.claimFocus\('repair', false\)/.test(front));
   yes('the panel\'s button sends the exact encoded row name, and the server publishes the view the page reads',

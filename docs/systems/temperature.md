@@ -229,6 +229,24 @@ from snow onto clear, and snow may land on 0. Whiterun, the Rift, and
 Falkreath are the mild climates. Every other climate uses the table
 as it is written.
 
+### Where one climate ends and the next begins
+
+Each square of the map, 4,096 units a side, has one climate (Patrick,
+20 Dec 2026, A on q-8984-climate-edges; #8984). A square is the high
+mountains when most of its land is above 6,000 units, the same height
+the table above uses. Any other square of Tamriel has the climate of
+the hold capital nearest the square's middle, and any other square of
+Solstheim has Solstheim's own. The walled cities lie in Tamriel's
+squares. So the sky changes only when you walk into a square of
+another climate, never with a step up or down a slope. Before, the
+climate was your own height and the capital nearest your step, read
+every second and a half, and a walk along a slope near 6,000 units
+changed the sky three times in three seconds. `scripts/dev/Build-ClimateCells.py`
+reads the mountain squares out of the land in the plugins.
+
+A new climate under the sky you already have forces nothing: the sky
+on screen is already that one.
+
 One roll is one climate, and everybody standing in it has that sky.
 It lasts 20 to 60 real minutes, a whole number of minutes, each
 length as likely as the others. Then it rolls again. The next sky is

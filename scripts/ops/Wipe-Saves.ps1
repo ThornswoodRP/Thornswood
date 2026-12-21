@@ -123,9 +123,9 @@
   writes) naming every character in the world it set aside, by form id only,
   since a profile keeps its id through a wipe and is never named. The parts
   whose registers were just set aside ($WipeDone: farms, property, embassy,
-  dungeon, cargo, stalls, carts, books) are marked done in it. 'saves', server-log.js's
-  part, is not among them, because mod-settings.json stays; it takes only
-  what a profile holds, so Release-List marks it done when the list names
+  dungeon, cargo, stalls, carts, books) are marked done in it. 'saves', the
+  gamemode's last part (the characters themselves, #9567), is not among
+  them; it takes only what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
   The merchant ledger and the explicit freeze-only clear wait on it; the
   first start commits both before deleting it. The fresh world hands those form ids to new characters, which
@@ -135,6 +135,20 @@
   (private\war.json, #513) and the company's terms
   (private\company-terms.json, #2695): both name nobody, because who moved
   or changed them is in the staff log (#2860, #2687).
+
+  THE LAUNCHER'S LISTS GO TOO (#7498). The site keeps each account's list of
+  each server's characters in its linked.json (site\lib\characters.js),
+  which draws the launcher's menu and says whom the door lets in. Until 13
+  Dec 2026 nothing here touched it, so after the 29 Nov wipe every menu
+  still offered the wiped characters with their old play time and the door
+  let each one into a world where it was gone. The site writes that file
+  all day, so this never does: for each server whose move finished it
+  leaves a request in the site's data\wipe-requests (WipeRequest, below),
+  and the site empties every account's list for that server from it before
+  the door or the menu next reads one (site\lib\wipes.js), keeping what
+  went under the wipe's stamp so no old id is handed out again. A server
+  whose settings name neither dev nor main gets no request, and says so.
+  Renaming the world back does not put the lists back: that is #8959.
 
   It does NOT delete anything. It stops the server, renames the storage out of
   the way with today's date on it, and starts the server again on an empty one.
@@ -259,12 +273,13 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
            'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
-           'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json')
+           'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
+           'private\deleted-purse-marks.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in
 # $Moves, so a fresh start has nothing of anybody's in them: the new release
 # list marks them done and only 'merchants', the ledger a wipe keeps, waits.
-# Not 'saves': mod-settings.json stays (Release-List.ps1 marks it done for a
-# list that names no profile, the only thing that part acts on). Nor
+# Not 'saves', the characters themselves (#9567): Release-List.ps1 marks it
+# done for a list that names no profile, the only thing that part acts on. Nor
 # 'social' (#7835): it keeps no register file, its records are on the
 # characters in 'world', and on the fresh world it runs and finds nothing.
 $WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books')
@@ -325,6 +340,37 @@ function New-ThornswoodFreshMerchantLedger([string]$Root, [string]$Stamp) {
   Move-Item -LiteralPath $f -Destination $aside -EA Stop
   Move-Item -LiteralPath $tmp -Destination $f -EA Stop
   return ('moved  ' + $f + '  ->  ' + $aside + ', and a fresh one with ' + $keys.Count + ' traders and no purse yet put in its place')
+}
+'@
+
+<#
+  THE REQUEST THE SITE TAKES (#7498, the header says why). One file for each
+  server set aside, named for the server and this run's stamp, so two wipes
+  before the site next asks are two requests. It is written beside its name
+  and then renamed onto it, so the site never reads half of one. at is the
+  box's clock, which is the site's: a character picked at the menu after it
+  belongs to the new world and stays.
+#>
+$SiteData = 'C:\Thornswood-Docs\data'
+$WipeRequest = @'
+function Write-ThornswoodWipeRequest([string]$Data, [string]$Root, [string]$Server, [string]$Stamp) {
+  if ($Server -ne 'main' -and $Server -ne 'dev') {
+    return ('WIPEREQNOTE|' + $Root + ': its server-settings.json names no server the site keeps lists for (''' + $Server + '''), so no account''s list was asked to empty')
+  }
+  if (-not (Test-Path -LiteralPath $Data -PathType Container)) {
+    return ('WIPEREQBAD|' + $Root + ': the site''s data folder ' + $Data + ' is not there, so every account''s ' + $Server + ' list still names the wiped characters')
+  }
+  try {
+    $dir = Join-Path $Data 'wipe-requests'
+    [void][IO.Directory]::CreateDirectory($dir)
+    $f = Join-Path $dir ($Server + '-' + $Stamp + '.json')
+    $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    [IO.File]::WriteAllText($f + '.writing', ('{"server":"' + $Server + '","stamp":"' + $Stamp + '","at":' + $at + '}'), (New-Object Text.UTF8Encoding $false))
+    Move-Item -LiteralPath ($f + '.writing') -Destination $f -Force -EA Stop
+    return ('WIPEREQ|' + $Root + '|' + $Server + '|' + $f)
+  } catch {
+    return ('WIPEREQBAD|' + $Root + ': the request for the site could not be written (' + ("$($_.Exception.Message)" -replace '[|\r\n]', ' ') + '), so every account''s ' + $Server + ' list still names the wiped characters')
+  }
 }
 '@
 
@@ -480,6 +526,9 @@ else {
 
 # ------------------------------------------------------------------- do it ---
 $rootsLit = Lit $roots
+# Each root's server, as its settings said (NAME above), for the site's request.
+$serverOfLit = (@($roots | ForEach-Object { (Lit @($_)) + ' = ' + (Lit @([string]$nameOf[$_])) }) -join '; ')
+$siteDataLit = Lit @($SiteData)
 $tasksLit = Lit @($roots | Where-Object { $taskOf.ContainsKey($_) } | ForEach-Object { $taskOf[$_] })
 
 Head 'Stopping the servers'
@@ -546,6 +595,8 @@ $moved = Remote @"
 $ThornswoodReleaseList
 $ThornswoodWorld
 $FreshLedger
+$WipeRequest
+`$serverOf = @{ $serverOfLit }
 foreach (`$r in @($rootsLit)) {
 `$failed = `$false
 # A world in MongoDB (#6237) is read out into world-before-<stamp>\changeForms,
@@ -601,6 +652,8 @@ else {
   # The lists set aside are carried: the requests, and what a server took and
   # had not finished (deleted-characters.taken.json, #4920), or was taking.
   Write-ThornswoodReleaseList -Root `$r -Actors `$found.ids -Carry @((Join-Path `$r 'private\deleted-characters-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taken-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taking-before-$stamp.json')) -Done @($wipeDoneLit) -ClearFreezes
+  # The site's lists for this server (#7498): a request the site takes.
+  Write-ThornswoodWipeRequest -Data $siteDataLit -Root `$r -Server ([string]`$serverOf[`$r]) -Stamp '$stamp'
 }
 }
 "@
@@ -613,6 +666,11 @@ foreach ($l in $moved) {
     else { Say ("  release list: {0}, {1} character(s) and {2} profile(s) carried over; the first start lets the merchant ledger go of them" -f $b[1], $b[3], $b[2]) 'Green' }
   }
   elseif ($b[0] -eq 'RELEASENOTE') { Say "  $($b[1])" 'Yellow' }
+  # The site's request (#7498): every account's list for that server empties
+  # as the site next answers the door or the menu.
+  elseif ($b[0] -eq 'WIPEREQ') { Say ("  the launcher's lists: every account's {0} characters go from its menu and the door as the site next reads them ({1})" -f $b[2], $b[3]) 'Green' }
+  elseif ($b[0] -eq 'WIPEREQNOTE') { Say "  $($b[1])" 'Yellow' }
+  elseif ($b[0] -eq 'WIPEREQBAD') { Say "  $($b[1])" 'Red' }
   # Everything moved, so the wipe stands; what holds the list is said in red.
   elseif ($b[0] -eq 'RELEASEBAD') { Say "  $($b[1])" 'Red' }
   else { Say "  $l" 'Green' }

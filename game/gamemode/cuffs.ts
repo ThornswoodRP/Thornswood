@@ -64,7 +64,7 @@
   world, and at no other time: they arrive (the per-session hook in the
   chargen tick, cameIn()), their join pass is shown (passShown(), for
   somebody who arrived still waiting on it), and they take a guard office on
-  the Office page of K (guardOffice()). Not a timer looking at everybody:
+  the Office tab of the Esc menu (guardOffice()). Not a timer looking at everybody:
   nothing changes in between. Cuffing moves the pair to the prisoner and
   freeing gives it back, so the issue only covers a pair that went away, and
   a guard whose pair went away is issued the next one when they next arrive
@@ -385,7 +385,7 @@
     }
     return false;
   }
-  /* They took a guard office on the Office page of K (the property block's office hold). */
+  /* They took a guard office on the Office tab of the Esc menu (the property block's office hold). */
   function guardOffice(actorId) {
     return issue(actorId);
   }
@@ -677,6 +677,8 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   body or a container in a building another person holds.
                   TakeItemEvent::OnFireSuccess is what removes the items, so
                   a false here refuses the take.
+    onLootTaken    The server-only receipt after an accepted container transfer.
+                  Sends the owner the confirmed item count and the dungeon ledger.
     onRobberyCompleted The server has moved goods between two characters and
                   sends a private alert to the person who lost them. It
                   runs after the transfer and cannot be sent by a client.
@@ -796,10 +798,19 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   A reference the first time a person comes near it: (the
                   reference).
     OnUpdate      A form's registered update coming due: (the form).
+    OnContainerChanged
+                  A placed item moving from one holder to another, or out of
+                  the world (MpObjectReference::SendContainerChanged): (the
+                  item, its new holder or null, its old holder or null).
     OnDestructionStageChanged
-                  A destructible reference entering a stage of its
-                  destruction (MpObjectReference::DamageObject): (the
-                  reference, the stage before, the stage now).
+                  Damage taking a thing past a destruction stage
+                  (MpObjectReference::DamageObject), once for every stage
+                  passed: (the thing, the old stage, the new stage).
+    OnMagicEffectApply
+                  An explosion's enchantment reaching what it hits
+                  (Explosions::Detonate), once for each of its effects: (the
+                  thing hit, the cause or else the exploding thing, the
+                  effect).
     OnReset       A reference destruction used, mended by its reloot
                   (MpObjectReference::PutDestructionBack): (the reference).
 
@@ -998,6 +1009,14 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
   // on the dropped reference and gives it back on the pickup (#1719).
 });
 
+// The native server publishes this event only once a container move was completed.
+mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
+  if (actorId === sourceId || !Number.isSafeInteger(count) || count < 1) return;
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  const dungeons = globalThis.__thornswoodDungeons;
+  if (dungeons && typeof dungeons.noteLoot === 'function') dungeons.noteLoot(actorId, sourceId, baseId, count);
+});
+
 mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId, _baseId, count) {
   if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
     alertOne(victimId, 'You have been robbed.', 'bad');
@@ -1022,6 +1041,7 @@ mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count
     try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
   }
+  if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
   return true;
 });
 
@@ -1272,7 +1292,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       mp.writeFileWhole(FILE, JSON.stringify({ at: t, counts: counts }));
     } catch (e) {
       console.log('[thornswood] could not write the take limit: ' + e);
+      return false;
     }
+    return true;
   }
 
   function profileOf(refrId) {
@@ -1422,8 +1444,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return null;
   }
 
+  /*
+    A deleted character's take counts go with it (#9567): the release
+    block's releaseNow, as server-log.js takes them out of take-limit.json
+    at a start. True once the counts on disk no longer name it.
+  */
+  function forget(pid) {
+    var n = 0;
+    for (var k in counts) {
+      if (Object.prototype.hasOwnProperty.call(counts, k) && Number(k.split('|')[0]) === Number(pid)) { delete counts[k]; n++; }
+    }
+    return n ? saveCounts() : true;
+  }
+
   g.__thornswoodTakeLimit = {
-    take: limitTake, ownerOf: ownerOf,
+    take: limitTake, ownerOf: ownerOf, forget: forget,
     TAKE_LIMIT: TAKE_LIMIT, TAKE_WINDOW_MS: TAKE_WINDOW_MS, STACK_SHARE: STACK_SHARE
   };
 })();

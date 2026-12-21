@@ -17,17 +17,17 @@ everything outside that is another person.
 
 ## Where you choose
 
-A new character wakes in the creation hall and makes a face. Then the panel
-behind K opens on its own, with your class, your profession and the half of it
-you will make your own, and the town you start in. Only the town has to be
-chosen before you leave the hall, and choosing it sends you to that town. Your
-class and your profession can wait: leave them for later and pick them in the
-world, from the same panel. What waiting means is further down.
+A new character wakes in the creation cellar and makes a face. Then the panel
+behind K opens on its own, with your class and your profession and the half of
+it you will make your own. Where you start is the cellar door you open, one for
+each hold, and opening it asks whether you are ready to go. Your class and your
+profession can wait: leave them for later and pick them in the world, from the
+same panel. What waiting means is further down.
 
 The same panel, on K, is where you spend skill points for the rest of your
 character's life, and where the recipe book tells you what your half can make
-at the rank you have reached. A new character gets forty gold once, and the
-clothes they stand in: what else you carry, you earn, make, buy or are given.
+at the rank you have reached. A new character gets forty gold once (as many characters
+as your account has slots), and the clothes they stand in: what else you carry, you earn, make, buy or are given.
 
 ## Professions
 
@@ -141,6 +141,13 @@ the repair panel. The half that makes a kit can mend with it to 120%, past new:
 an Edgewright with a Weapon Kit and a Platewright with an Armor Kit once they
 are Master, and a Haberdasher with a Sewing Kit at any rank. Anybody else, a
 smith below Master and the sister half included, mends to 100%.
+
+A piece is mended by the profession that makes it, at the bench it is made
+at: smiths mend weapons and armour at the forge, tailors mend clothing at the
+loom, a woodworker mends a bow at the woodworking bench. Either half of that
+profession may mend it. A piece nobody makes, a unique or a dungeon find, is
+mended where its kit is made, by the trade that makes the kit. Anywhere else,
+the repair says where the piece is mended and by whom, and nothing is used.
 
 Gear wears with use. Each hit takes 1% off the armour and clothing of the
 person hit and off the weapon that landed it, and a piece at 0% can break. Its

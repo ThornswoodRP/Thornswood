@@ -228,7 +228,22 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                                 return new Outcome("error", $"the Release commit's {ServerOrder.DroppedRecord} could not be read: " + e.Message);
                             }
                             var mayDrop = ServerOrder.MayDrop(droppedDoc, record);
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop);
+                            // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
+                            // files of Skyrim itself, from the box's game archive store, held to
+                            // these records. No record is no such plugin.
+                            byte[]? creationDoc = null, skyrimDoc = null;
+                            try
+                            {
+                                try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
+                                catch (GitHubException e) when (e.Status == 404) { }
+                                if (creationDoc != null) skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct);
+                            }
+                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                            {
+                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
+                            }
+                            var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData);
                             logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;
@@ -533,7 +548,12 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         while (!ct.IsCancellationRequested)
         {
             try { await turn.WaitAsync(ct); } catch (OperationCanceledException) { return; }
-            try { await Pass(env, ct); said = ""; }
+            try
+            {
+                await Pass(env, ct);
+                if (servers.TryGetValue(env, out var server)) await server.StaffRestart(log, ct);
+                said = "";
+            }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception e) when (e is not OperationCanceledException)
             {

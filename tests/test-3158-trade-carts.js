@@ -103,7 +103,8 @@ try {
   carts.depart(cs, 'cart-1', 'whiterun', 40 * MIN, 70 * MIN, A);
   const gone = carts.release(cs, { actor: function (n) { return n === A.actor; }, profile: function () { return false; } });
   yes('M10 a driver deleted comes off the journey, and the cart stays on the road with every piece',
-      gone.drivers === 1 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7);
+      gone.drivers === 2 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7 &&
+      !cs.holds['cart-1'].outs[0].raidNoticeTo);
   throws('M11 a cart with no driver named is not brought in by anybody', function () { carts.pullIn(cs, 'cart-1', 80 * MIN, A); }, /Only its driver/);
   yes('M12 staff bring it in at any time', carts.pullIn(cs, 'cart-1', 41 * MIN, null) === 'whiterun');
   throws('M13 a ship is never pulled in', function () { ships.pullIn(ss, 'ship-1', 0, null); }, /docks on its own/);
@@ -241,6 +242,7 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
+      sayTargeted: function (actor, text) { told.push({ pid: PID[actor], text: text }); return Promise.resolve('accepted'); },
       mp: {
         ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
@@ -371,7 +373,10 @@ try {
   yes('W14 nobody raids a person who drives no cart', /not driving a cart/.test(w.say(ACT.a, '/cart raid ' + ACT.b.toString(16))));
   const wOff = start(server('driver-away', fs.readFileSync(path.join(d1, 'private', 'trade-carts.json'), 'utf8')), { online: [ACT.b] });
   wOff.at(ACT.b, [5300, 0, 0]);
-  yes('W15 a driver not in the world is not raided', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  yes('W15 a cart whose driver left the world is not raided from afar', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  wOff.at(ACT.b, [200, 0, 0]);
+  wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
+  yes('W15a but is raided where its driver left it (#4677)', !!wOff.view(ACT.b) && wOff.view(ACT.b).open === true && wOff.view(ACT.b).mode === 'raid');
 
   // In at the far stop.
   w.at(ACT.a, [50010, 0, 0]);
@@ -407,7 +412,7 @@ try {
   const sv = w.view(ACT.staff);
   yes('W23 a stop at the crate staff just opened, and a road, are a draft and change nothing', sv.draft.ports.length === 3 &&
       w.disk().routes.ports.length === 2 && sv.canConfirm);
-  w.say(ACT.staff, '/cart confirm ' + sv.base);
+  w.say(ACT.staff, '/cart confirm ' + sv.base + ' Test reason');
   yes('W24 confirmed: the list in force, written', w.disk().routes.ports.length === 3 && w.disk().routes.ports[2].crate === '1b009:Skyrim.esm' &&
       w.logged.some(function (l) { return /staff confirmed the cart stops: 3 stop\(s\), 3 road\(s\)/.test(l); }));
   w.say(ACT.staff, '/cart add whiterun');
@@ -422,6 +427,10 @@ try {
       w.disk().cargo.holds['cart-1'].sailing.to === 'whiterun');
   w.say(ACT.staff, '/cart staff');
   yes('W27 staff see it on the road', w.view(ACT.staff).onRoad.length === 1 && w.view(ACT.staff).onRoad[0].id === 'cart-1');
+  const routeRows = w.view(ACT.staff).inForce.routes;
+  yes('W27 staff see the historical route total after the cart has left on a different road',
+      routeRows.find(function (r) { return r.from === 'whiterun' && r.to === 'riften'; }).raids === 1 &&
+      routeRows.find(function (r) { return r.from === 'riften' && r.to === 'whiterun'; }).raids === 0);
   w.say(ACT.staff, '/cart bring cart-1');
   yes('W28 and bring it in at its stop', w.disk().cargo.holds['cart-1'].port === 'whiterun' && w.disk().cargo.holds['cart-1'].sailing === null);
 
@@ -556,9 +565,10 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /cart is a word, and not one anybody is told to type', WORDS.indexOf('/cart') >= 0 && !!PW && PW[1].indexOf("'/cart'") < 0);
   yes('R3 the word reaches the carts', /if \(word === '\/cart'\) \{[\s\S]{0,400}cartsApi\.command\(parts, actorId, profileId\)/.test(gm));
-  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8');
-  yes('R4 the Office page offers staff Cart stops and roads while the carts are on', /if \(o\.carts\) wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
-      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: staff && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
+  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
+  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /tool === 'carts'\) \{[\s\S]*?if\(o\.carts\)wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
+      /officeButton\('Fares and drivers','\/ride staff all'\)/.test(skills) &&
+      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
   const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8');
   yes('R5 Raid cart beside somebody driving one, under Near you on P', /nr\.cart \? '<button data-do="raid"/.test(party) &&
       /verb === 'raid'\) \{ net\('\/cart raid ' \+ who\)/.test(party) && /cart: drivers\[\(parseInt\(hex, 16\) >>> 0\) \+ ':' \+ np\] === true/.test(gm) &&
@@ -569,7 +579,6 @@ try {
       /function drawStop\(\)/.test(panel) && /function drawRaid\(\)/.test(panel) && /net\(word\(\) \+ ' close'\)/.test(panel));
   // 'carts' comes after 'cargo', with any parts whose blocks load between them (stalls) in between.
   yes('R7 the release lists know the carts\' part', /var PARTS = \[[^\]]*'cargo', ('\w+', )*'carts'/.test(gm) &&
-      /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Server-Log.js'), 'utf8')) &&
       /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'ops', 'Wipe-Saves.ps1'), 'utf8')) &&
       /trade-carts/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Delete-Person.ps1'), 'utf8')));
 

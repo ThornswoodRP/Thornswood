@@ -50,13 +50,18 @@
   }
 
   var NEEDS_PROPERTY = 'thornswoodNeeds';
+  /*
+    Hunger, thirst and rest count on Main (Patrick, 20 Dec 2026, #9532: a
+    drink of clean water did nothing because the meters were paused there
+    since #7954). Dev keeps them paused by default; either server's
+    thornswoodPauseSurvival setting overrides the default.
+  */
   var SURVIVAL_PAUSED = false;
   try {
     var settings = mp.getServerSettings() || {};
     SURVIVAL_PAUSED = typeof settings.thornswoodPauseSurvival === 'boolean'
       ? settings.thornswoodPauseSurvival
-      : (settings.thornswoodServer === 'main' && settings.port === 7777) ||
-        (settings.thornswoodServer === 'dev' && settings.port === 7787);
+      : (settings.thornswoodServer === 'dev' && settings.port === 7787);
   } catch (e) {
     nlog('could not read survival settings:', e);
   }
@@ -429,6 +434,18 @@
     work: { novice: 1.5, advanced: 1.2, expert: 0.9, master: 0.6 },
     workRest: { novice: 1.0, advanced: 1.0, expert: 1.0, master: 1.0 },
     workFor: 120000,   // how long one swing counts as still working
+    /*
+      THE REST A PIECE OF WORK COSTS, BY CLASS AND PROFESSION (the Server
+      Mechanics package's exhaustion panel, adapted; Patrick, 14 Dec 2026).
+      The package charges energy per activity: a mining round, a smithing
+      craft, a fishing attempt. Here a swing costs by its rank (work above),
+      so staff set a multiplier on that cost for each class and profession
+      on the Rest tab of the Esc menu: 1 is the cost as it is, 0 makes that
+      work free, 2 doubles it. Empty here; the server menu block lays the
+      saved ones over it at every load. The key is the progression block's
+      xpGroupOf: a half and a school count as their profession.
+    */
+    workBy: {},
 
     /*
       Recovery, per real hour, by where somebody is resting.
@@ -2904,6 +2921,7 @@
     idlelutestart: 'dabab:Skyrim.esm',
     idleflutestart: 'daba7:Skyrim.esm',
     idledrumstart: 'daba9:Skyrim.esm',
+    idleblowhornstormcloak: ['200b6:Skyrim.esm', '200ba:Skyrim.esm'],
     idledialoguehappystart: ''
   };
 
@@ -2927,7 +2945,8 @@
     var ev = '';
     try { ev = String(mp.get(actorId, 'lastAnimEvent') || '').toLowerCase(); } catch (e) { return false; }
     if (!ev || !Object.prototype.hasOwnProperty.call(BARD_PLAYS, ev)) { return false; }
-    return !BARD_PLAYS[ev] || carries(actorId, BARD_PLAYS[ev]);
+    var needed = BARD_PLAYS[ev];
+    return !needed || (Array.isArray(needed) ? needed.some(function (desc) { return carries(actorId, desc); }) : carries(actorId, needed));
   }
 
   /* Everybody online the server sees playing is a bard from now. Asked by
@@ -3031,11 +3050,14 @@
   /** What the panel draws. */
   function view(actorId) {
     var n = settle(actorId);
-    var t = tempBand(n.temp);
+    var t = tempBand(n.temp),now=Date.now();
+    var durations=[['Ale damage bonus',n.aleHelpUntil],['Cooked meal '+(n.mealHelp||''),n.mealHelpUntil],['Burnt meal',n.burntUntil],['Hangover',n.hangoverUntil],['Withdrawal',n.withdrawalUntil],['Drug effect',n.drugUntil],['Tea warmth',n.teaUntil]].filter(function(row){return Number(row[1])>now;}).map(function(row){return {name:row[0],remainingMs:row[1]-now};});
     return {
+      timedEffects:durations,
       survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
+      currentEffects: effects(actorId, n),
       foodBand: bandOf(n.food), drinkBand: bandOf(n.drink), restBand: bandOf(n.rest),
       // Temperature says which way as well as how badly, because "cold" and
       // "hot" are different words on a bar and 34 means nothing on its own.
@@ -3730,6 +3752,21 @@
   /* Whether the client last said a fire is in reach, without settling (#2675). */
   function fireNear(actorId) { return nearFire(read(actorId)); }
 
+  // A cooking pot is real furniture measured from winning content records;
+  // its heat is still checked from the fire table independently.
+  function preservingHeat(actorId) {
+    var at=whereNow(actorId);
+    var away=fireHere(actorId,at).away;
+    var fire=away>=0 && away<(NEEDS.fire.reach || 1);
+    if (!at.cell || !Array.isArray(at.pos)) return {fire:fire,pot:false};
+    var table=typeof FIRE_SPOTS!=='undefined' && FIRE_SPOTS && FIRE_SPOTS.cookingPots || {};
+    var spots=table[at.cell] || [], reach=NEEDS.fire.reach || 1;
+    var pot=spots.some(function(p){
+      return Math.hypot(p[0]-at.pos[0],p[1]-at.pos[1],p[2]-at.pos[2])<reach;
+    });
+    return {fire:fire,pot:pot};
+  }
+
   /*
     A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
     river's row unless a boil finished as it went down, Glacier Water is
@@ -3978,6 +4015,9 @@
     }
     var cost = NEEDS.work[rank];
     if (typeof cost !== 'number') { cost = NEEDS.work.novice; }
+    var grp = (P && P.xpGroupOf && key) ? P.xpGroupOf(key) : null;
+    var by = (grp && NEEDS.workBy && Object.prototype.hasOwnProperty.call(NEEDS.workBy, grp)) ? Number(NEEDS.workBy[grp]) : 1;
+    if (isFinite(by) && by >= 0) { cost = cost * by; }
     n.rest = clamp(n.rest - cost);
     n.worked = Date.now();
     write(actorId, n);
@@ -4606,8 +4646,10 @@
       */
       '    var drunk = !!v.drunk;',
       '    var high = !!v.drugged;',
+      '    var hangover = Number(v.hangoverUntil) > Date.now();',
+      '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "");',
+      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -4710,7 +4752,7 @@
       '      return "Burning";',
       '    }',
       '',
-      '    var html = paused ? "" : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
+      '    var html = paused ? \'<span style="margin:0 12px;color:#d9cfb4">Survival paused</span>\' : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
       '               row("drink", "Thirst", drink, tone(drink, "#4fa8e0"), drink + "%") +',
       '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%");',
       '    html += row("temp", "Temp", temp, tempTone(temp),',
@@ -4738,11 +4780,15 @@
       */
       '    var MARK = {',
       '      drunk: "M5 7h8v8.6a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 15.6z M13 9h1.8a1.8 1.8 0 0 1 1.8 1.8v1.6a1.8 1.8 0 0 1-1.8 1.8H13 M4.8 7c-.3-1.7 1.1-3 2.6-2.6.7-1.3 2.8-1.5 3.6-.3 1.4-.4 2.7.7 2.4 2.9",',
-      '      high: "M10 2.6l1.8 5.6 5.6 1.8-5.6 1.8L10 17.4l-1.8-5.6L2.6 10l5.6-1.8z"',
+      '      high: "M10 2.6l1.8 5.6 5.6 1.8-5.6 1.8L10 17.4l-1.8-5.6L2.6 10l5.6-1.8z",',
+      '      hangover: "M4 8c0-3 3-5 6-5s6 2 6 5-2 4-4 6l-1 3 M8 17h2 M5 11h2 M13 11h2",',
+      '      withdrawal: "M2 11h4l2-6 3 10 2-5h5",',
       '    };',
       '    var marks = [];',
       '    if (drunk) { marks.push(["drunk", "#e3b04b"]); }',
       '    if (high) { marks.push(["high", "#c58cf0"]); }',
+      '    if (hangover) { marks.push(["hangover", "#e0645a"]); }',
+      '    if (withdrawal) { marks.push(["withdrawal", "#7fc7e8"]); }',
       '    if (marks.length) {',
       '      var icons = "";',
       '      for (var m = 0; m < marks.length; m++) {',
@@ -5120,7 +5166,7 @@
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
     activatedWater: activatedWater, drankWater: drankWater,
     // The fire a hair dye steeps at (#2675).
-    fireNear: fireNear,
+    fireNear: fireNear, preservingHeat: preservingHeat,
     // The potion window (#1382), asked by mp.onEatItem before the engine applies it.
     potionScale: potionScale,
     // What the engine applies of a swallowed record: 0 for a food whose own
