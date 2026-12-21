@@ -54,7 +54,7 @@ foreach ($file in $opens) {
     }
 }
 $bare = @($opens | Where-Object { $n = $_.Name; -not ($prefixes | Where-Object { $_.File -eq $n }) })
-Yes 'the launcher has HttpListeners to check (Discord and Nexus sign in; the voice opens none since #4667)' ($opens.Count -ge 2)
+Yes 'the launcher has an HttpListener to check (Discord sign in; the Nexus sign in is a TcpListener on loopback since #9113, checked below, and the voice opens none since #4667)' ($opens.Count -ge 1)
 Yes ('each file that opens one names its address' + $(if ($bare) { ' (' + (($bare | ForEach-Object Name) -join ', ') + ')' } else { '' })) ($bare.Count -eq 0)
 $wide = @($prefixes | Where-Object { $_.Prefix -notmatch '^http://127\.0\.0\.1:' })
 Yes ('every HttpListener is on 127.0.0.1' + $(if ($wide) { ' (' + (($wide | ForEach-Object { $_.File + ' ' + $_.Prefix }) -join ', ') + ')' } else { '' })) ($wide.Count -eq 0)
