@@ -30,8 +30,9 @@
     F  Each verb is its class's alone: Corvin is refused the seam and the
        body, Brenna the plant. Corvin picks the plant and it is a piece of
        Gatherer work.
-    G  Hilde takes the rabbit's legs off its body: Hunter work. A second
-       press finds nothing more on it.
+    G  Hilde's press on the rabbit's body opens the carcass panel (#9215):
+       she field dresses it, a few seconds of Hunter work, then butchers
+       its legs off it. A second press finds nothing more on it.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -50,12 +51,12 @@ const w = standIn.world({ name: 'classes' });
 const WINDHELM = '3c:Skyrim.esm';
 const IRON_SEAM = '10dcc9:Skyrim.esm', GOLD_SEAM = 'a2bfe:Skyrim.esm', IRON_ORE = '71cf3:Skyrim.esm';
 const PLANT = '16e24:Dragonborn.esm', POD = '16e26:Dragonborn.esm';           // Ashen Grass Pod, a novice plant
-const RABBIT = 'eb3:Skyrim.esm', LEG = '65c9e:Skyrim.esm';
+const RABBIT = 'eb3:Skyrim.esm', LEG = '65c9e:Skyrim.esm', HARE = '6dc99:Skyrim.esm';
 const PICKAXE = 'e3c16:Skyrim.esm';
 w.record(IRON_SEAM, 'ACTI');
 w.record(GOLD_SEAM, 'ACTI');
 w.record(PLANT, 'FLOR');
-w.record(RABBIT, 'NPC_');
+w.record(RABBIT, 'NPC_', { race: HARE });
 const id = w.idOf;
 const STREET = [130000, -9000, 9000];
 function at(dx, dy) { return [STREET[0] + dx, STREET[1] + dy, STREET[2]]; }
@@ -164,12 +165,29 @@ yes('F3 Corvin picks the plant, and it is a piece of Gatherer work (' + picked +
   w.count(CORVIN, id(POD)) >= 1 && work(CORVIN, 'gatherer') === gWas + 1);
 
 // --------------------------------------------------------------- G. a body --
+function view(a) { return w.prop(a, 'thornswoodCarcassView') || {}; }
+function stepOf(a, step) { return (view(a).steps || []).filter(function (r) { return r.step === step; })[0] || {}; }
 const hWas = work(HILDE, 'hunter');
-const took = press(BODY, HILDE);
-yes('G1 Hilde takes the rabbit\'s legs off its body: Hunter work (' + took + ', ' + hWas + ' -> ' + work(HILDE, 'hunter') + ')',
-  /^You take [0-9]+ Raw Rabbit Leg off the Rabbit\./.test(took) && w.count(HILDE, id(LEG)) >= 1 && work(HILDE, 'hunter') === hWas + 1);
+press(BODY, HILDE);
+yes('G1 Hilde\'s press on the rabbit opens the carcass panel: Field dress first, and only Butcher has anything on a rabbit (' +
+  JSON.stringify((view(HILDE).steps || []).map(function (r) { return r.step + (r.can ? '+' : '-') + (r.empty ? 'empty' : ''); })) + ')',
+  view(HILDE).open === true && view(HILDE).name === 'Rabbit' && stepOf(HILDE, 'dress').can === true &&
+  stepOf(HILDE, 'butcher').can === false && stepOf(HILDE, 'skin').empty === true && stepOf(HILDE, 'harvest').empty === true &&
+  w.count(HILDE, id(LEG)) === 0);
+w.say(HILDE, '/carcass dress'); w.run(300);
+yes('G2 Field dress takes a few seconds: a hare is size 1, three seconds at novice (' + stepOf(HILDE, 'dress').of + ' ms)',
+  stepOf(HILDE, 'dress').busy === true && stepOf(HILDE, 'dress').of === 3000);
+w.run(3000);
+yes('G3 and is Hunter work once it is done (' + last(HILDE) + ', ' + hWas + ' -> ' + work(HILDE, 'hunter') + ')',
+  /^You field dress the Rabbit\./.test(last(HILDE)) && stepOf(HILDE, 'dress').done === true && work(HILDE, 'hunter') === hWas + 1);
+w.say(HILDE, '/carcass butcher'); w.run(3300);
+yes('G4 Butcher takes the rabbit\'s legs off its body (' + last(HILDE) + ')',
+  /^You take [0-9]+ Raw Rabbit Leg off the Rabbit\./.test(last(HILDE)) && w.count(HILDE, id(LEG)) >= 1 && work(HILDE, 'hunter') === hWas + 1);
 const legs = w.count(HILDE, id(LEG));
-yes('G2 a second press finds nothing more on it (' + press(BODY, HILDE) + ')',
-  last(HILDE) === 'There is nothing more to take off this Rabbit.' && w.count(HILDE, id(LEG)) === legs && work(HILDE, 'hunter') === hWas + 1);
+press(BODY, HILDE);
+yes('G5 a second press finds nothing more on it (' + view(HILDE).note + ')',
+  view(HILDE).note === 'There is nothing more to take off this Rabbit.' && w.count(HILDE, id(LEG)) === legs && work(HILDE, 'hunter') === hWas + 1);
+w.say(HILDE, '/carcass close'); w.run(300);
+yes('G6 Close shuts the panel', view(HILDE).open === false);
 
 t.done(w);

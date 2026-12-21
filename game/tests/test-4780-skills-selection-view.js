@@ -31,8 +31,8 @@ function rig(patch) {
   return p;
 }
 for (const section of [{name:'Skill tree', selector:'.skill'}, {name:'Spell book', selector:'.spell'}, {name:'Class', selector:'.card'},
-    {name:'Staff spells', selector:'.spell', state:{profession:'enchanter',schools:[],staff:{spells:[['12:Skyrim.esm','First spell','novice'],['13:Skyrim.esm','Second spell','novice']],mine:[],points:2,rank:'novice'}}},
-    {name:'Starting Location', selector:'.card', state:{creating:true,home:null,towns:[{key:'whiterun',name:'Whiterun'},{key:'solitude',name:'Solitude'}]}}]) {
+    {name:'Staff spells', selector:'.spell', state:{profession:'enchanter',schools:[],staff:{spells:[['12:Skyrim.esm','First spell','novice'],['13:Skyrim.esm','Second spell','novice']],mine:[],points:2,rank:'novice'}}}]) {
+  // No Starting Location tab since 20 Dec 2026: a door of the creation cellar chooses where to start.
   const p = rig(section.state); p.nav(section.name);
   const rows = p.body.querySelectorAll(section.selector), head = p.doc.querySelector('.head').firstChild;
   yes(section.name + ' has selectable real page rows', rows.length > 1);
