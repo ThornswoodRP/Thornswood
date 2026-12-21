@@ -719,7 +719,19 @@ try {
     Copy-Item -LiteralPath (Join-Path $Here 'layout.json') -Destination (Join-Path $gmRepo 'layout.json')
     Put (Join-Path $gmRepo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
     Put (Join-Path $gmRepo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/Thornswood-Content.esp`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
-    Put (Join-Path $gmRepo 'game\gamemode.js') '// gamemode only, one'
+    # The gamemode and the one part it is built from (#5348): the artifact
+    # builds game/gamemode.js from the commit's game/gamemode parts, never from
+    # the committed copy, so its text is written as that part too. A part ends
+    # with a line break (Build-Gamemode.js refuses one that does not), so both
+    # texts do.
+    $gmOne = "// gamemode only, one`n"
+    $gmTwo = "// gamemode only, two`n"
+    function GmGamemode([string]$text) {
+        Put (Join-Path $gmRepo 'game\gamemode.js') $text
+        Put (Join-Path $gmRepo 'game\gamemode\main.ts') $text
+    }
+    Put (Join-Path $gmRepo 'game\gamemode\order.json') '{ "parts": ["main.ts"] }'
+    GmGamemode $gmOne
     # And its tables (#5191), which the gamemode artifact carries with it.
     Put (Join-Path $gmRepo 'game\gamemode-tables\WAY_OUT.json') '{}'
     Put (Join-Path $gmRepo 'game\content\Thornswood-Content.esp') 'our plugin, two, longer'
@@ -997,8 +1009,8 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
             $said -match 'read back: every setting outside this release is the one the server had')
         $stampNow = (Text (Join-Path $root 'thornswood-build.json')) | ConvertFrom-Json
         Yes '  and the gamemode live is the commit''s, with a main stamp naming it' (
-            (Text (Join-Path $root 'gamemode.js')) -eq '// gamemode only, one' -and $stampNow.channel -eq 'main' -and
-            $stampNow.gamemodeSha256 -eq (Sha '// gamemode only, one'))
+            (Text (Join-Path $root 'gamemode.js')) -eq $gmOne -and $stampNow.channel -eq 'main' -and
+            $stampNow.gamemodeSha256 -eq (Sha $gmOne))
         Yes '  and our plugin is the repository''s, the old one kept in .prev' (
             (Text (Join-Path $root 'plugins\Thornswood-Content.esp')) -eq 'our plugin, two, longer' -and
             $new.Count -eq 1 -and (Text (Join-Path $new[0] 'plugins\Thornswood-Content.esp')) -eq 'our plugin, one')
@@ -1012,7 +1024,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         # Our plugin now the same bytes (size and sha256, #2308): only the
         # gamemode, the stamp and the settings go, and the record the box had
         # goes into .prev with them.
-        Put (Join-Path $gmRepo 'game\gamemode.js') '// gamemode only, two'
+        GmGamemode $gmTwo
         GmCommit
         $prevsBefore = Prevs
         $r = GmDeploy
@@ -1024,7 +1036,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         Yes '-GamemodeOnly keeps the matching plugins and swaps the gamemode, the table, the stamp and settings' (
             $r.Ok -and $said -match 'our plugins \(Thornswood-Content\.esp[^)]*\) are on the VPS at the same bytes' -and $said -match 'swapped in 4 file\(s\)' -and
             ($kept -join ',') -eq ((@('data\thornswood-deploy.json','gamemode.js','gamemode-tables\WAY_OUT.json','server-settings.json','thornswood-build.json') | Sort-Object) -join ',') -and
-            (Text (Join-Path $root 'gamemode.js')) -eq '// gamemode only, two')
+            (Text (Join-Path $root 'gamemode.js')) -eq $gmTwo)
         if ($script:fail -gt $failed) { Show }
 
         # -PutBack, twice: the gamemode before, then the one before that and
@@ -1032,8 +1044,8 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         $r = GmDeploy @{ GamemodeOnly = $null; PutBack = $true }
         $failed = $script:fail
         Yes 'Deploy-Server -PutBack after it brings the previous gamemode and its stamp back, the server answering' (
-            $r.Ok -and (Text (Join-Path $root 'gamemode.js')) -eq '// gamemode only, one' -and
-            ((Text (Join-Path $root 'thornswood-build.json')) | ConvertFrom-Json).gamemodeSha256 -eq (Sha '// gamemode only, one') -and (WaitUp $P))
+            $r.Ok -and (Text (Join-Path $root 'gamemode.js')) -eq $gmOne -and
+            ((Text (Join-Path $root 'thornswood-build.json')) | ConvertFrom-Json).gamemodeSha256 -eq (Sha $gmOne) -and (WaitUp $P))
         if ($script:fail -gt $failed) { Show }
         $r = GmDeploy @{ GamemodeOnly = $null; PutBack = $true }
         $failed = $script:fail
