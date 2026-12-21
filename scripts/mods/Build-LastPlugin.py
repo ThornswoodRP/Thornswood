@@ -3152,7 +3152,6 @@ def build(data_dir, tables_dir=None):
     # a chain, by the NPCs under it and the pick, so spots that share a head
     # and a pick share its copies.
     taken = {row['id'] for row in new_table.get('seams', [])}
-    taken |= {ref_key(row[k])[1] for row in hall_doors for k in ('base', 'ref')}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
     head_ids = spot_head_ids(head_keys, taken)
