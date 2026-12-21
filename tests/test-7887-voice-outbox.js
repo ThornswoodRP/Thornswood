@@ -22,7 +22,13 @@
 //      wait ends with false rather than hanging;
 //   4. a writer that takes 20 ms per send, against a packet every 2 ms and a
 //      message every 25 packets, never has more than AudioBacklog packets
-//      waiting, and each message waits for at most the one send under way.
+//      waiting, and each message waits for at most the one send under way;
+//   5. a writer waiting on the voice loop is woken in the same step of the
+//      loop that queued the message or packet, by a job posted from the
+//      loop's own thread, never from a pool thread after the step has ended.
+//      tests\voice-launcher steps the session's loop the same way
+//      (ManualLoop), and reads what was sent once a step is drained, so a
+//      wake that comes late is a ping or a failed write it never sees.
 // VoiceSession.cs is read for its use of it: the microphone's packets go in
 // through Audio, the messages through Text, and Write reads it.
 //
@@ -172,8 +178,70 @@ namespace Thornswood
             Yes("4. packets were let go rather than kept (" + o4.AudioDropped + " of 400)", o4.AudioDropped > 0);
             Yes("4. each message waits for at most the send under way, about 20 ms (worst " + worst + " ms)", worst < 250);
 
+            // 5. the voice loop, stepped as tests\voice-launcher steps it.
+            var loop = new StepLoop();
+            var o5 = new VoiceOutbox();
+            int read = 0;
+            Task reader = null;
+            loop.Step(delegate { reader = Read(o5, delegate { read++; }); });
+            Yes("5. a writer with nothing to read waits on the loop", read == 0 && !reader.IsCompleted);
+            loop.Step(delegate { o5.Text("{\"t\":\"ping\"}"); });
+            Yes("5. a message queued in one step of the loop is read in that step (" + read + ")", read == 1);
+            loop.Step(delegate { o5.Audio(Packet(1)); });
+            Yes("5. and so is a packet (" + read + ")", read == 2);
+            loop.Step(delegate { o5.Complete(); });
+            Yes("5. completed, the writer ends in that step", reader.IsCompleted);
+            Yes("5. every wake came to the loop from the loop's own thread, none from a pool thread (" + loop.OffThread + " did)", loop.OffThread == 0);
+
             Console.WriteLine("driver: done");
             return 0;
+        }
+
+        static async Task Read(VoiceOutbox o, Action took)
+        {
+            while (await o.WaitToReadAsync())
+            {
+                object next;
+                while (o.TryRead(out next)) took();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The voice loop the way tests\voice-launcher's ManualLoop runs it: jobs
+    /// on this thread, a step drained until nothing is queued. Counts every
+    /// job posted from another thread, which would come after its step.
+    /// </summary>
+    sealed class StepLoop : SynchronizationContext
+    {
+        readonly Queue<Action> jobs = new Queue<Action>();
+        readonly int thread = Environment.CurrentManagedThreadId;
+        public int OffThread;
+
+        public override void Post(SendOrPostCallback d, object state)
+        {
+            lock (jobs)
+            {
+                if (Environment.CurrentManagedThreadId != thread) OffThread++;
+                jobs.Enqueue(delegate { d(state); });
+            }
+        }
+
+        public void Step(Action job)
+        {
+            lock (jobs) jobs.Enqueue(job);
+            SynchronizationContext was = Current;
+            SetSynchronizationContext(this);
+            try
+            {
+                while (true)
+                {
+                    Action next;
+                    lock (jobs) { if (jobs.Count == 0) break; next = jobs.Dequeue(); }
+                    next();
+                }
+            }
+            finally { SetSynchronizationContext(was); }
         }
     }
 }

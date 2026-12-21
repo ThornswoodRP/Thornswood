@@ -77,11 +77,19 @@ namespace Thornswood
 
         readonly Channel<string> text = Channel.CreateUnbounded<string>();
         readonly Channel<byte[]> audio;
+        // One wake for the writer, whichever queue was written: at most one
+        // waits, since one says as much as many. The writer awaits it as the
+        // channel's own ValueTask, which posts the wake to the writer's
+        // context (the voice loop) as Text or Audio is called, so a message
+        // queued in one job of the loop is written before that loop is idle.
+        // Waiting on the two queues at once through AsTask and Task.WhenAny
+        // gave that up: those Tasks finish on a pool thread, and the writer
+        // came back to the loop from there, after the job that queued the
+        // message had ended (#7920: a ping or a failed write the voice
+        // harness's step never saw).
+        readonly Channel<bool> wake = Channel.CreateBounded<bool>(
+            new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
         int dropped;
-        // The one reader's waits, kept until they finish rather than made
-        // again each time, so a socket that only ever sends messages does
-        // not leave a new wait on the audio queue for each one.
-        Task<bool> textWait, audioWait;
 
         public VoiceOutbox()
         {
@@ -94,16 +102,27 @@ namespace Thornswood
         public int AudioDropped { get { return Volatile.Read(ref dropped); } }
 
         /// <summary>A JSON message. False once the socket is closing.</summary>
-        public bool Text(string message) { return text.Writer.TryWrite(message); }
+        public bool Text(string message)
+        {
+            if (!text.Writer.TryWrite(message)) return false;
+            wake.Writer.TryWrite(true);
+            return true;
+        }
 
         /// <summary>One packet, VoiceForward.Up's frame. False once the socket is closing.</summary>
-        public bool Audio(byte[] frame) { return audio.Writer.TryWrite(frame); }
+        public bool Audio(byte[] frame)
+        {
+            if (!audio.Writer.TryWrite(frame)) return false;
+            wake.Writer.TryWrite(true);
+            return true;
+        }
 
         /// <summary>Nothing more is taken; what is waiting can still be read.</summary>
         public void Complete()
         {
             text.Writer.TryComplete();
             audio.Writer.TryComplete();
+            wake.Writer.TryComplete();
         }
 
         /// <summary>The next thing to write, a string or a byte[]: any message before any packet.</summary>
@@ -120,15 +139,19 @@ namespace Thornswood
         /// <summary>
         /// True when there is something to read; false once Complete has
         /// been called and both queues are empty. For one reader at a time.
+        /// Its wait comes back on the caller's context (see wake).
         /// </summary>
         public async Task<bool> WaitToReadAsync()
         {
-            if (textWait == null || textWait.IsCompleted) textWait = text.Reader.WaitToReadAsync().AsTask();
-            if (audioWait == null || audioWait.IsCompleted) audioWait = audio.Reader.WaitToReadAsync().AsTask();
-            Task<bool> first = await Task.WhenAny(textWait, audioWait).ConfigureAwait(false);
-            if (await first.ConfigureAwait(false)) return true;
-            // That queue is finished: whether there is more is the other's.
-            return await (first == textWait ? audioWait : textWait).ConfigureAwait(false);
+            while (true)
+            {
+                // Read after the wake is taken, so a message queued between
+                // the two is seen here or leaves a wake for the next wait.
+                if (text.Reader.Count > 0 || audio.Reader.Count > 0) return true;
+                if (!await wake.Reader.WaitToReadAsync()) return text.Reader.Count > 0 || audio.Reader.Count > 0;
+                bool took;
+                while (wake.Reader.TryRead(out took)) { }
+            }
         }
     }
 }
