@@ -235,7 +235,7 @@
       return '<button type="button" data-act="tab" data-key="' + t[0] + '"' + (t[2] ? ' data-line="' + t[2] + '"' : '') + ' aria-pressed="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     }).join('') + '</div>';
   }
-  function section(html) { return '<div class="stack" data-row-key="tab:' + tab + '">' + html + '</div>'; }
+  function section(html) { return '<div class="stack" data-row-key="tab:' + esc(tab) + '">' + html + '</div>'; }
   function said() { return data.note ? '<div class="said" role="status">' + esc(data.note) + '</div>' : ''; }
 
   /* The count box and the button at the end of a cargo row. */

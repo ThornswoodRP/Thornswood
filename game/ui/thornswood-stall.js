@@ -191,7 +191,7 @@
     if (d.mine) {
       if (d.until - Date.now() < 2 * 86400000) { out += '<div class="err">Lapses ' + esc(day(d.until)) + '</div>'; }
       out += tabs([['on', 'On your stall<em>' + lines.length + ' / ' + esc(d.max || 24) + '</em>'], ['lay', 'Lay out'], ['visitors', 'Visitors and sales'], ['stall', 'The stall']]);
-      out += '<div class="stack" data-row-key="tab:' + tab + '">' + keeperPage(d) + '</div>';
+      out += '<div class="stack" data-row-key="tab:' + esc(tab) + '">' + keeperPage(d) + '</div>';
     } else {
       if (d.free) { out += '<div class="row"><span class="dim">Free</span> <span class="tag">Given by the Steward</span></div>'; }
       else { out += (lines.length > 5 ? '<input class="in" id="' + ID + '-search" aria-label="Find on the stall" placeholder="Find">' : '') + wares(d); }
