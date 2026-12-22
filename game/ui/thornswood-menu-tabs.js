@@ -64,9 +64,7 @@
       }
     }
     var vt = S.view && Array.isArray(S.view.tabs) ? S.view.tabs : [];
-    // The server still names these three; their pages are the ones above.
-    var moved = ['staff-record','staff-reports','staff-trade-log'];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string' && moved.indexOf(t.key) < 0) out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&S.character&&!S.character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':t.key==='staff-restart'?'World':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&S.character&&!S.character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':t.key==='staff-restart'?'World':'Rules' })); });
     return out;
   }
 

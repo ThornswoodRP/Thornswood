@@ -21,6 +21,7 @@
     G  Every hold's board: read, written and taken down.
     I  Progression: a rank down, work, a secondary, points and a perk.
     J  Contracts, the trade log and its flag, a look at somebody, a message.
+    K  What the site answers late is not shown once the right to it ended.
     Z  No handler threw and no missing server method was called.
 
   Read only, apart from its temp folders, which it removes.
@@ -240,6 +241,35 @@ yes('J4 and what was picked last is what comes', calls.length === 2 && calls[1].
 v = await ask(BRILL, { do: 'flag', n: 300 });
 S.tradeLogCall = site;
 yes('J5 the flag is changed and kept (' + v.said.text + ')', v.said.ok && w.box().__thornswoodLedger.flagFrom() === 300 && lastLog().did === 'settings');
+w.box().__thornswoodCharacter.recordActivity(HULDA, 'fish', 3);
+v = await ask(BRILL, { do: 'open', page: 'record', pick: { days: 365, pid: 1000 } });
+yes('J9 the record of somebody in the world, what they did in it with it', v.data.person.pid === 1000 && v.data.person.data.fish === 3 && v.data.rows.length > 0);
+yes('J10 only its owner is sent a page', w.propertyDefinition('thornswoodStaffPeople').isVisibleByOwner === true && w.propertyDefinition('thornswoodStaffPeople').isVisibleByNeighbors === false);
+{
+  // The site's answer comes after the right to it has ended, then after somebody else is on that actor.
+  const trades = S.tradeLogCall, reports = S.reportCall, allows = policy.allows, row = w.row(BRILL);
+  let late = [];
+  const secret = { rows: [{ at: w.now(), kind: 'sale', gold: 777 }], more: false };
+  const lastSent = () => JSON.stringify(view(BRILL) || null);
+  S.tradeLogCall = (_row, done) => { late.push(done); }; S.reportCall = (_row, done) => { late.push(done); };
+  const fresh = () => { send(BRILL, { do: 'close' }); late = []; };
+  fresh(); now({ kind: 'sale' }); policy.allows = (pid, key, tier) => key !== 'trade' && allows.call(policy, pid, key, tier);
+  late.forEach(done => done(true, secret));
+  yes('K1 a trade log answer that comes after the right ended is not shown (' + lastSent().slice(0, 90) + ')', late.length === 1 && !/777/.test(lastSent()) && /may not open/.test(lastSent()));
+  policy.allows = allows; fresh(); now({ kind: 'take' }); row.profileId = 6000;
+  late.forEach(done => done(true, secret));
+  yes('K2 nor to somebody else on the same actor', late.length === 1 && !/777/.test(lastSent()));
+  row.profileId = 2000; fresh();
+  send(BRILL, { do: 'open', page: 'reports', pick: {} }); policy.allows = (pid, key, tier) => key !== 'reports' && allows.call(policy, pid, key, tier);
+  late.forEach(done => done(true, { rows: [{ id: 'iabc1', title: 'private evidence' }] }));
+  yes('K3 and a report is held to the same', late.length === 1 && !/private evidence/.test(lastSent()));
+  policy.allows = allows; S.tradeLogCall = trades; S.reportCall = reports;
+  const asked = []; S.reportCall = r => { asked.push(r); };
+  send(HULDA, { do: 'open', page: 'reports', pick: {} }); send(HULDA, { do: 'report', act: 'detail', id: 'iabc1' });
+  send(HULDA, { do: 'open', page: 'record', pick: { days: 365, pid: 2000 } });
+  yes('K4 somebody who is not staff never reaches the site, and is sent nobody\'s record', asked.length === 0 && !(view(HULDA) || { data: {} }).data.rows);
+  S.reportCall = reports;
+}
 v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'inspect' } });
 yes('J6 how somebody is', v.data.look.pid === 1000 && v.data.look.cls === 'Gatherer' && v.data.look.prof === 'Alchemist');
 v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'pack' } });

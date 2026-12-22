@@ -264,9 +264,18 @@
     state.at = Math.max(Date.now(), state.at + 1);
     mp.set(actor, PROPERTY, Object.assign({ at: state.at }, value));
   }
+  /* Asked at every send, since the site's answer or the log's read can come after a right has ended or somebody else is on the actor. */
+  function still(sub) {
+    if (state.open[sub.actor] !== sub) { return false; }
+    if (online().indexOf(sub.actor) < 0 || profileOf(sub.actor) !== sub.pid) { delete state.open[sub.actor]; return false; }
+    if (mayOpen(sub.pid, sub.page)) { return true; }
+    delete state.open[sub.actor];
+    send(sub.actor, { page: sub.page, pick: {}, data: { error: 'You may not open this page now.' }, said: null });
+    return false;
+  }
   function push(sub, said) {
     var data;
-    if (state.open[sub.actor] !== sub) { return; }
+    if (!still(sub)) { return; }
     try { data = READ[sub.page](sub); } catch (e) {
       plog('could not read', sub.page, 'for profile', sub.pid + ':', e);
       data = { error: 'The server could not read this page. The server log says why.' };
@@ -282,8 +291,7 @@
   function tick() {
     Object.keys(state.open).forEach(function (key) {
       var sub = state.open[key];
-      if (online().indexOf(sub.actor) < 0 || profileOf(sub.actor) !== sub.pid) { delete state.open[key]; return; }
-      if (!mayOpen(sub.pid, sub.page)) { delete state.open[key]; send(sub.actor, { page: sub.page, pick: {}, data: { error: 'You may not open this page now.' }, said: null }); return; }
+      if (!still(sub)) { return; }
       if ((sub.page === 'reports' || (sub.page === 'online' && allows(sub.pid, 'reports'))) && Date.now() - (sub.asked || 0) >= REPORTS_MS) { askReports(sub, 'view'); }
       if (sub.page === 'trades') { askTrades(sub); }
       refresh(sub);

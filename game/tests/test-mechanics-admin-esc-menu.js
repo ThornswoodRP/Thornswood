@@ -114,23 +114,6 @@ function rig(files, journalSettings, fishingSettings) {
 }
 
 {
-  const trade=rig({}), results=[];
-  let authorized=true, life='initial', callbacks=[];
-  trade.box.__thornswoodStaffPermissions={allows:(pid,key,tier)=>authorized&&pid===ADMIN&&key==='trade'&&tier==='admin',council:()=>false,view:()=>null};
-  trade.box.__thornswoodStaff={tradeLogCall:(row,done)=>{results.push(row);callbacks.push(done);}};
-  trade.box.mp.getActorRuntimeIdentity=()=>life;
-  const M=trade.M, query={q:'#43',flagged:true,days:1,kind:'trade'};
-  const words=['tradelog',encodeURIComponent(JSON.stringify(query))];
-  yes('trade tab uses only the actual role category',M.viewFor(ADMIN).tabs.some(t=>t.key==='staff-trade-log')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='staff-trade-log'));
-  M.command(words,STAFF,ACTOR[STAFF],'Staff');yes('ungranted trade query makes no site call',!results.length);
-  M.command(words,ADMIN,ACTOR[ADMIN],'Admin');yes('trade log makes a bounded authenticated query',results.length===1&&results[0].byProfileId===ADMIN&&results[0].limit===40&&results[0].days===1&&results[0].flagged);
-  callbacks.pop()(true,{rows:[{server:'main',gold:3}],more:false,keepDays:90});yes('current identity gets only the current realm rows',trade.view(ADMIN).tradeLog.rows[0].gold===3);
-  const second=rig({});second.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;second.box.__thornswoodStaff=trade.box.__thornswoodStaff;second.box.mp.getActorRuntimeIdentity=()=>life;
-  second.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');life='next';callbacks.pop()(true,{rows:[{server:'main',gold:8}]});yes('changed actor identity discards pending ledger response',!second.view(ADMIN).tradeLog);
-  const third=rig({});third.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;third.box.__thornswoodStaff=trade.box.__thornswoodStaff;
-  third.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');authorized=false;callbacks.pop()(true,{rows:[{server:'main',gold:12}]});yes('revoked trade permission discards pending private response',!third.view(ADMIN).tradeLog);
-}
-{
   const r=rig(), P=r.P, M=r.M;
   const before=P.creationPoints(P.fresh());
   yes('Skill tree rules visible only to authorized admin',M.viewFor(ADMIN).tabs.some(t=>t.key==='treeRules')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='treeRules'));
@@ -187,14 +170,6 @@ healthRig.box.mp.getConnectionStats=()=>({lastPingMs:42,packetLoss:.03});
 yes('Council-only server health sends real measurements and safe per-character transport',healthRig.M.viewFor(ADMIN).health.sample.cpu===5 && healthRig.M.viewFor(ADMIN).health.connections[0].ping===42 && !healthRig.M.viewFor(STAFF).health && !healthRig.M.viewFor(UNPROVEN).health);
 healthRig.box.__thornswoodIsCouncil=()=>false;
 yes('revoked Council cannot receive new health samples',!healthRig.M.viewFor(ADMIN).health&&!healthRig.M.viewFor(ADMIN).tabs.some(t=>t.key==='server-health'));
-const reportRig=rig();let reportCallbacks=[];
-reportRig.box.__thornswoodStaff.reportCall=(req,done)=>reportCallbacks.push([req,done]);
-reportRig.M.command(['reports','view'],NOBODY,ACTOR[NOBODY],'Nobody');
-yes('nonstaff cannot send a report-read request to the keyed site',reportCallbacks.length===0);
-reportRig.M.command(['reports','detail','ireport','0'],STAFF,ACTOR[STAFF],'Staff');
-yes('authorized report detail uses an exact, authenticated staff number',reportCallbacks[0][0].byProfileId===STAFF&&reportCallbacks[0][0].id==='ireport');
-reportRig.box.__thornswoodCommandRoles.staff=()=>false;reportCallbacks[0][1](true,{rows:[{title:'private evidence'}]});
-yes('role removal before the report response prevents data publication',!reportRig.view(STAFF).reports);
 
 const liveNeeds=rig();
 const liveView=liveNeeds.M.viewFor(STAFF).pages.exhaustion.fields;
