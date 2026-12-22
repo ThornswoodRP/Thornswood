@@ -569,6 +569,7 @@ RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
 FOOD_GROUPS = os.path.join(ROOT, 'game', 'data', 'food-groups.json')
 MOD_TOMES = os.path.join(ROOT, 'game', 'data', 'mod-tomes.json')
+MOD_GOODS = os.path.join(ROOT, 'game', 'data', 'mod-goods.json')
 # The charcoal and the handle each forge, skyforge and smelter recipe takes
 # (#1398, #6726): FUEL_BY_RECIPE, recipe desc -> [grade, metal, bench, 1 when
 # it takes a handle], written into game/data/fuel-by-recipe.json by
@@ -1710,6 +1711,50 @@ def mod_tome_pairs(row, rn):
             [(b'CNTO', struct.pack('<Ii', rn.gid(g), 1)) for g in inputs] +
             [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['tome'])))),
              (b'BNAM', struct.pack('<I', rn.gid(MOD_TOME_DESK))),
+             (b'NAM1', struct.pack('<H', 1))])
+
+
+# THE GOODS OF A MOD THAT ARE MADE HERE (#9896), game/data/mod-goods.json: the
+# fishing plugin's outfit, which has no recipe of its own. Each is a disabled
+# shell in Thornswood-Content.esp, as a mod's tomes are, given here what it
+# makes, its bench and its inputs. Build-RecipeTable.ps1 (Use-ModGoodRecipes)
+# reads the list the same way before this is built.
+GAME_FILES = {'skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm'}
+
+
+def mod_good_entries(doc, plugins, win):
+    """Each row of game/data/mod-goods.json bound to its disabled Content
+    shell and the live record it makes. A shell that is not the plain disabled
+    one, a good the load order does not have, or an input or bench that is not
+    the game's own stops the build."""
+    rows = []
+    for row in doc['goods']:
+        shell = win.get((b'COBJ', ref_key(row['recipe'])))
+        good = win.get((row['type'].encode(), ref_key(row['makes'])))
+        if shell is None or good is None or shell.flags & DELETED or good.flags & DELETED:
+            raise ValueError('mod good recipe has no live shell and good: %s' % row['recipe'])
+        own = plugins[shell.pi]
+        pairs = subrecords(own.data(shell))
+        fields = dict(pairs)
+        if (own.name.lower() != CONTENT.lower() or fields.get(b'EDID') != row['editorId'].encode() + b'\0' or
+                struct.unpack('<I', fields[b'CNAM'])[0] != 0 or struct.unpack('<I', fields[b'BNAM'])[0] != 0 or
+                (b'CTDA', NEVER_TRUE) not in pairs or any(t == b'CNTO' for t, _ in pairs)):
+            raise ValueError('mod good shell is not disabled or has changed: %s' % row['recipe'])
+        inputs = [(ref_key(item), int(count)) for item, count in row['inputs']]
+        if (not inputs or any(n < 1 or g[0] not in GAME_FILES for g, n in inputs) or
+                ref_key(row['bench'])[0] not in GAME_FILES):
+            raise ValueError('mod good %s takes or is made at something that is not the game\'s own' % row['recipe'])
+        rows.append({'recipe': row['recipe'], 'makes': row['makes'], 'editorId': fields[b'EDID'],
+                     'inputs': inputs, 'bench': ref_key(row['bench']), 'shellEntry': shell})
+    return rows
+
+
+def mod_good_pairs(row, rn):
+    """The shell filled: its inputs in, one of the good out, at its bench."""
+    return ([(b'EDID', row['editorId']), (b'COCT', struct.pack('<I', len(row['inputs'])))] +
+            [(b'CNTO', struct.pack('<Ii', rn.gid(g), n)) for g, n in row['inputs']] +
+            [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['makes'])))),
+             (b'BNAM', struct.pack('<I', rn.gid(row['bench']))),
              (b'NAM1', struct.pack('<H', 1))])
 
 
@@ -3830,12 +3875,15 @@ def build(data_dir, tables_dir=None):
         food_groups = json.load(f)
     with open(MOD_TOMES, encoding='utf-8') as f:
         mod_tome_list = json.load(f)
+    with open(MOD_GOODS, encoding='utf-8') as f:
+        mod_good_list = json.load(f)
     cut_sources = {ref_key(key) for key, row in recipe_catalogue.items() if row.get('book') == 'cut'}
     seasoned = seasoned_recipe_entries(food_groups, plugins, win, cut_sources)
     for row in seasoned:
         if plugins[row['sourceEntry'].pi].name.lower() in blocked:
             raise SystemExit('STOP. a seasoned recipe copies a prohibited source. Nothing was written.')
     mod_tomes = mod_tome_entries(mod_tome_list, plugins, win)
+    mod_goods = mod_good_entries(mod_good_list, plugins, win)
 
     # 6. Nothing is copied out of a plugin the policy never copies from
     # (notCopiedFrom, above) but what it carries; anything else it would
@@ -4131,6 +4179,9 @@ def build(data_dir, tables_dir=None):
             # every byte the override adds is Thornswood's own numbers.
             out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
                                 pack_subrecords(mod_tome_pairs(row, rn)), row['shellEntry']))
+        for row in mod_goods:
+            out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
+                                pack_subrecords(mod_good_pairs(row, rn)), row['shellEntry']))
         return out
 
     copies()
@@ -4380,6 +4431,8 @@ def build(data_dir, tables_dir=None):
     manifest['counts']['seasonedRecipes'] = len(seasoned)
     manifest['modTomeRecipes'] = [{key: row[key] for key in ('recipe', 'tome', 'rank')} for row in mod_tomes]
     manifest['counts']['modTomeRecipes'] = len(mod_tomes)
+    manifest['modGoodRecipes'] = [{key: row[key] for key in ('recipe', 'makes')} for row in mod_goods]
+    manifest['counts']['modGoodRecipes'] = len(mod_goods)
     manifest['armourMaterials'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
@@ -5017,7 +5070,7 @@ def verify(data_dir, plugin_bytes, manifest):
         return ['the plugin is not flagged light']
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST',
-                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK'})
+                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK', b'ARMO'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ',
                             b'DOOR', b'ACTI', b'MESG', b'WRLD', b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
@@ -5122,6 +5175,8 @@ def verify(data_dir, plugin_bytes, manifest):
         source_food_groups = json.load(f)
     with open(MOD_TOMES, encoding='utf-8') as f:
         source_mod_tomes = json.load(f)
+    with open(MOD_GOODS, encoding='utf-8') as f:
+        source_mod_goods = json.load(f)
     cut_sources = {ref_key(key) for key, row in source_catalogue.items() if row.get('book') == 'cut'}
     expected_seasoned = seasoned_recipe_entries(source_food_groups, source_plugins, source_win, cut_sources)
     expected_ids = {row['recipe'] for row in expected_seasoned}
@@ -5136,6 +5191,15 @@ def verify(data_dir, plugin_bytes, manifest):
             fails.append('mod tome recipe %s has no final Last override' % row['recipe'])
         elif subrecords(last.data(actual)) != mod_tome_pairs(row, rn):
             fails.append('mod tome recipe %s is not paper, ink and its soul gem at the writing desk' % row['recipe'])
+    expected_goods = mod_good_entries(source_mod_goods, source_plugins, source_win)
+    if [row['recipe'] for row in manifest.get('modGoodRecipes', [])] != [row['recipe'] for row in expected_goods]:
+        fails.append('mod good recipe manifest does not cover game/data/mod-goods.json')
+    for row in expected_goods:
+        actual = win.get((b'COBJ', ref_key(row['recipe'])))
+        if actual is None or actual.pi != last.index:
+            fails.append('mod good recipe %s has no final Last override' % row['recipe'])
+        elif subrecords(last.data(actual)) != mod_good_pairs(row, rn):
+            fails.append('mod good recipe %s is not what game/data/mod-goods.json gives it' % row['recipe'])
     elysium = manifest.get('elysiumEstate') or {}
     displays = elysium_displays(source_plugins, source_win)
     if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:

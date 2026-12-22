@@ -1,0 +1,51 @@
+{
+ "_about": "Goods of a mod that are made here though the mod has no recipe for them (#9896). Patrick, 21 December 2026, on his page: crafters can make the fishing plugin's outfit. Thornswood-Content.esp keeps its five masters, so each recipe there is a shell that makes nothing (scripts/mods/content_records/mod_goods.py), Thornswood-Last.esp gives it what it makes, its bench and what it takes (scripts/mods/Build-LastPlugin.py), and the recipe table reads it the same way before Last is built (scripts/dev/Build-RecipeTable.ps1). recipe is the shell, whose id is its editor id's own (python3 scripts/mods/content_ids.py <editor id>), makes the mod's record, type that record's kind, bench the keyword of the bench, inputs what one takes, each a record of the game's own files. The costs are what our loom asks for a plain hat, clothes and boots.",
+ "goods": [
+  {
+   "recipe": "7187f0:Thornswood-Content.esp",
+   "editorId": "ThornswoodRecipeFishingHat",
+   "makes": "8e4:ccBGSSSE001-Fish.esm",
+   "type": "ARMO",
+   "name": "Fishing Hat",
+   "bench": "6ce000:Update.esm",
+   "inputs": [
+    [
+     "6ce001:Update.esm",
+     2
+    ]
+   ]
+  },
+  {
+   "recipe": "821819:Thornswood-Content.esp",
+   "editorId": "ThornswoodRecipeFishingClothes",
+   "makes": "8e2:ccBGSSSE001-Fish.esm",
+   "type": "ARMO",
+   "name": "Fishing Clothes",
+   "bench": "6ce000:Update.esm",
+   "inputs": [
+    [
+     "6ce001:Update.esm",
+     4
+    ]
+   ]
+  },
+  {
+   "recipe": "98a3ab:Thornswood-Content.esp",
+   "editorId": "ThornswoodRecipeFishingBoots",
+   "makes": "8e1:ccBGSSSE001-Fish.esm",
+   "type": "ARMO",
+   "name": "Fishing Boots",
+   "bench": "6ce000:Update.esm",
+   "inputs": [
+    [
+     "db5d2:Skyrim.esm",
+     1
+    ],
+    [
+     "6ce001:Update.esm",
+     1
+    ]
+   ]
+  }
+ ]
+}
