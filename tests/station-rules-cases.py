@@ -1,7 +1,7 @@
 """
-test-9501-station-rules.py
+station-rules-cases.py
 
-    python tests/test-9501-station-rules.py
+    python tests/station-rules-cases.py   (run by tests/test-9501-station-rules.js)
 
 #9501. Testers walked into three of Thornswood's own stations: the alchemy
 lab beside Skyrim's in Dawnstar's Mortar and Pestle and in Morthal's
