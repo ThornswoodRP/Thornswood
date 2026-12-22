@@ -446,7 +446,8 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import content_ids  # noqa: E402
-from content_ids import own_id  # noqa: E402,F401 (the topics' and the tests' too)
+
+own_id = content_ids.own_id  # the topics' and the tests' too
 
 COMPRESSED = 0x00040000
 
