@@ -127,6 +127,14 @@ namespace Thornswood
         /// its title is the one merge-release.yml gives a Release with notes,
         /// "Release " and the tag; the gamemode-only builds from before
         /// #5313 carried no notes and are left out by that title.
+        ///
+        /// A hotfix (#9810) is the build Main ran plus one fix, and its Release
+        /// is titled "Hotfix &lt;tag&gt; on &lt;that build&gt;". While Main is
+        /// on one, on and main name it: its note is first, then the notes of the
+        /// build it stands on and before. The builds of main numbered between the
+        /// two are not on Main, so there they are left out, and on dev marked
+        /// dev. It is not in the list of any other build, which has the fix with
+        /// the change's own note.
         /// </summary>
         internal static NewsItem[] NewsOf(List<GitHubRelease> releases, string on, string main)
         {
@@ -134,6 +142,14 @@ namespace Thornswood
             long mainTop = BuildKey(main);
             var picked = new List<KeyValuePair<long, NewsItem>>();
             if (releases == null || top < 0) return new NewsItem[0];
+            var hotfixes = new Dictionary<string, GitHubRelease>(StringComparer.Ordinal);
+            top = UnderHotfixes(releases, on, hotfixes);
+            mainTop = UnderHotfixes(releases, main, null);
+            foreach (GitHubRelease h in hotfixes.Values)
+            {
+                NewsItem n = NoteOf(h.Body, h.PublishedAt);
+                picked.Add(new KeyValuePair<long, NewsItem>(BuildKey(h.TagName), n));
+            }
             var seen = new HashSet<long>();
             foreach (GitHubRelease r in releases)
             {
@@ -150,6 +166,27 @@ namespace Thornswood
             var items = new NewsItem[picked.Count];
             for (int i = 0; i < items.Length; i++) items[i] = picked[i].Value;
             return items;
+        }
+
+        static readonly Regex HotfixName = new Regex(@"^Hotfix (build-1\.3\.\d{1,5}) on (build-1\.3\.\d{1,5})$", RegexOptions.CultureInvariant);
+
+        /// <summary>The key of the build of main tag is or, for a hotfix,
+        /// stands on in the end; each hotfix on the way goes in found.</summary>
+        static long UnderHotfixes(List<GitHubRelease> releases, string tag, Dictionary<string, GitHubRelease> found)
+        {
+            long at = BuildKey(tag);
+            while (at >= 0)
+            {
+                GitHubRelease r = releases.Find(x => x != null && !x.Draft && string.Equals(x.TagName, tag, StringComparison.Ordinal));
+                Match m = r == null ? null : HotfixName.Match(r.Name ?? "");
+                if (m == null || !m.Success || m.Groups[1].Value != tag) break;
+                long under = BuildKey(m.Groups[2].Value);
+                if (under >= at) break;
+                if (found != null) found[tag] = r;
+                tag = m.Groups[2].Value;
+                at = under;
+            }
+            return at;
         }
 
         /// <summary>

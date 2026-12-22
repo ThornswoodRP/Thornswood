@@ -1,7 +1,8 @@
 'use strict';
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills','party','journal','help','settings','dungeons','menu'].map(name => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + name + '.js')));
+const scripts = ['skills','party','journal','help','settings','dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+  .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 const expression = C.readText + ';(' + (function (sources) {

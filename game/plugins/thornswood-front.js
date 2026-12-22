@@ -99,7 +99,18 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-menu.js'];
+                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js',
+                    // The Esc menu: what its pages share, a file for each page, and the frame last.
+                    'thornswood-menu-kit.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
+                    'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
+                    'thornswood-menu-tabs.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -1167,41 +1178,38 @@
   }
 
   /*
-    KEEP SAYING THE CHOICE UNTIL THE WORLD ACTUALLY LOADS.
+    WATCH THE CHOICE UNTIL THE WORLD LOADS, AND SAY IT ONCE (#8178).
 
-    The page sends its pick to skymp5-client and repeats it every two seconds
-    until something says it heard, because the page is up long before the
-    plugins are: SkyrimPlatform loads index.html at start and runs plugins
-    about fifteen seconds later. That repeat is the only thing covering the
-    gap, and menuChose below was ending it from the wrong side of the room.
+    The page is up long before the plugins are: SkyrimPlatform loads
+    index.html at start and runs plugins about fifteen seconds later. The
+    page sends its pick to skymp5-client, and skymp5-client's AuthService
+    used to act on it only while it waited for one, from authNeeded on. A
+    pick made before that was dropped, the menu went, and the main menu was
+    where you stayed: what a tester reported twice, and what Djinn hit
+    ("click make a new character and then are stuck on the main menu with
+    selector menu gone").
 
-    This plugin is not skymp5-client. Its own browserMessage handler sees the
-    pick, writes the choice file and acks the page, which hides the menu and
-    stops the repeat. skymp5-client's AuthService only acts on that same
-    message while it is waiting for it, and it starts waiting when it gets
-    authNeeded. If the person clicked before that, AuthService's handler
-    returned early, this plugin acked anyway, the page went quiet, and the
-    pick was gone for good. No authAttempt, so no join, so the menu vanishes
-    and the main menu is where you stay. That is what a tester reported twice,
-    and what Djinn hit: "click make a new character and then are stuck on the
-    main menu with selector menu gone".
+    This plugin covered that by saying the pick again every two seconds until
+    the world loaded. A retry over an ordering gap: in a tester's main games
+    of 28 Nov the client took the first one in the same millisecond
+    ("Menu choice received") and every repeat after it fell to the default
+    of AuthService's switch, while each one came back here through menuChose
+    and, until #6713, took the focus from whatever panel was open. AuthService
+    now holds a pick that comes before authNeeded and takes it then (fork
+    pull request 266), so the page's one pick is enough and nothing here
+    says it again.
 
-    So the plugin takes the repeat over rather than ending it. A duplicate
-    costs nothing: once AuthService has taken one it clears its own wait and
-    every later copy falls to `default: break` in its switch.
-
-    __thornswoodInWorld is the flag the tick sets when the world is really
-    there, so arriving is what stops this and not a guess about timing.
+    What is left is the watch: the choice is done when the world is up, when
+    the world loads after the pick (#7098), or when the connection after a
+    return is open (#7473), and those clear the state the pick set. A world
+    that never comes is written down once, with what decides it.
   */
-  const MENU_SAY_EVERY = 2000;
-  const MENU_SAY_FOR = 90000;
+  const MENU_WATCH_FOR = 90000;
   let menuChosenId = 0;
   let menuChosenAt = 0;
-  let menuSaidAt = 0;
-  let menuSaidTimes = 0;
   let menuGiveUpTold = false;
 
-  function keepSayingChoice(now) {
+  function watchChoice(now) {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) {
@@ -1246,104 +1254,84 @@
         return;
       }
     }
-    if (now - menuChosenAt > MENU_SAY_FOR) {
-      if (!menuGiveUpTold) {
-        menuGiveUpTold = true;
-        log('menu: said profile', menuChosenId, 'for',
-            Math.round(MENU_SAY_FOR / 1000) + 's and the world never loaded.',
-            'The client never took the choice. Nothing more this can do.');
-      }
-      menuChosenId = 0;
-      return;
-    }
-    if (now - menuSaidAt < MENU_SAY_EVERY) { return; }
-    menuSaidAt = now;
-    menuSaidTimes++;
+    if (now - menuChosenAt < MENU_WATCH_FOR || menuGiveUpTold) { return; }
+    menuGiveUpTold = true;
     /*
-      Said out loud the first time and then every ten, because this log is the
-      only place anybody can see this working. On a machine where the client
-      was ready the choice is taken at once and none of these ever appear, so
-      a run that shows them is a run that would have been stuck before.
+      THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
+
+      remoteServer.ts decides whether to load the world with
+      `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
+      and when that is true it stands down and leaves the moving to the
+      other spawn path. At a real main menu there is no other path, so
+      nothing happens at all and the person sits there.
+
+      21 September: a tester picked a character, the server logged him
+      connected and put him in the creation hall correctly, and his own
+      machine never left the main menu. Everything up to that point was
+      provable from the server log and this one. That decision was not,
+      because nothing wrote either flag down.
+
+      uncaused is the count of game loads SkyrimPlatform did not ask for.
+      Start On Save made one on every launch that had a save to load, until
+      it left the build (issue #394). If it reads above zero here, at a main
+      menu, something else loaded a save, and that guard is why the world
+      never came.
     */
-    if (menuSaidTimes === 1 || menuSaidTimes % 10 === 0) {
+    let inWorld = '?', uncaused = '?';
+    try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
+    try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
+
+    /*
+      AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
+      entry now turns on and which nobody can answer without walking to the
+      stuck machine.
+
+      sp.loadGame builds a synthetic save and loads it, and it leaves the
+      file behind. On a machine where this works the folder holds exactly one
+      file, TESMODPLATFORM-<guid>.ess. So:
+
+        EMPTY means loadGame was never called at all, and the fault is above
+        it, in whatever decides to call it or in the message never arriving.
+
+        A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
+        which on a fresh install points at the mod files being incomplete.
+
+      Those two answers go to completely different places, which is exactly
+      why it is worth one line in a log rather than one trip to somebody's
+      house. The launcher redirects My Games into the Thornswood Profile
+      folder, so the path here is the redirected one and not the real
+      Documents.
+
+      Guarded to nothing: a client with no fs, or a folder that is not there
+      yet, says so instead of stopping the watch that is the point of this
+      function.
+    */
+    let saves;
+    try {
+      const fsm2 = require('fs');
       /*
-        THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
-
-        remoteServer.ts decides whether to load the world with
-        `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
-        and when that is true it stands down and leaves the moving to the
-        other spawn path. At a real main menu there is no other path, so
-        nothing happens at all and the person sits there.
-
-        21 September: a tester picked a character, the server logged him
-        connected and put him in the creation hall correctly, and his own
-        machine never left the main menu. Everything up to that point was
-        provable from the server log and this one. That decision was not,
-        because nothing wrote either flag down.
-
-        uncaused is the count of game loads SkyrimPlatform did not ask for.
-        Start On Save made one on every launch that had a save to load, until
-        it left the build (issue #394). If it reads above zero here, at a main
-        menu, something else loaded a save, and that guard is why the world
-        never came.
+        RELATIVE TO THE GAME FOLDER, which is where the process runs: the
+        crash logs record "Working Directory: C:\Thornswood\Game", and the
+        log file this function writes to is 'Data/Platform/...' for the same
+        reason. The Profile folder sits BESIDE Game, not inside it, so this
+        is one level up. Written relative rather than absolute so the dev
+        build, which lives in Thornswood-DevBuild, answers about its own
+        saves and not about the play install's.
       */
-      let inWorld = '?', uncaused = '?';
-      try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
-      try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
-
-      /*
-        AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
-        entry now turns on and which nobody can answer without walking to the
-        stuck machine.
-
-        sp.loadGame builds a synthetic save and loads it, and it leaves the
-        file behind. On a machine where this works the folder holds exactly one
-        file, TESMODPLATFORM-<guid>.ess. So:
-
-          EMPTY means loadGame was never called at all, and the fault is above
-          it, in whatever decides to call it or in the message never arriving.
-
-          A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
-          which on a fresh install points at the mod files being incomplete.
-
-        Those two answers go to completely different places, which is exactly
-        why it is worth one line in a log rather than one trip to somebody's
-        house. The launcher redirects My Games into the Thornswood Profile
-        folder, so the path here is the redirected one and not the real
-        Documents.
-
-        Guarded to nothing: a client with no fs, or a folder that is not there
-        yet, says so instead of stopping the retry that is the point of this
-        function.
-      */
-      let saves = 'unknown';
-      try {
-        const fsm2 = require('fs');
-        /*
-          RELATIVE TO THE GAME FOLDER, which is where the process runs: the
-          crash logs record "Working Directory: C:\Thornswood\Game", and the
-          log file this function writes to is 'Data/Platform/...' for the same
-          reason. The Profile folder sits BESIDE Game, not inside it, so this
-          is one level up. Written relative rather than absolute so the dev
-          build, which lives in Thornswood-DevBuild, answers about its own
-          saves and not about the play install's.
-        */
-        const dir = '../Profile/MyGames/Saves';
-        const names = fsm2.readdirSync(dir);
-        const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
-        const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
-        saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
-                (plat.length ? ' (' + plat[0] + ')' : '');
-      } catch (e) {
-        saves = 'could not read the saves folder: ' + ((e && e.message) || e);
-      }
-
-      log('menu: the client has not taken profile', menuChosenId, 'yet, saying it again',
-          '(' + menuSaidTimes + ').',
-          'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+      const dir = '../Profile/MyGames/Saves';
+      const names = fsm2.readdirSync(dir);
+      const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
+      const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
+      saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
+              (plat.length ? ' (' + plat[0] + ')' : '');
+    } catch (e) {
+      saves = 'could not read the saves folder: ' + ((e && e.message) || e);
     }
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","select",' +
-         menuChosenId + ');}catch(e){}');
+
+    log('menu: picked profile', menuChosenId,
+        Math.round(MENU_WATCH_FOR / 1000) + 's ago and the world never loaded.',
+        'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+    menuChosenId = 0;
   }
 
   sp.on('tick', guard('menu', () => {
@@ -1369,7 +1357,7 @@
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
-    if (menuChosenId) { keepSayingChoice(now); }
+    if (menuChosenId) { watchChoice(now); }
     // The line at the menu while the world is full (#481).
     lineTick(now);
 
@@ -1544,8 +1532,8 @@
       THE FOCUS GOES WHERE THE CLAIMS SAY, NOT DOWN (#6713).
 
       This used to lower the focus itself, after the claim, every time it
-      ran. keepSayingChoice says the pick again every two seconds until the
-      client takes it, the page sends it, and each one comes back here. So
+      ran. keepSayingChoice (gone since #8178) said the pick again every two
+      seconds until the world loaded, and each one came back here. So
       for up to ninety seconds after a pick, whatever panel held the
       keyboard had the focus taken from it every two seconds: the creation
       hall's K panel, F7's help, Settings. A tester's main game on 28 Nov
@@ -1569,13 +1557,14 @@
     // The page repeats its pick every two seconds until this says it heard,
     // because the page can be up long before this plugin is. Acking stops
     // that repeat, so this plugin takes it over in the same breath rather
-    // than leaving nobody saying it: see keepSayingChoice above for what
-    // happened when nobody did.
+    // than leaving nobody saying it. The client holds a pick that comes
+    // before it waits for one (#8178), so one is enough: see watchChoice.
     /*
       ONLY THE FIRST TIME STARTS THE CLOCK, and that is not a detail.
 
-      Every resend asks the page to send its pick again, the page does, and
-      that arrives back here as another call to this function. Setting the
+      A pick said again (this plugin's own resends until #8178, the page's
+      repeat until it is heard) arrives back here as another call to this
+      function. Setting the
       clock on each one meant the ninety second give up could never expire
       while the retry was doing its job: it was reset two seconds before it
       was due, for ever. Exactly the shape of the chargen nudge that sat
@@ -1587,8 +1576,7 @@
     if (menuChosenId !== id) {
       menuChosenId = id;
       menuChosenAt = Date.now();
-      menuSaidAt = Date.now();
-      menuSaidTimes = 0;
+      menuGiveUpTold = false;
       if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
@@ -1641,9 +1629,9 @@
     opened again here, to the address the client itself connected to: the
     login it sends on connecting reads the profile from
     storage.authGameData (AuthService.handleConnectionAccepted in the fork),
-    and the world loads as it does after any reconnect. keepSayingChoice says
-    the pick every two seconds, so this goes once while a connection is up or
-    on its way.
+    and the world loads as it does after any reconnect. The page said its
+    pick every two seconds until it was heard, so this goes once while a
+    connection is up or on its way.
   */
   let relogAt = 0;
   // targetIp and targetPort are read by type: a key nobody set in storage is
@@ -2940,7 +2928,7 @@
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
     furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
-    carcass: 'thornswoodCarcass'
+    carcass: 'thornswoodCarcass', pet: 'thornswoodPet'
   };
 
   T.claimFocus = function (who, on) {
@@ -4227,13 +4215,15 @@
     }
   }
 
+  // A handler, told on the next frame (#9057): ctx.time is when the game
+  // sent the event, so the swing's timings are the game's, not this frame's.
   try {
     sp.hooks.sendAnimationEvent.add({
       enter: (ctx) => {
         try {
           const name = String(ctx.animEventName || '');
           if (!name) { return; }
-          const now = Date.now();
+          const now = ctx.time;
 
           watchTheSwing(name, now);
           if (!hasWoodChopImpact && (name === 'SoundPlay.NPCHumanWoodChop' ||
@@ -4330,42 +4320,43 @@
   const LOCKPICK_MENU = 'Lockpicking Menu';
   const LOCKPICK_COMBAT = /^(?:weaponDraw|attack(?:Power)?Start|attackRelease|bow(?:Draw|AttackStart)|crossbowAttackStart|bashStart|blockStart|castStart|shoutStart)/i;
   let lockpicking = false;
-  let lockCombatEvent = '';
-  let lockCombatReported = false;
 
   sp.on('menuOpen', guard('lockpicking opens', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
     lockpicking = true;
-    lockCombatReported = false;
+    sp.hooksStorage.set('tw.lockpicking', true);
+    sp.hooksStorage.set('tw.lockCombatUnreported', true);
   }));
   sp.on('menuClose', guard('lockpicking closes', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
     lockpicking = false;
+    sp.hooksStorage.erase('tw.lockpicking');
   }));
   sp.on('loadGame', guard('lockpicking resets', () => {
     lockpicking = false;
-    lockCombatEvent = '';
+    sp.hooksStorage.erase('tw.lockpicking');
+    sp.hooksStorage.erase('tw.lockCombatEvent');
   }));
   sp.on('update', guard('lockpicking combat receipt', () => {
-    if (!lockCombatEvent) { return; }
-    say('lockpicking: blocked local combat animation ' + lockCombatEvent);
-    lockCombatEvent = '';
+    const blocked = sp.hooksStorage.pop('tw.lockCombatEvent');
+    if (typeof blocked !== 'string') { return; }
+    say('lockpicking: blocked local combat animation ' + blocked);
   }));
 
+  // A hook script (#9057): it runs on the game's thread and reads the
+  // lockpicking flag from hooksStorage. The first name it blanks in a
+  // lockpicking is handed back for the log line above.
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter(ctx) {
-        if (!lockpicking) { return; }
-        const name = String(ctx.animEventName || '');
-        if (!LOCKPICK_COMBAT.test(name)) { return; }
-        ctx.animEventName = '';
-        if (!lockCombatReported) {
-          lockCombatReported = true;
-          lockCombatEvent = name;
-        }
-      },
-      leave() { }
-    }, 0x14, 0x14);
+    sp.hooks.sendAnimationEvent.add([
+      'var COMBAT = ' + LOCKPICK_COMBAT.toString() + ';',
+      'function enter(ctx) {',
+      '  if (hooksStorage.get("tw.lockpicking") !== true) { return; }',
+      '  var name = String(ctx.animEventName || "");',
+      '  if (!COMBAT.test(name)) { return; }',
+      '  ctx.animEventName = "";',
+      '  if (hooksStorage.take("tw.lockCombatUnreported")) { hooksStorage.set("tw.lockCombatEvent", name); }',
+      '}'
+    ].join('\n'), 0x14, 0x14);
   } catch (e) {
     say('could not hold combat during lockpicking: ' + e);
   }
@@ -4460,7 +4451,7 @@
         try {
           const name = String(ctx.animEventName || '');
           if (!name) { return; }
-          const now = Date.now();
+          const now = ctx.time;   // a handler, told a frame later (#9057)
           if (MINE_START.test(name)) {
             afterPick = true;
             const before = afterRecent.filter((r) => now - r[1] <= AFTER_BEFORE_MS)
@@ -6468,7 +6459,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.ct || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0)) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6506,7 +6497,7 @@
       keyRow('Invite', row.y ? 'Party menu' : 'Ask to party', !!row.y) +
       (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here', row.s === 2) : '') +
       (row.d ? keyRow('Letter', 'Hand over the letter', false) : '') +
-      (row.rb ? keyRow('Rob', 'Rob', false) : '') +
+      (row.rb ? keyRow('Rob', row.dn ? 'Open their pack' : 'Rob', false) : '') +
       (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', 'Take on as apprentice', false) : '') +
       (row.hd ? keyRow('Hair', 'Dye their hair', false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) +
@@ -6796,14 +6787,19 @@
       if (cover) { say('look prompt down while ' + cover + ' is open'); }
       lookCover = cover;
     }
-    lookingRob = robReach(ref);
+    lookingDown = !!row.dn;
+    lookingRob = robReach(ref, lookingDown);
     drawPrompt(cover ? null : (lookingRob ? Object.assign({}, row, { rb: 1 }) : row));
   }));
 
   // Whether the last poll found the person under the crosshair robbable (#8599).
   let lookingRob = false;
+  // Whether the near list says that person is down (#9546).
+  let lookingDown = false;
   // The person a Rob press asked for, activated in the next update.
   let robAsked = '';
+  // Whether they were down when it was pressed (#9546).
+  let robAskedDown = false;
   globalThis.__thornswoodRobKeys = true;
 
   /*
@@ -6817,15 +6813,22 @@
     it opens their pack in Skyrim's steal window. A press that comes too late
     opens nothing.
   */
+  /*
+    A PERSON WHO IS DOWN (#9546). Patrick, 20 Dec 2026: "Anyone can open
+    their pack". While the near list marks them down (dn), the same key
+    reads Open their pack, for anybody within the same reach, with no sneak
+    and no rob unlock; the server opens the pack plain, not in the steal
+    window (MpActor::MaySearchDowned).
+  */
   const ROB_REACH = 256;
-  function robReach(ref) {
+  function robReach(ref, downed) {
     const unlocks=globalThis.thornswoodPaidUnlocks;
-    if (unlocks && !unlocks.rob) return false;
+    if (!downed && unlocks && !unlocks.rob) return false;
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
     if (!pc || !ref) { return false; }
     try {
-      if (!pc.isSneaking()) { return false; }
+      if (!downed && !pc.isSneaking()) { return false; }
       if (pc.getParentCell() && ref.getParentCell() &&
           pc.getParentCell().getFormID() !== ref.getParentCell().getFormID()) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -6844,13 +6847,16 @@
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     robAsked = lookingAt;
+    robAskedDown = lookingDown;
     return true;
   }
 
   sp.on('update', guard('rob', () => {
     if (!robAsked) { return; }
     const want = robAsked;
+    const wantDown = robAskedDown;
     robAsked = '';
+    robAskedDown = false;
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
     let hex = '';
@@ -6859,7 +6865,7 @@
       const serverId = ref && typeof convert === 'function' ? convert(ref.getFormID() >>> 0) : 0;
       if (serverId) { hex = (serverId >>> 0).toString(16); }
     } catch (e) { hex = ''; }
-    if (hex !== want || !robReach(ref)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
+    if (hex !== want || !robReach(ref, wantDown)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
     try {
       const request = globalThis.__thornswoodRequestRobbery;
       if (typeof request === 'function') {
@@ -6868,7 +6874,7 @@
         // An older engine can still perform the explicit action by activation.
         ref.activate(sp.Game.getPlayer(), false);
       }
-      say('rob on ' + want + ': asked the server');
+      say((wantDown ? 'open the pack of ' : 'rob on ') + want + ': asked the server');
     } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
 
@@ -9421,29 +9427,24 @@
   }
 
   try {
-    // 0x14 to 0x14 is your own character and nobody else's.
+    // 0x14 to 0x14 is your own character and nobody else's. A handler, told
+    // a frame after the game finished the event (#9057): originalEventName
+    // is what the game sent, animEventName what it got once every hook
+    // script had run ('' when one blanked it), and time is when.
     sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        probeHookCalls++;
-        try {
-          const name = String(ctx.animEventName || '');
-          // Empty means a hook before this one already blanked it.
-          if (name === '' || /^Jump/i.test(name) || name === 'SprintStart') {
-            ctx.storage.set('thornswoodProbe', name);
-          }
-        } catch (e) { probeHookErrors++; }
-      },
       leave: function (ctx) {
+        probeHookCalls++;
         try {
           // Every event that passes through, not only the ones kept below: the
           // tally is about whether the flag answers at all.
           if (ctx.animationSucceeded) { probeHookOk++; } else { probeHookNo++; }
-          if (!ctx.storage.has('thornswoodProbe')) { return; }
+          const name = String(ctx.originalEventName || '');
+          if (!/^Jump/i.test(name) && name !== 'SprintStart') { return; }
           probeSeen.push({
-            name: ctx.storage.get('thornswoodProbe'),
+            name: name,
             out: String(ctx.animEventName || ''),
             ok: !!ctx.animationSucceeded,
-            at: Date.now()
+            at: ctx.time
           });
           if (probeSeen.length > 32) { probeSeen.shift(); }
         } catch (e) { probeHookErrors++; }
@@ -9454,7 +9455,6 @@
   }
 
   function probeVerdict(p) {
-    let blanked = false;
     for (const s of probeSeen) {
       if (s.at < p.at - 100 || s.at > p.at + PROBE_WINDOW_MS) { continue; }
       if (probeStart(p.kind, s.name)) {
@@ -9462,9 +9462,7 @@
         if (!s.ok) { return 'refused, ' + s.name + ' went through and the animation graph turned it down'; }
         return 'played ' + s.name;
       }
-      if (s.name === '') { blanked = true; }
     }
-    if (blanked) { return 'cancelled, an animation was blanked before this file saw its name'; }
     return 'no event, the game never sent the ' + p.kind + ' animation';
   }
 
@@ -9546,10 +9544,12 @@
     blanked on 0x14, your own character, so the game never starts them.
     BleedoutStart and BleedoutStop are the script's own and always pass.
 
-    Script functions cannot be called inside a hook, so the flag is copied
-    out of sp.storage once a frame in update. Each name refused is said once
-    a down, and so is each other event the graph took while down, so the
-    session logs say what a downed body did.
+    The blanking is a hook script (#9057), run on the game's own thread, so
+    the flag is copied out of sp.storage once a frame in update into
+    hooksStorage as tw.heldDown, the number of this down. Each name refused
+    is said once a down, and so is each other event the graph took while
+    down, so the session logs say what a downed body did: the script hands
+    those lines back in tw.heldDownSaid and update says them.
 
     The block between the markers is lifted out by
     game/tests/test-7705-down-way-out.js, which drives it against a fake
@@ -9557,33 +9557,45 @@
   */
   const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
   let heldDown = false;
-  let downSaid = {};
+  let downs = 0;
 
   sp.on('update', guard('held down', () => {
     // Skyrim Platform returns a callable placeholder for unset storage keys.
     const d = sp.storage.thornswoodDown === true;
     if (d !== heldDown) {
       heldDown = d;
-      downSaid = {};
+      if (d) { sp.hooksStorage.set('tw.heldDown', ++downs); } else { sp.hooksStorage.erase('tw.heldDown'); }
       say('held down: ' + (d ? 'down, refusing what would stand you up' : 'up, nothing refused'));
     }
+    const lines = sp.hooksStorage.pop('tw.heldDownSaid');
+    if (typeof lines !== 'string') { return; }
+    lines.split('\n').forEach((line) => { if (line) { say('held down: ' + line); } });
   }));
 
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!heldDown) { return; }
-        const name = String(ctx.animEventName || '');
-        if (!name || /^Bleedout/i.test(name)) { return; }
-        if (DOWN_REFUSED.test(name)) {
-          ctx.animEventName = '';
-          if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
-          return;
-        }
-        if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
-      },
-      leave: function () { }
-    }, 0x14, 0x14);
+    sp.hooks.sendAnimationEvent.add([
+      'var REFUSED = ' + DOWN_REFUSED.toString() + ';',
+      'var down = 0;',
+      'var said = {};',
+      'function tell(key, line) {',
+      '  if (said[key]) { return; }',
+      '  said[key] = true;',
+      '  hooksStorage.append("tw.heldDownSaid", line + "\\n");',
+      '}',
+      'function enter(ctx) {',
+      '  var now = hooksStorage.get("tw.heldDown");',
+      '  if (typeof now !== "number") { return; }',
+      '  if (now !== down) { down = now; said = {}; }',
+      '  var name = String(ctx.animEventName || "");',
+      '  if (!name || /^Bleedout/i.test(name)) { return; }',
+      '  if (REFUSED.test(name)) {',
+      '    ctx.animEventName = "";',
+      '    tell(name, "refused " + name);',
+      '    return;',
+      '  }',
+      '  tell("+" + name, "let " + name + " through");',
+      '}'
+    ].join('\n'), 0x14, 0x14);
   } catch (e) {
     log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
   }
@@ -11113,12 +11125,14 @@
   // ------------------------------------------------------------- overlays --
   // Each overlay is fetched by the page rather than pasted in as source, so it
   // stays a file that can be edited without touching any plugin.
+  // async is off so the files run in the order OVERLAYS has them, whichever is
+  // read first: the Esc menu's pages need its kit before them and its frame after.
   function inject(file) {
     const id = 'ts-' + file.replace(/[^a-z0-9]/gi, '-');
     return T.js(
       '(function(){' +
       'if(document.getElementById("' + id + '")){return;}' +
-      'var s=document.createElement("script");' +
+      'var s=document.createElement("script");s.async=false;' +
       's.id="' + id + '";' +
       's.src="' + file + '";' +
       's.onerror=function(){try{window.skyrimPlatform.sendMessage("thornswood-front","could not fetch ' + file + '");}catch(e){}};' +
@@ -11188,7 +11202,7 @@
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
-    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    loadedOutOfWorld stays for watchChoice, where a load after a pick is
     the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;
@@ -12022,6 +12036,12 @@
     if (what === 'carcass:opened') { T.claimFocus('carcass', true); return; }
     if (what === 'carcass:closed') { T.claimFocus('carcass', false); return; }
     if (what === 'carcass:ready') { log('the carcass panel is in'); return; }
+    // A stray in its den, or your own pet (#8109): the server's view, sent
+    // when E on it reached the server as /merchant e, opens it; its buttons
+    // go to the server as /pet.
+    if (what === 'pet:opened') { T.claimFocus('pet', true); return; }
+    if (what === 'pet:closed') { T.claimFocus('pet', false); return; }
+    if (what === 'pet:ready') { log('the pet panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -12294,6 +12314,7 @@
       Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
+      Game hour 3:46 PM, on UTC
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
@@ -12314,6 +12335,16 @@
     the clock the sky already runs on. Yours shows only when your zone is not
     the server's. Before the server has said anything, the date shows alone.
 
+    THE GAME HOUR (#9741) is the hour the sky and the game's own menus show,
+    the GameHour global (0x38), which the engine's TimeService sets from UTC
+    (#9083). It is neither the server clock nor yours, so without this line
+    the game's 5:23 PM next to "Server clock 10:24 AM MST, yours 12:24 PM"
+    read as two clocks that disagree. The line reads the global itself rather
+    than working the hour out again, so it always shows what the game shows.
+    After it comes the clock the server says the hour is on: "on UTC" for the
+    plain realm clock, "set by staff" once staff moved the hour or its rate on
+    the staff panel, nothing before the server has said.
+
     Read once a second while the map is up, and written to the page only when
     a line changed, which is once a minute.
   */
@@ -12327,6 +12358,7 @@
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
   const GAME_DAYS_PASSED = 0x39;
+  const GAME_HOUR = 0x38;
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
@@ -12405,8 +12437,26 @@
     return line;
   }
 
+  function mapGameHourLine(cal) {
+    let h;
+    try {
+      const gv = sp.GlobalVariable.from(sp.Game.getFormEx(GAME_HOUR));
+      h = gv ? gv.getValue() : NaN;
+    } catch (e) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour could not be read: ' + e); }
+      return '';
+    }
+    if (typeof h !== 'number' || !(h >= 0 && h < 24)) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour reads ' + h + ', so no game hour'); }
+      return '';
+    }
+    const mins = Math.floor(h * 60);
+    const on = cal && cal.clock === 'utc' ? ', on UTC' : cal && cal.clock === 'staff' ? ', set by staff' : '';
+    return 'Game hour ' + clock12(Math.floor(mins / 60), mins % 60) + on;
+  }
+
   function mapCalendarLines(now) {
-    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now)]
+    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now), mapGameHourLine(mapCalendar)]
       .filter(function (l) { return !!l; });
   }
 
@@ -12937,8 +12987,9 @@
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
   let unshakeableBlocking = false;  // IsBlocking at the last frame, read only while Unshakeable is held
-  let unshakeableRefused = 0;       // staggers refused while blocking, for the log
-  let unshakeableOpen = 0;          // staggers that played with the block down, for the log
+  // The hook script counts in hooksStorage (#9057): tw.unshakeableRefused,
+  // staggers refused while blocking, and tw.unshakeableOpen, staggers that
+  // played with the block down, for the log.
   let unshakeableSaid = 0;
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
@@ -12964,7 +13015,11 @@
     perksSig = sig;
     perksHeld = held;
     perksDirty = true;
-    if (!held.unshakeable) { unshakeableBlocking = false; }
+    sp.hooksStorage.set('tw.unshakeable', !!held.unshakeable);
+    if (!held.unshakeable) {
+      unshakeableBlocking = false;
+      sp.hooksStorage.erase('tw.unshakeableBlocking');
+    }
   }
 
   function perkNatural() {
@@ -13046,16 +13101,20 @@
     }
   }
 
+  // A hook script (#9057): it runs on the game's own thread and knows only
+  // what update and the view put in hooksStorage.
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!perksHeld.unshakeable) { return; }
-        if (!unshakeableBlocking) { unshakeableOpen++; return; }
-        ctx.animEventName = '';
-        unshakeableRefused++;
-      },
-      leave: function () { }
-    }, 0x14, 0x14, 'staggerStart');
+    sp.hooks.sendAnimationEvent.add([
+      'function enter(ctx) {',
+      '  if (hooksStorage.get("tw.unshakeable") !== true) { return; }',
+      '  if (hooksStorage.get("tw.unshakeableBlocking") !== true) {',
+      '    hooksStorage.add("tw.unshakeableOpen", 1);',
+      '    return;',
+      '  }',
+      '  ctx.animEventName = "";',
+      '  hooksStorage.add("tw.unshakeableRefused", 1);',
+      '}'
+    ].join('\n'), 0x14, 0x14, 'staggerStart');
   } catch (e) {
     log('unshakeable: could not hook animation events, so Unshakeable stops only the server\'s own staggers:', e);
   }
@@ -13072,9 +13131,12 @@
       try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
       let up = false;
       if (pc) { try { up = !!pc.getAnimationVariableBool('IsBlocking'); } catch (e) { up = false; } }
+      if (up !== unshakeableBlocking) { sp.hooksStorage.set('tw.unshakeableBlocking', up); }
       unshakeableBlocking = up;
     }
     // One line for each stagger, said outside the hook.
+    const unshakeableRefused = sp.hooksStorage.get('tw.unshakeableRefused') || 0;
+    const unshakeableOpen = sp.hooksStorage.get('tw.unshakeableOpen') || 0;
     if (unshakeableRefused !== unshakeableSaid) {
       unshakeableSaid = unshakeableRefused;
       say('unshakeable: refused a stagger while blocking (' + unshakeableRefused + ' so far)');
@@ -13162,15 +13224,18 @@
     seen, is the end: nothing here outlasts the maneuver.
   */
   let plantUntil = 0;     // when this machine stops refusing staggers, 0 for not planted
-  let plantRefused = 0;   // staggers refused in this Plant, for the log
   let plantSaid = 0;
+  // The hook script reads tw.plantUntil and counts the staggers it refused
+  // in this Plant in tw.plantRefused, for the log (#9057).
+  function plantRefused() { return sp.hooksStorage.get('tw.plantRefused') || 0; }
 
   function plantSeen(on, secs) {
     const now = Date.now();
     if (!on) {
       if (plantUntil) {
-        say('plant: over, ' + plantRefused + ' stagger(s) refused');
+        say('plant: over, ' + plantRefused() + ' stagger(s) refused');
         plantUntil = 0;
+        sp.hooksStorage.erase('tw.plantUntil');
       }
       return;
     }
@@ -13178,29 +13243,31 @@
     const len = Math.max(0, Math.min(60, secs)) * 1000;
     if (!len) { return; }
     plantUntil = now + len;
-    plantRefused = 0;
+    sp.hooksStorage.erase('tw.plantRefused');
+    sp.hooksStorage.set('tw.plantUntil', plantUntil);
     plantSaid = 0;
     say('plant: no stagger lands on this character for ' + (len / 1000) + ' seconds');
   }
 
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!plantUntil || Date.now() >= plantUntil) { return; }
-        ctx.animEventName = '';
-        plantRefused++;
-      },
-      leave: function () { }
-    }, 0x14, 0x14, 'staggerStart');
+    sp.hooks.sendAnimationEvent.add([
+      'function enter(ctx) {',
+      '  var until = hooksStorage.get("tw.plantUntil");',
+      '  if (typeof until !== "number" || Date.now() >= until) { return; }',
+      '  ctx.animEventName = "";',
+      '  hooksStorage.add("tw.plantRefused", 1);',
+      '}'
+    ].join('\n'), 0x14, 0x14, 'staggerStart');
   } catch (e) {
     log('plant: could not hook animation events, so Plant stops only the server\'s own staggers:', e);
   }
 
   // One line for each stagger refused, said outside the hook.
   sp.on('update', guard('plant', () => {
-    if (plantRefused === plantSaid) { return; }
-    plantSaid = plantRefused;
-    say('plant: refused a stagger (' + plantRefused + ' in this Plant)');
+    const refused = plantRefused();
+    if (refused === plantSaid) { return; }
+    plantSaid = refused;
+    say('plant: refused a stagger (' + refused + ' in this Plant)');
   }));
 
   /* The maneuver key, with the panel shut: a panel up holds the keyboard, and

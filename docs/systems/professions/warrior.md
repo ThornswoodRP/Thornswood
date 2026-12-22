@@ -90,6 +90,21 @@ conjures, from any of the magic mods, is 1: the world never places one.
 Every race in the load order is on one of these three tables. A race a
 new plugin brings is 1 until it is placed here.
 
+## What a Dwemer machine leaves you
+
+A Warrior who brings down a Dwemer machine pulls its scrap out of the
+wreck: Large Dwemer Plate Metal, one plate for every two pieces the
+kill is worth. It goes into your pack as the machine falls.
+
+- A dwarven spider: 1 plate.
+- A dwarven sphere or a dwarven ballista: 2 plates.
+- A dwarven centurion: 4 plates.
+
+Anybody else who brings one down takes nothing off it. A Smith smelts
+the plate into a Dwarven Metal Ingot, or draws dwarven oil from it at
+the smelter. A Miner at expert breaks the same scrap off the wreckage
+in the Dwemer ruins (see [Miner](../classes/miner.md)).
+
 ## What you are handed
 
 The profession places 1 in Vitality (+10 health) and 1 in Might
@@ -184,7 +199,7 @@ The profession, the two halves, the placed points, the strength
 table with every body placed, and the maneuver table are in the
 server, and the maneuver key and its panel are in the game. A chicken
 is 1 piece and a dragon is 16. A kill between people counts for
-nothing. The stamina scales with the skill tree. What the game still
+nothing. A Dwemer machine gives its Warrior its scrap. The stamina scales with the skill tree. What the game still
 has to do for the maneuvers is the second table under Maneuvers. A
 sister half's novice maneuver opens when a Master of that half takes
 you on, and stays once that half is past novice.

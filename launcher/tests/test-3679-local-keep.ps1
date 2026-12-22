@@ -33,7 +33,7 @@
        config.json go whole. The real farewell names what it should have
        removed and could not, and says nothing of the kind when everything
        went.
-    4. The words: the uninstall page, the privacy page and LocalKeep.Days
+    4. The words: the uninstall dialog, the privacy page and LocalKeep.Days
        say the same 30 days, and that characters and settings are kept with
        the Discord account, not on the PC.
 
@@ -102,9 +102,7 @@ Yes 'nothing asks to keep the saves any more' (-not (($uninstallSrc + $shellSrc 
 Yes 'Discord.Forget deletes the account files (Discord.AccountFiles)' ($discordSrc -match '(?s)public static void Forget\(\)\s*\{\s*lock \(AccountLock\)\s*\{\s*foreach \(string f in AccountFiles\(Folder\)\)')
 
 # ---- 4: the words -------------------------------------------------------------
-$note = [regex]::Match($xaml, 'Text="(Your characters and settings are not on this PC[^"]*)"')
-Yes 'the uninstall page says characters and settings are kept with the Discord account, not on the PC' ($note.Success -and $note.Groups[1].Value.Contains('Discord account') -and $note.Groups[1].Value.Contains('log') -and $note.Groups[1].Value.Contains('Discord sign-in'))
-Yes 'and so does the uninstall dialog' ($shellSrc.Contains('Your characters and settings, kept with your Discord account on thornswood.net'))
+Yes 'the uninstall dialog says characters and settings are kept with the Discord account, not on the PC' ($shellSrc.Contains('Your characters and settings, kept with your Discord account on thornswood.net'))
 $onPc = [regex]::Match($privacy, '(?s)## What the launcher keeps on your PC\n(.*?)\n## ')
 Yes 'the privacy page has a section on what the launcher keeps on the PC' $onPc.Success
 $sec = $onPc.Groups[1].Value -replace '\s+', ' '

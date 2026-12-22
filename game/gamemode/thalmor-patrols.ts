@@ -8,9 +8,10 @@
   out (on, false as shipped), the province cap (most), and for each road its
   points (one member each, 2 to 4), the record each member is made from, how
   long a dead one takes to come back and how far one strays. The three roads
-  it ships with are the cut Immersive Patrols II Justiciar placements in the
-  Pale, Haafingar and Hjaalmarch, at their own positions: candidates, all on,
-  under the file's own on. thalmorPatrolTable (the NPC population policy)
+  it ships with stand where Immersive Patrols II placed its Justiciars in
+  the Pale, Haafingar and Hjaalmarch (that mod left the collection on 20
+  Dec 2026, #9569), made from Skyrim's own Thalmor Soldier and Wizard:
+  candidates, all on, under the file's own on. thalmorPatrolTable (the NPC population policy)
   checks the file; nothing in code names a road, a number of members or a
   time.
 

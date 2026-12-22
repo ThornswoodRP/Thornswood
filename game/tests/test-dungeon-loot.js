@@ -133,6 +133,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     records[idOf(desc)] = edidRecord(edid);
   };
   api.ledger = function () { return JSON.parse(JSON.stringify(saved)); };
+  api.store = function (id) { return store[id] || {}; };
   return api;
 }
 
@@ -565,6 +566,36 @@ if (block) {
   yes('a hunter carcass hands nothing', wolfRig.given.length === 0);
 }
 
+// A used trap comes back when its room has rested (#8918): the first stage
+// destruction takes a reference to is answered with the room's rest, the
+// chests' and enemies' rest, as the reference's reloot time in seconds.
+if (block) {
+  const api = rig();
+  function setOff(id, cell, oldStage) {
+    api.putActor(id, cell);
+    return api.onDestructionStage(id, oldStage);
+  }
+  const back = id => api.store(id).relootTime;
+  yes('a pool set off in a tier 1 room comes back after 30 minutes',
+    setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === 30 * 60);
+  yes('one in a tier 4 room after 90 minutes',
+    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === 90 * 60);
+  yes('one in a room with no tier rests as tier 1 does',
+    setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
+  yes('the room is read with its case ignored, as the chests read it',
+    setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
+  api.putActor(0x504, '142f0:Dragonborn.esm');
+  yes('a later stage is not timed again (the engine asks for the reloot once)',
+    api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);
+  yes('every tier rests as its chests do',
+    [1, 2, 3, 4, 5].every(t => api.RETURN_MIN[t] > 0) && api.trapRestSeconds('') === api.RETURN_MIN[1] * 60);
+  const after = src.slice(b);
+  yes('the gamemode answers OnDestructionStageChanged through guard() and never refuses it',
+    /mp\['onPapyrusEvent:OnDestructionStageChanged'\] = guard\('onPapyrusEvent:OnDestructionStageChanged', function \(refrId, oldStage\) \{[\s\S]*?onDestructionStage\(refrId, oldStage\);\s*return true;\s*\}\);/.test(after));
+  const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'dungeon-loot.md'), 'utf8').replace(/\s+/g, ' ');
+  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /comes back when its room has rested/.test(page));
+}
+
 // The burial set is dungeon only (Patrick, 26 October 2026, #4676): its four
 // Skyforge armour recipes are cuts since the first pass, which every recipe
 // build applies (game/tests/test-1714-cut-file.js), the maker check exempts
@@ -744,6 +775,92 @@ if (block) {
   yes('#8854 a bandit outside any tiered room keeps the old body pile', /^You take /.test(r.onBody(1, 0x42) || '') && r.given.length > before);
 }
 
+// #8113: the chest that starts a tier 1 run holds a clue to a deeper place,
+// said with the chest's line; the next chest of the same run holds none.
+if (block) {
+  const asked = [];
+  const rumours = { clue: function (cell, run) { asked.push([cell, run]); return 'Tucked in it is a torn page (run ' + run + ').'; } };
+  const r = rig(function () { return 0; }, null, null, null, rumours);
+  r.putActor(1, '371de:Skyrim.esm');
+  r.putChest(0x5200, 'TreasureChestLarge');
+  r.putChest(0x5201, 'TreasureChestLarge');
+  r.onChest(1, 0x5200);
+  yes('#8113 the chest that starts a tier 1 run says a clue after what it held',
+    r.said.some(function (l) { return /^The chest held .*torn page \(run 1\)\.$/.test(l); }) &&
+    asked.length === 1 && asked[0][0] === '371de:Skyrim.esm');
+  r.onChest(1, 0x5201);
+  yes('#8113 the next chest of the same run holds no clue', asked.length === 1);
+  const t2 = rig(function () { return 0; }, null, null, null, rumours);
+  const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
+  t2.putActor(1, bf.copies['2'].cells['371de:Skyrim.esm']);
+  t2.putChest(0x5202, 'TreasureChestLarge');
+  t2.onChest(1, 0x5202);
+  yes('#8113 a tier 2 chest holds no clue', asked.length === 1);
+}
+
+// #8114: a one-of-a-kind item is made once, by its place's end chest at its
+// tier, and the ledger says who took it. Every check here fails on the
+// gamemode before the change, which had no such item and no such record.
+if (block) {
+  const WUUTHRAD = '956b5:Skyrim.esm', CLAW = '39647:Skyrim.esm';
+  const tomb = '15254:Skyrim.esm';
+  const got = function (r, actor, desc) { return r.given.some(function (x) { return x.actorId === actor && x.desc === desc; }); };
+  const r = rig(function () { return 0; });
+  r.putActor(1, tomb);
+  r.putActor(2, tomb);
+  r.putChest(0x5000, 'TreasDraugrChestBoss');
+  r.putChest(0x5001, 'TreasDraugrChest');
+  yes('#8114 the table names Wuuthrad at its place and tier, and not the Golden Claw, which is a guild quest\'s',
+    r.UNIQUES.length === 1 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
+    !r.UNIQUES.some(function (u) { return u.desc === CLAW; }));
+  yes('#8114 every place the table names is a place with that tier', r.UNIQUES.every(function (u) {
+    const p = TIERS.places.find(function (q) { return q.name === u.place; });
+    return !!p && p.tiers.indexOf(u.tier) >= 0;
+  }));
+  yes('#8114 nobody holds it before the end chest is opened', r.uniqueHolder(WUUTHRAD) === null);
+  r.onChest(2, 0x5001);
+  yes('#8114 an ordinary chest in the place does not make it', !got(r, 2, WUUTHRAD) && r.uniqueHolder(WUUTHRAD) === null);
+  const first = r.onChest(1, 0x5000);
+  yes('#8114 the end chest at its tier puts it in the pile of whoever opens it first',
+    !!first && first.items.some(function (it) { return it.desc === WUUTHRAD && it.count === 1; }) && got(r, 1, WUUTHRAD));
+  yes('#8114 the ledger says who took it, when and in which room',
+    r.uniqueHolder(WUUTHRAD).actor === 1 && r.uniqueHolder(WUUTHRAD).at === r.clock() && r.uniqueHolder(WUUTHRAD).place === '15254:skyrim.esm' &&
+    r.ledger().entries['unique:956b5:skyrim.esm'].kind === 'unique' && r.ledger().entries['unique:956b5:skyrim.esm'].actor === 1);
+  yes('#8114 and says what it is', r.said.some(function (l) { return /Wuuthrad/.test(l) && /only one Wuuthrad/.test(l); }));
+  r.advance(121 * 60 * 1000);
+  const second = r.onChest(2, 0x5000);
+  yes('#8114 a second clear pays the end chest\'s pile and no second Wuuthrad',
+    !!second && !second.items.some(function (it) { return it.desc === WUUTHRAD; }) && !got(r, 2, WUUTHRAD));
+  const back = rig(function () { return 0; }, r.ledger());
+  back.putActor(3, tomb);
+  back.putChest(0x5000, 'TreasDraugrChestBoss');
+  back.advance(121 * 60 * 1000);
+  back.onChest(3, 0x5000);
+  yes('#8114 after a restart it is still made only once', !got(back, 3, WUUTHRAD) && back.uniqueHolder(WUUTHRAD).actor === 1);
+  const out = back.release({ actor: function (n) { return n === 1; } });
+  yes('#8114 a deleted character\'s item is gone with them, and the name goes from the ledger',
+    out.saved && out.counts.uniques === 1 && back.uniqueHolder(WUUTHRAD).actor === 0);
+  back.advance(121 * 60 * 1000);
+  back.onChest(3, 0x5000);
+  yes('#8114 and it is never made again', !got(back, 3, WUUTHRAD));
+  // Bleak Falls Barrow: no tier's end chest makes the Golden Claw (Patrick, 10 Dec: a guild quest's).
+  const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
+  const claws = {};
+  ['1', '2', '3', '4'].forEach(function (t) {
+    const room = t === '1' ? '371dd:Skyrim.esm' : bf.copies[t].cells['371dd:Skyrim.esm'];
+    const c = rig(function () { return 0; });
+    c.putActor(5, room);
+    c.putChest(0x5100, 'TreasDraugrChestBoss');
+    c.onChest(5, 0x5100);
+    claws[t] = got(c, 5, CLAW);
+  });
+  yes('#8114 no tier of Bleak Falls Barrow makes the Golden Claw in its end chest',
+    !claws['4'] && !claws['1'] && !claws['2'] && !claws['3']);
+  const broken = rig(function () { return 0; }, { version: 1, entries: { 'unique:956b5:skyrim.esm': { kind: 'unique', actor: 1, at: 1 } } });
+  broken.putActor(1, tomb);
+  broken.putChest(0x5000, 'TreasDraugrChestBoss');
+  yes('#8114 a holder record that does not read right turns rewards off instead of making another', broken.onChest(1, 0x5000) === null);
+}
 // #8113: the chest that starts a tier 1 run holds a clue to a deeper place,
 // said with the chest's line; the next chest of the same run holds none.
 if (block) {

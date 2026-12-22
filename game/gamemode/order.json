@@ -82,6 +82,7 @@
     "staff-rename.ts",
     "staff.ts",
     "soul-cairn.ts",
+    "banish.ts",
     "staff-repair.ts",
     "staff-progression.ts",
     "take-back.ts",
@@ -107,7 +108,9 @@
     "staff-world.ts",
     "events-register.ts",
     "npc-server-startup.ts",
+    "summons.ts",
     "custom-quests.ts",
-    "thalmor-patrols.ts"
+    "thalmor-patrols.ts",
+    "pets.ts"
   ]
 }
