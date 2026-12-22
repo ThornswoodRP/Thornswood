@@ -128,7 +128,9 @@
 name: CodeQL
 # A scan the sweep started is named for its pull request and head (the
 # header, A SCAN GITHUB NEVER STARTED); every other run keeps GitHub's name.
-run-name: ${{ inputs.pr && format('CodeQL scan of #{0} at {1}', inputs.pr, inputs.head) || '' }}
+# Quoted, because in a plain YAML value " #" starts a comment, which cut the
+# expression short and made GitHub refuse the whole workflow.
+run-name: "${{ inputs.pr && format('CodeQL scan of #{0} at {1}', inputs.pr, inputs.head) || '' }}"
 on:
   push:
     branches: [main]

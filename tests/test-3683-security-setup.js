@@ -116,7 +116,7 @@ function backfillFaults(text) {
     if (!/actions\/workflows\/codeql\.yml\/dispatches/.test(sweep) || !/inputs\[pr\]=/.test(sweep)) { bad.push('does not start a scan for the pull request'); }
     if (!/ref=refs\/heads\/main/.test(sweep)) { bad.push('does not hold each pull request\'s results to main\'s'); }
     if (!/commits\/\$head\/check-runs/.test(sweep) || !/"ref=refs\/pull\/\$n\/head", "sha=\$head"/.test(sweep) || !/\$a\.commit_sha -eq \$head/.test(sweep)) { bad.push('counts a result made at an older head'); }
-    if (!/inputs\[head\]=\$head/.test(sweep) || !/run-name: \$\{\{ inputs\.pr && format\('CodeQL scan of #\{0\} at \{1\}', inputs\.pr, inputs\.head\) \|\| '' \}\}/.test(t) || !/display_title -eq \$title/.test(sweep)) { bad.push('can start the scan of one head more than once'); }
+    if (!/inputs\[head\]=\$head/.test(sweep) || !/^run-name: "\$\{\{ inputs\.pr && format\('CodeQL scan of #\{0\} at \{1\}', inputs\.pr, inputs\.head\) \|\| '' \}\}"$/m.test(t) || !/display_title -eq \$title/.test(sweep)) { bad.push('can start the scan of one head more than once'); }
     if (!/inputs\[queue\]=\$rest/.test(sweep) || !/inputs\.pr && inputs\.queue/.test(sweep)) { bad.push('does not hand the rest of the queue on, one pull request at a time'); }
     if (/actions\/checkout@/.test(sweep)) { bad.push('checks code out in the sweep'); }
   }
@@ -137,6 +137,10 @@ yes('A  and the reader fails a workflow with no sweep, or one that uploads to ma
 yes('A  and the reader fails a sweep that counts a result at an older head, or scans one head twice',
     backfillFaults(cq.replace('if ($a.commit_sha -eq $head) { ', '{ ')).length >= 1 &&
     backfillFaults(cq.replace('display_title -eq $title', 'display_title -eq $null')).length >= 1);
+// In a plain YAML value " #" starts a comment, so an unquoted run-name
+// holding "#{0}" is cut short and GitHub refuses the workflow (22 Dec 2026).
+yes('A  and the reader fails a run-name that YAML cuts at its #',
+    backfillFaults(cq.replace(/^run-name: "(.*)"$/m, 'run-name: $1')).length >= 1);
 yes('A  and the reader fails a schedule that reaches the scan',
     codeqlFaults(cq.replace(" && github.event_name != 'schedule' }}", ' }}')).length >= 1);
 yes('A  and the gate reader fails a job that runs while private',
