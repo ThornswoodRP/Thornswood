@@ -78,7 +78,9 @@
 //              word on the cell's lock as it came in), so the restart has
 //              something to keep;
 //   saved      the world on disk holds the character with that name;
-//   restart    the server is stopped and started again and loads again;
+//   restart    the server is asked to stop as the box asks it (stop.json,
+//              #9056), writes every save it holds and ends with 0, and is
+//              started again and loads again;
 //   loads back a second bot logs in as the same profile and is sent the same
 //              character: its name, where it stood, and no race menu;
 //   kept       it joins the relay again, is still in the jail, still the
@@ -486,12 +488,44 @@ class ServerRun {
     }
   }
 
+  // Asked to stop the way the box and its deploy agent ask the server
+  // (#9056): stop.json in its data folder, naming its process. Between two
+  // ticks it writes every save it has accepted and ends, with 0 once they
+  // are written. Ending the process instead (kill) throws away what was not
+  // written yet: on 22 Dec the cell lock the pass had turned 1.6 s before
+  // its stop came back unlocked after the restart, though the gamemode's
+  // own register said locked. '' once it ended with its saves written, else
+  // why not. A server that does not end in ms is then ended, and that is
+  // said as a failure, since what it held is lost.
   async stop(ms) {
-    if (!this.child || this.exited) { return true; }
-    this.child.kill();
+    if (!this.child || this.exited) { return ''; }
+    let dataDir = './data';
+    try {
+      const s = readJson(path.join(this.root, 'server-settings.json'));
+      if (s && typeof s.dataDir === 'string' && s.dataDir) { dataDir = s.dataDir; }
+    } catch (e) { /* the engine's default, as it reads none */ }
+    const file = path.resolve(this.root, dataDir, 'stop.json');
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ pid: this.child.pid }));
+    } catch (e) {
+      this.child.kill();
+      return 'stop.json could not be written to ' + file + ' (' + e.message + '), so the server was ended without writing its saves';
+    }
+    const from = this.lines.length;
     const end = Date.now() + ms;
     while (!this.exited && Date.now() < end) { await new Promise((r) => setTimeout(r, 50)); }
-    return !!this.exited;
+    if (!this.exited) {
+      this.child.kill();
+      return 'the server did not end within ' + Math.round(ms / 1000) + ' s of being asked to stop by ' + file +
+        ', so it was ended, and the saves it held were lost';
+    }
+    if (this.exited.code !== 0) {
+      const said = this.lines.slice(from).filter((l) => l.indexOf('[thornswood] stop') >= 0).map((l) => l.trim());
+      return 'asked to stop, the server ended with ' + JSON.stringify(this.exited) + ', not 0 with every save written' +
+        (said.length ? ': ' + said.join(' | ') : ', and it said nothing about its saves');
+    }
+    return '';
   }
 }
 
@@ -1002,13 +1036,14 @@ async function pass(opts) {
     first.close();
 
     log('the server is stopped');
-    if (!await server.stop(stepMs)) { say('restart', false, 'the server did not end within ' + Math.round(stepMs / 1000) + ' s of being stopped'); return result(); }
+    const stopped = await server.stop(stepMs);
+    if (stopped) { say('restart', false, stopped); return result(); }
     // What it was saved as, read once it has ended and written its last.
     form = formOf(root, settings, profileId) || form;
     server.start();
     log('the server started again; it has ' + Math.round(loadMs / 1000) + ' s to say gamemode.js loaded');
     why = await server.awaitLoad(blob, loadMs);
-    if (!say('restart', why === '', why || 'stopped, started again, and the gamemode loaded again')) { return result(); }
+    if (!say('restart', why === '', why || 'asked to stop by stop.json, it wrote every save and ended with 0, started again, and the gamemode loaded again')) { return result(); }
 
     const second = new Bot(addon, { port, password, name: 'bot again', log });
     bots.push(second);

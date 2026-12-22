@@ -204,9 +204,20 @@ function standIn(root, break_, shipsLocked) {
   // The engine's own locks, kept in the world's change forms over a restart
   // (#9062): the stables' pair of doors is one lock, and the cell its own,
   // as the game ships it until a guard turns it.
+  // Like the engine, the running server holds what it turned and writes it
+  // only once it is asked to stop (stop.json, #9056, serverStop.ts): a
+  // server ended by its process being killed loses it, as the real one
+  // lost the cell's lock on 22 Dec.
   const locksFile = path.join(root, 'world', 'locks.json');
-  function locks() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
-  function setLock(k, on) { const l = locks(); l[k] = on; fs.mkdirSync(path.dirname(locksFile), { recursive: true }); fs.writeFileSync(locksFile, JSON.stringify(l)); }
+  let unwritten = {};
+  function written() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
+  function locks() { return Object.assign(written(), unwritten); }
+  function setLock(k, on) { unwritten[k] = on; }
+  function writeLocks() {
+    fs.mkdirSync(path.dirname(locksFile), { recursive: true });
+    fs.writeFileSync(locksFile, JSON.stringify(Object.assign(written(), unwritten)));
+    unwritten = {};
+  }
   function stablesLocked() { return locks().stables === true; }
   function cellLocked() { const l = locks(); return Object.prototype.hasOwnProperty.call(l, 'cell') ? l.cell === true : defaultCellLocked; }
   // The voice port, as the gamemode reads it: from server-settings.json once
@@ -344,10 +355,34 @@ function standIn(root, break_, shipsLocked) {
     child0 = child;
     if (state.runs === 2 && break_ === 'forgets') { fs.rmSync(register, { force: true }); }
     if (state.runs === 2 && break_ === 'jail forgets') { fs.rmSync(lawFile, { force: true }); }
-    if (state.runs === 2 && break_ === 'cell forgets') { const l = locks(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
-    if (state.runs === 2 && break_ === 'lock forgets') { const l = locks(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
-    const poller = setInterval(() => { poll(); }, 50);
-    child.kill = () => { clearInterval(poller); setTimeout(() => { state.up = false; child.emit('exit', null, 'SIGTERM'); }, 5); };
+    if (state.runs === 2 && break_ === 'cell forgets') { const l = written(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    if (state.runs === 2 && break_ === 'lock forgets') { const l = written(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    child.pid = 50000 + state.runs;
+    const stopFile = path.join(root, 'data', 'stop.json');
+    let ended = false;
+    const end = (code, signal) => { if (ended) { return; } ended = true; clearInterval(poller); state.up = false; child.emit('exit', code, signal); };
+    // serverStop.ts: stop.json naming this process ends it between two ticks,
+    // 0 once every save is written, 1 when they could not all be.
+    const asked = () => {
+      let pid = null;
+      try { pid = JSON.parse(fs.readFileSync(stopFile, 'utf8')).pid; } catch (e) { return; }
+      if (pid !== child.pid || break_ === 'stop ignored') { return; }
+      state.stopsAsked = (state.stopsAsked || 0) + 1;
+      fs.rmSync(stopFile, { force: true });
+      child.stdout.emit('data', '[thornswood] stopping (stop.json asked): no more ticks, writing every save first\n');
+      if (break_ === 'saves unwritten') {
+        unwritten = {};
+        child.stderr.emit('data', '[thornswood] stop: the saves could not all be written after 3 ms: the disk is full; the process ends\n');
+        setTimeout(() => end(1, null), 5);
+        return;
+      }
+      writeLocks();
+      child.stdout.emit('data', '[thornswood] stop: every save written in 3 ms (WritesCompleted, durable true); the process ends\n');
+      setTimeout(() => end(0, null), 5);
+    };
+    const poller = setInterval(() => { asked(); if (!ended) { poll(); } }, 50);
+    // Ending the process: what was not written yet is gone.
+    child.kill = () => { unwritten = {}; setTimeout(() => end(null, 'SIGTERM'), 5); };
     setTimeout(() => {
       child.stdout.emit('data', 'Using data dir \'data\'\n');
       if (break_ === 'no load') { child.stdout.emit('data', '[thornswood] gamemode did not load; the error is above\n'); return; }
@@ -657,6 +692,11 @@ function failedAt(r, step) {
   // ------------------------------------------------------------------ whole
   const good = await run('good');
   yes('a good server passes the whole pass', good.r.ok === true);
+  // Both runs asked to stop by stop.json naming their own process (#9056):
+  // the restart's, and the pass's end. A run whose process was killed would
+  // have lost the cell lock turned just before, and kept would fail.
+  yes('  and both of its server runs were asked to stop by stop.json, as the box asks, not ended (' + (good.s.state.stopsAsked || 0) + ')',
+    good.s.state.stopsAsked === 2);
   yes('every step is a line: loads, login, relay, new, face, home, needs, claim, keys, stations, merchants, jail, saved, restart, loads back, kept',
     good.r.lines.map((l) => l.step).join(',') === 'loads,login,relay,new,face,home,needs,claim,keys,stations,merchants,jail,saved,restart,loads back,kept');
   yes('  and the merchants line says what the trader said', /Trading with Cook in Falkreath\. Purse 250\./.test((good.r.lines.find((l) => l.step === 'merchants') || {}).detail || ''));
@@ -811,6 +851,12 @@ function failedAt(r, step) {
     failedAt(nomaster.r, 'keys') && /no master key came with the deed: its pack holds \["Deed to Whiterun Stables, Whiterun"\]/.test(nomaster.r.lines.find((l) => !l.ok).detail));
   const unlocked = await run('unlocked', 'lock unsaved');
   yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' outside door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  const unwritten = await run('unwritten', 'saves unwritten');
+  yes('a server that cannot write its saves when asked to stop: FAIL on restart, with its exit code and what it said',
+    failedAt(unwritten.r, 'restart') && /ended with \{"code":1,"signal":null\}, not 0 with every save written: .*the saves could not all be written after 3 ms: the disk is full/.test(unwritten.r.lines.find((l) => !l.ok).detail));
+  const ignored = await run('ignored', 'stop ignored');
+  yes('a server that does not stop when asked: FAIL on restart, saying it was ended and what it held was lost',
+    failedAt(ignored.r, 'restart') && /did not end within 4 s of being asked to stop by .*stop\.json, so it was ended, and the saves it held were lost/.test(ignored.r.lines.find((l) => !l.ok).detail));
   const lockforgets = await run('lockforgets', 'lock forgets');
   yes('the lock gone after the restart: FAIL on kept, saying the door opened',
     failedAt(lockforgets.r, 'kept') && /the stables' door opened, or the engine said it is unlocked, so its lock was lost/.test(lockforgets.r.lines.find((l) => !l.ok).detail));
