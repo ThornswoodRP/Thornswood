@@ -54,7 +54,7 @@ Skyrim the way it was.
    marked adult, so first turn on adult content in your Nexus Mods settings,
    or Nexus shows the collection as hidden. On a free account Vortex opens
    each file's page on Nexus and you press **Slow download** there, once for
-   each file: 119 files, from 112 mods.
+   each file: 87 files, from 81 mods.
 4. Press **Connect Discord** at the bottom of the launcher's left sidebar,
    above Settings. Your browser opens, you say yes, and it closes itself. You
    never do this again.
@@ -223,10 +223,9 @@ If you are a Tailor, carry a bottle of water and what the dye needs, press
 **E** on the cooking spot, and stay by the fire until the dye is done. Walk
 away before then and nothing is made or used. Logging out does not lose it:
 come back by the fire once it is done and the dye is made. The dye goes into your pack,
-under its own name. Anyone who is not a Haberdasher or Liverywright and
-tries it is turned away and keeps everything they carry. They are told:
-"Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was
-taken from your pack."
+under its own name. For anyone who is not a Haberdasher or Liverywright,
+pressing **E** on a cooking spot only cooks: no dye steeps and nothing is
+taken from their pack.
 
 To dye your own hair, open the Hair dye page of the **K** panel and press Dye
 my hair. To dye somebody else's, look at them and press **K**, then Offer to

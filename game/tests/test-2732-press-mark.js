@@ -178,7 +178,7 @@ const PANELS = {
   'thornswood-fishing.js': { say: 1 },
   'thornswood-journal.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
-  'thornswood-menu.js': { say: 2 },
+  'thornswood-menu-kit.js': { say: 2 },
   'thornswood-merchant.js': { say: 1 },
   'thornswood-party.js': { say: 1 },
   'thornswood-preserve.js': { say: 1 },

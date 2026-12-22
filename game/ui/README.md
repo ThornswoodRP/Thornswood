@@ -35,9 +35,50 @@ overlays into that one page:
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
 - the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
-- the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (`thornswood-menu.js`, the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives,
+- the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives. It is one file for each page, listed under [The Esc menu's files](#the-esc-menus-files),
 - Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
+
+### The Esc menu's files
+
+`thornswood-menu-kit.js` goes in first: the state, the colours, the buttons, rows
+and boxes every page uses, and at its top what a page file has to say about
+itself. `thornswood-menu.js`, the frame (title, search, tabs, opening and
+closing), goes in last. `thornswood-menu-tabs.js` lists the tabs, with the group
+and section each stands in. Each page between them is a file of its own:
+
+| File | Page |
+| --- | --- |
+| `thornswood-menu-character.js` | You, Character, with the live portrait |
+| `thornswood-menu-purse.js` | You, Purse |
+| `thornswood-menu-records.js` | You, Records, and staff's Record |
+| `thornswood-menu-health.js` | Health |
+| `thornswood-menu-quests.js` | People, Quests, the destination map, the compass mark, and staff's quest settings |
+| `thornswood-menu-events.js` | Events, and staff's page for them |
+| `thornswood-menu-office.js` | Office: the offices this character holds |
+| `thornswood-menu-doors.js` | Claims: the door just opened, a hold's buildings, the stalls |
+| `thornswood-menu-boards.js` | Notice boards |
+| `thornswood-menu-jail.js` | The jail ledger |
+| `thornswood-menu-company.js` | The company's terms |
+| `thornswood-menu-transport.js` | Trade ships, trade carts, carriages and ferries |
+| `thornswood-menu-war.js` | The war's stage |
+| `thornswood-menu-down.js` | Death: who is down |
+| `thornswood-menu-craft.js` | Progression, and giving back what was lost |
+| `thornswood-menu-contracts.js` | Staff's Contracts |
+| `thornswood-menu-reports.js` | Reports |
+| `thornswood-menu-trades.js` | Trade log |
+| `thornswood-menu-rules.js` | The number settings, and the Crafting and Combat rows |
+| `thornswood-menu-race-base.js` | What each race starts with |
+| `thornswood-menu-combat.js` | Combat, Whole server |
+| `thornswood-menu-fees.js` | Fares and fees |
+| `thornswood-menu-engine.js` | Recipes, Weapon damage and Spell damage |
+| `thornswood-menu-world.js` | Time and weather, Economy, Spawns, Patrols, World NPCs, Announcements |
+| `thornswood-menu-server.js` | Server health and the restart |
+| `thornswood-menu-roles.js` | Roles |
+
+A new page is a new `thornswood-menu-<page>.js`, its tab in
+`thornswood-menu-tabs.js`, its name in `OVERLAYS` before `thornswood-menu.js`, and
+a row here. Harnesses load them all through `tests/fixtures/esc-menu.js`.
 
 `thornswood-theme.mp3` is the theme the main menu plays, and the launcher plays
 it too while it is open.
@@ -133,10 +174,9 @@ several of these files and check them.
 ## Where it runs
 
 In `Data\Platform\UI` in every person's game folder, drawn by the browser
-Skyrim Platform runs over the game. The files reach people in a release pack
-the same way as the plugins: Ship runs Go.ps1 into the shipping machine's game
-folder, Publish-Update packs what changed (and puts this `index.html` back
-first if another server's menu has replaced it), and each launcher unpacks the
-pack, keeps a copy and holds the files read only while the game runs. Every
-change goes to the dev build first, with
-`.\scripts\release\Ship.ps1 -Channel dev "what changed"`.
+Skyrim Platform runs over the game. The files reach people the same way as the
+plugins: the merge of a change here builds the game files and packs them with
+the launcher as dev's next release (`merge-release.yml`), and main gets the same
+files when the promotion is approved. Each launcher takes them from
+GitHub, keeps a copy and holds the files read only while the game runs.
+[Release to dev](../../docs/guide/release-to-dev.md) has the whole path.

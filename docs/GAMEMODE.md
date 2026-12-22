@@ -233,7 +233,9 @@ pass refusal's wait, for a game that does not close itself. Somebody off the
 list because they are banned (the `bans` in the same `allowed.json`) is left
 to the staff block's ban sweep, which ends the session with the ban and its
 reason. A character dead for good (`pk`) stays on the list and is kept in the
-Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475).
+Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475). Somebody staff
+`/banish` is kept in a realm for a set time the same way (`banish.ts`, #9812);
+its `__thornswoodBoundTo` is what everything that moves people asks for both.
 
 ## Professions, benches and BENCH_ACCESS
 
@@ -472,7 +474,10 @@ the needs block measures the fire from (#4722, #4940).
 
 ## Deploying it
 
-Everything goes to the dev server first.
+A merged change goes on by itself: `merge-release.yml` puts it in a signed
+Release, the box deploy agent reloads the dev server with it, and Patrick's
+approval of the promotion puts the same Release on main
+([DEPLOY-AGENT.md](DEPLOY-AGENT.md)). What follows is the hand way, dev first.
 
 - **Dev:** `.\scripts\deploy\Deploy-DevGamemode.ps1`. It checks the file parses with
   `node --check` (`scripts\deploy\Deploy-DevGamemode.ps1:& node --check $Gamemode`)

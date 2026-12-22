@@ -1,7 +1,9 @@
 # Classes
 
-Where the raw material comes from. One class. It has nothing to do
-with the profession. A Miner who is a Smith digs their own ore. A
+Where the raw material comes from. One class, and a master of another
+class can teach you its novice work once in a life
+([Masters and apprentices](apprenticeship.md#a-second-class)). It has
+nothing to do with the profession. A Miner who is a Smith digs their own ore. A
 Smith who is a Hunter does not, and has to know somebody who did.
 
 Until a class is picked, every seam, carcass, plant, fishing spot and
