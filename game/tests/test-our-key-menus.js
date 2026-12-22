@@ -308,9 +308,9 @@ const ON_J_AND_P = 'MenuTab_journal_1 = 36\nMenuTab_party_1 = 25\nMenuTab_skills
       documentElement: { classList: { contains: function () { return false; } } },
       execCommand: function (cmd, ui, v) { if (cmd === 'insertText') { put.push(v); el.innerText += v; } return true; }
     };
-    const run = new Function('window', 'document', 'input', 'tell', 'unfade', 'startBeat', 'drawChatTabs', 'CHAT_GAME_MENU_CLASS',
+    const run = new Function('window', 'document', 'input', 'tell', 'unfade', 'startBeat', 'drawChatTabs', 'drawChannel', 'CHAT_GAME_MENU_CLASS',
       'var openedAt = 0, lastKey = 0;\n' + bridge.slice(a, b + 4) + '\nreturn focusInput;')(
-      {}, doc, function () { return el; }, function () { }, function () { }, function () { }, function () { }, 'thornswood-chat-game-menu');
+      {}, doc, function () { return el; }, function () { }, function () { }, function () { }, function () { }, function () { }, 'thornswood-chat-game-menu');
     return { el: el, put: put, run: run };
   }
   const empty = box(''), half = box('half a line'), enter = box('');
