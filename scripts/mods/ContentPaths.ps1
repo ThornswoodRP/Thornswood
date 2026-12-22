@@ -13,6 +13,12 @@
 #>
 #Requires -Version 7
 
+# The Skyrim.ccc plugins the servers load (records\creation-plugins.json,
+# docs\LOAD-ORDER-MOVE.md), when the reader is beside this file. A scratch
+# copy without it names none.
+$script:ThornswoodCreationLib = Join-Path $PSScriptRoot 'CreationPlugins.ps1'
+if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:ThornswoodCreationLib }
+
 <#
   The repository paths a content run reads, -Paths, and the paths it may
   write, -Watch, for the chain of content-tables.json and -Tool, at -Repo.
@@ -37,18 +43,23 @@
 
   Writes: every path a step of the chain says it writes, in the chain's
   order, each once.
+
+  -Without names steps to leave out of Paths, by their tool: what only they
+  read is then not in it (Get-ThornswoodStaleInputs).
 #>
 function Get-ThornswoodContentPaths {
     param(
         [Parameter(Mandatory = $true)][string]$Repo,
-        [string]$Tool = ''
+        [string]$Tool = '',
+        [string[]]$Without = @()
     )
     # As hashtables, read by key: a step names only the lists it has (reads,
     # readsBack, uses, writes), and a missing key reads as nothing even under
     # Set-StrictMode, which Ship.ps1 runs with (#5191).
     $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
     $paths = @('scripts/mods', 'scripts/dev', 'game/content', 'game/data', 'records', 'layout.json')
-    foreach ($s in @($chain['steps'])) {
+    $kept = @(@($chain['steps']) | Where-Object { $Without -cnotcontains [string]$_['tool'] })
+    foreach ($s in $kept) {
         foreach ($p in @(@($s['reads']) + @($s['readsBack']) + @($s['uses']) + @($s['writes']) | Where-Object { $_ })) {
             $p = [string]$p
             if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
@@ -64,7 +75,7 @@ function Get-ThornswoodContentPaths {
     $load = New-Object 'Collections.Generic.Queue[string]'
     # This reader also runs inside the packed checkout. Its own transitive
     # helpers must travel even when the requested tool is the plugin builder.
-    $tools = @('scripts/mods/ContentPaths.ps1') + @(@($chain['steps'] | ForEach-Object { [string]$_['tool'] }) + @($chain['steps'] | ForEach-Object { @($_['uses']) } | Where-Object { $_ -like '*.js' -or $_ -like '*.ps1' }))
+    $tools = @('scripts/mods/ContentPaths.ps1') + @(@($kept | ForEach-Object { [string]$_['tool'] }) + @($kept | ForEach-Object { @($_['uses']) } | Where-Object { $_ -like '*.js' -or $_ -like '*.ps1' }))
     if ($Tool) { $tools += $Tool }
     foreach ($t in $tools) { $load.Enqueue([string]$t) }
     $seen = @{}
@@ -159,7 +170,6 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
             if (-not $path -or -not $scopes[$path]) { continue }
             switch -CaseSensitive ($scopes[$path].Value) {
                 'phase' { $proofs[$path] = Get-LoadOrderName $phase }
-                'masters' { $proofs[$path] = Get-LoadOrderName ($Order[0..4]) }
                 default { throw "content-tables.json has no valid order proof for $path" }
             }
         }
@@ -168,6 +178,98 @@ function Get-ThornswoodTableOrderProofs($Chain, [string[]]$Order) {
         if (-not $proofs.ContainsKey($entry.Name)) { throw ('content-tables.json has no writer for order proof ' + $entry.Name) }
     }
     return $proofs
+}
+
+<#
+  THE RUNNER'S OWN STEPS (#9629). The steps of the chain a checkout can run
+  with no game: those that take no Data folder ("data") and no load order
+  ("plugins"), and whose files no step that does take one reads, reads back
+  or uses. A step whose table a box step reads stays the box's, or the box's
+  tables after it would be of other inputs than the table they read. In
+  chain order, as -Chain (content-tables.json, read with -AsHashtable) holds
+  them. Rebuild-RunnerTables.ps1 runs them over a laid build of older inputs.
+#>
+function Get-ThornswoodRunnerSteps($Chain) {
+    $steps = @($Chain['steps'])
+    $box = @($steps | Where-Object { $_['data'] -or $_['plugins'] })
+    $reads = @($box | ForEach-Object { @($_['reads']) + @($_['readsBack']) + @($_['uses']) } | Where-Object { $_ } | ForEach-Object { [string]$_ })
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $out = @()
+    foreach ($s in $steps) {
+        if ($s['data'] -or $s['plugins']) { continue }
+        $writes = @(@($s['writes']) | Where-Object { $_ } | ForEach-Object { [string]$_ })
+        $read = $false
+        foreach ($w in $writes) { foreach ($r in $reads) { if (& $meets $w $r) { $read = $true; break } }; if ($read) { break } }
+        if (-not $read) { $out += , $s }
+    }
+    return , $out
+}
+
+<#
+  Which of the runner's own steps can run over a build of other inputs, given
+  -Changed, the chain's inputs changed since that build's commit. A game
+  step's table is the box's, of the old source, when its tool or a file it
+  reads is among them; a runner's step that reads such a table is left as the
+  build's, and so is each after it that reads what a left one writes. Run is
+  the steps to run, in chain order; Left is each other step's tool and why.
+  Rebuild-RunnerTables.ps1 runs Run, and Get-ThornswoodStaleInputs counts on
+  it, so the two cannot disagree.
+#>
+function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed) {
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $names = { param($Step, [string[]]$Keys) @($Keys | ForEach-Object { @($Step[$_]) } | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
+    $stale = [ordered]@{}
+    foreach ($b in @(@($Chain['steps']) | Where-Object { $_['data'] -or $_['plugins'] })) {
+        $hit = $null
+        foreach ($src in @([string]$b['tool']) + (& $names $b @('reads', 'readsBack', 'uses'))) {
+            foreach ($c in $Changed) { if (& $meets $src $c) { $hit = $c; break } }
+            if ($hit) { break }
+        }
+        if (-not $hit) { continue }
+        foreach ($w in (& $names $b @('writes'))) {
+            if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} builds on the box from {2}' -f $w, [string]$b['tool'], $hit }
+        }
+    }
+    $run = @(); $left = [ordered]@{}
+    foreach ($s in (Get-ThornswoodRunnerSteps $Chain)) {
+        $why = $null
+        foreach ($n in (& $names $s @('reads', 'readsBack', 'uses'))) {
+            foreach ($k in $stale.Keys) { if (& $meets $n $k) { $why = $stale[$k]; break } }
+            if ($why) { break }
+        }
+        if (-not $why) { $run += , $s; continue }
+        $left[[string]$s['tool']] = $why
+        foreach ($w in (& $names $s @('writes'))) {
+            if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} was left to build from' -f $w, [string]$s['tool'] }
+        }
+    }
+    return [pscustomobject]@{ Run = $run; Left = $left }
+}
+
+# The chain's inputs (-Paths) that differ between commit -Built and HEAD.
+function Get-ThornswoodChangedInputs([string]$Repo, [string]$Built, [string[]]$Paths) {
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $diff = @(& git -C $Repo diff --name-only $Built HEAD -- @Paths 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
+    if ($code -ne 0) { throw ("git could not compare the build's commit $Built with HEAD, so there is no telling which game tables are of an older source: " + ($diff -join ' ')) }
+    return , [string[]]@($diff | Where-Object { $_ })
+}
+
+<#
+  The inputs whose change leaves a table of the build -Built (a commit) of an
+  older source on a gate runner: the chain's, less what only the steps the
+  runner builds again itself read (Rebuild-RunnerTables.ps1, run by every
+  share before its harnesses). Those tables are this checkout's by then, so a
+  harness that reads them and a changed source holds the one to the other
+  rightly. On 22 Dec 2026 (#9824) #9804 changed one gamemode part, which the merchant
+  tables' builder reads and the runner had built again, and 386 harnesses
+  were left out of its pull request and its merge queue run for it.
+#>
+function Get-ThornswoodStaleInputs([string]$Repo, [string]$Tool, [string]$Built) {
+    $all = (Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool).Paths
+    $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
+    $plan = Get-ThornswoodRunnerPlan $chain (Get-ThornswoodChangedInputs $Repo $Built $all)
+    $again = [string[]]@($plan.Run | ForEach-Object { [string]$_['tool'] })
+    return , [string[]]@((Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool -Without $again).Paths)
 }
 
 function Assert-ThornswoodTableOrder([string]$Repo, [string]$Path, [string]$Expected) {
@@ -213,6 +315,23 @@ function Get-ThornswoodContentOrder {
         }
     }
     $names = Get-ThornswoodServerOrder $record $recorded $drop
+    # The Skyrim.ccc plugins records\creation-plugins.json names, in that
+    # record's order (Skyrim.ccc's own), straight after the five masters,
+    # where the game loads them whatever any list says. Every plugin after
+    # them moves up one index of its kind: the keep-the-world move,
+    # docs\LOAD-ORDER-MOVE.md, which is the one way a plugin goes anywhere
+    # but the end of its kind here.
+    $creation = @()
+    if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) {
+        $creation = [string[]]@(Read-ThornswoodCreationPlugins $Repo | ForEach-Object { $_.Name })
+    }
+    if ($creation.Count) {
+        $base = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
+        if ($names.Count -lt 5 -or ($names[0..4] -join '|') -ine ($base -join '|')) { throw 'records\load-order.json does not start with the five masters, so there is no telling where the Creation Club plugins go.' }
+        $isCreation = @{}
+        foreach ($c in $creation) { $isCreation[$c.ToLowerInvariant()] = $true }
+        $names = [string[]]@(@($names[0..4]) + $creation + @($names | Select-Object -Skip 5 | Where-Object { -not $isCreation.ContainsKey($_.ToLowerInvariant()) }))
+    }
     $was = @{}
     foreach ($n in $recorded) { $was[$n.ToLowerInvariant()] = $true }
     $now = @{}
@@ -245,7 +364,7 @@ function Format-ThornswoodLoadOrderRecord {
     $lines.Add('{')
     $lines.Add('  "version": 1,')
     $lines.Add('  "issue": 5191,')
-    $lines.Add('  "what": "The load order the servers run and every content build reads, at the collection revision records/collection-plugins.json names: the five masters first and Thornswood-Last.esp last. A plugin a revision adds goes on the end of its kind and none moves to another index (docs/LIGHT-ORDER-DRIFT.md). scripts/mods/Set-LoadOrder.ps1 writes it in the pull request that moves the records to a new revision, and tests/test-5191-load-order.ps1 fails while it is another revision''s.",')
+    $lines.Add('  "what": "The load order the servers run and every content build reads, at the collection revision records/collection-plugins.json names: the five masters first and Thornswood-Last.esp last. A plugin a revision adds goes on the end of its kind and none moves to another index (docs/LIGHT-ORDER-DRIFT.md), but for a Skyrim.ccc plugin records/creation-plugins.json names, which goes in straight after the masters, where the game loads it (docs/LOAD-ORDER-MOVE.md). scripts/mods/Set-LoadOrder.ps1 writes it in the pull request that moves the records to a new revision, and tests/test-5191-load-order.ps1 fails while it is another revision''s.",')
     $lines.Add('  "builtBy": "scripts/mods/Set-LoadOrder.ps1",')
     $lines.Add('  "collection": "' + (& $esc $Slug) + '",')
     $lines.Add('  "revision": ' + $Revision + ',')

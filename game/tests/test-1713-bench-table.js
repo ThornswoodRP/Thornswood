@@ -101,7 +101,9 @@ const PAGE = {
   "Dawnguard bench": "DLC1CraftingDawnguard", "Forge": "CraftingSmithingForge",
   "Tanning rack": "CraftingTanningRack", "Loom": "MCE_CraftingLoom",
   "Armour table": "CraftingSmithingArmorTable", "Aetherium forge": "DLC1LD_CraftingForgeAetherium",
-  "Smelter": "CraftingSmelter", "Soul gem bench": "ThornswoodCraftingSoulGem"
+  "Smelter": "CraftingSmelter", "Soul gem bench": "ThornswoodCraftingSoulGem",
+  // The Mage's bench (#4672), named on the page since #9109.
+  "Writing desk": "ThornswoodCraftingWritingDesk"
 };
 yes("every bench on the page is named here", Object.keys(rows).length === Object.keys(PAGE).length &&
   Object.keys(rows).every(function (p) { return !!PAGE[p]; }));
@@ -142,6 +144,11 @@ if (RECIPES && ACCESS) {
   Object.keys(RECIPES.recipes).forEach(function (d) {
     const r = RECIPES.recipes[d];
     if (r.bench && r.fires !== false) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
+  });
+  // A row one class makes (#4675, classWork): a row of its bench like any other.
+  Object.keys(RECIPES.classWork || {}).forEach(function (d) {
+    const r = RECIPES.classWork[d];
+    if (r.bench) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
   });
   const badRows = Object.keys(ACCESS).filter(function (k) {
     const a = ACCESS[k];

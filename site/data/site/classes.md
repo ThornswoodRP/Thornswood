@@ -17,17 +17,17 @@ everything outside that is another person.
 
 ## Where you choose
 
-A new character wakes in the creation hall and makes a face. Then the panel
-behind K opens on its own, with your class, your profession and the half of it
-you will make your own, and the town you start in. Only the town has to be
-chosen before you leave the hall, and choosing it sends you to that town. Your
-class and your profession can wait: leave them for later and pick them in the
-world, from the same panel. What waiting means is further down.
+A new character wakes in the creation cellar and makes a face. Then the panel
+behind K opens on its own, with your class and your profession and the half of
+it you will make your own. Where you start is the cellar door you open, one for
+each hold, and opening it asks whether you are ready to go. Your class and your
+profession can wait: leave them for later and pick them in the world, from the
+same panel. What waiting means is further down.
 
 The same panel, on K, is where you spend skill points for the rest of your
 character's life, and where the recipe book tells you what your half can make
-at the rank you have reached. A new character gets forty gold once, and the
-clothes they stand in: what else you carry, you earn, make, buy or are given.
+at the rank you have reached. A new character gets forty gold once (as many characters
+as your account has slots), and the clothes they stand in: what else you carry, you earn, make, buy or are given.
 
 ## Professions
 
@@ -141,6 +141,13 @@ the repair panel. The half that makes a kit can mend with it to 120%, past new:
 an Edgewright with a Weapon Kit and a Platewright with an Armor Kit once they
 are Master, and a Haberdasher with a Sewing Kit at any rank. Anybody else, a
 smith below Master and the sister half included, mends to 100%.
+
+A piece is mended by the profession that makes it, at the bench it is made
+at: smiths mend weapons and armour at the forge, tailors mend clothing at the
+loom, a woodworker mends a bow at the woodworking bench. Either half of that
+profession may mend it. A piece nobody makes, a unique or a dungeon find, is
+mended where its kit is made, by the trade that makes the kit. Anywhere else,
+the repair says where the piece is mended and by whom, and nothing is used.
 
 Gear wears with use. Each hit takes 1% off the armour and clothing of the
 person hit and off the weapon that landed it, and a piece at 0% can break. Its
@@ -448,14 +455,15 @@ apprentices** page on K lists who is whose, with End beside each.
 
 ## The skill tree
 
-Your profession is what you make. This is what your body and your magicka can
-take, and it is separate from all of it. Everybody has the same fifteen, and
-nobody fills more than a few of them.
+Your profession is what you make. This is what your body, your weapons, your
+magic and your quiet hands can do, and it is separate from all of it.
+Everybody has the same tree, and nobody fills more than a few of it.
 
-Points go into fifteen sub-skills under three headings. Five points fill one
-and give you its perk, and those are the ones worth planning around. Your
-picks place a few points to start with, and every rank you reach gives you one
-more to put anywhere that is not full.
+It has four tabs on K: Body (Health, Magicka and Stamina), Combat (Weapons,
+Defence and Brawling), Magic (Schools) and Stealth (Thieving), and a fifth for
+the unlocks. Five points fill a sub-skill and give you its perk, and those are
+the ones worth planning around. Your picks place a few points to start with,
+and every rank you reach gives you one more to put anywhere that is not full.
 
 ### Health
 
@@ -500,6 +508,61 @@ Font of Magic is the one you start yourself, with the Use button beside it.
 Precision also raises the critical chance on your character sheet, and that
 number does nothing here: the server works out every blow, and none of them is
 a critical hit.
+
+### Weapons
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **One-handed** | One-handed damage, 5% a point | **Riposte.** A hit straight after a block deals 30% more |
+| **Two-handed** | Two-handed damage, 5% a point | **Cleave.** A power attack hits everyone in front of you |
+| **Archery** | Bow and crossbow damage, 5% a point | **Deadeye.** A fully drawn arrow deals 25% more |
+| **Dual wield** | Attack speed with two weapons, 5% a point | **Flurry.** Every fourth swing costs no stamina |
+
+Dual wield opens once you have bought the Dual wield unlock.
+
+### Defence
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Block** | Damage blocked, 5% a point | **Shield Wall.** Blocking stops arrows and bolts entirely |
+| **Light armour** | Armour from light pieces, 5% a point | **Fleet Foot.** Wearing only light pieces, you lose no speed to their weight |
+| **Heavy armour** | Armour from heavy pieces, 5% a point | **Juggernaut.** Wearing only heavy pieces, you take 10% less damage |
+
+### Brawling
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Unarmed** | Fist damage, 3 a point | **Iron Fist.** A power punch staggers |
+| **Mounted** | Damage from the saddle, 5% a point | **Charge.** A hit at a gallop knocks people down |
+
+Mounted needs the Fight from the saddle unlock first.
+
+### Schools
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Destruction** | Destruction power, 5% a point | **Overload.** A fire, frost or shock spell can stagger |
+| **Restoration** | Healing, 5% a point | **Mender.** Healing somebody else heals you for a quarter of it |
+| **Alteration** | How long alteration spells last, 5% a point | **Stoneskin.** Armour spells add 20 more |
+| **Conjuration** | How long a summon lasts, 5% a point | **Binder.** Two summons at once |
+| **Illusion** | Illusion power, 5% a point | **Quiet Casting.** Your spells make no sound |
+
+Each opens only for somebody who holds that school.
+
+### Thieving
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Sneak** | Harder to notice, 5% a point | **Light Step.** Crouched, your steps make no sound |
+| **Lockpicking** | Picks break 10% less a point | **Locksmith.** Expert locks open like Advanced ones |
+| **Pickpocket** | Your chance, 5% a point | **Light Fingers.** You can take a worn ring or necklace |
+| **Backstab** | Sneak attack damage, 10% a point | **Assassin.** A sneak attack with a dagger deals triple |
+
+Lockpicking, Pickpocket and Backstab open once you have bought Pick locks, Pickpocket and Sneak attacks on the Unlocks tab.
+
+K says beside every sub-skill and every perk in Combat, Magic and Stealth
+whether it is in play on the server today, and a sub-skill that is not takes
+no points.
 
 ## None of this is for sale
 

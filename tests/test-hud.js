@@ -46,7 +46,12 @@ function fakeDoc() {
   const doc = {
     getElementById: function (id) { return made[id] || null; },
     createElement: function () {
-      return { id: '', style: { cssText: '', display: '' }, innerHTML: '' };
+      // The banner (#4846) puts its words in a child box as textContent, so
+      // an element keeps what is appended to it and the text it was given.
+      return {
+        id: '', style: { cssText: '', display: '' }, innerHTML: '', textContent: '', children: [],
+        appendChild: function (c) { this.children.push(c); return c; }
+      };
     },
     body: { appendChild: function (el) { made[el.id] = el; } }
   };
@@ -303,6 +308,14 @@ if (hud) {
     const high = icons({ drugged: true });
     yes('S3e high: one icon, a different one', high.marks && high.svgs === 5 && high.h.indexOf('#c58cf0') !== -1 &&
         high.h.indexOf('#e3b04b') === -1);
+    const hangover = icons({ hangoverUntil: Date.now() + 60000 });
+    const withdrawal = icons({ withdrawalUntil: Date.now() + 60000 });
+    yes('S3e hangover and withdrawal have distinct independent icons', hangover.marks && withdrawal.marks &&
+        hangover.svgs === 5 && withdrawal.svgs === 5 && hangover.h !== withdrawal.h);
+    yes('S3e expired after-effects do not draw marks', !icons({ hangoverUntil: 1, withdrawalUntil: 1 }).marks);
+    const paused = icons({ survivalPaused: true });
+    yes('S3e paused survival is named while temperature remains visible', paused.h.includes('Survival paused') &&
+        paused.h.includes('Temp') && !paused.h.includes('Hunger') && paused.svgs === 1);
     const both = icons({ drunk: true, drugged: true });
     yes('S3e both: two icons', both.marks && both.svgs === 6);
     yes('S3e the altitude field called high is not read as high', !icons({ high: 9000 }).marks);
@@ -513,8 +526,12 @@ if (alert) {
     const el = r.made['ts-alert'];
     yes('S7 and builds a banner', !!el);
     if (el) {
-      yes('S7 carrying the words', el.innerHTML.indexOf('put back to the launcher') !== -1);
-      yes('S7 with no stray backslash', el.innerHTML.indexOf(BS) === -1);
+      // What the banner shows: its words are a child box's text, never HTML
+      // (#4846; test-4846-banner-plain-text.js holds that markup in them is
+      // not read).
+      const shown = el.textContent + el.children.map(function (c) { return c.textContent; }).join('');
+      yes('S7 carrying the words', shown.indexOf('put back to the launcher') !== -1);
+      yes('S7 with no stray backslash', shown.indexOf(BS) === -1 && el.innerHTML.indexOf(BS) === -1);
     }
   }
 

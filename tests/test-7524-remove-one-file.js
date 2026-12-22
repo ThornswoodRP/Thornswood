@@ -113,7 +113,7 @@ yes('New-NexusRevision.ps1 takes -RemoveFile and sends its file id with the remo
   assert.match(fn, /-not \(\$ForRemove -and \$type -eq 'dinput'\)/, 'only a remove reads a dinput entry; -Replicate still refuses one');
 });
 yes('  and the masters a remove needs are read for -RemoveFile too', () => {
-  assert.match(ps, /if \(\$adds\.Count -or \$rules\.Count -or \$removals\.Count\) \{/);
+  assert.match(ps, /if \(\$adds\.Count -or \$rules\.Count -or \$removals\.Count -or \$dropPlugins\.Count\) \{/);
 });
 yes('the Nexus run lets a session give -RemoveFile, file ids only', () => {
   const v = JSON.parse(fs.readFileSync(path.join(root, 'scripts', 'release', 'nexus-verbs.json'), 'utf8')).verbs['New-NexusRevision'];

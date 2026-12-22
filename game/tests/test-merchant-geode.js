@@ -107,7 +107,7 @@ console.log('PASS geode actual harvesting, exact merchant, class, bounds, shared
 
 {
  const s=setup();assert.equal(s.take().ok,true);let runtime='100';
- s.w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> 'ff0001f4:Skyrim.esm',
+ s.w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> '1f4',
   getNpcAIState:()=>({isHuman:true,profileId:500,lifeGeneration:0})};
  s.w.ctx.__questRankRead=()=>{runtime='101';return {v:1,cls:'warrior',prof:'enchanter',ranks:{bladebinder:'novice'}};};
  assert.match(s.pick(),/unavailable|Enchanter/);assert.equal(h.have(500,item),0);assert.equal(s.stock.left(refs[0]),0);

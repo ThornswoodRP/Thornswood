@@ -10,7 +10,7 @@
 // a soul gem bench beside each capital's arcane enchanter. Held here, from the
 // writers themselves (Python, no game, no network):
 //
-//   1. scripts/mods/Add-ContentRecords.py writes the bench's keyword, the
+//   1. scripts/mods/content_records/soul_gems.py writes the bench's keyword, the
 //      bench (Skyrim's arcane enchanter made a create-object bench under that
 //      keyword) and one recipe for each gem: two of the size below into one,
 //      at that bench, with no condition hiding it.
@@ -25,9 +25,10 @@
 //   4. Every record keeps its own form id, the plugin's description names them
 //      inside its 512 bytes, and nothing waits on #4673 in
 //      Check-Makers.waiting.json.
-//   5. The seven rows asking for a common gem are the ones the laid tables
-//      name, and once a content build carries this change the common gem has
-//      a maker (SKIP until then).
+//   5. The laid tables name the rows asking for a common gem (seven Tribunal
+//      rows on 7 Dec, 25 rows of the armour compilation on 22 Dec), and
+//      once a content build carries this change the common gem has a maker
+//      (SKIP until then).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -68,7 +69,7 @@ const READ = [
   '    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m',
   "c = load('content', sys.argv[1])",
   "st = load('stations', sys.argv[2])",
-  'records = c.thornswood_records(c.clam01(), []) + c.seasonal_records()',
+  'records = c.thornswood_records(c.clam01(), []) + c.seasonal_records() + c.topic_records()',
   'mine = {}',
   'for r in records:',
   "    if 'SoulGem' in r.editor_id():",
@@ -166,8 +167,9 @@ let sources = {};
 try { sources = JSON.parse(read('game', 'data', 'item-sources.json')).items || {}; } catch (e) { sources = {}; }
 const common = sources['2e4e6:Skyrim.esm'];
 const laid = !!common;
-yes('5 the laid tables name the seven Tribunal rows that ask for a common soul gem' + (laid ? '' : ' (SKIP: no laid content build)'),
-  !laid || (Array.isArray(common.askedBy) && common.askedBy.length === 7));
+yes('5 the laid tables name rows that ask for a common soul gem (' + (laid && Array.isArray(common.askedBy) ? common.askedBy.length : 0) + ')' +
+  (laid ? '' : ' (SKIP: no laid content build)'),
+  !laid || (Array.isArray(common.askedBy) && common.askedBy.length > 0));
 const built = laid && (common.via || []).some((v) => v.kind === 'crafted');
 const before = laid && !built;
 yes('5 once a content build carries this, the common soul gem is crafted' + (before ? ' (SKIP: the laid build is older than this change)' : (laid ? '' : ' (SKIP: no laid content build)')),

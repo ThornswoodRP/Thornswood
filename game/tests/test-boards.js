@@ -244,8 +244,8 @@ if (block !== null) {
     const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-board.js'), 'utf8');
     const journal = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-journal.js'), 'utf8');
     yes('the board panel is what the server sends',
-        /function boardPanel\(actorId, profileId\)/.test(src) &&
-        src.indexOf('prop.boardPanel(actorId, mine)') !== -1 &&
+        /function boardPanel\(actorId, profileId, at\)/.test(src) &&
+        src.indexOf('prop.boardPanel(actorId, mine, whereIs(actorId))') !== -1 &&
         src.indexOf('window.thornswoodBoard.setData') !== -1);
     yes('clicking the board opens the panel, and only while you are there',
         front.indexOf("'thornswood-board.js'") !== -1 &&

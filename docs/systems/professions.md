@@ -108,7 +108,8 @@ Your own half, at or under your rank. It is made, and the work counts
 on that half.
 
 Your sister half, up to novice. It is made. It does not climb that
-half past novice unless a master of that half has you as an apprentice.
+half past novice unless a master of that half has you as an apprentice,
+and then only as far as Advanced.
 An Edgewright can beat out novice plate. A steel cuirass is not novice
 plate.
 
@@ -163,13 +164,14 @@ page.
 
 ## Apprentices
 
-The rules, the two arrangements, and what a taught novice can and
+The rules, the three arrangements, and what a taught novice can and
 cannot make are [Masters and apprentices](apprenticeship.md).
 
 A master decides who, and can end it. Nobody is owed one. The sister
-half, past novice, needs a master of that half and does not use one
-of the two outside trades. An outside trade is a novice list, twice
-in a life, and it never climbs.
+half, past novice, needs a master of that half, climbs to Advanced and
+no further, and does not use one of the two outside trades. An outside
+trade is a novice list, twice in a life, and it never climbs. A master
+of a class can also teach that class at novice, once in a life.
 
 ## Benches, in one picture
 
@@ -218,6 +220,7 @@ are made by whoever the bench opens for.
 | Armour table | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Aetherium forge | Shut for everybody. Nobody works it |
 | Smelter | Platewright or Edgewright, from novice |
+| Writing desk | A Mage, for the spell tomes of their own school, from novice |
 
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and
@@ -326,7 +329,7 @@ grant no recipe, no verb and no rank. Bardic rest is on
 
 ## Staff
 
-Staff have a crafting card on the Office page of K. They pick somebody
+Staff have a crafting card on the Office tab of the Esc menu. They pick somebody
 in the world and see every class, half and school that person holds, its
 rank, and the work counted toward the next. Raise moves one rank, the
 way the work would: the same ceilings hold, so a taught trade stays at

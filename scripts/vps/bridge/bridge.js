@@ -47,7 +47,8 @@
   is ssh, encrypted end to end, so it may sit in Caddy's box.log.
 
       node bridge.js                 listens on 127.0.0.1:7790
-      THORNSWOOD_BRIDGE_PORT         another port
+      THORNSWOOD_BRIDGE_PORT         another port; 0 for one the system
+                                     picks, said in its listening line
       THORNSWOOD_BRIDGE_TOKENS       the folder of token digests; tokens
                                      beside this file when unset
       THORNSWOOD_BRIDGE_TARGET       host:port to join to; 127.0.0.1:22
@@ -67,7 +68,10 @@ const path = require('path');
 const crypto = require('crypto');
 const { OP, accept, encode, Reader, Carry } = require('./ws.js');
 
-const PORT = Number(process.env.THORNSWOOD_BRIDGE_PORT) || 7790;
+// 0 is a port the system picks, said in the listening line; a harness starts
+// it so, as nothing else can take that port before the bridge holds it
+// (#1703, #9106).
+const PORT = process.env.THORNSWOOD_BRIDGE_PORT === '0' ? 0 : Number(process.env.THORNSWOOD_BRIDGE_PORT) || 7790;
 const TOKENS = process.env.THORNSWOOD_BRIDGE_TOKENS || path.join(__dirname, 'tokens');
 const TARGET = process.env.THORNSWOOD_BRIDGE_TARGET || '127.0.0.1:22';
 const MAX_OPEN = 8;
@@ -351,5 +355,5 @@ function start(req, socket, head, who, resumable) {
 }
 
 server.listen(PORT, '127.0.0.1', () => {
-  log('box bridge listening on 127.0.0.1:' + PORT + ', joining to ' + TARGET + ', tokens from ' + TOKENS);
+  log('box bridge listening on 127.0.0.1:' + server.address().port + ', joining to ' + TARGET + ', tokens from ' + TOKENS);
 });

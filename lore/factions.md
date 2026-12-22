@@ -34,6 +34,8 @@ used here for agents working in secret. Open displays of Justiciar arms or
 Dominion banners draw hostility in the holds. The Remnant moves gold and
 poison under other names. The Empire hands over a Justiciar as readily
 as a hold would. Both sides are bound by the Accord's terms on the Dominion.
+The Dominion itself never signed the Accord and has made no peace with
+Skyrim, so the war with the Thalmor is not over.
 
 *Playing here:* a hunted people with a long memory. They have no embassy to
 run to and no immunity, and their head decides whether the cause is dead or

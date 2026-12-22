@@ -45,6 +45,7 @@ const KEYS_OPEN = "  sp.on('buttonEvent', guard('keys', (e) => {";
 const SHUT = '\n  }));\n';
 const ka = src.indexOf(KEYS_OPEN);
 const kb = ka < 0 ? -1 : src.indexOf(SHUT, ka);
+const actionPieces = require('../../tests/fixtures/look-actions')(src);
 const keys = (ka >= 0 && kb >= 0) ? src.slice(ka, kb + SHUT.length) : null;
 const menus = between('  const KEYBOARD_MENUS = [', '\n  ];');
 
@@ -100,6 +101,7 @@ function rig(opts) {
     };
   };
   const prelude =
+    actionPieces.bindings + actionPieces.press + '\n' +
     'let keysSeen = 0, sawAnyKey = true;\n' +
     // between() keeps its start marker, so this is the declaration itself.
     menus + '\n  ];\n' +
@@ -157,7 +159,10 @@ function rig(opts) {
     'const OFF_MENU = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };\n' +
     'const statsOnSlash = OFF_MENU, magicOnP = OFF_MENU;\n' +
     'function busyMenuOpen() { for (const n of KEYBOARD_MENUS) { if (sp.Ui.isMenuOpen(n)) { return n; } } return ""; }\n' +
-    'function lookVerb(v) { verbs.push(v); }\n' +
+    'let lookingAt = "fixture"; function nearList(){return {fixture:{y:1}};}\n' +
+    'function anyClaim(){return Object.keys(claims).some(k=>claims[k]);}\n' +
+    'function busyMenuOpenNow(except){return KEYBOARD_MENUS.find(n=>n!==except&&sp.Ui.isMenuOpen(n))||"";}\n' +
+    'function lookVerb(v) { verbs.push(v); return true; }\n' +
     // P on somebody not in your party asks them in (#1629). Nobody is looked
     // at here, so P is the panel; test-1629-party-gui.js has the ask.
     'function partyPress() { return false; }\n';

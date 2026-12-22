@@ -119,12 +119,16 @@ const KEY = C(0x200201), LR = C(0x200202), MR = C(0x200203), SR = C(0x200204), D
 const CLAW = 0x39647;
 ref(KEY, 0x4e2b2, { link: L(0x200205), vmad: vmad([{ name: 'HallofStoriesKeyholeScript', props: [
   ['doorFX', 1, L(0x200206)], ['smallRing', 1, L(0x200204)], ['mediumRing', 1, L(0x200203)], ['largeRing', 1, L(0x200202)],
-  ['myMiscObject', 1, CLAW], ['myQuest', 1, 0x39645], ['myQuestStageSuccess', 3, 50], ['doorBase', 1, L(0x200205)]] }]) });
+  ['myMiscObject', 1, CLAW], ['myQuest', 1, 0x39645], ['myQuestStageSuccess', 3, 50], ['doorBase', 1, L(0x200205)],
+  ['refActOnFailure01', 1, L(0x200207)], ['refActOnFailure02', 1, L(0x200208)]] }]) });
 ref(LR, 0x50553, { vmad: vmad(ringScript(3, 2)), link: L(0x200201) });
 ref(MR, 0x50554, { vmad: vmad(ringScript(1, 3)), link: L(0x200201) });
 ref(SR, 0x50555, { vmad: vmad(ringScript(2, 1)), link: L(0x200201) });
 ref(DOOR, 0x4e2b3);
 ref(DUST, 0x52172);
+// The flame traps the copy's keyhole sets off at a wrong try (#8493).
+const FLAME1 = C(0x200207), FLAME2 = C(0x200208);
+ref(FLAME1, 0x173fc); ref(FLAME2, 0x173fc);
 // A keyhole the game marks always-succeeds (Reachwater Rock's inner doors).
 const KEY2 = C(0x200301), DOOR2 = C(0x200302), R2 = [C(0x200303), C(0x200304), C(0x200305)];
 ref(KEY2, 0x4e2b2, { link: L(0x200302), vmad: vmad([{ name: 'HallofStoriesKeyholeScript', props: [
@@ -168,7 +172,9 @@ ref(PLAIN, 0x21513);
 ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
 
 let HARM_NEAR = [];
-function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
+// Traps whose activation the engine refuses, by descriptor (#8493).
+const REFUSE = new Set();
+function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}, pulls = [BAR]) {
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
   const timers = [];
@@ -184,6 +190,7 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
     getDescFromId(id) { return (id >>> 0).toString(16) + ((id >>> 24) === 5 ? ':Thornswood-Content.esp' : ':Skyrim.esm'); },
     callPapyrusFunction(kind, cls, fn, self, args) {
       calls.push({ kind, cls, fn, self: self.desc, args });
+      if (fn === 'Activate' && REFUSE.has(self.desc)) { throw new Error('Only activation parents can activate this object'); }
       if (fn === 'PlayAnimationAndWait') return waitForLever;
     },
     get(id, key) {
@@ -222,10 +229,10 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
   const g = existingGlobal;
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
     'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS', 'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER',
-    'HARMUGSTAHL_LEVERS', 'idOf', 'setTimeout', BLOCK)(
+    'HARMUGSTAHL_LEVERS', 'PILLAR_PUZZLE_PULLS', 'idOf', 'setTimeout', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
     [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
-    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653], [0x85643, 0x85644, 0x85646], [0x85d9f, 0x85da0], 0xa5df2, [0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c],
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653], [0x85643, 0x85644, 0x85646], [0x85d9f, 0x85da0], 0xa5df2, [0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c], pulls,
     desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
   return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
@@ -234,6 +241,15 @@ function anims(calls, id) {
   const desc = (id >>> 0).toString(16);
   return calls.filter(c => c.fn.startsWith('PlayAnimation') && c.self.startsWith(desc + ':')).map(c => c.args[0]);
 }
+// What the server activated, as "trap<by" (#8493): ObjectReference.Activate
+// on the trap, with the lever or keyhole as the activator and the game's
+// own processing as well (abDefaultProcessingOnly false).
+const short = desc => desc.split(':')[0];
+function activations(calls) {
+  return calls.filter(c => c.fn === 'Activate')
+    .map(c => short(c.self) + '<' + short(c.args[0].desc) + (c.args[1] === false ? '' : '!'));
+}
+const hx = id => (id >>> 0).toString(16);
 
 // ===================================================================== A
 {
@@ -248,6 +264,8 @@ function anims(calls, id) {
   yes('A: the lever is taken', P.pressed(A, LEVER) === true);
   yes('A: pulled with the pillars wrong, the gate stays shut, and the presser is told', anims(w.calls, GATE).length === 0 &&
     w.said.length === 1 && w.said[0].id === A && /pillars do not stand right/.test(w.said[0].line));
+  yes('A: a wrong pull sets off the trap the lever\'s record names, with the lever as the activator (#8493)',
+    activations(w.calls).join() === hx(DART) + '<' + hx(LEVER));
 
   // Pillar 1: 1 -> 3, two turns; pillar 2: 3 -> 2, two turns; pillar 3: 1 -> 2, one.
   P.pressed(A, P1); P.pressed(B, P1);
@@ -270,15 +288,20 @@ function anims(calls, id) {
   P.pressed(A, P1);
   yes('A: an opened puzzle\'s pillars no longer turn', anims(w.calls, P1).length === before && P.positionOf(P1, P.pieceOf(P1)) === 3);
   yes('A: the dart trap is not fired', anims(w.calls, DART).length === 0);
+  yes('A: neither the right pull nor a pull on the open gate sets off the trap again (#8493)',
+    activations(w.calls).length === 1);
 }
 {
   const w = box();
   const P = w.P;
   P.pressed(A, KEY);
   yes('A: the keyhole without its claw does nothing, and says why', anims(w.calls, DOOR).length === 0 && /dragon claw you do not carry/.test(w.said[0].line));
+  yes('A: and without the claw it sets off nothing, as the game only shows its message (#8493)', activations(w.calls).length === 0);
   w.packs[A] = [{ baseId: CLAW, count: 1 }];
   P.pressed(A, KEY);
   yes('A: with the claw and the rings as they start, the door stays shut', anims(w.calls, DOOR).length === 0 && /rings do not show its carving/.test(w.said[1].line));
+  yes('A: and the keyhole sets off both traps its record names, with itself as the activator (#8493)',
+    activations(w.calls).join() === [hx(FLAME1) + '<' + hx(KEY), hx(FLAME2) + '<' + hx(KEY)].join());
   // Large 3 -> 2, medium 1 -> 3, small 2 -> 1.
   P.pressed(B, LR); P.pressed(B, LR);
   P.pressed(B, MR); P.pressed(B, MR);
@@ -295,6 +318,24 @@ function anims(calls, id) {
   yes('A: the rings of an open door no longer turn', anims(w.calls, LR).length === 2 && /rings no longer turn/.test(w.said[w.said.length - 1].line));
   P.pressed(A, KEY);
   yes('A: the keyhole opens nothing twice', anims(w.calls, DOOR).length === 1);
+  yes('A: the right try and a try at the open door set off nothing more (#8493)', activations(w.calls).length === 2);
+}
+{
+  // #8493: a trap the engine refuses to activate is named in the log, and
+  // the next one is still set off.
+  REFUSE.add(hx(FLAME1) + ':Thornswood-Content.esp');
+  const w = box();
+  w.packs[A] = [{ baseId: CLAW, count: 1 }];
+  w.P.pressed(A, KEY);
+  REFUSE.clear();
+  yes('A: a refused trap is named in the log and the other is still set off',
+    activations(w.calls).length === 2 && w.logs.some(l => l.includes('could not set off ' + hx(FLAME1))) &&
+    w.logs.some(l => l.includes('set off ' + hx(FLAME2))) && /rings do not show its carving/.test(w.said[0].line));
+}
+{
+  const w = box();
+  w.P.pressed(A, KEY2);
+  yes('A: an always-succeeds keyhole sets off nothing (#8493)', activations(w.calls).length === 0);
 }
 {
   const w = box();
@@ -310,6 +351,20 @@ function anims(calls, id) {
   P.pressed(A, BAR);
   yes('A: a lever whose gate is a door opens it the engine\'s way, for everybody',
     w.sets.length === 1 && w.sets[0].id === TRAPDOOR && w.sets[0].key === 'isOpen' && w.sets[0].v === true && anims(w.calls, TRAPDOOR).length === 0);
+  yes('A: the tundra\'s pull bar is pulled by the server, for everybody (#8491)', anims(w.calls, BAR).join() === 'Pull');
+  P.pressed(A, BAR);
+  yes('A: pulled again once the trap door is open, the bar still moves and nothing opens twice',
+    anims(w.calls, BAR).join() === 'Pull,Pull' && w.sets.length === 1);
+  yes('A: a pull the server answers by its reference is a puzzle pull bar, so nothing is logged against it',
+    !w.logs.some(l => /waits for the server but is no puzzle/.test(l)));
+}
+{
+  const w = box(true, undefined, {}, {}, [BAR, PLAIN, 0x12345]);
+  yes('A: a listed pull that is an ordinary lever, or no record, is named in the log (#8491)',
+    w.logs.filter(l => /waits for the server but is no puzzle pull chain or pull bar here/.test(l)).length === 2 &&
+    w.logs.some(l => l.includes('pull ' + PLAIN.toString(16) + ' waits')) && w.logs.some(l => l.includes('pull 12345 waits')));
+  w.P.pressed(A, LEVER);
+  yes('A: a furniture lever plays no pull of its own', anims(w.calls, LEVER).length === 0);
 }
 {
   const w = box();
@@ -700,10 +755,10 @@ function anims(calls, id) {
 {
   const SA = read('game/gamemode/scripted-activators.ts');
   const on = SA.indexOf('mp.onActivate = guard(');
-  const hall = SA.indexOf('chargen.activateHallDoor', on);
+  const hall = SA.indexOf('chargen.activateInHall', on);
   const ask = SA.indexOf('puzzles.pressed(casterRefrId, refrId)', on);
   const desk = SA.indexOf('collegeDesk.deskActivated', on);
-  yes('B: onActivate asks the puzzles block after the character hall door, before the rest of the chain', on > 0 && hall > on && ask > hall && desk > ask);
+  yes('B: onActivate asks the puzzles block after the creation cellar, before the rest of the chain', on > 0 && hall > on && ask > hall && desk > ask);
   const after = SA.slice(ask, ask + 400);
   yes('B: a piece\'s press ends there, refused to the engine', /if \(piece\) return false;/.test(after));
   const pub = SA.indexOf('(function publishServerBases()');

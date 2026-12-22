@@ -308,14 +308,17 @@ yes('B4: the next piece of real work raises the sister half past the stuck thres
     (st(srv, LINA).points || 0) === pointsWas + 1);
 yes('B4: an advanced Platewright piece is made now', !srv.craft(LINA, ROW.plateAdvanced).refusal);
 const exp = srv.craft(LINA, ROW.plateExpert).refusal || '';
-yes('B4: an expert piece is not, and the line says rank comes from the work (' + exp + ')',
-    /A Master took you on in it, so rank comes from doing the work/.test(exp));
+yes('B4: an expert piece is not, and the line says a Master takes a sister half to Advanced and no further (' + exp + ')',
+    /A Master takes a sister half to Advanced and no further/.test(exp));
 
 // A restart: the agreement is on both characters, not in memory.
 srv = server(store, online, gone);
 work(srv, LINA, 'platewright', 250);
-yes('B5: after a restart the Master still counts, and 250 more pieces make her Expert',
-    P.rankOf(st(srv, LINA), 'platewright') === 'expert');
+// #9574 (Patrick, 20 Dec 2026): a Master takes the sister half to Advanced and no further.
+yes('B5: after a restart the Master still counts, and 250 more pieces leave her Advanced, waiting at the ceiling',
+    !!srv.C.masterFor(LINA, st(srv, LINA), 'platewright') &&
+    P.rankOf(st(srv, LINA), 'platewright') === 'advanced' && P.workDone(st(srv, LINA), 'platewright') === 250 &&
+    P.nextRank(st(srv, LINA), 'platewright') === null);
 
 lines = srv.type(MASTER, '/apprentice end Lina');
 yes('B6: /apprentice end <name> ends it (' + lines.join(' ') + ')',
@@ -327,8 +330,8 @@ yes('B6: Lina is told the ranks she earned stay', srv.said.some(function (x) {
 work(srv, LINA, 'platewright', 700);
 yes('B6: the rank she earned stays and the count waits at the next threshold again (' +
     P.workDone(st(srv, LINA), 'platewright') + ')',
-    P.rankOf(st(srv, LINA), 'platewright') === 'expert' && P.workDone(st(srv, LINA), 'platewright') === 600);
-yes('B6: an expert piece is still hers', !srv.craft(LINA, ROW.plateExpert).refusal);
+    P.rankOf(st(srv, LINA), 'platewright') === 'advanced' && P.workDone(st(srv, LINA), 'platewright') === 250);
+yes('B6: an advanced piece is still hers', !srv.craft(LINA, ROW.plateAdvanced).refusal);
 
 // The Master's side decides: ended there, or the Master's character gone, and nothing is handed in.
 srv.type(MASTER, '/apprentice Bryn');
