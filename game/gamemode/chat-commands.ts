@@ -146,6 +146,10 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // settings. Sent by the menu, never typed. See the server
                // menu block, after the staff down block.
                '/menustaff',
+               // The people pages under Staff on the Esc menu: open one, and
+               // the changes made on them. Sent by the menu, never typed. See
+               // the staff pages block, after the staff gifts block.
+               '/staffpage',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's
@@ -258,6 +262,10 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // The lock key at a water whose line offers a fish trap
                // (#4655). Never typed, so not in PLAYER_WORDS.
                '/trap',
+               // Fishing: the catch game's page and the rod's plugin send
+               // /fishing, never typed; /fishingspot is staff's. Neither is
+               // in PLAYER_WORDS. See fishing.ts.
+               '/fishing', '/fishingspot',
                // The trade carts' panel, at a cart stop's crate, from Raid
                // cart on P, or on the Office tab for staff (#3158). Never typed.
                '/cart',

@@ -31,6 +31,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SITE = path.join(ROOT, 'site', 'server.js');
@@ -149,15 +150,38 @@ function request(port, method, where, headers, body) {
     yes('a session is found by its id and the account it belongs to', r.status === 404 && rowOf(CRASH_A).looked === true);
 
     console.log('\nthe sessions page:');
-    const hub = fs.readFileSync(path.join(ROOT, 'site', 'public', 'hub.js'), 'utf8');
-    yes('a crash has a button to mark it looked at, and to take the mark off',
-        /row\.troubleFile === 'crash\.log'/.test(hub) && /Mark this crash looked at/.test(hub) && /Looked at, take the mark off/.test(hub));
-    yes('  which saves through /api/session-looked', /api\('\/api\/session-looked', \{\s*method: 'PUT'/.test(hub) &&
-        /JSON\.stringify\(\{ session: b\.dataset\.s, who: b\.dataset\.w, looked: on \}\)/.test(hub));
-    yes('  says what the mark does to the snapshot', /keeps this ' \+\s*'crash\\'s snapshot until it is marked looked at here, two at most/.test(hub));
-    yes('a filter for crashes nobody has looked at', /\['unlooked','Crashes nobody has looked at'\]/.test(hub) &&
-        /show === 'unlooked' && !\(s\.troubleFile === 'crash\.log' && !s\.looked\)/.test(hub));
-    yes('a looked-at crash says so in the list', /s\.troubleFile === 'crash\.log' && s\.looked \? ' <span class="pill pass">looked at<\/span>'/.test(hub));
+    const crash = { session: CRASH_A, who: MINE_D, name: 'Mine', profile: 2002, channel: 'dev', start: 1000, end: 2000,
+      trouble: 'the game crashed', troubleAt: 'bad', troubleFile: 'crash.log' };
+    const quiet = { session: QUIET, who: MINE_D, name: 'Mine', profile: 2002, channel: 'dev', start: 3000, end: 4000 };
+    const hub = await hubPage({ path: '/sessions', data: { sessions: [crash, quiet] }, answer: (p, o) => {
+      if (p.indexOf('/api/session-logs') === 0) return { status: 200, body: { session: crash.session, client: {}, server: [], chat: [] } };
+      if (p === '/api/session-looked') {
+        const on = JSON.parse(o.body).looked;
+        return { status: 200, body: { ok: true, looked: on, lookedBy: on ? 'Aela' : '', lookedAt: on ? 5000 : 0 } };
+      }
+    } }).ready();
+    hub.press('[data-logs="' + CRASH_A + '"]');
+    await hub.settle();
+    const button = () => hub.one('#loglooked');
+    yes('a crash has a button to mark it looked at', !!button() && button().textContent === 'Mark this crash looked at');
+    hub.press(button());
+    await hub.settle();
+    const put = hub.sent('/api/session-looked')[0] || {};
+    yes('  which saves through /api/session-looked', put.method === 'PUT' &&
+        JSON.stringify(put.body) === JSON.stringify({ session: CRASH_A, who: MINE_D, looked: true }));
+    yes('  then says so, and pressed again takes the mark off', button().textContent === 'Crash looked at' &&
+        button().getAttribute('aria-pressed') === 'true');
+    yes('a looked-at crash says so in the list', /looked at/.test(hub.text('sessionlist')));
+    hub.press(button());
+    await hub.settle();
+    yes('  and not once the mark is off', (hub.sent('/api/session-looked')[1] || {}).body.looked === false &&
+        !/looked at/.test(hub.text('sessionlist')));
+    hub.press('[data-logs="' + QUIET + '"]');
+    await hub.settle();
+    yes('a session that did not crash has no such button', !button());
+    hub.pick('#sshow', 'unlooked');
+    yes('a filter for crashes nobody has looked at', hub.all('[data-logs]').length === 1 && !!hub.one('[data-logs="' + CRASH_A + '"]') &&
+        /Crashes not looked at/.test(hub.text('sshow')));
   } finally {
     srv.kill();
     await new Promise((ok) => { if (srv.exitCode !== null) ok(); else srv.once('close', ok); });

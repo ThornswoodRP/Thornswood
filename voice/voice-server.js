@@ -699,6 +699,9 @@ const PLUGIN_REPORTS = [
   // Favourites marked or taken off in a menu, each desc URI encoded (#9059).
   /^\/favs(?: [+-][0-9a-f]+%3A[A-Za-z0-9%._~!*'()-]+)+$/,
   /^\/furniture look$/,
+  // The rod is in the water, and how the catch game was held (#9809): the
+  // plugin's and the fishing page's own. Cast again and Close are pressed.
+  /^\/fishing (?:cast [0-9a-f]+|finish [0-9a-f]+ \d+-[0-9a-f]+)$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,
   // The chest under the crosshair, asked about on a look the same way (#7471).
