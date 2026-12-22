@@ -15,12 +15,17 @@
       Get-HotfixCommitProblem -Commit <sha> -MainRef <ref> [-RepoDir .]
           '' when it is exactly that, worked out again from main's own
           commits; otherwise why not
+      Receive-HotfixCommit -Commit <sha> [-RepoDir .]
+          the same, into a checkout that has neither: fetches the commit and
+          as much of main as the look needs from origin first
 
   WHAT IT IS MADE OF. On the commit the live build was made from, in order:
     1. one commit that takes main's .github/workflows and changes no other
-       file. GitHub refuses a run's own token any tag on a commit whose
-       workflow files are not main's (#5398), and no workflow is in what a
-       build ships;
+       file. GitHub runs what a Deployment's status starts from the workflow
+       files of the Deployment's own commit, so without this the live build's
+       older promote-on-dev.yml would decide what a hotfix's success starts,
+       and its API refuses a run's own token a tag on a commit whose workflow
+       files are not main's (#5398). No workflow is in what a build ships;
     2. one commit for each fix, the change its merge made on main, put on by
        git's own three-way merge, with its title, writer and both dates kept. The
        title keeps its pull request's (#N), which is what the release notes
@@ -277,4 +282,28 @@ function Get-HotfixCommitProblem {
     if ($above -ne 'flows') { return 'it does not begin with main''s workflow files' }
     return ''
   } catch { return $_.Exception.Message }
+}
+
+# '' when $Commit, fetched from origin with main, is what a hotfix is;
+# otherwise why not. For a checkout one commit deep: the box's, and
+# promote-main.yml's.
+#
+# The commit alone first: its own words say how old the live build it stands
+# on is, and main is fetched back to there, no further. The words are trusted
+# for nothing else. Neither fetch names a ref to write: git asks for nothing
+# about a ref that is already where it would be put, so a second fetch into
+# the same name would leave the commit without the ones under it.
+function Receive-HotfixCommit {
+  param([Parameter(Mandatory = $true)][string]$Commit, [string]$RepoDir = '.')
+  if ($Commit -cnotmatch '^[0-9a-f]{40}$') { return "'$Commit' is not a full commit" }
+  try {
+    $null = Read-HotfixGit $RepoDir @('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', $Commit)
+    $step = Read-HotfixStep $RepoDir $Commit
+    if (-not $step -or $step.Kind -cne 'fix') { return 'it does not say it is a hotfix' }
+    # A day more than the live build's own commit, which must be among them.
+    $since = [DateTimeOffset]::FromUnixTimeSeconds($step.BaseTime).AddDays(-1).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $null = Read-HotfixGit $RepoDir @('fetch', '--quiet', "--shallow-since=$since", '--no-tags', 'origin', 'refs/heads/main', $Commit)
+    $main = Read-HotfixGit $RepoDir @('rev-parse', '--verify', 'FETCH_HEAD^{commit}')
+  } catch { return $_.Exception.Message }
+  return (Get-HotfixCommitProblem -Commit $Commit -MainRef $main -RepoDir $RepoDir)
 }

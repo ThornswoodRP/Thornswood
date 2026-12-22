@@ -310,6 +310,66 @@ public sealed partial class AgentTests
         Assert.Empty(gh.DraftList);
     }
 
+    // A HOTFIX (#9810): the gate builds that commit, on a draft of its own.
+    const string HotfixCommit = "4444444444444444444444444444444444444444";
+    static string HotfixPayload(string key) => $"{{\"content\":\"{key}\",\"server\":\"dev\",\"commit\":\"{HotfixCommit}\",\"hotfix\":true}}";
+    static void BuildsHotfix(FakeGate gate, string key, string how = "BUILT", string commit = HotfixCommit) =>
+        gate.Answers[$"Build-Content -Server dev -Hotfix {HotfixCommit}"] = new GateRun(0, [$"{how} {key}", $"FROM {commit}", "3 files"]);
+
+    [Theory]
+    [InlineData("BUILT", HotfixCommit)]
+    [InlineData("REUSED", Queued)]
+    public async Task AHotfixIsBuiltByItsCommitAndPutOnADraftOfItsOwn(string how, string from)
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: from, root: "hotfix-dev");
+        BuildsHotfix(gate, KeyA, how, from);
+        var id = gh.AddDeployment("Content", BuiltFrom, HotfixPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,success");
+        Assert.Equal([$"Build-Content -Server dev -Hotfix {HotfixCommit}"], gate.Asked);
+        Assert.Equal(ContentBuild.HotfixTag("dev", KeyA), (string)Assert.Single(gh.DraftList)["tag_name"]!);
+    }
+
+    [Fact]
+    public async Task AHotfixsBuildOfOtherInputsIsNeverPutUp()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyB, commit: HotfixCommit, root: "hotfix-dev");
+        BuildsHotfix(gate, KeyB);
+        var id = gh.AddDeployment("Content", BuiltFrom, HotfixPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,failure");
+        Assert.Contains("not the hotfix", (string)gh.Last(id)!["description"]!);
+        Assert.Empty(gh.DraftList);
+    }
+
+    [Fact]
+    public async Task ANewerAskForMainLeavesAHotfixsAskStanding()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: HotfixCommit, root: "hotfix-dev");
+        KeepBuild(env, KeyB);
+        BuildsHotfix(gate, KeyA);
+        Builds(gate, KeyB);
+        var hotfix = gh.AddDeployment("Content", BuiltFrom, HotfixPayload(KeyA));
+        var main = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, hotfix, "in_progress,success");
+        Assert.Empty(gh.States(main));
+    }
+
+    [Fact]
+    public async Task AHotfixPayloadThatNamesNoCommitRunsNothing()
+    {
+        var (a, gh, gate, _) = MakeContent();
+        var id = gh.AddDeployment("Content", BuiltFrom, $"{{\"content\":\"{KeyA}\",\"server\":\"dev\",\"hotfix\":true}}");
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,failure");
+        Assert.Contains("is not a commit", (string)gh.Last(id)!["description"]!);
+        Assert.Empty(gate.Asked);
+    }
+
     [Fact]
     public async Task AnAskForMainNeverPassesOverAnOlderQueuedAsk()
     {

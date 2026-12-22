@@ -9,11 +9,20 @@ from urllib.request import Request, urlopen
 API = 'https://api.github.com/repos/ThornswoodRP/Thornswood'
 BUILD_TAG = re.compile(r'build-1\.3\.([0-9]{1,5})\Z')
 COMMIT = re.compile(r'[0-9a-f]{40}\Z')
+# A hotfix's Release (hotfix.yml, #9810): the build Main ran plus one fix, on
+# no line of main's own builds. Its title names the build it stands on.
+HOTFIX_NAME = re.compile(r'Hotfix (build-1\.3\.[0-9]{1,5}) on (build-1\.3\.[0-9]{1,5})\Z')
 PAGE_SIZE = 100
 DEPLOYMENT_PAGES = 10
 STATUS_PAGES = 3
 COMPARE_PAGES = 10
 BUILD_LIMIT = 100
+
+
+def hotfix_of(release):
+    """The build a hotfix's Release stands on, '' for any other Release."""
+    m = HOTFIX_NAME.match(str(release.get('name') or ''))
+    return m[2] if m and m[1] == release.get('tag_name') else ''
 
 
 def _time(value):
@@ -81,12 +90,17 @@ def _promotions(get, tag, commit, at):
     return None, None
 
 
-def _comparison(get, base, target):
+OFF_LINE = object()
+
+
+def _comparison(get, base, target, off_line=False):
     path = f'{API}/compare/{base}...{target}?per_page={PAGE_SIZE}&page='
     first = get(path + '1')
     status = first.get('status')
     if status in ('behind', 'identical'):
         return None
+    if status == 'diverged' and off_line:
+        return OFF_LINE
     if status != 'ahead':
         raise RuntimeError(f'Main promotion comparison does not hold the previous commit ({status})')
     count = first.get('ahead_by')
@@ -142,6 +156,21 @@ def _release_commit(get, release):
     raise RuntimeError(f'could not resolve the commit of {tag}')
 
 
+def _main_build(get, tag):
+    """The build of main a build is or, for a hotfix, stands on in the end:
+    its tag and commit."""
+    while True:
+        release = _release(get, tag)
+        if release is None:
+            raise RuntimeError(f'{tag} is not a published build')
+        under = hotfix_of(release)
+        if not under:
+            return tag, _release_commit(get, release)
+        if int(BUILD_TAG.fullmatch(under)[1]) >= int(BUILD_TAG.fullmatch(tag)[1]):
+            raise RuntimeError(f'the hotfix {tag} says it stands on {under}, which is not before it')
+        tag = under
+
+
 def _note(release):
     return {key: release.get(key) or '' for key in ('tag_name', 'body', 'html_url')}
 
@@ -161,6 +190,8 @@ def main_release_range(doc, get=None):
 
     An unproven lookup raises so the caller can retry without recording news.
     The first promotion or a rollback supplies just the destination's notes.
+    A hotfix is on no line of main's builds, so what came between it and
+    another build is what came between the builds of main under them.
     """
     get_promotions = get
     if get is None:
@@ -177,14 +208,22 @@ def main_release_range(doc, get=None):
     target = _release(get, tag)
     if target is None or _release_commit(get, target) != commit:
         raise RuntimeError('the published Main build does not match the receipt commit')
-    shas = _comparison(get, base, commit) if base else None
+    first_tag, last_tag = previous, tag
+    shas = _comparison(get, base, commit, off_line=True) if base else None
+    if shas is OFF_LINE:
+        first_tag, base = _main_build(get, previous)
+        last_tag, under = _main_build(get, tag)
+        if (first_tag, last_tag) == (previous, tag):
+            raise RuntimeError('Main promotion comparison does not hold the previous commit (diverged)')
+        shas = _comparison(get, base, under)
     releases = []
     if shas is not None:
-        first = int(BUILD_TAG.fullmatch(previous)[1])
-        last = int(BUILD_TAG.fullmatch(tag)[1])
+        first = int(BUILD_TAG.fullmatch(first_tag)[1])
+        last = int(BUILD_TAG.fullmatch(last_tag)[1])
         if not 0 < last - first <= BUILD_LIMIT:
             raise RuntimeError('Main promotion exceeded its build tag range')
-        for number in range(first + 1, last):
+        # The build under a hotfix is one of those it brings, too.
+        for number in range(first + 1, last + (last_tag != tag)):
             release = _release(get, f'build-1.3.{number}')
             if release and _release_commit(get, release) in shas:
                 releases.append(_note(release))

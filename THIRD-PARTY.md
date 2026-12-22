@@ -188,7 +188,7 @@ changes the files Thornswood hands out, not their code.
 Velopack also puts programs of its own in the install, which the launcher's
 build does not compile: `Update.exe` and the small `Thornswood.exe` that
 starts the launcher from `current\`, which `vpk` 1.2.161 packs
-(`.github\workflows\merge-release.yml`, `VPK_VERSION`), and `Setup.exe`, the
+(`.github\actions\build-release\action.yml`, `VPK_VERSION`), and `Setup.exe`, the
 download that installs it. They are Velopack's own, written in Rust, under
 the same MIT licence as the package, and built with Rust crates of others
 (221, counting the ones used only while building). Velopack's repository carries no notices file for those, so

@@ -517,9 +517,9 @@ public sealed partial class AgentTests : IDisposable
     static byte[] B(string s) => Encoding.UTF8.GetBytes(s);
 
     /// <summary>A Release's files: the part files, manifest.json and its stand-in catalog.</summary>
-    static Dictionary<string, byte[]> ReleaseFiles(string tag, string commit, string version, Dictionary<string, Dictionary<string, byte[]>> parts)
+    static Dictionary<string, byte[]> ReleaseFiles(string tag, string commit, string version, Dictionary<string, Dictionary<string, byte[]>> parts, HotfixOn? hotfix = null)
     {
-        var m = new Manifest { Schema = 1, Repo = "O/R", Commit = commit, Tag = tag, Version = version };
+        var m = new Manifest { Schema = 1, Repo = "O/R", Commit = commit, Tag = tag, Version = version, Hotfix = hotfix };
         var outFiles = new Dictionary<string, byte[]>();
         foreach (var (part, files) in parts)
         {
@@ -2252,7 +2252,7 @@ public sealed partial class AgentTests : IDisposable
         ["Bot-Pass.js"] = B("// the pass"), ["bot.js"] = B("// the bot"), ["character.js"] = B("// the character"),
     };
 
-    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null)
+    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null, HotfixOn? hotfix = null)
     {
         var parts = new Dictionary<string, Dictionary<string, byte[]>>
         {
@@ -2260,7 +2260,7 @@ public sealed partial class AgentTests : IDisposable
         };
         if (tables != null) parts["gamemode"][Tables.Zip] = TablesZip(tables);
         if (withBot) parts["bot"] = bot ?? BotPart;
-        gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts));
+        gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts, hotfix));
     }
 
     /// <summary>A dev folder the way the box has one: an engine, settings
@@ -2315,6 +2315,127 @@ public sealed partial class AgentTests : IDisposable
         var doc = new JsonObject { ["schema"] = 1, ["ok"] = ok, ["lines"] = new JsonArray(lines.ToArray<JsonNode>()), ["tail"] = new JsonArray("the server said 10.0.0.5") };
         File.WriteAllText(bp.ResultPath, doc.ToJsonString());
         return null;
+    }
+
+    // ---- a hotfix, tried on a copy of the live server (#9810) --------------------
+
+    /// <summary>An agent looking after dev, with its bot pass, and the live
+    /// server, which runs build-1.</summary>
+    (Agent a, FakeGitHub gh, FakeServer dev, FakeServer live, BotPass bp) MakeBoth(Func<BotPass, string?> work)
+    {
+        var (a0, gh, dev, _, cfg) = MakeWithPassAndConfig(work);
+        var live = new FakeServer(7777);
+        owned.Add(live);
+        var e = Config.DefaultMain();
+        e.Root = live.Root;
+        e.Turn = Temp();
+        e.Store = Temp();
+        e.TurnSeconds = 10;
+        e.Watch = Temp();
+        File.WriteAllText(Path.Combine(live.Root, "scam_native.node"), "the live engine");
+        File.WriteAllText(Path.Combine(live.Root, "server-settings.json"), """
+            {"port":7777,"dataDir":"data","name":"Thornswood Live","password":"live-secret","loadOrder":["Skyrim.esm"],
+             "discordAuth":{"botToken":"LIVE-TOKEN"},"masterKey":"LIVE-KEY","thornswoodRequirePass":true,"offlineMode":false}
+            """);
+        File.WriteAllText(Path.Combine(live.Root, "data", "Skyrim.esm"), "the live plugin");
+        cfg.Environments["main"] = e;
+        var http = new HttpClient(gh);
+        var servers = new Dictionary<string, Server> { ["dev"] = new(cfg.Environments["dev"], http), ["main"] = new(e, http) };
+        BotPass? made = null;
+        var tasks = new FakeTasks(() => work(made!));
+        var a = new Agent(cfg, new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http), new FakeVerifier(), servers, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Tasks = tasks };
+        a.MakeBotPass = env => made = new BotPass(env, tasks) { Tick = TimeSpan.FromMilliseconds(20), InUse = () => (new(), new()) };
+        var ran = gh.AddDeployment("Main", Commit, "{\"release\":\"build-1\",\"run\":1}");
+        gh.StatusesById[ran] = new() { new JsonObject { ["state"] = "success", ["description"] = "x" } };
+        return (a, gh, dev, live, new BotPass(cfg.Environments["dev"], tasks));
+    }
+
+    static HotfixOn On(string of) => new() { Of = of, Fixes = ["5555555555555555555555555555555555555555"] };
+
+    [Fact]
+    public async Task AHotfixIsTriedOnACopyOfTheLiveServerWhichIsNotTouched()
+    {
+        JsonObject? seen = null;
+        string? engine = null, gamemode = null;
+        var (a, gh, dev, live, bp) = MakeBoth(bp =>
+        {
+            seen = JsonNode.Parse(File.ReadAllText(Path.Combine(bp.ServerDir, "server-settings.json")))!.AsObject();
+            engine = File.ReadAllText(Path.Combine(bp.ServerDir, "scam_native.node"));
+            gamemode = File.ReadAllText(Path.Combine(bp.ServerDir, "gamemode.js"));
+            return WriteResult(bp, true);
+        });
+        Assert.True(a.TriesHotfixes);
+        var before = live.Read("gamemode.js");
+        var devBefore = dev.Read("gamemode.js");
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,success");
+        Assert.Contains("on a copy of main: bot pass: 7 of 7 passed", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("the live engine", engine);
+        Assert.Equal("// the hotfix\n", gamemode);
+        Assert.Contains("Thornswood Live", (string)seen!["name"]!);
+        Assert.DoesNotContain("LIVE-", seen.ToJsonString());
+        Assert.DoesNotContain("live-secret", seen.ToJsonString());
+        Assert.Equal(before, live.Read("gamemode.js"));
+        Assert.Equal(devBefore, dev.Read("gamemode.js"));
+        Assert.Empty(Directory.GetFiles(Path.Combine(live.Root, "data"), "deploy-*.log"));
+        // Answered once.
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,success");
+    }
+
+    [Fact]
+    public async Task AHotfixTheBotPassFailsIsAFailure()
+    {
+        var (a, gh, dev, live, _) = MakeBoth(bp => WriteResult(bp, false, "new"));
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var older = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-2\"}");
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,failure");
+        HasStates(gh, dev, older, "inactive");
+        Assert.Contains("the bot pass failed at new", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("// old gamemode\r\n", live.Read("gamemode.js"));
+    }
+
+    [Theory]
+    [InlineData("", "does not say it is a hotfix")]
+    [InlineData("build-0", "a hotfix on build-0, and main runs build-1")]
+    public async Task OnlyAHotfixOnWhatMainRunsIsTried(string of, string why)
+    {
+        var ran = false;
+        var (a, gh, dev, _, _) = MakeBoth(bp => { ran = true; return WriteResult(bp, true); });
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: of == "" ? null : On(of));
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,failure");
+        Assert.Contains(why, (string)gh.Last(id)!["description"]!);
+        Assert.False(ran);
+    }
+
+    [Fact]
+    public void AnAgentWithNoLiveServerOrNoBotPassTriesNoHotfix()
+    {
+        Assert.False(Make().agent.TriesHotfixes);
+        Assert.False(MakeMain().agent.TriesHotfixes);
+        Assert.False(MakeWithPass(_ => null).a.TriesHotfixes);
+    }
+
+    [Theory]
+    [InlineData("success", "in_progress,success")]
+    [InlineData("failure", "in_progress,failure")]
+    public async Task MainTakesAnApprovedHotfixOnlyOnceItPassedOnTheCopy(string tried, string want)
+    {
+        var (a, gh, s, _) = MakeMain();
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var id = Promoted(gh, "build-3", 55, devRan: false);
+        var t = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        gh.StatusesById[t] = new() { new JsonObject { ["state"] = tried, ["description"] = "x" } };
+        await a.Pass("main", default);
+        Assert.Equal(want, string.Join(",", gh.States(id)));
+        if (tried == "success") Assert.Contains(said, l => l.Contains("build-3, a hotfix, passed on a copy of the live server"));
+        else Assert.Contains("dev has not run build-3", (string)gh.Last(id)!["description"]!);
     }
 
     [Fact]
