@@ -10112,18 +10112,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
 
     Before every branch below it, because a container is emptied on the press
-    that opens it, before anything else gets a chance to answer for it. It
-    refuses nothing: nothing a plugin placed lies on the floor any more
-    (#3077). It does nothing at all for the other million presses in the
-    world, which is why it is one lookup and a memo.
+    that opens it, before anything else gets a chance to answer for it.
+    Nothing a plugin placed lies on the floor any more (#3077). It refuses
+    only the press on a dungeon chest whose list it showed (#8989), and does
+    nothing at all for the other million presses in the world, which is why
+    it is one lookup and a memo.
   */
   const spoils = globalThis.__thornswoodSpoils;
   if (spoils && spoils.activate) {
+    let listed = null;
     try {
-      spoils.activate(casterRefrId, refrId, baseDesc);
+      listed = spoils.activate(casterRefrId, refrId, baseDesc);
     } catch (e) {
       log('the spoils rule threw, so the press goes on:', e);
     }
+    if (listed === false) { return false; }
   }
 
   /*
@@ -40332,11 +40335,13 @@ module.exports = {
   }
 
   /*
-    A press. It refuses nothing and always answers null. A container opens
-    as it always did, empty of anything the world put there (the block
-    comment), and a dungeon chest pays its pile. Anything else is left to the
-    engine: nothing a plugin placed lies on the floor any more (#3077, the
-    block comment), and a thing a person dropped is theirs to pick up.
+    A press. A container opens as it always did, empty of anything the
+    world put there (the block comment). A dungeon chest shows the list of
+    what it holds instead (#8989), and that press answers false so Skyrim's
+    own window does not open empty under the list. Every other press answers
+    null and is left to the engine: nothing a plugin placed lies on the floor
+    any more (#3077, the block comment), and a thing a person dropped is
+    theirs to pick up.
   */
   function activate(actorId, refrId, baseDesc) {
     var baseId = idOf(baseDesc);
@@ -40347,7 +40352,7 @@ module.exports = {
         var built = g.__thornswoodDungeons;
         if (built && built.ownsChest && built.ownsChest(refrId)) { return null; }
         var dungeonLoot = g.__thornswoodDungeonLoot;
-        if (dungeonLoot && dungeonLoot.onChest) { dungeonLoot.onChest(actorId, refrId); }
+        if (dungeonLoot && dungeonLoot.onChest && dungeonLoot.onChest(actorId, refrId)) { return false; }
       } catch (eLoot) {
         slog('dungeon loot threw:', eLoot);
       }
@@ -40684,6 +40689,13 @@ module.exports = {
   var PINEWATCH_CUPBOARD = '7861a:skyrim.esm';
   var PINEWATCH_BANDIT = '10de80:Skyrim.esm';
   if(g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.shutdown) g.__thornswoodDungeonLoot.shutdown();
+  /* What is left of a roll (#8989): none at all, or gold no more than it could roll and a list of items with counts. */
+  function soundLeft(saved, most) {
+    var l = saved.left;
+    if (l === undefined) return true;
+    return !!l && Number.isInteger(l.gold) && l.gold >= 0 && l.gold <= most && Array.isArray(l.items) &&
+      l.items.every(function (it) { return it && typeof it.desc === 'string' && Number.isInteger(it.count) && it.count >= 0; });
+  }
   var active=true,storage=null,ledger=null;
   try {
     var cfgDungeon=mp.getServerSettings();
@@ -40716,7 +40728,7 @@ module.exports = {
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
             !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>BODY_MOST_GOLD ||
-            !Array.isArray(saved.items)) throw new Error('Invalid body reward reservation');
+            !Array.isArray(saved.items) || !soundLeft(saved, BODY_MOST_GOLD)) throw new Error('Invalid body reward reservation');
           continue;
         }
         // actor 0 is a reservation whose character was deleted (#2351, release below).
@@ -40724,7 +40736,9 @@ module.exports = {
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
           !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
           !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD ||
-          !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
+          !Array.isArray(saved.items) || !soundLeft(saved, MOST_GOLD) ||
+          (saved.takers!==undefined && !(Array.isArray(saved.takers) && saved.takers.length<=500 &&
+            saved.takers.every(function (t) { return Number.isInteger(t) && t>=0; })))) throw new Error('Invalid dungeon reward reservation');
       }
     }
   } catch(error) { active=false;console.log('[dungeon] rewards unavailable: '+error); }
@@ -41799,21 +41813,244 @@ module.exports = {
     return rec && rec.kind === 'unique' ? rec : null;
   }
   /* The one-of-a-kind item this end chest makes now: its place and tier match, and it has never been made. */
-  function uniqueFor(cell, tier) {
+  function uniqueFor(cell, tier, freed) {
     var name = placeNameOf(cell);
     if (!name) return null;
     for (var i = 0; i < UNIQUES.length; i++) {
       var row = UNIQUES[i];
-      if (row.place === name && row.tier === tier && !uniqueHolder(row.desc)) return row;
+      if (row.place === name && row.tier === tier && (!uniqueHolder(row.desc) || (freed && freed[String(row.desc).toLowerCase()]))) return row;
     }
     return null;
   }
 
   /*
+    WHAT IS IN IT IS A LIST TO TAKE FROM (#8989). Patrick, 13 Dec 2026, on a
+    tester's ask from that day's playtest: a dungeon container or body shows
+    the server's roll as a list to pick from, and what is left stays for the
+    next person until the place rests. A press used to hand the whole pile
+    into the pack. Now a chest rolls its pile the first time it is opened
+    after its rest, as before, and keeps it in its reservation as what is
+    left (left); a body's drop is rolled at death, as before, and kept the
+    same way. The press sends the list on the owner-only property
+    thornswoodLootView, drawn by game/ui/thornswood-loot.js, and the chest's
+    press is refused, so Skyrim's own window does not open empty under it.
+
+    Take and Take all come back as /loot take <row> <form> and /loot all.
+    Each take is reserved in the ledger before the pack is written, as the
+    whole pile was, and everybody with that list open is sent what is left.
+    A chest with nothing left says when it fills again; once its rest has
+    passed, the next open rolls afresh and what was left of the old roll goes
+    with it. A body keeps what is left until it stands back up (onStand).
+
+    The tier 1 runs (#8103) are counted at the take, since a take is what
+    pays: the first take from a chest starts a run and holds the clue
+    (#8113). A chest that paid a character on this run pays them again only
+    from the same roll (takers), so a chest that filled again inside a run
+    does not pay them twice.
+  */
+  var LOOT_PROPERTY = 'thornswoodLootView';
+  var looking = g.__thornswoodLootLooking || {};
+  g.__thornswoodLootLooking = looking;
+  var lootShownAt = 0;
+  try {
+    mp.makeProperty(LOOT_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: [
+        '(function(){',
+        '  try {',
+        '    var v = ctx.value;',
+        '    if (!v || typeof v !== "object") { return; }',
+        '    var st = ctx.state;',
+        '    if (!st) { return; }',
+        '    if (st.thornswoodLootAt === v.at) { return; }',
+        '    st.thornswoodLootAt = v.at;',
+        '    var body = JSON.stringify(v);',
+        '    var src = "(function(){try{" +',
+        '      "var d=" + body + ";" +',
+        '      "if(window.thornswoodLoot&&window.thornswoodLoot.setData){window.thornswoodLoot.setData(d);}" +',
+        '      "}catch(e){/* no panel on the page yet: the next send draws it */}})();";',
+        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
+        '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
+        '})();'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (eProp) { /* made by an earlier load. harmless. */ }
+
+  /* What is left of a roll: gold and the items still there. An entry kept before the list has nothing left. */
+  function leftOf(entry) {
+    var l = entry && entry.left;
+    var items = l && Array.isArray(l.items) ? l.items.filter(function (it) { return it && it.count > 0; }) : [];
+    return { gold: l && l.gold > 0 ? l.gold : 0, items: items };
+  }
+  function isEmpty(left) { return !(left.gold > 0) && !left.items.length; }
+  function tookFrom(entry, actorId) {
+    return !!entry && Array.isArray(entry.takers) && entry.takers.indexOf(Number(actorId) >>> 0) >= 0;
+  }
+  function upper(text) { text = String(text || ''); return text.charAt(0).toUpperCase() + text.slice(1); }
+  /* The rows of the list: gold first, then each item, by where it is in left. */
+  function rowsOf(left) {
+    var rows = [];
+    if (left.gold > 0) rows.push({ id: 'g', desc: GOLD_DESC, name: 'Gold', count: left.gold });
+    for (var i = 0; i < left.items.length; i++) {
+      var it = left.items[i];
+      rows.push({ id: 'i' + i, desc: it.desc, name: upper(it.count > 1 ? (it.plural || it.name) : it.name), count: it.count });
+    }
+    return rows;
+  }
+  function sendList(actorId, v) {
+    var sentAt = Date.now();
+    lootShownAt = sentAt > lootShownAt ? sentAt : lootShownAt + 1;
+    v.at = lootShownAt;
+    try { mp.set(actorId, LOOT_PROPERTY, v); } catch (e) {
+      console.log('[dungeon] could not send the list to ' + Number(actorId).toString(16) + ': ' + String(e));
+    }
+  }
+  function showList(actorId, look, left, note) {
+    looking[actorId] = look;
+    sendList(actorId, { open: true, title: look.title, rows: rowsOf(left), note: note || '' });
+  }
+  function closeList(actorId) {
+    if (!looking[actorId]) return;
+    delete looking[actorId];
+    sendList(actorId, { open: false });
+  }
+  /* Everybody else looking at this roll is sent what is left of it. */
+  function sendLeft(look, except) {
+    var entry = ledger && ledger.entries[look.key];
+    var left = leftOf(entry);
+    Object.keys(looking).forEach(function (who) {
+      var other = looking[who];
+      if (Number(who) === except || !other || other.key !== look.key) return;
+      if (!entry || entry.at !== other.at) { closeList(Number(who)); return; }
+      showList(Number(who), other, left, isEmpty(left) ? 'Nothing is left in it.' : '');
+    });
+  }
+  function tookLine(gold, items) {
+    var bits = [];
+    if (gold) bits.push(gold + ' gold');
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
+      else if (it.say) bits.push(it.say);
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
+    }
+    if (!bits.length) return '';
+    return bits.length === 1 ? bits[0] : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
+  }
+
+  /*
+    A take from the list open for this person: 'all', 'g' (the gold) or
+    'i<n>' (an item, with its form, so a row that changed under them is not
+    taken in its place). Answers the line to say and whether the list closes.
+  */
+  function take(actorId, which, desc) {
+    var look = looking[actorId];
+    if (!look) return { line: 'Open it again to take from it.', close: true };
+    if (!active || !ledger) { delete looking[actorId]; return { line: 'That is not running on this server.', close: true }; }
+    try {
+      if (!withinResourceReach(actorId, look.refrId)) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
+    } catch (eReach) { delete looking[actorId]; return { line: 'You are no longer beside it.', close: true }; }
+    var entry = ledger.entries[look.key];
+    if (!entry || entry.at !== look.at) {
+      delete looking[actorId];
+      return { line: 'What was in this ' + look.word + ' has changed. Open it again.', close: true };
+    }
+    var left = leftOf(entry);
+    var gold = 0, items = [], gone = [];
+    if (which === 'all') {
+      gold = left.gold;
+      items = left.items;
+    } else if (which === 'g') {
+      if (desc === GOLD_DESC && left.gold > 0) gold = left.gold;
+    } else {
+      var n = /^i([0-9]{1,3})$/.exec(String(which || ''));
+      var it = n ? left.items[Number(n[1])] : null;
+      if (it && String(it.desc) === String(desc)) items = [it];
+    }
+    if (!gold && !items.length) {
+      showList(actorId, look, left, isEmpty(left) ? 'Nothing is left in it.' : 'That is gone now.');
+      return { line: '', close: false };
+    }
+    var now = Date.now();
+    var place = look.tier === 1 ? placeKey(look.cell) : '';
+    var run = place ? runFor(actorId, place, now, look.kind === 'chest' ? look.key : '', look.managed) : null;
+    // A built dungeon's run is made at its door (reserveManaged): one this
+    // character has none of pays them nothing.
+    if (run && (run.kind === 'spent' || look.managed && run.kind === 'new')) { delete looking[actorId]; return { line: SPENT_LINE, close: true }; }
+    if (run && run.kind === 'had') {
+      if (!tookFrom(entry, actorId)) { delete looking[actorId]; return { line: HAD_LINE, close: true }; }
+      run.kind = 'same';
+    }
+    var next = JSON.parse(JSON.stringify(ledger));
+    var kept = next.entries[look.key];
+    var keptLeft = leftOf(kept);
+    keptLeft.gold -= gold;
+    items.forEach(function (it) {
+      for (var i = 0; i < keptLeft.items.length; i++) {
+        if (keptLeft.items[i].desc === it.desc && keptLeft.items[i].count === it.count) { gone.push(keptLeft.items.splice(i, 1)[0]); return; }
+      }
+    });
+    kept.left = keptLeft;
+    if (look.kind === 'body') {
+      kept.taken = isEmpty(keptLeft);
+      // A tier 1 body pays inside a run and does not start one (#8103).
+      if (run && run.kind === 'same') keepRun(next, actorId, place, run, now, '');
+    } else {
+      if (!tookFrom(kept, actorId)) (kept.takers = kept.takers || []).push(Number(actorId) >>> 0);
+      if (run) keepRun(next, actorId, place, run, now, look.key);
+    }
+    var unique = null;
+    gone.forEach(function (it) {
+      if (!it.unique) return;
+      unique = it;
+      var held = next.entries[uniqueKey(it.desc)];
+      if (held && held.kind === 'unique') held.actor = Number(actorId) >>> 0;
+    });
+    // Reserve durably before touching inventory: an uncertain write is never replayed.
+    try { storage.save(next); } catch (error) {
+      console.log('[dungeon] take reservation failed: ' + error);
+      return { line: 'That did not work. Tell staff with /helpme.', close: true };
+    }
+    ledger = next;
+    var paid = give(actorId, { gold: gold, items: gone });
+    sendLeft(look, actorId);
+    if (!paid) { delete looking[actorId]; return { line: 'That did not reach your pack. Tell staff with /helpme.', close: true }; }
+    var line = 'You take ' + tookLine(gold, gone) + (look.kind === 'body' ? ' off the body.' : ' from the ' + look.from + '.');
+    if (look.kind === 'chest' && run && run.kind === 'new') {
+      // The chest that starts a tier 1 run holds a clue to a deeper place (#8113).
+      var page = '';
+      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(look.cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
+      if (page) line += ' ' + page;
+    }
+    if (unique) line += ' There is only one ' + unique.name + ' in the world, and nobody will find another.';
+    try {
+      console.log('[dungeon] ' + Number(actorId).toString(16) + ' took ' + gold + ' gold and ' + gone.length + ' item(s) from ' + look.key +
+        (unique ? ', ' + unique.name + ' (' + unique.desc + ') among them' : ''));
+    } catch (e9) { /* logging is not the pay */ }
+    var after = leftOf(ledger.entries[look.key]);
+    if (isEmpty(after)) { delete looking[actorId]; return { line: line, close: true }; }
+    showList(actorId, look, after);
+    return { line: line, close: false };
+  }
+
+  /* /loot take <row> <form>, /loot all and /loot close, sent by the list's buttons; nobody types them. */
+  function command(parts, actorId, profileId, toProfile) {
+    var what = String((parts && parts[1]) || '').toLowerCase();
+    if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+    if (what === 'close') { delete looking[actorId]; return true; }
+    if (what !== 'take' && what !== 'all') return true;
+    var done = what === 'all' ? take(actorId, 'all', '') : take(actorId, String((parts && parts[2]) || ''), String((parts && parts[3]) || ''));
+    if (done.line) toProfile(profileId, done.line);
+    if (done.close) sendList(actorId, { open: false });
+    return true;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
-    the world put there (#3078). The pile goes into the pack of the person
-    who opened it, not into the container, because it pays once and to
-    them (docs\systems\dungeon-loot.md, What opens).
+    the world put there (#3078). What it holds is its roll in the ledger,
+    shown as a list to take from (#8989, the block below onChest). Answers
+    what the list shows, or null when no list went up.
   */
   function onChest(actorId, refrId) {
     if(!active || !ledger) return null;
@@ -41851,27 +42088,49 @@ module.exports = {
       if (!bandit || bandit.isDead !== true) return null;
     } else if (!isLootContainer(baseName)) return null;
     var now = Date.now();
-    var prior=ledger.entries[reference],last=prior ? prior.at : 0;
+    var prior = ledger.entries[reference], last = prior ? prior.at : 0;
     var wait = RETURN_MIN[tier] * 60000;
-    if (last && (now - last) < wait) {
-      // A resting chest says so, so that it is never taken for one that
-      // pays nothing (#8606): its pile went into a pack, not the chest.
-      // Whole minutes, rounded up: what is left is above nothing, so at least 1.
-      var restMins = Math.floor((last + wait - now + 59999) / 60000);
-      try {
-        say(actorId, 'This ' + (cabinReward ? 'cupboard' : 'chest') + ' is empty for now. It fills again in ' +
-          restMins + (restMins === 1 ? ' minute.' : ' minutes.'));
-      } catch (eRest) { /* nothing was paid either way */ }
-      return null;
-    }
+    var word = cabinReward ? 'cupboard' : 'chest';
+    var boss = BOSS_WORD.test(baseName);
+    var urn = !cabinReward && !boss && pileKind(baseName, boss) === 'urn';
+    // The end chest says so, apart from every other chest there (#8606).
+    var look = { kind: 'chest', key: reference, refrId: refrId, tier: tier, cell: cell, managed: managed && managed.runId || '',
+      title: cabinReward ? 'Cupboard' : boss ? 'End chest' : urn ? 'Urn' : 'Chest', word: word,
+      from: cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : urn ? 'urn' : 'chest' };
     var runPlace = tier === 1 ? placeKey(cell) : '';
     var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
-    if (managed&&managed.runId&&tier===1&&run&&run.kind==='new')return null;
-    if (run && (run.kind === 'spent' || run.kind === 'had')) {
-      try { say(actorId, run.kind === 'had' ? HAD_LINE : SPENT_LINE); } catch (eSpent) { /* nothing was paid either way */ }
+    if (managed && managed.runId && tier === 1 && run && run.kind === 'new') return null;
+    if (run && run.kind === 'spent') {
+      try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
       return null;
     }
-    var boss = BOSS_WORD.test(baseName);
+    if (last && (now - last) < wait) {
+      var left = leftOf(prior);
+      if (isEmpty(left)) {
+        // A resting chest says so, so that it is never taken for one that
+        // pays nothing (#8606): what it held was taken.
+        // Whole minutes, rounded up: what is left is above nothing, so at least 1.
+        var restMins = Math.floor((last + wait - now + 59999) / 60000);
+        try {
+          say(actorId, 'This ' + word + ' is empty for now. It fills again in ' +
+            restMins + (restMins === 1 ? ' minute.' : ' minutes.'));
+        } catch (eRest) { /* nothing was shown either way */ }
+        return null;
+      }
+      // What is left of its roll is anybody's, but a chest that paid this
+      // character on this run from an earlier roll does not pay them again (#8103).
+      if (run && run.kind === 'had' && !tookFrom(prior, actorId)) {
+        try { say(actorId, HAD_LINE); } catch (eHad) { /* nothing was shown either way */ }
+        return null;
+      }
+      look.at = prior.at;
+      showList(actorId, look, left);
+      return { tier: prior.tier, gold: left.gold, items: left.items };
+    }
+    if (run && run.kind === 'had') {
+      try { say(actorId, HAD_LINE); } catch (eHad2) { /* nothing was shown either way */ }
+      return null;
+    }
     // From tier 2 up the end chest waits for its room's boss (#8105).
     if (boss && tier >= 2 && bossStanding(cell)) {
       try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
@@ -41880,37 +42139,33 @@ module.exports = {
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+    // A one-of-a-kind item the last roll left untaken is not lost with it: it may be made again (#8114).
+    var freed = {};
+    leftOf(prior).items.forEach(function (it) { if (it && it.unique) freed[String(it.desc).toLowerCase()] = true; });
     // The end chest makes its place's one-of-a-kind item, once (#8114).
-    var unique = boss && !cabinReward ? uniqueFor(cell, tier) : null;
+    var unique = boss && !cabinReward ? uniqueFor(cell, tier, freed) : null;
     if (unique) {
       rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
         exclusive: false, rank: '', unique: true, say: unique.say });
     }
     var next=JSON.parse(JSON.stringify(ledger));
-    next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
-    if (run) keepRun(next, actorId, runPlace, run, now, reference);
-    if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: Number(actorId) >>> 0, at: now, place: String(cell).toLowerCase() };
-    // Reserve durably before touching inventory. The ledger is the only
-    // record of when a chest paid, so an uncertain inventory write cannot be
-    // replayed by reopening or reload.
+    Object.keys(freed).forEach(function (d) {
+      var held = next.entries[uniqueKey(d)];
+      if (held && held.kind === 'unique' && !(held.actor > 0)) delete next.entries[uniqueKey(d)];
+    });
+    next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
+      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[]};
+    // Made, and nobody holds it until somebody takes it (actor 0).
+    if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
+    // Reserve durably before anybody can take from it. The ledger is the
+    // only record of when a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
-    if (!give(actorId, rolled)) return null;
-    // The chest at the end says so, apart from every other chest there (#8606).
-    var line = heldLine(rolled, cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : 'chest');
-    if (run && run.kind === 'new') {
-      // The chest that starts a tier 1 run holds a clue to a deeper place (#8113).
-      var page = '';
-      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
-      if (page) line = (line ? line + ' ' : '') + page;
-    }
-    if (unique) line = (line ? line + ' ' : '') + 'There is only one ' + unique.name + ' in the world, and nobody will find another.';
-    if (line) {
-      try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
-    }
+    look.at = now;
+    showList(actorId, look, leftOf(next.entries[reference]));
     try {
-      console.log('[dungeon] tier ' + tier + ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
-    } catch (e7) { /* logging is not the pay */ }
+      console.log('[dungeon] tier ' + tier + ' rolled ' + rolled.gold + ' gold in ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ')' : ''));
+    } catch (e7) { /* logging is not the roll */ }
     return rolled;
   }
 
@@ -42151,7 +42406,8 @@ module.exports = {
     var next = JSON.parse(JSON.stringify(ledger));
     next.entries[reference] = {
       kind: 'body', at: Date.now(), taken: false,
-      gold: rolled.gold, items: rolled.items, camp: !!camp
+      gold: rolled.gold, items: rolled.items, camp: !!camp,
+      left: { gold: rolled.gold, items: JSON.parse(JSON.stringify(rolled.items)) }
     };
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
@@ -42197,39 +42453,23 @@ module.exports = {
       onDeath(refrId);
       prior = ledger.entries[reference];
     }
-    if (!prior || prior.kind !== 'body' || prior.taken) return null;
+    if (!prior || prior.kind !== 'body') return null;
+    var left = leftOf(prior);
+    // A second search of an emptied body is silence.
+    if (isEmpty(left)) return null;
     // A tier 1 body pays inside a run like a chest, and nothing once the
     // runs are used (#8103). It does not start a run: a chest does.
     var bodyCell = '';
     try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
-    var bodyNow = Date.now();
     var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
-    var tier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
-    var bodyPlace = tier === 1 ? placeKey(bodyCell) : '';
-    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, bodyNow, null, managed && managed.runId) : null;
+    var bodyTier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
+    var bodyPlace = bodyTier === 1 ? placeKey(bodyCell) : '';
+    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, Date.now(), null, managed && managed.runId) : null;
     if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
-    var next = JSON.parse(JSON.stringify(ledger));
-    var reward = next.entries[reference];
-    if (bodyRun && bodyRun.kind === 'same') keepRun(next, actorId, bodyPlace, bodyRun, bodyNow, '');
-    var placement = placeOf(refrId);
-    if (placement && placement.tier > 0 && placement.tier < 3 && reward.items.some(function (item) { return item.rank; })) {
-      reward.items = reward.items.filter(function (item) { return !item.rank; });
-      if (!reward.gold && !reward.items.length) pushPick(reward.items, supplyExact(1)[0]);
-    }
-    reward.taken = true;
-    try { storage.save(next); } catch (error) {
-      console.log('[dungeon] body reservation failed: ' + error);
-      return null;
-    }
-    ledger = next;
-    var rolled = { gold: reward.gold, items: reward.items };
-    var empty = !(rolled.gold > 0) && !(rolled.items && rolled.items.length);
-    if (!empty && !give(actorId, rolled)) return null;
-    // The line is answered, not said: the press handler says every line a
-    // branch answers (scripted-activators, notify and say), so saying it here
-    // as well put it in their chat twice (#5477).
-    var line = empty ? 'There is nothing on this body.' : bodyLine(rolled);
-    return line || null;
+    showList(actorId, { kind: 'body', key: reference, refrId: refrId, tier: bodyTier, cell: bodyCell, managed: managed && managed.runId || '', title: 'Body', word: 'body', at: prior.at }, left);
+    // The list is the answer: nothing is said, and the press goes on to the
+    // engine, which opens nothing on a body.
+    return '';
   }
 
   /*
@@ -42298,7 +42538,15 @@ module.exports = {
         if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
         return;
       }
-      if (e && e.kind !== 'body' && e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
+      if (!e || e.kind === 'body') return;
+      var named = false;
+      if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; named = true; }
+      // Nor does a chest keep a deleted character among those who took from it (#8989).
+      if (Array.isArray(e.takers) && e.takers.some(function (t) { return t > 0 && who.actor(t); })) {
+        e.takers = e.takers.map(function (t) { return t > 0 && who.actor(t) ? 0 : t; });
+        named = true;
+      }
+      if (named) c.chests++;
     });
     if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
@@ -42315,6 +42563,9 @@ module.exports = {
     shutdown:function(){active=false;},
     rollBody: rollBody,
     onChest: onChest,
+    take: take,
+    command: command,
+    LOOT_PROPERTY: LOOT_PROPERTY,
     bossesIn: bossesIn,
     UNIQUES: UNIQUES,
     uniqueHolder: uniqueHolder,
@@ -62284,6 +62535,21 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      What a dungeon container or body holds (#8989). Sent by the list's
+      Take, Take all and Close as /loot take, /loot all and /loot close;
+      nobody types it. The dungeon loot block answers it.
+    */
+    if (word === '/loot') {
+      var dungeonLoot = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonLoot;
+      if (!dungeonLoot || !dungeonLoot.command) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { dungeonLoot.command(parts, actorId, profileId, toProfile); } catch (eLoot) {
+        log('/loot threw:', eLoot);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
