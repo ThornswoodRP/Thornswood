@@ -223,10 +223,9 @@ If you are a Tailor, carry a bottle of water and what the dye needs, press
 **E** on the cooking spot, and stay by the fire until the dye is done. Walk
 away before then and nothing is made or used. Logging out does not lose it:
 come back by the fire once it is done and the dye is made. The dye goes into your pack,
-under its own name. Anyone who is not a Haberdasher or Liverywright and
-tries it is turned away and keeps everything they carry. They are told:
-"Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was
-taken from your pack."
+under its own name. For anyone who is not a Haberdasher or Liverywright,
+pressing **E** on a cooking spot only cooks: no dye steeps and nothing is
+taken from their pack.
 
 To dye your own hair, open the Hair dye page of the **K** panel and press Dye
 my hair. To dye somebody else's, look at them and press **K**, then Offer to

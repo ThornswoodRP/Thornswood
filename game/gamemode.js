@@ -73447,9 +73447,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   between the HAIR_DYES markers, by scripts/dev/Build-HairDyeGamemode.js.
 
   WHO MAKES ONE is the list's who, in BENCH_ACCESS's shape: as it ships, a
-  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else
-  pressing E there with a dye's inputs is told whose work it is and nothing
-  is taken; their water still boils. Using a dye is anybody's.
+  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else's
+  press on a cooking spot is cooking and nothing else: no steep starts,
+  nothing is taken, nothing is said about dye, and their water still boils
+  (#9499). Using a dye is anybody's.
 
   MAKING ONE. E on a cooking spot (the list's steepAt, the bench keyword water
   boils at) while carrying one dye's inputs starts a steep. It answers nothing
@@ -73891,11 +73892,11 @@ module.exports = {
   }
 
   /*
-    THE LINE FOR SOMEBODY THE LIST DOES NOT LET STEEP (Patrick, 18 Oct: making
-    dye is a tailor's job). Built from the list's own halves, named the way
-    the bench refusal names them, so it says whose work it is without naming
-    a half in code. Nothing is taken, and the boil on the same press still
-    runs: this answers only for the dye.
+    THE LINE FOR SOMEBODY THE LIST NO LONGER LETS STEEP when a steep they
+    started is done (Patrick, 18 Oct: making dye is a tailor's job). Built
+    from the list's own halves, named the way the bench refusal names them,
+    so it says whose work it is without naming a half in code. Nothing is
+    taken, and the boil still runs: this answers only for the dye.
   */
   function notYours() {
     var C = g.__thornswoodCharacter;
@@ -73930,13 +73931,21 @@ module.exports = {
     E on something. Starts a steep at the list's cooking spot when one dye's
     inputs are carried and none is steeping. Answers a line, or '' when this
     press is none of the dye's business. Refusals apply only to the dye.
+
+    SOMEBODY WHO MAY NOT STEEP IS ANSWERED NOTHING (#9499). A press on a
+    cooking spot is how everybody cooks, and a dye's inputs are things a cook
+    carries anyway (the wash is salt, bone meal, cotton and a bottle of
+    water), so for anybody who is not a Tailor the press is cooking, not an
+    attempt at dye. Telling them on every press that dye is a Tailor's work
+    answered a question nobody asked: playtest 13 had it at a pot in Morthal's
+    inn and at the spit in Arvos' house.
   */
   function pressed(actorId, benchKeyword, workbenchId) {
     if (!LIST || !benchKeyword || benchKeyword !== LIST.steepAt) { return ''; }
     if (Object.prototype.hasOwnProperty.call(steeps, actorId)) { return ''; }
     var dye = HAIR_DYE.dyeFor(HAIR_DYE.carriedFor(packOf(actorId), LIST, inputIds(), dyeItemId()), LIST);
     if (!dye) { return ''; }
-    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return notYours(); }
+    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return ''; }
     var unfit = unfitToMake(actorId, workbenchId);
     if (unfit) { return unfit; }
     var N = g.__thornswoodNeeds;
