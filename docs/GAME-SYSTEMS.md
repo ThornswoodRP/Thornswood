@@ -294,8 +294,10 @@ a cave, or a sewer pays gold and ordinary goods, from the tier of that
 place. The chest at the end holds that tier's largest pile, one piece of
 gear, and a burial piece or, from tier 3, a novice or master spell tome.
 A few burial goods are found only this way. A dead body can be searched
-too: an enemy in a dungeon carries one thing that fits it, and anything good on any other
-body is rare.
+too: an enemy in a dungeon carries one thing that fits it, and anything
+good on any other body is rare. Opening one shows what it holds as a list
+to take from, and what one person leaves stays for the next until the
+place rests.
 
 [Pets](systems/pets.md). No NPC followers. A few tier 4 and tier 5
 dungeons have a stray in a den, tamed with the food it eats. A character
