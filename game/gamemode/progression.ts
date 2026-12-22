@@ -954,22 +954,51 @@
                 professions: PROFESSIONS, tree: TREE, limits: LIMITS,
                 spells: SPELLS, tuning: TUNING, rpOnly: RP_ONLY };
 
+  var FISHING_OFF = 'The fishing plugin is not in this load order.';
   var UNLOCKS = {
     ride: {name:'Ride a horse',cost:1,available:false,reason:'Synchronized mounting is not available yet.'},
     locks: {name:'Pick locks',cost:2,available:true},
     rob: {name:'Pickpocket',cost:2,available:true},
     sneak: {name:'Sneak attacks',cost:2,available:true},
     dual: {name:'Dual wield',cost:1,available:true},
-    saddle: {name:'Fight from the saddle',cost:2,needs:'ride',available:false,reason:'Synchronized mounted combat is not available yet.'},
+    saddle: {name:'Fight from the saddle',cost:2,needs:['ride'],available:false,reason:'Synchronized mounted combat is not available yet.'},
     swim: {name:'Swim in heavy armour',cost:1,available:false,reason:'Heavy-armour swimming rules are not available yet.'},
-    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'}
+    bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'},
+    /*
+      The package's eight fishing skills (fishing.ts reads them by these ids).
+      Only Fishers fish, so nobody else is offered one (Patrick, 21 Dec 2026),
+      and a Fisher has the first for nothing. level is the fishing level a
+      skill waits for, from the fishing xp catches give.
+    */
+    fisher_1: {name:'Apprentice Angler',cost:1,only:'fisher',given:'fisher',available:false,reason:FISHING_OFF},
+    fisher_2: {name:'Steady Hands',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_3: {name:'Wide Net',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_4: {name:'Sea Experience',cost:1,only:'fisher',needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
+    fisher_5: {name:'Bountiful Catch',cost:1,only:'fisher',needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
+    fisher_6: {name:'Still Waters',cost:1,only:'fisher',needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
+    fisher_7: {name:'Shimmering Pouch',cost:1,only:'fisher',needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
+    fisher_8: {name:'Secrets of the Deep',cost:1,only:'fisher',needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
   };
 
   function unlockAvailable(state,id) {
     if (id==='bow') return state.bowPolicy === 1;
     if (id==='swim') return state.swimPolicy === 1;
     if (id==='ride' || id==='saddle') return state.mountPolicy === 1 && state.mountPurchases === 1;
+    if (/^fisher_/.test(id)) return state.fishingPolicy === 1;
     return UNLOCKS[id].available;
+  }
+  /* A class's own unlock is nobody else's. */
+  function unlockIsFor(state,id) { return !UNLOCKS[id].only || UNLOCKS[id].only===state.cls; }
+  /* Bought, or a class's own for nothing. */
+  function holdsUnlock(state,id) {
+    return !!(state && own(UNLOCKS,id) && unlockIsFor(state,id) && ((state.unlocks && state.unlocks[id]) || (UNLOCKS[id].given && UNLOCKS[id].given===state.cls)));
+  }
+  /* The unlocks and the fishing level one still waits for, as words, '' when it waits for none. */
+  function unlockWaits(state,id) {
+    var u=UNLOCKS[id], waits=(u.needs||[]).filter(function(need){return !holdsUnlock(state,need);}).map(function(need){return UNLOCKS[need].name;});
+    var level=(state && Number(state.fishingLevel)) || 0;
+    if (u.level && level<u.level) waits.push('fishing level '+u.level);
+    return waits.join(' and ');
   }
 
   function creationGrant(s) {
@@ -993,18 +1022,20 @@
   }
   function unlockChoices(state) {
     var s=state||fresh();
-    return Object.keys(UNLOCKS).map(function(id){
-      var u=UNLOCKS[id], owned=!!(s.unlocks && s.unlocks[id]);
+    return Object.keys(UNLOCKS).filter(function(id){return unlockIsFor(s,id);}).map(function(id){
+      var u=UNLOCKS[id], owned=holdsUnlock(s,id);
       var available=unlockAvailable(s,id) && !u.staffDisabled;
-      return {id:id,name:u.name,cost:u.cost,owned:owned,available:available,needs:u.needs||'',
-        reason:u.staffDisabled?'Purchases are paused.':available?'':u.reason||'',blocked:u.needs && !(s.unlocks&&s.unlocks[u.needs]) ? UNLOCKS[u.needs].name : ''};
+      return {id:id,name:u.name,cost:u.cost,owned:owned,given:!!u.given && u.given===s.cls,available:available,needs:(u.needs||[]).slice(),
+        reason:u.staffDisabled?'Purchases are paused.':available?'':u.reason||'',blocked:unlockWaits(s,id)};
     });
   }
   function buyUnlock(state,id) {
     var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
     if (!u||!unlockAvailable(s,id)||u.staffDisabled) return no(u?(u.staffDisabled?'purchases are paused':u.reason):'no such unlock');
-    if (s.unlocks && s.unlocks[id]) return no('you already have that unlock');
-    if (u.needs && !(s.unlocks&&s.unlocks[u.needs])) return no('you need '+UNLOCKS[u.needs].name+' first');
+    if (!unlockIsFor(s,id)) return no('that is only for a '+CLASSES[u.only].name);
+    if (holdsUnlock(s,id)) return no('you already have that unlock');
+    var waits=unlockWaits(s,id);
+    if (waits) return no('you need '+waits+' first');
     if ((Number(s.points)||0)<u.cost) return no('you need '+u.cost+' unspent skill points');
     spendPool(s,u.cost,'unlock:'+id);
     s.unlocks=Object.assign({},s.unlocks||{});
@@ -1052,6 +1083,8 @@
                  last rank, under the same keys as ranks: a class where the
                  work is a class verb, a half where it is a profession's.
                  Reset to what is left over when a rank is reached.
+      fishingXp  120                            what catches at fishing spots gave
+                 (fishing.ts); fishingLevel is worked out from it at each write
       placed     { might: 1, burden: 1 }        the part of tree that was
                  placed by the class, profession and half at creation. It is
                  counted inside tree as well; this says how much of tree was
@@ -1326,6 +1359,19 @@
     var paid = changeCount(state,kind) + (ahead || 0) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
+  /*
+    A class's own unlocks go when the class does, and the points paid for them
+    come back free, as the points the class placed do (Patrick, 20 Dec 2026,
+    q-prof-change-points-2).
+  */
+  function refundClassUnlocks(s) {
+    Object.keys(s.unlocks || {}).forEach(function (id) {
+      if (!own(UNLOCKS,id) || unlockIsFor(s,id)) return;
+      s.points = (Number(s.points)||0) + (Number(s.unlocks[id])||0);
+      delete s.unlocks[id];
+      if (s.creationSpent) delete s.creationSpent['unlock:'+id];
+    });
+  }
   function placedTotal(s) {
     var n = 0;
     for (var k in (s && s.placed) || {}) { if (own(s.placed, k)) { n += Number(s.placed[k]) || 0; } }
@@ -1363,6 +1409,7 @@
     if (kind === 'profession') { dropOldKnowledge(state, next); }
     spendPool(next,cost,'change:'+kind);
     freeChangedPlacement(state, next, kind);
+    if (kind === 'class') refundClassUnlocks(next);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
@@ -2044,13 +2091,15 @@
       });
       s.creationLeft=left;
     }
-    var keys=skill==='all'?Object.keys(accounts):[skill], refunded=0;
+    // The last bought first, so an unlock comes back before the one it stands on.
+    var keys=skill==='all'?Object.keys(accounts).reverse():[skill], refunded=0;
     keys.forEach(function(key){
       var available=Number(accounts[key])||0;
       if (key.indexOf('unlock:')===0) {
         var id=key.slice(7), cost=Number(s.unlocks&&s.unlocks[id])||0;
         if (!cost || available!==cost) return;
-        if (id==='ride' && s.unlocks.saddle) return;
+        // Not while a bought one stands on it.
+        if (Object.keys(s.unlocks).some(function(other){return other!==id && own(UNLOCKS,other) && (UNLOCKS[other].needs||[]).indexOf(id)>=0;})) return;
         delete s.unlocks[id];
         delete accounts[key];
         refunded+=cost;
@@ -2727,7 +2776,7 @@
     teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
-    creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
+    creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,

@@ -10,6 +10,7 @@
     "event-handlers.ts",
     "scripted-activators.ts",
     "carcass.ts",
+    "fishing.ts",
     "crafting.ts",
     "building-doors.ts",
     "the-benches.ts",

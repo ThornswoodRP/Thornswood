@@ -15,7 +15,9 @@
   var LETS = {
     ride: 'Mount and ride any horse you may use', locks: 'Try any lock with a lockpick', rob: 'Take from somebody\'s pockets',
     sneak: 'A hit nobody saw coming deals more', dual: 'A weapon in each hand', saddle: 'Swing and shoot while riding',
-    swim: 'No sinking in a full heavy set', bow: 'Two bows ready, swapped at once'
+    swim: 'No sinking in a full heavy set', bow: 'Two bows ready, swapped at once',
+    fisher_1: 'Fish at a fishing spot', fisher_2: 'Opens Sea Experience', fisher_3: 'A wider zone', fisher_4: 'A quarter more fishing XP',
+    fisher_5: 'Two fish on one catch in four', fisher_6: 'A wider zone still, and a slower fish', fisher_7: 'More chests, and gold on some catches', fisher_8: 'More rare fish, and gold for a perfect catch'
   };
   /* The perks that wait, by the server's name for each. */
   var CLOCKS = {vitality: 'cheatdeath', capacity: 'archmagesvessel', efficiency: 'fontofmagic', vigor: 'secondwind'};
@@ -132,7 +134,7 @@
         last = K.press('Unlock', function () { K.pick('unlock ' + u.id); }, 'primary');
         last.disabled = points < u.cost || K.picking();
       }
-      return [u.name, el('span', 'dim', LETS[u.id] || ''), el('span', 'dim', nameOfUnlock(u.needs)), u.cost + (u.cost === 1 ? ' point' : ' points'), last];
+      return [u.name, el('span', 'dim', LETS[u.id] || ''), el('span', 'dim', u.needs.map(nameOfUnlock).join(' and ')), u.given ? el('span', 'ok', 'free') : u.cost + (u.cost === 1 ? ' point' : ' points'), last];
     }));
   }
   function view() {
@@ -143,7 +145,8 @@
     var branches = c.treeBranches, tabs = branches.map(function (b) { return b.name; }).concat(Array.isArray(c.unlocks) ? 'Unlocks' : []);
     if (tabs.indexOf(tab) < 0) tab = tabs[0];
     var head = K.line(count, null, K.chips(tabs.map(function (t) { return [t, t]; }), tab, function (t) { tab = t; K.draw(true); }));
-    if (tab === 'Unlocks') K.show(head, unlocks(), K.changes()); else K.show(head, columns(branches[tabs.indexOf(tab)]));
+    var level = c.fishingLevel === undefined ? null : K.line(K.stat('Fishing level ' + c.fishingLevel));
+    if (tab === 'Unlocks') K.show(head, unlocks(), level, K.changes()); else K.show(head, columns(branches[tabs.indexOf(tab)]));
   }
 
   K.css([
@@ -161,7 +164,7 @@
     name: 'skill tree', views: {'from:tree': view},
     drawnFrom: function (t) {
       var c = S.character;
-      return t.source === 'tree' ? {data: [c.treeBranches, c.points, c.pointOrigins, c.unlocks, c.changeChoices, c.perkClocks, c.note, K.picking()]} : null;
+      return t.source === 'tree' ? {data: [c.treeBranches, c.points, c.pointOrigins, c.unlocks, c.fishingLevel, c.changeChoices, c.perkClocks, c.note, K.picking()]} : null;
     }
   });
 })();

@@ -1,0 +1,103 @@
+# THE BOX'S BUILD OF A MERGE THE QUEUE HOLDS (#6879, Patrick's A, 26 Nov
+# 2026). A pull request that changes a content input (a source, a builder, a
+# script a builder loads) used to merge before any check read a build of its
+# inputs: the gate's pick left those checks to the merge release, after the
+# merge, and the release stopped there. Now the merge queue's own run of
+# build-pr.yml waits for the box's build of the merge it is testing and runs
+# every content check over it, so a red one, or no build at all, drops the
+# pull request from the queue and nothing broken reaches main.
+#
+# WHY A WORKFLOW OF ITS OWN. Asking the box is a Deployment to Content, and
+# the draft the deploy agent puts the build on is listed only to a token
+# that writes Contents. A merge group's run is the merge's own code, so none
+# of its jobs holds either. This one runs main's workflow and main's scripts
+# (workflow_run always does), starts when the queue's run of build-pr.yml is
+# asked for, and reads the merge only as data: its commit, and the files its
+# content key is made of. It never runs a line of it.
+#
+# WHAT IT DOES. Works out the merge's content key (ContentPaths.ps1, the key
+# Build-ContentOnBox.ps1 keeps a build by). A build of that key already on a
+# draft, main's or a queued one, is taken as it is: the same inputs make the
+# same build. Otherwise it asks the agent for one (Get-ContentBuild.ps1
+# -Queued -Ask): the gate builds the merge as the box's limited account
+# (Build-ContentOnBox.ps1 -Queued, only while it is the head of a queue
+# branch), and the agent puts it on the draft content-queue-dev-<key>
+# (tools/DeployAgent/ContentBuild.cs). It waits for the agent's word on that
+# Deployment (Wait-Deployment.ps1), takes the draft, held to its key and to
+# every file's sha256, and keeps its two files as the artifact
+# content-queue-dev-<merge commit> of this run, which the merge group's pick
+# lays (Get-ContentBuild.ps1 -Newest -Find -Queued). When there is no build,
+# the artifact holds refused.txt with why, and the pick stops on it: a
+# missing build fails the merge group like a red check.
+name: Queued content build
+run-name: Content build of the queued merge ${{ github.event.workflow_run.head_sha }}
+on:
+  workflow_run:
+    workflows: ['Build check (pull requests)']
+    types: [requested]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build the queued merge's content on the box
+    # Only the merge queue's run, of this repository's own queue branch.
+    if: ${{ github.event.workflow_run.event == 'merge_group' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'gh-readonly-queue/main/') }}
+    runs-on: ubuntu-latest
+    # Build-Content's own limit is 45 minutes (scripts/vps/gate/verbs.json).
+    timeout-minutes: 55
+    permissions:
+      # A draft Release is listed only to a token that may write Contents.
+      contents: write
+      deployments: write
+    steps:
+      - name: Check out main's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The merge, beside main's checkout and only read: the key is made of
+      # its files, and the draft is laid over it to be held to that key.
+      - name: Check out the queued merge as data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: queued
+          persist-credentials: false
+      # One step, so whatever stops it is said in the artifact: the merge
+      # group's pick fails on refused.txt with these words, and a build that
+      # never came is a failed merge group, never a pass.
+      - name: Find the build of its inputs, or have the box build it, and take it
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUEUED: ${{ github.event.workflow_run.head_sha }}
+          OUT: ${{ runner.temp }}/content-queue
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:OUT | Out-Null
+          $merge = Join-Path $PWD 'queued'
+          $said = Join-Path $env:RUNNER_TEMP 'content-queue-said.txt'
+          function Step([string]$What, [scriptblock]$Run) {
+            $log = @(& $Run 2>&1 | ForEach-Object { "$_" })
+            $code = $LASTEXITCODE
+            $log | ForEach-Object { Write-Host $_ }
+            if ($code -ne 0) {
+              $why = @($log | Where-Object { $_ -match '^STOP\. |deployment \d+' } | ForEach-Object { $_ -replace '^::error::', '' } | Select-Object -Unique) -join ' '
+              Set-Content -LiteralPath (Join-Path $env:OUT 'refused.txt') -Value ("No content build of the queued merge $($env:QUEUED): $What failed. $why")
+              exit 0
+            }
+          }
+          Remove-Item -LiteralPath $said -Force -ErrorAction SilentlyContinue
+          Step 'finding its build or asking the box for it' { ./scripts/release/Get-ContentBuild.ps1 -Server dev -Repo $merge -Commit $env:QUEUED -Queued $env:QUEUED -Ask -Output $said }
+          $asked = @(Get-Content -LiteralPath $said | Where-Object { $_ -like 'asked=*' } | ForEach-Object { $_.Substring(6) }) | Select-Object -First 1
+          if ($asked) {
+            Step "the box's build (Deployment $asked)" { ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$asked) -Minutes 50 }
+          }
+          Step 'taking the build' { ./scripts/release/Get-ContentBuild.ps1 -Server dev -Repo $merge -Commit $env:QUEUED -Queued $env:QUEUED -Take -Keep $env:OUT -Output '' }
+      # Read by the merge group's pick, minutes later, and by nothing after it.
+      - name: Hand it to the merge group
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: content-queue-dev-${{ github.event.workflow_run.head_sha }}
+          path: ${{ runner.temp }}/content-queue
+          if-no-files-found: error
+          retention-days: 1
