@@ -115,7 +115,7 @@
       line = line.trim();
       if (line.charAt(0) === '@') return line.split('&').join(root);
       var at = line.indexOf('{');
-      return line.slice(0, at).split(',').map(function (s) { return s.replace('&', root); }).join(',') + line.slice(at);
+      return line.slice(0, at).split(',').map(function (s) { return s.split('&').join(root); }).join(',') + line.slice(at);
     }).join('\n');
   }
   var styles = [THEME.css('#' + ID), rules('#' + ID, [
