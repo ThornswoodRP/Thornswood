@@ -26,6 +26,26 @@ another behaviour file is followed into that file, where the same event is
 looked for again. A selector or a start state chosen by a variable can play
 more than one clip; the variable is named with them.
 
+THE FIRST SWING (first_swing, swing). Which clip an attack plays also
+depends on what the graph is doing and on variables the game sets: the
+people's attackStart plays 1HM_AttackRight with a sword in the right hand
+(iRightHandType 1) and 2HM_AttackRightNPC with a greatsword (5), each with
+walking and running forms of the same timing, and an attack within the
+combo window of the one before plays its left-handed follow-up. A server
+NPC's swing is a first swing by a third person NPC, not sneaking, with
+nothing in its left hand (NPC_VALUES), for what is in its right hand
+(HANDS). So the graph is walked from its root with those values: a selector
+or a state machine's start state bound to one of them takes that child or
+state, any other state machine may be in any of its states. The attack's
+transitions are those of the machines the walk reaches (from a state the
+walk reaches, for a state's own transitions), less those inside what
+another of them starts (the combo's follow-up). Of the clips they play,
+those with a HitFrame are the swing (a layer such as an idle or a beast
+race's claws has none), and their hit frames must agree to within a frame.
+A clip whose playback speed is bound to weaponSpeedMult plays at the
+weapon's speed (a greatsword's 0.75 makes its 2 s swing 2.67 s), so its
+timing is in seconds at speed 1 and marked as the weapon's.
+
 THE LAYOUTS. A Havok packfile (hk_2010.2.0-r1, Skyrim Special Edition's) is
 read as far as the file format goes, as List-AttackAnimations.py read it:
 its objects, their classes and the fixups that say where each pointer and
@@ -56,6 +76,18 @@ SINGLEFILE = 'meshes\\animationdatasinglefile.txt'
 ATTACK_EVENT = re.compile(r'^(?!attackwin)(attack|bash)[a-z0-9_]*start', re.IGNORECASE)
 TO_NESTED = 0x2000
 DISABLED = 0x20
+# How the game's graph sees a server NPC swinging: third person, not the
+# player, not sneaking, not a beast race, nothing in its left hand.
+NPC_VALUES = {'i1stPerson': 0, 'iIsPlayer': 0, 'iIsInSneak': 0, 'IsBeastRace': 0, 'iLeftHandType': 0}
+# iRightHandType, as the game sets it for what is in the right hand. The
+# engine's weapon kinds (WEAP DNAM) are the same numbers up to the bow and
+# the staff; its crossbow (9) is the game's 12.
+HANDS = {0: 'fists', 1: 'sword', 2: 'dagger', 3: 'waraxe', 4: 'mace', 5: 'greatsword', 6: 'battleaxe',
+         7: 'bow', 8: 'staff', 12: 'crossbow'}
+WEAPON_SPEED = 'weaponSpeedMult'
+# Hit frames of the forms of one attack (standing, walking, running) agree
+# to within a frame at 30 frames a second.
+FRAME = 1 / 30
 # Followed no further: what decides nothing about which clip plays.
 NOT_FOLLOWED = {'hkbStateMachineTransitionInfoArray', 'hkbVariableBindingSet',
                 'hkbStateMachineEventPropertyArray', 'hkbClipTriggerArray', 'hkbBoneWeightArray',
@@ -166,15 +198,17 @@ class Behaviour:
                 for _off, j in self.outgoing.get(i, []):
                     if self.cls[j] == 'hkbStateMachineStateInfo':
                         self.parent[j] = i
-        self.arrays = []  # (transition array, the state machine whose transitions they are)
+        # (transition array, the state machine whose transitions they are,
+        # the state they leave or None for the machine's own, from any state)
+        self.arrays = []
         for i, cls in enumerate(self.cls):
             for off, j in self.outgoing.get(i, []):
                 if self.cls[j] != 'hkbStateMachineTransitionInfoArray':
                     continue
                 if cls == 'hkbStateMachineStateInfo' and off == 80 and i in self.parent:
-                    self.arrays.append((j, self.parent[i]))
+                    self.arrays.append((j, self.parent[i], i))
                 elif cls == 'hkbStateMachine':
-                    self.arrays.append((j, i))
+                    self.arrays.append((j, i, None))
 
     @staticmethod
     def _owner(starts, at):
@@ -251,11 +285,20 @@ class Behaviour:
     def transitions(self, event):
         """[(state machine, state info, nested state id or None)] for every
         transition the event fires."""
+        out = []
+        for sm, _source, state, nested in self.transitions_from(event):
+            if (sm, state, nested) not in out:
+                out.append((sm, state, nested))
+        return out
+
+    def transitions_from(self, event):
+        """[(state machine, the state it leaves or None for any, state info,
+        nested state id or None)] for every transition the event fires."""
         e = self.event_id.get(event.lower())
         if e is None:
             return []
         out = []
-        for arr, sm in self.arrays:
+        for arr, sm, source in self.arrays:
             count = self.i32(arr, 24)
             for k in range(count):
                 b = 32 + 72 * k
@@ -270,10 +313,15 @@ class Behaviour:
                 if state is None:
                     continue
                 nested = self.i32(arr, b + 60) if flags & TO_NESTED else None
-                key = (sm, state, nested)
+                key = (sm, source, state, nested)
                 if key not in out:
                     out.append(key)
         return out
+
+    def children(self, i):
+        """The objects i points to past its variable bindings, in the order
+        it holds them (a selector's generators by index)."""
+        return [j for off, j in self.outgoing.get(i, []) if off > 16 and self.cls[j] not in NOT_FOLLOWED]
 
 
 class Project:
@@ -348,6 +396,160 @@ def clips_under(project, graph, i, event, nested=None, seen=None, choice=None):
     for _off, j in graph.outgoing.get(i, []):
         if graph.cls[j] not in NOT_FOLLOWED:
             out += clips_under(project, graph, j, event, nested, seen, choice)
+    return out
+
+
+def _reference(project, graph, i):
+    target = next((s for _o, s in graph.strings(i) if s.lower().endswith('.hkx')), None)
+    return project.behaviour(target) if target else None
+
+
+def walk(project, graph, i, values, visit, seen=None, references=True):
+    """visit(graph, i) for every generator and state the graph can be
+    playing from i under values: a selector or a state machine's start state
+    bound to a variable in values takes that child or state; any other state
+    machine may be in any of its states, and a reference to another
+    behaviour file is followed to that file's root (when references)."""
+    seen = set() if seen is None else seen
+    stack = [(graph, i)]
+    while stack:
+        g, k = stack.pop()
+        if k is None or (g.name, k) in seen:
+            continue
+        seen.add((g.name, k))
+        visit(g, k)
+        cls, bound = g.cls[k], g.bound(k)
+        if cls == 'hkbBehaviorReferenceGenerator':
+            inner = _reference(project, g, k) if references else None
+            if inner is not None:
+                stack.append((inner, inner.find('hkbBehaviorGraph')))
+        elif cls == 'hkbStateMachine':
+            states, var = g.states(k), bound.get('startStateId')
+            if var in values:
+                stack.append((g, states.get(values[var])))
+            else:
+                stack.extend((g, s) for s in states.values())
+        elif cls == 'hkbStateMachineStateInfo':
+            stack.append((g, g.pointer(k, 88)))
+        elif cls == 'hkbManualSelectorGenerator' and bound.get('selectedGeneratorIndex') in values:
+            kids, n = g.children(k), values[bound['selectedGeneratorIndex']]
+            if 0 <= n < len(kids):
+                stack.append((g, kids[n]))
+        else:
+            stack.extend((g, j) for j in g.children(k))
+
+
+def play(project, graph, i, event, values, nested=None, seen=frozenset()):
+    """[(clip name, the variable its playback speed is bound to or None)]
+    that generator i starts playing under values, as clips_under follows it,
+    with a selector or a start state bound to a variable in values taking
+    that child or state."""
+    if i is None or (graph.name, i, nested) in seen:
+        return []
+    seen = seen | {(graph.name, i, nested)}
+    cls, bound = graph.cls[i], graph.bound(i)
+    if cls == 'hkbClipGenerator':
+        return [(graph.name_of(i), bound.get('playbackSpeed'))]
+    if cls == 'hkbBehaviorReferenceGenerator':
+        inner = _reference(project, graph, i)
+        if inner is None:
+            return []
+        live = set()
+        walk(project, inner, inner.find('hkbBehaviorGraph'), values, lambda g, k: live.add((g.name, k)))
+        fired = _first(project, inner, event, values, live)
+        if fired:
+            return [c for s, n in fired for c in play(project, inner, s, event, values, n, seen)]
+        return play(project, inner, inner.find('hkbBehaviorGraph'), event, values, None, seen)
+    if cls == 'hkbStateMachine':
+        states, var = graph.states(i), bound.get('startStateId')
+        if nested is not None and nested in states:
+            return play(project, graph, states[nested], event, values, None, seen)
+        if var in values:
+            return play(project, graph, states.get(values[var]), event, values, None, seen)
+        if var is not None:
+            return [c for s in states.values() for c in play(project, graph, s, event, values, None, seen)]
+        return play(project, graph, states.get(graph.i32(i, 104)), event, values, None, seen)
+    if cls == 'hkbStateMachineStateInfo':
+        return play(project, graph, graph.pointer(i, 88), event, values, nested, seen)
+    kids = graph.children(i)
+    if cls == 'hkbManualSelectorGenerator' and bound.get('selectedGeneratorIndex') in values:
+        n = values[bound['selectedGeneratorIndex']]
+        kids = [kids[n]] if 0 <= n < len(kids) else []
+    return [c for j in kids for c in play(project, graph, j, event, values, nested, seen)]
+
+
+def _first(project, graph, event, values, live):
+    """[(state, nested)] the event's transitions in graph go to as a first
+    swing: from a machine live holds, and a state it holds for a state's own
+    transitions, less those inside what another of them starts (the people's
+    AttackLeft_State, the follow-up within AttackState), looked for in this
+    file."""
+    fired = [(sm, state, nested) for sm, source, state, nested in graph.transitions_from(event)
+             if (graph.name, sm) in live and (source is None or (graph.name, source) in live)]
+    later = set()
+    for sm, state, _nested in fired:
+        under = set()
+        walk(project, graph, state, values, lambda g, k: under.add(k), references=False)
+        later |= {sm2 for sm2, _s, _n in fired if sm2 in under and sm2 != sm}
+    out = []
+    for sm, state, nested in fired:
+        if sm not in later and (state, nested) not in out:
+            out.append((state, nested))
+    return out
+
+
+def first_swing(project, root, event, values):
+    """[(clip name, speed variable or None)] the event plays as a first
+    swing from what root (a project's root behaviour) can be doing under
+    values."""
+    live = set()
+    walk(project, root, root.find('hkbBehaviorGraph'), values, lambda g, k: live.add((g.name, k)))
+    graphs = {root.name: root}
+    graphs.update((name, g) for name, g in project.read.items() if g is not None)
+    out = []
+    for name in sorted({name for name, _k in live}):
+        g = graphs.get(name)
+        for state, nested in (_first(project, g, event, values, live) if g is not None else []):
+            out += [c for c in play(project, g, state, event, values, nested) if c not in out]
+    return out
+
+
+def swing(played, clips):
+    """The timing of a swing that plays these clips, {'length', 'hits',
+    'speed', 'clips'}, or the reason it has none. clips is the project's
+    from single_file. Of the clips, those with a HitFrame are the swing; their
+    hit frames must agree to within a frame and their speeds be bound alike;
+    the swing is over when the last of them is (its attackStop, or its end
+    when it has none)."""
+    swings = []
+    for name, speed in played:
+        for c in clips.get(name, []):
+            t = timing(c)
+            if isinstance(t, dict) and t['hits']:
+                swings.append((name, speed, t))
+    if not swings:
+        return 'no clip with a blow among %s' % ('|'.join(sorted({n for n, _s in played})) or 'nothing')
+    hits = swings[0][2]['hits']
+    for name, _speed, t in swings:
+        if len(t['hits']) != len(hits) or any(abs(a - b) > FRAME for a, b in zip(t['hits'], hits)):
+            return 'blows disagree: %s' % ', '.join('%s at %s' % (n, ','.join(map(str, t['hits'])))
+                                                    for n, _s, t in swings)
+    speeds = {s for _n, s, _t in swings}
+    if len(speeds) != 1 or not speeds <= {None, WEAPON_SPEED}:
+        return 'played at %s' % ' and '.join(sorted(s or 'its own speed' for s in speeds))
+    length = max(t['stop'] if t['stop'] is not None else t['length'] for _n, _s, t in swings)
+    return {'length': round(length, 4), 'hits': hits,
+            'speed': 'weapon' if speeds == {WEAPON_SPEED} else 'clip',
+            'clips': sorted({n for n, _s, _t in swings})}
+
+
+def swings(project, root, event, clips):
+    """{hand: swing(...) or a reason} of the event for each hand in
+    HANDS, as a server NPC swings it."""
+    out = {}
+    for hand in HANDS:
+        values = dict(NPC_VALUES, iRightHandType=hand)
+        out[hand] = swing(first_swing(project, root, event, values), clips)
     return out
 
 
