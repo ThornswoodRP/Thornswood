@@ -58,6 +58,11 @@ someone else is at it. A step with nothing on that animal says so and
 cannot be pressed: a rabbit has only meat, a spider only what is
 harvested.
 
+Some parts are not on every animal, the way Skyrim gives them: antlers
+on about half of the deer and elk, eggs on some chaurus, and the meat
+and tusks of a Solstheim boar on only a few. The panel marks those parts (sometimes). When a step comes
+up with none of them, it says so, and that step is done for that body.
+
 Three mammoths are not ordinary bodies. The three at Bleakwind Basin
 are dressed only through the
 [mammoth-ground work](../merchant-mammoth-work.md), which the Whiterun
