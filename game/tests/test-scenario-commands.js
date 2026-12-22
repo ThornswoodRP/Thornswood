@@ -171,14 +171,14 @@ const samN = w.heard(SAM).length, tessN = w.heard(TESS).length;
 const asked = said(LYDIA, '/helpme the cart is stuck in the gate');
 const samHeard = w.heardSince(SAM, samN).join(' | ');
 yes('F2 /helpme reaches Sam, who is staff, with where she is (' + samHeard + ')',
-    samHeard.indexOf('[staff] Lydia asks for help at ' + lydiaCell + ': the cart is stuck in the gate') !== -1);
-yes('F2 and not Tess, who is not', w.heardSince(TESS, tessN).join(' ').indexOf('[staff]') === -1);
+    samHeard.indexOf('[Help] Lydia: the cart is stuck in the gate (' + lydiaCell + ')') !== -1);
+yes('F2 and not Tess, who is not', w.heardSince(TESS, tessN).join(' ').indexOf('[Help]') === -1);
 yes('F2 Lydia is told it went (' + asked + ')', /staff/i.test(asked));
 const samM = w.heard(SAM).length;
 w.say(LYDIA, '/report Tess spawned wolves at my door');
 yes('F3 /report names who and what (' + w.heardSince(SAM, samM).join(' | ') + ')',
-    w.heardSince(SAM, samM).join(' ').indexOf('[staff] Lydia reported Tess: spawned wolves at my door') !== -1);
-yes('F3 and Tess is never told she was reported', w.heardSince(TESS, tessN).join(' ').indexOf('reported') === -1);
+    w.heardSince(SAM, samM).join(' ').indexOf('[Report] Lydia: Tess: spawned wolves at my door (') !== -1);
+yes('F3 and Tess is never told she was reported', w.heardSince(TESS, tessN).join(' ').indexOf('[Report]') === -1);
 
 // ------------------------------------------------ G. before she is in --
 const h0 = w.heard(HULDA).length;

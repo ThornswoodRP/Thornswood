@@ -942,13 +942,22 @@ function thornswoodBooks(env) {
 
   function decline(pid) { delete pending[pid]; }
 
-  function sayLine(pid, actorId, words) {
-    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Speak'); });
+  /* kind is /f's or /b's, which reach only a group they are in themselves. */
+  function sayLine(pid, actorId, words, kind) {
+    function theirs(b, p) { return !kind || (b.kind === kind && !!memberOf(b, p)); }
+    if (kind && !booksWhere(pid, theirs).length) { return 'You are not in a ' + kind + '.'; }
+    var taken = splitBook(pid, words, function (b, p) { return theirs(b, p) && hasPerm(b, p, 'Speak'); });
+    if (kind && taken.book && !theirs(taken.book, pid)) { return 'You are not in that ' + kind + '.'; }
+    if (kind && !taken.book) {
+      var several = booksWhere(pid, function (b, p) { return theirs(b, p) && hasPerm(b, p, 'Speak'); });
+      return several.length ? 'Which ' + kind + '? ' + several.map(function (b) { return b.name; }).join(', ') + '.'
+                            : 'Your role cannot speak there.';
+    }
     if (!taken.book) { return taken.why; }
     if (!hasPerm(taken.book, pid, 'Speak')) { return 'You cannot write in that book.'; }
     if (silenced(pid)) { return 'You are silenced, so this book takes no line.'; }
     var text = String(taken.rest || '').replace(/\s+/g, ' ').trim();
-    if (!text) { return 'Say what?'; }
+    if (!text) { return kind ? '/' + kind.charAt(0) + ' and what to say.' : 'Say what?'; }
     if (text.length > MAX_LINE) { text = text.slice(0, MAX_LINE); }
     taken.book.chat = taken.book.chat || [];
     taken.book.chat.push({
@@ -976,7 +985,8 @@ function thornswoodBooks(env) {
         g.__thornswoodToProfile(reader, '[' + taken.book.name + '] ' + named + ': ' + text, taken.book.kind);
       });
     }
-    return 'Said in ' + taken.book.name + '.';
+    // The line itself comes back to whoever said it, so /f and /b answer nothing.
+    return kind ? '' : 'Said in ' + taken.book.name + '.';
   }
 
   function parseGold(raw) {
@@ -1673,6 +1683,7 @@ function thornswoodBooks(env) {
   return {
     release: release,
     command: function (ctx) { return mutate(function () { return command(ctx); }, false); },
+    say: function (pid, actorId, kind, words) { return mutate(function () { return sayLine(pid, actorId, words, kind); }, false); },
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
     view: view,

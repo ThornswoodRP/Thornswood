@@ -284,6 +284,20 @@ if (social && trade) {
     yes('and it is only yours', !w.soc.stateOf(B).muted[101]);
     yes('pressing again turns it off', w.soc.toggleMute(A, 102, 'Sera') === false);
 
+    // Mute all strangers: everybody in the world who is not a friend.
+    const C = w.person(0xff000003, 'Hod', 103, 'town:X.esm', [200, 0, 0]);
+    w.soc.addFriend(A, B);
+    w.soc.toggleMute(A, 103, 'Hod');
+    const off = () => w.soc.view(A).muted;
+    w.soc.setStrangersOff(A, true);
+    w.soc.toggleMute(A, 103, 'Hod');
+    yes('muting all strangers leaves a friend heard and mutes the rest', !off()[102] && !!off()[103] && w.soc.view(A).strangersOff === true);
+    w.soc.toggleMute(A, 103, 'Hod');
+    w.soc.setStrangersOff(A, false);
+    yes('and taking it off leaves the ones you muted yourself', !!off()[103] && !off()[102]);
+    w.soc.toggleMute(A, 103, 'Hod');
+    yes('with none of those left, nobody is muted', !off()[103] && !!C);
+
     // The launcher's mixer is where the silence happens (tests/test-voice-mute.js
     // runs it). The game's page takes the list, hands it on, and hides the mark.
     const voice = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-voice.js'), 'utf8');
@@ -846,7 +860,7 @@ if (social && trade) {
   const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
   const offline = new Function('note',
-    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
+    'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, showWaiting=function(){}; ' + chat.slice(fa,fb) +
     'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text));
   page.thornswoodNet = offline.net;
   verb('friend');

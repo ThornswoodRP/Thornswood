@@ -319,7 +319,7 @@ function writerRig(fileText, mapped, fovApplied = true) {
     'const FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65;\n' +
     'let wantedFov = 0;\n' +
     'const CHAT_FADE_CHOICES = [5, 10, 15, 20, 0];\n' +
-    'let CHAT_FADE = 10, NEEDS_BARS = true;\n' +
+    'let CHAT_FADE = 10, NEEDS_BARS = true, PARTY_STRIP = true;\n' +
     'const TEXT_SIZE_CHOICES = [100, 115, 130, 150];\n' +
     'let TEXT_SIZE = 100;\n' +
     'let pingNow = null;\n' +
@@ -414,6 +414,11 @@ attempt('B', function () {
       /\r\nNeedsBars = 0\r\n/.test(w.file) && w.said[w.said.length - 1] === 'The needs bars are hidden. The Body page on K shows them.');
   w.set('NeedsBars', 1);
   yes('B6 shown takes the line out', !/NeedsBars/.test(w.file));
+  w.set('PartyStrip', 0);
+  yes('B6 the party strip hidden is PartyStrip = 0', /\r\nPartyStrip = 0\r\n/.test(w.file) &&
+      w.said[w.said.length - 1] === 'The party strip is hidden.');
+  w.set('PartyStrip', 1);
+  yes('B6 and shown takes the line out', !/PartyStrip/.test(w.file));
 
   // The text size (#4474), in percent.
   w.set('TextSize', 130);
@@ -462,7 +467,8 @@ attempt('C', function () {
                   liftFrom(front, 'function chatFadeOf(text) {', '  '),
                   liftFrom(front, 'function textSizeOf(text) {', '  '),
                   // A one line function, so not liftFrom, which reads to the next closing brace.
-                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
+                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0],
+                  (/function partyStripOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
   const block = between(front, '  const SETTINGS_KEYS = {', '\n  const SETTINGS_LABELS') || '';
   yes('C1 readKeys is in the front', !!rk && pieces.every(Boolean) && !!block);
   if (!rk) { return; }
@@ -484,6 +490,7 @@ attempt('C', function () {
   yes('C2 and the names the prompts show', moved.MOLD_NAME === 'F' && moved.SLEEP_NAME === 'F' && moved.LOCK_NAME === 'G' &&
       moved.TREAT_SELF_NAME === 'I' && moved.APPRENTICE_NAME === 'C' && moved.CLOSE_GAME_NAME === 'F9');
   yes('C2 and the chat and the needs bars', moved.CHAT_FADE === 0 && moved.NEEDS_BARS === false);
+  yes('C2 and the party strip, shown unless it is 0', blank.PARTY_STRIP === true && run('PartyStrip = 0\n').PARTY_STRIP === false);
   yes('C2 and the text size, 100 when nothing or something not offered is there (#4474)',
       blank.TEXT_SIZE === 100 && run('TextSize = 130\n').TEXT_SIZE === 130 && run('TextSize = 120\n').TEXT_SIZE === 100);
   const missing = Object.keys(TEMPLATE).filter(function (k) {

@@ -14561,6 +14561,15 @@ log('gamemode loaded:',
       return json.length<=10000?json:'';
     } catch(e) { return ''; }
   }
+  // "Smith · Miner", the profession and the class by name, for the character
+  // screen. A class left for later says so.
+  function calling(ch, state) {
+    var table = globalThis.__thornswoodProgression && globalThis.__thornswoodProgression.TABLE;
+    function named(key, of) { return key ? String((of && of[key] && of[key].name) || key) : ''; }
+    var prof = named((ch && ch.prof) || (state && state.class), table && table.professions);
+    var cls = named(ch && ch.cls, table && table.classes);
+    return prof || cls ? (prof || 'Later') + ' \u00b7 ' + (cls || 'Later') : '';
+  }
   function refresh() {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
@@ -14586,7 +14595,7 @@ log('gamemode loaded:',
           name: String((look && look.name) || ''),
           race: look ? raceName(look.raceId) : '',
           female: !!(look && look.isFemale),
-          trade: String((ch && ch.prof) || (state && state.class) || ''),
+          trade: calling(ch, state),
           town: String((state && state.destination) || ''),
           // Where they were standing the last time the server looked. Kept on
           // the row rather than thrown away when they log out, because the
@@ -18253,7 +18262,7 @@ log('gamemode loaded:',
         we.said = t + 1;
         we.saidOf = state.line.length;
         we.saidAt = now;
-        how.line(we.p, { place: t + 1, of: state.line.length,
+        how.line(we.p, { place: t + 1, of: state.line.length, pri: we.pri || 0,
           now: total, cap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra,
           eta: interval ? Math.max(1, Math.ceil((interval * (t + 1) - Math.min(now - lastDeparture, interval - 1000)) / 1000)) : null });
       }
@@ -53891,9 +53900,8 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     Heavy   25% more on the next power attack within 8 seconds. Applied here,
             by taking a quarter again of what that hit took.
     Break   the next hit within 8 seconds staggers. Sent to a person's own
-            game with Debug.SendAnimationEvent; a creature is animated by
-            whoever hosts it and the server cannot reach that machine, so a
-            creature takes no stagger yet.
+            game with Debug.SendAnimationEvent, and to whoever hosts a
+            creature with the engine's staggerNpc.
     Wreck   50% more on the next power attack within 8 seconds, and it
             staggers, both as above.
 
@@ -54288,6 +54296,8 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
       var row = { key: key, name: m.name, stamina: m.stamina, cooldown: m.cooldown, seconds: m.seconds,
         ready: !(readyAt(actorId, key) > t), waitMs: Math.max(0, readyAt(actorId, key) - t), activeMs: Math.max(0, (until || 0) - t) };
       if (row.activeMs) row.on = true;
+      // A row off the half they did not pick says which half it is.
+      if (m.half !== s.half) row.half = HALF_NAME[m.half];
       if (key === 'cover') row.choices = coverChoices(actorId);
       out.push(row);
     }
@@ -54300,8 +54310,8 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     wall: 'Wall, for 10 seconds. You, and your party within 3 metres of you, take 20% less damage.',
     rush: 'Rush: +4 speed for 5 seconds.',
     heavy: 'Heavy. Your next power attack in the next 8 seconds deals 25% more.',
-    'break': 'Break. Your next hit in the next 8 seconds staggers a person. Staggering a creature is not in the game yet.',
-    wreck: 'Wreck. Your next power attack in the next 8 seconds deals 50% more, and staggers a person. Staggering a creature is not in the game yet.'
+    'break': 'Break. Your next hit in the next 8 seconds staggers a person or a creature.',
+    wreck: 'Wreck. Your next power attack in the next 8 seconds deals 50% more, and staggers a person or a creature.'
   };
 
   /** What you hold and when each is ready, for a /maneuver with no name. */
@@ -54381,7 +54391,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     if (key === 'rush') {
       setTimeout(function () { push(actorId); }, m.seconds * 1000 + 50);
     }
-    return typeof mp.staggerNpc === 'function' ? STARTED[key].replace('staggers a person. Staggering a creature is not in the game yet.', 'staggers a person or creature.') : STARTED[key];
+    return STARTED[key];
   }
 
   // -------------------------------------------------------------- the hits --
@@ -54679,15 +54689,14 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     Debug.SendAnimationEvent in the fork runs on the machine of the actor it
     names, and only when that actor is somebody's own character
     (SpSnippet::Execute returns for anything else). A person hit by Break or
-    Wreck staggers in their own game; a creature does not yet. Plant refuses
-    this stagger, and so does Unshakeable while the person blocks (#1385).
+    Wreck staggers in their own game; a creature is staggered by the engine's
+    staggerNpc, on the machine that hosts it. Plant refuses this stagger, and
+    so does Unshakeable while the person blocks (#1385).
   */
   function staggerOf(target) {
     if (deadOf(target)) return;
     if (!personOf(target)) {
-      if (typeof mp.staggerNpc === 'function') {
-        try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
-      }
+      try { mp.staggerNpc(target); } catch (e) { mlog('could not stagger creature:', e); }
       return;
     }
     var rec = onOf(target, false);
@@ -57137,6 +57146,63 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   flog('ready');
 })();
 // ==== end thornswood favourites ====
+// ==== thornswood emote slots ====
+/*
+  THE WHEEL'S SIXTEEN SLOTS ARE THE CHARACTER'S.
+
+  They were a file on the machine, so a bard and a guard on one machine shared
+  one wheel, and the same character on another machine had the slots it came
+  with. They are kept on the character here and read by the emote plugin
+  (game/plugins/thornswood-emotes.js) off its own character's model, so the
+  next character on the machine never keeps the last one's.
+
+  The wheel sends /emoteslot <1 to 16> <name> when a name is put on a slot;
+  nobody types it. The names themselves are the plugin's list: a name it does
+  not have is an empty slot there, so only the shape is checked here. A
+  character who has never set one has no list, and the plugin draws the slots
+  it comes with.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var PROPERTY = 'thornswoodEmoteSlots';
+  var COUNT = 16;
+
+  function elog() {
+    console.log('[thornswood emote slots] ' + Array.prototype.slice.call(arguments).join(' '));
+  }
+
+  function listOf(actorId) {
+    var had = mp.get(actorId, PROPERTY);
+    var out = [];
+    for (var i = 0; i < COUNT; i++) {
+      out.push(Array.isArray(had) && typeof had[i] === 'string' ? had[i] : '');
+    }
+    return out;
+  }
+
+  /** Puts one emote on one slot. False when the line is not one the wheel sends. */
+  function put(actorId, slot, name) {
+    var n = Number(slot);
+    if (!Number.isSafeInteger(n) || n < 1 || n > COUNT) { return false; }
+    if (!/^[A-Z][a-z]*(?: [a-z]+){0,3}$/.test(name) || name.length > 24) { return false; }
+    var list = listOf(actorId);
+    if (list[n - 1] === name) { return true; }
+    list[n - 1] = name;
+    mp.set(actorId, PROPERTY, list);
+    return true;
+  }
+
+  try {
+    mp.makeProperty(PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) { elog('could not register the slots:', e); }
+
+  g.__thornswoodEmoteSlots = { put: put, listOf: listOf, COUNT: COUNT };
+  elog('ready');
+})();
+// ==== end thornswood emote slots ====
 // ==== thornswood staff spells ====
 /*
   THE STAFF SPELLS: WHAT A STAFF BINDS, AND WHO HAS UNLOCKED IT.
@@ -58081,13 +58147,22 @@ function thornswoodBooks(env) {
 
   function decline(pid) { delete pending[pid]; }
 
-  function sayLine(pid, actorId, words) {
-    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Speak'); });
+  /* kind is /f's or /b's, which reach only a group they are in themselves. */
+  function sayLine(pid, actorId, words, kind) {
+    function theirs(b, p) { return !kind || (b.kind === kind && !!memberOf(b, p)); }
+    if (kind && !booksWhere(pid, theirs).length) { return 'You are not in a ' + kind + '.'; }
+    var taken = splitBook(pid, words, function (b, p) { return theirs(b, p) && hasPerm(b, p, 'Speak'); });
+    if (kind && taken.book && !theirs(taken.book, pid)) { return 'You are not in that ' + kind + '.'; }
+    if (kind && !taken.book) {
+      var several = booksWhere(pid, function (b, p) { return theirs(b, p) && hasPerm(b, p, 'Speak'); });
+      return several.length ? 'Which ' + kind + '? ' + several.map(function (b) { return b.name; }).join(', ') + '.'
+                            : 'Your role cannot speak there.';
+    }
     if (!taken.book) { return taken.why; }
     if (!hasPerm(taken.book, pid, 'Speak')) { return 'You cannot write in that book.'; }
     if (silenced(pid)) { return 'You are silenced, so this book takes no line.'; }
     var text = String(taken.rest || '').replace(/\s+/g, ' ').trim();
-    if (!text) { return 'Say what?'; }
+    if (!text) { return kind ? '/' + kind.charAt(0) + ' and what to say.' : 'Say what?'; }
     if (text.length > MAX_LINE) { text = text.slice(0, MAX_LINE); }
     taken.book.chat = taken.book.chat || [];
     taken.book.chat.push({
@@ -58115,7 +58190,8 @@ function thornswoodBooks(env) {
         g.__thornswoodToProfile(reader, '[' + taken.book.name + '] ' + named + ': ' + text, taken.book.kind);
       });
     }
-    return 'Said in ' + taken.book.name + '.';
+    // The line itself comes back to whoever said it, so /f and /b answer nothing.
+    return kind ? '' : 'Said in ' + taken.book.name + '.';
   }
 
   function parseGold(raw) {
@@ -58812,6 +58888,7 @@ function thornswoodBooks(env) {
   return {
     release: release,
     command: function (ctx) { return mutate(function () { return command(ctx); }, false); },
+    say: function (pid, actorId, kind, words) { return mutate(function () { return sayLine(pid, actorId, words, kind); }, false); },
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
     view: view,
@@ -58992,6 +59069,9 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // 4 October, no chat commands for anything people do. See the
                // maneuvers block.
                '/maneuver',
+               // An emote put on one of the wheel's slots, sent by the wheel.
+               // Never typed. See the emote slots block.
+               '/emoteslot',
                // A Master taking somebody on, and either of them ending it
                // (#1388). Sent by the look prompt and the K panel (#1634),
                // never typed, and so deliberately NOT in PLAYER_WORDS. See
@@ -59172,7 +59252,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // are the J panel's lines, never typed (#1630). /hidename too,
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
-               '/friend', '/party', '/p', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               '/friend', '/party', '/p', '/f', '/b', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
                // P's Voice as words switches (#7845). Sent by the P panel,
                // never typed, so not in PLAYER_WORDS.
                '/captions',
@@ -59305,7 +59385,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
@@ -61153,6 +61233,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
             'Could not change the block.');
           soc.push(actorId); return true;
         }
+        // Mute all strangers on P's Online page: the state its button names.
+        var strangers = /^strangers (on|off)$/.exec(rest);
+        if (strangers) {
+          toProfile(profileId, soc.setStrangersOff(actorId, strangers[1] === 'on') ? 'Strangers muted.' : 'Strangers unmuted.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
@@ -61312,6 +61398,17 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       }
       if (!needCharacter()) { return true; }
       toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
+      return true;
+    }
+
+    // The wheel's slots are the character's (the emote slots block). Said
+    // back only when it was not kept: the wheel shows it otherwise.
+    if (word === '/emoteslot') {
+      var wheelSlots = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodEmoteSlots;
+      if (!needCharacter()) { return true; }
+      if (!wheelSlots || !wheelSlots.put(actorId, parts[1], parts.slice(2).join(' '))) {
+        toProfile(profileId, 'That slot was not kept.');
+      }
       return true;
     }
 
@@ -61480,7 +61577,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       var partyWords = String(cmd.text || '').replace(/^\s*\/p(?:\s+|$)/i, '')
         .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
         .replace(/\s+/g, ' ').trim().slice(0, 300);
-      if (!partyWords) { toProfile(profileId, 'Say /p and then your message for the party.'); return; }
+      if (!partyWords) { toProfile(profileId, '/p and what to say.'); return; }
       party.members.forEach(function (reader) {
         var readerActor = partyChat.actorForProfile(reader);
         if (!readerActor) return;
@@ -61488,6 +61585,26 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         if (reader !== profileId && (!record || (record.textOff && record.textOff[profileId]))) return;
         toProfile(reader, partyChat.nameSeenBy(readerActor, actorId) + ': ' + partyWords, 'party');
       });
+      return;
+    }
+
+    /*
+      A line to their own faction or business (Patrick, R68), as /p is to the
+      party. The books block picks the group, keeps the line and sends it to
+      everybody who may read it; what comes back is only why it did not go.
+    */
+    if (word === '/f' || word === '/b') {
+      if (!needCharacter()) { return; }
+      if (cmd.proven !== true) return;
+      var groupBooks = g.__thornswoodBooks;
+      if (!groupBooks || !groupBooks.say || !staffCmd || staffCmd.silencedFor(profileId)) {
+        toProfile(profileId, 'Group chat is unavailable right now.'); return;
+      }
+      var groupWhy = groupBooks.say(profileId, actorId, word === '/f' ? 'faction' : 'business',
+        String(cmd.text || '').replace(/^\s*\/[fb](?:\s+|$)/i, '')
+          .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+          .split(/\s+/).filter(Boolean));
+      if (groupWhy) { toProfile(profileId, groupWhy); }
       return;
     }
 
@@ -61850,7 +61967,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
           if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
-        toProfile(rpid, rline);
+        toProfile(rpid, rline, 'roll');
         rHeard++;
       }
       log('command: /roll', actorId.toString(16), spec, '=', total, 'heard by', rHeard);
@@ -72734,22 +72851,24 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         left. Those are what show if TrueHUD's widget is ever off.
 
       So the bars are one strip of four in the band below all of that: the
-      stage's y 698 to 718, from x 10 to 550, which is clear of every bar
+      stage's y 698 to 719, from x 10 to 570, which is clear of every bar
       either mod draws and of the charge meter. And every size is in the
       HUD's own pixels, --ts, which is the screen's height over 720 or its
       width over 1280, whichever is smaller (that is what kShowAll does), so
       the strip keeps the same place against the bars at 1280x720, 1080p,
       1440p, 4K, 16:10 and ultrawide. The row's words stay (Hunger, Thirst,
-      Rest, Temp), smaller: 10 of the HUD's pixels, 15px at 1080p and 20px at
-      1440p. tests\test-hud.js works the strip out at each of those screens
+      Rest, Temp) at 12 of the HUD's pixels, the approved drawing's size and
+      never under 12 on a screen, 18px at 1080p and 24px at 1440p. The drawing
+      is 640 wide, which would run under the charge meter, so the gaps and the
+      room for each reading are what those words take and no more. tests\test-hud.js works the strip out at each of those screens
       against the measured bars.
     */
     var HUD_PX = 'min(0.078125vw,0.1388889vh)';
     var CSS = '--ts:' + HUD_PX + ';' +
-              'position:fixed;left:calc(50vw - 630 * var(--ts));bottom:calc(50vh - 358 * var(--ts));' +
-              'width:calc(540 * var(--ts));height:calc(20 * var(--ts));box-sizing:border-box;' +
+              'position:fixed;left:calc(50vw - 630 * var(--ts));bottom:calc(50vh - 359 * var(--ts));' +
+              'width:calc(560 * var(--ts));height:calc(21 * var(--ts));box-sizing:border-box;' +
               'display:flex;align-items:center;white-space:nowrap;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:calc(10 * var(--ts));' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(12 * var(--ts));' +
               'line-height:1;color:#efe4cc;' +
               'background:rgba(12,10,8,.62);border:calc(1 * var(--ts)) solid rgba(0,0,0,.65);' +
               'border-radius:calc(4 * var(--ts));padding:0 calc(2 * var(--ts));' +
@@ -72850,7 +72969,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '    var hangover = Number(v.hangoverUntil) > Date.now();',
       '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
+      '    var sig = (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -72888,8 +73007,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       */
       // A size in the HUD's own pixels; see the note over CSS.
       '    function u(n) { return "calc(" + n + " * var(--ts))"; }',
-      // Each word's own width, so the strip is 540 of the HUD's pixels every time.
-      '    var LABEL_W = { food: 34, drink: 30, rest: 22, temp: 26 };',
+      // Each word's own width, so the strip is 560 of the HUD's pixels every time.
+      '    var LABEL_W = { food: 42, drink: 34, rest: 25, temp: 32 };',
       '    function row(kind, label, fill, col, readout) {',
       '      var pct = Math.max(0, Math.min(100, Math.round(fill)));',
       '      var svg = \'<svg viewBox="0 0 20 20" fill="none" \' +',
@@ -72904,9 +73023,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '        \'background:\' + col + \'"></span></span>\';',
       // Wide enough for the longest readout there is, "Freezing 100", so the
       // strip does not change width every time the weather does.
-      '      var num = \'<span style="display:inline-block;flex:none;width:\' + u(kind === "temp" ? 70 : 28) + \';margin-left:\' + u(4) + \';\' +',
-      '        \'color:\' + col + \';font-variant-numeric:tabular-nums">\' + readout + \'</span>\';',
-      '      return \'<div style="display:flex;align-items:center;flex:none;margin:0 \' + u(4.5) + \'">\' +',
+      '      var num = \'<span style="display:inline-block;flex:none;width:\' + u(kind === "temp" ? 72 : 32) + \';margin-left:\' + u(4) + \';\' +',
+      '        \'color:\' + col + \';font-variant-numeric:tabular-nums">\' + (paused ? "\u2014" : readout) + \'</span>\';',
+      '      return \'<div style="display:flex;align-items:center;flex:none;margin:0 \' + u(2.5) + \'">\' +',
       '             svg + name + track + num + \'</div>\';',
       '    }',
       '',
@@ -72953,11 +73072,17 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '      return "Burning";',
       '    }',
       '',
-      '    var html = paused ? \'<span style="margin:0 12px;color:#d9cfb4">Survival paused</span>\' : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
+      '    var html = row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
       '               row("drink", "Thirst", drink, tone(drink, "#4fa8e0"), drink + "%") +',
       '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%");',
-      '    html += row("temp", "Temp", temp, tempTone(temp),',
-      '                   tempWord(temp) + " " + temp);',
+      /*
+        PAUSED, the approved drawing's: the three rows stay where they were,
+        gray and with no reading, and the word stands where Temp does.
+      */
+      '    html = paused',
+      '      ? \'<div style="display:flex;align-items:center;filter:grayscale(1);opacity:.8">\' + html + \'</div>\' +',
+      '        \'<div style="margin:0 \' + u(6) + \';color:#e9d19b;letter-spacing:.08em">Paused</div>\'',
+      '      : html + row("temp", "Temp", temp, tempTone(temp), tempWord(temp) + " " + temp);',
       '',
       /*
         DRUNK AND HIGH, AN ICON EACH, ONLY WHILE IT APPLIES (#3143).
@@ -72971,7 +73096,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
         A tankard for drunk and a four point star for high, in their own
         small panel sitting on the strip's left end. It has to sit there:
-        the strip's 540 pixels are all used by the four rows (S3d), and the
+        the strip's 560 pixels are all used by the four rows (S3d), and the
         corner above the strip's left end, x 10 to 49 and y 679 to 697 of
         the HUD's pixels with both icons up, is left of TrueHUD's magicka
         bar (from x 64.5) and below SkyHUD's (to y 640), so it covers none
@@ -72982,14 +73107,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '    var MARK = {',
       '      drunk: "M5 7h8v8.6a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 15.6z M13 9h1.8a1.8 1.8 0 0 1 1.8 1.8v1.6a1.8 1.8 0 0 1-1.8 1.8H13 M4.8 7c-.3-1.7 1.1-3 2.6-2.6.7-1.3 2.8-1.5 3.6-.3 1.4-.4 2.7.7 2.4 2.9",',
       '      high: "M10 2.6l1.8 5.6 5.6 1.8-5.6 1.8L10 17.4l-1.8-5.6L2.6 10l5.6-1.8z",',
-      '      hangover: "M4 8c0-3 3-5 6-5s6 2 6 5-2 4-4 6l-1 3 M8 17h2 M5 11h2 M13 11h2",',
-      '      withdrawal: "M2 11h4l2-6 3 10 2-5h5",',
+      '      hangover: "M10 3.2a6.8 6.8 0 1 0 0 13.6 M10 3.2a6.8 6.8 0 0 1 0 13.6 M6.6 8.4h.01 M13.4 8.4h.01 M6.8 13.6q3.2-2.4 6.4 0 M3 2.6l2.4 2.4",',
+      '      withdrawal: "M4 10h3l1.6-4 2.8 8 1.6-4H16 M3 16.4h14",',
       '    };',
       '    var marks = [];',
       '    if (drunk) { marks.push(["drunk", "#e3b04b"]); }',
       '    if (high) { marks.push(["high", "#c58cf0"]); }',
-      '    if (hangover) { marks.push(["hangover", "#e0645a"]); }',
-      '    if (withdrawal) { marks.push(["withdrawal", "#7fc7e8"]); }',
+      '    if (hangover) { marks.push(["hangover", "#c9b27a"]); }',
+      '    if (withdrawal) { marks.push(["withdrawal", "#d07a8a"]); }',
       '    if (marks.length) {',
       '      var icons = "";',
       '      for (var m = 0; m < marks.length; m++) {',
@@ -75596,8 +75721,29 @@ module.exports = {
     they are down. at moves on every change, so the script acts once a change.
   */
   function showDown(actorId, down) {
-    try { mp.set(actorId, DOWN_PROPERTY, { down: !!down, at: Date.now(), actorId: actorId }); return true; }
+    return sendDown(actorId, { down: !!down, at: Date.now(), actorId: actorId });
+  }
+  function sendDown(actorId, shown) {
+    if (shown.down) { shown.clock = clockOf(read(actorId)); }
+    try { mp.set(actorId, DOWN_PROPERTY, shown); return true; }
     catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
+  }
+  /*
+    The clock on the down screen: the milliseconds left out of how many, and
+    who holds it when staff do. n names this reading, so their machine starts
+    counting from it once.
+  */
+  function clockOf(rec) {
+    var d = rec.down;
+    if (!d) { return null; }
+    var now = Date.now();
+    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
+  }
+  /* The clock was held or let run: the same down, so at stays and nobody goes down twice. */
+  function showClock(actorId) {
+    var shown = null;
+    try { shown = mp.get(actorId, DOWN_PROPERTY); } catch (e) { shown = null; }
+    if (shown && shown.down) { sendDown(actorId, { down: true, at: shown.at, actorId: actorId }); }
   }
 
   // An owner with no value would leave the previous character's controls held.
@@ -75671,6 +75817,7 @@ module.exports = {
     rec.down.left = Math.max(0, rec.down.until - Date.now());
     rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
     hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
     return { ok: true, left: rec.down.left };
@@ -75682,6 +75829,7 @@ module.exports = {
     var left = rec.down.left;
     rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
     hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
     return { ok: true, left: left };
@@ -75972,7 +76120,25 @@ module.exports = {
   function lookOf(actorId) {
     var rec = read(actorId);
     // down: the look prompt offers Open their pack to anybody (#9546).
-    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down };
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down,
+             why: whyOf(rec) };
+  }
+  /*
+    WHY THEY NEED TENDING, as somebody looking at them can see it: down,
+    bleeding, an open cut, a broken limb. A sickness is not something you see,
+    so it is on the treatment panel alone. Each said once, the worst first.
+  */
+  function whyOf(rec) {
+    var said = [];
+    function add(words) { if (said.indexOf(words) < 0) { said.push(words); } }
+    if (rec.down) { add('Down'); }
+    var w = rec.wounds;
+    if (w.some(function (x) { return x.bleed && !x.cloth; })) { add('Bleeding'); }
+    else if (w.some(function (x) { return x.bleed; })) { add('Bleeding, slowed'); }
+    w.forEach(function (x) { if (x.k === 'break') { add('Broken ' + x.limb + (x.set ? ', set' : '')); } });
+    if (w.some(function (x) { return cutOrBite(x) && !x.bleed && !x.closed && !x.bandage; })) { add('Open cut'); }
+    if (w.some(function (x) { return x.k === 'burn'; })) { add('Burned'); }
+    return said.join(' · ');
   }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
@@ -76510,6 +76676,13 @@ module.exports = {
       '  }',
       '  var at = v ? v.at : 0;',
       '  var actorId = v ? v.actorId : 0;',
+      // The down screen's clock (front plugin), counted from when it came here.
+      '  var clock = down && v.clock ? v.clock : null;',
+      '  var reading = clock ? clock.n : 0;',
+      '  if (st.thornswoodDownClock !== reading) {',
+      '    st.thornswoodDownClock = reading;',
+      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, since: Date.now() } : null;',
+      '  }',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
       '    if (was && !down && (pc.isDead() || !(pc.getActorValue("Health") > 0))) { return; }',
@@ -76878,7 +77051,7 @@ module.exports = {
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
     // (#7845): voice as words starts on, and an explicit player choice is retained.
-    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false,
+    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false, strangersOff: false,
              captionShare: true, captionSee: true, journals: [], at: 0 };
   }
 
@@ -76944,6 +77117,7 @@ module.exports = {
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.strangersOff = !!v.strangersOff;
     out.captionShare = v.captionShare !== false;
     out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
@@ -77180,14 +77354,14 @@ module.exports = {
       // And whether they have a wound somebody could tend (#1383): the look
       // prompt's Tend their wounds. Both off one read of their injury record
       // (lookOf), not one each (#5283).
-      var scar = '', care = false, down = false;
+      var scar = '', care = false, down = false, why = '';
       try {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
-        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; }
-      } catch (eLook) { scar = ''; care = false; down = false; }
+        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
+      } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible });
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, why: why, invisible: invisible });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -77237,6 +77411,8 @@ module.exports = {
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
+        // w: what anybody can see is wrong with them, under the name on the prompt.
+        if (them.why) { w[them.id.toString(16)].w = them.why; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
@@ -77576,6 +77752,18 @@ module.exports = {
       return result;
     });
     (reverse[mine] || []).forEach(function (other) { out[other] = true; });
+    /*
+      MUTE ALL STRANGERS. A stranger is anybody who is not a friend, the same
+      people whose name reads Stranger. Worked out over who is on, so somebody
+      who logs in or stops being a friend is covered, and a new friend is
+      heard; each person's own switch is left as it was.
+    */
+    if (field === 'muted' && s.strangersOff) {
+      online().forEach(function (other) {
+        var pid = profileOf(other);
+        if (pid && pid !== mine && !s.friends[pid]) { out[pid] = true; }
+      });
+    }
     return out;
   }
   function toggleMute(actorId, pid, name) {
@@ -77585,6 +77773,14 @@ module.exports = {
     write(actorId, s);
     pushMutes();
     return on;
+  }
+
+  function setStrangersOff(actorId, on) {
+    var s = stateOf(actorId);
+    s.strangersOff = !!on;
+    write(actorId, s);
+    pushMutes();
+    return s.strangersOff;
   }
 
   function toggleText(actorId, pid, name) {
@@ -78617,6 +78813,7 @@ module.exports = {
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
+      strangersOff: !!s.strangersOff,
       // P's Voice as words switches (#7845); the chat connection reads them.
       captions: { share: !!s.captionShare, see: s.captionSee !== false },
       offer: incomingOffers[0] || null, // Older clients display the newest request.
@@ -78912,7 +79109,7 @@ module.exports = {
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
     blockedBetween: blockedBetween, setBlocked: setBlocked,
     toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
-    toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
+    toggleNamesAll: toggleNamesAll, setStrangersOff: setStrangersOff, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,
     disbandParty: disbandParty,
@@ -81110,11 +81307,13 @@ module.exports = {
     // the board, not for whoever is on shift.
     var told = 0, keptOut = 0;
     if (kind !== 'problem') {
-      var line = kind === 'help'
-        ? '[staff] ' + mine + ' asks for help at ' + (cell || 'somewhere unknown') +
-          (said ? ': ' + said : '.')
-        : '[staff] ' + mine + ' reported ' + about.name + ': ' + said +
-          ' (at ' + (cell || 'somewhere unknown') + ')';
+      // The place in words, as the staff page names it; the cell's own
+      // reference where no name is known.
+      var named = '';
+      try { named = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(cell) || '') : ''; } catch (e) { named = ''; }
+      var line = (kind === 'help' ? '[Help] ' + mine + ': ' + (said ? said + ' ' : '')
+                                  : '[Report] ' + mine + ': ' + about.name + ': ' + said + ' ') +
+        '(' + (named || cell || 'somewhere unknown') + ')';
       for (var i = 0; i < people.length; i++) {
         var p = people[i];
         if (p.profileId === profileId) { continue; }
@@ -82267,7 +82466,7 @@ module.exports = {
   // What a silenced person cannot say through the game server. Plain lines,
   // /me, /do, /w, /s and /ooc are said by the voice service, which holds
   // them back itself, and never reach this server (#4238).
-  var SILENCED_WORDS = ['/roll', '/r', '/p'];
+  var SILENCED_WORDS = ['/roll', '/r', '/p', '/f', '/b'];
   var KICK_AFTER_MS = 4000;         // long enough to read the line first
   var FREEZE_EVERY_MS = 1000;
   var FREEZE_SLACK = 64;            // units, a little under a metre
@@ -82748,9 +82947,8 @@ module.exports = {
     });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have silenced you for ' + silenceDuration(seconds) +
-                   (reason ? ': ' + reason + '.' : '.') +
-                   ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
+    tell(them.pid, 'Silenced by staff: ' + (seconds % 60 ? silenceDuration(seconds) : seconds / 60 + ' min') + '.' +
+                   (reason ? ' Reason: ' + reason + (/[.!?]$/.test(reason) ? '' : '.') : ''));
     record('silence', by, byName, them.pid, them.name, reason, mins, extra);
     return { ok: true, said: 'Silenced ' + them.name + ' for ' + silenceDuration(seconds) + ', on all their characters.' };
   }
@@ -82760,7 +82958,7 @@ module.exports = {
     var why = restraintSaveWhy(function (doc) { hushed.forEach(function (k) { delete doc.silenced[k]; }); });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have let you speak again.');
+    tell(them.pid, 'You can speak again.');
     record('unsilence', by, byName, them.pid, them.name, '', 0, extra);
     return { ok: true, said: them.name + ' can speak again.' };
   }
@@ -83031,6 +83229,13 @@ module.exports = {
     coveringOf(state.silenced, pid).forEach(function (k) { until = Math.max(until, state.silenced[k].until); });
     if (now >= until) { return 0; }
     return Math.max(1, Math.ceil((until - now) / 60000));
+  }
+  /* The same, as the chat box counts it: 4:07. '' when they are not silenced. */
+  function silencedClock(pid) {
+    var now = Date.now(), until = 0;
+    coveringOf(state.silenced, pid).forEach(function (k) { until = Math.max(until, state.silenced[k].until); });
+    var left = Math.ceil((until - now) / 1000);
+    return left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
   }
 
   /* The whole list to the voice service, which holds back their lines. */
@@ -83776,10 +83981,9 @@ module.exports = {
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
     if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
     if (SILENCED_WORDS.indexOf(word) !== -1) {
-      var left = silencedFor(pid);
+      var left = silencedClock(pid);
       if (!left) { return false; }
-      tell(pid, 'Staff have silenced you for another ' + left +
-                (left === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.');
+      tell(pid, 'Silenced: ' + left + ' left. Not sent.');
       return true;
     }
     var isAimed = AIMED.indexOf(word) !== -1;
@@ -95163,7 +95367,7 @@ function questItemBlocked(baseId) {
   }
   if(g.__thornswoodStaffWorldTimer)clearInterval(g.__thornswoodStaffWorldTimer);
   g.__thornswoodStaffWorldTimer=setInterval(guard('staff world viewers',watch),1000);
-  mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
+  mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+");if(window.thornswoodLoadscreen)window.thornswoodLoadscreen.staff("+JSON.stringify(d.text)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
   g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});

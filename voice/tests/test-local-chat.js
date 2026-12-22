@@ -493,7 +493,7 @@ async function on() {
     heard = await say(svc, a, '/ooc can you hear me', ['Aela']);
     yes('ON a silenced /ooc reaches nobody else', heardBy(heard, ['Aela']) && !lineOf(b));
     yes('ON and she is told how long is left',
-        toldLike(a, /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/));
+        toldLike(a, /^Silenced: 4:[0-3]\d left\. Not sent\.$/));
     yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
     const lifted = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })

@@ -1462,8 +1462,29 @@
     they are down. at moves on every change, so the script acts once a change.
   */
   function showDown(actorId, down) {
-    try { mp.set(actorId, DOWN_PROPERTY, { down: !!down, at: Date.now(), actorId: actorId }); return true; }
+    return sendDown(actorId, { down: !!down, at: Date.now(), actorId: actorId });
+  }
+  function sendDown(actorId, shown) {
+    if (shown.down) { shown.clock = clockOf(read(actorId)); }
+    try { mp.set(actorId, DOWN_PROPERTY, shown); return true; }
     catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
+  }
+  /*
+    The clock on the down screen: the milliseconds left out of how many, and
+    who holds it when staff do. n names this reading, so their machine starts
+    counting from it once.
+  */
+  function clockOf(rec) {
+    var d = rec.down;
+    if (!d) { return null; }
+    var now = Date.now();
+    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
+  }
+  /* The clock was held or let run: the same down, so at stays and nobody goes down twice. */
+  function showClock(actorId) {
+    var shown = null;
+    try { shown = mp.get(actorId, DOWN_PROPERTY); } catch (e) { shown = null; }
+    if (shown && shown.down) { sendDown(actorId, { down: true, at: shown.at, actorId: actorId }); }
   }
 
   // An owner with no value would leave the previous character's controls held.
@@ -1537,6 +1558,7 @@
     rec.down.left = Math.max(0, rec.down.until - Date.now());
     rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
     hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
     return { ok: true, left: rec.down.left };
@@ -1548,6 +1570,7 @@
     var left = rec.down.left;
     rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
     hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
     return { ok: true, left: left };
@@ -1838,7 +1861,25 @@
   function lookOf(actorId) {
     var rec = read(actorId);
     // down: the look prompt offers Open their pack to anybody (#9546).
-    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down };
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down,
+             why: whyOf(rec) };
+  }
+  /*
+    WHY THEY NEED TENDING, as somebody looking at them can see it: down,
+    bleeding, an open cut, a broken limb. A sickness is not something you see,
+    so it is on the treatment panel alone. Each said once, the worst first.
+  */
+  function whyOf(rec) {
+    var said = [];
+    function add(words) { if (said.indexOf(words) < 0) { said.push(words); } }
+    if (rec.down) { add('Down'); }
+    var w = rec.wounds;
+    if (w.some(function (x) { return x.bleed && !x.cloth; })) { add('Bleeding'); }
+    else if (w.some(function (x) { return x.bleed; })) { add('Bleeding, slowed'); }
+    w.forEach(function (x) { if (x.k === 'break') { add('Broken ' + x.limb + (x.set ? ', set' : '')); } });
+    if (w.some(function (x) { return cutOrBite(x) && !x.bleed && !x.closed && !x.bandage; })) { add('Open cut'); }
+    if (w.some(function (x) { return x.k === 'burn'; })) { add('Burned'); }
+    return said.join(' · ');
   }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
@@ -2376,6 +2417,13 @@
       '  }',
       '  var at = v ? v.at : 0;',
       '  var actorId = v ? v.actorId : 0;',
+      // The down screen's clock (front plugin), counted from when it came here.
+      '  var clock = down && v.clock ? v.clock : null;',
+      '  var reading = clock ? clock.n : 0;',
+      '  if (st.thornswoodDownClock !== reading) {',
+      '    st.thornswoodDownClock = reading;',
+      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, since: Date.now() } : null;',
+      '  }',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
       '    if (was && !down && (pc.isDead() || !(pc.getActorValue("Health") > 0))) { return; }',

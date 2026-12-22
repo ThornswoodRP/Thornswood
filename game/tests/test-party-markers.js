@@ -183,9 +183,9 @@ function code(s) {
 {
   yes('the voice page hands its position feed out', /who: function \(\) \{ return lastWho; \}/.test(voice));
   yes('the strip is drawn by the party page', /ts-party-strip/.test(page));
-  yes('and it is fed by the plugin', /setWhere: function \(list\)/.test(page) &&
+  yes('and it is fed by the plugin', /setWhere: function \(list, indoors\)/.test(page) &&
       /thornswoodParty\.setWhere/.test(front));
-  yes('nothing is drawn for somebody with no party', /if \(!where\.length\) \{ stripEl\.style\.display = 'none'/.test(page));
+  yes('nothing is drawn for somebody with no party', /if \(!where\.length \|\| !stripShown\(\)\) \{ stripEl\.style\.display = 'none'/.test(page));
 
   // #531: the strip wears the party window's look, not the To Do List web
   // page's greys and brass it kept when the windows were restyled on 24 Sep.
@@ -196,7 +196,7 @@ function code(s) {
   yes('the strip uses the window\'s Palatino', /font-family:"Palatino Linotype",Palatino,Georgia,serif/.test(strip) && !/font-family:Georgia,serif/.test(strip));
   yes('the strip\'s text is the window\'s parchment', /color:#d9cfb4/.test(strip));
   yes('the same room is the window\'s green and anywhere else its gold',
-      /color:#9fcf92/.test(strip) && /color:#e9d19b">' \+ name/.test(strip));
+      /inside \? '#9fcf92' : '#e9d19b'/.test(strip) && /color:#e9d19b">' \+ name/.test(strip));
   yes('none of the old web page colours is left on the strip',
       !/#8fb85e|#d9ab52|#98a2ae|#e9e7e1/i.test(strip));
 
@@ -258,17 +258,15 @@ function code(s) {
       !/arrowFor|reads|metres/.test(strip.slice(other, dist).replace(/\/\*[\s\S]*?\*\//g, '')));
   // #4474: and in words, not by colour alone.
   yes('the same room says so in words beside the distance, not only in green',
-      /reads \+ ', same room<\/span>'/.test(page));
+      /reads \+ \(inside \? ', same room' : ''\) \+ '<\/span>'/.test(page));
   yes('and the strip says how far, in something a person reads',
       /' km'/.test(page) && /' m'/.test(page));
   yes('it uses the same seventy units to the metre the voice page does',
       /UNITS_PER_METRE = 70/.test(page) && /UNITS_PER_METRE = 70/.test(voice));
 
   // And the panel stopped saying these were missing.
-  yes('the panel no longer says the markers are not built',
-      !/Not yet/.test(page) && /Finding each other/.test(page));
-  yes('but it is still honest that the strip is not Skyrim\'s compass',
-      /rather than Skyrim/.test(page));
+  // The panel explains nothing (the approved screens): what it draws is the answer.
+  yes('the panel carries no note about the strip', !/Not yet|Finding each other|rather than Skyrim/.test(page));
 }
 
 console.log('');

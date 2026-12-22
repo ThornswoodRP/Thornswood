@@ -97,7 +97,7 @@
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
     // (#7845): voice as words starts on, and an explicit player choice is retained.
-    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false,
+    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false, strangersOff: false,
              captionShare: true, captionSee: true, journals: [], at: 0 };
   }
 
@@ -163,6 +163,7 @@
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.strangersOff = !!v.strangersOff;
     out.captionShare = v.captionShare !== false;
     out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
@@ -399,14 +400,14 @@
       // And whether they have a wound somebody could tend (#1383): the look
       // prompt's Tend their wounds. Both off one read of their injury record
       // (lookOf), not one each (#5283).
-      var scar = '', care = false, down = false;
+      var scar = '', care = false, down = false, why = '';
       try {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
-        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; }
-      } catch (eLook) { scar = ''; care = false; down = false; }
+        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
+      } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible });
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, why: why, invisible: invisible });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -456,6 +457,8 @@
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
+        // w: what anybody can see is wrong with them, under the name on the prompt.
+        if (them.why) { w[them.id.toString(16)].w = them.why; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
@@ -795,6 +798,18 @@
       return result;
     });
     (reverse[mine] || []).forEach(function (other) { out[other] = true; });
+    /*
+      MUTE ALL STRANGERS. A stranger is anybody who is not a friend, the same
+      people whose name reads Stranger. Worked out over who is on, so somebody
+      who logs in or stops being a friend is covered, and a new friend is
+      heard; each person's own switch is left as it was.
+    */
+    if (field === 'muted' && s.strangersOff) {
+      online().forEach(function (other) {
+        var pid = profileOf(other);
+        if (pid && pid !== mine && !s.friends[pid]) { out[pid] = true; }
+      });
+    }
     return out;
   }
   function toggleMute(actorId, pid, name) {
@@ -804,6 +819,14 @@
     write(actorId, s);
     pushMutes();
     return on;
+  }
+
+  function setStrangersOff(actorId, on) {
+    var s = stateOf(actorId);
+    s.strangersOff = !!on;
+    write(actorId, s);
+    pushMutes();
+    return s.strangersOff;
   }
 
   function toggleText(actorId, pid, name) {
@@ -1836,6 +1859,7 @@
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
+      strangersOff: !!s.strangersOff,
       // P's Voice as words switches (#7845); the chat connection reads them.
       captions: { share: !!s.captionShare, see: s.captionSee !== false },
       offer: incomingOffers[0] || null, // Older clients display the newest request.
@@ -2131,7 +2155,7 @@
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
     blockedBetween: blockedBetween, setBlocked: setBlocked,
     toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
-    toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
+    toggleNamesAll: toggleNamesAll, setStrangersOff: setStrangersOff, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,
     disbandParty: disbandParty,

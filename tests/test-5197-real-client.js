@@ -486,7 +486,7 @@ function game(opts) {
             return byEmpty >= 0 && byDefault > byEmpty;
           }));
       yes(n + ': an empty slot is drawn with the class empty',
-          /\(e\.c \? '' : ' empty'\)/.test(sel));
+          /\(c \? '' : ' empty'\)/.test(sel));
     }
     // After the face the K panel's view still says not creating until the
     // server's answer comes, so the run waits for creating before the step

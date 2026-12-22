@@ -39,7 +39,6 @@ const SETTINGS = path.join(DATA, 'settings.json');
 const NAMES = [
   /^launcher\.json$/,
   /^game\/Thornswood\.ini$/,
-  /^game\/thornswood-emote-slots\.json$/,
   /^game\/thornswood-intro\.txt$/,
   // SkyUI's favourite groups, each character's (#4511).
   /^game\/favourite-groups\.json$/

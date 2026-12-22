@@ -1094,9 +1094,9 @@ async function adminRoleOnly() {
     yes('the menu will not play a banned character, and says why',
         /if \(e\.c && e\.c\.banned\)/.test(playSrc) && playSrc.indexOf('sent = true') > playSrc.indexOf('e.c.banned'));
     yes('and plays a dead one into the Soul Cairn, saying so (#7475)',
-        /Going to the Soul Cairn as/.test(playSrc) && playSrc.indexOf('Going to the Soul Cairn') > playSrc.indexOf('sent = true'));
-    yes('the dead card says it is bound to the Soul Cairn and a new one goes in an empty slot',
-        /This character has died for good\. Its soul is bound to the Soul Cairn: play it there, and nowhere else\. ' \+\s*'A new character can be made in an empty slot\./.test(menu));
+        /Joining the Soul Cairn\./.test(playSrc) && playSrc.indexOf('Joining the Soul Cairn') > playSrc.indexOf('sent = true'));
+    yes('the dead card says so, and its button plays it in the Soul Cairn',
+        /'Died for good'/.test(menu) && /c\.pk \? 'Play in the Soul Cairn'/.test(menu));
 
     // ------------------------------------------------ 6. the launcher --
     console.log('\nthe launcher:');

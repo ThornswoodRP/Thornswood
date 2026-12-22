@@ -379,7 +379,7 @@ game\gamemode\voice-feed.ts 7
 game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
-game\plugins\thornswood-emotes.js 5
+game\plugins\thornswood-emotes.js 4
 game\plugins\thornswood-front.js 177
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
@@ -388,7 +388,7 @@ game\quest-transactions.js 1
 game\ui\thornswood-afk.js 1
 game\ui\thornswood-board.js 2
 game\ui\thornswood-box.js 1
-game\ui\thornswood-bridge.js 17
+game\ui\thornswood-bridge.js 16
 game\ui\thornswood-chat.js 15
 game\ui\thornswood-emotes.js 3
 game\ui\thornswood-furniture.js 2
@@ -401,7 +401,7 @@ game\ui\thornswood-party.js 5
 game\ui\thornswood-preserve.js 2
 game\ui\thornswood-repair.js 2
 game\ui\thornswood-ride.js 2
-game\ui\thornswood-select.js 10
+game\ui\thornswood-select.js 8
 game\ui\thornswood-settings.js 1
 game\ui\thornswood-ship.js 2
 game\ui\thornswood-skills.js 5

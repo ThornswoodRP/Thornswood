@@ -69,9 +69,12 @@ the current party and confirm again. Nothing is retried for you.
 
 A party member's name is green above their head. They have a marker
 on your map, and an arrow on the strip under the compass with how far
-away they are. In the same room, the strip says "same room" after
-the distance and the name is green. Gold means somewhere else. The
-strip is this server's, not Skyrim's compass.
+away they are. Indoors in the same place, the strip says "same room"
+after the distance and the name is green. Everywhere else it is gold.
+Somebody in another place is "elsewhere", with no arrow and no
+distance, because places inside have their own coordinates. The strip
+is this server's, not Skyrim's compass. Settings hides it
+(`PartyStrip = 0` in Thornswood.ini).
 
 Hiding their name, on [Voice](voice.md), hides the green name. The
 marker and the arrow stay.

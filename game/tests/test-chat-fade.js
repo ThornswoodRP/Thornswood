@@ -349,7 +349,7 @@ for (const s of [5, 15, 20]) {
   yes('and hands both to the page in window.THORNSWOOD',
       /window\.THORNSWOOD='[\s\S]{0,400}chatFade: CHAT_FADE, needsBars: NEEDS_BARS/.test(front));
   yes('and after a change on Settings, again, with thornswoodChat.settings()',
-      /c\.chatFade=' \+ CHAT_FADE \+[\s\S]{0,200}c\.needsBars=' \+ NEEDS_BARS[\s\S]{0,200}window\.thornswoodChat\.settings\(\)/.test(front));
+      /c\.chatFade=' \+ CHAT_FADE \+[\s\S]{0,200}c\.needsBars=' \+ NEEDS_BARS[\s\S]{0,320}window\.thornswoodChat\.settings\(\)/.test(front));
   yes('and Settings is where they are changed: setSetting takes ChatFade and NeedsBars',
       /name === 'ChatFade'/.test(front) && /name === 'NeedsBars'/.test(front));
 }

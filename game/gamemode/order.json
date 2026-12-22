@@ -59,6 +59,7 @@
     "alchemy.ts",
     "map-markers.ts",
     "favourites.ts",
+    "emote-slots.ts",
     "staff-spells.ts",
     "character-knowledge.ts",
     "chat-commands.ts",

@@ -78,7 +78,9 @@ P has the three beside each friend, beside each person under Near
 you, who is everybody close enough to look at, and beside each
 person under Muted and hidden. That last list is everybody you have
 switched off, friend or not, online or not, and pressing the switch
-again there turns it back on. Nobody types a command for any of it.
+again there turns it back on. Mute all strangers, on P, does the voice
+switch for everybody who is not your friend, and leaves your own
+switches as they were. Nobody types a command for any of it.
 
 Turning off their voice does not turn off their text. Turning off
 their name does not turn off either. The party map marker and the

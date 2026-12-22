@@ -492,6 +492,15 @@
       return json.length<=10000?json:'';
     } catch(e) { return ''; }
   }
+  // "Smith · Miner", the profession and the class by name, for the character
+  // screen. A class left for later says so.
+  function calling(ch, state) {
+    var table = globalThis.__thornswoodProgression && globalThis.__thornswoodProgression.TABLE;
+    function named(key, of) { return key ? String((of && of[key] && of[key].name) || key) : ''; }
+    var prof = named((ch && ch.prof) || (state && state.class), table && table.professions);
+    var cls = named(ch && ch.cls, table && table.classes);
+    return prof || cls ? (prof || 'Later') + ' \u00b7 ' + (cls || 'Later') : '';
+  }
   function refresh() {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
@@ -517,7 +526,7 @@
           name: String((look && look.name) || ''),
           race: look ? raceName(look.raceId) : '',
           female: !!(look && look.isFemale),
-          trade: String((ch && ch.prof) || (state && state.class) || ''),
+          trade: calling(ch, state),
           town: String((state && state.destination) || ''),
           // Where they were standing the last time the server looked. Kept on
           // the row rather than thrown away when they log out, because the

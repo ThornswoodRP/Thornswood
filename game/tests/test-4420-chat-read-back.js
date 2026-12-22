@@ -8,7 +8,8 @@
 // No key moved the list, the page draws no pointer to drag it with, and
 // thornswoodChat.add put the list back on the newest line with every line
 // that came in. The note in the sheet said the old lines were not lost, but
-// the list keeps only the last 50.
+// the list keeps only so many. It was 50 then and Settings picks it now
+// (200 as it comes), so this runs with 50 picked.
 //
 // WHAT THIS RUNS. A headless Chrome of this machine's (tests/chrome-audio.js
 // finds it; CHROME names another), and in it the REAL thornswood-bridge.js
@@ -32,7 +33,7 @@
 //   F. With the box shut, Page Up does nothing.
 //   G. The sheet has no rule that stops the list scrolling, the note says
 //      what is kept, and the help and docs/systems/chat.md name the keys and
-//      the 50.
+//      how many it holds.
 //
 // Without a Chrome, A to F print SKIP. Run against main's bridge with
 // BRIDGE=<that file>: B to E fail.
@@ -117,6 +118,7 @@ function expression() {
       var l = doc.querySelector('#chat > .chat-main > .list > .chat-list');
       if (l != null && win.needToScroll) { l.scrollTop = l.offsetHeight * l.offsetHeight; }
     };
+    win.THORNSWOOD = { chat: { lines: 50 } };
     win.eval(BRIDGE);
     var chat = win.thornswoodChat;
     chat.show();
@@ -249,15 +251,15 @@ async function main() {
   yes('G the sheet hides no overflow on the chat, and the old note that said no old line is lost is gone',
     !/overflow:hidden/.test(bridge.split('cursor:none')[0].split("css.textContent")[1] || '') &&
     !/The old lines are not lost/.test(bridge));
-  yes('G the bridge holds 50 lines, by name', /var LINES_KEPT = 50;/.test(bridge) &&
-    /allChatMessages\.length > LINES_KEPT/.test(bridge) && !/chatMessages\.length > 50/.test(bridge));
-  yes('G the sheet\'s note says older lines are gone', /Lines older than LINES_KEPT\s*\*\s*are gone\./.test(bridge));
+  yes('G the bridge holds 200 lines as it comes, by name', /var LINES_DEFAULT = 200;/.test(bridge) &&
+    /allChatMessages\.length > linesKept\(\)/.test(bridge));
+  yes('G the sheet\'s note says older lines are gone', /Lines past linesKept\(\)\s*\*\s*are gone\./.test(bridge));
   const help = read(path.join(ROOT, 'game', 'ui', 'thornswood-help.js'));
-  yes('G the help\'s Talking topic names Page Up, Page Down and the last 50 lines',
-    /Page Up reads back through the last 50 lines and Page Down/.test(help));
+  yes('G the help\'s Talking topic names Page Up, Page Down and the lines kept',
+    /Page Up reads back through the lines kept and Page Down/.test(help));
   const doc = read(path.join(ROOT, 'docs', 'systems', 'chat.md'));
-  yes('G docs/systems/chat.md names the keys and says the chat holds the last 50 lines',
-    /Page Up reads back/.test(doc) && /Page Down comes forward/.test(doc) && /holds the last\s+50 lines; older ones are gone/.test(doc));
+  yes('G docs/systems/chat.md names the keys and says how many lines the chat holds',
+    /Page Up reads back/.test(doc) && /Page Down comes forward/.test(doc) && /holds the last\s+200 lines, or as many as Settings says; older ones are gone/.test(doc));
   done();
 }
 

@@ -1,0 +1,151 @@
+'use strict';
+/*
+  test-select-browser.js
+
+  The character screen (game/ui/thornswood-select.js), run whole in a real
+  browser the way the game runs it, against the messages the front and the
+  server send it.
+
+    S  the slots: the four facts, the tags and the button each kind has, and
+       no words that explain the page.
+    F  Forget asks for the name, says when it does not match, and a kept
+       character's slot plays on the next click.
+    L  the line: the place, the estimate, the counts, the priority tag and
+       the bar; Next at the front; the turn, the seat's seconds; the turn
+       passed, with the place at the end.
+    Q  Close the game asks, and says the place in line goes.
+    T  no words under 12 pixels anywhere, and the box fits a small screen
+       and a large one.
+    R  the server's half: profession and class by name, and the priority
+       rank on the place it sends.
+
+      node game\tests\test-select-browser.js
+
+  CHROME names a browser; without one it prints SKIP. Read only.
+*/
+const fs = require('fs');
+const path = require('path');
+const C = require('../../tests/chrome-audio');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\r').join('');
+const browser = C.find();
+if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+
+const expression = '(' + (async function (source) {
+  const results = [], yes = (what, ok, got) => results.push([what + (got === undefined ? '' : ' (' + JSON.stringify(got) + ')'), !!ok]);
+  const CHARS = [
+    { profileId: 1, slot: 1, name: 'Corvus Aldaine', where: 'Riften, The Rift', seconds: 111900, lastPlayed: '2026-12-21T18:00:00Z', trade: 'Alchemist \u00b7 Gatherer', race: 'Imperial' },
+    { profileId: 2, slot: 2, name: 'Teeba-Ra', seconds: 0, lastPlayed: '', trade: '', banned: true },
+    { profileId: 3, slot: 3, name: 'Ilse Marrow', gone: true },
+    { profileId: 4, slot: 0, name: 'Sorine Vell', where: 'Dawnstar, The Pale', seconds: 24000, trade: 'Mage \u00b7 Fisher', pk: true }];
+  async function page(list, w, h) {
+    const f = await new Promise((ok) => {
+      const fr = document.createElement('iframe');
+      fr.style.cssText = 'position:absolute;left:0;top:0;border:0;width:' + w + 'px;height:' + h + 'px';
+      fr.srcdoc = '<!DOCTYPE html><html><body style="margin:0"></body></html>';
+      fr.onload = () => ok(fr);
+      document.body.appendChild(fr);
+    });
+    const win = f.contentWindow, p = { win: win, doc: win.document, sent: [], frame: f };
+    win.skyrimPlatform = { sendMessage: (a, b, c) => p.sent.push([a, b, c]) };
+    win.THORNSWOOD_SELECT = JSON.parse(JSON.stringify(list));
+    win.eval(source);
+    p.api = win.thornswoodSelect;
+    p.$ = (s) => p.doc.querySelector('#ts-select ' + s);
+    p.all = (s) => [...p.doc.querySelectorAll('#ts-select ' + s)];
+    p.up = (n) => !!n && win.getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+    p.press = (n) => { ['mousedown', 'mouseup', 'click'].forEach((t) => n.dispatchEvent(new win.MouseEvent(t, { bubbles: true, cancelable: true, view: win }))); };
+    p.type = (s) => { const n = p.$('.forgetname'); n.value = s; n.dispatchEvent(new win.Event('input', { bubbles: true })); };
+    p.small = () => p.all('*').filter((e) => p.up(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) && parseFloat(win.getComputedStyle(e).fontSize) < 12).map((e) => e.className);
+    p.said = (s) => p.sent.some((m) => m[0] === 'thornswood-front' && m[1] === 'select:' + s);
+    p.fits = () => { const r = p.$('.panel').getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= h && r.right <= w; };
+    return p;
+  }
+  const LIST = { slots: 3, tier: 'Talos Worshiper', intro: false, front: true, last: 1, spare: 9, characters: CHARS };
+  const FULL = { full: true, now: 27, cap: 25, staffNow: 2, staffCap: 5 };
+  let p = await page(LIST, 1280, 720);
+  const card = (i) => p.all('.slot')[i];
+  const facts = (i) => [...card(i).querySelectorAll('.stat .v')].map((v) => v.textContent);
+  const button = (i) => card(i).querySelector('.btn2') ? card(i).querySelector('.btn2').textContent : '';
+  const tags = (i) => [...card(i).querySelectorAll('.tag')].map((t) => t.textContent).join();
+  yes('S1 a character shows where, how long, when and what', facts(0)[0] === 'Riften, The Rift' && facts(0)[1] === '31 h 5 min' &&
+    /^2[12] Dec, \d+:00 [AP]M$/.test(facts(0)[2]) && facts(0)[3] === 'Alchemist \u00b7 Gatherer', facts(0));
+  yes('S1 and its button is Play', button(0) === 'Play');
+  yes('S2 a banned one is tagged and offers Why?', tags(1) === 'Banned by staff' && button(1) === 'Why?');
+  yes('S3 one the server lost makes a new one, with no facts', /Not on the server/.test(tags(2)) && button(2) === 'Make new in this slot' && !facts(2).length);
+  yes('S4 a dead one is played in the Soul Cairn', tags(3) === 'Died for good,Soul Cairn' && button(3) === 'Play in the Soul Cairn');
+  yes('S5 the slots a tier gives are tagged Patreon', /Patreon/.test(tags(2)) && !/Patreon/.test(tags(0)));
+  yes('S6 nothing explains the page', !p.$('.hint') && !p.$('.sub'));
+  p.press(card(1));
+  yes('S7 a banned one is not played, and says who to ask', p.$('.status').textContent === 'Banned by staff. Ask staff in the Discord.' && !p.sent.some((m) => /^select:want/.test(m[1])));
+
+  p.api.capacity(FULL);
+  yes('S8 a full world says so before anybody picks', p.up(p.$('.capacity')) && p.$('.capacity').textContent === 'World full25 of 25 onlineStaff seats 2 of 5', p.$('.capacity').textContent);
+  p.api.capacity({ now: 18, cap: 25, staffNow: 0, staffCap: 5 });
+  yes('S8 and one with room says nothing', !p.up(p.$('.capacity')));
+
+  p.press(card(0).querySelector('.bin'));
+  yes('F1 the bin asks for the name', p.up(p.$('.forgetbox')) && p.$('.forgetbox .q').textContent === 'Forget Corvus Aldaine?' && p.doc.activeElement === p.$('.forgetname'));
+  p.type('Corvus');
+  p.press(p.$('.forgetyes'));
+  yes('F2 a wrong name forgets nobody and says so', p.$('.forgetbox .err').textContent === 'Name does not match' && p.up(p.$('.forgetbox')) && !p.sent.some((m) => /^select:forget /.test(m[1])));
+  p.press(p.$('.keep'));
+  yes('F3 Keep puts the box away', !p.up(p.$('.forgetbox')) && p.all('.slot').length === 4);
+  const smallBox = p.small();
+  p.press(card(0));
+  yes('F4 and the next click on the slot plays it', p.said('want 1'));
+
+  p.api.line(Object.assign({ id: 1 }, FULL));
+  yes('L1 the line takes the place of the slots', p.$('.title').textContent === 'The world is full' && !p.up(p.$('.list')) && p.$('.status').textContent === 'Waiting as Corvus Aldaine');
+  p.api.line({ id: 1, place: 3, of: 9, pri: 1, now: 27, cap: 25, staffNow: 2, staffCap: 5, eta: 242 });
+  yes('L2 the place and the estimate', p.$('.place').textContent === 'You are 3rd of 9 in line' && p.$('.eta').textContent === 'About 4 min 02 s until your turn', p.$('.eta').textContent);
+  yes('L2 who is ahead and behind, and who is on', p.$('.why').textContent === '2 ahead \u00b7 6 behind' && p.$('.online').textContent === '25 of 25 online \u00b7 Staff seats 2 of 5');
+  yes('L3 a priority place says so', p.$('.ltag').textContent === 'Priority line \u00b7 Talos Worshiper');
+  yes('L3 the bar is how far along they are', p.$('.bar i').style.width === '78%', p.$('.bar i').style.width);
+  yes('L4 no Join now until it is their turn', !p.up(p.$('.turn')) && p.up(p.$('.other')));
+  const smallLine = p.small();
+  p.press(p.$('.quit'));
+  yes('Q1 closing the game asks, and says the place goes', p.up(p.$('.quitbox')) && p.$('.quitbox .err').textContent === 'Your place in line goes.' && !p.said('quit'));
+  p.press(p.$('.stay'));
+  yes('Q2 Back stays in line', !p.up(p.$('.quitbox')) && p.$('.place').textContent === 'You are 3rd of 9 in line' && !p.said('quit'));
+  p.api.line({ id: 1, place: 1, of: 7, now: 27, cap: 25, eta: 60 });
+  yes('L5 at the front it says Next, and no tag without the rank', p.$('.eta').textContent === 'Next' && !p.up(p.$('.ltag')));
+
+  // The server's messages come over the chat's relay, hooked once a line is up.
+  let relay = null;
+  p.win.thornswoodNet = { on: (f) => { relay = f; } };
+  for (let i = 0; i < 30 && !relay; i++) await new Promise((r) => setTimeout(r, 50));
+  relay({ t: 'line', go: true, secs: 60 });
+  yes('L6 their turn: Join now has the keyboard and the seat counts down', p.$('.place').textContent === 'It is your turn' && p.$('.why').textContent === 'Seat held 60 s' &&
+    p.up(p.$('.turn')) && p.doc.activeElement === p.$('.turn'));
+  yes('L6 the front is told, for the taskbar', p.said('line: our turn'));
+  relay({ t: 'line', place: 9, of: 9, now: 27, cap: 25 });
+  yes('L7 the turn passed: back at the end, in one line', p.$('.place').textContent === 'Your turn passed' && p.$('.why').textContent === 'Back at the end \u00b7 9th of 9' && !p.up(p.$('.turn')));
+  relay({ t: 'line', place: 8, of: 9, now: 27, cap: 25 });
+  yes('L7 and then the line as before', p.$('.place').textContent === 'You are 8th of 9 in line');
+  p.press(p.$('.other'));
+  yes('L8 another character can be picked, the place kept', p.up(p.$('.list')) && p.$('.status').textContent === 'Place in line kept. Pick the character to wait with.');
+  yes('T1 no words under 12 pixels', !p.small().length && !smallLine.length && !smallBox.length, [p.small(), smallLine, smallBox]);
+  yes('T2 the box fits 1280 by 720', p.fits());
+  p.frame.remove();
+  p = await page(LIST, 3840, 2160);
+  yes('T2 and 3840 by 2160', p.fits());
+  p.api.previewState(0, 'ready');
+  p.doc.getElementById('ts-select').classList.add('preview-live');
+  yes('T3 beside a character it stays on the screen', p.fits());
+  return results;
+}).toString() + ')(' + JSON.stringify(read('ui/thornswood-select.js')) + ')';
+
+C.evaluate(browser, expression, 45000).then((rows) => {
+  const roster = read('gamemode/character-roster.ts'), a = roster.indexOf('  function calling(ch, state) {'), b = roster.indexOf('\n  }\n', a) + 4;
+  const world = { __thornswoodProgression: { TABLE: { professions: { smith: { name: 'Smith' } }, classes: { miner: { name: 'Miner' } } } } };
+  const calling = new Function('globalThis', roster.slice(a, b) + 'return calling;')(world);
+  rows.push(['R1 the server names the profession and the class', calling({ prof: 'smith', cls: 'miner' }) === 'Smith \u00b7 Miner']);
+  rows.push(['R1 one left for later says so, and nobody made yet says nothing', calling({ prof: 'smith' }) === 'Smith \u00b7 Later' && calling(null, null) === '']);
+  rows.push(['R2 a place in line carries its rank', /how\.line\(we\.p, \{ place: t \+ 1, of: state\.line\.length, pri: we\.pri \|\| 0,/.test(read('gamemode/seats.ts'))]);
+  rows.push(['R3 their turn flashes the taskbar button where the engine can',
+    /what === 'select:line: our turn' && sp\.win32 && typeof sp\.win32\.flashWindow === 'function'\) \{ sp\.win32\.flashWindow\(\); \}/.test(read('plugins/thornswood-front.js'))]);
+  rows.forEach((r) => console.log((r[1] ? 'PASS ' : 'FAIL ') + r[0]));
+  const bad = rows.filter((r) => !r[1]).length;
+  console.log((rows.length - bad) + ' passed, ' + bad + ' failed');
+  process.exitCode = bad ? 1 : 0;
+}).catch((e) => { console.log('FAIL the harness itself: ' + e); process.exitCode = 1; });
