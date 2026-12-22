@@ -25,6 +25,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Mines](#mines)
 - [Bodies](#bodies)
 - [Puzzles](#puzzles)
+- [Traps](#traps)
 - [Where this is](#where-this-is)
 
 ## The door asks first
@@ -71,8 +72,12 @@ into, at the spot the door puts people in the original. In a party, only
 the leader picks the tier; the others see it and press Ready, and the
 leader's Enter takes every ready member at the door in with them. Nobody
 else in the party goes in alone: once the leader is inside, a member at the
-door is offered the party's tier and Enter takes them to it (#8998). A built dungeon over the same rooms offers its own tiers
-instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
+door is offered the party's tier and Enter takes them to it (#8998). A built
+dungeon over the same rooms runs each tier it offers on its own too, the
+lowest in the place's rooms and each higher one in that tier's copy, with its
+enemy points and reward chests moved into the copy, so groups at different
+tiers are in at once (Patrick, 20 December 2026). A tier whose run is resting
+shows locked until it is ready. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
@@ -165,6 +170,31 @@ are mostly the common supplies and iron or hide. Higher tiers keep
 those and add steel, silver, better gems, more of the healing
 ingredients, and, at the top, ebony, glass, and a grand soul gem. The
 richer goods are the rarer ones.
+
+The pile is themed by the place. Every chest keeps the common supplies,
+the soul gems, and the food and ingredients, so tier 1 still pays plenty
+of both. What else it holds is the place's own:
+
+- A draugr crypt or a dragon priest's lair: silver and gold rings and
+  necklaces, gems, burial salts, and Nordic weapons and carved armour
+  higher up. No ore and no ordinary weapons or armour.
+- A Falmer hive: Falmer weapons and armour, chaurus chitin, dwarven metal.
+- A dwarven ruin: dwarven weapons, armour and metal, ore, gems.
+- A vampire's lair: rings, necklaces, black and vampire robes.
+- A warlock's lair: novice up to master robes, salts, gems.
+- A Forsworn camp or a hagraven's nest: Forsworn weapons and armour, hide,
+  bows.
+- An animal den, a werewolf's lair or a spriggan grove: hide and fur armour,
+  bows and arrows.
+- A bandit camp or a fort: ordinary weapons and armour, ore, ingots, gems.
+- A mine: ore, ingots, gems and iron.
+- A sewer: daggers and leather.
+- Anywhere else: the mixed pile, everything ordinary.
+
+The type is Skyrim's own word for the place, read from its location when
+the population catalogue is built; a room with none takes the type of the
+enemies kept in it, and a tier copy takes its original's. Bodies draw
+from the mixed pile. Decided by Patrick on 6 December 2026 (#8104).
 
 No potion is in the pile. A bottle the alchemy lab brews is a new form,
 never one of Skyrim's potion records, so a potion found here was one
@@ -347,6 +377,25 @@ gate of twelve poles behind them sinks and the invisible wall in front of
 it goes, for everybody. Skyrim keeps that puzzle on a marker the server
 does not load, so before this nothing could take the wall away. Solved, it
 stays solved, across restarts too.
+
+## Traps
+
+A trap that is used up comes back when its room has rested (#8918). An oil
+pool burns down and goes out, and a hanging oil lamp an arrow brings down is
+gone. The server keeps them that way for everybody (#8582), so without this
+the first group through Bleak Falls Barrow would use its traps up for
+everybody after them, for good.
+
+The rest starts when the trap is set off, and it is the same rest the room's
+chests and enemies keep: 30 minutes in tier 1, 45 in tier 2, 60 in tier 3,
+90 in tier 4 and 120 in tier 5. A room with no tier rests as tier 1 does.
+When the rest has passed, the pool or the lamp is whole again where Skyrim
+placed it, everybody near sees it come back, and its game script is told it
+was reset, as Skyrim tells it when a room resets. A restart does not shorten
+or lengthen the rest: the time it comes back is saved with it.
+
+Anything else the game breaks the same way comes back by the same rest, such
+as a web somebody cut.
 
 ## Where this is
 

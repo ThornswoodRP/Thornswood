@@ -1012,7 +1012,14 @@ try {
     if ($D -gt 0) {
         $devRoot = Join-Path $box 'Thornswood-Server-Dev'
         $dist = Join-Path $work 'dist'
-        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json)
+        # A built server's settings, as Publish-Server reads them before it
+        # sends: Thornswood-Content.esp is a full plugin of the order and new
+        # characters start in its creation cellar, or the publish stops at
+        # "Where new characters start" (#9614). The start is ServerOrder.ps1's
+        # own, so the two cannot drift apart.
+        . (Join-Path $Here 'scripts\deploy\ServerOrder.ps1')
+        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm', 'c:/x/Thornswood-Content.esp')
+                                                          startPoints = @(Get-ThornswoodCreationStart 1) }) | ConvertTo-Json -Depth 8)
         Put (Join-Path $dist 'gamemode.js') '// the dist copy'
         $global:TsScpFail = ''
 
@@ -1099,6 +1106,8 @@ try {
         $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
         foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
         foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        # And the parts the artifact builds gamemode.js from (#5348).
+        Copy-Item -LiteralPath (Join-Path $Here 'game/gamemode') -Destination (Join-Path $pubRepo 'game') -Recurse -Force
         $laidThere = [ordered]@{}
         foreach ($n in $laidHere) {
             $from = Join-Path $Here $n

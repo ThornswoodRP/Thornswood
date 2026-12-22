@@ -155,6 +155,8 @@ function panelRig(creatingNow) {
     "var keyName = 'K';\n" +
     'function creating() { return !!mine.creating; }\n' +
     'function canConfirm() { return false; }\n' +
+    // No cellar door opened: Confirm would read Go to the doors.
+    'function softHome() { return null; }\n' +
     "function hint() { return ''; }\n";
   // P.quit carries closeWord and closeButton with the numbers they share.
   const body = prelude +

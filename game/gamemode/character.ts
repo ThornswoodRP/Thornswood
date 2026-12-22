@@ -934,8 +934,9 @@
       // The last refusal, so the panel can say why under itself. The chat
       // line says the same; the panel cannot read the chat.
       note: s.note || null,
-      // While creating, the panel opens itself and shows the town list; the
-      // moment the home is chosen this flips and the panel closes.
+      // While creating, the panel opens itself, and the towns name the town
+      // and hold of the cellar door last opened (hallDoors); the moment the
+      // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
       hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
@@ -2570,6 +2571,11 @@
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
+          // Where to start is chosen by the cellar door gone through, and
+          // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
+          // pick and just use the door").
+          r = { ok: false, why: 'open the door of the hold you want to start in first' };
         } else {
           var s2 = P.clone(s);
           s2.home = town;

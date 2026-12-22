@@ -162,9 +162,9 @@ yes('2 the head the spot placed (here one of the plugin\'s own) is named nowhere
     rn2.named == {'skyrim.esm'})
 
 # 3
-odd = Source(bl.pack_subrecords(FIELDS[:-1] + [(b'XRGD', b'\x00' * 28), FIELDS[-1]]))
+odd = Source(bl.pack_subrecords(FIELDS[:-1] + [(b'XQQQ', b'\x00' * 28), FIELDS[-1]]))
 yes('3 a field the copy does not know stops the build',
-    'XRGD, which this does not know how to copy' in stops(made, odd))
+    'XQQQ, which this does not know how to copy' in stops(made, odd))
 yes('3 a record with no base stops the build',
     'one base and its position' in stops(made, Source(bl.pack_subrecords([f for f in FIELDS if f[0] != b'NAME']))))
 yes('3 a record with no position stops the build',

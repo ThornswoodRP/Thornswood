@@ -623,16 +623,18 @@
     boilSeconds: 60,
     /*
       An empty wine bottle fills; what it fills into says where the water
-      came from (#4790). full is Glacier Water, clean: a well's, a boil's or
-      an inn's. river is the content plugin's River Water, which the water
+      came from (#4790). full is Clean Water, clean: a well's, a boil's or
+      an inn's, the content plugin's own since #9569 (until then it was
+      Capital Windhelm Expansion's Glacier Water, which left the collection
+      with that mod). river is the content plugin's River Water, which the water
       bucket fills and a boil turns into full. Each is a record of its own,
       so the bottle carries where it came from through a trade, a sale, a
       drop or a chest, and a drink is judged by the bottle drunk. Before
-      #4790 every filled bottle was Glacier Water and the server counted
+      #4790 every filled bottle was the one clean record and the server counted
       sources on the person who filled it, a count that stayed behind when
       a bottle left their pack.
     */
-    waterItems: { empty: 'f2012:Skyrim.esm', full: '13f598:WindhelmSSE.esp', river: '18040:Thornswood-Content.esp' },
+    waterItems: { empty: 'f2012:Skyrim.esm', full: '18042:Thornswood-Content.esp', river: '18040:Thornswood-Content.esp' },
     /*
       THE WELLS (Patrick, 12 Oct 2026): activating a well with an empty bottle
       fills it, at the game's own activation range. Every placed vanilla well
@@ -2103,7 +2105,7 @@
     itself a kind (ale, drink, potion) moves the record to that kind: the
     Bee and Barb's mixed drinks, the Battle-Brew meads and Red Eagle's Rye
     are ale though their names carry no drink word, milk and juice are
-    drink, and Goodberry is a healing potion with the food flag.
+    drink, and a record with the food flag put in potion is a potion.
   */
   function foodGroup(baseId) {
     if (!groupIndex) {
@@ -2138,7 +2140,9 @@
     alchemy matters more. FOOD_GROUPS.strip says which groups lose them and
     which records keep them. The engine scales a record's effects as a whole
     (EatItemEvent, eatItemScale). Thornswood-Last.esp removes the recovery
-    effects from the three foods that keep frost resistance (#4612).
+    effects from the foods that keep a temperature effect (#4612). The three
+    frost foods that did were Capital Windhelm Expansion's, and left the
+    collection with it on 20 December 2026 (#9569), so strip.keep is empty.
     Hunger and thirst come from this block's own numbers.
   */
   var stripIndex = null;
@@ -2382,8 +2386,8 @@
   function isPotion(baseId) {
     if (!baseId) { return false; }
     if (baseId >= 0xff000000) { return true; }
-    // The food groups move a record's kind (#1382): Goodberry is a potion
-    // with the food flag, and consumed() reads the group first too.
+    // The food groups move a record's kind (#1382): a record with the food
+    // flag can be put in potion, and consumed() reads the group first too.
     var grouped = foodGroup(baseId);
     if (grouped) { return grouped === 'potion'; }
     return foodKind(baseId) === 'potion';
@@ -3589,7 +3593,7 @@
 
   /*
     A FINISHED BOIL (#4790): every bottle of river water in the pack becomes
-    Glacier Water, in one write of the pack, but keep: the one a drink is
+    Clean Water, in one write of the pack, but keep: the one a drink is
     taking as the boil finishes stays river water for the engine to take
     off after the drink (MpActor::OnEquip takes it by its record). Answers
     how many were boiled, the kept one among them.
@@ -3721,7 +3725,7 @@
   /*
     EVERYTHING AT THE FIRE, in one order, wherever it is settled from (#2675):
     a hair dye steeping there first, then the boil. The steep takes a bottle
-    of Glacier Water from the pack as its recipe says, and the boil reads the
+    of Clean Water from the pack as its recipe says, and the boil reads the
     pack after it. Answers the lines, the record as it now is and whether a
     boil finished. boilSay and a drink both come here, so a drink before the
     next place report settles the fire first; keep is a drink's bottle of
@@ -3769,7 +3773,7 @@
 
   /*
     A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
-    river's row unless a boil finished as it went down, Glacier Water is
+    river's row unless a boil finished as it went down, Clean Water is
     clean. The fire is settled first, with the river bottle being drunk kept
     for the engine to take off.
   */
