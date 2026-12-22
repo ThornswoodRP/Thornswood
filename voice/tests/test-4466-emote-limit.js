@@ -97,11 +97,11 @@ function join(profileId, name) {
       got.push(m);
       if (m.t === 'welcome') {
         peer = m.peer;
-        clearTimeout(late); done({ got: got, peer: () => peer, send: (o) => ws.send(JSON.stringify(o)) });
+        done({ got: got, peer: () => peer, send: (o) => ws.send(JSON.stringify(o)) });
       }
     };
     ws.onerror = () => bad(new Error('could not join'));
-    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
+    ws.addEventListener('close', (ev) => bad(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 function logged() {

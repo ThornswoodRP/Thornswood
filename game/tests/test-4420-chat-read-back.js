@@ -250,7 +250,7 @@ async function main() {
     !/overflow:hidden/.test(bridge.split('cursor:none')[0].split("css.textContent")[1] || '') &&
     !/The old lines are not lost/.test(bridge));
   yes('G the bridge holds 50 lines, by name', /var LINES_KEPT = 50;/.test(bridge) &&
-    /window\.chatMessages\.length > LINES_KEPT/.test(bridge) && !/chatMessages\.length > 50/.test(bridge));
+    /allChatMessages\.length > LINES_KEPT/.test(bridge) && !/chatMessages\.length > 50/.test(bridge));
   yes('G the sheet\'s note says older lines are gone', /Lines older than LINES_KEPT\s*\*\s*are gone\./.test(bridge));
   const help = read(path.join(ROOT, 'game', 'ui', 'thornswood-help.js'));
   yes('G the help\'s Talking topic names Page Up, Page Down and the last 50 lines',

@@ -82,7 +82,7 @@ jobs:
     # waiting run and cancels an older waiting one, which is right here: each
     # run reads the facts as they are when it starts.
     concurrency:
-      group: board-${{ github.event_name == 'issues' && github.event.issue.number || github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.run_id }}
+      group: board-${{ github.event_name == 'issues' && github.event.issue.number || github.event_name == 'workflow_run' && github.event.workflow_run.display_title || github.run_id }}
       cancel-in-progress: false
     # A few calls an issue, and all the open issues by hand.
     timeout-minutes: 60

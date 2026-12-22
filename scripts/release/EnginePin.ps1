@@ -19,6 +19,8 @@
     Update-EnginePinText    writes those blocks, or with -Check names the ones
                             that differ, so a hand edit inside one is caught
     Get-EnginePinStep       what engine-pin.yml does next, from GitHub's answers
+    Get-EngineMainRuns      the Release Main runs and the engine it was built with
+    Get-EngineNoticeStep    whether the page names that engine (#6464)
     Get-EnginePinNotes      the fork pull requests a pin brings in, the
                             Thornswood issues they name, their Test tasks,
                             authored known issues and Release note lines
@@ -43,7 +45,7 @@ $EnginePinBranch = 'engine-pin/next'
 $EnginePinThornswood = 'ThornswoodRP/Thornswood'
 $EnginePinPages = @('THIRD-PARTY.md', 'site/data/site/credits.md')
 $EnginePinBlockNames = [ordered]@{
-    'THIRD-PARTY.md'            = @('fork', 'front', 'servers', 'source', 'ports', 'libraries')
+    'THIRD-PARTY.md'            = @('fork', 'front', 'front-packages', 'servers', 'source', 'ports', 'libraries')
     'site/data/site/credits.md' = @('credits')
 }
 
@@ -105,6 +107,16 @@ function Get-EnginePinFacts([string]$Repo) {
     if (-not $js) { throw 'records\front-build.json holds no build.js' }
     $jsSha = ([string]$js.sha256).ToLowerInvariant()
     if ($jsSha -notmatch '^[0-9a-f]{64}$') { throw 'records\front-build.json gives no SHA256 of build.js' }
+    $packageNames = [string[]]@($f.packages.PSObject.Properties.Name)
+    if (-not $packageNames.Count) { throw 'records/front-build.json names no bundled packages' }
+    [Array]::Sort($packageNames, [StringComparer]::Ordinal)
+    $packageRows = @('| Package | Version | Licence, as its package.json declares it | Text |', '|---|---|---|---|')
+    foreach ($name in $packageNames) {
+        $p = $f.packages.PSObject.Properties[$name].Value
+        if (-not $p.package -or -not $p.version) { throw "records/front-build.json gives no package or version for $name" }
+        $licence = if ($p.licence) { [string]$p.licence } else { 'not declared' }
+        $packageRows += '| ' + $p.package + ' | ' + $p.version + ' | ' + $licence + ' | `' + $name + '.txt` |'
+    }
     return [pscustomobject]@{
         Commit = $commit; Short = $commit.Substring(0, 8)
         Base = $base; BaseShort = $base.Substring(0, 8)
@@ -112,14 +124,16 @@ function Get-EnginePinFacts([string]$Repo) {
         Fork = $repoUrl; Branch = [string]$s.source.branch
         FrontFiles = $files.Count; FrontBytes = $bytes
         FrontJsBytes = [long]$js.bytes; FrontJsSha256 = $jsSha
+        FrontPackageRows = $packageRows
         PortRows = @(Get-EnginePinLicenceRows $l 'ports')
         LibraryRows = @(Get-EnginePinLicenceRows $l 'libraries')
     }
 }
 
 # The commit "On our servers" says main still runs, read out of the page as
-# it is. A main Ship of this pin, or a hand edit, changes it; a pin move never
-# does, since main runs what its last release carried.
+# it is. A pin move never changes what main runs, since main runs what its
+# last release carried; engine-pin.yml writes the line from what Main runs
+# (Get-EngineMainRuns) at every pin and after every promotion (#6464).
 function Get-EnginePinMain([string]$Repo) {
     $p = Join-Path $Repo 'THIRD-PARTY.md'
     $t = [IO.File]::ReadAllText($p)
@@ -128,6 +142,79 @@ function Get-EnginePinMain([string]$Repo) {
     $m = [regex]::Match($t, 'Main runs `([0-9a-f]{40})` as well')
     if ($m.Success) { return $m.Groups[1].Value }
     throw 'THIRD-PARTY.md "On our servers" says neither "Main remains on" nor "Main runs ... as well", so which engine main runs is not known'
+}
+
+# The text of a file GitHub's contents API gave (base64, in lines).
+function Get-EnginePinFileText($File) {
+    $b64 = ([string](Get-EnginePinValue $File 'content')) -replace '\s', ''
+    return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
+}
+
+# What Main runs (#6464): the newest Deployment to Main that names a Release
+# and whose newest status is success, the commit it deployed (promote-main.yml
+# makes it on the commit the Release's signed manifest names), and the engine
+# that commit's records\server-build.json names, which is the engine that
+# Release was built with. A newer Deployment that failed or is still going
+# does not count: Main still runs the one before it. Read only.
+function Get-EngineMainRuns([scriptblock]$Get) {
+    $repo = $EnginePinThornswood
+    foreach ($d in @(& $Get ("repos/{0}/deployments?environment=Main&per_page=100" -f $repo) | ForEach-Object { $_ })) {
+        if (-not $d) { continue }
+        $p = Get-EnginePinValue $d 'payload'
+        if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { continue } }
+        $release = [string](Get-EnginePinValue $p 'release')
+        if ($release -notmatch '^build-1\.3\.\d{1,5}$') { continue }
+        $st = @(& $Get ("repos/{0}/deployments/{1}/statuses?per_page=1" -f $repo, $d.id) | ForEach-Object { $_ })
+        if (-not $st.Count -or [string](Get-EnginePinValue $st[0] 'state') -ne 'success') { continue }
+        $commit = ([string](Get-EnginePinValue $d 'sha')).ToLowerInvariant()
+        if ($commit -notmatch '^[0-9a-f]{40}$') { throw "Deployment $($d.id) to Main, of $release, names no commit" }
+        $f = & $Get ("repos/{0}/contents/records/server-build.json?ref={1}" -f $repo, $commit)
+        $text = Get-EnginePinFileText $f
+        $engine = ([string]($text | ConvertFrom-Json).source.commit).ToLowerInvariant()
+        if ($engine -notmatch '^[0-9a-f]{40}$') { throw "records\server-build.json at $commit, the commit of $release, names no engine commit" }
+        return [pscustomobject]@{ Release = $release; Commit = $commit; Engine = $engine; Deployment = [long]$d.id }
+    }
+    throw 'no Deployment to Main of a build Release ended in success, so which engine Main runs is not known'
+}
+
+# Whether "On our servers" names the engine Main runs, once the pin itself
+# needs nothing (#6464). A promotion changes what Main runs without a commit
+# here, and the page's Main line is read back from the page itself
+# (Get-EnginePinMain), so only this brings it up to Main.
+#   pinned:       the page already names it;
+#   notice:       it does not, and engine-pin/next does not carry the fix, so
+#                 make writes it on main's head;
+#   notice-ready: engine-pin/next is one commit that names it, and behind
+#                 main only in a way a pin would not be made again for
+#                 (Get-EnginePinStale); Pr is its open pull request, if any.
+function Get-EngineNoticeStep([string]$PageMain, $Main, [scriptblock]$Get) {
+    $r = [ordered]@{ Step = 'pinned'; Pr = $null; Why = '' }
+    $short = $Main.Engine.Substring(0, 12)
+    if ($PageMain -eq $Main.Engine) { $r.Why = "THIRD-PARTY.md names $short, the engine of $($Main.Release), which Main runs"; return [pscustomobject]$r }
+    $why = "Main runs $($Main.Release), built with engine $short, and THIRD-PARTY.md names $($PageMain.Substring(0, 12))"
+    $branch = [uri]::EscapeDataString($EnginePinBranch)
+    $ours = @(& $Get ("repos/{0}/pulls?state=open&head={1}:{2}" -f $EnginePinThornswood, $EnginePinThornswood.Split('/')[0], $branch) | ForEach-Object { $_ } | Where-Object { $_ }) | Select-Object -First 1
+    $r.Pr = if ($ours) { [int]$ours.number } else { $null }
+    $not = ''
+    $cmp = $null
+    # Only GitHub's "no such branch" means there is none; any other answer stops the look.
+    try { $cmp = & $Get ("repos/{0}/compare/main...{1}" -f $EnginePinThornswood, $branch) } catch { if ($_.Exception.Message -notmatch 'Not Found|HTTP 404') { throw }; $cmp = $null }
+    if (-not $cmp) { $not = "there is no $EnginePinBranch" }
+    elseif ([int](Get-EnginePinValue $cmp 'ahead_by') -ne 1) { $not = "$EnginePinBranch is not one commit on main" }
+    else {
+        $f = & $Get ("repos/{0}/contents/THIRD-PARTY.md?ref={1}" -f $EnginePinThornswood, $branch)
+        $t = Get-EnginePinFileText $f
+        $m = [regex]::Match($t, 'Main (remains on|runs) `([0-9a-f]{40})`')
+        if (-not ($m.Success -and $m.Groups[2].Value -eq $Main.Engine)) { $not = "$EnginePinBranch does not name it" }
+        elseif ([int](Get-EnginePinValue $cmp 'behind_by') -gt 0) {
+            $stale = Get-EnginePinStale $ours $Get
+            if ($stale) { $not = "$EnginePinBranch is behind main and $stale" }
+        }
+    }
+    if ($not) { $r.Step = 'notice'; $r.Why = "$why; $not, so make writes it on main's head"; return [pscustomobject]$r }
+    $r.Step = 'notice-ready'
+    $r.Why = "$why; $EnginePinBranch already names it" + $(if ($r.Pr) { ", in pull request #$($r.Pr)" } else { ', and no pull request is open from it' })
+    return [pscustomobject]$r
 }
 
 # The text of each block, by name, as lines (no line ends).
@@ -151,6 +238,7 @@ function Get-EnginePinBlocks($Facts, [string]$Main) {
             ('Its build.js is {0}' -f $Facts.FrontJsBytes.ToString('N0', [Globalization.CultureInfo]::InvariantCulture)),
             'bytes, sha256',
             "``$($Facts.FrontJsSha256)``, and every")
+        'front-packages' = @($Facts.FrontPackageRows)
         servers = @(
             '- The game server''s native module, `scam_native.node`, recorded in',
             '  `records\server-build.json`, is AGPL-3.0. That record and the client record',
@@ -223,7 +311,8 @@ function Get-EnginePinValue($Object, [string]$Name) {
 # What engine-pin.yml does on this tick, from GitHub's answers through $Get
 # and the commit main pins ($Pin). One of:
 #   pinned     main pins the fork's head: nothing to do
-#   aside      another open pull request moves engine/skymp: it goes first
+#   aside      another open pull request moves engine/skymp past main's pin,
+#              or off its line: it goes first
 #   ready      engine-pin/next already pins the head and is not behind main
 #              (Pr says whether a pull request is open from it)
 #   building   the fork is still building the head, and no earlier head
@@ -311,7 +400,22 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueu
         $ref = [string](Get-EnginePinValue (Get-EnginePinValue $p 'head') 'ref')
         if ($ref -eq $EnginePinBranch) { $ours = $p; continue }
         $files = @(& $Get ("repos/{0}/pulls/{1}/files?per_page=100" -f $EnginePinThornswood, $p.number) | ForEach-Object { $_ })
-        if (@($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' }).Count) {
+        $moves = @($files | Where-Object { $_ -and [string]$_.filename -eq 'engine/skymp' }) | Select-Object -First 1
+        if (-not $moves) { continue }
+        # The files list compares the pull request with the main it was made
+        # on, so a pull request that pinned a fork commit main has pinned
+        # since still lists engine/skymp. It no longer moves anything, and
+        # standing aside for it held every pin back for as long as it stayed
+        # open: on 20 Dec 2026 draft #9355 pinned 340b7e4d, main pinned the
+        # same commit at 5:37 PM UTC, and every look after said aside while
+        # the fork's fixes merged behind it. Its entry's sha is the commit the
+        # pull request pins; it goes first only when that is not main's pin
+        # and not behind it.
+        $to = ([string](Get-EnginePinValue $moves 'sha')).ToLowerInvariant()
+        $how = ''
+        if ($to -eq $Pin) { $how = 'identical' }
+        elseif ($to -match '^[0-9a-f]{40}$') { $how = [string](Get-EnginePinValue (& $Get ("repos/{0}/compare/{1}...{2}" -f $fork, $Pin, $to)) 'status') }
+        if ($how -ne 'identical' -and $how -ne 'behind') {
             $r.Pr = [int]$p.number
             return (Done 'aside' ("pull request #{0} ({1}) moves engine/skymp, so it goes first and this waits until it is merged or closed" -f $p.number, $p.html_url))
         }
@@ -383,20 +487,144 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueu
 $EnginePinIssueName = '(?i)(?<![\w.-])(?:[\w.-]+/)?Thornswood\s*#(\d+)\b|github\.com/[\w.-]+/Thornswood/issues/(\d+)\b'
 $EnginePinBlockName = '(?:[\w.-]+/)?Thornswood\s*#(\d+)'
 
+# WHAT A FORK PULL REQUEST SAYS OF EACH ISSUE IT NAMES (#8339). The pin names
+# every issue its fork pull requests name with "Refs #N", and Refs alone does
+# not say whether the change finishes the issue, so done-on-merge.yml moves
+# the issue on only when the pin also says which (#8144): a test task block,
+# "No test task for #N: <why>", for which the merge writes the Fixed by line
+# the main release closes the issue with, or "More to come on #N: <what is
+# left>". Until #8339 a fork pull request could say only the first, so an
+# engine fix nobody would notice reached Main with its issue open: #6255 sat
+# open on Main 1.3.179 and 1.3.180 until it was closed by hand on 7 Dec 2026.
+# So a fork pull request says one of the three for each Thornswood issue it
+# names, as a pull request here does:
+#
+#     Test task for Thornswood #N: <title>       (and its steps under it)
+#     No test task for Thornswood #N: nobody would notice this fix.
+#     More to come on Thornswood #N: <what is left>
+#
+# and the fork's own check refuses one that names an issue with none of them
+# (Read-EnginePinBody, run by the fork's thornswood-pr-body.yml through
+# scripts/release/Check-ForkPrBody.ps1). The lines are read as bot/pr_tasks.py
+# reads them here: outside HTML comments and fenced blocks.
+$EnginePinNoTask = ('(?i)^\s*No test task for {0}\s*:\s*(.*?)\s*$' -f $EnginePinBlockName)
+$EnginePinMore = ('(?i)^\s*More to come on {0}\s*:\s*(\S.*?)\s*$' -f $EnginePinBlockName)
+
+# The body's lines outside HTML comments and fenced blocks, line for line
+# (bot/pr_tasks.py, _plain): a line inside one is ''.
+function Get-EnginePinPlainLines([string]$Body) {
+    $text = [regex]::Replace(($Body -replace "`r`n", "`n"), '(?s)<!--.*?(-->|$)', { param($c) "`n" * ([regex]::Matches($c.Value, "`n").Count) })
+    $out = New-Object System.Collections.Generic.List[string]
+    $fenced = $false
+    foreach ($l in @($text -split "`n")) {
+        if ($l -match '^\s*(```|~~~)') { $fenced = -not $fenced; $out.Add(''); continue }
+        $out.Add($(if ($fenced) { '' } else { $l }))
+    }
+    return , $out.ToArray()
+}
+
+# One fork pull request's body read for the pin: the issues it names, its
+# test task and known-issue blocks in the shape done-on-merge.yml reads, and
+# what it says of each issue (#8339). Problems is what the fork's own check
+# (scripts/release/Check-ForkPrBody.ps1) refuses, each with its Issue, Kind
+# and Text: 'unsaid', a named issue with none of the three, which the check
+# asks only of an issue still open, as bot/pr_tasks.py asks here; and 'two',
+# two of them for one issue, such as a "No test task" line beside a test task.
+function Read-EnginePinBody([string]$Title, [string]$Body) {
+    $plain = Get-EnginePinPlainLines $Body
+    $text = ([string]$Title) + "`n" + ($plain -join "`n")
+    $issues = New-Object System.Collections.Generic.SortedSet[int]
+    foreach ($m in [regex]::Matches($text, $EnginePinIssueName)) { [void]$issues.Add([int]$(if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value })) }
+    $tasks = New-Object System.Collections.Generic.List[object]
+    $known = New-Object System.Collections.Generic.List[object]
+    $cur = $null
+    $destination = $null
+    foreach ($l in @(($Body -replace "`r`n", "`n") -split "`n")) {
+        $t = [regex]::Match($l, ('^\s*Test task for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
+        $k = [regex]::Match($l, ('^\s*Known issue for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
+        if ($t.Success -or $k.Success) {
+            if ($cur) { $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }) }
+            if ($k.Success) { $destination = $known; $kind = 'Known issue'; $header = $k }
+            else { $destination = $tasks; $kind = 'Test task'; $header = $t }
+            $cur = @{ Issue = [int]$header.Groups[1].Value; Lines = (New-Object System.Collections.Generic.List[string]) }
+            $cur.Lines.Add(('{0} for #{1}: {2}' -f $kind, $header.Groups[1].Value, $header.Groups[2].Value))
+            $gap = $false
+            [void]$issues.Add($cur.Issue)
+            continue
+        }
+        # Where done-on-merge.yml and bot/pr_tasks.py end a block: a
+        # heading, a --- or emoji line, the pull request's own "Release
+        # note:" or "Whose work:" line, and, after a blank line, a test
+        # task goes on only with a line of its own (#8117). Before, a
+        # session link under a fork's test task came over into the pin's
+        # test task, and the pin's check refused it (30 Nov, 6 Dec).
+        if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]' -or
+                       $l -match '(?i)^\s*(?:Release note|Whose work)\s*:' -or
+                       ($kind -eq 'Test task' -and $gap -and $l.Trim() -and $l -notmatch '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'))) {
+            $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }); $cur = $null; continue
+        }
+        if ($cur) { $cur.Lines.Add($l); $gap = -not $l.Trim() }
+    }
+    if ($cur) { $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }) }
+    # Keyed by number: an [ordered] table takes an int key as a position.
+    $none = New-Object 'System.Collections.Generic.Dictionary[int,string]'
+    $more = New-Object 'System.Collections.Generic.Dictionary[int,string]'
+    foreach ($l in $plain) {
+        $m = [regex]::Match($l, $EnginePinNoTask)
+        if ($m.Success) { $n = [int]$m.Groups[1].Value; if (-not $none.ContainsKey($n)) { $none[$n] = $m.Groups[2].Value }; continue }
+        $m = [regex]::Match($l, $EnginePinMore)
+        if ($m.Success) { $n = [int]$m.Groups[1].Value; if (-not $more.ContainsKey($n)) { $more[$n] = $m.Groups[2].Value } }
+    }
+    $tasked = @($tasks | ForEach-Object { $_.Issue })
+    $problems = New-Object System.Collections.Generic.List[object]
+    foreach ($n in $issues) {
+        $said = @()
+        if ($tasked -contains $n) { $said += 'a test task' }
+        if ($none.ContainsKey($n)) { $said += ('a "No test task for Thornswood #{0}" line' -f $n) }
+        if ($more.ContainsKey($n)) { $said += ('a "More to come on Thornswood #{0}" line' -f $n) }
+        if ($said.Count -gt 1) {
+            $problems.Add([pscustomobject]@{ Issue = $n; Kind = 'two'; Text = ('Thornswood #{0}: the body says {1}; say one.' -f $n, ($said -join ' and ')) })
+        } elseif ($said.Count -eq 0) {
+            $problems.Add([pscustomobject]@{ Issue = $n; Kind = 'unsaid'; Text = ('Thornswood #{0} is named, and the body does not say whether this finishes it, so the engine pin carries only "Refs #{0}" and no main release closes the issue. Say which it is: a "Test task for Thornswood #{0}: <title>" block when people would notice the fix; "No test task for Thornswood #{0}: nobody would notice this fix." when they would not; or "More to come on Thornswood #{0}: <what is left>" when the issue needs more work after this.' -f $n) })
+        }
+    }
+    return [pscustomobject]@{ Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); NoTask = $none; More = $more; Problems = $problems.ToArray() }
+}
+
 # The fork pull requests between the commit main pins ($Old) and the new pin
 # ($New), the Thornswood issues they name ($EnginePinIssueName), and the Test
 # task and known-issue blocks in their bodies ("Test task for Thornswood #N:"
 # and "Known issue for Thornswood #N:", or with ThornswoodRP/Thornswood#N,
 # ending at the next block of either
-# kind or where done-on-merge.yml ends one), turned into the
-# shape done-on-merge.yml reads in a pull request here. And the release note
-# the pin carries (plan part 8): each fork pull request has its own
-# "Release note:" line, held to the rules by the fork's own check, and
-# the pin's is those joined (PrNote.Join), so Collect-ReleaseNotes.ps1
-# reads an engine fix in a release the way it reads any other change.
-# ReleaseNote is that joined note, '' when every one says none; NoNote names
+# kind or where done-on-merge.yml ends one, by the same rules as
+# bot/pr_tasks.py, #8117), turned into the
+# shape done-on-merge.yml reads in a pull request here.
+#
+# THE RELEASE NOTE (plan part 8, #8338). Each fork pull request has its own
+# "Release note:" line, held to the rules by the fork's own check. The pin
+# is one pull request, so it carries one note in the shape every pull
+# request's note has (PrNote.Read, NoteRules.ShapeProblems): one title, then
+# "- " lines. The title is the first note's headline, and the lines are every
+# note's own "- " lines, in merge order. Until #8338 the notes were joined
+# with PrNote.Join, which is a release's join: it writes every later
+# headline as a "- " line, so the pin's one note carried other notes' titles
+# as if they were changes, and a release joined them a second time.
+# ReleaseNote is that note, '' when every one says none; NoNote names
 # the fork pull requests with no line, which the pin's body says so a person
 # writes the line there, rather than any being taken as none.
+#
+# And what the fork pull requests say of each issue (#8339, above): NoTestTask
+# and MoreToCome are the pin's own "No test task for #N: <why>" and "More to
+# come on #N: <what is left>" lines. When the pin carries more than one fork
+# pull request that speaks of an issue, the newest merged speaks for it: a
+# "More to come" after a fix leaves the issue open with nothing of the fix
+# carried, and a fix after "More to come" finishes it. A test task beats a
+# "No test task" line, since both finish the issue and the test task says
+# more. An issue that is no longer an open issue here gets none of its test
+# tasks, known issues or lines, only its Refs line: done-on-merge.yml passes
+# over a closed issue, and bot/pr_tasks.py refuses each of them for one, which
+# held the pin's checks red for a fork pull request whose issue had been
+# closed by hand before the pin carried it. NotOpen names those issues.
 function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
     $c = & $Get ("repos/{0}/compare/{1}...{2}" -f $ForkEngineRepo, $Old, $New)
     $prs = New-Object System.Collections.Generic.List[object]
@@ -412,37 +640,72 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
         $prs.Add((& $Get ("repos/{0}/pulls/{1}" -f $ForkEngineRepo, $n)))
     }
     $issues = New-Object System.Collections.Generic.SortedSet[int]
-    $tasks = New-Object System.Collections.Generic.List[string]
-    $known = New-Object System.Collections.Generic.List[string]
     $lines = New-Object System.Collections.Generic.List[string]
     $noted = New-Object System.Collections.Generic.List[string]
     $noNote = New-Object System.Collections.Generic.List[int]
+    $read = New-Object System.Collections.Generic.List[object]
+    # The newest word on each issue, in merge order (the compare lists the
+    # oldest commit first): 'task', 'none' or 'more', and its text.
+    $word = @{}
     foreach ($p in $prs) {
         if ([Thornswood.ReleaseNotes.PrNote]::Read([string]$p.body).Found) { $noted.Add([string]$p.body) }
         else { $noNote.Add([int]$p.number) }
-        $text = (([string]$p.title) + "`n" + ([string]$p.body)) -replace "`r`n", "`n"
-        $named = @([regex]::Matches($text, $EnginePinIssueName) | ForEach-Object { [int]$(if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value }) })
-        foreach ($i in $named) { [void]$issues.Add($i) }
         $lines.Add(('- fork #{0}: {1}' -f $p.number, ([string]$p.title).Trim()))
-        $cur = $null
-        $destination = $null
-        foreach ($l in @(([string]$p.body -replace "`r`n", "`n") -split "`n")) {
-            $t = [regex]::Match($l, ('^\s*Test task for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
-            $k = [regex]::Match($l, ('^\s*Known issue for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
-            if ($t.Success -or $k.Success) {
-                if ($cur) { $destination.Add(($cur -join "`n").TrimEnd()) }
-                $cur = New-Object System.Collections.Generic.List[string]
-                if ($k.Success) { $destination = $known; $kind = 'Known issue'; $header = $k }
-                else { $destination = $tasks; $kind = 'Test task'; $header = $t }
-                $cur.Add(('{0} for #{1}: {2}' -f $kind, $header.Groups[1].Value, $header.Groups[2].Value))
-                [void]$issues.Add([int]$header.Groups[1].Value)
-                continue
-            }
-            if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]')) { $destination.Add(($cur -join "`n").TrimEnd()); $cur = $null; continue }
-            if ($cur) { $cur.Add($l) }
+        $r = Read-EnginePinBody ([string]$p.title) ([string]$p.body)
+        $read.Add($r)
+        foreach ($i in $r.Issues) { [void]$issues.Add($i) }
+        $tasked = @($r.TestTasks | ForEach-Object { $_.Issue })
+        foreach ($i in $r.Issues) {
+            if ($tasked -contains $i) { $w = @{ Kind = 'task' } }
+            elseif ($r.NoTask.ContainsKey($i)) { $w = @{ Kind = 'none'; Text = $r.NoTask[$i] } }
+            elseif ($r.More.ContainsKey($i)) { $w = @{ Kind = 'more'; Text = $r.More[$i] } }
+            else { continue }
+            if ($w.Kind -eq 'none' -and $word.ContainsKey($i) -and $word[$i].Kind -eq 'task') { continue }
+            $word[$i] = $w
         }
-        if ($cur) { $destination.Add(($cur -join "`n").TrimEnd()) }
+    }
+    # Only an open issue of Thornswood is carried anything but its Refs line.
+    $spoken = New-Object System.Collections.Generic.SortedSet[int]
+    foreach ($r in $read) {
+        foreach ($b in @($r.TestTasks) + @($r.KnownIssues)) { [void]$spoken.Add($b.Issue) }
+    }
+    foreach ($i in $word.Keys) { [void]$spoken.Add($i) }
+    $notOpen = New-Object System.Collections.Generic.List[int]
+    foreach ($i in $spoken) {
+        $is = & $Get ("repos/{0}/issues/{1}" -f $EnginePinThornswood, $i)
+        if ((Get-EnginePinValue $is 'pull_request') -or [string](Get-EnginePinValue $is 'state') -ne 'open') { $notOpen.Add($i) }
+    }
+    $tasks = New-Object System.Collections.Generic.List[string]
+    $known = New-Object System.Collections.Generic.List[string]
+    foreach ($r in $read) {
+        foreach ($b in $r.TestTasks) {
+            if ($notOpen.Contains($b.Issue)) { continue }
+            # A newer fork pull request said more is to come, or nobody would
+            # notice: only the newest word on the issue is carried.
+            if ($word[$b.Issue].Kind -ne 'task') { continue }
+            $tasks.Add($b.Text)
+        }
+        foreach ($b in $r.KnownIssues) { if (-not $notOpen.Contains($b.Issue)) { $known.Add($b.Text) } }
+    }
+    $noTask = New-Object System.Collections.Generic.List[string]
+    $moreToCome = New-Object System.Collections.Generic.List[string]
+    foreach ($i in @($word.Keys | Sort-Object)) {
+        if ($notOpen.Contains($i)) { continue }
+        $w = $word[$i]
+        if ($w.Kind -eq 'none') { $noTask.Add(('No test task for #{0}: {1}' -f $i, $(if ([string]$w.Text) { $w.Text } else { 'nobody would notice this fix.' }))) }
+        elseif ($w.Kind -eq 'more') { $moreToCome.Add(('More to come on #{0}: {1}' -f $i, $w.Text)) }
+    }
+    # One note (header, THE RELEASE NOTE): the first headline, then every
+    # note's own lines, each once.
+    $note = New-Object System.Collections.Generic.List[string]
+    $said = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($b in $noted) {
+        $r = [Thornswood.ReleaseNotes.PrNote]::Read($b)
+        if ($r.None -or -not $r.Headline) { continue }
+        if (-not $note.Count) { $note.Add($r.Headline); [void]$said.Add($r.Headline.Trim().ToLowerInvariant()) }
+        foreach ($d in $r.Details) { if ($said.Add(($d -replace '^\s*-\s*', '').Trim().ToLowerInvariant())) { $note.Add($d) } }
     }
     return [pscustomobject]@{ PullRequests = $lines.ToArray(); Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); Count = $prs.Count
-                              ReleaseNote = [Thornswood.ReleaseNotes.PrNote]::Join($noted.ToArray()); NoNote = $noNote.ToArray() }
+                              NoTestTask = $noTask.ToArray(); MoreToCome = $moreToCome.ToArray(); NotOpen = $notOpen.ToArray()
+                              ReleaseNote = ($note -join "`n"); NoNote = $noNote.ToArray() }
 }

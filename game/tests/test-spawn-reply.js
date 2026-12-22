@@ -238,7 +238,7 @@ if (loaded && pollTimer) {
 
   r = send('/spawn 12eb7');
   yes('a form id that is not a creature or a person is refused, and says why: ' + one(r),
-      r.said.length === 1 && /^Nothing was spawned: that record is a WEAP/.test(r.said[0]) && r.placed.length === 0);
+      r.said.length === 1 && /^12eb7:Skyrim\.esm is a WEAP record, not a creature or a person\.$/.test(r.said[0]) && r.placed.length === 0);
 
   r = send('/spawn 23aba');
   yes('an NPC record by form id is placed: ' + one(r),
@@ -280,7 +280,7 @@ if (loaded && pollTimer) {
   r = send('/give iron sword');
   const inv = actors[ME].inventory.entries || [];
   yes('/give iron sword as a tester hands it over and says so: ' + one(r),
-      r.said.length === 1 && /^Given 1 Iron Sword\.$/.test(r.said[0]) &&
+      r.said.length === 2 && r.said[0] === "Iron Sword × 1" && /^Given 1 Iron Sword\.$/.test(r.said[1]) &&
       inv.some(function (e) { return e.baseId === 0x12eb7 && e.count >= 1; }));
   r = send('/give nosuchthingatall');
   yes('/give of a name it cannot find says so: ' + one(r), r.said.length === 1 && /Nothing called that/.test(r.said[0]));

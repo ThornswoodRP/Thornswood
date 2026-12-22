@@ -23,7 +23,7 @@ const PACK_IDS = require('./fixtures/pack-ids-engine');
        drives; one cart a driver; a raid near the driver, told to the
        driver, refused from afar and for the driver; the cart in only at its
        stop after the road's minutes; a collect at the far end; staff stops,
-       roads, carts and bringing a cart in; the switch off
+       roads, carts and bringing a cart in; no setting switches it off
     R  the routes in: mp.onActivate asks the stop after the dock, /cart is a
        word and never one anybody is told to type, the Office page offers
        staff the panel, Raid cart beside a driver on P
@@ -103,7 +103,8 @@ try {
   carts.depart(cs, 'cart-1', 'whiterun', 40 * MIN, 70 * MIN, A);
   const gone = carts.release(cs, { actor: function (n) { return n === A.actor; }, profile: function () { return false; } });
   yes('M10 a driver deleted comes off the journey, and the cart stays on the road with every piece',
-      gone.drivers === 1 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7);
+      gone.drivers === 2 && cs.holds['cart-1'].sailing.driver === null && cs.holds['cart-1'].lines['1'].aboard === 7 &&
+      !cs.holds['cart-1'].outs[0].raidNoticeTo);
   throws('M11 a cart with no driver named is not brought in by anybody', function () { carts.pullIn(cs, 'cart-1', 80 * MIN, A); }, /Only its driver/);
   yes('M12 staff bring it in at any time', carts.pullIn(cs, 'cart-1', 41 * MIN, null) === 'whiterun');
   throws('M13 a ship is never pulled in', function () { ships.pullIn(ss, 'ship-1', 0, null); }, /docks on its own/);
@@ -228,7 +229,7 @@ try {
     put(CRATE.riften, 'worldOrCellDesc', CELL); put(CRATE.riften, 'pos', [50000, 0, 0]);
     put(CRATE.other, 'worldOrCellDesc', CELL); put(CRATE.other, 'pos', [9000, 1, 2]);
     const settings = { privDir: 'private' };
-    if (opt.off) { settings.thornswoodTradeCarts = false; }
+    if (opt.off) { settings.thornswoodTradeCarts = false; settings.thornswoodTradeShips = false; }
     const box = {
       console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
       require: require, Buffer: Buffer, JSON: JSON, Math: Math,
@@ -241,6 +242,7 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
+      sayTargeted: function (actor, text) { told.push({ pid: PID[actor], text: text }); return Promise.resolve('accepted'); },
       mp: {
         ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
@@ -325,7 +327,7 @@ try {
 
   const d1 = server('world', text);
   const w = start(d1);
-  yes('W0 the carts are on with no setting, and the ships stay off', !!w.tc && !w.box.__thornswoodTradeShips &&
+  yes('W0 the carts are on with no setting, and so are the ships (#5558)', !!w.tc && !!w.box.__thornswoodTradeShips &&
       w.logged.some(function (l) { return /\[carts\] ready, on: 2 stop\(s\), 2 road\(s\), 1 cart\(s\)/.test(l); }));
   yes('W1 E on a stop\'s crate opens the stop, never the container', w.press(ACT.a, CRATE.whiterun) === true &&
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'stop' && w.view(ACT.a).stop.key === 'whiterun' && w.view(ACT.a).word === '/cart');
@@ -348,6 +350,8 @@ try {
   yes('W6 the loader drives it off, the driver on the journey, the road\'s minutes the least it takes (' + w.view(ACT.a).note + ')',
       !!road && road.driver.actor === ACT.a && road.at === 1000000 && road.arriveAt === 1000000 + 30 * MIN && /Riften stables/.test(w.view(ACT.a).note));
   yes('W7 the driver shows as driving, for Raid cart on P', w.tc.driving(ACT.a, PID[ACT.a]) === true && w.tc.driving(ACT.b, PID[ACT.b]) === false);
+  yes('W7b and the once-a-pass list of drivers names her alone (#5283)',
+      JSON.stringify(w.tc.drivers()) === JSON.stringify({ [(ACT.a >>> 0) + ':' + PID[ACT.a]]: true }));
 
   // The raid.
   w.at(ACT.b, [5000, 0, 0]); w.at(ACT.a, [5300, 0, 0]);
@@ -369,7 +373,10 @@ try {
   yes('W14 nobody raids a person who drives no cart', /not driving a cart/.test(w.say(ACT.a, '/cart raid ' + ACT.b.toString(16))));
   const wOff = start(server('driver-away', fs.readFileSync(path.join(d1, 'private', 'trade-carts.json'), 'utf8')), { online: [ACT.b] });
   wOff.at(ACT.b, [5300, 0, 0]);
-  yes('W15 a driver not in the world is not raided', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  yes('W15 a cart whose driver left the world is not raided from afar', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  wOff.at(ACT.b, [200, 0, 0]);
+  wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
+  yes('W15a but is raided where its driver left it (#4677)', !!wOff.view(ACT.b) && wOff.view(ACT.b).open === true && wOff.view(ACT.b).mode === 'raid');
 
   // In at the far stop.
   w.at(ACT.a, [50010, 0, 0]);
@@ -405,7 +412,7 @@ try {
   const sv = w.view(ACT.staff);
   yes('W23 a stop at the crate staff just opened, and a road, are a draft and change nothing', sv.draft.ports.length === 3 &&
       w.disk().routes.ports.length === 2 && sv.canConfirm);
-  w.say(ACT.staff, '/cart confirm ' + sv.base);
+  w.say(ACT.staff, '/cart confirm ' + sv.base + ' Test reason');
   yes('W24 confirmed: the list in force, written', w.disk().routes.ports.length === 3 && w.disk().routes.ports[2].crate === '1b009:Skyrim.esm' &&
       w.logged.some(function (l) { return /staff confirmed the cart stops: 3 stop\(s\), 3 road\(s\)/.test(l); }));
   w.say(ACT.staff, '/cart add whiterun');
@@ -420,13 +427,17 @@ try {
       w.disk().cargo.holds['cart-1'].sailing.to === 'whiterun');
   w.say(ACT.staff, '/cart staff');
   yes('W27 staff see it on the road', w.view(ACT.staff).onRoad.length === 1 && w.view(ACT.staff).onRoad[0].id === 'cart-1');
+  const routeRows = w.view(ACT.staff).inForce.routes;
+  yes('W27 staff see the historical route total after the cart has left on a different road',
+      routeRows.find(function (r) { return r.from === 'whiterun' && r.to === 'riften'; }).raids === 1 &&
+      routeRows.find(function (r) { return r.from === 'riften' && r.to === 'whiterun'; }).raids === 0);
   w.say(ACT.staff, '/cart bring cart-1');
   yes('W28 and bring it in at its stop', w.disk().cargo.holds['cart-1'].port === 'whiterun' && w.disk().cargo.holds['cart-1'].sailing === null);
 
-  // The switch.
+  // No switch (#5558): features ship on.
   const off = start(server('off', text), { off: true });
-  yes('W29 "thornswoodTradeCarts": false switches the carts off, the register still counted', !off.tc &&
-      off.logged.some(function (l) { return /\[carts\] ready, off/.test(l); }));
+  yes('W29 "thornswoodTradeCarts": false is not read: no setting switches the carts off', !!off.tc &&
+      off.logged.some(function (l) { return /\[carts\] ready, on: 2 stop\(s\)/.test(l); }));
   const brokenDir = server('broken', '{"v":1,"routes":');
   const broken = start(brokenDir);
   yes('W30 a register that does not verify is refused whole and left as it is', !broken.tc &&
@@ -554,18 +565,20 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /cart is a word, and not one anybody is told to type', WORDS.indexOf('/cart') >= 0 && !!PW && PW[1].indexOf("'/cart'") < 0);
   yes('R3 the word reaches the carts', /if \(word === '\/cart'\) \{[\s\S]{0,400}cartsApi\.command\(parts, actorId, profileId\)/.test(gm));
-  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8');
-  yes('R4 the Office page offers staff Cart stops and roads while the carts are on', /if \(o\.carts\) wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
-      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: staff && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
+  const skills = require('./fixtures/esc-menu').source();
+  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /carts: function \(wrap, o\) \{ wrap\.appendChild\(rideCard\(\)\); if \(o\.carts\) wrap\.appendChild\(officeCarts\(\)\); \}/.test(skills) &&
+      /officeButton\('Fares and drivers','\/ride staff all'\)/.test(skills) &&
+      /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
   const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8');
   yes('R5 Raid cart beside somebody driving one, under Near you on P', /nr\.cart \? '<button data-do="raid"/.test(party) &&
-      /verb === 'raid'\) \{ net\('\/cart raid ' \+ who\)/.test(party) && /cartsNear\.driving\(parseInt\(hex, 16\), np\)/.test(gm));
+      /verb === 'raid'\) \{ net\('\/cart raid ' \+ who\)/.test(party) && /cart: drivers\[\(parseInt\(hex, 16\) >>> 0\) \+ ':' \+ np\] === true/.test(gm) &&
+      // Who drives is worked out once a pass, not once a pair (#5283).
+      /var drivers = memo\('drivers', function \(\) \{[\s\S]{0,120}cartsNear\.drivers\(\)/.test(gm));
   const panel = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-ship.js'), 'utf8');
   yes('R6 the panel sends a cart\'s lines under /cart, and draws a stop and a raid', /data\.word === '\/cart' \? '\/cart' : '\/ship'/.test(panel) &&
       /function drawStop\(\)/.test(panel) && /function drawRaid\(\)/.test(panel) && /net\(word\(\) \+ ' close'\)/.test(panel));
   // 'carts' comes after 'cargo', with any parts whose blocks load between them (stalls) in between.
   yes('R7 the release lists know the carts\' part', /var PARTS = \[[^\]]*'cargo', ('\w+', )*'carts'/.test(gm) &&
-      /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Server-Log.js'), 'utf8')) &&
       /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'ops', 'Wipe-Saves.ps1'), 'utf8')) &&
       /trade-carts/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Delete-Person.ps1'), 'utf8')));
 

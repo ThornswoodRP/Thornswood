@@ -89,7 +89,7 @@ namespace Thornswood
             {
                 btnPlay.IsEnabled = false;
                 btnPlay.Content = PlayBarCaption(text);
-                ToolTip.SetTip(btnPlay, "Play comes back when this is done.");
+                SayPlay(null);
                 // Following the theme's Ink, the way a resource reference does,
                 // so a theme changed while the bar runs repaints it.
                 if (playInk == null) playInk = btnPlay.Bind(TemplatedControl.ForegroundProperty, btnPlay.GetResourceObservable("Ink"));

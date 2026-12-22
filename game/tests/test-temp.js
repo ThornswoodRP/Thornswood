@@ -136,7 +136,7 @@ function rig() {
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
     'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'TENT_SPOTS', 'WORLDSPACES',
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    require('../../tests/fixtures/form-desc-helpers') + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     G, Fake, { now: function () { return clock.now; } },
     { log: function () { } },
@@ -296,8 +296,8 @@ if (block) {
     /*
       #841: night must follow GameHour (what paints the sky), not
       Utility.getCurrentGameTime (GameDaysPassed). SkyMP TimeService writes
-      0x38 and never GameDaysPassed, so the old clock could disagree with
-      what is on screen.
+      0x38, the value that paints the sky; the game makes GameDaysPassed from
+      it and its own whole days (#4661).
     */
     yes('night reads GameHour 0x38 for what is on screen (#841)',
         /GlobalVariable\.from\(sp\.Game\.getFormEx\(0x38\)\)/.test(where) &&
@@ -929,6 +929,31 @@ if (block) {
         const inside = tempIn({ sky: gale, night: true, high: 20000, roof: true,
                                 place: 'indoors' });
         yes('and none of it reaches somebody under a roof', inside > outside + 10);
+      }
+
+      /*
+        THE SKY IS KEPT BY PLUGIN (#9874), so a record kept under one load
+        order reads as the same weather under another, where every id is a
+        different number. An older record's bare number is no weather at all.
+      */
+      if (gale) {
+        const before = rig();
+        before.view(22);
+        before.place(22, 'outdoors', before.idOf(gale).toString(16), '1', '0', '0');
+        let kept = null;
+        before.change(22, function (n) { kept = JSON.parse(JSON.stringify(n)); });
+        yes('the record keeps the weather by its plugin, not this load order\'s number', kept.sky === gale);
+        const after = function (sky) {
+          const api = rig();
+          for (let i = 0; i < 300; i++) { api.idOf('moved' + i + ':Y.esm'); }
+          api.view(22);
+          api.change(22, function (n) { Object.assign(n, JSON.parse(JSON.stringify(kept)), { sky: sky }); });
+          return { id: api.idOf(gale), target: api.view(22).tempTarget };
+        };
+        const same = after(kept.sky), none = after(''), bare = after(before.idOf(gale).toString(16));
+        yes('and under a load order that moved it, it is the same weather',
+            same.id !== before.idOf(gale) && same.target === before.view(22).tempTarget && same.target < none.target);
+        yes('while a bare number an older record kept is read as no weather', bare.target === none.target);
       }
 
       yes('night is colder than day', tempIn({ night: true }) < tempIn({ night: false }));

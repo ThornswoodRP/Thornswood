@@ -46,6 +46,36 @@ const P = box.__thornswoodProgression;
 yes('the progression rules load out of the gamemode', !!P && !!P.TUNING && !!P.TUNING.placed);
 if (!P || !P.TUNING) { done(); return; }
 
+{
+  const s = P.creationPoints(P.fresh());
+  yes('creation grants five free points once', s.points === 5 && P.creationPoints(s).points === 5);
+  const chosen = P.pickClass(s, 'miner').state;
+  const spent = P.spendPoint(chosen, 'vitality').state;
+  const refunded = P.refundCreationPoints(spent, 'vitality');
+  yes('creation returns a spent point without changing the placed ones', refunded.ok && refunded.state.points === 5 &&
+    JSON.stringify(refunded.state.placed) === JSON.stringify(chosen.placed));
+  yes('taking all back cannot return a class point', !P.refundCreationPoints(chosen, 'all').ok);
+  let unlock = P.buyUnlock(chosen,'locks');
+  yes('Lockpicking spends two creation points exactly once', unlock.ok && unlock.state.points===3 && P.pointOrigins(unlock.state).creationLeft===3 && !P.buyUnlock(unlock.state,'locks').ok);
+  yes('Unavailable mounted systems cannot charge a point', !P.buyUnlock(unlock.state,'ride').ok && !P.buyUnlock(unlock.state,'saddle').ok);
+  yes('Second bow cannot spend until this character is admitted to the policy', !P.buyUnlock(chosen,'bow').ok);
+  const readyBow = Object.assign(P.clone(chosen), {bowPolicy:1});
+  const bow = P.buyUnlock(readyBow,'bow');
+  yes('An admitted character unlocks a second bow for one point', bow.ok && bow.state.points===4 && bow.state.unlocks.bow===1 && !P.buyUnlock(bow.state,'bow').ok);
+  yes('Swimming only accepts payment after the character has a native enforcement policy', !P.buyUnlock(chosen,'swim').ok);
+  const readySwim = Object.assign(P.clone(chosen), {swimPolicy:1});
+  const swim = P.buyUnlock(readySwim,'swim');
+  yes('The swimming skill costs one point and cannot be bought twice', swim.ok && swim.state.points===4 && swim.state.unlocks.swim===1 && !P.buyUnlock(swim.state,'swim').ok);
+  yes('Already spent creation unlock can be returned during creation', P.refundCreationPoints(unlock.state,'unlock:locks').state.points===5);
+  let rank = P.rankUp(chosen,'miner');
+  yes('Rank source is tracked separately from free creation points', rank.ok && P.pointOrigins(rank.state).rankLeft===1 && P.pointOrigins(rank.state).creationLeft===5);
+  const mixed=P.buyUnlock(P.buyUnlock(rank.state,'locks').state,'rob').state;
+  yes('A second skill uses the same conserved pool', mixed.points===2 && P.pointOrigins(mixed).creationLeft===1);
+  const treeSpent=P.spendPoint(mixed,'vitality').state;
+  yes('Refund returns the actual point source and never rank points',P.refundCreationPoints(treeSpent,'vitality').state.creationLeft===1);
+
+}
+
 const character = read('game/gamemode/character.ts');
 yes('A the panel view carries the placing table while creating, and nothing in the world',
     /placing: creating && P\.TUNING \? P\.TUNING\.placed : undefined,/.test(character));

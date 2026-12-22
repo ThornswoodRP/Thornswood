@@ -156,9 +156,17 @@ many did not, and the settings below.
 `THORNSWOOD_CAPTION_TAIL_MS` (2000), `THORNSWOOD_CAPTION_BURST` (3),
 `THORNSWOOD_CAPTION_REFILL_MS` (1000) and `THORNSWOOD_CAPTION_REACH` (unset: the
 voice reach; a number of units caps it, never past the voice reach) tune it
-without a release. Nothing sends one yet (#4605 has the launcher and game
-halves), so every service is left without it until they land.
+without a release. The game draws them over heads and says P's two
+switches on its chat connection (#7845), and the gamemode sends the voice
+mutes; the launcher making words (#4605) is what is left, so every service is
+left without it until that lands.
 `voice\tests\test-2475-voice-captions.js` covers it.
+Every connection of a person is told their choices as `{ t: 'captions',
+share, see, on }`, with `on` whether `THORNSWOOD_CAPTIONS` is on here, when
+one of them joins and whenever the choices change (#7843). The switches come
+on the game's connection, and the launcher's voice connection, which holds
+the microphone, reads them from this to know whether to make words at all
+(#4605). `voice\tests\test-7843-caption-choices.js` covers it.
 `THORNSWOOD_VOICE_FORWARD` (off when unset) is the audio coming through
 here (#4665, option V3). With it `on`, the roster says `forward: true`, and
 a launcher sends each 20 ms Opus packet on its socket as one binary frame,
@@ -170,9 +178,15 @@ listener who muted the speaker's voice. Nothing goes from a speaker staff
 silenced, or to or from a game page whose launcher holds the audio. Ten at
 once and one each 18 ms per profile; one to a socket that is behind is
 skipped. `/health` gives `voiceForward`: whether it is on and where the
-packets went. With it off a binary frame is read past, as before. Nothing
-sends one until the launcher does, so every service is left without it
-until then. `voice\tests\test-4665-voice-forward.js` covers it.
+packets went. With it off a binary frame is read past, as before. The
+launcher sends and plays them when the roster says so (#7887,
+`tests\test-7887-voice-forward.js`), and opens no connection of its own to
+anybody then. On a socket that writes slower than the microphone makes
+packets, the launcher keeps at most 200 ms of them waiting, and every
+message goes ahead of them (VoiceOutbox, `tests\test-7887-voice-outbox.js`).
+Turning it on for a server is its own step, so every service
+is left without it until then. `voice\tests\test-4665-voice-forward.js`
+covers the service.
 `THORNSWOOD_VOICE_AUTH`, which once let unproven joins in, is not read any
 more. `/health`
 reports
@@ -241,7 +255,8 @@ on 7778, task `Thornswood Voice`, and the dev one in `C:\Thornswood-Voice-Dev`
 on 7789, task `Thornswood Dev Voice`. Caddy carries
 https://thornswood.net/voice/ and /voice-dev/ to them. What it carries comes
 from loopback as the gamemode does, so the gamemode's routes (`/positions`,
-`/commands`, `/silenced`, `/textmute`, `/say`) also refuse any request with a
+`/commands`, `/silenced`, `/textmute`, `/say`) and the site's `/speakers`
+(who is speaking now, for the hub's Live page, #9079) also refuse any request with a
 forwarding header on it, which Caddy always sets (#1797). Its clients are the
 launcher's hidden voice page (`launcher`), the in-game overlays
 (`game\ui`) and the two gamemodes. The bot pass before every dev
