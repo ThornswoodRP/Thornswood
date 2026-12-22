@@ -66,8 +66,8 @@ try { [IO.File]::WriteAllText($probe, 'y'); $locks = $false } catch { }
 if (-not $locks) { Write-Host 'this account writes past a read-only file, so the cases that need a write to fail are skipped here' -ForegroundColor Yellow }
 
 $far = ($T -replace '\\', '/') + '/plugins/'
-$order = @('Skyrim.esm', 'Update.esm', 'Skyrim Unbound.esp' | ForEach-Object { $far + $_ })
-function Settings { [ordered]@{ port = 7777; thornswoodRequirePass = $true; name = 'Thornswood'; loadOrder = $order; startPoints = @([ordered]@{ pos = @(1, 2, 3); worldOrCell = '0x0319BAD4'; angleZ = 90 }) } }
+$order = @('Skyrim.esm', 'Update.esm', 'Thornswood-Content.esp' | ForEach-Object { $far + $_ })
+function Settings { [ordered]@{ port = 7777; thornswoodRequirePass = $true; name = 'Thornswood'; loadOrder = $order; startPoints = @([ordered]@{ pos = @(1568, -224, 0); worldOrCell = '0x0202A000'; angleZ = 180 }) } }
 
 function New-Root([string]$name) {
     $r = Join-Path $T $name
@@ -137,7 +137,7 @@ try {
     $o = Run-Block $r "`$WasRecord = 'none'`r`n" $settingsStoreBlock
     Yes 'the server''s settings cannot be copied into the stage: CARRY REFUSED, no CARRIED line, the stage cleared' (Refused $o 'cannot be copied into the stage')
     Yes '  and it does not say the server keeps its settings' ($o.Text -notmatch 'keeps its own settings')
-    $wire = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((@('Skyrim.esm', 'Update.esm', 'New.esp', 'Skyrim Unbound.esp') -join "`n")))
+    $wire = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((@('Skyrim.esm', 'Update.esm', 'New.esp', 'Thornswood-Content.esp') -join "`n")))
     $orderVars = "`$WasRecord = 'none'`r`n`$OrderWire = '$wire'`r`n`$LoadsLight = `$false`r`n" + $orderFns
     if ($locks) {
         # The server's file read-only, so its copy in the stage is too, and

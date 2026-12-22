@@ -471,16 +471,26 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// A listener on the first of 127.0.0.1:53120 to 53139 that it can
-        /// start on, and that port; null when none would. The site sends the
-        /// answer back to one of these twenty, so the port is never one the
-        /// system picks. Held from the moment it starts, so a test that drives
-        /// Listen opens its listener here too (#9106).
+        /// The twenty ports Connect listens on, 127.0.0.1:18160 to 18179. They
+        /// sit below 49152, where Windows hands out ports for its own use:
+        /// there Windows keeps whole blocks of 100 for TCP on a machine with
+        /// Hyper-V, WSL or Docker, and a block over the old 53120 to 53139
+        /// left none of them to open (#9689). Beside the Nexus sign-in's 18150.
+        /// </summary>
+        internal const int FirstPort = 18160;
+        internal const int PortCount = 20;
+
+        /// <summary>
+        /// A listener on the first of the twenty ports from FirstPort that it
+        /// can start on, and that port; null when none would. The site sends
+        /// the answer back to the port Connect names, so the port is never one
+        /// the system picks. Held from the moment it starts, so a test that
+        /// drives Listen opens its listener here too (#9106).
         /// </summary>
         internal static HttpListener OpenLoopback(out int port)
         {
             port = 0;
-            for (int tryPort = 53120; tryPort < 53140; tryPort++)
+            for (int tryPort = FirstPort; tryPort < FirstPort + PortCount; tryPort++)
             {
                 try
                 {

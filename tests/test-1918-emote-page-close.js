@@ -1,30 +1,33 @@
-// test-1918-emote-cap-close.js
+// test-1918-emote-page-close.js
 //
-// #1918. The two-minute cap closes the emote wheel the same way it closes
-// every other panel: by the name in CAP_CLOSES, calling .close().
+// #1918, and #9529. The emote wheel's page closes it by sending __close, so
+// the plugin's open follows, and the wheel holds the keyboard only while the
+// page says it is drawn.
 //
-// WHAT WAS WRONG. CAP_CLOSES.wheel is 'thornswoodEmotes'. The page defined
-// thornswoodSetWheel, thornswoodSetRing and thornswoodHideWheel, and never
-// that name. The cap's T.js call was a no-op, then it dropped the wheel
-// claim. The overlay could stay drawn or the plugin's open stayed true, so
-// the next G shut a wheel nobody could see instead of opening it.
+// WHAT WAS WRONG. #1918: the page defined thornswoodSetWheel,
+// thornswoodSetRing and thornswoodHideWheel and never thornswoodEmotes, so a
+// close by that name did nothing; the overlay stayed drawn or the plugin's
+// open stayed true, and the next G shut a wheel nobody could see. #9529: the
+// plugin took the keyboard as it asked the page to draw the wheel, so a page
+// with no wheel kept the keyboard with nothing on screen, and a two-minute
+// cap in the front was what gave it back.
 //
 // THE FIX. The page exposes window.thornswoodEmotes.close, and close sends
-// __close. The plugin already answers that with setOpen(false). Hide-only
-// is not close: HideWheel is what the plugin uses after open is already
-// false.
+// __close, which the plugin answers with setOpen(false). The page says
+// __shown once thornswoodSetWheel has drawn the wheel, and only then does
+// the plugin claim the keyboard. Nothing takes the claim back on a clock.
 //
 // WHAT IS HELD HERE:
-//   A. CAP_CLOSES is read from the real front, not a hand-made list. Every
-//      name it gives is assigned on a page with a close function.
-//   B. The cap calls that name's close, the same T.js line it uses for
-//      every other panel.
-//   C. The emote page's close sends __close, and the plugin sets open
-//      false. After that, a tap of G opens the wheel again.
+//   B. The page's close sends __close and hides nothing by itself.
+//   C. The real page and the real plugin: G opens, the page's close shuts it
+//      and the next G opens it again; 1 to 8 are the game's with it shut.
+//   D. A page with no wheel: G leaves the keyboard with the game, and the
+//      next G reaches the plugin.
 //
-// The pretend game in C is the same order as tests/test-1852-wheel-keys.js:
-// the real page and the real plugin, wired so executeJavaScript runs in the
-// page and sendMessage reaches browserMessage on the next frame.
+// The pretend game in C and D is the same order as
+// tests/test-1852-wheel-keys.js: the real page and the real plugin, wired so
+// executeJavaScript runs in the page and sendMessage reaches browserMessage
+// on the next frame.
 //
 // Read only.
 'use strict';
@@ -37,7 +40,6 @@ const CR = String.fromCharCode(13);
 function read(p) {
   return fs.readFileSync(path.isAbsolute(p) ? p : path.join(REPO_DIR, p), 'utf8').split(CR).join('');
 }
-const front = read(path.join('game', 'plugins', 'thornswood-front.js'));
 const page = read(process.env.PAGE || path.join('game', 'ui', 'thornswood-emotes.js'));
 const plugin = read(process.env.PLUGIN || path.join('game', 'plugins', 'thornswood-emotes.js'));
 const serverAddress = JSON.parse(read(path.join('scripts', 'vps', 'vps.json'))).address;
@@ -52,13 +54,6 @@ function between(src, a, b) {
   const i = src.indexOf(a);
   const j = i < 0 ? -1 : src.indexOf(b, i + a.length);
   return (i >= 0 && j >= 0) ? src.slice(i, j) : '';
-}
-
-function capCloses(src) {
-  const block = between(src, 'const CAP_CLOSES = {', '\n  };');
-  if (!block) { return null; }
-  try { return new Function('return {' + block.slice(block.indexOf('{') + 1) + '}')(); }
-  catch (e) { return null; }
 }
 
 function skipString(src, i) {
@@ -116,36 +111,6 @@ function objectText(src, from) {
   if (!m) { return ''; }
   return braceSlice(src, src.indexOf('{', m.index));
 }
-
-function hasClose(obj) {
-  return /(?:^|[{\n,])\s*close\s*(?:[:},]|\/\/|\/\*)/.test(obj);
-}
-
-function uiFiles() {
-  const dir = path.join(REPO_DIR, 'game', 'ui');
-  return fs.readdirSync(dir).filter(function (f) { return f.slice(-3) === '.js'; })
-    .map(function (f) { return { file: f, src: read(path.join(dir, f)) }; });
-}
-
-// ======================================================== A. every name
-const closes = capCloses(front);
-const names = closes ? Object.keys(closes) : [];
-yes('A1 CAP_CLOSES is the object the cap walks, read from the front',
-    !!closes && names.length >= 10 && closes.wheel === 'thornswoodEmotes');
-yes('A1 and the cap looks up that name and calls close on it',
-    /const win = CAP_CLOSES\[who\];/.test(front) &&
-    /T\.js\('try\{window\.' \+ win \+ '&&window\.' \+ win \+ '\.close\(\);\}catch\(e\)\{\}'\)/.test(front));
-
-const pages = uiFiles();
-names.forEach(function (who) {
-  const win = closes[who];
-  const hits = pages.filter(function (p) { return lastWindowAssign(p.src, win) >= 0; });
-  const src = hits.length ? hits[hits.length - 1].src : '';
-  const file = hits.length ? hits[hits.length - 1].file : '';
-  const obj = src ? objectText(src, lastWindowAssign(src, win)) : '';
-  yes('A2 ' + who + ' -> ' + win + ' is defined with close' + (file ? ' (' + file + ')' : ''),
-      !!win && !!obj && hasClose(obj));
-});
 
 // ======================================================== B. the page
 const G = 34, ONE = 2;
@@ -214,7 +179,7 @@ function pageRig(sent) {
       emoteObj.indexOf('thornswoodHideWheel') < 0 && emoteObj.indexOf('className') < 0);
 }
 
-// ======================================================== C. the cap
+// ======================================================== C. the page's close
 function pluginRig(ini, w) {
   const handlers = {};
   const io = {
@@ -244,6 +209,7 @@ function pluginRig(ini, w) {
     browser: { isFocused: () => w.focus },
     TESModPlatform: { setWeaponDrawnMode() { } },
     hooks: { sendAnimationEvent: { add() { } } },
+    hooksStorage: require('./hook-scripts').newHooksStorage(),
     Debug: { notification() { }, sendAnimationEvent(pc, ev) { w.played.push(ev); } }
   };
   const box = { skyrimPlatform: sp, Thornswood: T, require: () => io, Date: Date, JSON: JSON, Math: Math, Number: Number };
@@ -309,11 +275,7 @@ function world() {
   w.closes = function () { return w.told.filter(function (t) { return t === '__close'; }).length; };
   w.open = function () { return w.page.shown() && !!w.claims.wheel && w.focus; };
   w.shut = function () { return !w.page.shown() && !w.claims.wheel && !w.focus; };
-  w.cap = function () {
-    const win = closes.wheel;
-    w.T.js('try{window.' + win + '&&window.' + win + '.close();}catch(e){}');
-    w.T.claimFocus('wheel', false);
-  };
+  w.close = function () { w.page.box.window.thornswoodEmotes.close(); };
   return w;
 }
 
@@ -323,8 +285,8 @@ function world() {
   w.tap(G, 5);
   yes('C1 a tap of G opens the wheel and the wheel holds the keyboard', w.open());
   const before = w.played.slice();
-  w.cap();
-  yes('C1 the cap\'s close sends __close on the same path G and Escape use',
+  w.close();
+  yes('C1 the page\'s close sends __close on the same path G and Escape use',
       w.sent.length === 1 && w.sent[0][0] === 'thornswood-emote' && w.sent[0][1] === '__close');
   w.frames(4);
   yes('C1 and the plugin sets open false, hides the wheel, and gives the keyboard back',
@@ -335,20 +297,12 @@ function world() {
   const w = world();
   w.frames(2);
   w.tap(G, 5);
-  w.T.claimFocus('wheel', false);
-  w.frames(2);
-  yes('C2 dropping the claim and leaving open true is the old cap: the wheel is still drawn',
-      w.page.shown());
-  w.tap(G, 5);
-  yes('C2 and the next G shuts it instead of opening it, because the plugin\'s open stayed true',
-      !w.open());
-
   const w2 = world();
   w2.frames(2);
   w2.tap(G, 5);
-  w2.cap();
+  w2.close();
   w2.frames(4);
-  yes('C2 after the real cap the wheel is shut', w2.shut());
+  yes('C2 after the page\'s close the wheel is shut', w2.shut());
   w2.tap(G, 5);
   yes('C2 and the next G opens it again, because the plugin\'s open followed',
       w2.open());
@@ -378,6 +332,27 @@ function world() {
   w.frames(6);
   yes('C4 and with the wheel open, 1 plays Wave, the first slot, and shuts the wheel',
       w.played.indexOf('IdleWave') >= 0 && w.shut());
+}
+
+// ======================================================== D. no wheel on the page
+{
+  const w = world();
+  w.frames(2);
+  delete w.page.box.window.thornswoodSetWheel;   // a page the wheel never reached
+  w.tap(G, 5);
+  yes('D1 with no wheel on the page, G leaves the keyboard with the game',
+      !w.claims.wheel && !w.focus && !w.page.shown());
+  yes('D1 and the plugin did not claim it before the page said __shown',
+      w.told.indexOf('__shown') < 0);
+  const heard = w.gameHeard.length;
+  w.tap(G, 5);
+  yes('D2 so the next G still reaches the plugin', w.gameHeard.length > heard && !w.focus);
+
+  const v = world();
+  v.frames(2);
+  v.tap(G, 5);
+  yes('D3 with the wheel on the page, the page says __shown and the claim follows it',
+      v.told.indexOf('__shown') >= 0 && v.open());
 }
 
 console.log('');

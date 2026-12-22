@@ -85,7 +85,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         return [pscustomobject]@{ Code = $code; Out = $out; Got = $got }
     }
 
-    foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
+    foreach ($name in 'ArmourMaterials', 'AttackAnimations', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
         # ArmourMaterials reads the whole load order, so it takes the plugin list

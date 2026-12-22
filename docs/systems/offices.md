@@ -131,9 +131,17 @@ and takes (Patrick, 15 October, #2551), from the office panel in Discord
 or with Name and Remove on the Office tab of the Esc menu. A Jarl names and removes
 only their own hold's guards, themselves included.
 
-The Guard role is also to give handcuff access. There are no handcuffs
-in the game yet; what they do is a question for Patrick on #2551, and the
-role is what will open them.
+The Guard role is also what puts handcuffs on (#2573). A guard of a hold
+binds the person in front of them by putting on the Prisoner's Cuffs from
+their own pack, facing that person, in a place of that hold. Bound, they
+cannot fight, draw a weapon or take the cuffs off, and they still walk,
+talk, open doors and use menus. They stay bound through a logout, a
+restart and a death, until any guard of any hold frees them the same way;
+the pair goes back to that guard. Anybody else who puts the cuffs on is
+told only a hold's guards can. A guard who carries no pair is given one,
+at most once a real day. Nothing in the game moves a cuffed person into a
+cell: one who will not walk in is a matter for the guards, in roleplay
+(Patrick, 21 Dec 2026, #9747).
 
 ## Ambassador
 

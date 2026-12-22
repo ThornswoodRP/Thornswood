@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Text.Json;
 using System.Threading;
 
 namespace Thornswood
@@ -26,8 +28,8 @@ namespace Thornswood
     /// say, and Dispose. The microphone is a tone of this driver's own pitch
     /// (--tone), so whoever hears it can tell whose voice it is; the speakers
     /// are the session's own mixer, rendered every 20 ms as VoiceAudio's
-    /// playback thread renders it, into the last half second a harness asks
-    /// about (Hear). Only with the real clock: on the clock a harness moves
+    /// playback thread renders it, into the last half second or the fresh
+    /// window a harness asks about (Hear). Only with the real clock: on the clock a harness moves
     /// by hand there is no audio, only the session's words.
     /// </summary>
     sealed class VoiceAudio : IDisposable
@@ -45,12 +47,22 @@ namespace Thornswood
         // report every 25 s reads the meter's own, and a read of that one in
         // the middle of a fresh window would leave the window only what was
         // decoded after it.
-        readonly VoiceMeter.Reader windowReader, statusReader;
+        readonly VoiceMeter.Reader windowReader, statusReader, voicesReader;
         internal VoiceMix Mixer => mix;
         // The last half second, each ear on its own: left, right, left, ...
         readonly float[] heard = new float[VoiceMix.Rate];
         int at;
-        int captureFrames, captureStart;
+        // A fresh window (#9627) is the playback while every voice in the mix
+        // has half a second of its audio decoded, and the most the mix holds
+        // back (VoiceMix's 200 ms) after it, so that audio has been played.
+        // Half a second of the clock was not that: on GitHub's Windows runner
+        // with the gate's harnesses beside it, the five sessions' 20 ms loops
+        // fell behind, and 24 of 153 half seconds held no audio at all of the
+        // voice a check was about (run 50841138918, 21 Dec 2026).
+        const int WindowSamples = VoiceMix.Rate / 2, HeldBack = VoiceMix.Rate * 200 / 1000;
+        List<float> capture;
+        int captureFrames, captureTail;
+        Dictionary<int, long> captureDecoded;
         float[] captureSamples;
         string captureStatus;
         readonly object gate = new object();
@@ -62,6 +74,7 @@ namespace Thornswood
             this.mix = mix;
             windowReader = mix.Meter.NewReader();
             statusReader = mix.Meter.NewReader();
+            voicesReader = mix.Meter.NewReader();
             Last = this;
         }
 
@@ -94,12 +107,18 @@ namespace Thornswood
                         heard[at] = stereo[i];
                         at = (at + 1) % heard.Length;
                     }
-                    if (captureFrames > 0 && (captureFrames -= VoiceMix.Frame) <= 0)
+                    if (capture != null && captureSamples == null)
                     {
-                        Array.Copy(heard, captureSamples, heard.Length);
-                        captureStart = at;
-                        captureStatus = mix.AudioSummary(windowReader, 0);
-                        Monitor.PulseAll(gate);
+                        capture.AddRange(stereo);
+                        captureFrames += VoiceMix.Frame;
+                        if (captureTail < 0 && captureFrames >= WindowSamples && EveryVoiceHasAWindow())
+                            captureTail = HeldBack;
+                        else if (captureTail > 0 && (captureTail -= VoiceMix.Frame) <= 0)
+                        {
+                            captureSamples = capture.ToArray();
+                            captureStatus = mix.AudioSummary(windowReader, 0);
+                            Monitor.PulseAll(gate);
+                        }
                     }
                 }
                 n++;
@@ -110,6 +129,25 @@ namespace Thornswood
 
         public string MixStatus() { return mix.AudioSummary(statusReader, 0); }
 
+        // Whether every voice the mix holds has had half a second of its
+        // audio decoded since the window began, read off a reader of its own.
+        bool EveryVoiceHasAWindow()
+        {
+            using (var doc = JsonDocument.Parse(mix.AudioSummary(voicesReader, 0)))
+            {
+                bool every = true;
+                foreach (JsonElement s in doc.RootElement.GetProperty("sources").EnumerateArray())
+                {
+                    int peer = s.GetProperty("peer").GetInt32();
+                    long got;
+                    captureDecoded.TryGetValue(peer, out got);
+                    captureDecoded[peer] = got += s.GetProperty("decoded").GetProperty("samples").GetInt64();
+                    if (got < WindowSamples) every = false;
+                }
+                return every;
+            }
+        }
+
         public double[] Hear(double[] tones, bool fresh, out string status)
         {
             float[] copy = new float[heard.Length];
@@ -119,23 +157,38 @@ namespace Thornswood
             {
                 if (fresh)
                 {
-                    // Measure only samples rendered after this capture began.
-                    // The per-peer decoded totals use that same time window,
-                    // on a reader nobody else reads.
+                    // Measure only samples rendered after this capture began,
+                    // until every voice's audio has been through (above). The
+                    // per-peer decoded totals use that same window, on a
+                    // reader nobody else reads.
                     mix.AudioSummary(windowReader, 0);
-                    captureSamples = copy;
-                    captureFrames = copy.Length / 2;
-                    var elapsed = Stopwatch.StartNew();
-                    while (captureFrames > 0)
-                    {
-                        int remaining = 10000 - (int)elapsed.ElapsedMilliseconds;
-                        if (remaining <= 0) throw new TimeoutException("No fresh launcher playback window");
-                        Monitor.Wait(gate, remaining);
-                    }
-                    status = captureStatus;
-                    start = captureStart;
+                    mix.AudioSummary(voicesReader, 0);
+                    capture = new List<float>(4 * VoiceMix.Rate);
+                    captureDecoded = new Dictionary<int, long>();
+                    captureFrames = 0;
+                    captureTail = -1;
                     captureSamples = null;
-                    captureStatus = null;
+                    var elapsed = Stopwatch.StartNew();
+                    try
+                    {
+                        while (captureSamples == null)
+                        {
+                            int remaining = 10000 - (int)elapsed.ElapsedMilliseconds;
+                            if (remaining <= 0)
+                                throw new TimeoutException("No fresh launcher playback window: in 10 s the voices decoded " +
+                                    string.Join(", ", captureDecoded) + " samples, and each needs " + WindowSamples);
+                            Monitor.Wait(gate, remaining);
+                        }
+                        copy = captureSamples;
+                        status = captureStatus;
+                        start = 0;
+                    }
+                    finally
+                    {
+                        capture = null;
+                        captureSamples = null;
+                        captureStatus = null;
+                    }
                 }
                 else
                 {
@@ -148,7 +201,7 @@ namespace Thornswood
 
         /// <summary>
         /// How loud each pitch plays: the tone's amplitude in each 40 ms of
-        /// the last half second (Goertzel, through a Hann window), in each
+        /// the last half second or the fresh window (Goertzel, through a Hann window), in each
         /// ear on its own, and the loudest of those. A voice heard in front
         /// at full level reads about 0.25 and a voice not heard reads about
         /// nothing (#5456).

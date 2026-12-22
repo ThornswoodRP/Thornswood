@@ -9,6 +9,7 @@
     "character-creation.ts",
     "event-handlers.ts",
     "scripted-activators.ts",
+    "carcass.ts",
     "crafting.ts",
     "building-doors.ts",
     "the-benches.ts",
@@ -106,6 +107,7 @@
     "events-register.ts",
     "npc-server-startup.ts",
     "custom-quests.ts",
-    "thalmor-patrols.ts"
+    "thalmor-patrols.ts",
+    "pets.ts"
   ]
 }
