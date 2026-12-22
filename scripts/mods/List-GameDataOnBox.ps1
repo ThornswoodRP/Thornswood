@@ -10,6 +10,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister KillMoveIdles'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ToolRecords -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Beside CommonWritingChair*,200'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Cell 803:Dawnguard.esm,4401b:Skyrim.esm'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
@@ -35,6 +36,11 @@
   <cell hex id>:<plugin>, and is List-CellRefs.py --cell: everything that
   stands in each room, with its base, model and bounds, the measurement a
   placement indoors starts from (a faction's altar in its hall).
+  Or -Beside (#4672), in place of -Near, is List-CellRefs.py --beside: every
+  placed reference, indoors or out, of the bases an editor id pattern names,
+  with what stands within a reach of each and where it stands in that
+  reference's own frame. -Beside is <pattern>,<reach>, the pattern written
+  as -Edids' are. CellRefs takes one of -Near, -Cell and -Beside.
 
   ModelNodes (#7483) is List-ModelNodes.py --models: every node, shape and
   light in up to four models (.nif), where each sits in the model, the
@@ -111,6 +117,10 @@ param(
     [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$')]
     [string]$Near = '',
 
+    # CellRefs only: <editor id pattern>,<reach>, * for any run of letters.
+    [ValidatePattern('^[A-Za-z0-9_*]{1,64},[0-9]{1,5}$')]
+    [string]$Beside = '',
+
     # CellRefs only, in place of -Near: up to four interior cells, each
     # <cell hex id>:<plugin>, comma separated (#8583: the rooms an altar
     # stands in are interiors, which -Near, a worldspace's spot, cannot name).
@@ -154,7 +164,8 @@ $Listers = @{
     'DwemerWreckage' = @('scripts/dev/Measure-DwemerWreckage.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'CellRefs'      = if ($Cell) {
                           @('scripts/dev/List-CellRefs.py', '--data', '{data}') + @($Cell -split ',' | ForEach-Object { '--cell'; $_ })
-                      } else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near) }
+                      } elseif ($Beside) { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--beside', $Beside) }
+                      else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near) }
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
     'ModelTriggers' = @('scripts/dev/List-ModelTriggers.py', '--data', '{data}', '--plugins', '{plugins}')
@@ -163,12 +174,13 @@ $Listers = @{
     'ScriptCalls'   = @('scripts/dev/List-ScriptCalls.py', '--data', '{data}', '--plugins', '{plugins}', '--scripts', $Scripts)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
 }
-if (($Lister -ceq 'CellRefs') -ne ([bool]$Near -or [bool]$Cell)) {
-    Write-Host 'STOP. -Near or -Cell goes with -Lister CellRefs, and CellRefs needs one of them. Nothing was run.'
+$cellRefsBy = @($Near, $Cell, $Beside | Where-Object { $_ }).Count
+if (($Lister -ceq 'CellRefs') -ne ($cellRefsBy -gt 0)) {
+    Write-Host 'STOP. -Near, -Cell or -Beside goes with -Lister CellRefs, and CellRefs needs one of them. Nothing was run.'
     exit 1
 }
-if ($Near -and $Cell) {
-    Write-Host 'STOP. CellRefs takes -Near or -Cell, not both. Nothing was run.'
+if ($cellRefsBy -gt 1) {
+    Write-Host 'STOP. CellRefs takes one of -Near, -Cell and -Beside. Nothing was run.'
     exit 1
 }
 if (($Lister -ceq 'ModelNodes') -ne [bool]$Models) {

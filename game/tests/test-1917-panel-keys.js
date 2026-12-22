@@ -86,7 +86,10 @@ const IN_INDEX = (function () {
 })();
 yes('the pages index.html loads are read too, the character choice among them (' + IN_INDEX.join(', ') + ')',
     IN_INDEX.indexOf('thornswood-select.js') >= 0);
-const PAGES = OVERLAYS.concat(IN_INDEX);
+// The Esc menu is one page in many files, read whole under its frame's name.
+const escMenu = require('../../tests/fixtures/esc-menu');
+const PAGES = OVERLAYS.concat(IN_INDEX).filter(function (f) { return f === 'thornswood-menu.js' || escMenu.files.indexOf(f) < 0; });
+function pageText(file) { return file === 'thornswood-menu.js' ? escMenu.source() : read('game', 'ui', file); }
 // A box made by createElement, or by a page's own el() helper over it.
 const BOX = /<input|<textarea|createElement\('(input|textarea)'\)|\bel\('(input|textarea)'/;
 
@@ -156,7 +159,7 @@ function load(file) {
   const p = makePage();
   p.run('thornswood-bridge.js', bridgeSrc);
   if (OPEN[file] && OPEN[file].before) { OPEN[file].before(p); }
-  p.run(file, read('game', 'ui', file));
+  p.run(file, pageText(file));
   // Anything added from here on is the page's: it is the only one in.
   p.loading = file;
   return p;
@@ -170,7 +173,7 @@ function pageListeners(p, file) {
 // =========================================================== A. every page
 attempt('A', function () {
   PAGES.forEach(function (file) {
-    const src = read('game', 'ui', file);
+    const src = pageText(file);
     const bubble = /(document|window)\.addEventListener\(\s*'key(down|press|up)'\s*,\s*function\s*\([^)]*\)\s*\{[\s\S]*?\n\s*\}\s*\)/.test(src) ||
                    /(document|window)\.addEventListener\(\s*'key(down|press|up)'\s*,\s*\w+\s*\)/.test(src);
     const box = BOX.test(src);
@@ -180,7 +183,7 @@ attempt('A', function () {
           bridgeSrc.indexOf("getElementById('" + BY_ID[file] + "')") >= 0);
       return;
     }
-    const global = /window\.(thornswood\w+) = \{[\s\S]*?isOpen\s*:/.exec(src);
+    const global = /window\.(thornswood\w+) = \{[\s\S]*?isOpen\s*:/.exec(read('game', 'ui', file));
     yes('A1 ' + file + (bubble ? ' listens for a key on the bubble' : ' has a box to type in') +
         ', and hangs ' + (global ? global[1] : 'nothing') + ' with an isOpen on window', !!global);
     yes('A3 and this harness opens it and presses its keys', !!OPEN[file] && (!global || OPEN[file].name === global[1]));

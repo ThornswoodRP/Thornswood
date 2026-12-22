@@ -1,8 +1,8 @@
 # Masters and apprentices
 
-How someone learns a trade that is not the one they picked, and how
-the other half of their own profession climbs past novice. This is
-its own system. The ladder, the benches, and the recipe lists stay on
+How someone learns a trade that is not the one they picked, a second
+class, and how the other half of their own profession climbs past
+novice. This is its own system. The ladder, the benches, and the recipe lists stay on
 [Professions](professions.md). Casting stays on
 [Magic and the College](magic.md).
 
@@ -13,7 +13,11 @@ Weaver, Master Carver. The perk is not a title. Archmage of the
 College, and a Jarl, are titles given in the world. See
 [Offices](offices.md). A title does not teach anyone.
 
-There are two arrangements. They are not the same slot.
+There are three arrangements. They are not the same slot. Patrick
+settled what each reaches on 20 December 2026 (#9574): a Master takes
+your sister half to Advanced, teaches up to two halves of other
+professions at novice, and teaches one other class at novice. Nothing
+else is taught past novice.
 
 ## The sister half
 
@@ -25,12 +29,13 @@ You can make that half's novice list. An Edgewright can beat out
 novice plate. A steel cuirass is not novice plate.
 
 Work on the sister half still counts, on that half, one piece at a
-time, on the same ladder as your own: 100 to advanced, 250 to expert,
-600 to master. The count starts again at each rank. Until a master of
-that half has taken you on, the count stops at the next threshold and
+time, on the same ladder as your own: 100 to advanced. Until a master
+of that half has taken you on, the count stops at the threshold and
 waits. The next piece after they take you on is the one that raises
-you. After that, the sister half climbs the whole ladder. It is still
-not your profession's other name. You remain the half you picked.
+you. After that, the sister half stops at Advanced. Its count waits at
+the Expert threshold for good: Expert and Master are the work of the
+people who picked that half. It is still not your profession's other
+name. You remain the half you picked.
 
 Work on that half while your master stands within 10 metres of you,
 in the same place, counts 1.5 times (decided 22 Oct). Every second piece
@@ -54,6 +59,26 @@ hands. See [Skill tree](skill-tree.md).
 Inside one profession this is the only way past novice on the half
 you did not pick. A master of your own profession cannot use the
 outside-trade rules on you. Those rules refuse, and say so.
+
+## A second class
+
+A master of a class can teach their class at novice to somebody whose
+class is another one. One in a life. It never climbs past novice, and
+it is not one of the two outside trades.
+
+All of these have to be true:
+
+1. You already picked your own class.
+2. The teacher's own class is that class, at master.
+3. It is not your own class.
+4. You have not had your one extra class already. One that was ended
+   still counts.
+
+What you receive is the novice work of that class beside your own: a
+Miner taught Fisher can fish novice water and still mine. The work is
+counted and waits at the novice threshold, however long you spend on
+it. A taught class does not place its skill point. To take it as your
+own class instead, end the teaching first, then change your class.
 
 ## An outside trade
 
