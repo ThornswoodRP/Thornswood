@@ -394,12 +394,14 @@ yes('DoUninstall asks nothing about keeping characters: they are kept with the D
 yes('DoUninstall still asks whether to keep the game files (ChkDeleteMods)', /chkDeleteMods\s*\.\s*IsChecked/.test(du));
 yes('and asks once with an explicit uninstall choice before removing files',
     (du.match(/\bAsk\s*\.\s*YesNoAsync\s*\(/g) || []).length === 1 &&
-    du.indexOf('Ask.YesNoAsync(') < du.indexOf('Uninstall.Begin('));
-// The delete and the handover after it run in RemoveAndQuit, as a wait that
-// holds the window (#5599, test-5599-uninstall-holds.js).
-yes('DoUninstall hands over to Uninstall.Begin, then RemoveAndQuit to Uninstall.Finish',
-    /Uninstall\s*\.\s*Begin\s*\(/.test(du) && /\bRemoveAndQuit\s*\(/.test(du) &&
-    !!shell.RemoveAndQuit && /Uninstall\s*\.\s*Finish\s*\(/.test(shell.RemoveAndQuit.code));
+    du.indexOf('Ask.YesNoAsync(') >= 0 && du.indexOf('Ask.YesNoAsync(') < du.indexOf('Begin(RunUninstall('));
+// Since #5271 the question stays in DoUninstall and the work goes to
+// RunUninstall, which runs Uninstall.Run (Begin, RemoveNow, then Finish) off
+// the window's thread through OffThread, as a wait that holds the window
+// (#5599, test-5599-uninstall-holds.js).
+const ru = shell.RunUninstall ? shell.RunUninstall.code : '';
+yes('DoUninstall hands over to Uninstall.Run, off the window\'s thread (RunUninstall, OffThread)',
+    /\bBegin\s*\(\s*RunUninstall\s*\(/.test(du) && /await\s+OffThread\s*\([\s\S]*Uninstall\s*\.\s*Run\s*\(/.test(ru));
 yes('the game files tick is bound from the real window, by name',
     shell.Bind && /chkDeleteMods\s*=\s*win\s*\.\s*ChkDeleteMods\s*;/.test(shell.Bind.raw));
 yes('the Uninstall button still runs DoUninstall on the main build',

@@ -45,6 +45,12 @@ What it prints, one JSON object a line:
    is the block's first 96 bytes, for a field this does not read (#9022:
    the server is to run pressure plates' and traps' own scripts, which need
    the trigger each model carries in its collision).
+  {"block": n, "type": "NiControllerSequence", "name": ..., "from": s, "to": s,
+   "keys": [[seconds, text], ...], "moves": {node: {"still": [x, y, z],
+   "first": [x, y, z], "last": [x, y, z], "keys": n}, ...}}  for every
+   animation the model carries: its name, how long it runs, the events it
+   sends as it plays, and where each node it moves starts and ends (#9928:
+   which animation of a stair or a gate leaves it down, and how far)
 "at" is the block's own translation, "inModel" the same point with every
 parent's turn, scale and move applied (the model's root at 0, 0, 0).
 "sphere" is a drawn shape's bounding sphere the same way, its centre and
@@ -163,6 +169,83 @@ def textures_in(b, at, size):
     return out
 
 
+def text_at(strings, i):
+    return strings[i] if 0 <= i < len(strings) else ''
+
+
+def move_keys(b, at):
+    """The first and last place a NiTransformData moves its node to, and how
+    many keys it has (nif.xml: rotation keys, then translation keys). None
+    when it only turns or scales it."""
+    o = at + 4
+    turns = struct.unpack_from('<I', b, at)[0]
+    if turns:
+        kind = struct.unpack_from('<I', b, o)[0]
+        o += 4
+        if kind == 4:                                   # one key list an axis
+            for _ in range(3):
+                n = struct.unpack_from('<I', b, o)[0]
+                o += 4
+                if n:
+                    o += 4 + n * {1: 8, 2: 16, 3: 20, 5: 8}[struct.unpack_from('<I', b, o)[0]]
+        else:
+            o += turns * {1: 20, 2: 20, 3: 32, 5: 20}[kind]
+    n = struct.unpack_from('<I', b, o)[0]
+    if not n:
+        return None
+    step = {1: 16, 2: 40, 3: 28, 5: 16}[struct.unpack_from('<I', b, o + 4)[0]]
+    o += 8
+    return struct.unpack_from('<3f', b, o + 4), struct.unpack_from('<3f', b, o + (n - 1) * step + 4), n
+
+
+def sequence(b, blocks, strings, i):
+    """What the animation at block i is called, sends and moves."""
+    _kind, at, _size = blocks[i]
+    name, count = struct.unpack_from('<iI', b, at)
+    end = at + 12 + 29 * count                          # each controlled block is 29 bytes
+    keys = struct.unpack_from('<i', b, end + 4)[0]
+    start, stop = struct.unpack_from('<2f', b, end + 16)
+    out = {'name': text_at(strings, name), 'from': round(start, 3), 'to': round(stop, 3)}
+    if 0 <= keys < len(blocks) and blocks[keys][0] == 'NiTextKeyExtraData':
+        k = blocks[keys][1]
+        sent = [struct.unpack_from('<fi', b, k + 8 + 8 * n) for n in range(struct.unpack_from('<I', b, k + 4)[0])]
+        out['keys'] = [[round(t, 3), text_at(strings, x)] for t, x in sent]
+    out['moves'] = {}
+    for c in range(count):
+        interp, _controller, _priority, node = struct.unpack_from('<iiBi', b, at + 12 + 29 * c)
+        if not 0 <= interp < len(blocks):
+            continue
+        how, where, _n = blocks[interp]
+        if how != 'NiTransformInterpolator':
+            if 'Transform' in how:                      # a spline: said, not read
+                out['moves'][text_at(strings, node)] = {'by': how}
+            continue
+        still = struct.unpack_from('<3f', b, where)
+        data = struct.unpack_from('<i', b, where + 32)[0]
+        # The largest negative float means the pose gives no place.
+        move = {} if still[0] < -1e30 else {'still': [round(v, 1) for v in still]}
+        ends = move_keys(b, blocks[data][1]) if 0 <= data < len(blocks) else None
+        if ends:
+            move.update(first=[round(v, 1) for v in ends[0]], last=[round(v, 1) for v in ends[1]], keys=ends[2])
+        if move:
+            out['moves'][text_at(strings, node)] = move
+    return out
+
+
+def sequences(b, blocks, strings):
+    """One dict a NiControllerSequence: an animation the model carries."""
+    rows = []
+    for i, (kind, _at, _size) in enumerate(blocks):
+        if kind == 'NiControllerSequence':
+            row = {'block': i, 'type': kind}
+            try:
+                row.update(sequence(b, blocks, strings, i))
+            except (struct.error, KeyError):
+                row['unread'] = True
+            rows.append(row)
+    return rows
+
+
 def mul(a, b):
     return tuple(tuple(sum(a[r][k] * b[k][c] for k in range(3)) for c in range(3)) for r in range(3))
 
@@ -248,7 +331,7 @@ def nodes(b):
                 c = apply(rot, sphere[i][:3])
                 # Where the shape is drawn: its centre and radius in the model.
                 row['sphere'] = [round(t[k] + s * c[k], 1) for k in range(3)] + [round(s * sphere[i][3], 1)]
-    return rows + collision(b, blocks, {r['block']: r.get('name', '') for r in rows if 'name' in r})
+    return rows + sequences(b, blocks, strings) + collision(b, blocks, {r['block']: r.get('name', '') for r in rows if 'name' in r})
 
 
 # Havok's unit is a metre over 69.99 of Skyrim's (1 / 0.0142875).

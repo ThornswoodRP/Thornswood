@@ -852,10 +852,17 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             Logf(outc.State.ToUpperInvariant() + ": " + outc.Summary);
             KeepQuotes(env, d.Id.ToString(), quoted, Logf);
             var url = PublishLog(env, d.Id.ToString(), lines);
+            var summary = outc.Summary;
+            if (content)
+            {
+                var why = Records.KeepLog(Path.Combine(cfg.Home, "logs"), d.Id.ToString(), lines, ContentBuild.KeepLogs);
+                if (why != "") Logf("THE BUILD'S LOG WAS NOT KEPT: " + why);
+                else if (outc.State != "success") summary = ContentBuild.PointToLog(summary, d.Id);
+            }
             // What became of each step after the deploy, for after-deploy.yml,
             // which files the in-game checks and says a failed step on its issue.
             if (steps.Count > 0 && servers.TryGetValue(env, out var stepsSrv)) Records.PublishSteps(stepsSrv, d.Id.ToString(), d.Sha, steps);
-            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, ct);
+            await gh.SetStatus(d.Id, outc.State, summary, url, ct);
             if (outc.State == "success" && !content) await LeaveNews(env, tag, d, ct);
             // The parity check reads the box as it is now, so it runs once the
             // Deployment is in and said; what it finds never changes how the

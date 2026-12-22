@@ -15,12 +15,14 @@
   controls are off until the launcher closes, and the launcher's own work is
   stood down first. This reads the shipped C# and holds that:
 
-    1. DoUninstall hands the delete to RemoveAndQuit once Uninstall.Begin has
-       run, and deletes nothing itself;
-    2. RemoveAndQuit marks the install as going, stops the timer and the half
-       hourly check, and only then deletes, inside OffThread;
-    3. Finish and Quit follow the delete with nothing awaited between, so no
-       click lands between the window coming back and the quit;
+    1. DoUninstall hands the work to RunUninstall once the question is
+       answered, and deletes nothing itself (#5271 moved Uninstall.Begin,
+       RemoveNow and Finish into Uninstall.Run, off the window's thread);
+    2. RunUninstall marks the install as going, stops the timer and the half
+       hourly check, and only then runs Uninstall.Run inside OffThread, and
+       Uninstall.Run deletes with RemoveNow;
+    3. Quit follows the work with nothing awaited between, so no click lands
+       between the window coming back and the quit;
     4. OffThread holds the window: its content is off while the work runs,
        and closing the window waits for it;
     5. an update check already on its way takes no update and starts no Fix
@@ -67,18 +69,18 @@ function body(src, name) {
 // The first index of a call or statement, or -1.
 const at = (code, re) => { const m = re.exec(code); return m ? m.index : -1; };
 
-function checks(shell, update, waiting) {
+function checks(shell, update, waiting, uninstall) {
   const du = body(shell, 'DoUninstall');
-  const rq = body(shell, 'RemoveAndQuit');
+  const rq = body(shell, 'RunUninstall');
+  const run = body(uninstall || '', 'Run');
   const r = {};
 
   // 1. DoUninstall hands over.
-  const begin = at(du, /\bUninstall\s*\.\s*Begin\s*\(/);
-  const hand = at(du, /\bBegin\s*\(\s*RemoveAndQuit\s*\(/);
-  r.handsOver = begin >= 0 && hand > begin;
-  r.deletesNothingItself = du.length > 0 && !/\bRemoveNow\s*\(/.test(du) && !/\bTask\s*\.\s*Run\s*\(/.test(du);
+  r.handsOver = at(du, /\bBegin\s*\(\s*RunUninstall\s*\(/) >= 0;
+  r.deletesNothingItself = du.length > 0 && !/\bUninstall\s*\.\s*(?:Begin|RemoveNow|Finish|Run)\s*\(/.test(du) &&
+    !/\bTask\s*\.\s*Run\s*\(/.test(du);
 
-  // 2. Stood down, then the delete in OffThread.
+  // 2. Stood down, then the work in OffThread, and the work deletes.
   const off = at(rq, /\bawait\s+OffThread\s*\(/);
   const removeIn = (() => {
     if (off < 0) return false;
@@ -86,21 +88,21 @@ function checks(shell, update, waiting) {
     let depth = 0;
     for (let i = open; i < rq.length; i++) {
       if (rq[i] === '{') depth++;
-      else if (rq[i] === '}' && --depth === 0) return /\bUninstall\s*\.\s*RemoveNow\s*\(/.test(rq.slice(open, i));
+      else if (rq[i] === '}' && --depth === 0) return /\bUninstall\s*\.\s*Run\s*\(/.test(rq.slice(open, i));
     }
     return false;
   })();
   const mark = at(rq, /\bremoving\s*=\s*true\s*;/);
   const stopTimer = at(rq, /\btimer\s*\.\s*Stop\s*\(\s*\)/);
   const stopPoll = at(rq, /\bStopLauncherPoll\s*\(\s*\)/);
-  r.deletesInOffThread = removeIn;
+  r.deletesInOffThread = removeIn && /\bRemoveNow\s*\(/.test(run);
   r.stoodDownFirst = off > 0 && [mark, stopTimer, stopPoll].every((i) => i >= 0 && i < off);
 
-  // 3. Finish and Quit after the delete, nothing awaited between.
-  const finish = at(rq, /\bUninstall\s*\.\s*Finish\s*\(/);
+  // 3. Run hands over (Finish) after the delete, and Quit follows the work, nothing awaited between.
+  const finish = at(run, /\bFinish\s*\(/);
   const quit = at(rq, /\bQuit\s*\(\s*\)/);
   const tail = off >= 0 ? rq.slice(rq.indexOf(';', off) + 1) : '';
-  r.finishThenQuit = off >= 0 && finish > off && quit > finish && !/\bawait\b/.test(tail);
+  r.finishThenQuit = off >= 0 && finish > at(run, /\bRemoveNow\s*\(/) && quit > off && !/\bawait\b/.test(tail);
 
   // 4. OffThread holds the window; closing waits for it.
   const ot = body(waiting, 'OffThread');
@@ -121,15 +123,15 @@ function checks(shell, update, waiting) {
   return r;
 }
 
-const shell = read('Shell.cs'), update = read('ShellUpdate.cs'), waiting = read('Waiting.cs');
-yes('Shell.cs, ShellUpdate.cs and Waiting.cs are there to read', !!(shell && update && waiting));
-const r = checks(shell, update, waiting);
+const shell = read('Shell.cs'), update = read('ShellUpdate.cs'), waiting = read('Waiting.cs'), uninstall = read('Uninstall.cs');
+yes('Shell.cs, ShellUpdate.cs, Waiting.cs and Uninstall.cs are there to read', !!(shell && update && waiting && uninstall));
+const r = checks(shell, update, waiting, uninstall);
 
-yes('1. DoUninstall hands the delete to RemoveAndQuit after Uninstall.Begin', r.handsOver);
+yes('1. DoUninstall hands the work to RunUninstall once the question is answered', r.handsOver);
 yes('   and deletes nothing itself, on a pool thread or otherwise', r.deletesNothingItself);
-yes('2. RemoveAndQuit deletes with Uninstall.RemoveNow inside OffThread, so the window\'s controls are off', r.deletesInOffThread);
+yes('2. RunUninstall runs Uninstall.Run inside OffThread, so the window\'s controls are off, and Run deletes with RemoveNow', r.deletesInOffThread);
 yes('   having first marked the install as going and stopped the two second timer and the half hourly check', r.stoodDownFirst);
-yes('3. Finish and Quit follow the delete, with nothing awaited between', r.finishThenQuit);
+yes('3. Run hands over after the delete, and Quit follows the work with nothing awaited between', r.finishThenQuit);
 yes('4. OffThread turns the window\'s content off for the wait and gives it back after', r.offThreadHolds);
 yes('   and closing the window waits while a wait runs', r.closeWaits);
 yes('5. an update check already on its way drops its answer, update and Fix included, once the install is going', r.answerDropped);
@@ -158,10 +160,10 @@ static void CheckUpdatesBackground(bool loud)
         FixAfterVortex();
     });
 }`;
-const p = checks(before, beforeUpdate, waiting);
+const p = checks(before, beforeUpdate, waiting, '');
 yes('6. planted code as it was before #5599 fails the hand over, the delete in OffThread and the dropped answer',
   !p.handsOver && !p.deletesNothingItself && !p.deletesInOffThread && !p.stoodDownFirst && !p.finishThenQuit && !p.answerDropped);
-const commented = checks(shell.replace(/(\n\s*)(if \(timer != null\) timer\.Stop\(\);\n\s*StopLauncherPoll\(\);)/, '$1// $2'), update, waiting);
+const commented = checks(shell.replace(/(\n\s*)(if \(timer != null\) timer\.Stop\(\);\n\s*StopLauncherPoll\(\);)/, '$1// $2'), update, waiting, uninstall);
 yes('   and a stand down left only in a comment is not read as code', !commented.stoodDownFirst);
 
 console.log('');

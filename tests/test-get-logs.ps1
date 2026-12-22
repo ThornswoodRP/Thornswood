@@ -27,6 +27,10 @@
   days come down, and -Match keeps only the lines holding one of its words,
   so a pull fits under what the gate sends back.
 
+  And one Deployment alone (#9705): -Deployment brings the log of a content
+  build, which the deploy agent keeps in its own folder, or of a server's
+  Deployment, whole, and nothing else.
+
   And the folder after a pull (#4477): a copy an earlier pull left of a log
   this one did not write (not on the box now, a read that failed, outside
   the window) is taken out and said, so every log left is this pull's.
@@ -69,6 +73,17 @@ $gateVerbs = Get-Content -Raw -LiteralPath (Join-Path $repo 'scripts\vps\gate\ve
 $glParams = $gateVerbs.verbs.'Get-Logs'.params
 Yes 'the gate takes -Days and -Match for Get-Logs, so a cloud thread can say them' (
     $glParams.Days -eq '^[0-9]{1,3}$' -and ('Loading character,chargen' -match $glParams.Match) -and -not ("it's" -match $glParams.Match))
+
+Yes 'and -Deployment, which takes an id or a <tag>-<stamp> and no path (#9705)' (
+    ('8767913085' -match $glParams.Deployment) -and ('build-1.3.270-20261222-101500' -match $glParams.Deployment) -and
+    -not ('..\server' -match $glParams.Deployment) -and -not ('a/b' -match $glParams.Deployment) -and -not ('' -match $glParams.Deployment))
+$contentCs = [IO.File]::ReadAllText((Join-Path $repo 'tools\DeployAgent\ContentBuild.cs'))
+$agentCs = [IO.File]::ReadAllText((Join-Path $repo 'tools\DeployAgent\Agent.cs'))
+$configCs = [IO.File]::ReadAllText((Join-Path $repo 'tools\DeployAgent\AgentConfig.cs'))
+Yes 'a failed content build''s status names this read as it is typed' ($contentCs.Contains('(Get-Logs -Deployment {id})'))
+Yes 'and the log is read where the agent keeps it' (
+    $configCs.Contains('Home { get; set; } = @"C:\Thornswood-Agent"') -and $agentCs.Contains('Records.KeepLog(Path.Combine(cfg.Home, "logs")') -and
+    $text.Contains('"C:\Thornswood-Agent\logs\deploy-$Deployment.log"'))
 
 foreach ($name in @('server.log', 'thornswood.log', 'voice.log', 'site.log', 'bot.log')) {
     $pat = "Name = '$name'[^`r`n]*Rolls = \`$true"
@@ -161,6 +176,10 @@ Put 'Thornswood-Server-Dev\data\deploy-7808834094.after.json' 2
 # (#5268), and a file beside it that is not one.
 Put 'Thornswood-Server-Dev\private\deploy-7808834094.server.log' 5
 Put 'Thornswood-Server-Dev\private\deleted-characters.json' 1
+# The agent's own folder: its log, and the logs of two content builds (#9705).
+Put 'Thornswood-Agent\logs\agent.log' 7
+Put 'Thornswood-Agent\logs\deploy-8767913085.log' 9
+Put 'Thornswood-Agent\logs\deploy-8767913086.log' 9
 New-Item -ItemType Directory -Path (Join-Path $global:standInBox 'Thornswood-Docs') -Force | Out-Null
 
 # Here, from an earlier pull: an older voice.log.1, which the empty one on
@@ -208,13 +227,13 @@ function global:ssh {
     foreach ($c in $came) {
         if ($c -is [System.Management.Automation.ErrorRecord]) { Write-Error -ErrorRecord $c; continue }
         $s = [string]$c
-        if ($s.StartsWith($global:standInBox)) { $s = 'C:' + $s.Substring($global:standInBox.Length) }
+        if ($s.StartsWith($global:standInBox)) { $s = 'C:' + $s.Substring($global:standInBox.Length).Replace('/', '\') }
         $answer += $s
     }
     if ($remote.Contains('Get-ChildItem')) {
         $global:standInListed = $answer
         # The roll: server.log.2 leaves between the question and the read.
-        Remove-Item -LiteralPath (Join-Path $global:standInBox 'Thornswood-Server-Dev\server.log.2') -Force
+        Remove-Item -LiteralPath (Join-Path $global:standInBox 'Thornswood-Server-Dev\server.log.2') -Force -ErrorAction SilentlyContinue
     }
     $answer
     $global:LASTEXITCODE = $code
@@ -322,6 +341,34 @@ try {
     Yes 'and the box is asked with Select-String, as plain text, never Get-Content' (
         @($global:standInAsks | Where-Object { $_.Contains('Select-String') -and $_.Contains('-SimpleMatch') }).Count -ge 1 -and
         -not @($global:standInAsks | Where-Object { $_ -match 'Get-Content -LiteralPath' }).Count)
+
+    # ---- one Deployment alone (#9705) ----
+    $one = Join-Path $work 'one'
+    New-Item -ItemType Directory -Path $one -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $one 'server.log') -Value 'an earlier server.log' -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $one 'deploy-8767913085.server.log') -Value 'an earlier copy' -Encoding UTF8
+    function Pull-One([hashtable]$With) {
+        $global:standInAsks.Clear()
+        $global:LASTEXITCODE = 0
+        $said = @(& { $ErrorActionPreference = 'Continue'; try { & $getLogs -Vps 203.0.113.9 -User tester -Out $one -NoPause @With *>&1 } catch { $_ } })
+        [pscustomobject]@{ Code = $LASTEXITCODE; Words = ($said | ForEach-Object { "$_" }) -join "`n"
+            Errors = @($said | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] }).Count; Asks = $global:standInAsks.Count }
+    }
+    function Lines-Of([string]$name) { $p = Join-Path $one $name; if (Test-Path -LiteralPath $p) { @(Get-Content -LiteralPath $p).Count } else { -1 } }
+    $c = Pull-One @{ Deployment = '8767913085' }
+    Yes ('a content build''s log comes whole, all 9 lines, with no error and exit 0 ({0} lines, exit {1})' -f (Lines-Of 'deploy-8767913085.log'), $c.Code) (
+        (Lines-Of 'deploy-8767913085.log') -eq 9 -and $c.Code -eq 0 -and $c.Errors -eq 0)
+    Yes 'and nothing else is asked for or brought: one question, one read, no health' (
+        $c.Asks -eq 2 -and -not (Test-Path -LiteralPath (Join-Path $one 'health.json')) -and (Lines-Of 'deploy-8767913086.log') -eq -1 -and (Lines-Of 'agent.log') -eq -1)
+    Yes 'an earlier copy of that Deployment''s goes, and other logs in the folder stay' (
+        (Lines-Of 'deploy-8767913085.server.log') -eq -1 -and (Get-Content -LiteralPath (Join-Path $one 'server.log') -Raw).Trim() -eq 'an earlier server.log')
+    $c = Pull-One @{ Deployment = '8767913085'; Lines = 2 }
+    Yes '-Lines given takes the tail of it' ((Lines-Of 'deploy-8767913085.log') -eq 2)
+    $c = Pull-One @{ Deployment = '7808834094' }
+    Yes 'a dev Deployment''s two logs come by its id, without -Dev' (
+        (Lines-Of 'deploy-7808834094.log') -eq 7 -and (Lines-Of 'deploy-7808834094.server.log') -eq 5 -and $c.Code -eq 0)
+    $c = Pull-One @{ Deployment = '999' }
+    Yes 'one the box holds no log of is said, with exit 1' ($c.Code -eq 1 -and $c.Words -match 'the box holds no log of Deployment 999')
 } finally {
     Remove-Item -Path function:global:ssh -ErrorAction SilentlyContinue
     Remove-Item -Path function:global:Invoke-RestMethod -ErrorAction SilentlyContinue
