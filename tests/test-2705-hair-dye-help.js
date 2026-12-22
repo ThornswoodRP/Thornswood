@@ -7,8 +7,8 @@
   WHY THIS EXISTS. #2675 built hair dye (held draft #2699): a dye steeps at a
   cooking spot the way water boils, and only a Tailor (either half,
   Haberdasher or Liverywright, from novice) may steep one (Patrick, 18 Oct
-  2026, #2699 at 2567ddae); anybody else is told whose work it is and nothing
-  is taken. Using a dye is anybody's: your own hair is dyed from the Hair dye
+  2026, #2699 at 2567ddae); for anybody else a press on a cooking spot only
+  cooks, with nothing said about dye and nothing taken (#9499). Using a dye is anybody's: your own hair is dyed from the Hair dye
   page of K, and somebody else's through an offer, from that page with them
   under the crosshair or from Dye hair under Near you on P, that they Accept.
   The how-to is a player page, so it describes presses and in-world actions
@@ -19,10 +19,8 @@
 
   Once the hair dye panels are in the repository, the button names the page
   uses have to be the ones the panels show, so a rename on either side fails
-  here. Once the hair dye block is, the tailor gate has to be there, and the
-  refusal line the page quotes has to be the one the block builds from the
-  staff list's who, so a change to who may steep fails here until the page
-  follows. Each check fails if its inputs are missing.
+  here. Once the hair dye block is, the tailor gate has to be there, and a
+  press by somebody it shuts out has to answer nothing, as the page says. Each check fails if its inputs are missing.
 
   Read only.
 */
@@ -53,10 +51,9 @@ yes('anyone can use one, on themselves from the Esc menu or on someone else once
     /Anyone can use one: on yourself from the menu, or on someone else once they accept\./.test(flat));
 yes('the how-to is for a Tailor', /If you are a Tailor, carry a bottle of water/.test(flat));
 yes('it takes a bottle of water and what the dye needs', /bottle of water/i.test(flat) && /what the dye needs/i.test(flat));
-yes('somebody who is not a Tailor is turned away and keeps what they carry',
-    /Anyone who is not a Haberdasher or Liverywright and tries it is turned away and keeps everything they carry/.test(flat));
-const REFUSAL = 'Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was taken from your pack.';
-yes('the page quotes the refusal line', flat.indexOf('"' + REFUSAL + '"') >= 0);
+yes('for somebody who is not a Tailor the cooking spot only cooks, and nothing is taken (#9499)',
+    /For anyone who is not a Haberdasher or Liverywright, pressing E on a cooking spot only cooks: no dye steeps and nothing is taken from their pack\./.test(flat));
+yes('the page quotes no refusal line (#9499)', flat.indexOf('Steeping hair dye is work for') < 0);
 yes('you press E on the cooking spot and stay by the fire', /press E on the cooking spot/.test(flat) && /stay by the fire/i.test(flat));
 yes('walking away early makes and uses nothing', /Walk away[^.]*nothing is made or used/i.test(flat));
 yes('your own hair is from Hair dye under You in the Esc menu, Dye my hair',
@@ -130,27 +127,9 @@ if (listText && /==== thornswood hair dye ====/.test(gm)) {
   yes('both halves from novice, so the page names no rank',
       names.every(function (h) { return halves[h] === 'novice'; }));
   const block = gm.slice(gm.indexOf('==== thornswood hair dye ===='));
-  yes('the block refuses a steep the list does not allow (the tailor gate)',
-      /if \(!HAIR_DYE\.mayMake\(LIST, canWork\(actorId\)\)\) \{ return notYours\(\); \}/.test(block));
+  yes('the block starts no steep the list does not allow, and answers that press nothing (#9499)',
+      /if \(!HAIR_DYE\.mayMake\(LIST, canWork\(actorId\)\)\) \{ return ''; \}/.test(block));
   yes('the gate asks the benches\' own rank check', /P\.canWork\(C\.stateOf\(actorId\), half, rank\)/.test(block));
-  yes('the refusal line is built the way the page quotes it',
-      block.indexOf("'Steeping hair dye is ' + (whose ? 'work for a ' + whose") >= 0 &&
-      block.indexOf("'. Nothing was taken from your pack.'") >= 0 &&
-      /\.join\(', '\) \+ ' or ' \+ /.test(block));
-  // What the block builds from this list, the halves named the way the
-  // professions table names them (a capital), joined with "or".
-  const said = names.map(function (h) {
-    return h.charAt(0).toUpperCase() + h.slice(1) + (halves[h] === 'novice' ? '' : ' at ' + halves[h]);
-  });
-  const built = 'Steeping hair dye is work for a ' +
-      (said.length === 1 ? said[0] : said.slice(0, -1).join(', ') + ' or ' + said[said.length - 1]) +
-      '. Nothing was taken from your pack.';
-  yes('the line the page quotes is the one the block builds from the list', built === REFUSAL);
-  yes('the professions table names both halves that way',
-      names.every(function (h) {
-        return gm.indexOf(h + ": '" + h.charAt(0).toUpperCase() + h.slice(1) + "'") >= 0 ||
-               gm.indexOf('"half":"' + h.charAt(0).toUpperCase() + h.slice(1) + '"') >= 0;
-      }));
 } else {
   yes('hair dye block (tailor gate) is present in checkout', false);
 }

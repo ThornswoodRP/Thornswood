@@ -118,6 +118,37 @@ A class places 1, a profession 2, a half 1. A mage also places 1 per
 school they took. Nobody starts with more than a handful, and no
 sub-skill starts near the cap of 5.
 
+## Changing a class or a profession
+
+The Class and Profession pages of the Esc menu offer the change. The
+first change of each is free. Every later one costs skill points: 5, then 10, then 15, and
+5 more each time (Patrick, 16 and 20 December 2026, #9573). They can
+be made at any time once the character is made.
+
+A change starts the new class or profession at novice with its work at
+0, and the old one's ranks and work go. The tree stays. The points the
+old pick placed come off the tree and come back as free points to
+spend anywhere, and the new pick places none of its own (Patrick,
+20 December 2026, answer A on q-prof-change-points-2). A Miner who
+becomes a Hunter gets the Miner's 1 in Might back as a free point, not
+1 in Precision. Points spent from ranks and from the creation points
+stay where they are, so a change is also a way to earn more points:
+the new ladder hands a point at every rank again.
+
+Keeping the profession and swapping its half (a Blightbrewer becoming a
+Physicker) is a profession change, and costs the same (Patrick, 16
+December 2026). The old profession's recipes and spells go with it, and
+changing back does not bring them back; spells from a tome or an outside
+trade stay, and so do the old profession's unspent spell points, so changing
+back never hands out its starting points again (Patrick, 16 December 2026).
+
+A profession change keeps your outside trades as they are, with the
+Masters who taught them, and they still count as your two (Patrick, 16
+December 2026: no change to them). The new profession cannot be one that
+owns one of your outside trades. A change still needs your sister half's
+Master and any apprentices of yours ended first. A class a Master taught
+you can be taken as your own class only after that teaching is ended.
+
 While you make a character, the class and profession you pick are not
 sent until Confirm, but the Esc menu's Skill tree already shows the points
 they will place, in green, as soon as a pick is whole.
