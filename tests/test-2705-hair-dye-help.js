@@ -49,8 +49,8 @@ const flat = body.replace(/\*\*/g, '').replace(/\s+/g, ' ');
 // ------------------------------------------------------------- what it says
 yes('it opens with a Tailor (Haberdasher or Liverywright) steeping it at a cooking spot',
     /^A Tailor \(Haberdasher or Liverywright\) steeps hair dye at a cooking spot\./.test(flat.trim()));
-yes('anyone can use one, on themselves from K or on someone else once they accept',
-    /Anyone can use one: on yourself from the K panel, or on someone else once they accept\./.test(flat));
+yes('anyone can use one, on themselves from the Esc menu or on someone else once they accept',
+    /Anyone can use one: on yourself from the menu, or on someone else once they accept\./.test(flat));
 yes('the how-to is for a Tailor', /If you are a Tailor, carry a bottle of water/.test(flat));
 yes('it takes a bottle of water and what the dye needs', /bottle of water/i.test(flat) && /what the dye needs/i.test(flat));
 yes('somebody who is not a Tailor is turned away and keeps what they carry',
@@ -59,11 +59,11 @@ const REFUSAL = 'Steeping hair dye is work for a Haberdasher or Liverywright. No
 yes('the page quotes the refusal line', flat.indexOf('"' + REFUSAL + '"') >= 0);
 yes('you press E on the cooking spot and stay by the fire', /press E on the cooking spot/.test(flat) && /stay by the fire/i.test(flat));
 yes('walking away early makes and uses nothing', /Walk away[^.]*nothing is made or used/i.test(flat));
-yes('your own hair is from the Hair dye page of the K panel, Dye my hair',
-    /Hair dye page of the K panel/.test(flat) && /Dye my hair/.test(flat));
-yes('somebody else\'s is K while looking at them, then Offer to dye',
-    /look at them and press K, then Offer to dye/.test(flat));
-yes('or Dye hair beside them under Near you on the P panel', /Dye hair beside them under Near you on the P panel/.test(flat));
+yes('your own hair is from Hair dye under You in the Esc menu, Dye my hair',
+    /press Escape, open Hair dye under You/.test(flat) && /Dye my hair/.test(flat));
+yes('somebody else\'s is the key beside Offer hair dye while looking at them',
+    /look at them and press the key beside Offer hair dye/.test(flat));
+yes('or Dye hair beside them on Online in the menu', /Dye hair beside them on Online in the menu/.test(flat));
 yes('with more than one dye the button names the dye', /more than one dye in your pack, that button names the dye/.test(flat));
 yes('they answer Accept or Refuse, and nothing changes until Accept',
     /Accept and Refuse/.test(flat) && /nothing is used or changed until they press Accept/.test(flat));
