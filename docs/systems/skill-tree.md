@@ -135,9 +135,19 @@ becomes a Hunter gets the Miner's 1 in Might back as a free point, not
 stay where they are, so a change is also a way to earn more points:
 the new ladder hands a point at every rank again.
 
-A profession change needs every teaching arrangement on Masters and
-apprentices ended first. A class a Master taught you can be taken as
-your own class only after that teaching is ended.
+Keeping the profession and swapping its half (a Blightbrewer becoming a
+Physicker) is a profession change, and costs the same (Patrick, 16
+December 2026). The old profession's recipes and spells go with it, and
+changing back does not bring them back; spells from a tome or an outside
+trade stay, and so do the old profession's unspent spell points, so changing
+back never hands out its starting points again (Patrick, 16 December 2026).
+
+A profession change keeps your outside trades as they are, with the
+Masters who taught them, and they still count as your two (Patrick, 16
+December 2026: no change to them). The new profession cannot be one that
+owns one of your outside trades. A change still needs your sister half's
+Master and any apprentices of yours ended first. A class a Master taught
+you can be taken as your own class only after that teaching is ended.
 
 While you make a character, the class and profession you pick are not
 sent until Confirm, but the K panel's Skill tree already shows the points

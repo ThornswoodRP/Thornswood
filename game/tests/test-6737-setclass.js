@@ -57,6 +57,41 @@ for (const server of ['dev', 'main']) {
     keepProf.ok && keepProf.state.points===1 && keepProf.state.tree.might===2 && keepProf.state.placed.might===1 &&
     keepProf.state.placed.burden===1 && keepProf.state.placed.resilience===1 && !keepProf.state.tree.vigor);
 
+  // Patrick, 16 Dec 2026, U33 ("Secondary professions": "No Change"): a
+  // change leaves the outside trades, their Masters and their count, and a
+  // profession that owns one cannot be the new one. The staff test command
+  // still asks for the teaching to end first.
+  let master = P.pickProfession(P.fresh(), 'cook', 'hearthcook').state; master.ranks.hearthcook = 'master';
+  let learner = P.pickProfession(P.fresh(), 'warrior', 'berserker').state;
+  learner = P.teach(learner, master, 'hearthcook', { id: 7, name: 'Hilde', at: 1 }).state;
+  let kept = P.changeChoice(learner, 'profession', 'smith', 'platewright');
+  yes(server + ': a profession change keeps the outside trade, its Master and its count',
+    kept.ok && kept.state.prof === 'smith' && kept.state.taught.join() === 'hearthcook' &&
+    kept.state.ranks.hearthcook === 'novice' && kept.state.masters.hearthcook.id === 7 && !kept.state.ranks.berserker);
+  let clash = P.changeChoice(learner, 'profession', 'cook', 'confectioner');
+  yes(server + ': a profession that owns one of the outside trades cannot be the new one',
+    !clash.ok && /Hearthcook is one of your outside trades/.test(clash.why));
+  yes(server + ': the staff test command still asks for the teaching to end first',
+    !P.setProfessionForTesting(learner, 'smith', 'platewright').ok);
+  // U34 ("Recipes and spells from the old one": "Gone with it"): the old
+  // profession's spells leave the kept history, a tome's stay, and its
+  // unspent spell points wait for a change back as before.
+  let oldMage = P.pickProfession(P.fresh(), 'mage', ['destruction', 'restoration']).state;
+  oldMage.spells.known = ['Flames', 'Firebolt', 'Healing']; oldMage.spells.points = 2;
+  oldMage.spellHistory = { spells: [], staffSpells: [], points: {}, otherSpells: ['Skyrim.esm:0x1234'] };
+  let away = P.changeChoice(oldMage, 'profession', 'warrior', 'berserker');
+  yes(server + ': changing away from Mage takes its spells out of the history and keeps the tome\'s',
+    away.ok && away.state.spellHistory.spells.length === 0 && away.state.spellHistory.otherSpells.join() === 'Skyrim.esm:0x1234');
+  away.state.points = 5;
+  let back = P.changeChoice(away.state, 'profession', 'mage', ['destruction', 'alteration']);
+  yes(server + ': changing back brings no old spell back, and the old unspent points, not new ones',
+    back.ok && back.state.spellHistory.spells.length === 0 && back.state.spells.points === 2);
+  let swap = P.changeChoice(oldMage, 'profession', 'mage', ['destruction', 'alteration']);
+  yes(server + ': a Mage who swaps a school loses only that school\'s spells',
+    swap.ok && swap.state.spellHistory.spells.join() === 'Flames,Firebolt');
+  yes(server + ': the staff test command keeps the whole history',
+    P.setProfessionForTesting(oldMage, 'warrior', 'berserker').state.spellHistory.spells.length === 3);
+
   function state(actor) { return w.prop(actor, 'thornswoodCharacter'); }
   function rules(actor) { const s = state(actor); delete s.panel; delete s.asked; return JSON.stringify(s); }
   function records() {

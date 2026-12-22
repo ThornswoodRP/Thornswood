@@ -519,6 +519,10 @@ link, and the old line goes.
   back as free points, and the new pick places none.** 16 and 20 Dec 2026,
   Patrick's answers on his report page,
   [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7893069414).
+- **Swapping your profession's half counts as the change; the old
+  profession's recipes and spells go with it; your outside trades stay as
+  they are.** 16 Dec 2026, Patrick's answers on the UI questions (U32, U33,
+  U34), [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573).
 - **A Master takes the sister half to Advanced and no further, teaches up to
   two halves of other professions at novice, and teaches one other class at
   novice. Nothing else is taught past novice.** 20 Dec 2026, Patrick's
