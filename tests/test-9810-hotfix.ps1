@@ -45,6 +45,7 @@ function Yes([string]$what, [bool]$cond) {
 function Why([scriptblock]$do) { try { $null = & $do; return '' } catch { return $_.Exception.Message } }
 
 # EnginePin.ps1, HotfixCommit.ps1 and MergeRelease.ps1 come with it.
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $rel 'HotfixPromotion.ps1')
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-9810-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
@@ -172,7 +173,7 @@ try {
     $null = G @('push', '--quiet', 'origin', "${on}:refs/tags/try-1", "$(Forge $on):refs/tags/try-2", "${main}:refs/tags/try-3")
     $forged = G @('rev-parse', 'refs/tags/try-2^{commit}') $origin
     $shallow = Join-Path $tmp 'shallow'
-    $null = G @('clone', '--quiet', '--depth', '1', '--branch', 'main', ('file://' + $(if ($IsWindows) { '/' } else { '' }) + $origin.Replace('\', '/')), $shallow) $tmp
+    $null = G @('clone', '--quiet', '--depth', '1', '--branch', 'main', ('file://' + $(if ($OnWindows) { '/' } else { '' }) + $origin.Replace('\', '/')), $shallow) $tmp
     $why = Receive-HotfixCommit -Commit $on -RepoDir $shallow
     Yes "A. a checkout one commit deep fetches what the look needs and holds it ($why)" ($why -ceq '')
     $why = Receive-HotfixCommit -Commit $forged -RepoDir $shallow
@@ -229,7 +230,7 @@ try {
     $hook = Join-Path $work '.git/hooks/pre-push'
     $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $hook)
     [IO.File]::WriteAllText($hook, "#!/bin/sh`nif [ ! -f .git/raced ]; then : > .git/raced; git --git-dir='$($origin.Replace('\', '/'))' update-ref refs/tags/build-1.3.24 $other; fi`nexit 0`n", $utf8)
-    if (-not $IsWindows) { & chmod +x $hook }
+    if (-not $OnWindows) { & chmod +x $hook }
     $m = Make '4, 6'
     Remove-Item -LiteralPath $hook -Force
     Yes "B. when another release took the number first, it counts again ($($m.Out['tag']))" ($m.Code -eq 0 -and $m.Out['tag'] -ceq 'build-1.3.25' -and $m.Said -match 'build-1\.3\.24 was taken by another release just now' -and $m.Out['fixes'] -ceq "$fix $fix2")
