@@ -259,7 +259,10 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('C2: and past it the count waits at the next threshold again', P.rankOf(st(LINA), 'platewright') === 'advanced');
   lines = heard(srv.send(LINA, '/apprentice leave platewright'));
   yes('C2: ending it again is refused, nothing to end (' + lines.join(' ') + ')', /Nobody has taken you on in that/.test(lines.join(' ')));
-  yes('C2: the row is back on his look prompt now she has no Master in it', !!srv.near(EORLUND)[hex(LINA)].a);
+  // #9574 (Patrick, 20 Dec 2026): a Master takes a sister half to Advanced and no further,
+  // so at Advanced there is nothing left to take her on in.
+  yes('C2: the row does not come back on his look prompt, she is at Advanced, as far as a Master takes a sister half',
+      !srv.near(EORLUND)[hex(LINA)].a);
 
   // An outside trade, ended by the apprentice: it stays counted.
   heard(srv.send(HROKI, '/apprentice ' + hex(SVEN) + ' hearthcook'));

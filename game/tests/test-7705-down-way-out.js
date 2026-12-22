@@ -433,7 +433,8 @@ if (HURT_SRC && DYING_SRC) {
   const b = FR.indexOf('  // <<< held down: end <<<');
   yes('F0 the front plugin has the held down block', a >= 0 && b > a);
   if (a >= 0 && b > a) {
-    const hooks = [], updates = [], said = [];
+    const hook = require(path.join(REPO_DIR, 'tests', 'hook-scripts.js')).newHook(); // the fork's hook scripts (#9057)
+    const updates = [], said = [];
     const sp = {
       // Skyrim Platform returns a callable sentinel for unset storage keys.
       storage: new Proxy({}, {
@@ -442,17 +443,19 @@ if (HURT_SRC && DYING_SRC) {
           return function () { throw new Error('Unset storage key ' + key); };
         }
       }),
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
     new Function('sp', 'guard', 'say', 'log', FR.slice(a, b))(
       sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); },
       function () { said.push(Array.prototype.slice.call(arguments).join(' ')); });
     const frame = function () { updates.forEach(function (f) { f(); }); };
-    const send = function (name) { const ctx = { animEventName: name, selfId: 0x14 }; hooks[0].h.enter(ctx); return ctx.animEventName; };
+    const send = function (name) { return hook.send(0x14, name, true); };
     const UP = ['staggerStart', 'recoilStart', 'recoilLargeStart', 'JumpStandingStart', 'JumpDirectionalStart',
                 'SprintStart', 'SneakStart', 'SneakStop', 'IdleForceDefaultState', 'IdleStop'];
-    yes('F1 one hook, on their own character and nobody else\'s', hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14);
+    yes('F1 one hook, on their own character and nobody else\'s', hook.adds.length === 1 && hook.adds[0].first === 0x14 && hook.adds[0].last === 0x14);
+    yes('F1 ...a hook script, run on the game thread where the event is', typeof hook.adds[0].what === 'string');
     frame();
     yes('F2 a never-downed character can jump, sprint, and reset when storage returns its unset-key sentinel',
       typeof sp.storage.thornswoodDown === 'function' && UP.every(function (n) { return send(n) === n; }));
@@ -464,11 +467,19 @@ if (HURT_SRC && DYING_SRC) {
     yes('F3 ...the pose itself and walking in it pass', send('BleedoutStart') === 'BleedoutStart' &&
       send('BleedoutStop') === 'BleedoutStop' && send('FootLeft') === 'FootLeft');
     send('staggerStart');
+    frame();
+    frame();
     yes('F4 each refused name is said once', said.filter(function (l) { return l === 'held down: refused staggerStart'; }).length === 1 &&
       said.some(function (l) { return l === 'held down: let FootLeft through'; }));
     sp.storage.thornswoodDown = false;
     frame();
     yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }));
+    sp.storage.thornswoodDown = true;
+    frame();
+    send('staggerStart');
+    frame();
+    yes('F6 a second down says its refusals again', said.filter(function (l) { return l === 'held down: refused staggerStart'; }).length === 2);
+    yes('F6 ...and the hook script never threw', hook.errors.length === 0);
   }
 }
 

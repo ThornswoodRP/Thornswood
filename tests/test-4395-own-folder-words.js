@@ -67,8 +67,8 @@ yes('and nothing unticks it before Install', !/chkOwn\.IsChecked = (?:false|null
 const place = read('launcher', 'app', 'InstallPlace.cs');
 yes('the line under the box no longer says the folder is off for now', !/Off for now/i.test(place));
 yes('the choice shows current own-folder consequences', /txtOwn\.Text = InstallPlace\.SayOwnGame/.test(win));
-yes('  ticking leaves the Steam copy untouched and the launcher builds the folder', /Nothing is written into your Steam copy/.test(place) && /The launcher makes/.test(place));
-yes('  unticking puts the content into the Steam copy', /Off\. Thornswood's own files go into your Steam copy/.test(place));
+yes('  ticked it says nothing more', /if \(on\) return "";/.test(place));
+yes('  unticked it says what the Steam copy\'s drive needs', /"Off: also needs about " \+ Gb\(r\.Need\) \+ " on " \+ Letter\(r\.Drive\) \+ ", where Steam keeps Skyrim\."/.test(place));
 /* ---- the texts ------------------------------------------------------------- */
 // The Downloads page is written by site\lib\downloads.js out of joined string
 // pieces, so the pieces are put back together before it is read.

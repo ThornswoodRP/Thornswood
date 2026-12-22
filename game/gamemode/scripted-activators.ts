@@ -717,10 +717,16 @@ const SHRINES = {
   full one 141a0 (ref 141a2) is disabled beside it. Dawnguard's own script
   on it belongs to a quest this server never runs, and the press is
   answered here and stops, as a shrine's is.
+
+  The Forsworn's is the Hagraven Altar in Druadach Redoubt Cave. Nothing in
+  the load order was one, so Thornswood-Content.esp stands an activator
+  (18033, scripts/mods/Add-ContentRecords.py HAGRAVEN_ALTAR) where
+  game/data/station-sites.json, kind altar, measures.
 */
 const FACTION_ALTARS = {
   '1419f:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
   '141a0:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '18033:Thornswood-Content.esp': { title: 'The Hagraven Altar', tradition: 'forsworn' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
@@ -1048,21 +1054,6 @@ function spellOn(actorId, spellDesc, on) {
   } catch (e) {
     log('shrine: could not', on ? 'add' : 'remove', spellDesc, '-', e);
     return false;
-  }
-}
-
-/*
- * Instruments (PlayFluteLuteDrum.esp) used to be handed out as a Class
- * privilege for the old bard trade. That trade is RP-only now: chargen no
- * longer calls armBard for it. The WEAP records and PlayInstrumentSpell stay
- * in the load order for anyone who has an instrument (Woodwright craft, the
- * Lute, Flute and Drum emotes). The helper remains so a stray call cannot throw.
- */
-const INSTRUMENT_SPELL = '9456:PlayFluteLuteDrum.esp';
-
-function armBard(actorId) {
-  if (spellOn(actorId, INSTRUMENT_SPELL, true)) {
-    log('bard', actorId.toString(16), 'can play their instruments');
   }
 }
 
@@ -2309,6 +2300,11 @@ function huntGate(actorId, refrId, baseDesc) {
   // or nothing at all, and all three of those are somebody else's to answer.
   if (!dead) return null;
 
+  // A pet's body, or a stray's from a den (#8109), gives nothing: one that
+  // comes back would be a pelt on a loop.
+  const pets = globalThis.__thornswoodPets;
+  if (isCarcass(baseDesc) && pets && pets.isPet && pets.isPet(refrId)) return 'Nothing is taken from a pet.';
+
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
   if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.' };
@@ -2452,6 +2448,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // the creation block (activateInHall in character-creation.ts).
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
+  // The way out of a realm somebody is banished to (banish.ts, #9812).
+  const banish = globalThis.__thornswoodBanish;
+  const shutTo = banish ? banish.refuseDoor(refrId, casterRefrId) : '';
+  if (shutTo) { say(casterRefrId, shutTo); return false; }
 
   /*
     A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).

@@ -78,9 +78,9 @@ Yes 'nothing opens the bare collection address any more' (-not ([regex]::IsMatch
 # revision where Vortex answers Nexus links, and CollectionLink otherwise
 # (test-5200-collection-in-vortex.ps1).
 $open = Method $shell 'static async void OpenCollection()'
-Yes 'the bar''s button, the missing-mods box and the cards open the revision, through OpenCollection' (
+Yes 'the bar''s button, Play''s two boxes about the mods and the cards open the revision, through OpenCollection' (
     ([regex]::Matches($update, 'OpenCollection\(\);')).Count -eq 1 -and
-    ([regex]::Matches($play, 'OpenCollection\(\);')).Count -eq 1 -and
+    ([regex]::Matches($play, 'OpenCollection\(\);')).Count -eq 2 -and
     $packs.Contains('b.Click += delegate { OpenCollection(); };') -and
     $open.Contains('string page = CollectionLink();') -and
     -not ([regex]::IsMatch($update + $play + $packs, 'ProcessStartInfo\((CollectionLink\(\)|url)\)')))
@@ -89,7 +89,7 @@ Yes 'the button names the revision it opens' ($buttonText.Contains('"Open revisi
 
 # ---- ahead ------------------------------------------------------------------
 $bar = Method $shell 'static void ShowCollectionBar(int revision = -1)'
-Yes 'the ahead card says nothing needs installing' ($bar.Contains('nothing needs installing'))
+Yes 'the ahead card says nothing needs installing' ($bar.Contains('nothing to install'))
 # Since #3201 the card's button above Play and Settings' are one handler with
 # one label and one visibility, in ShellUpdate.cs (InstallNowPressed, InstallShown).
 Yes 'the ahead card has no install button' ($bar.Contains('InstallShown(problem != "ahead");') -and
@@ -97,12 +97,13 @@ Yes 'the ahead card has no install button' ($bar.Contains('InstallShown(problem 
 $click = Method $update 'static void InstallNowPressed()'
 Yes 'a press on the bar''s button while ahead opens nothing' ($click.Contains('if (collectionBarUp && CollectionProblem() == "ahead") return;'))
 $draw = Method $shell 'static bool DrawStatus()'
-$aheadAt = $draw.IndexOf('CollectionProblem(collectionRevision) == "ahead"')
-$installAt = $draw.IndexOf('"INSTALL THE MODS FIRST"')
-Yes 'Play has its own label for ahead, ahead of the install label' ($aheadAt -gt 0 -and $installAt -gt $aheadAt -and $draw.Contains('btnPlay.Content = "WAITING FOR THE SERVER";'))
-Yes 'its tooltip says nothing needs installing' ($draw.Substring([Math]::Max(0, $aheadAt), 700).Contains('Nothing needs installing.'))
-Yes 'a copy behind reads UPDATE THE MODS FIRST' ($draw.Contains('== "stale" ? "UPDATE THE MODS FIRST" : "INSTALL THE MODS FIRST"'))
-Yes 'Play is still enabled by the same test, less the old feed''s hold (#5608)' ($draw.Contains('btnPlay.IsEnabled = termsAccepted && all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;'))
+# Play keeps its own word while the card is up, and the line under it is the
+# card's title, so a copy ahead is told the server is what is behind (#9224).
+Yes 'Play held by the card says the card''s own title under it, for behind, ahead and not installed' (
+    $draw -match 'else if \(collectionBarUp && !playing\)\s*\{\s*btnPlay\.Content = "PLAY";\s*SayPlay\(new List<Check> \{ new Check\("Mods", false, ""\) \{ Problem = txtUpdateTitle\.Text \} \}\);')
+Yes 'the ahead title says the server has not caught up' ($bar.Contains('"The server has not caught up with you"'))
+Yes 'the behind title says the mods need updating' ($bar.Contains('"Your mods need updating"'))
+Yes 'Play is still enabled by the same test, less the old feed''s hold (#5608)' ($draw.Contains('btnPlay.IsEnabled = termsAccepted && all && !held && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;'))
 $status = Method $packs 'static Control CollectionStatusCard()'
 Yes 'the Diagnostics ahead card has no button' ($status.Contains('installing; Play opens once the server is rebuilt on your revision.", false);'))
 Yes 'CollectionCard leaves the button out when asked' ((Method $packs 'static Control CollectionCard(string title, string body, bool button = true)').Contains('if (button)'))

@@ -120,7 +120,7 @@ $appDir = Join-Path (Join-Path $Repo 'launcher') 'app'
 $shell = [IO.File]::ReadAllText((Join-Path $appDir 'Shell.cs'))
 $packs = [IO.File]::ReadAllText((Join-Path $appDir 'ShellCollection.cs'))
 Yes 'no bar calls the feed''s number the collection''s revision' (-not ($shell + $packs).Contains('"The collection is on revision "'))
-Yes 'the behind bar names the revision the server was built against' ($shell.Contains('"The server was built against collection revision " + wants'))
+Yes 'the behind bar names the revision here and the server''s' ($shell.Contains('txtUpdateNote.Text = "Revision " + mine + " \u2192 " + wants;'))
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

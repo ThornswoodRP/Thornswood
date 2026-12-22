@@ -672,7 +672,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(now()-begin>=4) break;
       let seen=Infinity;
       for(const s of humans.values()) if(s.cellOrWorld===h.state.cellOrWorld) seen=Math.min(seen,distance(s.pos,h.state.pos));
-      if(h.ambush ? seen>AMBUSH_RANGE : seen<=4096) continue;
+      // A pet is set down at once, beside the owner it arrived with (#8109).
+      const pet=!!(policies.get(id) && policies.get(id).follow);
+      if(!pet && (h.ambush ? seen>AMBUSH_RANGE : seen<=4096)) continue;
       held.delete(id);
       try {
         if(h.ambush) emerge(h);
@@ -683,7 +685,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } catch(e) {reject(id,e);}
     }
+    followWaiting();
     wake();
+  }
+  /*
+    A PET WITH NO WALKABLE GROUND UNDER IT (#8109): set down beside its owner
+    where no navmesh is read, or that has none in reach (a ledge, a roof, a
+    room with no navmesh). It is not searched for a floor and set down away
+    from its owner, and it is not given up on: it stands where it is, and
+    once its owner is in another room or world, or more than FOLLOW_RUN
+    away, it is set down beside them and prepared there. A pet told to stay
+    stands.
+  */
+  const waitingPets=new Map();
+  function followWaiting() {
+    for(const [id,wp] of waitingPets) {
+      const policy=policies.get(id);
+      if(!policy || !policy.follow) continue;
+      const o=humans.get(policy.follow);
+      if(!o || o.cellOrWorld===wp.cell && distance(o.pos,wp.pos)<=FOLLOW_RUN) continue;
+      waitingPets.delete(id);
+      try {
+        nativeCall('set',id,'locationalData',{cellOrWorldDesc:nativeCall('getDescFromId',o.cellOrWorld),
+          pos:o.pos.slice(),rot:o.rot.slice()});
+        preparing.push(id);
+      } catch(e) {reject(id,e);}
+    }
   }
   function meshTick() {
     armed.delete(meshTick);
@@ -740,6 +767,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const bank=ensureBank(state.cellOrWorld,state.pos);
         if(!bank.ready) { bank.waiting.push({id,state,saved}); continue; }
         const node=locate(bank,state.pos,state);
+        if(!node && policies.get(id) && policies.get(id).follow) {
+          waitingPets.set(id,{id,cell:state.cellOrWorld,pos:state.pos.slice()});
+          nativeCall('stopNpcMovement',id);
+          continue;
+        }
         if(!node) { strand(id,state,saved,bank); continue; }
         // Set down beyond its leash at an earlier start (#2067).
         const policy=policies.get(id);
@@ -809,7 +841,57 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     return [p[0],p[1],a.state && a.state.swims ? Math.min(z,a.state.swimTop) : z];
   }
   function withinHome(a,pos,cell=a.cell) {
+    // A pet that follows its owner (#8109) has no home: wherever its owner
+    // goes is where it may be.
+    if(a.policy && a.policy.follow) return true;
     return !a.policy || cell===a.policy.cell && distance(a.policy.home,pos)<=a.policy.leash;
+  }
+  /*
+    A PET FOLLOWS ITS OWNER (#8109). Its policy names the owner (follow, a
+    person's form id, set by the population from the pet's marker or by
+    follow() below), and docile, which every pet and every stray waiting to be
+    tamed has: it picks no fight and no NPC picks one with it.
+
+    Each step reads where the owner is. Further than FOLLOW_CLOSE in the same
+    room, it walks the navmesh to them by the same route search a chase uses,
+    at a run once they are FOLLOW_RUN away. When there is no route, or they
+    are in another room or world (a load door, a ride, /tp), or FOLLOW_LOST
+    away, it is set down where they stand, the way Skyrim's own followers
+    arrive with you through a door; the next step takes it on there. A place
+    with no prepared navmesh yet, or none under the owner's feet, keeps it
+    standing where it was set until there is (its mesh is read) or the owner
+    has moved on, when it is set down beside them again. An owner who is not
+    connected leaves it standing; the pets block takes it out of the world.
+  */
+  const FOLLOW_CLOSE=192,FOLLOW_RUN=640,FOLLOW_LOST=2048;
+  function ownerOf(a) {
+    try {
+      const o=nativeCall('getNpcAIState',a.policy.follow);
+      return validState(o) && o.isConnected && !o.isDisabled ? o : null;
+    } catch(e) {return null;}
+  }
+  function halt(a) {
+    if(!a.paused) nativeCall('stopNpcMovement',a.id);
+    a.paused=true;a.path=[];a.target=0;
+  }
+  function besideOwner(a,o) {
+    nativeCall('set',a.id,'locationalData',{cellOrWorldDesc:nativeCall('getDescFromId',o.cellOrWorld),
+      pos:o.pos.slice(),rot:o.rot.slice()});
+    a.path=[];a.goal=null;a.arrivals=(a.arrivals||0)+1;
+  }
+  // The route to the owner, or false when the pet was set down beside them.
+  function followPlan(a,s,o) {
+    const apart=o.cellOrWorld===a.cell ? distance(o.pos,a.pos) : Infinity;
+    a.mode='follow';a.target=0;a.dwell=0;a.hurry=apart>FOLLOW_RUN;
+    if(apart>FOLLOW_LOST) {besideOwner(a,o);return false;}
+    if(apart<=FOLLOW_CLOSE) {a.path=[];a.goal=null;return true;}
+    if(a.path.length && a.goal && distance(a.goal,o.pos)<=FOLLOW_CLOSE) return true;
+    const tn=locate(a.bank,o.pos,s);
+    const route=tn && pathTo(a,tn,[o.pos[0],o.pos[1],npcSurface(tn,o.pos)+a.lift]);
+    if(route) {a.path=route;a.goal=o.pos.slice();return true;}
+    if(apart>FOLLOW_RUN) {besideOwner(a,o);return false;}
+    a.path=[];a.goal=null;
+    return true;
   }
   function humanTick() {
     const next=new Map();
@@ -835,6 +917,101 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     schedule(humanTick,1000);
   }
   /*
+    SHUT GATES ARE WALLS (#9536). In the game a gate, a pole or a portcullis
+    whose base is marked Obstacle cuts the navmesh under it while it stands
+    shut, and the navmesh itself runs straight under it, one piece. The
+    server walked its NPCs over that navmesh as if nothing stood there: the
+    warlock behind Harmugstahl's shut poles (navmesh d507e, linked across
+    the pole line under six of them) walked through them to a tester on
+    20 Dec 2026, before the lever that lowers them was pulled.
+    The engine hands over each such placement (getNavmeshObstacles, by
+    place like the navmeshes). A gate here is one whose script is the
+    game's two-state gate (default2StateActivator, or the portcullis's own);
+    a retractable bridge is not, as raised is its shut and it stands
+    lowered (#8778). A gate is open when it is disabled, when the last
+    animation the server played on it opens it, or, while the server has
+    played none, when Skyrim places it open (its start pose, from the start
+    poses block). Otherwise it is shut, and no route enters a triangle its
+    footprint covers: its object bounds at its scale, GATE_REACH wider each
+    side, turned by its z rotation (gates stand upright), over the floor
+    from GATE_BELOW under it to its top. Its state is read again at most
+    once in GATE_READ_EVERY.
+  */
+  const GATE_REACH=24,GATE_BELOW=128,GATE_READ_EVERY=1000;
+  const bankGates=new WeakMap(),gateKinds=new Map(),gateStates=new Map(),nodeGates=new WeakMap();
+  const startPose=options && options.startPose || (()=>'');
+  function scriptText(id) {
+    const found=nativeCall('lookupEspmRecordById',id);
+    const field=found && found.record && (found.record.fields || []).find(f=>f.type==='VMAD');
+    return field ? Buffer.from(field.data).toString('latin1').toLowerCase() : '';
+  }
+  function isGate(o) {
+    if(!gateKinds.has(o.base)) {
+      const text=scriptText(o.base);
+      gateKinds.set(o.base,text.includes('raise') ? 'bridge' :
+        text.includes('default2stateactivator') || text.includes('norportcullisscript') ? 'gate' : '');
+    }
+    if(gateKinds.get(o.base)) return gateKinds.get(o.base)==='gate';
+    // Placed with its own script, a base without one can still be a gate.
+    const own=scriptText(o.id);
+    return !own.includes('raise') && (own.includes('default2stateactivator') || own.includes('norportcullisscript'));
+  }
+  function gatesOf(bank,pos) {
+    if(bankGates.has(bank)) return bankGates.get(bank);
+    const gates=[];
+    if(api.getNavmeshObstacles) {
+      for(const o of nativeCall('getNavmeshObstacles',bank.cell,pos)) {
+        if(!isGate(o)) continue;
+        const b=o.bounds,k=o.scale>0 ? o.scale : 1,z=o.rot[2];
+        gates.push({id:o.id,x:o.pos[0],y:o.pos[1],cos:Math.cos(z),sin:Math.sin(z),
+          x0:b[0]*k-GATE_REACH,x1:b[3]*k+GATE_REACH,y0:b[1]*k-GATE_REACH,y1:b[4]*k+GATE_REACH,
+          bottom:o.pos[2]+b[2]*k-GATE_BELOW,top:o.pos[2]+b[5]*k});
+      }
+    }
+    bankGates.set(bank,gates);
+    return gates;
+  }
+  // Whether a gate's footprint covers any of a triangle. The triangle is
+  // turned into the gate's own frame, where the footprint is a box; they
+  // meet unless the box's two sides or the triangle's three edges part them.
+  function covers(g,points) {
+    if(Math.max(...points.map(p=>p[2]))<g.bottom || Math.min(...points.map(p=>p[2]))>g.top) return false;
+    const local=points.map(p=>{
+      const dx=p[0]-g.x,dy=p[1]-g.y;
+      return [dx*g.cos-dy*g.sin,dx*g.sin+dy*g.cos];
+    });
+    if(Math.max(...local.map(p=>p[0]))<g.x0 || Math.min(...local.map(p=>p[0]))>g.x1 ||
+        Math.max(...local.map(p=>p[1]))<g.y0 || Math.min(...local.map(p=>p[1]))>g.y1) return false;
+    const box=[[g.x0,g.y0],[g.x1,g.y0],[g.x1,g.y1],[g.x0,g.y1]];
+    for(let e=0;e<3;e++) {
+      const p=local[e],q=local[(e+1)%3],nx=q[1]-p[1],ny=p[0]-q[0];
+      const side=v=>(v[0]-p[0])*nx+(v[1]-p[1])*ny,third=side(local[(e+2)%3]);
+      if(third>0 ? box.every(v=>side(v)<0) : third<0 && box.every(v=>side(v)>0)) return false;
+    }
+    return true;
+  }
+  function gateShut(g) {
+    const at=now(),known=gateStates.get(g.id);
+    if(known && at-known.at<GATE_READ_EVERY) return known.shut;
+    let shut;
+    if(nativeCall('get',g.id,'isDisabled')) shut=false;
+    else {
+      const last=nativeCall('get',g.id,'lastAnimEvent');
+      shut=typeof last==='string' && last ? !/^open/i.test(last) : !startPose(g.id);
+    }
+    gateStates.set(g.id,{at,shut});
+    return shut;
+  }
+  // Whether a route may enter n: no shut gate stands over it.
+  function passable(a,n) {
+    let known=nodeGates.get(n);
+    if(!known || known.bank!==a.bank) {
+      known={bank:a.bank,gates:gatesOf(a.bank,a.pos).filter(g=>covers(g,n.points))};
+      nodeGates.set(n,known);
+    }
+    return !known.gates.some(gateShut);
+  }
+  /*
     WHY A FIGHT ENDS (#8546). On Main on 17 Dec 2026 a tester said the
     draugr stop chasing as soon as you step a little away. A fight ends here
     when its target dies or goes, leaves the cell, goes past 4096 or out of
@@ -848,6 +1025,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // A fight keeps to the actor's cell, not its home circle (#8985): see
   // update(). Anything else keeps to the home circle.
   function withinCell(a,pos,cell=a.cell) {
+    // A pet that follows its owner (#8109) has no home cell either: it goes
+    // through every door its owner does.
+    if(a.policy && a.policy.follow) return true;
     return !a.policy || cell===a.policy.cell;
   }
   // live: the state just read from the engine, where a person must be connected.
@@ -880,7 +1060,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
       for(const link of n.links) {
         if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
-            inside(a,standAt(a,link.middle)) && inside(a,standAt(a,link.node.center))) {
+            inside(a,standAt(a,link.middle)) && inside(a,standAt(a,link.node.center)) && passable(a,link.node)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -910,7 +1090,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         return edges.reverse().map(p=>standAt(a,p)).concat([end]);
       }
       for(const link of n.links) {
-        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state)) {
+        if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) && passable(a,link.node)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -957,7 +1137,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
       for(const link of n.links) {
         if(!previous.has(link.node) && a.bank.meshes.has(link.node.mesh) && walkable(link.node,a.state) &&
-            withinHome(a,standAt(a,link.middle)) && withinHome(a,standAt(a,link.node.center))) {
+            withinHome(a,standAt(a,link.middle)) && withinHome(a,standAt(a,link.node.center)) && passable(a,link.node)) {
           previous.set(link.node,{from:n,middle:link.middle});queue.push(link.node);
         }
       }
@@ -978,7 +1158,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,a.state) &&
-      inside(standAt(a,l.middle)) && inside(standAt(a,l.node.center)));
+      inside(standAt(a,l.middle)) && inside(standAt(a,l.node.center)) && passable(a,l.node));
     a.sequence++;
     if(links.length) {
       const link=links[(a.sequence+a.id)%links.length];
@@ -1022,6 +1202,45 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
   }
+  /*
+    SUMMONS (#9538). A summoned creature fights what fights its caster:
+    the nearest NPC within SIGHT of the caster whose fight is with the
+    caster or with the creature, or who would start one with the caster
+    (hostile(), the game's own rule, the aggro radius included). It never
+    starts a fight with a person; one who strikes it is fought back like
+    any blow (combatTarget, in update). With nobody to fight it follows its
+    caster the way a pet follows its owner: its policy's follow names the
+    caster (npc-population-policy.ts), and followPlan takes it there.
+  */
+  function sideOf(other) {
+    const summon=other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || null : other.state;
+  }
+  // Whose side a target is on, read now: a summon's is its caster's.
+  function liveSide(id,live) {
+    const other=actors.get(id),summon=other && other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || {factions:[],isHuman:false} : factionData(live);
+  }
+  function casterFoe(a,casterId,caster) {
+    let target=0,targetState=null,best=Infinity;
+    const x=Math.floor(caster.pos[0]/512),y=Math.floor(caster.pos[1]/512);
+    let inspected=0;
+    search: for(let dx=-3;dx<=3;dx++) for(let dy=-3;dy<=3;dy++) {
+      for(const id of npcTiles.get(caster.cellOrWorld+':'+(x+dx)+':'+(y+dy)) || []) {
+        if(id===a.id) continue;
+        const other=actors.get(id);
+        if(!other || other.state.isDead || other.state.isDisabled || sideOf(other)===caster) continue;
+        const near=distance(other.pos,caster.pos);
+        if(near>SIGHT) continue;
+        const fights=(other.mode==='combat' && (other.target===casterId || other.target===a.id)) ||
+          hostile(other.state,caster,near);
+        const d=distance(other.pos,a.pos);
+        if(fights && d<best) {target=id;targetState=other.state;best=d;}
+        if(++inspected>=48) break search;
+      }
+    }
+    return {target,targetState};
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
@@ -1034,10 +1253,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 60 in every mode and every game played a walk, so a chase was a walk.
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
+    // A summoned creature (#9538): whose side it is on, and its caster now.
+    const summon=a.policy && a.policy.summon;
+    const caster=summon ? humans.get(summon.caster) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
     }
+    const owner=a.policy && a.policy.follow ? ownerOf(a) : null;
+    if(a.policy && a.policy.follow && !owner) {halt(a);return;}
     a.paused=false;
     // Another cell than its home's is never walked out of. Outside the home
     // circle in its own cell is a fight that carried it there, or the walk
@@ -1062,6 +1286,14 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(s.cellOrWorld!==a.cell || distance(s.pos,a.pos)>2) {
       const bank=ensureBank(s.cellOrWorld,s.pos);wake();
       const node=bank.ready && locate(bank,s.pos,s);
+      if(!node && owner) {
+        // A pet set down beside its owner where no navmesh is read yet, or
+        // none is under their feet: it stands, and goes to them again once
+        // they have moved on (#8109).
+        halt(a);
+        if(owner.cellOrWorld!==s.cellOrWorld || distance(owner.pos,s.pos)>FOLLOW_RUN) besideOwner(a,owner);
+        return;
+      }
       if(!node) throw new Error('Displaced outside prepared local navigation');
       a.cell=s.cellOrWorld;a.bank=bank;a.node=node;a.pos=s.pos.slice();
       a.lift=liftOf(s,node,s.pos);a.path=[];a.target=0;indexActor(a);
@@ -1069,6 +1301,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
+    if(owner && !followPlan(a,s,owner)) return;
     /*
       HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
       #8783). hostile() is the game's rule for starting combat: a person
@@ -1089,7 +1322,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       seconds (MpActor::RecordServerCombatTarget), and that is not held here.
     */
     let target=0,targetState=null,retaliation=false,engaged=false,why='';
-    if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
+    const docile=!!(a.policy && a.policy.docile);
+    if(docile) {
+      // A pet or a stray (#8109): no fight of its own, and none to answer.
+    // A summon never turns on its caster, whatever blow it took (#9538).
+    } else if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
+        (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
       targetState=humans.get(target) || actors.get(target).state;
@@ -1097,6 +1335,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       target=a.target;
       engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
+    } else if(summon) {
+      if(caster) ({target,targetState}=casterFoe(a,summon.caster,caster));
     } else {
       let best=Infinity;
       for(const [id,h] of humans) {
@@ -1112,8 +1352,13 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           if(id===a.id) continue;
           const other=actors.get(id);
           if(!other || other.state.isDead || other.state.isDisabled) continue;
+          // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
+          if(other.policy && other.policy.docile) continue;
           const d=distance(other.pos,a.pos);
-          if(d<best && hostile(s,other.state,d)) {target=id;targetState=other.state;best=d;}
+          // A summon is fought as its caster is (#9538): it has no side of
+          // its own, so whoever would fight its caster fights it.
+          const side=sideOf(other);
+          if(side && d<best && hostile(s,side,d)) {target=id;targetState=other.state;best=d;}
           if(++inspected>=32) break search;
         }
       }
@@ -1134,7 +1379,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
         if(why) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {
+        else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
           why='it is no longer hostile';target=0;targetState=null;
         }
         else targetState=live;
@@ -1166,7 +1411,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           const farthestFirst = (p, q) => distance(q, targetState.pos) - distance(p, targetState.pos);
           const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,s) &&
             withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center)) &&
-            farther(standAt(a,l.node.center))).sort((x,y)=>
+            passable(a,l.node) && farther(standAt(a,l.node.center))).sort((x,y)=>
             farthestFirst(standAt(a,x.node.center),standAt(a,y.node.center)));
           if(links.length) a.path=[standAt(a,links[0].middle),standAt(a,links[0].node.center)];
           else {
@@ -1200,7 +1445,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     a.engaged=targetState && !retaliation ? target : 0;
-    if(!targetState) {
+    if(!targetState && !owner) {
       if(a.mode==='combat' && a.target) fightEnded(a,why || 'nothing holds the fight: no blow to answer, and not hostile from where it stands');
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
@@ -1208,10 +1453,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
       if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       a.target=0;
-      // A fight that carried it out of its home circle ends with the walk
-      // back (#8985), the way the game's own actors go back to where they
-      // were after one.
+      // A summon has no home of its own: withinHome holds wherever it is,
+      // and the next step's followPlan takes it back to its caster (#9538).
       if(!withinHome(a,a.pos)) {
+        // A fight that carried it out of its home circle ends with the walk
+        // back (#8985), the way the game's own actors go back to where they
+        // were after one.
         if(a.mode!=='return' || !a.path.length) {
           const route=routeHome(a);
           if(!route) throw new Error('No walkable way back into the home leash');
@@ -1225,13 +1472,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
     let pos=a.pos.slice(),speed=0;
-    const pace=a.mode==='ambient' || a.mode==='return' ? s.walkSpeed : s.runSpeed;
+    const pace=a.mode==='ambient' || a.mode==='return' || a.mode==='follow' && !a.hurry ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
       const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
       if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=pace;}
       if(d<=0.001 || step>=d) {a.path.shift();if(!a.path.length && a.mode==='ambient') a.dwell=at+2000+(a.id%5)*1000;}
     }
+    // A pet stops once it is beside its owner, not on top of them (#8109).
+    if(owner && owner.cellOrWorld===a.cell && distance(pos,owner.pos)<=FOLLOW_CLOSE) a.path=[];
     // Overlapping floors can contain the same point. Retain the current
     // triangle or a verified neighbor instead of selecting an unrelated one.
     const options=[a.node,...a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh)).map(l=>l.node)];
@@ -1388,7 +1637,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function idle(id) {
     const a=actors.get(id);
     if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
-    actors.delete(id);held.delete(id);near.delete(id);
+    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
       if(entryId===id) list.splice(i,1);
@@ -1414,8 +1663,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
-  return {stop,start,enroll,forget,handover,hostileTo,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
-    mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),
+  /*
+    WHOM A PET FOLLOWS (#8109): a person's form id, or 0 to stay. A pet told
+    to stay keeps to STAY_LEASH round where it stands now, as any NPC keeps
+    to its home. Answers false for an actor this runtime has no policy for.
+  */
+  const STAY_LEASH=256;
+  function follow(id,ownerId) {
+    const policy=policies.get(id);
+    if(!policy || !policy.docile) return false;
+    const a=actors.get(id);
+    policy.follow=ownerId>>>0;
+    if(!policy.follow && a) {policy.home=a.pos.slice();policy.cell=a.cell;policy.leash=STAY_LEASH;policy.settled=true;}
+    if(a) {a.path=[];a.goal=null;a.dwell=0;}
+    // Tamed where it found no floor (held, searched or given up on): it is a
+    // pet with no walkable ground under it, and waits for its owner as one.
+    if(policy.follow && !a) {
+      let s=null;
+      try {s=nativeCall('getNpcAIState',id);} catch(e) {return true;}
+      if(!validState(s)) return true;
+      idle(id);unavailable.delete(id);failed=unavailable.size;
+      waitingPets.set(id,{id,cell:s.cellOrWorld,pos:s.pos.slice()});
+    }
+    return true;
+  }
+  return {stop,start,enroll,forget,handover,hostileTo,follow,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
+    mode:a.mode,target:a.target,pos:a.pos.slice(),path:a.path.map(p=>p.slice()),cell:a.cell,arrivals:a.arrivals||0,
     triangle:a.node.index,mesh:a.node.mesh,lastUpdate:a.last,paused:!!a.paused};},
     getStatus:()=>({loaded,controlled:owned.size,active:actors.size,unavailable:failed,held:held.size+searching.length,
     preparing:preparing.length+Array.from(banks.values()).reduce((n,b)=>n+b.waiting.length,0),

@@ -1188,6 +1188,25 @@ YesR '  and every plugin in the archive, where it sits' ($r.Out -match 'core[\\/
 Yes '  and keeps nothing of the archive' (-not @(Get-ChildItem -LiteralPath (Join-Path $T 'scratch') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'nexus-file-1932' }).Count)
 $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '12x')
 YesR '  a file id that is not a number is refused' ($r.Code -eq 1 -and $r.Out -match '-FileId 12x is not a file id') $r
+# Issue #6993: -Ini reads one INI the file puts in Data and prints its
+# sha256 and each section, key and value, and no other line of it.
+$im = Join-Path $T 'inimod'
+Put (Join-Path $im 'MCM\Config\TestHUD\settings.ini') "; author's note`r`n[General]`r`nbRecentLoot = 1`r`nfRecentLootScale=0.8`r`n"
+Plugin (Join-Path $im 'TestHUD.esp') 0
+$iniArc = Join-Path $T 'inimod.7z'
+Push-Location $im; & $sz a -t7z -y $iniArc '*' | Out-Null; Pop-Location
+Control @{ serve = @{ '8662' = @{ path = $iniArc; name = (Split-Path -Leaf $iniArc) } } }
+$iniSha = (Get-FileHash -LiteralPath (Join-Path $im 'MCM\Config\TestHUD\settings.ini') -Algorithm SHA256).Hash.ToLowerInvariant()
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'Data/MCM/Config/TestHUD/settings.ini')
+YesR '#6993 -Ini prints the INI''s sha256 and each section, key and value' ($r.Code -eq 0 -and $r.Out.Contains($iniSha) -and $r.Out -match '\[General\]' -and $r.Out -match 'bRecentLoot = 1' -and $r.Out -match 'fRecentLootScale = 0\.8') $r
+Yes '#6993   and none of its comment lines' (-not $r.Out.Contains('author''s note'))
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'MCM/Config/Other/settings.ini')
+YesR '#6993   an INI the file does not put in Data is refused, naming it' ($r.Code -eq 1 -and $r.Out -match 'puts no MCM\\Config\\Other\\settings\.ini in Data') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'MCM/../x.ini')
+YesR '#6993   a path with .. is refused before anything is read' ($r.Code -eq 1 -and $r.Out -match 'is not a path in Data to an \.ini file') $r
+Control @{ serve = @{ '8662' = @{ path = $eyesArc; name = (Split-Path -Leaf $eyesArc) } } }
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'x.ini')
+YesR '#6993   and on a FOMOD file -Ini is refused, since its Data hangs on the answers' ($r.Code -eq 1 -and $r.Out -match 'has a FOMOD installer') $r
 # -Plugins and -Records (#9215): the records of plugins of the archive, read
 # with List-Records.js from a folder of their own, with no masters on the
 # runner, and the folder's path never printed.

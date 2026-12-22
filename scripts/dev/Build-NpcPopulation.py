@@ -68,6 +68,9 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('giant-camp', 'LocTypeGiantCamp'), ('farm', 'LocTypeFarm'),
             ('cave', 'LocTypeCave'), ('dungeon', 'LocTypeDungeon'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
+# How long a trader's identity takes to return, whether the catalogue made
+# it a trader or the guild roster made a townsperson one (#9569).
+TRADER_RETURN_MINUTES = 360
 # A dungeon's encounter cap is the designer's Bleak Falls Barrow tables (10
 # Dec 2026), the template for every dungeon (Patrick, 13 Dec: "It's meant to be
 # a template for all the dungeons", and his answer A on capping enemies as the
@@ -142,6 +145,65 @@ def location_chain(context, location):
         row = context.loc[location]
         yield location, row
         location = row.get('parent')
+
+
+# THE THEME OF A DUNGEON'S LOOT (#8104). Patrick, 6 Dec 2026: loot is themed
+# by place, burial goods in a barrow, orc gear at Malacath's, hunter gear at
+# Hircine's, never a random steel sword beside fur boots in a draugr tomb.
+# Skyrim says what a place is in its location's keywords; the nearest
+# location in the chain with one of these wins, and inside one location the
+# first row here. Measured over the masters on 7 Dec 2026 (Ops issues/8104.md):
+# 143 of the 175 tiered rooms carry one. The rest take the theme of the
+# enemies kept in them, by the species most of them are, and a room with
+# neither is 'general', the mixed pile it always had (the gamemode's default,
+# so it is not written).
+THEMES = [('barrow', {'LocTypeDraugrCrypt', 'LocTypeDragonPriestLair'}),
+          ('falmer', {'LocTypeFalmerHive'}),
+          ('dwemer', {'LocTypeDwarvenAutomatons'}),
+          ('vampire', {'LocTypeVampireLair'}),
+          ('warlock', {'LocTypeWarlockLair'}),
+          ('forsworn', {'LocTypeForswornCamp', 'LocTypeHagravenNest'}),
+          ('den', {'LocTypeAnimalDen', 'LocTypeWerewolfLair', 'LocTypeSprigganGrove'}),
+          ('bandit', {'LocTypeBanditCamp', 'LocTypeMilitaryFort'}),
+          ('mine', {'LocTypeMine'}),
+          ('sewer', {'LocTypeSewer'})]
+SPECIES_THEMES = [('vampire', re.compile(r'vampire')),
+                  ('barrow', re.compile(r'draugr|skeleton')),
+                  ('falmer', re.compile(r'falmer|chaurus')),
+                  ('dwemer', re.compile(r'dwarven')),
+                  ('forsworn', re.compile(r'hagraven')),
+                  ('den', re.compile(r'^(wolf|bear|sabre-cat|spider|troll|skeever|dlc2riekling|riekling)$')),
+                  ('bandit', re.compile(r'^(nord|breton|imperial|redguard|darkelf|highelf|woodelf|argonian|khajiit|orc)$'))]
+
+
+def theme_of_location(context, location):
+    for _identity, row in location_chain(context, location):
+        keys = {context.kw.get(k) for k in row.get('keywords', [])}
+        for theme, words in THEMES:
+            if keys & words:
+                return theme
+    return ''
+
+
+def dungeon_themes(context, rows, rooms):
+    """{lower-case cell: theme} for every room with a dungeon tier: the
+       tier table's rooms and every interior holding a kept enemy with a
+       tier. 'general' is left out."""
+    enemies = collections.defaultdict(collections.Counter)
+    for r in rows:
+        if r['keep'] and r['role'] == 'enemy' and r.get('tier') and not r.get('world') and r.get('cell'):
+            enemies[r['cell']][r['species']] += 1
+    cells = {key.lower(): key for key in context.cells}
+    wanted = set(enemies) | {cells[room] for room in rooms if room in cells}
+    out = {}
+    for cell in sorted(wanted):
+        theme = theme_of_location(context, context.cells.get(cell, {}).get('location'))
+        if not theme and enemies.get(cell):
+            species = enemies[cell].most_common(1)[0][0]
+            theme = next((t for t, word in SPECIES_THEMES if word.search(species)), '')
+        if theme:
+            out[cell.lower()] = theme
+    return out
 
 
 HABITAT_POLICY = HERE.parent.parent / 'records' / 'npc-habitats.json'
@@ -849,7 +911,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         if not r['world'] and (r['cell'] or '').lower() in rooms:
             r['tier'] = r['dungeonTier'] = rooms[r['cell'].lower()]
         if r['role'] == 'trader':
-            minutes = 360
+            minutes = TRADER_RETURN_MINUTES
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':
             minutes = 240
         elif r['habitat'] == 'bandit-camp':
@@ -885,13 +947,19 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
             'summary': {'catalogued': len(rows), 'retained': sum(counts.values()),
                         'excluded': sum(not r['keep'] for r in rows), 'retainedByRole': dict(counts)},
             'tierRules': TIERS, 'npcs': rows, 'locations': locations,
-            'dungeonCells': dungeon_cells(context)}
+            'dungeonCells': dungeon_cells(context),
+            'themes': dungeon_themes(context, rows, rooms)}
 
 
 def activate_guild(payload):
     result = copy.deepcopy(payload)
     policy = json.loads((HERE.parent.parent / 'game/data/merchant-roster.json').read_text(encoding='utf-8'))
     result['merchantHistory'] = apply_roster(result['npcs'], policy)
+    # A townsperson the roster names for a trade was catalogued as a cut
+    # person, so it returns as a trader does once it is one.
+    for row in result['npcs']:
+        if row['role'] == 'trader':
+            row['returnMinutes'] = TRADER_RETURN_MINUTES
     result['merchantRoster'] = {'version': 1, 'worldMode': 'alpha'}
     kept = [row for row in result['npcs'] if row['keep']]
     counts = collections.Counter(row['role'] for row in kept)
@@ -962,6 +1030,8 @@ def write_runtime(payload):
         'merchantRoles': {r['ref']: r['guildRole'] for r in payload['npcs'] if r['keep'] and r['role'] == 'trader'},
         'leveledBases': {r['ref']: r['listBase'] for r in payload['npcs']
                          if r['keep'] and r.get('listBase') and r['listBase'] != r['base']},
+        # Each tiered room's loot theme (#8104); a room not named is 'general'.
+        'themes': payload.get('themes', {}),
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),

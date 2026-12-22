@@ -6,6 +6,12 @@
       "subject": "feat(skyrim-platform)!: add Skyrim 1.7.104 support, drop 1.6.1170 and 1.6.640 (#2819)",
       "why": "Thornswood runs Skyrim Special Edition 1.6.1170 (records/skyrim-pin.json). This commit replaces the 1.6.1170 SKSE64 runtime DLL lookup with 1.7.104 and moves to NirnLabUIPlatform 4.0, which targets 1.7.104 and 1.5.97. It drops 1.6.1170 and 1.6.640 rather than adding support alongside them. The fork keeps its existing runtime support and the app pin stays unchanged.",
       "decided": "Patrick, 13 Dec 2026 (#9047, answer A: stay on 1.6.1170 for now)"
+    },
+    {
+      "sha": "1070aa56a6eac0cb8d721a7183237721254378f7",
+      "subject": "feat(libespm): add LCRT record support (#2831)",
+      "why": "Taken by hand as fork commit 0013b675dce4373c9164a6927f1b9ed1f1aff536 (ThornswoodRP/skymp #440), a cherry-pick: a merge of upstream main would also bring its parent 9fb39136, which is turned down above.",
+      "decided": "Patrick, 21 Dec 2026 (#9754: take the upstream commits the fork can take)"
     }
   ]
 }
