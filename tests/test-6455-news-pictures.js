@@ -23,7 +23,8 @@ console.log('PASS News screenshot contract, shared browser/server rendering, esc
 
 async function integration() {
   const fixture = { launcher: '1.3.99', news: [{ title: 'A clearer character panel', details: ['Keep this text'], image: cases[1].image }] };
-  const home = fs.readFileSync(path.join(__dirname, '../site/public/home.js'), 'utf8');
+  // One line end on every machine: a Windows checkout has CRLF, and the end of drawNews is found by its line ends.
+  const home = fs.readFileSync(path.join(__dirname, '../site/public/home.js'), 'utf8').split('\r\n').join('\n');
   const branch = home.slice(home.indexOf("} else if (here === '/news') {") + "} else if (here === '/news') {".length, home.indexOf("} else if (here === '/gallery') {"));
   const drawNews = home.slice(home.indexOf('function drawNews(d) {'), home.indexOf('\n}\n', home.indexOf('function drawNews(d) {')) + 3);
   const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

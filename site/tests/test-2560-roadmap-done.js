@@ -22,7 +22,8 @@ const { listWriters } = require('../../tests/fixtures/known-page');
 const root = path.join(__dirname, '..', '..');
 let fails = 0;
 function yes(name, ok) { console.log((ok ? 'ok   ' : 'FAIL ') + name); if (!ok) fails++; }
-const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+// One line end on every machine: a Windows checkout has CRLF, and the drawing is found by its line ends.
+const read = p => fs.readFileSync(path.join(root, p), 'utf8').split('\r\n').join('\n');
 
 // 1. The bot's lists, planted, as server.js turns them into the roadmap.
 const writers = listWriters(siteFiles.source());
