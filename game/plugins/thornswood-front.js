@@ -99,7 +99,7 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
+                    'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
                     'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
@@ -194,6 +194,42 @@
     for (const record of taken) { text += '[outfit] ' + clock() + ' ' + record + '\n'; }
     try { outfitFs.appendFileSync(OUTFIT_FILE, text); }
     catch (e) { outfitFs = null; log('the outfit check log could not be written, so it stops here:', e); }
+  }
+
+  /*
+    WHAT THE GAME CHANGED THAT A VIEW PUT BACK (#8486). Every server form's
+    view puts the server's state back over the game's own on three clocks
+    (a door's open state every 133 ms, switched on and harvested every
+    666 ms, an actor another game hosts back to its place every 2 s), and
+    nobody has measured what the game changes that they put back, so they
+    cannot yet be taken out at a cause. The engine notes each kind it puts
+    back once a reference (storage.viewStateCorrections, the last 20, each
+    with its n) and counts every one (storage.viewStateCorrectionCount).
+    The front writes each new note once, and the count every pulse it moved.
+  */
+  let lastViewCorrection = 0;
+  let lastViewCorrectionList = null;
+  // No catch: it runs inside the pulse's guard(), which logs what throws.
+  function logViewCorrections() {
+    const list = sp.storage && sp.storage.viewStateCorrections;
+    if (!Array.isArray(list) || list === lastViewCorrectionList) { return; }
+    lastViewCorrectionList = list;
+    for (let i = 0; i < list.length; i++) {
+      if (typeof list[i] !== 'string') { continue; }
+      let n = 0;
+      try { n = JSON.parse(list[i]).n; } catch (e) { continue; }
+      if (typeof n !== 'number' || n <= lastViewCorrection) { continue; }
+      lastViewCorrection = n;
+      log('view put back:', list[i]);
+    }
+  }
+
+  let lastViewCorrectionCount = 0;
+  function logViewCorrectionCount() {
+    const count = sp.storage && sp.storage.viewStateCorrectionCount;
+    if (typeof count !== 'number' || count === lastViewCorrectionCount) { return; }
+    lastViewCorrectionCount = count;
+    log('views put back so far:', count);
   }
 
   let lastOwnerOutfitNote = '';
@@ -2862,7 +2898,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', loot: 'thornswoodLoot', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
     carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing', hallboard: 'thornswoodHallBoard'
   };
 
@@ -9861,6 +9897,7 @@
     logOwnerOutfitTransition();
     logOwnerOutfitChecks();
     logCleanerRemoval();
+    logViewCorrections();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
 
@@ -9869,6 +9906,7 @@
     if (!lastPulse) { lastPulse = now; return; }
     if (now - lastPulse < 5000) { return; }
     lastPulse = now;
+    logViewCorrectionCount();
 
     let focused = 'unknown';
     try { focused = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { }
@@ -11527,6 +11565,11 @@
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
     if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    // What a dungeon container or body holds (#8989): the server's list, sent
+    // when E on it is held back; Take, Take all and Close go to the server.
+    if (what === 'loot:opened') { T.claimFocus('loot', true); return; }
+    if (what === 'loot:closed') { T.claimFocus('loot', false); return; }
+    if (what === 'loot:ready') { log('the dungeon loot list is in'); return; }
     // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
     // opens the panel from the server's view; its buttons go to the server.
     // The zone title on the same page never takes the keyboard.

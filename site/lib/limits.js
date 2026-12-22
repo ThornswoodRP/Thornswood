@@ -33,8 +33,12 @@ function publicJson(file, fallback) {
   publicJsonCache.set(file, {key, value});
   return value;
 }
-function galleryPage(offset, limit) {
-  const raw = publicJson(GALLERY, []), shots = Array.isArray(raw) ? raw : [];
+function galleryPage(offset, limit, order) {
+  const raw = publicJson(GALLERY, []), shots = Array.isArray(raw) ? raw.slice() : [];
+  if (order === 'newest' || order === 'oldest') {
+    const direction = order === 'newest' ? -1 : 1;
+    shots.sort((a, b) => direction * ((Number(a.at) || raw.indexOf(a) + 1) - (Number(b.at) || raw.indexOf(b) + 1)));
+  }
   return {gallery:shots.slice(offset, offset + limit), total:shots.length,
     next:offset + limit < shots.length ? offset + limit : null};
 }
