@@ -80,6 +80,21 @@ the template opens with no lockpick) takes Skyrim's lock off it. The place
 as Skyrim has it is its lowest tier and follows the same table: each of its
 rooms the tier changes is written over (originals).
 
+A PLACE WITH NO END OF ITS OWN (#9587). Frostmere Crypt has no actor
+Skyrim marks as its boss and no boss chest, and its crypt below the bandits'
+hall stands empty, every actor there switched off through an enable parent
+until a quest of Skyrim's switches them on. Patrick's answer A on
+q-9587-frostmere-boss (22 Dec 2026) gives it a wispmother in tiers 2 to 4 at
+the crypt's last room, with a boss chest. So a place may name, beside its
+bossRef, bossUp with why: in every tier with a boss that actor stands, its
+Initially Disabled flag and its enable parent (XESP) taken off, as the
+tier's boss. And it may name a bossChest, a chest standing in its rooms with
+the base it takes and why: in every tier with a boss that chest takes the
+base (a boss chest of Skyrim's, whose name the loot reads as the end chest)
+and is marked as its room's boss chest, so it gets the tier's lock and waits
+for the boss as every end chest does. The tiers with no boss keep both as
+Skyrim has them.
+
 THINGS OUTSIDE ITS ROOMS (#8854). A place names in takenOut the things of
 Skyrim's standing outside its rooms, in a worldspace, that its tiers take out
 of the world, each with why: Labyrinthian's tier 5 takes out the ward a quest
@@ -149,6 +164,7 @@ PLAIN = {
     b'XOWN', b'XRNK', b'XLOC', b'XLIB', b'XEMI', b'XLIG', b'XPRM', b'XRDS', b'XMBO', b'XRMR',
     b'LNAM', b'INAM', b'PDTO', b'XPPA', b'XPRD', b'ONAM', b'XACT', b'XALP', b'XCNT', b'XIS2',
     b'XTNM', b'XTRI', b'XWCN', b'XWCU',
+    b'XMBP',  # an empty mark: the multibound is a primitive (Dimhollow Crypt, #9587)
 }
 
 
@@ -339,6 +355,14 @@ class Cast(object):
         self.boss = (place.get('bosses') or {}).get(str(tier))
         self.lock = (e or {}).get('endChestLock', {}).get(str(tier))
         self.boss_ref = fid_of(place['bossRef']) if place.get('bossRef') else None
+        self.boss_up = bool(place.get('bossUp'))
+        chest = place.get('bossChest')
+        if chest and not (chest.get('ref') and chest.get('base') and chest.get('why')):
+            raise ValueError('%s names a boss chest without its ref, base and why' % place['name'])
+        if place.get('bossUp') is not None and not (self.boss_ref and isinstance(place['bossUp'], str) and place['bossUp']):
+            raise ValueError('%s stands its boss up without naming it as bossRef and saying why' % place['name'])
+        self.chest_ref = fid_of(chest['ref']) if chest else None
+        self.chest_base = fid_of(chest['base']) if chest else None
         self.npcs, self.turn = npcs, 0
         self.shut = set()
         for desc, door in sorted((place.get('doorsFor') or {}).items()):
@@ -349,7 +373,7 @@ class Cast(object):
             if tier not in door['tiers']:
                 self.shut.add(fid_of(desc))
         if not e:
-            self.kinds_here = self.boss = self.lock = self.boss_ref = None
+            self.kinds_here = self.boss = self.lock = self.boss_ref = self.chest_ref = None
             return
         self.people = re.compile(e['people'], re.I)
         self.kinds = [(k, re.compile(v, re.I)) for k, v in e['kinds'].items()]
@@ -405,6 +429,12 @@ class Cast(object):
             return pairs, flags
         if tag == b'ACHR' and self.boss and fid is not None and fid == self.boss_ref:
             pairs = marked(pairs, BOSS_TYPE)
+            if self.boss_up:
+                pairs = [p for p in pairs if p[0] != b'XESP']
+                switch_on = True
+        if tag == b'REFR' and self.boss and fid is not None and fid == self.chest_ref:
+            pairs = [(t, struct.pack('<I', self.chest_base) if t == b'NAME' else b) for t, b in pairs]
+            pairs = marked(pairs, BOSS_CHEST_TYPE)
         types = types_of(pairs)
         if tag == b'REFR':
             if self.lock is None or BOSS_CHEST_TYPE not in types:
@@ -771,6 +801,11 @@ def originals(table, w, fid_of, cell_records):
             if got is None or got[1].tag != b'ACHR' or got[2] not in cells:
                 raise ValueError('%s names its boss as %s, which is no actor standing in its rooms'
                                  % (place['name'], place['bossRef']))
+        if place.get('bossChest'):
+            got = w.refs.get(fid_of(place['bossChest']['ref']))
+            if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(place['bossChest']['ref']) in w.tels:
+                raise ValueError('%s names its boss chest as %s, which is no chest standing in its rooms'
+                                 % (place['name'], place['bossChest']['ref']))
         for desc in sorted(place.get('doorsFor') or {}):
             got = w.refs.get(fid_of(desc))
             if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(desc) not in w.tels:

@@ -603,6 +603,58 @@ class TheCast(unittest.TestCase):
         with self.assertRaises(ValueError):
             cast_build(t)
 
+    def test_a_boss_stood_up_drops_its_switch_and_its_enable_parent_in_a_tier_with_a_boss(self):
+        # Frostmere Crypt's last bandit stands only for a quest of Skyrim's
+        # (#9587): bossUp stands him as the tier's boss, and tier 1 keeps him
+        # as Skyrim has him.
+        t = cast_table()
+        t['places'][0].update(bossRef='705:Skyrim.esm', bossUp='only a quest switches it on')
+        saved = list(CAST_FILES['Skyrim.esm'])
+        at = [i for i, x in enumerate(saved) if x.fid == 0x705][0]
+        CAST_FILES['Skyrim.esm'][at] = actor(0x705, 0x600, types(DC.BOSS_TYPE) + sub(b'XESP', struct.pack('<II', 0x701, 0)),
+                                             flags=DC.INITIALLY_DISABLED)
+        try:
+            cells, _, _ = cast_build(t)
+        finally:
+            CAST_FILES['Skyrim.esm'][:] = saved
+        got = {}
+        for (c, _, _), ks in cells:
+            for f, tag, flags, d, _ in ks:
+                if f & 0xFFF == (0x705 if c == 0x100 else 7):
+                    got[c] = (flags, dict(fields(d)))
+        # He lay in wait in his coffin, so tier 2 stands its boss lying in wait.
+        for c, boss in ((0x5200000, 0x641), (0x5204000, 0x642)):
+            self.assertEqual(got[c][0] & DC.INITIALLY_DISABLED, 0)
+            self.assertNotIn(b'XESP', got[c][1])
+            self.assertEqual(struct.unpack_from('<I', got[c][1][b'NAME'])[0], boss)
+        self.assertEqual(got[0x100][0], DC.INITIALLY_DISABLED)
+        self.assertIn(b'XESP', got[0x100][1])
+
+    def test_a_boss_chest_named_takes_its_base_and_mark_and_the_tiers_lock_in_a_tier_with_a_boss(self):
+        t = cast_table()
+        t['places'][0]['bossChest'] = {'ref': '711:Skyrim.esm', 'base': '46:Skyrim.esm', 'why': 'the end of the crypt'}
+        cells, _, _ = cast_build(t)
+        got = {}
+        for (c, _, _), ks in cells:
+            for f, tag, flags, d, _ in ks:
+                if f & 0xFFF == (0x711 if c == 0x100 else 9):
+                    got[c] = dict(fields(d))
+        for c, level in ((0x5200000, 1), (0x5204000, 25)):
+            self.assertEqual(struct.unpack_from('<I', got[c][b'NAME'])[0], 0x46)
+            self.assertEqual(got[c][b'XLRT'], struct.pack('<2I', 0x130FD, DC.BOSS_CHEST_TYPE))
+            self.assertEqual(got[c][b'XLOC'], struct.pack('<B3xIB3x8x', level, 0, 0))
+        # Tier 1 has no boss: the chest is Skyrim's, not written over.
+        self.assertNotIn(0x100, got)
+
+    def test_a_boss_chest_or_a_stood_up_boss_named_wrong_stops_it(self):
+        for change in ({'bossChest': {'ref': '202:Skyrim.esm', 'base': '46:Skyrim.esm', 'why': 'x'}},
+                       {'bossChest': {'ref': '711:Skyrim.esm', 'base': '46:Skyrim.esm'}},
+                       {'bossUp': 'no bossRef beside it'}):
+            t = cast_table()
+            t['places'][0].update(change)
+            with self.assertRaises(ValueError):
+                cast_build(t)
+
     def test_tier_1_takes_skyrims_lock_off_its_end_chest(self):
         # The template's tier 1 wins by opening the final chest, no lockpick.
         saved = list(CAST_FILES['Skyrim.esm'])

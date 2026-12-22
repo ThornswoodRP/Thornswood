@@ -7,8 +7,8 @@
     "step": "4000"
   },
   "enemies": {
-    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
-    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$",
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
     "kinds": {
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
       "skeleton": "skeleton",
@@ -18,7 +18,7 @@
       "spider": "spider",
       "skeever": "skeever",
       "troll": "troll",
-      "vampire": "vampire",
+      "vampire": "vampire|DeathHound|Gargoyle",
       "forsworn": "forsworn",
       "hagraven": "hagraven",
       "ghost": "ghost",
@@ -27,7 +27,7 @@
       "orc": "orc|^dunCrackedTuskGhunzul$",
       "wolf": "wolf|AnimalForestPredator",
       "bear": "bear",
-      "sabrecat": "sabrecat",
+      "sabrecat": "sabrecat|AnimalMountainSnowPredator",
       "wisp": "wisp",
       "icewraith": "icewraith",
       "dragon": "^dunLabyrinthianUndeadDragon$"
@@ -1874,6 +1874,27 @@
           "wisp",
           "ghost"
         ]
+      },
+      "bossRef": "e594a:Skyrim.esm",
+      "bossUp": "Skyrim switches the crypt's last bandit on only for its Pale Lady quest; in a tier with a boss it stands as the wispmother (Patrick's A on q-9587-frostmere-boss, 22 Dec 2026).",
+      "bosses": {
+        "2": {
+          "word": "a wispmother",
+          "base": "23abd:Skyrim.esm"
+        },
+        "3": {
+          "word": "a wispmother",
+          "base": "23abd:Skyrim.esm"
+        },
+        "4": {
+          "word": "a wispmother",
+          "base": "23abd:Skyrim.esm"
+        }
+      },
+      "bossChest": {
+        "ref": "e590f:Skyrim.esm",
+        "base": "20671:Skyrim.esm",
+        "why": "The crypt's only chest below the bandits' hall, on the way down to the wispmother, takes TreasDraugrChestBoss as its end chest in a tier with a boss (Patrick's A on q-9587-frostmere-boss, 22 Dec 2026)."
       }
     },
     {
@@ -2684,6 +2705,111 @@
           "word": "a bandit chief",
           "base": "3df17:Skyrim.esm",
           "ambush": "f31e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Dimhollow Crypt",
+      "hold": "the Pale",
+      "location": "4ee8:Dawnguard.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "design": "The designer's hold list, #9584",
+      "cells": [
+        "eb7:Dawnguard.esm",
+        "eb8:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "2f6e:Dawnguard.esm": {
+          "room": "eb8:Dawnguard.esm",
+          "pos": [
+            -403.8045654296875,
+            27.83769989013672,
+            6.589704513549805
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7331911325454712
+          ]
+        },
+        "2f72:Dawnguard.esm": {
+          "room": "eb7:Dawnguard.esm",
+          "pos": [
+            9941.1103515625,
+            10996.537109375,
+            1113.6925048828125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.983187675476074
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "30c000",
+          "cells": {
+            "eb7:Dawnguard.esm": "30c000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "30c001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "310000",
+          "cells": {
+            "eb7:Dawnguard.esm": "310000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "310001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "314000",
+          "cells": {
+            "eb7:Dawnguard.esm": "314000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "314001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "vampire",
+          "skeleton"
+        ],
+        "2": [
+          "vampire",
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "4": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider",
+          "sabrecat"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
         }
       }
     }
