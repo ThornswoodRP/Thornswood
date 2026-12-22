@@ -49,14 +49,14 @@
     return id && !held ? skill.needs.name : '';
   }
   function skillRow(skill, on) {
-    var n = skill.points, full = n >= skill.cap, lock = lockedBy(skill), name = el('span', 'bright', skill.name), b = el('button', 'skill-row' + (on ? ' on' : '') + (lock ? ' locked' : '')), words = el('span');
+    var n = skill.points, lock = lockedBy(skill), name = el('span', 'bright', skill.name), b = el('button', 'skill-row' + (on ? ' on' : '') + (lock ? ' locked' : '')), words = el('span');
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.setAttribute('data-skill', skill.key);
     b.setAttribute('aria-label', skill.name + ', ' + n + ' of ' + skill.cap);
     b.appendChild(ring(n, skill.cap));
     if (lock) name.appendChild(el('small', 'faint', ' needs ' + lock));
     words.appendChild(name);
-    words.appendChild(el('span', 'perk ' + (full ? 'ok' : 'faint'), (full ? '\u2726 ' : '\u25cb ') + skill.perk.name));
+    words.appendChild(el('span', 'perk ' + (skill.perk.held ? 'ok' : 'faint'), (skill.perk.held ? '\u2726 ' : '\u25cb ') + skill.perk.name));
     b.appendChild(words);
     b.onclick = function () { chosen = skill.key; K.draw(true); };
     return b;
@@ -90,6 +90,7 @@
       rows.push([el('span', i <= n ? 'ok' : '', i), i < most ? skill.perPoint : [skill.perPoint + ', and ', el('span', 'ok', p.name)]]);
     }
     does.appendChild(el('div', 'bright strong', p.name)); does.appendChild(el('div', 'dim', p.does));
+    if (p.inGame === false) does.appendChild(el('div', 'faint', 'Not in the game yet'));
     if (lockedBy(skill)) last = K.press('Go to Unlocks', function () { tab = 'Unlocks'; K.draw(true); });
     else if (n >= most) last = el('span', 'ok', 'Full');
     else if (!(Number(S.character.points) > 0)) last = K.none('No points to spend');

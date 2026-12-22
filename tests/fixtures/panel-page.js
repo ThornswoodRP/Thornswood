@@ -24,6 +24,7 @@ function makePage() {
         if (i >= 0) { list.splice(i, 1); c.parentNode = null; }
         return c;
       },
+      remove() { if (this.parentNode) { this.parentNode.removeChild(this); } },
       insertBefore(c, ref) {
         if (!ref) { return this.appendChild(c); }
         if (c === ref) { return c; }

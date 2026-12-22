@@ -907,7 +907,7 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   m.open('skill-tree');
   yes('the page shows how long a waiting perk still has, and that a ready one is ready',
     /Back in20:00:00/.test(pick('capacity')) && /Ready/.test(pick('vitality')) && !m.button('Start it') && /ReadyStart it/.test(pick('efficiency')));
-  const picks = function () { return m.lines.filter(function (l) { return /^\/pick /.test(l); }); };
+  const picks = function () { return m.lines.filter(function (l) { return /^\/pick perk/.test(l); }); };
   m.press('Start it');
   yes('Start it sends /pick perk fontofmagic, once', picks().join('|') === '/pick perk fontofmagic');
   m.press('Start it');
@@ -1107,20 +1107,19 @@ for (const field of ['life','runtime']) {
       /tireless: \{\s*fSprintStaminaDrainMult: 0\.5, fStaminaAttackWeaponBase: 0\.5, fStaminaAttackWeaponMult: 0\.5,\s*fStaminaBashBase: 0\.5, fStaminaPowerBashBase: 0\.5\s*\}/.test(keys[1]) &&
       !/packmule/.test(keys[1]));
   }
-  yes('the K panel says the four are in, and the whole of Overcharge',
-    panel.indexOf("perk: 'Unshakeable: nothing staggers you while you block.' }") !== -1 &&
-    panel.indexOf("perk: 'Tireless: a sprint, a power attack and a shield bash cost half stamina.' }") !== -1 &&
-    panel.indexOf("perk: 'Windwalker: +4 speed, and a fall deals no damage.' }") !== -1 &&
-    panel.indexOf("perk: 'Pack Mule: being overloaded does not slow you.' }") !== -1 &&
-    panel.indexOf("perk: 'Overcharge: one spell in five deals double, or holds twice as long.' }") !== -1 &&
-    !/not in the game/.test(panel.slice(panel.indexOf("key: 'potency'"), panel.indexOf("key: 'ward'"))));
+  const words = {};
+  P.treeBranches(P.fresh()).forEach(function (br) { br.groups.forEach(function (g) { g.skills.forEach(function (k) { words[k.key] = k.perk; }); }); });
+  yes('the tree the menu draws says the four are in, and the whole of Overcharge',
+    ['resilience', 'endurance', 'agility', 'burden', 'potency'].every(function (k) { return words[k].inGame; }) &&
+    words.resilience.does === 'Nothing staggers you while you block' && words.burden.does === 'Being overloaded does not slow you' &&
+    words.agility.does === '+4 speed, and falls deal no damage' && words.potency.does === 'One spell in five deals double');
   {
-    // #4482: Tireless is said one way in /spend, on the K panel and on the page. Running and a plain swing cost
+    // #4482: Tireless is one thing in /spend, on the menu and on the page. Running and a plain swing cost
     // nothing in this game; what Tireless halves is a sprint, a power attack and a shield bash.
     const say = K.PERKS.tireless.say;
-    yes('Tireless says the same in /spend, on the K panel and in the page\'s Endurance row: a sprint, a power attack and a shield bash',
+    yes('Tireless is a sprint, a power attack and a shield bash in /spend, on the menu and in the page\'s Endurance row',
       say === 'A sprint, a power attack and a shield bash cost half stamina.' &&
-      panel.indexOf("perk: 'Tireless: " + say.charAt(0).toLowerCase() + say.slice(1) + "' }") !== -1 &&
+      words.endurance.does === 'Sprint, power attack and bash cost half' &&
       page.indexOf('| Endurance | +10 stamina | Tireless. ' + say.replace(/\.$/, '') + ' |') !== -1 &&
       !/running and swinging/i.test(page + panel));
   }

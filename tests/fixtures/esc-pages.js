@@ -7,6 +7,8 @@
     const m = escPages();                 the menu, open on nobody yet
     m.feed(panel)                         a K view arrives, as thornswood-front.js hands it over
     m.open('skill-class')                 that tab
+    m.show('skill-class', { ... })        that tab of the character in esc-character.js with those
+                                          fields changed; gives back the words on the page
     m.text()                              the words on the page
     m.buttons()                           every button's words
     m.button('Read', 0)                   the button with those words (or matching a RegExp), or null
@@ -14,6 +16,7 @@
     m.box()                               the words of the box asking for a yes or a reason, or ''
     m.creation()                          the creation panel, with text, buttons, button, press,
                                           at (the step it is on), steps and foot
+    m.answer()                            presses the button of it that does the thing
     m.lines, m.told                       what went to the server and to the plugin
     m.at(ms)                              the page's clock
 */
@@ -58,6 +61,11 @@ module.exports = function escPages(more) {
     page: page, win: win, doc: doc, menu: menu, K: K, S: K.state, lines: page.sent, told: page.told,
     feed: function (panel) { win.thornswoodSkills.setData(null, { panel: panel }); },
     open: function (tab) { if (!K.state.shown) { menu.open(); } menu.openTab(tab); return m; },
+    show: function (tab, changes) {
+      m.feed(Object.assign(require('./esc-character')(win.__now()), changes || {}));
+      m.open(tab);
+      return m.text();
+    },
     tabs: function () { return menu.availableTabs().map(function (t) { return t.key; }); },
     body: function () { return K.state.elBody; },
     text: function () { return K.state.elBody.textContent; },
@@ -76,6 +84,7 @@ module.exports = function escPages(more) {
       return r;
     },
     box: function () { return K.state.leaveChoice ? K.state.leaveChoice.textContent : ''; },
+    answer: function () { const b = K.state.leaveChoice.querySelectorAll('button').pop(); if (b.disabled) { return false; } b.click(); return true; },
     at: function (ms) {
       clock = ms;
       timers.filter(function (t) { return t.at <= ms; }).forEach(function (t) {

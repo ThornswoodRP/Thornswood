@@ -25,7 +25,6 @@ function read() {
   return fs.readFileSync(path.join.apply(path, [ROOT].concat([].slice.call(arguments))), 'utf8').split(CR).join('');
 }
 const gm = read('game', 'gamemode.js');
-const ui = read('game', 'ui', 'thornswood-skills.js');
 const doc = read('docs', 'systems', 'skill-tree.md');
 
 let pass = 0, fail = 0;
@@ -266,21 +265,15 @@ yes('the two load orders give the same answer for every case',
   yes('and still holds the gate that was there before the first load', sb.__thornswoodStrength.before === first);
 }
 
-// ---------------------------------------------------------- the K panel --
-const might = /\{ key: 'might',[\s\S]*?gate: (\[[^\]]*\])/.exec(ui);
-let gate = null;
-try { gate = might ? vm.runInNewContext('(' + might[1] + ')') : null; } catch (e) { gate = null; }
-yes('the K panel Might row carries the weapon thresholds', !!gate);
-yes('and they are the server\'s, row for row', !!gate && JSON.stringify(gate) === JSON.stringify(S.STRENGTH.tiers));
-const lineSrc = slice(ui, '  function gateLine(gate, have) {', '\n  }\n');
-yes('the K panel draws the Might row\'s weapon line', !!lineSrc && /if \(s\.gate\) row\.appendChild\(el\('div', 'sd gate', gateLine\(s\.gate, have\)\)\)/.test(ui));
-if (lineSrc && gate) {
-  const gl = vm.runInNewContext('(' + lineSrc.trim().replace(/^function gateLine/, 'function') + ')');
-  const l0 = gl(gate, 0), l3 = gl(gate, 3), l5 = gl(gate, 5);
-  yes('the panel line names both rows', /weighing 30 to 44 need Might 3/.test(l0) && /weighing 45 or more need Might 5/.test(l0));
-  yes('Might 0 can wield neither', /neither/.test(l0));
-  yes('Might 3 can wield the first only', /first, not the second/.test(l3));
-  yes('Might 5 can wield any', /any of them/.test(l5));
+// ------------------------------------------------- the Esc menu's Skill tree --
+{
+  const m = require('../../tests/fixtures/esc-pages')();
+  const gate = m.win.thornswoodSkills.tables().gates.might;
+  yes('the page\'s weapon thresholds are the server\'s, row for row', JSON.stringify(gate) === JSON.stringify(S.STRENGTH.tiers));
+  m.show('skill-tree');
+  m.all('button[data-skill="might"]')[0].click();
+  yes('Might says what weapons it lets you hold (' + m.text().slice(-160) + ')',
+      /Weapons of weight 45 and up need 5\. Weapons of weight 30 to 44 need 3\./.test(m.text()));
 }
 
 // ------------------------------------------------------------- the rest --

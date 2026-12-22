@@ -36,7 +36,6 @@ const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(SRC));
 const front = read(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
-const skills = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -804,32 +803,21 @@ function up(p) { return rest(p, 'up'); }
       /tellServer\(bed \? '\/rest bed' : '\/rest sit'\)/.test(front) && /tellServer\('\/rest up'\)/.test(front));
 }
 
-// ------------------------------------------------------- the K panel --
+// ------------------------------------------- Claims on the Esc menu --
 
 {
-  const dg = liftFrom(skills, 'function drawGuests(card, r) {', '  ');
-  yes('Y1 the property page draws tonight\'s guests', !!dg && /if \(r\.mine\) drawGuests\(card, r\);/.test(skills));
-  if (dg) {
-    function Node(tag, cls, text) { this.tag = tag; this.className = cls || ''; this.textContent = text || ''; this.kids = []; }
-    Node.prototype.appendChild = function (c) { this.kids.push(c); return c; };
-    const el = function (tag, cls, text) { return new Node(tag, cls, text); };
-    const said = [];
-    const win = { thornswoodNet: { say: function (l) { said.push(l); return true; } } };
-    const draw = new Function('el', 'window', dg + '\nreturn drawGuests;')(el, win);
-    const card = new Node('div', 'card');
-    draw(card, { name: 'The Bannered Mare', mine: true, b: INN, sleep: [{ pid: 303, name: 'Bob' }] });
-    const rows = card.kids.filter(function (k) { return k.className === 'guest'; });
-    yes('Y1 one row a guest, with the name and a Stop', rows.length === 1 && rows[0].kids[0].textContent === 'Bob' &&
-        rows[0].kids[1].textContent === 'Stop');
-    rows[0].kids[1].onclick({ stopPropagation: function () { } });
-    yes('Y1 Stop sends /sleephere stop with the profile and the building',
-        said.join('|') === '/sleephere stop 303 ' + INN);
-    const empty = new Node('div', 'card');
-    draw(empty, { name: 'Honeyside', mine: true, b: HOME, sleep: [] });
-    yes('Y2 with nobody tonight it says how to let somebody, and sends nothing',
-        empty.kids.length === 1 && /press the key the prompt shows/.test(empty.kids[0].textContent) && said.length === 1);
-    every.push(card.kids[0].textContent, empty.kids[0].textContent);
-  }
+  const m = require('../../tests/fixtures/esc-pages')();
+  const claims = function (rows) {
+    m.feed(Object.assign(require('../../tests/fixtures/esc-character')(Date.now()), { property: rows }));
+    m.open('skill-property');
+    return m.text();
+  };
+  const night = claims([{ name: 'The Bannered Mare', mine: true, b: INN, sleep: [{ pid: 303, name: 'Bob' }] }]);
+  m.press('Stop');
+  yes('Y1 Claims names tonight\'s guest, and Stop sends /sleephere stop with the profile and the building',
+      /May sleep hereBobStop/.test(night) && m.lines[m.lines.length - 1] === '/sleephere stop 303 ' + INN);
+  const empty = claims([{ name: 'Honeyside', mine: true, b: HOME, sleep: [] }]);
+  yes('Y2 with nobody tonight it says so, with no Stop', /May sleep herenobody else/.test(empty) && !m.button('Stop'));
   const pv = liftFrom(charBlock, 'function propertyView(actorId, profileId) {', '  ');
   yes('Y3 the character block\'s property page is in the gamemode', !!pv);
   if (pv) {
