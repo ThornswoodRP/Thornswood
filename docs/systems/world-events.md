@@ -28,7 +28,7 @@ stay, and the Storyteller's are added as two events of their own: a few
 undead outside every other dungeon Skyrim marks as undead, and five small
 groups on the roads of each of the nine holds. The Storyteller's mod for it,
 Zombie Apocalypse Lite, is not used: its zombies are the Creation Club's
-(ccbgssse003-zombies.esl), and it changes how long every cell takes to
+(`ccbgssse003-zombies.esl`), and it changes how long every cell takes to
 respawn.
 
 ## What an event is
