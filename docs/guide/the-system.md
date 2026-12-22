@@ -19,7 +19,8 @@ alpha that is open by application, becoming an RP server of its own,
 less strict than the big ones, with working NPCs, its own launcher, its own
 website and Discord. The setting is 4E 205, after the Skyrim Civil War and
 the Dragon Crisis, while the Jarls choose a successor to Eirik Ravensgard.
-Characters live on the server, not in save files. During the playtest they are throwaway.
+Characters live on the server, not in save files, and are kept from the wipe
+of 29 November 2026 on.
 
 The words we use, and the rule that every change ships as one complete
 release, launcher, game files and server together, are in How work moves.
