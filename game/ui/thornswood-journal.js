@@ -973,8 +973,6 @@
     isOpen: function () { return shown; },
     scaleFor: scaleFor,
     fit: fit,
-    /*
-    },
     setData: function (d) {
       took(function () { data = d || null; });
       if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
