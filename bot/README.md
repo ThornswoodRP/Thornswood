@@ -959,10 +959,10 @@ folder.
 Since #5187 a release's news is posted when the release is deployed. The box's
 deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
-merge's release in #staff-news (`dev-channel.txt`), a main release
+release the dev server runs in #staff-news (`dev-channel.txt`), a main release
 in #updates (`news-channel.txt`, by id; the channel was called news until 28
-Nov 2026). Notes that say nothing people would
-notice are not posted. What follows is how a Ship posts, which still holds
+Nov 2026). Each post covers every build since the one that server ran before,
+and notes too long for it go with it as a text file. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
 The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside
