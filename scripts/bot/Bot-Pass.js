@@ -30,9 +30,12 @@
 //              moves the character on to choosing a home, which the bot is
 //              told as thornswoodChargen at stage choosing (gamemode.js
 //              onUpdateAppearanceAttempt, beginChoosing);
-//   home       the bot picks a home town over the relay, as the K panel
-//              does, and the gamemode ends creation (thornswoodChargen at
-//              stage done) and welcomes it there, a line back over the relay;
+//   home       the bot steps up to its hold's door in the creation cellar
+//              and presses it, and the gamemode marks that hold in
+//              thornswoodChargen (doorTown, #9614); then it picks that home
+//              over the relay, as the panel's Start does, and the gamemode
+//              ends creation (thornswoodChargen at stage done) and welcomes
+//              it there, a line back over the relay;
 //   needs      /needs over the relay is answered with the needs line;
 //   claim      the bot opens the door of Whiterun Stables, a building nobody
 //              holds, near the town's start spot. The gamemode writes it the
@@ -246,6 +249,39 @@ function stageIn(actor) {
 // The creation stage an UpdateProperty for this character carries, or ''.
 function stageOf(m, idx) {
   return m.t === MSG.UpdateProperty && m.idx === idx && m.propName === CHARGEN_PROPERTY ? stageFrom(m.dataDump) : '';
+}
+
+// The hold of the cellar door this character last opened, as an
+// UpdateProperty of its creation record carries it (character-creation.ts
+// activateInHall, doorTown), or ''.
+function doorTownOf(m, idx) {
+  if (!(m.t === MSG.UpdateProperty && m.idx === idx && m.propName === CHARGEN_PROPERTY)) { return ''; }
+  try { const v = JSON.parse(m.dataDump); return v && typeof v.doorTown === 'string' ? v.doorTown : ''; } catch (e) { return ''; }
+}
+
+// THE CREATION CELLAR (#9614). A new character starts in a copy of the
+// Frozen Hearth's cellar and chooses where to start by opening that hold's
+// door there; the gamemode refuses "/pick town" until it has (character.ts,
+// doorTownOf; Patrick, 20 Dec 2026: "remove the Panel's Hold pick and just
+// use the door"). Where the cellar and the home's door are, as the copy's
+// own gamemode.js holds them (character-creation.ts CHARGEN, built from
+// game/data/chargen.json hall and hallDoors): the local ids of the cell and
+// the door's reference in Thornswood-Content.esp, and the places of the
+// door and of the spot a new character stands on. Or why it cannot say.
+function hallIn(root, home) {
+  let src;
+  try { src = fs.readFileSync(path.join(root, 'gamemode.js'), 'utf8'); }
+  catch (e) { return { why: 'the copy\'s gamemode.js does not read (' + e.message + ')' }; }
+  const line = /^const CHARGEN = (\{.*\});\r?$/m.exec(src);
+  if (!line) { return { why: 'the copy\'s gamemode.js has no CHARGEN line, so where the creation cellar\'s doors stand is not known' }; }
+  let c;
+  try { c = JSON.parse(line[1]); } catch (e) { return { why: 'the copy\'s CHARGEN line does not read (' + e.message + ')' }; }
+  const local = (desc) => parseInt(String(desc || '').split(':')[0], 16);
+  const door = c.hallDoors && c.hallDoors[home];
+  if (!c.hall || !Array.isArray(c.hall.pos) || !door || !Array.isArray(door.pos)) {
+    return { why: 'the copy\'s CHARGEN has no creation cellar with a door for ' + home };
+  }
+  return { cell: local(c.hall.desc), door: local(door.ref), doorPos: door.pos.map(Number), spot: c.hall.pos.map(Number) };
 }
 
 // The line at a door an UpdateProperty for this character carries, or null.
@@ -712,9 +748,42 @@ async function pass(opts) {
       say('face', true, 'the face was taken and creation moved on to choosing a home');
     } catch (e) { say('face', false, e.message); return result(); }
 
-    // The home, picked over the relay as the K panel picks it. The gamemode
-    // ends creation (arriveAt) and says the welcome over the relay.
+    // The home: the bot walks up to its hold's door in the creation cellar
+    // and presses it, as a person does, and the gamemode marks that hold in
+    // the creation record (doorTown). Then the home is picked over the relay
+    // as the panel's Start picks it, which the gamemode takes only for the
+    // door opened, and it ends creation (arriveAt) and says the welcome.
     let heardAt = relay.heard.length;
+    try {
+      const hall = hallIn(root, HOME);
+      if (hall.why) { throw new Error(hall.why); }
+      const cell = Number(me.transform && me.transform.worldOrCell) >>> 0;
+      if ((cell & 0xffffff) !== hall.cell) {
+        throw new Error('the character was sent standing in ' + cell.toString(16) + ', not in the creation cellar (' +
+          hall.cell.toString(16) + ' of Thornswood-Content.esp), so it has no door to choose its home by');
+      }
+      // The cellar's plugin index is the top byte of the cell the engine put
+      // the character in; the door's reference is in the same plugin.
+      const door = (cell - hall.cell) + hall.door;
+      // A step in front of the door, on the cellar's side of it: 100 units
+      // from it toward the spot a new character stands on, inside the 240 a
+      // press on a hall door is taken from (character-creation.ts).
+      const toward = [hall.spot[0] - hall.doorPos[0], hall.spot[1] - hall.doorPos[1]];
+      const len = Math.hypot(toward[0], toward[1]) || 1;
+      const at = [hall.doorPos[0] + 100 * toward[0] / len, hall.doorPos[1] + 100 * toward[1] / len, hall.doorPos[2]];
+      // A move echoes the newest teleport the engine sent this character.
+      let seq = 0;
+      for (const x of first.inbox) { if (x.message && x.message.t === TELEPORT && x.message.idx === me.idx) { seq = Number(x.message.teleportSeq) || 0; } }
+      log('the bot steps up to the ' + HOME + ' door in the creation cellar, at ' + at.map((x) => Math.round(x)).join(','));
+      first.send({ t: UPDATE_MOVEMENT, idx: me.idx, data: { worldOrCell: cell, pos: at, rot: [0, 0, 0], direction: 0,
+        healthPercentage: 1, speed: 0, runMode: 'Standing', isInJumpState: false, isSneaking: false, isBlocking: false,
+        isWeapDrawn: false, isDead: false, teleportSeq: seq } }, true);
+      const pressedAt = first.inbox.length;
+      log('the bot presses E on the ' + HOME + ' door, ' + door.toString(16));
+      first.send({ t: ACTIVATE, data: { caster: 0x14, target: door, isSecondActivation: false } }, true);
+      await first.until(() => first.inbox.slice(pressedAt).some((x) => x.message && doorTownOf(x.message, me.idx) === HOME),
+        stepMs, 'the ' + HOME + ' door marking that hold in the creation record after it was pressed');
+    } catch (e) { say('home', false, e.message); return result(); }
     const inboxAt = first.inbox.length;
     log('the bot picks its home, ' + HOME);
     relay.say('/pick town ' + HOME);
