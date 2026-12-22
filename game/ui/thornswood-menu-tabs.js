@@ -27,7 +27,7 @@
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
       if (Array.isArray(S.character.health)) add('health','Health','You','Body','health','');
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
-      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
+      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); }
       add('events','Events','People','People','events','');
       if(S.character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
       if(S.events&&S.events.staff)add('staff-events','Events','Staff','World','staff-events','');
