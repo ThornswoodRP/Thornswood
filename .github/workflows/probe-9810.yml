@@ -1,0 +1,55 @@
+# A measurement for #9810, on this branch only, taken out before the pull
+# request: whether a run's own token may push a tag on a new commit that
+# stands on an older commit of main and carries main's workflow files.
+name: Probe the hotfix tag
+
+on:
+  push:
+    branches: [claude/project-thread-5csh2l]
+    paths: ['.github/workflows/probe-9810.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Make the commit, push two tags on it, take them away
+        shell: pwsh
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          . ./scripts/release/HotfixCommit.ps1
+          $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$($env:TOKEN)"))
+          $auth = "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic"
+          $main = git rev-parse origin/main
+          $order = @(git rev-list --first-parent -80 $main)
+          # An older commit whose workflow files are not main's.
+          $live = ''
+          foreach ($c in $order) { if (git diff --name-only $c $main -- .github/workflows) { $live = $c } }
+          Write-Host "main $main; the older commit $live; workflow files that differ: $(@(git diff --name-only $live $main -- .github/workflows) -join ', ')"
+          $made = ''
+          foreach ($f in $order) {
+            if ($f -eq $live) { break }
+            try { $made = New-HotfixCommit -Live $live -Main $main -Fix $f; Write-Host "hotfix $made of $(git log -1 --format=%s $f)"; break } catch { Write-Host "not this one: $($_.Exception.Message)" }
+          }
+          if (-not $made) { Write-Host '::error::no merge goes on it'; exit 1 }
+          Write-Host "holds: '$(Get-HotfixCommitProblem -Commit $made -MainRef $main)'"
+          $a = "probe-9810-$($env:GITHUB_RUN_ID)"; $b = "probe-9810-main-$($env:GITHUB_RUN_ID)"
+          git -c $auth push --atomic origin "${live}:refs/tags/$a-plain" 2>&1 | ForEach-Object { "plain older commit: $_" }
+          git -c $auth push --atomic origin "${made}:refs/tags/$a" "${made}:refs/tags/$b" 2>&1 | ForEach-Object { "hotfix commit: $_" }
+          Write-Host "hotfix push exit $LASTEXITCODE"
+          git -c $auth push --atomic origin "${main}:refs/tags/$a" "${main}:refs/tags/$b-2" 2>&1 | ForEach-Object { "a taken name: $_" }
+          Write-Host "taken push exit $LASTEXITCODE"
+          foreach ($t in "$a-plain", $a, $b, "$b-2") { git -c $auth push origin ":refs/tags/$t" 2>&1 | ForEach-Object { "taken away: $_" } }
+          git ls-remote --tags origin 'probe-9810*'
+          exit 0
