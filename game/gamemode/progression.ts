@@ -1188,9 +1188,10 @@
     var count = state && state.choiceChanges && state.choiceChanges[kind];
     return Number.isSafeInteger(count) && count >= 0 ? count : 0;
   }
-  function changeCost(state, kind) {
+  /** What a change costs now, or the one after ahead more of them. */
+  function changeCost(state, kind, ahead) {
     var free = kind === 'class' ? TUNING.treeFreeClassChanges : TUNING.treeFreeProfessionChanges;
-    var paid = changeCount(state,kind) - free;
+    var paid = changeCount(state,kind) + (ahead || 0) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
   function changeChoice(state, kind, key, half) {
@@ -1917,7 +1918,8 @@
     if (spell.rank === 'master' && !holdsTome) {
       return no('a master spell needs its tome in the pack, master rank in that school, and a spell point');
     }
-    return addToBook(s, spell);
+    // Everybody in the world has a home; only somebody still being made has none.
+    return addToBook(s, spell, s.home ? 'a point' : 'start');
   }
 
   /**
@@ -1925,7 +1927,7 @@
     point it costs: pickSpell and learnFromTome both end here, so a tome costs
     exactly what the panel does and counts as the same hours in its school.
   */
-  function addToBook(s, spell) {
+  function addToBook(s, spell, from) {
     if (!s.spells) { s.spells = { points: 0, known: [] }; }
     if (!s.spells.known) { s.spells.known = []; }
     // A stored point is spent, a mage's or a semester's (#1387), and the
@@ -1934,6 +1936,9 @@
     // school, so a semester's point only ever buys a Novice spell of it.
     if ((Number(s.spells.points) || 0) > 0) { s.spells.points -= 1; }
     s.spells.known.push(spell.name);
+    // Where it came from, for the spell book page.
+    if (!s.spellFrom) { s.spellFrom = {}; }
+    s.spellFrom[spell.name] = from;
 
     /*
       A SPELL LEARNED IS HOURS IN ITS SCHOOL, and it is half of what keeps a
@@ -2082,7 +2087,7 @@
       r.missing = missing;
       return r;
     }
-    return addToBook(s, spell);
+    return addToBook(s, spell, 'a tome');
   }
 
   var OFF_BOOK = 'it is not in the College\'s book, and only the book\'s spells are granted here';

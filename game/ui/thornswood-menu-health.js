@@ -42,7 +42,7 @@
       [K.heading('On you'), on.length ? K.table(['Effect', 'Does', 'Time left'], on) : K.none('Nothing')]));
   }
   function health() {
-    var b = S.character.body || {}, h = b.hurt || {}, wounds = list(h.wounds), ills = list(h.ills), on = onYou('now'), size = b.size || {};
+    var b = S.character.body || {}, h = b.hurt || {}, wounds = list(h.wounds), ills = list(h.ills), on = onYou('now'), size = S.build || {};
     var treat = wounds.length || ills.length ? K.press('Tend to wounds', function () { K.close(''); K.net('/treat me'); }, 'primary') : null;
     K.show(K.beside([
       K.heading('Wounds'), wounds.length ? K.table(['Where', 'What', 'Treated', 'Fever risk'], wounds.map(function (w) {
@@ -50,7 +50,7 @@
       })) : K.none('None'),
       treat ? K.line(treat) : null,
       K.heading('Illness'), ills.length ? K.table(['What', 'Doing to you', 'Clears'], ills.map(function (i) {
-        return [i.name + (i.bad ? ', bad' : ''), el('span', 'bad', i.does), i.until ? K.left(i.until, 'now') : 'when cured'];
+        return [i.name + (i.bad ? ', bad' : ''), el('span', 'bad', K.valueWords(i.gives, true)), i.until ? K.left(i.until, 'now') : 'when cured'];
       })) : K.none('None'),
       K.heading('Effects'), on.length ? K.table(['Effect', 'Does', 'Ends'], on) : K.none('None')
     ], [K.heading('Body'), K.pairs([
@@ -59,8 +59,14 @@
       Number.isFinite(size.carrying) ? ['Carrying', Math.round(size.carrying) + (size.most ? ' of ' + Math.round(size.most) : '')] : null
     ])]));
   }
+  /* How big somebody is and what they carry, from the game (thornswood-front.js). */
+  function build(size) {
+    if (JSON.stringify(size) === JSON.stringify(S.build)) return;
+    S.build = size;
+    K.draw();
+  }
   K.page({
-    name: 'body', views: {'from:needs': needs, 'from:health': health},
-    drawnFrom: function (t) { return t.source === 'needs' || t.source === 'health' ? {data: S.character.body} : null; }
+    name: 'body', api: {build: build}, views: {'from:needs': needs, 'from:health': health},
+    drawnFrom: function (t) { return t.source === 'needs' || t.source === 'health' ? {data: [S.character.body, S.build]} : null; }
   });
 })();

@@ -170,6 +170,8 @@
     var waits = had.filter(function (x) {
       return store.payments.some(function (p) { return p.pid === pid && p.id === x; }) || store.events.some(function (e) { return e.id === x && e.state === 'paying'; });
     });
+    var why = store.payments.concat(store.events).find(function (row) { return row.id === id; });
+    if (g.__thornswoodPurse) g.__thornswoodPurse.about(actor, 'Event', why && why.title);
     return transfers.commit(actor, prior == null ? null : prior, waits.concat([id]), changes, function () { return pidOf(actor) === pid && online().indexOf(actor) >= 0; });
   }
   function goldOf(actor) {
@@ -306,6 +308,8 @@
     e.state = 'done';
     return '';
   }
+  /* What is still on its way to somebody, for their Purse page. */
+  function owed(pid) { return store.payments.filter(function (p) { return p.pid === pid && p.gold; }).map(function (p) { return { gold: p.gold, from: p.title }; }); }
   function giveBack(next, e, given) {
     var left = e.staff ? 0 : e.gold * (e.places - given);
     if (left > 0) pay(next, e.owner, e, left, null, 'back');
@@ -383,6 +387,6 @@
   });
   // Somebody comes on at any moment, and a pack is saved some seconds after it changes.
   var timer=setInterval(function(){try{announce();settle();}catch(e){log('events: could not settle: '+e);}},5000);
-  g.__thornswoodEvents={command:command,view:makeView,refresh:refresh,settle:settle,reminders:reminders,shutdown:function(){clearInterval(timer);transfers.shutdown();}};
+  g.__thornswoodEvents={command:command,view:makeView,refresh:refresh,settle:settle,reminders:reminders,owed:owed,shutdown:function(){clearInterval(timer);transfers.shutdown();}};
 })();
 // ==== end thornswood events register ====

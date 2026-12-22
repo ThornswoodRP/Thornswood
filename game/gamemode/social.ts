@@ -532,9 +532,18 @@
       // The plugin reads this. updateOwner bodies are compiled with new
       // Function in the client's own global; see the note over nearScript.
       '    try { globalThis.thornswoodPartyAt = v.m || []; } catch (e) { }',
+      // And the Party page and the party on the screen: each one's place and health.
+      '    ctx.sp.browser.executeJavaScript("window.thornswoodParty&&window.thornswoodParty.setMembers(" + JSON.stringify(v.w || {}) + ")");',
       '  } catch (e) { }',
       '})();'
     ].join('\n');
+  }
+
+  /* Where a party member is, in words, and their health in percent, for the Party page. */
+  function placeOfMember(row) {
+    var p = null;
+    try { p = mp.get(parseInt(row.a, 16), 'percentages'); } catch (e) { p = null; }
+    return { w: placeWords(row.c, row.p), h: p && isFinite(p.health) ? Math.round(100 * Math.max(0, Math.min(1, p.health))) : null };
   }
 
   function partyTick() {
@@ -564,15 +573,17 @@
       var who = all[j];
       var mine = profileOf(who);
       var p = partyOf(mine);
-      var list = [];
+      var list = [], about = {};
       var viewer = read(who) || fresh();
       if (p && p.members.length > 1) {
         for (var k = 0; k < p.members.length; k++) {
           var pid = p.members[k];
-          if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          if (row.invisible) { continue; }    // staff on /invisible: no marker that gives them away
+          if (row.invisible && pid !== mine) { continue; }    // staff on /invisible: no marker that gives them away
+          if (!row.w) { row.w = placeOfMember(row); }
+          about[pid] = row.w;
+          if (pid === mine) { continue; }     // your own arrow is not a marker
           list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
@@ -585,10 +596,10 @@
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
-      }).join('|');
+      }).join('|') + JSON.stringify(about);
       if (partyWas[who] === sig) { continue; }
       partyWas[who] = sig;
-      try { mp.set(who, PARTY_PROPERTY, { m: list, at: Date.now() }); } catch (e) { }
+      try { mp.set(who, PARTY_PROPERTY, { m: list, w: about, at: Date.now() }); } catch (e) { }
     }
 
     var here = {};
@@ -1710,6 +1721,17 @@
 
   // -------------------------------------------------------- the panel view --
 
+  /* When somebody who is away was last in the world, read once each time they leave. */
+  var seenLast = {};
+  function lastSeen(pid) {
+    if (Object.prototype.hasOwnProperty.call(seenLast, pid)) { return seenLast[pid]; }
+    var api = g.__thornswoodCharacter, at = 0;
+    try {
+      (api && api.lastOn && mp.getActorsByProfileId(pid) || []).forEach(function (id) { at = Math.max(at, Number(api.lastOn(id)) || 0); });
+    } catch (e) { slog('when profile', pid, 'was last on could not be read:', e); }
+    return (seenLast[pid] = at);
+  }
+
   function view(actorId) {
     var s = stateOf(actorId);
     var mine = profileOf(actorId);
@@ -1718,6 +1740,7 @@
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
 
+    Object.keys(here).forEach(function (n) { delete seenLast[n]; });
     var visible = memo('visibleOnline', function () {
       var tools = g.__thornswoodStaffTools;
       return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
@@ -1782,6 +1805,7 @@
         // The name they are online under, then the one kept (#1695).
         name: here[n] || (s.friends[pid] && s.friends[pid].name) || 'somebody',
         on: !!here[n],
+        seen: here[n] ? 0 : lastSeen(n),
         muted: !!s.muted[pid],
         textOff: !!(s.textOff && s.textOff[n]),
         nameOff: !!(s.namesAll || (s.namesOff && s.namesOff[n])),
@@ -1886,7 +1910,7 @@
       staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
       together: partyNear(actorId),
-      bonus: Math.round(SOCIAL.partyBonus * 100),
+      bonus: Math.round(SOCIAL.partyBonus * 100), partyMost: SOCIAL.mostParty,
       namesAll: !!s.namesAll,
       // P's Voice as words switches (#7845); the chat connection reads them.
       captions: { share: !!s.captionShare, see: s.captionSee !== false },
@@ -2174,7 +2198,7 @@
 
   g.__thornswoodSocial = {
     SOCIAL: SOCIAL,
-    stateOf: stateOf, read: read, write: write, fresh: fresh,
+    stateOf: stateOf, read: read, write: write, fresh: fresh, placeWords: placeWords,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
     STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,

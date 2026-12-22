@@ -19,6 +19,7 @@
     "door.ts",
     "staff-permissions.ts",
     "ledger.ts",
+    "purse.ts",
     "keeping-times.ts",
     "server-manifest.ts",
     "load-order-refusal.ts",

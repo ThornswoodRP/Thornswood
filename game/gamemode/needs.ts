@@ -3110,6 +3110,58 @@
   }
 
   /*
+    YOU, BODY IN THE ESC MENU: each need with its word, what it costs right now
+    and what fills it, and what else is on them. The costs and the fills are
+    read off the tables the meters use, so the page cannot say another number.
+  */
+  var BAND_WORDS = {
+    food: { fine: 'Fed', weary: 'Hungry', bad: 'Starving', spent: 'Famished' },
+    drink: { fine: 'Quenched', weary: 'Thirsty', bad: 'Parched', spent: 'Dry' },
+    rest: { fine: 'Rested', weary: 'Tired', bad: 'Exhausted', spent: 'Spent' }
+  };
+  var COLD_WORDS = { fine: 'Comfortable', weary: 'Chilly', bad: 'Cold', spent: 'Freezing' };
+  var HOT_WORDS = { fine: 'Comfortable', weary: 'Warm', bad: 'Hot', spent: 'Burning' };
+  function fills() {
+    var F = NEEDS.foodGroup, W = NEEDS.waterSource, R = NEEDS.recover, M = NEEDS.mealHelp, D = NEEDS.drinkWarm, H = g.__thornswoodHurt;
+    var sick = (H && H.EXPOSED) || {};
+    function chance(kind, why, words) { return why && sick[kind] && sick[kind][why] ? ', ' + Math.round(sick[kind][why] * 100) + '% ' + words : ''; }
+    function water(row) { return '+' + row.thirst + chance('fouled', row.fouled, 'fouled'); }
+    function hour(n) { return '+' + n + ' an hour'; }
+    return {
+      food: [['Cooked meal', '+' + F.cooked.food], ['Soup', '+' + F.soup.food + ', thirst +' + F.soup.drink], ['Feast', '+' + F.feast.food],
+        ['Bread, cheese, ingredients', '+' + F.prepared.food], ['Raw', '+' + F.raw.food + chance('food', F.raw.sick, 'food sickness')]],
+      drink: [['A well, melted ice, boiled water', water(W.well)], ['A river', water(W.river)], ['Standing water', water(W.standing)], ['The sea', water(W.sea)],
+        ['Ale', '+' + NEEDS.ale.drink + ', rest ' + NEEDS.ale.rest], ['A potion', '+' + NEEDS.potion.def]],
+      rest: [['Your own bed', hour(R.bed)], ['A bed you are allowed in', hour(R.inn)], ['An inn or temple bed', hour(R.common)],
+        ['A seat by a fire', hour(R.campfire)], ['A bard playing nearby', hour(NEEDS.bard)]],
+      temp: [['A fire at your feet', '+' + NEEDS.fire.at], ['A hot meal', '+' + M.warm + ' for ' + M.minutes + ' min'], ['Tea', '+' + D.tea + ' for ' + D.teaMinutes + ' min'],
+        ['Ale', '+' + D.ale + ' for ' + D.aleMinutes + ' min'], ['Running or working', '+' + NEEDS.activity.run]]
+    };
+  }
+  function page(actorId) {
+    var n = settle(actorId), now = Date.now(), t = tempBand(n.temp), full = fills(), on = [], needs = {};
+    ['food', 'drink', 'rest'].forEach(function (k) {
+      var band = bandOf(n[k]);
+      needs[k] = { value: n[k], word: BAND_WORDS[k][band], band: band, costs: SURVIVAL_PAUSED ? {} : COST[k][band], fills: full[k] };
+    });
+    needs.temp = { value: n.temp, word: (t.cold ? COLD_WORDS : HOT_WORDS)[t.name], band: t.name, costs: TEMP_COST[t.cold ? 'cold' : 'hot'][t.name], fills: full.temp };
+    function lasts(name, until, gives, does) { if (Number(until) > now) { on.push({ name: name, until: Number(until), gives: gives, does: does || '' }); } }
+    lasts('Ale', n.aleHelpUntil, { attackDamageMult: NEEDS.ale.help });
+    lasts(n.mealHelp === 'warm' ? 'Warm meal' : 'Good meal', n.mealHelp === 'guard' ? 0 : n.mealHelpUntil,
+      n.mealHelp === 'stamina' ? { staminaRateMult: NEEDS.mealHelp.stamina * helpStrength(n) } : {},
+      n.mealHelp === 'warm' ? 'Warmer by ' + NEEDS.mealHelp.warm * helpStrength(n) : '');
+    lasts('Burnt meal', n.burntUntil, { staminaRateMult: NEEDS.cookQuality.burnt.stamina });
+    lasts('Hangover', n.hangoverUntil, NEEDS.ale.hangover);
+    lasts('Withdrawal', n.withdrawalUntil, NEEDS.drug.withdrawal.cost);
+    lasts('Stimulant', n.drugUntil, {}, 'Rest does not drain');
+    lasts('Tea', n.teaUntil, {}, 'Rest drains at half');
+    var wet = wetness(n);
+    if (wet) { on.push({ name: 'Wet', does: 'Clothes keep less heat', until: wetNow(n) ? 0 : n.wetFrom + NEEDS.wetMinutes * 60000 }); }
+    if (stormy(n)) { on.push({ name: 'Storm', gives: { speedMult: -NEEDS.weather.storm } }); }
+    return { survivalPaused: SURVIVAL_PAUSED, needs: needs, on: on };
+  }
+
+  /*
     THE FOUR BARS AS ONE LINE OF TEXT (#2267), the answer to /needs and
     /need.
 
@@ -5201,7 +5253,7 @@
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
-    awayWords: awayWords
+    awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }
   };
 
   if (SURVIVAL_PAUSED) {

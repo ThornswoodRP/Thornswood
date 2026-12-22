@@ -54,7 +54,7 @@ module.exports = function (now) {
     spellFrom: { Healing: 'start', 'Fast Healing': 'a point', Oakflesh: 'tome', Candlelight: 'start' },
     staff: { points: 2, rank: 'advanced', mine: ['a:Skyrim.esm'], spells: [['a:Skyrim.esm', 'Flames', 'novice', 'destruction'], ['b:Skyrim.esm', 'Firebolt', 'advanced', 'destruction'], ['c:Skyrim.esm', 'Fireball', 'expert', 'destruction']] },
     college: { gain: 2, opens: now + 6 * HOUR + 12 * MIN, hours: 24, halls: ['the Hall of Countenance', 'the Hall of Attainment'],
-      schools: [{ school: 'restoration', points: 2 }, { school: 'alteration', points: 1 }],
+      schools: ['restoration', 'alteration'],
       taken: [{ at: now - 8 * DAY, where: 'the Hall of Attainment', gain: 2 }, { at: now - 12 * DAY, where: 'the Hall of Countenance', gain: 2 }] },
     alchemy: { eaten: [
       { name: 'Canis Root', of: 4, slots: ['Damage Stamina', 'Paralysis', null, null] }, { name: 'Imp Stool', of: 4, slots: ['Damage Health', 'Lingering Damage Health', 'Paralysis', null] },
@@ -66,8 +66,8 @@ module.exports = function (now) {
         rest: { value: 77, word: 'Rested', band: 'fine', costs: {}, fills: [['Your own bed', '+80 an hour']] },
         temp: { value: 52, word: 'Comfortable', band: 'fine', costs: {}, fills: [['A fire at your feet', '+34']] } },
       on: [{ name: 'Tipsy', gives: { attackDamageMult: 0.05 }, until: now + 4 * MIN }, { name: 'Warm meal', does: 'Warmer by 4', until: now + 13 * MIN }, { name: 'Wet', does: 'Clothes count half' }],
-      hurt: { wounds: [{ where: 'Left arm', what: 'Cut', treated: 'bandaged', risk: 10 }], ills: [] },
-      size: { height: 1.02, weight: 60, carrying: 212, most: 300 } },
+      hurt: { wounds: [{ where: 'Left arm', what: 'Cut', treated: 'bandaged', risk: 10 }], ills: [] } },
+    build: { height: 1.02, weight: 60, carrying: 212, most: 300 },   // sent by the game, not by the server
     hairDye: { colours: { current: { name: 'Brown', colour: '#4a3020' }, made: { name: 'Brown', colour: '#4a3020' } }, steeping: { name: 'Nightshade Hair Dye', until: now + 40000 },
       dyes: [{ id: 'black', name: 'Black Hair Dye', count: 2, colour: '#1b1918', washTo: '' }, { id: 'copper', name: 'Copper Hair Dye', count: 1, colour: '#a4512a', washTo: '' }, { id: 'hair-wash', name: 'Hair Wash', count: 1, colour: '#4a3020', washTo: 'Brown' }] },
     contracts: { chars: 1000, next: 5,
@@ -90,12 +90,12 @@ module.exports = function (now) {
       finished: [{ source: 'Board', kind: 'Job', title: 'Firewood for the Mare, 20 logs', from: 'Hulda', paid: 30, at: now - 5 * DAY, keptTo: now + 25 * DAY },
         { source: 'Guild', kind: 'Guild work', title: 'Five bear pelts', from: 'Fralia Gray-Mane', paid: 90, at: now - 7 * DAY, keptTo: now + 23 * DAY }] },
     party: {
-      me: 41, partyMost: 6, together: true, bonus: 15, partyIntent: { id: 'a1', version: 3 },
+      at: now, me: 41, partyMost: 6, together: true, bonus: 15, partyIntent: { id: 'a1', version: 3 },
       online: [{ p: 41, name: 'Corvus Aldaine', me: true }, { p: 44, name: 'Selene Varo' }, { p: 45, name: 'Imani Saadia' }, { p: 52, name: 'Stranger' }, { p: 61, name: 'Stranger', muted: true }],
       near: [{ p: 45, id: 'ff000050', name: 'Imani Saadia', nearest: 3 }, { p: 52, id: 'ff000051', name: 'Stranger', nearest: 6 }],
       friends: [{ p: 45, name: 'Imani Saadia', on: true, party: true }, { p: 44, name: 'Selene Varo', on: true }, { p: 70, name: 'Kesh Ri\'Dar', on: false, seen: now - 1 * DAY }, { p: 71, name: 'Torvald Grey-Mane', on: false, seen: now - 9 * DAY }],
       party: [{ p: 41, name: 'Corvus Aldaine', me: true, leader: true, on: true }, { p: 45, name: 'Imani Saadia', on: true }, { p: 70, name: 'Kesh Ri\'Dar', on: false }],
-      offers: [{ id: 'aaaabbbbccccddddaaaabbbbccccdddd', kind: 'trade', name: 'Imani Saadia', remainingMs: 31000, durationMs: 45000 }, { id: 'aaaabbbbccccddddaaaabbbbccccddde', kind: 'friend', name: 'Stranger', remainingMs: 20000, durationMs: 45000 }],
+      offers: [{ id: 'aaaabbbbccccddddaaaabbbbccccdddd', kind: 'trade', name: 'Imani Saadia', expiresAt: now + 31000, durationMs: 45000 }, { id: 'aaaabbbbccccddddaaaabbbbccccddde', kind: 'friend', name: 'Stranger', expiresAt: now + 20000, durationMs: 45000 }],
       hidden: [{ p: 80, name: 'Ulfgar', muted: true }] },
     journal: {
       limits: { journals: 12, pages: 60, chars: 4000 }, journalSave: null, offices: [{ id: 'g1', name: 'Honeyside Apothecary', kind: 'business', now: 3 }],

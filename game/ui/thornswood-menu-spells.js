@@ -118,13 +118,15 @@
   // -- the College
   function hall(name) { return cap(String(name).replace(/^the /, '')); }
   function college() {
-    var v = S.character.college, opens = Number(v.opens) || 0, taken = list(v.taken), schools = list(v.schools);
+    var v = S.character.college, opens = Number(v.opens) || 0, taken = list(v.taken), schools = list(v.schools), mine = known();
     return K.beside(
       [K.heading('Semester'), K.pairs([
         ['Next opens', opens > Date.now() ? K.left(opens, 'now') : 'now'],
         ['Gives', v.gain + (v.gain === 1 ? ' spell point' : ' spell points')],
         ['Desks', list(v.halls).map(hall).join(', ')]]),
-        K.heading('Schools'), K.table(['School', 'Rank', 'Points from it'], schools.map(function (s) { return [cap(s.school), K.rankOf(s.school) || 'Novice', s.points]; }))],
+        K.heading('Schools'), K.table(['School', 'Rank', 'Spells'], schools.map(function (school) {
+          return [cap(school), K.rankOf(school) || 'Novice', K.number(book().filter(function (s) { return s.school === school && mine[s.name]; }).length) || '0'];
+        }))],
       [K.heading('Semesters taken'), taken.length ? K.table(['Started', 'Desk', 'Points'], taken.map(function (t) { return [K.day(t.at), hall(t.where), t.gain]; })) : K.none('None')]);
   }
 

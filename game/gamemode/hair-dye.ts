@@ -697,7 +697,7 @@ module.exports = {
     var dyes = carried(actorId);
     var st = Object.prototype.hasOwnProperty.call(steeps, actorId) ? steeps[actorId] : null;
     var steeping = st && byId(st.dye) ? { name: byId(st.dye).name,
-      left: Math.max(0, Math.ceil((st.from + LIST.steepSeconds * 1000 - Date.now()) / 1000)) } : null;
+      until: st.from + LIST.steepSeconds * 1000 } : null;
     if (!dyes.length && !steeping) { return null; }
     var colours=colourView(actorId);
     dyes=dyes.map(function(d){

@@ -168,7 +168,7 @@
         if (!own(STAFF_SPELLS, sp)) { continue; }
         var rk = rankOf(sp);
         if (!rk || !own(order, rk)) { continue; }
-        rows.push([sp, spellName(sp), rk]);
+        rows.push([sp, spellName(sp), rk, STAFF_SPELLS[sp].school]);
       }
       rows.sort(function (a, b) {
         if (order[a[2]] !== order[b[2]]) { return order[a[2]] - order[b[2]]; }

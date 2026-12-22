@@ -10130,6 +10130,23 @@
     if (what === 'menu:escape') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
   }));
 
+  // How big you are and what you carry, for Health, while the menu is up: only this game knows it.
+  let bodySaid = '';
+  let bodyAt = 0;
+  sp.on('update', guard('body size', () => {
+    if (!T.hasFocus('menu')) { bodySaid = ''; return; }
+    if (Date.now() - bodyAt < 1000) { return; }
+    bodyAt = Date.now();
+    const me = sp.Game.getPlayer();
+    const base = me && sp.ActorBase.from(me.getBaseObject());
+    if (!base) { return; }
+    const size = JSON.stringify({ height: Math.round(me.getScale() * base.getHeight() * 100) / 100, weight: base.getWeight(),
+      carrying: me.getActorValue('InventoryWeight'), most: me.getActorValue('CarryWeight') });
+    if (size === bodySaid) { return; }
+    bodySaid = size;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.build(' + size + ');');
+  }));
+
   // From the key handler, for Escape: true when it opened the menu.
   function escMenuPress(e) {
     if (!escMenuIn || !escMenuHas) { return false; }
