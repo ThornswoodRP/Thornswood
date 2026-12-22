@@ -4,7 +4,7 @@ const fs=require('fs'),path=require('path'),makePage=require('../../tests/fixtur
 const root=path.join(__dirname,'../..');let pass=0,fail=0;function yes(n,b){console.log((b?'PASS ':'FAIL ')+n);b?pass++:fail++;}
 function rig(){const p=makePage();let now=10000,serial=0;const timers=new Map();p.win.Date=class extends Date{static now(){return now;}};
  p.win.setTimeout=(fn,ms)=>{timers.set(++serial,{fn,at:now+ms});return serial;};p.win.clearTimeout=id=>timers.delete(id);p.advance=ms=>{now+=ms;for(const[id,t]of timers)if(t.at<=now){timers.delete(id);t.fn();}};
- p.state={me:1000,board:{hold:'windhelm',where:'Windhelm',here:true,x:1,y:2,z:3,wall:[{n:1,at:1000,name:'Aldis',title:'A "named" notice',text:'Body',mine:true}],jobs:[],dests:[],arrivals:[],submit:[]}};
+ p.state={me:1000,board:{hold:'windhelm',where:'Windhelm',here:true,x:1,y:2,z:3,wall:[{n:1,at:1000,name:'Aldis',title:'A "named" notice',text:'Body',mine:true}],jobs:[],dests:[],arrivals:[],submit:[],letterTo:[{pid:2001,name:'Brenna'}]}};
  for(const f of ['bridge','board'])p.run(f,fs.readFileSync(f==='board'&&process.env.BOARD_UI||path.join(root,'game/ui/thornswood-'+f+'.js'),'utf8'));
  p.api=p.win.thornswoodBoard;p.feed=()=>p.api.setData(JSON.parse(JSON.stringify(p.state)));p.feed();p.api.open();
  p.button=()=>{const b=p.doc.querySelector('[data-do="unpin"]');if(b)b.click=function(){const e=p.fire(this,'click','');if(!e.defaultPrevented&&this.onclick)this.onclick.call(this,e);};return b;};
@@ -32,7 +32,7 @@ for(const key of ['Enter',' ']){
  const p=rig(),b=p.button();b.click();p.fire(b,'keydown','Escape');p.fire(b,'keydown','Escape',{repeat:true});yes('Escape cancels and repeat does not close',p.api.isOpen()&&p.sent.length===0);p.fire(b,'keydown','Escape');yes('fresh Escape closes',!p.api.isOpen());
 }
 {
- const p=rig(),b=p.button();b.click();const field=p.doc.getElementById('ts-board-to');field.value='Somebody';p.fire(field,'input');b.click();yes('editing another field cancels the armed action',p.sent.length===0);
+ const p=rig(),b=p.button();b.click();const field=p.doc.getElementById('ts-board-letter');field.value='Somebody';p.fire(field,'input');b.click();yes('editing another field cancels the armed action',p.sent.length===0);
  const q=rig(),c=q.button();c.click();q.doc.querySelector('[data-do="open"]').click();const next=q.button();next.click();yes('Read redraw requires a new first press',q.sent.length===0);
 }
 for(const throws of [false,true]){

@@ -96,11 +96,11 @@
 
   // One socket, not two.
   //
-  // Voice needs the same connection: the service hands out a peer id per
-  // socket, and a second one from the same game would show up as a second
-  // person in the room, get its own half of every WebRTC negotiation, and
-  // double every line in the chat. So this file owns the connection and
-  // anything else that wants it subscribes here.
+  // The voice overlay reads the same connection for its speaking marks: the
+  // service hands out a peer id per socket, and a second one from the same
+  // game would show up as a second person in the room and double every line
+  // in the chat. So this file owns the connection and anything else that
+  // wants it subscribes here.
   var listeners = [];
   var peerId = 0;
 
@@ -113,84 +113,54 @@
   }
 
   /*
-    WHAT VOICE MISSED BEFORE IT GOT ON (#1869).
+    WHAT VOICE MISSED BEFORE IT GOT ON (#1924).
 
     Nothing orders this socket joining the room against the game's voice
     overlay getting on it. The socket joins as soon as it has a token: at
     the character choice, for somebody waiting in line (#481, #1142), and
     otherwise whenever the launcher hands one over. The overlay gets on when
-    the voice plugin first configures it, about two seconds after the
-    overlays go in. The service sends the roster when somebody joins or
-    leaves and at no other time, and everybody already in the room builds a
-    connection to this one off that roster and sends its offer at once.
-    Whatever came before voice was listening went to fanout and so nowhere:
-    the overlay had nobody to open until the next join or leave, and then
-    its own offer met a peer still waiting on the answer to the one it had
-    sent, which the impolite side of a pair ignores. Neither ever answered
-    the other. tests/test-1869-voice-negotiation.js runs both pages through
-    the real service in that order.
+    the voice plugin first configures it.
 
-    So until voice gets on (board, below), the newest roster and the offers
-    and candidates sent to this connection are kept, and board hands them
-    over in that order before anything new. The service always writes the
-    roster that names somebody before anything they send here, so the
-    overlay opens a peer before it hears from them, as it does live. A newer
-    roster replaces the old one, and what is kept from somebody it no longer
-    names goes, because they left and their peer id is never handed out
-    again. A new connection starts with nothing kept: the room offers to its
-    new peer id. Once voice is on, nothing is kept: it hears everything from
-    then on, across reconnects, relay mode included, where it reads the
-    positions and drops the signalling (#1959).
-
-    A connection gathers a handful of candidates and sends one offer before
-    it hears an answer, so a hundred from one peer is not a connection
-    being made. Nothing more from that peer is kept, and the log says so
-    once.
-
-    THE POSITION VIEW, THE MODES AND THE SILENCES TOO (#1924). The service
-    sends a connection its whole view once, { t: 'pos' } on the first tick
-    after it joins, and from then on only the rows that changed
+    The service sends a connection its whole view once, { t: 'pos' } on the
+    first tick after it joins, and from then on only the rows that changed
     ({ t: 'moved' }, the note over the tick in voice/voice-server.js). So
     an overlay that got on after that first tick never held anybody
-    standing still, itself included: no speaking marks until it moved, the
-    party strip reading the same empty table, and nobody placed in its own
-    mesh. So the view is kept as
+    standing still, itself included: no speaking marks until it moved, and
+    the party strip reading the same empty table. So the view is kept as
     the overlay would have kept it, the last whole one with every change
-    since applied, and board hands it over as one whole view. A mode said
-    since the newest roster is written onto that roster, for everybody on
-    the speaker's profile, as the service does for the next roster it
-    sends. A staff silence is kept until it is lifted, since it is told to
-    every connection once and the rows carry it only when they change. Each
-    of these replaces what it says rather than adding to it, so none of
-    them grows.
+    since applied, and board hands it over as one whole view. A staff
+    silence is kept until it is lifted, since it is told to every
+    connection once and the rows carry it only when they change. Each of
+    these replaces what it says rather than adding to it, so none of them
+    grows. A new connection starts with nothing kept. Once voice is on,
+    nothing is kept: it hears everything from then on, across reconnects.
+
+    The rosters, offers and candidates the room sent this connection were
+    kept too, for the WebRTC client the overlay used to be (#1869). That
+    went in #7002, and this socket joins as carrying no voice, so nothing
+    builds a connection to it and none of those are anybody's here.
   */
-  var HELD_FROM_ONE = 100;
-  /* False once the voice overlay has handed the audio to a launcher, for
-     the rest of this page (noVoice, below). */
-  var carriesVoice = true;
-  var heldRoom = null;
-  var heldSignals = [];
   var heldView = null;
   var heldViewAt = 0;
   var heldHush = {};
   var boarded = false;
-  var saidTooMany = false;
 
   function keep(msg) {
     if (boarded) return;
-    if (msg.t === 'peers') {
-      heldRoom = msg;
-      var named = {};
-      var list = msg.peers || [];
-      for (var i = 0; i < list.length; i++) { named[list[i].peer] = true; }
-      heldSignals = heldSignals.filter(function (s) { return named[s.from]; });
-      return;
-    }
     if (msg.t === 'pos') {
+      /*
+        The view is keyed by profile id (viewsOf in voice/voice-server.js),
+        so each key is read as that number, and a key that is not one names
+        nobody and is left out. A name from the message is never written
+        onto the table, so one like __proto__ cannot change what the table
+        is (#6006).
+      */
       heldView = {};
       var whole = msg.who || {};
       for (var w in whole) {
-        if (Object.prototype.hasOwnProperty.call(whole, w)) { heldView[w] = whole[w]; }
+        if (!Object.prototype.hasOwnProperty.call(whole, w)) { continue; }
+        var wid = Number(w);
+        if (wid) { heldView[wid] = whole[w]; }
       }
       heldViewAt = msg.at;
       return;
@@ -200,53 +170,30 @@
       // it, so there is always one here to apply this to.
       if (!heldView) return;
       // A row already held comes with only the fields that changed, so it
-      // is merged into a copy of the one held (#5358).
+      // is merged into a copy of the one held (#5358). Keyed by profile id
+      // as above; the copy has no prototype, so a field the message names
+      // __proto__ is only a field on it (#6006).
       var rows = msg.who || {};
       for (var r in rows) {
         if (!Object.prototype.hasOwnProperty.call(rows, r)) { continue; }
-        var was = heldView[r], row = {}, f;
-        if (was) { for (f in was) { if (Object.prototype.hasOwnProperty.call(was, f)) { row[f] = was[f]; } } }
-        for (f in rows[r]) { if (Object.prototype.hasOwnProperty.call(rows[r], f)) { row[f] = rows[r][f]; } }
-        heldView[r] = row;
+        var rid = Number(r);
+        if (!rid) { continue; }
+        heldView[rid] = Object.assign(Object.create(null), heldView[rid], rows[r]);
       }
       var gone = msg.gone || [];
-      for (var g = 0; g < gone.length; g++) { delete heldView[gone[g]]; }
+      for (var g = 0; g < gone.length; g++) { delete heldView[Number(gone[g])]; }
       heldViewAt = msg.at;
-      return;
-    }
-    if (msg.t === 'vmode') {
-      // Said by somebody the newest roster names, since the service writes
-      // that roster here before anything they send.
-      var on = heldRoom ? (heldRoom.peers || []) : [];
-      for (var v = 0; v < on.length; v++) {
-        if (Number(on[v].profileId) === Number(msg.profileId)) { on[v].mode = msg.mode; }
-      }
       return;
     }
     if (msg.t === 'hush') {
       var pid = Number(msg.profileId) || 0;
       if (!pid) return;
-      if (msg.on) { heldHush[pid] = true; } else { delete heldHush[pid]; }
+      if (msg.on) { heldHush[pid] = msg; } else { delete heldHush[pid]; }
       return;
     }
-    if (msg.t !== 'sdp' && msg.t !== 'ice') return;
-    var fromThem = 0;
-    for (var j = 0; j < heldSignals.length; j++) {
-      if (heldSignals[j].from === msg.from) fromThem++;
-    }
-    if (fromThem >= HELD_FROM_ONE) {
-      if (!saidTooMany) {
-        saidTooMany = true;
-        try { console.log('[chat] peer ' + msg.from + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
-      }
-      return;
-    }
-    heldSignals.push(msg);
   }
 
   function forget() {
-    heldRoom = null;
-    heldSignals = [];
     heldView = null;
     heldViewAt = 0;
     heldHush = {};
@@ -286,6 +233,85 @@
     return [{ text: who + ': ', color: nc }, { text: said, color: C_TEXT }];
   }
 
+  /*
+    A line the server wrote (#4240): a notice, an answer to a command, a
+    roll. The voice service sends these from 0 with profile 0, and every
+    person's line carries the peer the service gave their socket, which
+    starts at 1, so the sender is the one thing a person cannot copy.
+
+    These were drawn by partsFor, as "Thornswood: " and the words, the same
+    runs as a person's line. A character's name is whatever was typed in
+    the game's name box, so a character called Thornswood typing "Ada rolls
+    20: 20" drew the same line a real roll does. Now the server's name is
+    a run carrying SERVER_MARK, which thornswood-bridge.js draws framed and
+    shaded. partsFor never puts a class on a run, and no text can draw a
+    frame, so whatever name or words a person picks, their line cannot look
+    like this one.
+  */
+  var SERVER_MARK = 'ts-server';
+  function fromServer(msg) {
+    return !Number(msg.from) && !Number(msg.profileId);
+  }
+  var lootRows = [];
+  var lootTimer = 0, lootSignature = "";
+  function drawLoot() {
+    if (typeof document === 'undefined') return;
+    var now = Date.now();
+    lootRows = lootRows.filter(function (row) { return row.until > now; });
+    var signature = lootRows.map(function (row) { return row.name + ':' + row.count; }).join('|');
+    if (signature === lootSignature) return;
+    lootSignature = signature;
+    var host = document.getElementById('ts-corner-loot');
+    if (!host && lootRows.length) {
+      host = document.createElement('div');
+      host.id = 'ts-corner-loot';
+      host.style.cssText = 'position:fixed;right:5%;top:9%;max-width:33%;z-index:2147483400;pointer-events:none;font:16px Georgia,serif;text-align:right;color:#efe4cb;text-shadow:1px 1px 3px #000';
+      document.body.appendChild(host);
+    }
+    if (host) {
+      host.textContent = '';
+      lootRows.forEach(function (row) {
+        var line = document.createElement('div');
+        line.textContent = row.name + ' × ' + row.count;
+        line.style.cssText = 'padding:5px 10px;margin-bottom:3px;background:rgba(14,12,10,.65);border-right:2px solid #c6aa6d';
+        host.appendChild(line);
+      });
+      host.hidden = !lootRows.length;
+    }
+    if (!lootRows.length && lootTimer) { clearInterval(lootTimer); lootTimer = 0; }
+  }
+  function showLoot(text) {
+    var parsed = /^(.*) × (\d+)$/.exec(String(text || ''));
+    if (!parsed || !parsed[1] || !Number.isSafeInteger(Number(parsed[2]))) return;
+    var name = parsed[1], count = Number(parsed[2]), now = Date.now();
+    var row = lootRows.find(function (entry) { return entry.name === name && entry.until > now; });
+    if (row) {
+      row.count += count;
+      row.until = now + 6000;
+    } else {
+      lootRows.push({name:name, count:count, until:now + 6000});
+      if (lootRows.length > 6) lootRows.shift();
+    }
+    if (!lootTimer) lootTimer = setInterval(drawLoot, 1000);
+    drawLoot();
+  }
+
+  var CHANNEL_COLOURS = { party: '#a6d6ad', staff: '#f2a5a4', faction: '#9fcee9', business: '#b8d59b' };
+  function privateChannel(msg) {
+    var name = String(msg.channel || '');
+    return fromServer(msg) && Object.prototype.hasOwnProperty.call(CHANNEL_COLOURS, name) ? name : '';
+  }
+  function serverParts(msg) {
+    var channel = privateChannel(msg);
+    if (channel) {
+      var text = String(msg.text || '').replace(channel === 'staff' ? /^\[staff\]\s*/i : /^$/, '');
+      return [{ text: channel.charAt(0).toUpperCase() + channel.slice(1), color: CHANNEL_COLOURS[channel], type: [SERVER_MARK] },
+              { text: ' ' + text, color: CHANNEL_COLOURS[channel] }];
+    }
+    return [{ text: 'Thornswood', color: C_NAME, type: [SERVER_MARK] },
+            { text: ' ' + String(msg.text || ''), color: C_TEXT }];
+  }
+
   /* The one line above a head. Your own uses the local character, because
      the form id the server has may not be the one this machine is playing. */
   function showHead(msg) {
@@ -298,6 +324,36 @@
         who: who, text: String(msg.head), profile: Number(msg.profileId) || 0
       }));
     } catch (e) { }
+  }
+
+  /*
+    P'S TWO VOICE AS WORDS SWITCHES, SAID TO THE VOICE SERVICE (#7845).
+    Kept on the character by the gamemode and handed here with the P view
+    (setCaptions below, from the social block's panel script). The service
+    keeps them for the profile only while one of its connections is open
+    and forgets them when the last closes, so they are said on every
+    welcome and again whenever either changes. Until the view has come
+    there is nothing to say: the service starts every profile at the same
+    two starting states, sharing off and seeing on.
+  */
+  var captionChoice = null;   // { share, see } from the view, or null
+  var captionSaid = '';       // what this connection was last told
+  function sayCaptions() {
+    if (!captionChoice || !ws || !joined || ws.readyState !== 1) return;
+    var sig = JSON.stringify(captionChoice);
+    if (sig === captionSaid) return;
+    try {
+      sendFrame(ws, { t: 'captions', share: captionChoice.share, see: captionChoice.see });
+      captionSaid = sig;
+    } catch (e) {
+      // Not said: captionSaid keeps the old value, so the next welcome or
+      // change says it.
+    }
+  }
+  function setCaptions(c) {
+    c = c || {};
+    captionChoice = { share: c.share === true, see: c.see !== false };
+    sayCaptions();
   }
 
   function note(text, color) {
@@ -359,11 +415,10 @@
       // welcome is what says we are in.
       joined = false;
       heard = Date.now();
-      // Said in the join once voice has gone to a launcher (noVoice), so a
-      // new connection is on the room's roster as carrying none from the
-      // first roster on, and no launcher builds a connection to it (#1925).
-      var join = { t: 'join', profileId: ME, name: NAME };
-      if (!carriesVoice) { join.voice = false; }
+      // Carrying no voice, from the first roster on: the launcher holds
+      // the voice (#7002), so no launcher builds a connection to this
+      // socket that nothing here would ever answer (#1925).
+      var join = { t: 'join', profileId: ME, name: NAME, voice: false };
       try {
         sendFrame(ws, join);
       } catch (e) { }
@@ -386,6 +441,9 @@
         socket.heartbeat.peer = peerId;
         forget();
         fanout(msg);
+        // A new connection is a profile the service knows nothing of.
+        captionSaid = '';
+        sayCaptions();
         if (!renaming) note('Chat is on. Press enter to talk.', C_SYS);
         renaming = false;
         // Anything typed while the socket was down goes now rather than being
@@ -408,6 +466,17 @@
       // Staff silence uses headclear so a line already up does not sit
       // out its six seconds.
       if (msg.t === 'head') {
+        showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
+        return;
+      }
+      /*
+        What somebody said on voice, as words (#7845, the service's half is
+        #2475). Drawn over the speaker's head as a typed line is, and gone
+        when that line would go. Never in the chat box: captions are kept
+        nowhere. The service sends one only to who could hear it, and not
+        to anybody who switched seeing words off or muted that speaker.
+      */
+      if (msg.t === 'caption') {
         showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
         return;
       }
@@ -455,14 +524,15 @@
       // There was a second `if (msg.t === 'chat')` wrapped round all of this,
       // which could never be false.
       {
+        if (fromServer(msg) && msg.channel === 'loot') { showLoot(msg.text); return; }
         showHead(msg);
         var c = chat();
         if (!c) return;
-        c.add(partsFor(msg), 'plain');
+        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), privateChannel(msg) || 'plain');
         return;
       }
 
-      // 'peers' and 'pos' belong to voice. Ignored here on purpose rather than
+      // 'pos' and 'moved' belong to voice. Ignored here on purpose rather than
       // logged: they arrive several times a second.
     };
 
@@ -680,6 +750,8 @@
     every caller to one of the three.
   */
   function send(text, press, notice, since) {
+    // Nothing is said while a staff member watches somebody (#9307).
+    if (window.thornswoodMenu && window.thornswoodMenu.isObserving && window.thornswoodMenu.isObserving()) return false;
     text = String(text == null ? '' : text).trim();
     if (!text) return false;
 
@@ -705,6 +777,10 @@
       try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
     }
+    if (press && text.indexOf('/request-answer-v1 ') === 0) {
+      if (notice) note('The request could not be sent. Check your connection and try again.', C_WARN);
+      return false;
+    }
     // Held rather than dropped, and capped so a long outage does not grow
     // without limit.
     queue.push(item);
@@ -717,6 +793,8 @@
   }
 
   window.thornswoodNet = {
+    // A request answer is for a currently visible prompt. If the socket is
+    // down, ask for a fresh press rather than queueing one behind the prompt.
     /* A key or a panel button. See TWO ANSWERS above send. */
     say: function (text, how) {
       return send(text, true, !(how && how.quiet === true));
@@ -734,6 +812,9 @@
                ready: ws ? ws.readyState : -1, queued: queue.length };
     },
 
+    /* P's Voice as words switches, from the P view (#7845). */
+    setCaptions: setCaptions,
+
     /** Whoever else wants the socket, as the line at the character choice
         does. Voice gets on with board, below. */
     on: function (fn) {
@@ -741,49 +822,27 @@
     },
 
     /*
-      How voice gets on (#1869): on, and first everything kept for it since
-      this connection joined, the newest roster, then the whole position
-      view and the silences still on (#1924), and then the offers and
-      candidates in the order they came. See keep.
+      How voice gets on (#1924): on, and first everything kept for it since
+      this connection joined, the whole position view and the silences
+      still on. See keep.
     */
     board: function (fn) {
       if (typeof fn !== 'function') return;
       listeners.push(fn);
       if (boarded) return;
       boarded = true;
-      var missed = heldRoom ? [heldRoom] : [];
+      var missed = [];
       if (heldView) { missed.push({ t: 'pos', at: heldViewAt, who: heldView }); }
       for (var h in heldHush) {
         if (Object.prototype.hasOwnProperty.call(heldHush, h)) {
-          missed.push({ t: 'hush', profileId: Number(h), on: true });
+          missed.push(heldHush[h]);
         }
       }
-      missed = missed.concat(heldSignals);
       forget();
       for (var i = 0; i < missed.length; i++) {
         try { fn(missed[i]); } catch (e) {
           try { console.log('[chat] listener threw: ' + e); } catch (e2) { }
         }
-      }
-    },
-
-    /*
-      Voice has gone to the launcher, for good (#1925). The overlay calls
-      this when it goes into relay mode, which it never leaves. Every page in
-      the room builds a WebRTC connection to everybody on the roster, and in
-      relay mode the overlay takes no signalling, so each of those to this
-      socket sent its offer and waited for ever. So the service is told this
-      connection carries no voice, its row on the roster says so, and the
-      pages close the connection they had to it and build none. An open
-      socket has sent its join already (onopen sends it in the same task the
-      socket opens in), so this goes after it on the same socket; one still
-      opening says it in the join, as every later connection does.
-    */
-    noVoice: function () {
-      if (!carriesVoice) return;
-      carriesVoice = false;
-      if (ws && ws.readyState === 1) {
-        try { sendFrame(ws, { t: 'voice', on: false }); } catch (e) { }
       }
     },
 
@@ -852,6 +911,15 @@
       id = Number(id) || 0;
       if (!id || id === ME) { take(t); return false; }
       ME = id;
+      // The private channel history belongs to the character leaving.
+      lootRows = [];
+      drawLoot();
+      var previousChat = chat();
+      if (previousChat && previousChat.clear) previousChat.clear();
+      // The Voice as words switches are the character's (#7845): nothing is
+      // said for the new one until its own P view comes.
+      captionChoice = null;
+      captionSaid = '';
       // What waits was said by the character this was. The service takes who
       // sent a line from the socket, so after the switch it would go out as
       // the new one: a line typed as one character said by another, a panel
@@ -878,6 +946,11 @@
       return true;
     }
   };
+
+  // A P view can come before this file loads, as it can for the P panel.
+  if (window.thornswoodSocialView && window.thornswoodSocialView.captions) {
+    setCaptions(window.thornswoodSocialView.captions);
+  }
 
   connect();
 

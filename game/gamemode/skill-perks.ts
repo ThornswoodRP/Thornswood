@@ -158,7 +158,7 @@
     spellbreaker:      { name: 'Spellbreaker', skill: 'ward', share: 0.2,
                          say: '20% of the magicka in a spell that hits you is added to yours.' },
     fontofmagic:       { name: 'Font of Magic', skill: 'efficiency', every: DAY, seconds: 15, costOff: 100,
-                         say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on the K panel to start it.' },
+                         say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.' },
     tireless:          { name: 'Tireless', skill: 'endurance',
                          say: 'A sprint, a power attack and a shield bash cost half stamina.' },
     secondwind:        { name: 'Second Wind', skill: 'vigor', every: 5 * MINUTE,
@@ -694,7 +694,7 @@
     pending[target].push(e);
     if (!queued) {
       queued = true;
-      setTimeout((typeof guard === 'function') ? guard('perkHits', flush) : flush, 0);
+      setTimeout(guard('perkHits', flush), 0);
     }
   }
 
@@ -917,7 +917,7 @@
       push(actorId);
       tell(actorId, 'Font of Magic has run out.');
     };
-    setTimeout((typeof guard === 'function') ? guard('fontOfMagicEnd', end) : end, ms + 50);
+    setTimeout(guard('fontOfMagicEnd', end), ms + 50);
     fired(actorId, key);
     return { ok: true, line: 'Font of Magic: for 15 seconds, a spell costs nothing. It comes back in 24 hours.' };
   }
@@ -1018,7 +1018,7 @@
   }
 
   if (g.__thornswoodPerkTimer) { clearInterval(g.__thornswoodPerkTimer); }
-  g.__thornswoodPerkTimer = setInterval((typeof guard === 'function') ? guard('perkTick', tick) : tick, TICK_MS);
+  g.__thornswoodPerkTimer = setInterval(guard('perkTick', tick), TICK_MS);
 
   g.__thornswoodPerks = {
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
@@ -1042,5 +1042,8 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // A summoning cast makes its creature on the server (summons.ts, #9538).
+  var sm = globalThis.__thornswoodSummons;
+  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
 });
 

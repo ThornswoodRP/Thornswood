@@ -71,7 +71,8 @@ async function discordGet(p) {
   if (answer) return answer;
   if (p.endsWith('/roles')) {
     return { ok: true, status: 200, body: [
-      { id: 'r1', name: 'Tester' }, { id: 'r2', name: 'Banned' }, { id: 'r3', name: 'Owner' }] };
+      { id: 'r1', name: 'Tester' }, { id: 'r2', name: 'Banned' }, { id: 'r3', name: 'Owner' },
+      { id: 'r4', name: 'Milk Drinker' }, { id: 'r5', name: 'Sweetroll Thief' }] };
   }
   if (p.indexOf('/members?limit=') >= 0) return { ok: true, status: 200, body: guild };
   const id = p.slice(p.lastIndexOf('/') + 1);
@@ -86,6 +87,8 @@ const putJson = (f, v) => { files[f] = v; return true; };
 const bansNow = () => ({ table: jsonFile(BANS, {}) || {}, broken: '' });
 const BANS_BROKEN_WHY = '';
 const readTicket = (t) => (String(t || '').startsWith('tk:') ? { d: String(t).slice(3), n: 'From the ticket' } : null);
+// A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+const makeTicket = (d) => 'tk:' + d;
 const body = async (req) => req.body;
 // What lib/http.js bodyObject does (#4382): JSON, and an object.
 const bodyObject = async (req) => {
@@ -123,6 +126,9 @@ eval(grab('guildMembers') + '\n' + grab('memberOf') + '\n' + grab('roleNames') +
      '\n' + src.slice(src.indexOf('const PLAY_BODY_MS'), src.indexOf('\n', src.indexOf('const PLAY_BODY_MS'))) +
      '\n' + route('class BodyFailed') + '\n' + route('function passBodyFailure(') +
      '\n' + route('function within(') + '\n' + route('function standingLate(') +
+     // The Patreon tier a let in account is answered with (#9206).
+     '\n' + src.slice(src.indexOf('const SUPPORTER_TIERS = ['), src.indexOf('];', src.indexOf('const SUPPORTER_TIERS = [')) + 2) +
+     '\n' + route('function supporterRoles(') + '\n' + route('function tierOf(') +
      // The one 503 body every launcher door sends when Discord did not answer (#1164).
      '\n' + route('function discordUnasked(') +
      '\nasync function join(p, req, res) {\n' + JOIN + '\n}');
@@ -231,6 +237,12 @@ const yes = (w, c) => {
   yes('a member with the role is let in', r.code === 200 && r.obj.ok === true);
   yes('and their profile id is written against them',
       files[LINKED] && files[LINKED]['111'] && files[LINKED]['111'].profiles.indexOf(42) >= 0);
+
+  yes('with no Patreon tier, since they hold none (#9206)', r.obj.tier === '');
+  reset();
+  guild = [member(111, ['r1', 'r4', 'r5'])];
+  r = await ask('111', { profileId: 42 });
+  yes('a member with two tiers is answered with the higher (' + r.obj.tier + ')', r.code === 200 && r.obj.tier === 'Sweetroll Thief');
 
   // The trap the entry did not name: the hand written admin list is the way
   // back in on a bad Discord morning, and standing() sets lookupFailed for

@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-511-trade-cargo.js
 
@@ -20,10 +21,10 @@
        profile's other characters, every piece where it was
     G  the register: none is a world with no ships, a bad one is refused
        whole, an edit that strands a hold is refused
-    B  the block, started as the server starts it: off by default with the
-       counts in the log, the release answered with the switch off, a register
-       that does not verify never written over, on puts the handle up and
-       writes before it changes
+    B  the block, started as the server starts it: on with no setting, the
+       handle up and the counts in the log, and no setting switches it off
+       (#5558); the release answered; a register that does not verify never
+       written over and given no handle; a change written before it is made
     U  the bundle in gamemode.js is game\trade-cargo.js as it is
 
   Nothing leaves this machine. The scratch folder goes at the end.
@@ -208,7 +209,28 @@ try {
   const raid = carts.begin(C, 'cart-1', cl, 1, 'taken', ONUND, 12);
   carts.finish(C, 'cart-1', raid.out, 'cr1');
   yes('L20c and the raid takes from it while it is driven', C.holds['cart-1'].lines[String(cl)].aboard === 2);
+  yes('L20c one settled cargo raid counts on the directional road', carts.roadRaidCounts(C)['solitude>windhelm'] === 1);
+  const legacy = JSON.parse(carts.save(C));
+  delete legacy.roadRaids;
+  delete legacy.holds['cart-1'].outs[0].road;
+  const recovered = carts.parse(JSON.stringify(legacy));
+  yes('L20c legacy current-road raid can be attributed before the next write', carts.roadRaidCounts(recovered)['solitude>windhelm'] === 1);
+  carts.pullIn(recovered, 'cart-1', 30, BRYNJA);
+  yes('L20c legacy road count survives arrival and a restart', carts.roadRaidCounts(carts.parse(carts.save(recovered)))['solitude>windhelm'] === 1);
+  const retry = carts.begin(C, 'cart-1', cl, 1, 'taken', ONUND, 13);
+  carts.undo(C, 'cart-1', retry.out);
+  yes('L20c a refused handout cannot increment a road total', carts.roadRaidCounts(C)['solitude>windhelm'] === 1);
+  const pending = carts.begin(C, 'cart-1', cl, 2, 'taken', ONUND, 14);
   carts.pullIn(C, 'cart-1', 30, BRYNJA);
+  carts.finish(C, 'cart-1', pending.out, 'cr2');
+  yes('L20c a successful pending raid settles on its actual road after arrival', carts.roadRaidCounts(C)['solitude>windhelm'] === 2);
+  throws('L20c finishing the same raid again cannot increment it', function () { carts.finish(C, 'cart-1', pending.out, 'cr3'); }, /Nothing is waiting/);
+  carts.forget(C, 30 * DAY, 7 * DAY);
+  const dockedNotice = carts.raidNotice(carts.parse(carts.save(C)), 'cart-1', BRYNJA);
+  yes('L20c a pending notice keeps its cargo record past normal expiry', !!dockedNotice && dockedNotice.docked);
+  if (dockedNotice) carts.confirmRaidNotice(C, 'cart-1', BRYNJA, dockedNotice.seq);
+  carts.forget(C, 30 * DAY, 7 * DAY);
+  yes('L20c the durable total survives removal of old receipts and a restart', carts.roadRaidCounts(carts.parse(carts.save(C)))['solitude>windhelm'] === 2 && !C.holds['cart-1'].outs.length);
   throws('L20d goods on a cart wait on the cart: no drop box', function () { carts.uncollected(C, 30 * DAY, 7 * DAY); }, /wait on the cart/);
   const c20 = JSON.parse(carts.save(C)); c20.holds['cart-1'].landed = 30;
   throws('L20e a cart that says it landed is refused', function () { carts.parse(JSON.stringify(c20)); }, /landing/);
@@ -287,14 +309,14 @@ try {
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       // The loads' packFirst settles on a timer (#5908); nothing here loads.
       setInterval: function () { return 1; }, clearInterval: function () { },
-      mp: { getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
+      mp: { ...PACK_IDS, getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
     };
     if (opt.release) { box.__thornswoodRelease = opt.release; }
     box.globalThis = box;
     vm.createContext(box);
     const back = process.cwd();
     process.chdir(dir);
-    try { vm.runInContext(blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
+    try { vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
     return { box: box, logged: logged.filter(function (l) { return /^\[ships\]/.test(l); }) };
   }
   function server(name, register) {
@@ -309,16 +331,19 @@ try {
   const e1 = server('empty');
   let asked = null;
   const r1 = start(e1, { release: function (part, fn) { asked = { part: part, r: fn(who([BRYNJA.actor], [])) }; } });
-  yes('B1 off by default: no handle, and the load says off with the counts (' + (r1.logged[0] || '') + ')',
-      !r1.box.__thornswoodTradeShips && /^\[ships\] ready, off \("thornswoodTradeShips": true in server-settings\.json switches it on\): 0 port\(s\), 0 route\(s\), 0 hold\(s\)/.test(r1.logged[0] || ''));
+  yes('B1 on with no setting: the handle is up, and the load says on with the counts (' + (r1.logged[0] || '') + ')',
+      !!r1.box.__thornswoodTradeShips && /^\[ships\] ready, on: 0 port\(s\), 0 route\(s\), 0 hold\(s\)/.test(r1.logged[0] || ''));
+  const r1off = start(server('no-switch'), { settings: { thornswoodTradeShips: false } });
+  yes('B1a no setting switches the ships off: "thornswoodTradeShips": false is not read (#5558)',
+      !!r1off.box.__thornswoodTradeShips && /^\[ships\] ready, on:/.test(r1off.logged[0] || ''));
   yes('B2 the release is asked for as part cargo and, with no register, answers done without writing one',
       !!asked && asked.part === 'cargo' && asked.r.saved === true && !fs.existsSync(FILE(e1)));
 
-  const e2 = server('switched-off', text);
+  const e2 = server('release', text);
   const r2 = start(e2, { release: function (part, fn) { asked = { part: part, r: fn(who([ONUND.actor], [])) }; } });
   const kept = JSON.parse(fs.readFileSync(FILE(e2), 'utf8'));
   const kl = kept.cargo.holds['ship-4'].lines['1'];
-  yes('B3 with the switch off the release still takes a character off, written through', asked.r.saved === true && asked.r.counts.recipients === 1 && kl.for === null && kl.by.actor === BRYNJA.actor);
+  yes('B3 the release takes a character off, written through', asked.r.saved === true && asked.r.counts.recipients === 1 && kl.for === null && kl.by.actor === BRYNJA.actor);
   yes('B4 and the piece is still aboard', kl.aboard === 1 && /1 piece\(s\) aboard/.test(r2.logged[0] || ''));
 
   const e3 = server('unreadable', '{"v":1,"routes":{},"cargo":{}}');
@@ -326,11 +351,10 @@ try {
   yes('B5 a register that does not verify is said, the release waits, and nothing writes over it',
       r3.logged.some(function (l) { return /could not be read/.test(l); }) && asked.r.saved === false &&
       fs.readFileSync(FILE(e3), 'utf8') === '{"v":1,"routes":{},"cargo":{}}');
-  const r3on = start(e3, { settings: { thornswoodTradeShips: true } });
-  yes('B6 and with the switch on there is still no handle on a register that does not verify', !r3on.box.__thornswoodTradeShips);
+  yes('B6 and there is no handle on a register that does not verify', !r3.box.__thornswoodTradeShips);
 
   const e4 = server('on', text);
-  const r4 = start(e4, { settings: { thornswoodTradeShips: true } });
+  const r4 = start(e4);
   const ts = r4.box.__thornswoodTradeShips;
   yes('B7 on: the load says on and the handle is up', /^\[ships\] ready, on: 3 port\(s\)/.test(r4.logged[0] || '') && !!ts);
   ts.depart('ship-4', 'solitude', 10, 20);

@@ -79,13 +79,13 @@ Member and hold Manage Roles; the log says so when it does not.
 
 ### Tickets and Applications
 
-Each of these five channels has its own panel, with only its kinds of ticket
-(`TICKET_DESKS` in `bot_core.py`; page card q-3317-ticket-split, A):
+Choose any kind in the consolidated `#tickets` panel. The three remaining
+application channels provide links to it (the historical fallback desks are
+listed in `TICKET_DESKS` in `bot_core.py`).
 
 | Channel | Category | What it opens |
 |---|---|---|
-| `#get-help` | Tickets | Cannot install, start or connect. Support answers |
-| `#report-someone` | Tickets | A report about somebody. Moderation answers |
+| `#tickets` | Tickets | Private help, reporting and all applications |
 | `#apply-to-playtest` | Applications | The playtest application |
 | `#apply-for-a-seat` | Applications | Jarl and Faction Leader, listing only open seats |
 | `#apply-for-staff` | Applications | Gamemaster, Loremaster, Moderator, Dev, Content Creator |
@@ -113,6 +113,10 @@ log channel are gone; the builder still names both (`make=False`, see
 name and no run makes them again.
 
 ### Out of Character
+
+Members can post in `#roleplay-connections` to find people for scenes and
+character ties. The Roleplay connections pings button in `#welcome` lets
+people opt into meetup notifications from staff.
 
 One general, `#general-chat`: a second one only ever splits the same
 conversation in half. Its topic is written by the builder, from the plan.
@@ -195,7 +199,14 @@ on dev has to measure. `#test-tasks` itself only ever holds Main (Patrick,
 #2276). On 12 Oct Patrick gave hand posts the Dev choice back, now that Dev
 has a forum of its own; #2413 had made them Main only.
 
-    /test-task title body [tag]   in Discord: Owner, Dev and Lead Gamemaster; tag is Main (default) or Dev
+    /test-task title body area race profession half character_class hold [tag]
+
+Use Any for a character or location requirement that does not restrict the task.
+The five area tags are Launcher, Installer, Discord, Website and In-Game.
+Run `/test-queue` to combine area, race, profession, profession half, class
+and hold filters. Choosing a specific value includes tasks open to Any.
+Typing Any shows tasks that have no restriction for that field.
+Only roles already allowed to post test tasks can run `/test-task`.
     python bot.py --env-file C:\Thornswood-Bot\bot.env.json --post-task --title "..." --body-file task.txt [--tag Dev]
 
 Who may post is `TEST_TASK_ROLES` in `bot.env.json`, by role id (preferred) or
@@ -209,8 +220,8 @@ kept from `ThornswoodRP/Thornswood`, every five minutes (`KNOWN_ISSUES_EVERY`,
 never under a minute), with a token for that repository's issues: the one
 the box admin service's App makes every half hour into
 `C:\Thornswood-Admin\for-bot\github-token.json` (`GITHUB_TOKEN_FILE`), issues
-write on Thornswood alone (#5184), or while that has none, `GITHUB_TOKEN` from
-`bot.env.json`. Reading them is all these forums need; the token
+write on Thornswood alone (#5184). The old `GITHUB_TOKEN` in `bot.env.json`
+is no longer read (#6073): it expired. Reading them is all these forums need; the token
 also needs issues write, for the comments the bot leaves on an issue and for
 Report a problem below, which files new ones. No token, none is kept, said
 once in the log.
@@ -225,7 +236,7 @@ once in the log.
   not take a post down (#3140): when any merged pull request that named the
   issue did, a measuring step on the scripts finding, partial fixes and a
   `Refs` written by mistake kept bugs people still meet off the list. Each
-  post taken down says why in the log, `known issues: took #N down:`. Its title and body are the issue's
+  post taken down says why in the log. Its title and body are the issue's
   last comment that starts `Known issue:`: a summary of a few words, whole
   and at most 45 characters, then in plain words what happens, where, how
   to avoid it, and what is being done about it. With no such comment there
@@ -233,14 +244,18 @@ once in the log.
   gets one comment saying what to write (Patrick, 12 Nov, after posts went
   up as the issue title cut mid-sentence over "Known on Main. The team is
   working on it"). No issue number and no link, because testers have no
-  GitHub. The post is deleted the moment the issue is no longer an open
-  finding: fixed and closed, closed any other way, its label taken off,
-  moved to Done, or a test task written on it.
+  GitHub. On the next pass after the issue is no longer an open finding,
+  a close as completed (shipped, with or without a Dev receipt) deletes
+  the post, an archived one too; any other close (not planned, a
+  duplicate), its label taken off, a move to another repository or a
+  deletion archives it with its replies (#8242), and the issue reopened or
+  labelled again brings the same post back. The log says which, `known
+  issues: deleted the post for #N:` or `archived the post for #N:`.
   Its tag says where it was found and stays Dev or Main as before.
 - `#test-tasks`: one post for each issue closed as fixed from the day this
   began, always tagged Main. Its title and body are the issue's last
-  `Test task:` comment that is not `Server: Dev`, written when a main Ship
-  carries the fix (a newer Dev one beside it does not hide it):
+  `Test task:` comment that is not `Server: Dev`, written when a main
+  release carries the fix (a newer Dev one beside it does not hide it):
 
       Test task: <what to try, at most 45 characters>
       <numbered steps in the game, then what should happen>
@@ -263,6 +278,13 @@ once in the log.
   confirm creation, the bot keeps checking for that receipt before recording
   the post. It does not send another copy while the outcome is uncertain.
   Staff close a test task in Discord once it is confirmed.
+  A tester's mark on a post's first message is written on its issue
+  (#8126, `bot_marks.py`): a white check mark from a playtester or staff
+  member writes `Checked: passed`, which takes the post down, and a red
+  cross files the finding and writes `Checked: failed` naming it, both with
+  who, when and the post's replies. The same holds in `#dev-test-tasks`.
+  Each mark is written once (`test-marks.json` in the data folder), and
+  each time the bot connects it writes the marks made while it was away.
 - `#dev-test-tasks`, in Staff and seen only by staff (Patrick, 12 Oct): one
   post per issue from its last `Test task:` comment that has `Server: Dev`
   straight under its first line, tagged Dev. That is a check only a dev can do: it
@@ -270,8 +292,8 @@ once in the log.
   testers cannot make (Patrick, 22 Oct). The post is made as soon as the
   comment is there, open issue or closed, and it stays when the issue
   closes, because a dev check can still be wanted while the fix is on main.
-  A newer Main `Test task:` comment beside it, such as the one the main Ship
-  writes when it closes the issue, leaves it up. It goes when the comment is
+  A newer Main `Test task:` comment beside it, such as the one written
+  when a main release closes the issue, leaves it up. It goes when the comment is
   taken back; staff close it once it is done. An issue can have both: its
   Dev post here and its Main one in `#test-tasks` once it closes. The post is deleted when it goes, so what was measured belongs
   on the issue.
@@ -382,18 +404,69 @@ board themselves, from two places, and each one becomes an issue in
   required-tag forum with no available tag gets a repair message in the log
   and no post. `bot\tests\test-5241-problem-panel-tag.py` checks creation,
   restart reuse, Discord refusals and the library's tag-ID serialization.
+- `#test-findings`' tags: the plan gives it the five area tags (Launcher,
+  Installer, Discord, Website, In-Game), open to everyone (#9530). A run of
+  Apply-Discord adds one that is missing and opens one marked for moderators
+  only, since a forum that requires a tag takes no post from a tester who
+  can pick none. Every other tag, its id and the forum's require setting
+  stay as set in Discord; `-Check` says what a run would change.
+  `bot\tests\test-9530-findings-tags.py` checks it.
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
 hub's Sessions page at that session (`/sessions?find=<session>`). The
-repository is public, so no Discord id goes in the issue, not even in a link
-(#7820): the issue names the character and profile, and the bot's post for
-the report in the staff channel links the account's sessions by Discord id,
-which is where a report from Discord, or one with no open session, sends
-staff. What the tester typed goes into the
+repository is public, so nothing that says who sent a report or where they
+stood goes in the issue: no Discord id, not even in a link (#7820), and no
+name, profile, cell or position (#5505). A problem from the game names its
+row in the site's inbox by id (`report i...`), which the Inbox on the hub
+shows beside the character and place, and which goes at 365 days with the
+other reports. A problem from Discord has no row there; the bot's post for
+it in the staff channel names the sender beside the issue's number. Either
+way that post links the account's sessions by Discord id, which is where a
+report from Discord, or one with no open session, sends staff. What the
+tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
-`tests\test-3155-report-problem.js` the game's and the site's.
+`tests\test-3155-report-problem.js` the game's and the site's, and
+`bot\tests\test-5505-report-issue-private.py` that nothing of who or where
+reaches the issue.
+
+**Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
+nothing read these two forums: every suggestion and finding posted there
+reached the board only when somebody copied it by hand, and no post was told
+what became of it. `watch_posts` (`bot_posts.py`) reads both every
+`KNOWN_ISSUES_EVERY` seconds and files each new post once, oldest first, as
+an issue labelled `Suggestion` (#suggestions, `SUGGESTIONS_CHANNEL`) or
+`Tester report` (#test-findings), with `triage` and the `area:` label each of
+the post's forum tags names by its name (a tag called Launcher gives
+`area: Launcher`). A post whose tags name no area gets one from its title,
+by `area-label.yml`. The issue holds the post's words in a `<pre>` block, with
+Discord ids and email addresses left out, the forum and the post's title as
+the way back, and never who wrote it: a link to the post would be a run of
+Discord ids on a public board. The bot's own posts are not filed, and one
+person's posts are filed five an hour; more wait on the forum for the next
+hour.
+
+The post is answered with its issue at once, and again whenever the issue's
+outcome changes: put on the roadmap (with its column), closed as done,
+closed without the change, closed as a duplicate, or opened again. Once every
+issue a post is on is closed and the post has been told, the post is
+archived, so the forum's open list is what is still being worked on (Patrick,
+6 Dec 2026); an answer after that, for an issue opened again, brings it back
+up. `KEPT_UP` names the posts that stay up even when done: Kaltec's findings
+in #test-findings, at Patrick's word. The board
+is read as one list of the issues changed since the last pass.
+`data\forum-posts.json` is the record, written after every step. A post is
+marked as being filed before GitHub is asked, and the mark goes into the
+issue as an HTML comment, so a stop between GitHub making the issue and the
+record holding its number finds that issue by its mark rather than filing a
+second. A refusal from GitHub or Discord is said once in the staff channel
+and the post waits, filed or answered as soon as it is taken. Discord giving
+a post's words as empty means the bot's Message Content Intent is off, and is
+said once the same way. The posts the team had filed by hand before this are
+in `ON_THE_BOARD`, by forum and title, with their issues, and are answered
+like the rest. `bot\tests\test-8125-forum-posts.py` holds all of it,
+restarts included.
 
 **The one-time setup.** Moving a server from the old shape is the only channel
 change the bot makes, Patrick's explicit exception for these three changes. It
@@ -470,7 +543,8 @@ whole file at once.
 
 **Report and action copies.** The report and moderation watchers keep their
 confirmed message IDs in `data\report-posts.json` and
-`data\moderation-posts.json`. Unacknowledged input from while the bot was down
+`data\moderation-posts.json`, and keeps shrine prayer receipts in
+`data\prayer-posts.json`. Unacknowledged input from while the bot was down
 is delivered on the next pass. A burst can share one summary message; its
 copy stays until the last retained source item expires.
 
@@ -639,13 +713,14 @@ account: the one the Jarl named there, or the one its holder chooses on the
 Office page of K.
 
 The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. They work
-only for whoever holds a hold's Jarl role, and only for that hold. Add asks
+panel: Add and Remove beside the Court, the Steward and the Guard. An attached
+roster lists actual Discord role holders and refreshes when office membership
+or names change. Staff can choose any hold; Jarls manage their own hold. Add asks
 who, Remove offers who holds it, and the bot gives or takes the role with the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl
 role, neither can use it until staff take it from all but one. Each change is
 said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office page is made by the site with the bot's token
+change from the game's Office tab is made by the site with the bot's token
 and comes to the same channel through the site's `moderation.log`, and so do
 two accounts holding one Jarl role and the end of that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door
@@ -740,7 +815,8 @@ the roots it trusts, loaded first), `bot_core.py` (its settings, its client,
 the log and what every part uses), then joins, holds, the staff channel,
 reports, tickets, the Member reaction in `#rules`, hold offices, factions, the testing channels, the GitHub
 reads, the forums' post text, rules and passes, the site's lists, staff
-notices, release news, the watchdog, Report a problem, staff in the world,
+notices, release news, the watchdog, Report a problem, the posts in
+#suggestions and #test-findings, staff in the world,
 the heartbeat, the uptime ping, `on_ready`, the by-hand jobs and deletion
 requests. Each module imports what it uses from the ones before it, by name,
 so the build check's name check (ruff, `F821`) still reads every name the bot
@@ -753,6 +829,11 @@ file: `bot\harness_bot.py`'s `whole()` reads a name from the module that has
 it, and a name a harness stands in for (`log`, `client`, a record's path) is
 put in every module that uses it. Harnesses that read the code itself read
 all of it, `harness_bot.source()`, `tests\bot-files.js` or `tests\BotFiles.ps1`.
+`whole()` also gives a harness that names no `THORNSWOOD_BOT_DATA` a data
+folder of its own under the temp folder before the bot loads, so no harness
+writes `roots.pem` into the checkout's `bot\` folder (#7924). Outside `bot\`,
+nothing imports the bot but through `whole()`
+(`bot\tests\test-7924-bot-data-own.py` holds that).
 
 ## Running the bot's tests
 
@@ -876,10 +957,10 @@ folder.
 Since #5187 a release's news is posted when the release is deployed. The box's
 deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
-merge's release in #staff-news (`dev-channel.txt`), a main release
+release the dev server runs in #staff-news (`dev-channel.txt`), a main release
 in #updates (`news-channel.txt`, by id; the channel was called news until 28
-Nov 2026). Notes that say nothing people would
-notice are not posted. What follows is how a Ship posts, which still holds
+Nov 2026). Each post covers every build since the one that server ran before,
+and notes too long for it go with it as a text file. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
 The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside
@@ -971,9 +1052,9 @@ else.
 **Server description.** This is what shows in the embed whenever somebody
 pastes your invite link anywhere, so it is worth more than it looks:
 
-> A Skyrim roleplay server set fifty years after the civil war. Fewer NPCs, not
-> none, so the world is still alive at three in the morning. Free, and Special
-> Edition is all you need.
+> A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon
+> Crisis. The holds are rebuilding while the Jarls choose a new High King.
+> Free, with Skyrim Special Edition. Ages 18+.
 
 ## Onboarding
 

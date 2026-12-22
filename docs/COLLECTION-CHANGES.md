@@ -31,9 +31,6 @@ any more.
 - `dropped`: the plugins the servers load that this change takes out, each
   with `name`, `mod` and `why` (why every form it added can go from a world
   that keeps running). Empty when nothing goes.
-- `wipe`: only when a change moves a full plugin the servers load to another
-  place. It says whose decision it is that both worlds are wiped for it. Only
-  Patrick makes that decision.
 - `revision`: the newest published revision the record has followed. A
   change leaves it alone.
 
@@ -121,10 +118,23 @@ its preloader) can lose one of them: take out that file's line alone, and
 the publisher takes that one entry out by its file id
 (`New-NexusRevision.ps1 -RemoveFile`, #7524).
 
+A file whose entry lists the files it installs (see "Listing the files of a
+patched mod" below) is the exception: it carries no installer answers to
+change, so a patch its installer put in for a mod that goes (Embers XD's for
+Capital Windhelm Expansion) comes off by its line. Take the patch out of the
+file's `plugins`, with its line under `plugins`, and the publisher takes it
+off the entry's list and off the plugin list
+(`New-NexusRevision.ps1 -DropPlugin`, #9569). A plugin taken out takes its
+own load rule with it. A rule of a plugin that stays and names one that goes
+is changed in the same record, by that plugin's `after`.
+
 ## Moving a mod to a new file
 
 Change its `fileId`, and its plugins if the new file brings others. Name
-under `dropPatch` any patch of the old file that has to go with it.
+under `dropPatch` any patch of the old file that has to go with it. A mod the
+collection carries as more than one file can move one of them the same way:
+the files both keep are matched, so the publisher knows which file moves and
+names it (`New-NexusRevision.ps1 -Mod <mod>:<its file id now>`, #9569).
 The publisher gives the moved archive a fresh Vortex reference tag and moves
 its tagged ordering references with it. Keeping the old tag would let Vortex
 accept the old download before it checks the changed file id or hash.
@@ -171,8 +181,8 @@ a new file, as it does not move one with installer answers.
 
 Change the plugin's `after`, or move its line. The check refuses an order a
 rule breaks, a rule that goes round with the order the game sets, and a full
-plugin the servers load that moves to another place, unless `wipe` says
-whose decision that is.
+plugin the servers load that moves to another place. Changing those indices
+requires a migration that preserves existing characters and saved data.
 
 ## What the check holds
 
@@ -186,7 +196,7 @@ in the gate, reads only the repository:
   every full plugin under the one above it;
 - each mod's page reading (`collection-permissions.json`);
 - the servers: a plugin they load that the record takes out is under
-  `dropped`, and no full plugin they load moves without `wipe`;
+  `dropped`, and each remaining full plugin keeps its index;
 - the record and `records/collection-plugins.json` name the same revision.
 
 It also says, without failing, which plugins the change adds and takes out,

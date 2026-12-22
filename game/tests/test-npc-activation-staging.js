@@ -8,7 +8,7 @@ const data={version:1,plugins:['Skyrim.esm'],cut:['2:Skyrim.esm'],keep:[
   ['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,45,'animal','farm',null,3,'farm1']]};
 {
   let writes=0;
-  const cuts=[],api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions:ids=>cuts.push(Array.from(ids)),
+  const cuts=[],api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions:ids=>cuts.push(Array.from(ids)),
     set(){writes++;},setNpcDifficultyTier(){writes++;}};
   const population=ctx.createNpcPopulation(api,data,data.plugins,null,{suspended:true});
   assert.deepEqual(cuts,[],'constructing a staged policy must not apply any exclusions');
@@ -24,7 +24,7 @@ const data={version:1,plugins:['Skyrim.esm'],cut:['2:Skyrim.esm'],keep:[
 {
   // The engine's exclusion call is never reached, even where it would fail.
   let attempts=0;
-  const api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){attempts++;throw Error('never called');}};
+  const api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){attempts++;throw Error('never called');}};
   const policy=ctx.createNpcPopulation(api,data,data.plugins,null,{suspended:true});
   assert.equal(policy.commit(),true);
   assert.equal(attempts,0,'activation never asks the engine to exclude placements');
@@ -34,7 +34,7 @@ for(const failAt of Array.from({length:8},(_,i)=>i+1)) {
   const pending=new Map();let serial=0;
   const timers={setTimeout(fn){if(++serial===failAt)throw Error('timer registration failure');pending.set(serial,fn);return serial;},
     clearTimeout(handle){pending.delete(handle);}};
-  assert.throws(()=>ctx.startSharedNpcServerRuntime({makeProperty(){}},timers,()=>0,()=>{}, {},{suspended:true}),/timer registration/);
+  assert.throws(()=>ctx.startSharedNpcServerRuntime({makeProperty(){},setServerMadeNpcPlacements(){}},timers,()=>0,()=>{}, {},{suspended:true}),/timer registration/);
   assert.equal(pending.size,0,'failed registration '+failAt+' must cancel every earlier owned callback');
 }
 {
@@ -47,6 +47,21 @@ for(const failAt of Array.from({length:8},(_,i)=>i+1)) {
   runtime.stop();assert.equal(pending.size,0);
   assert.throws(()=>runtime.start(),/unavailable|revoked/);
 }
+{
+  // #8886. Thornswood-Last.esp switches every kept placed actor off, and the
+  // engine makes the kept ones all the same: activation hands it exactly the
+  // catalogue's kept placements, once, and never before it is committed.
+  const made=[],api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),setServerMadeNpcPlacements:ids=>made.push(Array.from(ids))};
+  const population=ctx.createNpcPopulation(api,data,data.plugins,null,{suspended:true});
+  assert.deepEqual(made,[],'a staged policy names nothing to the engine');
+  population.commit();
+  assert.deepEqual(made,[[1]],'activation names the kept placements to the engine');
+  population.commit();
+  assert.equal(made.length,1,'a second commit names them no second time');
+  // An engine that cannot make them is a world with no kept NPCs: activation fails.
+  const old=ctx.createNpcPopulation({makeProperty(){},getIdFromDesc:d=>parseInt(d,16)},data,data.plugins,null,{suspended:true});
+  assert.throws(()=>old.commit(),/setServerMadeNpcPlacements/);
+}
 console.log('PASS staged population commit and owned runtime timer construction');
 
 for(const boundary of ['spawnDelay','titleLookup','titleWrite','homeWrite','spawnPoint']) {
@@ -55,7 +70,7 @@ for(const boundary of ['spawnDelay','titleLookup','titleWrite','homeWrite','spaw
   const catalogue=JSON.parse(JSON.stringify(data));
   if(!dynamic) {catalogue.keep[0][6]='transport';catalogue.keep[0][13]='Coach Driver';}
   function call(name) {if(revoked)stale.push(name);if(name===boundary){revoked=true;policy.stop();}}
-  const api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){},
+  const api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){},
     get(_id,key){return key==='baseDesc'?'a:Skyrim.esm':undefined;},
     getDescFromId(){call('titleLookup');return '1:Skyrim.esm';},
     callPapyrusFunction(){call('titleWrite');},
@@ -71,8 +86,8 @@ for(const boundary of ['stateRead','ownership','activityRead','rejectionOwnershi
   let runtime,revoked=false,serial=0,ownershipCalls=0;const pending=new Map(),stale=[];
   const timers={setTimeout(fn){pending.set(++serial,fn);return serial;},clearTimeout(id){pending.delete(id);}};
   function stopAt(name){if(name===boundary){runtime.stop();revoked=true;}}
-  const api={makeProperty(){},getNpcAIState(){stopAt('stateRead');return {isHuman:false,cellOrWorld:60,pos:[0,0,0],rot:[0,0,0],
-      aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,factions:[]};},
+  const api={makeProperty(){},setServerMadeNpcPlacements(){},getNpcAIState(){stopAt('stateRead');return {isHuman:false,cellOrWorld:60,pos:[0,0,0],rot:[0,0,0],
+      aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,walkSpeed:80.1,runSpeed:370,factions:[]};},
     setNpcServerControlled(){if(revoked)stale.push('ownership');stopAt(++ownershipCalls===1?'ownership':'rejectionOwnership');},
     get(){stopAt('activityRead');throw Error('activity read failed');},
     stopNpcMovement(){if(revoked)stale.push('movement');}};
@@ -89,7 +104,7 @@ for(const boundary of ['stateRead','ownership','activityRead','rejectionOwnershi
   let serial=0,clears=0;const pending=new Map();
   const timers={setTimeout(fn){pending.set(++serial,fn);return serial;},clearTimeout(id){
     clears++;if(id===1)throw Error('timer cancellation failed');pending.delete(id);}};
-  const runtime=ctx.startSharedNpcServerRuntime({makeProperty(){}},timers,()=>0,()=>{},null,{suspended:true});
+  const runtime=ctx.startSharedNpcServerRuntime({makeProperty(){},setServerMadeNpcPlacements(){}},timers,()=>0,()=>{},null,{suspended:true});
   assert.throws(()=>runtime.stop(),/cancellation/);
   assert.equal(clears,serial,'one timer cancellation error must not skip the other owned handles');
   assert.throws(()=>runtime.start(),/revoked/);
@@ -99,8 +114,8 @@ for(const boundary of ['stateRead','ownership','activityRead','rejectionOwnershi
 for(const method of ['getNavmeshRecords','lookupEspmRecordById']) for(const boundary of ['lookup','return']) {
   let runtime,serial=0,revoked=false;const pending=new Map(),stale=[];
   const timers={setTimeout(fn){pending.set(++serial,fn);return serial;},clearTimeout(id){pending.delete(id);}};
-  const api={makeProperty(){},getNpcAIState:()=>({isHuman:false,cellOrWorld:60,pos:[0,0,0],rot:[0,0,0],
-      aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,factions:[]}),
+  const api={makeProperty(){},setServerMadeNpcPlacements(){},getNpcAIState:()=>({isHuman:false,cellOrWorld:60,pos:[0,0,0],rot:[0,0,0],
+      aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,walkSpeed:80.1,runSpeed:370,factions:[]}),
     setNpcServerControlled(){if(revoked)stale.push('ownership');},get:()=>null,
     stopNpcMovement(){if(revoked)stale.push('movement');},getNavmeshRecords:()=>[1]};
   Object.defineProperty(api,method,{get(){
@@ -123,10 +138,10 @@ for(const merchant of [false,true]) {
   const catalogue=JSON.parse(JSON.stringify(data));catalogue.keep[0][6]=merchant?'trader':'transport';
   if(!merchant)catalogue.keep[0][13]='Coach Driver';
   const timers={setTimeout(fn){pending.set(++serial,fn);return serial;},clearTimeout(id){pending.delete(id);}};
-  const api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){},
+  const api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){},
     getNpcAIState(){if(merchant && ++stateReads===2){runtime.stop();revoked=true;}
       return {isHuman:false,profileId:-1,cellOrWorld:60,pos:[0,0,0],rot:[0,0,0],
-        aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,factions:[]};},
+        aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,walkSpeed:80.1,runSpeed:370,factions:[]};},
     getDescFromId(){if(!merchant){runtime.stop();revoked=true;}return '1:Skyrim.esm';},
     get(id,key){return key==='baseDesc'?'a:Skyrim.esm':null;},
     set(id,key){if(revoked)stale.push(key);},callPapyrusFunction(){if(revoked)stale.push('title');},
@@ -149,7 +164,7 @@ for(const merchant of [false,true]) {
     if(!reentered){reentered=true;runtime.stop();}
     pending.delete(id);
   }};
-  runtime=ctx.startSharedNpcServerRuntime({makeProperty(){}},timers,()=>0,()=>{},null,{suspended:true});
+  runtime=ctx.startSharedNpcServerRuntime({makeProperty(){},setServerMadeNpcPlacements(){}},timers,()=>0,()=>{},null,{suspended:true});
   runtime.stop();
   assert.equal(cleared.length,serial,'reentrant stop cannot cancel an owned timer twice');
   assert.equal(new Set(cleared).size,serial);
@@ -158,7 +173,7 @@ for(const merchant of [false,true]) {
 
 {
   let reads=0,writes=0;const policyData=JSON.parse(JSON.stringify(data));
-  const native={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){},set(){},
+  const native={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),setNpcPlacementExclusions(){},set(){},
     setNpcServerControlled(){assert.equal(this,native);writes++;},
     setNpcDifficultyTier(){assert.equal(this,native);writes++;}};
   for(const method of ['set','setNpcServerControlled','setNpcDifficultyTier'])
@@ -171,9 +186,9 @@ for(const merchant of [false,true]) {
 {
   let serial=0,reads=0;const seen=new Set();const pending=new Map();
   const timers={setTimeout(fn){pending.set(++serial,fn);return serial;},clearTimeout(id){pending.delete(id);}};
-  const native={makeProperty(){},getNpcAIState(){assert.equal(this,native);seen.add('state');
+  const native={makeProperty(){},setServerMadeNpcPlacements(){},getNpcAIState(){assert.equal(this,native);seen.add('state');
       return {isHuman:false,cellOrWorld:60,pos:[0,0,0],rot:[0,0,0],
-        aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,factions:[]};},
+        aggression:0,confidence:1,aggroRadius:[0,0,0],meleeReach:1,meleeAllowance:16,walkSpeed:80.1,runSpeed:370,factions:[]};},
     setNpcServerControlled(){assert.equal(this,native);seen.add('ownership');},get(){assert.equal(this,native);seen.add('read');return null;}};
   for(const method of ['getNpcAIState','setNpcServerControlled','get'])
     Object.defineProperty(native[method],'apply',{get(){reads++;throw Error('untrusted apply getter');}});

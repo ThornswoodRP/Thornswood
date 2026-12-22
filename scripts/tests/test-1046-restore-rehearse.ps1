@@ -129,7 +129,7 @@ Yes 'every game port busy: refused, saying name one with -Port' ($r.Why -match '
 # ---- 2. the real script, run whole -------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 if (-not $OnWindows) {
-    Write-Host 'SKIP  the whole runs: they restore a backup the nightly backup makes, and it stages under Windows'' TEMP and builds its paths with the \ separator, so it runs only on Windows'
+    Write-Host 'SKIP  the whole runs: they restore a backup the nightly backup makes, and it stages under a folder Windows'' rules lock and builds its paths with the \ separator, so it runs only on Windows'
     Done
 }
 $boxPs = Get-BoxPowerShell
@@ -169,7 +169,7 @@ try {
     Put (Join-Path $live 'private\allowed.json') '{"allowed":[]}'
     Put (Join-Path $live 'private\take-limit.json') '{"counts":{}}'
     Put (Join-Path $live 'world\changeForms\0.json') '{"profileId":1234567,"isDeleted":false}'
-    Put (Join-Path $live 'world\changeForms\ff000001.json') '{"ref":1}'
+    Put (Join-Path $live 'world\changeForms\1.json') '{"ref":1}'
     $key = Join-Path $work 'key.txt'
     Put $key ([Convert]::ToBase64String([Guid]::NewGuid().ToByteArray() + [Guid]::NewGuid().ToByteArray()))
     $out = Join-Path $work 'backups'
@@ -221,6 +221,8 @@ try {
     Yes '  rehearsal.json says the ports, the backup and what was taken out' (
         $rec -and $rec.port -eq $s.port -and $rec.voicePort -eq $s.thornswoodVoicePort -and $rec.resources -eq ([int]$s.port + 1) -and
         $rec.backup -eq (Split-Path -Leaf $encPath) -and (@($rec.removed) -join ',') -eq 'private\door.json' -and $rec.requirePass -eq $false)
+    # #5953: Rehearse-OnBox.ps1 with no -ProfileId loads the first one.
+    Yes '  and the living characters'' profile ids, for a rehearsal that names none (#5953)' ($rec -and (@($rec.characters) -join ',') -eq '1234567')
     Yes '  it prints the start line, the launcher settings and how to end it' (
         (Said 'node dist_back/skymp5-server\.js') -and (Said ('ServerPort "' + $s.port + '"')) -and (Said 'Remove-Item -LiteralPath') -and -not (Said 'Start-ScheduledTask'))
     Yes '  and no secret from door.json is printed' (-not (Said 'fixture-only'))

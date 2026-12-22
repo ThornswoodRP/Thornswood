@@ -59,6 +59,13 @@ against its rule and stops on one that does not follow it.
            Elements, the Hall of Countenance, the Hall of Attainment and the
            Arcanaeum, beside the tables or benches SITES names in that hall,
            where the College's own reading furniture stands.
+  altar    docs\\systems\\magic.md: a faction's own place is its semester and
+           teaches its list's master spells without their tomes (Patrick,
+           13 December 2026, A on q-8583-teachers, #8583). The Forsworn's
+           is a hagraven altar in Druadach Redoubt Cave, the Reach's
+           Forsworn and hagraven den, beside the hagravens' own dressing
+           there that SITES names. No record in the load order is a
+           hagraven's altar, so the plugin stands one (Add-ContentRecords.py).
 
 NO COORDINATE IN HERE IS TYPED FROM THE GAME. Each site's rule gives its
 anchors, nearest first: the chopping blocks or boats nearest its town (within
@@ -82,7 +89,11 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   side sinks that far into a slope, never floats) and within 60 units of the
   anchor's height; on the shore, between the sea and 240 units above it. The
   station stands on the lowest sample. Out of doors every sample lies above
-  the water of its cell.
+  the water of its cell, and on no triangle the navmesh marks as a preferred
+  path, the roads and streets Bethesda sets so people walk them (#8980: a
+  kiln stood in Dawnstar's street). Indoors a lab's back, the side away from
+  where its user stands, is against a wall: all along it, 24 units behind,
+  there is no navmesh at its floor (#9501: labs stood out in a shop's floor).
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or small static overlaps it (each one's bounds, turned and scaled as it is
@@ -109,7 +120,8 @@ four station records: their bounds are the stations' outlines. It does not
 read Thornswood-Last.esp into its measurements. It confirms the plugin changes only in-place door access,
 the floor items it switches off and the hold-only plants and ores it switches off outside their
 hold (#3150), where they stand. It reads the benches' spots out of
-game\\data\\woodworking-benches.json and the boards' out of game\\gamemode.js.
+game\\data\\woodworking-benches.json and the boards' out of the gamemode's source,
+game\\gamemode, as the server runs it (scripts\\dev\\gamemode_source.py, #5348).
 
 WHAT IT WRITES. game\\data\\station-sites.json: every site's anchor, the spot,
 its angle, the ground under it, the nearest solid thing, the cell and
@@ -139,7 +151,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import gamemode_source  # noqa: E402
 import own_plugins  # noqa: E402
+
+sys.path.insert(1, os.path.join(HERE, '..', 'mods'))
+import content_ids  # noqa: E402
 
 
 def _module(name, path):
@@ -163,6 +179,11 @@ DELETED, DISABLED = 0x20, 0x800
 SAMPLE = 16.0
 STOREY = 60.0
 LAYER = 250.0
+# A navmesh triangle's flag for a preferred path (#8980): the Creation Kit's
+# "Preferred" (its P key), which Bethesda sets on the roads and streets so
+# that people walk them. A station out of doors never stands on one: a kiln
+# put on Dawnstar's street on 13 Dec 2026 stood in everybody's way.
+PREFERRED = 0x40
 MARGIN = 30.0
 TURN_COST = 60.0
 # The turns tried at each spot, from the anchor's own angle.
@@ -201,8 +222,11 @@ KINDS = {
              'user': (-35.0, -300.0, 35.0, -236.0), 'flat': 32.0, 'reach': 1600, 'step': 48, 'sample': 32.0, 'shore': 120.0, 'embedded': True},
     'hive': {'base': 0xDBF8B3, 'edid': 'ThornswoodFloraBeehive', 'name': 'beehive',
              'user': (-35.0, -180.0, 35.0, -115.0), 'flat': 40.0, 'reach': 1200, 'step': 32},
+    # The lab stands with its back to a wall (#9501): out in a shop's floor
+    # it stood where people walk (166 units out from Skyrim's lab in
+    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut).
     'lab': {'base': 0x42E69, 'edid': 'ThornswoodCraftingAlchemyWorkbench', 'name': 'alchemy lab',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16, 'wall': 24.0},
     # The well bucket (#1382) is an activator somebody walks up to and
     # presses: they stand in front of it, inside the game's reach of it.
     'well': {'base': 0x18030, 'edid': 'ThornswoodActivatorWellBucket', 'name': 'well bucket',
@@ -218,6 +242,27 @@ KINDS = {
     # inside the game's reach of it, to press it.
     'study': {'base': 0x18032, 'edid': 'ThornswoodActivatorStudyDesk', 'name': 'study desk',
               'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+    # The inn's cooking pot (#6893) is Skyrim's own CraftingCookingPotSm, the
+    # pot every inn's cook already uses (the bench table maps it to
+    # CraftingCookpot), not a record of the content plugin. Its mesh,
+    # Furniture\SmallCookingPot.nif in Skyrim - Meshes0.bsa, has one furniture
+    # marker at its origin facing +y, entered from behind, read on 26 Nov 2026
+    # the way the smelter's and the lab's were: the cook stands where the lab's
+    # user does.
+    # The Forsworn's hagraven altar (#8583) is an activator wearing Skyrim's
+    # HagravenDeadSpriggan01, a carcass bound to a pole (bounds x -37 to 17,
+    # y -15 to 15): somebody stands in front of it, inside the game's reach of
+    # it, to press it, as at the study desk.
+    'altar': {'base': 0x18033, 'edid': 'ThornswoodActivatorHagravenAltar', 'name': 'hagraven altar',
+              'user': (-30.0, -85.0, 30.0, -25.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+    'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
+             'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 600, 'step': 16},
+    # The Wardweaver's soul gem bench (#4673) wears Skyrim's arcane enchanter:
+    # one furniture marker at its origin, entered from the front, as the lab's
+    # is (Add-ContentRecords.py, THE WARDWEAVER'S SOUL GEMS), so its user stands
+    # where the lab's does.
+    'gem': {'base': 0x30001, 'edid': 'ThornswoodCraftingSoulGemWorkbench', 'name': 'soul gem bench',
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
 }
 
 RULES = {
@@ -251,16 +296,43 @@ RULES = {
               'Countenance, the Hall of Attainment and the Arcanaeum, beside the tables, or in the Hall of the '
               'Elements the benches, that the site names in that hall: a semester at the College is taken at a '
               'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md).'),
+    'altar': ('One in Druadach Redoubt Cave, the Reach\'s Forsworn and hagraven den, beside the hagravens\' own '
+              'dressing there that the site names: a faction\'s own place is its semester and teaches its list\'s '
+              'master spells without their tomes, and the Forsworn\'s is a hagraven altar (Patrick, 13 December '
+              '2026, A on q-8583-teachers, #8583; magic.md). No record in the load order is one, so the content '
+              'plugin stands it.'),
+    'cook': ('One in each inn that has no cooking station of its own (#6893): a room the game counts as an inn '
+             '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
+             'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
+             'to work there (cook.md). Measured 26 Nov 2026 over the 33 inn rooms: only the New Gnisis '
+             'Cornerclub in Windhelm and North Keep\'s inn have none. A room in a cell of a plugin that is not '
+             'a master of the content plugin cannot take a placement there, so the server stands that pot at '
+             'start, the way it stands the woodworking benches (#516).'),
+    'gem': ('One beside the court wizard\'s arcane enchanter in each of the nine hold capitals: the Jarl\'s '
+            'own hall, Falion\'s house in Morthal, whose Jarl keeps no wizard at court, and the College\'s Hall of '
+            'Countenance in Winterhold. Skyrim\'s arcane enchanter opens the enchanting menu, which lists no recipe, '
+            'so the Wardweaver makes soul gems, a size up by rank, at this bench beside it (Patrick, 26 October '
+            '2026, A on #3132; #4673; wardweaver.md).'),
     'lab': ('One in the apothecary of each of the nine hold capitals, the shop Skyrim marks as a store that holds '
             'Skyrim\'s own alchemy lab, beside that lab; Winterhold has no apothecary in town, so the College\'s '
             'Hall of Countenance. The poultice and the remedy are made only at Thornswood\'s lab (physicker.md, '
             'injury.md).'),
 }
 
+def site_ref(name, site):
+    """The placement's form id: the one the row was given, or its name's. A
+    site the server stands is no placement of the plugin's and has none."""
+    if site.get('stand') == 'server':
+        return None
+    held = content_ids.own_id('site ' + name) & 0xFFFFFF
+    return '%x:%s' % (site.get('ref', held), CONTENT)
+
+
 # THE SITES. kind, where, anchor (the reference the spot is measured from),
 # the space it stands in (a worldspace, or the interior cell), ref: the
 # placement's form id in Thornswood-Content.esp, which never changes once
-# given. point: what the rule measures the anchor against (a kiln's town
+# given. A new site leaves ref out and gets the one its name works out to
+# (site_ref, scripts\mods\content_ids.py), so nobody picks the next number. point: what the rule measures the anchor against (a kiln's town
 # forge, a quarry's town forge or anvil, a hive's farm point).
 SITES = {
     # Kilns: the chopping block nearest the town's forge, 1,000 units or more from its bench.
@@ -272,9 +344,18 @@ SITES = {
                       'townReach': 20000.0},
     'kiln-riften': {'kind': 'kiln', 'where': 'Riften', 'point': '53481:Skyrim.esm', 'ref': 0x15504},
     'kiln-falkreath': {'kind': 'kiln', 'where': 'Falkreath', 'point': '99b8a:Skyrim.esm', 'ref': 0x15505},
-    'kiln-dawnstar': {'kind': 'kiln', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15506},
-    'kiln-morthal': {'kind': 'kiln', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x15507},
-    'kiln-riverwood': {'kind': 'kiln', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x15508},
+    # Dawnstar's two chopping blocks stand in the yards JK's Skyrim builds
+    # round them, where every spot at their height out to 4,000 units is
+    # street, a fence, a shed, a thicket or off the navmesh (#8980, measured
+    # 20 Dec 2026 over Skyrim's navmesh with the collection's references read
+    # on the box). Its kiln stands by the woodyard on the town's east edge
+    # instead: three of the five firewood piles there, the largest first.
+    'kiln-dawnstar': {'kind': 'kiln', 'where': 'Dawnstar', 'point': 'cadf6:Skyrim.esm', 'ref': 0x15506,
+                      'anchors': ['d6810:Skyrim.esm', 'd6811:Skyrim.esm', 'd6814:Skyrim.esm']},
+    'kiln-morthal': {'kind': 'kiln', 'where': 'Morthal', 'point': '24588:JKs Skyrim.esp', 'ref': 0x15507,
+                     'widen': {'reach': 3000}},
+    'kiln-riverwood': {'kind': 'kiln', 'where': 'Riverwood', 'point': 'd6987:Skyrim.esm', 'ref': 0x15508,
+                       'widen': {'reach': 3000}},
     # Salt quarries: the boat nearest the town on the Sea of Ghosts.
     'salt-solitude': {'kind': 'salt', 'where': 'Solitude', 'point': '4e3e9:Skyrim.esm', 'ref': 0x15510},
     'salt-windhelm': {'kind': 'salt', 'where': 'Windhelm', 'point': 'f7798:Skyrim.esm', 'ref': 0x15511},
@@ -308,7 +389,7 @@ SITES = {
     'hive-lemkil': {'kind': 'hive', 'where': 'Lemkil\'s Farm, Rorikstead', 'farm': '1f884:Skyrim.esm',
                     'point': '177cd:Skyrim.esm', 'ref': 0x1552C},
     'hive-salvius': {'kind': 'hive', 'where': 'Salvius Farm', 'farm': '18e40:Skyrim.esm',
-                     'point': '20521:Skyrim.esm', 'ref': 0x1552D},
+                     'point': '20521:Skyrim.esm', 'ref': 0x1552D, 'widen': {'reach': 3200}},
     'hive-sarethi': {'kind': 'hive', 'where': 'Sarethi Farm', 'farm': '18e41:Skyrim.esm',
                      'point': '16377:Skyrim.esm', 'ref': 0x1552E},
     'hive-snowshod': {'kind': 'hive', 'where': 'Snow-Shod Farm', 'farm': '18e43:Skyrim.esm',
@@ -367,7 +448,8 @@ SITES = {
     'well-05': {'kind': 'well', 'where': 'ImpWell01 in BloatedMansRuins', 'anchors': ['95342:Skyrim.esm'], 'ref': 0x18104},
     'well-06': {'kind': 'well', 'where': 'FarmWell01 in DLC1RedwaterDen01', 'anchors': ['8c34:Dawnguard.esm'], 'ref': 0x18105},
     'well-07': {'kind': 'well', 'where': 'FarmBWellEnt01 in DLC2HrodulfsHouse', 'anchors': ['21093:Dragonborn.esm'], 'ref': 0x18106},
-    'well-08': {'kind': 'well', 'where': 'RedoranWell01 in DLC2RavenRock02', 'anchors': ['1caff:Dragonborn.esm'], 'ref': 0x18107},
+    'well-08': {'kind': 'well', 'where': 'RedoranWell01 in DLC2RavenRock02', 'anchors': ['1caff:Dragonborn.esm'], 'ref': 0x18107,
+                'widen': {'roads': True}},
     'well-09': {'kind': 'well', 'where': 'GenericWell01 in DushnikhYalExterior02', 'anchors': ['5a646:Skyrim.esm'], 'ref': 0x18108},
     'well-10': {'kind': 'well', 'where': 'FarmBWellEnt01 in FalkreathBarracksJail', 'anchors': ['ef416:Skyrim.esm'], 'ref': 0x18109},
     'well-11': {'kind': 'well', 'where': 'FarmBWell01 in FalkreathBarracksJail', 'anchors': ['ef43d:Skyrim.esm'], 'ref': 0x1810A},
@@ -384,12 +466,46 @@ SITES = {
     'well-22': {'kind': 'well', 'where': 'ImpWell01 in POIPineForest08', 'anchors': ['2107b:North Keep.esp'], 'ref': 0x18115},
     'well-23': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5448:OarsRest.esp'], 'ref': 0x18116},
     'well-24': {'kind': 'well', 'where': 'FarmWell01 in POITundra08', 'anchors': ['5449:OarsRest.esp'], 'ref': 0x18117},
-    'well-25': {'kind': 'well', 'where': 'RTPlazaWell01 in RiftenOrigin', 'anchors': ['f0ebc:Skyrim.esm'], 'ref': 0x18118},
+    'well-25': {'kind': 'well', 'where': 'RTPlazaWell01 in RiftenOrigin', 'anchors': ['f0ebc:Skyrim.esm'], 'ref': 0x18118,
+                'widen': {'roads': True}},
     'well-26': {'kind': 'well', 'where': 'GenericWell01 in SSewersSolitude02', 'anchors': ['27172:SkyrimSewers.esp'], 'ref': 0x18119},
     'well-27': {'kind': 'well', 'where': 'FarmBWell01 in SSewersWRBurrow', 'anchors': ['3907d:SkyrimSewers.esp'], 'ref': 0x1811A},
     'well-28': {'kind': 'well', 'where': 'ImpWell01 in TrevasWatchExterior01', 'anchors': ['69f82:Skyrim.esm'], 'ref': 0x1811B},
     'well-29': {'kind': 'well', 'where': 'FarmBWell01 in WindhelmMarketplaceExterior', 'anchors': ['9283:JKs Skyrim.esp'], 'ref': 0x1811C},
     'well-30': {'kind': 'well', 'where': 'RTPlazaWell01 in bcd0:Skyrim.esm', 'anchors': ['10060d:Skyrim.esm'], 'ref': 0x1811D},
+    # Soul gem benches (#4673): beside the court wizard's own arcane enchanter in
+    # each capital, read out of Skyrim.esm on 7 Dec 2026 (every placed
+    # CraftingEnchantingWorkbench and its tabletop, by cell). room: its cell.
+    'gem-whiterun': {'kind': 'gem', 'where': 'Farengar\'s study, Dragonsreach, Whiterun', 'room': '165a3:Skyrim.esm',
+                     'anchors': ['c6e44:Skyrim.esm'], 'ref': 0x18170},
+    'gem-solitude': {'kind': 'gem', 'where': 'Sybille Stentor\'s rooms, the Blue Palace, Solitude',
+                     'room': '16a04:Skyrim.esm', 'anchors': ['c6c95:Skyrim.esm'], 'ref': 0x18171},
+    'gem-windhelm': {'kind': 'gem', 'where': 'Wuunferth\'s quarters, the Palace of the Kings, Windhelm',
+                     'room': '97299:Skyrim.esm', 'anchors': ['d643b:Skyrim.esm'], 'ref': 0x18172},
+    'gem-riften': {'kind': 'gem', 'where': 'Wylandriah\'s quarters, Mistveil Keep, Riften', 'room': '16bd2:Skyrim.esm',
+                   'anchors': ['c6fbe:Skyrim.esm'], 'ref': 0x18173},
+    'gem-markarth': {'kind': 'gem', 'where': 'Calcelmo\'s quarters, Understone Keep, Markarth', 'room': '16df2:Skyrim.esm',
+                     'anchors': ['c76e6:Skyrim.esm'], 'ref': 0x18174},
+    'gem-falkreath': {'kind': 'gem', 'where': 'the Jarl\'s Longhouse, Falkreath', 'room': '13a79:Skyrim.esm',
+                      'anchors': ['10cd69:Skyrim.esm'], 'ref': 0x18175},
+    'gem-dawnstar': {'kind': 'gem', 'where': 'Madena\'s corner, the White Hall, Dawnstar', 'room': '13a80:Skyrim.esm',
+                     'anchors': ['c76e4:Skyrim.esm'], 'ref': 0x18176},
+    'gem-morthal': {'kind': 'gem', 'where': 'Falion\'s house, Morthal', 'room': '138d0:Skyrim.esm',
+                    'anchors': ['c6c3f:Skyrim.esm'], 'ref': 0x18177},
+    'gem-winterhold': {'kind': 'gem', 'where': 'the College\'s Hall of Countenance, Winterhold',
+                       'room': '1380f:Skyrim.esm', 'anchors': ['86d3e:Skyrim.esm'], 'ref': 0x18178},
+    # Cooking pots (#6893): beside the room's own cooking scenery, or its
+    # fireplace. room: the inn's cell. stand: 'server' where the content
+    # plugin cannot place into that cell, which the builder checks.
+    # The Forsworn's hagraven altar (#8583): beside the skeever's head the
+    # hagravens set out by the cave's water, or else the bones over the
+    # hagraven's hut by the boss chest (read on the box, CellRefs, 21 Dec).
+    'altar-forsworn': {'kind': 'altar', 'where': 'Druadach Redoubt Cave, the Reach', 'room': '4401b:Skyrim.esm',
+                       'anchors': ['83b9b:Skyrim.esm', '78700:Skyrim.esm'], 'ref': 0x18158},
+    'cook-newgnisis': {'kind': 'cook', 'where': 'the New Gnisis Cornerclub, Windhelm', 'room': '1677f:Skyrim.esm',
+                       'anchors': ['10e3a7:Skyrim.esm'], 'ref': 0x18160},
+    'cook-northkeep': {'kind': 'cook', 'where': 'the inn at North Keep', 'room': '3a988:North Keep.esp',
+                       'anchors': ['72c69:North Keep.esp'], 'ref': None, 'stand': 'server'},
 }
 
 # What a study desk's anchor is: the halls' own reading tables and benches
@@ -457,7 +573,10 @@ class Scan(object):
                             verts = struct.unpack_from('<%df' % (nv * 3), b, 20)
                             q = 20 + nv * 12
                             nt = struct.unpack_from('<I', b, q)[0]
-                            tris = [struct.unpack_from('<3H', b, q + 4 + i * 16) for i in range(nt)]
+                            # Each triangle: its three corners, its three
+                            # edges' links, then its flags (#8980 reads
+                            # PREFERRED there).
+                            tris = [struct.unpack_from('<3H6xH', b, q + 4 + i * 16) for i in range(nt)]
                             self.navms[k] = (space, verts, tris)
                     return
                 if tag != b'REFR':
@@ -521,19 +640,25 @@ class Ground(object):
                 continue
             _, vs, ts = v
             for t in ts:
-                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t]
+                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t[:3]]
+                path = bool(t[3] & PREFERRED)
                 x0, x1 = min(p[0] for p in P), max(p[0] for p in P)
                 y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
                 if x1 < cx - radius or x0 > cx + radius or y1 < cy - radius or y0 > cy + radius:
                     continue
-                tri = (P, x0, x1, y0, y1)
+                tri = (P, x0, x1, y0, y1, path)
                 for bx in range(int(math.floor(x0 / self.CELL)), int(math.floor(x1 / self.CELL)) + 1):
                     for by in range(int(math.floor(y0 / self.CELL)), int(math.floor(y1 / self.CELL)) + 1):
                         self.buckets.setdefault((bx, by), []).append(tri)
 
     def at(self, x, y, zref):
-        best = None
-        for P, x0, x1, y0, y1 in self.buckets.get((int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL))), ()):
+        return self.under(x, y, zref)[0]
+
+    def under(self, x, y, zref):
+        """The height of the navmesh at x, y nearest zref, and whether the
+        triangle there is a preferred path: (None, False) off the navmesh."""
+        best, path = None, False
+        for P, x0, x1, y0, y1, on in self.buckets.get((int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL))), ()):
             if x < x0 or x > x1 or y < y0 or y > y1:
                 continue
             a, b, c = P
@@ -547,8 +672,8 @@ class Ground(object):
                 continue
             z = l1 * a[2] + l2 * b[2] + l3 * c[2]
             if abs(z - zref) < LAYER and (best is None or abs(z - zref) < abs(best - zref)):
-                best = z
-        return best
+                best, path = z, on
+        return best, path
 
 
 def box_of(outline):
@@ -621,9 +746,10 @@ def overlaps(a, b):
 class Spot(object):
     BUCKET = 256.0
 
-    def __init__(self, kind, ground, things, anchor_z, water):
+    def __init__(self, kind, ground, things, anchor_z, water, outdoors):
         self.k = kind
         self.ground = ground
+        self.outdoors = outdoors
         self.things = things
         self.zref = anchor_z
         self.water = water
@@ -703,9 +829,11 @@ class Spot(object):
         for x0, y0, x1, y1 in sampled:
             for lx, ly in grid(x0, y0, x1, y1, step):
                 dx, dy = wb.turn_xy(lx, ly, a)
-                z = self.ground.at(x + dx, y + dy, self.zref)
+                z, path = self.ground.under(x + dx, y + dy, self.zref)
                 if z is None:
                     return None, 'off the navmesh'
+                if path and self.outdoors and not self.k.get('roads'):
+                    return None, 'on a road or street (a preferred path of the navmesh)'
                 if self.water is not None and z < self.water + DRY:
                     return None, 'in the water'
                 lo = z if lo is None else min(lo, z)
@@ -733,10 +861,26 @@ class Spot(object):
                     return None, 'the vein hangs over a drop'
                 if self.water is not None and g < self.water + DRY:
                     return None, 'the vein lies in the water'
+        if self.k.get('wall') and not self.outdoors and not self.against_wall(x, y, a, ob, z):
+            return None, 'its back is not against a wall'
         hit = self.touching(close, mine, boxes, z + CLEAR_BELOW, z + CLEAR_ABOVE)
         if hit:
             return None, hit
         return (z, lo, hi), 'clear'
+
+    def against_wall(self, x, y, a, ob, z):
+        """Whether the station's back, the side away from where its user
+        stands, is against a wall (#9501): all along it, the kind's wall
+        units behind it, there is no navmesh at its floor. The navmesh is cut
+        round every wall and everything solid, so where it stops nobody
+        walks."""
+        back = ob[4] + self.k['wall']
+        for lx, _ in grid(ob[0] + 8.0, back, ob[3] - 8.0, back, SAMPLE):
+            dx, dy = wb.turn_xy(lx, back, a)
+            g = self.ground.at(x + dx, y + dy, z)
+            if g is not None and abs(g - z) <= self.storey:
+                return False
+        return True
 
     def nearest(self, x, y, a, z, ob):
         best = (1e9, None)
@@ -872,21 +1016,60 @@ def main():
     passage = lo_doc.get('cisternPassage') or {}
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
-    floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+    # Elysium Estate's displays are switched off too since #8759.
+    floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+                 + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
+    ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
+                 for row in (lo_doc.get(key) or {}).get('swapped', [])}
+    with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
+        seam_ids = {row['id'] for row in json.load(f)['seams']}
+    # The scenery sacks given their container (#9500) stay the placement they
+    # were, so the world is measured with each sack where it stood. The Dwemer
+    # wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
+    # ruin's room; no station is measured there, and one that is stops below.
+    sacks = {row['ref'] for row in (lo_doc.get('scenerySacks') or {}).get('opened', [])}
+    wreckage = {row['ref']: row['cell'] for row in (lo_doc.get('dwemerWreckage') or {}).get('wreckage', [])}
     for n in OURS_AFTER:
         # Made in the Data folder from its recipe since #2791 (own_plugins.py).
         pl = wb.Plugin(own_plugins.plugin_path(args.data, n), n)
         placed = []
         pl.walk(lambda tag, p, size, flags, fid, w, c: placed.append((fid, flags)) if tag == b'REFR' else None,
                 tops={b'WRLD', b'CELL'})
-        named, off, seen_doors = [], 0, set()
+        named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
+        seen_sacks, seen_wreckage = set(), set()
+        other_live = set(lo_doc.get('questSatchels', []))
+        other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
+                          if lo_doc.get(key))
+        seen_live = set()
+        gate_off = lo_doc.get('ysgramorGateOff')
+        seen_gate = False
         for fid, flags in placed:
             i = fid >> 24
             desc = '%x:%s' % (fid & 0xFFFFFF, pl.masters[i]) if i < len(pl.masters) else None
             if n == 'Thornswood-Last.esp' and desc in door_edits and not flags & DELETED:
                 seen_doors.add(desc)
                 continue
+            if n == 'Thornswood-Last.esp' and not flags & (DELETED | DISABLED):
+                identity = desc or ('%x:%s' % (fid & 0xFFFFFF, n) if i == len(pl.masters) else None)
+                if identity in other_live and identity not in seen_live:
+                    seen_live.add(identity)
+                    continue
+                if desc in ore_swaps:
+                    seen_swaps.add(desc)
+                    continue
+                if i == len(pl.masters) and (fid & 0xFFFFFF) in seam_ids:
+                    seen_seams.add(fid & 0xFFFFFF)
+                    continue
+                if desc in sacks:
+                    seen_sacks.add(desc)
+                    continue
+                if identity in wreckage:
+                    seen_wreckage.add(identity)
+                    continue
             if n == 'Thornswood-Last.esp' and desc and flags & DISABLED and not flags & DELETED:
+                if desc == gate_off and not seen_gate:
+                    seen_gate = True
+                    continue
                 off += 1
                 continue
             named.append(desc or '%08X (its own)' % fid)
@@ -897,6 +1080,18 @@ def main():
         if n == 'Thornswood-Last.esp' and seen_doors != door_edits:
             print('STOP. %s is missing door edits recorded in last-plugin.json (%s); rebuild it first.'
                   % (n, ', '.join(sorted(door_edits - seen_doors)[:6])))
+            return 1
+        if n == 'Thornswood-Last.esp' and (seen_swaps != ore_swaps or seen_seams != seam_ids):
+            print('STOP. %s does not match the recorded ore swaps and placed seams; rebuild it first.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and (seen_sacks != sacks or seen_wreckage != set(wreckage)):
+            print('STOP. %s does not match the recorded scenery sacks and Dwemer wreckage; rebuild it first.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
+            print('STOP. %s is missing the disabled Ysgramor gate.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and seen_live != other_live:
+            print('STOP. %s is missing active placements (%s).' % (n, ', '.join(sorted(other_live - seen_live))))
             return 1
         if n == 'Thornswood-Last.esp' and off != floor_off:
             print('STOP. %s switches off %d floor item(s) or hold-only plant(s) and ore(s), and last-plugin.json '
@@ -909,18 +1104,19 @@ def main():
 
     bases = {}
     for kind, k in KINDS.items():
-        b = world.bases.get((OWN, k['base']))
-        if not b or b[1] != k['edid'] or b[4] != CONTENT or not b[2]:
-            print('STOP. %x:%s is not %s in %s' % (k['base'], CONTENT, k['edid'], CONTENT))
+        src = k.get('plugin', CONTENT)
+        b = world.bases.get((src.lower(), k['base']))
+        if not b or b[1] != k['edid'] or b[4] != src or not b[2]:
+            print('STOP. %x:%s is not %s in %s' % (k['base'], src, k['edid'], src))
             return 1
         bases[kind] = b
-    station_bases = {(OWN, k['base']) for k in KINDS.values()}
+    station_bases = {(k.get('plugin', CONTENT).lower(), k['base']) for k in KINDS.values()}
 
     harvests = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'harvests.json'), encoding='utf-8'))
     CROPS.update(key_of(c) for c in harvests['crops'])
     benches = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'woodworking-benches.json'),
                                 encoding='utf-8'))['benches']
-    boards = boards_from(io.open(os.path.join(ROOT, 'game', 'gamemode.js'), encoding='utf-8').read())
+    boards = boards_from(gamemode_source.built(gamemode_source.SOURCE))
 
     # Every chopping block, boat and crop plot out of doors, which the rules
     # choose anchors among, and the explicit anchors and points.
@@ -969,6 +1165,11 @@ def main():
     for site in candidates:
         for k, r in candidates[site]:
             keys.add(k)
+    wrecked = sorted(ref for ref, cell in wreckage.items() if key_of(cell) in interiors)
+    if wrecked:
+        print('STOP. Thornswood-Last.esp places Dwemer wreckage in a room a station is measured in (%s); '
+              'this table would have to read it.' % ', '.join(wrecked[:6]))
+        return 1
     scan = Scan(plugins, world, keys, regions, interiors, set())
     gate = CellGate(order, args.data, scan, plugins)
     skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases}
@@ -978,7 +1179,9 @@ def main():
     buckets = []   # (space, x, y, site) of each well bucket already chosen
     for site in sorted(candidates):
         s = SITES[site]
-        kind = KINDS[s['kind']]
+        # A site may widen its kind's search for itself (widen), as the six the
+        # no-road rule (#9007) left with no spot do.
+        kind = dict(KINDS[s['kind']], **s.get('widen', {}))
         say = '  %-18s ' % site
         passed = []
         found = None
@@ -1022,8 +1225,8 @@ def main():
         row = {
             'kind': s['kind'],
             'where': s['where'],
-            'ref': '%x:%s' % (s['ref'], CONTENT),
-            'base': '%x:%s' % (KINDS[s['kind']]['base'], CONTENT),
+            'ref': site_ref(site, s),
+            'base': '%x:%s' % (KINDS[s['kind']]['base'], KINDS[s['kind']].get('plugin', CONTENT)),
             'anchor': world.desc(k),
             'anchorEdid': b[1] if b else '',
             'anchorRecordFrom': r['by'],
@@ -1046,11 +1249,24 @@ def main():
             'fromAnchor': round(math.hypot(dx, dy)),
             'nearest': {'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None,
         }
-        for f in ('point', 'farm', 'plotsWithin2400', 'townReach'):
+        for f in ('point', 'farm', 'plotsWithin2400', 'townReach', 'widen'):
             if s.get(f) is not None:
                 row[f] = s[f]
         if space[0] == 'world':
             row['worldCopy'] = gate.judge(b'WRLD', space[1])[1]
+        if s.get('stand') == 'server':
+            # The server moves a new reference into a cell only next to one it
+            # already has there (property.ts, standStation): the furniture of
+            # the room nearest the spot, a reference the server loads.
+            near_furn = sorted((math.hypot(v['pos'][0] - x, v['pos'][1] - y), world.desc(fk))
+                               for fk, v in scan.refs.items()
+                               if v['space'] == space and usable(v) and fk[0] != OWN and
+                               (world.bases.get(v['base']) or ('',))[0] == 'FURN')
+            if not near_furn:
+                fails.append('%s: no furniture in %s for the server to stand it beside' % (site, world.desc(ck)))
+                continue
+            row['standBy'] = 'server'
+            row['beside'] = near_furn[0][1]
         rows[site] = row
         print(say + '%-26s %-16s at %s turned %s, %d from its anchor, ground %.0f to %.0f, nearest %s %d%s'
               % ((b[1] if b else '?')[:26], row['cellEdid'][:16] or row['cell'], row['pos'], row['angle'],
@@ -1075,7 +1291,7 @@ def main():
                     'content plugin places them.'),
         'readFrom': ('game/data/last-plugin.json loadOrder, the collection\'s bytes; from %s only its four station '
                      'records; %s place nothing' % (CONTENT, ' and '.join(OURS_AFTER))),
-        'kinds': {kind: {'base': '%x:%s' % (k['base'], CONTENT), 'edid': k['edid'], 'name': k['name'],
+        'kinds': {kind: {'base': '%x:%s' % (k['base'], k.get('plugin', CONTENT)), 'edid': k['edid'], 'name': k['name'],
                          'bounds': list(bases[kind][2]), 'user': list(k['user']), 'flat': k['flat'],
                          'reach': k['reach'], 'rule': RULES[kind], 'count': counts.get(kind, 0),
                          'amongPlants': bool(k.get('plants')), 'setIntoRock': bool(k.get('embedded'))}
@@ -1083,7 +1299,8 @@ def main():
         'measure': ('Each station stands at the nearest clear spot to its anchor, tried every step units out to its '
                     'reach in eight turns of the anchor\'s angle, a turn costing %d units. Its outline and its '
                     'user\'s place lie on the navmesh, on ground flat to the kind\'s flat and within %d units of the '
-                    'anchor\'s height, out of doors above the water, and touch no furniture, container, door, item, '
+                    'anchor\'s height, out of doors above the water and off the navmesh\'s preferred paths (the '
+                    'roads and streets), and touch no furniture, container, door, item, '
                     'plant or static under %d by %d, nor where anybody stands at other furniture, the way through a '
                     'door, a woodworking bench, a notice board, or another station, from %g to %g units above the '
                     'floor, with %d units to the nearest solid thing. A kiln stands %d units or more from every '
@@ -1194,6 +1411,42 @@ def anchors_for(site, s, world, first, benches):
                 return 'the lab %s is not indoors' % a
             out.append((key_of(a), r))
         return out
+    if kind == 'gem':
+        out = []
+        for a in s['anchors']:
+            r = first.refs.get(key_of(a))
+            b = world.bases.get(r['base']) if r else None
+            if not r or not usable(r):
+                return 'the arcane enchanter %s is not placed, or is switched off or has an enable parent' % a
+            if not b or b[0] != 'FURN' or 'WICraftingEnchanting' not in [world.kywd.get(x, '') for x in b[3]]:
+                return '%s is not one of Skyrim\'s arcane enchanters' % a
+            if r['space'] != ('cell', key_of(s['room'])):
+                return 'the arcane enchanter %s is not in the room %s' % (a, s['room'])
+            out.append((key_of(a), r))
+        return out
+    if kind == 'cook':
+        out = []
+        for a in s['anchors']:
+            r = first.refs.get(key_of(a))
+            if not r or not usable(r):
+                return 'the anchor %s is not placed, or is switched off or has an enable parent' % a
+            if r['space'] != ('cell', key_of(s['room'])):
+                return 'the anchor %s is not in the inn %s' % (a, s['room'])
+            out.append((key_of(a), r))
+        return out
+    if kind == 'altar':
+        out = []
+        for a in s['anchors']:
+            r = first.refs.get(key_of(a))
+            b = world.bases.get(r['base']) if r else None
+            if not r or not usable(r):
+                return 'the anchor %s is not placed, or is switched off or has an enable parent' % a
+            if not b or not b[1].startswith('Hagraven'):
+                return '%s is not one of the hagravens\' own dressing' % a
+            if r['space'] != ('cell', key_of(s['room'])):
+                return 'the anchor %s is not in the room %s' % (a, s['room'])
+            out.append((key_of(a), r))
+        return out
     if kind == 'study':
         out = []
         for a in s['anchors']:
@@ -1230,6 +1483,15 @@ def anchors_for(site, s, world, first, benches):
     if kind == 'kiln':
         if not [v for v in benches.values() if v['forge'] == s['point']]:
             return 'no woodworking bench stands at the forge %s' % s['point']
+        # A kiln whose town has no chopping block with room may name its own
+        # anchors (Dawnstar: its woodyard, since #8980 moved it off the street).
+        if s.get('anchors'):
+            for a in s['anchors']:
+                r = first.refs.get(key_of(a))
+                if not r or not usable(r) or r['space'] != ('world', TAMRIEL):
+                    return 'the anchor %s is not placed in the open world, or is switched off or has an enable parent' % a
+                rows.append((0, a, key_of(a), r))
+            return [(k, x) for d, n, k, x in rows]
         for k, x in first.pool.items():
             xb = world.bases.get(x['base'])
             if not xb or xb[0] != 'FURN' or not xb[1].startswith(BLOCK) or not usable(x):
@@ -1301,7 +1563,7 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     # On the shore the anchor is a boat on the water, so the ground is measured
     # from the sea: dry, and no higher above it than a storey and a half.
     zref = (water + kind['shore']) if kind.get('shore') and water is not None else az
-    spot = Spot(kind, ground, stuff, zref, water)
+    spot = Spot(kind, ground, stuff, zref, water, space[0] == 'world')
     fa = r['rot'][2]
     tries = []
     step = kind['step']
@@ -1357,6 +1619,13 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
             continue
         ck = cell_at(world, space[1], x, y) if space[0] == 'world' else space[1]
         ok, words = gate.judge(b'CELL', ck)
+        if s.get('stand') == 'server':
+            # The server stands it (#6893), and only because the plugin cannot:
+            # measured here, so a cell the plugin could take gets the plugin's.
+            if ok or not words.endswith('which is not a master of the content plugin'):
+                return ('the server stands it only where the content plugin cannot place, and %s: %s'
+                        % (world.desc(ck), words))
+            ok, words = True, 'stood by the server at start: %s' % words
         if not ok:
             say_no('its cell %s: %s' % (world.desc(ck), words))
             continue

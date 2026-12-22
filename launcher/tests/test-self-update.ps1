@@ -117,10 +117,10 @@ $mainAt = $shell.IndexOf('static void Main(string[] args)')
 $main = if ($mainAt -ge 0) { $shell.Substring($mainAt, $shell.IndexOf('static string MutexName(', $mainAt) - $mainAt) } else { '' }
 $runAt = $main.IndexOf('try { Run(args); }'); $askAt = $main.IndexOf('Updater.AfterFailedStart(cfg,'); $tellAt = $main.IndexOf('"Thornswood could not start"'); $exitAt = $main.IndexOf('Velo.ExitApply();')
 Yes '  Main asks it when the start throws, before the message, and the staged launcher goes in at ExitApply, the last line' (
-    $runAt -gt 0 -and $askAt -gt $runAt -and $tellAt -gt $askAt -and $exitAt -gt $tellAt -and $main.Contains('Ask.Tell(update + Environment.NewLine + Environment.NewLine + ex.ToString(), "Thornswood could not start"'))
+    $runAt -gt 0 -and $askAt -gt $runAt -and $tellAt -gt $askAt -and $exitAt -gt $tellAt -and $main.Contains('string all = update + Environment.NewLine + Environment.NewLine + ex.ToString();') -and $main.Contains('Ask.YesNoAsync(all, "Thornswood could not start"'))
 Yes '  unless the window''s own check already staged one, and with one staged no box holds the process open' (
     $main.Contains('string update = Velo.Staged') -and $main.Contains(': Updater.AfterFailedStart(cfg, log);') -and
-    [regex]::IsMatch($main, 'if \(!Velo\.Staged\)\s*Ask\.Tell\(update'))
+    [regex]::IsMatch($main, 'if \(!Velo\.Staged\)\s*\{(\s*//[^\n]*)*\s*Ask\.Painted = null;\s*Ask\.Owner = IntPtr\.Zero;\s*string all = update'))
 $initAt = $main.IndexOf('Paths.Init(')
 Yes '  the crash line goes to the install''s own log: Paths is kept as Run made it, and made from the recorded install only when Run did not' (
     -not $main.Contains('Paths.Init(null)') -and [regex]::IsMatch($main, 'if \(Paths\.Root == null\)\s*\{\s*try \{ Paths\.Init\(Velo\.InstallRoot\); \}') -and
@@ -350,10 +350,9 @@ catch { ($_.Exception.Message -split "`r?`n") | Where-Object { $_ -match 'error'
 Yes 'the whole launcher and the driver build the way the project does' ($null -ne $dll)
 if ($null -eq $dll) { Done }
 
-# The signed launcher for the passing package: the dev install's, as
-# tests\test-signer-check.ps1 takes it, unless one is given.
+# Use the Velopack launcher for the passing package unless -Signed was given.
 if (-not $Signed -and $OnWindows) {
-    try { $Signed = Join-Path ([string](& (Join-Path $Repo 'scripts\release\Where.ps1') InstallDev)) 'Launcher\Thornswood.exe' }
+    try { $Signed = Join-Path ([string](& (Join-Path $Repo 'scripts\release\Where.ps1') MachineData)) 'current\Thornswood.exe' }
     catch { $Signed = '' }
 }
 

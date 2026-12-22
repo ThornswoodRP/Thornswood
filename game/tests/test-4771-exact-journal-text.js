@@ -7,7 +7,7 @@ const a=w.person(0xff004771,{profileId:1000,name:'Brenna',cell:'3c:Skyrim.esm',p
 const social=()=>w.box().__thornswoodSocial;
 const stored=()=>w.prop(a,'thornswoodSocial');
 function say(line){w.say(a,line);w.run(2100);}
-function page(jid,pid){return require('../../tests/fixtures/journal-editor')({journalId:jid,pageId:pid,view:()=>{social().push(a);return w.prop(a,'thornswoodSocialView');}});}
+function page(jid,pid){return require('../../tests/fixtures/journal-editor')({journalId:jid,pageId:pid,view:()=>{social().push(a);return w.prop(a,'thornswoodSocialView');},journals:()=>w.prop(a,'thornswoodSocialJournals')});}
 yes('the whole gamemode loads',w.boot());
 if(w.loaded()){
  w.arrive(a);w.run(30000);
@@ -48,22 +48,22 @@ if(w.loaded()){
  w.mp().set=function(id,key,value){if(id===a&&key==='thornswoodSocial'){set.call(this,id,key,value);applied++;throw Error('fixture applied then threw');}return set.call(this,id,key,value);};
  try{
   const uncertain=social().writePageExact(a,book.id,pid,q.field('ptitle').value,q.field('text').value);q.feed();
-  yes('applied-then-throw is reported as uncertain rather than saved',/could not be confirmed/.test(uncertain)&&social().view(a).journalSave.status==='uncertain'&&applied===1);
+  yes('applied-then-throw is reported as uncertain rather than saved',/could not be confirmed/.test(uncertain)&&social().journalView(a).journalSave.status==='uncertain'&&applied===1);
   yes('an uncertain matching live page still keeps its unsaved draft',q.field('ptitle').value==='Uncertain'&&/unsaved/i.test(q.doc.getElementById('ts-journal-foot').textContent));
   w.mp().set=function(id,key,value){if(id===a&&key==='thornswoodSocial'&&JSON.stringify(w.prop(id,key))===JSON.stringify(value))return;return set.call(this,id,key,value);};
   const same=()=>social().writePageExact(a,book.id,pid,'Uncertain','A live copy is not a queue receipt.');
-  yes('an identical-value setter no-op cannot turn uncertainty into save acceptance',/could not be confirmed/.test(same())&&social().view(a).journalSave.status==='uncertain');
+  yes('an identical-value setter no-op cannot turn uncertainty into save acceptance',/could not be confirmed/.test(same())&&social().journalView(a).journalSave.status==='uncertain');
   yes('the actual gamemode reload succeeds while this result is uncertain',w.reload());
-  yes('hot reload cannot turn the same no-op into an accepted save',/could not be confirmed/.test(same())&&social().view(a).journalSave.status==='uncertain');
+  yes('hot reload cannot turn the same no-op into an accepted save',/could not be confirmed/.test(same())&&social().journalView(a).journalSave.status==='uncertain');
   w.box().__thornswoodJournalSaveState={};w.reload();
-  yes('missing prior outcome metadata cannot qualify an identical live snapshot',/could not be confirmed/.test(same())&&social().view(a).journalSave.status==='uncertain');
+  yes('missing prior outcome metadata cannot qualify an identical live snapshot',/could not be confirmed/.test(same())&&social().journalView(a).journalSave.status==='uncertain');
   q.feed();yes('uncertainty across reload keeps the actual editor draft',q.field('ptitle').value==='Uncertain'&&/unsaved/i.test(q.doc.getElementById('ts-journal-foot').textContent));
   q.type('Changed C','A genuinely changed requested snapshot');
   const changed=social().writePageExact(a,book.id,pid,q.field('ptitle').value,q.field('text').value);q.feed();
-  yes('an explicitly changed successful snapshot can resolve the earlier uncertainty',changed===''&&social().view(a).journalSave.status==='saved'&&!/unsaved/i.test(q.doc.getElementById('ts-journal-foot').textContent));
+  yes('an explicitly changed successful snapshot can resolve the earlier uncertainty',changed===''&&social().journalView(a).journalSave.status==='saved'&&!/unsaved/i.test(q.doc.getElementById('ts-journal-foot').textContent));
  }finally{w.mp().set=set;DateType.now=realNow;}
  const previousProfile=w.row(a).profileId;w.row(a).profileId=1001;
- yes('a recycled actor with another profile receives no prior private save result',social().view(a).journalSave===null);w.row(a).profileId=previousProfile;
+ yes('a recycled actor with another profile receives no prior private save result',social().journalView(a).journalSave===null);w.row(a).profileId=previousProfile;
  yes('save outcome metadata remains owner-only',w.propertyDefinition('thornswoodSocialView').isVisibleByOwner===true&&w.propertyDefinition('thornswoodSocialView').isVisibleByNeighbors===false);
 
  const beforeInvalid=JSON.stringify(stored().journals);

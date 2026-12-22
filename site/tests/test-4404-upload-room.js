@@ -129,7 +129,7 @@ function send(where, type, body, chunked) {
     req.end(body);
   });
 }
-const submit = (chunked) => send('/api/gallery/submit?name=a.png&by=Ada', 'image/png', PNG, chunked);
+const submit = (chunked) => send('/api/gallery/submit?name=a.png&by=Ada&alt=A%20test%20picture', 'image/png', PNG, chunked);
 const hubUpload = () => send('/api/upload?name=log.txt&by=Ada', 'text/plain', Buffer.from('a log line\n'));
 
 (async () => {

@@ -68,7 +68,8 @@ function goods(value) {
  return integer(value.reduce((sum,row)=>sum+row.count*row.unit,0),0,MAX_GOLD);
 }
 function cooldownAt(value){return Array.isArray(value)?value[0]:value;}
-function cooldownWait(value){return Array.isArray(value)?value[1]*3600000:WAIT;}
+function cooldownWait(value){return Array.isArray(value)?value.length===3?value[1]*1000:value[1]*3600000:WAIT;}
+function abandonedCooldown(value){return Array.isArray(value)&&value.length===3&&value[2]==='left';}
 function read(raw) {
  if(raw===undefined)return empty();
  function bad(){throw Error('Saved commission promises cannot be verified.');}
@@ -89,7 +90,8 @@ function read(raw) {
  }
  for(const name of Object.keys(raw.cool)) {
   const stamp=raw.cool[name],bundle=Array.isArray(stamp);
-  if(!keyParts(name)||bundle&&(raw.v!==2||stamp.length!==2||!owns(stamp,0)||!owns(stamp,1)||!CADENCES.includes(stamp[1]))||
+  if(!keyParts(name)||bundle&&(raw.v!==2||!owns(stamp,0)||!owns(stamp,1)||
+    !(stamp.length===2&&CADENCES.includes(stamp[1])||abandonedCooldown(stamp)&&integer(stamp[1],1,604800)))||
     !integer(cooldownAt(stamp),1))bad();
  }
  return copy(raw);
@@ -132,17 +134,19 @@ function reserve(raw,human,id,terms,at) {
  read(next);
  return {ok:true,next,token};
 }
-function close(raw,human,id,token,at,pay) {
+function close(raw,human,id,token,at,pay,leaveSeconds=0) {
+ if(!integer(leaveSeconds,0,604800))return {ok:false,why:'request'};
  const next=prepare(raw,at),name=key(human,id),row=name&&next.held[name];
  if(!row||!integer(token,1)||row.token!==token)return {ok:false,why:'session'};
  if(at<row.at)return {ok:false,why:'time'};
  if(pay&&Object.keys(next.cool).length>=MAX_COOL)return {ok:false,why:'capacity'};
  delete next.held[name];
  if(pay)next.cool[name]=owns(row,'goods')?[at,row.hours]:at;
+ else if(leaveSeconds){next.v=2;next.cool[name]=[at,leaveSeconds,'left'];}
  return {ok:true,next,gold:pay?row.gold:0,terms:row};
 }
-module.exports={WAIT,MAX_HELD,MAX_COOL,formIdOf,isFormId,ownerString,empty,read,owner,key,reserved,spendable,openCount,reserve,cooldownAt,cooldownWait,
- cancel:(raw,human,id,token,at)=>close(raw,human,id,token,at,false),
+module.exports={WAIT,MAX_HELD,MAX_COOL,formIdOf,isFormId,ownerString,empty,read,owner,key,reserved,spendable,openCount,reserve,cooldownAt,cooldownWait,abandonedCooldown,
+ cancel:(raw,human,id,token,at,leaveSeconds)=>close(raw,human,id,token,at,false,leaveSeconds),
  finish:(raw,human,id,token,at)=>close(raw,human,id,token,at,true)};
 return module.exports;})();
 const MERCHANT_SETTLEMENT = (function () { const module = {exports:{}};
@@ -171,7 +175,9 @@ function merchantSnapshot(value, compact, extended) {
   }
   return snapshot;
 }
-function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,pending.version===4);}
+function hasCommissions(pending) {return pending.version===4 || pending.version===6;}
+function recordsSale(pending) {return pending.version===5 || pending.version===6;}
+function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,hasCommissions(pending));}
 // A refusal is a sentence written for the person trading, and the panel says
 // it as it is (#4781). Every other error is the server's own: it is logged
 // with its cause, and the person reads one plain sentence instead.
@@ -212,13 +218,45 @@ function addEntries(snapshot, entries) {
   });
   return inventory(next);
 }
+/*
+  A TRADER'S GOODS ARE THE PLAIN PIECE (#4721). A price book prices a record:
+  "Iron Sword" is one sound, ordinary iron sword. An entry carries whatever
+  else the engine keeps beside its base and count (Inventory.h in the fork):
+  a name, which is where a piece's condition, its quality tier and a maker's
+  mark are written ("Iron Sword (Masterwork) (85%)", the durability and bench
+  blocks), an enchantment and its charge, a temper, a soul, a poison, and
+  whether it is worn. An entry with any of those is a different piece from
+  the one the book prices, so a trader neither takes it nor shelves it, and
+  the shelf only ever holds plain pieces. worn and wornLeft are false on a
+  piece that was worn once and taken off (Entry::SetWorn), and that piece is
+  plain; true is a piece on the body, which stays on it.
+
+  ONE NAME IS NOT ANOTHER PIECE: food's days left (#8118). The spoilage
+  block writes how fresh food is on its name ("Venison (2 days left)",
+  "Venison (salted)"), and that freshness is meant to travel onto the shelf,
+  age there and reach the buyer, who reads it before they pay. It says when
+  the piece goes off, not what it is worth. freshName, when given, is that
+  block's own test of a name it wrote (spoilage ownName); such a name leaves
+  the piece plain. Any other name is a different piece.
+*/
+function plainPiece(entry, freshName) {
+  if (!entry || typeof entry !== 'object') return false;
+  return Object.keys(entry).every(function (key) {
+    if (key === 'baseId' || key === 'count') return true;
+    if (key === 'worn' || key === 'wornLeft') return entry[key] === false;
+    if (key === 'name') return typeof freshName === 'function' && freshName(entry) === true;
+    return false;
+  });
+}
 // skip, when given, names entries that are not the plain item even though
 // they are on its record (a hair dye on the Bowl, #2675): they are never taken.
-function takeEntries(snapshot, baseId, count, skip) {
+// baseDish groups Cook variants with the original dish for settlement while
+// keeping the actual item record in the debit and the transfer.
+function takeEntries(snapshot, baseId, count, skip, baseDish) {
   var next = inventory(snapshot), taken = [], left = count;
   for (var i = 0; i < next.entries.length && left > 0; i++) {
     var row = next.entries[i];
-    if (row.baseId !== baseId) continue;
+    if (row.baseId !== baseId && (!baseDish || baseDish(row.baseId) !== baseId)) continue;
     if (typeof skip === 'function' && skip(row)) continue;
     var n = Math.min(left, row.count);
     taken.push(Object.assign({}, copy(row), {count:n}));
@@ -303,6 +341,19 @@ function createSettlement(deps) {
   var active = true, cursor = 0, busy = false;
   var errors = new Map();
   /*
+    The hashes a pending transfer's terms keep are over its pieces by plugin
+    (#6245), so terms saved under one load order still hold under another,
+    once the ledger has given the pieces back in this one's ids.
+    deps.stableForm is the gamemode's packIds out. Terms saved before that
+    hashed the ids of the load order they were saved in, and hold while it
+    is the same one.
+  */
+  function hashesOver(form) {
+    return {digest:function(value) {return digest(form(value));},goods:function(items) {return goodsDigest(form(items));}};
+  }
+  var keptHashes=hashesOver(typeof deps.stableForm==='function'?deps.stableForm:function(value) {return value;});
+  var rawHashes=hashesOver(function(value) {return value;});
+  /*
     How each transfer this instance finished ended, by its pending id, until
     the trading layer asks (#5419). A transfer finishes in a later tick, once
     the engine's save storage has acknowledged its receipts, never inside the
@@ -386,14 +437,23 @@ function createSettlement(deps) {
         if(!credit.length || credit.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
       } else goldCount(credit);
       var terms=pending.terms;
-      if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
+      var tracked=recordsSale(pending), extended=hasCommissions(pending);
+      if(!terms || terms.version!==(extended?2:1)+(tracked?2:0) || terms.kind!==pending.kind || Object.keys(terms).length!==(extended?8:7)+(tracked?2:0) ||
           !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
-          ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
-          terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
-          (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
+          ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}))
         throw new Error('Merchant compact terms cannot be verified.');
-      if(pending.version===4) {
-        if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
+      if((pending.kind==='fund'||pending.kind==='restock')&&credit.length!==0)throw new Error('Merchant contribution cannot return payment.');
+      if(tracked && (!Number.isSafeInteger(terms.units) || terms.units<1 ||
+          terms.saleProof!==digest([terms.goods,terms.units,terms.gold])))
+        throw new Error('Merchant sale terms cannot be verified.');
+      var held=function(h) {
+        return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
+          (pending.kind==='buy'?terms.goods===h.goods(credit):pending.kind==='fund'?terms.gold>0&&credit.length===0&&terms.goods===h.goods([]):terms.gold===goldCount(credit));
+      };
+      var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
+      if(!by) throw new Error('Merchant compact terms cannot be verified.');
+      if(hasCommissions(pending)) {
+        if(terms.previousCommissions!==by.digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
         commissionTransition(pending,previous,next,null,terms.gold);
       }
       return terms;
@@ -403,27 +463,40 @@ function createSettlement(deps) {
     var removed=difference(nativeRows(pending.expected),nativeRows(pending.debit),false);
     var moved=pending.kind==='buy'?difference(stockRows(previous.stock),stockRows(next.stock),true):
       difference(stockRows(next.stock),stockRows(previous.stock),true);
-    if(!moved.length || moved.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
+    if(pending.kind!=='fund'&&(!moved.length || moved.some(function(row) {return row.entry.baseId===15;}))) throw new Error('Merchant goods cannot be verified.');
     // A commission's pay is new gold (#6180): the trader's purse stays as it
     // was, and the person is paid the promise's gold.
-    var gold=pending.kind==='buy'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
+    var gold=pending.kind==='buy'||pending.kind==='fund'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
     if(pending.kind==='commission'&&next.purse!==previous.purse)
       throw new Error('Merchant transfer does not conserve goods and gold.');
-    if(gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
+    if(pending.kind==='fund'){
+      if(gold<=0||gold>MAX_COUNT||moved.length||credit.length||goldCount(removed)!==gold)throw new Error('Merchant funding does not conserve gold.');
+    }else if((pending.kind==='restock'&&(gold!==0||credit.length!==0))||gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
       removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
     supplyTransition(pending,previous,next,moved);
-    if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
-    var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:goodsDigest(moved),credit:goodsDigest(credit),next:digest(next),previousSupply:digest(previous.supply)};
-    if(pending.version===4)summary.previousCommissions=digest(previous.commissions);
-    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary))) throw new Error('Merchant terms cannot be verified.');
+    if(hasCommissions(pending))commissionTransition(pending,previous,next,moved,gold);
+    var summaryBy=function(h) {
+      var tracked=recordsSale(pending);
+      var summary={version:(hasCommissions(pending)?2:1)+(tracked?2:0),kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
+      if(hasCommissions(pending))summary.previousCommissions=h.digest(previous.commissions);
+      if(tracked) {
+        summary.units=moved.reduce(function(total,row){return total+row.entry.count;},0);
+        if(!Number.isSafeInteger(summary.units) || summary.units<1)throw new Error('Merchant sale count cannot be verified.');
+        summary.saleProof=digest([summary.goods,summary.units,gold]);
+      }
+      return summary;
+    };
+    var summary=summaryBy(keptHashes);
+    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary)) &&
+        !equal(canonical(pending.terms),canonical(summaryBy(rawHashes)))) throw new Error('Merchant terms cannot be verified.');
     return summary;
   }
   function commissionTransition(pending,previous,next,moved,gold) {
     if(pending.kind!=='commission') {
       if(!equal(canonical(previous.commissions),canonical(next.commissions)))throw new Error('Commission promises cannot change in an ordinary trade.');
-      if(previous.purse!==undefined&&pending.kind!=='buy'&&gold>COMMISSION_STATE.spendable(previous))
+      if(previous.purse!==undefined&&pending.kind!=='buy'&&pending.kind!=='fund'&&gold>COMMISSION_STATE.spendable(previous))
         throw new Error('The merchant gold is reserved for commissions.');
       return;
     }
@@ -452,7 +525,7 @@ function createSettlement(deps) {
         var state=record && record.state, pending=state && state.pending;
         if(!record || !state || !Number.isInteger(record.merchantId) || record.merchantId<=0 || record.merchantId>0xffffffff ||
             record.reference!==state.reference || !valid(pending,state)) throw new Error('Pending merchant records cannot be verified.');
-        if(pending.version!==4&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
+        if(!hasCommissions(pending)&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
         var previous=pendingSnapshot(pending,pending.previous,pending.phase==='credit'), next=pendingSnapshot(pending,pending.next);
         if(!equal(pendingSnapshot(pending,state),pending.phase==='debit'?previous:next)) throw new Error('Pending merchant records cannot be verified.');
         conservation(pending);
@@ -496,10 +569,11 @@ function createSettlement(deps) {
     return equal(human, pending.human) ? id : 0;
   }
   function valid(pending, state) {
-    return state && pending && (pending.version===3||pending.version===4) && pending.terms!==undefined && pending.world === world &&
+    return state && pending && ([3,4,5,6].indexOf(pending.version)>=0) && (!recordsSale(pending) || pending.kind==='sell') && pending.terms!==undefined && pending.world === world &&
+      (pending.reserveBow===undefined || pending.reserveBow===true && pending.kind==='buy') &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
-      (['buy','sell','supply'].indexOf(pending.kind)>=0||pending.version===4&&pending.kind==='commission') &&
+      (['buy','sell','supply','restock','fund'].indexOf(pending.kind)>=0||hasCommissions(pending)&&pending.kind==='commission') &&
       (pending.phase === 'debit' || pending.phase === 'credit') &&
       Number.isSafeInteger(pending.sequence) && pending.sequence > 0 && pending.sequence < Number.MAX_SAFE_INTEGER &&
       pending.debitReceipt === receiptAt(pending.human, pending.sequence) &&
@@ -522,7 +596,7 @@ function createSettlement(deps) {
     delete next.pending.debit;
     delete next.pending.expectedReceipt;
     next.pending.previous = {supply:copy(next.pending.previous.supply || {}),
-      ...(state.pending.version===4?{commissions:copy(state.pending.previous.commissions)}:{})};
+      ...(hasCommissions(state.pending)?{commissions:copy(state.pending.previous.commissions)}:{})};
     return next;
   }
   function pruneSupplyHistory(id, state, wait) {
@@ -594,7 +668,10 @@ function createSettlement(deps) {
         if (!active) return false;
         var currentHumanId=identity(pending);
         if (!active || currentHumanId!==humanId) return false;
-        var changed = transfer.cas(humanId, pending.expected, pending.expectedReceipt, pending.debit, pending.sequence, pending.human.profileId);
+        if (pending.reserveBow && typeof transfer.casBowReservation !== 'function') return false;
+        var changed = pending.reserveBow ? transfer.casBowReservation(humanId,pending.expected,pending.expectedReceipt,
+          pending.debit,pending.sequence,pending.human,true) :
+          transfer.cas(humanId, pending.expected, pending.expectedReceipt, pending.debit, pending.sequence, pending.human.profileId);
         if (!active) return false;
         live = transfer.receipt(humanId); saved = transfer.saved(humanId);
         if (changed === false && live === pending.expectedReceipt)
@@ -626,8 +703,19 @@ function createSettlement(deps) {
     if (!active) return false;
     var currentHumanId=identity(pending);
     if (!active || currentHumanId!==humanId) return false;
-    transfer.cas(humanId, pending.creditAttempt.expected, pending.debitReceipt,
-      pending.creditAttempt.replacement, pending.sequence + 1, pending.human.profileId);
+    // Count only with the final credit's atomic inventory receipt. A saved
+    // debit, process restart or repeated credit cannot count another sale.
+    if(recordsSale(pending)) {
+      if(typeof transfer.casSale!=='function')return false;
+      transfer.casSale(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+        pending.creditAttempt.replacement,pending.sequence+1,pending.human,pending.terms);
+    } else if (pending.reserveBow) {
+      if (typeof transfer.casBowReservation !== 'function') return false;
+      transfer.casBowReservation(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+        pending.creditAttempt.replacement,pending.sequence+1,pending.human,false);
+    }
+    else transfer.cas(humanId,pending.creditAttempt.expected,pending.debitReceipt,
+      pending.creditAttempt.replacement,pending.sequence+1,pending.human.profileId);
     // A notification may throw after CAS changed inventory. The saved intent
     // and final receipt, rather than this return value, determine completion.
     if (!active || transfer.receipt(humanId) !== pending.finalReceipt || transfer.saved(humanId) !== pending.finalReceipt) return false;
@@ -642,8 +730,10 @@ function createSettlement(deps) {
           !equal(state, offer.previous) || !admitted(human, state.reference))
         return {accepted:false,done:false,reason:'A transfer is waiting.'};
       var previous;
-      var version=state.commissions!==undefined?4:3;
-      try {previous=merchantSnapshot(state,false,version===4);merchantSnapshot(offer.next,false,version===4);}
+      var extended=state.commissions!==undefined;
+      var tracked=offer.kind==='sell' && typeof transfer.casSale==='function';
+      var version=(extended?4:3)+(tracked?2:0);
+      try {previous=merchantSnapshot(state,false,extended);merchantSnapshot(offer.next,false,extended);}
       catch(error) {active=false;throw error;}
       if (offer.kind === 'supply') {
         var key = changedSupplyKey(state, offer.next), owner;
@@ -668,6 +758,11 @@ function createSettlement(deps) {
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {
         if(transfer.validate(snapshot)!==true) throw new Error('Native inventory validation failed.');
       });
+      if (offer.kind==='buy' && typeof transfer.admit==='function' && typeof transfer.casBowReservation==='function') {
+        if (!transfer.admit(offer.humanId,addEntries(pending.debit,pending.credit)))
+          return {accepted:false,done:false,reason:'Your pack changed. Choose the trade again.'};
+        pending.reserveBow=true;
+      }
       pending.terms=conservation(pending);
       var armed = Object.assign({}, copy(state), {pending:pending});
       if(!valid(pending,state)) {active=false;throw new Error('Pending merchant records cannot be verified.');}
@@ -763,7 +858,7 @@ function createSettlement(deps) {
         !Number.isSafeInteger(action.at)||action.at<=0||action.at>now())throw new Error('Commission metadata action cannot be verified.');
       var changed=action.kind==='reserve'?
         COMMISSION_STATE.reserve(state.commissions,human,action.job,action.terms,action.at):
-        COMMISSION_STATE.cancel(state.commissions,human,action.job,action.token,action.at);
+        COMMISSION_STATE.cancel(state.commissions,human,action.job,action.token,action.at,action.leaveSeconds);
       if(!changed.ok||!equal(canonical(changed.next),canonical(next.commissions)))
         throw new Error('Commission metadata transition cannot be verified.');
       return save(id,state,next,undefined,caller);
@@ -784,7 +879,7 @@ function createSettlement(deps) {
 }
 
 module.exports = {createSettlement:createSettlement,stockRows:stockRows,inventory:inventory,takeEntries:takeEntries,
-  addEntries:addEntries,metadataKey:metadataKey,refusal:refusal,MAX_PENDING:MAX_PENDING};
+  addEntries:addEntries,metadataKey:metadataKey,plainPiece:plainPiece,refusal:refusal,MAX_PENDING:MAX_PENDING};
 return module.exports;})();
 const MERCHANT_COMMISSIONS = (function () { const module = {exports:{}};
 'use strict';
@@ -798,16 +893,16 @@ const hash=value=>require('node:crypto').createHash('sha256').update(JSON.string
 const publication=Object.freeze({
  'q-whiterun-smith-straps':'8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734',
  'q-rift-woodworker-hunt-arrows':'84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89',
- 'q-falkreath-tailor-mourning-thread':'8dded80c9b0e56c8a18158136ca200481a444582a41cc98000fe8ad612ec0aef',
+ 'q-falkreath-tailor-mourning-threads':'82e482f5a894a0051905ae7ffea42aa91cc419e2559afe1dde95c070b91f78f3',
  'q-haafingar-cook-dock-supper':'cfd57250d82ce20c23fa8db5c802509e103d6dd8c0e0a55654b1ed4da12c8a11',
  'q-hjaalmarch-alchemist-marsh-poultices':'5b8b08e462680c7249f9359498a84f1e1ccbc7ff30020ed1d15fbdd204703652',
  'q-whiterun-smith-spare-pick':'df7c54b9f75be97be6c525080c59640af7448efa017dc9d3ed0c7d5c649f00b0',
  'q-rift-woodworker-spare-pole':'5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74',
- 'q-falkreath-tailor-trail-boots':'c80cf0cfa03d0d7bbd02dac97a3ba10a92d6b112c6f18a21df6c77404e22acb1',
+ 'q-falkreath-tailor-trail-boot-pair':'2e097c719e056c4c5861430d3a09f8d0189e548a49408c95bc8f4a824d34b3aa',
  'q-haafingar-cook-field-soup':'7f3e208a1bf02b1e44e007a77e18baa712e74a70c12c06efeea716f6af0210ac',
  'q-hjaalmarch-alchemist-cotton-dressings':'7dd3a8f94cecd900b4211180e69ed764bd684b32512d1d262ae97feb972b78a9',
- 'q-whiterun-smith-ebony-seam-account':'d09451fa3306f0743d0e68bd78ae43bde11dcd0fdc2761abe37c350d37a70faa',
- 'q-whiterun-woodworker-outfitter-reserve':'a94934368484eaf0bcfa65564909260c8b1da3e198a11495b31a8d1c070836e0',
+ 'q-whiterun-smith-ebony-seam-account':'bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1',
+ 'q-whiterun-woodworker-outfitter-reserve':'194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396',
  'q-whiterun-tailor-winter-vestments':'68f0406f1fe3db80d3b820d13413c0419a960da038eef3a54ac103091d9af2e0',
  'q-whiterun-enchanter-ward-demonstration':'8f19b0da990fc2102dd312016717dc92a48f23d6bcfdec622aaf3adc621d169e',
  'q-whiterun-cook-mammoth-supper':'d8731860a77c3864c7b01ab6fa45c5311e0dfc1b68e8fbfec91e7b2b34fab5d4',
@@ -815,7 +910,7 @@ const publication=Object.freeze({
  'q-whiterun-alchemist-travelling-case':'7131990508cefa6f7c7601227b888ed4f4c70c28990dda2a863b37436760a9da',
  'q-whiterun-enchanter-commission-rack':'531aabc2aaf3355f9867da014fb417e68b0a6171df577e82d7b39b61c5713787',
  'q-whiterun-smith-steel-blade-set':'b40b831c7c694b54bc1ae5d771e78136855044c542e78c02b492d0232970a43c',
- 'q-whiterun-smith-glass-defence':'014841f818c26e6d1cf81ce9343f7554256fe0f12fd649d27d0a21a3e8ff91d3',
+ 'q-whiterun-smith-glass-defence':'73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9',
  'q-whiterun-woodworker-first-water-kit':'853bb28de7faec0ea0bdf90055369f01567e22b984055c9c835994db1c38ed06',
  'q-whiterun-woodworker-orcish-bow-kit':'7bdfd4fe29bd068d09aca13dddb8622317c7dda4d7410a07876a0bce1799d72c',
  'q-whiterun-woodworker-briquette-tools':'40fc07a8bd93a29fdaabc2cbbeb9fc97ac872cf2cafdbd8dfbe61341575c3507',
@@ -827,216 +922,217 @@ const publication=Object.freeze({
  'q-whiterun-cook-apple-dessert-order':'8abf81285bad8141f47e8908b28158537dd2856e240ba88317a541ede5411ddf',
  'q-whiterun-alchemist-lavender-cotton':'67ab5bbdfc39ab76203ab4b745ee9273277966436811ea357144d99efa1107ae',
  'q-whiterun-alchemist-fungal-collection':'5cb145a895c223d243bdb074f7ff5bd9f5704b75567358fbfab6b87105d87286',
- 'q-solitude-smith-novice-parcel':'df7211e51512ad2baaa9b5ac808534cbb2dee4665a81d44fd152ef57a4128efb',
- 'q-solitude-smith-advanced-parcel':'a1822b9c559eaf81c5b344087327bc324763cc4a0d7892086822c7962bb7ef09',
- 'q-solitude-smith-expert-parcel':'c83f6c333a4a6dab26d77b3060a501ea3410e374148fe6cfe9f82e4ebe7de1d5',
- 'q-solitude-smith-master-parcel':'145ec5099550e94b549a8467002eda9be6a95f0013a9c098e15a755f1059b52f',
- 'q-solitude-woodworker-novice-parcel':'eff78b719516104c504065fd236abc5b5cf6a0b55aa7dd6d3d73e62acd6c0618',
- 'q-solitude-woodworker-advanced-parcel':'5c670ce213b54dda267885e71d68fa98c1e4ff3a26cecef57da5a6bb0e451483',
- 'q-solitude-woodworker-expert-parcel':'83b5039ab24f758b03542d82e36e998b802bdb098b788985ba860d84a5714efc',
- 'q-solitude-woodworker-master-parcel':'8adf898f6904b8c48693a6f36d3e8979735774b25aa9f23f95756af1722d5af0',
- 'q-solitude-tailor-novice-parcel':'46b2bf83e16e8d6d299de0cfdcdcdb5f6ff8f4a3eee8c4165ba868f0671991a6',
- 'q-solitude-tailor-advanced-parcel':'038aee1d0874634bcb1f5410763aa71259d615d33fdd4fcac6889d2dfc2e376b',
- 'q-solitude-tailor-expert-parcel':'601b656ab3906df24a575a3b11ba3e4c8dfb09fe735b3e75ae8074948989b2f9',
- 'q-solitude-tailor-master-parcel':'a6874618ac393fcd1a3de174792564c72f47c6476e56b9a8b2eb5b0c14f05e27',
- 'q-solitude-enchanter-novice-parcel':'b85aa9d71e3ba84bc5b330d03f072ba776dc684433d5c9eb6028619d3bcfedc1',
- 'q-solitude-enchanter-advanced-steel-parcel':'7301fa842eab2d276c767fc9e276722f41674803cd52aa7d9b973e6006d69f52',
- 'q-solitude-enchanter-expert-parcel':'c1c516c4149e23ad465a01b897204fcf6891ff936d37a0c531df677bc368db93',
- 'q-solitude-enchanter-master-parcel':'4236b0aca6430b17ade65b1f5b179af42239b4bff0479ebd00d9e18271f2f3a4',
- 'q-solitude-cook-advanced-parcel':'1772d5bb9a497f7a3b4f4e62f17685cabb682b6145148686eee210e43a7e85b9',
- 'q-solitude-cook-expert-parcel':'ae91b7abf34c51b21fca3089f4e7cde187cb9b4d410e28a99d6d6df36024c347',
- 'q-solitude-cook-master-parcel':'ff3025444aa93d780a488a686069767b5498561284d7c0629779648c335e7ad0',
- 'q-solitude-alchemist-novice-parcel':'5265cf07dd4493c7f21fadedbd79350e672da0ff1adf0aa24edc1c351b8edb84',
- 'q-solitude-alchemist-advanced-parcel':'d20cdc3ff2441af5c52ca3fe7851a990f0345775198676024aed996090455cb5',
- 'q-solitude-alchemist-expert-parcel':'82035e27fa5993ef137a44bf22a566121e67593bbfc9ceb6e944707ae7a719fb',
- 'q-solitude-alchemist-master-parcel':'d02aaac889785a16a365c3eca50b9e955bd94a9e5721451471ac8c70227d88fd',
- 'q-riften-smith-novice-parcel':'147aaf8482e18415ffc9f5bbace4bae68cbde751325b5b04f230c30e68ac24d4',
- 'q-riften-smith-advanced-steel-parcel':'9cf639fec59969639bf342bb0597fccd645c86ece42c2236092a16a2d992e893',
- 'q-riften-smith-expert-parcel':'956c8368cb647136fed47901da4fed2c6286b4821463eeea7060e162b6beb9d1',
- 'q-riften-smith-master-parcel':'e3bb684140354c61c7fc6c98dae1afa6a83fce572a9d3eea424b128940241fae',
- 'q-riften-woodworker-advanced-parcel':'76b9aee0436ca6224778be010a1b7f2678550bbfdf7211c0be646c20c7098b71',
- 'q-riften-woodworker-expert-parcel':'9c9f0785246cbeb2375a4b4b13ed8be5e35db225c7a8c744d90ea8cc904e3ae2',
- 'q-riften-woodworker-master-parcel':'bb78ef69e73338888a8b5a28d1275a2d97b94af1172a2c823c92d39a89bf8342',
- 'q-riften-tailor-novice-parcel':'f688f2a5c8441d986603744c398a860b7525f5d6404183e6dea517504dc6013c',
- 'q-riften-tailor-expert-parcel':'385d0c7577db65393ab4e08e94429e338ba8e34499fc60d715eaa92751ccf6e4',
- 'q-riften-tailor-master-parcel':'cbe99b87e92481de6f5ebcf35f8f842dae8711f919c3397f1c7fc201f41505d7',
- 'q-riften-enchanter-novice-parcel':'2e3386850953c862108bf1f33b5d45cb5a5ca39d0579a379520d7867a166fe6d',
- 'q-riften-enchanter-advanced-parcel':'5170503cc1f9a7ad816967c3409aece3c4101c37f7a7dffb705e8fe54544ae92',
- 'q-riften-enchanter-expert-parcel':'9638f8521d601c8bb16ddde88ce0b82e5f5c187b8d246c59c1aaa51e41c1bae3',
- 'q-riften-enchanter-master-parcel':'908deb3f07b96655711c7a4a2bb61988cedaec07fc1c17f8ad968786a0fc0fca',
- 'q-riften-cook-novice-parcel':'60489099acb4ad46a6c24ba853b3e587bb62e032958999dc838d5a3dccff84e9',
- 'q-riften-cook-advanced-parcel':'e7ca3fe3b22483768aa7a965db571d4af1f2b693aee1e96dc9e0ef6eafac6273',
- 'q-riften-cook-expert-parcel':'175b846701a3bc02080ba416438060d794a838ed6839e7d4221d1b32ad15014a',
- 'q-riften-cook-master-parcel':'79a05e34b25a2cbf20ca03d6e5227d746a031aafbfed701c46012cce6ce6cf8c',
- 'q-riften-alchemist-novice-parcel':'babcd40296416c5a92a0887b832b5c2d5e4572ba790bb76134eb4efcd3337134',
- 'q-riften-alchemist-advanced-parcel':'3e8cea381c48b8ceab960e61e9c10e26b5b13a4f558a5d0fb9b22c8d65e66100',
- 'q-riften-alchemist-expert-parcel':'890f7cfc2c431c5cfbefc78c7bdef92dc41d0bacbe3ef675f7d4017359433755',
- 'q-riften-alchemist-master-parcel':'78a27b84dc9d0aaaa649264dd908a952b0212b2029aa49bd9ffcfb8d0de802b0',
- 'q-markarth-smith-novice-parcel':'fc2122cf0cf6c6e988886fb8a4011aa2d286eeff2a9db9ecd12ea35d67113259',
- 'q-markarth-smith-advanced-parcel':'7cd6771000f07fd8fab7060d145c07f784d278d0d8935027c73bff65d45a7449',
- 'q-markarth-smith-expert-parcel':'9f8a055c39abe1c6da78e026d06439129cb9209423504f58d10aab4011fd5a2d',
- 'q-markarth-smith-master-parcel':'f9b1854ae2954c03148c0953b29b7f03077aee9842b9a0405a4340d8ff388bec',
- 'q-markarth-woodworker-novice-parcel':'8a14d28f769296a7779f86bfe78517a8388e58d86feded698a791cbcefe9538e',
- 'q-markarth-woodworker-advanced-charcoal-parcel':'962355eff1861bf51f5bc4f9efa9cacf392b60d0ebadc7a26d3f231f2c09a3cc',
- 'q-markarth-woodworker-expert-parcel':'2bdfa338694777b2af3bf7dad169013e990a12f7b92c1c3bc3fb417b0eff8c69',
- 'q-markarth-woodworker-master-parcel':'8378ba65a73153a84b4a6dbde433ed97caf1cbd4d3e4167ce52bc5fe8da8c538',
- 'q-markarth-tailor-novice-parcel':'41d6dcf835ba00f47aad39321873750c027453c2f72770f22ac49665b6d7c42b',
- 'q-markarth-tailor-advanced-parcel':'3575fb5956c6bfca509b104b5ea5c869b396deea02183b6993e379251fb5b463',
- 'q-markarth-tailor-expert-parcel':'a82db75d4c592db004bcdc23e84c5df26ebe1d11ae86d6e84c87b43925760e23',
- 'q-markarth-tailor-master-parcel':'d1c3e3fc5101c91621156be66ebb239bc6b230a35308110dcf589c3fdfec86f7',
- 'q-markarth-enchanter-novice-parcel':'f4e8deb7f06db5fcbb86b7bea4ce92e6653822e8db470658fd7bd7fb5e7ac78a',
- 'q-markarth-enchanter-advanced-parcel':'d512ed14fd1ff31a91572773f99f72de06a4ff8a403c6fbfd881df6e3921ca27',
- 'q-markarth-enchanter-expert-parcel':'ae00a0f4ac01f6369331c039a5ff2613a260a67a08e368265f368bbd6dcb9084',
- 'q-markarth-enchanter-master-parcel':'ab4c44e94cfb2fb9282dbceda00ceed78b916eb835cc9b13db53c48bc6becc4a',
- 'q-markarth-cook-novice-parcel':'5fd53334c226ce6704106b241bc57cdee0d55ed51fc8183aff35703ac0631b10',
- 'q-markarth-cook-advanced-parcel':'d1ffb9be87476f061d36e9014350dc72dacb9eee866b4a2e483f9e68dea3732e',
- 'q-markarth-cook-expert-parcel':'afdedf75a9443c1a240eeda12e43c19e1a97ee2ccceb99f2036dd9041020b751',
- 'q-markarth-cook-master-parcel':'1d9726f66c9475f243dd98c2ad8b5413531d9872e8a2c0f3d236b05e30889f24',
- 'q-markarth-alchemist-novice-parcel':'d9f9e50d28fba45eaa5d3f7ffff68474e92931bbbbbdf5ea764ed75fee3e3744',
- 'q-markarth-alchemist-advanced-parcel':'d3f55b2c5c9c66b6155d646e31cd8284c847945823f3a6b31253299c2e936b6a',
- 'q-markarth-alchemist-expert-parcel':'a12e438d237306c6281f5e532e80c4bf3aebf604ae1cd50f3792fe3588a5b100',
- 'q-markarth-alchemist-master-parcel':'f46347e9e2a02ba39a843d35a3bd8bcda9a063d0f98cd85830c439486c2cf419',
- 'q-windhelm-smith-novice-parcel':'c0e4218201818d55a7957bfdcf02672343e7d585b74af1b4f76448cf0883b86e',
- 'q-windhelm-smith-advanced-parcel':'fa8cafb3541d990d0868527a403051fb9deac6ae4b2c5febf06bb7fc15b102b0',
- 'q-windhelm-smith-expert-parcel':'c29193fea0e4eca0b1b77134c1f145a5bc168d9a9de9bb65884708c831026861',
- 'q-windhelm-smith-master-parcel':'0e32a9558d1c6f039dc4a57cfeb09383bfccc6eaff0abec37451288f62c3d606',
- 'q-windhelm-woodworker-novice-parcel':'04e22dbf3675ba9281a944e7aa4f8e7a42fe253ad91571954bd9e04188de82dd',
- 'q-windhelm-woodworker-advanced-parcel':'44380d7414e269163ceb131070d2fa45d9394f3e8e1c575bb82d6e653f80f954',
- 'q-windhelm-woodworker-expert-parcel':'4c49c060c88282c277a28b75fe20ecf6438e8360a9f8fbc948e8267d30a11411',
- 'q-windhelm-woodworker-master-parcel':'5d6b5bb46c39a96c1a07d0bef4d209f9285eb7dfb26c9a2367f155dce1a2c045',
- 'q-windhelm-tailor-novice-parcel':'c312b72a66b80d09c7bb78b9225434eb56d25035810af5054ccd21214bed456b',
- 'q-windhelm-tailor-advanced-parcel':'e78c9b94d05aa1048459e5a41c95d3232355b4f72f4e5738cc17f18555b6b419',
- 'q-windhelm-tailor-expert-parcel':'692711d814bae0d42cc8be0badc140d2aa18778429af2ff48c2a5824ea7be537',
- 'q-windhelm-tailor-master-parcel':'c7a3f61df76c862b67e4e02c0c64e437e7ae8e659bb1eeb9db99641d9d6aa6dc',
- 'q-windhelm-enchanter-novice-parcel':'903a626b593e5ef06e17d30529e534e3a6e02a7ba7dec393e987a2b9f36ad7db',
- 'q-windhelm-enchanter-advanced-parcel':'ec803e6460f66f8960b16ecd82952a674ab7efc12ef44e7472f54535e24fc611',
- 'q-windhelm-enchanter-expert-parcel':'991d265f4c541513b73150d6fc7378041f3801839e7a1b2e4f0235745ab2e78e',
- 'q-windhelm-enchanter-master-parcel':'4355d3eb01e0c995716d7bba1d04ebe43d03d3df54df1f20f07a202c44505e3e',
- 'q-windhelm-cook-novice-parcel':'9e065bbcc57b9a3f87ed07ed2dfabdc7a7bbb137c5fe08e7c01cb5e51bf1e99b',
- 'q-windhelm-cook-advanced-parcel':'9d82f18a0387f7d5c00f201224daa8a47c7f2a83573ab3593c4a441122ef8f5a',
- 'q-windhelm-cook-expert-parcel':'4d4ac7df1b7666af20d1ac1f0eb2ac29ad95db1f69c258646a1212d48bd3aa47',
- 'q-windhelm-cook-master-parcel':'bf138c7f1125f7f849c416e0ecf8e2edce337eadfae93b88f0af988dbed749a8',
- 'q-windhelm-alchemist-novice-parcel':'ee40865e133bd7f2b0d605ef4a9c4712a1ea2810044ede29feb45922ca738361',
- 'q-windhelm-alchemist-advanced-parcel':'d24414df81db0d7019f9316b910bb1b6b77619741545c2443295b8a1cf7e102a',
- 'q-windhelm-alchemist-expert-parcel':'09281de4aadb3aa2779b01e07851d7ffe5a9262cf400133fc0c814de483133ba',
- 'q-windhelm-alchemist-master-parcel':'d18f709cb9a2cba54a85c9d262f2f7e1b34e20d67a18f3b287a03d88d6ef76f7',
- 'q-morthal-smith-novice-parcel':'71b4f6416009581f405e7de6f059a2911765f1f807b6287bc637f404ddf6905f',
- 'q-morthal-smith-advanced-parcel':'f86f37ec293876d4fbfb1889859cf28e1908b71835df70cc9231afc68cd5b61f',
- 'q-morthal-smith-expert-parcel':'419ddedc579950eee90774f768d1b51574f440c2453a2b703f03da5d114355e9',
- 'q-morthal-smith-master-parcel':'00d8e6292fbb97467975120876fed4b80579849c1d8ac6c4b2748340c48ae6fd',
- 'q-morthal-woodworker-novice-parcel':'1826e4d2d9f8f54abfc7d117dee2a025d9ed97bea817310f72df3509a6e79c41',
- 'q-morthal-woodworker-advanced-charcoal-parcel':'21ee6794881ea168206bf0d18863483b2f7dc71051e331ffd2de7ac89ff1e38a',
- 'q-morthal-woodworker-expert-parcel':'0dc1b3f60331ccec3ef609a166dbaf47ff8196d31ebc49b3d780759272cd0f40',
- 'q-morthal-woodworker-master-parcel':'189e472f274ba7a5fc2b9c537c23d1fb1a699c6963d4afdd9c0f28b4465ffa2d',
- 'q-morthal-tailor-novice-parcel':'020ac422c90a12d91d074c53ab7f1a0e325ff4a85eb8c77bf9031d8a274c40a5',
- 'q-morthal-tailor-advanced-parcel':'c6e0af976053ef88adbec1920db6e3b8cb15ac84e156746dad9932a0ebf42789',
- 'q-morthal-tailor-expert-parcel':'8aaa861dbd792e367d851d906f151b2f99f821a26aefade3b77e636097949738',
- 'q-morthal-tailor-master-parcel':'cf9c4f718bda5da779e21266d19e2dba3a0c34e66fc3dc43a65054875c0f2852',
- 'q-morthal-enchanter-novice-parcel':'24886d3509a1c320fce55b8b45b4e7d30fb68052ae56b5512fa281182b8258c2',
- 'q-morthal-enchanter-advanced-parcel':'760e419f89c3578715ff7546a2467a71afef335697504d2b356a9da3bbaed197',
- 'q-morthal-enchanter-expert-parcel':'134e901f7a77c9082752569f4bd9624055143774ab9b073ecf828534a0200639',
- 'q-morthal-enchanter-master-parcel':'eac915ae01dd6e7774ff92c483c16ad724dac640bbb79ff11ddfda18ee1f5a6e',
- 'q-morthal-cook-novice-parcel':'889c1098ce23f5128bf40356d94650060e27ea909d599c4a9b4849aedd1a7764',
- 'q-morthal-cook-advanced-parcel':'8a1bfa63a9be5ff7c65ec8ec12e5412e9a3349206b98b007e738a8b129142998',
- 'q-morthal-cook-expert-parcel':'e27c070f1cb1eceb650ce1d22cda0225fda286d98c868b9b503d0adfe521744c',
- 'q-morthal-cook-master-parcel':'41acabd559d2e2386a52cb90bcfb08767101d6d38ca520e4abfab1bbf81efdcb',
- 'q-morthal-alchemist-advanced-parcel':'e4cec0fa1fb02c710391ee52fb5b6a707595c37c2381aebf2a3d591228470840',
- 'q-morthal-alchemist-expert-parcel':'f0c57e7eb19b3a3bd872b158585f2f9c3e374351498eb589cc130b451a92bc7a',
- 'q-morthal-alchemist-master-parcel':'a2a951da83f6811ca7b50a5a513a79b5dcf131941c14fe7eabb2602ba5b1101c',
- 'q-dawnstar-smith-novice-parcel':'7345ba98148e5c941a2fa89f9f4e541c7582824be3757d1f13537662ee75a5f6',
- 'q-dawnstar-smith-advanced-parcel':'5a65525543e7182b7e77d90ff3f5977341f11040b908d2bef0c53ac00a553b92',
- 'q-dawnstar-smith-expert-parcel':'b0cbd3eb9b479d7aa7ba6048e1cc49f8453c7d5dbccd7bfb21c98a8392088d12',
- 'q-dawnstar-smith-master-parcel':'ab644834d136c962ec9783e4cc1d7dcfed25f2033ca102918da25cff860ecaca',
- 'q-dawnstar-woodworker-novice-parcel':'85071996fec908c1300c2c471351755da029f369dc35d45c069cc27a3c1d25d8',
- 'q-dawnstar-woodworker-advanced-parcel':'85a606247d15cc745a0330e25acc969ca5b7e7fc486171b5e0ba10f58d6dbbbd',
- 'q-dawnstar-woodworker-expert-parcel':'dcdc647dd5b1b7cd1f6a2a7911d135320a2e444788665c79f56e7db2493e9900',
- 'q-dawnstar-woodworker-master-parcel':'7373b5119b57de4718c9cb4b62cf913ed8b693272127dfb913ce5318650cac8b',
- 'q-dawnstar-tailor-novice-parcel':'9b384b54b4f24c87854b4b8c9ae5e24578233a1ef9fc15b432e3ab5d5022a029',
- 'q-dawnstar-tailor-advanced-parcel':'e15bfeb0b24485b5884ca8792eb9a5432cc0692b38cb114b02df321c58bd881d',
- 'q-dawnstar-tailor-expert-parcel':'bc40f28f23a39c8465ced1c877030df4daa5b0555dc7abb3752bddb10ce6ed89',
- 'q-dawnstar-tailor-master-parcel':'4b4ea40b5a6d5ace6112b8e8e46af44d65c20714059f75fd085969d301049e09',
- 'q-dawnstar-enchanter-novice-parcel':'af0d27b2e59d18aeb02ce06d4a44fc9eaad702efe4eb5da2689ea5d142e3b1aa',
- 'q-dawnstar-enchanter-advanced-parcel':'5d525b5a4c8c2fab1f9144434bddc52325e84104a74c35518083786923410898',
- 'q-dawnstar-enchanter-expert-parcel':'c6075730151fb6eadb28e476fcc40be2fa6be568ef659e4dacc01ec79c763a99',
- 'q-dawnstar-enchanter-master-parcel':'0f16b90e17e2d31004e4a93a406f29a4bcd7f4331e2c8284386eca19f3f5a03d',
- 'q-dawnstar-cook-novice-parcel':'1d0643248109c1e9e66fae653ae8949915f8ca2d1a1ebc3419df88c4b038fef9',
- 'q-dawnstar-cook-advanced-parcel':'c0630a94b40b18b6f3bff64c1ffa026a596e06d8592c7db0034f2dae4320b414',
- 'q-dawnstar-cook-expert-parcel':'6f77682975f615646a11e3e53e44fb5c0d70ee9044d2a3f0be7f5f2f6f78b7c9',
- 'q-dawnstar-cook-master-parcel':'44b5a50455ed1a108049348f11ac507eb1c49c20f4eab6e979413ef3a6edeab7',
- 'q-dawnstar-alchemist-novice-parcel':'9c2a4f3bb2d59b3727e7e58c688ef92b643d06ca8f8aec80486977943e1d5db3',
- 'q-dawnstar-alchemist-advanced-parcel':'8fea1c65c671810b28782a45186238a69fcc8cb13f97d7afdb98bec5a9da20ff',
- 'q-dawnstar-alchemist-expert-parcel':'c16ca4f418c642936bd2edf74fe928a841b9635c870852818beee73d0641df1e',
- 'q-dawnstar-alchemist-master-parcel':'2b98c60e1663b678b15054390200f0bae5bb9e3e68bd8ac112bc1d1731905bcf',
- 'q-winterhold-smith-novice-parcel':'68c46dc312e61a9359c230ffec9d24bd9543eae91f6f436f893f8148c0b6aa68',
- 'q-winterhold-smith-advanced-parcel':'4599fb76f4644416b87817cf0bf6518699b0b46f55149a76769f2b6757d66864',
- 'q-winterhold-smith-expert-parcel':'75c5bceb51d5f24af727c4ee968774097754b7cc0f64f10cb415d58330cd7e60',
- 'q-winterhold-smith-master-parcel':'59f73bf6d038034fa2c9ac65b1b85a6582c9502c77e512349ef309125969f02d',
- 'q-winterhold-woodworker-novice-parcel':'c77c432bc1a72f7da71368a839140359f67880dcc6d2dd928ceee18091aa6339',
- 'q-winterhold-woodworker-advanced-charcoal-parcel':'c39d9aeb843999b7beb1b35e4b1b2849c6bcb9452fee11d1716c677a2f75a0f6',
- 'q-winterhold-woodworker-expert-parcel':'2b15efd43ad1a57ffa9519a592e41ee56062e220441bf7cdfd340bd1c359335b',
- 'q-winterhold-woodworker-master-charcoal-parcel':'871497fa81b6059a848fff092cbea12b2ac78915e7aa0d1ffbd03b83558af572',
- 'q-winterhold-tailor-novice-parcel':'4ddea61b68bc9451d942295376ebd20082dc472aa12f5e046cc9960548bf58c8',
- 'q-winterhold-tailor-advanced-parcel':'1e25774626e32469e0dae4cf4e949f279d1d6e9f1839ac48a4753a7d7f5fb5e7',
- 'q-winterhold-tailor-expert-parcel':'8322953574b8161b13669df1e8f973f9009418f806681e9ecf4ea8b3b8aa0518',
- 'q-winterhold-tailor-master-parcel':'c9c8d241fa93e31f3309e390234b02b1669aa5d8a909b21d1957da8fe9f0561b',
- 'q-winterhold-enchanter-advanced-parcel':'27f62e866cbfba6be168028131e12b1e7617a36c0836f432544f7a33669ca67f',
- 'q-winterhold-enchanter-expert-parcel':'e4a9ed1da463bccc801cac3fa6e15c72b494cb73246aade83a1d280388a3fad2',
- 'q-winterhold-enchanter-master-parcel':'0cfba95b4a3024c53110c8c83c3c17a75e7f7d792a6d3a3b39078bc61852e147',
- 'q-winterhold-cook-novice-parcel':'277548087151d77d846a585ced8bda3eb84805709af9f2698bd95eaed391a97d',
- 'q-winterhold-cook-advanced-parcel':'3aa9880e1f254978a6a2272c66d559a2a69af9247e40fec979d7a6c75b1fb32c',
- 'q-winterhold-cook-expert-parcel':'87747364053cb2011be77572dd9c73e613207616a0dec5e61194662aea51ac50',
- 'q-winterhold-cook-master-parcel':'779e68af65ae32402a3b4ca0ee8f7e1da7b950d6c1fcc7a516699bd9f718d160',
- 'q-winterhold-alchemist-novice-parcel':'8681041354c2bde2e6488629a0b6f771e62da15c91a14cf5a8bf6479832a5456',
- 'q-winterhold-alchemist-advanced-parcel':'f51cb1451347adb50bfb81750a95456911a7b3d9973ccacfe1a096f893c868f6',
- 'q-winterhold-alchemist-expert-parcel':'0488787bf8ba5adf803a5bbeeac07b71c9413f53e9bebea1334a6b995f1dc80c',
- 'q-winterhold-alchemist-master-parcel':'e3fcaff2016fd92fa134179552961c37d237cea450605e44d23dd0db9aeec8c1',
- 'q-falkreath-smith-novice-parcel':'ca3c2279d29109699533cdb8fefd39f5f40bfbed975dc3db521a672f0a29ef1b',
- 'q-falkreath-smith-advanced-parcel':'c5599272d5fdb9dae5f99345c1c3b2d585f2a5de491e3575263b8ef6bcf5e2fe',
- 'q-falkreath-smith-expert-parcel':'bef06ccb520179bd8d2acbaa59cb1ec4e7a4a67f11b33ea5f1079809a32e44e0',
- 'q-falkreath-smith-master-parcel':'ab6b81c32740d170ad918b21ed37e61ba9dc4cb8cfda3050c57b5cc3edaeb43a',
- 'q-falkreath-woodworker-novice-parcel':'5cd6da18590fac2fad633549b90985c52c2573065446c73c4f19bf90f52cb2ba',
- 'q-falkreath-woodworker-advanced-parcel':'e0ce2e8cbf0e43d3a20fd1760c553a808a49bf1e75503427716359789d486d06',
- 'q-falkreath-woodworker-expert-parcel':'3efc744007fd932a54dc6a4e09eac53cff8bb2d7ac7409d996be396805a663c8',
- 'q-falkreath-woodworker-master-parcel':'c06d0c4cd4240fc4ff615eadec7080561b73e54761e5c71815fcf4c4782fce54',
- 'q-falkreath-tailor-advanced-parcel':'4edd3818a0dc0aa5489de0df8aa8389fde26a98439319ceae129c760a2801116',
- 'q-falkreath-tailor-expert-parcel':'a0615ea295953a744db2fa781af3b49e0c13226130cbdc815d5a55d52f036f47',
- 'q-falkreath-tailor-master-parcel':'0e7a83f0b4cf3592bd68c6bc6cbc27b440b0a1f67ffd1a644b5ea7566bf40393',
- 'q-falkreath-enchanter-novice-parcel':'6b4ab04f1b88aae537a34663138fdce78b0f78b77cb993103ba35d4b3a0a8570',
- 'q-falkreath-enchanter-advanced-parcel':'9085844625e5af0a5a28f75d725e1d3248eb1c60154e371916c1916843501638',
- 'q-falkreath-enchanter-expert-parcel':'5c67b8147d7781b830f790d9337779601e041b51d1912a5c76363a8a5c9fa3d2',
- 'q-falkreath-enchanter-master-parcel':'2ddcc4b856c3ff5a37bd34b271789436547be0ba9454edcfab030dab5c37cc90',
- 'q-falkreath-cook-novice-parcel':'d2d1aea6a672e08a00f83297378c9e640c58031743ef37857e6fc9da16da6a1b',
- 'q-falkreath-cook-advanced-parcel':'84f7e09da0dbcc9e8f028c42bc994e7e1ff595cc3f1393f891cd80cb05a50ac0',
- 'q-falkreath-cook-expert-parcel':'1233ab8d8e973049bb6579420ea00b3ec8c45817a060c2d122229ac7a4603e73',
- 'q-falkreath-cook-master-parcel':'d0b2bf90773d1ded857b4b62df38463643dd7625131cf4cd109ec2f985160da8',
- 'q-falkreath-alchemist-novice-parcel':'3362a1a626e9d923a1df34052aebee69b4631a9ba0f1c8315e1f7f8ffc7c6ea9',
- 'q-falkreath-alchemist-advanced-parcel':'03a169491e5bb331843cc9838e8cf49c8f75b9bf81e3a9e9f33ba2d7f77e95e1',
- 'q-falkreath-alchemist-expert-parcel':'8e97eca85396e324c2e9ce677cfd43060bc2ed00dc54114116aef13390c0ca08',
- 'q-falkreath-alchemist-master-parcel':'dd6462bcececf28c771975e0067523f074bb38f9a5a4cd88532558fb7c5bb3e2',
- 'q-ravenrock-smith-novice-parcel':'3cbca79c5f5e6650ad2d9b36ca4dd297bc459015aa5e9c534e955e104021a0ea',
- 'q-ravenrock-smith-advanced-parcel':'5af2fa92555f278a4effd6072ed45fadefd1aeb8637525371ff07bb84cd0c66f',
- 'q-ravenrock-smith-expert-parcel':'cc61db7e68c6da387bb44cc9bd3500f704315c55eda489f965c90e52a82e704c',
- 'q-ravenrock-smith-master-parcel':'adae6050ba1670bb4aaa69ab79a771a505a774a76af77080d05ab98e5b16e0fb',
- 'q-ravenrock-woodworker-novice-parcel':'cf1869fb57473e2139b9cc240c0f96083013c0c9d64fa08b0e3af24416141bf8',
- 'q-ravenrock-woodworker-advanced-parcel':'90b0b77a702946246027fd48ee0cced62d2f0a8fa171258d1357bdf528760ab1',
- 'q-ravenrock-woodworker-expert-parcel':'65d7ba9ae2bb492cfc4a989f3276a4e6f4990ff13b6130ec70b8bf9b12840a15',
- 'q-ravenrock-woodworker-master-parcel':'fd63ff331800aae2c4257a1bc0b88b443fcd617b9c9783b6139ea8789c0a19a1',
- 'q-ravenrock-tailor-novice-parcel':'5e80ddcd6736ee38ee9eaaabd392645ca7564d0bae66df87658ea87ae1c896d4',
- 'q-ravenrock-tailor-advanced-parcel':'40fddf34d93a2c21fd8f9afe00caafba8b6a7b0a4b95a1dad551d9c659495e7b',
- 'q-ravenrock-tailor-expert-parcel':'6137111ca25e9c03e324b5d13e33047fee1756c9b68e46f9f29fadde1840008e',
- 'q-ravenrock-tailor-master-parcel':'bb5af439f5dc13640c4ecfa4d1c4b29d8e65fb782b01179a0e4891dd541195d1',
- 'q-ravenrock-enchanter-novice-parcel':'dd9e05072befea7c2fa9401f522fef644712cfed83f8682aed7e971642463b31',
- 'q-ravenrock-enchanter-advanced-parcel':'da1376c750a3b34723cb333f6879a553fb13e709d1921ee12d312508c79e8815',
- 'q-ravenrock-enchanter-expert-parcel':'82bbb3f667b0fddfedb0bb3ce4d88338ee2cdc43a4f7bc0760b83cfc4208042f',
- 'q-ravenrock-enchanter-master-parcel':'0879f08ed07175f14f519cdfce0b65240c1d5fd8b8c5c1a6ca119f82a54ba3a2',
- 'q-ravenrock-cook-novice-parcel':'48bc5bb6b6ca2351b485565bdb1ebbb99a2a85399d98fbe591d5bf4d15d44032',
- 'q-ravenrock-cook-advanced-parcel':'567d2e351485ac5f9e3e1e9fe85e845c8e012b2ffaec0684f65bc191480bb5d4',
- 'q-ravenrock-cook-expert-parcel':'a43435d6530340ba7d9fff848514f23d1423047fc20faff6ddd2152c16add63b',
- 'q-ravenrock-cook-master-parcel':'3562e7b189f3dee63ac2bf957a356b680b725ba67b93d9642c96306b6fb931cf',
- 'q-ravenrock-alchemist-novice-parcel':'cbfe3d78eea5c536deea9fc63c1afbfd2ca1fcd34b3f87ab437386e08daa46b0',
- 'q-ravenrock-alchemist-advanced-parcel':'28f1ff6e39d2f59f45a21c1025b6d8d847829b57c14f684e78ef0bcc8f319cb2',
- 'q-ravenrock-alchemist-expert-parcel':'bcea0c2a92a1ac8b1c53a859b5ef9d511fca9c799c8d934a129a84df30f0ed58',
- 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490'
+ 'q-solitude-smith-novice-pack':'5c845c98d88af98bd24360cfaefe9b469fd3c96f07a3e37141d41a5ed0dd0e92',
+ 'q-solitude-smith-advanced-pack':'a936b59f39e8b373ed34abfcb20f74d86be86f898499c7a58c883636ba26ff82',
+ 'q-solitude-smith-expert-pack':'1248dc5c9dfdc74f40b8cc5b72144a0adf9c8304d9a57fce327d3a6d348bea49',
+ 'q-solitude-smith-master-pack':'90dca4108c5332d094513ff4142aeacda1f24cb28855f26fe9db1672a2f939f8',
+ 'q-solitude-woodworker-novice-pack':'9d4be9b63ae4004de3c0e373b3c6562898a1ce3f4faf1eff27801cbcbaeb01d6',
+ 'q-solitude-woodworker-advanced-pack':'920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364',
+ 'q-solitude-woodworker-expert-pack':'155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3',
+ 'q-solitude-woodworker-master-pack':'8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630',
+ 'q-solitude-tailor-novice-pack':'7718d2e46ee41ff0927a0becf5fd97a059b0002080e5d3b28a33f468248f2f98',
+ 'q-solitude-tailor-advanced-pack':'4668d12d49c3fe23dff02dd5871509c1130d2261ac98a68ce357c712e60e5b0c',
+ 'q-solitude-tailor-expert-pack':'b6ed92b7064633296af367d7f3b3b18036398a89e0c85628e55b86130beb98ab',
+ 'q-solitude-tailor-master-pack':'0afdecc7f55595ea49f377477daaad18609c84bc162d208e350332ba48d7ae85',
+ 'q-solitude-enchanter-novice-pack':'f176b7ab619dc5149b5348f0d355eef1b52d8b62a74a4f8e9f9e47d37c3296ec',
+ 'q-solitude-enchanter-advanced-steel-pack':'460ec02ba2b629d6636c4c7844e25f6e5bc8b4fcab226ca48b87e987cb9ba3c8',
+ 'q-solitude-enchanter-expert-pack':'93316d3e74fa981cd490d09b3f6ca675e9d0b6d34a43e9c161385a8770cac855',
+ 'q-solitude-enchanter-master-pack':'c69f0424248733c58294f733ed2849dd04fd831ab2f58244ec28f9e86ce8138d',
+ 'q-solitude-cook-advanced-pack':'15da70c79cea603be1e6264e5e809f1a0967a0d38d88d498d64e5ddaf5abf673',
+ 'q-solitude-cook-expert-pack':'d57361b182bfdcf7a8f577b608bd51f5a1c71b52594498feccd964d204d98721',
+ 'q-solitude-cook-master-pack':'beb2981f2fd053f1250633a14a55ddc970f788ac897f593670f233059d5ea180',
+ 'q-solitude-alchemist-novice-pack':'0e786657f773931dc8d49d7b240a5f8fe987fd601c0c386caecaa968a8ea891f',
+ 'q-solitude-alchemist-advanced-pack':'9d46ed0efd09231f0a4fead38e11656da078d8ebad8754f666d22066b57581b6',
+ 'q-solitude-alchemist-expert-pack':'cf44aa9385955b4b6809f97185835bb7717629d273be43a232130459928bce3b',
+ 'q-solitude-alchemist-master-pack':'589efdf2e21ec37049008224363e2134ed466f5f7e813e332b14992712dc49e4',
+ 'q-riften-smith-novice-pack':'799e72457434b50abe416e28a426fb7d63e19959c560ba2fa03ccb68f1f595c9',
+ 'q-riften-smith-advanced-steel-pack':'1543178fbac7b82b1cf20c1eb3579cae294a1f69b8462b81f49e5bb30aeb90ee',
+ 'q-riften-smith-expert-pack':'dd9207d3b7b50638c13c2c45d0e8c9208011cc2b3af4c0001774056ddbd446e2',
+ 'q-riften-smith-master-pack':'960ffb77ff9876227791b587db6f244f2f3752d5bb48e83b112e4c92c69cf661',
+ 'q-riften-woodworker-advanced-pack':'208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f',
+ 'q-riften-woodworker-expert-pack':'9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b',
+ 'q-riften-woodworker-master-pack':'7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc',
+ 'q-riften-tailor-novice-goods':'207c9a06f9c24bbe1c670677c3aa03d9e437c3faff954b0be569667d3e62b568',
+ 'q-riften-tailor-expert-goods':'f93c21a1cf050def9aa50445a88a2a518c6bba30f18ba07a2d1f7d76c5659ff5',
+ 'q-riften-tailor-master-goods':'9122c615142e532e4ac92a786e561256685b818c6e1b569b0c20d30a7d1e4bdc',
+ 'q-riften-enchanter-novice-pack':'6b874792636bcedf0e365e94cd1189330dc366637bd03f3cd91f755cb2ec0772',
+ 'q-riften-enchanter-advanced-pack':'b94f4b366d32f2ff6cb95eeb778af567220860720521cce33f17c17ae681435c',
+ 'q-riften-enchanter-expert-pack':'55f196282a1ab221f13e2a9777f4358814d5371804a378b0ae0c0a7f4732a10b',
+ 'q-riften-enchanter-master-pack':'c1b8ed16db43d1c9c7aa796f26b2bc1a79dbc9e2b35e3711d599bef0e71a4dd6',
+ 'q-riften-cook-novice-pack':'d90bb66057950afd79ba77824a6cb9e933ae72b24263fe4a39d786ebf9cb7a80',
+ 'q-riften-cook-advanced-pack':'6346f9731a7d9e3dc49c1fe0bdbb443fcdec53d915d942d5c5754de089d87fd9',
+ 'q-riften-cook-expert-pack':'7e1841b128b6d4f14cc27fd538e0b86ba398e5a6a91e276140f770105a5c89c9',
+ 'q-riften-cook-master-pack':'7c1d677c1d1664c605bb5e40a577e16aaa6cf7445a34032b22ac49ae37e5b23f',
+ 'q-riften-alchemist-novice-pack':'5bdc649aeb6cec286c22ed469863374eea9b5d3135167b3fd8b2cd969835f82e',
+ 'q-riften-alchemist-advanced-pack':'b1a253fa8eff4df4a97041190b4a05dfc9dc692f4b613214d370da09e34a471b',
+ 'q-riften-alchemist-expert-pack':'bcf31541dc0e5393586e8934f6c8fca374874ecaee6e19ce204a04ffb6b11649',
+ 'q-riften-alchemist-master-pack':'60759faaf3a87443a7b071289bccad15fb860d392f71df504b962ab6aabde682',
+ 'q-markarth-smith-novice-pack':'9a61399e50e2b41ea64d8ecc2b2f7a7962cb5058e3c6fb152edc89ec1ffa2074',
+ 'q-markarth-smith-advanced-pack':'87e8c9c30ba6f6e7e5e3b341472a2b6062da8dcfe1c666ab6181135fa2ce9adc',
+ 'q-markarth-smith-expert-pack':'f625fb845bdfb50dcd5165480bd62f5049b31596ef30979b5a03faa412541afd',
+ 'q-markarth-smith-master-pack':'f84b5743cd33a4f24e6ce925d0a5065f2331230fb812b42af01b0d383280ea8c',
+ 'q-markarth-woodworker-novice-pack':'4adee8f29afec5ced91698d8a736c7ca4a62f7407557e51207b8895968e0bec7',
+ 'q-markarth-woodworker-advanced-charcoal-pack':'39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db',
+ 'q-markarth-woodworker-expert-pack':'a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9',
+ 'q-markarth-woodworker-master-pack':'36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f',
+ 'q-markarth-tailor-novice-pack':'55d9e38c9d9f23513a68625ab21180e7b294b16fcedc162f377bee8eff409519',
+ 'q-markarth-tailor-advanced-pack':'7d5635a72afbe9ddd8c2c748f2525dbc6cceefe214aa1e6bf5244b0748ed2398',
+ 'q-markarth-tailor-expert-pack':'c293f4e1390df9b57f91277ebde26f73780a9a86636071eb1c2a9dedbc0a83df',
+ 'q-markarth-tailor-master-pack':'0bd8898f42487179962af5c359df1e8a0ff9467b5e32e0193851d2e9bb4ede6f',
+ 'q-markarth-enchanter-novice-pack':'7b0e0bdd4ace558e647a4fa1e86078a58698f9c8ca4a495099ece7d9070b0973',
+ 'q-markarth-enchanter-advanced-pack':'944914188c3920df58f311761601348e747e40ad2f97a1c4fb63541645c722d4',
+ 'q-markarth-enchanter-expert-pack':'02b5bc3254d57015d11656eab964321a39a142051c70478841b7d277f307ebad',
+ 'q-markarth-enchanter-master-pack':'db6457cdd67b6a1f586e0e38eebc6b6c6fcff389b6707b9742224b9af53a41de',
+ 'q-markarth-cook-novice-pack':'23eded2742c443a8c3dec9b88fc821a8d8151ee1748c578ad46257e8108a6dbd',
+ 'q-markarth-cook-advanced-pack':'c4bbfa633029712074f935f9a4994f5de2e8091b01245c6f5b261f0749d6835a',
+ 'q-markarth-cook-expert-pack':'259c1e6abf575eaf4cba4dd6482f95c3be449325044d82bcb495781f2a09f69f',
+ 'q-markarth-cook-master-pack':'8ba7017874e5426976a3d7cdb2d200f0a677919eabf137b232e86c59b453d051',
+ 'q-markarth-alchemist-novice-pack':'af65b855f47d9419336b0f750d2d8570cbd6b3b07f7f9039e8e627e5326f3b9a',
+ 'q-markarth-alchemist-advanced-pack':'450dee87c53791cb7f745ba6121d101a84bd9b7e758075221c3f206ba60f2019',
+ 'q-markarth-alchemist-expert-pack':'40f10b5af33775738e0ccd5273b070ff01d9024b10fed402c6b342b49fcf0ef5',
+ 'q-markarth-alchemist-master-pack':'4116e632786c0a80c5d504310dd0c9edf3d810ce11116adb698e987dec61c74e',
+ 'q-windhelm-smith-novice-pack':'f54a1a6a40a5cf9b1cacdb4a5574ffe2e66e8871bc214815bc2b87fd9f0614d4',
+ 'q-windhelm-smith-advanced-pack':'09b0c388e06431fa1a94873b15c1aa3318ab3f86bdfe29eb49c2d0f75345f990',
+ 'q-windhelm-smith-expert-pack':'e42626f4e0ff68665ec59564981abc69d7b920a400d3e1a7671e8ba6abc7adfa',
+ 'q-windhelm-smith-master-pack':'a23b21b4382aeba72e6f27faf233168aa193b74f37cb2f2730dd12b537bc5856',
+ 'q-windhelm-woodworker-novice-pack':'284f69019f1bc2898c37911b5c1f6185cd1f71f8ceaacae1380851cb5b4adb44',
+ 'q-windhelm-woodworker-advanced-pack':'bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87',
+ 'q-windhelm-woodworker-expert-pack':'6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1',
+ 'q-windhelm-woodworker-master-pack':'2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53',
+ 'q-windhelm-tailor-novice-pack':'1b4984a456826b71d70d334639578768cec392b9a4ec62bacbf59933445c5819',
+ 'q-windhelm-tailor-advanced-pack':'9ce7c986c16f8626b61f122f775b48dd0c85d2f7b02c476717c1f48abea838e1',
+ 'q-windhelm-tailor-expert-pack':'474a7ffe8324ca459f764dca61e70c08bcd5d69f98af3bfd6e828b48ab827acf',
+ 'q-windhelm-tailor-master-pack':'3045fad265b9988b7a8074ede5691d67fee37a25879717a3b3fbb373faf2c49e',
+ 'q-windhelm-enchanter-novice-pack':'0974a299c1c6a3afd8a1cbba2b421e06fabaf3bf7e26504bc80a930b8b8d75ef',
+ 'q-windhelm-enchanter-advanced-pack':'dd33c45e9a91d5fff627ff1dc7248e9d0598ae2287bd3747fcdbd22fb3ac3798',
+ 'q-windhelm-enchanter-expert-pack':'480cfb7dc61b298ad7cd52f7dda1217d16c10519461c861e79dc09cbfb083abd',
+ 'q-windhelm-enchanter-master-pack':'b572706efbd20440dcff8497231ce912878bdda96cc8104c048167330bf4aecd',
+ 'q-windhelm-cook-novice-pack':'dec142ea8117f8bde8e1778d7dc1d7199814f0268ba07739b1cdaa213c0a56d5',
+ 'q-windhelm-cook-advanced-pack':'9617382563d544bfd820c528165efb1b11f0630eb642fde80e6b1c641e890e5f',
+ 'q-windhelm-cook-expert-pack':'392dac8ff55ec5fa07bfef6beb4b3f2227f1a398c93964b79887530ae30256ef',
+ 'q-windhelm-cook-master-pack':'26b2f648905bd66bafaa77ccea260a6cea5c366e523f0c181f842fc032671685',
+ 'q-windhelm-alchemist-novice-pack':'2b7e8011216788ffa7d614c67d51fd279505e6ce90053c1313096592e2b850ca',
+ 'q-windhelm-alchemist-advanced-pack':'f060cb0f8c8fe45991cd042654f95cf8790ed5c7140f8fcc2ea7623d9b2c9199',
+ 'q-windhelm-alchemist-expert-pack':'35a4b3ecaa18630b3064d4c415d0fad243cfe325f9a10785ca0f9290998d5957',
+ 'q-windhelm-alchemist-master-pack':'341b12572448730c14ddffeb55c80076c594736ba1c88ff46f4d2021fb9918cd',
+ 'q-morthal-smith-novice-goods':'bc63c44c71780afc642ed8e4b6b075e6bf5482678c0b9e0e0142a7c02c86200e',
+ 'q-morthal-smith-advanced-goods':'1bc89603c66a9c0dc75ac345f27819f9167ecc17ef4acd15e356655b5eefe99f',
+ 'q-morthal-smith-expert-goods':'c0811094cccca327fc86cbc7d5138890bdb6be0fe36d49ddedfcf0eeb3d926f5',
+ 'q-morthal-smith-master-goods':'5a8c4bcc4c213cbfbbe1fa0059bbde36064fb06242a95fd9747a25d91240f3de',
+ 'q-morthal-woodworker-novice-goods':'9a85840ac4ad2231f01fdbbd306e617431458f445fda86b7a574928ff8693d9f',
+ 'q-morthal-woodworker-advanced-charcoal-goods':'7b378ba3f703263621072b3ed01fb2618f0f30b17dab4f51bc3b82fc28070572',
+ 'q-morthal-woodworker-expert-goods':'48859a90b751e0e7b4f910f1889d75a088034d9dd46e11a3360a602e6add65c3',
+ 'q-morthal-woodworker-master-goods':'5ba2f9fb868426c577b73813047e054880cf3b27f982661c4061bc78265626d0',
+ 'q-morthal-tailor-novice-goods':'64151b4041d4a9b3b3a0c7d9a5448edf819353cd59cc8d9f428fd2771c515c61',
+ 'q-morthal-tailor-advanced-goods':'8a0dd65c4edabae19c79ec3078c6b8a87498d12840a32886e87037c441cddf24',
+ 'q-morthal-tailor-expert-goods':'e33040cb25f4381f6eb5b4bded0cc4c490ef8d3db42ca4965775ce02c3e10880',
+ 'q-morthal-tailor-master-goods':'a317d925bbb613b2fe6e3f592daadf5ae71f9fe3011dc722d34ef168343b4492',
+ 'q-morthal-enchanter-novice-pack':'a9c3f53a515cb275add65cbabe711dbddc367b862dbf5e330a94984a10300182',
+ 'q-morthal-enchanter-advanced-pack':'8e107cf288967c7374d5a24db5e18321d371cc8f6af01b6abaefe00cf6aa9b30',
+ 'q-morthal-enchanter-expert-pack':'f1302d398c51cb7609cfde6e1e6d599913dd67fb2d38ec7db67286549e3dc546',
+ 'q-morthal-enchanter-master-pack':'d19c719f88ea1e031f2431448ab1b4430979a570f3f0b32e30eb8a22a2464329',
+ 'q-morthal-cook-novice-pack':'f22b8bd615df62eb56cfb00bad5b5716c7c4f8368fe280c37f91dc1d12160037',
+ 'q-morthal-cook-advanced-pack':'eb5ed7137c41abd158984f5611adcf3013a2da777b7bc0f1f0ddf6dd70fcc23d',
+ 'q-morthal-cook-expert-pack':'6f9b642bbbcdfda2840bed053d3018d97e4b9a75c8e617b5a2a870d226c86408',
+ 'q-morthal-cook-master-pack':'7e798ff55b389bba062bff86573c400767273465c2f98998f74b99e9005840ee',
+ 'q-morthal-alchemist-advanced-pack':'69c412bc597483791e7c15e4a667bc6a75111cf93e404ae086daeab9ca53473e',
+ 'q-morthal-alchemist-expert-pack':'e34bdd9f9a8dba2989e7d67b329739cbc853d75cc7958e296b873f93ae6e85b9',
+ 'q-morthal-alchemist-master-pack':'bd1c378b0c3d92ce05b0f82839a2a3fd800f9a734b620c855ba88c3ff1e3285e',
+ 'q-dawnstar-smith-novice-pack':'d537551b676b298ba7b5f73e727f90dc23376aa57a3ecf433d5a768d874f4973',
+ 'q-dawnstar-smith-advanced-pack':'44d5a595a0316707d3bae739b32616c0481752b452a8c73ae7f44ffd31563617',
+ 'q-dawnstar-smith-expert-pack':'fec8ff97701ee1c5ef4907b3158f505c0d67ad796d660ae46822e3689f836cc0',
+ 'q-dawnstar-smith-master-pack':'89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c',
+ 'q-dawnstar-woodworker-novice-goods':'cf01b460549b32746886b0fc69cad49cbe03f8969903f9e8082a3a6f85476d59',
+ 'q-dawnstar-woodworker-advanced-goods':'85aa55c785f7e0e5c7c7594158b2d320900ffb239f4af2c454ea9af0d0e26caa',
+ 'q-dawnstar-woodworker-expert-goods':'c92ed2e8783c43ce264cd3747ace7a9cf5d7097136cc40a8b738d6b3264de791',
+ 'q-dawnstar-woodworker-master-goods':'f10e8bf857decaa570a0b6ce6ec45876f51e73354ffb3b9995f046bcb83fc7e7',
+ 'q-dawnstar-tailor-novice-pack':'744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5',
+ 'q-dawnstar-tailor-advanced-pack':'568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e',
+ 'q-dawnstar-tailor-expert-pack':'c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56',
+ 'q-dawnstar-tailor-master-pack':'dd41f356b1115f862898421cb895b0083a17f34b3e2c934300cac774ec9de1fe',
+ 'q-dawnstar-enchanter-novice-pack':'41b7bcd55c91fea8d6f2c26e3aaeccfe19e64599f8181133c21b7883fd8df626',
+ 'q-dawnstar-enchanter-advanced-pack':'ca5cbfdfe7a970d95a6a00499c35490dc33c285cdf7fbc36101e58d95b8dde0c',
+ 'q-dawnstar-enchanter-expert-pack':'8869d552afda4fd0a3f9e44b812f9f139a788bc7969d75fed9fad511e00102a0',
+ 'q-dawnstar-enchanter-master-pack':'3ae01d86ce51ed193e432e71956fa199b93eb6fc738ae66090c7d65513d8ab9c',
+ 'q-dawnstar-cook-novice-goods':'cf72020d27255b7741d10b11e6807d952cbb0615efb586aea2c52bbd93a5007e',
+ 'q-dawnstar-cook-advanced-goods':'20e8d38c08a2cee476864700469bb5dcaf750cbb5cd08032a287a6aa35cf6855',
+ 'q-dawnstar-cook-expert-goods':'ced39016e2b1e7a51d58be990f81c13c584eba3fdf21f93dc8ae4acd0bd67a10',
+ 'q-dawnstar-cook-master-goods':'3991d6f0f8077beba14cc23222fee295b81c00b11903d608354354d5ac757ab6',
+ 'q-dawnstar-alchemist-novice-pack':'4a146556527d4c033c6220832fb018e7359e7c84d6f428c656f5f336ad8a7d91',
+ 'q-dawnstar-alchemist-advanced-pack':'2c6583c3dcd57093fadfeb2bb65342941f1f061b1581ae95042671f7a4395b5a',
+ 'q-dawnstar-alchemist-expert-pack':'3b09872853ab5fd80dec8646d929323bc4e95136a0e3f4b6aa12a3010c4e5b85',
+ 'q-dawnstar-alchemist-master-pack':'f924999be60e92fcbf9b560cbfa87187a209c1228f38c79e0667dddb16c73a2c',
+ 'q-winterhold-smith-novice-pack':'56bc0f5fb8963bf28182b26c1fb7bbd82fe7a1728539a94a9e6e10db91a62b2e',
+ 'q-winterhold-smith-advanced-pack':'cc4f7cf999db510c2be14272bc99487dad390ed129e0443f8b2e6a5e87c2560d',
+ 'q-winterhold-smith-expert-pack':'51cff239e682177b4b009cd0c5066c349115415c5428fdd1aa69e7a0081d9eb5',
+ 'q-winterhold-smith-master-pack':'30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57',
+ 'q-winterhold-woodworker-novice-goods':'9ad2a9994b0855e887765cac05055f13aed4bb4a272312bba5163bbb32b85665',
+ 'q-winterhold-woodworker-advanced-charcoal-goods':'9de1eb26c4be65fbc84dd1fc2a38a6251653ca629492cf1444a1265ba728839f',
+ 'q-winterhold-woodworker-expert-goods':'529db0b11b9d082611c5669ac4ef03e324b426858a360b3bfa139295278a6ff4',
+ 'q-winterhold-woodworker-master-charcoal-goods':'8c06453cfc2aff8614f0cd0468d31d5de0759caa94ee74cba3ed8451dac88f4f',
+ 'q-winterhold-tailor-novice-pack':'189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f',
+ 'q-winterhold-tailor-advanced-pack':'27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240',
+ 'q-winterhold-tailor-expert-pack':'fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096',
+ 'q-winterhold-tailor-master-pack':'06e29bbf62ae227975e12eea67d0847e8b8f13ef881b3415b0d6d95e753f23ac',
+ 'q-winterhold-enchanter-advanced-pack':'f31b32a54a98503b7215d7a95fcd16ef1d3d6e3f6ecfe6941ced6840b8a7724e',
+ 'q-winterhold-enchanter-expert-pack':'1520f678c4a1d36879361d1e8686a05469fb5f95da3dea1c9cf96d581fae28c4',
+ 'q-winterhold-enchanter-master-pack':'66c371a85eed7b0b6c46027e54aa307c0b64ef0facd4a66baf981155b4aaa16d',
+ 'q-winterhold-cook-novice-pack':'4b9231bfde8cd98aefff58a27a69b07eae2d9b59300e1dd0aa6bf2af72210d31',
+ 'q-winterhold-cook-advanced-pack':'6c755a1e33179b35b18130cd9346e44f368489284b31ad76a4011177e05d8de7',
+ 'q-winterhold-cook-expert-pack':'bf9f8b538bbbfe9b0bc559b5527dfcf7b49ea8c04667de5f828465ec1db47432',
+ 'q-winterhold-cook-master-pack':'21eb939d463e3b5caa9fd1037b3e2762c02b1f80e3b3a838b9ce52c8675f516a',
+ 'q-winterhold-alchemist-novice-pack':'d860eda885eaf8f2f6799a8c6b16e12f04735dccdbbc845f417e47dda574e40e',
+ 'q-winterhold-alchemist-advanced-pack':'9dbedbd355c8628954da8ba10d3dba3999537dfc3aaeee5e012e7226dcffab4d',
+ 'q-winterhold-alchemist-expert-pack':'0bfe057968896037345d66397f4a670455d3c46f3ae711ad42d4a7a9959b2093',
+ 'q-winterhold-alchemist-master-pack':'6f57b3f291d639e3be9725320258f8c21ce70791250d8f21ae16c8fdb48e6f46',
+ 'q-falkreath-smith-novice-pack':'e09d18416255814c47d386cb89a45cc17d5b74059515db0582d4c57e2e893148',
+ 'q-falkreath-smith-advanced-pack':'bb4f3a9426d042c1ef2d41a809313e01625aa9e555a09ee4ea21f8b81c9ce0dd',
+ 'q-falkreath-smith-expert-pack':'88384a2bb3318d18edbc9922c5d82a09226635ed8cee36062698bc1d8b5492f5',
+ 'q-falkreath-smith-master-pack':'8ac58960b2f4afb88a4b47c2022b53da426f584e626933e6b72f4a6c23dbc864',
+ 'q-falkreath-woodworker-novice-pack':'fa9cd9f6a07c3b356a5c3f7b531715d8966cdf39f9b545afabe44ace6aa310b8',
+ 'q-falkreath-woodworker-advanced-pack':'2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2',
+ 'q-falkreath-woodworker-expert-pack':'cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d',
+ 'q-falkreath-woodworker-master-pack':'f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079',
+ 'q-falkreath-tailor-advanced-goods':'1fc7c35512af2e33f58946a6a6ea04312ee525b4027d9e610370887c078c698f',
+ 'q-falkreath-tailor-expert-goods':'d1ec3917ebe987c57899813a54c4dfeb5caf3a9b48b92323b338bcc2d469ffdb',
+ 'q-falkreath-tailor-master-goods':'ea989e8a8099db53ba652e59c78678cd10f33f2c09275a06c007787061c1964e',
+ 'q-falkreath-enchanter-novice-goods':'856ccce95371b205af3c11274acbee62b71f00200cad9ac07fb2188cb4074888',
+ 'q-falkreath-enchanter-advanced-goods':'71447f5fd087cd420b29a50d776dcdc3f5f0c4d3247b46252ce90ec99dc3d05d',
+ 'q-falkreath-enchanter-expert-goods':'1aca8ebbbabfa20f923637f1683fbf156bb35d6e02ae029e1103a31075fcb7bb',
+ 'q-falkreath-enchanter-master-goods':'35288d64809ead85f8208dfc297f978bbe0eb39424dece3aa852320b76c3560f',
+ 'q-falkreath-cook-novice-pack':'e2588576d3f16d6beb3c6974f9597cb89f5bb8e15c97fdf68c7da89e28746c6b',
+ 'q-falkreath-cook-advanced-pack':'9651fefb1b79d4402a35d98d3b1b6ea472b7a3b9602d7d5ecf98ab6f4b2d18a3',
+ 'q-falkreath-cook-expert-pack':'afa4d8ed00dc85c8afc0ef1211f0a74731aada4fae49a513a09a98c4a95ca899',
+ 'q-falkreath-cook-master-pack':'349de73ba42cc55c850afdfe05f85b593a7439a9f264c8c09663c361a7671a13',
+ 'q-falkreath-alchemist-novice-pack':'72d0933da5e45e0925226e3779a88c7c938c7b3b05a9609b03fd27a0a95f3e40',
+ 'q-falkreath-alchemist-advanced-pack':'ecab44cb03d68ee2d3078c2f0f4ca40019d5c9dd03c23cc2f10d8a48daeb1670',
+ 'q-falkreath-alchemist-expert-pack':'05114dd44233148fd37d31cf37cb31c3c9e01f7ed6aae095e21d0ac9026beed7',
+ 'q-falkreath-alchemist-master-pack':'c348522a13d6a42849c30ef2e6b25e927bc350e9548d04a76785f479705bd0f5',
+ 'q-ravenrock-smith-novice-pack':'85d27e0f20fcc283eeadc84e4624a1a144f804a77fa134239895bc304a7a2e23',
+ 'q-ravenrock-smith-advanced-pack':'1c9d5d92d133817f9f66d1555973647a453ee6e0ca5c644c31042d1185240349',
+ 'q-ravenrock-smith-expert-pack':'5ab5397eb5e022661f65117b9c6f498e0069aa0ddf4fea0c2a77fecb548933b5',
+ 'q-ravenrock-smith-master-pack':'abe8a54f37f3582b65b2c9927ef875682db4d456927b26923f20fbafe599b1be',
+ 'q-ravenrock-woodworker-novice-pack':'e9fc2b7a306c7b0797989072fbeaa41d064010cdb264bd062237309ea9d9fbdf',
+ 'q-ravenrock-woodworker-advanced-pack':'da94953ec8afb3f15d463f4b49460affb20e2f8abda7eb26f565172b2694c04f',
+ 'q-ravenrock-woodworker-expert-pack':'533da63e45c73ce8c5a4f1e9043ff26fce7c7808f4c08a7f8247136af496ea67',
+ 'q-ravenrock-woodworker-master-pack':'c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15',
+ 'q-ravenrock-tailor-novice-pack':'4a0c6d949c831dfce0fc17a02d39d4d9c3f4fc56ed272d0e5324acac9b4e6eb4',
+ 'q-ravenrock-tailor-advanced-pack':'085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0',
+ 'q-ravenrock-tailor-expert-pack':'57685575017b85a2ccbc86412ab301d82566568cbeb8b02a43857a97f0820ae8',
+ 'q-ravenrock-tailor-master-pack':'5b9b823d1560afa14b6dee191f410b7248a35a4d34af82f1e259a8fecbfe045e',
+ 'q-ravenrock-enchanter-novice-pack':'ad45603f0c53c5d142e1aa683026d8859dfcb50e2c994b5b72079adb40e2b33c',
+ 'q-ravenrock-enchanter-advanced-pack':'e74192de82e7d08ec916c7e5f811f4f89ac7276926acc8f7f09a3462500f5ce3',
+ 'q-ravenrock-enchanter-expert-pack':'899bf31506fdf53c095821bfc849b8c19c6bacbdc5307c48dcc1f20a5d07f33d',
+ 'q-ravenrock-enchanter-master-pack':'81b109b69748d5295a7caca0de6b217d26feb9927b5eaa294454564a5d9b5a01',
+ 'q-ravenrock-cook-novice-pack':'c3cd3f8f963a33db6516610c0f383e6acb443d39fb536dd185bfea5cad4246bc',
+ 'q-ravenrock-cook-advanced-pack':'500455dc18ac1905a4d74ab2c9240063417e1cb0fa450bc6b624f9052f25c2b3',
+ 'q-ravenrock-cook-expert-pack':'80427103dd4d638e5a6a143b404bc27b871fad6972572ccbb2307cf6b8086cea',
+ 'q-ravenrock-cook-master-pack':'75dcd4940bbe1143f87a5f68aceda64f94ab6a816d53e7ca1525a932b9a1d7be',
+ 'q-ravenrock-alchemist-novice-pack':'a05b6a8ca0905d850a43ce322a5b47aab387b1b2b6b330003163b54427a13235',
+ 'q-ravenrock-alchemist-advanced-pack':'cc338394974eb6fac334fd139e52978a78ba98e7c59c4e828d981c1b80ba860f',
+ 'q-ravenrock-alchemist-expert-pack':'89d64e7cfea213847c26a8051c61b8d5720eee416b7107a0cdf9a4974140ef45',
+ 'q-ravenrock-alchemist-master-pack':'228a0e25516321fd72acab016f04a2bc3879c894cdf402b73ac8241b3fbee927',
+ 'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
 });
 function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
@@ -1068,6 +1164,10 @@ function prepareCommissions(author,catalog,native) {
 }
 function createCommissions(deps) {
  const rows=new Map(),now=deps.now||Date.now,purses=deps.purses,transfer=deps.transfer;
+ // Turned-in goods go on the trader's shelf, so they are the plain piece the
+ // work's pay was priced for, as a sale's are (#4721): never a piece with a
+ // condition, a tier, an enchantment, or one being worn.
+ const offShelf=typeof deps.offShelf==='function'?deps.offShelf:entry=>!INVENTORY.plainPiece(entry);
  for(const source of deps.rows||[]) {
   const row=copy(source);
   const goods=row.deliveryVersion===2?row.goods:[row];
@@ -1084,7 +1184,7 @@ function createCommissions(deps) {
   if(purses.callerGuard!==true||typeof purses.ledgerStates!=='function'||typeof purses.stats!=='function')
    throw Error('Commission ledger admission is unavailable.');
   const stats=purses.stats(),all=purses.ledgerStates(),size=stats.catalogue+(stats.retired||0);
-  if(!Array.isArray(all)||!Number.isInteger(size)||size<1||size>249||all.length!==size||
+  if(!Array.isArray(all)||!Number.isInteger(size)||size<1||all.length!==size||
     new Set(all.map(row=>row.reference)).size!==size)throw Error('The complete commission ledger cannot be verified.');
   return all.filter(row=>row.state!==null).map(row=>{STATE.spendable(row.state);return row.state;});
  }
@@ -1126,6 +1226,31 @@ function createCommissions(deps) {
   STATE.spendable(state);
   return {state,human,key:STATE.key(human,row.id),jobs:STATE.read(state.commissions)};
  }
+ // Work a character holds whose definition is no longer published (the
+ // generated parcels republished under new IDs, #4163, Patrick's answer on
+ // dec_8FzYKRdn6WnvL9dqIZZdpw, 6 Dec 2026) stays theirs at the trader whose
+ // ledger holds it: it is listed there as retired, and they can leave it
+ // without payment. Otherwise it would count against their three open jobs
+ // with no row to see it on and no way to leave it.
+ function retiredHeld(actor,merchant) {
+  const state=purses.read(merchant),human=transfer.identity(actor),who=STATE.owner(human);
+  if(!state||!who)return null;
+  STATE.spendable(state);
+  const jobs=STATE.read(state.commissions);
+  const held=Object.keys(jobs.held).filter(name=>{const row=jobs.held[name];
+   return row.owner===who&&!rows.has(row.job)&&STATE.key(human,row.job)===name;}).map(name=>jobs.held[name]);
+  return {state,human,jobs,held};
+ }
+ function retiredContext(actor,merchant,id) {
+  const found=rows.has(id)?null:retiredHeld(actor,merchant);
+  if(!found||!found.held.some(row=>row.job===id))return null;
+  return {state:found.state,human:found.human,key:STATE.key(found.human,id),jobs:found.jobs};
+ }
+ function matchesGood(entry, baseId) {
+  if(offShelf(entry))return false;
+  if(entry.baseId===baseId)return true;
+  return typeof deps.baseDish==='function'&&deps.baseDish(entry.baseId)===baseId;
+ }
  function view(actor,merchant) {
   const result=[];
   for(const row of rows.values()) {
@@ -1139,7 +1264,7 @@ function createCommissions(deps) {
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
    const inventory=original?INVENTORY.inventory(transfer.inventory(actor)):null;
-   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>item.baseId===good.item.baseId)
+   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>matchesGood(item,good.item.baseId))
      .reduce((sum,item)=>sum+item.count,0)>=good.count);
    const open=!!original,openLimit=STATE.openCount(namespace(),human)>=3;
    const activeCool=Object.keys(jobs.cool).filter(key=>at-STATE.cooldownAt(jobs.cool[key])<STATE.cooldownWait(jobs.cool[key])).length;
@@ -1156,14 +1281,28 @@ function createCommissions(deps) {
     goods:row.deliveryVersion===2?(row.goods.map((part,i)=>({count:part.count,name:quote?quote.goods[i].item.name:part.itemDesc}))):undefined,
     quoteToken:row.deliveryVersion===2&&quote&&!original?quote.argument:null,
     quotedUnit:row.deliveryVersion!==2&&quote?quote.goods[0].unit:null,token:original?original.token:null,waiting:waiting,
+    waitUntil:cooldown?STATE.cooldownWait(last)+STATE.cooldownAt(last):0,left:STATE.abandonedCooldown(last),
     waitMinutes:cooldown?Math.ceil((STATE.cooldownWait(last)-at+STATE.cooldownAt(last))/60000):0,
     canTake:!open&&!reason,canReturn:open&&!waiting&&ready&&enough,canAbandon:open&&!waiting&&ready});
+  }
+  const retired=retiredHeld(actor,merchant);
+  for(const held of retired?retired.held:[]) {
+   const waiting=!!retired.state.pending,ready=deps.settlement.available()&&deps.settlement.canInventoryMutation(actor);
+   const goods=held.goods||[{item:held.item,count:held.count}];
+   result.push({id:held.job,name:'Retired work',kind:'commission',who:'',
+    check:'That work is no longer offered. You can leave it without payment.'+
+     (waiting?' This trader is finishing a saved transfer.':!ready?' Trading is waiting for a saved inventory.':''),
+    locations:'Leave it with this trader.',exactMerchant:true,state:'open',hours:held.hours||6,count:goods[0].count,
+    item:goods[0].item.name,gold:null,retired:true,goods:held.goods?goods.map(good=>({count:good.count,name:good.item.name})):undefined,
+    quoteToken:null,quotedUnit:null,token:held.token,waiting,waitMinutes:0,
+    canTake:false,canReturn:false,canAbandon:!waiting&&ready});
   }
   return result;
  }
  function act(actor,merchant,verb,id,argument,guards) {
-  const row=rows.get(id),ctx=context(actor,merchant,row);
+  const row=rows.get(id),ctx=row?context(actor,merchant,row):retiredContext(actor,merchant,id);
   if(!ctx||!guards||typeof guards.current!=='function'||typeof guards.alive!=='function')return {ok:false,why:'session'};
+  if(!row&&verb!=='abandon')return {ok:false,why:'retired'};
   const {state,human,key,jobs}=ctx;
   if(state.pending||!deps.settlement.available()||!deps.settlement.canInventoryMutation(actor))return {ok:false,why:'waiting'};
   if(typeof argument!=='string')return {ok:false,why:'session'};
@@ -1194,9 +1333,9 @@ function createCommissions(deps) {
   const held=jobs.held[key];
   if(!held||held.token!==number)return {ok:false,why:'session'};
   if(verb==='abandon') {
-   const at=now(),released=STATE.cancel(jobs,human,id,number,at);if(!released.ok)return released;
+   const at=now(),leaveSeconds=typeof deps.leaveSeconds==='function'?deps.leaveSeconds():0,released=STATE.cancel(jobs,human,id,number,at,leaveSeconds);if(!released.ok)return released;
    const saved=deps.settlement.changeCommissions(merchant,state,Object.assign({},state,{commissions:released.next}),human,()=>current(false),
-     {kind:'cancel',job:id,token:number,at});
+     {kind:'cancel',job:id,token:number,at,leaveSeconds});
    return {ok:!!saved,why:saved?'':'session'};
   }
   if(verb!=='return')return {ok:false,why:'request'};
@@ -1206,7 +1345,7 @@ function createCommissions(deps) {
   let debit=expected,stock=copy(state.stock);
   try {
    for(const good of held.goods||[{item:held.item,count:held.count,unit:held.unit}]) {
-    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count);
+    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count,offShelf,deps.baseDish);
     debit=outgoing.inventory;stock=deps.addStock(stock,outgoing.entries,good.item.name);
    }
   }catch(error){return {ok:false,why:'short'};}
@@ -1218,7 +1357,7 @@ function createCommissions(deps) {
   return {ok:!!moved.done,why:moved.done?'':'waiting',
    settling:!moved.done&&moved.accepted&&typeof moved.id==='string'?{id:moved.id,gold:held.gold}:undefined};
  }
- return {has:id=>rows.has(id),view,act};
+ return {has:(id,actor,merchant)=>rows.has(id)||actor!==undefined&&!!retiredContext(actor,merchant,id),view,act};
 }
 module.exports={createCommissions,prepareCommissions,publication};
 return module.exports;})();
@@ -1253,7 +1392,7 @@ function actorIdentity(mp,actor) {
   } catch(error) { return null; }
 }
 function createQuestTransactions(deps) {
-  var mp=deps.mp,active=true,property='thornswoodQuests';
+  var mp=deps.mp,active=true,property=deps.property || 'thornswoodQuests';
   var log=deps.log || function(){};
   function report(message,error) {try{log(message+String(error));}catch(ignored){}}
   function available() {
@@ -1506,10 +1645,13 @@ var SPEC=[
     refs:{'50533':'b623b','50549':'b6fcd','5054a':'1e79f','5054e':'b623b'}},
   {id:'bear',hold:'the Rift',place:'Pinepeak Cavern',count:1,world:'15230',refs:{'19f3e':'1e7a4'}},
   {id:'barrow',hold:'Falkreath',place:'Bleak Falls Temple',count:1,world:'371de',
-    refs:{'1d219':'1e7ad','380b3':'4a59a','380b5':'567c8','380b7':'bf7b3','380b8':'a6850'}},
+    refs:{'1d219':'1e7ad','380b3':'4a59a','380b5':'567c8','380b7':'bf7b3'}},
   {id:'giant',hold:'Whiterun',place:'Bleakwind Basin',count:1,world:'3c',bounds:[-500,2500,-1000,3000],
     refs:{'33f9f':'3053f','33fa3':'3053f'}}
 ];
+// Bleak Falls moved one slot to the Sanctum. Earlier Temple kills still
+// count toward saved work, but this placement is no longer a live source.
+var RETIRED_SOURCES={'380b8:Skyrim.esm':'barrow'};
 function own(o,key){return Object.prototype.hasOwnProperty.call(o,key);}
 function object(o){return !!o && typeof o==='object' && !Array.isArray(o);}
 function copy(o){return JSON.parse(JSON.stringify(o));}
@@ -1523,11 +1665,22 @@ function speciesOf(race) {
 }
 var SPECIES={wolf:'wolf',sabre:'sabre-cat',bear:'bear',barrow:'draugr',giant:'giant'};
 var BANDITS={'50533':'imperial','50549':'imperial','5054a':'breton','5054e':'imperial'};
+var PLAYABLE_SPECIES=new Set(['argonian','breton','darkelf','highelf','imperial','khajiit','nord','orc','redguard','woodelf']);
+// A leveled placement keeps its authored parent for saved work, while the
+// installed Last plugin replaces the base with the draw the native actor uses.
+function sourceBase(kept,leveledBases,authored) {
+  var chosen=kept[1];
+  if (chosen===authored) return chosen;
+  if (leveledBases && own(leveledBases,kept[0]) && leveledBases[kept[0]]===authored &&
+      typeof chosen==='string' && /^[0-9a-f]+:[^:]+$/i.test(chosen)) return chosen;
+  return null;
+}
 function createKillContracts(deps) {
   var mp=deps.mp, sources={},byId={},rows=[];
   var expanded=deps.expandedRows===undefined ? [] : copy(deps.expandedRows);
-  if(!Array.isArray(expanded) || expanded.length>4)throw new Error('Invalid expanded kill source catalogue');
+  if(!Array.isArray(expanded) || expanded.length>11)throw new Error('Invalid expanded kill source catalogue');
   if(!deps.population || !Array.isArray(deps.population.keep))throw new Error('Kill source catalogue is unavailable.');
+  var leveledBases=deps.population.leveledBases;
   SPEC.forEach(function(spec){
     var row={id:spec.id,hold:spec.hold,place:spec.place,count:spec.count,world:spec.world+':Skyrim.esm',
       bounds:spec.bounds,refs:[]};
@@ -1535,12 +1688,15 @@ function createKillContracts(deps) {
       var ref=local+':Skyrim.esm',base=spec.refs[local]+':Skyrim.esm';
       var matches=deps.population.keep.filter(function(r){return r[0]===ref;});
       var kept=matches[0];
-      var species=spec.id==='camp'?BANDITS[local]:SPECIES[spec.id];
-      if(matches.length!==1 || kept[1]!==base || kept[2]!==row.world || !point(kept[3]) ||
-          !Number.isFinite(kept[4]) || kept[4]<=0 || kept[12]!==species ||
+      var liveBase=kept && sourceBase(kept,leveledBases,base);
+      var species=kept && kept[12];
+      var speciesMatches=spec.id==='camp' && liveBase!==base
+        ? PLAYABLE_SPECIES.has(species) : species===(spec.id==='camp'?BANDITS[local]:SPECIES[spec.id]);
+      if(matches.length!==1 || !liveBase || kept[2]!==row.world || !point(kept[3]) ||
+          !Number.isFinite(kept[4]) || kept[4]<=0 || !speciesMatches ||
           spec.id==='camp' && kept[6]!=='enemy')throw new Error('Kill source disagrees with the kept cast: '+ref);
-      sources[ref]={row:row,base:base,species:species,role:spec.id==='camp'?'bandit':species,
-        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);
+      sources[ref]={row:row,base:liveBase,species:species,role:spec.id==='camp'?'bandit':species,
+        pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);if(!row.position)row.position=kept[3].slice();
     });
     byId[row.id]=row;rows.push(row);
   });
@@ -1554,23 +1710,24 @@ function createKillContracts(deps) {
       world:first.world||first.cell,refs:[]};
     spec.targets.forEach(function(target){
       var matches=deps.population.keep.filter(function(kept){return kept[0]===target.ref;}),kept=matches[0];
+      var liveBase=kept && sourceBase(kept,leveledBases,target.base);
       if(typeof target.ref!=='string' || typeof target.species!=='string' || !target.species ||
-          own(sources,target.ref) || matches.length!==1 || kept[1]!==target.base || kept[2]!==row.world ||
+          own(sources,target.ref) || own(RETIRED_SOURCES,target.ref) || matches.length!==1 || !liveBase || kept[2]!==row.world ||
           (target.world||target.cell)!==row.world || !point(target.pos) ||
           JSON.stringify(kept[3])!==JSON.stringify(target.pos) || kept[4]!==target.leash || !(target.leash>0) ||
           kept[5]!==target.returnMinutes || kept[6]!==target.role || !['enemy','animal'].includes(target.role) ||
           kept[7]!==target.habitat || kept[8]!==target.tier || kept[12]!==target.species ||
           (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
-      sources[target.ref]={row:row,base:target.base,species:target.species,role:target.role,
-        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);
+      sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
+        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
     });
     byId[row.id]=row;rows.push(row);
   });
   function history(b) {
     var raw=own(b,'killHistory')?b.killHistory:b.expected?b.expected.killHistory:undefined;
     if(raw===undefined)return {};
-    if(!object(raw) || Object.keys(raw).some(function(ref){return !own(sources,ref) || !generation(raw[ref]);}))return null;
+    if(!object(raw) || Object.keys(raw).some(function(ref){return !(own(sources,ref) || own(RETIRED_SOURCES,ref)) || !generation(raw[ref]);}))return null;
     return copy(raw);
   }
   function uncertain(b) {
@@ -1586,7 +1743,8 @@ function createKillContracts(deps) {
     if(!Array.isArray(credited) || credited.length!==entry.kills)return false;
     var seen={};
     return credited.every(function(body){
-      if(!object(body) || row.refs.indexOf(body.ref)<0 || !generation(body.life) ||
+      if(!object(body) || typeof body.ref!=='string' ||
+          (row.refs.indexOf(body.ref)<0 && RETIRED_SOURCES[body.ref]!==row.id) || !generation(body.life) ||
           !retained || !own(retained,body.ref) || retained[body.ref]<body.life)return false;
       var key=JSON.stringify([body.ref,body.life]);
       if(own(seen,key))return false;seen[key]=true;return true;
@@ -1637,6 +1795,11 @@ function createKillContracts(deps) {
     var entry=b.open[body.row.id];
     if(!retained || !doubt || doubt[body.row.id] || !validEntry(body.row,entry,retained))return {ok:false,why:'recovery'};
     if(entry.kills>=body.row.count || own(retained,body.ref) && retained[body.ref]>=body.life)return {ok:false,why:'duplicate'};
+    // A contract of several kills is that many different sources (#4775): the
+    // camp's three bandits are three of its bandits, as the expanded rows' own
+    // count, never more than their targets, already reads. A bandit that comes
+    // back after its return time is the same bandit in a new life.
+    if((entry.credited || []).some(function(c){return c.ref===body.ref;}))return {ok:false,why:'duplicate'};
     if(deps.identity(killer)!==owner)return {ok:false,why:'identity'};
     entry=copy(entry);entry.kills++;entry.credited=(entry.credited || []).concat([{ref:body.ref,life:body.life}]);
     retained[body.ref]=body.life;b.killHistory=retained;b.open[body.row.id]=entry;
@@ -1677,11 +1840,13 @@ function prepareMerchantRoleStage(population,catalog,stage,native) {
   // No supplied native callback can replace the source being admitted.
   [population,catalog,stage]=JSON.parse(JSON.stringify([population,catalog,stage]));
   if(!object(population) || !object(stage))fail();
-  const retirement=population.merchantRoster!==undefined,count=retirement?60:249;
+  // The history is every identity the guild has: the load order's traders and
+  // the townspeople the roster names (#9569), so its length is the roster's.
+  const retirement=population.merchantRoster!==undefined,count=retirement?60:(stage&&Array.isArray(stage.history)?stage.history.length:-1);
   if(retirement && (!object(population.merchantRoster) || population.merchantRoster.version!==1 ||
       population.merchantRoster.worldMode!=='alpha' || Object.keys(population.merchantRoster).length!==2 ||
       JSON.stringify(population.merchantHistory)!==JSON.stringify(stage.history)))fail();
-  if(!object(stage) || stage.version!==1 || !Array.isArray(stage.history) || stage.history.length!==249 ||
+  if(!object(stage) || stage.version!==1 || !Array.isArray(stage.history) || stage.history.length<60 ||
       !Array.isArray(stage.merchants) || stage.merchants.length!==60 || !object(stage.tables) ||
       !object(stage.types) || !object(catalog) || catalog.count!==count || !object(catalog.byRef) ||
       Object.keys(catalog.byRef).length!==count || !object(population) || !Array.isArray(population.keep) ||
@@ -1913,7 +2078,10 @@ function createQuestSources(mp,input,contract) {
  for(const row of byId.values()) {
   if(!source(row))fail();
  }
- return Object.freeze({contains:desc=>byDesc.has(desc),verify(actor,ref) {
+ return Object.freeze({contains:desc=>byDesc.has(desc),locations() {
+  return Array.from(byId.values()).filter(row=>{try{return source(row);}catch(error){return false;}})
+   .map(row=>({reference:row.reference,cell:row.world,position:row.position.slice()}));
+ },verify(actor,ref) {
   try {
    const row=byId.get(ref);if(!row||!source(row))return false;
    const actorLoc=call('get',actor,'locationalData'),loc=call('get',ref,'locationalData');
@@ -1946,7 +2114,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and nothing else. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
+  Folgunthur. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -1965,6 +2134,7 @@ function createQuestItemPolicy(mp) {
  if(!mp||typeof mp.getDescFromId!=='function')throw new Error('Quest item identity lookup is unavailable');
  const lookup=mp.getDescFromId;
  const tokens=new Set(Array.from({length:7},(_,i)=>(0x17000+i).toString(16)+':thornswood-content.esp'));
+ tokens.add('ab7bb:skyrim.esm');
  return Object.freeze({blocked(baseId) {
   if(!Number.isInteger(baseId)||baseId<=0||baseId>0xffffffff)return true;
   try {
@@ -2038,7 +2208,10 @@ function createQuestMammothSources(mp,population) {
    return {ref:row[0],life:ai.lifeGeneration,body:ai.runtimeLifeIdentity};
   }catch(error){return null;}
  }
- return Object.freeze({contains:ref=>refs.includes(ref),read,verify(actor,id,expected) {
+ return Object.freeze({contains:ref=>refs.includes(ref),locations() {
+  return Array.from(byId.entries()).filter(([id,row])=>{try{return placement(id,row);}catch(error){return false;}})
+   .map(([,row])=>({reference:row[0],cell:row[2],position:row[3].slice()}));
+ },read,verify(actor,id,expected) {
   const body=read(actor,id);return !!body&&!!expected&&body.ref===expected.ref&&body.life===expected.life&&body.body===expected.body;
  }});
 }
@@ -2282,6 +2455,16 @@ function reserve(raw, key, amount, now) {
   next.held[key] = {gold: amount, at: now, token: token};
   return {ok: true, next: next, token: token};
 }
+function resize(raw, key, token, amount, now) {
+  if (!id(key) || !integer(token, 1) || !gold(amount)) return {ok: false, why: 'request'};
+  var result = prepare(raw, now);
+  if (!result.ok) return result;
+  var next = result.next, row = next.held[key];
+  if (!row || row.token !== token) return {ok: false, why: 'reservation'};
+  if (inspect(next, now).availableGold + row.gold < amount) return {ok: false, why: 'allowance'};
+  row.gold = amount;
+  return {ok: true, next: next};
+}
 function close(raw, key, token, now, pay) {
   if (!id(key) || !integer(token, 1)) return {ok: false, why: 'request'};
   var result = prepare(raw, now);
@@ -2292,7 +2475,7 @@ function close(raw, key, token, now, pay) {
   if (pay) next.paid.push([now, row.gold]);
   return {ok: true, next: next, gold: pay ? row.gold : 0};
 }
-module.exports = Object.freeze({reserve: reserve, inspect: inspect,
+module.exports = Object.freeze({reserve: reserve, inspect: inspect, resize: resize,
   complete: function(raw, key, token, now) { return close(raw, key, token, now, true); },
   cancel: function(raw, key, token, now) { return close(raw, key, token, now, false); }});
 return module.exports;})();
@@ -2402,7 +2585,7 @@ function createRolePermissions(places, tables) {
 }
 
 function createNativeMerchantTransfer(mp) {
-  return {
+  var transfer = {
     available: function () {
       return !!mp && ['validateInventoryTransaction','compareAndSetInventory','getInventoryReceipt','getSavedInventoryReceipt',
         'getNpcAIState','getDescFromId','getIdFromDesc','get'].every(function (key) { return typeof mp[key] === 'function'; });
@@ -2421,6 +2604,44 @@ function createNativeMerchantTransfer(mp) {
       return mp.compareAndSetInventory(id, expected, receipt, next, sequence, profile);
     }
   };
+  if(mp && typeof mp.compareAndSetInventoryAndProperty==='function' && typeof mp.getActorRuntimeIdentity==='function') {
+    if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function') {
+      transfer.admit = function(id, next) {
+        try { return mp.validateInventoryAdmission(id, next) === true; }
+        catch (error) { throw SETTLEMENT.refusal(String(error.message || error)); }
+      };
+      transfer.casBowReservation = function(id, expected, receipt, next, sequence, human, debit) {
+        var token=QUEST_TRANSFER.actorIdentity(mp,id);
+        if(!token)return false;
+        var owner=JSON.parse(token);
+        if(owner.desc!==human.desc || owner.profileId!==human.profileId)return false;
+        return mp.compareAndSetInventoryAndProperty(id,expected,receipt,next,sequence,human.profileId,
+          {name:'thornswoodBowReservation',expected:debit?null:sequence-1,replacement:debit?sequence:null,
+            expectedLifeGeneration:owner.life,expectedRuntimeIdentity:owner.runtime});
+      };
+    }
+    transfer.casSale=function(id,expected,receipt,next,sequence,human,terms) {
+      var token=QUEST_TRANSFER.actorIdentity(mp,id);
+      if(!token)return false;
+      var owner=JSON.parse(token);
+      if(owner.desc!==human.desc || owner.profileId!==human.profileId)return false;
+      var property='thornswoodCommittedActivity';
+      var before=mp.get(id,property);
+      var record=before && typeof before==='object' && !Array.isArray(before)?Object.assign({},before):{};
+      function increase(key,amount) {
+        var old=record[key];
+        if(!Number.isSafeInteger(old) || old<0)old=0;
+        record[key]=old+Math.min(amount,Number.MAX_SAFE_INTEGER-old);
+      }
+      increase('sold',terms.units);
+      increase('saleGold',terms.gold);
+      if(QUEST_TRANSFER.actorIdentity(mp,id)!==token)return false;
+      return mp.compareAndSetInventoryAndProperty(id,expected,receipt,next,sequence,human.profileId,
+        {name:property,expected:before==null?null:before,replacement:record,
+          expectedLifeGeneration:owner.life,expectedRuntimeIdentity:owner.runtime});
+    };
+  }
+  return transfer;
 }
 
 // A proposed ledger value only; the caller commits stock and clock together.
@@ -2468,6 +2689,17 @@ function createMerchantTrading(deps) {
   // An entry the server made into something else on a plain record (a hair
   // dye on the Bowl, #2675) is neither counted nor taken as the plain item.
   var minted = typeof deps.minted === 'function' ? deps.minted : function () { return false; };
+  // A piece that is not the plain piece the book prices (a condition, a
+  // tier, an enchantment, one being worn) is not the trader's to take or
+  // hand out (#4721, plainPiece in the settlement).
+  // Food's days left on its name are the spoilage block's, and travel with
+  // the food (#8118): its own ownName says which names it wrote.
+  function freshName(entry) {
+    var spoil = typeof deps.spoilage === 'function' ? deps.spoilage() : null;
+    return !!(spoil && typeof spoil.ownName === 'function' && spoil.ownName(entry));
+  }
+  function plainPiece(entry) { return SETTLEMENT.plainPiece(entry, freshName); }
+  function offShelf(entry) { return minted(entry) || !plainPiece(entry); }
   var places = deps.places || {};
   var permits = createRolePermissions(places,deps.roleTables);
   var now = deps.now || function () { return Date.now(); };
@@ -2491,7 +2723,8 @@ function createMerchantTrading(deps) {
   */
   var awaiting = new Map(), MAX_AWAITING = 4 * SETTLEMENT.MAX_PENDING;
   function tradeSaid(row, gold, purse) {
-    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. Purse ' + purse + '.';
+    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. Purse ' + purse + '.' +
+      (row.kept ? ' Only plain pieces were taken; your ' + row.kept + ' stayed with you.' : '');
   }
   function countTrade(row) {
     // The pieces that changed hands, for staff's hold economy page (#3164).
@@ -2516,10 +2749,44 @@ function createMerchantTrading(deps) {
       if (sessions.get(done.profileId) === done.session) { done.session.note = note; done.session.view = null; }
     });
   }
-  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now});
+  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm});
   var active = deps.suspended !== true, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
-    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,now:now});
+    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,baseDish:deps.baseDish,now:now,
+    leaveSeconds:function(){var quests=typeof deps.quests==='function'&&deps.quests();return quests&&quests.leaveSeconds?quests.leaveSeconds():0;}});
+
+  /*
+    What a piece that is not the plain one is, in words, for the line that
+    says it stays in the pack (#4721). Its name already carries a condition,
+    a tier or a mark; the rest is said after it.
+  */
+  function pieceWords(entry, plainName) {
+    var said = typeof entry.name === 'string' && entry.name ? entry.name : plainName;
+    var extra = [];
+    if (entry.enchantmentId != null || entry.madeEnchantment != null || entry.chargePercent != null || entry.maxCharge != null) extra.push('enchanted');
+    if (entry.health != null) extra.push('tempered');
+    if (entry.soul != null) extra.push('holding a soul');
+    if (entry.poisonId != null) extra.push('poisoned');
+    if (entry.worn === true || entry.wornLeft === true) extra.push('worn on you');
+    if (!extra.length && said === plainName) extra.push('not the plain piece');
+    return said + (extra.length ? ' (' + extra.join(', ') + ')' : '');
+  }
+  // The pieces of one record in a pack that a trader leaves alone, said as a list.
+  function keptPieces(entries, baseId, plainName) {
+    var counted = [], at = Object.create(null);
+    entries.forEach(function (entry) {
+      if (entry.baseId !== baseId || minted(entry) || plainPiece(entry)) return;
+      var words = pieceWords(entry, plainName);
+      if (!(words in at)) { at[words] = counted.length; counted.push({words:words,count:0}); }
+      counted[at[words]].count += entry.count;
+    });
+    return counted.map(function (row) { return (row.count > 1 ? row.count + ' x ' : '') + row.words; });
+  }
+  function listed(words) {
+    var shown = words.slice(0, 6);
+    if (words.length > shown.length) shown.push(words.length - shown.length + ' more');
+    return shown.length < 2 ? shown.join('') : shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1];
+  }
 
   function placeOf(reference) {
     return places[reference] || null;
@@ -2527,6 +2794,11 @@ function createMerchantTrading(deps) {
 
   function fail(text, view) {
     return { text: text, view: view || null };
+  }
+
+  // The hold's book prices a dish once. Each shelf entry keeps its own form.
+  function marketBase(baseId) {
+    return typeof deps.baseDish === 'function' ? deps.baseDish(baseId) || baseId : baseId;
   }
 
   function stockCopy(stock) { return JSON.parse(JSON.stringify(stock || [])); }
@@ -2548,7 +2820,8 @@ function createMerchantTrading(deps) {
     var entries = [], left = count;
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
-      if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (marketBase(row.baseId) !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
@@ -2595,6 +2868,11 @@ function createMerchantTrading(deps) {
         typeof human.runtimeIdentity!=='string' || !/^[1-9][0-9]{0,19}$/.test(human.runtimeIdentity) ||
         human.runtimeIdentity.length===20 && human.runtimeIdentity>'18446744073709551615') return null;
     return JSON.stringify([human.desc,human.profileId,human.lifeGeneration,human.runtimeIdentity]);
+  }
+
+  function rumourFor(reference) {
+    var rumours=typeof deps.rumours==='function' && deps.rumours();
+    try { return rumours && typeof rumours.rumour==='function' ? String(rumours.rumour(reference) || '') : ''; } catch (error) { return ''; }
   }
 
   function questView(actorId,merchantId) {
@@ -2653,14 +2931,16 @@ function createMerchantTrading(deps) {
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
     var catalog = prices.catalog ? prices.catalog(place.bookHold) : [];
     var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
-    var counts = Object.create(null), packReady = true;
+    var counts = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
-        SETTLEMENT.inventory(transfer.inventory(actorId)).entries.forEach(function (entry) {
-          if (minted(entry)) return;
-          counts[entry.baseId] = (counts[entry.baseId] || 0) + entry.count;
+        pack = SETTLEMENT.inventory(transfer.inventory(actorId)).entries;
+        pack.forEach(function (entry) {
+          if (offShelf(entry)) return;
+          var baseId = marketBase(entry.baseId);
+          counts[baseId] = (counts[baseId] || 0) + entry.count;
         });
-      } catch (error) { packReady = false; }
+      } catch (error) { packReady = false; pack = []; }
     }
     var canTrade = packReady && !state.pending && settlement.canInventoryMutation(actorId);
     var quotedBuy = false, carriedBuy = false, seen = Object.create(null);
@@ -2681,15 +2961,17 @@ function createMerchantTrading(deps) {
       var buy = accepts && Number.isInteger(price.buy) && price.buy >= 0 && price.buy <= MAX_GOLD ? price.buy : null;
       var sell = sells && Number.isInteger(price.sell) && price.sell >= 0 && price.sell <= MAX_GOLD ? price.sell : null;
       var carried = counts[resolved.baseId] || 0;
+      if (buy !== null && !keptSeen[resolved.baseId]) {
+        keptSeen[resolved.baseId] = true;
+        kept = kept.concat(keptPieces(pack, resolved.baseId, resolved.name || name));
+      }
       if (buy !== null) quotedBuy = true;
       if (buy !== null && carried > 0) carriedBuy = true;
-      var held = (state.stock || []).find(function (entry) {
-        return entry.baseId === resolved.baseId && String(entry.name || '').toLowerCase() === key;
-      });
       var count = 0;
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
-        if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key) count += stock[s].count;
+        if (marketBase(stock[s].baseId) === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
         name: name,
@@ -2711,7 +2993,7 @@ function createMerchantTrading(deps) {
       var pay = offers[k].buy * SUPPLY_COUNT;
       var last = owns ? lastSupply(state, supplyKey(human, offers[k].canonicalName)) : 0;
       var ready = !!owns && canTrade && availablePurse >= pay && (!last || at - last >= SUPPLY_WAIT);
-      supply.push({ name: offers[k].name, pay: pay, unit: offers[k].buy, count: SUPPLY_COUNT, ready: ready });
+      supply.push({ name: offers[k].name, pay: pay, unit: offers[k].buy, count: SUPPLY_COUNT, carried: offers[k].carried, ready: ready, waitUntil: last && last + SUPPLY_WAIT > at ? last + SUPPLY_WAIT : 0 });
     }
     var view = {
       open: true,
@@ -2722,6 +3004,8 @@ function createMerchantTrading(deps) {
       hold: place.bookHold,
       purse: state.purse,
       reservedPurse:state.purse-availablePurse,
+      gold: packReady && settlement.available() ? (counts[GOLD_BASE] || 0) : null,
+      at: at,
       offers: offers,
       sellReason: offers.some(function (offer) { return offer.maxSell > 0; }) ? '' :
         !settlement.available() ? 'Trading is unavailable. Nothing has moved.' :
@@ -2729,10 +3013,15 @@ function createMerchantTrading(deps) {
         state.pending ? 'This trader is finishing another trade.' :
         !canTrade ? 'Your inventory is waiting for its saved trade.' :
         !quotedBuy ? 'This trader has no submitted buy prices.' :
-        !carriedBuy ? 'You are not carrying anything this trader buys.' :
+        !carriedBuy ? (kept.length ? 'You carry no plain piece this trader buys.' : 'You are not carrying anything this trader buys.') :
         'This trader cannot afford the goods you are carrying.',
+      // What the pack holds of the goods this trader buys that is not the
+      // plain piece, so the panel says which pieces a sale leaves (#4721).
+      keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
       supply: supply,
       quests: questView(actorId,merchantId),
+      // What talk in the shop is of today (#8113, dungeon-rumours.ts).
+      rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
@@ -2746,10 +3035,33 @@ function createMerchantTrading(deps) {
     var copy = Object.assign({}, view);
     delete copy.at;
     delete copy.note;
+    // The day's rumour turning over is not a change to the trade.
+    delete copy.rumour;
     return JSON.stringify(copy);
   }
 
   // What the person reads when a step fails (#4781): a refusal's own
+  // What a trader's Guild work page held for one person, on one line, the
+  // first time they open that trader (#9551). A tester said no trader gave
+  // them work, and nothing in the log said what any trader offered, so the
+  // page could not be told apart from a trader with none. Each piece of work
+  // is counted by its state; work the person cannot take is named with why.
+  function workLine(merchantId, actorId, quests) {
+    var counts = {}, held = [];
+    (quests || []).forEach(function (quest) {
+      var state = String(quest && quest.state || 'unknown');
+      counts[state] = (counts[state] || 0) + 1;
+      if (state === 'locked' || state === 'unavailable') {
+        held.push(String(quest.id) + ' ' + state + (state === 'locked' ? ' (needs ' + String(quest.who || '?') + ')' :
+          quest.kind === 'commission' && quest.check ? ' (' + String(quest.check).slice(-80) + ')' : ''));
+      }
+    });
+    var tally = Object.keys(counts).sort().map(function (k) { return counts[k] + ' ' + k; }).join(', ');
+    return 'merchant work at ' + (merchantId >>> 0).toString(16) + ' for ' + (actorId >>> 0).toString(16) + ': ' +
+      ((quests || []).length ? tally : 'none') + (held.length ? '; ' + held.slice(0, 8).join('; ') +
+      (held.length > 8 ? '; and ' + (held.length - 8) + ' more' : '') : '');
+  }
+
   // sentence, or the plain one given here, with the server's own error and
   // where it was thrown in the log, on one line.
   function said(error, plain, where) {
@@ -2922,6 +3234,7 @@ function createMerchantTrading(deps) {
       var nextSession={ id:opened.sessionId, merchantId: merchantId, actorId:actorId, identity:identity, quests:JSON.stringify(opened.quests), view:viewKey(opened), at: now() };
       var current = sessionIdentity(world.actor(actorId));
       if (!active || sessions.get(profileId) !== prior || current !== identity) return {text:'',view:null};
+      if (!repeat && typeof deps.log === 'function') deps.log(workLine(merchantId, actorId, opened.quests));
       sessions.set(profileId,nextSession);
       viewOwners.set(opened,{actorId:actorId,profileId:profileId,session:nextSession});
       return {
@@ -2944,7 +3257,7 @@ function createMerchantTrading(deps) {
       sessions.delete(profileId);
       return fail(text, closedView(actorId,profileId,originalSession));
     }
-    if (verb === 'quest' && !commissions.has(String(parts[3]))) {
+    if (verb === 'quest' && !commissions.has(String(parts[3]),actorId,merchantId)) {
       quests = typeof deps.quests==='function' && deps.quests();
       if (!quests || typeof quests.capture!=='function') return fail('Quest work is unavailable.');
       heldQuest = quests.capture(actorId);
@@ -2963,7 +3276,7 @@ function createMerchantTrading(deps) {
     }
     if (verb === 'quest') {
       if (parts.length<4 || parts.length>5) return fail('Choose the work in the trader panel.');
-      var isCommission=commissions.has(String(parts[3]));
+      var isCommission=commissions.has(String(parts[3]),actorId,merchantId);
       var result=isCommission?commissions.act(actorId,merchantId,String(parts[2]),String(parts[3]),parts[4],{
         current:function(){return ownsSession(actorId,profileId,originalSession);},
         alive:function(){return sessionCurrent(actorId,profileId,originalSession);}}):
@@ -2972,7 +3285,10 @@ function createMerchantTrading(deps) {
       var reasons={class:'This work takes a different class.',rank:'This work takes a higher rank.',
         eligibility:'You do not meet this work\'s class or profession requirements.',
         cooldown:'This work is still resting.',open:'You already hold this work.',gem:'Choose a gem first.',
-        short:'You have not drawn enough to turn this work in.',none:'You do not hold this work.',
+        short:'You have not drawn enough to turn this work in.',
+        'goods-short':'Bring two practice portions to turn in this order.',
+        'lesson-progress':'Finish the lesson, then return to your instructor.',
+        'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
@@ -2982,7 +3298,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':isCommission?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
@@ -3072,13 +3388,12 @@ function createMerchantTrading(deps) {
     }
     if (npcBuys && COMMISSION_STATE.spendable(state) < gold) return fail('The trader cannot pay that much from its purse.');
     if (!npcBuys && gold > 0 && world.carry(actorId, GOLD_BASE) < gold) return fail('You cannot pay.');
-    if (npcBuys && world.carry(actorId, resolved.baseId) < asked.count) return fail('You are not carrying that.');
     if (!settlement.available()) {
       return response('Buying and selling wait on the native transfer. Nothing was taken.',state);
     }
     var nextPurse = npcBuys ? state.purse - gold : state.purse + gold;
     if (nextPurse < 0 || nextPurse > MAX_GOLD) return fail('That price cannot be verified.');
-    var moved;
+    var moved, keptWords = [];
     try {
       if (!ownsSession(actorId,profileId,originalSession)) return fail('The offer changed. Choose the trade again.');
       // Capture every trade's authenticated native character before a save
@@ -3099,7 +3414,17 @@ function createMerchantTrading(deps) {
       if (!currentHuman || currentHuman.desc !== tradingHuman.desc || currentHuman.profileId !== tradingHuman.profileId)
         return fail('That request is not yours.');
       var expected = SETTLEMENT.inventory(transfer.inventory(actorId));
-      var outgoing = SETTLEMENT.takeEntries(expected, npcBuys ? resolved.baseId : GOLD_BASE, npcBuys ? asked.count : gold, minted);
+      if (npcBuys) {
+        keptWords = keptPieces(expected.entries, resolved.baseId, itemName);
+        var plainHeld = expected.entries.reduce(function (n, entry) {
+          return marketBase(entry.baseId) === resolved.baseId && !offShelf(entry) ? n + entry.count : n;
+        }, 0);
+        if (plainHeld < asked.count && keptWords.length)
+          throw SETTLEMENT.refusal('A trader takes only plain pieces at the book price, and you carry ' + plainHeld + ' plain ' + itemName +
+            '. Your ' + listed(keptWords) + ' stayed with you. Nothing moved.');
+      }
+      var outgoing = SETTLEMENT.takeEntries(expected, npcBuys ? resolved.baseId : GOLD_BASE, npcBuys ? asked.count : gold,
+        npcBuys ? offShelf : minted, npcBuys ? deps.baseDish : undefined);
       var stock = stockCopy(state.stock), credit;
       if (npcBuys) {
         stock = addStock(stock, outgoing.entries, itemName);
@@ -3121,7 +3446,7 @@ function createMerchantTrading(deps) {
       return fail(settlement.available() ? refused : 'Trading is unavailable. The saved transfer is retained.');
     }
     var current = purses.prepare(merchantId);
-    var row = {verb:verb,count:asked.count,name:itemName,
+    var row = {verb:verb,count:asked.count,name:itemName,kept:keptWords.length ? listed(keptWords) : '',
       counted:{hold:place.bookHold,verb:verb,baseId:resolved.baseId,name:itemName,count:asked.count}};
     if (!moved.done) {
       if (moved.accepted && typeof moved.id === 'string') {
@@ -3133,6 +3458,37 @@ function createMerchantTrading(deps) {
     }
     countTrade(row.counted);
     return response(tradeSaid(row, gold, current.purse),current);
+  }
+
+  // Staff contributions are funded from one current character inventory. The
+  // existing durable settlement receipts enforce the same recovery fence as trade.
+  function contribute(actorId,profileId,merchantId,reference,revision,kind,count,item,caller) {
+    if(!active||!settlement.available()||!['fund','restock'].includes(kind)||!Number.isInteger(count)||count<1||count>100000||typeof caller!=='function'||caller()!==true)
+      return {accepted:false,reason:'Contribution authority is unavailable.'};
+    try {
+      var reach=inReach(actorId,merchantId),identity=sessionIdentity(world.actor(actorId));
+      var guard=function(){var human=world.actor(actorId);return active&&caller()===true&&sessionIdentity(human)===identity&&human.isDead===false&&human.isDisabled===false&&inReach(actorId,merchantId).ok;};
+      if(!reach.ok||!identity||reach.human.isDead!==false||reach.human.isDisabled!==false||reach.human.profileId!==profileId||!guard())return {accepted:false,reason:'Stand near the selected trader with your current character.'};
+      var state=purses.read(merchantId);
+      if(!state||state.reference!==reference||state.pending||(state.revision||0)!==revision||!placeOf(reference)||!placeOf(reference).bookHold||typeof deps.isTrader==='function'&&!deps.isTrader(merchantId))
+        return {accepted:false,reason:'The trader ledger changed or is unavailable. Refresh first.'};
+      var expected=SETTLEMENT.inventory(transfer.inventory(actorId)),next={purse:state.purse,stock:stockCopy(state.stock),supply:JSON.parse(JSON.stringify(state.supply||{}))};
+      if(state.commissions!==undefined)next.commissions=JSON.parse(JSON.stringify(state.commissions));
+      var baseId=GOLD_BASE,label='Gold';
+      if(kind==='restock'){
+        var resolved=deps.resolve&&deps.resolve(item);
+        if(!resolved||resolved.error||!resolved.baseId||resolved.baseId===GOLD_BASE||!permits(reference,'sell',resolved.baseId))
+          return {accepted:false,reason:'This trader cannot stock that item.'};
+        baseId=resolved.baseId;label=resolved.name||item;
+        var price=prices.quote(placeOf(reference).bookHold,label);
+        if(!price||!Number.isInteger(price.sell)||price.sell<0||price.sell>MAX_GOLD)return {accepted:false,reason:'That item has no current shelf price.'};
+      }
+      var outgoing=SETTLEMENT.takeEntries(expected,baseId,count,kind==='fund'?minted:offShelf,kind==='restock'?deps.baseDish:undefined);
+      if(kind==='fund'){next.purse+=count;if(next.purse>MAX_GOLD)return {accepted:false,reason:'The trader purse is full.'};}
+      else next.stock=addStock(next.stock,outgoing.entries,label);
+      var moved=settlement.begin({merchantId:merchantId,humanId:actorId,profileId:profileId,caller:guard,previous:state,expected:expected,debit:outgoing.inventory,credit:[],kind:kind,next:next});
+      return Object.assign({label:label,count:count},moved);
+    }catch(error){return {accepted:false,reason:settlement.available()?said(error,'The contribution could not be completed. Refresh the ledger.','staff contribution'): 'The contribution is awaiting saved recovery.'};}
   }
 
   function activate(actorId, merchantId) {
@@ -3159,6 +3515,7 @@ function createMerchantTrading(deps) {
       });
     },
     command: command,
+    contribute:contribute,
     activate: activate,
     recover: recover,
     start: function () {
@@ -3209,6 +3566,10 @@ function installMerchantTrading(env) {
   var fs = require('fs');
   var path = require('path');
   var root = typeof __dirname === 'string' ? __dirname : path.dirname(__filename);
+  if ('validateInventoryAdmission' in mp && typeof mp.validateInventoryAdmission === 'function') {
+    try { mp.makeProperty('thornswoodBowReservation', { isVisibleByOwner:false, isVisibleByNeighbors:false, updateOwner:'', updateNeighbor:'' }); }
+    catch (error) { /* This hidden property may have been registered by an earlier gamemode load. */ }
+  }
   var file = path.join(root, 'data', 'merchant-traders.json');
   var doc = env.catalog || JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   var traderIds = new Set();
@@ -3230,6 +3591,7 @@ function installMerchantTrading(env) {
     },
     minted: minted,
     log:log,
+    stableForm: env.stableForm,
     prices: {
       quote: function (hold, item) {
         var books = g.__thornswoodBooks;
@@ -3292,6 +3654,9 @@ function installMerchantTrading(env) {
     places: doc.byRef || {},
     roleTables: env.roleTables,
     commissions: env.commissions,
+    baseDish: function (baseId) {
+      return g.__thornswoodNeeds?.plainDishOf?.(baseId) || 0;
+    },
     // What a commission pays for each good: the staff's reward prices, kept
     // with the books (#6180).
     rewards: {
@@ -3312,6 +3677,7 @@ function installMerchantTrading(env) {
     },
     suspended: env.suspended,
     quests: function () { return g.__thornswoodQuests; },
+    rumours: function () { return g.__thornswoodDungeonRumours; },
     resolve: function (name) {
       var fn = g.__thornswoodResolveItem;
       if (typeof fn !== 'function') return null;

@@ -3,7 +3,7 @@
 // #3144. Patrick, 22 Oct, A: seasons are mild, yields up or down a quarter,
 // winter cold a quarter faster. This runs the real season block out of
 // game/gamemode.js for the share and its rounding, then the real harvest()
-// and fish() over a stand-in for mp with that season behind them, and lifts
+// and a fish trap taken up over a stand-in for mp with that season behind them, and lifts
 // the cooling share out of the needs block. The crop bring-in is measured in
 // test-farming.js, which already runs the farming block.
 'use strict';
@@ -128,7 +128,7 @@ const outdoorCooling = (underSrc && coolSrc)
   ? new Function('g', underSrc + '\n' + coolSrc + '\nreturn outdoorCooling;')(global) : null;
 const needsClock = 1800000000000;
 const needsAPI = new Function('globalThis','mp','Date','setInterval','clearInterval','guard','notify','say',
-  needsSrc + '\nreturn globalThis.__thornswoodNeeds;')({}, {makeProperty() {}}, {now: () => needsClock},
+  'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')({}, {makeProperty() {}}, {now: () => needsClock},
   () => 0, () => {}, (_, fn) => fn, () => {}, () => {});
 function projectedTemperature(temp, target, cooling) {
   const n = needsAPI.fresh(); n.temp = temp; n.at = needsClock - 60000;
@@ -166,6 +166,7 @@ const plantCtx = {
   // The hold economy's count (#3164) is what the season let the pick give.
   economyGathered: (id, desc, n) => { counted.push(n); },
   harvestCrimson: () => 'crimson',
+  withinResourceReach: () => true,
   // No seasonal herb here (#3152): every plant is in season, so only the
   // quarter decides what a pick gives.
   FOOD_GROUPS: { inSeason: {} }
@@ -197,69 +198,62 @@ season('spring');
 line = pick(14);
 yes('a spring plant gives its one', line === 'You pick the Blue Mountain Flower.' && given[0] === 1);
 
-// ---- a fish caught, run --------------------------------------------------------
-const begin = src.indexOf('// SHARED RESOURCE STOCK BEGIN'), end = src.indexOf('// SHARED RESOURCE STOCK END');
-const fishCode = [src.slice(begin, end),
-  ...['FISH_BY_BASE', 'FISH_TUNING'].map(table),
-  "const RANK_LADDER=['novice','advanced','expert','master'];",
-  ...['isFish', 'idOf', 'mintedEntry', 'addItem', 'addItemsAtomic', 'waitWord', 'classGate', 'rankStep', 'rankWord',
-    'creditWork', 'withinResourceReach', 'fish'].map(topFn)].join('\n');
-const copy = v => v == null ? null : JSON.parse(JSON.stringify(v));
-let time = 1000000000;
-const values = new Map();
-const fishMp = {
-  makeProperty() {},
-  get(id, name) { return copy(values.get(id + ':' + name)); },
-  set(id, name, value) { values.set(id + ':' + name, copy(value)); },
-  getIdFromDesc(desc) { return parseInt(desc.split(':')[0], 16); }
+// ---- a fish trap taken up, run --------------------------------------------------
+// A pole's catch is one fish from a fishing spot, whose count the season moves
+// (test-package-fishing.js B23). The waters' own yields come up in a trap.
+const TRAP = '1549b:Thornswood-Content.esp', SALMON = '108e35:Skyrim.esm', MEAT = '65c9f:Skyrim.esm', WATER = 0x51;
+const trapFrom = src.indexOf('const FISH_TRAP_DESC = ITEMS.fishTrap;');
+const trapTo = src.indexOf('\nfunction fish(actorId, refrId, baseDesc) {', trapFrom);
+let time = 1000000000, credited = 0;
+const kept = new Map(), pack = {};
+const trapCtx = {
+  Math, Date: { now: () => time }, Number, Object, Array, String, JSON, log() {},
+  mp: {
+    makeProperty() {},
+    get(id, name) {
+      return name === 'baseDesc' ? SALMON : name === 'inventory' ? { entries: [{ baseId: TRAP, count: 1 }] } : kept.get(id + ':' + name);
+    },
+    set(id, name, value) { kept.set(id + ':' + name, JSON.parse(JSON.stringify(value))); },
+    getDescFromId(id) { return Number(id).toString(16) + ':Skyrim.esm'; }
+  },
+  ITEMS: { fishTrap: TRAP }, FISH_TRAP_MAX: 3, RANK_LADDER: ['novice', 'advanced', 'expert', 'master'],
+  FISH_BY_BASE: { [SALMON]: { produce: MEAT, name: 'Salmon Meat', from: 'Salmon', rank: 'novice' } },
+  isFish: d => d === SALMON, idOf: d => d, classGate: () => null, rankStep: () => 0, rankWord: r => 'a ' + r,
+  toolGate: () => null, withinResourceReach: () => true, randInt: lo => lo, waitWord: String,
+  creditWork() { credited++; return null; }, economyGathered() {}, takeItem: () => true,
+  addItemsAtomic(id, goods) { goods.forEach(g => { pack[g.item] = (pack[g.item] || 0) + g.count; }); return true; }
 };
-values.set('1:inventory', { entries: [] });
-values.set('1:locationalData', { pos: [0, 20, 0], rot: [0, 0, 0], cellOrWorldDesc: '3c:Skyrim.esm' });
-for (const ref of [81, 82, 83, 84]) {
-  values.set(ref + ':locationalData', { pos: [0, 0, 0], rot: [0, 0, 0], cellOrWorldDesc: '3c:Skyrim.esm' });
-  values.set(ref + ':type', 'MpObjectReference');
+trapCtx.addItem = (id, item, count) => trapCtx.addItemsAtomic(id, [{ item, count }]);
+vm.createContext(trapCtx);
+vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + '\n' + table('FISH_TUNING') + '\n' +
+  src.slice(trapFrom, trapTo), trapCtx);
+trapCtx.__thornswoodSeason = S;
+/** Sets a trap, waits out the water and takes it up: the line, and how many fish came. */
+function haul() {
+  trapCtx.placeFishTrap(1, WATER, SALMON);
+  time += 600000;
+  const before = pack[MEAT] || 0, worked = credited;
+  const took = trapCtx.collectFishTrap(1, WATER);
+  return { line: took.line, fish: (pack[MEAT] || 0) - before, work: credited - worked };
 }
-let credited = 0;
-const fishCtx = { mp: fishMp, Math, Date: { now: () => time }, Number, Map, Set, JSON, log() {},
-  toolGate() { return null; }, wearTool() { return null; }, randInt: (a) => a, economyGathered() {} };
-vm.createContext(fishCtx);
-vm.runInContext(fishCode, fishCtx);
-fishCtx.__thornswoodCharacter = {
-  gate() { return null; }, rankOf() { return 'novice'; }, credit() { credited++; return null; }
-};
-fishCtx.__thornswoodResourceStock = fishCtx.createSharedResourceStock(fishMp, () => time);
-fishCtx.__thornswoodSeason = S;
-const salmon = Object.keys(fishCtx.FISH_BY_BASE).find(k => fishCtx.FISH_BY_BASE[k].rank === 'novice');
-function held() {
-  const inv = values.get('1:inventory');
-  return inv.entries.reduce((n, e) => n + e.count, 0);
-}
-yes('the table has a novice water', !!salmon);
 
 season('winter');
 units([0.9]);
-let before = held();
-line = fishCtx.fish(1, 81, salmon);
-yes('a winter catch that comes to nothing says so: "' + line + '"',
-  line === 'Nothing comes out of the water this time. Winter gives less.' && held() === before && credited === 0);
-yes('and the water is fished out for its wait all the same',
-  fishCtx.fish(1, 81, salmon) === 'This water is fished out for now. 10 minutes to go.');
+let h = haul();
+yes('a winter trap that comes to nothing says so: "' + h.line + '"',
+  h.line === 'You take up your fish trap. Nothing is in it this time. Winter gives less.' && h.fish === 0);
 units([0.2]);
-before = held();
-line = fishCtx.fish(1, 82, salmon);
-yes('a winter catch that gives: "' + line + '"',
-  /^You take 1 .* Winter gives less\.$/.test(line) && held() === before + 1 && credited === 1);
+h = haul();
+yes('a winter trap that gives: "' + h.line + '"', /with 1 Salmon Meat in it\. Winter gives less\.$/.test(h.line) && h.fish === 1);
 season('summer');
 units([0.1]);
-before = held();
-line = fishCtx.fish(1, 83, salmon);
-yes('a summer catch takes a second a quarter of the time: "' + line + '"',
-  /^You take 2 .* Summer gives more\.$/.test(line) && held() === before + 2);
+h = haul();
+yes('a summer trap takes a second a quarter of the time: "' + h.line + '"',
+  /with 2 Salmon Meat in it\. Summer gives more\.$/.test(h.line) && h.fish === 2);
 season('spring');
-before = held();
-line = fishCtx.fish(1, 84, salmon);
-yes('a spring catch is the rank\'s and says nothing more: "' + line + '"',
-  /^You take 1 [^.]*\.$/.test(line) && held() === before + 1);
+h = haul();
+yes('a spring trap is the rank\'s and says nothing more: "' + h.line + '"',
+  h.line === 'You take up your fish trap with 1 Salmon Meat in it.' && h.fish === 1);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

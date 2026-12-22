@@ -336,7 +336,7 @@ Yes 'MainWindow.axaml: the fill sits over the face and under the words' ($fillAt
 $fillTag = if ($fillAt -ge 0) { $primary.Substring($primary.LastIndexOf('<', $fillAt), $primary.IndexOf('>', $fillAt) - $primary.LastIndexOf('<', $fillAt)) } else { '' }
 Yes 'MainWindow.axaml: the fill starts hidden, empty, from the left, and takes no clicks' ($fillTag -match 'IsVisible="False"' -and $fillTag -match 'Width="0"' -and $fillTag -match 'HorizontalAlignment="Left"' -and $fillTag -match 'IsHitTestVisible="False"')
 Yes 'MainWindow.axaml: the fill is the launcher''s accent colour, so every theme keeps its look' (([regex]::Matches($primary, 'Background="\{DynamicResource Accent\}"')).Count -ge 3)
-Yes 'MainWindow.axaml: the button keeps its height' ($primary -match '<Setter Property="Height" Value="56"/>')
+Yes 'MainWindow.axaml: the button keeps its height' ($primary -match '<Setter Property="Height" Value="66"/>')
 try {
     $doc = New-Object Xml.XmlDocument
     $doc.LoadXml($xamlText)
@@ -360,7 +360,7 @@ $draw = Body $shell 'static bool DrawStatus()'
 Yes 'Shell.cs: WireProgress is called' ($shell -match 'WireProgress\(\);')
 Yes 'DrawStatus: the button is off while work runs' ($draw -match 'btnPlay\.IsEnabled = [^;]*!working[ ;&]')
 $wAt = $draw.IndexOf('if (working && !playing)')
-Yes 'DrawStatus: the progress words come before every other reason' ($wAt -ge 0 -and $wAt -lt $draw.IndexOf('else if (ownGameBusy && !playing)') -and $wAt -lt $draw.IndexOf('else if (updatePending && !playing)'))
+Yes 'DrawStatus: the progress words come before every other reason' ($wAt -ge 0 -and $wAt -lt $draw.IndexOf('else if (ownGameBusy && !playing)') -and $wAt -lt $draw.IndexOf('else if (((updatePending && !updateAnswered) || termsChecking)') -and $wAt -lt $draw.IndexOf('else if (blocking.Count > 0 && !playing)'))
 Yes 'DrawStatus: with no work, the fill goes' ($draw -match 'if \(!working\) HidePlayFill\(\);')
 Yes 'DrawStatus: PLAY is still the last word' ($draw -match 'btnPlay\.Content = "PLAY";')
 $heal = Body $shell 'static void HealClientBackground()'

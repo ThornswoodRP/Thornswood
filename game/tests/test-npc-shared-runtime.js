@@ -54,7 +54,9 @@ function actor(overrides = {}) {
   return Object.assign({ pos:[10,10,0], rot:[0,0,0], cellOrWorld:60,
     isDead:false, isDisabled:false, aggression:0, confidence:3,
     factions:[], combatTarget:0, canSwim:false, canFly:false, immobile:false,
-    aggroRadius:[0,0,0],meleeReach:128,meleeAllowance:32 }, overrides);
+    aggroRadius:[0,0,0],meleeReach:128,meleeAllowance:32,
+    // getNpcAIState's walk and run (#7312): NPC_Default_MT, every playable race's.
+    walkSpeed:80.1,runSpeed:370 }, overrides);
 }
 
 function fixture(options = {}) {
@@ -63,7 +65,7 @@ function fixture(options = {}) {
   vm.runInContext(source.slice(begin, end), context);
   assert.equal(typeof context.startSharedNpcServerRuntime, 'function',
     'A shared production entry must replace the single-actor deployed entry');
-  let time = 0, sequence = 0, callback = null;
+  let time = options.start || 0, sequence = 0, callback = null;
   const pending = new Map(), states = new Map(), persisted = new Map(), writes = [];
   // A spawn made in this run of the server (#2623); kept and temporary are
   // checked in test-npc-population-runtime.js.
@@ -74,7 +76,7 @@ function fixture(options = {}) {
   humanIds.forEach(id => states.set(id, actor(options.human && options.human[id])));
   let online = humanIds.slice();
   const originalIds = [...states.keys()], moved = new Set(), controlled = new Set();
-  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [];
+  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [], sheathes = [];
   const meshes = options.meshes || new Map([[60, square()]]);
   const navLookedUp = new Set();
   const budgetViolations = [];
@@ -107,6 +109,7 @@ function fixture(options = {}) {
         actorIds:ids.slice(cursor, cursor + limit)};
     },
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     setNpcPlacementExclusions() {},
     getNpcAIState(id) {
       if (options.badState === id) throw new Error('one malformed actor');
@@ -115,6 +118,8 @@ function fixture(options = {}) {
     },
     getFactionReactions() { return plain(options.reactions || []); },
     get(id, prop) {
+      // A gate's live state (#9536): disabled, and the last animation played.
+      if (options.gateState && options.gateState.has(id)) return options.gateState.get(id)[prop] ?? null;
       if (id === 0 && prop === 'onlinePlayers') {
         if (options.onlineFails && options.onlineFails()) throw new Error('observer list unreadable');
         return online.slice();
@@ -147,6 +152,8 @@ function fixture(options = {}) {
       return meshes.has(cell) ? [cell + 1000000] : [];
     },
     lookupEspmRecordById(id) {
+      if (options.gateScripts && options.gateScripts.has(id))
+        return {record:{fields:[{type:'VMAD',data:Buffer.from(options.gateScripts.get(id),'latin1')}]}};
       if (options.records) {
         const record = options.records.get(id);
         if (!record) throw new Error('missing mesh record');
@@ -179,7 +186,8 @@ function fixture(options = {}) {
       assert.ok(!state.isDead && !state.isDisabled && !state.immobile, 'Inactive NPCs pause');
       assert.ok(pos.length === 3 && pos.every(Number.isFinite));
       assert.ok(rot.length === 3 && rot.every(Number.isFinite));
-      assert.ok(Number.isFinite(speed) && speed >= 0 && speed <= 300);
+      // MpActor::UpdateServerMovement: no faster than its run (#7312).
+      assert.ok(Number.isFinite(speed) && speed >= 0 && speed <= state.runSpeed);
       const nearby = online.some(h => states.get(h).cellOrWorld === state.cellOrWorld &&
         Math.hypot(...states.get(h).pos.map((v,i) => v-state.pos[i])) <= 4096);
       spend(nearby ? 'near' : 'background');
@@ -200,7 +208,7 @@ function fixture(options = {}) {
       if (Math.hypot(...pos.map((v,i) => v-state.pos[i])) > 0.001) moved.add(id);
       moves.push({id, pos:pos.slice(), from:state.pos.slice(), at:time, speed});
       snapshots.push({id,pos:pos.slice(),at:time,speed,
-        runMode:speed > 0 ? 'Walking' : 'Standing',reliable:false});
+        runMode:speed > state.walkSpeed ? 'Running' : speed > 0 ? 'Walking' : 'Standing',reliable:false});
       state.pos = pos.slice(); state.rot = rot.slice();
     },
     stopNpcMovement(id) {
@@ -208,18 +216,29 @@ function fixture(options = {}) {
       const state = states.get(id);
       snapshots.push({id,pos:state.pos.slice(),at:time,speed:0,runMode:'Standing',reliable:true});
     },
+    // MpActor::SheatheServerWeapon (#7312); serverNpcAttack draws.
+    sheatheNpcWeapon(id) {
+      assert.ok(controlled.has(id),'Sheathing requires server authority');
+      const state = states.get(id);
+      assert.ok(!state.isDead && !state.isDisabled,'Only a living NPC sheathes');
+      sheathes.push({id,at:time,drawn:!!state.isWeapDrawn});
+      state.isWeapDrawn = false;
+    },
     serverNpcAttack(id, target) {
       assert.ok(controlled.has(id));
       const attacker = states.get(id),victim = states.get(target);
       const attack = {id,target,at:time,distance:Math.hypot(...attacker.pos.map((v,i) =>
         v-victim.pos[i]))};
       attackAttempts.push(attack);
+      attacker.isWeapDrawn = true;
       if(!Number.isFinite(attacker.meleeReach) || attacker.meleeReach <= 0 ||
           attack.distance > Math.min(300,attacker.meleeReach+victim.meleeAllowance)) return false;
       attacks.push(attack);
       return true;
     },
     placeActor() { assert.fail('No new cast members'); },
+    // The engine's Obstacle placements by place (#9536).
+    ...(options.gates ? {getNavmeshObstacles(cell) { return plain(options.gates.filter(g => g.cell === cell)); }} : {}),
     destroyActor() { assert.fail('No cast removals'); }
   };
   let population = options.population ? {
@@ -237,9 +256,11 @@ function fixture(options = {}) {
   // How often each of the runtime's tasks reads the clock (#3181): a read
   // per NPC it looks at, so it counts how many a pass looks at.
   const reads = new Map();
+  // How many times each of the runtime's tasks ran (#7738).
+  const ran = new Map();
   let task = '';
   runtime = context.startSharedNpcServerRuntime(api, timers, () => { reads.set(task, (reads.get(task) || 0) + 1); return time; },
-    text => logs.push(text), population);
+    text => logs.push(text), population, options.startPose ? {startPose:options.startPose} : undefined);
   function advance(ms) {
     const until = time + ms;
     let runs = 0;
@@ -248,6 +269,7 @@ function fixture(options = {}) {
       if (task.at > until) break;
       time = task.at; pending.delete(handle); callback = {};
       const named = task.fn.npcRuntimeTask || '';
+      ran.set(named, (ran.get(named) || 0) + 1);
       try { taskName(named); task.fn(); } finally { callback = null; taskName(''); }
       assert.ok(++runs < 30000, 'Each turn must yield rather than reschedule endlessly');
     }
@@ -259,13 +281,13 @@ function fixture(options = {}) {
   }
   function taskName(name) { task = name; }
   function stop() { runtime.stop(); assert.equal(pending.size, 0, 'Stop cancels every timer'); }
-  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,
+  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,
     timers, policyEvents, loadedLookups:() => loadedLookups,
     addNpc(id, overrides = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
       originalIds.push(id);
     },
-    time:() => time, status:() => plain(runtime.getStatus()), reads,
+    time:() => time, status:() => plain(runtime.getStatus()), reads, ran,
     advance, stop, disconnect(id) { online = online.filter(other => other !== id); },
     forget(id) { runtime.forget(id); }};
 }
@@ -281,6 +303,93 @@ test('All eligible loaded identities move unattended, with no cast changes', () 
   f.advance(30000);
   assert.deepEqual([...f.moved].sort((a,b) => a-b), f.ids);
   assert.equal(f.controlled.size, f.ids.length);
+  f.stop();
+});
+// #6620: a coach driver's game sits him on his carriage's seat, so the server
+// holds him where the seat puts him and never walks him off it.
+test('A seated NPC is put on its seat once and never walked', () => {
+  const seat = {pos:[200,200,132.35], rot:[0,0,188.1]};
+  const f = fixture({ids:[1,2], free:new Set([1]), population:id =>
+    Object.assign({home:[10,10,0], cell:60, leash:512, swims:false, ambush:false}, id === 1 ? {seat} : {})});
+  f.advance(61000);
+  const seated = f.moves.filter(m => m.id === 1);
+  assert.equal(seated.length, 1, 'one move, onto the seat');
+  assert.deepEqual(seated[0].pos, seat.pos);
+  assert.equal(seated[0].speed, 0);
+  assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
+  assert.ok(f.moved.has(2), 'the one without a seat still walks');
+  assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
+  f.stop();
+});
+// #4641: a guild trader keeps shop hours on the server's game clock, the UTC
+// hour (GameClock.h), so the fixture's clock starts at a time of day.
+const HOUR = 3600000;
+// An 8 by 8 grid of 75-unit squares, two triangles each, over 0 to 600.
+function grid() {
+  const vertices = [], triangles = [];
+  for (let y = 0; y <= 8; y++) for (let x = 0; x <= 8; x++) vertices.push([x * 75, y * 75, 0]);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const a = y * 9 + x, b = a + 1, c = a + 9, d = c + 1;
+    triangles.push([a, b, c], [b, d, c]);
+  }
+  return geometry(vertices, triangles);
+}
+const POST = [300, 300, 0];
+const trader = work => () => Object.assign({home:POST.slice(), cell:60, leash:512, swims:false, ambush:false},
+  work ? {work:{from:8, to:20, radius:128}} : {});
+const fromPost = p => Math.hypot(p[0] - POST[0], p[1] - POST[1]);
+test('A trader in its shop hours walks back to its post and stays there', () => {
+  const f = fixture({ids:[7], start:12 * HOUR, meshes:new Map([[60, grid()]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:trader(true)});
+  // Nobody is near, so it takes one leg of its way every 15 s (#3181).
+  f.advance(600000);
+  const moves = f.moves.filter(m => m.id === 7);
+  const arrived = moves.findIndex(m => fromPost(m.pos) <= 128);
+  assert.ok(arrived >= 0, 'it reaches its post');
+  assert.ok(moves.slice(arrived).every(m => fromPost(m.pos) <= 128), 'and never leaves it in its hours');
+  assert.ok(moves.slice(arrived + 1).some(m => m.speed > 0), 'it still moves about at its post');
+  assert.ok(fromPost(f.states.get(7).pos) <= 128);
+  f.stop();
+});
+// Out of its hours nothing sends it to its post: from the same corner it
+// keeps to wherever its wander takes it, inside its home range.
+const neverAtPost = f => f.moves.filter(m => m.id === 7).every(m => fromPost(m.pos) > 128);
+test('Outside its shop hours a trader is not sent to its post, at 2 AM and from 8 PM', () => {
+  for (const start of [2 * HOUR, 20 * HOUR]) {
+    const f = fixture({ids:[7], start, meshes:new Map([[60, grid()]]),
+      npc:{7:{pos:[40, 40, 0]}}, population:trader(true)});
+    f.advance(600000);
+    assert.ok(f.moved.has(7), 'it walks');
+    assert.ok(neverAtPost(f), 'and is not walked to its post from ' + start / HOUR);
+    f.stop();
+  }
+});
+test('A trader is walked to its post once 8 AM comes', () => {
+  const f = fixture({ids:[7], start:8 * HOUR - 300000, meshes:new Map([[60, grid()]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:trader(true)});
+  f.advance(1200000);
+  const moves = f.moves.filter(m => m.id === 7);
+  assert.ok(moves.filter(m => m.at < 8 * HOUR).every(m => fromPost(m.pos) > 128), 'not before 8 AM');
+  assert.ok(fromPost(f.states.get(7).pos) <= 128, 'at its post after');
+  f.stop();
+});
+test('An NPC with no work hours is not sent to the same post at noon', () => {
+  const f = fixture({ids:[7], start:12 * HOUR, meshes:new Map([[60, grid()]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:trader(false)});
+  f.advance(600000);
+  assert.ok(f.moved.has(7) && neverAtPost(f));
+  f.stop();
+});
+test('A trader whose post no verified edge reaches walks its home range and is reported once', () => {
+  // Two squares with no shared edge: the post is on the other one.
+  const apart = geometry([[0,0,0],[200,0,0],[0,200,0],[200,200,0],[250,250,0],[450,250,0],[250,450,0],[450,450,0]],
+    [[0,1,2],[1,3,2],[4,5,6],[5,7,6]]);
+  const f = fixture({ids:[7], start:12 * HOUR, meshes:new Map([[60, apart]]),
+    npc:{7:{pos:[40, 40, 0]}}, population:() => ({home:[350, 350, 0], cell:60, leash:512, swims:false, ambush:false,
+      work:{from:8, to:20, radius:64}})});
+  f.advance(120000);
+  assert.ok(f.moved.has(7), 'it keeps walking where it is');
+  assert.equal(f.logs.filter(line => /7 is in its work hours and has no verified route back to its post/.test(line)).length, 1);
   f.stop();
 });
 test('A single isolated triangle supports safe background activity', () => {
@@ -363,6 +472,70 @@ test('A live friendly faction change cancels spontaneous attacks before the obse
   assert.equal(f.attacks.length,0,'Fresh common faction membership must suppress cached hostility');
   assert.ok(f.controlled.has(1)); f.stop();
 });
+// A corridor 1200 long and 200 wide, a gate standing across it at x 600 (#9536).
+function corridor() {
+  const vertices = [], triangles = [];
+  for (let i = 0; i <= 6; i++) vertices.push([200*i,0,0],[200*i,200,0]);
+  for (let i = 0; i < 6; i++) triangles.push([2*i,2*i+2,2*i+1],[2*i+2,2*i+3,2*i+1]);
+  return geometry(vertices, triangles);
+}
+function gated(state, extra = {}) {
+  return fixture(Object.assign({count:1, humans:[100], meshes:new Map([[60, corridor()]]),
+    npc:{1:{aggression:2, pos:[100,100,0]}}, human:{100:{pos:[1100,100,0]}},
+    gates:[{cell:60, id:500, base:501, pos:[600,100,0], rot:[0,0,0], scale:1, bounds:[-10,-100,0,10,100,300]}],
+    gateScripts:new Map([[501, '..default2StateActivator..isOpen..']]),
+    gateState:new Map([[500, Object.assign({isDisabled:false, lastAnimEvent:null}, state)]])}, extra));
+}
+test('A shut gate is a wall: an NPC behind it never reaches the person beyond it', () => {
+  const f = gated({lastAnimEvent:'close'});
+  f.advance(30000);
+  assert.equal(f.attacks.length, 0, 'no blow lands through a shut gate');
+  const furthest = Math.max(...f.moves.filter(m => m.id === 1).map(m => m.pos[0]));
+  assert.ok(furthest <= 400.01, 'it never steps onto the floor under the gate, furthest x ' + furthest);
+  f.stop();
+});
+test('A gate opened by the server lets the NPC through to the person beyond it', () => {
+  const f = gated({lastAnimEvent:'open'});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0, 'it reaches the person once the gate stands open');
+  f.stop();
+});
+test('A gate Skyrim places open and the server never moved stands open', () => {
+  const placed = gated({}, {startPose:id => id === 500 ? 'opened' : ''});
+  placed.advance(30000);
+  assert.ok(placed.attacks.length > 0, 'its start pose opens it');
+  placed.stop();
+  const shut = gated({});
+  shut.advance(30000);
+  assert.equal(shut.attacks.length, 0, 'with no start pose it stands shut');
+  shut.stop();
+});
+test('A disabled gate is no wall, and a bridge is never a gate', () => {
+  const disabled = gated({isDisabled:true, lastAnimEvent:'close'});
+  disabled.advance(30000);
+  assert.ok(disabled.attacks.length > 0, 'a disabled gate stands nowhere');
+  disabled.stop();
+  const bridge = gated({lastAnimEvent:'close'}, {gateScripts:new Map([[501, '..default2StateActivator..raised..']])});
+  bridge.advance(30000);
+  assert.ok(bridge.attacks.length > 0, 'a retractable bridge stands lowered and walkable');
+  bridge.stop();
+});
+test('A gate is turned the engine\'s way, clockwise from above, before it walls anything', () => {
+  // Its bounds run from -500 to 0 along its own x, standing at y -150 beside
+  // the corridor. Unturned it lies along the world's x, off the corridor.
+  // Turned 90 degrees clockwise its own x runs along the world's -y, so -500
+  // to 0 reaches from y -150 to 350, across the corridor.
+  const gate = rot => [{cell:60, id:500, base:501, pos:[600,-150,0], rot:[0,0,rot], scale:1,
+    bounds:[-500,-10,0,0,10,300]}];
+  const unturned = gated({lastAnimEvent:'close'}, {gates:gate(0)});
+  unturned.advance(30000);
+  assert.ok(unturned.attacks.length > 0, 'unturned it walls nothing');
+  unturned.stop();
+  const turned = gated({lastAnimEvent:'close'}, {gates:gate(Math.PI/2)});
+  turned.advance(30000);
+  assert.equal(turned.attacks.length, 0, 'turned it stands across the corridor');
+  turned.stop();
+});
 test('Retaliation approaches a distant target through connected triangles before attacking', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
     human:{100:{pos:[500,500,0]}}});
@@ -408,7 +581,7 @@ test('Confidence-zero retaliation can flee without any melee reach', () => {
     npc:{1:{confidence:0,combatTarget:100,meleeReach:0}},human:{100:{pos:[20,20,0]}}});
   f.advance(15000);
   assert.equal(f.attackAttempts.length,0);
-  assert.ok(f.moves.some(move => move.at >= 10000 && move.speed > 0));
+  assert.ok(f.moves.some(move => move.speed > 0));
   assert.ok(f.moves.some(move => Math.hypot(move.pos[0]-20,move.pos[1]-20) > 150),
     'Melee capability cannot suppress confidence-driven flight');
   assert.ok(f.controlled.has(1)); f.stop();
@@ -536,18 +709,55 @@ for (const near of [false,true]) {
     f.stop();
   });
 }
-test('Confidence zero retaliation flees and keeps moving after the portal phase', () => {
+test('A fleeing NPC does not turn back through the same portal toward a stationary target', () => {
+  const target = [20,20,0];
   const f = fixture({count:1,humans:[100],npc:{1:{confidence:0,combatTarget:100}},
-    human:{100:{pos:[20,20,0]}}});
+    human:{100:{pos:target}}});
   f.advance(15000);
-  assert.equal(f.attacks.length,0,'Cowardly retaliation must not attack');
-  assert.ok(f.moves.some(m => m.at >= 10000 && m.speed > 0),
-    'A flee route must not stall at an already-reached portal');
-  assert.ok(f.moves.some(m => Math.hypot(m.pos[0]-20,m.pos[1]-20) > 150),
-    'Retaliation moves away from the aggressor');
+  assert.equal(f.attacks.length,0,'Flight does not attack');
+  const distances = f.moves.filter(move => move.id === 1)
+    .map(move => Math.hypot(move.pos[0]-target[0],move.pos[1]-target[1]));
+  assert.ok(Math.max(...distances)>500, 'The actor reaches safety across the portal');
+  const afterPortal = distances.slice(distances.findIndex(distance => distance>500));
+  assert.ok(Math.min(...afterPortal)>490, 'The actor stays away from its threat');
   assert.ok(f.controlled.has(1));
   f.stop();
 });
+// #8641, #8783: open ground of squares `size` across, `n` to a side.
+function openGround(n, size) {
+  const v = [], t = [], at = (x, y) => y * (n + 1) + x;
+  for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) v.push([x * size, y * size, 0]);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    t.push([at(x, y), at(x + 1, y), at(x, y + 1)]);
+    t.push([at(x + 1, y), at(x + 1, y + 1), at(x, y + 1)]);
+  }
+  return geometry(v, t);
+}
+// A cowardly animal with an attack radius of 500 and a person standing 400
+// away from it, still: it flees once, and never turns back into the radius.
+function radiusFlight(n, size) {
+  const person = [1900,1500,0];
+  const f = fixture({count:1,humans:[100],meshes:new Map([[60,openGround(n,size)]]),
+    npc:{1:{pos:[1500,1500,0],confidence:0,aggression:0,aggroRadius:[0,0,500],meleeReach:0}},
+    human:{100:{pos:person,isHuman:true,isConnected:true}}});
+  f.advance(60000);
+  const modes = f.writes.filter(w => w.id === 1 && w.prop === 'thornswoodNpcActivity').map(w => w.value.mode);
+  const steps = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  const away = steps.map(m => Math.hypot(m.pos[0]-person[0],m.pos[1]-person[1]));
+  return {f,modes,steps,away};
+}
+for (const [n,size] of [[30,100],[60,50]]) {
+  test('A flight the aggro radius started is not ended at the radius on navmesh ' + size + ' across', () => {
+    const {f,modes,steps,away} = radiusFlight(n,size);
+    assert.deepEqual(modes, ['ambient','flee'],
+      'one flight, never back to wandering beside the person: ' + modes.join(' '));
+    assert.ok(steps.length > 0 && steps.every(m => m.speed === 370), 'it runs the whole way');
+    for (let i = 1; i < away.length; i++)
+      assert.ok(away[i] >= away[i-1] - 0.01, 'it never steps back toward the person: ' + away[i-1] + ' then ' + away[i]);
+    assert.ok(away.at(-1) > 1000, 'it gets well clear: ' + away.at(-1));
+    f.stop();
+  });
+}
 test('An elevated retaliation target is approached on the NPC floor without authority loss', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
     human:{100:{pos:[500,500,40]}}});
@@ -785,10 +995,61 @@ test('Ambient routine remains active inside a narrow authored home leash', () =>
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.ok(f.moved.has(1)); f.stop();
 });
-test('Retaliation cannot chase outside the authored home leash', () => {
+// #8985: trolls shot from 1,800 units away, outside their 1,536-unit home
+// circle, stood still until they died. Somebody who hurt an NPC is followed
+// anywhere in its cell; afterwards it walks back into its circle.
+const outside = (move,home,leash) => Math.hypot(...move.pos.map((v,i) => v-home[i])) > leash+0.01;
+test('Somebody who hurt it is followed out of the home circle and fought (#8985)', () => {
   const home = [100,100,0], leash = 40;
   const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
     humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.moves.some(move => move.id === 1 && outside(move,home,leash)),'It leaves its circle after them');
+  assert.ok(f.attacks.some(attack => attack.id === 1 && attack.target === 100),'It fights back');
+  f.stop();
+});
+test('After the fight it walks back into its home circle and stays there (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0);
+  f.states.get(100).isDead = true; f.states.get(1).combatTarget = 0;
+  const from = f.moves.length;
+  f.advance(30000);
+  const after = f.moves.slice(from).filter(move => move.id === 1);
+  assert.ok(f.sheathes.some(s => s.id === 1),'The weapon goes away');
+  assert.ok(after.filter(move => outside(move,home,leash)).every(move => move.speed <= f.states.get(1).walkSpeed),
+    'It walks back, not runs');
+  const back = after.findIndex(move => !outside(move,home,leash));
+  assert.ok(back >= 0,'It reaches its circle');
+  checkLeash(after.slice(back),home,leash);
+  assert.ok(!outside({pos:f.states.get(1).pos},home,leash));
+  f.stop();
+});
+test('A fight never starts with somebody outside the home circle', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[500,500,0]}},population:homePolicy(home,60,leash)});
+  f.advance(30000); checkLeash(f.moves,home,leash);
+  assert.equal(f.attackAttempts.length,0); f.stop();
+});
+test('A fight started inside the home circle follows them out of it (#8985)', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),aggression:3}},
+    humans:[100],human:{100:{pos:[120,120,0]}},population:homePolicy(home,60,leash)});
+  f.advance(5000);
+  assert.ok(f.attackAttempts.length > 0,'The fight starts');
+  f.states.get(100).pos = [500,500,0];
+  const from = f.attacks.length;
+  f.advance(30000);
+  assert.ok(f.attacks.slice(from).some(attack => attack.id === 1 && attack.target === 100),'It goes after them');
+  f.stop();
+});
+test('Nobody is followed into another cell', () => {
+  const home = [100,100,0], leash = 40;
+  const f = fixture({count:1,npc:{1:{pos:home.slice(),combatTarget:100}},
+    humans:[100],human:{100:{pos:[500,500,0],cellOrWorld:61}},population:homePolicy(home,60,leash)});
   f.advance(30000); checkLeash(f.moves,home,leash);
   assert.equal(f.attackAttempts.length,0); f.stop();
 });
@@ -1132,11 +1393,169 @@ test('The mesh, search, prepare and near tasks sleep while they have nothing to 
     assert.equal(runs()[name], before[name], name + ' sleeps again once its work is done');
   f.stop();
 });
+test('The background task runs only when an NPC or the minute report is due', () => {
+  // #7738: backgroundTick ran every 20 ms whatever was due, 3,000 times a
+  // minute with every NPC stationary and nobody near.
+  const background = f => f.ran.get('backgroundTick') || 0;
+  const minute = f => f.logs.filter(line => line.startsWith('Shared NPC activity')).length;
+  // Three NPCs with no navigation: all stationary, none ever due.
+  const still = fixture({count:3, meshes:new Map()});
+  still.advance(30000);
+  assert.equal(still.status().unavailable, 3, 'The whole cast is stationary');
+  let runs = background(still), reports = minute(still);
+  still.advance(180000);
+  assert.ok(background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
+  assert.equal(minute(still) - reports, 3, 'and the minute report still comes every minute');
+  still.stop();
+  // Three wandering NPCs nobody can see: a turn each every 15 seconds.
+  const walking = fixture({count:3});
+  walking.advance(30000);
+  assert.equal(walking.status().active, 3);
+  runs = background(walking);
+  const from = walking.moves.length;
+  walking.advance(60000);
+  assert.ok(background(walking) - runs <= 3 * 4 + 2, 'One run per turn due, about 13 a minute: ' + (background(walking) - runs));
+  for (const id of [1, 2, 3]) assert.ok(walking.moves.slice(from).some(m => m.id === id), 'NPC ' + id + ' still walks');
+  walking.stop();
+});
 test('A fight nobody can see keeps its pace: the less frequent steps are for wandering only', () => {
   const f = fixture({count:2, npc:{1:{aggression:3, pos:[100,100,0]}, 2:{aggression:0, pos:[150,150,0]}}});
   for (let i = 0; i < 6; i++) f.advance(10000);
   const hits = f.attacks.filter(a => a.id === 1);
   assert.ok(hits.length > 15, 'Unseen, 1 still attacks 2 at its usual pace: ' + hits.length + ' attacks in a minute');
+  f.stop();
+});
+
+// #7312: a Damphall Mine miner walked up to a tester and killed them. Every
+// server NPC moved at 60 in every mode, every game played a walk, and after
+// its first fight it wandered with its weapon out.
+test('A wandering NPC walks at its race\'s walk, and is sent a walk', () => {
+  const f = fixture({count:1, npc:{1:{walkSpeed:77,runSpeed:339}}, humans:[100], human:{100:{pos:[300,300,0]}}});
+  f.advance(30000);
+  const walking = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  assert.ok(walking.length > 0, 'it wanders');
+  assert.ok(walking.every(m => m.speed === 77), 'at its walk: ' + [...new Set(walking.map(m => m.speed))]);
+  assert.ok(f.snapshots.filter(s => s.id === 1 && s.speed > 0).every(s => s.runMode === 'Walking'));
+  f.stop();
+});
+test('A chase runs at the race\'s run, and is sent a run', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
+    human:{100:{pos:[500,500,0]}}});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0, 'it reaches the target and attacks');
+  const chase = f.moves.filter(m => m.id === 1 && m.speed > 0 && m.at < f.attacks[0].at);
+  assert.ok(chase.length > 0 && chase.every(m => m.speed === 370), 'the chase is at 370: ' + [...new Set(chase.map(m => m.speed))]);
+  assert.ok(f.snapshots.filter(s => s.id === 1 && s.speed > 0 && s.at < f.attacks[0].at).every(s => s.runMode === 'Running'));
+  // It covers the 693 units to its target in under three seconds, not the
+  // eleven and a half a walk at 60 took.
+  assert.ok(f.attacks[0].at < 3000, 'first attack at ' + f.attacks[0].at + ' ms');
+  f.stop();
+});
+test('A flight runs at the race\'s run', () => {
+  const f = fixture({count:1, humans:[100],
+    npc:{1:{confidence:0,combatTarget:100,meleeReach:0}},human:{100:{pos:[20,20,0]}}});
+  f.advance(3000);
+  const flight = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  assert.ok(flight.length > 0 && flight.every(m => m.speed === 370), 'flees at 370: ' + [...new Set(flight.map(m => m.speed))]);
+  f.stop();
+});
+test('A fight that ends puts the weapon away, and wandering does not draw it again', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
+    human:{100:{pos:[60,60,0]}}});
+  f.advance(3000);
+  assert.ok(f.attacks.length > 0, 'it fights');
+  assert.ok(f.states.get(1).isWeapDrawn, 'the swing drew its weapon');
+  assert.equal(f.sheathes.length, 0, 'nothing is put away mid fight');
+  // The fight is over: the target falls and nobody else is hostile.
+  f.states.get(1).combatTarget = 0;
+  f.states.get(100).isDead = true;
+  f.advance(1000);
+  assert.equal(f.sheathes.length, 1, 'one sheathe when it ends: ' + JSON.stringify(f.sheathes));
+  assert.equal(f.sheathes[0].drawn, true);
+  assert.equal(f.states.get(1).isWeapDrawn, false);
+  f.advance(30000);
+  assert.equal(f.sheathes.length, 1, 'wandering asks for nothing more');
+  const after = f.moves.filter(m => m.id === 1 && m.speed > 0 && m.at > f.sheathes[0].at);
+  assert.ok(after.length > 0 && after.every(m => m.speed === 80.1), 'and it walks again');
+  f.stop();
+});
+
+// #9538: a summoned creature is a server actor that keeps to its caster and
+// fights what fights them, never its caster, never a person unprovoked.
+const summonPolicy = (summons, caster = 100) => (id, state) =>
+  Object.assign({home:state.pos.slice(), cell:60, leash:summons.has(id) ? 2048 : 4096, swims:false, ambush:false},
+    summons.has(id) ? {summon:{caster}, follow:caster} : {});
+const near = (f, a, b) => Math.hypot(...f.states.get(a).pos.map((v,i) => v-f.states.get(b).pos[i]));
+test('A summon walks after its caster and stops beside them', () => {
+  const f = fixture({ids:[1], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[20,20,0]}}, human:{100:{isConnected:true, pos:[560,560,0]}}});
+  f.advance(15000);
+  assert.ok(near(f,1,100) <= 200, 'ends beside its caster: ' + near(f,1,100));
+  assert.equal(f.attackAttempts.length, 0, 'and attacks nobody');
+  f.states.get(100).pos = [30,560,0];
+  f.advance(15000);
+  assert.ok(near(f,1,100) <= 200, 'and follows when its caster moves on: ' + near(f,1,100));
+  f.stop();
+});
+test('A summon never turns on its caster, even after a blow from them', () => {
+  const f = fixture({ids:[1], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{combatTarget:100, aggression:3, factions:[{id:7,rank:0}]}},
+    human:{100:{isConnected:true, pos:[60,60,0], factions:[{id:8,rank:0}]}},
+    reactions:[{source:7,target:8,reaction:1}]});
+  f.advance(15000);
+  assert.deepEqual(f.attackAttempts.filter(a => a.target === 100), []);
+  f.stop();
+});
+test('A summon fights the NPC that fights its caster', () => {
+  const f = fixture({ids:[1,2], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[20,20,0]}, 2:{pos:[330,330,0], combatTarget:100}},
+    human:{100:{isConnected:true, pos:[300,300,0]}}});
+  f.advance(15000);
+  assert.ok(f.attacks.some(a => a.id === 1 && a.target === 2), 'it strikes the attacker: ' + JSON.stringify(f.attackAttempts.slice(0,3)));
+  assert.ok(!f.attackAttempts.some(a => a.id === 1 && a.target === 100));
+  f.stop();
+});
+test('A summon leaves an NPC alone that has no quarrel with its caster', () => {
+  const f = fixture({ids:[1,2], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[20,20,0]}, 2:{pos:[330,330,0]}},
+    human:{100:{isConnected:true, pos:[300,300,0]}}});
+  f.advance(15000);
+  assert.equal(f.attackAttempts.filter(a => a.id === 1).length, 0);
+  f.stop();
+});
+test('An NPC hostile to the caster fights their summon as it would the caster', () => {
+  const f = fixture({ids:[1,2], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[300,300,0]}, 2:{pos:[330,330,0], aggression:1, factions:[{id:7,rank:0}]}},
+    human:{100:{isConnected:true, pos:[280,280,0], factions:[{id:8,rank:0}]}},
+    reactions:[{source:7,target:8,reaction:1}]});
+  f.advance(15000);
+  assert.ok(f.attackAttempts.some(a => a.id === 2 && a.target === 1), 'the hostile NPC goes for the summon too');
+  assert.ok(f.attacks.some(a => a.id === 1 && a.target === 2), 'and the summon fights it');
+  f.stop();
+});
+// #8546: a fight with a person that ends says why, once, in the server log.
+test('A fight that ends says why: the target left the cell', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{aggression:2}},
+    human:{100:{pos:[500,500,0]}}});
+  f.advance(3000);
+  assert.ok(f.moves.some(m => m.id === 1), 'the fight started');
+  f.states.get(100).cellOrWorld = 61;
+  f.advance(3000);
+  const lines = f.logs.filter(l => /stops fighting/.test(l));
+  assert.equal(lines.length, 1, 'one line: ' + lines.join(' | '));
+  assert.match(lines[0], /^NPC 1 stops fighting 64: the target left the cell; \d+ away, no home$/);
+  f.stop();
+});
+test('A fight that ends with no way to the target names the route limit', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
+    human:{100:{pos:[500,500,0]}}});
+  f.advance(3000);
+  f.states.get(1).combatTarget = 0;
+  f.states.get(100).pos = [5000,5000,0];
+  f.advance(3000);
+  const lines = f.logs.filter(l => /stops fighting/.test(l));
+  assert.equal(lines.length, 1, 'one line: ' + lines.join(' | '));
+  assert.match(lines[0], /stops fighting 64: nothing holds the fight: no blow to answer, and not hostile from where it stands; \d+ away, no home$/);
   f.stop();
 });
 

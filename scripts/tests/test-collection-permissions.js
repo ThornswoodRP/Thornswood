@@ -18,7 +18,8 @@
 //      date, who read it, a collections value the check knows and the page's
 //      own words, with no mail address copied in;
 //   2. it is the record of the revision records\collection-plugins.json is,
-//      and every plugin there but the game's own six is named by a mod in it,
+//      and every plugin there but the game's own (the six, and what
+//      records/creation-plugins.json names) is named by a mod in it,
 //      so a plugin cannot reach the servers from a mod nobody read;
 //   3. every mod in it has a reading, or is one of Thornswood's own two;
 //   4. the check refuses a mod with no reading, a mod the record does not
@@ -42,6 +43,10 @@ const cp = require(path.join(ROOT, 'scripts', 'release', 'collection-permissions
 const PLUGINS = path.join(ROOT, 'records', 'collection-plugins.json');
 const OURS = [192001, 192762];   // Thornswood Content and the Thornswood Client Runtime
 const GAME = ['skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm', '_resourcepack.esl'];
+// And the Skyrim.ccc plugins records/creation-plugins.json names: game files
+// every copy has, which no mod carries (docs/LOAD-ORDER-MOVE.md).
+const CREATION = path.join(ROOT, 'records', 'creation-plugins.json');
+if (fs.existsSync(CREATION)) { for (const c of JSON.parse(fs.readFileSync(CREATION, 'utf8').replace(/^\uFEFF/, '')).plugins) { GAME.push(String(c.name).toLowerCase()); } }
 
 let pass = 0, fail = 0;
 function yes(what, cond, more) {
@@ -112,6 +117,43 @@ if (typeof cp.ruled === 'function') {
   yes('every reading in the record is what the rule gives', off.length === 0,
     off.slice(0, 6).map(m => m.modId + ' ' + m.name + ' reads "' + m.reading.collections + '", the rule gives "' + cp.ruled(m.reading) + '"').join('; '));
 }
+const crashReadmeOrigin = 'https://github.com';
+const crashReadmePath = '/alandtse/CrashLoggerSSE/blob/f039ed16a328da96b27c02c2845a486233e89757/README.md';
+const crashReadmeUrl = crashReadmeOrigin + crashReadmePath;
+function isCrashSourceUrl(value) {
+  if (typeof value !== 'string') return false;
+  let source;
+  try {
+    source = new URL(value);
+  } catch {
+    return false;
+  }
+  return source.origin === crashReadmeOrigin && source.pathname === crashReadmePath &&
+    value === source.origin + source.pathname;
+}
+yes('the pinned Crash Logger README is valid standalone evidence', isCrashSourceUrl(crashReadmeUrl));
+for (const [kind, value] of [
+  ['URL in prose', 'Source: ' + crashReadmeUrl],
+  ['URL in another site\'s query', 'https://example.invalid/?source=' + crashReadmeUrl],
+  ['wrong origin', 'https://example.invalid' + crashReadmePath],
+  ['credentials', 'https://reader@github.com' + crashReadmePath],
+  ['moving ref', crashReadmeUrl.replace(/[a-f0-9]{40}/, 'main')],
+  ['wrong commit', crashReadmeUrl.replace(/[a-f0-9]{40}/, '0'.repeat(40))],
+  ['extra path', crashReadmeUrl + '/extra'],
+  ['query', crashReadmeUrl + '?plain=1'],
+  ['fragment', crashReadmeUrl + '#license'],
+  ['surrounding whitespace', ' ' + crashReadmeUrl + ' '],
+  ['missing value', undefined]
+]) {
+  yes('Crash Logger source rejects ' + kind, !isCrashSourceUrl(value));
+}
+
+const crash = record.mods.find(m => m.modId === 59818)?.reading;
+const crashSource = crash?.terms?.['Upstream licence (source reading)'] || '';
+yes('Crash Logger records the upstream licence and its reader without extending it to the separate Skyrim PDBs download (#5993)',
+  crash?.collections === 'not stated' && !crash.licence &&
+  /GPL-3\.0-or-later/.test(crashSource) && isCrashSourceUrl(crash.terms['Upstream licence (source URL)']) &&
+  /Read \d{4}-\d{2}-\d{2} by [^;]+;/.test(crashSource) && /does not establish terms for the separate Skyrim PDBs/.test(crashSource));
 const smf = record.mods.find(m => m.modId === 120352);
 yes('SKSE Menu Framework reads allowed, through the GPL-3.0 licence file its page points to, with who read that file',
   !!smf && smf.reading && smf.reading.collections === 'allowed' && smf.reading.licence && /GPL-3\.0/.test(smf.reading.licence.name) &&

@@ -200,6 +200,12 @@ const FISH_TUNING = {
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
 
+/* The fishing supplies of the package's fishing (fishing.ts): where E casts a line. */
+const FISHING_SPOT_BASES = ['806', '89f', '8a6', '8d0', '8d1'].map(id => id + ':ccBGSSSE001-Fish.esm');
+
+// The staff rule page edits the same live tuning used by catches and traps.
+globalThis.__thornswoodFishingRules = FISH_TUNING;
+
 /** True when this base is one of the water records in the generated table
  *  above. Never a bare lookup, for the reason own() in the progression block
  *  was written: the descriptor names a record in the world, and '__proto__'
@@ -306,6 +312,7 @@ const GAME_TUNING = {
   },
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
+globalThis.__thornswoodHangingGameRules=GAME_TUNING;
 
 /** True when this base is one of the hanging game records in the generated
  *  table above. Never a bare lookup, for the reason own() in the progression
@@ -650,6 +657,8 @@ function isWorldProduce(baseDesc) {
 /** ALLOW for a record anybody may take, so the engine hands it over; the
  *  record's reason for one nobody may; the nobody sentence for the rest. */
 function worldProduce(actorId, refrId, baseDesc) {
+  // An ALLOW below hands the produce over, so the reach is asked first (#4795).
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_ANYBODY, baseDesc)) { return ALLOW; }
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_NOBODY, baseDesc)) {
     return WORLD_PRODUCE_NOBODY[baseDesc];
@@ -662,9 +671,8 @@ function worldProduce(actorId, refrId, baseDesc) {
   return NOBODYS_PRODUCE;
 }
 
-/* Shrine -> the ability it grants. These are the Altar*Spell records, which
- * are what the vanilla shrine script adds; the blessing is one ability at a
- * time, so the other eight come off when a new one goes on. */
+/* The altar records are timed self spells. The shrine applies their effects
+ * without adding a learned spell to the character. */
 const SHRINES = {
   'd9883:Skyrim.esm': { spell: 'fb988:Skyrim.esm', who: 'Akatosh' },
   '71854:Skyrim.esm': { spell: 'fb994:Skyrim.esm', who: 'Arkay' },
@@ -675,8 +683,131 @@ const SHRINES = {
   'd987d:Skyrim.esm': { spell: 'fb999:Skyrim.esm', who: 'Stendarr' },
   '100780:Skyrim.esm': { spell: 'fb99a:Skyrim.esm', who: 'Talos' },
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
-  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
+  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal', tradition: 'daedric' },
+  /*
+    THE RAVEN ROCK TEMPLE SHRINES (#8580), Patrick's decision of 10 December:
+    Azura 5% magic resistance, Boethiah 5% one-handed damage, Mephala 5%
+    poison resistance, each for 30 real minutes. They carry no spell. Their
+    original Dragonborn altar scripts are never run (the press is answered
+    here and stops), so Mephala's merchant price blessing never applies and
+    the merchant ledgers keep setting every price. The numbers ride the same
+    effects map as the skill tree (shrineBlessingEffects below), so taking
+    another shrine's blessing or letting this one run out takes them off.
+    OneHandedPowerMod is the engine's name for the value Fortify One-handed
+    raises, "one-handed weapons do X% more damage".
+
+    tradition: the faction whose semester this shrine's window also offers
+    to its members (#8583, Patrick, 13 December): a Daedric prince's shrine
+    is the Daedric Cults' place, as the study desks are the College's.
+  */
+  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
 };
+
+/*
+  THE FACTION ALTARS (#8583), Patrick, 13 December: a faction's own place
+  is the semester for its members, as the College's study desks are for
+  everybody, and it teaches the master spells of the faction's list without
+  their tomes. A shrine above is a Daedric prince's and keeps its blessing
+  and prayer; an altar here belongs to no god, so its window holds the
+  Study button alone. Somebody who is not a member is told who studies
+  there and no window opens.
+
+  The Volkihar Clan's is the Blood Chalice in the hall of Volkihar Keep,
+  measured on the box on 21 December (List-GameData CellRefs, cell
+  803:Dawnguard.esm): the empty chalice 1419f stands at ref 141a1, and the
+  full one 141a0 (ref 141a2) is disabled beside it. Dawnguard's own script
+  on it belongs to a quest this server never runs, and the press is
+  answered here and stops, as a shrine's is.
+
+  The Forsworn's is the Hagraven Altar in Druadach Redoubt Cave. Nothing in
+  the load order was one, so Thornswood-Content.esp stands an activator
+  (18033, scripts/mods/Add-ContentRecords.py HAGRAVEN_ALTAR) where
+  game/data/station-sites.json, kind altar, measures.
+*/
+const FACTION_ALTARS = {
+  '1419f:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '141a0:Dawnguard.esm': { title: 'The Blood Chalice', tradition: 'volkihar' },
+  '18033:Thornswood-Content.esp': { title: 'The Hagraven Altar', tradition: 'forsworn' },
+};
+
+const SHRINE_SPELLS = new Set(Object.values(SHRINES)
+  .filter(shrine => shrine.spell).map(shrine => shrine.spell.toLowerCase()));
+const SHRINE_BLESSING_PROPERTY = 'thornswoodShrineBlessing';
+const SHRINE_BLESSING_MS = 8 * 60 * 60 * 1000;
+
+function isShrineSpell(desc) {
+  return SHRINE_SPELLS.has(String(desc).toLowerCase());
+}
+
+/** The shrine whose numbers a stored blessing carries, or null. */
+function effectShrineOf(blessing) {
+  if (!blessing || typeof blessing.shrine !== 'string') return null;
+  const shrine = SHRINES[blessing.shrine];
+  return shrine && shrine.effects ? shrine : null;
+}
+
+/** What an active Raven Rock blessing adds to the effects map; {} otherwise. */
+function shrineBlessingEffects(actorId) {
+  let blessing = null;
+  try { blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY); } catch (e) { return {}; }
+  const shrine = effectShrineOf(blessing);
+  if (!shrine || !(blessing.until > Date.now())) return {};
+  return Object.assign({}, shrine.effects);
+}
+
+/** Redraws the character's effects map the moment a timed blessing ends. */
+function redrawShrineBlessingAt(actorId, until) {
+  const wait = until - Date.now();
+  if (!(wait > 0)) return;
+  setTimeout(function () {
+    const ch = globalThis.__thornswoodCharacter;
+    if (!ch || !ch.writeState || !ch.stateOf) return;
+    try { ch.writeState(actorId, ch.stateOf(actorId), true); }
+    catch (e) { log('shrine: could not take an ended blessing off', actorId, '-', e); }
+  }, wait + 50);
+}
+
+function restoreShrineBlessing(actorId) {
+  const blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY);
+  const known = blessing && (isShrineSpell(blessing.spell) || effectShrineOf(blessing));
+  if (!known || !(blessing.until > Date.now())) {
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: '', until: 0 });
+    return;
+  }
+  if (effectShrineOf(blessing)) redrawShrineBlessingAt(actorId, blessing.until);
+}
+
+function updateShrineBlessing(ctx, formOf) {
+  const v = ctx.value;
+  const state = ctx.state;
+  const player = ctx.sp.Game.getPlayer();
+  if (!v || !state || !player) return;
+  const character = ctx.getMyFormIdInServerFormat();
+  if (!character) return;
+  const spellDesc = v.until > Date.now() ? v.spell : '';
+  const old = state.shrineBlessing;
+  if (old && old.character === character && old.model === ctx._model &&
+      old.until === v.until && old.spell === spellDesc) return;
+
+  const spell = spellDesc ? ctx.sp.Spell.from(formOf(ctx.sp, spellDesc)) : null;
+  if (spellDesc && !spell) return;
+  if (old && old.spell) {
+    const previous = ctx.sp.Spell.from(formOf(ctx.sp, old.spell));
+    if (previous) player.dispelSpell(previous);
+  }
+  if (spell) player.doCombatSpellApply(spell, player);
+  state.shrineBlessing = { character, model: ctx._model, spell: spellDesc, until: v.until };
+}
+
+try {
+  mp.makeProperty(SHRINE_BLESSING_PROPERTY, {
+    isVisibleByOwner: true, isVisibleByNeighbors: false,
+    updateOwner: '(' + updateShrineBlessing.toString() + ')(ctx, ' + clientFormOfDesc() + ');',
+    updateNeighbor: ''
+  });
+} catch (e) { log('shrine: could not register the blessing:', String(e)); }
 
 const HARVEST_COOLDOWN_MS = 600000;   // ten minutes, roughly a vanilla reloot
 
@@ -914,17 +1045,7 @@ function isCrop(baseDesc) {
   return Object.prototype.hasOwnProperty.call(CROPS, baseDesc);
 }
 
-/**
- * Add or remove an ability on somebody's character.
- *
- * This is the one Papyrus call from here that is known to reach a client.
- * Debug.Notification and Message.Show find their actor through the Papyrus
- * stack, which is empty when the call starts in this file, so they do nothing.
- * Actor.AddSpell takes its target from `self` instead: the native records the
- * spell on the server and sends the client a snippet to match, and the list
- * comes back on every spawn as learnedSpells. So a blessing survives logging
- * out, which the vanilla one does not.
- */
+/** Add or remove a learned spell on the server and the owning client. */
 function spellOn(actorId, spellDesc, on) {
   try {
     mp.callPapyrusFunction(
@@ -939,29 +1060,30 @@ function spellOn(actorId, spellDesc, on) {
   }
 }
 
-/*
- * Instruments (PlayFluteLuteDrum.esp) used to be handed out as a Class
- * privilege for the old bard trade. That trade is RP-only now: chargen no
- * longer calls armBard for it. The WEAP records and PlayInstrumentSpell stay
- * in the load order for anyone who has an instrument (Woodwright craft, the
- * Lute, Flute and Drum emotes). The helper remains so a stray call cannot throw.
- */
-const INSTRUMENT_SPELL = '9456:PlayFluteLuteDrum.esp';
-
-function armBard(actorId) {
-  if (spellOn(actorId, INSTRUMENT_SPELL, true)) {
-    log('bard', actorId.toString(16), 'can play their instruments');
-  }
-}
-
 /** One blessing at a time, the way the shrines themselves work. */
-function bless(actorId, baseDesc) {
+function bless(actorId, refrId, baseDesc) {
   const shrine = SHRINES[baseDesc];
   if (!shrine) return null;
-  for (const d in SHRINES) {
-    if (d === baseDesc) continue;
-    spellOn(actorId, SHRINES[d].spell, false);
+  // The reach first (#4795): a blessing is taken at the shrine.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
+  const until = Date.now() + (shrine.ms || SHRINE_BLESSING_MS);
+  try {
+    // One record, so a new blessing always replaces the old one (#8580).
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, shrine.effects
+      ? { spell: '', shrine: baseDesc, until: until }
+      : { spell: shrine.spell, until: until });
+  } catch (e) {
+    log('shrine: could not record the blessing for', actorId, '-', e);
+    return 'The shrine of ' + shrine.who + ' does not answer.';
   }
+  // The effects map is redrawn now, to add these numbers or take off the
+  // last shrine's, and again when a timed blessing runs out.
+  const ch = globalThis.__thornswoodCharacter;
+  if (ch && ch.writeState && ch.stateOf) {
+    try { ch.writeState(actorId, ch.stateOf(actorId), true); }
+    catch (e) { log('shrine: could not redraw the blessing for', actorId, '-', e); }
+  }
+  if (shrine.effects) redrawShrineBlessingAt(actorId, until);
   /*
     A SHRINE IN A TEMPLE IS ALSO THE TEMPLE RITE (#1383): it clears ordinary
     disease, sets a break and puts a crooked heal right, and the injury and
@@ -972,9 +1094,6 @@ function bless(actorId, baseDesc) {
     const hurt = globalThis.__thornswoodHurt;
     rite = (hurt && hurt.rite) ? hurt.rite(actorId) : '';
   } catch (e) { log('injury: the temple rite threw:', e); }
-  if (!spellOn(actorId, shrine.spell, true)) {
-    return 'The shrine of ' + shrine.who + ' does not answer.' + (rite ? ' ' + rite : '');
-  }
   return 'You take the blessing of ' + shrine.who + '.' + (rite ? ' ' + rite : '');
 }
 
@@ -1040,6 +1159,9 @@ function harvest(actorId, refrId, baseDesc) {
 
   const plant = plantAt(baseDesc);
   if (!plant) return null;
+
+  // The reach before the class (#4795), the order fish() and game() keep.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
 
   // The gatherer's verb. Asked before the cooldown so that somebody who is
   // not a gatherer gets the same answer at every plant, every time, rather
@@ -1332,7 +1454,7 @@ function collectFishTrap(actorId, refrId) {
   if (refusal) { return { ok: false, line: refusal }; }
 
   // The catch is the fisher's rank's pair for this water, with the season's
-  // share (#3144), as a cast at it is.
+  // share (#3144).
   const step = rankStep(actorId, 'fisher');
   const pair = FISH_TUNING.yieldByStep[step] || FISH_TUNING.yieldByStep[0];
   let got = caught ? randInt(pair[0], pair[1]) : 0;
@@ -1352,9 +1474,9 @@ function collectFishTrap(actorId, refrId) {
     set.splice(i, 0, trap);
     try { mp.set(actorId, TRAP_PROPERTY, set); }
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
-    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Say so in the dev channel.' };
+    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
-  if (got > 0) { economyGathered(actorId, caught.produce, got); }
+  if (got > 0) { economyGathered(actorId, caught.produce, got); globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got); }
   let raised = null;
   try { raised = creditWork(actorId, 'fish'); } catch (e2) { raised = null; }
   const word = season && season.yieldWord ? season.yieldWord() : '';
@@ -1396,6 +1518,19 @@ function waterLine(actorId, refrId, baseDesc) {
   catch (e) { log('fish traps: the water line could not be written for', actorId.toString(16) + ':', String(e)); }
 }
 
+/* What E on a trap's water says: why no trap goes in here, or nothing when the line above offers one. */
+function trapSite(actorId, refrId, baseDesc) {
+  if (!withinResourceReach(actorId, refrId)) { return 'Come closer to this water.'; }
+  const caught = trapWater(refrId, baseDesc);
+  if (!caught) { return null; }
+  const refusal = trapRefusal(actorId, caught);
+  if (refusal) { return refusal; }
+  const ref = waterRef(refrId), set = fishTrapsOf(actorId);
+  if (set.some(function (t) { return t.ref === ref; })) { return null; }
+  if (set.length >= FISH_TRAP_MAX) { return 'All ' + FISH_TRAP_MAX + ' of your fish traps are out.'; }
+  return holdsDesc(actorId, FISH_TRAP_DESC) ? null : 'This water takes a fish trap. A woodwright makes them.';
+}
+
 /* /trap and a water's id: what the lock key sends at the line above. */
 function trapCommand(parts, actorId) {
   const hex = String((parts && parts[1]) || '').toLowerCase();
@@ -1414,9 +1549,14 @@ function trapCommand(parts, actorId) {
 
 globalThis.__thornswoodTraps = { command: trapCommand, waterLine: waterLine };
 
+/*
+  A POLE IN A QUEST'S WATER: the pearl bed and the longfin. The ordinary
+  waters gave a pole their catch until the package's fishing took its place
+  (fishing.ts, 21 Dec 2026); they are the fish traps' now (trapSite above).
+*/
 function fish(actorId, refrId, baseDesc) {
   if (!isFish(baseDesc)) return null;
-  if(baseDesc==='154a5:Thornswood-Content.esp') {
+  if(baseDesc===LONGFIN_WATER) {
     const quests=globalThis.__thornswoodQuests;
     if(!quests || typeof quests.longfinScarce!=='function')return 'This longfin water is unavailable for now.';
   }
@@ -1487,49 +1627,22 @@ function fish(actorId, refrId, baseDesc) {
     return 'This water is fished out for now. ' + waitWord(waitMs / 1000) + ' to go.';
   }
 
-  const pair = FISH_TUNING.yieldByStep[step] || FISH_TUNING.yieldByStep[0];
-  let got = randInt(pair[0], pair[1]);
-  // addItem answers false in one case only, which is idOf returning 0 because
-  // the plugin that owns the produce is not in the load order. The same
-  // sentence the seams say for the same fault, because sending somebody off to
-  // empty their pack over a broken build is the wrong answer twice.
   const source=globalThis.__thornswoodQuestFishingRefs && globalThis.__thornswoodQuestFishingRefs[refrId];
   if(source && source!==baseDesc)return 'This pearl bed is unavailable for now.';
-  const longfin=baseDesc==='154a5:Thornswood-Content.esp';
-  const method=longfin?'longfinScarce':'fishScarce';
+  const longfin=baseDesc===LONGFIN_WATER;
+  if(!source && !longfin)return null;
   const unavailable=longfin?'This longfin water is unavailable for now.':'This pearl bed is unavailable for now.';
-  let result,selected=!!source || longfin;
-  if(selected) {
-    try {
-      const quests=globalThis.__thornswoodQuests;
-      if(!quests || typeof quests[method]!=='function')return unavailable;
-      result=quests[method](actorId,refrId);
-      if(!result || !result.ok)return result && result.text || unavailable;
-      got=result.count;
-    }catch(error){return unavailable;}
-  }else{
-    /*
-      The season's share of the catch (#3144), on ordinary water only: the
-      pearl bed and the longfin count what their quest hands over. A catch
-      that comes to nothing in winter still fishes the water out for its wait,
-      and is no piece of work.
-    */
-    const season=globalThis.__thornswoodSeason;
-    if(season && season.seasonYield)got=season.seasonYield(got);
-    if(got<=0) {
-      const word=season && season.yieldWord ? season.yieldWord() : '';
-      const empty=stock.take(refrId,span,()=>true);
-      if(!empty.ok)return 'This water is unavailable for now.';
-      return 'Nothing comes out of the water this time.' + (word ? ' ' + word : '');
-    }
-    result=stock.take(refrId,span,()=>addItemsAtomic(actorId,[{item:caught.produce,count:got}]));
-  }
-  if (!result.ok) {
-    return 'There is ' + caught.name + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
-  }
-  // A pearl bed's or a longfin water's catch is quest work, the quest's count.
-  if (!selected) { economyGathered(actorId, caught.produce, got); }
+  let result;
+  try {
+    const quests=globalThis.__thornswoodQuests;
+    const draw=quests && quests[longfin?'longfinScarce':'fishScarce'];
+    if(typeof draw!=='function')return unavailable;
+    result=draw(actorId,refrId);
+    if(!result || !result.ok)return result && result.text || unavailable;
+  }catch(error){log('Quest water',Number(refrId).toString(16),'refused:',String(error));return unavailable;}
+  // Quest work, the quest's count: no season and no hold economy.
+  const got=result.count;
+  if(got>0)globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got);
   const rank = creditWork(actorId, 'fish');
   const worn = wearTool(actorId, 'fisher');
   /*
@@ -1541,10 +1654,8 @@ function fish(actorId, refrId, baseDesc) {
   */
   const doubled = String(caught.from).toLowerCase() === String(caught.name).toLowerCase();
   const where = doubled ? 'the water' : 'the ' + caught.from;
-  const season=selected ? null : globalThis.__thornswoodSeason;
-  const word=season && season.yieldWord ? season.yieldWord() : '';
   return 'You take ' + got + ' ' + caught.name + ' out of ' + where + '.' +
-         (word ? ' ' + word : '') + (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
+         (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
 }
 
 /**
@@ -1645,7 +1756,7 @@ function game(actorId, refrId, baseDesc) {
   const taken=stock.take(refrId,span,()=>!!produce && addItemsAtomic(actorId,[{item:produce,count:got}]));
   if (!taken.ok) {
     return 'There is ' + (hung.name || 'something') + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   economyGathered(actorId, produce, got);
   const rank = creditWork(actorId, who.verb);
@@ -1729,6 +1840,7 @@ function isChurn(baseDesc) {
  */
 function churn(actorId, refrId, baseDesc) {
   if (!isChurn(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this churn.';
 
   // The class first, and before the wait, the same order harvest(), fish() and
   // game() settled on: somebody who is not a farmer is never going to work this
@@ -1746,7 +1858,7 @@ function churn(actorId, refrId, baseDesc) {
   // being in the load order, and it says so the way the seams and racks do.
   if (!addItem(actorId, ITEMS.butter, 1)) {
     return 'There is Butter here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.butter, 1);
@@ -1792,6 +1904,7 @@ function collectEgg(actorId, refrId, baseDesc) {
   if (!isChickenNest(baseDesc)) return null;
 
   log('egg: chicken nest press', baseDesc, 'by', actorId);
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this nest.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -1803,7 +1916,7 @@ function collectEgg(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.chickenEgg, 1)) {
     return "There is a Chicken's Egg here and nothing in this load order to " +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.chickenEgg, 1);
@@ -1830,6 +1943,7 @@ function isHive(baseDesc) {
 
 function hive(actorId, refrId, baseDesc) {
   if (!isHive(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this hive.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -1841,7 +1955,7 @@ function hive(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.honeycomb, 1)) {
     return 'There is Honeycomb here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.honeycomb, 1);
@@ -1908,6 +2022,8 @@ function milk(actorId, refrId, baseDesc) {
   // farmer, which is the trap on the issue.
   const refusal = classGate(actorId, 'farm');
   if (refusal) return null;
+  // After the class, so a press by anybody else still leaves this file untouched.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this cow.';
 
   const wait = cooldownLeft(actorId, refrId, HARVEST_COOLDOWN_MS);
   if (wait > 0) {
@@ -1916,7 +2032,7 @@ function milk(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.milk, 1)) {
     return 'There is Milk here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.milk, 1);
@@ -2032,11 +2148,13 @@ var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
   SO THE BODY IS GIVEN A LENGTH, an invented first number for the dev server.
 
   bodySeconds, how long a carcass lies there before the animal stands back up.
-  Five minutes. It is written onto the dying actor in mp.onDeath, which runs
-  before the engine starts the respawn timer (GameModeEvent::Fire runs every
-  listener first and only then calls OnFireSuccess), so the number this file sets
-  is the one that death uses. Five minutes is long enough to finish the fight,
-  sheathe and walk back to what fell in it, and short enough that the woods are
+  Fifteen minutes since #9215, five before it. It is written onto the dying
+  actor in mp.onDeath, which runs before the engine starts the respawn timer
+  (GameModeEvent::Fire runs every listener first and only then calls
+  OnFireSuccess), so the number this file sets is the one that death uses.
+  Patrick's answer on the Hunterborn time card (20 Dec 2026, q-9215-hb-time,
+  A): a body is worked in four timed steps on the carcass panel now, so it
+  lies 15 minutes instead of 5 for the steps to fit, and the woods are still
   not a field of carcasses for an hour. It is set on animals in the hunt table
   and on nothing else, so bandits, guards and dragons keep the engine's twenty
   five seconds and no other part of the server changes pace.
@@ -2050,7 +2168,7 @@ var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
   outlives a reload and is re-set on every death anyway.
 */
 const HUNT_TUNING = {
-  bodySeconds: 300
+  bodySeconds: 900
 };
 
 /** True when this base is one of the animals in the generated table above.
@@ -2098,16 +2216,17 @@ function saidInOrder(parts) {
  *   back up: DeathEvent::OnFireSuccess calls MpActor::RespawnWithDelay for every
  *   death and the delay is the actor's own spawnDelay, twenty five seconds
  *   unless something sets it. mp.onDeath sets it to HUNT_TUNING.bodySeconds for
- *   the animals in the table, so the window this function answers in is five
- *   minutes on an animal and the engine's twenty five seconds on everything
+ *   the animals in the table, so the window this function answers in is
+ *   fifteen minutes on an animal and the engine's twenty five seconds on everything
  *   else. Press an animal after that and it is alive again, the isDead test
  *   below falls through, and the press is the client's business: pressing a live
  *   animal is riding it, talking to it or nothing at all, which is why that is
  *   silence rather than a refusal.
  *
  * THE ORDER OF THE CHECKS, AND THE ONE THAT IS NOT WHERE IT LOOKS LIKE IT
- * BELONGS. Type, then dead, then the table, then the class, then the rank, then
- * the body taken once a life on the shared stock. The class gate sits BELOW the
+ * BELONGS. Type, then dead, then the table, then the class, then the rank (all
+ * in huntGate below), then the carcass panel, whose steps are each taken once a
+ * life on the shared stock. The class gate sits BELOW the
  * table lookup, which is the opposite
  * of where a gate usually goes and is the same order mineOre and harvest()
  * already use. It matters here more than it does there. This function is
@@ -2127,9 +2246,53 @@ function loot(actorId, refrId, baseDesc) {
     if(!quests || typeof quests.dressMammoth!=='function')return 'This mammoth ground is unavailable for now.';
     const result=quests.dressMammoth(actorId,refrId,baseDesc);
     if(!result || !result.ok)return result && result.text || 'This mammoth ground is unavailable for now.';
+    globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'carcasses',1);
     const rank=creditWork(actorId,'loot');
     return result.text+(rank?' '+rank:'');
   }
+  const check = huntGate(actorId, refrId, baseDesc);
+  if (check === null) return null;
+  if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
+  if (check.refusal) return check.refusal;
+  // The body is worked in steps on the carcass panel (#9215, carcass.ts).
+  const work = globalThis.__thornswoodCarcass;
+  if (!work) return 'This carcass is unavailable for now.';
+  return work.open(actorId, refrId, baseDesc);
+}
+
+/**
+ * Writes where the server has a body somebody pressed and was refused for
+ * reach (#9716). A game only lets E be pressed on what is in front of the
+ * person, so the person's place is where that game shows the body to within a
+ * press, and the distance is how far the two places for it are apart. The
+ * activity is what the server's runtime had the animal doing when it died:
+ * wandering, fighting or running away.
+ */
+function logBodyOutOfReach(actorId, refrId) {
+  try {
+    const person = mp.get(actorId, 'locationalData'), body = mp.get(refrId, 'locationalData');
+    const runtime = globalThis.__thornswoodNpcRuntime;
+    const status = runtime && runtime.getActorStatus ? runtime.getActorStatus(refrId) : null;
+    const place = at => at.pos.map(v => Math.round(v)).join(',') + ' in ' + at.cellOrWorldDesc;
+    log('carcass out of reach: body', Number(refrId).toString(16), 'at', place(body) + ',',
+        'pressed by', Number(actorId).toString(16), 'at', place(person) + ',',
+        Math.round(Math.hypot(...person.pos.map((v, i) => v - body.pos[i]))), 'apart, last activity',
+        status ? status.mode : 'unknown');
+  } catch (e) {
+    log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
+  }
+}
+
+/**
+ * Whether this press, or a step of the carcass panel, may work this body now.
+ * null: it is not a body of the hunt table, or no longer a body at all, and
+ * the press is not this file's. { refusal }: a sentence that says why not.
+ * { body, pair }: the hunt table's row and how many of each thing this
+ * Hunter's rank takes off it. The panel asks again when a step starts and when
+ * it ends, so a Hunter who walked off or a body that stood back up is caught
+ * then.
+ */
+function huntGate(actorId, refrId, baseDesc) {
   // Every read wrapped, and the type first. A throw here is a reference the
   // world does not have any more, or one this binding cannot answer for, and
   // the answer to both is the same: this is not ours, leave it alone. Never
@@ -2152,14 +2315,18 @@ function loot(actorId, refrId, baseDesc) {
   // or nothing at all, and all three of those are somebody else's to answer.
   if (!dead) return null;
 
+  // A pet's body, or a stray's from a den (#8109), gives nothing: one that
+  // comes back would be a pelt on a loop.
+  const pets = globalThis.__thornswoodPets;
+  if (isCarcass(baseDesc) && pets && pets.isPet && pets.isPet(refrId)) return 'Nothing is taken from a pet.';
+
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
-  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this carcass.';
-  const stock=globalThis.__thornswoodResourceStock;
-  if(!stock) return 'This carcass is unavailable for now.';
+  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.', outOfReach: true };
+  if(!globalThis.__thornswoodResourceStock) return { refusal: 'This carcass is unavailable for now.' };
 
   const refusal = classGate(actorId, 'loot');
-  if (refusal) return refusal;
+  if (refusal) return { refusal: refusal };
 
   /*
     The rank, refused by name. The pair of zeroes is what decides it, not a
@@ -2172,50 +2339,13 @@ function loot(actorId, refrId, baseDesc) {
   const step = rankStep(actorId, 'hunter');
   const pair = (body.yield && body.yield[step]) || [0, 0];
   if (pair[0] <= 0 && pair[1] <= 0) {
-    return 'This ' + body.name + ' takes ' + rankWord(body.rank) +
-           ' Hunter. Work the bodies you can until you are one.';
+    return { refusal: 'This ' + body.name + ' takes ' + rankWord(body.rank) +
+           ' Hunter. Work the bodies you can until you are one.' };
   }
-
-  // The pair is how many of EACH thing the body gives, rolled once for each,
-  // so a deer hands over its meat and its hide in the same press and a master
-  // takes more of both than a novice does.
-  const took = [];
-  const gives = body.gives || [];
-  const goods=[];
-  let unloadable = false;
-  for (let i = 0; i < gives.length; i++) {
-    const g = gives[i];
-    const n = randInt(pair[0], pair[1]);
-    if (n <= 0) continue;
-    // addItem answers false in one case only, which is idOf returning 0 because
-    // the plugin that owns that item is not in the load order. The rest of the
-    // body still comes off; what could not be given is said at the end.
-    if (!idOf(g.item)) { unloadable = true; continue; }
-    goods.push({item:g.item,count:n});
-    took.push(n + ' ' + g.name);
-  }
-
-  if (took.length === 0) {
-    if (unloadable) {
-      return 'This ' + body.name + ' should give something and there is nothing in ' +
-             'this load order to put in your hands. Say so in the dev channel.';
-    }
-    // A row whose gives list is empty. The pass leaves a body out of the table
-    // altogether when its death item holds nothing certain, so this is a row
-    // that arrived built wrong rather than a body that has nothing on it. It is
-    // not a refusal and it is not the person's fault: say so and start no wait.
-    return 'There is nothing on this ' + body.name + ' you know how to take yet.';
-  }
-
-  if(unloadable) return 'This carcass has supplies missing from the load order. Say so in the dev channel.';
-  const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
-  if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
-  for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
-  const rank = creditWork(actorId, 'loot');
-  const short = unloadable
-    ? ' The rest of it is not in this load order. Say so in the dev channel.' : '';
-  return 'You take ' + saidInOrder(took) + ' off the ' + body.name + '.' + short +
-         (rank ? ' ' + rank : '');
+  // The pair is how many of EACH thing the body gives, rolled once for each
+  // when the step that takes it is finished, so a master takes more of every
+  // part than a novice does.
+  return { body: body, pair: pair };
 }
 
 /**
@@ -2238,6 +2368,8 @@ function farmActivate(actorId, refrId, baseDesc) {
     const result=quests.harvestOrchard(actorId,refrId,baseDesc);
     if(result!==null)return result.text;
   }
+  // The reach (#4795), after the orchard, whose sources ask it themselves.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this crop.';
   const f = globalThis.__thornswoodFarming;
   if (!f || !f.activate) {
     log('the farming block is not loaded, so the crop at', refrId.toString(16),
@@ -2281,8 +2413,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     catch(error){try {log('Mammoth dressing refused:',String(error));}catch(logError){}}
     return false;
   }
-  if(globalThis.__thornswoodQuestRetrievalRefs && globalThis.__thornswoodQuestRetrievalRefs[refrId]) {
-    if(!casterRefrId)return false;
+  const retrievalBase = globalThis.__thornswoodQuestRetrievalRefs && globalThis.__thornswoodQuestRetrievalRefs[refrId];
+  if (retrievalBase && !casterRefrId) return false;
+  if (retrievalBase === true) {
+    // The quest ledger is an activator with no ordinary storage to open.
     try {
       const quests=globalThis.__thornswoodQuests;
       const text=quests && typeof quests.onActivate==='function' ? quests.onActivate(casterRefrId,refrId) : null;
@@ -2322,8 +2456,40 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   try {
     baseDesc = mp.get(refrId, 'baseDesc');
   } catch (e) {
-    return;
+    return retrievalBase ? false : undefined;
   }
+  if (retrievalBase && (baseDesc !== retrievalBase || !kindIsContainer(baseDesc))) return false;
+  // Nothing in the creation cellar is used but its doors, and those only by
+  // the creation block (activateInHall in character-creation.ts).
+  const chargen = globalThis.__thornswoodChargen;
+  if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
+  // The way out of a realm somebody is banished to (banish.ts, #9812).
+  const banish = globalThis.__thornswoodBanish;
+  const shutTo = banish ? banish.refuseDoor(refrId, casterRefrId) : '';
+  if (shutTo) { say(casterRefrId, shutTo); return false; }
+
+  /*
+    A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
+    See the dungeon puzzles block: the server turns the piece for everybody
+    and opens what the puzzle guards, so the press is its alone. Anything
+    else answers false there and goes on down the chain.
+  */
+  const puzzles = globalThis.__thornswoodPuzzles;
+  if (puzzles && puzzles.pressed) {
+    let piece = false;
+    try {
+      piece = puzzles.pressed(casterRefrId, refrId);
+    } catch (e) {
+      log('the puzzle piece at', Number(refrId).toString(16), 'threw, so it did not move:', e);
+      piece = true;
+      say(casterRefrId, 'It does not move. Tell staff with /helpme.');
+    }
+    if (piece) return false;
+  }
+
+  // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
+  const angling = globalThis.__thornswoodFishing;
+  if (angling && angling.pressed(casterRefrId, refrId, baseDesc)) return false;
 
 
   /*
@@ -2480,58 +2646,16 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       if (doorDesc) {
         prop.touched(casterRefrId, doorDesc);
         /*
-          THE SECOND HALF OF A LOCK, and the half that is not trusting anybody.
-
-          The first half is on the client: the server writes which doors are shut
-          to this person and a script on their machine locks them, which is what
-          makes Skyrim's own lockpicking game appear. That is the half that is
-          meant to run.
-
-          Measured in the fork on 21 September, in activationService.ts: a press
-          on a LOCKED reference is never announced to the server. So if this line
-          is reached at all for a door somebody may not pass, the door was NOT
-          locked on their client, which means the script did not run. A plugin
-          that failed to load is one reason and a client somebody has changed is
-          the other, and this cannot tell them apart and does not need to.
-
-          So the honest client gets a lock it can pick and the dishonest one gets
-          a door that does not open.
-
-          A WAY OUT IS NEVER REFUSED, because a lock keeps people out and never
-          shuts them in. Somebody pressing the inside half of a front door, or
-          the door up out of a cellar, is already in. See WAY_OUT.
+          A LOCKED DOOR IS THE SERVER'S TO REFUSE (#9062). A claimed
+          building's lock and a cell's are the one lock the server keeps for
+          every door, so a press on one that is shut is refused by the
+          engine before onActivate is raised, for everybody alike: an honest
+          game never sends it, and one that comes anyway is refused and told
+          it is locked. So every press that reaches here goes through: the
+          door was open, its key opened it, or it is a latched way out, which
+          stays locked. Who may turn the lock is the property block's
+          (setLock, lockCell).
         */
-        /*
-          A CELL A GUARD LOCKED (#502), refused the same way: the cell is
-          locked in this person's game unless the client half did not run.
-          A cell door is a way out of the jail building, so the building's
-          check below never looks at it.
-        */
-        if (prop.jailHoldOf && prop.jailHoldOf(doorDesc)) {
-          let cpid = 0;
-          try { cpid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { cpid = 0; }
-          if (!prop.mayPassCell(casterRefrId, cpid, doorDesc)) {
-            const no = 'The cell is locked, and only a guard of this hold opens it.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked cell door', doorDesc,
-                '(the client lock did not run)');
-            return false;
-          }
-        }
-        const shutTo = prop.buildingOf(doorDesc);
-        if (shutTo && prop.mayPass && !(prop.wayOut && prop.wayOut(doorDesc))) {
-          let pid = 0;
-          try { pid = Number(mp.get(casterRefrId, 'profileId')) || 0; } catch (e) { pid = 0; }
-          if (!prop.mayPass(casterRefrId, pid, shutTo)) {
-            const no = prop.nameOf(shutTo) + ' is locked and you have no key.';
-            notify(casterRefrId, no);
-            say(casterRefrId, no);
-            log(casterRefrId.toString(16), 'was refused a locked door into',
-                prop.nameOf(shutTo), '(the client lock did not run)');
-            return false;
-          }
-        }
       }
     } catch (e) {
       // No descriptor for this reference. Nothing about property can be said,
@@ -2539,26 +2663,45 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
-    STORAGE SOMEBODY CLAIMED (#7471) opens for its holder alone, and the
-    holder opening it is what keeps it. Before the spoils, the quests and
-    the dull clock below, because a refused press opens nothing and none of
-    them has anything to do for it. A press the property block cannot read
-    is refused too: a chest that might be somebody's is not opened on a
-    guess.
+    STORAGE SOMEBODY CLAIMED (#7471): the holder opening it is what keeps
+    it. Its lock is the server's (#9062): a press on claimed storage that is
+    locked opens nothing and never reaches here (the engine refuses it
+    first), and unlocked it opens for anybody, as an unlocked house does.
+    What stands in a held building is its holder's (#9507), locked or not,
+    so storageOpened refuses it to anybody without the building's key, deed
+    or master key. A press the property block cannot read is refused too: a
+    chest that might be somebody's is not opened on a guess.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
     let storageNo = '';
     try {
-      storageNo = prop.storageOpened(casterRefrId, refrId);
+      storageNo = prop.storageOpened(casterRefrId, refrId) || '';
     } catch (e) {
       log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
-      storageNo = 'The server could not tell whose this is, so it stays shut. Say so in the dev channel.';
+      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
     }
     if (storageNo) {
       notify(casterRefrId, storageNo);
       say(casterRefrId, storageNo);
       return false;
     }
+  }
+  /*
+    THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
+    block. Before the door they came in by, so a press the panel held
+    back is not one they came in by. The panel's Enter presses the door
+    again for them, and that press is let through here.
+  */
+  const dungeonDoor = globalThis.__thornswoodDungeonEntry;
+  if (dungeonDoor && dungeonDoor.pressed) {
+    let asked = '';
+    try {
+      asked = dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId));
+    } catch (e) {
+      log('the dungeon door at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      asked = '';
+    }
+    if (asked) return false;
   }
   /*
     THE DOOR THEY CAME IN BY (#1909), written on the character after the lock
@@ -2573,6 +2716,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   } catch (e) {
     log('came in: the press by', casterRefrId.toString(16), 'was not written:', e);
+  }
+  /*
+    A BUILT DUNGEON'S CHEST (the dungeons block, the Server Mechanics
+    package). Before the spoils block: a chest picked for a draft is taken
+    by the press, and a reward chest stays shut until its run is cleared.
+    Only for a person; a press it cannot read goes on.
+  */
+  const builtDungeons = globalThis.__thornswoodDungeons;
+  if (builtDungeons && builtDungeons.pressed && casterRefrId) {
+    let heldBy = '';
+    try { heldBy = builtDungeons.pressed(casterRefrId, refrId); } catch (e) {
+      log('the built dungeon chest at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      heldBy = '';
+    }
+    if (heldBy) return false;
   }
   /*
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
@@ -2592,18 +2750,33 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
 
-  const quests = globalThis.__thornswoodQuests;
-  if (quests && quests.onActivate) {
-    try {
-      const questLine = quests.onActivate(casterRefrId, refrId, baseDesc);
+  /*
+    THE IVORY DRAGON CLAW ON THE FOLGUNTHUR LEDGE (#8742). A quest press,
+    so it comes after the spoils block like the rest of the quest presses
+    (test-502-jail-rules.js, K6). The pedestal is no container, so the
+    spoils block has nothing to do with it.
+  */
+  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
+    const quests = globalThis.__thornswoodQuests;
+    const inReach = () => withinResourceReach(casterRefrId, refrId);
+    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
+      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
+    }
+    return false;
+  }
+
+  try {
+    const quests = globalThis.__thornswoodQuests;
+    if (quests && quests.onActivate) {
+      const questLine = quests.onActivate(casterRefrId, refrId, baseDesc, !!retrievalBase);
       if (questLine) {
         notify(casterRefrId, questLine);
         say(casterRefrId, questLine);
-        return false;
+        if (!retrievalBase) return false;
       }
-    } catch (e) {
-      log('the quest press threw, so the press goes on:', e);
     }
+  } catch (e) {
+    log('the quest press threw, so the press goes on:', e);
   }
 
   /*
@@ -2638,6 +2811,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     try { prop.touchedBench(casterRefrId, baseDesc, refrId); } catch (e) { }
   }
 
+  // This is a measured container, with access, loot, and storage clocks
+  // accounted for above. Leave the vanilla container activation to the engine.
+  if (retrievalBase) return;
+
   /*
     WHICH BED THEY JUST PRESSED, for /rest bed (#1392). The bed is the one the
     engine handed over here, never the word somebody types. One remembered
@@ -2656,7 +2833,31 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // very much does: a chopping block is a FURN, and a FURN that reaches
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
-  else if (SHRINES[baseDesc]) message = bless(casterRefrId, baseDesc);
+  // A sawmill's log pile is a FURN too (#9519), so it is answered here.
+  else if (isSawmill(baseDesc)) message = sawLog(casterRefrId, refrId);
+  else if (SHRINES[baseDesc]) {
+    if (!withinResourceReach(casterRefrId, refrId)) {
+      message = 'Come closer to this shrine.';
+    } else {
+      const prayers = globalThis.__thornswoodAskStaff;
+      if (prayers && prayers.offerPrayer) {
+        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc, SHRINES[baseDesc].tradition || ''); }
+        catch (error) { log('could not offer shrine prayer:', error); }
+      }
+    }
+  }
+  else if (FACTION_ALTARS[baseDesc]) {
+    if (!withinResourceReach(casterRefrId, refrId)) {
+      message = 'Come closer to this altar.';
+    } else {
+      const altars = globalThis.__thornswoodAskStaff;
+      const altar = FACTION_ALTARS[baseDesc];
+      if (altars && altars.offerAltar) {
+        try { message = altars.offerAltar(casterRefrId, refrId, altar.title, baseDesc, altar.tradition) || null; }
+        catch (error) { log('could not open the faction altar:', error); }
+      }
+    }
+  }
   // A crop always falls through to the return false at the bottom, whatever
   // farmActivate answered. ProcessActivateNormal in the engine reads the produce
   // straight out of the FLOR or TREE record and hands it over, and it is only
@@ -2679,8 +2880,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // account as well, so neither half of that depends on this line staying where
   // it is. Same arrangement as the crops two lines up, same reason.
   else if (isFish(baseDesc)) {
-    message = fish(casterRefrId, refrId, baseDesc);
-    // The lock key's line for a fish trap here (#4655), after the cast.
+    // A pole takes from the longfin water alone. Every other water is a fish
+    // trap's (#4655), set and taken up on the lock key's line.
+    message = baseDesc === LONGFIN_WATER ? fish(casterRefrId, refrId, baseDesc)
+      : trapSite(casterRefrId, refrId, baseDesc);
     waterLine(casterRefrId, refrId, baseDesc);
   }
   // Hanging game before the plants, for the same reason. All seven bases were
@@ -2740,9 +2943,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     // everybody else and for a dead cow, so loot() and the fall through stay
     // exactly as they were for those presses.
     /*
-      E ON A GUILD TRADER OPENS THE PANEL. /merchant with the id still works.
+      E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    const rides = globalThis.__thornswoodCarriages;
+    if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
+      notify(casterRefrId, line);
+      say(casterRefrId, line);
+    })) return false;
     const merchants = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMerchantTrade;
     if (merchants && merchants.activate) {
       let opened = null;
@@ -2849,9 +3057,35 @@ function showsPick(refrId) {
   sent once to every connection: a character's connection is its GUID, the
   same identity join-pass.ts reads, and a new one is told again.
 
-  CHOPPING_BLOCKS and ORES_BY_BASE are the whole of it. Benches, doors,
-  plants and trees already wait by their type.
+  Benches, ordinary doors, plants and trees already wait by their type, the
+  creation cellar's hold doors among them.
 */
+// The first Folgunthur room's lever placements share NorLever01 with other puzzles.
+const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
+  .map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
+  .map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_SHAFT_CONTROLS = ['85f8c', '85dd7', '85dd8', '85dd9'].map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_BRIDGE_KEYHOLE = idOf('e6cd3:Skyrim.esm');
+// The two levers that turn the rotating doors beside the shaft (#8594).
+const FOLGUNTHUR_ROTATING_LEVERS = ['85d9f', '85da0'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// Folgunthur's freestanding claw keyholes: two before the gates of poles in
+// the lower halls, three in the pillar room past the entrance (#8594).
+const FOLGUNTHUR_CLAW_GATES = ['ab7bd', 'ab7ec', 'ad647', 'ad650', 'ad653'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// The pillar room's two chains and its pull bar.
+const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// The lever in Geirmund's Hall that opens the hidden way out (#8607).
+const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
+// Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
+const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
+// The pull chain and the pull bar that work the two pillar puzzles whose
+// lever is no furniture (#8491): Kolbjorn Barrow's first puzzle and the one
+// out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
+// (issues/8106.md in Ops). Their bases stand on chains and bars that are no
+// puzzle's all over Skyrim, so these two references wait for the server, not
+// their bases. The puzzles block checks each one is a puzzle lever at load.
+const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
+
 (function serverFirstBases() {
   const ids = [];
   const seen = {};
@@ -2861,10 +3095,16 @@ function showsPick(refrId) {
     if (id && !seen[id]) { seen[id] = true; ids.push(id); }
   }
   for (let i = 0; i < CHOPPING_BLOCKS.length; i++) { add(CHOPPING_BLOCKS[i]); }
+  for (let i = 0; i < SAWMILLS.length; i++) { add(SAWMILLS[i]); }
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
-  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids });
+  add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
+  // The plugin's own fishing quest never runs: the server casts the line (fishing.ts).
+  for (let i = 0; i < FISHING_SPOT_BASES.length; i++) { add(FISHING_SPOT_BASES[i]); }
+  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
+    references: FOLGUNTHUR_CATA_LEVERS.concat(
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -2905,95 +3145,5 @@ function showsPick(refrId) {
   g.__thornswoodServerFirstTimer = setInterval(guard('serverFirstBases', tell), 1000);
   g.__thornswoodServerFirst = { bases: ids, tell: tell };
   log(ids.length, 'bases wait for the server before the client acts on them');
-})();
-
-/*
-  The bases this server answers for, published where the client can read them.
-
-  thornswood-front.js re-activates every ACTI it sees, because a handful of
-  vanilla handle and lever scripts never start under SkyMP. The client forwards
-  that second activation as well, so onActivate below ran twice for every press
-  on anything the server already handles: a quarry strike and then "the seam
-  needs 20 more seconds", a blessing removed and re-added.
-
-  The client cannot know which bases those are without being told, so it is
-  told. This goes into the same folder the client already fetches online.json
-  and the manifest from, as runtime form ids, which is exactly what the
-  client's getBaseObject().getFormID() hands back.
-*/
-(function publishServerBases() {
-  var ids = [];
-  var seen = {};
-  function add(desc) {
-    var id = idOf(desc);
-    // 0 means the plugin that owns it is not loaded, which is a different
-    // problem and not one this list should carry. Deduped because two keys
-    // resolving to one record would otherwise be sent twice.
-    if (id && !seen[id]) { seen[id] = true; ids.push(id); }
-  }
-  try {
-    add(STATIONS.saltQuarry);
-    for (var shrine in SHRINES) { add(shrine); }
-    for (var handPlant in HARVESTS) { add(handPlant); }
-    // Every farm crop as well. A crop base missing from this list is pressed
-    // twice for every press: once by the person and once by the client
-    // re-activating it, so the first press brings the crop in and the second
-    // is told the plot is empty a tick later.
-    for (var cropBase in CROPS) { add(cropBase); }
-    // And every base the two generated tables answer for, which is the 181
-    // plants and the 581 seams. This is the same defect as the crops one
-    // above and it is worth saying again in the shape it takes here: the
-    // second press lands inside the cooldown, so a gatherer who picks a
-    // deathbell is told a tick later that it has already been picked, and a
-    // miner who works an iron vein is told the seam needs 20 more seconds.
-    // The yield is right and the sentence on the screen is the wrong one,
-    // which is the hardest kind of fault to be shown a bug report for.
-    for (var plantBase in HARVESTS_BY_BASE) { add(plantBase); }
-    for (var unrankedPlant in GATHER_UNRANKED) { add(unrankedPlant); }
-    for (var veinBase in ORES_BY_BASE) { add(veinBase); }
-    // And the water produce, which is on this list today only because every one
-    // of those fifteen bases is still a row in the plant table above. The next
-    // run of the harvests script takes them out of that table, and this line is
-    // what keeps them on the list once it has: the server answers for them
-    // either way, so the client must not activate them a second time.
-    for (var fishBase in FISH_BY_BASE) { add(fishBase); }
-    /*
-      A BODY IS NOT ON THIS LIST, AND THAT IS THE ANSWER RATHER THAN AN
-      OVERSIGHT.
-
-      This list exists for one defect: thornswood-front.js re-activates things
-      whose vanilla script never starts under SkyMP, the client forwards that
-      second activation, and the server answers the same press twice. Read the
-      client on 20 September: that handler gives up at 'if (type !== 24)
-      return', and 24 is kActivator. An animal's base record is an NPC_, which
-      is form type 43, so the client never re-activates a body and there is no
-      second press to suppress.
-
-      Putting the hunt bases on here anyway would cost something real. The seed
-      is nine animals and the built table will be every animal in the load
-      order, and every id on this list is sent to every client, to stop a
-      re-activation that cannot happen. So the bodies stay off it. If the client
-      ever starts re-activating actors, this is the line that has to change, and
-      the symptom will be the one the plants and the seams already showed: the
-      yield is right and the sentence on the screen says the body has already
-      been worked.
-    */
-
-    var fsb = require('fs');
-    var pathb = require('path');
-    var dataDirB = 'data';
-    try {
-      var cfgB = JSON.parse(fsb.readFileSync('server-settings.json', 'utf8'));
-      if (cfgB && cfgB.dataDir) { dataDirB = String(cfgB.dataDir); }
-    } catch (e) { }
-    // Whole, never in place (#2740): the port may be handing it to a client
-    // that is loading at that moment, a hot reload included.
-    mp.writeFileWhole(pathb.join(dataDirB, 'server-bases.json'),
-                      JSON.stringify({ at: Date.now(), bases: ids }));
-    log('published', ids.length, 'server handled bases for the client');
-  } catch (e) {
-    log('could not publish the server handled bases, the client will keep ' +
-        're-activating them:', e);
-  }
 })();
 

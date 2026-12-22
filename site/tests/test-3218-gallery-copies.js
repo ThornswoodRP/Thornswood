@@ -147,7 +147,7 @@ function ask(method, where, headers, body) {
 }
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'data', f), 'utf8')); } catch (e) { return null; } };
 const small = (name, w, ext) => path.join(dir, 'uploads', 'small', name + '.w' + w + ext);
-const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn',
+const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn&alt=A%20test%20picture',
   { 'content-type': type }, bytes);
 const copy = (id, name, w, bytes, type) => ask('POST', '/api/gallery/copy?' + (id ? T(id) + '&' : '') + 'name=' + encodeURIComponent(name) + '&w=' + w,
   { 'content-type': type }, bytes);
@@ -245,7 +245,7 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
     yes('and so does /api/gallery', !!(r.json && r.json.gallery.find((g) => g.name === A && g.srcset === item.srcset)));
     r = await ask('GET', '/gallery', { 'user-agent': 'Googlebot' });
     yes('and the /gallery page as served names it with its sizes',
-        r.body.indexOf('srcset="' + item.srcset.replace(/&/g, '&amp;') + '" sizes="(max-width: 620px) calc(100vw - 48px), 34vw"') >= 0);
+        r.body.indexOf('srcset="' + item.srcset.replace(/&/g, '&amp;') + '" sizes="(max-width: 560px) calc(100vw - 38px), 320px"') >= 0);
 
     r = await copy(MEMBER_ID, A, 1600, jpg(1600, 800), 'image/jpeg');
     yes('once it is accepted the sender cannot send a copy (' + r.status + ')', r.status === 403);
@@ -331,13 +331,14 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
   yes('the hub shows a waiting picture\'s copies and Accept names them',
       /href \+ '\?w=' \+ n/.test(HUB) && /copies: b\.dataset\.galshown \? b\.dataset\.galshown\.split\(','\)\.map\(Number\) : \[\]/.test(HUB));
   yes('the hub makes copies for a picture that has none, from the picture on the card',
-      /window\.galleryCopies\.send\(blob, b\.dataset\.galcopy\)/.test(HUB) && /Make smaller copies/.test(HUB));
+      /var name = b\.dataset\.galcopy,/.test(HUB) && /window\.galleryCopies\.send\(blob, name\)/.test(HUB) && /Make smaller copies/.test(HUB));
   yes('the launcher sends JPEG copies to /api/gallery/copy after the picture',
       /copies = SendCopies\(data, ext, Str\(reply, "name"\)\);/.test(GALLERY) &&
       /"\/api\/gallery\/copy\?ticket="/.test(GALLERY) && /PostBytes\(url, jpg, "image\/jpeg"/.test(GALLERY) &&
       /CopyWidths = new int\[\] \{ 800, 1600 \}/.test(GALLERY));
   yes('the launcher reads the queue\'s copies, fetches them for the card, and Accept names them',
-      /p\.Copies = Widths\(body, "copies"\);/.test(GALLERY) && /Gallery\.FetchCopy\(holdItem, holdWidth\)/.test(SHELL) &&
+      /Copies = QueueWidths\(entry\),/.test(GALLERY) && /entry\.TryGetProperty\("copies", out JsonElement copies\)/.test(GALLERY) &&
+      /Gallery\.FetchCopy\(item, holdWidth\)/.test(SHELL) &&
       /",\\"copies\\":\["/.test(GALLERY));
 
   console.log('');

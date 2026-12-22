@@ -9,22 +9,18 @@
 // the Test These page said only "Bard instruments look wrong.", which tells a
 // tester nothing and the next developer less.
 //
-// Measured on 24 Sep. The flute, lute and drum a Woodwright can make are the
-// WEAP records FluteWeapon, LuteWeapon and DrumWeapon in PlayFluteLuteDrum.esp.
-// Each one carries the script instrumentOnEquip, and the three effects that
-// play a note carry instrumentPlayOcarina, instrumentPlayLute and
-// instrumentPlayDrum. The meshes are in the game folder and point at Skyrim's
-// own textures, which are in Skyrim - Textures3.bsa. So no file is missing.
-// What goes wrong is scripts, and a script attached to a record never fires
-// here (the Known Issues page). That is the blocked Papyrus bucket, not something a release
-// can fix.
+// Measured on 24 Sep: the flute, lute and drum that equipped and looked wrong
+// were PlayFluteLuteDrum.esp's weapons, whose scripts never fire here. That
+// mod left the collection on 20 Dec 2026 (#9569, Patrick: "we dont want the
+// weapons version"). The instruments are Skyrim's own plain records now: a
+// Woodwright makes them, and the Lute, Flute and Drum emotes play when the
+// instrument is in the pack. So the note no longer sends anybody away from a
+// weapon, and nothing names the mod.
 //
-// Read only. The plugin half runs only where the game folder is, and says SKIP
-// anywhere else, because the build check on GitHub has no Skyrim.
+// Read only.
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
-const zlib = require('zlib');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
 
@@ -32,7 +28,6 @@ const TESTS = process.env.TESTS_MD || path.join(REPO_DIR, 'site', 'data', 'tests
 const EMOTES = path.join(REPO_DIR, 'game', 'plugins', 'thornswood-emotes.js');
 const INI = path.join(REPO_DIR, 'launcher', 'Thornswood.ini');
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
-const DATA = process.env.GAME_DATA || 'C:\\Thornswood\\Game\\Data';
 const PLUGIN = 'PlayFluteLuteDrum.esp';
 
 let pass = 0, fail = 0;
@@ -49,18 +44,11 @@ const note = at < 0 ? '' : tests.slice(at, next < 0 ? tests.length : next);
 yes('the Do not report these list is on the Test These page', at >= 0);
 
 yes('the vague line is gone', note.indexOf('Bard instruments look wrong') < 0);
-yes('it names the plugin the instruments come from', note.indexOf(PLUGIN) >= 0);
-yes('it says scripts are the cause, and that they never fire here',
-    /scripts that never fire here/.test(note));
-yes('it says what the instruments do: look wrong and play nothing',
-    /flute, lute or drum looks wrong when you equip it and plays nothing/.test(note));
-// Which letter it names is checked below, against the key the wheel is
-// actually on.
-const wheelSaid = /open the emote wheel with ([A-Z])\b[^.]*then search for Lute, Flute or Drum/.exec(note);
-yes('it sends people to the wheel instead: a key, then a search for the three', !!wheelSaid);
+yes('it no longer names the weapons mod, which left the collection (#9569)', note.indexOf(PLUGIN) < 0);
+yes('it no longer sends anybody away from an instrument that equips', !/looks wrong when you equip it/.test(note));
 yes('the rest of the list is still there',
     note.indexOf('Typing in another window') >= 0 &&
-    note.indexOf('Mod settings menus reset') >= 0 &&
+    note.indexOf('chfshVariousActions keep theirs') >= 0 &&
     note.indexOf('NPCs keep moving') >= 0 &&
     note.indexOf('You cannot save') >= 0);
 
@@ -68,15 +56,7 @@ const EM = String.fromCharCode(0x2014);
 yes('no em dash in it', note.indexOf(EM) < 0);
 yes('it never says player', !/player/i.test(note));
 
-// ------------------------------------------------------ what it relies on
-/*
-  "scripts that never fire here" is the Known Issues page's own reason, and
-  the instruments are on it as broken right now. Since #3140 that page is
-  written from the issue board: those two rows are the "Known issue:"
-  comments on the mod scripts issue and on the instruments issue, which no
-  file here holds, so nothing in this harness can read them.
-*/
-
+// ------------------------------------------------------------ the wheel
 /*
   The wheel's key. The plugin reads WheelKey out of Thornswood.ini, and a
   machine with no ini is given launcher\Thornswood.ini by
@@ -110,9 +90,6 @@ if (lt >= 0 && ltEnd >= 0) {
 }
 const wheelLetter = letters[wheelCode] || '';
 yes('WheelKey ' + wheelCode + ' is a letter key (' + (wheelLetter || '?') + ')', wheelLetter !== '');
-yes('the note names that letter for the wheel, ' + (wheelLetter || '?') +
-    (wheelSaid ? ', and it says ' + wheelSaid[1] : ''),
-    !!wheelSaid && wheelLetter !== '' && wheelSaid[1] === wheelLetter);
 
 /*
   Lute, Flute and Drum are names on the one list. The wheel used to keep
@@ -126,104 +103,37 @@ yes('the wheel lists Lute, Flute and Drum, played by Skyrim\'s own idles',
     /name: 'Flute',\s*event: 'IdleFluteStart'/.test(list) &&
     /name: 'Drum',\s*event: 'IdleDrumStart'/.test(list));
 yes('those three ask for the made instrument before they play',
-    /lute:\s*\{\s*id:\s*0x1d9b/.test(emotes) &&
-    /flute:\s*\{\s*id:\s*0xd62/.test(emotes) &&
-    /drum:\s*\{\s*id:\s*0x287f/.test(emotes) &&
+    /lute:\s*\{\s*forms:\s*\[\[0xdabab,\s*INSTRUMENT_FILE\]\]/.test(emotes) &&
+    /flute:\s*\{\s*forms:\s*\[\[0xdaba7,\s*INSTRUMENT_FILE\]\]/.test(emotes) &&
+    /drum:\s*\{\s*forms:\s*\[\[0xdaba9,\s*INSTRUMENT_FILE\]\]/.test(emotes) &&
+    emotes.includes("const INSTRUMENT_FILE = 'Skyrim.esm';") &&
     /getItemCount/.test(emotes) &&
     /You need /.test(emotes));
 yes('an emote idle this character did not just ask for is dropped',
-    /ctx\.animEventName = ''/.test(emotes));
+    /ctx\.animEventName = (''|"")/.test(emotes));
 yes('standing up still works while the wheel is open, and not while a name is being typed',
     /__stand/.test(emotes) &&
     /function standUp\(/.test(emotes) &&
     /k\.toLowerCase\(\) === standChar/.test(read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-emotes.js'))));
 
 /*
-  The instruments a person can actually hold are the three this plugin adds,
-  because they are the only instruments anybody can make. Skyrim's own lute,
-  drum and flute are MISC records and cannot be held at all.
+  The three playable instruments are Skyrim's plain records. The generated
+  recipe table must show that the Woodwright can make each of them.
 */
-const gm = require('./gamemode-tables.js').joined(read(GM));
 const made = {};
 // The gamemode reads RECIPES_BY_ID from game/gamemode-tables (#5191).
 const BOOK = require('./gamemode-tables.js').table('RECIPES_BY_ID');
 Object.keys(BOOK).forEach(function (k) {
-  const m = /^([0-9a-f]+):PlayFluteLuteDrum\.esp$/.exec(BOOK[k].out || '');
+  const m = /^(daba7|dabab|daba9):Skyrim\.esm$/.exec(BOOK[k].out || '');
   if (m) made[BOOK[k].name] = m[1];
 });
-yes('a flute, a lute and a drum can be made, and all three are ' + PLUGIN + '\'s',
-    made.Flute === 'd62' && made.Lute === '1d9b' && made.Drum === '287f');
-
-// ------------------------------------------------------------ the plugin
-/*
-  A plain walk of the plugin: records, groups, and the subrecords of each
-  record. What it looks for is the script name in each record's VMAD and the
-  mesh in its MODL.
-*/
-function records(buf) {
-  const out = [];
-  (function walk(s, e) {
-    let p = s;
-    while (p + 24 <= e) {
-      const type = buf.toString('latin1', p, p + 4);
-      const size = buf.readUInt32LE(p + 4);
-      if (type === 'GRUP') { walk(p + 24, p + size); p += size; continue; }
-      const flags = buf.readUInt32LE(p + 8);
-      const id = (buf.readUInt32LE(p + 12) & 0xFFFFFF).toString(16);
-      let body = buf.slice(p + 24, p + 24 + size);
-      if (flags & 0x40000) body = zlib.inflateSync(body.slice(4));
-      const subs = {};
-      let q = 0, big = null;
-      while (q + 6 <= body.length) {
-        const st = body.toString('latin1', q, q + 4);
-        let ss = body.readUInt16LE(q + 4);
-        q += 6;
-        if (st === 'XXXX') { big = body.readUInt32LE(q); q += ss; continue; }
-        if (big !== null) { ss = big; big = null; }
-        if (!subs[st]) subs[st] = body.slice(q, q + ss);
-        q += ss;
-      }
-      out.push({ type: type, id: id, subs: subs });
-      p += 24 + size;
-    }
-  })(0, buf.length);
-  return out;
-}
-const str = (b) => b ? b.toString('latin1').replace(/\0+$/, '') : '';
-
-const espPath = path.join(DATA, PLUGIN);
-if (!fs.existsSync(espPath)) {
-  console.log('SKIP  no ' + espPath + ' on this machine, so the plugin itself is not read');
-} else {
-  const recs = records(fs.readFileSync(espPath));
-  const byId = {};
-  recs.forEach(function (r) { byId[r.type + ' ' + r.id] = r; });
-
-  [['Flute', 'd62'], ['Lute', '1d9b'], ['Drum', '287f']].forEach(function (w) {
-    const r = byId['WEAP ' + w[1]];
-    yes('the ' + w[0] + ' is a WEAP record in the plugin', !!r);
-    if (!r) return;
-    yes('the ' + w[0] + ' runs instrumentOnEquip when equipped',
-        str(r.subs.VMAD).indexOf('instrumentOnEquip') >= 0);
-    const nif = str(r.subs.MODL);
-    yes('the ' + w[0] + '\'s mesh ' + nif + ' is in the game folder',
-        nif !== '' && fs.existsSync(path.join(DATA, 'meshes', nif)));
-  });
-
-  [['PlayFluteEffect', 'instrumentPlayOcarina'],
-   ['PlayLuteEffect', 'instrumentPlayLute'],
-   ['PlayDrumEffect', 'instrumentPlayDrum']].forEach(function (e) {
-    const r = recs.filter(function (x) { return x.type === 'MGEF' && str(x.subs.EDID) === e[0]; })[0];
-    yes(e[0] + ' plays its notes through ' + e[1],
-        !!r && str(r.subs.VMAD).indexOf(e[1]) >= 0);
-  });
-}
-
+yes('a Woodwright can make Skyrim’s plain flute, lute and drum',
+    made.Flute === 'daba7' && made.Lute === 'dabab' && made.Drum === 'daba9');
 
 // ------------------------------------- bard is RP-only, not a class privilege
 /*
-  Issue #391: bard is roleplay only. Chargen must not hand PlayInstrumentSpell
-  for state.class === bard any more.
+  Issue #391: bard is roleplay only. Chargen must not hand out instruments
+  for state.class === bard, and since #9569 the weapons mod's spell is gone.
 */
 {
   const gm = require('./gamemode-tables.js').joined(read(GM));
@@ -232,8 +142,10 @@ if (!fs.existsSync(espPath)) {
     .replace(/\/\/[^\n]*/g, ' ');
   yes('chargen no longer arms instruments for the old bard class key',
       !/if\s*\(\s*state\.class\s*===\s*['"]bard['"]/.test(code));
-  yes('armBard is not called from an arriving-stage bard privilege',
-      !/state\.class\s*===\s*['"]bard['"][\s\S]{0,80}armBard/.test(code));
+  // The gamemode's own code, not the generated tables joined to it, which the
+  // content build writes from whatever the load order holds.
+  const own = read(GM).replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+  yes('nothing hands out the weapons mod\'s instrument spell', !/armBard|INSTRUMENT_SPELL|PlayFluteLuteDrum/.test(own));
   yes('RP_ONLY lists bard', /var RP_ONLY = \{[\s\S]*?\bbard:\s*\{/.test(gm));
 }
 

@@ -217,7 +217,8 @@ const RELEASE_TAG_RE = /^release\/(main|dev)\/\d{8}-\d{4}(\d{2}Z?)?(-dev)?$/;
 const releaseCopies = {};   // tag -> { files: { sha: { id, size } }, seen } once found; { at, busy } while not
 const releaseTagOf = {};    // feed generation file -> the release tag it names, or ''
 /* The site's GitHub token (#5608): an installation token of the box admin
-   App with Contents read on this repository alone, which
+   App with Contents read and Deployments read (#8474) on this repository
+   alone, which
    scripts/vps/admin/admin.js makes every half hour, for the hour GitHub gives
    it, into a folder only the site's own task besides SYSTEM, Administrators
    and that service may read (Install-AdminService.ps1). Read at each call,
@@ -301,7 +302,7 @@ function releaseGitHub(apiPath, asset) {
       res.on('error', (e) => settle({ status: 0, why: e.message }));
       res.on('end', () => {
         if (res.statusCode !== 200) return settle({ status: res.statusCode, why: 'GitHub answered ' + res.statusCode });
-        try { settle({ status: 200, body: JSON.parse(out) }); }
+        try { settle({ status: 200, body: JSON.parse(out), link: String(res.headers.link || '') }); }
         catch (e) { settle({ status: 0, why: 'GitHub\'s answer did not read' }); }
       });
     });
@@ -404,7 +405,12 @@ async function assetLocation(id) {
    Patrick approves that build (#5181); dev's, Thornswood-Dev-Setup.exe, is on
    every build Release <tag> that made a package (build-YYYYMMDD.N). Each
    channel's is the one on the newest published Release of its kind, under
-   that name, with GitHub's own sha256 digest and a whole size beside it, and
+   that name, at or below the build Release that channel's server runs: the
+   one the newest successful Deployment to Dev or Main names (#8474, the
+   rule the launcher's update check follows, #6210). A Release is published
+   before the box puts it on its server, so until then, and for good when
+   the box refuses it, a new install gets the build its server runs. It
+   carries GitHub's own sha256 digest and a whole size beside it, and
    /file/<name> answers 302 to where GitHub keeps it (assetLocation, #5608).
    Until GitHub has said so there is no setup
    program to offer: the Downloads page says the installer is not published
@@ -426,9 +432,59 @@ const SETUP_KINDS = {
 };
 const SETUP_PAGES = 5;
 const setups = { main: null, dev: null, at: 0, busy: false };
+// The environment whose Deployments say which build a channel's server runs.
+const SETUP_ENVIRONMENTS = { main: 'Main', dev: 'Dev' };
+// How many Deployments' statuses one look asks at most before it gives up
+// on finding a successful one, as the launcher does (DeployStatusReads).
+const DEPLOY_STATUS_READS = 6;
+const deploySucceeded = new Set();   // Deployment ids GitHub said succeeded: a success stays the newest status
+// A build tag as [kind, day, n] that sorts the way the Releases were made:
+// build-1.3.<n> after every build-<yyyyMMdd>.<n> from before it, or null for
+// anything else (the launcher's BuildKey).
+function buildOrder(tag) {
+  const v = /^build-1\.3\.(\d{1,5})$/.exec(String(tag || ''));
+  if (v) return [1, 0, Number(v[1])];
+  const d = /^build-(\d{8})\.(\d{1,9})$/.exec(String(tag || ''));
+  return d ? [0, Number(d[1]), Number(d[2])] : null;
+}
+function buildAtOrBelow(tag, top) {
+  const k = buildOrder(tag);
+  if (!k || !top) return false;
+  for (let i = 0; i < 3; i++) { if (k[i] !== top[i]) return k[i] < top[i]; }
+  return true;
+}
+// The build Release the newest successful Deployment to environment names,
+// as { tag }, { tag: null } when none of its Deployments names one that
+// succeeded, or { why } when GitHub could not be read. GitHub lists
+// Deployments newest first, and a newer one still running or refused leaves
+// the server on the one before, so the first success is the answer.
+async function deployedBuild(environment) {
+  const list = await releaseGitHub('/deployments?environment=' + encodeURIComponent(environment) + '&per_page=20');
+  if (list.status !== 200 || !Array.isArray(list.body)) return { why: list.why || 'the Deployments to ' + environment + ' did not read' };
+  let asked = 0;
+  for (const d of list.body) {
+    let p = d && d.payload;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
+    const tag = p && typeof p.release === 'string' ? p.release : '';
+    if (!buildOrder(tag) || !Number.isInteger(d.id)) continue;
+    if (deploySucceeded.has(d.id)) return { tag };
+    if (asked === DEPLOY_STATUS_READS) return { why: 'none of the newest ' + DEPLOY_STATUS_READS + ' Deployments to ' + environment + ' that name a release ended in success' };
+    asked++;
+    const st = await releaseGitHub('/deployments/' + d.id + '/statuses?per_page=1');
+    if (st.status !== 200 || !Array.isArray(st.body)) return { why: st.why || 'the statuses of Deployment ' + d.id + ' did not read' };
+    if (st.body[0] && st.body[0].state === 'success') { deploySucceeded.add(d.id); return { tag }; }
+  }
+  return { tag: null };
+}
 async function lookSetups() {
   const out = { main: null, dev: null };
-  for (let page = 1; page <= SETUP_PAGES && !(out.main && out.dev); page++) {
+  const top = {};
+  for (const ch of Object.keys(SETUP_KINDS)) {
+    const on = await deployedBuild(SETUP_ENVIRONMENTS[ch]);
+    if (on.why) return { found: false, why: on.why };
+    top[ch] = buildOrder(on.tag);
+  }
+  for (let page = 1; page <= SETUP_PAGES && !((out.main || !top.main) && (out.dev || !top.dev)); page++) {
     const list = await releaseGitHub('/releases?per_page=100&page=' + page);
     if (list.status !== 200 || !Array.isArray(list.body)) return { found: false, why: list.why || 'the Release list did not read' };
     const rs = list.body.filter((r) => r && !r.draft && typeof r.tag_name === 'string' && Array.isArray(r.assets))
@@ -436,8 +492,9 @@ async function lookSetups() {
     for (const ch of Object.keys(SETUP_KINDS)) {
       const k = SETUP_KINDS[ch];
       for (const r of rs) {
-        if (out[ch]) break;
+        if (out[ch] || !top[ch]) break;
         if (!k.tag.test(r.tag_name)) continue;
+        if (!buildAtOrBelow(ch === 'main' ? r.tag_name.slice('main-'.length) : r.tag_name, top[ch])) continue;
         const a = r.assets.find((x) => x && x.name === k.name && x.state === 'uploaded');
         if (!a) continue;
         const m = /^sha256:([0-9a-f]{64})$/.exec(String(a.digest || ''));
@@ -581,7 +638,7 @@ function assetIds(assets) {
 }
 /* The Releases as a launcher from before #5796 reads them
    (/api/launcher/releases, THE RELEASE ROUTE above): the
-   newest hundred, published, each with its tag, when it was published and
+   published Releases, each with its tag, when it was published and
    its files, each file's address this site's Release route. GitHub's own
    shape, so Velopack's GithubSource reads it as it is (VeloUpdate.cs
    ChannelSource). Asked again at most every LIST_SIGNED_MS while the site
@@ -613,25 +670,38 @@ function listFromGitHub(list) {
   }
   return { body: JSON.stringify(out), files, notes };
 }
+// GitHub's list order is not publication order. Read all pages before
+// replacing the cache, so an error on a later page cannot drop old notes.
+async function readReleasePages() {
+  const releases = new Map();
+  for (let page = 1; ; page++) {
+    const got = await releaseGitHub('/releases?per_page=100&page=' + page);
+    if (got.status !== 200 || !Array.isArray(got.body)) {
+      throw new Error(got.why || 'page ' + page + ' did not read');
+    }
+    for (const r of got.body) {
+      if (!r || r.draft || typeof r.tag_name !== 'string' || !RELEASE_ROUTE_TAG.test(r.tag_name) || !Array.isArray(r.assets)) continue;
+      if (!releases.has(r.tag_name)) releases.set(r.tag_name, r);
+    }
+    // Read the relation, not the URL: every request stays on our repository.
+    if (!/<[^>]+>\s*;\s*rel="next"/.test(got.link || '')) break;
+  }
+  return listFromGitHub([...releases.values()].sort((a, b) =>
+    (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0)));
+}
 function askReleaseList() {
   if (releaseListHeld.busy) return releaseListHeld.busy;
   const every = githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS;
   if (releaseListHeld.at && Date.now() - releaseListHeld.at < every) return Promise.resolve();
-  releaseListHeld.busy = releaseGitHub('/releases?per_page=100&page=1').then((got) => {
-    releaseListHeld.busy = null;
-    releaseListHeld.at = Date.now();
-    if (got.status === 200 && Array.isArray(got.body)) {
-      const made = listFromGitHub(got.body);
-      releaseListHeld.body = made.body;
-      releaseListHeld.files = made.files;
-      releaseListHeld.notes = made.notes;
-    } else {
-      console.error('[thornswood-docs] the Release list for launchers: ' + (got.why || 'did not read'));
-    }
+  releaseListHeld.busy = readReleasePages().then((made) => {
+    releaseListHeld.body = made.body;
+    releaseListHeld.files = made.files;
+    releaseListHeld.notes = made.notes;
   }, (e) => {
+    console.error('[thornswood-docs] the Release list: ' + (e && e.message));
+  }).finally(() => {
     releaseListHeld.busy = null;
     releaseListHeld.at = Date.now();
-    console.error('[thornswood-docs] the Release list for launchers: ' + (e && e.message));
   });
   return releaseListHeld.busy;
 }
@@ -640,10 +710,9 @@ async function releaseList() {
   if (releaseListHeld.body === null) await asking;
   return releaseListHeld.body;
 }
-// The same newest hundred published Releases as the News page reads them
-// (news.js): [{ tag, name, body, published_at }], newest first as GitHub
-// lists them, or null when GitHub has not answered yet. One list, one call,
-// for the launchers and the page.
+// The News page's published Releases (news.js), newest by publication
+// date first, or null until a complete list has been read. The page still
+// picks notes for the builds Main has reached.
 async function releaseNotes() {
   const asking = askReleaseList();
   if (releaseListHeld.notes === null) await asking;

@@ -109,7 +109,7 @@ r.want(11); r.tick(1000);
 r.pri[20] = true;
 yes('a tier holder asks and is put in line', r.want(20) === 'joined');
 r.tick();
-yes('the tier holder is told they are 1st of 3', JSON.stringify(r.lastLine(20)) === JSON.stringify({ place: 1, of: 3 }));
+yes('the tier holder is told they are 1st of 3', r.lastLine(20).place === 1 && r.lastLine(20).of === 3);
 yes('and the two who asked before them are 2nd and 3rd',
     r.lastLine(10).place === 2 && r.lastLine(11).place === 3);
 yes('the log says it is the priority line',

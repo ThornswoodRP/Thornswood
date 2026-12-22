@@ -722,7 +722,7 @@ class TicketModal(discord.ui.Modal):
             try:
                 await opened.add_user(who)
             except Exception as e:
-                log('could not add %s to their own ticket: %s' % (who, e))
+                log('could not add Discord id %s to their own ticket: %s' % (who.id, e))
 
             added = 0
             seen = set()
@@ -735,7 +735,7 @@ class TicketModal(discord.ui.Modal):
                         await opened.add_user(m)
                         added += 1
                     except Exception as e:
-                        log('could not add %s to the ticket thread: %s' % (m, e))
+                        log('could not add Discord id %s to the ticket thread: %s' % (m.id, e))
 
             if staff_roles and added == 0:
                 log('staff roles %r matched but nobody was added to the ticket '
@@ -806,8 +806,8 @@ class TicketModal(discord.ui.Modal):
             try:
                 await who.send(FACTION_THREAD_FAILED)
             except Exception as e:
-                log('could not DM %s about the refused Faction Leader '
-                    'ticket: %s' % (who, e))
+                log('could not DM Discord id %s about the refused Faction Leader '
+                    'ticket: %s' % (who.id, e))
         elif not posted:
             try:
                 book = await log_channel(guild)
@@ -862,15 +862,15 @@ class TicketModal(discord.ui.Modal):
                         'inbox on the site, and somebody will get back to you '
                         'by message.')
                 except Exception as e:
-                    log('could not even DM %s about the failed ticket: %s' % (who, e))
+                    log('could not even DM Discord id %s about the failed ticket: %s' % (who.id, e))
             elif kept is False:
                 _last_ticket.pop(_ticket_key(guild, who), None)
-                log('ticket from %s was kept nowhere: no thread, no staff only '
-                    'channel, and the site did not take it.' % who)
+                log('ticket from Discord id %s was kept nowhere: no thread, no staff only '
+                    'channel, and the site did not take it.' % who.id)
             else:
                 # A lost reply can follow a save. Keep the ordinary cooldown
                 # so the person can check with staff before sending another.
-                log('could not confirm delivery of a site-only ticket from %s' % who)
+                log('could not confirm delivery of a site-only ticket from Discord id %s' % who.id)
 
         # Where Discord holds a copy (the thread, or the staff only log
         # channel), the site copy is bookkeeping, and nobody waits on it. With
@@ -1067,7 +1067,7 @@ def remember_ticket(guild, who, thread):
     except Exception:
         log('could not write down which ticket %s has open in %s, so they '
             'can open a second one; the file is left as it was:\n'
-            % (who, OPEN_TICKETS) + traceback.format_exc())
+            % (who.id, OPEN_TICKETS) + traceback.format_exc())
 
 
 def forget_ticket(guild, who, thread):
@@ -1086,7 +1086,7 @@ def forget_ticket(guild, who, thread):
         _open_tickets_write(have)
     except Exception:
         log('could not forget the half-written ticket for %s in %s; the file '
-            'is left as it was:\n' % (who, OPEN_TICKETS) + traceback.format_exc())
+            'is left as it was:\n' % (who.id, OPEN_TICKETS) + traceback.format_exc())
 
 
 def ticket_refusal(interaction):
@@ -1145,6 +1145,8 @@ def is_ticket_thread(ch):
     if not isinstance(ch, discord.Thread):
         return False
     name = getattr(ch.parent, 'name', None)
+    if name and name.lower() == 'tickets':
+        return getattr(getattr(ch.parent, 'category', None), 'name', '') == 'Tickets'
     return bool(name) and name.lower() in TICKET_NAMES
 
 
@@ -1320,11 +1322,56 @@ async def close_here(interaction, why=None):
             log('could not post archive failure in staff log:\n' + traceback.format_exc())
 
 
+async def manage_ticket(interaction, reopen=False):
+    ch = interaction.channel
+    if not is_ticket_thread(ch) or not is_staff(interaction.user):
+        await interaction.response.send_message(
+            'Only staff can claim or reopen tickets, from inside the ticket.', ephemeral=True)
+        return
+    try:
+        if reopen:
+            await ch.edit(archived=False, locked=False)
+        else:
+            if ch.archived:
+                await interaction.response.send_message('Reopen the ticket first.', ephemeral=True)
+                return
+            marker = ' | Claimed by '
+            name = ' '.join(interaction.user.display_name.split()).replace(marker, ' ')
+            suffix = marker + name[:50]
+            base = ch.name.split(marker, 1)[0]
+            await ch.edit(name=base[:100-len(suffix)] + suffix)
+        await interaction.response.send_message(
+            'Ticket reopened.' if reopen else 'Ticket claimed.', ephemeral=True)
+    except discord.HTTPException:
+        await interaction.response.send_message(
+            'Discord could not update the ticket. Check permissions and try again.', ephemeral=True)
+
+
+@tree.command(name='reopen', description='Reopen this ticket. Staff only.')
+async def reopen_cmd(interaction: discord.Interaction):
+    await manage_ticket(interaction, reopen=True)
+
+
+@tree.command(name='claim', description='Claim this ticket. Staff only.')
+async def claim_cmd(interaction: discord.Interaction):
+    await manage_ticket(interaction)
+
+
 class TicketTools(discord.ui.View):
     """Sits on the ticket's first message. Persistent, so it still works after
        the bot restarts rather than going dead the moment anything updates."""
     def __init__(self):
         super().__init__(timeout=None)
+
+    @discord.ui.button(label='Claim ticket', style=discord.ButtonStyle.primary,
+                       custom_id='thornswood:ticket:claim')
+    async def claim(self, interaction, button):
+        await manage_ticket(interaction)
+
+    @discord.ui.button(label='Reopen ticket', style=discord.ButtonStyle.secondary,
+                       custom_id='thornswood:ticket:reopen')
+    async def reopen(self, interaction, button):
+        await manage_ticket(interaction, reopen=True)
 
     @discord.ui.button(label='Close ticket', style=discord.ButtonStyle.secondary,
                        custom_id='thornswood:close')
@@ -1388,7 +1435,9 @@ async def age_closed_tickets(guild, bot_id, now):
     cut = now - datetime.timedelta(days=TICKET_KEEP_DAYS)
     deleted = failed = 0
     for ch in getattr(guild, 'text_channels', []):
-        if (getattr(ch, 'name', '') or '').lower() not in TICKET_NAMES:
+        name = (getattr(ch, 'name', '') or '').lower()
+        if name not in TICKET_NAMES or (name == 'tickets' and
+                getattr(getattr(ch, 'category', None), 'name', '') != 'Tickets'):
             continue
         due = []
         try:
@@ -1448,7 +1497,8 @@ async def age_ticket_log(guild, bot_id, now):
     deleted = failed = 0
     for ch in getattr(guild, 'text_channels', []):
         name = (getattr(ch, 'name', '') or '').lower()
-        if name not in TICKET_LOG or name in TICKET_NAMES:
+        if name not in TICKET_LOG or (name in TICKET_NAMES and (name != 'tickets' or
+                getattr(getattr(ch, 'category', None), 'name', '') == 'Tickets')):
             continue
         due = []
         try:

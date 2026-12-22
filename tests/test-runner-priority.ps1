@@ -131,6 +131,7 @@ Yes 'there is no -TaskName any more, since there is no task' ($text -notmatch '\
 Write-Host ''
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 if (-not $OnWindows) { Write-Host 'SKIP  the task parts need Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -236,7 +237,10 @@ try {
                               -Principal $mine -ErrorAction Stop | Out-Null
     } catch { $skip = 'a task could not be registered for ' + $me + ': ' + $_.Exception.Message }
     if (-not $skip) {
-        Write-Host ('a scratch task at priority ' + (Get-ScheduledTask -TaskName $name).Settings.Priority + ', ' + $name)
+        # Read by name through the Task Scheduler's own interface: the
+        # Get-ScheduledTask cmdlet walks every task, and the walk fails when a
+        # harness beside this one removes its own task (#7414, #7849).
+        Write-Host ('a scratch task at priority ' + (Get-ScratchTaskFolder).GetTask($name).Definition.Settings.Priority + ', ' + $name)
         Start-ScheduledTask -TaskName $name
         for ($i = 0; $i -lt 40 -and -not $child; $i++) {
             Start-Sleep -Milliseconds 500
@@ -258,7 +262,9 @@ try {
 }
 finally {
     Remove-ScratchTask $name
-    if ($child) { Stop-Process -Id ([int]$child.ProcessId) -Force -ErrorAction SilentlyContinue }
+    # By its mark, as CIM read it: the task's end may have ended it already,
+    # and Windows gives a freed number to the next process that starts (#7922).
+    if ($child) { Stop-MarkedProcess (Get-ProcessMark $child) }
 }
 if ($skip) { Write-Host ('SKIP  ' + $skip) }
 Yes 'the scratch task is gone again' (-not (Test-ScratchTask $name))

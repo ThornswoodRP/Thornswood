@@ -7,10 +7,12 @@
   board with their log and where they are, in the game and in Discord. This
   is the game's half, end to end; bot\tests\test-3155-problems.py holds the bot's.
 
-  1. THE BUTTON. thornswood-help.js in a stand-in document: Getting help ends
-     with Report a problem, a box and Send; Send says 'help:problem <words>'
-     to the plugin, on one line; an empty box sends nothing; what is typed
-     survives a redraw; a letter typed in the box never closes the panel.
+  1. THE BUTTON. thornswood-help.js in a stand-in document: Report a problem
+     is a page of its own with Bug, A person and Stuck, a box and Send; Send
+     says 'help:problem <words>' to the plugin, on one line, a report about a
+     person and a call from somebody stuck go to staff instead; an empty box
+     sends nothing; what is typed survives a redraw; a letter typed in the box
+     never closes the panel.
   2. THE PLUGIN. thornswood-front.js sends it on as /problem, which nobody
      types: it is answered by the server and named nowhere as a command.
   3. THE SERVER. handle()'s branch and the asking staff block, lifted from
@@ -41,7 +43,8 @@ const BOT = path.join(REPO_DIR, 'bot');
 const CR = String.fromCharCode(13);
 const read = (...p) => fs.readFileSync(path.join(REPO_DIR, ...p), 'utf8').split(CR).join('');
 const src = fs.readFileSync(GM, 'utf8').split(CR).join('');
-const page = read('game', 'ui', 'thornswood-help.js');
+const page = require('./fixtures/esc-menu.js').themed('thornswood-help.js');
+const makePage = require('./fixtures/panel-page.js');
 const front = read('game', 'plugins', 'thornswood-front.js');
 const hub = read('site', 'public', 'hub.js');
 const rules = read('docs', 'GAME-SYSTEMS.md');
@@ -55,125 +58,111 @@ const EMDASH = String.fromCharCode(0x2014);
 function fair(s) { return typeof s === 'string' && s.indexOf(EMDASH) < 0 && !new RegExp('\\bpla' + 'yers?\\b', 'i').test(s); }
 
 // ------------------------------------------------------------ 1. the button
-function unesc(s) {
-  return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-}
-function makeEl(tag) {
-  const e = {
-    tagName: String(tag).toLowerCase(), attrs: {}, kids: [], children: [], html: '', style: {},
-    id: '', className: '', textContent: '', value: '', onclick: null,
-    appendChild(c) { this.children.push(c); return c; },
-    getAttribute(n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) ? this.attrs[n] : null; },
-    setAttribute(n, value) { this.attrs[n] = String(value); },
-    removeAttribute(n) { delete this.attrs[n]; },
-    focus() { },
-    querySelectorAll(sel) {
-      const tests = sel.split(',').map(function (s) { return matcher(s.trim()); });
-      const out = [];
-      (function walk(list) {
-        list.forEach(function (k) {
-          if (tests.some(function (t) { return t(k); })) { out.push(k); }
-          walk(k.kids);
-        });
-      })(this.kids.concat(this.children));
-      return out;
-    },
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-  };
-  Object.defineProperty(e, 'innerHTML', {
-    get() { return this.html; },
-    set(h) { this.html = h; this.kids = parse(h); }
-  });
-  return e;
-}
-function matcher(sel) {
-  const m = /^([a-z0-9]*)(?:#([\w-]+))?(?:\[([\w-]+)\])?$/i.exec(sel);
-  if (!m) { throw new Error('the stand-in page cannot read the selector ' + sel); }
-  return function (el) {
-    if (m[1] && el.tagName !== m[1].toLowerCase()) { return false; }
-    if (m[2] && el.attrs.id !== m[2]) { return false; }
-    if (m[3] && !Object.prototype.hasOwnProperty.call(el.attrs, m[3])) { return false; }
-    return true;
-  };
-}
-function parse(html) {
-  const out = [];
-  const tag = /<([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*\/?>/gi;
-  let m;
-  while ((m = tag.exec(html))) {
-    const el = makeEl(m[1]);
-    const attr = /([a-z-]+)(?:="([^"]*)")?/gi;
-    let a;
-    while ((a = attr.exec(m[2]))) { el.attrs[a[1]] = a[2] == null ? '' : unesc(a[2]); }
-    el.id = el.attrs.id || '';
-    el.className = el.attrs['class'] || '';
-    const shut = html.indexOf('</' + m[1] + '>', tag.lastIndex);
-    if ((el.tagName === 'button' || el.tagName === 'p') && shut > 0) { el.textContent = unesc(html.slice(tag.lastIndex, shut)); }
-    out.push(el);
-  }
-  return out;
-}
-function load(src, initial) {
-  const pg = { told: [], sent: [], keys: {} };
-  const doc = {
-    head: makeEl('head'), body: makeEl('body'), activeElement: null, createElement: makeEl,
-    addEventListener(type, fn) { pg.keys[type] = fn; }
-  };
-  const win = {
-    skyrimPlatform: { sendMessage(to, what) { pg.told.push(to + ' ' + what); } },
-    thornswoodNet: { say(line) { pg.sent.push(line); return true; } },
-    innerWidth: 1920, innerHeight: 1080,
-    addEventListener() { }
-  };
-  Object.assign(win, initial || {});
-  new Function('window', 'document', src)(win, doc);
-  pg.win = win;
-  pg.doc = doc;
-  pg.root = doc.body.children[0];
-  return pg;
-}
-function key(pg, k) { pg.keys.keydown({ key: k, preventDefault() { } }); }
 {
-  const h = load(page);
+  const h = makePage();
+  h.run('thornswood-help.js', page);
   const help = h.win.thornswoodHelp;
-  help.open('help');
-  const root = h.root;
-  const box = () => root.querySelector('#ts-help-ptext');
-  const send = () => root.querySelector('#ts-help-psend');
-  const said = () => root.querySelector('#ts-help-psaid');
-  yes('1 Getting help ends with Report a problem, a box and Send',
-      !!box() && !!send() && /<h3>Report a problem<\/h3>/.test(root.querySelector('#ts-help-body').html) &&
-      send().textContent === 'Send');
-  yes('1 and only there', (help.open('talking'), !box()) && (help.open('help'), !!box()));
-  const told = () => h.told.filter((t) => /help:problem/.test(t));
+  help.open('report');
+  const root = h.doc.getElementById('ts-help');
+  const at = (id) => root.querySelector('#ts-help-' + id);
+  const box = () => at('ptext');
+  const send = () => at('psend');
+  const said = () => at('psaid');
+  const words = (node, text) => { node.value = text; node.oninput(); };
+  const told = () => h.told.filter((t) => /help:(problem|report|staff) /.test(t)).map((t) => t.replace('thornswood-front ', ''));
+  const kind = (id) => root.querySelector('[data-kind="' + id + '"]').onclick();
+  yes('1 Report a problem is a page of the help, with its kinds, a box and Send',
+      !!box() && send().textContent === 'Send' &&
+      root.querySelectorAll('button[data-kind]').map((b) => b.textContent).join() === 'Bug,A person,Stuck');
+  yes('1 a bug says what goes with it before it is sent: the board is public', /Sent with where you are and this game's logs/.test(at('body').textContent));
+  yes('1 and the box is only there', (help.open('talking'), !box()) && (help.open('report'), !!box()));
   send().onclick();
   yes('1 an empty box sends nothing and says why', told().length === 0 && said().textContent === 'Say what went wrong first.');
-  box().value = 'The door\n  to the   inn will not open';
-  box().oninput();
-  help.setKeys({ help: 'F9' });
-  yes('1 what is typed survives a redraw', /The door/.test(box().html || '') || /The door/.test(root.querySelector('#ts-help-body').html));
-  box().value = 'The door\n  to the   inn will not open';
+  words(box(), 'The door\n  to the   inn will not open');
+  help.setKeys({ chat: 'F9' });
+  yes('1 what is typed survives a redraw', /The door/.test(box().textContent));
   send().onclick();
-  yes('1 Send says it to the plugin on one line', told().length === 1 &&
-      told()[0] === 'thornswood-front help:problem The door to the inn will not open');
+  yes('1 Send says it to the plugin on one line', told().join('|') === 'help:problem The door to the inn will not open');
   yes('1 empties the box and says the chat has the answer',
-      box().value === '' && said().textContent === 'Sent. The chat says when it reaches the site.');
-  box().value = 'x'.repeat(1500);
+      box().textContent === '' && said().textContent === 'Sent. The chat says when it arrives.');
+  words(box(), 'x'.repeat(1500));
   send().onclick();
-  yes('1 at most 1000 characters go', told()[1].length === 'thornswood-front help:problem '.length + 1000);
-  h.doc.activeElement = { tagName: 'TEXTAREA' };
-  key(h, 'F9');
-  yes('1 the help key typed in the box is a letter, not a close', help.isOpen());
-  key(h, 'Escape');
+  yes('1 at most 1000 characters go', told()[1].length === 'help:problem '.length + 1000);
+
+  h.told.length = 0;
+  kind('person');
+  yes('1 a report about a person asks who, and takes no logs', !!at('pwho') && !/logs/.test(at('body').textContent));
+  words(box(), 'took my horse');
+  send().onclick();
+  yes('1 and is not sent until it says', told().length === 0 && said().textContent === 'Say who first.');
+  words(at('pwho'), '1042');
+  send().onclick();
+  words(at('pwho'), 'Brenna Stone');
+  words(box(), 'shouts at the gate');
+  send().onclick();
+  yes('1 it goes to staff alone, a bare number as a character\'s number',
+      told().join('|') === 'help:report #1042 took my horse|help:report Brenna Stone shouts at the gate');
+  h.told.length = 0;
+  kind('stuck');
+  words(box(), 'inside a wall in Riften');
+  send().onclick();
+  yes('1 and so does a call from somebody stuck', told().join('|') === 'help:staff inside a wall in Riften');
+  kind('bug');
+
+  box().focus();
+  h.key('9', box());
+  yes('1 a key typed in the box is a letter, not a close', help.isOpen());
+  h.key('Escape', box());
   yes('1 Escape still closes it', !help.isOpen());
-  h.doc.activeElement = null;
+  h.doc.body.focus();
   yes('1 the page sends the server nothing itself', h.sent.length === 0);
-  yes('1 its words are fair', fair(root.querySelector('#ts-help-body').html));
+  yes('1 its words are fair', fair(at('body').innerHTML));
+
+  let prayer = { id: 'abcd'.repeat(8), deity: 'Kyne', until: Date.now() + 10000, result: '' };
+  help.prayer(prayer);
+  const prayerBox = () => root.querySelector('#ts-help-prayer');
+  const pray = () => root.querySelector('#ts-help-pray');
+  const blessing = () => root.querySelector('#ts-help-blessing');
+  const write = () => root.querySelector('#ts-help-write-prayer');
+  yes('the shrine offers a blessing and a private prayer without sending either',
+    !!blessing() && !!write() && !prayerBox() && !h.told.some((line) => /help:(?:prayer|blessing) /.test(line)));
+  blessing().onclick();
+  yes('choosing the blessing disables both choices until the server answers',
+    blessing().disabled && write().disabled && h.told.includes('thornswood-front help:blessing ' + prayer.id));
+  help.prayer({ ...prayer, choice: 'blessing', result: 'You take the blessing of Kyne.' });
+  yes('taking the blessing removes action buttons for the visit', !blessing() && !write() && !pray());
+  prayer = { ...prayer, id: 'dcba'.repeat(8) };
+  help.prayer(prayer);
+  write().onclick();
+  prayerBox().value = 'Guide my steps.';
+  prayerBox().oninput();
+  pray().onclick();
+  yes('Send forwards the exact prayer and draft id once',
+    pray().disabled && h.told.includes('thornswood-front help:prayer ' + prayer.id + ' Guide my steps.'));
+  help.prayer({ ...prayer, result: 'Try again.' });
+  yes('a failed response leaves the same draft available for retry',
+    prayerBox().value === 'Guide my steps.' && !pray().disabled);
+  help.prayer({ ...prayer, result: 'sent' });
+  yes('a saved response disables resubmission', !pray() && !blessing());
+  h.key('Escape', h.doc.body);
+  yes('the prayer closes with Escape and the normal help page opens again',
+    !help.isOpen() && (help.open('report'), !!box() && !prayerBox()));
 }
 
 // ------------------------------------------------------------ 2. the plugin
 yes('2 the plugin sends help:problem on to the server as /problem, on one line',
     /if \(what\.indexOf\('help:problem '\) === 0\) \{\s*const text = what\.slice\(13\)\.replace\(\/\\s\+\/g, ' '\)\.trim\(\)\.slice\(0, 1000\);\s*if \(text\) \{[^}]*tellServer\('\/problem ' \+ text\); \}/.test(front));
+{
+  const a = front.indexOf("    if (what.indexOf('help:problem ') === 0) {");
+  const b = front.indexOf("\n    }\n", front.indexOf("'help:staff '", a));
+  const sent = [];
+  const relay = new Function('log', 'tellServer', 'what', front.slice(a, b) + '\n    }\n');
+  ['help:report #1042   took\nmy horse', 'help:staff  inside a wall', 'help:problem  the door', 'help:staff   ', 'help:report '].forEach(function (what) {
+    relay(function () { }, function (line) { sent.push(line); }, what);
+  });
+  yes('2 a report about a person goes as /report and a call for staff as /helpme, and nothing goes with no words',
+      a > 0 && b > a && sent.join('|') === '/report #1042 took my horse|/helpme inside a wall|/problem the door');
+}
 
 // ------------------------------------------------------------ 3. the server
 const bA = src.indexOf("    if (word === '/problem') {");
@@ -209,8 +198,9 @@ const fakeMp = {
   }
 };
 const g = {};
-const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-  block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer) : null;
+const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
+const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'setInterval',
+  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer, () => {}) : null;
 const EVERY = [];
 function collector() {
   const s = [];
@@ -365,8 +355,87 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     r2 = await request(port, 'POST', '/api/report/game', {}, { kind: 'problem', profileId: 11, said: 'x' });
     yes('4 and the route still takes nothing without the key', r2.status === 401);
 
+    const inboxPath = path.join(dir, 'data', 'for-bot', 'inbox.json');
+    const keyed = { 'X-Thornswood-Key': KEY };
+    const post = (route, profileId, kind, said) => request(port, 'POST', route, keyed,
+      { kind, profileId, said, about: 'Somebody' });
+    const mainRoute = '/api/report/game';
+    const devRoute = '/dev/api/report/game';
+    const accepted = new Array(5).fill(200);
+    const statuses = async (limit, fn) => {
+      const out = [];
+      for (let i = 0; i < limit; i++) out.push((await fn(i)).status);
+      return out.join();
+    };
+    yes('Main still shares one five-per-hour allowance for help and problems',
+        await statuses(6, i => post(mainRoute, 41, i % 2 ? 'help' : 'problem', 'Main note ' + i)) ===
+        [...accepted, 429].join());
+    yes('Dev keeps a shared five-per-hour allowance for help and conduct reports',
+        await statuses(6, i => post(devRoute, 43, i % 2 ? 'report' : 'help', 'Staff note ' + i)) ===
+        [...accepted, 429].join());
+    yes('the same Dev profile can file fifteen separate problems after five staff requests',
+        await statuses(16, i => post(devRoute, 43, 'problem', 'Dev note ' + i)) ===
+        [...new Array(15).fill(200), 429].join());
+    yes('a repeat after a lost reply is acknowledged once without using another place',
+        (await post(devRoute, 43, 'problem', '  dEv note 0 ')).status === 200 &&
+        inbox().filter(row => row.profileId === 43 && row.kind === 'problem').length === 15);
+
+    const now = Date.now();
+    const saved = inbox();
+    fs.writeFileSync(inboxPath, JSON.stringify([...saved, ...Array.from({ length: 15 }, (_, i) => ({
+      id: 'persisted-dev-' + i, server: 'dev', kind: 'problem', profileId: 47,
+      title: 'Already saved ' + i, at: now - 1000 * i
+    }))]));
+    yes('persisted Dev entries count without needing this process to have accepted them',
+        (await post(devRoute, 47, 'problem', 'Another note')).status === 429);
+    yes('a persisted entry can be retried without making a new row',
+        (await post(devRoute, 47, 'problem', 'Already saved 3')).status === 200 &&
+        inbox().filter(row => row.profileId === 47).length === 15);
+    fs.writeFileSync(inboxPath, JSON.stringify([...saved, ...Array.from({ length: 20 }, (_, i) => ({
+      id: 'day-dev-' + i, server: 'dev', kind: 'problem', profileId: 49,
+      title: 'Earlier note ' + i, at: now - 2 * 60 * 60 * 1000 - 1000 * i
+    }))]));
+    const daily = await post(devRoute, 49, 'problem', 'One more today');
+    yes('Dev problems retain the twenty-per-day backstop after the hour passes',
+        daily.status === 429 && /last day/.test(daily.j?.error));
+    fs.writeFileSync(inboxPath, JSON.stringify(saved));
+
+    if (branch && ask) {
+      const file = path.join(gameDir, 'server-settings.json');
+      fs.writeFileSync(file, JSON.stringify({ privDir: 'private', thornswoodServer: 'dev' }));
+      g.__thornswoodAskSeen.by = {}; g.__thornswoodAskSeen.all = [];
+      for (let i = 0; i < 5; i++) ask.taken('report', 11, 'previous report ' + i, now);
+      let reply = handleLine('/problem Separate from staff', 11, 0xff000011);
+      await settle(reply.toProfile, 1);
+      yes('the Dev game allows an F7 problem even after five staff requests',
+          /reached the site/.test(reply.toProfile.to(11)[0]));
+      const recent = () => (g.__thornswoodAskSeen.by[11] || []).filter(r => r.kind === 'problem');
+      fs.writeFileSync(inboxPath, 'held incomplete');
+      reply = handleLine('/problem Retry after the disk is available', 11, 0xff000011);
+      await settle(reply.toProfile, 1);
+      yes('a failed Dev write releases the game reservation', recent().length === 1 &&
+          /could not reach the site/.test(reply.toProfile.to(11)[0]));
+      fs.writeFileSync(inboxPath, JSON.stringify(saved));
+      reply = handleLine('/problem Retry after the disk is available', 11, 0xff000011);
+      await settle(reply.toProfile, 1);
+      yes('retrying the same failed request works once the site can save',
+          recent().length === 2 && /reached the site/.test(reply.toProfile.to(11)[0]));
+      for (let i = 2; i < 15; i++) ask.taken('problem', 11, 'seed' + i, now);
+      reply = handleLine('/problem This is the sixteenth', 11, 0xff000011);
+      yes('the Dev game also refuses the sixteenth problem',
+          /15 problem reports/.test(reply.toProfile.to(11)[0]) && recent().length === 15);
+      yes('the separate Dev staff cap still has its own five prior requests',
+          /5 calls to staff/.test(ask.refusal('help', 11, '', now)));
+      g.__thornswoodAskSeen.by = {}; g.__thornswoodAskSeen.all = [];
+      for (let i = 0; i < 30; i++) ask.taken('problem', 100 + i, 'seed', now);
+      reply = handleLine('/problem Try the server limit', 11, 0xff000011);
+      yes('the whole-server limit still applies on Dev',
+          /taking a lot of calls/.test(reply.toProfile.to(11)[0]) && recent().length === 0);
+    }
+
     // --------------------------------------------------------- 5. the bot --
-    const py = require('./bot-python').find();
+    const botPython = require('./bot-python');
+    const py = botPython.find();
     if (!py.cmd) {
       console.log('SKIP  no Python here loads the bot, so the issue is not made here ' +
                   '(bot\\tests\\test-3155-problems.py covers it): ' + py.why);
@@ -384,23 +453,31 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       ].join('\n'));
       const out = spawnSync(py.cmd, py.args.concat([probe]), { encoding: 'utf8',
         env: Object.assign({}, process.env, { BOT_DIR: BOT, INBOX: path.join(dir, 'data', 'for-bot', 'inbox.json'),
+                                              THORNSWOOD_BOT_DATA: botPython.dataFolder(),
                                               PYTHONDONTWRITEBYTECODE: '1' }) });
+      if (out.error || out.status !== 0) {
+        console.error('The isolated bot probe failed:', out.error || String(out.stderr).trim());
+      }
       let issues = [];
       try { issues = JSON.parse(String(out.stdout).trim().split('\n').pop()); } catch (e) { issues = []; }
       const it = issues.find((x) => x[0] === 'The door to the inn will not open');
       yes('5 the bot makes the issue from the row: its title is what was said', !!it);
       yes('5 its logs line links that game\'s session on the hub',
           !!it && it[1].indexOf('/sessions?find=dev-open-now') > 0 && /on the dev server/.test(it[1]));
-      yes('5 and says where and who, with no Discord id (#7820)', !!it && /Whiterun, The Bannered Mare, at 1\.3, 2, 3/.test(it[1]) &&
-          /Aela, profile 11 `/.test(it[1]) && it[1].indexOf('555000111') < 0);
+      yes('5 and says nothing of who or where, only the inbox row by its id (#7820, #5505)', !!it &&
+          !/Whiterun|Bannered Mare|1\.3, 2, 3|Aela|profile 11/.test(it[1]) && it[1].indexOf('555000111') < 0 &&
+          /report ` i[0-9a-z]+ ` on the Inbox on the hub/.test(it[1]));
     }
 
     // -------------------------------------------- 6. the hub and the words --
     yes('6 /sessions?find= starts the page search with it, and a session id is searched',
         /var f = new URLSearchParams\(location\.search\)\.get\('find'\);\s*if \(f\) SFIND\.q = String\(f\)\.slice\(0, 80\);/.test(hub) &&
         /var hay = \[\s*s\.session, /.test(hub));
-    yes('6 and opens the one person it leaves', /\(mq \|\| \(SFIND\.q && people\.length === 1\) \? ' open' : ''\)/.test(hub));
+    yes('6 and its Logs button opens that session by its id', /data-logs="' \+ esc\(s\.session\) \+ '"/.test(hub) &&
+        /openLogs\(b\.dataset\.logs, b\.dataset\.w\)/.test(hub));
     yes('6 the inbox calls it a problem', /n\.kind === 'ticket' \|\| n\.kind === 'problem'\) \? n\.kind : 'bug'/.test(hub));
+    yes('6 and shows the problem\'s id, which its issue names (#5505)',
+        /\(n\.kind === 'problem' \? ' · report ' \+ esc\(n\.id\) : ''\)/.test(hub));
     yes('6 "Buttons, not commands" carries the exception, with its date', /Report a problem/.test(rules) && /21 Oct/.test(rules) && /#3155/.test(rules));
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);

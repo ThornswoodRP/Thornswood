@@ -133,6 +133,19 @@ class Channel(object):
         self.id = next(IDS)
         self.position = self.id
         self.channels = []
+        # A forum's posts, for the index every run keeps (#7535, #9736).
+        self.threads = []
+        self.available_tags = []
+
+    def archived_threads(self, limit=None):
+        async def none():
+            return
+            yield
+        return none()
+
+    async def create_thread(self, **kw):
+        self.guild.calls.append(('create_thread', self.name, kw))
+        raise AssertionError('the stand-in server already has every index post')
 
     @property
     def type(self):
@@ -242,7 +255,53 @@ def live_server():
         for s in specs:
             if s.get('make', True) and s['kind'] != 'voice':
                 named(g, B._place_name(B.place_key(catname, s)), catname).topic = B.topic_text(g, s)
+    # Every index post as the last run left it, so a run with nothing to do
+    # finds it right (#9736: a run of the plan's changes keeps it).
+    for catname, specs in B.PLAN:
+        for s in specs:
+            if s.get('index') and s.get('make', True):
+                forum = named(g, B._place_name(B.place_key(catname, s)), catname)
+                forum.threads.append(IndexPost(forum, s['index']))
     return g, state
+
+
+class Said(object):
+    def __init__(self, post, author_id, content):
+        self.post = post
+        self.author = types.SimpleNamespace(id=author_id)
+        self.content = content
+
+    async def edit(self, **kw):
+        self.post.forum.guild.calls.append(('index.edit', self.post.name, kw))
+        self.content = kw.get('content', self.content)
+
+
+class IndexPost(object):
+    """A forum's index post as a run left it: the bot's, pinned, its words
+       law_index_text of a forum with no other post (#7535)."""
+    def __init__(self, forum, title):
+        self.forum = forum
+        self.id = next(IDS)
+        self.name = title
+        self.owner_id = forum.guild.me.id
+        self.applied_tags = []
+        self.archived = False
+        self.flags = types.SimpleNamespace(pinned=True)
+        self.msgs = [Said(self, self.owner_id, c) for c in B.law_index_text(title, [], [], skip=self.id)]
+
+    def history(self, limit=None, oldest_first=True):
+        msgs = list(self.msgs)
+
+        async def gen():
+            for m in msgs:
+                yield m
+        return gen()
+
+    async def edit(self, **kw):
+        self.forum.guild.calls.append(('index.post.edit', self.name, kw))
+
+    async def send(self, content):
+        self.forum.guild.calls.append(('index.send', self.name, content))
 
 
 def named(g, name, cat):
@@ -508,6 +567,39 @@ try:
     words = B.change_words(before, after)
     yes('the audit log says a change as words',
         'allow +send_messages' in words and 'position 4 -> 9' in words)
+
+    # ---- 11 (#8128) ---------------------------------------------------------
+    # Who deleted a forum post: the bot's record of a post somebody else
+    # deleted stays, so the audit names each deletion, the bot's and a
+    # person's, with the post's name and its forum, over all 45 days.
+    import datetime as _dt
+    asked = {}
+
+    class _Log(object):
+        def audit_logs(self, **kw):
+            asked.update(kw)
+
+            async def rows():
+                for who, is_bot, name in (('Thornswood', True, 'Ring the bell'),
+                                          ('staffer', False, 'Light the beacon')):
+                    yield types.SimpleNamespace(
+                        user=types.SimpleNamespace(name=who, bot=is_bot),
+                        target=types.SimpleNamespace(id=77), reason=None,
+                        created_at=_dt.datetime(2026, 11, 20, 18, 5, tzinfo=_dt.timezone.utc),
+                        changes=types.SimpleNamespace(before=types.SimpleNamespace(
+                            name=name, parent_id=900)))
+            return rows()
+
+    g = _Log()
+    g.channels = [types.SimpleNamespace(id=900, name='test-tasks')]
+    got = asyncio.run(B.thread_delete_lines(g))
+    yes('the audit names every deleted forum post, who deleted it and its forum',
+        got == ['2026-11-20 18:05 UTC  Thornswood (bot)  deleted "Ring the bell" in #test-tasks',
+                '2026-11-20 18:05 UTC  staffer  deleted "Light the beacon" in #test-tasks'])
+    yes('  asked for thread deletions only, over the 45 days Discord keeps',
+        asked.get('action') == discord.AuditLogAction.thread_delete
+        and B.THREAD_LOG_DAYS == 45
+        and (discord.utils.utcnow() - asked['after']).days in (44, 45))
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

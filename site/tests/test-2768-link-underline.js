@@ -61,7 +61,12 @@ yes('and it names the menus and buttons and nothing else',
 
 // A .btn is a box with a border all round, which is a button and not a stand-in
 // for an underline; the rule is about a border drawn under a link alone.
-const under = home.filter(r => /border-bottom\s*:/.test(r.body) && r.selectors.some(picksLink));
+// The bar's own links are menu links, which opt out above; theirs marks the
+// page that is open (#4127), so at rest it has to be clear or none.
+const bar = home.filter(r => r.selectors.length === 1 && r.selectors[0] === 'nav.top a');
+yes('a link in the bar has no line under it unless its page is open',
+    bar.length > 0 && bar.every(r => (r.body.match(/border-bottom\s*:\s*([^;}]*)/g) || []).every(b => /transparent|:\s*0$/.test(b.trim()))));
+const under = home.filter(r => /border-bottom\s*:/.test(r.body) && bar.indexOf(r) < 0 && r.selectors.some(picksLink));
 yes('no rule in home.css draws a border under a link instead of the underline (found: ' +
     under.map(r => r.selectors.join(',')).join(' | ') + ')', under.length === 0);
 

@@ -1,40 +1,30 @@
 // ==== thornswood mod settings ====
 /*
   ============================================================================
-  MOD SETTINGS MENUS THAT WOULD OTHERWISE RESET EVERY SESSION. Issue #488.
+  MOD SETTINGS, SET BY THE SERVER FOR EVERYBODY. Issues #488 and #9209.
 
-  A classic SkyUI menu keeps what somebody chose in the save, and there is no
-  save here: the character lives on the server. So Apocalypse, AHZmoreHUD,
-  atlas map markers, Skyrim Unbound and chfshVariousActions started from the
-  plugin's own values every time the game started. Patrick decided on
-  28 September to keep them for all five. Atlas Map Markers leaves the
-  collection with revision 6, because its page does not allow it in a
-  collection (#3649), and its 98 globals are no longer kept, so four are.
+  Nobody opens a mod settings menu, staff included: Patrick, 16 December
+  2026, the server sets them. Mod Configuration is off the journal's System
+  page (scripts\mods\Build-ModMenus.py) and the launcher turns SKSE Menu
+  Framework's keys off before every Play (launcher\app\Enforce.cs). Until
+  then (#488, 28 September) each character's choices in five classic menus
+  were sent here as /modset lines and kept in private\mod-settings.json;
+  that file is no longer read or written, and a /modset line is refused.
 
-  WHAT CAN BE KEPT IS WHAT IS IN A GLOB RECORD, and nothing else. A classic
+  WHAT CAN BE SET IS WHAT IS IN A GLOB RECORD, and nothing else. A classic
   menu's own variables live in its script, which Skyrim Platform cannot write;
   a global variable it can. scripts\mods\Audit-ModMenus.js -v reads the
   plugins and lists the globals wired to those menus, and MOD_GLOBALS
   below is that list: plugin, editor id, and the id inside the plugin, which
-  does not move when the load order does. The MCM Helper menus need nothing,
-  because they keep their 421 settings in ini files on the machine, and
-  SkyUI_SE's three script values are out of reach.
+  does not move when the load order does.
 
-  THE CHANNEL IS THE ONE /place ALREADY USES. The front plugin reads
-  those globals when the game's journal (where the menus live) opens and
-  again when it closes, and sends what moved as /modset lines over the chat
-  socket. This block keeps them per character, by profile id, in
-  private\mod-settings.json, written to a temp copy and renamed over the old
-  one the same way characters.json is. When the character is in the world the
-  values go back through an owner-visible property whose updateOwner script
-  sets each global on that person's own machine, edge triggered on a stamp
-  like the swing and the alert, because updateOwner runs every frame.
-
-  WHAT A CLIENT CAN SEND IS BOUNDED. Only the 78 names below, only plain
-  numbers, at most MOD.pairs a line, each name and number short, and at most
-  MOD.profiles characters in the file. Anything else is refused and logged.
-  The profile id is the one the voice service stamped from the connection, so
-  the worst a modified client can do is set its own menus.
+  THE VALUES ARE STAFF DATA: game\data\mod-settings.json, carried inside
+  gamemode.js as STAFF_DATA. Only the names below with plain numbers are
+  taken; a name that is not set there is the mod's own default. Everybody in
+  the world gets the same values through an owner-visible property whose
+  updateOwner script sets each global on that person's own machine, edge
+  triggered on a stamp like the swing and the alert, because updateOwner
+  runs every frame.
   ============================================================================
 */
 (function () {
@@ -54,53 +44,19 @@
   var MOD = {
     // How often the online list is walked for somebody who just came in.
     every: 3000,
-    // The most name=value pairs taken from one line. A line is cut at 400
-    // characters by the voice service, so a real one never comes near this.
-    pairs: 40,
     // The longest editor id in the list is 53 characters.
     name: 64,
-    // A float written out in full is under 25 characters.
-    number: 32,
     // Hotkeys, percentages, multipliers and switches, none near this.
-    most: 1e9,
-    // Characters kept in the file before a new one is refused.
-    profiles: 5000
+    most: 1e9
   };
 
   /*
     Written out of Audit-ModMenus.js on 28 September against the shipping
     load order: 31 + 40 + 98 + 6 + 1 = 176. Atlas Map Markers' 98 came out
-    with it (#3649): 31 + 40 + 6 + 1 = 78. test-mod-settings.js checks this
-    table and the one in thornswood-front.js are the same, name for name.
+    with it (#3649): 31 + 40 + 6 + 1 = 78. Apocalypse's 31 left with that
+    mod on 20 December (#9569): 40 + 6 + 1 = 47.
   */
   var MOD_GLOBALS = {
-    'Apocalypse - Magic of Skyrim.esp': {
-      WB_Alteration_ThrummingStone_Global_Delay: 0xa6ec1,
-      WB_Alteration_TranasasReversal_Global_XP: 0x98ff9,
-      WB_Alteration_Undermine_Global_Mult: 0x98ffc, WB_Alteration_Undermine_Global_XP: 0x98ffb,
-      WB_Conjuration_AtronachMark_Global_XP: 0x3ba29,
-      WB_Conjuration_ConjureAvengingWraith_Global_Mult: 0x17aaf,
-      WB_Conjuration_ConjureDremoraAssassin_Global_Health: 0x1a60d,
-      WB_Conjuration_ConjureLich_Global_Cost: 0x1b649,
-      WB_Conjuration_ConjureLich_Global_Cost_DualCast: 0x1b64a,
-      WB_Destruction_ShockScythe_Global_Threshold: 0x24e48,
-      WB_Destruction_Shockbloom_Global_Percentage: 0x2283f,
-      WB_Destruction_Shockbloom_Global_XP: 0x3996f, WB_General_Global_XP: 0x43cef,
-      WB_Illusion_Counterspell_Global_Percentage: 0x207bd,
-      WB_Illusion_EmpathicAgony_Global_XP: 0x321bd, WB_Illusion_Global_AllowNNPC: 0x40bef,
-      WB_Illusion_HarrowingDirge_Global_Percentage: 0x20d36,
-      WB_Illusion_HarrowingDirge_Global_XP: 0x30c19, WB_Illusion_Lobotomize_Global_Mult2: 0x73b52,
-      WB_Illusion_Lobotomize_Global_XP: 0x71ad2, WB_Illusion_MagickaVoid_Global_XP: 0x71ad5,
-      WB_Illusion_MimicsCloak_Global_XP: 0x30c1f, WB_Illusion_PaleMoon_Global_Drain: 0x32c8f,
-      WB_Illusion_ScreamOfPain_Global_XP: 0x321b9,
-      WB_Restoration_Bloodseeker_Global_Mult: 0x71ad7,
-      WB_Restoration_Bloodseeker_Global_XP: 0x71ad6,
-      WB_Restoration_CullingRune_Global_Threshold: 0x3527a,
-      WB_Restoration_CullingRune_Global_XP: 0x35279,
-      WB_Restoration_FingerOfDeath_Global_Percentage: 0x1e196,
-      WB_Restoration_KingsHeart_Global_EnableCraftingSkills: 0xba90a,
-      WB_Restoration_WellingBlood_Global_Threshold: 0x1fcd4
-    },
     'AHZmoreHUD.esp': {
       AHZActivationMode: 0x145b4, AHZBottomWidgetRightAligned: 0x10513,
       AHZBottomWidgetScale: 0x1b15b, AHZBottomWidgetXPercent: 0xdf5e,
@@ -143,73 +99,55 @@
     return Object.prototype.hasOwnProperty.call(BY_NAME, name) ? BY_NAME[name] : null;
   }
 
-  var privDir = 'private';
-  try {
-    var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8'));
-    if (cfg && cfg.privDir) { privDir = String(cfg.privDir); }
-  } catch (e) { }
-  try { if (!fs.existsSync(privDir)) { fs.mkdirSync(privDir, { recursive: true }); } } catch (e) { }
-  var FILE = path.join(privDir, 'mod-settings.json');
+  /* A plain number and nothing else: no Infinity, no NaN, nothing huge. */
+  function usable(v) { return typeof v === 'number' && isFinite(v) && Math.abs(v) <= MOD.most; }
 
   /*
-    The book: profile id -> { name: number }. Read at load, so a restart
-    starts from what was written. Anything in the file that is not a known
-    name with a finite number is dropped as it is read, so a hand edit or an
-    older table cannot put a stray value on anybody's machine.
+    The staff table: name -> number. Anything that is not a known name with a
+    usable number is dropped and logged, so a hand edit or an older table
+    cannot put a stray value on anybody's machine.
   */
-  var book = {};
-  try {
-    var had = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    var who = had && had.who;
-    if (who && typeof who === 'object') {
-      Object.keys(who).forEach(function (pid) {
-        if (!/^\d{1,12}$/.test(pid) || !who[pid] || typeof who[pid] !== 'object') { return; }
-        var row = {};
-        var n = 0;
-        Object.keys(who[pid]).forEach(function (name) {
-          var v = who[pid][name];
-          if (known(name) && typeof v === 'number' && isFinite(v) && Math.abs(v) <= MOD.most) {
-            row[name] = v; n++;
-          }
-        });
-        if (n) { book[pid] = row; }
+  function readTable(doc) {
+    var out = {};
+    var dropped = [];
+    var values = doc && doc.values;
+    if (values && typeof values === 'object') {
+      Object.keys(values).forEach(function (name) {
+        if (known(name) && usable(values[name])) { out[name] = values[name]; }
+        else { dropped.push(String(name).slice(0, MOD.name)); }
       });
     }
-  } catch (e) { book = {}; }
+    if (dropped.length) { mlog('dropped from mod-settings.json:', dropped.join(', ')); }
+    return out;
+  }
 
-  /* Whole, with the engine's mp.writeFileWhole (#2740); see the roster's write(). */
-  function write() {
+  function tableDoc() {
+    // #2873: on a server the file is not beside this one; STAFF_DATA carries it.
     try {
-      mp.writeFileWhole(FILE, JSON.stringify({ at: Date.now(), who: book }));
-      return true;
-    } catch (e) {
-      mlog('could not write', FILE + ':', e);
-      return false;
-    }
+      var root = typeof __dirname === 'string' ? __dirname : (typeof __filename === 'string' ? path.dirname(__filename) : '.');
+      return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['mod-settings.json']
+        ? JSON.parse(JSON.stringify(STAFF_DATA['mod-settings.json']))
+        : JSON.parse(fs.readFileSync(path.join(root, 'data', 'mod-settings.json'), 'utf8').replace(/^\uFEFF/, ''));
+    } catch (e) { return null; }
   }
 
-  /* A plain decimal number and nothing else: no hex, no Infinity, no NaN. */
-  function numberOf(text) {
-    var s = String(text);
-    if (!s || s.length > MOD.number) { return NaN; }
-    if (!/^-?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(s)) { return NaN; }
-    var v = Number(s);
-    if (!isFinite(v) || Math.abs(v) > MOD.most) { return NaN; }
-    return v;
-  }
+  var table = readTable(tableDoc());
+  // One stamp for this load's values: a new load with other values is a new
+  // stamp, so everybody's machine sets them again.
+  var stamp = Date.now();
 
   /*
     What goes on the property: the values grouped by plugin, as the id inside
     the plugin and the number, so the script on the client needs no table.
+    The same for everybody. Nothing when the table names nothing.
   */
-  function payload(pid, at) {
-    var row = book[String(pid)];
-    if (!row) { return null; }
+  function payload(at, values) {
+    var row = values || table;
     var set = {};
     var n = 0;
     Object.keys(row).forEach(function (name) {
       var where = known(name);
-      if (!where) { return; }
+      if (!where || !usable(row[name])) { return; }
       (set[where[0]] = set[where[0]] || []).push([where[1], row[name]]);
       n++;
     });
@@ -255,7 +193,7 @@
       '    }',
       '    if (put > 0 || st.thornswoodModsTries >= 30) {',
       '      st.thornswoodModsAt = v.at;',
-      '      try { sp.printConsole("[thornswood] mod settings put back: " + put + " set, " + miss + " not found"); } catch (e) { }',
+      '      try { sp.printConsole("[thornswood] mod settings set by the server: " + put + " set, " + miss + " not found"); } catch (e) { }',
       '    }',
       '  } catch (e) { }',
       '})();'
@@ -263,20 +201,25 @@
   }
 
   /*
-    Who has been sent their values this session: actor id -> the stamp. Kept
-    on globalThis so a hot reload does not send everybody's again.
+    Who has been sent this load's values: actor id -> the stamp. Kept on
+    globalThis so a hot reload with the same values sends nobody's again, and
+    one with other values (a new stamp) sends everybody's.
   */
   if (!g.__thornswoodModSent) { g.__thornswoodModSent = {}; }
   var sent = g.__thornswoodModSent;
 
-  function send(actorId, pid, at) {
-    var v = payload(pid, at);
-    if (!v) { return false; }
-    try { mp.set(actorId, MOD_SETTINGS_PROPERTY, v); return true; }
+  /*
+    null when the table names nothing: a character still carrying the values
+    kept for them before #9209 (the property is saved with the actor) has
+    them taken off, so nothing of theirs is set again.
+  */
+  function send(actorId, at) {
+    var v = payload(at);
+    try { mp.set(actorId, MOD_SETTINGS_PROPERTY, v); return !!v; }
     catch (e) { mlog('could not set the property on', actorId.toString(16) + ':', e); return false; }
   }
 
-  /* Once every MOD.every: anybody newly in the world gets their values. */
+  /* Once every MOD.every: anybody newly in the world gets the values. */
   function tick() {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
@@ -284,61 +227,22 @@
     for (var i = 0; i < online.length; i++) {
       var actorId = online[i];
       here[actorId] = true;
-      if (sent[actorId]) { continue; }
-      var pid = 0;
-      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
-      if (!pid) { continue; }
-      var at = Date.now();
-      sent[actorId] = { at: at, pid: pid };
-      if (send(actorId, pid, at)) { mlog('put back the mod settings for profile', pid); }
+      if (sent[actorId] === stamp) { continue; }
+      sent[actorId] = stamp;
+      send(actorId, stamp);
     }
     Object.keys(sent).forEach(function (k) { if (!here[k]) { delete sent[k]; } });
   }
 
   /*
-    One /modset line: "/modset Name=value Name=value ...". Returns what was
-    taken and what was refused, for the log and for the test. Nothing is said
-    back in the chat: nobody typed it.
+    A /modset line, which a front plugin from before #9209 sends when a value
+    moves. Refused whole: the server sets these. Nothing is said back in the
+    chat: nobody typed it.
   */
-  function take(pid, parts) {
-    var out = { took: 0, refused: [] };
-    var key = String(Number(pid) || 0);
-    if (key === '0') { out.refused.push('no profile'); return out; }
-    var row = book[key];
-    if (!row && Object.keys(book).length >= MOD.profiles) {
-      out.refused.push('the file is full');
-      return out;
-    }
-    var fresh = row ? null : {};
-    var target = row || fresh;
-    var changed = false;
-    for (var i = 1; i < parts.length; i++) {
-      var pair = String(parts[i] || '');
-      if (!pair) { continue; }
-      if (i > MOD.pairs) { out.refused.push(pair.slice(0, 24) + ' (too many on one line)'); continue; }
-      var eq = pair.indexOf('=');
-      var name = eq > 0 ? pair.slice(0, eq) : '';
-      if (!name || name.length > MOD.name || !known(name)) {
-        out.refused.push(pair.slice(0, 24) + ' (not a setting this server keeps)');
-        continue;
-      }
-      var v = numberOf(pair.slice(eq + 1));
-      if (isNaN(v)) { out.refused.push(name + ' (not a number)'); continue; }
-      if (target[name] !== v) { target[name] = v; changed = true; }
-      out.took++;
-    }
-    if (fresh && out.took) { book[key] = fresh; }
-    if (changed) { write(); }
-    return out;
-  }
-
   function command(pid, actorId, parts) {
-    var r = take(pid, parts);
-    if (r.refused.length) { mlog('refused from profile', pid + ':', r.refused.join(', ')); }
-    // Keep the property current under the same stamp, so the next login
-    // carries the new values without this one setting them again.
-    if (r.took && actorId && sent[actorId]) { send(actorId, pid, sent[actorId].at); }
-    return r;
+    var n = Math.max(0, (parts || []).length - 1);
+    mlog('refused /modset from profile', (Number(pid) || 0) + ':', n, 'value(s); mod settings are set by the server');
+    return { took: 0, refused: ['mod settings are set by the server'] };
   }
 
   try {
@@ -353,12 +257,12 @@
 
   g.__thornswoodModSettings = {
     MOD: MOD, MOD_GLOBALS: MOD_GLOBALS, MOD_SETTINGS_PROPERTY: MOD_SETTINGS_PROPERTY,
-    FILE: FILE, book: book, known: known, numberOf: numberOf, payload: payload,
-    putBackScript: putBackScript, take: take, command: command, tick: tick, sent: sent
+    table: table, readTable: readTable, known: known, usable: usable, payload: payload,
+    putBackScript: putBackScript, command: command, tick: tick, sent: sent
   };
 
   mlog('ready:', TOTAL, 'settings in', Object.keys(MOD_GLOBALS).length, 'menus,',
-       Object.keys(book).length, 'characters kept in', FILE);
+       Object.keys(table).length, 'set by the server');
 })();
 // ==== end thornswood mod settings ====
 

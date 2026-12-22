@@ -42,6 +42,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { layout } = require('./DocSections.js');
 
 const SOURCES = path.join('game', 'data', 'item-sources.json');
 const PAGE = path.join('docs', 'systems', 'who-makes-it.md');
@@ -56,7 +57,7 @@ const MAKER_KINDS = ['crafted', 'race', 'faction', 'gathered', 'quest'];
 const MENU_WORK = {
   'Alchemist/Blightbrewer': 'brews poisons in the alchemy lab\'s menu, which has no recipe rows',
   'Alchemist/Physicker': 'also brews medicine in the alchemy lab\'s menu, which has no recipe rows',
-  'Enchanter/Wardweaver': 'enchants armour and clothing in the arcane enchanter\'s menu, which has no recipe rows',
+  'Enchanter/Wardweaver': 'also enchants armour and clothing in the arcane enchanter\'s menu',
   'Enchanter/Bladebinder': 'also enchants in the arcane enchanter\'s menu'
 };
 const CLASSES = ['Farmer', 'Fisher', 'Gatherer', 'Hunter', 'Miner'];
@@ -94,6 +95,8 @@ function askerText(rec, sources, by) {
   if (owned) return owned.half + ': ' + owned.name;
   const open = (rec.unowned || {})[by];
   if (open) return 'Anybody: ' + open.name;
+  const cls = (rec.classWork || {})[by];
+  if (cls) return cap(cls.cls) + ': ' + cls.name;
   if (sources.items[by]) return 'Hair dye: ' + sources.items[by].name;
   return by;
 }
@@ -271,7 +274,7 @@ function page(result) {
 function run(root, write) {
   root = root || path.join(__dirname, '..', '..');
   const result = measure(root);
-  const want = page(result);
+  const want = layout(page(result)); // the layout every built page has (#6103)
   const file = path.join(root, PAGE);
   if (write) fs.writeFileSync(file, want, 'utf8');
   const have = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\r').join('') : '';

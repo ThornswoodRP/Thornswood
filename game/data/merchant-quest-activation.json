@@ -10,12 +10,40 @@
       "sha256": "518c9b2210f63ee6ec1b6b6f388c862c6f5ed9dca284dfb21b115f9350928146"
     },
     {
-      "id": "q-rift-tailor-northwind-work",
-      "sha256": "fcddb1a76415ade5c37bd149b28a0235a90d9a57ffb7c07176a6ccfd6a0ad239"
+      "id": "q-rift-tailor-northwind-job",
+      "sha256": "46cf2c99f63637230e6014fb9bb00086ae196d2f533a4dae157d9d53bac6f82b"
     },
     {
       "id": "q-whiterun-enchanter-shimmermist",
       "sha256": "402f870a3f8d330987e97d83c14a5ef54f1474fd3b3fbb644ec38e00928041f4"
+    },
+    {
+      "id": "q-novice-bulwark-broken-fang",
+      "sha256": "06baa1bf8637703692144fd0e98c98e35b5dc0d52cf02ec7034b01c78b1a95ae"
+    },
+    {
+      "id": "q-novice-berserker-field-work",
+      "sha256": "e40642657de0835d9cf15a7391e842ffc053fe9f347f37ff5bb2cd3545472799"
+    },
+    {
+      "id": "q-novice-destruction-field-work",
+      "sha256": "155970132738ed4f0c1490c84ae858c07b84c58191e5912fb8fc4fae286b7bf5"
+    },
+    {
+      "id": "q-novice-restoration-field-work",
+      "sha256": "04c85b69cff0d467895742116dbcd282909a83ff3e211c664b1c6b4f24bf66ad"
+    },
+    {
+      "id": "q-novice-alteration-field-work",
+      "sha256": "589f4580df91ee4b0d678af5898ab1a8417669d7db97f26937ddc38487756748"
+    },
+    {
+      "id": "q-novice-conjuration-field-work",
+      "sha256": "76dd0782307b66eec5feaabc4d96b9e7dd876e405aa25411bed81db273025866"
+    },
+    {
+      "id": "q-novice-illusion-pinemoon",
+      "sha256": "1d3a7d4a40c73f8fa4520ab03d933bbe5ac4d80073d906030d851a6dd94f7a19"
     }
   ],
   "commissions": [
@@ -28,8 +56,8 @@
       "sha256": "84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89"
     },
     {
-      "id": "q-falkreath-tailor-mourning-thread",
-      "sha256": "8dded80c9b0e56c8a18158136ca200481a444582a41cc98000fe8ad612ec0aef"
+      "id": "q-falkreath-tailor-mourning-threads",
+      "sha256": "82e482f5a894a0051905ae7ffea42aa91cc419e2559afe1dde95c070b91f78f3"
     },
     {
       "id": "q-haafingar-cook-dock-supper",
@@ -48,8 +76,8 @@
       "sha256": "5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74"
     },
     {
-      "id": "q-falkreath-tailor-trail-boots",
-      "sha256": "c80cf0cfa03d0d7bbd02dac97a3ba10a92d6b112c6f18a21df6c77404e22acb1"
+      "id": "q-falkreath-tailor-trail-boot-pair",
+      "sha256": "2e097c719e056c4c5861430d3a09f8d0189e548a49408c95bc8f4a824d34b3aa"
     },
     {
       "id": "q-haafingar-cook-field-soup",
@@ -61,11 +89,11 @@
     },
     {
       "id": "q-whiterun-smith-ebony-seam-account",
-      "sha256": "d09451fa3306f0743d0e68bd78ae43bde11dcd0fdc2761abe37c350d37a70faa"
+      "sha256": "bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1"
     },
     {
       "id": "q-whiterun-woodworker-outfitter-reserve",
-      "sha256": "a94934368484eaf0bcfa65564909260c8b1da3e198a11495b31a8d1c070836e0"
+      "sha256": "194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396"
     },
     {
       "id": "q-whiterun-tailor-winter-vestments",
@@ -97,7 +125,7 @@
     },
     {
       "id": "q-whiterun-smith-glass-defence",
-      "sha256": "014841f818c26e6d1cf81ce9343f7554256fe0f12fd649d27d0a21a3e8ff91d3"
+      "sha256": "73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9"
     },
     {
       "id": "q-whiterun-woodworker-first-water-kit",
@@ -144,844 +172,848 @@
       "sha256": "5cb145a895c223d243bdb074f7ff5bd9f5704b75567358fbfab6b87105d87286"
     },
     {
-      "id": "q-solitude-smith-novice-parcel",
-      "sha256": "df7211e51512ad2baaa9b5ac808534cbb2dee4665a81d44fd152ef57a4128efb"
+      "id": "q-solitude-smith-novice-pack",
+      "sha256": "5c845c98d88af98bd24360cfaefe9b469fd3c96f07a3e37141d41a5ed0dd0e92"
     },
     {
-      "id": "q-solitude-smith-advanced-parcel",
-      "sha256": "a1822b9c559eaf81c5b344087327bc324763cc4a0d7892086822c7962bb7ef09"
+      "id": "q-solitude-smith-advanced-pack",
+      "sha256": "a936b59f39e8b373ed34abfcb20f74d86be86f898499c7a58c883636ba26ff82"
     },
     {
-      "id": "q-solitude-smith-expert-parcel",
-      "sha256": "c83f6c333a4a6dab26d77b3060a501ea3410e374148fe6cfe9f82e4ebe7de1d5"
+      "id": "q-solitude-smith-expert-pack",
+      "sha256": "1248dc5c9dfdc74f40b8cc5b72144a0adf9c8304d9a57fce327d3a6d348bea49"
     },
     {
-      "id": "q-solitude-smith-master-parcel",
-      "sha256": "145ec5099550e94b549a8467002eda9be6a95f0013a9c098e15a755f1059b52f"
+      "id": "q-solitude-smith-master-pack",
+      "sha256": "90dca4108c5332d094513ff4142aeacda1f24cb28855f26fe9db1672a2f939f8"
     },
     {
-      "id": "q-solitude-woodworker-novice-parcel",
-      "sha256": "eff78b719516104c504065fd236abc5b5cf6a0b55aa7dd6d3d73e62acd6c0618"
+      "id": "q-solitude-woodworker-novice-pack",
+      "sha256": "9d4be9b63ae4004de3c0e373b3c6562898a1ce3f4faf1eff27801cbcbaeb01d6"
     },
     {
-      "id": "q-solitude-woodworker-advanced-parcel",
-      "sha256": "5c670ce213b54dda267885e71d68fa98c1e4ff3a26cecef57da5a6bb0e451483"
+      "id": "q-solitude-woodworker-advanced-pack",
+      "sha256": "920736ab8d74ce19433aa144fc9694c6733a8a3a6d125459de801cccce8de364"
     },
     {
-      "id": "q-solitude-woodworker-expert-parcel",
-      "sha256": "83b5039ab24f758b03542d82e36e998b802bdb098b788985ba860d84a5714efc"
+      "id": "q-solitude-woodworker-expert-pack",
+      "sha256": "155a88768287200ee6206b0628b7800668ce83c45563515553dc2c054f7eabf3"
     },
     {
-      "id": "q-solitude-woodworker-master-parcel",
-      "sha256": "8adf898f6904b8c48693a6f36d3e8979735774b25aa9f23f95756af1722d5af0"
+      "id": "q-solitude-woodworker-master-pack",
+      "sha256": "8f83fbdc3657299ffdeff96b75ab28a49af9ac7fb018f224842178478a37c630"
     },
     {
-      "id": "q-solitude-tailor-novice-parcel",
-      "sha256": "46b2bf83e16e8d6d299de0cfdcdcdb5f6ff8f4a3eee8c4165ba868f0671991a6"
+      "id": "q-solitude-tailor-novice-pack",
+      "sha256": "7718d2e46ee41ff0927a0becf5fd97a059b0002080e5d3b28a33f468248f2f98"
     },
     {
-      "id": "q-solitude-tailor-advanced-parcel",
-      "sha256": "038aee1d0874634bcb1f5410763aa71259d615d33fdd4fcac6889d2dfc2e376b"
+      "id": "q-solitude-tailor-advanced-pack",
+      "sha256": "4668d12d49c3fe23dff02dd5871509c1130d2261ac98a68ce357c712e60e5b0c"
     },
     {
-      "id": "q-solitude-tailor-expert-parcel",
-      "sha256": "601b656ab3906df24a575a3b11ba3e4c8dfb09fe735b3e75ae8074948989b2f9"
+      "id": "q-solitude-tailor-expert-pack",
+      "sha256": "b6ed92b7064633296af367d7f3b3b18036398a89e0c85628e55b86130beb98ab"
     },
     {
-      "id": "q-solitude-tailor-master-parcel",
-      "sha256": "a6874618ac393fcd1a3de174792564c72f47c6476e56b9a8b2eb5b0c14f05e27"
+      "id": "q-solitude-tailor-master-pack",
+      "sha256": "0afdecc7f55595ea49f377477daaad18609c84bc162d208e350332ba48d7ae85"
     },
     {
-      "id": "q-solitude-enchanter-novice-parcel",
-      "sha256": "b85aa9d71e3ba84bc5b330d03f072ba776dc684433d5c9eb6028619d3bcfedc1"
+      "id": "q-solitude-enchanter-novice-pack",
+      "sha256": "f176b7ab619dc5149b5348f0d355eef1b52d8b62a74a4f8e9f9e47d37c3296ec"
     },
     {
-      "id": "q-solitude-enchanter-advanced-steel-parcel",
-      "sha256": "7301fa842eab2d276c767fc9e276722f41674803cd52aa7d9b973e6006d69f52"
+      "id": "q-solitude-enchanter-advanced-steel-pack",
+      "sha256": "460ec02ba2b629d6636c4c7844e25f6e5bc8b4fcab226ca48b87e987cb9ba3c8"
     },
     {
-      "id": "q-solitude-enchanter-expert-parcel",
-      "sha256": "c1c516c4149e23ad465a01b897204fcf6891ff936d37a0c531df677bc368db93"
+      "id": "q-solitude-enchanter-expert-pack",
+      "sha256": "93316d3e74fa981cd490d09b3f6ca675e9d0b6d34a43e9c161385a8770cac855"
     },
     {
-      "id": "q-solitude-enchanter-master-parcel",
-      "sha256": "4236b0aca6430b17ade65b1f5b179af42239b4bff0479ebd00d9e18271f2f3a4"
+      "id": "q-solitude-enchanter-master-pack",
+      "sha256": "c69f0424248733c58294f733ed2849dd04fd831ab2f58244ec28f9e86ce8138d"
     },
     {
-      "id": "q-solitude-cook-advanced-parcel",
-      "sha256": "1772d5bb9a497f7a3b4f4e62f17685cabb682b6145148686eee210e43a7e85b9"
+      "id": "q-solitude-cook-advanced-pack",
+      "sha256": "15da70c79cea603be1e6264e5e809f1a0967a0d38d88d498d64e5ddaf5abf673"
     },
     {
-      "id": "q-solitude-cook-expert-parcel",
-      "sha256": "ae91b7abf34c51b21fca3089f4e7cde187cb9b4d410e28a99d6d6df36024c347"
+      "id": "q-solitude-cook-expert-pack",
+      "sha256": "d57361b182bfdcf7a8f577b608bd51f5a1c71b52594498feccd964d204d98721"
     },
     {
-      "id": "q-solitude-cook-master-parcel",
-      "sha256": "ff3025444aa93d780a488a686069767b5498561284d7c0629779648c335e7ad0"
+      "id": "q-solitude-cook-master-pack",
+      "sha256": "beb2981f2fd053f1250633a14a55ddc970f788ac897f593670f233059d5ea180"
     },
     {
-      "id": "q-solitude-alchemist-novice-parcel",
-      "sha256": "5265cf07dd4493c7f21fadedbd79350e672da0ff1adf0aa24edc1c351b8edb84"
+      "id": "q-solitude-alchemist-novice-pack",
+      "sha256": "0e786657f773931dc8d49d7b240a5f8fe987fd601c0c386caecaa968a8ea891f"
     },
     {
-      "id": "q-solitude-alchemist-advanced-parcel",
-      "sha256": "d20cdc3ff2441af5c52ca3fe7851a990f0345775198676024aed996090455cb5"
+      "id": "q-solitude-alchemist-advanced-pack",
+      "sha256": "9d46ed0efd09231f0a4fead38e11656da078d8ebad8754f666d22066b57581b6"
     },
     {
-      "id": "q-solitude-alchemist-expert-parcel",
-      "sha256": "82035e27fa5993ef137a44bf22a566121e67593bbfc9ceb6e944707ae7a719fb"
+      "id": "q-solitude-alchemist-expert-pack",
+      "sha256": "cf44aa9385955b4b6809f97185835bb7717629d273be43a232130459928bce3b"
     },
     {
-      "id": "q-solitude-alchemist-master-parcel",
-      "sha256": "d02aaac889785a16a365c3eca50b9e955bd94a9e5721451471ac8c70227d88fd"
+      "id": "q-solitude-alchemist-master-pack",
+      "sha256": "589efdf2e21ec37049008224363e2134ed466f5f7e813e332b14992712dc49e4"
     },
     {
-      "id": "q-riften-smith-novice-parcel",
-      "sha256": "147aaf8482e18415ffc9f5bbace4bae68cbde751325b5b04f230c30e68ac24d4"
+      "id": "q-riften-smith-novice-pack",
+      "sha256": "799e72457434b50abe416e28a426fb7d63e19959c560ba2fa03ccb68f1f595c9"
     },
     {
-      "id": "q-riften-smith-advanced-steel-parcel",
-      "sha256": "9cf639fec59969639bf342bb0597fccd645c86ece42c2236092a16a2d992e893"
+      "id": "q-riften-smith-advanced-steel-pack",
+      "sha256": "1543178fbac7b82b1cf20c1eb3579cae294a1f69b8462b81f49e5bb30aeb90ee"
     },
     {
-      "id": "q-riften-smith-expert-parcel",
-      "sha256": "956c8368cb647136fed47901da4fed2c6286b4821463eeea7060e162b6beb9d1"
+      "id": "q-riften-smith-expert-pack",
+      "sha256": "dd9207d3b7b50638c13c2c45d0e8c9208011cc2b3af4c0001774056ddbd446e2"
     },
     {
-      "id": "q-riften-smith-master-parcel",
-      "sha256": "e3bb684140354c61c7fc6c98dae1afa6a83fce572a9d3eea424b128940241fae"
+      "id": "q-riften-smith-master-pack",
+      "sha256": "960ffb77ff9876227791b587db6f244f2f3752d5bb48e83b112e4c92c69cf661"
     },
     {
-      "id": "q-riften-woodworker-advanced-parcel",
-      "sha256": "76b9aee0436ca6224778be010a1b7f2678550bbfdf7211c0be646c20c7098b71"
+      "id": "q-riften-woodworker-advanced-pack",
+      "sha256": "208a10dec2a51432adf4e70e25c8ffdcb558f39a0a43961dc53075d4a7540d6f"
     },
     {
-      "id": "q-riften-woodworker-expert-parcel",
-      "sha256": "9c9f0785246cbeb2375a4b4b13ed8be5e35db225c7a8c744d90ea8cc904e3ae2"
+      "id": "q-riften-woodworker-expert-pack",
+      "sha256": "9036cac77e35b859e311003b00ee0e0b8aa610be8e6d23396059ec7091731a9b"
     },
     {
-      "id": "q-riften-woodworker-master-parcel",
-      "sha256": "bb78ef69e73338888a8b5a28d1275a2d97b94af1172a2c823c92d39a89bf8342"
+      "id": "q-riften-woodworker-master-pack",
+      "sha256": "7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc"
     },
     {
-      "id": "q-riften-tailor-novice-parcel",
-      "sha256": "f688f2a5c8441d986603744c398a860b7525f5d6404183e6dea517504dc6013c"
+      "id": "q-riften-tailor-novice-goods",
+      "sha256": "207c9a06f9c24bbe1c670677c3aa03d9e437c3faff954b0be569667d3e62b568"
     },
     {
-      "id": "q-riften-tailor-expert-parcel",
-      "sha256": "385d0c7577db65393ab4e08e94429e338ba8e34499fc60d715eaa92751ccf6e4"
+      "id": "q-riften-tailor-expert-goods",
+      "sha256": "f93c21a1cf050def9aa50445a88a2a518c6bba30f18ba07a2d1f7d76c5659ff5"
     },
     {
-      "id": "q-riften-tailor-master-parcel",
-      "sha256": "cbe99b87e92481de6f5ebcf35f8f842dae8711f919c3397f1c7fc201f41505d7"
+      "id": "q-riften-tailor-master-goods",
+      "sha256": "9122c615142e532e4ac92a786e561256685b818c6e1b569b0c20d30a7d1e4bdc"
     },
     {
-      "id": "q-riften-enchanter-novice-parcel",
-      "sha256": "2e3386850953c862108bf1f33b5d45cb5a5ca39d0579a379520d7867a166fe6d"
+      "id": "q-riften-enchanter-novice-pack",
+      "sha256": "6b874792636bcedf0e365e94cd1189330dc366637bd03f3cd91f755cb2ec0772"
     },
     {
-      "id": "q-riften-enchanter-advanced-parcel",
-      "sha256": "5170503cc1f9a7ad816967c3409aece3c4101c37f7a7dffb705e8fe54544ae92"
+      "id": "q-riften-enchanter-advanced-pack",
+      "sha256": "b94f4b366d32f2ff6cb95eeb778af567220860720521cce33f17c17ae681435c"
     },
     {
-      "id": "q-riften-enchanter-expert-parcel",
-      "sha256": "9638f8521d601c8bb16ddde88ce0b82e5f5c187b8d246c59c1aaa51e41c1bae3"
+      "id": "q-riften-enchanter-expert-pack",
+      "sha256": "55f196282a1ab221f13e2a9777f4358814d5371804a378b0ae0c0a7f4732a10b"
     },
     {
-      "id": "q-riften-enchanter-master-parcel",
-      "sha256": "908deb3f07b96655711c7a4a2bb61988cedaec07fc1c17f8ad968786a0fc0fca"
+      "id": "q-riften-enchanter-master-pack",
+      "sha256": "c1b8ed16db43d1c9c7aa796f26b2bc1a79dbc9e2b35e3711d599bef0e71a4dd6"
     },
     {
-      "id": "q-riften-cook-novice-parcel",
-      "sha256": "60489099acb4ad46a6c24ba853b3e587bb62e032958999dc838d5a3dccff84e9"
+      "id": "q-riften-cook-novice-pack",
+      "sha256": "d90bb66057950afd79ba77824a6cb9e933ae72b24263fe4a39d786ebf9cb7a80"
     },
     {
-      "id": "q-riften-cook-advanced-parcel",
-      "sha256": "e7ca3fe3b22483768aa7a965db571d4af1f2b693aee1e96dc9e0ef6eafac6273"
+      "id": "q-riften-cook-advanced-pack",
+      "sha256": "6346f9731a7d9e3dc49c1fe0bdbb443fcdec53d915d942d5c5754de089d87fd9"
     },
     {
-      "id": "q-riften-cook-expert-parcel",
-      "sha256": "175b846701a3bc02080ba416438060d794a838ed6839e7d4221d1b32ad15014a"
+      "id": "q-riften-cook-expert-pack",
+      "sha256": "7e1841b128b6d4f14cc27fd538e0b86ba398e5a6a91e276140f770105a5c89c9"
     },
     {
-      "id": "q-riften-cook-master-parcel",
-      "sha256": "79a05e34b25a2cbf20ca03d6e5227d746a031aafbfed701c46012cce6ce6cf8c"
+      "id": "q-riften-cook-master-pack",
+      "sha256": "7c1d677c1d1664c605bb5e40a577e16aaa6cf7445a34032b22ac49ae37e5b23f"
     },
     {
-      "id": "q-riften-alchemist-novice-parcel",
-      "sha256": "babcd40296416c5a92a0887b832b5c2d5e4572ba790bb76134eb4efcd3337134"
+      "id": "q-riften-alchemist-novice-pack",
+      "sha256": "5bdc649aeb6cec286c22ed469863374eea9b5d3135167b3fd8b2cd969835f82e"
     },
     {
-      "id": "q-riften-alchemist-advanced-parcel",
-      "sha256": "3e8cea381c48b8ceab960e61e9c10e26b5b13a4f558a5d0fb9b22c8d65e66100"
+      "id": "q-riften-alchemist-advanced-pack",
+      "sha256": "b1a253fa8eff4df4a97041190b4a05dfc9dc692f4b613214d370da09e34a471b"
     },
     {
-      "id": "q-riften-alchemist-expert-parcel",
-      "sha256": "890f7cfc2c431c5cfbefc78c7bdef92dc41d0bacbe3ef675f7d4017359433755"
+      "id": "q-riften-alchemist-expert-pack",
+      "sha256": "bcf31541dc0e5393586e8934f6c8fca374874ecaee6e19ce204a04ffb6b11649"
     },
     {
-      "id": "q-riften-alchemist-master-parcel",
-      "sha256": "78a27b84dc9d0aaaa649264dd908a952b0212b2029aa49bd9ffcfb8d0de802b0"
+      "id": "q-riften-alchemist-master-pack",
+      "sha256": "60759faaf3a87443a7b071289bccad15fb860d392f71df504b962ab6aabde682"
     },
     {
-      "id": "q-markarth-smith-novice-parcel",
-      "sha256": "fc2122cf0cf6c6e988886fb8a4011aa2d286eeff2a9db9ecd12ea35d67113259"
+      "id": "q-markarth-smith-novice-pack",
+      "sha256": "9a61399e50e2b41ea64d8ecc2b2f7a7962cb5058e3c6fb152edc89ec1ffa2074"
     },
     {
-      "id": "q-markarth-smith-advanced-parcel",
-      "sha256": "7cd6771000f07fd8fab7060d145c07f784d278d0d8935027c73bff65d45a7449"
+      "id": "q-markarth-smith-advanced-pack",
+      "sha256": "87e8c9c30ba6f6e7e5e3b341472a2b6062da8dcfe1c666ab6181135fa2ce9adc"
     },
     {
-      "id": "q-markarth-smith-expert-parcel",
-      "sha256": "9f8a055c39abe1c6da78e026d06439129cb9209423504f58d10aab4011fd5a2d"
+      "id": "q-markarth-smith-expert-pack",
+      "sha256": "f625fb845bdfb50dcd5165480bd62f5049b31596ef30979b5a03faa412541afd"
     },
     {
-      "id": "q-markarth-smith-master-parcel",
-      "sha256": "f9b1854ae2954c03148c0953b29b7f03077aee9842b9a0405a4340d8ff388bec"
+      "id": "q-markarth-smith-master-pack",
+      "sha256": "f84b5743cd33a4f24e6ce925d0a5065f2331230fb812b42af01b0d383280ea8c"
     },
     {
-      "id": "q-markarth-woodworker-novice-parcel",
-      "sha256": "8a14d28f769296a7779f86bfe78517a8388e58d86feded698a791cbcefe9538e"
+      "id": "q-markarth-woodworker-novice-pack",
+      "sha256": "4adee8f29afec5ced91698d8a736c7ca4a62f7407557e51207b8895968e0bec7"
     },
     {
-      "id": "q-markarth-woodworker-advanced-charcoal-parcel",
-      "sha256": "962355eff1861bf51f5bc4f9efa9cacf392b60d0ebadc7a26d3f231f2c09a3cc"
+      "id": "q-markarth-woodworker-advanced-charcoal-pack",
+      "sha256": "39ce8ae0fa449638336019d396a4abda6bea8aa648d4626ee521ac85fe0659db"
     },
     {
-      "id": "q-markarth-woodworker-expert-parcel",
-      "sha256": "2bdfa338694777b2af3bf7dad169013e990a12f7b92c1c3bc3fb417b0eff8c69"
+      "id": "q-markarth-woodworker-expert-pack",
+      "sha256": "a00d99102b22ff71a16b55967735497c5c3dfa04092b9004305299d24b17a5c9"
     },
     {
-      "id": "q-markarth-woodworker-master-parcel",
-      "sha256": "8378ba65a73153a84b4a6dbde433ed97caf1cbd4d3e4167ce52bc5fe8da8c538"
+      "id": "q-markarth-woodworker-master-pack",
+      "sha256": "36b54aac62bbcd068f0e9b8f51e1e9737eebe30ceb8e9a75adeac4290b8e400f"
     },
     {
-      "id": "q-markarth-tailor-novice-parcel",
-      "sha256": "41d6dcf835ba00f47aad39321873750c027453c2f72770f22ac49665b6d7c42b"
+      "id": "q-markarth-tailor-novice-pack",
+      "sha256": "55d9e38c9d9f23513a68625ab21180e7b294b16fcedc162f377bee8eff409519"
     },
     {
-      "id": "q-markarth-tailor-advanced-parcel",
-      "sha256": "3575fb5956c6bfca509b104b5ea5c869b396deea02183b6993e379251fb5b463"
+      "id": "q-markarth-tailor-advanced-pack",
+      "sha256": "7d5635a72afbe9ddd8c2c748f2525dbc6cceefe214aa1e6bf5244b0748ed2398"
     },
     {
-      "id": "q-markarth-tailor-expert-parcel",
-      "sha256": "a82db75d4c592db004bcdc23e84c5df26ebe1d11ae86d6e84c87b43925760e23"
+      "id": "q-markarth-tailor-expert-pack",
+      "sha256": "c293f4e1390df9b57f91277ebde26f73780a9a86636071eb1c2a9dedbc0a83df"
     },
     {
-      "id": "q-markarth-tailor-master-parcel",
-      "sha256": "d1c3e3fc5101c91621156be66ebb239bc6b230a35308110dcf589c3fdfec86f7"
+      "id": "q-markarth-tailor-master-pack",
+      "sha256": "0bd8898f42487179962af5c359df1e8a0ff9467b5e32e0193851d2e9bb4ede6f"
     },
     {
-      "id": "q-markarth-enchanter-novice-parcel",
-      "sha256": "f4e8deb7f06db5fcbb86b7bea4ce92e6653822e8db470658fd7bd7fb5e7ac78a"
+      "id": "q-markarth-enchanter-novice-pack",
+      "sha256": "7b0e0bdd4ace558e647a4fa1e86078a58698f9c8ca4a495099ece7d9070b0973"
     },
     {
-      "id": "q-markarth-enchanter-advanced-parcel",
-      "sha256": "d512ed14fd1ff31a91572773f99f72de06a4ff8a403c6fbfd881df6e3921ca27"
+      "id": "q-markarth-enchanter-advanced-pack",
+      "sha256": "944914188c3920df58f311761601348e747e40ad2f97a1c4fb63541645c722d4"
     },
     {
-      "id": "q-markarth-enchanter-expert-parcel",
-      "sha256": "ae00a0f4ac01f6369331c039a5ff2613a260a67a08e368265f368bbd6dcb9084"
+      "id": "q-markarth-enchanter-expert-pack",
+      "sha256": "02b5bc3254d57015d11656eab964321a39a142051c70478841b7d277f307ebad"
     },
     {
-      "id": "q-markarth-enchanter-master-parcel",
-      "sha256": "ab4c44e94cfb2fb9282dbceda00ceed78b916eb835cc9b13db53c48bc6becc4a"
+      "id": "q-markarth-enchanter-master-pack",
+      "sha256": "db6457cdd67b6a1f586e0e38eebc6b6c6fcff389b6707b9742224b9af53a41de"
     },
     {
-      "id": "q-markarth-cook-novice-parcel",
-      "sha256": "5fd53334c226ce6704106b241bc57cdee0d55ed51fc8183aff35703ac0631b10"
+      "id": "q-markarth-cook-novice-pack",
+      "sha256": "23eded2742c443a8c3dec9b88fc821a8d8151ee1748c578ad46257e8108a6dbd"
     },
     {
-      "id": "q-markarth-cook-advanced-parcel",
-      "sha256": "d1ffb9be87476f061d36e9014350dc72dacb9eee866b4a2e483f9e68dea3732e"
+      "id": "q-markarth-cook-advanced-pack",
+      "sha256": "c4bbfa633029712074f935f9a4994f5de2e8091b01245c6f5b261f0749d6835a"
     },
     {
-      "id": "q-markarth-cook-expert-parcel",
-      "sha256": "afdedf75a9443c1a240eeda12e43c19e1a97ee2ccceb99f2036dd9041020b751"
+      "id": "q-markarth-cook-expert-pack",
+      "sha256": "259c1e6abf575eaf4cba4dd6482f95c3be449325044d82bcb495781f2a09f69f"
     },
     {
-      "id": "q-markarth-cook-master-parcel",
-      "sha256": "1d9726f66c9475f243dd98c2ad8b5413531d9872e8a2c0f3d236b05e30889f24"
+      "id": "q-markarth-cook-master-pack",
+      "sha256": "8ba7017874e5426976a3d7cdb2d200f0a677919eabf137b232e86c59b453d051"
     },
     {
-      "id": "q-markarth-alchemist-novice-parcel",
-      "sha256": "d9f9e50d28fba45eaa5d3f7ffff68474e92931bbbbbdf5ea764ed75fee3e3744"
+      "id": "q-markarth-alchemist-novice-pack",
+      "sha256": "af65b855f47d9419336b0f750d2d8570cbd6b3b07f7f9039e8e627e5326f3b9a"
     },
     {
-      "id": "q-markarth-alchemist-advanced-parcel",
-      "sha256": "d3f55b2c5c9c66b6155d646e31cd8284c847945823f3a6b31253299c2e936b6a"
+      "id": "q-markarth-alchemist-advanced-pack",
+      "sha256": "450dee87c53791cb7f745ba6121d101a84bd9b7e758075221c3f206ba60f2019"
     },
     {
-      "id": "q-markarth-alchemist-expert-parcel",
-      "sha256": "a12e438d237306c6281f5e532e80c4bf3aebf604ae1cd50f3792fe3588a5b100"
+      "id": "q-markarth-alchemist-expert-pack",
+      "sha256": "40f10b5af33775738e0ccd5273b070ff01d9024b10fed402c6b342b49fcf0ef5"
     },
     {
-      "id": "q-markarth-alchemist-master-parcel",
-      "sha256": "f46347e9e2a02ba39a843d35a3bd8bcda9a063d0f98cd85830c439486c2cf419"
+      "id": "q-markarth-alchemist-master-pack",
+      "sha256": "4116e632786c0a80c5d504310dd0c9edf3d810ce11116adb698e987dec61c74e"
     },
     {
-      "id": "q-windhelm-smith-novice-parcel",
-      "sha256": "c0e4218201818d55a7957bfdcf02672343e7d585b74af1b4f76448cf0883b86e"
+      "id": "q-windhelm-smith-novice-pack",
+      "sha256": "f54a1a6a40a5cf9b1cacdb4a5574ffe2e66e8871bc214815bc2b87fd9f0614d4"
     },
     {
-      "id": "q-windhelm-smith-advanced-parcel",
-      "sha256": "fa8cafb3541d990d0868527a403051fb9deac6ae4b2c5febf06bb7fc15b102b0"
+      "id": "q-windhelm-smith-advanced-pack",
+      "sha256": "09b0c388e06431fa1a94873b15c1aa3318ab3f86bdfe29eb49c2d0f75345f990"
     },
     {
-      "id": "q-windhelm-smith-expert-parcel",
-      "sha256": "c29193fea0e4eca0b1b77134c1f145a5bc168d9a9de9bb65884708c831026861"
+      "id": "q-windhelm-smith-expert-pack",
+      "sha256": "e42626f4e0ff68665ec59564981abc69d7b920a400d3e1a7671e8ba6abc7adfa"
     },
     {
-      "id": "q-windhelm-smith-master-parcel",
-      "sha256": "0e32a9558d1c6f039dc4a57cfeb09383bfccc6eaff0abec37451288f62c3d606"
+      "id": "q-windhelm-smith-master-pack",
+      "sha256": "a23b21b4382aeba72e6f27faf233168aa193b74f37cb2f2730dd12b537bc5856"
     },
     {
-      "id": "q-windhelm-woodworker-novice-parcel",
-      "sha256": "04e22dbf3675ba9281a944e7aa4f8e7a42fe253ad91571954bd9e04188de82dd"
+      "id": "q-windhelm-woodworker-novice-pack",
+      "sha256": "284f69019f1bc2898c37911b5c1f6185cd1f71f8ceaacae1380851cb5b4adb44"
     },
     {
-      "id": "q-windhelm-woodworker-advanced-parcel",
-      "sha256": "44380d7414e269163ceb131070d2fa45d9394f3e8e1c575bb82d6e653f80f954"
+      "id": "q-windhelm-woodworker-advanced-pack",
+      "sha256": "bb3a9d61447c1936705ad980aca5867d18ad00d5f691f8a524a7046b2ba44f87"
     },
     {
-      "id": "q-windhelm-woodworker-expert-parcel",
-      "sha256": "4c49c060c88282c277a28b75fe20ecf6438e8360a9f8fbc948e8267d30a11411"
+      "id": "q-windhelm-woodworker-expert-pack",
+      "sha256": "6d2ca7b00fde03f1066c89b82d2a09a39b6dde486bc4ad4f42d8b284885031f1"
     },
     {
-      "id": "q-windhelm-woodworker-master-parcel",
-      "sha256": "5d6b5bb46c39a96c1a07d0bef4d209f9285eb7dfb26c9a2367f155dce1a2c045"
+      "id": "q-windhelm-woodworker-master-pack",
+      "sha256": "2219d1443a5a77bc0259f3f31ea32542c4bf21c54af6e5ee327101ef48596a53"
     },
     {
-      "id": "q-windhelm-tailor-novice-parcel",
-      "sha256": "c312b72a66b80d09c7bb78b9225434eb56d25035810af5054ccd21214bed456b"
+      "id": "q-windhelm-tailor-novice-pack",
+      "sha256": "1b4984a456826b71d70d334639578768cec392b9a4ec62bacbf59933445c5819"
     },
     {
-      "id": "q-windhelm-tailor-advanced-parcel",
-      "sha256": "e78c9b94d05aa1048459e5a41c95d3232355b4f72f4e5738cc17f18555b6b419"
+      "id": "q-windhelm-tailor-advanced-pack",
+      "sha256": "9ce7c986c16f8626b61f122f775b48dd0c85d2f7b02c476717c1f48abea838e1"
     },
     {
-      "id": "q-windhelm-tailor-expert-parcel",
-      "sha256": "692711d814bae0d42cc8be0badc140d2aa18778429af2ff48c2a5824ea7be537"
+      "id": "q-windhelm-tailor-expert-pack",
+      "sha256": "474a7ffe8324ca459f764dca61e70c08bcd5d69f98af3bfd6e828b48ab827acf"
     },
     {
-      "id": "q-windhelm-tailor-master-parcel",
-      "sha256": "c7a3f61df76c862b67e4e02c0c64e437e7ae8e659bb1eeb9db99641d9d6aa6dc"
+      "id": "q-windhelm-tailor-master-pack",
+      "sha256": "3045fad265b9988b7a8074ede5691d67fee37a25879717a3b3fbb373faf2c49e"
     },
     {
-      "id": "q-windhelm-enchanter-novice-parcel",
-      "sha256": "903a626b593e5ef06e17d30529e534e3a6e02a7ba7dec393e987a2b9f36ad7db"
+      "id": "q-windhelm-enchanter-novice-pack",
+      "sha256": "0974a299c1c6a3afd8a1cbba2b421e06fabaf3bf7e26504bc80a930b8b8d75ef"
     },
     {
-      "id": "q-windhelm-enchanter-advanced-parcel",
-      "sha256": "ec803e6460f66f8960b16ecd82952a674ab7efc12ef44e7472f54535e24fc611"
+      "id": "q-windhelm-enchanter-advanced-pack",
+      "sha256": "dd33c45e9a91d5fff627ff1dc7248e9d0598ae2287bd3747fcdbd22fb3ac3798"
     },
     {
-      "id": "q-windhelm-enchanter-expert-parcel",
-      "sha256": "991d265f4c541513b73150d6fc7378041f3801839e7a1b2e4f0235745ab2e78e"
+      "id": "q-windhelm-enchanter-expert-pack",
+      "sha256": "480cfb7dc61b298ad7cd52f7dda1217d16c10519461c861e79dc09cbfb083abd"
     },
     {
-      "id": "q-windhelm-enchanter-master-parcel",
-      "sha256": "4355d3eb01e0c995716d7bba1d04ebe43d03d3df54df1f20f07a202c44505e3e"
+      "id": "q-windhelm-enchanter-master-pack",
+      "sha256": "b572706efbd20440dcff8497231ce912878bdda96cc8104c048167330bf4aecd"
     },
     {
-      "id": "q-windhelm-cook-novice-parcel",
-      "sha256": "9e065bbcc57b9a3f87ed07ed2dfabdc7a7bbb137c5fe08e7c01cb5e51bf1e99b"
+      "id": "q-windhelm-cook-novice-pack",
+      "sha256": "dec142ea8117f8bde8e1778d7dc1d7199814f0268ba07739b1cdaa213c0a56d5"
     },
     {
-      "id": "q-windhelm-cook-advanced-parcel",
-      "sha256": "9d82f18a0387f7d5c00f201224daa8a47c7f2a83573ab3593c4a441122ef8f5a"
+      "id": "q-windhelm-cook-advanced-pack",
+      "sha256": "9617382563d544bfd820c528165efb1b11f0630eb642fde80e6b1c641e890e5f"
     },
     {
-      "id": "q-windhelm-cook-expert-parcel",
-      "sha256": "4d4ac7df1b7666af20d1ac1f0eb2ac29ad95db1f69c258646a1212d48bd3aa47"
+      "id": "q-windhelm-cook-expert-pack",
+      "sha256": "392dac8ff55ec5fa07bfef6beb4b3f2227f1a398c93964b79887530ae30256ef"
     },
     {
-      "id": "q-windhelm-cook-master-parcel",
-      "sha256": "bf138c7f1125f7f849c416e0ecf8e2edce337eadfae93b88f0af988dbed749a8"
+      "id": "q-windhelm-cook-master-pack",
+      "sha256": "26b2f648905bd66bafaa77ccea260a6cea5c366e523f0c181f842fc032671685"
     },
     {
-      "id": "q-windhelm-alchemist-novice-parcel",
-      "sha256": "ee40865e133bd7f2b0d605ef4a9c4712a1ea2810044ede29feb45922ca738361"
+      "id": "q-windhelm-alchemist-novice-pack",
+      "sha256": "2b7e8011216788ffa7d614c67d51fd279505e6ce90053c1313096592e2b850ca"
     },
     {
-      "id": "q-windhelm-alchemist-advanced-parcel",
-      "sha256": "d24414df81db0d7019f9316b910bb1b6b77619741545c2443295b8a1cf7e102a"
+      "id": "q-windhelm-alchemist-advanced-pack",
+      "sha256": "f060cb0f8c8fe45991cd042654f95cf8790ed5c7140f8fcc2ea7623d9b2c9199"
     },
     {
-      "id": "q-windhelm-alchemist-expert-parcel",
-      "sha256": "09281de4aadb3aa2779b01e07851d7ffe5a9262cf400133fc0c814de483133ba"
+      "id": "q-windhelm-alchemist-expert-pack",
+      "sha256": "35a4b3ecaa18630b3064d4c415d0fad243cfe325f9a10785ca0f9290998d5957"
     },
     {
-      "id": "q-windhelm-alchemist-master-parcel",
-      "sha256": "d18f709cb9a2cba54a85c9d262f2f7e1b34e20d67a18f3b287a03d88d6ef76f7"
+      "id": "q-windhelm-alchemist-master-pack",
+      "sha256": "341b12572448730c14ddffeb55c80076c594736ba1c88ff46f4d2021fb9918cd"
     },
     {
-      "id": "q-morthal-smith-novice-parcel",
-      "sha256": "71b4f6416009581f405e7de6f059a2911765f1f807b6287bc637f404ddf6905f"
+      "id": "q-morthal-smith-novice-goods",
+      "sha256": "bc63c44c71780afc642ed8e4b6b075e6bf5482678c0b9e0e0142a7c02c86200e"
     },
     {
-      "id": "q-morthal-smith-advanced-parcel",
-      "sha256": "f86f37ec293876d4fbfb1889859cf28e1908b71835df70cc9231afc68cd5b61f"
+      "id": "q-morthal-smith-advanced-goods",
+      "sha256": "1bc89603c66a9c0dc75ac345f27819f9167ecc17ef4acd15e356655b5eefe99f"
     },
     {
-      "id": "q-morthal-smith-expert-parcel",
-      "sha256": "419ddedc579950eee90774f768d1b51574f440c2453a2b703f03da5d114355e9"
+      "id": "q-morthal-smith-expert-goods",
+      "sha256": "c0811094cccca327fc86cbc7d5138890bdb6be0fe36d49ddedfcf0eeb3d926f5"
     },
     {
-      "id": "q-morthal-smith-master-parcel",
-      "sha256": "00d8e6292fbb97467975120876fed4b80579849c1d8ac6c4b2748340c48ae6fd"
+      "id": "q-morthal-smith-master-goods",
+      "sha256": "5a8c4bcc4c213cbfbbe1fa0059bbde36064fb06242a95fd9747a25d91240f3de"
     },
     {
-      "id": "q-morthal-woodworker-novice-parcel",
-      "sha256": "1826e4d2d9f8f54abfc7d117dee2a025d9ed97bea817310f72df3509a6e79c41"
+      "id": "q-morthal-woodworker-novice-goods",
+      "sha256": "9a85840ac4ad2231f01fdbbd306e617431458f445fda86b7a574928ff8693d9f"
     },
     {
-      "id": "q-morthal-woodworker-advanced-charcoal-parcel",
-      "sha256": "21ee6794881ea168206bf0d18863483b2f7dc71051e331ffd2de7ac89ff1e38a"
+      "id": "q-morthal-woodworker-advanced-charcoal-goods",
+      "sha256": "7b378ba3f703263621072b3ed01fb2618f0f30b17dab4f51bc3b82fc28070572"
     },
     {
-      "id": "q-morthal-woodworker-expert-parcel",
-      "sha256": "0dc1b3f60331ccec3ef609a166dbaf47ff8196d31ebc49b3d780759272cd0f40"
+      "id": "q-morthal-woodworker-expert-goods",
+      "sha256": "48859a90b751e0e7b4f910f1889d75a088034d9dd46e11a3360a602e6add65c3"
     },
     {
-      "id": "q-morthal-woodworker-master-parcel",
-      "sha256": "189e472f274ba7a5fc2b9c537c23d1fb1a699c6963d4afdd9c0f28b4465ffa2d"
+      "id": "q-morthal-woodworker-master-goods",
+      "sha256": "5ba2f9fb868426c577b73813047e054880cf3b27f982661c4061bc78265626d0"
     },
     {
-      "id": "q-morthal-tailor-novice-parcel",
-      "sha256": "020ac422c90a12d91d074c53ab7f1a0e325ff4a85eb8c77bf9031d8a274c40a5"
+      "id": "q-morthal-tailor-novice-goods",
+      "sha256": "64151b4041d4a9b3b3a0c7d9a5448edf819353cd59cc8d9f428fd2771c515c61"
     },
     {
-      "id": "q-morthal-tailor-advanced-parcel",
-      "sha256": "c6e0af976053ef88adbec1920db6e3b8cb15ac84e156746dad9932a0ebf42789"
+      "id": "q-morthal-tailor-advanced-goods",
+      "sha256": "8a0dd65c4edabae19c79ec3078c6b8a87498d12840a32886e87037c441cddf24"
     },
     {
-      "id": "q-morthal-tailor-expert-parcel",
-      "sha256": "8aaa861dbd792e367d851d906f151b2f99f821a26aefade3b77e636097949738"
+      "id": "q-morthal-tailor-expert-goods",
+      "sha256": "e33040cb25f4381f6eb5b4bded0cc4c490ef8d3db42ca4965775ce02c3e10880"
     },
     {
-      "id": "q-morthal-tailor-master-parcel",
-      "sha256": "cf9c4f718bda5da779e21266d19e2dba3a0c34e66fc3dc43a65054875c0f2852"
+      "id": "q-morthal-tailor-master-goods",
+      "sha256": "a317d925bbb613b2fe6e3f592daadf5ae71f9fe3011dc722d34ef168343b4492"
     },
     {
-      "id": "q-morthal-enchanter-novice-parcel",
-      "sha256": "24886d3509a1c320fce55b8b45b4e7d30fb68052ae56b5512fa281182b8258c2"
+      "id": "q-morthal-enchanter-novice-pack",
+      "sha256": "a9c3f53a515cb275add65cbabe711dbddc367b862dbf5e330a94984a10300182"
     },
     {
-      "id": "q-morthal-enchanter-advanced-parcel",
-      "sha256": "760e419f89c3578715ff7546a2467a71afef335697504d2b356a9da3bbaed197"
+      "id": "q-morthal-enchanter-advanced-pack",
+      "sha256": "8e107cf288967c7374d5a24db5e18321d371cc8f6af01b6abaefe00cf6aa9b30"
     },
     {
-      "id": "q-morthal-enchanter-expert-parcel",
-      "sha256": "134e901f7a77c9082752569f4bd9624055143774ab9b073ecf828534a0200639"
+      "id": "q-morthal-enchanter-expert-pack",
+      "sha256": "f1302d398c51cb7609cfde6e1e6d599913dd67fb2d38ec7db67286549e3dc546"
     },
     {
-      "id": "q-morthal-enchanter-master-parcel",
-      "sha256": "eac915ae01dd6e7774ff92c483c16ad724dac640bbb79ff11ddfda18ee1f5a6e"
+      "id": "q-morthal-enchanter-master-pack",
+      "sha256": "d19c719f88ea1e031f2431448ab1b4430979a570f3f0b32e30eb8a22a2464329"
     },
     {
-      "id": "q-morthal-cook-novice-parcel",
-      "sha256": "889c1098ce23f5128bf40356d94650060e27ea909d599c4a9b4849aedd1a7764"
+      "id": "q-morthal-cook-novice-pack",
+      "sha256": "f22b8bd615df62eb56cfb00bad5b5716c7c4f8368fe280c37f91dc1d12160037"
     },
     {
-      "id": "q-morthal-cook-advanced-parcel",
-      "sha256": "8a1bfa63a9be5ff7c65ec8ec12e5412e9a3349206b98b007e738a8b129142998"
+      "id": "q-morthal-cook-advanced-pack",
+      "sha256": "eb5ed7137c41abd158984f5611adcf3013a2da777b7bc0f1f0ddf6dd70fcc23d"
     },
     {
-      "id": "q-morthal-cook-expert-parcel",
-      "sha256": "e27c070f1cb1eceb650ce1d22cda0225fda286d98c868b9b503d0adfe521744c"
+      "id": "q-morthal-cook-expert-pack",
+      "sha256": "6f9b642bbbcdfda2840bed053d3018d97e4b9a75c8e617b5a2a870d226c86408"
     },
     {
-      "id": "q-morthal-cook-master-parcel",
-      "sha256": "41acabd559d2e2386a52cb90bcfb08767101d6d38ca520e4abfab1bbf81efdcb"
+      "id": "q-morthal-cook-master-pack",
+      "sha256": "7e798ff55b389bba062bff86573c400767273465c2f98998f74b99e9005840ee"
     },
     {
-      "id": "q-morthal-alchemist-advanced-parcel",
-      "sha256": "e4cec0fa1fb02c710391ee52fb5b6a707595c37c2381aebf2a3d591228470840"
+      "id": "q-morthal-alchemist-advanced-pack",
+      "sha256": "69c412bc597483791e7c15e4a667bc6a75111cf93e404ae086daeab9ca53473e"
     },
     {
-      "id": "q-morthal-alchemist-expert-parcel",
-      "sha256": "f0c57e7eb19b3a3bd872b158585f2f9c3e374351498eb589cc130b451a92bc7a"
+      "id": "q-morthal-alchemist-expert-pack",
+      "sha256": "e34bdd9f9a8dba2989e7d67b329739cbc853d75cc7958e296b873f93ae6e85b9"
     },
     {
-      "id": "q-morthal-alchemist-master-parcel",
-      "sha256": "a2a951da83f6811ca7b50a5a513a79b5dcf131941c14fe7eabb2602ba5b1101c"
+      "id": "q-morthal-alchemist-master-pack",
+      "sha256": "bd1c378b0c3d92ce05b0f82839a2a3fd800f9a734b620c855ba88c3ff1e3285e"
     },
     {
-      "id": "q-dawnstar-smith-novice-parcel",
-      "sha256": "7345ba98148e5c941a2fa89f9f4e541c7582824be3757d1f13537662ee75a5f6"
+      "id": "q-dawnstar-smith-novice-pack",
+      "sha256": "d537551b676b298ba7b5f73e727f90dc23376aa57a3ecf433d5a768d874f4973"
     },
     {
-      "id": "q-dawnstar-smith-advanced-parcel",
-      "sha256": "5a65525543e7182b7e77d90ff3f5977341f11040b908d2bef0c53ac00a553b92"
+      "id": "q-dawnstar-smith-advanced-pack",
+      "sha256": "44d5a595a0316707d3bae739b32616c0481752b452a8c73ae7f44ffd31563617"
     },
     {
-      "id": "q-dawnstar-smith-expert-parcel",
-      "sha256": "b0cbd3eb9b479d7aa7ba6048e1cc49f8453c7d5dbccd7bfb21c98a8392088d12"
+      "id": "q-dawnstar-smith-expert-pack",
+      "sha256": "fec8ff97701ee1c5ef4907b3158f505c0d67ad796d660ae46822e3689f836cc0"
     },
     {
-      "id": "q-dawnstar-smith-master-parcel",
-      "sha256": "ab644834d136c962ec9783e4cc1d7dcfed25f2033ca102918da25cff860ecaca"
+      "id": "q-dawnstar-smith-master-pack",
+      "sha256": "89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c"
     },
     {
-      "id": "q-dawnstar-woodworker-novice-parcel",
-      "sha256": "85071996fec908c1300c2c471351755da029f369dc35d45c069cc27a3c1d25d8"
+      "id": "q-dawnstar-woodworker-novice-goods",
+      "sha256": "cf01b460549b32746886b0fc69cad49cbe03f8969903f9e8082a3a6f85476d59"
     },
     {
-      "id": "q-dawnstar-woodworker-advanced-parcel",
-      "sha256": "85a606247d15cc745a0330e25acc969ca5b7e7fc486171b5e0ba10f58d6dbbbd"
+      "id": "q-dawnstar-woodworker-advanced-goods",
+      "sha256": "85aa55c785f7e0e5c7c7594158b2d320900ffb239f4af2c454ea9af0d0e26caa"
     },
     {
-      "id": "q-dawnstar-woodworker-expert-parcel",
-      "sha256": "dcdc647dd5b1b7cd1f6a2a7911d135320a2e444788665c79f56e7db2493e9900"
+      "id": "q-dawnstar-woodworker-expert-goods",
+      "sha256": "c92ed2e8783c43ce264cd3747ace7a9cf5d7097136cc40a8b738d6b3264de791"
     },
     {
-      "id": "q-dawnstar-woodworker-master-parcel",
-      "sha256": "7373b5119b57de4718c9cb4b62cf913ed8b693272127dfb913ce5318650cac8b"
+      "id": "q-dawnstar-woodworker-master-goods",
+      "sha256": "f10e8bf857decaa570a0b6ce6ec45876f51e73354ffb3b9995f046bcb83fc7e7"
     },
     {
-      "id": "q-dawnstar-tailor-novice-parcel",
-      "sha256": "9b384b54b4f24c87854b4b8c9ae5e24578233a1ef9fc15b432e3ab5d5022a029"
+      "id": "q-dawnstar-tailor-novice-pack",
+      "sha256": "744a6e0f6e321a65bf9b0cdd7bad6bc57b8a25e96706ee3900f9c0af5a66e8e5"
     },
     {
-      "id": "q-dawnstar-tailor-advanced-parcel",
-      "sha256": "e15bfeb0b24485b5884ca8792eb9a5432cc0692b38cb114b02df321c58bd881d"
+      "id": "q-dawnstar-tailor-advanced-pack",
+      "sha256": "568aede92caae0fbb55c0fa8fc72788998bc525728642af98e6265672656cc9e"
     },
     {
-      "id": "q-dawnstar-tailor-expert-parcel",
-      "sha256": "bc40f28f23a39c8465ced1c877030df4daa5b0555dc7abb3752bddb10ce6ed89"
+      "id": "q-dawnstar-tailor-expert-pack",
+      "sha256": "c164248d754d9ae1a0f641084a4b3c02b363eff97cebb860dd29eee5fae41f56"
     },
     {
-      "id": "q-dawnstar-tailor-master-parcel",
-      "sha256": "4b4ea40b5a6d5ace6112b8e8e46af44d65c20714059f75fd085969d301049e09"
+      "id": "q-dawnstar-tailor-master-pack",
+      "sha256": "dd41f356b1115f862898421cb895b0083a17f34b3e2c934300cac774ec9de1fe"
     },
     {
-      "id": "q-dawnstar-enchanter-novice-parcel",
-      "sha256": "af0d27b2e59d18aeb02ce06d4a44fc9eaad702efe4eb5da2689ea5d142e3b1aa"
+      "id": "q-dawnstar-enchanter-novice-pack",
+      "sha256": "41b7bcd55c91fea8d6f2c26e3aaeccfe19e64599f8181133c21b7883fd8df626"
     },
     {
-      "id": "q-dawnstar-enchanter-advanced-parcel",
-      "sha256": "5d525b5a4c8c2fab1f9144434bddc52325e84104a74c35518083786923410898"
+      "id": "q-dawnstar-enchanter-advanced-pack",
+      "sha256": "ca5cbfdfe7a970d95a6a00499c35490dc33c285cdf7fbc36101e58d95b8dde0c"
     },
     {
-      "id": "q-dawnstar-enchanter-expert-parcel",
-      "sha256": "c6075730151fb6eadb28e476fcc40be2fa6be568ef659e4dacc01ec79c763a99"
+      "id": "q-dawnstar-enchanter-expert-pack",
+      "sha256": "8869d552afda4fd0a3f9e44b812f9f139a788bc7969d75fed9fad511e00102a0"
     },
     {
-      "id": "q-dawnstar-enchanter-master-parcel",
-      "sha256": "0f16b90e17e2d31004e4a93a406f29a4bcd7f4331e2c8284386eca19f3f5a03d"
+      "id": "q-dawnstar-enchanter-master-pack",
+      "sha256": "3ae01d86ce51ed193e432e71956fa199b93eb6fc738ae66090c7d65513d8ab9c"
     },
     {
-      "id": "q-dawnstar-cook-novice-parcel",
-      "sha256": "1d0643248109c1e9e66fae653ae8949915f8ca2d1a1ebc3419df88c4b038fef9"
+      "id": "q-dawnstar-cook-novice-goods",
+      "sha256": "cf72020d27255b7741d10b11e6807d952cbb0615efb586aea2c52bbd93a5007e"
     },
     {
-      "id": "q-dawnstar-cook-advanced-parcel",
-      "sha256": "c0630a94b40b18b6f3bff64c1ffa026a596e06d8592c7db0034f2dae4320b414"
+      "id": "q-dawnstar-cook-advanced-goods",
+      "sha256": "20e8d38c08a2cee476864700469bb5dcaf750cbb5cd08032a287a6aa35cf6855"
     },
     {
-      "id": "q-dawnstar-cook-expert-parcel",
-      "sha256": "6f77682975f615646a11e3e53e44fb5c0d70ee9044d2a3f0be7f5f2f6f78b7c9"
+      "id": "q-dawnstar-cook-expert-goods",
+      "sha256": "ced39016e2b1e7a51d58be990f81c13c584eba3fdf21f93dc8ae4acd0bd67a10"
     },
     {
-      "id": "q-dawnstar-cook-master-parcel",
-      "sha256": "44b5a50455ed1a108049348f11ac507eb1c49c20f4eab6e979413ef3a6edeab7"
+      "id": "q-dawnstar-cook-master-goods",
+      "sha256": "3991d6f0f8077beba14cc23222fee295b81c00b11903d608354354d5ac757ab6"
     },
     {
-      "id": "q-dawnstar-alchemist-novice-parcel",
-      "sha256": "9c2a4f3bb2d59b3727e7e58c688ef92b643d06ca8f8aec80486977943e1d5db3"
+      "id": "q-dawnstar-alchemist-novice-pack",
+      "sha256": "4a146556527d4c033c6220832fb018e7359e7c84d6f428c656f5f336ad8a7d91"
     },
     {
-      "id": "q-dawnstar-alchemist-advanced-parcel",
-      "sha256": "8fea1c65c671810b28782a45186238a69fcc8cb13f97d7afdb98bec5a9da20ff"
+      "id": "q-dawnstar-alchemist-advanced-pack",
+      "sha256": "2c6583c3dcd57093fadfeb2bb65342941f1f061b1581ae95042671f7a4395b5a"
     },
     {
-      "id": "q-dawnstar-alchemist-expert-parcel",
-      "sha256": "c16ca4f418c642936bd2edf74fe928a841b9635c870852818beee73d0641df1e"
+      "id": "q-dawnstar-alchemist-expert-pack",
+      "sha256": "3b09872853ab5fd80dec8646d929323bc4e95136a0e3f4b6aa12a3010c4e5b85"
     },
     {
-      "id": "q-dawnstar-alchemist-master-parcel",
-      "sha256": "2b98c60e1663b678b15054390200f0bae5bb9e3e68bd8ac112bc1d1731905bcf"
+      "id": "q-dawnstar-alchemist-master-pack",
+      "sha256": "f924999be60e92fcbf9b560cbfa87187a209c1228f38c79e0667dddb16c73a2c"
     },
     {
-      "id": "q-winterhold-smith-novice-parcel",
-      "sha256": "68c46dc312e61a9359c230ffec9d24bd9543eae91f6f436f893f8148c0b6aa68"
+      "id": "q-winterhold-smith-novice-pack",
+      "sha256": "56bc0f5fb8963bf28182b26c1fb7bbd82fe7a1728539a94a9e6e10db91a62b2e"
     },
     {
-      "id": "q-winterhold-smith-advanced-parcel",
-      "sha256": "4599fb76f4644416b87817cf0bf6518699b0b46f55149a76769f2b6757d66864"
+      "id": "q-winterhold-smith-advanced-pack",
+      "sha256": "cc4f7cf999db510c2be14272bc99487dad390ed129e0443f8b2e6a5e87c2560d"
     },
     {
-      "id": "q-winterhold-smith-expert-parcel",
-      "sha256": "75c5bceb51d5f24af727c4ee968774097754b7cc0f64f10cb415d58330cd7e60"
+      "id": "q-winterhold-smith-expert-pack",
+      "sha256": "51cff239e682177b4b009cd0c5066c349115415c5428fdd1aa69e7a0081d9eb5"
     },
     {
-      "id": "q-winterhold-smith-master-parcel",
-      "sha256": "59f73bf6d038034fa2c9ac65b1b85a6582c9502c77e512349ef309125969f02d"
+      "id": "q-winterhold-smith-master-pack",
+      "sha256": "30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57"
     },
     {
-      "id": "q-winterhold-woodworker-novice-parcel",
-      "sha256": "c77c432bc1a72f7da71368a839140359f67880dcc6d2dd928ceee18091aa6339"
+      "id": "q-winterhold-woodworker-novice-goods",
+      "sha256": "9ad2a9994b0855e887765cac05055f13aed4bb4a272312bba5163bbb32b85665"
     },
     {
-      "id": "q-winterhold-woodworker-advanced-charcoal-parcel",
-      "sha256": "c39d9aeb843999b7beb1b35e4b1b2849c6bcb9452fee11d1716c677a2f75a0f6"
+      "id": "q-winterhold-woodworker-advanced-charcoal-goods",
+      "sha256": "9de1eb26c4be65fbc84dd1fc2a38a6251653ca629492cf1444a1265ba728839f"
     },
     {
-      "id": "q-winterhold-woodworker-expert-parcel",
-      "sha256": "2b15efd43ad1a57ffa9519a592e41ee56062e220441bf7cdfd340bd1c359335b"
+      "id": "q-winterhold-woodworker-expert-goods",
+      "sha256": "529db0b11b9d082611c5669ac4ef03e324b426858a360b3bfa139295278a6ff4"
     },
     {
-      "id": "q-winterhold-woodworker-master-charcoal-parcel",
-      "sha256": "871497fa81b6059a848fff092cbea12b2ac78915e7aa0d1ffbd03b83558af572"
+      "id": "q-winterhold-woodworker-master-charcoal-goods",
+      "sha256": "8c06453cfc2aff8614f0cd0468d31d5de0759caa94ee74cba3ed8451dac88f4f"
     },
     {
-      "id": "q-winterhold-tailor-novice-parcel",
-      "sha256": "4ddea61b68bc9451d942295376ebd20082dc472aa12f5e046cc9960548bf58c8"
+      "id": "q-winterhold-tailor-novice-pack",
+      "sha256": "189ca1ae529e0faecc4dc33d86ec35dfb65ac23db9c7900639add7f6559b1d4f"
     },
     {
-      "id": "q-winterhold-tailor-advanced-parcel",
-      "sha256": "1e25774626e32469e0dae4cf4e949f279d1d6e9f1839ac48a4753a7d7f5fb5e7"
+      "id": "q-winterhold-tailor-advanced-pack",
+      "sha256": "27dcc0d41a9bb8da724862eb9f8cee85944f04cc868e20df429c8b4091b86240"
     },
     {
-      "id": "q-winterhold-tailor-expert-parcel",
-      "sha256": "8322953574b8161b13669df1e8f973f9009418f806681e9ecf4ea8b3b8aa0518"
+      "id": "q-winterhold-tailor-expert-pack",
+      "sha256": "fa7d0a7eebdba4bd5bbb0ee9eab9099918110948ba300a839e151e596d1d0096"
     },
     {
-      "id": "q-winterhold-tailor-master-parcel",
-      "sha256": "c9c8d241fa93e31f3309e390234b02b1669aa5d8a909b21d1957da8fe9f0561b"
+      "id": "q-winterhold-tailor-master-pack",
+      "sha256": "06e29bbf62ae227975e12eea67d0847e8b8f13ef881b3415b0d6d95e753f23ac"
     },
     {
-      "id": "q-winterhold-enchanter-advanced-parcel",
-      "sha256": "27f62e866cbfba6be168028131e12b1e7617a36c0836f432544f7a33669ca67f"
+      "id": "q-winterhold-enchanter-advanced-pack",
+      "sha256": "f31b32a54a98503b7215d7a95fcd16ef1d3d6e3f6ecfe6941ced6840b8a7724e"
     },
     {
-      "id": "q-winterhold-enchanter-expert-parcel",
-      "sha256": "e4a9ed1da463bccc801cac3fa6e15c72b494cb73246aade83a1d280388a3fad2"
+      "id": "q-winterhold-enchanter-expert-pack",
+      "sha256": "1520f678c4a1d36879361d1e8686a05469fb5f95da3dea1c9cf96d581fae28c4"
     },
     {
-      "id": "q-winterhold-enchanter-master-parcel",
-      "sha256": "0cfba95b4a3024c53110c8c83c3c17a75e7f7d792a6d3a3b39078bc61852e147"
+      "id": "q-winterhold-enchanter-master-pack",
+      "sha256": "66c371a85eed7b0b6c46027e54aa307c0b64ef0facd4a66baf981155b4aaa16d"
     },
     {
-      "id": "q-winterhold-cook-novice-parcel",
-      "sha256": "277548087151d77d846a585ced8bda3eb84805709af9f2698bd95eaed391a97d"
+      "id": "q-winterhold-cook-novice-pack",
+      "sha256": "4b9231bfde8cd98aefff58a27a69b07eae2d9b59300e1dd0aa6bf2af72210d31"
     },
     {
-      "id": "q-winterhold-cook-advanced-parcel",
-      "sha256": "3aa9880e1f254978a6a2272c66d559a2a69af9247e40fec979d7a6c75b1fb32c"
+      "id": "q-winterhold-cook-advanced-pack",
+      "sha256": "6c755a1e33179b35b18130cd9346e44f368489284b31ad76a4011177e05d8de7"
     },
     {
-      "id": "q-winterhold-cook-expert-parcel",
-      "sha256": "87747364053cb2011be77572dd9c73e613207616a0dec5e61194662aea51ac50"
+      "id": "q-winterhold-cook-expert-pack",
+      "sha256": "bf9f8b538bbbfe9b0bc559b5527dfcf7b49ea8c04667de5f828465ec1db47432"
     },
     {
-      "id": "q-winterhold-cook-master-parcel",
-      "sha256": "779e68af65ae32402a3b4ca0ee8f7e1da7b950d6c1fcc7a516699bd9f718d160"
+      "id": "q-winterhold-cook-master-pack",
+      "sha256": "21eb939d463e3b5caa9fd1037b3e2762c02b1f80e3b3a838b9ce52c8675f516a"
     },
     {
-      "id": "q-winterhold-alchemist-novice-parcel",
-      "sha256": "8681041354c2bde2e6488629a0b6f771e62da15c91a14cf5a8bf6479832a5456"
+      "id": "q-winterhold-alchemist-novice-pack",
+      "sha256": "d860eda885eaf8f2f6799a8c6b16e12f04735dccdbbc845f417e47dda574e40e"
     },
     {
-      "id": "q-winterhold-alchemist-advanced-parcel",
-      "sha256": "f51cb1451347adb50bfb81750a95456911a7b3d9973ccacfe1a096f893c868f6"
+      "id": "q-winterhold-alchemist-advanced-pack",
+      "sha256": "9dbedbd355c8628954da8ba10d3dba3999537dfc3aaeee5e012e7226dcffab4d"
     },
     {
-      "id": "q-winterhold-alchemist-expert-parcel",
-      "sha256": "0488787bf8ba5adf803a5bbeeac07b71c9413f53e9bebea1334a6b995f1dc80c"
+      "id": "q-winterhold-alchemist-expert-pack",
+      "sha256": "0bfe057968896037345d66397f4a670455d3c46f3ae711ad42d4a7a9959b2093"
     },
     {
-      "id": "q-winterhold-alchemist-master-parcel",
-      "sha256": "e3fcaff2016fd92fa134179552961c37d237cea450605e44d23dd0db9aeec8c1"
+      "id": "q-winterhold-alchemist-master-pack",
+      "sha256": "6f57b3f291d639e3be9725320258f8c21ce70791250d8f21ae16c8fdb48e6f46"
     },
     {
-      "id": "q-falkreath-smith-novice-parcel",
-      "sha256": "ca3c2279d29109699533cdb8fefd39f5f40bfbed975dc3db521a672f0a29ef1b"
+      "id": "q-falkreath-smith-novice-pack",
+      "sha256": "e09d18416255814c47d386cb89a45cc17d5b74059515db0582d4c57e2e893148"
     },
     {
-      "id": "q-falkreath-smith-advanced-parcel",
-      "sha256": "c5599272d5fdb9dae5f99345c1c3b2d585f2a5de491e3575263b8ef6bcf5e2fe"
+      "id": "q-falkreath-smith-advanced-pack",
+      "sha256": "bb4f3a9426d042c1ef2d41a809313e01625aa9e555a09ee4ea21f8b81c9ce0dd"
     },
     {
-      "id": "q-falkreath-smith-expert-parcel",
-      "sha256": "bef06ccb520179bd8d2acbaa59cb1ec4e7a4a67f11b33ea5f1079809a32e44e0"
+      "id": "q-falkreath-smith-expert-pack",
+      "sha256": "88384a2bb3318d18edbc9922c5d82a09226635ed8cee36062698bc1d8b5492f5"
     },
     {
-      "id": "q-falkreath-smith-master-parcel",
-      "sha256": "ab6b81c32740d170ad918b21ed37e61ba9dc4cb8cfda3050c57b5cc3edaeb43a"
+      "id": "q-falkreath-smith-master-pack",
+      "sha256": "8ac58960b2f4afb88a4b47c2022b53da426f584e626933e6b72f4a6c23dbc864"
     },
     {
-      "id": "q-falkreath-woodworker-novice-parcel",
-      "sha256": "5cd6da18590fac2fad633549b90985c52c2573065446c73c4f19bf90f52cb2ba"
+      "id": "q-falkreath-woodworker-novice-pack",
+      "sha256": "fa9cd9f6a07c3b356a5c3f7b531715d8966cdf39f9b545afabe44ace6aa310b8"
     },
     {
-      "id": "q-falkreath-woodworker-advanced-parcel",
-      "sha256": "e0ce2e8cbf0e43d3a20fd1760c553a808a49bf1e75503427716359789d486d06"
+      "id": "q-falkreath-woodworker-advanced-pack",
+      "sha256": "2c99677950972ad1e470a7b0effb8b29f31169e07b5730d817a56b4c1458d4f2"
     },
     {
-      "id": "q-falkreath-woodworker-expert-parcel",
-      "sha256": "3efc744007fd932a54dc6a4e09eac53cff8bb2d7ac7409d996be396805a663c8"
+      "id": "q-falkreath-woodworker-expert-pack",
+      "sha256": "cf782165611d5f15ef7c0f7db10782e4320c25de430fc298308b013953a5546d"
     },
     {
-      "id": "q-falkreath-woodworker-master-parcel",
-      "sha256": "c06d0c4cd4240fc4ff615eadec7080561b73e54761e5c71815fcf4c4782fce54"
+      "id": "q-falkreath-woodworker-master-pack",
+      "sha256": "f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079"
     },
     {
-      "id": "q-falkreath-tailor-advanced-parcel",
-      "sha256": "4edd3818a0dc0aa5489de0df8aa8389fde26a98439319ceae129c760a2801116"
+      "id": "q-falkreath-tailor-advanced-goods",
+      "sha256": "1fc7c35512af2e33f58946a6a6ea04312ee525b4027d9e610370887c078c698f"
     },
     {
-      "id": "q-falkreath-tailor-expert-parcel",
-      "sha256": "a0615ea295953a744db2fa781af3b49e0c13226130cbdc815d5a55d52f036f47"
+      "id": "q-falkreath-tailor-expert-goods",
+      "sha256": "d1ec3917ebe987c57899813a54c4dfeb5caf3a9b48b92323b338bcc2d469ffdb"
     },
     {
-      "id": "q-falkreath-tailor-master-parcel",
-      "sha256": "0e7a83f0b4cf3592bd68c6bc6cbc27b440b0a1f67ffd1a644b5ea7566bf40393"
+      "id": "q-falkreath-tailor-master-goods",
+      "sha256": "ea989e8a8099db53ba652e59c78678cd10f33f2c09275a06c007787061c1964e"
     },
     {
-      "id": "q-falkreath-enchanter-novice-parcel",
-      "sha256": "6b4ab04f1b88aae537a34663138fdce78b0f78b77cb993103ba35d4b3a0a8570"
+      "id": "q-falkreath-enchanter-novice-goods",
+      "sha256": "856ccce95371b205af3c11274acbee62b71f00200cad9ac07fb2188cb4074888"
     },
     {
-      "id": "q-falkreath-enchanter-advanced-parcel",
-      "sha256": "9085844625e5af0a5a28f75d725e1d3248eb1c60154e371916c1916843501638"
+      "id": "q-falkreath-enchanter-advanced-goods",
+      "sha256": "71447f5fd087cd420b29a50d776dcdc3f5f0c4d3247b46252ce90ec99dc3d05d"
     },
     {
-      "id": "q-falkreath-enchanter-expert-parcel",
-      "sha256": "5c67b8147d7781b830f790d9337779601e041b51d1912a5c76363a8a5c9fa3d2"
+      "id": "q-falkreath-enchanter-expert-goods",
+      "sha256": "1aca8ebbbabfa20f923637f1683fbf156bb35d6e02ae029e1103a31075fcb7bb"
     },
     {
-      "id": "q-falkreath-enchanter-master-parcel",
-      "sha256": "2ddcc4b856c3ff5a37bd34b271789436547be0ba9454edcfab030dab5c37cc90"
+      "id": "q-falkreath-enchanter-master-goods",
+      "sha256": "35288d64809ead85f8208dfc297f978bbe0eb39424dece3aa852320b76c3560f"
     },
     {
-      "id": "q-falkreath-cook-novice-parcel",
-      "sha256": "d2d1aea6a672e08a00f83297378c9e640c58031743ef37857e6fc9da16da6a1b"
+      "id": "q-falkreath-cook-novice-pack",
+      "sha256": "e2588576d3f16d6beb3c6974f9597cb89f5bb8e15c97fdf68c7da89e28746c6b"
     },
     {
-      "id": "q-falkreath-cook-advanced-parcel",
-      "sha256": "84f7e09da0dbcc9e8f028c42bc994e7e1ff595cc3f1393f891cd80cb05a50ac0"
+      "id": "q-falkreath-cook-advanced-pack",
+      "sha256": "9651fefb1b79d4402a35d98d3b1b6ea472b7a3b9602d7d5ecf98ab6f4b2d18a3"
     },
     {
-      "id": "q-falkreath-cook-expert-parcel",
-      "sha256": "1233ab8d8e973049bb6579420ea00b3ec8c45817a060c2d122229ac7a4603e73"
+      "id": "q-falkreath-cook-expert-pack",
+      "sha256": "afa4d8ed00dc85c8afc0ef1211f0a74731aada4fae49a513a09a98c4a95ca899"
     },
     {
-      "id": "q-falkreath-cook-master-parcel",
-      "sha256": "d0b2bf90773d1ded857b4b62df38463643dd7625131cf4cd109ec2f985160da8"
+      "id": "q-falkreath-cook-master-pack",
+      "sha256": "349de73ba42cc55c850afdfe05f85b593a7439a9f264c8c09663c361a7671a13"
     },
     {
-      "id": "q-falkreath-alchemist-novice-parcel",
-      "sha256": "3362a1a626e9d923a1df34052aebee69b4631a9ba0f1c8315e1f7f8ffc7c6ea9"
+      "id": "q-falkreath-alchemist-novice-pack",
+      "sha256": "72d0933da5e45e0925226e3779a88c7c938c7b3b05a9609b03fd27a0a95f3e40"
     },
     {
-      "id": "q-falkreath-alchemist-advanced-parcel",
-      "sha256": "03a169491e5bb331843cc9838e8cf49c8f75b9bf81e3a9e9f33ba2d7f77e95e1"
+      "id": "q-falkreath-alchemist-advanced-pack",
+      "sha256": "ecab44cb03d68ee2d3078c2f0f4ca40019d5c9dd03c23cc2f10d8a48daeb1670"
     },
     {
-      "id": "q-falkreath-alchemist-expert-parcel",
-      "sha256": "8e97eca85396e324c2e9ce677cfd43060bc2ed00dc54114116aef13390c0ca08"
+      "id": "q-falkreath-alchemist-expert-pack",
+      "sha256": "05114dd44233148fd37d31cf37cb31c3c9e01f7ed6aae095e21d0ac9026beed7"
     },
     {
-      "id": "q-falkreath-alchemist-master-parcel",
-      "sha256": "dd6462bcececf28c771975e0067523f074bb38f9a5a4cd88532558fb7c5bb3e2"
+      "id": "q-falkreath-alchemist-master-pack",
+      "sha256": "c348522a13d6a42849c30ef2e6b25e927bc350e9548d04a76785f479705bd0f5"
     },
     {
-      "id": "q-ravenrock-smith-novice-parcel",
-      "sha256": "3cbca79c5f5e6650ad2d9b36ca4dd297bc459015aa5e9c534e955e104021a0ea"
+      "id": "q-ravenrock-smith-novice-pack",
+      "sha256": "85d27e0f20fcc283eeadc84e4624a1a144f804a77fa134239895bc304a7a2e23"
     },
     {
-      "id": "q-ravenrock-smith-advanced-parcel",
-      "sha256": "5af2fa92555f278a4effd6072ed45fadefd1aeb8637525371ff07bb84cd0c66f"
+      "id": "q-ravenrock-smith-advanced-pack",
+      "sha256": "1c9d5d92d133817f9f66d1555973647a453ee6e0ca5c644c31042d1185240349"
     },
     {
-      "id": "q-ravenrock-smith-expert-parcel",
-      "sha256": "cc61db7e68c6da387bb44cc9bd3500f704315c55eda489f965c90e52a82e704c"
+      "id": "q-ravenrock-smith-expert-pack",
+      "sha256": "5ab5397eb5e022661f65117b9c6f498e0069aa0ddf4fea0c2a77fecb548933b5"
     },
     {
-      "id": "q-ravenrock-smith-master-parcel",
-      "sha256": "adae6050ba1670bb4aaa69ab79a771a505a774a76af77080d05ab98e5b16e0fb"
+      "id": "q-ravenrock-smith-master-pack",
+      "sha256": "abe8a54f37f3582b65b2c9927ef875682db4d456927b26923f20fbafe599b1be"
     },
     {
-      "id": "q-ravenrock-woodworker-novice-parcel",
-      "sha256": "cf1869fb57473e2139b9cc240c0f96083013c0c9d64fa08b0e3af24416141bf8"
+      "id": "q-ravenrock-woodworker-novice-pack",
+      "sha256": "e9fc2b7a306c7b0797989072fbeaa41d064010cdb264bd062237309ea9d9fbdf"
     },
     {
-      "id": "q-ravenrock-woodworker-advanced-parcel",
-      "sha256": "90b0b77a702946246027fd48ee0cced62d2f0a8fa171258d1357bdf528760ab1"
+      "id": "q-ravenrock-woodworker-advanced-pack",
+      "sha256": "da94953ec8afb3f15d463f4b49460affb20e2f8abda7eb26f565172b2694c04f"
     },
     {
-      "id": "q-ravenrock-woodworker-expert-parcel",
-      "sha256": "65d7ba9ae2bb492cfc4a989f3276a4e6f4990ff13b6130ec70b8bf9b12840a15"
+      "id": "q-ravenrock-woodworker-expert-pack",
+      "sha256": "533da63e45c73ce8c5a4f1e9043ff26fce7c7808f4c08a7f8247136af496ea67"
     },
     {
-      "id": "q-ravenrock-woodworker-master-parcel",
-      "sha256": "fd63ff331800aae2c4257a1bc0b88b443fcd617b9c9783b6139ea8789c0a19a1"
+      "id": "q-ravenrock-woodworker-master-pack",
+      "sha256": "c29ef589947c8f85209f479de41112ab907a85ba32f54f86085ef9419f1a2d15"
     },
     {
-      "id": "q-ravenrock-tailor-novice-parcel",
-      "sha256": "5e80ddcd6736ee38ee9eaaabd392645ca7564d0bae66df87658ea87ae1c896d4"
+      "id": "q-ravenrock-tailor-novice-pack",
+      "sha256": "4a0c6d949c831dfce0fc17a02d39d4d9c3f4fc56ed272d0e5324acac9b4e6eb4"
     },
     {
-      "id": "q-ravenrock-tailor-advanced-parcel",
-      "sha256": "40fddf34d93a2c21fd8f9afe00caafba8b6a7b0a4b95a1dad551d9c659495e7b"
+      "id": "q-ravenrock-tailor-advanced-pack",
+      "sha256": "085596257ec4a94e83e27fe69464a0e9bf6665dd5b98ad03d49d05522f559eb0"
     },
     {
-      "id": "q-ravenrock-tailor-expert-parcel",
-      "sha256": "6137111ca25e9c03e324b5d13e33047fee1756c9b68e46f9f29fadde1840008e"
+      "id": "q-ravenrock-tailor-expert-pack",
+      "sha256": "57685575017b85a2ccbc86412ab301d82566568cbeb8b02a43857a97f0820ae8"
     },
     {
-      "id": "q-ravenrock-tailor-master-parcel",
-      "sha256": "bb5af439f5dc13640c4ecfa4d1c4b29d8e65fb782b01179a0e4891dd541195d1"
+      "id": "q-ravenrock-tailor-master-pack",
+      "sha256": "5b9b823d1560afa14b6dee191f410b7248a35a4d34af82f1e259a8fecbfe045e"
     },
     {
-      "id": "q-ravenrock-enchanter-novice-parcel",
-      "sha256": "dd9e05072befea7c2fa9401f522fef644712cfed83f8682aed7e971642463b31"
+      "id": "q-ravenrock-enchanter-novice-pack",
+      "sha256": "ad45603f0c53c5d142e1aa683026d8859dfcb50e2c994b5b72079adb40e2b33c"
     },
     {
-      "id": "q-ravenrock-enchanter-advanced-parcel",
-      "sha256": "da1376c750a3b34723cb333f6879a553fb13e709d1921ee12d312508c79e8815"
+      "id": "q-ravenrock-enchanter-advanced-pack",
+      "sha256": "e74192de82e7d08ec916c7e5f811f4f89ac7276926acc8f7f09a3462500f5ce3"
     },
     {
-      "id": "q-ravenrock-enchanter-expert-parcel",
-      "sha256": "82bbb3f667b0fddfedb0bb3ce4d88338ee2cdc43a4f7bc0760b83cfc4208042f"
+      "id": "q-ravenrock-enchanter-expert-pack",
+      "sha256": "899bf31506fdf53c095821bfc849b8c19c6bacbdc5307c48dcc1f20a5d07f33d"
     },
     {
-      "id": "q-ravenrock-enchanter-master-parcel",
-      "sha256": "0879f08ed07175f14f519cdfce0b65240c1d5fd8b8c5c1a6ca119f82a54ba3a2"
+      "id": "q-ravenrock-enchanter-master-pack",
+      "sha256": "81b109b69748d5295a7caca0de6b217d26feb9927b5eaa294454564a5d9b5a01"
     },
     {
-      "id": "q-ravenrock-cook-novice-parcel",
-      "sha256": "48bc5bb6b6ca2351b485565bdb1ebbb99a2a85399d98fbe591d5bf4d15d44032"
+      "id": "q-ravenrock-cook-novice-pack",
+      "sha256": "c3cd3f8f963a33db6516610c0f383e6acb443d39fb536dd185bfea5cad4246bc"
     },
     {
-      "id": "q-ravenrock-cook-advanced-parcel",
-      "sha256": "567d2e351485ac5f9e3e1e9fe85e845c8e012b2ffaec0684f65bc191480bb5d4"
+      "id": "q-ravenrock-cook-advanced-pack",
+      "sha256": "500455dc18ac1905a4d74ab2c9240063417e1cb0fa450bc6b624f9052f25c2b3"
     },
     {
-      "id": "q-ravenrock-cook-expert-parcel",
-      "sha256": "a43435d6530340ba7d9fff848514f23d1423047fc20faff6ddd2152c16add63b"
+      "id": "q-ravenrock-cook-expert-pack",
+      "sha256": "80427103dd4d638e5a6a143b404bc27b871fad6972572ccbb2307cf6b8086cea"
     },
     {
-      "id": "q-ravenrock-cook-master-parcel",
-      "sha256": "3562e7b189f3dee63ac2bf957a356b680b725ba67b93d9642c96306b6fb931cf"
+      "id": "q-ravenrock-cook-master-pack",
+      "sha256": "75dcd4940bbe1143f87a5f68aceda64f94ab6a816d53e7ca1525a932b9a1d7be"
     },
     {
-      "id": "q-ravenrock-alchemist-novice-parcel",
-      "sha256": "cbfe3d78eea5c536deea9fc63c1afbfd2ca1fcd34b3f87ab437386e08daa46b0"
+      "id": "q-ravenrock-alchemist-novice-pack",
+      "sha256": "a05b6a8ca0905d850a43ce322a5b47aab387b1b2b6b330003163b54427a13235"
     },
     {
-      "id": "q-ravenrock-alchemist-advanced-parcel",
-      "sha256": "28f1ff6e39d2f59f45a21c1025b6d8d847829b57c14f684e78ef0bcc8f319cb2"
+      "id": "q-ravenrock-alchemist-advanced-pack",
+      "sha256": "cc338394974eb6fac334fd139e52978a78ba98e7c59c4e828d981c1b80ba860f"
     },
     {
-      "id": "q-ravenrock-alchemist-expert-parcel",
-      "sha256": "bcea0c2a92a1ac8b1c53a859b5ef9d511fca9c799c8d934a129a84df30f0ed58"
+      "id": "q-ravenrock-alchemist-expert-pack",
+      "sha256": "89d64e7cfea213847c26a8051c61b8d5720eee416b7107a0cdf9a4974140ef45"
     },
     {
-      "id": "q-ravenrock-alchemist-master-parcel",
-      "sha256": "66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490"
+      "id": "q-ravenrock-alchemist-master-pack",
+      "sha256": "228a0e25516321fd72acab016f04a2bc3879c894cdf402b73ac8241b3fbee927"
+    },
+    {
+      "id": "q-whiterun-charburner-forge-supply",
+      "sha256": "52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b"
     }
   ]
 }

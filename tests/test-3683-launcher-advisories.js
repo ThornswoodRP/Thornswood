@@ -13,7 +13,8 @@
 // them. Since #4823 the launcher carries no WebView2 file: it is an SDK
 // project whose libraries are PackageReference lines in
 // launcher\app\Thornswood.csproj, restored from nuget.org: Avalonia,
-// Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.BuildServices, NLayer,
+// Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Controls.WebView,
+// Avalonia.BuildServices, NLayer,
 // System.Security.Cryptography.ProtectedData, Concentus, SharpSRTP,
 // BouncyCastle.Cryptography and Velopack (tests\test-7410-launcher-libraries-named.js
 // holds this list to the project).

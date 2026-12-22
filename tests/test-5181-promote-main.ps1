@@ -12,7 +12,8 @@
       through env;
     - the check job holds the tag to a published build Release with its
       signed manifest and a Deployment of it to Dev that ended in success,
-      and builds nothing;
+      or, for a hotfix, one to Hotfix (#9810; what a hotfix may stand on is
+      tests\test-9810-hotfix.ps1's), and builds nothing;
     - the check also finds main's launcher package (#4825): the one the
       Release runs with, through MergeRelease.ps1's Find-MainPackage (which
       tests\test-5179-merge-release.ps1 drives), and the GitHub Package
@@ -51,14 +52,27 @@ $k = $wf.IndexOf("`n  deploy:")
 $check = if ($i -gt 0) { $wf.Substring(0, $i) } else { '' }
 $wait = if ($i -gt 0 -and $j -gt $i) { $wf.Substring($i, $j - $i) } else { '' }
 $coll = if ($j -gt 0 -and $k -gt $j) { $wf.Substring($j, $k - $j) } else { '' }
-$promote = if ($k -gt 0) { $wf.Substring($k) } else { '' }
+# The deploy job runs to the board jobs after it (test-promote-waits.ps1).
+$w = $wf.IndexOf("`n  # THE BOARD")
+$promote = if ($k -gt 0 -and $w -gt $k) { $wf.Substring($k, $w - $k) } elseif ($k -gt 0) { $wf.Substring($k) } else { '' }
 
 Yes 'promote-main.yml is started by hand only' ($wf -match '(?m)^on:\s*\n\s+workflow_dispatch:' -and $wf -notmatch '(?m)^\s+(push|pull_request|schedule|workflow_run):')
 Yes '  on main only, one at a time' ($wf.Contains("if: `${{ github.ref == 'refs/heads/main' }}") -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$')
 Yes '  and the tag reaches the scripts through env, never pasted into them' ($wf.Contains('TAG: ${{ inputs.tag }}') -and -not ($wf -match '(?m)^\s+run:.*\$\{\{ inputs\.tag'))
 Yes 'the check holds the tag to a build Release tag' ($check.Contains("'^build-1\.3\.\d{1,5}$'"))
 Yes '  published, with its signed manifest, naming itself' ($check.Contains('if ($rel.draft)') -and $check.Contains("'manifest.json'") -and $check.Contains("'manifest.cat'") -and $check.Contains('[string]$m.tag -ne $tag'))
-Yes '  that dev ran: a Deployment of it to Dev ended in success' ($check.Contains('deployments?environment=Dev') -and $check.Contains("Where-Object state -eq 'success'") -and $check.Contains('dev has not run'))
+$hp = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/HotfixPromotion.ps1'))
+Yes '  that dev ran: a Deployment of it to Dev ended in success' ($check.Contains('. ./scripts/release/HotfixPromotion.ps1') -and $check.Contains("} elseif (-not (Test-ReleaseRan -Tag `$tag -Environment 'Dev')) { Stop-Promote `"dev has not run") -and
+    $hp.Contains('deployments?environment=$Environment&per_page=100') -and $hp.Contains("`$_.state -eq 'success'"))
+Yes '  or, for a hotfix and nothing else, that the box passed it on a copy of the live server (#9810)' ($check.Contains('$of = Get-HotfixReleaseOf $rel') -and
+    $check -match "(?s)if \(\`$of\) \{\s*if \(-not \(Test-ReleaseRan -Tag \`$tag -Environment 'Hotfix'\)\) \{ Stop-Promote")
+Yes '  that a hotfix stands on what Main runs, and that no other build takes a hotfix''s fix away' ($check.Contains('$why = Get-HotfixPromotionProblem -Release $rel -Manifest $m -Package $pkg -Repo $repo') -and $check.Contains('if ($why) { Stop-Promote $why }') -and
+    $check.IndexOf('Get-HotfixPromotionProblem') -gt $check.IndexOf('$pkg = Find-MainPackage'))
+$n = $wf.IndexOf("`n  next:")
+$next = if ($n -gt 0) { $wf.Substring($n) } else { '' }
+Yes 'once a hotfix is decided, whichever way, the build Dev runs is asked for (#9810)' ($next -match '(?m)^    needs: \[check, promote, collection, deploy\]\s*$' -and $next.Contains("if: `${{ always() && needs.check.outputs.hotfix_of != '' }}") -and
+    $next.Contains('actions/workflows/promote-on-dev.yml/dispatches') -and $next.Contains('inputs[after]=$env:GITHUB_RUN_ID') -and
+    $check.IndexOf('("hotfix_of=" + $of)') -lt $check.IndexOf('if ($rel.draft)'))
 Yes '  and reads only' ($check -match '(?m)^\s+deployments: read\s*$' -and $check -match '(?m)^\s+packages: read\s*$' -and $check -notmatch 'actions: read' -and $check -notmatch ':\s*write' -and $check -notmatch '--method POST' -and $check -notmatch 'gh release (create|upload|edit)')
 Yes 'the check finds main''s launcher package before anybody is asked (#4825)' ($check.Contains('$pkg = Find-MainPackage -Tag $tag -Manifest $m -Repo $repo') -and
     $check.Contains('$kept = Save-MainPackage -Tag $pkg.From -Commit $pkg.Commit -Look') -and $check.Contains('Get-MainPackageProblem -Record $pkg.Record -Have $kept') -and
