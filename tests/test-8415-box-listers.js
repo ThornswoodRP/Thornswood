@@ -18,6 +18,8 @@
 //      cannot take is refused. A pattern that names a room prints every
 //      reference in it with a door's teleport, lock, ref types and enable
 //      parent, and the door on the other side (#8854).
+//      A magic effect prints the perk it gives, and a perk its entries
+//      and their conditions (#9672).
 //   W  Measure-DwemerWreckage.js finds the scrap from the ingot's recipe,
 //      takes only a Dwemer ruin a door chain reaches, skips scrap that is
 //      gone, switched off or beside a door, takes at most four a cell, the
@@ -127,6 +129,15 @@ function skyrim(moved) {
                        sub('DATA', Buffer.concat([Buffer.from([0x40, 0x01, 0x40, 0x00]), f32(0.25, 3500, 12000), Buffer.alloc(76)]))]),
                      rec('PROJ', 0x951, [sub('EDID', z('SpearProjTestMissile')),
                        sub('DATA', Buffer.concat([Buffer.from([0x00, 0x00, 0x01, 0x00]), f32(0, 1800, 6000), Buffer.alloc(76)]))])]),
+    // #9672: a magic effect that gives a perk while it lasts, and the perk,
+    // whose Activate entry opens a lock of level 50 or less.
+    grup('MGEF', 0, [rec('MGEF', 0x960, [sub('EDID', z('UnlockTestEffect')),
+                       sub('DATA', (() => { const d = Buffer.alloc(152); d.writeUInt32LE(16, 64); d.writeInt32LE(-1, 68); d.writeUInt32LE(0x961, 136); return d; })()),
+                       sub('DNAM', z('Opens a lock of Adept or lower.'))])]),
+    grup('PERK', 0, [rec('PERK', 0x961, [sub('EDID', z('UnlockTestPerk')), sub('PRKE', Buffer.from([2, 0, 0])),
+                       sub('DATA', Buffer.from([0x25, 0x03, 0x01])), sub('PRKC', Buffer.from([1])),
+                       sub('CTDA', (() => { const d = Buffer.alloc(32); d[0] = 5 << 5; d.writeFloatLE(50, 4); d.writeUInt16LE(65, 8); return d; })()),
+                       sub('EPFT', Buffer.from([4]))])]),
     grup('KYWD', 0, [rec('KYWD', RUIN_SET, [sub('EDID', z('LocSetDwarvenRuin'))]),
                      rec('KYWD', DWELLING, [sub('EDID', z('LocTypeDwelling'))])]),
     grup('LCTN', 0, [rec('LCTN', RUIN_LOC, [sub('EDID', z('DweRuinTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(RUIN_SET))]),
@@ -225,6 +236,17 @@ try {
   yes('R9 a projectile prints its type by name, its flags, and its gravity, speed and range',
     /PROJ 950:Skyrim\.esm SpearProjTestArrow[\s\S]*?  DATA type Arrow \(0x40\), flags 0x140, gravity 0\.25, speed 3500, range 12000/.test(proj) &&
     /PROJ 951:Skyrim\.esm SpearProjTestMissile[\s\S]*?  DATA type Missile \(0x1\), flags 0x0, gravity 0, speed 1800, range 6000/.test(proj));
+
+  // #9672: the perk an effect gives and its description, and a perk's
+  // entries with their conditions, so a lock spell's reach can be read.
+  const eff = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'UnlockTest*']).stdout;
+  yes('R10 a magic effect prints the perk it gives and its description',
+    /MGEF 960:Skyrim\.esm UnlockTestEffect[\s\S]*?  DATA archetype 16, actor value -1, base cost 0, perk 961:Skyrim\.esm PERK UnlockTestPerk/.test(eff) &&
+    /  DNAM Opens a lock of Adept or lower\./.test(eff));
+  yes('R10 a perk prints its entry, its entry point, each tab and condition, and what its data is',
+    /PERK 961:Skyrim\.esm UnlockTestPerk[\s\S]*?  PRKE type 2, rank 0, priority 0/.test(eff) &&
+    /  DATA entry point 37, function 3, conditions 1/.test(eff) && /  PRKC tab 1/.test(eff) &&
+    /  CTDA GetLockLevel \(65\) 0, 0 <= 50, run on 0/.test(eff) && /  EPFT 4/.test(eff));
 
   // ---------------------------------------------------------------- W --
   const table = path.join(work, 'wreckage.json');
