@@ -85,8 +85,7 @@ function Read-HotfixGit {
 # has it, and every other file as it was.
 function Get-HotfixTreeWithFlows {
   param([string]$RepoDir, [string]$Tree, [string]$Flows)
-  $index = [IO.Path]::GetTempFileName()
-  Remove-Item -LiteralPath $index -Force
+  $index = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('Thornswood-hotfix-index-' + [Guid]::NewGuid().ToString('N'))
   $e = @{ GIT_INDEX_FILE = $index }
   try {
     $null = Read-HotfixGit $RepoDir @('read-tree', $Tree) -Env $e

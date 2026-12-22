@@ -132,6 +132,7 @@ try {
     # its source and the outputs as committed.
     foreach ($f in @('scripts/mods/Build-ContentOnBox.ps1', 'scripts/mods/ContentPaths.ps1', 'scripts/deploy/Artifact.ps1',
             'scripts/release/RecordShape.ps1', 'scripts/release/Read-JsonFile.ps1', 'scripts/release/HotfixCommit.ps1',
+            'scripts/release/Get-ScratchDir.ps1',
             'scripts/vps/Vps.ps1', 'scripts/vps/Send-Script.ps1', 'scripts/vps/Lock-Folder.ps1')) {
         Put $f ([IO.File]::ReadAllText((Join-Path $Repo $f)))
     }
