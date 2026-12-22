@@ -1,115 +1,82 @@
 'use strict';
-// Actual journal page + front bridge, preserving the existing exact-save contract.
+// The Journal page of the Esc menu saves what is written before anything else
+// opens, and asks first whenever the words could not be saved (#4772).
 const editor=require('../../tests/fixtures/journal-editor');
 let pass=0,fail=0;function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);ok?pass++:fail++;}
+const TITLE='DRAFT TITLE',TEXT='DRAFT\n  literal\\n :: words';
 function rig(){
  const state={journals:[{id:'j1',title:'First',pages:[{id:'p1',title:'One',text:'SAVED-ONE'},{id:'p2',title:'Two',text:'SAVED-TWO'}]},
   {id:'j2',title:'Second',pages:[{id:'p3',title:'Three',text:'SAVED-THREE'}]}],
-  shared:[{title:'Shared book',from:'Corvin',pages:[{id:'s1',title:'Shared',text:'SHARED'}]}],
-  group:{show:true,books:[{id:'g1',name:'Group book',kind:'business',read:true,people:[],roles:[]}]},
-  boards:{list:[{hold:'windhelm',where:'Windhelm'}]}};
- const p=editor({journalId:'j1',pageId:'p1',view:()=>JSON.parse(JSON.stringify(state))});
- p.state=state;p.button=id=>p.doc.getElementById('ts-journal-'+id);p.choose=selector=>{const n=p.doc.querySelector(selector);if(n)n.click();return !!n;};
- p.type('DRAFT TITLE','DRAFT\n  literal\\n :: words');return p;
+  shared:[{id:'s',owner:7,title:'Shared book',from:'Corvin',access:'read',whole:true,mayLeave:true,pages:[{id:'s1',title:'Shared',text:'SHARED',access:'read'}]}]};
+ const p=editor({view:()=>JSON.parse(JSON.stringify(state))});
+ p.state=state;p.type(TITLE,TEXT);return p;
 }
-const moves=[['page','[data-page="p2"]'],['book','[data-book="j2"]'],['shared','[data-shared="0"]'],['group','[data-group="g1"]'],['board','[data-board="windhelm"]']];
-for(const [name,selector]of moves){
- const p=rig(),before=p.sent.length;yes(name+' real navigation control exists',p.choose(selector));
- yes(name+' navigation asks before replacing an unsaved owned page',!!p.button('leave-choice')&&!p.button('leave-choice').hidden&&p.field('text')&&p.field('text').value==='DRAFT\n  literal\\n :: words');
- yes(name+' pending navigation sends no save or other action',p.sent.length===before);
- const keep=p.button('keep');if(keep)keep.click();
- yes(name+' Keep editing retains the exact draft and restores editor focus',p.field('text')&&p.field('text').value==='DRAFT\n  literal\\n :: words'&&p.doc.activeElement===p.field('text'));
+const WRITE='/journal-write-v1 '+JSON.stringify(['j1','p1',TITLE,TEXT]);
+/* The server's answer to the last save: the page as it now is, and what became of it. */
+function answer(p,status,title,text){
+ title=title||TITLE;text=text||TEXT;
+ if(status==='saved')Object.assign(p.state.journals[0].pages[0],{title:title,text:text});
+ p.state.journalSave={journalId:'j1',pageId:'p1',title:title,text:text,status:status};p.feed();
 }
-{
- const p=rig();p.choose('[data-page="p2"]');const discard=p.button('discard');if(discard)discard.click();
- yes('explicit discard continues to the intended page',p.field('text')&&p.field('text').value==='SAVED-TWO'&&p.doc.activeElement===p.field('text'));
- p.choose('[data-page="p1"]');yes('discarded changes cannot reappear on returning',p.field('text')&&p.field('text').value==='SAVED-ONE');
-}
-{
- const p=rig();p.api.close();p.api.open();yes('close and reopen keep the existing current-page draft',p.field('text').value==='DRAFT\n  literal\\n :: words');
- p.choose('[data-page="p1"]');yes('choosing the current page never asks to discard it',!p.button('leave-choice')||p.button('leave-choice').hidden);
+/* A page whose save the server refused, so its words are nowhere but on the screen. */
+function refused(){const p=rig();p.save();answer(p,'refused');return p;}
+const moves=[['page',p=>p.go('Two')],['journal',p=>p.go('Second')],['shared list',p=>p.press(/^Shared with me/)],['read only view',p=>p.press('Read only view')],
+ ['another tab',p=>{p.menu.openTab('quests');return true;}],['closing the menu',p=>{p.menu.toggle();return true;}]];
+for(const [name,go]of moves){
+ const p=rig();yes(name+': the control is there',go(p));
+ yes(name+': what is written is sent, once, before it opens, and nothing is asked',p.sent.filter(l=>l===WRITE).length===1&&p.box()==='');
+ const q=refused(),before=q.sent.length;go(q);
+ yes(name+': a page the server refused is asked about before it is left',/Unsaved changes/.test(q.box())&&q.text()===TEXT&&q.sent.slice(before).every(l=>!/journal/.test(l)));
+ q.press('Keep editing');yes(name+': Keep editing keeps the words exactly',q.box()===''&&q.title()===TITLE&&q.text()===TEXT);
 }
 {
- const p=rig();p.choose('[data-page="p2"]');const before=p.sent.length;
- p.fire(p.button('keep'),'keydown','Escape');
- yes('fresh Escape cancels the choice and keeps the journal open',p.api.isOpen()&&p.button('leave-choice').hidden&&p.field('text').value.startsWith('DRAFT'));
- p.fire(p.field('text'),'keydown','Escape',{repeat:true});
- yes('held Escape cannot immediately close after cancelling',p.api.isOpen());
- p.fire(p.field('text'),'keydown','Escape');p.api.open();
- yes('another fresh Escape closes while preserving the draft for reopen',p.field('text').value.startsWith('DRAFT')&&p.sent.length===before);
+ const p=refused();yes('a refused save says so under the page',/Not saved/.test(p.foot()));
+ p.go('Two');p.answer();yes('Discard goes on to the page that was asked for',p.text()==='SAVED-TWO');
+ p.go('One');yes('and the discarded words do not come back',p.text()==='SAVED-ONE');
 }
 {
- const p=rig();p.choose('[data-page="p2"]');const stale=p.button('discard').onclick;
- p.type('NEWER','NEWER PRIVATE WORDS');stale();
- yes('typing cancels the pending choice and its retained handler cannot discard newer writing',p.field('text').value==='NEWER PRIVATE WORDS'&&p.button('leave-choice').hidden);
+ const p=refused();p.menu.close();p.open('journal');
+ yes('a menu shut from outside, by a fight or a door, still has the words when it opens again',p.title()===TITLE&&p.text()===TEXT);
 }
 {
- const p=rig();p.choose('[data-page="p2"]');const stale=p.button('discard').onclick;
- p.choose('[data-book="j2"]');stale();
- yes('an earlier pending action cannot execute after a different destination was chosen',p.field('text').value.startsWith('DRAFT')&&!p.button('leave-choice').hidden);
- p.button('discard').click();p.choose('[data-page="p3"]');yes('the current explicit choice still reaches its book',p.field('text').value==='SAVED-THREE');
+ const p=refused();p.type(TITLE,TEXT+'!');yes('typing after a refusal saves again',p.save()==='/journal-write-v1 '+JSON.stringify(['j1','p1',TITLE,TEXT+'!'])&&!/Not saved/.test(p.foot()));
 }
 {
- const p=rig();p.choose('[data-page="p2"]');p.state.journals[0].pages.pop();p.feed();p.button('discard').click();
- yes('a disappeared destination is rechecked before any draft is discarded',p.field('text').value.startsWith('DRAFT')&&p.button('leave-choice').hidden);
-}
-for(const change of ['text','identity']){
- const p=rig();p.choose('[data-shared="0"]');
- if(change==='text')p.state.shared[0].pages[0].text='CHANGED';else p.state.shared.unshift({title:'Other',from:'Brenna',pages:[]});
- p.feed();p.button('discard').click();
- yes('a changed shared entry snapshot cannot receive the earlier discard choice ('+change+')',p.field('text').value.startsWith('DRAFT')&&p.button('leave-choice').hidden);
+ const p=rig();p.type('A','SENT-A');p.save();p.type('B','NEWER-B');answer(p,'saved','A','SENT-A');
+ yes('an older save cannot take the newer words off the page',p.title()==='B'&&p.text()==='NEWER-B');
+ p.save();const n=p.sent.length;answer(p,'saved','B','NEWER-B');p.go('Two');
+ yes('and once the newer ones are saved, leaving sends nothing more',p.text()==='SAVED-TWO'&&p.sent.length===n);
 }
 {
- const p=rig();p.type('A','SENT-A');p.save();p.type('B','NEWER-B');p.choose('[data-page="p2"]');
- Object.assign(p.state.journals[0].pages[0],{title:'A',text:'SENT-A'});p.state.journalSave={journalId:'j1',pageId:'p1',title:'A',text:'SENT-A',status:'saved'};p.feed();
- yes('an older saved reply cannot clear the newer draft or its pending choice',p.field('text').value==='NEWER-B'&&!p.button('leave-choice').hidden);
- Object.assign(p.state.journals[0].pages[0],{title:'B',text:'NEWER-B'});p.state.journalSave={journalId:'j1',pageId:'p1',title:'B',text:'NEWER-B',status:'uncertain'};p.feed();
- yes('matching live words with an uncertain save remain guarded',p.field('text').value==='NEWER-B'&&!p.button('leave-choice').hidden);
- const before=p.sent.length;p.state.journalSave.status='saved';p.feed();
- yes('a matching accepted save cancels the choice without navigating or sending again',p.field('text').value==='NEWER-B'&&p.button('leave-choice').hidden&&p.sent.length===before);
- yes('a save that closes the focused choice returns focus to the current page editor',p.doc.activeElement===p.field('text'));
+ const p=rig();p.go('One');yes('the page that is open is not a control to itself',p.text()===TEXT&&p.box()==='');
 }
 {
- const p=rig(),saveButton=p.doc.querySelector('[data-do="save"]'),staleSave=saveButton.onclick,before=p.sent.length;
- p.state.journals.shift();p.feed();
- yes('a removed source journal leaves its unsaved private words readable',p.field('text')&&p.field('text').value.startsWith('DRAFT'));
- staleSave.call(saveButton);yes('a retained save handler cannot send a write for a source no longer in the owner view',p.sent.length===before);
- p.choose('[data-book="j2"]');p.button('discard').click();p.choose('[data-page="p3"]');
- yes('a disappeared source can still be left through an explicit fresh discard',p.field('text')&&p.field('text').value==='SAVED-THREE');
-}
-for(const [verb,prefix]of [['newpage','/journal-write-v1 '],['dropbook','/journal drop ']]){
- const p=rig(),before=p.sent.length;p.choose('[data-do="'+verb+'"]');
- yes(verb+' waits for an explicit discard before its existing command',p.sent.length===before&&!p.button('leave-choice').hidden);
- p.button('discard').click();yes(verb+' explicit choice sends once through its existing path',p.sent.length===before+1&&p.sent.at(-1).startsWith(prefix));
+ const p=rig(),gone=p.state.journals[0].pages.shift(),n=p.sent.length;p.feed();
+ yes('a page deleted under somebody writing keeps their words on the screen',p.text()===TEXT&&/Not saved/.test(p.foot()));
+ p.save();yes('and nothing is sent for it',p.sent.length===n);
+ p.go('Two');yes('and it is asked about before it is left',/Unsaved changes/.test(p.box()));p.press('Keep editing');
+ p.state.journals[0].pages.unshift(gone);p.feed();yes('a page that comes back takes the same words',p.title()===TITLE&&p.text()===TEXT);
+ yes('and they save',p.save()===WRITE||(p.type(TITLE,TEXT),p.save()===WRITE));
 }
 {
- const p=rig(),before=p.sent.length;p.choose('[data-new="1"]');
- yes('new journal waits for an explicit discard before its existing command',p.sent.length===before&&!p.button('leave-choice').hidden);
- p.button('discard').click();yes('new journal uses its original command and throttle once',p.sent.length===before+1&&p.sent.at(-1)==='/journal new Journal'&&p.field('text').value==='SAVED-ONE');
- p.type('Later draft','LATER DRAFT');p.choose('[data-new="1"]');p.button('discard').click();
- yes('a throttle that declines a second journal creation leaves its draft intact',p.sent.length===before+1&&p.field('text').value==='LATER DRAFT');
-}
-for(const selector of ['[data-new="1"]','[data-do="newpage"]','[data-do="dropbook"]']){
- const p=rig();p.win.thornswoodNet={say:()=>false,state:()=>({queued:0})};
- p.choose(selector);p.button('discard').click();
- yes('an unsent command preserves the draft and its editor focus ('+selector+')',p.field('text')&&p.field('text').value.startsWith('DRAFT')&&p.doc.activeElement===p.field('text'));
+ const p=rig();p.state.journals.shift();p.feed();
+ yes('a journal deleted under somebody writing keeps their words on the screen',p.text()===TEXT&&!p.button('Delete'));
+ p.go('Second');p.answer();yes('and the journal that is left opens after Discard',p.text()==='SAVED-THREE');
+ const q=rig();q.state.journals=[];q.feed();yes('also when it was the only one',q.text()===TEXT);
 }
 {
- const p=rig();p.state.journals[0].pages.shift();p.feed();
- yes('a removed source page keeps its draft readable even when the book remains',p.field('text').value.startsWith('DRAFT'));
- p.choose('[data-book="j1"]');p.button('discard').click();p.choose('[data-page="p2"]');
- yes('the remaining book can be revisited after explicit discard of its removed page',p.field('text').value==='SAVED-TWO');
+ const p=rig();p.state.shared[0].access=p.state.shared[0].pages[0].access='edit';p.feed();p.press(/^Shared with me/);
+ p.type('Mine','MY WORDS');p.state.shared[0].access=p.state.shared[0].pages[0].access='read';p.feed();
+ yes('somebody whose access is lowered keeps the words they had not saved',p.text()==='MY WORDS'&&/Not saved/.test(p.foot()));
 }
 {
- const p=rig(),body=p.field('text');body.focus();
- const removed=p.state.journals[0].pages.shift();p.feed();
- yes('a withdrawn page disables Save while keeping the draft',p.doc.querySelector('[data-do="save"]').disabled&&p.field('text').value.startsWith('DRAFT'));
- p.state.journals[0].pages.unshift(removed);p.feed();
- yes('a returned page restores Save and leaves the same draft focused',!p.doc.querySelector('[data-do="save"]').disabled&&p.field('text').value.startsWith('DRAFT')&&p.doc.activeElement===p.field('text'));
+ const p=rig();p.press('Delete');yes('Delete asks, naming the journal and its pages',/First/.test(p.box())&&/2 pages/.test(p.box())&&!p.sent.some(l=>/drop/.test(l)));
+ p.answer();yes('and then goes once',p.sent.filter(l=>l==='/journal drop j1').length===1);
 }
 {
- const p=rig(),title=p.field('ptitle');title.focus();p.fire(title,'focusin','');
- p.choose('[data-page="p2"]');p.button('keep').click();
- yes('Keep editing restores a title focused without another text change',p.doc.activeElement===p.field('ptitle')&&p.field('text').value.startsWith('DRAFT'));
+ const p=rig();p.go('+ New page');p.go('+ New page');
+ yes('New page is asked for once until the answer has it',p.sent.filter(l=>l==='/journal-write-v1 ["j1","","New page",""]').length===1);
+ yes('and what was written is saved before it',p.sent.indexOf(WRITE)===0);
+ p.state.journals[0].pages.push({id:'p9',title:'New page',text:''});p.feed();yes('the new page opens',p.title()==='New page');
 }
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

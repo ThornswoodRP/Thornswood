@@ -15,6 +15,7 @@ function makePage() {
       parentNode: null, style: { setProperty(k, v) { this[k] = String(v); } }, textContent: '', value: '', disabled: false, onclick: null,
       isContentEditable: false, _id: '', _class: '', _html: '', _ls: [],
       appendChild(c) {
+        if (c.nodeType === 11) { c.childNodes.forEach(function (k) { n.appendChild(k); }); return c; }
         if (c.parentNode) { c.parentNode.removeChild(c); }
         c.parentNode = this; this.children.push(c); return c;
       },
@@ -25,6 +26,8 @@ function makePage() {
         return c;
       },
       remove() { if (this.parentNode) { this.parentNode.removeChild(this); } },
+      after(c) { this.parentNode.insertBefore(c, this.nextSibling); },
+      replaceWith(c) { this.parentNode.insertBefore(c, this); this.remove(); },
       insertBefore(c, ref) {
         if (!ref) { return this.appendChild(c); }
         if (c === ref) { return c; }
@@ -106,6 +109,12 @@ function makePage() {
     Object.defineProperty(n, 'nodeValue', {
       get() { return this.nodeType === 1 ? null : String(this._text || ''); },
       set(v) { if (this.nodeType !== 1) { this._text = String(v); } }
+    });
+    // A text node's words, and what makes an element one to write in.
+    Object.defineProperty(n, 'data', { get() { return this.nodeValue; }, set(v) { this.nodeValue = v; } });
+    Object.defineProperty(n, 'contentEditable', {
+      get() { return this.attrs.contenteditable || 'inherit'; },
+      set(v) { this.attrs.contenteditable = String(v); this.isContentEditable = String(v) === 'true'; }
     });
     Object.defineProperty(n, 'innerHTML', {
       // What is in the node now, as a browser reads it back, so a node
@@ -216,6 +225,7 @@ function makePage() {
   doc.activeElement = doc.body;
   doc.createElement = function (t) { return Node(t); };
   doc.createElementNS = function (ns, t) { return Node(t); };
+  doc.createDocumentFragment = function () { const n = Node('#fragment'); n.nodeType = 11; return n; };
   doc.createTextNode = function (t) { const n = Node('#text'); n.nodeType = 3; n.textContent = String(t); return n; };
   // The node with that id that is in the document, as a browser has it: a
   // detached copy made with the same id (a parsed model, a removed row) is not.

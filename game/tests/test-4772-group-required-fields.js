@@ -1,5 +1,5 @@
 'use strict';
-// Actual current journal page and front bridge, not a validation mirror.
+// The group book on the Esc menu's Books and ledgers page, and the front bridge.
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const makePage = require('../../tests/fixtures/panel-page');
 const root = path.join(__dirname, '../..');
@@ -14,7 +14,9 @@ function rig(found) {
       owner: true, staff: true, invite: true, read: true, speak: true, canRoles: true, canPrices: true,
       people: [{ name: 'Brenna', role: 'Member' }], roles: [{ name: 'Member', perms: ['Invite'] }],
       priceList: [], chat: [] }] } };
-  p.api = p.win.thornswoodJournal; p.api.setData(p.state); p.api.open();
+  p.host = p.doc.createElement('div'); p.doc.body.appendChild(p.host);
+  p.api = p.win.thornswoodJournal; p.api.setData(p.state);
+  p.show = () => p.api.attachEsc(p.host, 'books'); p.hide = () => p.api.detachEsc(); p.show();
   p.prepare = () => { for (const field of p.doc.querySelectorAll('input')) if (!field.setCustomValidity) {
     field.validationMessage = ''; field.validity = { customError: false }; field.reports = 0;
     field.setCustomValidity = text => { field.validationMessage = String(text); field.validity.customError = !!text; };
@@ -130,8 +132,8 @@ test('an update retires the reason, and a later press checks the field again', (
 });
 test('close and reopen retire validation without inheriting its prior field reference', () => {
   const p = rig(), field = p.field('gline'), button = p.doc.querySelector('[data-g="say"]'); p.press(button);
-  p.api.close(); assert.equal(field.validationMessage, ''); button.onclick.call(button); assert.equal(p.sent.length, 0);
-  p.api.open(); p.prepare(); assert.equal(p.doc.getElementById('ts-journal-field-reason').textContent, '');
+  p.hide(); assert.equal(field.validationMessage, ''); button.onclick.call(button); assert.equal(p.sent.length, 0);
+  p.show(); p.prepare(); assert.equal(p.doc.getElementById('ts-journal-field-reason').textContent, '');
   assert.equal(p.field('gline').getAttribute('aria-invalid'), null);
 });
 for (const mode of ['sent', 'queued', 'refused', 'queue-then-throw']) test(mode + ' preserves raw fields, authoritative data and exact original command without retry', () => {
@@ -154,13 +156,5 @@ test('server permission flags still hide unavailable group actions', () => {
   const p = rig(); for (const flag of ['read', 'speak', 'invite', 'canRoles', 'canPrices', 'owner', 'staff']) p.state.group.books[0][flag] = false;
   p.state.group.canBusiness = false; p.state.group.canFaction = false; p.api.setData(p.state);
   assert.equal(p.doc.querySelectorAll('[data-g]').length, 0); assert.equal(p.doc.querySelectorAll('[data-found]').length, 0);
-});
-test('a sidebar required-field refusal stays separate from the unsaved private page message', () => {
-  const p = rig(true); p.state.journals = [{id:'j',title:'Private',pages:[{id:'p',title:'Saved',text:'Original'}]}]; p.api.setData(p.state);
-  p.press(p.doc.querySelector('[data-book="j"]')); p.press(p.doc.querySelector('[data-page="p"]'));
-  const field = p.field('text'); field.value = 'Unsaved private writing'; field.oninput();
-  const foot = p.doc.getElementById('ts-journal-foot'), before = foot.textContent; assert(before.includes('Unsaved'));
-  p.press(p.doc.querySelector('[data-found="business"]')); assert.equal(foot.textContent, before); assert.equal(field.value, 'Unsaved private writing');
-  assert(p.doc.getElementById('ts-journal-field-reason').textContent.includes('name'));
 });
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

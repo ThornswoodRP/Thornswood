@@ -36,7 +36,7 @@
   var paper = null, paperOf = '', titleBox = null;   // the page on the screen, and whose it is
   var saved = '', theirs = '';                       // what of it is saved, and the server's own copy
   var hadPaper = false;
-  var timer = 0, sent = null, trouble = '', wanted = null, held = null;
+  var timer = 0, sent = null, refused = '', trouble = '', wanted = null, held = null;
 
   // -- the page as text, and as elements
   function mark(base, n) { return String.fromCharCode(base + n); }
@@ -120,7 +120,7 @@
     function walk(node, kind, side) {
       Array.from(node.childNodes).forEach(function (child) {
         if (child.nodeType === 3) {
-          var words = child.data.replace(/[\u0000-\u001f\u007f\uE000-\uF8FF]/g, ' ');
+          var words = child.data.replace(/[\u0000-\u0008\u000a-\u001f\u007f\uE000-\uF8FF]/g, ' ');
           if (words) write(child, words);
           return;
         }
@@ -149,10 +149,10 @@
 
   // -- what there is
   function facts() { return (window.thornswoodJournal && window.thornswoodJournal.journals()) || null; }
-  function books() {
+  function books(of) {
     var j = facts();
     if (!j) return [];
-    if (list === 'shared') return (j.shared || []).map(function (b) { return Object.assign({}, b, {key: 'shared_' + b.owner + '_' + b.id, mine: false, may: b.access}); });
+    if ((of || list) === 'shared') return (j.shared || []).map(function (b) { return Object.assign({}, b, {key: 'shared_' + b.owner + '_' + b.id, mine: false, may: b.access}); });
     return (j.journals || []).map(function (b) { return Object.assign({}, b, {key: b.id, mine: true, may: 'share'}); });
   }
   function bookNow() { var all = books(); return all.find(function (b) { return b.key === bookId; }) || all[0] || null; }
@@ -169,10 +169,19 @@
   // -- saving
   function titleNow() { return titleBox && titleBox.value.trim() || 'Page'; }
   function unsaved() { return !!paper && paper.isContentEditable && paperOf !== '' && JSON.stringify([titleNow(), textOf(paper)]) !== saved; }
+  /* The page being written in was deleted, or is no longer yours to write in, with words on it that are not saved. */
+  function withdrawn() {
+    if (!unsaved()) return false;
+    var at = paperOf.split(' '), book = books('mine').concat(books('shared')).find(function (b) { return b.key === at[0]; });
+    var page = book && book.pages.find(function (p) { return p.id === at[1]; });
+    return !page || !mayWrite(book, page);
+  }
+  /* False when the words could not be saved, so whoever is leaving them is asked. */
   function save() {
     clearTimeout(timer); timer = 0;
     if (!unsaved()) return true;
     var text = textOf(paper), title = titleNow(), at = paperOf.split(' ');
+    if (withdrawn() || refused === JSON.stringify([title, text])) { trouble = 'Not saved'; foot(); return false; }
     if (letters(text) > limits().chars) { trouble = 'Too long to save'; foot(); return false; }
     if (sent && sent.of === paperOf && sent.title === title && sent.text === text) return true;
     sent = {of: paperOf, title: title, text: text};
@@ -186,9 +195,11 @@
     var a = facts() && facts().journalSave;
     if (!a || !sent || a.journalId + ' ' + a.pageId !== sent.of || a.title !== sent.title || a.text !== sent.text) return;
     if (a.status === 'saved') { saved = theirs = JSON.stringify([sent.title, sent.text]); trouble = ''; }
-    else trouble = 'Not saved';
+    else { trouble = 'Not saved'; refused = JSON.stringify([sent.title, sent.text]); }
     sent = null;
   }
+  /* A new journal or page, once: it opens when the server's answer has it, and a second press before then asks for nothing. */
+  function ask(what, line) { if (!wanted && net(line)) wanted = what; }
   function leave(run) { if (save()) run(); else K.whenLeave(run); }
 
   // -- the tools
@@ -337,7 +348,7 @@
   // -- the page
   function sideRow(words, on, pick, small) {
     var b = el('button', on ? 'on' : '');
-    K.box('', words).childNodes.forEach(function (n) { b.appendChild(n.cloneNode(true)); });
+    Array.from(K.box('', words).childNodes).forEach(function (n) { b.appendChild(n); });
     if (small) b.appendChild(el('span', 'faint' + (small === ' shared' ? '' : ' under'), small));
     b.onclick = function () { if (!on) leave(pick); };
     return b;
@@ -368,10 +379,10 @@
       return;
     }
     paper = el('div', 'jpaper' + (write ? '' : ' ro'));
-    paperOf = of; theirs = now; held = null; sent = null; trouble = '';
+    paperOf = of; theirs = now; held = null; sent = null; refused = ''; trouble = '';
     fill(paper, page.text || '');
     if (pin && !paper.querySelector('[data-pin]')) paper.appendChild(K.box('', pinTag(), 'p'));
-    titleBox = null; saved = JSON.stringify([page.title || 'Page', textOf(paper)]);
+    titleBox = null; saved = JSON.stringify([(page.title || '').trim() || 'Page', textOf(paper)]);
     if (!write) return;
     paper.contentEditable = 'true'; paper.setAttribute('role', 'textbox'); paper.setAttribute('aria-multiline', 'true'); paper.setAttribute('aria-label', 'Page');
     paper.oninput = soon;
@@ -395,46 +406,47 @@
     var j = facts();
     if (!j) { K.show(K.none('Waiting for the server.')); return; }
     answered();
-    var all = books();
+    var all = books(), kept = withdrawn();
     if (wanted && all.length > wanted.books) { bookId = all[all.length - 1].key; pageId = ''; wanted = null; }
     var book = bookNow(), page;
     if (wanted && book && book.key === wanted.book && book.pages.length > wanted.pages) { pageId = book.pages[book.pages.length - 1].id; wanted = null; }
-    page = pageNow(book);
-    bookId = book ? book.key : ''; pageId = page ? page.id : '';
-    var can = !!book && mayWrite(book, page), write = can && !reading, max = limits();
+    page = kept ? null : pageNow(book);
+    bookId = book ? book.key : ''; pageId = page ? page.id : kept ? pageId : '';
+    var can = !!book && !kept && mayWrite(book, page), write = can && !reading, max = limits();
     function pickList(k) { leave(function () { list = k; bookId = pageId = ''; reading = false; draw(true); }); }
     var bar = K.line(K.chips([['mine', 'My journals, ' + (j.journals || []).length + ' of ' + max.journals], ['shared', 'Shared with me, ' + (j.shared || []).length]], list, pickList), null,
-      book && !book.mine ? K.dot('gold', wordsOf(book.whole ? book.may : accessOf(book, page))) : null,
+      book && !kept && !book.mine ? K.dot('gold', wordsOf(book.whole ? book.may : accessOf(book, page))) : null,
       can && page ? K.chips([['ro', reading ? 'Reading' : 'Read only view']], reading ? 'ro' : '', function () { leave(function () { reading = !reading; draw(true); }); }) : null,
-      book && (book.mine || book.may === 'share') ? K.press('Share', function () { shareOf = 'book'; drawShare(); }) : null,
-      !book ? null : book.mine ? K.press('Delete', function () {
+      book && !kept && (book.mine || book.may === 'share') ? K.press('Share', function () { shareOf = 'book'; drawShare(); }) : null,
+      !book || kept ? null : book.mine ? K.press('Delete', function () {
         K.ask('Delete: ' + book.title + '?', book.pages.length === 1 ? 'Its page goes with it.' : 'Its ' + book.pages.length + ' pages go with it.', 'Delete', function () {
           paper = null; paperOf = ''; net('/journal drop ' + book.id); bookId = pageId = '';
         });
       }, 'bad') : book.mayLeave ? K.twice('Leave this journal', 'Press again to leave', function () { net('/journal leave ' + book.owner + ' ' + book.id); bookId = pageId = ''; }) : null);
 
     var side = K.box('side', all.map(function (b) {
-      var on = !!book && b.key === book.key;
+      var on = !kept && !!book && b.key === book.key;
       if (on && b.mine && !reading) return nameRow('', b.title, 'Journal name', function (box) {
         box.onchange = function () { if (box.value.trim() && box.value.trim() !== b.title) net('/journal title ' + b.id + ' ' + box.value.trim()); };
       });
       return sideRow(b.title, on, function () { bookId = b.key; pageId = ''; reading = false; draw(true); }, b.mine ? isShared(b) ? ' shared' : '' : b.from + ', ' + wordsOf(b.may).toLowerCase());
-    }).concat(list === 'mine' && all.length < max.journals ? [sideRow('+ New journal', false, function () { wanted = {books: all.length}; net('/journal new Journal'); })] : []));
-    if (!book) { paper = null; paperOf = ''; K.show(bar, K.beside({fixed: 190, parts: [side]}, [K.none(list === 'mine' ? 'No journals yet' : 'Nobody has shared one')])); return; }
+    }).concat(list === 'mine' && all.length < max.journals ? [sideRow('+ New journal', false, function () { ask({books: all.length}, '/journal new Journal'); })] : []));
+    var bottom = el('span', 'faint'); bottom.setAttribute('data-jfoot', '');
+    if (kept) trouble = 'Not saved';
+    if (!book) { if (!kept) { paper = null; paperOf = ''; } K.show(bar, K.beside({fixed: 190, parts: [side]}, kept ? [paper, K.line(bottom)] : [K.none(list === 'mine' ? 'No journals yet' : 'Nobody has shared one')])); foot(); return; }
 
-    if (page) setPaper(book, page, write); else { paper = null; paperOf = ''; titleBox = null; }
+    if (page) setPaper(book, page, write); else if (!kept) { paper = null; paperOf = ''; titleBox = null; }
     var pages = K.box('side', book.pages.map(function (p, i) {
       if (p === page && write) return nameRow((i + 1) + '. ', titleBox && titleBox.of === paperOf ? titleBox.value : p.title, 'Page name', function (box) {
         box.of = paperOf; titleBox = box; box.oninput = soon; box.onblur = function () { if (S.shown) save(); };
       });
       return sideRow((i + 1) + '. ' + p.title, p === page, function () { pageId = p.id; draw(true); });
     }).concat(book.others ? [el('div', 'lbl', book.others + (book.others === 1 ? ' page by others' : ' pages by others'))] : [],
-      (book.mine || book.whole && mayWrite(book, null)) && book.pages.length + (book.others || 0) < max.pages ? [sideRow('+ New page', false, function () {
-        wanted = {book: book.key, pages: book.pages.length}; net('/journal-write-v1 ' + JSON.stringify([book.key, '', 'New page', '']));
+      !kept && (book.mine || book.whole && mayWrite(book, null)) && book.pages.length + (book.others || 0) < max.pages ? [sideRow('+ New page', false, function () {
+        ask({book: book.key, pages: book.pages.length}, '/journal-write-v1 ' + JSON.stringify([book.key, '', 'New page', '']));
       })] : []));
-    var bottom = el('span', 'faint'); bottom.setAttribute('data-jfoot', '');
     K.show(bar, K.beside({fixed: 190, parts: [side]}, {fixed: 170, parts: [pages]}, page ? [write ? tools(book, page) : null, paper,
-      K.line(bottom, null, el('span', 'faint', 'Page ' + (book.pages.indexOf(page) + 1) + ' of ' + book.pages.length + ' \u00b7 ' + max.pages + ' at most'))] : [K.none('No pages yet')]));
+      K.line(bottom, null, el('span', 'faint', 'Page ' + (book.pages.indexOf(page) + 1) + ' of ' + book.pages.length + ' \u00b7 ' + max.pages + ' at most'))] : kept ? [paper, K.line(bottom)] : [K.none('No pages yet')]));
     if (hadPaper && paper) putBack();
     hadPaper = false;
     foot();
@@ -478,9 +490,9 @@
     opened: function (t) { if (t && t.source === 'journal') net('/party refresh'); return false; },
     dirty: function () { return unsaved() && !save(); },
     discard: function () { paper = null; paperOf = ''; },
-    left: function (t) { if (t.source === 'journal') shut(); },
+    left: function (t) { if (t.source === 'journal') { shut(); wanted = null; } },
     unmount: function () { keepPlace(); hadPaper = !!paper && !!held && paper === document.activeElement; },
-    closed: function () { save(); shut(); paper = null; paperOf = ''; titleBox = null; reading = false; },
+    closed: function () { var kept = !save(); shut(); wanted = null; if (!kept) { paper = null; paperOf = ''; titleBox = null; } reading = false; },
     keydown: function (ev) {
       if (ev.key !== 'Escape' || !popupNow) return false;
       ev.preventDefault(); shareShown = ''; shutPopup(); return true;

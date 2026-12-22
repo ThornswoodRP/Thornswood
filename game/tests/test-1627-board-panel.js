@@ -400,33 +400,25 @@ attempt('the panels', function () {
       page.indexOf("net('/take ") !== -1 &&
       page.indexOf("if (verb === 'unpin' && n) { confirmTakedown(this, n); return; }") !== -1 &&
       page.indexOf("line: '/board-unpin-v1 ' + JSON.stringify([b.hold, row.n, row.at])") !== -1);
-  const boardView = { journals: [{ id: 'j', title: 'Journal', pages: [{ id: 'p', title: 'Page', text: 'Saved' }] }],
-    boards: { list: [{ hold: 'whiterun', where: 'Whiterun' }] } };
-  const editor = require('../../tests/fixtures/journal-editor')({ journalId: 'j', pageId: 'p', view: () => boardView });
-  const town = () => editor.doc.querySelector('[data-board="whiterun"]');
-  town().click();
-  yes('U5 J lists the towns under Boards and picking one sends /board and the town',
-      /'<h3>Boards<\/h3>'/.test(journal) && town() &&
-      editor.sent.length === 1 && editor.sent[0] === '/board whiterun');
-  editor.doc.querySelector('[data-book="j"]').click();
-  editor.doc.querySelector('[data-page="p"]').click();
-  editor.type('Unsent', 'Keep these private words');
-  town().click();
-  yes('U5 a dirty page defers the board read until the discard choice',
-      editor.sent.length === 1 && !editor.doc.getElementById('ts-journal-leave-choice').hidden);
-  editor.doc.getElementById('ts-journal-keep').click();
-  yes('U5 keeping the page sends no board read and retains its private text',
-      editor.sent.length === 1 && editor.field('text').value === 'Keep these private words');
-  town().click();
-  editor.doc.getElementById('ts-journal-discard').click();
-  yes('U5 explicit discard sends the intended board read exactly once',
-      editor.sent.length === 2 && editor.sent[1] === '/board whiterun');
+  // Boards is on the Esc menu for staff alone (U24).
+  const boards = { list: [{ hold: 'whiterun', where: 'Whiterun' }, { hold: 'riften', where: 'Riften' }] };
+  const m = require('../../tests/fixtures/esc-pages')();
+  m.win.thornswoodJournal.setData({ boards: boards });
+  m.show('identity', {});
+  yes('U5 nobody but staff has the page', m.tabs().indexOf('boards') < 0);
+  m.menu.setOffice({ staff: true });
+  m.open('boards');
+  m.lines.length = 0;
+  yes('U5 staff see every town, and picking one sends /board and the town',
+      !!m.button('Riften') && m.press('Whiterun') && m.lines.length === 1 && m.lines[0] === '/board whiterun');
   const drawBoards = slice(journal, '  function drawBoards(main) {', '\n  }\n');
   yes('U6 J\'s board is read only: drawing it sends nothing and has no button',
       !!drawBoards && drawBoards.indexOf('net(') === -1 && drawBoards.indexOf('<button') === -1 &&
       drawBoards.indexOf('Your jobs') !== -1 && drawBoards.indexOf('read.wall') !== -1);
-  yes('U7 the town that is lit is the server\'s answer', /var reading = \(bv\.read && bv\.read\.hold\) \|\| '';/.test(journal) &&
-      /if \(boardsShown\(\)\) \{ drawBoards\(main\); return; \}/.test(journal));
+  const lit = () => m.all('[data-board]').filter(b => /\bsel\b/.test(b.className)).map(b => b.textContent).join();
+  const before = lit();
+  m.win.thornswoodJournal.setData({ boards: Object.assign({ read: { hold: 'riften', where: 'Riften', wall: [], mine: [] } }, boards) });
+  yes('U7 the town that is lit is the server\'s answer (' + before + '|' + lit() + ')', before === '' && lit() === 'Riften');
   yes('U8 the social view carries J\'s boards, from the property block, for this character',
       /boards: \(function \(\) \{\s*try \{\s*var prop = g\.__thornswoodProperty;\s*if \(!prop \|\| !prop\.boardsView\) \{ return null; \}\s*return prop\.boardsView\(mine\);/.test(social) &&
       /boardsView: boardsView,/.test(prop) &&

@@ -51316,8 +51316,8 @@ return module.exports;
         if (health) view.health = H.lines(health, Date.now());
         if (health && view.body && H.page) view.body.hurt = H.page(health, actorId);
       }
-      // The clock every date on the panel is read against.
-      view.now = Date.now();
+      // The clock every date on the panel is read against. Creation has no dates.
+      if (view && !view.creating) { view.now = Date.now(); }
       s.panel = view;
       s.sent = sentNow();
     } else {
