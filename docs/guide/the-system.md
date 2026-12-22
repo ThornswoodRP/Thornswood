@@ -19,7 +19,8 @@ alpha that is open by application, becoming an RP server of its own,
 less strict than the big ones, with working NPCs, its own launcher, its own
 website and Discord. The setting is 4E 205, after the Skyrim Civil War and
 the Dragon Crisis, while the Jarls choose a successor to Eirik Ravensgard.
-Characters live on the server, not in save files. During the playtest they are throwaway.
+Characters live on the server, not in save files, and are kept from the wipe
+of 29 November 2026 on.
 
 The words we use, and the rule that every change ships as one complete
 release, launcher, game files and server together, are in How work moves.
@@ -28,11 +29,11 @@ release, launcher, game files and server together, are in How work moves.
 
 | Piece | Where | What it is |
 | --- | --- | --- |
-| Source repo | github.com/ThornswoodRP/Thornswood (private), cloned as [Clone the repository](set-up-a-machine.md#clone-the-repository) says | Launcher source, plugins, site, bot, every script |
-| Feed store | On the VPS beside the feed the site serves: `C:\Thornswood-Docs\feed\{version.json, published.json, launchers.txt, history\}` and the same under `feed-dev`. Each machine's working copy is `%LOCALAPPDATA%\Thornswood\feed\main` and `\dev` | `version.json` (the feed, served at `/feed[-dev]/version.json`), `published.json` (the pack baseline), every launcher version the channel published, and each replaced file, none of those three served. Ship receives and sends them through `scripts\release\Feed-Store.ps1` (#907). Until then they were the `Thornswood-Releases` GitHub repository and its two clones |
+| Source repo | github.com/ThornswoodRP/Thornswood (public since 30 Oct 2026), cloned as [Clone the repository](set-up-a-machine.md#clone-the-repository) says | Launcher source, plugins, site, bot, every script |
+| Feed store | On the VPS beside the feed the site serves: `C:\Thornswood-Docs\feed\{version.json, published.json, launchers.txt, history\}` and the same under `feed-dev`. Each machine's working copy is `%LOCALAPPDATA%\Thornswood\feed\main` and `\dev` | Read by no launcher since #5608, and kept until #5783 and #7877 take it down: a launcher takes its updates from GitHub Releases. `version.json` (the feed, served at `/feed[-dev]/version.json`), `published.json` (the pack baseline), every launcher version the channel published, and each replaced file, none of those three served. Ship receives and sends them through `scripts\release\Feed-Store.ps1` (#907). Until then they were the `Thornswood-Releases` GitHub repository and its two clones |
 | Downloads | On the VPS, `C:\Thornswood-Docs\feed\assets` and `feed-dev\assets`, served at `https://thornswood.net/feed[-dev]/assets/<sha256>` | Every pack, launcher exe and client runtime a feed names, one file per sha256, one folder per channel (`docs\FEED.md` "Downloads come from the site") |
 | Launcher | `launcher\app\*.cs` + `launcher\app\*.axaml`, published by `scripts\release\Build-Launcher.ps1` with `dotnet publish` (Native AOT) from `launcher\app\Thornswood.csproj` (#4823) | Avalonia app, installed by Velopack, at `<drive>:\Thornswood\Launcher\Thornswood.exe` (C: on most machines); profile, config and packs under that folder. The scripts find the install on whichever fixed drive holds it; `-Root` overrides |
-| Dev build | `<drive>:\Thornswood-DevBuild`, beside the main install, put there by the main launcher's Play page Server dropdown | Same exe, `config.json` says `Channel: dev`, `UpdateBranch: dev`, port 7787, voice 7789. Staff roles only (the site's access.dev list, in `site/config.example.json`) |
+| Dev build | The dev channel of the one install, chosen in the Play page's Realm list (#5608). A copy at `<drive>:\Thornswood-DevBuild` is from an older launcher and takes no updates | Same exe, `config.json` says `Channel: dev`, port 7787, voice 7789. Staff roles only (the site's access.dev list, in `site/config.example.json`) |
 | Game | `<Root>\Game`, Thornswood's own folder, which the launcher builds from the Steam copy of Skyrim Special Edition and what Vortex deployed from the Nexus collection (see One Skyrim of its own) | The launcher will not Play from the Steam copy itself. Thornswood's own loose files live in `Data\Platform` (plugins in `Plugins\thornswood-*.js`, page in `UI\`) and `Data\SKSE\Plugins\Thornswood.ini` |
 | Plugins | `game\plugins\thornswood-{front,emotes,mark,voice}.js`, UI in `game\ui` | Skyrim Platform JavaScript. Idle unless the client points at our server and the launcher left a fresh session note |
 | Game server | VPS play.thornswood.net, `C:\Thornswood-Server`, UDP/TCP 7777, resources 3000, task `Thornswood Server` | skymp5-server with `gamemode.js`; the door reads its allowed list from the site |
@@ -40,7 +41,7 @@ release, launcher, game files and server together, are in How work moves.
 | Voice | `C:\Thornswood-Voice` 7778 and `C:\Thornswood-Voice-Dev` 7789 | node, `voice\voice-server.js`; the launcher holds the microphone, the game plugin relays state through files in `Data\Platform` |
 | Site | `site`, on the VPS at `C:\Thornswood-Docs`, node on 127.0.0.1:3001 behind Caddy, https://thornswood.net | Public pages from `data\site\*.md`, admin hub, Discord login, the door API, uploads, news |
 | Bot | `bot`, on the VPS at `C:\Thornswood-Bot`, the Windows service `ThornswoodBot` under its own account, `NT SERVICE\ThornswoodBot` | discord.py: tickets, join cards, staff tools |
-| Watchdog | `C:\Thornswood-Watch\watch.ps1`, every five minutes | Restarts any service that stops answering, three tries an hour, and tells #staff-updates (the id in `bot\staff-channel.txt`) once when anything dies and once when it is back: the servers, voice, the site, the bot, the nightly backup, the build runner and the disk. Through the bot, or its own webhook when the bot is down. A server stopped on purpose is held (`C:\Thornswood-Watch\holds`, #5155): left alone until its hold runs out, 30 minutes unless the stop says, 2 hours at most, then told once and started. Every script that stops a server writes and removes its own hold; a stop by hand in a run note is held with `.\scripts\vps\Hold-Server.ps1 -Service <name> -Why "<why>"` first and `-Clear` after, or from a cloud thread `pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service <name> -Why "<why>"'`. Its install is the gate verb `Watch-Services -Install` |
+| Watchdog | `C:\Thornswood-Watch\watch.ps1`, every five minutes | Restarts any service that stops answering, three tries an hour, and tells #staff-updates (the id in `bot\staff-channel.txt`) once when anything dies and once when it is back: the servers, voice, the site, the bot, the nightly backup, the build runner and the disk. Through the bot, or its own webhook when the bot is down. A server stopped on purpose is held (`C:\Thornswood-Watch\holds`, #5155): left alone until its hold runs out, 30 minutes unless the stop says, 2 hours at most, then told once and started. Every script that stops a server writes and removes its own hold; a stop by hand is held with `.\scripts\vps\Hold-Server.ps1 -Service <name> -Why "<why>"` first and `-Clear` after, or from a cloud thread `pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service <name> -Why "<why>"'`. Its install is the gate verb `Watch-Services -Install` |
 
 The server's SkyMP fork is on GitHub (github.com/ThornswoodRP/skymp, branch
 `thornswood/engine-changes`), so its source survives any one machine, and since
@@ -180,23 +181,30 @@ the client in `<Root>\Game` against `records\client-build.json`.
 
 ### Behavior files and bodies
 
-**The behavior files and the bodies, built on each computer.** The behavior
-files (the animations for the mod list, Nemesis' output until 29 September)
-and the bodies BodySlide builds are other people's work: Precision's and True
-Directional Movement's patches merged into the game's graphs, and CBBE 3BA's,
-CBBE's and HIMBO's bodies. Decided by Patrick on 27 October (issue #3715,
-changing #1247): every launcher builds them in its own folder before Play,
-and no release or installer carries them. Before that a step on the shipping
-machine built them and every release shipped them. They are never built in
-the Steam copy, which stays the person's own.
+**The behavior files, the bodies and the outfits, built once and shipped.**
+The behavior files (the animations for the mod list, Nemesis' output until 29
+September), the bodies BodySlide builds and the outfits fitted to them are
+other people's work: Precision's and True Directional Movement's patches
+merged into the game's graphs, CBBE 3BA's, CBBE's and HIMBO's bodies, and the
+collection's outfit projects. Decided by Patrick on 14 Dec 2026 (#4571,
+changing #3715): "every pc does not keep building, we do it". The machine that
+ships builds them in the ship root, and every release names them; no
+launcher builds them. They are locked (15 Dec 2026, Ship-Rules.ps1
+Test-ShipLocked): only thornswood.net sends them, to a signed-in launcher it
+would give a join pass to, which fetches them before Play
+(launcher\app\LockedFiles.cs); they are in no Velopack package and on no
+GitHub Release. From 27 October until then every launcher built them in
+its own folder before Play, minutes each time, and again after every change to
+the mod list. They are never built in the Steam copy, which stays the person's
+own. The authors said yes to Patrick, and the files made from Bethesda's own
+go out on his decision, only from thornswood.net (docs\DECIDED.md).
 
-The launcher's Play runs `GeneratedHere.Ensure` (launcher\app\GeneratedHere.cs)
-when `Profile\OwnGame\generated.txt` is missing or stale, and Fix offers the
-same build as a card. A failed build or a body that is not covered stops
-Play with a message saying why. `scripts\mods\Build-Generated.ps1` runs the
-same code (`launcher\app\GeneratedBuild.cs`, compiled by
-`scripts\mods\Generated.ps1`), so a developer can build or check a folder by
-hand. With the game and the launcher closed:
+The launcher only checks: Play does not start on a body in the folder that is
+not covered (`GeneratedHere.Problem`, launcher\app\GeneratedHere.cs), and
+Scan shows it as a card whose Fix puts the release's files back.
+`scripts\mods\Build-Generated.ps1` runs the build (`launcher\app\GeneratedBuild.cs`,
+compiled by `scripts\mods\Generated.ps1`), so a developer can build or check
+a folder by hand. With the game and the launcher closed:
 
 ```
 .\scripts\mods\Build-Generated.ps1 -Root <a Thornswood install> -NoPause
@@ -217,7 +225,11 @@ without that file would take the registry's Skyrim, the Steam copy. It
 refuses if Pandora changed anything in the game folder or its log has an
 error, and needs the .NET 10 runtime on the machine. The bodies come from
 BodySlide's sets (the women's 3BA NeverNude body and the men's HIMBO body
-with boxers, issue #405). Each body is built at its set's own slider defaults
+with boxers, issue #405), and the outfits from every set of the outfit
+projects the list names (`bodyslide.outfitProjects`), one set for each file
+(`outfitPick`, the later project, then `outfitPrefer`, or it stops and names
+the file), all in one BodySlide run whose preset names only their underwear
+zaps, at 0. Each body is built at its set's own slider defaults
 and never with RaceMenu morph files; it refuses a set or a slider move that
 would shape the breasts, the seat, the genitals or the nipples (issue #1004)
 or take the underwear off, and reads every body in the folder
@@ -232,14 +244,22 @@ that install, and in any folder Vortex deploys into. `-DryRun` checks all of
 it and changes nothing. What it made goes in `Profile\OwnGame\generated.txt`,
 with a sha256 each and what it was built from: the launcher keeps those files
 as Thornswood's through every refresh (`OwnGameKinds.cs`). The record is
-stale when the mod list, a file either tool reads, `records\generated.json`
-or a built file changed since, and the next Play builds them again.
+stale when a file either tool reads, `records\generated.json` or a built
+file changed since, and the next Ship builds them again. The mod list is not
+part of it: neither tool reads it, and until 14 Dec 2026 a plugin added or
+moved rebuilt every file for nothing.
 
-`Ship-Rules.ps1` names the built files (`Test-ShipGenerated`) as machine
-files: never packed, never in the installer and never listed as removed, so
-no update deletes what an install built. Ship's "Animation and body files"
-step runs `Build-Generated.ps1 -DryRun` on the ship root and stops both
-channels when the collection installed there could not build them.
+`Ship-Rules.ps1` names the built files (`Test-ShipGenerated`) as Thornswood's:
+the bodies and behavior files by path, the outfits by
+`records\generated-outfits.txt`. Publish-Update ships only those the ship
+root's `generated.txt` names, even where Vortex deploys a file of the same
+name, so another mod's loose behavior file never ships. Ship's "Animation,
+body and outfit files" step runs `Build-Generated.ps1 -DryRun` on the ship
+root, stops when the collection there could not build them or would build
+outfit files the list does not name, and then builds them with
+`-OnlyIfStale`. A release from the feed carries the last release's, stops
+when that release lacks any, and stops when it would move the collection
+revision, which needs a Ship from One.
 
 ### Ship roots, the Skyrim build and the dev channel
 
@@ -258,8 +278,9 @@ up to date with Vortex's deployment. Then the recorded client goes in from the
 engine build (`engine\README.md` "One engine"), and the Ship stops with a
 sentence, before anything is built or published, when either step cannot be
 done. Main has its own root (`local\release-main` on One), so no Ship packs
-`C:\Thornswood`. Nothing is built in a ship root for a release: the
-animation and body files are every launcher's own (#3715).
+`C:\Thornswood`. The animation, body and outfit files are built in the ship
+root when they are stale, and every release names them; the site sends them
+from the channel's locked folder (#1247, #4571).
 `tests\test-2019-ship-roots.ps1` holds it.
 
 A new root takes the game's own files from the Steam copy only when that copy
@@ -291,11 +312,12 @@ Play says the Steam copy is on the wrong build. Files a mod replaces are left as
 the mod has them. The sign in file the 16 Sep installer carried is removed from
 the Steam copy as well as from the folder (`Leaks.cs`).
 
-**Testing it on the dev channel.** The dev build runs from
-`<Root>-DevBuild`, which has no Game folder when it is first installed. It
-offers to make `<Root>-DevBuild\Game` the same way at its first start, its own
-Settings, Maintenance has "Make it", and until the folder is there Play will
-not start the game out of the Steam copy.
+**Testing it on the dev channel.** The dev channel uses the same install and
+the same `<Root>\Game`: choosing Dev in the Play page's Realm list takes the
+dev launcher and its game files from GitHub, and choosing Main goes back
+(#5608, [H. Dev Build](tools.md#h-dev-build)). On either channel Play will
+not start the game out of the Steam copy: an install without a `Game` folder
+of its own is offered one first.
 
 Skyrim reads its plugin list from one Windows folder per user. Thornswood swaps
 it per session and ignores which profile Vortex has on.

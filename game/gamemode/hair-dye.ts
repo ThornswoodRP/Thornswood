@@ -5,9 +5,10 @@
   between the HAIR_DYES markers, by scripts/dev/Build-HairDyeGamemode.js.
 
   WHO MAKES ONE is the list's who, in BENCH_ACCESS's shape: as it ships, a
-  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else
-  pressing E there with a dye's inputs is told whose work it is and nothing
-  is taken; their water still boils. Using a dye is anybody's.
+  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else's
+  press on a cooking spot is cooking and nothing else: no steep starts,
+  nothing is taken, nothing is said about dye, and their water still boils
+  (#9499). Using a dye is anybody's.
 
   MAKING ONE. E on a cooking spot (the list's steepAt, the bench keyword water
   boils at) while carrying one dye's inputs starts a steep. It answers nothing
@@ -21,7 +22,7 @@
   back away from the fire it is lost. It is kept in this block's memory
   only, so a server restart loses it, and nothing was taken yet.
 
-  THE BOTTLE OF WATER A DYE TAKES IS A BOTTLE OF GLACIER WATER, the clean
+  THE BOTTLE OF WATER A DYE TAKES IS A BOTTLE OF CLEAN WATER, the clean
   water a well or a boil gives, taken from the pack as the dye's inputs say.
   Where a bottle's water came from is its own record since #4790 (River
   Water is the content plugin's), so nothing else is counted or spent.
@@ -29,7 +30,7 @@
   ONE PRESS, A DYE AND RIVER WATER. The same press starts both, and they are
   settled in one order: the steep first, taking its bottle of clean water,
   then the boil, which turns whatever River Water is still carried into
-  Glacier Water. Neither eats the other.
+  Clean Water. Neither eats the other.
 
   USING ONE. Your own hair from the Hair dye page on K, anywhere. Somebody
   else's from that page with them in front of you (the look prompt's K), or
@@ -63,7 +64,7 @@
   // ==== HAIR_DYES ====
   /* Built by scripts\dev\Build-HairDyeGamemode.js out of game\data\hair-dyes.json and
      game\hair-dye.js. Do not hand edit: change those two and run it again. */
-  var HAIR_DYES = {"about":"Hair dye (#2675). The staff's list: what a dye is carried as, where and how long it steeps, how close you stand to dye somebody else's hair, who may steep, and each dye's colour and what it takes. game/hair-dye.js reads it and names none of it. docs/systems/hair-dye.md says what each field does.","item":"98626:Skyrim.esm","steepSeconds":60,"steepAt":"a5cb3:Skyrim.esm","reach":300,"who":{"anyone":false,"halves":{"haberdasher":"novice","liverywright":"novice"}},"dyes":[{"id":"black","name":"Black Hair Dye","colour":"#1b1918","strength":0.75,"wander":10,"inputs":[{"item":"33760:Skyrim.esm","count":1},{"item":"16e26:Dragonborn.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"brown","name":"Brown Hair Dye","colour":"#4a3020","strength":0.6,"wander":14,"inputs":[{"item":"5076e:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"red","name":"Red Hair Dye","colour":"#7a2418","strength":0.55,"wander":16,"inputs":[{"item":"1b3bd:Skyrim.esm","count":2},{"item":"77e1d:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"deep-red","name":"Deep Red Hair Dye","colour":"#5a1014","strength":0.6,"wander":12,"inputs":[{"item":"4da20:Skyrim.esm","count":1},{"item":"b701a:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"gold","name":"Gold Hair Dye","colour":"#b8945a","strength":0.5,"wander":14,"inputs":[{"item":"4b0ba:Skyrim.esm","count":2},{"item":"2a78:Dawnguard.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"copper","name":"Copper Hair Dye","colour":"#a4512a","strength":0.55,"wander":16,"inputs":[{"item":"889a2:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"blue","name":"Blue Hair Dye","colour":"#2b3f6e","strength":0.5,"wander":18,"inputs":[{"item":"77e1c:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"purple","name":"Purple Hair Dye","colour":"#4e2c5e","strength":0.5,"wander":18,"inputs":[{"item":"77e1e:Skyrim.esm","count":2},{"item":"45c28:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"nightshade","name":"Nightshade Hair Dye","colour":"#2a1a30","strength":0.65,"wander":10,"inputs":[{"item":"516c8:Skyrim.esm","count":1},{"item":"2f44c:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"green","name":"Green Hair Dye","colour":"#3d5a2c","strength":0.5,"wander":18,"inputs":[{"item":"57f91:Skyrim.esm","count":2},{"item":"134aa:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"hair-wash","name":"Hair Wash","wash":true,"strength":0.6,"wander":6,"inputs":[{"item":"34cdd:Skyrim.esm","count":1},{"item":"34cdf:Skyrim.esm","count":1},{"item":"3f7f8:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]}]};
+  var HAIR_DYES = {"about":"Hair dye (#2675). The staff's list: what a dye is carried as, where and how long it steeps, how close you stand to dye somebody else's hair, who may steep, and each dye's colour and what it takes. game/hair-dye.js reads it and names none of it. docs/systems/hair-dye.md says what each field does.","item":"98626:Skyrim.esm","steepSeconds":60,"steepAt":"a5cb3:Skyrim.esm","reach":300,"who":{"anyone":false,"halves":{"haberdasher":"novice","liverywright":"novice"}},"dyes":[{"id":"black","name":"Black Hair Dye","colour":"#1b1918","strength":0.75,"wander":10,"inputs":[{"item":"33760:Skyrim.esm","count":1},{"item":"16e26:Dragonborn.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"brown","name":"Brown Hair Dye","colour":"#4a3020","strength":0.6,"wander":14,"inputs":[{"item":"5076e:Skyrim.esm","count":3},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"red","name":"Red Hair Dye","colour":"#7a2418","strength":0.55,"wander":16,"inputs":[{"item":"1b3bd:Skyrim.esm","count":2},{"item":"77e1d:Skyrim.esm","count":2},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"deep-red","name":"Deep Red Hair Dye","colour":"#5a1014","strength":0.6,"wander":12,"inputs":[{"item":"4da20:Skyrim.esm","count":1},{"item":"b701a:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"gold","name":"Gold Hair Dye","colour":"#b8945a","strength":0.5,"wander":14,"inputs":[{"item":"4b0ba:Skyrim.esm","count":2},{"item":"2a78:Dawnguard.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"copper","name":"Copper Hair Dye","colour":"#a4512a","strength":0.55,"wander":16,"inputs":[{"item":"889a2:Skyrim.esm","count":2},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"blue","name":"Blue Hair Dye","colour":"#2b3f6e","strength":0.5,"wander":18,"inputs":[{"item":"77e1c:Skyrim.esm","count":3},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"purple","name":"Purple Hair Dye","colour":"#4e2c5e","strength":0.5,"wander":18,"inputs":[{"item":"77e1e:Skyrim.esm","count":2},{"item":"45c28:Skyrim.esm","count":2},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"nightshade","name":"Nightshade Hair Dye","colour":"#2a1a30","strength":0.65,"wander":10,"inputs":[{"item":"516c8:Skyrim.esm","count":1},{"item":"2f44c:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"green","name":"Green Hair Dye","colour":"#3d5a2c","strength":0.5,"wander":18,"inputs":[{"item":"57f91:Skyrim.esm","count":2},{"item":"134aa:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]},{"id":"hair-wash","name":"Hair Wash","wash":true,"strength":0.6,"wander":6,"inputs":[{"item":"34cdd:Skyrim.esm","count":1},{"item":"34cdf:Skyrim.esm","count":1},{"item":"3f7f8:Skyrim.esm","count":1},{"item":"18042:Thornswood-Content.esp","count":1}]}]};
   var HAIR_DYE = (function () {
   var module = { exports: {} };
 'use strict';
@@ -449,11 +450,11 @@ module.exports = {
   }
 
   /*
-    THE LINE FOR SOMEBODY THE LIST DOES NOT LET STEEP (Patrick, 18 Oct: making
-    dye is a tailor's job). Built from the list's own halves, named the way
-    the bench refusal names them, so it says whose work it is without naming
-    a half in code. Nothing is taken, and the boil on the same press still
-    runs: this answers only for the dye.
+    THE LINE FOR SOMEBODY THE LIST NO LONGER LETS STEEP when a steep they
+    started is done (Patrick, 18 Oct: making dye is a tailor's job). Built
+    from the list's own halves, named the way the bench refusal names them,
+    so it says whose work it is without naming a half in code. Nothing is
+    taken, and the boil still runs: this answers only for the dye.
   */
   function notYours() {
     var C = g.__thornswoodCharacter;
@@ -488,13 +489,21 @@ module.exports = {
     E on something. Starts a steep at the list's cooking spot when one dye's
     inputs are carried and none is steeping. Answers a line, or '' when this
     press is none of the dye's business. Refusals apply only to the dye.
+
+    SOMEBODY WHO MAY NOT STEEP IS ANSWERED NOTHING (#9499). A press on a
+    cooking spot is how everybody cooks, and a dye's inputs are things a cook
+    carries anyway (the wash is salt, bone meal, cotton and a bottle of
+    water), so for anybody who is not a Tailor the press is cooking, not an
+    attempt at dye. Telling them on every press that dye is a Tailor's work
+    answered a question nobody asked: playtest 13 had it at a pot in Morthal's
+    inn and at the spit in Arvos' house.
   */
   function pressed(actorId, benchKeyword, workbenchId) {
     if (!LIST || !benchKeyword || benchKeyword !== LIST.steepAt) { return ''; }
     if (Object.prototype.hasOwnProperty.call(steeps, actorId)) { return ''; }
     var dye = HAIR_DYE.dyeFor(HAIR_DYE.carriedFor(packOf(actorId), LIST, inputIds(), dyeItemId()), LIST);
     if (!dye) { return ''; }
-    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return notYours(); }
+    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return ''; }
     var unfit = unfitToMake(actorId, workbenchId);
     if (unfit) { return unfit; }
     var N = g.__thornswoodNeeds;
@@ -634,7 +643,7 @@ module.exports = {
       var refused = soc.offer('dye', actorId, them, dye.name);
       if (refused) { return refused; }
       var pid = soc.profileOf(them);
-      var o = soc.offers[pid];
+      var o = soc.standingOffer(pid);
       if (o) { o.dye = dye.id; o.dyer = actorId; }
       var me = soc.nameInLine(them, actorId, true);
       try { say(them, me + ' offers to dye your hair with ' + dye.name + '. Accept or refuse on the prompt.'); } catch (e) { }
@@ -669,6 +678,29 @@ module.exports = {
 
   // ------------------------------------------------------------- the view --
   // The Hair dye page of K: the dyes carried and a steep under way, or null.
+  function colourName(rgb) {
+    if (!Number.isSafeInteger(rgb)) return '';
+    var r=(rgb>>>16)&255,g=(rgb>>>8)&255,b=rgb&255;
+    if (Math.max(r,g,b)<45) return 'Black';
+    if (Math.min(r,g,b)>185) return Math.max(r,g,b)-Math.min(r,g,b)>25 ? 'Blonde' : 'White';
+    if (r>g*1.35 && r>b*1.45) return 'Red';
+    if (g>r*1.2 && g>b*1.2) return 'Green';
+    if (b>r*1.2 && b>g*1.2) return 'Blue';
+    if (r>100 && b>g*1.3) return 'Purple';
+    if (r>g && g>b && r>130 && g>100) return 'Blonde';
+    if (r>g && r>b) return 'Brown';
+    return 'Grey';
+  }
+  function colourView(actorId) {
+    var appearance;
+    try { appearance=mp.get(actorId,'appearance'); } catch(e) { appearance=null; }
+    var rgb=appearance && appearance.hairColor;
+    if (!Number.isSafeInteger(rgb)) return null;
+    var made=madeOf(actorId);
+    if (made===null) made=rgb;
+    function field(value) { return {name:colourName(value),colour:'#'+('000000'+((value>>>0)&0xffffff).toString(16)).slice(-6)}; }
+    return {current:field(rgb),made:field(made)};
+  }
   function view(actorId) {
     if (!LIST) { return null; }
     var dyes = carried(actorId);
@@ -676,13 +708,19 @@ module.exports = {
     var steeping = st && byId(st.dye) ? { name: byId(st.dye).name,
       left: Math.max(0, Math.ceil((st.from + LIST.steepSeconds * 1000 - Date.now()) / 1000)) } : null;
     if (!dyes.length && !steeping) { return null; }
-    return { dyes: dyes, steeping: steeping };
+    var colours=colourView(actorId);
+    dyes=dyes.map(function(d){
+      var def=byId(d.id);
+      return Object.assign({},d,{colour:def && !def.wash ? def.colour : (colours && colours.made.colour || ''),
+        washTo:def && def.wash && colours ? colours.made.name : ''});
+    });
+    return { dyes: dyes, steeping: steeping, colours:colours };
   }
 
   g.__thornswoodHairDye = {
     list: function () { return LIST; },
     pressed: pressed, fireCheck: fireCheck, command: command, accept: accept,
-    view: view, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
+    view: view, colourView:colourView, carried: carried, carries: carries, isDye: isDye, applyDye: applyDye,
     steeps: steeps
   };
   hlog(LIST ? 'ready: ' + LIST.dyes.length + ' dyes on the list' : 'not ready: the list was refused');

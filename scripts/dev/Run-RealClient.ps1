@@ -49,6 +49,10 @@ param(
     [string]$Out = '',
     [int]$Minutes = 20,
     [int]$PlayMinutes = 15,
+    # How long after the game comes up it may go without taking the run file
+    # before it is looked at as stalled (#8888). The runs that passed took it
+    # 42 s after the game came up (13 Dec).
+    [int]$StallMinutes = 3,
     [switch]$Publish,
     # The Dev Deployment the run is for, which the watcher names: the run
     # goes on that one, not on whichever is newest when it ends, as a dev
@@ -347,6 +351,230 @@ namespace ThornswoodRealClient {
   }
 }
 '@
+}
+
+# A game that sits without loading its data (#8888). On 13 Dec, run
+# 20261213-114302 started the game, and 24 s later its main thread stopped
+# using the processor before the data load and stayed so for four minutes,
+# with no crash log and no Windows hang record; the run before it on the same
+# build took its steps 42 s after the game came up. The game's own load trace
+# says only that the main thread waits "in ntdll.dll". What it waits on, and
+# who holds that, is in its call stack and its wait chain, which only a look
+# from outside the game can take while it is stuck. So a game that has not
+# taken the run file -StallMinutes after it came up is looked at here: every
+# thread's stack (module and offset, and the exported name where there is
+# one) and Windows' wait chain for each, into game-stacks.txt with the run,
+# and a small dump (stacks, threads and handles, no game memory) beside the
+# run folder, kept on this PC only. The run then ends as stalled.
+if (-not ('ThornswoodRealClient.Stall' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace ThornswoodRealClient {
+  public static class Stall {
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenThread(uint access, bool inherit, uint tid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern uint SuspendThread(IntPtr t);
+    [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr t);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetThreadContext(IntPtr t, IntPtr context);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryW(string name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr module, string name);
+    [DllImport("kernel32.dll")] static extern int GetThreadDescription(IntPtr t, out IntPtr text);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "K32GetModuleBaseNameW")] static extern uint GetModuleBaseName(IntPtr process, IntPtr module, StringBuilder name, uint size);
+    [DllImport("dbghelp.dll")] static extern uint SymSetOptions(uint options);
+    [DllImport("dbghelp.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool SymInitializeW(IntPtr process, string searchPath, bool invade);
+    [DllImport("dbghelp.dll")] static extern bool SymCleanup(IntPtr process);
+    [DllImport("dbghelp.dll")] static extern ulong SymGetModuleBase64(IntPtr process, ulong address);
+    [DllImport("dbghelp.dll", SetLastError = true)] static extern bool SymFromAddrW(IntPtr process, ulong address, out ulong displacement, IntPtr symbol);
+    [DllImport("dbghelp.dll", SetLastError = true)] static extern bool StackWalk64(uint machine, IntPtr process, IntPtr thread, IntPtr frame, IntPtr context, IntPtr readMemory, IntPtr functionTableAccess, IntPtr getModuleBase, IntPtr translateAddress);
+    [DllImport("dbghelp.dll", SetLastError = true)] static extern bool MiniDumpWriteDump(IntPtr process, uint pid, Microsoft.Win32.SafeHandles.SafeFileHandle file, uint type, IntPtr exception, IntPtr userStream, IntPtr callback);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern IntPtr OpenThreadWaitChainSession(uint flags, IntPtr callback);
+    [DllImport("advapi32.dll")] static extern void CloseThreadWaitChainSession(IntPtr session);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetThreadWaitChain(IntPtr session, IntPtr context, uint flags, uint tid, ref uint count, IntPtr nodes, out int cycle);
+
+    const uint ProcessQuery = 0x0400, ProcessRead = 0x0010, ProcessDupHandle = 0x0040;
+    const uint ThreadSuspend = 0x0002, ThreadGetContext = 0x0008, ThreadQuery = 0x0040;
+    const uint MachineAmd64 = 0x8664;
+    // The x64 CONTEXT: 1232 bytes, 16-byte aligned; ContextFlags at 0x30,
+    // Rsp at 0x98, Rbp at 0xA0, Rip at 0xF8; CONTEXT_FULL for AMD64.
+    public const int ContextSize = 0x4D0;
+    public const int ContextFlagsAt = 0x30, RspAt = 0x98, RbpAt = 0xA0, RipAt = 0xF8;
+    const int ContextFull = 0x10000B;
+    // STACKFRAME64: ADDRESS64 AddrPC at 0, AddrFrame at 32, AddrStack at 48,
+    // each { DWORD64 Offset; WORD Segment; ADDRESS_MODE Mode at +12 }; 264
+    // bytes in all on x64, given a zeroed 512.
+    public const int FrameSize = 512;
+    const int AddrFlat = 3;
+    // SYMBOL_INFOW: SizeOfStruct 88, MaxNameLen at 80, Name at 84.
+    public const int SymbolSize = 88, SymbolMaxNameAt = 80, SymbolNameAt = 84;
+    const int SymbolNameChars = 256;
+    // WAITCHAIN_NODE_INFO: 280 bytes; ObjectType at 0, ObjectStatus at 4, the
+    // union at 8: a lock's ObjectName (128 WCHARs), or a thread's ProcessId,
+    // ThreadId, WaitTime at 8, 12, 16.
+    public const int NodeSize = 280;
+    const int MaxNodes = 16;
+    static readonly string[] Kinds = { "?", "critical section", "SendMessage", "mutex", "ALPC", "COM", "thread wait", "process wait", "thread", "COM activation", "unknown", "socket I/O", "SMB I/O" };
+    static readonly string[] Status = { "?", "no access", "running", "blocked", "PID only", "PID only (RPCSS)", "owned", "not owned", "abandoned", "unknown", "error" };
+
+    // Every thread's stack and wait chain, in the order given.
+    public static string Walk(uint pid, uint[] tids, string[] heads, string symbolPath) {
+      var o = new StringBuilder();
+      IntPtr process = OpenProcess(ProcessQuery | ProcessRead, false, pid);
+      if (process == IntPtr.Zero) return "The game could not be opened for reading (" + Marshal.GetLastWin32Error() + ").\n";
+      IntPtr dbghelp = LoadLibraryW("dbghelp.dll");
+      IntPtr tableAccess = GetProcAddress(dbghelp, "SymFunctionTableAccess64");
+      IntPtr moduleBase = GetProcAddress(dbghelp, "SymGetModuleBase64");
+      // Names from the modules' exports and any symbol file beside them;
+      // no symbol server, so nothing is fetched over the network.
+      SymSetOptions(0x2 | 0x4 | 0x200 | 0x80000);
+      bool symbols = SymInitializeW(process, symbolPath, true);
+      if (!symbols) o.Append("(dbghelp could not load the game's modules (" + Marshal.GetLastWin32Error() + "), so frames are bare addresses)\n");
+      IntPtr session = OpenThreadWaitChainSession(0, IntPtr.Zero);
+      IntPtr context = Marshal.AllocHGlobal(ContextSize + 16);
+      IntPtr frame = Marshal.AllocHGlobal(FrameSize);
+      IntPtr symbol = Marshal.AllocHGlobal(SymbolSize + SymbolNameChars * 2);
+      IntPtr nodes = Marshal.AllocHGlobal(NodeSize * MaxNodes);
+      try {
+        IntPtr ctx = new IntPtr((context.ToInt64() + 15) & ~15L);
+        for (int i = 0; i < tids.Length; i++) {
+          o.Append("\n").Append(heads[i]).Append("\n");
+          if (session != IntPtr.Zero) o.Append(Chain(session, tids[i], nodes));
+          IntPtr thread = OpenThread(ThreadSuspend | ThreadGetContext | ThreadQuery, false, tids[i]);
+          if (thread == IntPtr.Zero) { o.Append("  (could not open it: " + Marshal.GetLastWin32Error() + ")\n"); continue; }
+          try {
+            IntPtr text;
+            if (GetThreadDescription(thread, out text) >= 0 && text != IntPtr.Zero) {
+              string name = Marshal.PtrToStringUni(text);
+              LocalFree(text);
+              if (!string.IsNullOrEmpty(name)) o.Append("  named \"" + name + "\"\n");
+            }
+            if (SuspendThread(thread) == 0xFFFFFFFF) { o.Append("  (could not stop it to read it)\n"); continue; }
+            try {
+              for (int b = 0; b < ContextSize; b += 8) Marshal.WriteInt64(ctx, b, 0);
+              Marshal.WriteInt32(ctx, ContextFlagsAt, ContextFull);
+              if (!GetThreadContext(thread, ctx)) { o.Append("  (no context: " + Marshal.GetLastWin32Error() + ")\n"); continue; }
+              for (int b = 0; b < FrameSize; b += 8) Marshal.WriteInt64(frame, b, 0);
+              Marshal.WriteInt64(frame, 0, Marshal.ReadInt64(ctx, RipAt));
+              Marshal.WriteInt32(frame, 12, AddrFlat);
+              Marshal.WriteInt64(frame, 32, Marshal.ReadInt64(ctx, RbpAt));
+              Marshal.WriteInt32(frame, 44, AddrFlat);
+              Marshal.WriteInt64(frame, 48, Marshal.ReadInt64(ctx, RspAt));
+              Marshal.WriteInt32(frame, 60, AddrFlat);
+              for (int n = 0; n < 64; n++) {
+                if (!StackWalk64(MachineAmd64, process, thread, frame, ctx, IntPtr.Zero, tableAccess, moduleBase, IntPtr.Zero)) break;
+                ulong pc = (ulong)Marshal.ReadInt64(frame, 0);
+                if (pc == 0) break;
+                o.Append("  ").Append(Where(process, pc, symbol, symbols)).Append("\n");
+              }
+            } finally { ResumeThread(thread); }
+          } finally { CloseHandle(thread); }
+        }
+      } finally {
+        Marshal.FreeHGlobal(context); Marshal.FreeHGlobal(frame); Marshal.FreeHGlobal(symbol); Marshal.FreeHGlobal(nodes);
+        if (session != IntPtr.Zero) CloseThreadWaitChainSession(session);
+        if (symbols) SymCleanup(process);
+        CloseHandle(process);
+      }
+      return o.ToString();
+    }
+
+    static string Where(IntPtr process, ulong pc, IntPtr symbol, bool symbols) {
+      ulong module = symbols ? SymGetModuleBase64(process, pc) : 0;
+      if (module == 0) return "0x" + pc.ToString("X");
+      var name = new StringBuilder(260);
+      GetModuleBaseName(process, new IntPtr((long)module), name, 260);
+      string at = name + "+0x" + (pc - module).ToString("X");
+      for (int b = 0; b < SymbolSize; b += 4) Marshal.WriteInt32(symbol, b, 0);
+      Marshal.WriteInt32(symbol, 0, SymbolSize);
+      Marshal.WriteInt32(symbol, SymbolMaxNameAt, SymbolNameChars);
+      ulong off;
+      if (SymFromAddrW(process, pc, out off, symbol)) {
+        string s = Marshal.PtrToStringUni(new IntPtr(symbol.ToInt64() + SymbolNameAt));
+        if (!string.IsNullOrEmpty(s)) at += " (" + s + "+0x" + off.ToString("X") + ")";
+      }
+      return at;
+    }
+
+    // Windows' own reading of what the thread waits on and who holds it.
+    static string Chain(IntPtr session, uint tid, IntPtr nodes) {
+      uint count = MaxNodes;
+      int cycle;
+      // Out of process, critical sections and COM too.
+      if (!GetThreadWaitChain(session, IntPtr.Zero, 0x7, tid, ref count, nodes, out cycle))
+        return "  wait chain: none read (" + Marshal.GetLastWin32Error() + ")\n";
+      var o = new StringBuilder("  wait chain" + (cycle != 0 ? " (a DEADLOCK: it comes back to itself)" : "") + ":");
+      for (int i = 0; i < count; i++) {
+        IntPtr n = new IntPtr(nodes.ToInt64() + (long)i * NodeSize);
+        int kind = Marshal.ReadInt32(n, 0), status = Marshal.ReadInt32(n, 4);
+        string k = kind >= 0 && kind < Kinds.Length ? Kinds[kind] : kind.ToString();
+        string s = status >= 0 && status < Status.Length ? Status[status] : status.ToString();
+        if (kind == 8) o.Append(" -> thread " + Marshal.ReadInt32(n, 12) + " of process " + Marshal.ReadInt32(n, 8) + " (" + s + ", waiting " + Marshal.ReadInt32(n, 16) + " ms)");
+        else {
+          string name = Marshal.PtrToStringUni(new IntPtr(n.ToInt64() + 8));
+          o.Append(" -> " + k + (string.IsNullOrEmpty(name) ? "" : " \"" + name + "\"") + " (" + s + ")");
+        }
+      }
+      return o.Append("\n").ToString();
+    }
+
+    // Stacks, thread information, handles and the memory map, no game memory.
+    public static string Dump(uint pid, string file) {
+      IntPtr process = OpenProcess(ProcessQuery | ProcessRead | ProcessDupHandle, false, pid);
+      if (process == IntPtr.Zero) return "could not open the game (" + Marshal.GetLastWin32Error() + ")";
+      try {
+        using (var fs = new System.IO.FileStream(file, System.IO.FileMode.Create)) {
+          // HandleData 0x4, UnloadedModules 0x20, ProcessThreadData 0x100,
+          // FullMemoryInfo 0x800, ThreadInfo 0x1000.
+          if (!MiniDumpWriteDump(process, pid, fs.SafeFileHandle, 0x4 | 0x20 | 0x100 | 0x800 | 0x1000, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero))
+            return "MiniDumpWriteDump failed (" + Marshal.GetLastWin32Error() + ")";
+        }
+        return "written";
+      } finally { CloseHandle(process); }
+    }
+  }
+}
+'@
+}
+
+# The game's main thread is its first; the others follow busiest first over
+# one second, so the threads that matter lead the file.
+function Save-GameStall($proc, [string]$why) {
+    $proc.Refresh()
+    # A thread can end between the list and the read of it; Windows then
+    # refuses the read, and the row says so instead of a number.
+    $before = @{}
+    foreach ($t in $proc.Threads) {
+        try { $before[$t.Id] = $t.TotalProcessorTime.TotalMilliseconds }
+        catch { $before[$t.Id] = $null; Write-Verbose "thread $($t.Id): $($_.Exception.Message)" }
+    }
+    Start-Sleep -Seconds 1
+    $proc.Refresh()
+    $rows = foreach ($t in $proc.Threads) {
+        try {
+            $cpu = $(if ($null -ne $before[$t.Id]) { [int]($t.TotalProcessorTime.TotalMilliseconds - $before[$t.Id]) } else { 0 })
+            $wait = $(if ($t.ThreadState -eq 'Wait') { 'waiting, ' + $t.WaitReason } else { [string]$t.ThreadState })
+            [pscustomobject]@{ Id = $t.Id; Start = $t.StartTime; Cpu = $cpu; Wait = $wait; StartAddress = ('0x{0:X}' -f [int64]$t.StartAddress) }
+        } catch {
+            [pscustomobject]@{ Id = $t.Id; Start = $null; Cpu = 0; Wait = ('not readable: ' + $_.Exception.Message); StartAddress = '?' }
+        }
+    }
+    $main = $rows | Where-Object Start | Sort-Object Start | Select-Object -First 1
+    $ordered = @($main) + @($rows | Where-Object { $_.Id -ne $main.Id } | Sort-Object Cpu -Descending)
+    $heads = @($ordered | ForEach-Object {
+        ($(if ($_.Id -eq $main.Id) { 'MAIN THREAD ' } else { '' })) + "thread $($_.Id), $($_.Cpu) ms of processor in the last second, $($_.Wait), started at $($_.StartAddress)"
+    })
+    $symbolPath = (Split-Path $proc.Path) + ';' + (Join-Path (Split-Path $proc.Path) 'Data\SKSE\Plugins')
+    $text = [ThornswoodRealClient.Stall]::Walk([uint32]$proc.Id, [uint32[]]@($ordered | ForEach-Object { $_.Id }), [string[]]$heads, $symbolPath)
+    $file = Join-Path $Out 'game-stacks.txt'
+    [IO.File]::WriteAllText($file, "SkyrimSE.exe, process $($proc.Id): $why`n" + $text)
+    $dumpDir = $Out + '-dump'
+    New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
+    $dump = Join-Path $dumpDir 'SkyrimSE.dmp'
+    $how = [ThornswoodRealClient.Stall]::Dump([uint32]$proc.Id, $dump)
+    Say "Wrote every game thread's stack and wait chain to game-stacks.txt ($($rows.Count) threads); the dump of stacks, threads and handles: $how, $dump (kept on this PC only)."
 }
 
 function Get-GameProcess {
@@ -696,6 +924,8 @@ try {
     $deadline = (Get-Date).AddMinutes($Minutes)
     $script:resultsReadAt = 0
     $sawGame = $false
+    $gameUpAt = $null
+    $tookRun = $false
     $shots = 0
     while ($true) {
         if ((Get-Date) -gt $deadline) { $result = 'timeout'; $note = "no end in $Minutes minutes"; break }
@@ -709,6 +939,7 @@ try {
                 Say "The game is up, process $($proc.Id)"
                 $pluginOff = Get-PluginMismatch
                 if ($pluginOff) { Say ('Note: ' + $pluginOff + '.') }
+                $gameUpAt = Get-Date
             }
             $sawGame = $true
         }
@@ -722,7 +953,7 @@ try {
             switch ($o.t) {
                 'step' { Say ('step ' + $o.i + ' ' + $o.do + ': ' + ($(if ($o.ok) { 'pass' } else { 'FAIL' })) + ' in ' + $o.ms + ' ms ' + $o.note) }
                 'menu' { Say ('menu ' + $o.name + ($(if ($o.open) { ' opened' } else { ' closed' }))) }
-                'start' { Say "The plugin took the run ($($o.steps) steps)" }
+                'start' { $tookRun = $true; Say "The plugin took the run ($($o.steps) steps)" }
                 'task' { Say ('test task #' + $o.task + ': ' + ($(if ($o.ok) { 'passed' } else { 'FAILED at step ' + $o.step + ', ' + $o.note }))) }
                 'furniture' { Say ($(if ($o.enter) { 'sat down at ' } else { 'got up from ' }) + $o.ref + ($(if ($o.bed) { ' (a bed)' } else { '' }))) }
                 'done' { $result = $(if ($o.ok) { 'passed' } else { 'failed' }); $note = "$($o.passed) of $($o.steps) steps passed. $($o.note)" }
@@ -756,6 +987,13 @@ try {
             }
         }
         if ($ended) { break }
+        if ($proc -and -not $tookRun -and $gameUpAt -and ((Get-Date) - $gameUpAt).TotalMinutes -ge $StallMinutes) {
+            $why = "up $StallMinutes minutes without taking the run file"
+            Say "The game has been $why; looking at where its threads wait."
+            Save-GameStall $proc $why
+            $result = 'stalled'; $note = "the game sat $StallMinutes minutes without taking the run file; its threads' stacks and wait chains are in game-stacks.txt"
+            break
+        }
         Start-Sleep -Milliseconds 200
     }
 } catch {

@@ -248,9 +248,12 @@ const furnitureOuts = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.type
 // #3120 moves every Woodworker row its mod put at a smithing forge (the forge
 // or the Skyforge), and #5885 (#5037) the cut ones with the rest, so neither
 // keeps one. The three weapon conversions the Last plugin hides are refused
-// before assignment to a trade (#4509), leaving six active recipes moved
-// from a forge. A temper at the sharpening wheel is never seen by the
-// server and is not moved (Build-RecipeTable.ps1).
+// before assignment to a trade (#4509). Patrick's picks of 20 December
+// (#9603) put Immersive Weapons and More Craftable Equipment pieces back in
+// the book, so 29 recipes moved from a forge are made: 23 of Immersive
+// Weapons, 3 of More Craftable Equipment and the 3 Riekling spears (the
+// content build of 21 Dec 2026 counted them). A temper at the sharpening
+// wheel is never seen by the server and is not moved (Build-RecipeTable.ps1).
 const FORGES = ['CraftingSmithingForge', 'CraftingSmithingSkyforge'];
 const benchMoved = atBench.filter((r) => r.movedFrom).length;
 const madeMoved = atBench.filter((r) => r.movedFrom && r.book !== 'cut').length;
@@ -282,9 +285,9 @@ for (const expected of INSTRUMENTS) {
     JSON.stringify(row.inputItems.map(x => [x.item, x.count]).sort()) === JSON.stringify(expected.inputs.slice().sort()));
 }
 const movedAt = atBench.length - furnitureOuts.length - benchMoved - ladles.length - instruments.length;
-yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (6 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
+yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (29 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
     atBench.length + ', ' + benchMoved + ' moved off the forges, ' + madeMoved + ' not cut, ' + leftAtForge.length + ' Woodworker rows left at them, ' + furnitureOuts.length + ' of them furniture, ' + ladles.length + ' ladle)',
-    movedAt === 26 && madeMoved === 6 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
+    movedAt === 26 && madeMoved === 29 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
     atBench.filter((r) => r.movedFrom).every((r) => FORGES.indexOf(r.movedFromName) >= 0 && r.owner === 'Woodworker') &&
     furnitureOuts.every((o) => atBench.some((r) => r.out === o)) &&
     atBench.every((r) => r.benchName === 'ThornswoodCraftingWoodworking'));

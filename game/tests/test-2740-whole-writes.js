@@ -75,7 +75,7 @@ const writers = [
     between("var onlineFile = path.join(dataDir, 'online.json');", "console.log('[thornswood] online count published at '"),
     /mp\.writeFileWhole\(onlineFile, /],
   ['private/characters.json, the roster',
-    between('Into a file beside it and then renamed over it, never written in place.', '\n    push();\n'),
+    between('Into a file beside it and then renamed over it, never written in place.', '\n    return wrote;\n'),
     /mp\.writeFileWhole\(FILE, JSON\.stringify\(\{ at: Date\.now\(\), who: book \}\)\)/],
   ['private/allowed.json, the door list',
     between('var enforce = false;', "note('list refreshed from the site, '"),
@@ -85,10 +85,9 @@ const writers = [
     /mp\.writeFileWhole\(DST, JSON\.stringify\(out\)\)/],
   ['private/take-limit.json, the take limit',
     between("var FILE = path.join(privDir, 'take-limit.json');", "could not write the take limit: "),
-    /mp\.writeFileWhole\(FILE, JSON\.stringify\(\{ at: t, counts: counts \}\)\)/],
-  ['private/mod-settings.json, the mod settings',
-    between('see the roster\'s write(). */', "mlog('could not write', FILE + ':', e);"),
-    /mp\.writeFileWhole\(FILE, JSON\.stringify\(\{ at: Date\.now\(\), who: book \}\)\)/]
+    /mp\.writeFileWhole\(FILE, JSON\.stringify\(\{ at: t, counts: counts \}\)\)/]
+  // private/mod-settings.json is no longer written: the server sets the mod
+  // settings from a staff table (#9209, game/tests/test-mod-settings.js).
 ];
 for (const [what, block, whole] of writers) {
   yes(what + ': its block is in gamemode.js', block.length > 0);

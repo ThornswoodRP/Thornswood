@@ -35,7 +35,7 @@
         throw new Error('An unrelated spell type cannot be read safely.');
       }
       var desc = mp.getDescFromId(id);
-      if (kind.type !== 0 || (typeof INSTRUMENT_SPELL !== 'undefined' && String(INSTRUMENT_SPELL).toLowerCase() === String(desc).toLowerCase())) {
+      if (kind.type !== 0) {
         return true;
       }
       if (history.indexOf(desc) < 0) { history.push(desc); }

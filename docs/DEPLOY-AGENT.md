@@ -16,7 +16,8 @@ It does two jobs with the same code:
 
 - **Deploy one Release by its tag**, for the deploy gate's `Deploy-Release`
   verb. This came first (Patrick, 31 Oct 2026). A rollback is this with the
-  Release before.
+  Release before. It makes a Deployment of the tag and says how it went on
+  it, so GitHub names what the box runs (#8475).
 - **Apply each new Deployment by itself**, as the Windows service. Dev first.
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
@@ -62,7 +63,7 @@ build** (the engine).
 | Content build | Built by the agent (#5191) where `agent.json` names `content`: a merge whose content inputs have no build makes a Deployment to **Content**, and the agent has the gate's `Build-Content` verb build the content plugin and the tables on the box, then puts the build on a draft Release for the merge release. See "The content build" below. |
 | Release news | After a Deployment goes in, the agent leaves its Release's notes for the bot, which posts them once (#5187). See "Release news" below. |
 | Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #announcements (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
-| Launcher and game files | Not the agent's job: they reach people through the launcher's feed and a Ship. Since #5179 every Release carries them as well (the signed launcher, the game files and the Velopack packages of both), attested, for the launcher's move to Velopack; the agent logs them as left alone. |
+| Launcher and game files | Not the agent's job: every Release carries them (the signed launcher, the game files and the Velopack packages of both, #5179), attested, and each launcher takes its channel's from GitHub (#5608); the agent logs them as left alone. |
 | Bot pass before each dev Deployment | Once `Install-DeployAgent` has set up its task, every Deployment waits on a bot pass on a throwaway copy of dev with the new gamemode (#5196, below). A FAIL fails the Deployment and dev keeps what it runs. A deploy by tag (the gate's `Deploy-Release`, a rollback) does not wait on one. |
 | Steps after a deploy | Run by the agent (#5186), once each, after a Deployment of the Release carrying them succeeds: a pull request's file under `deploy/after/` names gate verbs to run and checks for a person in the game, instead of a run note. See "Steps after a deploy" below. merge-release.yml puts them in every Release as the part `after`. |
 | Parity check after a dev Deployment | Run by the agent (#5180): once a dev Deployment is in, it asks the gate for `Check-ProdParity` and opens one issue labelled `parity` for each row to review that has no open issue by the same title. It never puts anything back by itself and never changes how the Deployment went. See "After a dev Deployment" below. |
@@ -127,14 +128,27 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Tag build-20261101.12'
 That is the gate verb for
 [Deploy-Release.ps1](../scripts/deploy/Deploy-Release.ps1). It runs
 `thornswood-agent.exe deploy --environment dev --tag <tag>` on the box, which
-does steps 3 to 7 below with no Deployment to report on, and prints the
-address of the log. The tags are on the
+makes a Deployment of the tag to the environment (Dev, Site or Discord bot),
+does steps 3 to 7 below, and says how it went on that Deployment with the
+log beside it, and prints the address of the log. The tags are on the
 repository's Releases page as `build-<date>.<n>`. To roll dev back, deploy the tag before the one that
 is on it now; the box's deploy record says which one that is
 (`http://play.thornswood.net:7788/thornswood-deploy.json`).
 
-A deploy by tag asks the App for **Contents: read** only, so it works before
-the App holds Deployments.
+Launchers (#6210), the News tab, the site's setup download (#8474) and
+promote-main.yml all read what an environment runs from its Deployments, so
+a deploy that told GitHub nothing left them naming the Release before it
+(#8475). The Deployment it makes is shaped like merge-release.yml's (task
+deploy, no commit statuses waited on, the site and the bot production) and
+its payload carries `"by": "tag"` beside the Release. The service never
+applies one: the verb is applying it, and says in progress, then success or
+failure with the log. When GitHub makes no Deployment, nothing is applied.
+A success marks the Deployments before it inactive, as a merge release's
+does, and starts the same workflows a merge release's success does: Close
+shipped issues, After deploy (no steps run by tag, so it finds none) and,
+for Dev, Promote what Dev runs, which starts nothing for a build already
+promoted or older than main. A deploy by tag asks the App for
+**Deployments: write** and **Contents: read**, the service's own.
 
 ## How a change reaches dev
 
@@ -353,7 +367,7 @@ a copy of dev that nobody plays on:
    server's lines about its NPCs and traders), **jail** (the bot is a Guard of Falkreath: the copy's door has
    no site, so the pass writes the role into the copy's own
    `private\allowed.json` the way the site's answer lands, and the bot
-   takes the office over the relay as the Office page does; it goes through
+   takes the office over the relay as the Office tab does; it goes through
    Falkreath Barracks down into the jail, the cell door offers it the
    cell's lock, and Unlock, Lock and Unlock again are each answered,
    written to `private\law.json` and followed by the line at the door),
@@ -557,17 +571,32 @@ one drops it from the queue.
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box.
 
+### A hotfix's content
+
+A hotfix (#9810) is a commit of the build Main runs plus a fix, on no branch,
+so its ask names it: `{"content": "<key>", "server": "dev", "hotfix": true,
+"commit": "<commit>"}`. The agent asks the gate for `Build-Content -Server dev
+-Hotfix <commit>`. The verb fetches the commit and works it out again from
+main's own commits (`scripts/release/HotfixCommit.ps1`); one that holds
+anything else is refused before any of it runs. The build is kept apart, in
+`C:\Thornswood-ContentBuilds\hotfix-<server>\<key>`, the newest 4, and goes on
+the draft `content-hotfix-<server>-<key>`, which only `hotfix.yml` takes. A
+fix that changes no content input has the live build's key, and the build
+already kept for that is used.
+
 ## Release news
 
 Once a Deployment's success is on GitHub, the agent reads its Release again
 and writes the tag, name and notes to
 `C:\Thornswood-Deploys\for-bot\news-<environment>.json`, a folder only
 SYSTEM, Administrators and the bot's account read. The bot
-(`watch_release_news` in `bot/bot_news.py`) posts each tag once: a merge's release
-in #staff-news, a main release in #updates (#news until 28 Nov 2026), each
-by its id. A release
-whose notes start "Nothing people would notice" (merge-release.yml's line for
-a merge whose pull requests say none), and one deployed over a day ago, are
+(`watch_release_news` in `bot/bot_news.py`) posts each tag once: a release
+the dev server runs in #staff-news, a main release in #updates (#news until
+28 Nov 2026), each by its id. A build only the site or the bot runs is
+neither server's news; its site and bot changes are said in #updates as Main
+Server changes. A post has the notes of every build since the one that server
+ran before, so a build dev refused is in the next dev post, and notes too
+long for a post go with it as a text file. One deployed over a day ago is
 written down without a post. A rollback by tag is not news and leaves none.
 
 ## Restart notices
@@ -633,7 +662,8 @@ byte for byte, held to the same signature.
    `gh workflow run promote-main.yml --ref main -f tag=build-1.3.<n>`
 2. [promote-main.yml](../.github/workflows/promote-main.yml) holds the tag to
    a published build Release with its signed manifest and a Deployment of it
-   to **Dev** that ended in success, then waits in the **Main** environment.
+   to **Dev** that ended in success (for a hotfix, one to **Hotfix**, below),
+   then waits in the **Main** environment.
 3. Patrick approves it on the run ("Review deployments"). A rejection ends
    it and nothing reaches main.
 4. The approved job first puts out main's launcher package, when the
@@ -652,11 +682,36 @@ byte for byte, held to the same signature.
    on dev: a reload when the live server runs the server build the Release
    records, otherwise a stop, swap and start under a hold. It refuses a
    folder whose settings do not name the live port, 7777. There is no bot
-   pass; the Release passed one on dev.
+   pass; the Release passed one on dev, or a hotfix on a copy of this server.
 
 Main goes back the same way: promote the Release main ran before. The gate's
 `Deploy-Release` verb puts a tag on dev only, and the agent refuses a tag
 for main.
+
+### A hotfix
+
+A hotfix is the build Main runs plus one fix (#9810,
+[Release to main](guide/release-to-main.md#a-hotfix)). Dev never runs it, since
+Dev has everything merged since. Before Patrick is asked, the agent tries it
+on a copy of the live server instead (his A on q-9810-hotfix-dev, 21 Dec):
+
+- The ask is a Deployment to **Hotfix** naming the Release. The agent watches
+  for it once it looks after main and has a bot pass, in a loop of its own, so
+  it waits behind nothing but a bot pass already playing.
+- It holds the Release to its signature like any other, and to its signed
+  manifest's `hotfix`: the build it says it stands on must be the one main
+  runs.
+- It then plays the bot pass above, in the same folder and task, with the
+  copy made from `C:\Thornswood-Server` instead of dev's folder. The live
+  server is only read; it keeps running and nothing goes in, whatever the
+  pass says.
+- The Deployment's status is the answer. A success starts the promotion
+  ([promote-on-dev.yml](../.github/workflows/promote-on-dev.yml)), and step 4
+  above takes it in the place of dev having run the Release.
+
+[promote-main.yml](../.github/workflows/promote-main.yml) checks the same
+again before it asks (`scripts/release/HotfixPromotion.ps1`), and while Main
+runs a hotfix it refuses every build made before the fix.
 
 Reading who approved needs Actions: read, which the box admin App holds
 (Actions read and write since 30 Oct, #5006). The agent asks for it only
@@ -671,8 +726,8 @@ exists with Patrick as its reviewer, and `-NoMain` turns it off.
   turn, and reads the box admin App's key, which only SYSTEM,
   Administrators and the admin service can read.
 - From that key it mints its own GitHub token for each hour, asking only for
-  **Deployments: write** and **Contents: read** on this repository (Contents:
-  read alone for a deploy by tag). The token lives in memory only. The
+  **Deployments: write** and **Contents: read** on this repository, for a
+  deploy by tag as well (#8475). The token lives in memory only. The
   repository is the one the box's checkout came from, written into
   `agent.json` by the installer, so nothing names an account and the move to
   an organization (#5184) needs no change here. The App has to hold Deployments first: an owner adds

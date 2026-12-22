@@ -6,22 +6,18 @@
 // October it still listed the skill manuals, which left on 21 September, and
 // named neither the woodworking bench, the furniture, the teas, the well and
 // water buckets nor the burnt and fine meals. Since #2993 the tool builds the
-// description from the records the plugin holds, a row of CONTENTS for each
-// kind of record.
+// description from the records the plugin holds: KINDS has the words for each
+// type of record, so a new record is described without a line written for it.
 //
 // This proves:
 //
 //   1. the committed plugin's description is the one the tool builds from its
 //      records, it fits the 512
 //      bytes the format gives it, and it names no skill manual;
-//   2. every record of the committed plugin is named by a row, every row
-//      names a group of OWN_GROUPS or BETHESDA_GROUPS and puts it in the
-//      description, and the description with every group in it fits the 512
-//      bytes, so no new kind of record can run it over (#8455: six open
-//      pull requests each added a row of their own words to a description
-//      at 503 of 512);
-//   3. a group whose records have all left drops out of the description by
-//      itself, and a kind of record no row names comes back unnamed;
+//   2. every record of the committed plugin is of a type with a row, and the
+//      words of every type of Thornswood's it holds are in the description;
+//   3. a type whose records have all left drops out of the description by
+//      itself, and a type with no row comes back unnamed;
 //   4. the header the tool writes (#5191: it writes the whole plugin from
 //      its sources) is the committed header byte for byte, given its
 //      records; and with no game to copy from, the tool writes nothing.
@@ -94,8 +90,12 @@ const shipped = fs.readFileSync(ESP);
 const recs = records(shipped);
 const said = description(shipped);
 const keys = recs.map(r => r.tag + ' ' + r.edid);
+// The tool names the dungeon tier copies once, as DUNGEON (#8100), when the
+// plugin holds any: each copied room's editor id is its own with its tier
+// after it (scripts/mods/dungeon_copies.py, renamed).
+if (recs.some(r => r.tag === 'CELL' && /Tier[2-5]$/.test(r.edid))) { keys.push('DUNGEON '); }
 
-// The tool's own CONTENTS and description_of, asked about a list of keys.
+// The tool's own KINDS and description_of, asked about a list of keys.
 const ASK = [
   'import importlib.util, json, sys',
   'spec = importlib.util.spec_from_file_location("acr", sys.argv[1])',
@@ -104,11 +104,8 @@ const ASK = [
   'for keys in json.load(sys.stdin):',
   '    text, unnamed = acr.description_of(keys)',
   '    out.append({"text": text.decode("ascii"), "unnamed": unnamed})',
-  'rows = [{"pattern": p, "whose": w, "group": t} for p, w, t in acr.CONTENTS]',
-  'print(json.dumps({"answers": out, "rows": rows, "most": acr.DESCRIPTION_MOST,',
-  '                  "own": list(acr.OWN_GROUPS), "bethesda": list(acr.BETHESDA_GROUPS),',
-  '                  "longest": acr.longest_description().decode("ascii"),',
-  '                  "unknown": [list(r) for r in acr.groups_unknown()]}))',
+  'rows = [{"tag": t, "words": w} for t, w in acr.KINDS + acr.PLACED]',
+  'print(json.dumps({"answers": out, "rows": rows, "most": acr.DESCRIPTION_MOST}))',
 ].join('\n');
 function ask(lists) {
   for (const exe of ['python', 'py', 'python3']) {
@@ -118,17 +115,11 @@ function ask(lists) {
   return null;
 }
 
-const rowAt = (rows, k) => rows.findIndex(r => new RegExp('^(?:' + r.pattern + ')').test(k));
-const first = ask([]);
-const booksRow = first ? rowAt(first.rows, 'BOOK ThornswoodWelcome') : -1;
-const books = first && booksRow >= 0 ? first.rows[booksRow].group : null;
-const inBooks = k => first && booksRow >= 0 && first.rows[rowAt(first.rows, k)] && first.rows[rowAt(first.rows, k)].group === books;
-const without = keys.filter(k => k !== 'BOOK ThornswoodWelcome');
-const noBooks = keys.filter(k => !inBooks(k));
-const answer = ask([keys, without, noBooks, keys.concat(['BOOK ThornswoodSkillManualAlchemy'])]);
+const without = keys.filter(k => !k.startsWith('BOOK '));
+const answer = ask([keys, without, keys.concat(['RACE ThornswoodRace'])]);
 yes('python is on this machine and the tool answers', answer !== null);
 if (answer) {
-  const [all, noWelcome, noGroup, manual] = answer.answers;
+  const [all, noBooks, odd] = answer.answers;
   // --------------------------------------------- 1. the committed plugin --
   yes('1 the committed plugin\'s description is the one the tool builds from its records: ' + JSON.stringify(said),
       said === all.text);
@@ -138,38 +129,23 @@ if (answer) {
   yes('1 it names no skill manual, which left the plugin on 21 September', !!said && !/manual/i.test(said));
   yes('1 it is still Thornswood\'s, as #400 asks', !!said && /^Thornswood's content: /.test(said));
 
-  // ------------------------------------------------- 2. the rows, groups --
-  yes('2 every record of the committed plugin is named by a row (' + keys.length + ')' +
+  // ---------------------------------------------------------- 2. the rows --
+  yes('2 every record of the committed plugin is of a type with a row (' + keys.length + ')' +
       (all.unnamed.length ? ': not ' + all.unnamed.join(', ') : ''), all.unnamed.length === 0);
-  const rowOf = k => rowAt(answer.rows, k);
-  const used = new Set(keys.map(rowOf));
-  yes('2 every row names a group of its own list, OWN_GROUPS or BETHESDA_GROUPS (#8455)' +
-      (answer.unknown.length ? ': not ' + answer.unknown.map(r => r[2]).join(', ') : ''), answer.unknown.length === 0);
-  const missing = answer.rows.filter((r, i) => used.has(i) && r.group && all.text.indexOf(r.group) < 0);
-  yes('2 each row that names a record puts its group in the description' +
-      (missing.length ? ': not ' + missing.map(r => r.group).join(', ') : ''), missing.length === 0);
-  const idle = answer.rows.filter((r, i) => !used.has(i));
-  yes('2 and no row is there for nothing' + (idle.length ? ': ' + idle.map(r => r.pattern).join(', ') : ''),
-      idle.length === 0);
-  // The cause of #8455: a row of its own words for each kind of record made
-  // the description longer with every kind added. The groups are a fixed
-  // list, so the longest description any plugin can have is every group.
-  const longest = Buffer.byteLength(answer.longest, 'latin1') + 1;
-  yes('2 with every group in it the description fits the ' + answer.most + ' bytes (' + longest + '), so no new kind of record can run it over',
-      longest <= answer.most);
-  yes('2 and the description the tool builds is never longer than that one',
-      Buffer.byteLength(all.text, 'latin1') + 1 <= longest);
+  const wordsOf = k => (answer.rows.find(r => r.tag === k.split(' ')[0]) || {}).words;
+  const ours = keys.filter(k => / Thornswood/.test(k) || k === 'DUNGEON ');
+  const want = [...new Set(ours.map(wordsOf).filter(Boolean))];
+  const missing = want.filter(w => !said || said.indexOf(w) < 0);
+  yes('2 the words of each type of Thornswood\'s records are in the description (' + want.length + ')' +
+      (missing.length ? ': not ' + missing.join(', ') : ''), want.length > 5 && missing.length === 0);
 
-  // ------------------------------------------------- 3. rows come and go --
-  yes('3 the welcome letter is named by a row', booksRow >= 0 && !!books);
-  yes('3 with the welcome letter gone, its group stays while another of its records is there: ' + JSON.stringify(noWelcome.text),
-      noWelcome.unnamed.length === 0 && (noBooks.length === without.length || noWelcome.text.indexOf(books) >= 0));
-  yes('3 with every record of its group gone, the group leaves the description: ' + JSON.stringify(noGroup.text),
-      noGroup.unnamed.length === 0 && noGroup.text.indexOf(books) < 0);
-  const others = answer.rows.filter((r, i) => used.has(i) && r.group && r.group !== books);
-  yes('3 and every other group stays', others.every(r => noGroup.text.indexOf(r.group) >= 0));
-  yes('3 a skill manual back is a kind of record no row names',
-      manual.unnamed.length === 1 && manual.unnamed[0] === 'BOOK ThornswoodSkillManualAlchemy');
+  // ------------------------------------------------ 3. types come and go --
+  yes('3 with every book gone, their word leaves the description: ' + JSON.stringify(noBooks.text),
+      noBooks.unnamed.length === 0 && !/books/.test(noBooks.text) && /books/.test(all.text));
+  yes('3 and every other type\'s words stay',
+      want.filter(w => w !== 'books').every(w => noBooks.text.indexOf(w) >= 0));
+  yes('3 a record of a type with no row comes back unnamed',
+      odd.unnamed.length === 1 && odd.unnamed[0] === 'RACE ThornswoodRace');
 }
 
 // ------------------------------------------- 4. the header the tool writes --
@@ -185,6 +161,7 @@ const HEAD = [
   'hs = struct.unpack_from("<I", raw, 4)[0]',
   'count = struct.unpack_from("<i", raw, 24 + 6 + 4)[0]',
   'keys = [r.tag.decode() + " " + r.editor_id() for r in acr.every_record(acr.parse(raw, 24 + hs, len(raw)))]',
+  'keys += ["DUNGEON "] if any(k.startswith("CELL ") and k[-5:-1] == "Tier" and k[-1] in "2345" for k in keys) else []',
   'text, unnamed = acr.description_of(keys)',
   'print("same" if acr.header(text, count) == raw[:24 + hs] and not unnamed else "differs")',
 ].join('\n');

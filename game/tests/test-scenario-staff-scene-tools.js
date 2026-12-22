@@ -26,6 +26,13 @@ yes('killall stays out of playtest help and is named to admins',
 yes('a queued playtester command enables native server god mode',
   /is on/.test(ask(TESTER,'/godmode on'))&&w.mp().get(TESTER,'isGodMode')===true);
 yes('god mode includes effective flight',w.row(TESTER).thornswoodStaffTools.fly===true);
+function speed() { return (w.row(TESTER).thornswoodCharacter.panel.effects || {}).speedMult || 0; }
+const regularGodModeSpeed = speed();
+yes('the separate god mode speed command adds 50 in the real character effect map',
+  /speed boost is on/i.test(ask(TESTER,'/godmode speed on')) && speed() === regularGodModeSpeed + 50);
+yes('ending the speed boost restores the previous effect while god mode remains on',
+  /speed boost is off/i.test(ask(TESTER,'/godmode speed off')) && speed() === regularGodModeSpeed &&
+  w.mp().get(TESTER,'isGodMode') === true);
 yes('a queued off command restores ordinary server damage behavior',
   /is off/.test(ask(TESTER,'/godmode off'))&&w.mp().get(TESTER,'isGodMode')===false);
 yes('staff without Admin cannot use destructive cleanup',/not yours/.test(ask(STAFF,'/killall')));
@@ -39,8 +46,10 @@ yes('a queued phase confirms the native move and drops the old stuck trail',
   !trail.trail.some(p=>p.pos[0]===9999)&&trail.last!==oldPoint);
 yes('flight can be enabled through the real queued route',/is on/.test(ask(TESTER,'/fly on'))&&w.row(TESTER).thornswoodStaffTools.fly===true);
 yes('a native god-mode grant is active before reload',/is on/.test(ask(TESTER,'/godmode on'))&&w.mp().get(TESTER,'isGodMode')===true);
+ask(TESTER,'/godmode speed on');
 yes('hot reload remains loaded while withdrawing old runtime modes',w.reload());
 yes('the prior module withdrew flight and server protection during reload',w.row(TESTER).thornswoodStaffTools.fly===false&&w.mp().get(TESTER,'isGodMode')===false);
+yes('the withdrawn mode also removed the boost',speed() < regularGodModeSpeed + 50);
 yes('a new explicit mode request works after reload',/is on/.test(ask(TESTER,'/godmode on'))&&w.mp().get(TESTER,'isGodMode')===true);
 let bad=0;
 for(const value of ['true',1,null]){try{w.mp().set(TESTER,'isGodMode',value);}catch(e){bad++;}}
@@ -52,10 +61,39 @@ yes('the stand-in rejects string actor ids instead of masking bad native calls',
 ask(TESTER,'/godmode off');w.row(TESTER).isDead=true;
 let deadRefused=false;try{w.mp().set(TESTER,'isGodMode',true);}catch(e){deadRefused=true;}
 yes('the stand-in rejects dead enable instead of masking a resurrection',deadRefused&&w.row(TESTER).isDead===true);
-w.row(TESTER).isDead=false;ask(TESTER,'/invisible on');
+w.row(TESTER).isDead=false;
+w.say(ADMIN,'/party '+TESTER.toString(16));w.run(300);w.say(TESTER,'/yes');w.run(300);
 w.box().__thornswoodSocial.nearTick();
-yes('invisibility also hides nearby name tags',w.row(ADMIN).thornswoodNear.w[TESTER.toString(16)].h===1);
+const marks=()=>((w.row(ADMIN).thornswoodPartyAt||{}).m||[]).map(r=>r.a);
+yes('a party member is on the party\'s map and compass markers',marks().includes(TESTER.toString(16)));
+ask(TESTER,'/invisible on');
+w.box().__thornswoodSocial.nearTick();
+yes('invisibility takes them off the party\'s markers too',!marks().includes(TESTER.toString(16)));
+yes('invisibility takes them off the near list, so no name tag and no look prompt',!(TESTER.toString(16) in w.row(ADMIN).thornswoodNear.w));
 ask(TESTER,'/invisible off');w.box().__thornswoodSocial.nearTick();
-yes('ordinary name visibility returns when the mode ends',w.row(ADMIN).thornswoodNear.w[TESTER.toString(16)].h===0);
+yes('they are back on the near list, name shown, when the mode ends',w.row(ADMIN).thornswoodNear.w[TESTER.toString(16)].h===0);
 assert.equal(typeof w.box().__thornswoodStaff.authorizeTool,'function');
+// Use the real queued command path, catalogue destination and safe movement.
+const population=w.box().__thornswoodNpcPopulation,worldView=()=>w.row(ADMIN).thornswoodStaffWorld;
+ask(ADMIN,'/staffworld spawns view');
+const habitat=worldView()&&worldView().spawns&&worldView().spawns.rows.find(r=>r.setting&&r.setting.canGo);
+yes('world admin can inspect a real habitat with a recorded land destination',!!habitat);
+if(habitat){
+  const key=JSON.stringify(habitat.key),line='/staffworld spawns goto '+key,dest=population.staffHabitatDestination(habitat.key);
+  const before=w.row(TESTER).pos.slice();ask(TESTER,line);
+  yes('ordinary requested habitat move changes no position',w.row(TESTER).pos.every((v,i)=>v===before[i]));
+  w.box().__thornswoodCuffs.cuffedBy=()=>1;const restrained=w.row(ADMIN).pos.slice();ask(ADMIN,line);
+  yes('cuffed staff cannot move to a habitat',w.row(ADMIN).pos.every((v,i)=>v===restrained[i])&&worldView().said.includes('refused'));
+  w.box().__thornswoodCuffs.cuffedBy=()=>0;ask(ADMIN,line);
+  yes('authorized move uses exact recorded native position',destinationMatches()&&worldView().said.includes('Moved to'));
+  function destinationMatches(){return w.row(ADMIN).pos.every((v,i)=>v===dest.pos[i]);}
+}
+// The registered command router and character view use independent delegated permissions.
+const realPolicy=w.box().__thornswoodStaffPermissions,policyBefore=realPolicy.allows;
+realPolicy.allows=(pid,key,tier)=>pid===103?key==='rules'&&tier==='staff':policyBefore(pid,key,tier);
+ask(TESTER,'/staffworld npcs view');const npcView=w.row(TESTER).thornswoodStaffWorld;
+yes('proved Rules-only account reaches real registered NPC route',npcView&&npcView.allowed&&npcView.tab==='npcs'&&!!npcView.npcs&&!npcView.admin);
+ask(TESTER,'/staffworld spawns view');yes('World route independently refuses Rules-only account',w.row(TESTER).thornswoodStaffWorld===npcView);
+ask(TESTER,'/staffworld npcs reset '+npcView.npcs.revision+' animal:fox');yes('Rules viewer without admin cannot edit',w.row(TESTER).thornswoodStaffWorld.said.includes('Only an authorized admin'));
+realPolicy.allows=policyBefore;
 t.done(w);

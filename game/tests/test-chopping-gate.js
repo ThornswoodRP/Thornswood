@@ -191,12 +191,13 @@ function server() {
     'mp', 'guard', 'globalThis', 'log', 'notify', 'say', 'Date',
     'STATIONS', 'ITEMS', 'BENCH_BY_BASE', 'BENCH_ACCESS', 'NO_PROFESSION',
     'stateOf', 'P', 'toolGate', 'addItem', 'creditWork', 'wearTool',
-    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'bless',
+    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'FACTION_ALTARS', 'bless',
     'isCrop', 'farmActivate', 'isFish', 'fish', 'isGame', 'game',
     'isPlant', 'harvest', 'putBack', 'isVein', 'mineOre',
     'isCarcass', 'HUNTS_BY_BASE', 'classGate', 'swingEnd'
   ];
-  const body = 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
+  // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
+  const body = 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + 'function idOf() { return 0; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
     loot + '\n' + chopping + '\n' +
     'globalThis.__thornswoodCharacter = { gateHalf: gateHalf };\n' +
     handler + '\n' +
@@ -230,7 +231,7 @@ function server() {
     function () { return null; },
     branch('kindIsContainer', false),
     branch('mineSalt', 'SALT'), branch('burnCharcoal', 'KILN'),
-    {}, branch('bless', 'SHRINE'),
+    {}, {}, branch('bless', 'SHRINE'),
     branch('isCrop', false), branch('farmActivate', 'CROP'),
     branch('isFish', false), branch('fish', 'FISH'),
     branch('isGame', false), branch('game', 'GAME'),

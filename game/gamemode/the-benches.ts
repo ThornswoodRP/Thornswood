@@ -222,8 +222,14 @@ function benchGate(actorId, baseDesc) {
   if (!s) { return null; }
 
   // No profession, nothing made, and the sentence says which key fixes it
-  // (NO_PROFESSION_AT_A_BENCH, #1037).
-  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
+  // (NO_PROFESSION_AT_A_BENCH, #1037). A class's own row (#4675) is the one
+  // thing at a bench that asks no profession, so a bench that holds one is
+  // asked about its rows first, and the profession sentence comes after.
+  const classRowHere = Array.isArray(bench.rows) && bench.rows.some(function (desc) {
+    const r = craftRow(desc);
+    return !!(r && r.cls);
+  });
+  if (!s.prof && !classRowHere) { return NO_PROFESSION_AT_A_BENCH; }
 
   /*
     THE DOOR ASKS THE CRAFT'S OWN QUESTION (#3080). Patrick, 21 October: "An
@@ -263,6 +269,7 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
   // because 'you cannot use that' with no second sentence sends people to the
@@ -512,8 +519,9 @@ function qualityOutput(actorId, row, margin) {
   Patrick, 20 October 2026, B on #2906: a cook comes out burnt, plain or fine,
   the odds by the cook's rank, and a fine dish's help lasts 30 minutes instead
   of 20. A record cannot carry per-copy data and the eat event names only a
-  record, so each quality is its own record (FOOD_GROUPS.quality), and the
-  craft has to give that record instead of the recipe's dish.
+  record, so each quality is its own record (FOOD_GROUPS.quality). The
+  ordinary result also has its own record so it keeps the Cook's work when
+  it is traded, stored or eaten. World stock keeps the recipe's original id.
 
   mp.onCraft could only allow or refuse a craft, so the only way to give a
   burnt meal was to let the engine add the dish and then take it back out of
@@ -572,6 +580,7 @@ function onCraftRoll(actorId, roll, s) {
 
 function craftAnswer(actorId, row) {
   const preview = arguments[2] === true;
+  const readCharacter = arguments[3];
   const out = { refusal: null, note: null, credit: null };
 
   /*
@@ -627,7 +636,8 @@ function craftAnswer(actorId, row) {
   }
   let s = null;
   try {
-    s = preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId);
+    s = readCharacter ? readCharacter(C) :
+      (preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId));
   } catch (e) {
     log('the craft gate threw reading the character, so it is open:', e);
     return out;
@@ -642,6 +652,36 @@ function craftAnswer(actorId, row) {
   const rank = String(row.rank || 'novice').toLowerCase();
   const made = String(row.name || 'that');
   const halfName = C.nameOf ? C.nameOf(half) : half;
+
+  /*
+    A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
+    a Hunter grinds bone meal from bones at the grain mill. A class is not a
+    profession, so the row names no owner and no half: "cls" names the class
+    and "rank" the rank of that class it asks for (RECIPE_CLASS in
+    scripts/dev/Build-RecipeTable.ps1, records/recipe-owners.json). It is asked
+    before the profession, because the class is the whole answer: a Hunter with
+    no profession yet still grinds, and a Smith who is no Hunter never does. The
+    work counts on the class's own ladder, as a carcass does.
+  */
+  if (row.cls) {
+    const cls = String(row.cls).toLowerCase();
+    const clsName = C.nameOf ? C.nameOf(cls) : cls;
+    if (s.cls !== cls) {
+      out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
+                    ' work, not a profession\'s, and you are ' +
+                    (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';
+      return out;
+    }
+    if (!P.canWork(s, cls, rank)) {
+      const have = P.rankOf(s, cls);
+      out.refusal = made + ' is ' + rankWord(rank) + ' ' + clsName + '\'s work' +
+                    (have ? ' and you are ' + rankWord(have) + ' ' + clsName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = cls;
+    return out;
+  }
 
   /*
     NO PROFESSION, NOTHING MADE (#1037). Every row that reaches this gate is
@@ -678,6 +718,38 @@ function craftAnswer(actorId, row) {
     }
   }
 
+
+  /*
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    Mage writes tomes of their own school at the writing desk, up to their rank
+    in that school, and nobody else does. A tome row's half is its spell's
+    school and its rank the spell's rank in the College's book. canWork alone
+    would let somebody a Master mage taught write the novice tomes of the
+    school they were taught (a taught school is a rank like any other), so the
+    profession is asked first, then the school, then the rank.
+  */
+  if (owner === 'mage') {
+    const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
+    if (s.prof !== 'mage') {
+      out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
+                    aWord(professionName(s.prof)) + '. Ask one.';
+      return out;
+    }
+    if ((s.schools || []).indexOf(half) === -1) {
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
+                    'schools only. ' + halfName + ' is not one of yours.';
+      return out;
+    }
+    if (!P.canWork(s, half, rank)) {
+      const have = P.rankOf(s, half);
+      out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
+                    (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = half;
+    return out;
+  }
 
   /*
     The one question every other gate in this file asks, and it answers three of
@@ -725,6 +797,15 @@ function craftAnswer(actorId, row) {
   // a conversation rather than a menu.'
   const sister = s.half ? P.sisterOf(s.prof, s.half) : null;
   if (sister && sister === half) {
+    // A Master takes a sister half to Advanced and no further (Patrick,
+    // 20 Dec 2026, q-prof-learning-rules A, #9574).
+    const ceiling = P.TABLE.limits.sisterCeiling;
+    if (P.TABLE.ranks.indexOf(rank) > P.TABLE.ranks.indexOf(ceiling)) {
+      out.refusal = 'A ' + made + ' is ' + rankWord(rank) + ' ' + halfName + '\'s work, and ' + halfName +
+                    ' is your sister half. A Master takes a sister half to ' + rankWord(ceiling).replace(/^an? /, '') +
+                    ' and no further. Past that it is a ' + halfName + '\'s own work.';
+      return out;
+    }
     // Taken on by a Master who still stands (#1388): the rank is the wall now.
     const climbing = !!(C.masterFor && C.masterFor(actorId, s, half));
     out.refusal = climbing
@@ -1193,6 +1274,17 @@ try {
  * row too (craftRow), so it is asked with the rest.
  */
 function recipesRefused(actorId) {
+  // A list answers the same character record for every row. Read it only if a
+  // row gets as far as the character gate, and take a fresh read on each list.
+  let state;
+  let read = false;
+  function readCharacter(C) {
+    if (!read) {
+      state = C.stateOf(actorId);
+      read = true;
+    }
+    return state;
+  }
   var lists = {};
   var tables = [RECIPES_BY_ID, KEPT_SMELT];
   for (var t = 0; t < tables.length; t++) {
@@ -1203,7 +1295,7 @@ function recipesRefused(actorId) {
       if (!row || typeof row !== 'object') { continue; }
       var at = desc.indexOf(':');
       if (at <= 0) { continue; }
-      if (!craftAnswer(actorId, row).refusal) { continue; }
+      if (!craftAnswer(actorId, row, false, readCharacter).refusal) { continue; }
       var file = desc.slice(at + 1);
       (lists[file] = lists[file] || []).push(desc.slice(0, at));
     }
@@ -2040,6 +2132,10 @@ const CRAFT_SIZE_BY_FAMILY = {
   'Bread': 'small', 'Cheese': 'small', 'Chowders': 'small', 'Crab dishes': 'small', 'Desserts': 'small',
   'Fish dishes': 'small', 'Meat dishes': 'small', 'Other food and drink': 'small', 'Soups': 'small',
   'Stews': 'small', 'Vegetable dishes': 'small',
+  // The cookpot's ale and white wine (#8422): their outputs carry Skyrim's
+  // MAG_FoodTypeAle and MAG_FoodTypeWine, which Build-RecipeTable.ps1 names
+  // families of their own. A drink is a meal's size.
+  'Ale': 'small', 'Wine': 'small',
   'Daggers': 'medium', 'Swords': 'medium', 'War axes': 'medium', 'Maces': 'medium', 'Bows': 'medium',
   'Staves': 'medium', 'Other weapons': 'medium', 'Helmets': 'medium', 'Hats and hoods': 'medium',
   'Gauntlets': 'medium', 'Gloves': 'medium', 'Armoured boots': 'medium', 'Shoes and light boots': 'medium',

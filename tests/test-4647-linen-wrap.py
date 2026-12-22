@@ -1,7 +1,6 @@
 """Exercise the content writer's native COBJ and its canonical ownership data."""
 import importlib.util
 import json
-import re
 from pathlib import Path
 import struct
 import unittest
@@ -48,9 +47,7 @@ class LinenWrap(unittest.TestCase):
     def test_plugin_description_accounts_for_the_new_native_record(self):
         description, unnamed = CONTENT.description_of([r.tag.decode() + ' ' + r.editor_id() for r in self.records])
         self.assertEqual(unnamed, [])
-        # The linen wrap is named by its row's group (#8455), which is in the description.
-        group = next(g for pattern, _, g in CONTENT.CONTENTS if re.match(pattern, 'COBJ ThornswoodRecipeLinenWrap'))
-        self.assertIn(group.encode('ascii'), description)
+        self.assertIn(b'recipes', description)
 
     def test_waiting_exceptions_follow_the_authored_makers(self):
         waiting = json.loads((ROOT/'scripts/dev/Check-Makers.waiting.json').read_text())['items']

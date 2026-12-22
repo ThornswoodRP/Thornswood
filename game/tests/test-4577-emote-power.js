@@ -11,8 +11,9 @@
 //
 // The real plugin runs in vm, as test-1852-wheel-keys.js runs it. A cast is
 // Skyrim Platform's spellCast event ({ caster, spell }, Definitions.txt in the
-// fork). The power is Thornswood-Content.esp's own SPEL, WAVE_POWER in
-// scripts/mods/Add-ContentRecords.py, looked up by its local id the way the
+// fork). The power is Thornswood-Content.esp's own SPEL, ThornswoodEmoteWave,
+// made by scripts/mods/content_records/emote_powers.py, its form id held in
+// scripts/mods/content-ids.json, and looked up by its local id the way the
 // plugin looks up the instruments.
 //
 // Not checked in game: whether the power's own cast motion shows before the
@@ -27,7 +28,8 @@ const pluginPass = require('../../tests/fixtures/plugin-pass');
 const REPO = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO, p), 'utf8').split(String.fromCharCode(13)).join(''); }
 const plugin = read(process.env.PLUGIN || path.join('game', 'plugins', 'thornswood-emotes.js'));
-const content = read(path.join('scripts', 'mods', 'Add-ContentRecords.py'));
+const topic = read(path.join('scripts', 'mods', 'content_records', 'emote_powers.py'));
+const ids = JSON.parse(read(path.join('scripts', 'mods', 'content-ids.json')));
 const serverAddress = JSON.parse(read(path.join('scripts', 'vps', 'vps.json'))).address;
 
 let pass = 0, fail = 0;
@@ -36,9 +38,8 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-// The power's local id, as the content builder names it.
-const m = /^WAVE_POWER = 0x([0-9A-Fa-f]+)\s*$/m.exec(content);
-const WAVE_LOCAL = m ? (parseInt(m[1], 16) & 0xFFFFFF) : -1;
+// The power's local id, as the content builder's id list holds it.
+const WAVE_LOCAL = typeof ids.ids.ThornswoodEmoteWave === 'string' ? parseInt(ids.ids.ThornswoodEmoteWave, 16) : -1;
 const LOADED_AT = 0x05000000;     // where the game put Thornswood-Content.esp this run
 const OTHER_SPELL = 0x0012FCD;    // Flames, Skyrim.esm
 
@@ -99,7 +100,8 @@ function rig() {
 function count(list, what) { return list.filter(function (x) { return x === what; }).length; }
 
 // ========================================================== the record
-yes('R1 the content builder names the Wave power (WAVE_POWER) in this plugin\'s own range', WAVE_LOCAL > 0);
+yes('R1 the content builder makes the Wave power (ThornswoodEmote + Wave) and its id is held', WAVE_LOCAL > 0 &&
+  /'ThornswoodEmote%s'/.test(topic) && /\('Wave', /.test(topic) && /b'SPEL'/.test(topic));
 
 // ============================================================ the cast
 {
