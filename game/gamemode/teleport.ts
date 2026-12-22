@@ -1226,6 +1226,10 @@
     var parts = commandParts(cmd.text);
     var word = parts[0].toLowerCase();
     var arg = (parts[1] || '').toLowerCase();
+    var observation=g.__thornswoodObservation;
+    // Relay commands bypass the native gameplay packet fence. The spectator
+    // menu can only close locally via its exact native session receipt.
+    if(observation&&observation.active(actorOf(profileId))){return;}
 
     // The plugin, not a person: the race menu just closed on this client.
     // Answered with nothing, whatever the state, and never echoed.
@@ -3023,7 +3027,7 @@
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, beastName: beastName };
+                            findPlace: findPlace, beastName: beastName, doorAt: doorAt };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
