@@ -1071,7 +1071,9 @@
           </Grid.RowDefinitions>
 
           <!-- ================= title bar =================
-               Clear, over the picture: only the window's own buttons. -->
+               Clear, over the picture: only the window's own buttons, on a
+               plate while Play shows the picture sharp, or a bright sky
+               behind them hides their signs. -->
           <Grid x:Name="TitleBar" Grid.Row="0" Background="Transparent"
                 WindowDecorationProperties.ElementRole="TitleBar">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -1085,9 +1087,14 @@
                   <TextBlock x:Name="TxtPing" Theme="{StaticResource Mono}" FontSize="12" VerticalAlignment="Center"/>
                 </StackPanel>
               </Border>
+              <Panel Height="34" VerticalAlignment="Top">
+              <Border x:Name="WindowPlate" Background="{DynamicResource Glass}" CornerRadius="0,0,0,8"/>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
               <Button x:Name="BtnMin"  Theme="{StaticResource Chrome}" Content="&#x2013;" AutomationProperties.Name="Minimise" WindowDecorationProperties.ElementRole="User"/>
               <Button x:Name="BtnMax"  Theme="{StaticResource Chrome}" Content="&#x2610;" AutomationProperties.Name="Maximise or restore" WindowDecorationProperties.ElementRole="User"/>
               <Button x:Name="BtnClose" Theme="{StaticResource Chrome}" Content="&#x2715;" AutomationProperties.Name="Close" WindowDecorationProperties.ElementRole="User"/>
+              </StackPanel>
+              </Panel>
             </StackPanel>
           </Grid>
 
@@ -1170,25 +1177,27 @@
                     HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="26,0,26,0">
               <Border Background="{DynamicResource Glass}" BorderBrush="{DynamicResource Hair}" BorderThickness="1"
                       Padding="8,6" CornerRadius="20">
-                <Grid ColumnDefinitions="Auto,6,Auto,6,Auto,10,*,8,Auto">
+                <!-- The gaps belong to what they stand beside, so one that is
+                     not shown leaves none. -->
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
                   <Button x:Name="BtnGalleryPrev" Theme="{StaticResource Round}" AutomationProperties.Name="The picture before">
                     <Path Data="M 7,0 L 0,4.5 L 7,9 Z" Fill="{DynamicResource Ink}" Margin="0,0,2,0"/>
                   </Button>
-                  <Button x:Name="BtnGalleryPause" Grid.Column="2" Theme="{StaticResource Round}" AutomationProperties.Name="Pause the backdrop">
+                  <Button x:Name="BtnGalleryPause" Grid.Column="1" Margin="6,0" Theme="{StaticResource Round}" AutomationProperties.Name="Pause the backdrop">
                     <Panel>
                       <Path x:Name="IconPause" Data="M 0,0 H 3 V 10 H 0 Z M 5,0 H 8 V 10 H 5 Z" Fill="{DynamicResource Ink}"/>
                       <Path x:Name="IconPlay" Data="M 0,0 L 8,5 L 0,10 Z" Fill="{DynamicResource Ink}" Margin="2,0,0,0" IsVisible="False"/>
                     </Panel>
                   </Button>
-                  <Button x:Name="BtnGalleryNext" Grid.Column="4" Theme="{StaticResource Round}" AutomationProperties.Name="The next picture">
+                  <Button x:Name="BtnGalleryNext" Grid.Column="2" Theme="{StaticResource Round}" AutomationProperties.Name="The next picture">
                     <Path Data="M 0,0 L 7,4.5 L 0,9 Z" Fill="{DynamicResource Ink}" Margin="2,0,0,0"/>
                   </Button>
                   <!-- The picture's title and who sent it. Report, Delete, Accept
                        and upload live on the Gallery page (#731). -->
-                  <TextBlock x:Name="GalleryTitle" Grid.Column="6" FontFamily="Constantia, Georgia" FontSize="13" Foreground="{DynamicResource GoldHi}"
+                  <TextBlock x:Name="GalleryTitle" Grid.Column="3" Margin="10,0,0,0" FontFamily="Constantia, Georgia" FontSize="13" Foreground="{DynamicResource GoldHi}"
                              VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock x:Name="GalleryBy" Grid.Column="8" FontSize="12" Foreground="{DynamicResource Muted}"
-                             VerticalAlignment="Center" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" MaxWidth="130"/>
+                  <TextBlock x:Name="GalleryBy" Grid.Column="4" FontSize="12" Foreground="{DynamicResource Muted}"
+                             VerticalAlignment="Center" Margin="8,0,8,0" TextTrimming="CharacterEllipsis" MaxWidth="130"/>
                 </Grid>
               </Border>
             </Border>
@@ -1553,7 +1562,7 @@
                 <Border Grid.Row="6" Grid.ColumnSpan="3" Theme="{StaticResource Slab}" VerticalAlignment="Top">
                   <StackPanel Spacing="12">
                     <tw:CapsText Text="Display" Theme="{StaticResource Eyebrow}" Margin="0"/>
-                    <Grid ColumnDefinitions="*,18,Auto">
+                    <Grid x:Name="DisplayControls" ColumnDefinitions="*,18,Auto">
                       <WrapPanel ItemSpacing="18" LineSpacing="12">
                         <StackPanel Spacing="5">
                           <TextBlock Theme="{StaticResource Small}" Text="Mode"/>

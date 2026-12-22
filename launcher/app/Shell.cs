@@ -2429,6 +2429,7 @@ namespace Thornswood
                 if (galleryBy != null) galleryBy.IsVisible = shotUp != null && !string.IsNullOrEmpty(galleryBy.Text);
                 win.GalleryTitle.IsVisible = shotUp != null && !string.IsNullOrEmpty(win.GalleryTitle.Text);
             }
+            if (win.WindowPlate != null) win.WindowPlate.IsVisible = onPlay;
             var art = win.HeaderArt;
             var dim = win.BackdropDim;
             if (dim != null && dim.IsVisible == onPlay) dim.IsVisible = !onPlay;
@@ -4003,11 +4004,12 @@ namespace Thornswood
 
             // The field of view is not here: it is set in the game, on
             // Settings, where it can be seen while it changes (#3126).
+            // Without Display Tweaks there is nothing to set, so the card
+            // says so and shows none of the controls.
+            win.DisplayControls.IsVisible = Display.Available;
             if (!Display.Available)
             {
                 txtDisplayNote.Text = "SSE Display Tweaks is not in this build.";
-                boxResolution.IsEnabled = false; boxFrameLimit.IsEnabled = false;
-                chkVSync.IsEnabled = false; chkLockRes.IsEnabled = false; btnSaveDisplay.IsEnabled = false;
                 return;
             }
 

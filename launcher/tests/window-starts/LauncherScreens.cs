@@ -89,6 +89,7 @@ namespace Thornswood.Tests
                         if (w.FindControl<Control>(page) is Control control) control.IsVisible = page == name;
                     bool play = name == "PagePlay";
                     w.FindControl<Control>("BackdropDim").IsVisible = !play;
+                    w.FindControl<Control>("WindowPlate").IsVisible = play;
                     w.FindControl<Grid>("HeaderArt").Effect = play ? null : new BlurEffect { Radius = 26 };
                     foreach (var navName in new[] { "Play", "Gallery", "News", "Diag", "Settings" })
                         w.FindControl<Button>("Nav" + navName).Tag = name == "Page" + navName ? "on" : "off";

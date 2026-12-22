@@ -236,7 +236,7 @@ namespace Thornswood
                 return;
             }
 
-            string open = InviteQuestion(st);
+            string open = InviteButton(st);
             if (open != null)
             {
                 bool guild = st.Why == "guild";
@@ -278,7 +278,7 @@ namespace Thornswood
         /// a web address is ever handed to Windows to open.
         /// tests\test-door-invite.ps1 holds it.
         /// </summary>
-        public static string InviteQuestion(Standing st)
+        public static string InviteButton(Standing st)
         {
             if (st == null || st.Invite == null) return null;
             if (!st.Invite.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
