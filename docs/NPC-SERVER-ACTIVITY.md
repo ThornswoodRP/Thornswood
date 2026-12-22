@@ -227,11 +227,28 @@ before publishing resurrection. Native life generations distinguish each actual
 return, so missed callbacks cannot award another dressing of the same corpse.
 Fishing and hanging racks use shared persisted waits.
 
+## Work hours
+
+An NPC whose policy has `work` keeps its post in those hours (#4641). The
+population policy gives every guild trader `{from:8,to:20,radius:128}`
+(`SHOP_HOURS`), and nobody else any. The hour comes from the time each step
+already read (the runtime's clock is `Date.now`): the fork's GameClock.h
+(#8449) makes the game hour the UTC hour, which is also what each person's
+sky shows. In the hours, an NPC at its post (within `radius` of its home)
+wanders only to points inside the post; one that is not is given the way
+back, the nearest triangle whose centre is at the post by the fewest edges,
+over the same verified edges and inside the same home range a wander uses,
+searched over at most 1,024 triangles. When there is no such way, it wanders
+its home range and server.log names it once. Out of the hours it wanders as
+before. `game/tests/test-npc-shared-runtime.js` and
+`game/tests/test-4641-trader-shop-hours.js` hold it.
+
 ## What it does not do
 
 This is shared local activity and melee combat. It does not implement every
 vanilla package, doorway transition, flying behavior, ranged projectile, magic
-decision, or authored work and sleep schedule. NPCs without safe local navigation
+decision, or authored sleep schedule; work hours are the guild traders' only.
+NPCs without safe local navigation
 remain stationary rather than moving through unverified geometry. Merchant
 economy, custom quest offers and the new fishery content remain separate
 capabilities. Exact guild relocation is deferred.

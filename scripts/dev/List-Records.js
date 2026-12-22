@@ -342,6 +342,16 @@ function main() {
           console.log('  DATA value ' + d.readInt32LE(0) + ', weight ' + Number(d.readFloatLE(4).toFixed(3)));
         }
         else if (s === 'DATA' && ['WEAP', 'ARMO', 'AMMO', 'BOOK'].includes(t)) { console.log('  DATA ' + d.toString('hex')); }
+        // A projectile's kind, which decides what the game makes of it: only
+        // an Arrow sticks where it lands (#9772, for #8569). Its flags are
+        // printed as the plugin holds them.
+        else if (s === 'DATA' && t === 'PROJ' && d.length >= 16) {
+          const kind = d.readUInt16LE(2);
+          const KINDS = { 0x1: 'Missile', 0x2: 'Lobber', 0x4: 'Beam', 0x8: 'Flame', 0x10: 'Cone', 0x20: 'Barrier', 0x40: 'Arrow' };
+          const num = (o) => Number(d.readFloatLE(o).toFixed(4));
+          console.log('  DATA type ' + (KINDS[kind] || 'unknown') + ' (0x' + kind.toString(16) + '), flags 0x' +
+            d.readUInt16LE(0).toString(16) + ', gravity ' + num(4) + ', speed ' + num(8) + ', range ' + num(12));
+        }
         else if (s === 'VMAD') {
           for (const [name, props] of vmad(d, pl)) {
             console.log('  script ' + name);
@@ -356,6 +366,30 @@ function main() {
         else if ((s === 'CNAM' || s === 'BNAM') && t === 'COBJ' && d.length >= 4) { console.log('  ' + s + ' ' + named(gid(pl, d.readUInt32LE(0)))); }
         else if (s === 'NAM1' && t === 'COBJ' && d.length >= 2) { console.log('  NAM1 makes ' + d.readUInt16LE(0)); }
         else if (s === 'KWDA') { for (let i = 0; i + 4 <= d.length; i += 4) { kw.push(named(gid(pl, d.readUInt32LE(i)))); } }
+        // A form list's entries, in order (#9215: a mod that keeps its
+        // tables in lists, one list per animal, is read by these).
+        else if (s === 'LNAM' && t === 'FLST' && d.length >= 4) { console.log('  LNAM ' + named(gid(pl, d.readUInt32LE(0)))); }
+        // A levelled list's entries: level, what, how many.
+        else if (s === 'LVLO' && d.length >= 12) {
+          console.log('  LVLO level ' + d.readUInt16LE(0) + ', ' + d.readUInt16LE(8) + ' x ' + named(gid(pl, d.readUInt32LE(4))));
+        }
+        // An effect, then its magnitude, area and duration.
+        else if (s === 'EFID' && d.length >= 4) { console.log('  EFID ' + named(gid(pl, d.readUInt32LE(0)))); }
+        else if (s === 'EFIT' && d.length >= 12) {
+          console.log('  EFIT magnitude ' + Number(d.readFloatLE(0).toFixed(3)) + ', area ' + d.readUInt32LE(4) + ', duration ' + d.readUInt32LE(8));
+        }
+        // A quest's flags: whether it starts with the game, which is what
+        // decides whether its scripts run on a client at all.
+        else if (s === 'DNAM' && t === 'QUST' && d.length >= 2) {
+          const q = d.readUInt16LE(0);
+          console.log('  DNAM flags 0x' + q.toString(16) + ((q & 1) ? ', starts with the game' : ', does not start with the game'));
+        }
+        // A message box's text and its buttons, in order.
+        else if ((s === 'DESC' || s === 'ITXT') && t === 'MESG') {
+          console.log('  ' + s + ' ' + (pl.localized && d.length === 4 ? 'string ' + d.readUInt32LE(0) : zstr(d)));
+        }
+        // A global's value.
+        else if (s === 'FLTV' && t === 'GLOB' && d.length >= 4) { console.log('  FLTV ' + Number(d.readFloatLE(0).toFixed(4))); }
       }
       if (kw.length) { console.log('  KWDA ' + kw.join('; ')); }
       console.log('  subrecords ' + fields.map(([s, d]) => s + ':' + d.length).join(' '));

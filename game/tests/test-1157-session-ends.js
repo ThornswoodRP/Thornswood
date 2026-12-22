@@ -44,6 +44,12 @@ const ROOT = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
 const src = read('game/gamemode.js');
 const front = read('game/plugins/thornswood-front.js');
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
 const chatJs = read('game/ui/thornswood-chat.js');
 const page = read('game/ui/thornswood-select.js');
 
@@ -377,6 +383,8 @@ function game() {
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     guard: function (name, fn) { return fn; },
+    WORLD_WINDOWS: capCloses(front),
+    nameTags: function () { return null; }, clearOverhead: function () { },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },

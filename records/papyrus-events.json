@@ -1,6 +1,6 @@
 {
   "_note": "The fork's Papyrus event list, both halves, read out of the fork's source at readAt by scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each person's machine, where a script that runs is seen by that one machine only. server: the event names the server's own Papyrus machine is sent, and which scripts it can load and what it attaches them to (attachesTo: placed references and, since fork #282, quests, their aliases and magic effects on actors; objectSends: the events each of those is sent by name; forwards: the kinds a reference's or an actor's events are passed on to, all but the names in except). loads.foldersSetting says whether the fork reads the \"scriptFolders\" setting (folders of loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork's: they are the \"archives\" and \"scriptFolders\" settings Thornswood writes. exterior.on false with nothing else: the fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. game\\tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.",
-  "readAt": "be7f7f6c04ea829e5be1d679a8e44446c88e848b",
+  "readAt": "550e96fccdae302816c8a716f56fc0667be2f30c",
   "client": {
     "blockerOn": true,
     "letsThrough": [
@@ -15,19 +15,26 @@
     ],
     "exemptNameCase": "ignored",
     "neverBlanksDuringASkyrimPlatformCall": true,
-    "blockerFingerprint": "a97b0f2bcd9736d0d59782722e33b738699b14cbeee2aa3c15908c9129e92fbb",
+    "blockerFingerprint": "b848410647387efa1fd3e09f4c8a5ea543f200cd075bfe1200110d8cb9deae70",
     "serviceFingerprint": "43ca4f91d9c9f601566495de01d86a2f6bb31636e284a70461891ef3a76b1aff"
   },
   "server": {
     "sends": [
       "OnActivate",
       "OnCellLoad",
+      "OnContainerChanged",
+      "OnDestructionStageChanged",
       "OnHit",
       "OnInit",
       "OnItemAdded",
       "OnLoad",
+      "OnMagicEffectApply",
       "OnObjectEquipped",
+      "OnReset",
       "OnSpellCast",
+      "OnTrapHit",
+      "OnTrapHitStart",
+      "OnTrapHitStop",
       "OnTrigger",
       "OnTriggerEnter",
       "OnTriggerLeave",
@@ -217,6 +224,6 @@
       "scriptFolders": []
     },
     "storageFingerprint": "b3e4ce7a20f595f858c18cb121f9197d9d5339fe48f2749547ffc784a1cc7a55",
-    "attachFingerprint": "feea94d21bbd7c1817368b1815f2cf02346a0381676a4f8789fefeced29d8688"
+    "attachFingerprint": "40c64e28c1a4057e3fe2bc50538a8e37aff56bfdcacfca1b8b829bdc8e08f6c2"
   }
 }

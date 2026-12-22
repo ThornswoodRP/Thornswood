@@ -49,6 +49,18 @@ A voice mute hides the mark as well as the sound. Hiding their name
 does not hide the mark. Turning off their text does not hide it
 either.
 
+## Talking
+
+While you speak, your character makes the talking gestures people in
+Skyrim make in a conversation, and stops when you stop.
+Everybody who can see you sees it, the same as a wave. It starts only
+when you are standing at rest. It never plays over a drawn weapon or
+spell, a fight, a seat, a downed or bound body, sneaking, swimming,
+riding, walking, or an emote. If you start walking while you talk, it
+starts again once you stand still. After an emote, stand up with N or
+take a step first. A staff silence stops it, because a silenced
+microphone is not talking.
+
 ## What you can turn off
 
 Three switches, each for one person, and each only for you. They
@@ -159,9 +171,10 @@ service side and off. With `THORNSWOOD_VOICE_FORWARD=on`, the service
 takes each piece of sound from your launcher and passes it on, as it
 came, only to the people in the same cell within your voice's reach,
 skipping anyone who turned your voice off and sending nothing while
-staff have you silenced. Nothing changes until the launcher sends its
-sound there instead of to each person's machine, which is still to
-come, so it stays off until then. What follows is how it works today.
+staff have you silenced. The launcher sends its sound there, and plays
+what comes back, whenever the service says it is on, and then connects
+to nobody's machine. Turning it on for a server is a step of its own,
+so it stays off until then. What follows is how it works today.
 
 The three distances, V, O, B, and the voice mute are in the server.
 The microphone is the launcher's. A voice mute sets the level to

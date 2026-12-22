@@ -13,11 +13,17 @@
        each one once, and none twice;
     2. a harness that passes, one that fails, one past its clock (named in
        its header) and one that leaves a process running are each printed
-       as they end, what was left running is ended, and the summary names the two that failed, the one that
-       timed out as such, the slowest, and exits 1. Each also says when it
+       as they end, what was left running is ended and fails the one that
+       left it (#6056), and the summary names the three that failed, the one
+       that timed out as such and the one that left a process by what it
+       left, the slowest, and exits 1; a share whose one fault is a process
+       left running is red. Each also says when it
        starts, with its clock, before the line it ends with (#8485). A
        lasting change at the checkout's root fails the share and keeps the
-       evidence;
+       evidence. A failure of one named in -Unjudged (#8873) is a warning,
+       not a failed harness: it still runs and the start log keeps its exit,
+       the run is green if nothing else failed, and a name that is no
+       harness is refused;
     3. a harness whose clock would not fit in what is left of the budget is
        not started, is named "not run, out of time", turns the share red,
        and the summary is still printed;
@@ -150,7 +156,7 @@ try {
     Yes '  each says when it starts, with its clock, before the line it ends with (#8485)' ($startsFirst -and $r.Said -match '(?m)^started test-3-hang\.js, on a 3 s clock\s*$')
     Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
     Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
-    Yes '  what one left running is killed and named' ($r.Said -match '::warning file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
+    Yes '  what one left running is killed and named, as a failure (#6056)' ($r.Said -match '::error file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
     $left = $(if (Test-Path -LiteralPath $leftPid) { [int]([IO.File]::ReadAllText($leftPid)) } else { 0 })
     # Off Windows a killed process whose parent ended stays in /proc as a
     # zombie (state Z) until init collects it, so that counts as ended.
@@ -161,7 +167,7 @@ try {
     # Nothing is stopped here by that number: once the run has ended it, the
     # number may be another harness's process (#7922). What this harness
     # leaves running the gate ends at its end, by its own job or mark.
-    Yes '  the summary names both that failed, the one that timed out as such' ($r.Said -match '(?m)^2 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\)\s*$')
+    Yes '  the summary names the three that failed, the one that timed out and the one that left a process as such' ($r.Said -match '(?m)^3 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\), test-4-leaves\.js \(left node running\)\s*$')
     # Which ran longest is the machine's to say: on a busy runner the
     # PowerShell one can take longer than the 3 s clock the hang is
     # killed on. So the line is held to the times printed above it: every
@@ -174,6 +180,16 @@ try {
     for ($i = 1; $i -lt $listed.Count; $i++) { if ($listed[$i].Secs -gt $listed[$i - 1].Secs) { $inOrder = $false } }
     $same = $listed.Count -eq $ran.Count -and -not @($listed | Where-Object { -not $ran.ContainsKey($_.Name) -or $ran[$_.Name] -ne $_.Secs }).Count
     Yes ('  and the slowest, longest first, with the times above (' + $slow + ')') ($ran.Count -eq 4 -and $same -and $inOrder -and $r.Said -match '(?m)^all of them, added up: \d+s, in \d+s')
+    # #6056: a process left running holds files and ports the next harness
+    # meets (#5925); as a warning on a green share it was read past for weeks.
+    $lb = Join-Path $work 'leaves'
+    $leftPid2 = Join-Path $work 'left2.pid'
+    Put (Join-Path $lb 'tests\test-1-leaves.js') ("const { spawn } = require('child_process');`n" +
+        "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });`n" +
+        "require('fs').writeFileSync(" + ($leftPid2 | ConvertTo-Json) + ", String(c.pid));`n" +
+        "c.unref();`nconsole.log('PASS  all it checks');`nprocess.exitCode = 0;`n")
+    $r = Run $lb @()
+    Yes "a share whose one harness passed but left a process running is red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'PASS  all it checks' -and $r.Said -match '(?m)^1 harness\(es\) failed: test-1-leaves\.js \(left node running\)\s*$')
 
     # ---- 3. the budget ----------------------------------------------------------
     $c = Join-Path $work 'budget'
@@ -240,6 +256,19 @@ try {
     Yes "  a file that is not test-* cannot be named into a run (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
     $r = Run $b @('-Only', 'test-2-fail.ps1')
     Yes "  a named harness that fails turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$')
+    # -Unjudged (#8873): a content check over a content build that is not
+    # of this checkout's inputs runs, and is traced, but its failure is not
+    # this run's; any other failure still is.
+    $sl = Join-Path $work 'unjudged-starts.jsonl'
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-2-fail.ps1', '-StartLog', $sl)
+    $ends = @(Get-Content -LiteralPath $sl | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.PSObject.Properties['end'] })
+    Yes "-Unjudged: a failure of one named is a warning, the run is green, and it says so (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match "::warning file=[^\r\n]*?test-2-fail\.ps1::harness failed \(exit 1\) over a content build that is not of this checkout's inputs" -and
+        $r.Said -match "(?m)^1 content check\(s\) failed over a content build that is not of this checkout's inputs, not judged here: test-2-fail\.ps1\s*$" -and $r.Said -notmatch 'harness\(es\) failed' -and $r.Said -match 'every harness judged here passed')
+    Yes '  it still ran, and the start log keeps its exit for the trace' (@(Ran $r.Said) -contains 'test-2-fail.ps1' -and @($ends | Where-Object { $_.name -eq 'test-2-fail.ps1' -and $_.code -eq 1 }).Count -eq 1)
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-1-pass.js')
+    Yes "  a failure of one not named still turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$' -and $r.Said -notmatch 'not judged here')
+    $r = Run $b @('-Only', 'test-1-pass.js', '-Unjudged', 'test-nope.js')
+    Yes "  a name that is no harness is refused and nothing runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count -and $r.Said -match '-Unjudged names no such harness here, so nothing was run: test-nope\.js')
 
 
     # ---- 6. the workflow that runs them on demand -----------------------------

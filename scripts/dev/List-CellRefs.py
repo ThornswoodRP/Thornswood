@@ -44,6 +44,14 @@ fork's WorldState::AttachEspmRecord) and so skips it when it starts
 disabled, or leaves it to the game on each machine. A fire that does not
 burn for anybody is told apart this way, from the plugins and not from
 memory: off from the start, waiting on a parent, or kept by the server.
+<world> may be an interior cell's id instead (#9624), for a room a tester
+names: --near 138ce:Skyrim.esm,0,0,9999 lists all of Morthal's inn. A
+locked reference prints "lock" (its level and key) and an owned one
+"owner" (#9508), so the chests a tester found shut can be named.
+A plugin whose name has spaces is written with _ for each on the deploy
+gate's line, which splits on spaces (#9547): --near
+23cd0:Populated_Cities_Towns_Villages_Legendary.esp,0,0,9999 is the cellar
+that plugin adds under Falkreath's inn.
 A reference a later plugin deletes bare, with no base or place of its own,
 keeps the ones the plugin before gave it, and "placedBy" names that plugin,
 so a deleted fire is listed as deleted instead of missing.
@@ -91,8 +99,16 @@ BESIDE = re.compile(r'^([A-Za-z0-9_*]{1,64}),([0-9]{1,5})$')
 NEAR = re.compile(r'^([0-9a-fA-F]{1,8}:[^,]+),(-?[0-9]+(?:\.[0-9]+)?),(-?[0-9]+(?:\.[0-9]+)?),([0-9]+)$')
 
 
-def key_of(desc):
+def key_of(desc, names=()):
+    """(plugin, form id) of <hex id>:<plugin>. A plugin's name may carry
+       spaces ("Populated Cities Towns Villages Legendary.esp"), and the deploy
+       gate's line splits on them, so on the gate it is written with _ for
+       each space: a name the load order lacks is read that way when the load
+       order (names) has it so (#9547)."""
     fid, name = desc.split(':', 1)
+    have = {n.lower() for n in names}
+    if have and name.lower() not in have and name.replace('_', ' ').lower() in have:
+        name = name.replace('_', ' ')
     return (name.lower(), int(fid, 16))
 
 
@@ -121,9 +137,9 @@ def main():
         if not m:
             print('STOP. --near is <world hex id>:<plugin>,<x>,<y>,<reach>, as 1a26f:Skyrim.esm,29255,-1992,2500')
             return 2
-        near = (key_of(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
-
     lo = json.load(io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8'))['loadOrder']
+    if args.near:
+        near = (key_of(m.group(1), lo), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
     order = [(own_plugins.plugin_path(args.data, n), n) for n in lo]
     missing = [n for p, n in order if not os.path.isfile(p)]
     if missing:
@@ -132,15 +148,15 @@ def main():
     plugins = [wb.Plugin(p, n) for p, n in order]
     world = wb.World(plugins)
 
-    if near and near[0] not in world.worlds:
-        print('STOP. %s is not a worldspace in the load order' % near[4])
+    if near and near[0] not in world.worlds and near[0] not in world.cells:
+        print('STOP. %s is not a worldspace or a cell in the load order' % near[4])
         return 1
     if near:
         list_near(plugins, world, near)
     if beside:
         list_beside(plugins, world, beside)
 
-    cells = {key_of(c): c for c in args.cell}
+    cells = {key_of(c, lo): c for c in args.cell}
     for k, c in cells.items():
         if k not in world.cells:
             print('STOP. %s is not a cell in the load order' % c)
@@ -188,8 +204,9 @@ def main():
 
 
 def ref_record(pl, p, size, flags):
-    """NAME, DATA's position, XSCL and XESP (parent, opposite) of one REFR or ACHR."""
-    base, pos, scale, parent, opposite = None, None, 1.0, None, False
+    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock) and
+    XOWN (owner) of one REFR or ACHR."""
+    base, pos, scale, parent, opposite, lock, owner = None, None, 1.0, None, False, None, None
     for t, b in wb.subs(pl.body(p, size, flags)):
         if t == b'NAME':
             base = pl.key(struct.unpack_from('<I', b)[0])
@@ -200,7 +217,14 @@ def ref_record(pl, p, size, flags):
         elif t == b'XESP' and len(b) >= 8:
             parent = pl.key(struct.unpack_from('<I', b)[0])
             opposite = bool(struct.unpack_from('<I', b, 4)[0] & 1)
-    return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite, by=pl.name)
+        elif t == b'XLOC' and len(b) >= 8:
+            # The lock's level (0 novice to 255 needs a key) and its key.
+            key = struct.unpack_from('<I', b, 4)[0]
+            lock = dict(level=b[0], key=pl.key(key) if key else None)
+        elif t == b'XOWN' and len(b) >= 4:
+            owner = pl.key(struct.unpack_from('<I', b)[0])
+    return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite,
+                lock=lock, owner=owner, by=pl.name)
 
 
 def walk_refs(plugins, keep):
@@ -212,7 +236,8 @@ def walk_refs(plugins, keep):
                 return
             k = pl.key(fid)
             r = ref_record(pl, p, size, flags)
-            r['world'], r['cell'] = w, cell
+            r['world'] = w
+            r['cell'] = cell
             # A plugin that deletes a reference may write it bare, with no
             # NAME and no DATA. It is still that reference, where the plugin
             # before put it, so it keeps that base and place and is listed
@@ -241,14 +266,25 @@ def describe(world, k, r):
         out['disabled'] = True
     if r.get('placedBy'):
         out['placedBy'] = r['placedBy']
+    # A locked reference says how hard its lock is and which key opens it,
+    # and an owned one whose it is (#9508: chests a tester found locked).
+    if r.get('lock'):
+        out['lock'] = {'level': r['lock']['level'],
+                       'key': world.desc(r['lock']['key']) if r['lock']['key'] else None}
+    if r.get('owner'):
+        out['owner'] = world.desc(r['owner'])
     return out
 
 
 def list_near(plugins, world, near):
     wk, x, y, reach, _ = near
+    # An interior cell is named the way a worldspace is (#9624): the gate's
+    # -Near takes one id, and a tester's report names a room as often as a
+    # spot outdoors. Its references are matched by their cell.
+    inside = wk not in world.worlds
 
     def close(k, w, r):
-        if w != wk or not r['pos']:
+        if (r.get('cell') if inside else w) != wk or not r['pos']:
             return False
         return (r['pos'][0] - x) ** 2 + (r['pos'][1] - y) ** 2 <= reach * reach
 

@@ -9,6 +9,7 @@
   }
   var WORDS = ['/fly', '/phase', '/godmode', '/invisible', '/cleareffects', '/killall'];
   var OWNER = 'thornswoodStaffTools', VISIBLE = 'thornswoodStaffVisible';
+  var TAKEOFF = 'private.thornswoodStaffTakeoff';
   var REACH = 1500, MOST = 40, PHASE = 256;
   var GODMODE_SPEED = 50;
   var active = {}, serial = Number(g.__thornswoodStaffToolsSerial) || 0;
@@ -48,13 +49,49 @@
     if (property.lockedJailHere(actor, pid)) { return 'A guard has a cell locked here.'; }
     return '';
   }
-  function publish(actor, row) {
+  /*
+    WHERE A FLIGHT TOOK OFF (#8935). Flight has no collisions, so the place a
+    flight reaches can be inside a floor or a wall: on Main on 13 Dec a
+    character in god mode ended 60 units under Jorrvaskr's floor, quit, and
+    joined again. The server had saved that place and loaded the character
+    into it, under the floor, and it fell out of the world.
+
+    A flight that ends in its owner's game comes down where that game puts
+    the character. A flight that ends with the game gone (a quit, joining
+    again, a server restart) has nobody to come down, so the place it reached
+    is not one the character stands at. The last place the character stood
+    is where the flight took off: saved with the character when flight
+    starts, forgotten when the owner's game ends it, and the place the
+    character loads at when a session ended in the air (loading below).
+  */
+  function takeoff(actor, flying, inGame) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (flying) { if (!saved) { mp.set(actor, TAKEOFF, place(actor)); } return; }
+    if (saved && inGame) { mp.set(actor, TAKEOFF, null); }
+  }
+  function loading(actor) {
+    var saved = mp.get(actor, TAKEOFF);
+    if (!saved) { return; }
+    mp.set(actor, 'locationalData', {cellOrWorldDesc:saved.desc, pos:saved.pos.slice(), rot:saved.rot.slice()});
+    mp.set(actor, TAKEOFF, null);
+    var pid = Number(mp.get(actor, 'profileId')), stuck = g.__thornswoodStuck;
+    if (stuck && stuck.teleported) { stuck.teleported(pid, actor); }
+    log('staff tools: ' + Number(actor).toString(16) + ' left the game in flight; it loads where the flight took off, ' +
+        saved.desc + ' ' + saved.pos.map(Math.round).join(','));
+  }
+  function publish(actor, row, gone) {
     var seq = ++serial; g.__thornswoodStaffToolsSerial = serial;
     row.flight = (row.fly === true || row.godmode === true) && !movementRefusal(row.pid,Number(actor));
+    takeoff(actor, row.flight, !gone);
     var current = pass(row.pid), until = current ? Number(current.x) : 0;
     row.until = until;
     mp.set(actor, OWNER, {fly: row.flight, godmode: row.godmode === true, seq: seq,run:RUN,until:until});
     mp.set(actor, VISIBLE, {invisible: row.invisible === true, seq: seq,run:RUN,until:until});
+  }
+  function inGame(actor, row) {
+    var online = mp.get(0, 'onlinePlayers');
+    return Array.isArray(online) && online.indexOf(Number(actor)) >= 0 &&
+      !!row.life && mp.getActorRuntimeIdentity(Number(actor)) === row.life;
   }
   function revoke(actor, row, why) {
     row.speed = false;
@@ -66,7 +103,12 @@
       try { if (needs && needs.godmodeChanged) { needs.godmodeChanged(Number(actor)); } }
       catch (e) { log('staff tools: needs could not redraw after revocation: ' + e); }
     }
-    publish(actor, {});
+    // A session that cannot be read as the owner's game is taken as ended:
+    // the takeoff is kept for the next load, and the revocation goes on.
+    var gone = true;
+    try { gone = !inGame(actor, row); }
+    catch (e) { log('staff tools: could not read whether ' + actor + ' is in its owner\'s game; its takeoff is kept: ' + e); }
+    publish(actor, {}, gone);
     delete active[actor];
     report('/tools-off', row.pid, Number(actor), why);
   }
@@ -133,17 +175,21 @@
     tell(pid, 'God mode speed boost is ' + (on ? 'on.' : 'off.'));
     report('/godmode', pid, actor, 'speed ' + (on ? 'on' : 'off'));
   }
-  function killable(id, cell, origin) {
-    var population = g.__thornswoodNpcPopulation;
+  function killable(id, cell, origin, actor) {
+    var population = g.__thornswoodNpcPopulation, runtime = g.__thornswoodNpcRuntime;
     if (!population || !population.staffKillable || !population.staffKillable(id)) { return false; }
+    // Hostile as the NPC runtime judges a fight, toward the staff member who
+    // asks: a remembered blow, a held fight, aggression, faction reactions
+    // and the aggro radius (#9618). Aggression alone left out wolves, which
+    // are Unaggressive and fight through their aggro radius.
+    if (!runtime || !runtime.hostileTo || runtime.hostileTo(id, actor) !== true) { return false; }
     // This native answer establishes actor type, ownership and authored NPC
     // flags. A missing field is not evidence that an actor is safe to kill.
     var s = mp.getNpcAIState(id);
     if (!s || !Number.isInteger(s.profileId) || s.profileId >= 0 ||
         s.isHuman !== false || s.isConnected !== false || s.isServerControlled !== true ||
         s.isEssential !== false || s.isProtected !== false || s.isUnique !== false ||
-        s.isDead !== false || s.isDisabled !== false || !Number.isInteger(s.aggression) ||
-        s.aggression < 2 || s.aggression > 3 || s.cellOrWorld !== cell || !vec(s.pos)) { return false; }
+        s.isDead !== false || s.isDisabled !== false || s.cellOrWorld !== cell || !vec(s.pos)) { return false; }
     return Math.hypot(s.pos[0]-origin[0], s.pos[1]-origin[1], s.pos[2]-origin[2]) <= REACH;
   }
   function killall(pid, actor) {
@@ -161,7 +207,7 @@
       if (!Number.isInteger(id) || id <= 0 || id === actor || seen[id]) { return; }
       seen[id] = true;
       try {
-        if (!killable(id, cell, here.pos)) { return; }
+        if (!killable(id, cell, here.pos, actor)) { return; }
         var pos = mp.getNpcAIState(id).pos;
         candidates.push({id:id, distance:Math.hypot(pos[0]-here.pos[0],pos[1]-here.pos[1],pos[2]-here.pos[2])});
       } catch (e) { /* An unreadable actor is excluded, never presumed an NPC. */ }
@@ -170,7 +216,7 @@
     candidates.slice(0,MOST).forEach(function (target) {
       try {
         // Recheck immediately before the write, including all identity flags.
-        if (!killable(target.id,cell,here.pos)) { failed.push(target.id); return; }
+        if (!killable(target.id,cell,here.pos,actor)) { failed.push(target.id); return; }
         mp.set(target.id,'isDead',true);
         if (mp.get(target.id,'isDead') === true) { killed.push(target.id); }
         else { failed.push(target.id); }
@@ -211,6 +257,15 @@
           modeNeeds.settle(actor);
           mp.set(actor,'isGodMode',on);
           if (!on) { row.speed = false; }
+          // Patrick, 13 Dec 2026 (#8995, answer A): god mode on somebody down
+          // stands them up the way a stabilize does. A body god mode keeps
+          // alive cannot have its down end in the death the clock waits for.
+          // The dead are refused above (permitted) and stay dead.
+          var hurt = g.__thornswoodHurt;
+          if (on && hurt && hurt.read && hurt.standUp && hurt.read(actor).down) {
+            var stood = hurt.standUp(actor, 'god mode');
+            if (stood) { tell(pid, stood); }
+          }
         }
         row[key] = on; active[actor] = row; publish(actor,row);
         if (key === 'godmode') { modeNeeds.godmodeChanged(actor); }
@@ -302,7 +357,7 @@
   if (g.__thornswoodStaffToolsTimer) { clearInterval(g.__thornswoodStaffToolsTimer); }
   g.__thornswoodStaffToolsTimer = setInterval(guard('staffToolAuthority',tick),1000);
   g.__thornswoodStaffTools = {words:WORDS,command:command,tick:tick,ownerScript:ownerScript,visibilityScript:visibilityScript,
-    speedBonus:speedBonus,
+    speedBonus:speedBonus,loading:loading,
     isInvisible:function(actor){var row=active[actor];return !!(row && row.invisible && pass(row.pid) && Number(pass(row.pid).x)>Date.now());},
     shutdown:shutdown};
   g.__thornswoodCommandTools.register('scene-tools',{

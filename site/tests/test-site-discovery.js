@@ -64,6 +64,9 @@ async function main() {
   for(const route of routes) assert(sitemap.body.includes('<loc>https://thornswood.net'+route+'</loc>'),'sitemap '+route);
   assert(!/\/hub|\/api\/|\/thanks/.test(sitemap.body),'no private or confirmation pages in sitemap');
   const robots=await ask(port,'/robots.txt');
+  // Crawlers may keep robots.txt for an hour and no longer (#4881).
+  assert.equal(robots.status,200,'robots.txt answers');
+  assert.equal(robots.headers['cache-control'],'public, max-age=3600','robots.txt may be kept for one hour');
   assert(robots.body.includes('Sitemap: https://thornswood.net/sitemap.xml'),'robots sitemap');
   assert(robots.body.includes('Disallow: /hub'),'private page crawl exclusions');
   /*
