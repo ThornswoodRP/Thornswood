@@ -161,6 +161,10 @@ namespace Thornswood
                             session = opened;
                             voiceGame = watch;
                             mutedSeen = null;
+                            // After it is the session, so a change made on the
+                            // channel's thread meanwhile reaches it one way or
+                            // the other.
+                            opened.Choices(VoicePage.Gain(volume), noiseFilter);
                         }
                         finally { if (voiceGame != watch) watch.Dispose(); }
                     }
@@ -583,6 +587,9 @@ namespace Thornswood
         //                      "<on> <mode>"
         //   voice-muted.txt    written by the game, read here
         //                      "<profileId> <profileId> ...", who is muted
+        //
+        // And two for the Voice page of the game's Settings, voice-settings.txt
+        // and voice-mics.txt, which VoicePage.cs describes.
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -653,15 +660,21 @@ namespace Thornswood
         static void RepublishIfLost()
         {
             string line = lastStatusLine;
-            if (string.IsNullOrEmpty(line)) { PublishStatus(); return; }
+            if (string.IsNullOrEmpty(line)) PublishStatus();
+            else PutBack("voice-status.txt", line);
+            if (lastOffer != null) PutBack(VoicePage.MicsFile, lastOffer);
+        }
+
+        static void PutBack(string name, string line)
+        {
             foreach (string d in ChannelDirs())
             {
-                string f = Path.Combine(d, "voice-status.txt");
+                string f = Path.Combine(d, name);
                 string there = null;
-                try { if (File.Exists(f)) there = File.ReadAllText(f).Trim(); }
-                catch (Exception ex) { Swallow.Note("Voice.RepublishIfLost, read", ex); there = null; }
+                try { if (File.Exists(f)) there = File.ReadAllText(f); }
+                catch (Exception ex) { Swallow.Note("Voice.PutBack, read", ex); there = null; }
                 if (there == line) continue;
-                try { File.WriteAllText(f, line); } catch (Exception ex) { Swallow.Note("Voice.RepublishIfLost, write", ex); }
+                try { File.WriteAllText(f, line); } catch (Exception ex) { Swallow.Note("Voice.PutBack, write", ex); }
             }
         }
 
@@ -710,6 +723,102 @@ namespace Thornswood
             Quiet("Voice: the game says " + n + (n == 1 ? " person is" : " people are") + " muted");
         }
 
+        // ------------------------------------------------ the Voice page
+
+        // The channel's thread reads the file; a session opened on another
+        // thread starts from what it last said.
+        static volatile int volume = VoicePage.PlainVolume;
+        static volatile bool noiseFilter = true;
+        // The last pick taken from the game, by its number.
+        static string pickSeen;
+        static string lastOffer;
+        // What Windows says there is, which a harness answers for itself.
+        internal static Func<System.Collections.Generic.List<string>> Microphones = Mics.All;
+        internal static Func<Config, bool> FilterCanGoOff = Mics.FilterCanGoOff;
+        // Something that voice-mics.txt says may have changed.
+        static volatile bool offerDue;
+        static ChannelWait channel;
+
+        /// <summary>
+        /// Told the microphone somebody picked in the game, "" for the
+        /// Windows default. The launcher sets it: it owns the settings file
+        /// and the picker beside it.
+        /// </summary>
+        public static Action<string> OnMicrophone;
+
+        /// <summary>
+        /// The microphone in the settings is another one, picked here or in
+        /// the game: voice opens it, and the game is told.
+        /// </summary>
+        public static void MicrophoneChosen()
+        {
+            session?.MicrophoneChosen();
+            offerDue = true;
+            channel?.Wake();
+        }
+
+        /// <summary>
+        /// Takes what the game's Voice page asks for. At the first look a pick
+        /// already in the file is one from before this launcher started, so it
+        /// is noted and not taken: it would undo a later pick made here.
+        /// </summary>
+        static void PassChoices(string[] dirs, bool first)
+        {
+            string text = null;
+            foreach (string d in dirs)
+            {
+                string f = Path.Combine(d, VoicePage.SettingsFile);
+                if (!File.Exists(f)) continue;
+                try { text = File.ReadAllText(f); }
+                catch { readAgain = true; }   // mid-write, try again in 100ms
+                if (text != null) break;
+            }
+            if (text == null) return;
+
+            VoicePage.Asked asked = VoicePage.Read(text);
+            int loud = asked.Volume ?? volume;
+            bool filter = asked.Noise ?? noiseFilter;
+            if (loud != volume || filter != noiseFilter)
+            {
+                volume = loud;
+                noiseFilter = filter;
+                session?.Choices(VoicePage.Gain(loud), filter);
+            }
+
+            if (asked.Microphone == null || asked.Pick == null || asked.Pick == pickSeen) return;
+            pickSeen = asked.Pick;
+            if (first) return;
+            Quiet("Voice: the game chose the microphone " + (asked.Microphone.Length > 0 ? asked.Microphone : "Windows default"));
+            OnMicrophone?.Invoke(asked.Microphone);
+        }
+
+        /// <summary>Tells the game's Voice page which microphones there are, which one is chosen and what it can set.</summary>
+        static void PublishMics()
+        {
+            string offer = VoicePage.Offer(conf.MicrophoneName, FilterCanGoOff(conf), Microphones());
+            if (offer == lastOffer) return;
+            lastOffer = offer;
+            WriteChannel(VoicePage.MicsFile, offer);
+        }
+
+        /// <summary>
+        /// Has Windows wake the channel when a device comes, goes or becomes
+        /// the default. The caller keeps the result for as long as it wants
+        /// to be told.
+        /// </summary>
+        static VoiceDefaultDevices WatchDevices(ChannelWait wake, out VoiceCom.IMMDeviceEnumerator en)
+        {
+            en = null;
+            try
+            {
+                VoiceCom.Enter();
+                en = VoiceCom.Enumerator(out int hr);
+                if (en == null) { Quiet("Voice: Windows named no audio devices (0x" + hr.ToString("X8") + ")"); return null; }
+                return new VoiceDefaultDevices(en, null, delegate { offerDue = true; wake.Wake(); });
+            }
+            catch (Exception ex) { Swallow.Note("Voice.WatchDevices", ex); return null; }
+        }
+
         /// <summary>
         /// Watches for push to talk and mode changes written by the game, and
         /// republishes our own state on a slow tick so a game that starts late
@@ -737,7 +846,13 @@ namespace Thornswood
 
                 // Woken by the game writing push to talk or the mute list,
                 // not by a 100 ms poll (#977). See ChannelWait.
-                ChannelWait wake = new ChannelWait(dirs, "voice-ptt.txt", "voice-muted.txt", "voice-token-ask.txt");
+                ChannelWait wake = new ChannelWait(dirs, "voice-ptt.txt", "voice-muted.txt", "voice-token-ask.txt", VoicePage.SettingsFile);
+                channel = wake;
+                offerDue = true;
+                PassChoices(dirs, true);
+                // Before the first list, so a device that comes between the
+                // two is not missed. Both live as long as this loop.
+                VoiceDefaultDevices devices = WatchDevices(wake, out VoiceCom.IMMDeviceEnumerator enumerator);
                 Say("Voice: talking to the game through " + string.Join(" and ", dirs) +
                     (wake.Watching ? ", woken when the game writes" : ", read every " + ChannelWait.Poll + " ms"));
 
@@ -745,6 +860,8 @@ namespace Thornswood
                 {
                     try
                     {
+                        if (offerDue) { offerDue = false; PublishMics(); }
+
                         // Push to talk is read the moment Windows says the
                         // file changed. The two second timeout is the slow
                         // tick below; with no watcher this is the old 100 ms
@@ -772,6 +889,7 @@ namespace Thornswood
                         // Before push to talk, whose unchanged line ends the
                         // pass with a continue.
                         PassMuted(dirs);
+                        PassChoices(dirs, false);
                         PassTokenAsk(dirs);
 
                         // The game folder copy is read first: it is the one a
@@ -802,6 +920,8 @@ namespace Thornswood
                         }
                     }
                     catch (Exception ex) { Swallow.Note("Voice.StartFileChannel", ex); }
+                    GC.KeepAlive(devices);
+                    GC.KeepAlive(enumerator);
                 }
             });
         }
