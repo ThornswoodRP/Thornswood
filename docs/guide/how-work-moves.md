@@ -35,17 +35,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
   Patrick on 24 Sep for a tester who could not get in while a day of dev work
   sat on main: "the only thing that should be going to main now is the fix
   for him". A branch named `hotfix/...` starts from the commit the live
-  release was built from, carries only the fix, is pushed, and Ship runs from
-  a checkout of it; every other gate
-  above still applies, and Ship refuses a hotfix branch that is not on
-  GitHub. A hotfix leaves the dev feed alone. The fix also goes to main
-  through its own pull request, or the next main release loses it. 1.1.93 was
-  the first, built from 55ac6ef. A hotfix goes out on Patrick's word, the same as any live release, once
-  the fix's Build check result is green. Once it is live, its commit is kept as a tag, `live-<version>`,
-  and the branch is deleted, so no hotfix branch sits on GitHub: the next
-  hotfix starts with `git checkout -b hotfix/<name> live-<version>` from the
-  tag of the release that is live. None is kept today: `live-1.1.94` (25 Sep)
-  shared no history with main and was deleted on 31 Oct (#4177).
+  release was built from and carries only the fix. The fix also goes to main
+  through its own pull request, or the next main release loses it. A hotfix
+  goes out on Patrick's word, the same as any live release, once the fix's
+  Build check result is green, and its branch is deleted once it is live.
+  1.1.93 was the first, sent with Ship. Launchers stopped reading what Ship
+  writes with #5608, so there is no way to send one today; the path through
+  GitHub's releases is #9810 (Patrick, 21 Dec: build it, rather than drop
+  hotfixes).
 - Nobody pushes to main any more, Patrick included. Everything goes through a
   pull request. This replaces the 18 Sep decision that his own work went
   straight to main. GitHub refuses a push to main from everybody, the admin

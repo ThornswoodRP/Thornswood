@@ -61,7 +61,9 @@ The gamemode command, then the server command, is the live pair. `-GamemodeOnly`
 
 ## A hotfix
 
-A hotfix is the one live release that does not come off `main`. The branch starts from the tag of the release that is live, carries only the fix, and is pushed. Ship runs from a checkout of that branch, and accepts a clean `hotfix/` branch that matches GitHub (#2436), with no `-AllowStaleCheckout`. The setup program is the launcher itself since #4824, so there is no separate installer to rebuild. The dev feed stays as it is. The fix also goes to `main` through its own pull request, or the next main release loses it. The long form is in [How a release goes out](#how-a-release-goes-out).
+A hotfix is the one live release that does not come off `main`: the live build plus one fix, and nothing else that has merged since. The branch starts from the tag of the release that is live and carries only the fix, and the fix also goes to `main` through its own pull request, or the next main release loses it. It goes live on Patrick's approval, like any other release.
+
+There is no way to send one today. The way that was here used Ship, which writes a feed no launcher has read since #5608. The path through GitHub's releases is #9810 (decided by Patrick on 21 Dec). Until it is in, an urgent fix is merged like any other and goes to Main with the build that carries it.
 
 ## How a release goes out
 
@@ -165,13 +167,10 @@ on the server is out. Both halves ask before they act, so
 
 **A hotfix** is the one live release that does not come off main (decided by
 Patrick on 24 Sep). A branch named `hotfix/...` starts from the commit the live
-release was built from, carries only the fix, is pushed, and Ship runs from a
-checkout of it. Every other check
-above still applies, Ship refuses a hotfix branch that is not on GitHub, and
-the dev feed is left alone. The fix also goes to main through its own pull
-request, or the next main release loses it. Once live, the hotfix's commit
-is tagged `live-<version>` and the branch deleted; the next hotfix starts
-from that tag (`git checkout -b hotfix/<name> live-<version>`).
+release was built from and carries only the fix. The fix also goes to main
+through its own pull request, or the next main release loses it. How it is
+built and sent is #9810; until that is in there is no way to send one
+([A hotfix](#a-hotfix)).
 
 Everything else, and which one each change needs, is the list in [After a
 pull request is merged](after-a-merge.md): `Deploy-Server.ps1` pushes a server
