@@ -121,5 +121,17 @@ function board(extra) {
   escape();
   yes('then closes the board', !p.win.thornswoodBoard.isOpen());
 }
+{
+  const p = makePage();
+  ['kit', 'bridge', 'ship'].forEach(n => p.run(n, read('thornswood-' + n + '.js')));
+  const line = (n, item, who) => ({ line: n, count: 5, item: item, forName: who, byName: 'you', canReturn: true });
+  const dock = { open: true, mode: 'dock', port: { name: 'Windhelm docks' }, holds: [{ id: 'Cog-1', used: 2, max: 24, lines: [line(1, 'Iron Ingot', 'Vex'), line(2, 'Firewood', 'Corvus')] }], incoming: [], outbound: [], pack: [], people: [] };
+  p.win.thornswoodShip.setData(dock);
+  const row = n => p.doc.querySelector('[data-row-key="cargo:Cog-1:' + n + '"]'), find = p.doc.getElementById('ts-ship-find');
+  find.value = 'iron'; p.fire(find, 'input');
+  yes('the hold finds cargo by name', !row(1).hidden && row(2).hidden === true);
+  p.win.thornswoodShip.setData(Object.assign({}, dock));
+  yes('and keeps to it when the server sends the hold again', !row(1).hidden && row(2).hidden === true);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

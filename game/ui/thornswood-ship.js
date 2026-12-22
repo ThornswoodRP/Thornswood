@@ -98,6 +98,7 @@
     root.querySelector('#' + ID + '-close').textContent = 'Step back';
     root.addEventListener('click', onClick);
     root.addEventListener('input', clearValidity);
+    root.addEventListener('input', findCargo);
     root.addEventListener('change', onChange);
     return root;
   }
@@ -212,6 +213,13 @@
   function same(x) { return x; }
   function dim(words) { return '<div class="dim">' + esc(words) + '</div>'; }
   /* heads: '>' before a name puts that column to the right. rows: [key, cell, cell ...], a cell starting '>' the same. */
+  // The cargo with those words in it, whatever the page was last drawn with.
+  function findCargo() {
+    var box = root.querySelector('#' + ID + '-find'), want = box ? String(box.value || '').toLowerCase().trim() : '';
+    Array.prototype.forEach.call(root.querySelectorAll('[data-row-key]'), function (row) {
+      if (/^cargo:/.test(row.getAttribute('data-row-key'))) { row.hidden = row.textContent.toLowerCase().indexOf(want) < 0; }
+    });
+  }
   function table(heads, rows, none) {
     if (!rows.length) { return dim(none); }
     return '<table><thead><tr>' + heads.map(function (h) { return h.charAt(0) === '>' ? '<th class="r">' + h.slice(1) + '</th>' : '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -260,7 +268,7 @@
     b += tabs([['hold', 'Hold'], ['load', 'Load'], ['sail', 'Sail'], ['bound', 'Bound here']]);
     if (tab === 'hold') {
       if (!holds.length) { return b + section(dim('No ship is at this dock.')); }
-      return b + section(holds.map(function (h) {
+      return b + section('<div class="row"><input class="in" id="' + ID + '-find" style="width:220px" aria-label="Find cargo" placeholder="Find cargo"></div>' + holds.map(function (h) {
         return '<div class="hold"><h3>' + esc(h.id) + ', ' + esc(h.used) + ' of ' + esc(h.max) + ' lines</h3></div>' +
           table(['>Count', 'What', 'For', 'Loaded by', 'Drop box in', '>Take', ''], (h.lines || []).map(function (l) {
             var act = l.canCollect ? 'collect' : l.canReturn ? 'return' : l.canTake ? 'take' : '';
@@ -432,6 +440,7 @@
     // In place, so a count being typed and its focus outlast the update (#4475).
     var host = root.querySelector('#' + ID + '-body');
     if (window.thornswoodDialog) window.thornswoodDialog.patch(host, html, JSON.stringify([mode, data.kind, place.name, data.cart])); else host.innerHTML = html;
+    findCargo();
     var here = (data.holds || []).map(function (h) { return h.id + ' docked'; }).concat((data.outbound || []).map(function (s) { return s.id + ' at sea'; }));
     root.querySelector('#' + ID + '-count').textContent = mode === 'raid' ? (data.lines || []).length + ' lines aboard' :
       mode === 'stop' ? (data.driving ? 'You drive ' + data.driving.id : 'Not driving') : mode === 'dock' ? here.join(', ') : '';
