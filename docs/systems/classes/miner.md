@@ -20,6 +20,7 @@ Every name, and how many names and veins the current build holds:
 | Gold | Expert | 76 | 1, and a chance of one more |
 | Malachite | Expert | 7 | 1, and a chance of one more |
 | Moonstone | Expert | 76 | 1, and a chance of one more |
+| Large Dwemer plate | Expert | 60 | 1, and a chance of one more |
 | Amethyst | Master | One place | 1, with no extra |
 | Diamond | Master | One place | 1, with no extra; flawless one swing in five |
 | Ebony | Master | One place | 1, with no extra |
@@ -46,7 +47,7 @@ The extra is one ore. The tiers are iron, clay, and quarried stone,
 then corundum, silver, orichalcum, and quicksilver, then gold,
 moonstone, and malachite. Ebony, the gems, stalhrim, and heart stone
 are never an extra. They stay the one place below. Shellbug chitin
-is never an extra from another seam.
+and Dwemer plate are never an extra from another seam.
 
 | Your rank | Same ore | Next tier | Two tiers up |
 | --- | --- | --- | --- |
@@ -81,11 +82,13 @@ The seam comes back for everybody at once, not per person.
 | Iron | 15 minutes |
 | Gold | 20 minutes |
 | Corundum, silver | 10 minutes |
-| Clay, quarried stone, orichalcum, quicksilver, moonstone, malachite, shellbug | 30 minutes |
+| Clay, quarried stone, orichalcum, quicksilver, moonstone, malachite, shellbug, large Dwemer plate | 30 minutes |
 | Ebony, the gems, stalhrim, heart stone | One place each, below. A scarce quest opens it. The counts and the cooldown are on [Custom quests](../quests.md). The rank on the seam still applies. |
 
 Clicking again while the pick is still in the air is not a second
-swing. Nothing is said. The ore is not given twice.
+swing. Nothing is said. The ore is not given twice. Putting the pick
+down and pressing again starts a new swing only once the one in the
+air is over, so pressing fast is never quicker than swinging (#9512).
 
 Smelting the ore into an ingot is smith work, not the miner's. Each
 ingot is a novice Platewright row, which an Edgewright also works as
@@ -184,7 +187,27 @@ another cave, so it sits on a wall that is really there, and a person
 can stand at it. Its ore is an ordinary one, in the mix the hold's other
 seams have. A cave of any size has at least 3 where its rock has room for them.
 
+## Dwemer wreckage
+
+The Dwemer ruins have heaps of Dwemer wreckage where scrap once lay on
+the floor (Patrick, 7 Dec 2026). A miner at expert or above breaks
+Large Dwemer Plate Metal off it with a pickaxe, the way a seam gives
+its ore: the same deposit, the same chance of one more, the same
+clock. Below expert it gives nothing. A ruin room has at most 4 heaps,
+and none in Markarth's halls, which are built the Dwemer way but are
+not ruins. There are 60 heaps, in 18 of the 30 ruin rooms a person can
+walk into (measured 21 Dec 2026); the other 12 had no scrap lying
+where a heap could stand.
+
+A smith smelts the plate into Dwarven metal ingots, and a smith draws
+dwarven oil from it. A warrior who destroys a Dwemer machine is handed
+some too: see [Warrior](../professions/warrior.md).
+
 ## Where this is
+
+Putting the pick down and pressing the seam again does not swing any
+faster: a new spell starts only once the last strike's swing is over, so
+quick presses give no more ore than working the seam (#9512).
 
 The server has every vein on the list and a deposit of 20. A swing takes 1, and
 the chance of one more is the rank table above, out of the same 20.
@@ -197,10 +220,13 @@ vein of an ordinary ore in Thornswood-Last.esp
 (`scripts/mods/Build-LastPlugin.py`, step 10 and 10b), which reads the
 places from the gamemode's own RARE_PLACES; one it cannot turn is
 shut. A gem geode in the garnet or the diamond place becomes that gem's
-geode of the same shape, which `scripts/mods/Add-ContentRecords.py`
+geode of the same shape, which `scripts/mods/content_records/gem_geodes.py`
 makes in Thornswood-Content.esp (#4674). The new seams of the caves that had too few are measured by
 `scripts/dev/Measure-NewSeams.js` into `game/data/new-seams.json` and
-placed by the same plugin (step 10c). A scarce quest is the only way in, and its cooldown starts at
+placed by the same plugin (step 10c). The Dwemer wreckage is measured by
+`scripts/dev/Measure-DwemerWreckage.js` into `game/data/dwemer-wreckage.json`,
+placed by the same plugin (step 10e) as the vein the content plugin adds,
+ranked expert by RANK_BY_ORE in `scripts/dev/Build-OreTable.ps1`. A scarce quest is the only way in, and its cooldown starts at
 the turn-in. A swing at a scarce place gives 1, without the chance of
 one more. The open quest, what it has drawn, and the cooldown are
 kept on the character, so a restart of the server keeps them. The

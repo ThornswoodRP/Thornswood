@@ -259,7 +259,10 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('C2: and past it the count waits at the next threshold again', P.rankOf(st(LINA), 'platewright') === 'advanced');
   lines = heard(srv.send(LINA, '/apprentice leave platewright'));
   yes('C2: ending it again is refused, nothing to end (' + lines.join(' ') + ')', /Nobody has taken you on in that/.test(lines.join(' ')));
-  yes('C2: the row is back on his look prompt now she has no Master in it', !!srv.near(EORLUND)[hex(LINA)].a);
+  // #9574 (Patrick, 20 Dec 2026): a Master takes a sister half to Advanced and no further,
+  // so at Advanced there is nothing left to take her on in.
+  yes('C2: the row does not come back on his look prompt, she is at Advanced, as far as a Master takes a sister half',
+      !srv.near(EORLUND)[hex(LINA)].a);
 
   // An outside trade, ended by the apprentice: it stays counted.
   heard(srv.send(HROKI, '/apprentice ' + hex(SVEN) + ' hearthcook'));
@@ -488,10 +491,10 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   const dp = between(front, '  function drawPrompt(row) {', '\n  }\n');
   const htmlEscape = between(front, '  function escapeHtml(s) {', '\n  }\n');
   yes('E2: the prompt uses its actual shared HTML helper', !!htmlEscape);
-  let drawn = [];
-  const draw = dp && new Function('T', 'FRIEND_NAME', 'TRADE_NAME', 'MUTE_NAME', 'PARTY_NAME', 'SLEEP_NAME', 'APPRENTICE_NAME', 'CONTRACT_NAME', 'LOOK_CSS',
+  let drawn = [], hidden = {};
+  const draw = dp && new Function('T', 'FRIEND_NAME', 'TRADE_NAME', 'MUTE_NAME', 'PARTY_NAME', 'SLEEP_NAME', 'APPRENTICE_NAME', 'CONTRACT_NAME', 'LOOK_CSS', 'lookActionShown', 'lookKey',
     'var lookingSig = "";\n' + htmlEscape + '\n  }\n' + dp + '\n  }\nreturn drawPrompt;')(
-    { js: function (s) { drawn.push(s); return true; } }, 'Y', 'H', 'L', 'P', 'U', 'K', 'K', '');
+    { js: function (s) { drawn.push(s); return true; } }, 'Y', 'H', 'L', 'P', 'U', 'K', 'K', '', id=>!hidden[id], id=>({Apprentice:'K',Hair:'Shift+K',Contract:'Ctrl+K'})[id]||id);
   yes('E2: drawPrompt is in the front plugin and runs', typeof draw === 'function');
   if (draw) {
     draw({ n: 'Lina', f: 0, m: 0, y: 0, s: 0 });
@@ -499,6 +502,12 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
     draw({ n: 'Lina', f: 0, m: 0, y: 0, s: 0, a: [{ h: 'platewright', k: 'sister' }] });
     yes('E2: with a, the row names K: Take on as apprentice, and the prompt redraws for it',
         drawn.length === 2 && /K<\/span><span[^>]*>Take on as apprentice/.test(drawn[1]));
+    draw({ n:'Lina', a:[{h:'platewright'}],hd:1,ct:1 });
+    yes('E2 independent apprentice, hair dye and contract actions are visible together', /Take on as apprentice/.test(drawn[2])&&/Shift\+K/.test(drawn[2])&&/Ctrl\+K/.test(drawn[2]));
+    hidden.Hair=true;
+    draw({ n:'Lina',a:[{h:'platewright'}],hd:1,ct:0 });
+    yes('E2 hiding hair dye keeps other applicable rows', !/Dye their hair/.test(drawn[3])&&/Write a contract/.test(drawn[3]));
+
   }
   const ap = between(front, '  function apprenticePress() {', '\n  }\n');
   const calls = [];
@@ -526,14 +535,14 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
         press({ lookingAt: hex(LINA), near: near, busy: true }) === false && calls.length === 0);
     yes('E3: and the key handler asks it before K opens or shuts the panel',
         // The hair dye's K (#2675) and the contract's (#4561) may come between: each is asked after this one.
-        /if \(e\.code === APPRENTICE_KEY && apprenticePress\(\)\) \{ return; \}\n(?:    \/\/[^\n]*\n    if \(e\.code === HAIR_DYE_KEY && hairDyePress\(\)\) \{ return; \}\n)?(?:    \/\/[^\n]*\n    if \(e\.code === CONTRACT_KEY && contractPress\(\)\) \{ return; \}\n)?    if \(e\.code === SKILLS_KEY\) \{/.test(front));
+        /lookMatches\('Apprentice',e\) && apprenticePress\(\)/.test(front));
   }
   // The row on Settings in the game (#3126), where the Controls page's was.
   const settingsPage = read('game', 'ui', 'thornswood-settings.js');
   const ini = read('launcher', 'Thornswood.ini');
   const skillsRow = (/\{ ini: 'SkillsKey', def: 37,[^}]*\}/.exec(settingsPage) || [''])[0];
   yes('E4: the Settings row and the ini say what K does on a person a Master could take on',
-      !!skillsRow && /could take on as an apprentice sees this key named under the crosshair/.test(skillsRow) &&
+      !!skillsRow && /Look actions have their own bindings below/.test(skillsRow) &&
       /could take on as an apprentice sees this key named under the crosshair/.test(ini.replace(/\n; /g, ' ')));
 }
 

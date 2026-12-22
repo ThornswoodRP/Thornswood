@@ -20,7 +20,8 @@
     A  Brenna has no points: refused, and the tree is as it was.
     B  Corvin puts a point in Vitality: 10 more health in what the game is
        sent. The fifth point fills it, and he is told Cheat Death is his. A
-       sixth is refused.
+       sixth is refused. The server is given the same map for its own hits
+       (valueAdds, #8416): Might's attackDamageMult among it.
     C  A point taken out, and a sub-skill that does not exist, are refused.
     D  A point in Precision says the game ignores critical chance.
     E  A rank is a free point: Wynn's next piece makes her an Advanced
@@ -28,7 +29,8 @@
     F  Might is strength: Brenna is refused a weapon of weight 30 (Might 3)
        and told so; Corvin, with Might 3, is not refused it, and is refused
        one of weight 50 (Might 5). A light sword needs none.
-    G  A restart: the tree, the points and what the game is sent hold.
+    G  A restart: the tree, the points and what the game is sent hold, and
+       the server, which keeps valueAdds in memory only, is given it again.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -107,6 +109,12 @@ yes('B2 the fifth point fills it and he is told Cheat Death is his (' + w.heardS
   w.heardSince(CORVIN, heardAt).some(function (l) { return /^Vitality is full\. Cheat Death: /.test(l); }));
 yes('B3 a sixth is refused (' + say(CORVIN, '/spend vitality') + ')',
   last(CORVIN) === 'No: that one is full.' && tree(CORVIN).vitality === 5 && ch(CORVIN).points === 4);
+function adds(a) { return w.mp().get(a, 'valueAdds') || {}; }
+yes('B4 the server is given the same map for its own hits, Might 3 as attackDamageMult 0.15 (' + JSON.stringify(adds(CORVIN)) + ')',
+  JSON.stringify(adds(CORVIN)) === JSON.stringify(effects(CORVIN)) && Math.abs(adds(CORVIN).attackDamageMult - 0.15) < 1e-9 &&
+  adds(CORVIN).health === effects(CORVIN).health);
+yes('B5 and so is everybody else, Brenna\'s Resilience as damageResist 10 (' + JSON.stringify(adds(BRENNA)) + ')',
+  adds(BRENNA).damageResist === 10 && JSON.stringify(adds(WYNN)) === JSON.stringify(effects(WYNN)));
 
 // ------------------------------------------------- C. nothing comes back out --
 yes('C1 a point taken out is refused (' + say(CORVIN, '/spend vitality -1') + ')',
@@ -155,5 +163,7 @@ EVERYONE.forEach(w.arrive);
 w.run(30000);
 const after = JSON.stringify([tree(CORVIN), ch(CORVIN).points, effects(CORVIN).health]);
 yes('G1 and the tree, the points and what the game is sent hold (' + after + ')', after === before);
+yes('G2 and the server is given its map again (' + JSON.stringify(adds(CORVIN)) + ')',
+  JSON.stringify(adds(CORVIN)) === JSON.stringify(effects(CORVIN)) && Object.keys(adds(CORVIN)).length > 0);
 
 t.done(w);

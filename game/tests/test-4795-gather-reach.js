@@ -47,13 +47,15 @@ function topFn(name) {
 // --------------------------------------------- every handler asks the check --
 const ASKS = /withinResourceReach\(actorId, ?refrId\)/;
 const HANDLERS = ['mineSalt', 'mineOre', 'chopWood', 'bless', 'farmActivate', 'fish', 'game',
-  'collectEgg', 'churn', 'hive', 'harvest', 'worldProduce', 'milk', 'loot'];
+  'collectEgg', 'churn', 'hive', 'harvest', 'worldProduce', 'milk', 'huntGate'];
+// huntGate is loot()'s checks since #9215, asked again by the carcass panel
+// when a step starts and when it ends.
 for (const name of HANDLERS) {
   const body = topFn(name);
   yes(name + '() asks withinResourceReach', !!body && ASKS.test(body));
 }
 yes('the shrine choice retains the pressed shrine for the selected blessing',
-    /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc\)/.test(src) &&
+    /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc(, [^)]*)?\)/.test(src) &&
     /bless\(actorId, draft\.shrine, draft\.baseDesc\)/.test(src));
 yes('a spell of mining asks the same check on every swing, and no reach of its own',
     /if \(!withinResourceReach\(actorId, refrId\)\) \{\s*stopMining\(actorId\);/.test(topFn('mineOre') || '') &&
@@ -112,7 +114,7 @@ const ctx = {
   // The seam: a deposit that holds plenty, one ore a swing.
   ORES_BY_BASE: { 'vein:Test.esp': { name: 'Iron Ore', ore: 'iron:Test.esp', rank: 'novice', yield: [[1, 1]] } },
   ORE_ONE_PLACE: [],
-  MINE_SESSION: {}, MINE_TOOL: {}, MINE_MOST: 60,
+  MINE_SESSION: {}, MINE_TOOL: {}, MINE_NEXT: {}, MINE_MOST: 60,
   mining: function (a) { return !!ctx.MINE_SESSION[a]; },
   stopMining: function (a) { stopped++; delete ctx.MINE_SESSION[a]; },
   miningGone: function () { return false; },
@@ -171,7 +173,7 @@ values.set(0x10b + ':isDead', false);
 function fresh() {
   given.length = 0; said.length = 0; timers.length = 0;
   stopped = 0; swingEnded = 0; farmed = 0; blessed = 0;
-  ctx.MINE_SESSION = {}; ctx.CHOP_AT = {}; ctx.lastUse = new Map();
+  ctx.MINE_SESSION = {}; ctx.MINE_NEXT = {}; ctx.CHOP_AT = {}; ctx.lastUse = new Map();
 }
 
 if (built) {
@@ -215,6 +217,21 @@ if (built) {
   standAt(10, OTHER);
   try { timers.shift()(); } catch (e) { console.log('      the swing threw: ' + e.message); }
   yes('the next swing from another cell ends it too', given.length === 1 && stopped === 1);
+
+  // Stopping and starting again does not outrun the pick (#9512): a new
+  // spell waits until the last strike has had its swing.
+  fresh();
+  standAt(50, CELL);
+  ctx.mineOre(ME, 0x102, 'vein:Test.esp');
+  const stop = ctx.mineOre(ME, 0x102, 'vein:Test.esp');
+  const again = ctx.mineOre(ME, 0x102, 'vein:Test.esp');
+  yes('a press to start again inside the last swing starts nothing (' + JSON.stringify([stop, again]) + ')',
+      /pick down/.test(stop) && again === '' && given.length === 1 && !ctx.MINE_SESSION[ME]);
+  clock += 2499;
+  yes('nor a moment before the swing is over', ctx.mineOre(ME, 0x102, 'vein:Test.esp') === '' && given.length === 1);
+  clock += 1;
+  ctx.mineOre(ME, 0x102, 'vein:Test.esp');
+  yes('once the swing is over, a press starts a new spell and its strike', given.length === 2 && !!ctx.MINE_SESSION[ME]);
 
   // A spell of chopping: the swings the client reports stop paying off the block.
   fresh();

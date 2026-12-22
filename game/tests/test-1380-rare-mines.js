@@ -56,7 +56,10 @@ function tableAfter(md, head) {
 const oresSrc = slice(gm, '  var ORES_BY_BASE = {', ';\n');
 let ORES = null;
 try { ORES = new Function('return ' + oresSrc.slice('  var ORES_BY_BASE = '.length).replace(/;$/, ''))(); } catch (e) { ORES = null; }
-yes('ORES_BY_BASE reads, every row of ores.json', !!ORES && Object.keys(ORES).length === oresJson.count);
+// 581 veins of the load order, the Dwemer wreckage's (#8415) once the
+// content plugin carries it, and the content plugin's six garnet and diamond
+// geodes (#4674).
+yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581 + (oresJson.ores['18034:Thornswood-Content.esp'] ? 1 : 0) + 6);
 // #4674: Thornswood-Content.esp's garnet and diamond geodes, three shapes each.
 yes('the garnet and diamond geodes are in the table, three of each, master',
     ['Garnet', 'Diamond'].every(function (n) {
@@ -129,7 +132,7 @@ function world(opts) {
     mining: function () { return false; },
     stopMining: function () { stopped++; },
     swinging: function () { return false; },
-    MINE_SESSION: {},
+    MINE_SESSION: {}, MINE_NEXT: {},
     MINE_TOOL: {},
     toolIdIn: function () { return 1; },
     miningGone: function () { return false; },
@@ -149,7 +152,9 @@ function world(opts) {
     SWING_MS: 2500,
     SWING_LAND_MS: 900,
     SWING_MINE: 'IdlePickaxeEnter',
-    swing: function (a, anim, done) { done(); }
+    swing: function (a, anim, done) { done(); },
+    // The swing in the air the pick's lift marks (#9512); nothing here reads it.
+    pickUp: function () { }
   };
   const keys = Object.keys(stubs);
   const fn = new Function(keys.join(', '), depositAll + '\n' + mineSrc +
@@ -181,7 +186,16 @@ if (lifted && ORES) {
     });
   });
   yes('every common seam comes back on the page\'s clock (' + checked + ' names' +
-      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')', checked === 11 && wrong.length === 0);
+      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')',
+      checked === Object.keys(names).filter(function (n) { return RARE.indexOf(n) < 0; }).length && checked >= 12 &&
+      wrong.length === 0);
+  // The Dwemer wreckage (#8415; Patrick, 7 Dec 2026, A): its plate is a seam
+  // at expert, in no tier, on the page's thirty minutes.
+  const plate = names['Large Dwemer Plate Metal'];
+  yes('the Dwemer wreckage gives Large Dwemer Plate Metal at expert, on thirty minutes',
+      !!plate && plate.rank === 'expert' && base.backMs('Large Dwemer Plate Metal') === 1800000);
+  yes('and is in no tier: its own seam can give a second plate and nothing else',
+      !!plate && (function () { const p = spread('Large Dwemer Plate Metal', 3); return p.same === 2000 && Object.keys(p.other).length === 0; })());
   yes('iron is fifteen minutes and quicksilver is not silver\'s ten',
       base.backMs('Iron Ore') === 900000 && base.backMs('Quicksilver Ore') === 1800000 &&
       base.backMs('Silver Ore') === 600000);

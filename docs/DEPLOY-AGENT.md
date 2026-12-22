@@ -16,7 +16,8 @@ It does two jobs with the same code:
 
 - **Deploy one Release by its tag**, for the deploy gate's `Deploy-Release`
   verb. This came first (Patrick, 31 Oct 2026). A rollback is this with the
-  Release before.
+  Release before. It makes a Deployment of the tag and says how it went on
+  it, so GitHub names what the box runs (#8475).
 - **Apply each new Deployment by itself**, as the Windows service. Dev first.
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
@@ -62,7 +63,7 @@ build** (the engine).
 | Content build | Built by the agent (#5191) where `agent.json` names `content`: a merge whose content inputs have no build makes a Deployment to **Content**, and the agent has the gate's `Build-Content` verb build the content plugin and the tables on the box, then puts the build on a draft Release for the merge release. See "The content build" below. |
 | Release news | After a Deployment goes in, the agent leaves its Release's notes for the bot, which posts them once (#5187). See "Release news" below. |
 | Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #announcements (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
-| Launcher and game files | Not the agent's job: they reach people through the launcher's feed and a Ship. Since #5179 every Release carries them as well (the signed launcher, the game files and the Velopack packages of both), attested, for the launcher's move to Velopack; the agent logs them as left alone. |
+| Launcher and game files | Not the agent's job: every Release carries them (the signed launcher, the game files and the Velopack packages of both, #5179), attested, and each launcher takes its channel's from GitHub (#5608); the agent logs them as left alone. |
 | Bot pass before each dev Deployment | Once `Install-DeployAgent` has set up its task, every Deployment waits on a bot pass on a throwaway copy of dev with the new gamemode (#5196, below). A FAIL fails the Deployment and dev keeps what it runs. A deploy by tag (the gate's `Deploy-Release`, a rollback) does not wait on one. |
 | Steps after a deploy | Run by the agent (#5186), once each, after a Deployment of the Release carrying them succeeds: a pull request's file under `deploy/after/` names gate verbs to run and checks for a person in the game, instead of a run note. See "Steps after a deploy" below. merge-release.yml puts them in every Release as the part `after`. |
 | Parity check after a dev Deployment | Run by the agent (#5180): once a dev Deployment is in, it asks the gate for `Check-ProdParity` and opens one issue labelled `parity` for each row to review that has no open issue by the same title. It never puts anything back by itself and never changes how the Deployment went. See "After a dev Deployment" below. |
@@ -127,14 +128,27 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Tag build-20261101.12'
 That is the gate verb for
 [Deploy-Release.ps1](../scripts/deploy/Deploy-Release.ps1). It runs
 `thornswood-agent.exe deploy --environment dev --tag <tag>` on the box, which
-does steps 3 to 7 below with no Deployment to report on, and prints the
-address of the log. The tags are on the
+makes a Deployment of the tag to the environment (Dev, Site or Discord bot),
+does steps 3 to 7 below, and says how it went on that Deployment with the
+log beside it, and prints the address of the log. The tags are on the
 repository's Releases page as `build-<date>.<n>`. To roll dev back, deploy the tag before the one that
 is on it now; the box's deploy record says which one that is
 (`http://play.thornswood.net:7788/thornswood-deploy.json`).
 
-A deploy by tag asks the App for **Contents: read** only, so it works before
-the App holds Deployments.
+Launchers (#6210), the News tab, the site's setup download (#8474) and
+promote-main.yml all read what an environment runs from its Deployments, so
+a deploy that told GitHub nothing left them naming the Release before it
+(#8475). The Deployment it makes is shaped like merge-release.yml's (task
+deploy, no commit statuses waited on, the site and the bot production) and
+its payload carries `"by": "tag"` beside the Release. The service never
+applies one: the verb is applying it, and says in progress, then success or
+failure with the log. When GitHub makes no Deployment, nothing is applied.
+A success marks the Deployments before it inactive, as a merge release's
+does, and starts the same workflows a merge release's success does: Close
+shipped issues, After deploy (no steps run by tag, so it finds none) and,
+for Dev, Promote what Dev runs, which starts nothing for a build already
+promoted or older than main. A deploy by tag asks the App for
+**Deployments: write** and **Contents: read**, the service's own.
 
 ## How a change reaches dev
 
@@ -353,7 +367,7 @@ a copy of dev that nobody plays on:
    server's lines about its NPCs and traders), **jail** (the bot is a Guard of Falkreath: the copy's door has
    no site, so the pass writes the role into the copy's own
    `private\allowed.json` the way the site's answer lands, and the bot
-   takes the office over the relay as the Office page does; it goes through
+   takes the office over the relay as the Office tab does; it goes through
    Falkreath Barracks down into the jail, the cell door offers it the
    cell's lock, and Unlock, Lock and Unlock again are each answered,
    written to `private\law.json` and followed by the line at the door),
@@ -563,11 +577,13 @@ Once a Deployment's success is on GitHub, the agent reads its Release again
 and writes the tag, name and notes to
 `C:\Thornswood-Deploys\for-bot\news-<environment>.json`, a folder only
 SYSTEM, Administrators and the bot's account read. The bot
-(`watch_release_news` in `bot/bot_news.py`) posts each tag once: a merge's release
-in #staff-news, a main release in #updates (#news until 28 Nov 2026), each
-by its id. A release
-whose notes start "Nothing people would notice" (merge-release.yml's line for
-a merge whose pull requests say none), and one deployed over a day ago, are
+(`watch_release_news` in `bot/bot_news.py`) posts each tag once: a release
+the dev server runs in #staff-news, a main release in #updates (#news until
+28 Nov 2026), each by its id. A build only the site or the bot runs is
+neither server's news; its site and bot changes are said in #updates as Main
+Server changes. A post has the notes of every build since the one that server
+ran before, so a build dev refused is in the next dev post, and notes too
+long for a post go with it as a text file. One deployed over a day ago is
 written down without a post. A rollback by tag is not news and leaves none.
 
 ## Restart notices
@@ -671,8 +687,8 @@ exists with Patrick as its reviewer, and `-NoMain` turns it off.
   turn, and reads the box admin App's key, which only SYSTEM,
   Administrators and the admin service can read.
 - From that key it mints its own GitHub token for each hour, asking only for
-  **Deployments: write** and **Contents: read** on this repository (Contents:
-  read alone for a deploy by tag). The token lives in memory only. The
+  **Deployments: write** and **Contents: read** on this repository, for a
+  deploy by tag as well (#8475). The token lives in memory only. The
   repository is the one the box's checkout came from, written into
   `agent.json` by the installer, so nothing names an account and the move to
   an organization (#5184) needs no change here. The App has to hold Deployments first: an owner adds

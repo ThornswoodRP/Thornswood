@@ -6,7 +6,7 @@
 
   #4674. The garnet and diamond geodes are records of their own in the
   content plugin, copies of Dragonborn's ruby geodes written by
-  scripts/mods/Add-ContentRecords.py. tests/test-4674-gem-geodes.py checks
+  scripts/mods/content_records/gem_geodes.py. tests/test-4674-gem-geodes.py checks
   that copier against a stand-in Dragonborn.esm made from the measured bytes.
   The gate and the nightly start test-*.js and test-*.ps1 only
   (scripts/dev/Harness-Files.ps1), so this runs it with the machine's

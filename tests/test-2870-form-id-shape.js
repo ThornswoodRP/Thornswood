@@ -15,9 +15,9 @@
        gives the same number for the same formDesc
     O  every reader refuses any other shape and converts nothing: the
        gamemode's release helper (a log line, nothing let go), the merchant
-       purses (anything but a version 2 ledger), Release-List.ps1 and
-       scripts\vps\Server-Log.js (Delete-Person.ps1's refusal is in
-       tests\test-2351-delete-person.ps1)
+       purses (anything but a version 2 ledger) and Release-List.ps1
+       (Delete-Person.ps1's refusal is in tests\test-2351-delete-person.ps1).
+       Server-Log.js reads no list since #9567: the gamemode lets it go
 
   Nothing leaves this machine. The scratch folder goes at the end.
 */
@@ -81,8 +81,7 @@ try {
   const copies = [
     ['game/gamemode.js', 3, 3],                      // the release helper, the purses, the bundled commission state
     ['game/merchant-commission-state.js', 1, 1],
-    ['scripts/vps/Delete-Person.ps1', 1, 1],
-    ['scripts/vps/Server-Log.js', 0, 1]
+    ['scripts/vps/Delete-Person.ps1', 1, 1]
   ];
   for (const [file, nf, ni] of copies) {
     const text = read(path.join(REPO, file));
@@ -180,19 +179,6 @@ try {
   const rlRun2 = pwsh(dot + 'Write-ThornswoodReleaseList -Root ' + q(rl) + ' -Actors @(' + A1 + ')');
   const merged = JSON.parse(fs.readFileSync(rlFile, 'utf8'));
   yes('O3   and merges runtime form ids into a list of them', rlRun2.ok && JSON.stringify(merged.actors) === JSON.stringify([A1, A2]));
-
-  // Server-Log.js removes nothing for a list of local ids.
-  const sl = path.join(scratch, 'server-log');
-  put(path.join(sl, 'server-settings.json'), { privDir: 'private' });
-  put(path.join(sl, 'world', 'changeForms', 'a01.json'), { formDesc: 'a01', profileId: P1 });
-  put(path.join(sl, 'private', 'deleted-characters.json'), oldList);
-  put(path.join(sl, 'exit.js'), 'process.exitCode = 0;');
-  const slRun = cp.spawnSync(process.execPath, [path.join(REPO, 'scripts', 'vps', 'Server-Log.js'), '--log', path.join(sl, 'server.log'), 'exit.js'], { cwd: sl, encoding: 'utf8' });
-  const slLog = fs.existsSync(path.join(sl, 'server.log')) ? fs.readFileSync(path.join(sl, 'server.log'), 'utf8') : '';
-  yes('O4 Server-Log.js removes nothing for a list of local ids and leaves it as it is, said',
-      slRun.status === 0 && fs.existsSync(path.join(sl, 'world', 'changeForms', 'a01.json')) &&
-      fs.readFileSync(path.join(sl, 'private', 'deleted-characters.json'), 'utf8') === oldList &&
-      /is not a list of deleted characters, so nothing was removed and it is left as it is/.test(slLog));
 
 } catch (e) {
   fail++;

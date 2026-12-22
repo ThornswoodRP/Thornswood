@@ -3,10 +3,11 @@ test-4674-gem-geodes.py
 
 #4674. Patrick, 26 Oct 2026, A: garnet and diamond come from the master
 Miner's gem geodes like the other four. Skyrim has no garnet or diamond
-geode, so scripts/mods/Add-ContentRecords.py makes them: each of the six is
-Dragonborn's ruby geode of its shape copied whole, with its own editor id,
-name, model and Ore. This holds that copier on small plugins made here from
-the ruby geodes' own bytes, read on One on 7 Dec 2026, without the game:
+geode, so scripts/mods/content_records/gem_geodes.py makes them for
+Add-ContentRecords.py: each of the six is Dragonborn's ruby geode of its
+shape copied whole, with its own editor id, name, model and Ore. This holds
+that copier on small plugins made here from the ruby geodes' own bytes, read
+on One on 7 Dec 2026, without the game:
 
   1  the six geodes are made, a garnet and a diamond of each of the three
      shapes, under their own form ids, with their names, the garnet in the
@@ -17,9 +18,10 @@ the ruby geodes' own bytes, read on One on 7 Dec 2026, without the game:
      changes;
   3  a ruby geode that is not the record it was read as (another editor id,
      another model or another Ore) or is missing stops the build;
-  4  the header's description names them once and still fits its 512 bytes,
-     and no other record has their form ids (read over the laid content
-     plugin when there is one).
+  4  the topic lists the six as copied out of the masters, their form ids are
+     the ones scripts/mods/content-ids.json holds for them, the description
+     names them by their type, and no other record of the laid content plugin
+     has their form ids (when there is one laid).
 
     python tests/test-4674-gem-geodes.py
 
@@ -37,6 +39,7 @@ spec = importlib.util.spec_from_file_location('acr', os.path.join(ROOT, 'scripts
 acr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(acr)
 last = acr.last_plugin_module()
+geodes = acr.topics()['gem_geodes']
 
 passed = failed = 0
 
@@ -54,7 +57,7 @@ def yes(what, ok):
 def stops(fn, *a):
     try:
         fn(*a)
-    except SystemExit as x:
+    except ValueError as x:
         return str(x) or 'stopped'
     return ''
 
@@ -131,7 +134,7 @@ try:
     good = os.path.join(root, 'good')
     os.makedirs(good)
     dragonborn(good, {SHAPES[n][0]: ruby(n) for n in (1, 2, 3)})
-    made = acr.gem_geode_records(good, masters)
+    made = geodes.master_records(acr.helpers(), good, masters)
     by = {r.editor_id(): r for r in made}
 
     # 1
@@ -179,7 +182,7 @@ try:
         folder = os.path.join(root, name)
         os.makedirs(folder)
         dragonborn(folder, records)
-        return stops(acr.gem_geode_records, folder, masters)
+        return stops(geodes.master_records, acr.helpers(), folder, masters)
     rubies = {SHAPES[n][0]: ruby(n) for n in (1, 2, 3)}
     yes('3 a ruby geode under another editor id stops the build',
         'not DLC2MineGemRuby02' in stops_with('edid', {**rubies, 0x28EA1: ruby(2, edid='DLC2MineGemRuby09')}))
@@ -195,27 +198,23 @@ finally:
     shutil.rmtree(root, ignore_errors=True)
 
 # 4
-geode_keys = ['ACTI ThornswoodMineGem%s0%d' % (g, n) for g in ('Garnet', 'Diamond') for n in (1, 2, 3)]
-text, unnamed = acr.description_of(geode_keys)
-yes('4 the geodes are named by a row of their own', not unnamed and b'gem geodes' in text)
+want = ['ThornswoodMineGem%s0%d' % (g, n) for g in ('Garnet', 'Diamond') for n in (1, 2, 3)]
+yes('4 the topic lists the six as records copied out of the masters', list(geodes.MASTER_RECORDS) == want)
+yes('4 their form ids are the ones content-ids.json holds, 0x501E000 to 0x501E005',
+    [acr.own_id(e) for e in want] == list(range(0x501E000, 0x501E006)))
+text, unnamed = acr.description_of(['ACTI ' + e for e in want])
+yes('4 the description names them by their type (%s)' % dict(acr.KINDS)['ACTI'],
+    not unnamed and dict(acr.KINDS)['ACTI'].encode('ascii') in text)
 laid = os.path.join(ROOT, 'game', 'content', 'Thornswood-Content.esp')
 if os.path.isfile(laid):
     with open(laid, 'rb') as f:
         buf = f.read()
     head = 24 + struct.unpack_from('<I', buf, 4)[0]
-    keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in acr.every_record(acr.parse(buf, head, len(buf)))
-            if r.tag not in (b'REFR', b'CELL', b'WRLD')]
-    keys = [k for k in keys if k not in geode_keys] + geode_keys
-    taken = {r.fid for r in acr.every_record(acr.parse(buf, head, len(buf)))
-             if r.editor_id() not in [k[5:] for k in geode_keys]}
+    taken = {r.fid for r in acr.every_record(acr.parse(buf, head, len(buf))) if r.editor_id() not in want}
     yes('4 no other record of the laid content plugin has one of the geodes\' form ids',
-        not taken & {g[0] for g in acr.GEM_GEODES})
-    text, unnamed = acr.description_of(keys + ['CELL ', 'WRLD ', 'REFR '])
-    yes('4 with every record of the laid content plugin the description names the geodes once and fits '
-        '%d bytes (%d)' % (acr.DESCRIPTION_MOST, len(text) + 1),
-        not unnamed and text.count(b'gem geodes') == 1 and len(text) + 1 <= acr.DESCRIPTION_MOST)
+        not taken & set(range(0x501E000, 0x501E006)))
 else:
-    print('SKIP  4 no laid content plugin to read the description over')
+    print('SKIP  4 no laid content plugin to read the form ids over')
 
 print('')
 print('%d passed, %d failed' % (passed, failed))
