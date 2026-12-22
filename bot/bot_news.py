@@ -191,6 +191,93 @@ def is_main_server_change(files):
     return live
 
 
+# WHICH DEPLOYMENT CARRIES A MAIN SERVER CHANGE (#9785). The site and the bot
+# are each their own Deployment ("Site", "Discord bot"), and each succeeds or
+# fails on its own: the deploy agent leaves news-site.json and
+# news-discord.json only once that Deployment's success is on GitHub. So a
+# Main Server change is live once every Deployment its files ride has gone in
+# at its build or a later one, read from those files, and not on whichever of
+# the build's Deployments the bot happened to read first. What each part
+# carries is scripts/release/App-Part.ps1's list. A file under the bot or the
+# site that rides no part (the Discord plan, content.py and the images
+# Apply-Discord.ps1 sets, the site's documents Deploy-Docs.ps1 sends) goes
+# live by a box run that leaves the bot nothing to read, so a change with one
+# waits rather than be said live before it is. Tests and READMEs beside them
+# change nothing anybody sees.
+SITE_PART = ('site/server.js', 'site/lib/', 'site/public/', 'site/data/site/')
+BOT_PART = ('bot/bot.py', 'bot/_pyguard.py', 'bot/trust.py', 'bot/card.py',
+            'bot/staff-channel.txt', 'bot/dev-channel.txt', 'bot/news-channel.txt',
+            'bot/requirements.txt', 'bot/factions.json', 'bot/assets/join-card.png')
+UNSEEN = ('bot/tests/', 'site/tests/', 'bot/README.md', 'site/README.md',
+          'bot/harness_bot.py', 'bot/requirements.in', 'site/config.example.json')
+BOT_MODULE = re.compile(r'^import (bot_[a-z0-9_]+)\s*(#.*)?$')
+NO_DEPLOYMENT = 'no Deployment'
+
+
+def bot_modules(folder=None):
+    """The bot_*.py files bot.py imports, as Bot-Code.ps1 reads them: the
+       modules that ride the Discord bot part."""
+    try:
+        with open(os.path.join(folder or HERE, 'bot.py'), encoding='utf-8') as f:
+            return set(m.group(1) + '.py' for m in map(BOT_MODULE.match, f.read().splitlines()) if m)
+    except OSError:
+        return set()
+
+
+def deployment_of(path, modules=None):
+    """'site' or 'discord' for a file that rides that Deployment, None for one
+       nobody sees, NO_DEPLOYMENT for a file under the bot or the site that
+       rides none."""
+    path = str(path or '').replace('\\', '/')
+    if area_of(path) not in LIVE_AREAS or path.startswith(UNSEEN):
+        return None
+    if path == SITE_PART[0] or path.startswith(SITE_PART[1:]):
+        return 'site'
+    if path in BOT_PART:
+        return 'discord'
+    if re.fullmatch(r'bot/bot_[a-z0-9_]+\.py', path):
+        mods = bot_modules() if modules is None else modules
+        if path[len('bot/'):] in mods:
+            return 'discord'
+    return NO_DEPLOYMENT
+
+
+def deployments_of(files, modules=None):
+    """The Deployments a change's files ride, sorted, NO_DEPLOYMENT among
+       them when one rides none."""
+    mods = bot_modules() if modules is None else modules
+    return sorted(set(d for d in (deployment_of(f, mods) for f in files or ()) if d))
+
+
+def deployed_builds(docs):
+    """{environment: (build number, deployedUtc)} of the newest build each
+       app's Deployment put in, from the news files the deploy agent leaves."""
+    out = {}
+    for doc in docs or ():
+        env = str(doc.get('environment') or '').lower()
+        m = TAG_NUMBER.match(str(doc.get('tag') or '').strip())
+        if env in ('site', 'discord') and m and int(m.group(1)) > out.get(env, (-1, None))[0]:
+            out[env] = (int(m.group(1)), doc.get('deployedUtc'))
+    return out
+
+
+def live_since(tag, rides, built):
+    """When a change of tag that rides those Deployments went live: the
+       latest of their news, once each has put in this build or a later one.
+       None while one has not, or the change rides none."""
+    m = TAG_NUMBER.match(str(tag or '').strip())
+    if not m or NO_DEPLOYMENT in rides:
+        return None
+    at = None
+    for env in rides:
+        n, when = built.get(env, (-1, None))
+        if n < int(m.group(1)):
+            return None
+        t = _github_time(when)
+        at = t if at is None or (t is not None and t > at) else at
+    return at
+
+
 # How a pull request's "Release note:" line is read is tools/ReleaseNotes/
 # NoteRules.cs, the one copy (#5354): PrNote.Read, which the "Release note"
 # check and Collect-ReleaseNotes.ps1 use. The bot has no reader of its own
@@ -389,8 +476,11 @@ def release_about(tag, get=None):
        since the published build Release before it, as
        Collect-ReleaseNotes.ps1 reads them. None for a tag that is not a
        build-1.3.<n>. Raises when GitHub does not answer, or when the
-       release note rules cannot be asked (pr_release_notes)."""
+       release note rules cannot be asked (pr_release_notes). Each live
+       change is (number, note, areas, rides), rides the Deployments its files
+       go out in (deployments_of)."""
     get = get or _github_get
+    mods = bot_modules()
     m = TAG_NUMBER.match(str(tag or '').strip())
     if not m:
         return None
@@ -422,11 +512,11 @@ def release_about(tag, get=None):
             if len(got) < 100:
                 break
         if is_main_server_change(files):
-            live.append((number, pr.get('body'), areas_of(files)))
+            live.append((number, pr.get('body'), areas_of(files), deployments_of(files, mods)))
         else:
             areas.update(areas_of(files))
-    notes = pr_release_notes([body for _n, body, _a in live])
-    live = [(number, note, where) for (number, _b, where), note in zip(live, notes) if note]
+    notes = pr_release_notes([body for _n, body, _a, _r in live])
+    live = [(number, note, where, rides) for (number, _b, where, rides), note in zip(live, notes) if note]
     return {'areas': [a for a in AREA_ORDER if a in areas], 'live': live}
 
 
@@ -451,8 +541,11 @@ async def news_once(state, docs, send, save, now=None, about=None, main_range=No
     about(tag), when given, is release_about's answer for a tag, or None when
     GitHub could not say: the dev post's footer names the areas from it, and
     each Main Server change it names is posted in #updates once (said['live-pr']
-    by pull request), a tag written down in said['live'] when all of them
-    are. A tag GitHub could not say is tried again next pass.
+    by pull request), once every Deployment it rides has put in its build or
+    a later one (live_since, #9785), a tag written down in said['live'] when
+    all of them are. A tag with a change still waiting is kept in
+    said['live-wait'], so it is not lost when a newer build's news replaces
+    its own. A tag GitHub could not say is tried again next pass.
 
     main_range(doc) supplies curated notes from the last successful Main
     deployment. A missing range never records the update as announced.
@@ -488,37 +581,73 @@ async def news_once(state, docs, send, save, now=None, about=None, main_range=No
         done.append((channel, tag, how))
     if about is None or 'main' in stuck:
         return done
+    built = deployed_builds(docs)
+    tags = said.setdefault('live', {})
+    waits = said.setdefault('live-wait', {})
+    prs = said.setdefault('live-pr', {})
+    seen = {}
     for doc in sorted(docs, key=lambda d: str(d.get('deployedUtc') or '')):
-        if news_channel_of(doc.get('environment')) != 'dev':
-            continue
-        tag = str(doc.get('tag')).strip()
-        tags = said.setdefault('live', {})
+        if news_channel_of(doc.get('environment')) == 'dev':
+            seen.setdefault(str(doc.get('tag')).strip(), doc)
+    for tag in waits:
+        seen.setdefault(tag, None)
+
+    def build_of(tag):
+        m = TAG_NUMBER.match(tag)
+        return int(m.group(1)) if m else -1
+    for tag in sorted(seen, key=lambda t: (build_of(t), t)):
         if tag in tags:
+            waits.pop(tag, None)
             continue
-        at = _github_time(doc.get('deployedUtc'))
-        if at is not None and now - at > NEWS_MAX_AGE:
+        doc = seen[tag]
+        at = _github_time(doc.get('deployedUtc')) if doc else None
+        if tag not in waits and at is not None and now - at > NEWS_MAX_AGE:
             tags[tag] = {'at': int(now), 'how': 'old'}
             _keep_newest(tags)
             save(state)
             continue
+        if tag not in waits:
+            waits[tag] = {'at': int(now), 'told': []}
+            _keep_newest(waits)
+            save(state)
         info = await about(tag)
         if info is None:
             continue
-        prs = said.setdefault('live-pr', {})
-        whole = True
-        for number, note, areas in info.get('live') or []:
-            if str(number) in prs:
+        whole, failed = True, False
+        for pr, note, areas, rides in info.get('live') or []:
+            if str(pr) in prs:
                 continue
-            msg = await send('main', main_server_parts(note, areas, at))
-            if msg is None:
+            since = live_since(tag, rides, built) if rides else (at or now)
+            if since is None:
                 whole = False
+                told = waits[tag].setdefault('told', [])
+                if pr not in told:
+                    told.append(pr)
+                    save(state)
+                    done.append(('main-server', '#%d' % pr, 'waits on ' + (
+                        'a box run no Deployment records' if NO_DEPLOYMENT in rides
+                        else 'the %s Deployment of %s or later' % (
+                            ' and '.join(r for r in rides if built.get(r, (-1,))[0] < build_of(tag)), tag))))
+                continue
+            if now - since > NEWS_MAX_AGE:
+                prs[str(pr)] = {'at': int(now), 'tag': tag, 'how': 'old'}
+                _keep_newest(prs)
+                save(state)
+                done.append(('main-server', '#%d' % pr, 'old'))
+                continue
+            msg = await send('main', main_server_parts(note, areas, since))
+            if msg is None:
+                whole, failed = False, True
                 break
-            prs[str(number)] = {'at': int(now), 'tag': tag, 'message': getattr(msg, 'id', None)}
+            prs[str(pr)] = {'at': int(now), 'tag': tag, 'message': getattr(msg, 'id', None)}
             _keep_newest(prs)
             save(state)
-            done.append(('main-server', '#%d' % number, 'post'))
-        if not whole:
+            done.append(('main-server', '#%d' % pr, 'post'))
+        if failed:
             break
+        if not whole:
+            continue
+        waits.pop(tag, None)
         tags[tag] = {'at': int(now), 'how': 'post'}
         _keep_newest(tags)
         save(state)

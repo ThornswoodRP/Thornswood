@@ -1,0 +1,182 @@
+"""
+test-9785-news-waits-on-deployment.py
+
+  python .\\bot\\tests\\test-9785-news-waits-on-deployment.py
+
+#9785. A Main Server change (only the bot or the site) was said live in
+#updates on the first of its build's Deployments the bot read, though Dev,
+Site and Discord bot each succeed or fail on their own: a site change the
+Site Deployment refused was still announced once Dev took the build. Now:
+
+  - each change knows the Deployments its files ride, by App-Part.ps1's list:
+    the site's app files ride Site, bot.py and the modules it imports ride
+    Discord bot, the Discord plan and the site's documents ride none, and
+    tests and READMEs beside them change nothing anybody sees;
+  - a change is posted once every Deployment it rides has put in its build or
+    a later one, and never on Dev's news, nor on the other app's;
+  - a change that rides no Deployment waits, said once, and is never posted
+    as live on a guess;
+  - a change still waiting is not lost when a newer build's news replaces its
+    own (the agent leaves the newest news only), and goes when its
+    Deployment catches up, at that Deployment's time;
+  - one whose Deployment went in over a day ago is written down, not posted.
+
+The real bot module is imported. Never connects to anything.
+"""
+import os
+import sys
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
+import asyncio
+import time
+
+os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
+os.environ.pop('GITHUB_TOKEN', None)
+os.environ['GITHUB_TOKEN_FILE'] = ''
+
+import harness_bot  # noqa: E402
+
+bot = harness_bot.whole()
+FAIL = []
+NOW = 1_800_000_000
+
+
+def yes(what, cond):
+    if not cond:
+        FAIL.append(what)
+    print(('PASS  ' if cond else 'FAIL  ') + what)
+
+
+def stamp(t):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
+
+
+def doc(env, tag, at):
+    return {'environment': env, 'tag': tag, 'name': tag, 'body': '- A line.',
+            'url': 'https://github.com/O/R/releases/tag/' + tag, 'commit': '0' * 40,
+            'deployedUtc': stamp(at)}
+
+
+class World:
+    def __init__(self):
+        self.posts = []
+
+    async def send(self, channel, parts):
+        self.posts.append((channel, parts))
+        return type('Msg', (), {'id': 700 + len(self.posts)})()
+
+    def save(self, state):
+        pass
+
+
+def about_of(table):
+    async def about(tag):
+        return table.get(tag)
+    return about
+
+
+def run(state, w, docs, table, now=NOW):
+    return asyncio.run(bot.news_once(state, docs, w.send, w.save, now=now, about=about_of(table)))
+
+
+def titles(w):
+    return [p['title'] for c, p in w.posts if c == 'main']
+
+
+# ---- which Deployment a file rides ------------------------------------------
+part = open(os.path.join(os.path.dirname(HERE), 'scripts', 'release', 'App-Part.ps1'), encoding='utf-8').read()
+mods = bot.bot_modules()
+yes('the bot\'s modules are read from bot.py\'s imports (%d)' % len(mods),
+    'bot_news.py' in mods and 'bot_core.py' in mods and 'harness_bot.py' not in mods)
+yes('the site\'s app files ride Site',
+    all(bot.deployment_of(f) == 'site' for f in
+        ('site/server.js', 'site/lib/characters.js', 'site/public/home.js', 'site/data/site/privacy.md')))
+yes('bot.py, its modules and what goes beside them ride Discord bot',
+    all(bot.deployment_of(f) == 'discord' for f in
+        ('bot/bot.py', 'bot/bot_news.py', 'bot/trust.py', 'bot/factions.json', 'bot/assets/join-card.png')))
+yes('the Discord plan and the site\'s documents ride none',
+    all(bot.deployment_of(f) == bot.NO_DEPLOYMENT for f in
+        ('bot/content.py', 'bot/Apply-Discord.py', 'bot/server-icon-512.png', 'site/data/help.md',
+         'bot/bot_not_imported.py')))
+yes('tests, READMEs and files outside the bot and the site change nothing to wait on',
+    all(bot.deployment_of(f) is None for f in
+        ('bot/tests/test-x.py', 'site/tests/test-y.js', 'bot/README.md', 'docs/x.md', 'tests/z.js')))
+yes('  the same lists App-Part.ps1 puts in each part',
+    all(("'%s'" % p.split('/', 1)[1].rstrip('/')) in part for p in bot.SITE_PART)
+    and all(("'%s'" % f) in part for f in ('staff-channel.txt', 'dev-channel.txt', 'news-channel.txt',
+                                           'requirements.txt', 'factions.json', 'bot/assets/join-card.png'))
+    and all(f in part or f in open(os.path.join(os.path.dirname(HERE), 'scripts', 'deploy', 'Bot-Code.ps1'),
+                                   encoding='utf-8').read()
+            for f in ("'bot.py', '_pyguard.py', 'trust.py', 'card.py'",)))
+yes('a change\'s Deployments are each part once, sorted',
+    bot.deployments_of(['site/lib/a.js', 'bot/bot_news.py', 'site/server.js', 'docs/x.md']) == ['discord', 'site']
+    and bot.deployments_of(['bot/content.py', 'bot/bot_news.py']) == ['discord', bot.NO_DEPLOYMENT])
+
+# ---- a change waits on its own Deployment ------------------------------------
+SITE_CHANGE = (9001, ('The map shows every hold', []), ['site'], ['site'])
+BOT_CHANGE = (9002, ('The bot answers faster', []), ['Discord'], ['discord'])
+PLAN_CHANGE = (9003, ('A new channel for trades', []), ['Discord'], [bot.NO_DEPLOYMENT])
+TABLE = {'build-1.3.60': {'areas': ['game server'], 'live': [SITE_CHANGE, BOT_CHANGE, PLAN_CHANGE]},
+         'build-1.3.61': {'areas': ['game server'], 'live': []}}
+
+state, w = {}, World()
+done = run(state, w, [doc('dev', 'build-1.3.60', NOW - 60)], TABLE)
+yes('Dev taking the build says no Main Server change is live',
+    titles(w) == [] and 'build-1.3.60' not in state['said'].get('live', {}))
+yes('  each waiting change is said once in the log',
+    ('main-server', '#9001', 'waits on the site Deployment of build-1.3.60 or later') in done
+    and ('main-server', '#9003', 'waits on a box run no Deployment records') in done)
+done = run(state, w, [doc('dev', 'build-1.3.60', NOW - 60)], TABLE)
+yes('  and not again on the next pass', not [d for d in done if d[0] == 'main-server'])
+
+# The site refused 1.3.60 and is still on 1.3.59; the bot took 1.3.60.
+done = run(state, w, [doc('dev', 'build-1.3.60', NOW - 60), doc('site', 'build-1.3.59', NOW - 50),
+                      doc('discord', 'build-1.3.60', NOW - 40)], TABLE)
+yes('a site change the Site Deployment has not put in is not said live; the bot\'s change is',
+    titles(w) == ['The bot answers faster'])
+
+# Dev moves on to 1.3.61 before the site catches up: the newest news replaces 1.3.60's.
+run(state, w, [doc('dev', 'build-1.3.61', NOW - 30), doc('site', 'build-1.3.59', NOW - 50),
+               doc('discord', 'build-1.3.60', NOW - 40)], TABLE)
+yes('  a waiting change is kept when its build\'s news is gone',
+    'build-1.3.60' in state['said']['live-wait'] and titles(w) == ['The bot answers faster'])
+run(state, w, [doc('dev', 'build-1.3.61', NOW - 30), doc('site', 'build-1.3.62', NOW - 10),
+               doc('discord', 'build-1.3.60', NOW - 40)], TABLE)
+site_post = [p for c, p in w.posts if p['title'] == 'The map shows every hold']
+yes('  and goes once the site puts in that build or a later one, at the site\'s time',
+    titles(w) == ['The bot answers faster', 'The map shows every hold']
+    and site_post and site_post[0]['at'] == NOW - 10)
+yes('the change that rides no Deployment is never said live on a guess',
+    'A new channel for trades' not in titles(w) and '9003' not in state['said']['live-pr']
+    and 'build-1.3.60' in state['said']['live-wait'] and 'build-1.3.60' not in state['said']['live'])
+yes('  and the rest of its build is not said twice',
+    len(titles(w)) == 2 and set(state['said']['live-pr']) == {'9001', '9002'})
+
+# A change whose Deployment went in over a day ago.
+state, w = {}, World()
+TABLE2 = {'build-1.3.70': {'areas': [], 'live': [(9010, ('Old news', []), ['site'], ['site'])]}}
+run(state, w, [doc('site', 'build-1.3.69', NOW - 60)], TABLE2, now=NOW)
+state['said'].setdefault('live-wait', {}).setdefault('build-1.3.70', {'at': NOW, 'told': [9010]})
+run(state, w, [doc('site', 'build-1.3.70', NOW - 2 * 86400)], TABLE2, now=NOW)
+yes('a change whose Deployment went in over a day ago is written down, not posted',
+    titles(w) == [] and state['said']['live-pr'].get('9010', {}).get('how') == 'old'
+    and 'build-1.3.70' in state['said']['live'] and 'build-1.3.70' not in state['said']['live-wait'])
+
+# A change of the bot and the site waits for both.
+state, w = {}, World()
+TABLE3 = {'build-1.3.80': {'areas': [], 'live': [(9020, ('Both', []), ['site', 'Discord'], ['discord', 'site'])]}}
+run(state, w, [doc('site', 'build-1.3.80', NOW - 60)], TABLE3)
+yes('a change riding the site and the bot waits for the bot too', titles(w) == [])
+run(state, w, [doc('site', 'build-1.3.80', NOW - 60), doc('discord', 'build-1.3.81', NOW - 5)], TABLE3)
+yes('  and goes when both have it', titles(w) == ['Both'])
+
+# A change touching only what nobody sees beside docs goes with its build's news.
+state, w = {}, World()
+TABLE4 = {'build-1.3.90': {'areas': [], 'live': [(9030, ('Words', []), ['Discord'], [])]}}
+run(state, w, [doc('dev', 'build-1.3.90', NOW - 60)], TABLE4)
+yes('a change that waits on no Deployment goes with its build\'s news', titles(w) == ['Words'])
+
+print('')
+print('%d failed' % len(FAIL))
+sys.exit(1 if FAIL else 0)
