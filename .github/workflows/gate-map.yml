@@ -441,10 +441,11 @@ jobs:
           if-no-files-found: error
 
       # A harness added to tests/ that reads only one product, by this map,
-      # belongs in that product's tests folder (#6107). Only the map says what
-      # a harness reads, and a pull request's new harness is in no map until
-      # main's trace runs it, so it is held here, after the map is kept: a
-      # harness in the wrong place makes this run red and never costs the map.
+      # belongs in that product's tests folder (#6107). A pull request's new
+      # harness is held to this before it merges, on a trace of its own
+      # (build.yml's job "homes", #9702). This holds the ones already here,
+      # whose reads a later change can narrow to one product. It is after the
+      # map is kept, so a wrong one makes this run red and never costs the map.
       - name: Hold new harnesses in tests/ to their product's tests folder
         shell: pwsh
         run: |

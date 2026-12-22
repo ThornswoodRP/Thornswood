@@ -63,6 +63,7 @@
     { "modId": 51614, "fileId": 798770, "name": "True Directional Movement", "plugins": ["TrueDirectionalMovement.esp"] },
     { "modId": 53000, "fileId": 795510, "name": "MCM Helper", "plugins": ["MCMHelper.esp"] },
     { "modId": 57339, "fileId": 795580, "name": "FSMP 4.0.1", "plugins": [] },
+    { "modId": 59818, "fileId": 852843, "name": "Skyrim PDBs", "plugins": [], "choices": { "type": "fomod", "options": [{ "name": "Runtime PDB", "groups": [{ "name": "Symbol file for your installed Skyrim version", "choices": [{ "name": "SkyrimSE 1.6.1170.0", "idx": 1 }] }] }] } },
     { "modId": 59818, "fileId": 857043, "name": "CrashLogger", "plugins": [] },
     { "modId": 62775, "fileId": 798218, "name": "TrueHUD", "plugins": ["TrueHUD.esl"] },
     { "modId": 64339, "fileId": 635566, "name": "Better Third Person Selection (AE - SE)", "plugins": ["BetterThirdPersonSelection.esp"] },
@@ -157,7 +158,7 @@
     { "name": "KS_Hairdo's_Lite_NoNPCs.esp", "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dragonborn.esm", "Dawnguard.esm"], "after": ["Playable Rieklings.esp"] },
     { "name": "Improved Eyes Skyrim.esp", "master": false, "light": false, "masters": ["Skyrim.esm"], "after": ["KS_Hairdo's_Lite_NoNPCs.esp", "RaceMenuMorphsCBBE.esp"] },
     { "name": "Hunterborn.esp", "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"], "after": ["Improved Eyes Skyrim.esp"] },
-    { "name": "Bowgasm.esp", "master": false, "light": true, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm"], "after": [] },
+    { "name": "Bowgasm.esp", "master": false, "light": true, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm"], "after": ["Hunterborn.esp"] },
     { "name": "CBBE.esp", "enabled": false, "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "Dragonborn.esm"], "after": ["RaceMenu.esp", "Hothtrooper44_ArmorCompilation.esp"] },
     { "name": "RaceMenuMorphsCBBE.esp", "enabled": false, "master": false, "light": false, "masters": ["Skyrim.esm"], "after": ["RaceMenuPlugin.esp", "CBBE.esp"] }
   ],

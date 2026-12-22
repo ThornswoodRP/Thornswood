@@ -204,13 +204,13 @@ The words this guide uses. The long alphabetical list, with file names, is [docs
 | Note | The release post: a title, then one line starting with `- ` for each thing a person will notice |
 | VPS | The remote machine that runs the site, the bot, voice, and both game servers |
 | Gamemode | The rules the game server runs: written as the TypeScript parts in `game\gamemode`, built into `game\gamemode.js` |
-| Hotfix | A live release of one fix, built from the commit that is already live |
+| Hotfix | A live release of the build Main runs plus one fix from main, and nothing else |
 | Vortex | The mod manager. The Thornswood profile deploys the collection |
 | Pandora | Pandora Behaviour Engine+. It builds the behavior files before a Ship |
 | Creation Kit | Bethesda's tool for plugin records. A release does not ship the kit itself |
 | Node | The program that runs the website, the voice service, and `node tests\...` |
 | Bot | The Discord bot in the `bot` folder |
-| Build check result | The check on a pull request: it passes only when Tree checks, Bot harnesses, Launcher builds and every share of the Gate harnesses and the Gate harnesses on Linux passed, or a share had nothing to check. It also waits for Keep this commit's gate map, so the run has ended when main's build looks for the map, but that job never fails it. Merge when it, Test tasks in the pull request and Release note say pass |
+| Build check result | The check on a pull request: it passes only when Tree checks, Bot harnesses, Launcher builds and every share of the Gate harnesses and the Gate harnesses on Linux passed, or a share had nothing to check, and New harnesses are in the right folder passed, or the change added none. It also waits for Keep this commit's gate map, so the run has ended when main's build looks for the map, but that job never fails it. Merge when it, Test tasks in the pull request and Release note say pass |
 | Test tasks in the pull request | The check that holds each `Test task for #N:` block in a pull request's body to the bot's post rules before the merge. Editing the body runs it again |
 | Release note | The check that holds a pull request's `Release note:` line to its rules, on the pull request and again in the merge queue, so every merge release can write its notes. Editing the body runs it again |
 | Worktree | A second folder on this PC, checked out on its own branch |
