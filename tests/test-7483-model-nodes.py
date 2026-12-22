@@ -28,6 +28,8 @@ to List-CellRefs.py that came with it:
       node and body, the body's layer by name (TRIGGER for a trigger
       volume) and shape, and a box shape's half sizes in Skyrim's units;
       every Havok block carries its first bytes in hex;
+  M9  each animation a model carries is listed (#9928): its name, its length,
+      the events it sends, and where each node it moves starts and ends;
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
@@ -140,6 +142,30 @@ def plate_nif():
     return nif.bytes()
 
 
+def stair_nif():
+    """A stair whose "Down05" lowers its steps 640 units in a second and a
+    half, sending "TransDown05" at the end."""
+    nif = FX.Nif()
+    root = nif.add('BSFadeNode')
+    steps = nif.add('NiNode')
+    down = nif.add('NiControllerSequence')
+    interp = nif.add('NiTransformInterpolator')
+    move = nif.add('NiTransformData')
+    text = nif.add('NiTextKeyExtraData')
+    nif.node(root, 'BSFadeNode', 'Stairs01', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [steps])
+    nif.node(steps, 'NiNode', 'Steps', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [])
+    nif.blocks[down] = ['NiControllerSequence', struct.pack('<iII', nif.string('Down05'), 1, 1) +
+                        struct.pack('<iiB5i', interp, -1, 0, nif.string('Steps'), -1, -1, -1, -1) +
+                        struct.pack('<fiIfffii', 1.0, text, 2, 1.0, 0.0, 1.5, -1, -1) + bytes(2)]
+    nif.blocks[interp] = ['NiTransformInterpolator', struct.pack('<8fi', 0, 0, 0, 1, 0, 0, 0, 1, move)]
+    # Two turns first, so the moves are found behind them.
+    nif.blocks[move] = ['NiTransformData', struct.pack('<II', 2, 1) + struct.pack('<10f', 0, 1, 0, 0, 0, 1.5, 1, 0, 0, 0) +
+                        struct.pack('<II', 2, 1) + struct.pack('<8f', 0, 0, 0, 0, 1.5, 0, 0, -640) + struct.pack('<I', 0)]
+    nif.blocks[text] = ['NiTextKeyExtraData', struct.pack('<iI', -1, 2) +
+                        struct.pack('<fifi', 0.0, nif.string('start'), 1.5, nif.string('TransDown05'))]
+    return nif.bytes()
+
+
 def run(data, models):
     p = subprocess.run([sys.executable, LISTER, '--data', data, '--models', models],
                        capture_output=True, text=True, timeout=60, cwd=ROOT)
@@ -241,6 +267,17 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         body.get('layer') == 12 and body.get('layerName') == 'TRIGGER' and body.get('shape') == box.get('block'))
     yes('M8 the box\'s half sizes are in Skyrim\'s units (%s)' % box.get('halfExtents'),
         box.get('halfExtents') == [14.0, 10.5, 3.5])
+
+    with open(os.path.join(traps, 'Stairs01.nif'), 'wb') as f:
+        f.write(stair_nif())
+    code, rows, out = run(data, 'Traps\\Stairs01.nif')
+    down = next((r for r in rows if r.get('type') == 'NiControllerSequence'), {})
+    yes('M9 an animation gives its name, length and events (%s %s %s)' % (down.get('name'), down.get('to'), down.get('keys')),
+        code == 0 and down.get('name') == 'Down05' and down.get('to') == 1.5 and
+        down.get('keys') == [[0.0, 'start'], [1.5, 'TransDown05']])
+    yes('M9 and where the node it moves starts and ends (%s)' % down.get('moves'),
+        down.get('moves') == {'Steps': {'still': [0.0, 0.0, 0.0], 'first': [0.0, 0.0, 0.0],
+                                        'last': [0.0, 0.0, -640.0], 'keys': 2}})
     yes('M8 every Havok block carries its first bytes in hex',
         all(r.get('hex') for r in (coll, body, box)) and coll.get('hex', '').startswith(struct.pack('<i', 1).hex()))
     yes('M8 the run exits 0 (%d)' % code, code == 0)
