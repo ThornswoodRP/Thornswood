@@ -48,7 +48,7 @@ for (const rel of pages) {
   const waterText = rel === fisherPage ? text.replace(handCatch, '') : text;
   yes(rel + ' does not say fishing needs no pole', !noPole.test(waterText));
 }
-yes('the generated fisher list asks for a fishing pole', /with a fishing pole in your pack/i.test(list) && !noPole.test(list));
+yes('the generated fisher list says its waters are a fish trap\'s', /What a fish trap takes out of the water; a pole fishes at a set of fishing supplies instead/.test(list) && !noPole.test(list));
 
 const gamemode = read('game/gamemode.js');
 const fish = /^function fish\([^\n]*\n([\s\S]*?)^}/m.exec(gamemode);

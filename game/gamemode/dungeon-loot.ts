@@ -395,13 +395,16 @@
     things. On a server the file is not beside the gamemode; STAFF_DATA
     carries it (#2873).
   */
-  var TIER_PLACES = (function () {
+  var TIER_DOC = (function () {
     var fs = require('fs'), path = require('path');
-    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+    return typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
       ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
       : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
-    return doc.places || [];
   })();
+  var TIER_PLACES = TIER_DOC.places || [];
+  // Who stands in each tier, its boss and its end chest's lock (#8854): the
+  // door panel says them (dungeon-entry.ts), as the content build placed them.
+  var TIER_ENEMIES = TIER_DOC.enemies || null;
   var TIER_ROOMS = {};
   TIER_PLACES.forEach(function (place) {
     place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
@@ -1757,6 +1760,7 @@
     trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,
     TIER_PLACES: TIER_PLACES,
+    TIER_ENEMIES: TIER_ENEMIES,
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
     runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,

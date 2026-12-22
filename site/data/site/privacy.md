@@ -108,9 +108,9 @@ body, dropped, or put away, is kept with both characters' names, their
 profile numbers and the Discord accounts they are on, the gold and the
 things that moved, and where. Staff search it by account or character, so
 gold gained by cheating can be taken back from the one who has it instead
-of wiping everybody. When 1000 gold or more goes to somebody, a line naming
-both and the amount is posted in the staff channel in the Discord, and that
-post stays in the channel.
+of wiping everybody. When 1000 gold or more goes to somebody, or the
+number staff set in its place, a line naming both and the amount is posted
+in the staff channel in the Discord, and that post stays in the channel.
 
 **This PC.** Each time you press Play, the launcher sends a scrambled form
 of the id Windows gave your PC when it was installed. The scrambling only
