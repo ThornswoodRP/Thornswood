@@ -1341,6 +1341,7 @@ function thornswoodBooks(env) {
     members: function (key) { return bookAt(key).members.map(function (m) { return Number(m.pid); }); },
     belongs: function (key, pid) { return belongs(bookAt(key), pid); },
     owner: function (key) { return ownerOf(bookAt(key)); },
+    hall: function (key) { return hallOf(bookAt(key)) ? bookAt(key).hall : ''; },
     picks: function (key, pid) { return isOwner(bookAt(key), pid, true); },
     can: function (key, pid, perm, plain) {
       return hasPerm(bookAt(key), pid, perm, plain || perm === 'Gold' || perm === 'Storage');

@@ -28,6 +28,7 @@ overlays into that one page:
 - built dungeons: the panel `/dungeons` opens, where anybody makes a dungeon, and the title shown on coming into one (`thornswood-dungeons.js`, the Server Mechanics package),
 - the carcass panel a Hunter's E on an animal body opens, Field dress, Skin, Harvest and Butcher (`thornswood-carcass.js`, #9215),
 - the panel E on a stray in a dungeon den, or on your own pet, opens: Tame, Stay here, Follow me, Let it go (`thornswood-pet.js`, #8109),
+- the board in a group's hall, which E opens for anybody (`thornswood-hallboard.js`, #9838),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),

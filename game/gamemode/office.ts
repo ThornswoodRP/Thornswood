@@ -20,6 +20,7 @@
                           'Storage' never go by a staff role
       picks(key, pid)     whether they choose the coffer's chest
       owner(key)          whose claimed chest it may be: { pid, name }
+      hall(key)           the building its board may stand in, or ''
       row(key, pid, actorId, plain, off)
                           what the provider adds to the view; off is whose words
                           this person turned off
@@ -31,8 +32,12 @@
   puts in by hand is in it. What is kept is which chest it is, the history,
   and what went in and out each day.
 
+  THE BOARD IN THE HALL is one the server stands in the group's hall, where a
+  member who may pin notes puts it, and anybody who presses it reads the notes
+  marked for the hall. It comes down when the hall is no longer theirs.
+
   private/office.json: { version, groups: { <key>: { coffer, history, days,
-  notes, chat } } }.
+  notes, chat, board } } }. board is { ref, cell }, or null.
 */
 function thornswoodOffice(env) {
   var fs = env.fs, path = env.path, mp = env.mp;
@@ -44,6 +49,7 @@ function thornswoodOffice(env) {
   var providers = Object.create(null);
   var groups = Object.create(null);
   var byChest = Object.create(null);   // the coffer's chest, by its plugin form: the key
+  var byBoard = Object.create(null);   // the board in the hall, by its reference: the key
   var forced = Object.create(null);    // coffers whose lock was picked and not turned since
   var error = '';
 
@@ -68,6 +74,7 @@ function thornswoodOffice(env) {
         return n && text(n.id, 40) && whole(n.at, 8.64e15) && whole(n.pid, 2147483647) && typeof n.name === 'string' &&
           text(n.title, MAX_TITLE) && text(n.text, MAX_TEXT) && typeof n.hall === 'boolean';
       }) &&
+      (row.board === null || (!!row.board && whole(row.board.ref, STACK) && row.board.ref > 0 && text(row.board.cell, 200))) &&
       Array.isArray(row.chat) && row.chat.length <= MAX_CHAT && row.chat.every(function (c) {
         return c && whole(c.at, 8.64e15) && whole(c.pid, 2147483647) && typeof c.name === 'string' && text(c.text, MAX_LINE);
       });
@@ -87,14 +94,15 @@ function thornswoodOffice(env) {
           if (byChest[groups[key].coffer.desc]) { throw new Error('two groups have the coffer ' + groups[key].coffer.desc); }
           byChest[groups[key].coffer.desc] = key;
         }
+        if (groups[key].board) { byBoard[groups[key].board.ref] = key; }
       }
     } catch (e2) {
-      groups = Object.create(null); byChest = Object.create(null);
+      groups = Object.create(null); byChest = Object.create(null); byBoard = Object.create(null);
       error = 'The office register cannot be read. Tell staff with /helpme.';
       env.log('office: ' + e2);
     }
   })();
-  function blank() { return { coffer: null, history: [], days: {}, notes: [], chat: [] }; }
+  function blank() { return { coffer: null, history: [], days: {}, notes: [], chat: [], board: null }; }
   function rowOf(key) { return groups[key] || blank(); }
   /* One change, saved before it counts: change gets a copy, and nothing moves when the write fails. */
   function edit(key, change) {
@@ -123,7 +131,10 @@ function thornswoodOffice(env) {
   /* A register is in. A group it no longer has, disbanded as the server went down or let go before this block ran, is let go here. */
   function provide(kind, api) {
     providers[kind] = api;
-    Object.keys(groups).forEach(function (key) { if (key.split(':')[0] === kind && !api.exists(key)) { forget(key, { pid: 0, name: '' }); } });
+    Object.keys(groups).forEach(function (key) {
+      if (key.split(':')[0] !== kind) { return; }
+      if (api.exists(key)) { keepBoard(key); } else { forget(key, { pid: 0, name: '' }); }
+    });
   }
   function providerOf(key) {
     var kind = String(key || '').split(':')[0];
@@ -293,11 +304,49 @@ function thornswoodOffice(env) {
     if (hit.pid !== pid && !can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
     return edit(key, function (row) { row.notes = row.notes.filter(function (n) { return n.id !== args[0]; }); });
   }
-  /* The notes anybody may read off the board in the group's hall. */
-  function hallNotes(key) {
-    return rowOf(key).notes.filter(function (n) { return n.hall; }).map(function (n) {
+  /* The board stands where this person stands, in the group's hall. */
+  function hang(key, actorId, pid) {
+    if (!can(key, pid, 'Board')) { return 'Your role may not pin notes.'; }
+    var hall = providerOf(key).hall(key), old = rowOf(key).board;
+    if (!hall) { return 'Pick the hall on Overview first.'; }
+    if (String(mp.get(actorId, 'worldOrCellDesc') || '') !== hall) { return 'Stand in the hall, where the board should be.'; }
+    var ref = env.property().hangBoard(old ? old.ref : 0, actorId);
+    if (!ref) { return 'The board could not be put here.'; }
+    var no = edit(key, function (row) { row.board = { ref: ref, cell: hall }; });
+    if (no) {
+      if (!old || old.ref !== ref) { env.property().dropBoard(ref); }
+      return no;
+    }
+    if (old) { delete byBoard[old.ref]; }
+    byBoard[ref] = key;
+    return 'The board is here now.';
+  }
+  function unhang(key, pid) {
+    if (!can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
+    return rowOf(key).board ? dropBoard(key) : 'There is no board in the hall.';
+  }
+  function dropBoard(key) {
+    var ref = rowOf(key).board.ref, no = edit(key, function (row) { row.board = null; });
+    if (no) { return no; }
+    delete byBoard[ref];
+    env.property().dropBoard(ref);
+    return '';
+  }
+  /* The board stays up while its building is the group's hall. */
+  function keepBoard(key) {
+    var board = rowOf(key).board, p = board && providerOf(key);
+    if (p && p.hall(key) !== board.cell) { dropBoard(key); }
+  }
+  /* A building's claim ended or changed hands. */
+  function hallMoved(cell) {
+    Object.keys(groups).forEach(function (key) { if (groups[key].board && groups[key].board.cell === cell) { keepBoard(key); } });
+  }
+  /* What anybody who presses this board reads, or null when it is no group's board. It does not say whose it is. */
+  function boardAt(refrId) {
+    var key = byBoard[Number(refrId) >>> 0];
+    return key ? rowOf(key).notes.filter(function (n) { return n.hall; }).map(function (n) {
       return { title: n.title, text: n.text, name: n.name, at: n.at };
-    });
+    }).reverse() : null;
   }
   function say(key, args, actorId, pid) {
     if (!can(key, pid, 'Speak')) { return 'Your role may not speak here.'; }
@@ -325,6 +374,10 @@ function thornswoodOffice(env) {
     }).reverse();
     if (!v.chat) {
       v.chat = row.chat.filter(function (c) { return !off[c.pid]; }).map(function (c) { return { at: c.at, name: c.name, text: c.text }; });
+    }
+    if (v.pinner) {
+      var hall = p.hall(key);
+      v.hallBoard = { up: !!row.board && env.property().boardUp(row.board.ref, row.board.cell), here: !!hall && String(mp.get(actorId, 'worldOrCellDesc') || '') === hall };
     }
     v.coffer = null;
     var sees = p.can(key, pid, 'Coffer', plain), here = atChest(actorId, coffer), takes = p.can(key, pid, 'Gold');
@@ -357,6 +410,7 @@ function thornswoodOffice(env) {
   }
   /* Everybody in the group who is in the world, and whoever is looking at it as staff. */
   function refresh(key) {
+    (key ? [key] : Object.keys(groups)).forEach(keepBoard);
     env.online().forEach(function (o) {
       if (!key || inGroup(key, o.pid) || env.watching(o.actor)) { env.show(o.actor); }
     });
@@ -384,14 +438,18 @@ function thornswoodOffice(env) {
     else if (verb === 'payin' || verb === 'takeout' || verb === 'payout') { said = cofferMove(verb, key, rest, actorId, pid); }
     else if (verb === 'pin') { said = pin(key, rest, actorId, pid); }
     else if (verb === 'unpin') { said = unpin(key, rest, pid); }
+    else if (verb === 'hang') { said = hang(key, actorId, pid); }
+    else if (verb === 'unhang') { said = unhang(key, pid); }
     else if (verb === 'say' && !p.say) { said = say(key, rest, actorId, pid); }
     else { said = p.command ? p.command(verb, key, rest, { actorId: actorId, pid: pid }) : undefined; }
     if (said === undefined) { return 'That is not something a group does.'; }
+    var board = rowOf(key).board;
+    if ((verb === 'pin' || verb === 'unpin') && !said && board) { env.pinned(board.ref, board.cell, boardAt(board.ref)); }
     refresh(key);
     return said;
   }
 
-  /* A group that is over: its notes go, and its chest is let go with what is in it. */
+  /* A group that is over: its notes and its board go, and its chest is let go with what is in it. */
   function forget(key, owner) {
     if (!groups[key]) { return ''; }
     if (error) { return error; }
@@ -399,8 +457,9 @@ function thornswoodOffice(env) {
     delete doc.groups[key];
     var no = write(doc);
     if (no) { return no; }
-    var coffer = groups[key].coffer;
+    var coffer = groups[key].coffer, board = groups[key].board;
     delete groups[key];
+    if (board) { delete byBoard[board.ref]; env.property().dropBoard(board.ref); }
     if (coffer) { delete byChest[coffer.desc]; delete forced[coffer.desc]; env.property().cofferLeft(coffer.desc, owner); }
     return '';
   }
@@ -430,7 +489,7 @@ function thornswoodOffice(env) {
   return {
     provide: provide, nameOf: nameOf, command: command, view: view, refresh: refresh, forget: forget, release: release,
     cofferAt: cofferAt, can: can, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
-    hallNotes: hallNotes
+    boardAt: boardAt, hallMoved: hallMoved
   };
 }
 /* OFFICE-END */
@@ -468,6 +527,14 @@ function thornswoodOffice(env) {
     property: function () { return g.__thornswoodProperty; },
     tell: function (pid, line) { if (g.__thornswoodToProfile) { g.__thornswoodToProfile(pid, line); } },
     ledger: function (how, actorId, baseId, n, chest) { if (g.__thornswoodLedger) { g.__thornswoodLedger.gold(how, actorId, baseId, n, chest); } },
+    /* The notes in a hall changed: whoever is in there and read them has the new ones, if the board is still open. */
+    pinned: function (ref, cell, notes) {
+      for (var a in readers) {
+        if (readers[a] !== ref) { continue; }
+        if (String(mp.get(Number(a), 'worldOrCellDesc') || '') === cell) { mp.set(Number(a), READ, { at: ++readAt, notes: notes, live: true }); }
+        else { delete readers[a]; }
+      }
+    },
     silenced: function (pid) { var st = g.__thornswoodStaff; return !!(st && st.silencedFor && st.silencedFor(pid)); },
     off: function (actorId) { var record = g.__thornswoodSocial.read(actorId); return (record && record.textOff) || {}; },
     spread: function (key, p, actorId, pid, line) {
@@ -480,14 +547,28 @@ function thornswoodOffice(env) {
     mp.makeProperty(VIEW, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '', updateOwner:
       '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.thornswoodOfficeAt===d.at)return;st.thornswoodOfficeAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setGroups("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Office view delivery failed: "+e);}})();' });
   } catch (e) { log('office: view property: ' + e); }
+  var READ = 'thornswoodHallBoard', readAt = Date.now();
+  var readers = Object.create(null);   // whoever pressed a hall's board and is still in the hall: its reference
+  try {
+    mp.makeProperty(READ, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '', updateOwner:
+      '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.thornswoodHallBoardAt===d.at)return;st.thornswoodHallBoardAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodHallBoard)window.thornswoodHallBoard.setData("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Hall board delivery failed: "+e);}})();' });
+  } catch (e) { log('office: hall board property: ' + e); }
   if (g.__thornswoodOfficeTimer) { clearInterval(g.__thornswoodOfficeTimer); }
   /* Who came in, who left, whose role changed in Discord and what the chest holds have no event of their own here. */
   g.__thornswoodOfficeTimer = setInterval(function () {
     var here = Object.create(null);
     online().forEach(function (o) { here[o.actor] = o.pid; show(o.actor); });
-    [sent, watchers, answers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
+    [sent, watchers, answers, readers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
   }, 5000);
   g.__thornswoodOffice = Object.assign({}, api, {
+    /* E on a board in a hall: its notes to whoever pressed it. False when it is no group's board. */
+    readBoard: function (refrId, actorId) {
+      var notes = api.boardAt(refrId);
+      if (!notes) { return false; }
+      readers[actorId] = Number(refrId);
+      mp.set(actorId, READ, { at: ++readAt, notes: notes });
+      return true;
+    },
     /* A press on the pages. Its answer goes to the pages as well as the chat box, which is behind the menu. */
     command: function (actorId, pid, line) {
       var said = api.command(actorId, pid, line);

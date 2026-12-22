@@ -5,7 +5,7 @@
 // staff's own page. The server's half is test-scenario-office.js.
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills', 'party', 'journal', 'help', 'settings'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['skills', 'party', 'journal', 'help', 'settings', 'hallboard'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -165,6 +165,29 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('Pin it sends the note and the tick', last() === sent('pin', 'book:a', 'Dues', 'Fifty a week', false));
   press('Take down'); agree();
   yes('Take down asks first', last() === sent('unpin', 'book:a', 'n1'));
+  view([bee({ hallBoard: { up: false, here: false } })]);
+  yes('the hall board goes up only from inside the hall', named('Put the hall board here').disabled && !named('Take the hall board down'));
+  view([bee({ hallBoard: { up: false, here: true } })]); press('Put the hall board here');
+  yes('and from there it is one press', last() === sent('hang', 'book:a'));
+  view([bee({ hallBoard: { up: true, here: true } })]); press('Move the hall board here');
+  yes('one that is up is moved', last() === sent('hang', 'book:a'));
+  press('Take the hall board down'); agree();
+  yes('or taken down, asked first', last() === sent('unhang', 'book:a'));
+  view([bee({ hall: '', hallBoard: { up: false, here: false } })]);
+  yes('with no hall there is no button for it', !named('Put the hall board here'));
+  view([bee()]);
+  // The board itself, as anybody reads it.
+  var hall = window.thornswoodHallBoard, told = [];
+  window.skyrimPlatform.sendMessage = function (who, what) { told.push(what); };
+  hall.setData({ at: 1, live: true, notes: [] });
+  yes('notes that changed never open the board', !hall.isOpen());
+  hall.setData({ at: 2, notes: [{ title: 'Hives <b>', text: '<img src=x>', name: 'Aela', at: now }] });
+  var face = document.getElementById('ts-hallboard');
+  yes('E on it opens it, and its words are text', hall.isOpen() && /Hives <b>/.test(face.textContent) && !face.querySelector('img') && told.join() === 'hallboard:opened');
+  hall.setData({ at: 3, live: true, notes: [] });
+  yes('a note taken down goes while it is read', /Nothing is pinned/.test(face.textContent));
+  hall.close();
+  yes('and closing it gives the keyboard back', told[1] === 'hallboard:closed');
 
   // ---- Events
   menu.setEvents({ profile: 41, rows: [{ id: 'e1', revision: 3, title: 'Tasting', when: now + 5 * H, place: 'Bee', state: 'open', count: 6, group: 'book:a', only: true },
