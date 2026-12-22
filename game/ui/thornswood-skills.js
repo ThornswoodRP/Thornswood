@@ -2612,9 +2612,16 @@
     pRows.forEach(function (r) {
       var card = el('div', 'card' + (r.mine ? ' mine' : ' off'));
       var name = el('div', 'name', String(r.name || 'somewhere'));
-      name.appendChild(el('span', 'tag', r.stall?'stall':r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
+      name.appendChild(el('span', 'tag', r.stall?'stall':r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : (r.taxOwed ? 'tax owed' : 'rent owed')))))));
       card.appendChild(name);
       if(r.stall){card.appendChild(el('div','desc','Given by '+(r.givenBy||'the Steward (name unavailable)')));card.appendChild(el('div','desc','Rent '+r.rent+' gold per week'));if(r.rent)appendRentClock(card,r.due);wrap.appendChild(card);return;}
+      // The weekly tax owed to a hold (docs/systems/offices.md).
+      if (r.taxOwed) {
+        card.appendChild(el('div', 'desc', 'You owe ' + Number(r.taxOwed) + ' gold of tax on what you hold in ' + String(r.where) +
+          '\'s hold. Gold you put in its drop box pays it.'));
+        wrap.appendChild(card);
+        return;
+      }
       // Rent you still owe on a place you no longer hold (#3893): the debt stayed yours.
       if (!r.mine && !r.keyed && r.owes) {
         card.appendChild(el('div', 'desc', (r.by ? 'Held by ' + r.by + ' now. ' : 'Nobody holds it now. ') + owesLine(r.owes)));
@@ -2625,7 +2632,7 @@
         var days = Number(r.days) || 0;
         card.appendChild(el('div', 'desc', 'The ground ' + (Number(r.reach) || 0) +
           ' out from the plot you claimed it at. Sowing or bringing something in keeps it; ' +
-          'with nothing done on it, it goes back in ' + days + (days === 1 ? ' day.' : ' days.')));
+          'with nothing done on it, it goes back in ' + days + (days === 1 ? ' day.' : ' days.') + taxLine(r.tax)));
         drawGiveUp(card, '/giveup farm', 'your farm');
         wrap.appendChild(card);
         return;
@@ -2644,7 +2651,7 @@
                       'key the line names unlocks it.'
                     : 'Unlocked. Open its door and the key the line names locks it.') +
           (r.master ? ' You are carrying its master key.' : '') +
-          (r.keyed ? ' You are carrying a key to it as well.' : '') + rentLine(r.rent) +
+          (r.keyed ? ' You are carrying a key to it as well.' : '') + rentLine(r.rent) + taxLine(r.tax) +
           (r.before ? ' ' + Number(r.before) + ' gold more is owed from when you held it before.' : '')
         : (r.by ? 'Held by ' + r.by + '. ' : 'Nobody holds it. ') +
           // A master key opens the door and turns the lock (#2254).
@@ -2708,6 +2715,7 @@
     function tick(){var left=Math.max(0,Math.ceil((due-Date.now())/1000));row.textContent=left?'Rent due in '+Math.floor(left/86400)+'d '+Math.floor(left%86400/3600)+'h '+Math.floor(left%3600/60)+'m '+left%60+'s':'Rent due';return left;}
     tick();if(typeof setInterval==='function'){var id=setInterval(function(){if(section!=='property'||row.isConnected===false||!tick())clearInterval(id);},1000);}
   }
+  function taxLine(tax) { return Number(tax) ? ' The hold taxes it ' + Number(tax) + ' gold a week.' : ''; }
   function rentLine(rent) {
     if (!rent) return ' No rent on it.';
     var owed = Number(rent.owed) || 0;

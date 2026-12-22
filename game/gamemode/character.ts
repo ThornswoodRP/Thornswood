@@ -532,7 +532,7 @@
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
-        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent,
+        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent, tax: W.taxOn ? W.taxOn(b, null) : 0,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
@@ -545,9 +545,13 @@
       var F = g.__thornswoodFarming;
       var farm = (F && F.farmOf) ? F.farmOf(profileId) : null;
       if (farm) {
-        rows.push({ name: 'Your farm', mine: true, farm: true,
+        rows.push({ name: 'Your farm', mine: true, farm: true, tax: W.taxOn ? W.taxOn(null, farm.hold) : 0,
                     days: farm.days, reach: farm.reach });
       }
+      // And the weekly tax owed to each hold, for what stands in it (countTaxes, the property block).
+      (W.taxesOf ? W.taxesOf(profileId) : []).forEach(function (t) {
+        rows.push({ name: 'Tax owed to ' + t.where, mine: false, taxOwed: t.owed, where: t.where });
+      });
       // And the storage you claimed (#7471): a chest of your own somewhere, with the
       // days it has left and its form for Give it up. See STORAGE in the property block.
       var stores = W.storageOf ? W.storageOf(profileId) : [];

@@ -20,6 +20,13 @@
                           'Storage' never go by a staff role
       picks(key, pid)     whether they choose the coffer's chest
       owner(key)          whose claimed chest it may be: { pid, name }
+      chest(key, actorId) the chest this person is at, when a group of its kind
+                          has a rule of its own for it: { desc, place } or
+                          { why }; null, or no such line, for owner's
+      income(key)         gold the server itself pays the coffer: { rows, tiles,
+                          waiting, opens }: its lines of the history, tiles of
+                          [label, gold], the gold still to go into a chest, and
+                          who opens it
       row(key, pid, actorId, plain, off)
                           what the provider adds to the view; off is whose words
                           this person turned off
@@ -227,7 +234,7 @@ function thornswoodOffice(env) {
   /* The chest this person is at becomes the coffer. What is in the old one stays there. */
   function setChest(key, actorId, pid) {
     if (!providerOf(key).picks(key, pid)) { return 'You do not choose this coffer.'; }
-    var found = env.property().chestFor(actorId, providerOf(key).owner(key).pid);
+    var p = providerOf(key), found = (p.chest && p.chest(key, actorId)) || env.property().chestFor(actorId, p.owner(key).pid);
     if (found.why) { return found.why; }
     if (byChest[found.desc]) { return byChest[found.desc] === key ? 'This is the coffer already.' : 'Another group has this chest.'; }
     var old = rowOf(key).coffer;
@@ -329,6 +336,11 @@ function thornswoodOffice(env) {
     v.coffer = null;
     var sees = p.can(key, pid, 'Coffer', plain), here = atChest(actorId, coffer), takes = p.can(key, pid, 'Gold');
     v.picks = plain && !!p.picks(key, pid);
+    var income = sees && p.income ? p.income(key) : null;
+    if (income) {
+      v.income = { tiles: income.tiles, waiting: income.waiting, opens: income.opens,
+        rows: income.rows.map(function (r) { return { at: r.at, what: r.what, who: '', gold: r.gold }; }).reverse() };
+    }
     if (coffer && (sees || here)) {
       var chest = chestId(coffer), entries = chest ? entriesOf(chest) : [], sums = week(row);
       v.coffer = { place: coffer.place, here: here, takes: takes, near: here && takes ? near(key, coffer).map(function (o) { return { pid: o.pid, name: o.name }; }) : [] };
@@ -339,6 +351,10 @@ function thornswoodOffice(env) {
           locked: env.property().lockedNow(coffer.desc),
           history: row.history.slice().reverse().map(function (h) { return { at: h.at, what: h.what, who: h.who, gold: h.gold }; })
         });
+        if (income) {
+          v.coffer.history = v.coffer.history.concat(v.income.rows).sort(function (a, b) { return b.at - a.at; }).slice(0, MAX_HISTORY);
+          delete v.income.rows;
+        }
       }
     }
     v.sees = sees;
@@ -424,13 +440,16 @@ function thornswoodOffice(env) {
     return { saved: true, counts: counts };
   }
 
+  /* The chest that is a group's coffer, by its plugin form, or ''. */
+  function chestOf(key) { return groups[key] && groups[key].coffer ? groups[key].coffer.desc : ''; }
+
   /* A group's name, or '' when it is gone. */
   function nameOf(key) { var p = providerOf(key); return p ? p.name(key) : ''; }
 
   return {
     provide: provide, nameOf: nameOf, command: command, view: view, refresh: refresh, forget: forget, release: release,
     cofferAt: cofferAt, can: can, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
-    hallNotes: hallNotes
+    hallNotes: hallNotes, chestOf: chestOf
   };
 }
 /* OFFICE-END */
@@ -487,12 +506,17 @@ function thornswoodOffice(env) {
     online().forEach(function (o) { here[o.actor] = o.pid; show(o.actor); });
     [sent, watchers, answers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
   }, 5000);
+  function answer(actorId, text) {
+    answers[actorId] = { n: ++stamp, text: text };
+    show(actorId);
+  }
   g.__thornswoodOffice = Object.assign({}, api, {
+    /* What a press is told later, once Discord has answered. */
+    answer: answer,
     /* A press on the pages. Its answer goes to the pages as well as the chat box, which is behind the menu. */
     command: function (actorId, pid, line) {
       var said = api.command(actorId, pid, line);
-      answers[actorId] = { n: ++stamp, text: said };
-      show(actorId);
+      answer(actorId, said);
       return said;
     }
   });

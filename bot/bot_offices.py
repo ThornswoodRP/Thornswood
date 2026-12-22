@@ -15,7 +15,7 @@ from bot_holds import OFFICE_TOWNS, _role
 # they are Discord roles ("<Hold> Court", "Steward of <Hold>", "Guard of
 # <Hold>", made by Apply-Discord.py and never hoisted). They are given and
 # taken in the game only (Patrick, 21 Dec 2026): that hold's Jarl on the
-# Office page of the Esc menu, or staff on Hold offices, and the site sets the
+# court's pages in the Esc menu, or staff on Courts, and the site sets the
 # role with this bot's token. The role is the one truth, so nothing here or in
 # the game keeps a list of who holds what.
 #

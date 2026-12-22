@@ -110,7 +110,7 @@
                     'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
                     'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
                     'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
-                    'thornswood-menu-group.js', 'thornswood-menu-business.js',
+                    'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';

@@ -712,8 +712,8 @@ account: the one named there, or the one its holder chooses on the Office page
 of the Esc menu.
 
 The offices are given and taken in the game only (Patrick, 21 Dec 2026): a
-Jarl names their own hold's on the Office page of the Esc menu, and staff any
-hold's on Hold offices. The site sets the role with the bot's token and the
+Jarl names their own hold's on the court's pages in the Esc menu, and staff any
+hold's on Courts. The site sets the role with the bot's token and the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl role,
 neither names anybody until staff take it from all but one. Each change comes
 to the staff channel, with who changed what, through the site's

@@ -1280,6 +1280,20 @@ issue where the card did.
 - **One business and one faction to a character, and nobody outside a group is
   shown that it exists.** 21 Dec 2026,
   [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **A hold's court is a group like the others, with seats, guards and taxes of
+  its own. Its coffer is one chest in the Jarl's hall, and fares, board fees and
+  taxes go into it.** 21 Dec 2026,
+  [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **A hold has four taxes: stall sales, sales to guild traders, a claimed
+  building a week and a farm plot a week. Staff set the range, the Jarl picks
+  inside it, and each is 0 until they do. A hold with no Jarl keeps its share.**
+  21 Dec 2026, [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **A ride inside one hold gives its court one share of the fare; the other
+  leaves the world.** 21 Dec 2026,
+  [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **A Thane is an honour only, and a Jarl may name several. A Housecarl and a
+  Court wizard are of the Court.** 21 Dec 2026,
+  [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
 
 ## Kept, after being asked
 

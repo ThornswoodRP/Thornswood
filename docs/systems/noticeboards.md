@@ -75,12 +75,12 @@ What goes in:
 - Something left for somebody who was not there to take it, a Free
   Skyrim Trading Company drop off: you pick it from your pack and name who
   it is for, and the hold's steward hands it out.
-- Carriage and ferry fares, by themselves, as real gold, each time a fare
-  is paid to a driver or a ferryman of that hold.
+- What you owe the hold in weekly tax: gold you put in pays that after your
+  rent, and it goes on to the court's coffer (#9846).
 
-Notice, job and letter fees never go in. They leave the world and stay a
-record on the server, the hold's ledger, so the Court never has gold
-that does not exist.
+Fares and board fees never go in. The court's share of each goes into the
+court's coffer ([Offices](offices.md#a-court-on-the-office-pages)), and the
+rest leaves the world.
 
 Who sees and takes what:
 
@@ -157,7 +157,7 @@ one character, by its profile, so somebody else who carries the same
 name is not it. A friend who is not in the world can be written to.
 With no friends yet, the panel says so and offers no letter.
 
-It costs 35 gold up front. 20 is the default board fee. Fees are split between the court drop box and gold removed from circulation. The default split is 50/50, configurable for each hold and post type.
+It costs 35 gold up front. 20 is the default board fee. Fees are split between the court's coffer and gold removed from circulation. The default split is 50/50, configurable for each hold and post type.
 15 is the courier's pay, and it is held
 the way a haul's pay is held. If the gold is not there, nothing is
 posted.
@@ -285,7 +285,7 @@ type, and no help text names them.
 Fees of 20 and 30, a post's title of up to 60 and body of up to 600, a
 job's reward held and Pay the reward, the reach of 400, the newest 10,
 the gaps, the older count, Take, Put it back, Take down, Your jobs, and
-a steward moving a board are in the server. The court share lands in the hold's drop box and the remainder leaves circulation.
+a steward moving a board are in the server. The court share goes into the court's coffer and the remainder leaves circulation.
 A steward moves one of the ten boards; any other name is refused.
 
 Letters are in the server and on the panels (#1595): Write a letter

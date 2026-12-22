@@ -53,7 +53,9 @@
       if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       if (S.character.contracts && Array.isArray(S.character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
-      if (G.rows(true).length) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
+      var kept = function (word) { return G.rows(true).some(function (r) { return r.key.indexOf(word + ':') === 0; }); };
+      if (kept('court')) add('staff-courts','Courts','Staff','People','court-staff','');
+      if (kept('book')) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
       }
@@ -67,7 +69,7 @@
         out.push({ key: 'office', label: 'Office', group:'Office',section:'Office', ready: true });
       }
       if (S.character && !S.character.creating && o.staff) {
-        [['door','Claims','People'],['offices','Hold offices','People'],['craft','Progression','People'],['down','Death','Rules'],
+        [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
           if (o[r[0]] || (r[0] === 'door' && o.claimsStaff!==false)) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
