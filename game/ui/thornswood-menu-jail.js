@@ -3,34 +3,48 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  The jail ledger: who is in each jail, and the cells a guard locks.
+  The jail ledger, in Office: each cell of a hold's jail, who is in it, who
+  locked it and how long ago. A guard locks and unlocks within 15 m of the
+  cell; the Jarl reads it. A name is the character's own, never Stranger.
 */
 (function () {
-  var K = window.thornswoodMenuKit;
-  var el = K.el, officeButton = K.officeButton, officeRow = K.officeRow;
+  var K = window.thornswoodMenuKit, S = K.state;
+  var el = K.el, REACH = 15, LOOK_MS = 3000, counting = [], timer = 0, looked = 0;
 
-  var jailClockTimer=0;
-  function officeJails(jails){
-    var card=el('div','card');card.appendChild(el('div','name','Jail ledger'));
-    var clocks=[];
-    jails.forEach(function(jail){
-      card.appendChild(el('div','name',jail.where));
-      card.appendChild(el('div','desc',jail.people.length?'In the jail: '+jail.people.join(', '):'No characters currently in this jail.'));
-      jail.cells.forEach(function(cell){
-        var row=officeRow(card,cell.name,cell.locked?'Locked':'Unlocked',[]);
-        if(cell.locked){var clock=el('span','dim',cell.lockedAt?'':' · Lock time unknown');row.appendChild(clock);if(cell.lockedAt)clocks.push({node:clock,at:cell.lockedAt});}
-        if(jail.canLock){
-          var action=officeButton(cell.locked?'Unlock':'Lock','/jailoffice '+(cell.locked?'unlock':'lock')+' '+cell.id);
-          action.disabled=!cell.canLock;if(action.disabled)action.title='Stand within 15 m of this cell.';row.appendChild(action);
-        }
-      });
-    });
-    function tick(){clocks.forEach(function(c){var seconds=Math.max(0,Math.floor((Date.now()-c.at)/1000));c.node.textContent=' · Locked for '+Math.floor(seconds/60)+'m '+seconds%60+'s';});}
-    tick();if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);if(clocks.length&&typeof setInterval==='function')jailClockTimer=setInterval(tick,1000);
+  /* The distance and who is in are the server's, read again while the ledger is on the screen. */
+  function tick() {
+    counting = counting.filter(function (c) { return c.element.isConnected; });
+    if (!counting.length) { clearInterval(timer); timer = 0; return; }
+    counting.forEach(function (c) { if (c.since) c.element.textContent = K.clock(Date.now() - c.since); });
+    if (Date.now() - looked >= LOOK_MS) look();
+  }
+  function look() { looked = Date.now(); K.net('/jailoffice look'); }
+  function since(at) {
+    var e = el('span', 'clock', at ? K.clock(Date.now() - at) : '');
+    counting.push({element: e, since: at});
+    return e;
+  }
+  function jail(j) {
+    var locked = j.cells.filter(function (c) { return c.locked; }).length, card = K.sheet(j.where, 'The ledger', [
+      K.line(K.stat(locked + ' of ' + j.cells.length + ' locked'), j.canLock ? K.stat('From here within ' + REACH + ' m') : null),
+      K.table(['Cell', 'State', 'In it', 'Locked for', 'Locked by', 'You are', {end: true, words: ''}], j.cells.map(function (c) {
+        var far = c.metres < 0 || c.metres > REACH;
+        return [c.name, el('span', c.locked ? 'bad' : 'ok', c.locked ? 'locked' : 'open'),
+          c.in.length ? c.in.join(', ') : el('span', 'faint', 'empty'), since(c.locked ? c.lockedAt : 0), c.by,
+          el('span', far ? 'faint' : '', c.metres < 0 ? 'elsewhere' : c.metres + ' m'),
+          !j.canLock ? '' : !c.canLock ? el('span', 'faint', 'too far') : K.press(c.locked ? 'Unlock' : 'Lock', function () {
+            K.net('/jailoffice ' + (c.locked ? 'unlock' : 'lock') + ' ' + c.id);
+          }, c.locked ? '' : 'primary')];
+      }))
+    ]);
     return card;
   }
-
-  function stopClock() { if(jailClockTimer&&typeof clearInterval==='function')clearInterval(jailClockTimer);jailClockTimer=0; }
+  function officeJails(jails) {
+    var all = K.box('cards', jails.map(jail));
+    if (!timer) { timer = setInterval(tick, 1000); if (S.shown) look(); }
+    return all;
+  }
+  function stop() { if (timer) clearInterval(timer); timer = 0; counting = []; }
   K.share({officeJails: officeJails});
-  K.page({name: 'jail', left: stopClock, closed: stopClock});
+  K.page({name: 'jail', unmount: stop, left: stop, closed: stop});
 })();

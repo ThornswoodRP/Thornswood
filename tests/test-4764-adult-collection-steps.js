@@ -8,9 +8,9 @@
 // mods in the collection are marked adult, which Nexus hides until the
 // account turns adult content on, and a free account presses Slow download
 // once for every file. Each place that gives the install steps (join.md's
-// step 3, help.md's first install, the Downloads page's collection step) has
-// to name both, and help.md has to say what to do when the collection shows
-// as hidden.
+// step 3 and help.md's first install) has to name both, and help.md has to say
+// what to do when the collection shows as hidden. The Downloads page, a line
+// to a step since #9206, has to send people to those two.
 //
 // A count on those steps is held to records/collection.json: files is its
 // mods list, one entry a Nexus file, and mods is how many mod pages those
@@ -51,22 +51,9 @@ yes('records/collection.json lists the files the collection installs (' + FILES 
 const join = read('site/data/site/join.md') || '';
 const help = read('site/data/help.md') || '';
 const dl = read('site/lib/downloads.js') || '';
-// The Downloads page's collection step is string literals in downloads.js:
-// from its heading to the next step, the literals joined, comments left out.
-function dlStep() {
-  const at = dl.indexOf('<h3>Install the collection in Vortex</h3>');
-  if (at < 0) return '';
-  const rest = dl.slice(dl.lastIndexOf('\n', at) + 1);
-  const end = rest.indexOf('<div class="step">', rest.indexOf('<h3>') + 1);
-  const body = (end < 0 ? rest : rest.slice(0, end)).split('\n')
-    .filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
-  return (body.match(/'((?:[^'\\]|\\.)*)'/g) || [])
-    .map(function (s) { return s.slice(1, -1); }).join('').replace(/<[^>]*>/g, ' ').replace(/&rsquo;/g, '\'').replace(/\s+/g, ' ');
-}
 const steps = [
   ['join.md, 4. Install the collection in Vortex', section(join, '## 4. Install the collection in Vortex')],
-  ['help.md, Installing it the first time', section(help, '## Installing it the first time')],
-  ['the Downloads page, Install the collection in Vortex', dlStep()]
+  ['help.md, Installing it the first time', section(help, '## Installing it the first time')]
 ];
 
 steps.forEach(function (s) {
@@ -81,6 +68,14 @@ steps.forEach(function (s) {
   yes(where + ': says how many files, from the record (' + FILES + ')', files.length > 0 && files.every(function (n) { return n === FILES; }));
   yes(where + ': any count of mods is the record\'s (' + MODS + ')', modsSaid.every(function (n) { return n === MODS; }));
 });
+
+// The Downloads page is a line and its buttons to a step (#9206), so it says
+// neither stop itself: it sends people to the two pages held above, and any
+// count it does give is the record's.
+const page = dl.slice(dl.indexOf('function downloadsBody(')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+yes('the Downloads page has the way to the join page and to Help', /button\('\/join', 'The long version'\)/.test(page) && /button\('\/help', 'Help'\)/.test(page));
+yes('  and any count of files on it is the record\'s',
+    (page.match(/\b(\d[\d,]*) files\b/g) || []).every(function (m) { return parseInt(m.replace(/[^\d]/g, ''), 10) === FILES; }));
 
 // ------------------------------------------------- when it shows hidden --
 const hidden = (help.match(/^## [^\n]*hidden[^\n]*$/im) || [''])[0];
