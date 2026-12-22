@@ -440,7 +440,8 @@
     ingredients, which tier 1 keeps plenty of because only Gatherers pick
     plants and only Hunters loot animals. A row with themes is only in those
     piles. 'general' is the mixed pile every chest drew from before, for a
-    place Skyrim gives no type and no enemies tell; bodies draw from it too.
+    place Skyrim gives no type and no enemies tell; a person's body draws from
+    it too, and any other body from its own kind's list (#8604).
     Each room's theme comes from the population catalogue
     (Build-NpcPopulation.py, dungeon_themes), read from its location's type
     in the masters, and a tier copy takes its original's.
@@ -1616,6 +1617,13 @@
     and no item takes one common supply (the tier 1 list: a lockpick, salt,
     bone meal, a strip of leather, bread and the like). The odds of anything
     better are as they were.
+
+    WHAT IT CARRIES FITS WHAT IT WAS (#8604). A draugr on the Dev test of
+    9 Dec gave a cheese wedge, because every body drew from the one mixed
+    pile, food included. Now a kind of body that is not a person draws each
+    of its rolls from its own list (BODY_GOODS below), at the same odds. A
+    person, a giant and a riekling keep the mixed pile, food and all: they
+    eat, and they keep what they find.
   */
   var BODY_CAMP = { gold: 0.80, goldN: 6, minor: 0.65, decent: 0.08, good: 0.015, rare: 0.002 };
   var BODY_WILD = { gold: 0.20, goldN: 4, minor: 0.12, decent: 0.02, good: 0.005, rare: 0.0005 };
@@ -1667,22 +1675,59 @@
       (row.habitat === 'bandit-camp' || row.habitat === 'giant-camp'));
   }
 
-  function supplyExact(tier) {
+  /*
+    What each kind of body can carry (enemyKind says which kind it is).
+    theme is the place theme whose goods and gear belong to it, also names
+    supplies every pile holds that suit it, books says it can hold a tome
+    and burial a piece of the burial set. No row is food, and a test holds
+    that. A kind that is not here draws from the mixed pile.
+  */
+  var BONE_MEAL = '34cdd:Skyrim.esm';
+  var SOUL_GEMS = ['2e4e2:Skyrim.esm', '2e4e4:Skyrim.esm', '2e4e6:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'];
+  var SALTS = ['3ad5e:Skyrim.esm', '3ad5f:Skyrim.esm', '3ad60:Skyrim.esm'];
+  // Imp stool, deathbell, nightshade.
+  var WITCH_HERBS = ['4da23:Skyrim.esm', '516c8:Skyrim.esm', '2f44c:Skyrim.esm'];
+  var BODY_GOODS = {
+    skeleton: { theme: 'barrow', also: [BONE_MEAL], books: true, burial: true },
+    draugr: { theme: 'barrow', also: [BONE_MEAL], books: true, burial: true },
+    falmer: { theme: 'falmer', also: [] },
+    machine: { theme: 'dwemer', also: SOUL_GEMS },
+    vampire: { theme: 'vampire', also: ['2e4e2:Skyrim.esm', '516c8:Skyrim.esm', '2f44c:Skyrim.esm'], books: true },
+    hagraven: { theme: '', also: [BONE_MEAL].concat(WITCH_HERBS, SOUL_GEMS, SALTS), books: true },
+    // Imp stool, swamp fungal pod, glowing mushroom, snowberries and the three mountain flowers.
+    spriggan: { theme: '', also: ['4da23:Skyrim.esm', '7e8b7:Skyrim.esm', '7ee01:Skyrim.esm', '1b3bd:Skyrim.esm',
+      '77e1d:Skyrim.esm', '77e1e:Skyrim.esm', '77e1c:Skyrim.esm'] },
+    spirit: { theme: '', also: SOUL_GEMS.concat(SALTS) },
+    // Bone meal and leather strips.
+    beast: { theme: '', also: [BONE_MEAL, '800e4:Skyrim.esm'] }
+  };
+  function bodyGoods(kind) {
+    return Object.prototype.hasOwnProperty.call(BODY_GOODS, kind || '') ? BODY_GOODS[kind] : null;
+  }
+  function fitsBody(row, fit) {
+    return fit.also.indexOf(row.desc) >= 0 ||
+      !!fit.theme && Array.isArray(row.themes) && row.themes.indexOf(fit.theme) >= 0;
+  }
+
+  function supplyExact(tier, kind) {
+    var fit = bodyGoods(kind);
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear' || !inTheme(GOODS[i], 'general')) continue;
+      if (GOODS[i].kind === 'gear' || !(fit ? fitsBody(GOODS[i], fit) : inTheme(GOODS[i], 'general'))) continue;
       if (GOODS[i].tier === tier) out.push(GOODS[i]);
     }
     return out;
   }
 
-  function gearOrNovice(includeTomes) {
+  function gearOrNovice(includeTomes, kind) {
+    var fit = bodyGoods(kind);
     var out = [];
     var i;
     for (i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 && inTheme(GOODS[i], 'general')) out.push(GOODS[i]);
+      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 &&
+        (fit ? fitsBody(GOODS[i], fit) : inTheme(GOODS[i], 'general'))) out.push(GOODS[i]);
     }
-    var books = includeTomes ? TOMES.novice || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? TOMES.novice || [] : [];
     for (i = 0; i < books.length; i++) {
       out.push({
         desc: books[i].desc, name: books[i].name, plural: books[i].name,
@@ -1692,9 +1737,10 @@
     return out;
   }
 
-  function rarePile(includeTomes) {
+  function rarePile(includeTomes, kind) {
+    var fit = bodyGoods(kind);
     var out = [];
-    var books = includeTomes ? TOMES.master || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? TOMES.master || [] : [];
     var i;
     for (i = 0; i < books.length; i++) {
       out.push({
@@ -1702,6 +1748,7 @@
         count: 1, weight: 1, rank: 'master'
       });
     }
+    if (fit && !fit.burial) return out;
     for (i = 0; i < EXCLUSIVE.length; i++) {
       out.push({
         desc: EXCLUSIVE[i].desc, name: EXCLUSIVE[i].name, plural: EXCLUSIVE[i].name,
@@ -1719,19 +1766,19 @@
     });
   }
 
-  function rollBody(camp, rng, tier) {
+  function rollBody(camp, rng, tier, kind) {
     if (typeof rng !== 'function') rng = Math.random;
     var odds = camp ? BODY_CAMP : BODY_WILD;
     var gold = 0;
     var items = [];
     if (rng() < odds.gold) gold = 1 + Math.floor(rng() * odds.goldN);
     if (gold > 6) gold = 6;
-    if (rng() < odds.minor) pushPick(items, pickWeighted(supplyExact(1), rng));
-    if (rng() < odds.decent) pushPick(items, pickWeighted(supplyExact(2), rng));
+    if (rng() < odds.minor) pushPick(items, pickWeighted(supplyExact(1, kind), rng));
+    if (rng() < odds.decent) pushPick(items, pickWeighted(supplyExact(2, kind), rng));
     var includeTomes = !tier || tier >= 3;
-    if (rng() < odds.good) pushPick(items, pickWeighted(gearOrNovice(includeTomes), rng));
-    if (rng() < odds.rare) pushPick(items, pickWeighted(rarePile(includeTomes), rng));
-    if (!gold && !items.length) pushPick(items, pickWeighted(supplyExact(1), rng));
+    if (rng() < odds.good) pushPick(items, pickWeighted(gearOrNovice(includeTomes, kind), rng));
+    if (rng() < odds.rare) pushPick(items, pickWeighted(rarePile(includeTomes, kind), rng));
+    if (!gold && !items.length) pushPick(items, pickWeighted(supplyExact(1, kind), rng));
     return { gold: gold, items: mergeItems(items), camp: !!camp };
   }
 
@@ -1745,16 +1792,33 @@
     things are what a barrow's piles hold besides gear: bone meal most
     often, then the burial gems, silver and salts the tier reaches. A
     bandit carries its tier's urn gold and one thing from a bandit hideout's
-    pile, gear among it. Any other body, and every body outside a room with
-    a tier, keeps rollBody, so no body is ever empty (#6715).
+    pile, gear among it. The other kinds in BODY_GOODS each carry one thing
+    of their own list that the tier reaches (#8604): the designer's tables
+    are the template for every place, and Patrick's answer on bodies was
+    "one item that fits the enemy". Any other body, and every body outside a
+    room with a tier, keeps rollBody, so no body is ever empty (#6715).
   */
-  var BONE_MEAL = '34cdd:Skyrim.esm';
+  // The kinds known by race, first match first: a falmer vampire is a falmer.
+  var KIND_BY_RACE = [
+    [/skele|boneman/i, 'skeleton'],
+    [/draugr|dragonpriest/i, 'draugr'],
+    [/falmer/i, 'falmer'],
+    [/dwarven|forgemaster/i, 'machine'],
+    [/vampire/i, 'vampire'],
+    [/spriggan/i, 'spriggan'],
+    [/hagraven/i, 'hagraven'],
+    [/atronach|wisp|witchlight|wraith|ashspawn|ashguardian|gargoyle|lurker|seeker|dremora|daedra|magicanomaly|soulcairn/i, 'spirit']
+  ];
+  // Who keeps the mixed pile: the peoples of Tamriel, giants and rieklings.
+  var PEOPLE = /^(dlc1)?(nord|imperial|breton|redguard|highelf|woodelf|darkelf|snowelf|orc|khajiit|argonian|elder)race|^da13afflicted|^default|riekling|giant(race|outside)/i;
   function enemyKind(raceEdid, baseName) {
     var race = String(raceEdid || '');
-    if (/skeleton/i.test(race)) return 'skeleton';
-    if (/draugr/i.test(race)) return 'draugr';
+    for (var i = 0; i < KIND_BY_RACE.length; i++) {
+      if (KIND_BY_RACE[i][0].test(race)) return KIND_BY_RACE[i][1];
+    }
     if (/bandit/i.test(String(baseName || ''))) return 'bandit';
-    return '';
+    // A race nobody listed is a creature, never somebody with bread in a pocket.
+    return race && !PEOPLE.test(race) ? 'beast' : '';
   }
   // Bone meal weighs as much as all the rest together, so it is half of what draugr carry.
   function draugrPile(tier) {
@@ -1783,7 +1847,13 @@
       gold = between(PILES[tier].urn.gold, rng);
       pushPick(items, pickWeighted(goodsFor(tier, 'bandit'), rng));
     } else {
-      return null;
+      var fit = bodyGoods(kind);
+      if (!fit) return null;
+      pushPick(items, pickWeighted(GOODS.filter(function (row) {
+        return row.kind !== 'gear' && row.tier <= tier && fitsBody(row, fit);
+      }).map(function (row) {
+        return { desc: row.desc, name: row.name, plural: row.plural, count: 1, weight: row.weight };
+      }), rng));
     }
     return { gold: gold, items: mergeItems(items), camp: false };
   }
@@ -1833,8 +1903,8 @@
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = tierOf(deathCell);
-    var kind = dungeonTier ? kindOf(actorId, baseDesc) : '';
-    var rolled = (kind && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier);
+    var kind = kindOf(actorId, baseDesc);
+    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
     var next = JSON.parse(JSON.stringify(ledger));
     next.entries[reference] = {
       kind: 'body', at: Date.now(), taken: false,
@@ -2026,6 +2096,7 @@
     pileKind: pileKind,
     rollDrop: rollDrop,
     enemyKind: enemyKind,
+    BODY_GOODS: BODY_GOODS,
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,

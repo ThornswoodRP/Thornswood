@@ -761,7 +761,7 @@ if (block) {
     api.enemyKind('SkeletonRace', 'LvlSkeleton') === 'skeleton' && api.enemyKind('DLC1BlackSkeletonRace', '') === 'skeleton' &&
     api.enemyKind('DraugrRace', 'LvlDraugrMeleeMale') === 'draugr' && api.enemyKind('DLC2HulkingDraugrRace', '') === 'draugr' &&
     api.enemyKind('NordRace', 'LvlBanditMelee1H') === 'bandit' && api.enemyKind('NordRace', 'LvlForswornMelee') === '' &&
-    api.enemyKind('WolfRace', 'WolfGrey') === '');
+    api.enemyKind('WolfRace', 'WolfGrey') !== 'bandit');
   const bone = api.rollDrop('skeleton', 3, Math.random);
   yes('#8854 a skeleton carries one bone meal and no gold',
     bone.gold === 0 && bone.items.length === 1 && bone.items[0].name === 'bone meal' && bone.items[0].count === 1);
@@ -779,7 +779,47 @@ if (block) {
   }));
   const bandit = api.rollDrop('bandit', 3, function () { return 0; });
   yes('#8854 a bandit carries its tier\'s urn gold and one thing', bandit.gold === 4 && bandit.items.length === 1);
-  yes('#8854 any other kind carries no table drop', api.rollDrop('', 2, Math.random) === null);
+  yes('#8854 a body of no kind carries no table drop', api.rollDrop('', 2, Math.random) === null);
+
+  // #8604: a draugr gave a cheese wedge, because every body drew from the one
+  // mixed pile. Each kind that is not a person has its own list, with no food.
+  const FOOD = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'food.json'), 'utf8')).items).map(d => d.toLowerCase()));
+  // Raw plants a spriggan or a hagraven carries can be eaten too; these are the pile's meals, drinks and crops.
+  const MEALS = ['ale', 'bread', 'goat cheese wedge', 'eidar cheese wedge', 'cabbage', 'potato', 'venison', 'honey nut treat',
+    'sweet roll', 'grilled leeks', 'baked potatoes', 'boiled creme treat', 'garlic', 'wheat', 'leek'];
+  const pileNames = new Set(api.goodsFor(5, 'general').map(g => g.name));
+  yes('#8604 every meal the test looks for is in the mixed pile', MEALS.every(n => pileNames.has(n)) && FOOD.has('64b31:skyrim.esm'));
+  const kinds = Object.keys(api.BODY_GOODS);
+  const mealsFrom = roll => {
+    const bad = {};
+    for (const kind of kinds) for (let i = 0; i < 1500; i++) {
+      const got = roll(kind, i);
+      if (!got.gold && !got.items.length) bad[kind + ' empty'] = 1;
+      for (const it of got.items) if (MEALS.includes(it.name) || it.name === 'lockpick') bad[kind + ' ' + it.name] = 1;
+    }
+    return Object.keys(bad);
+  };
+  const outside = mealsFrom((kind, i) => api.rollBody(i % 2 === 0, Math.random, null, kind));
+  yes('#8604 no kind that is not a person carries food or a lockpick outside a tier room, and none is empty (' + outside.join(', ') + ')', outside.length === 0);
+  const inside = mealsFrom((kind, i) => api.rollDrop(kind, 1 + i % 5, Math.random));
+  yes('#8604 nor in a tier room (' + inside.join(', ') + ')', inside.length === 0);
+  yes('#8604 in a tier room each kind carries one thing at every tier', kinds.every(kind => [1, 2, 3, 4, 5].every(t => {
+    const got = api.rollDrop(kind, t, Math.random);
+    return got.items.length === 1 && got.items[0].count === 1 && got.gold === 0;
+  })));
+  yes('#8604 every supply a list names is in the piles', kinds.every(kind => api.BODY_GOODS[kind].also.every(d =>
+    api.goodsFor(5, 'general').some(g => g.desc === d))));
+  const known = { FalmerRace: 'falmer', DwarvenSpiderRace: 'machine', DwarvenCenturionRace: 'machine', BretonRaceVampire: 'vampire',
+    SprigganMatronRace: 'spriggan', HagravenRace: 'hagraven', DLC2AshSpawnRace: 'spirit', IceWraithRace: 'spirit', AtronachFrostRace: 'spirit',
+    DragonPriestRace: 'draugr', FrostbiteSpiderRaceGiant: 'beast', WolfRace: 'beast', DLC1DeathHoundRace: 'beast',
+    NordRace: '', DarkElfRace: '', GiantRace: '', DLC2RieklingRace: '', '': '' };
+  const wrong = Object.keys(known).filter(r => api.enemyKind(r, '') !== known[r]);
+  yes('#8604 each race is the right kind (' + wrong.join(', ') + ')', wrong.length === 0);
+  yes('#8604 a person\'s body still carries food', Array.from({ length: 1500 }, () => api.rollBody(true, Math.random, null, ''))
+    .some(p => p.items.some(it => MEALS.includes(it.name))));
+  yes('#8604 a rare find off a machine is never a tome or a burial piece',
+    api.rollBody(false, seqOf([0.99, 0.99, 0.99, 0.99, 0, 0]), null, 'machine').items.every(it => !it.rank && !it.exclusive));
+  function seqOf(seq) { let i = 0; return () => seq[Math.min(i++, seq.length - 1)]; }
 
   const dead = { isHuman: false, profileId: 0, isDead: true, isDisabled: false };
   const r = rig(function () { return 0; });
@@ -787,6 +827,10 @@ if (block) {
   r.putEnemy(0x40, '371de:Skyrim.esm', 'LvlSkeletonMelee', 'SkeletonRace', dead);
   r.putEnemy(0x41, '371de:Skyrim.esm', 'LvlBanditMelee1H', 'NordRace', dead);
   r.putEnemy(0x42, '', 'LvlBanditMelee1H', 'NordRace', dead);
+  r.putEnemy(0x43, '', 'LvlDraugrMelee1H', 'DraugrRace', dead);
+  yes('#8604 a draugr outside a dungeon hands gold and burial things, never the mixed pile (' + r.onBody(1, 0x43) + ')',
+    r.ledger().entries['43:Skyrim.esm'].items.length > 0 &&
+    r.ledger().entries['43:Skyrim.esm'].items.every(it => it.exclusive || it.rank || /^(bone meal|garnet|silver|gold|fire salts|frost salts)/.test(it.name)));
   yes('#8854 searching a skeleton in a dungeon hands one bone meal', r.onBody(1, 0x40) === 'You take some bone meal off the body.');
   yes('#8854 searching a bandit in a dungeon hands gold and one thing', /^You take 1 gold and /.test(r.onBody(1, 0x41) || ''));
   const before = r.given.length;

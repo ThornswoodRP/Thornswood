@@ -1309,17 +1309,19 @@ foreach ($scan in @(1,23,36)) {
   // The creation steps stand the character before a cellar door; the gate
   // read is everything after the trip to town.
   list = list.slice(list.findIndex(function (x) { return x.do === 'shot' && x.name === 'home-chosen'; }) + 1);
-  yes('helgen-gate.json reads both gates and the leaves of both gate models, from the keep twice and before each gate, and never walks',
-      reads.length === 4 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
+  yes('helgen-gate.json reads both gates and the leaves of both gate models, from the keep twice, before each gate inside and outside, and never walks',
+      reads.length === 6 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
         ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
       !list.some(function (x) { return x.do === 'key' && Number(x.code) === 17; }));
   const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.stay === true; });
   yes('  turns to each gate where it stands, with a shot of each after the turn',
-      turns.length === 4 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
+      turns.length === 6 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
       turns.every(function (o) { return o.x.what === 'ref' && list.slice(o.k + 1, o.k + 5).some(function (y) { return y.do === 'shot'; }); }));
   const moves = list.filter(function (x) { return x.do === 'face' && x.stay !== true; });
-  yes('  and stands 400 units before each gate on its town side, the north gate in front and the east gate behind, a turn after each',
-      moves.length === 2 && moves[0].ref === 'a9d96:Skyrim.esm' && moves[0].side === 1 && moves[1].ref === 'aa79f:Skyrim.esm' && moves[1].side === -1 &&
+  yes('  and stands 400 units before each gate on its town side (north in front, east behind), then on its outside, a turn after each',
+      moves.length === 4 && moves[0].ref === 'a9d96:Skyrim.esm' && moves[0].side === 1 && moves[1].ref === 'aa79f:Skyrim.esm' && moves[1].side === -1 &&
+      moves[2].ref === 'a9d96:Skyrim.esm' && moves[2].side === -1 && moves[3].ref === 'aa79f:Skyrim.esm' && moves[3].side === 1 &&
+      turns[4].x.ref === 'a9d96:Skyrim.esm' && turns[5].x.ref === 'aa79f:Skyrim.esm' && turns[4].k > list.indexOf(moves[2]) && turns[5].k > list.indexOf(moves[3]) &&
       moves.every(function (x) { return x.what === 'ref' && x.out === 400 && Number(x.timeout) >= 30000; }) &&
       turns[2].x.ref === 'a9d96:Skyrim.esm' && turns[3].x.ref === 'aa79f:Skyrim.esm' && turns[2].k > list.indexOf(moves[0]) && turns[3].k > list.indexOf(moves[1]));
 }
