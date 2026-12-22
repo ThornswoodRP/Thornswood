@@ -129,6 +129,8 @@ const ENGINE_METHODS = [
   'setInventoriesTogether',
   // ThornswoodRP/skymp, the realm's game clock (Thornswood #9083, #9741).
   'getRealmClock', 'setRealmClock',
+  // ThornswoodRP/skymp#443 (Thornswood #8986): the attack timing table.
+  'setAttackTimings',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics',
@@ -407,6 +409,7 @@ function world(opts) {
 
   /* The placed cast and the runtime identities, as WorldState keeps them. */
   let npcExcluded = new Set();
+  let attackTimings = null;
   let npcServerMade = new Set();
   let runtimeIds = new Map(), nextRuntime = 1;
   function runtimeIdentity(id) { if (!runtimeIds.has(id)) { runtimeIds.set(id, nextRuntime++); } return runtimeIds.get(id); }
@@ -962,6 +965,13 @@ function world(opts) {
     stopNpcMovement: function (id) { actorRow(id); },
     getNavmeshRecords: function () { return []; },
     getFactionReactions: function (list) { if (!Array.isArray(list)) { throw new Error('factionIds must be an array'); } return []; },
+    // The engine reads the table whole (AttackTimings::Replace) and throws on
+    // anything but an object of projects.
+    setAttackTimings: function (text) {
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { throw new Error('Attack timings must be an object of projects'); }
+      attackTimings = parsed;
+    },
     getLoadedFormCount: function () { return store.size; },
     getActorRuntimeIdentity: function (id) { actorRow(id); return String(runtimeIdentity(id >>> 0)); },
     // Full change-form list, including explicitly stored inherited entries.

@@ -24,6 +24,8 @@
     "reads": [], "writes": ["game/data/harvests.json", "game/gamemode-tables/HARVESTS_BY_BASE.json", "game/gamemode-tables/CROPS_BY_BASE.json", "game/gamemode-tables/FISH_BY_BASE.json", "game/gamemode-tables/GAME_BY_BASE.json"] },
   { "tool": "scripts/dev/Build-RaceTable.js", "data": "--data", "plugins": "--plugins",
     "reads": [], "writes": ["game/data/races.json", "game/gamemode-tables/RACES.json"] },
+  { "tool": "scripts/dev/Build-AttackTimings.py", "data": "--data", "plugins": "--plugins",
+    "reads": [], "writes": ["game/data/attack-timings.json", "game/gamemode-tables/ATTACK_TIMINGS.json"] },
   { "tool": "scripts/dev/Build-FoodTable.js", "data": "--data", "plugins": "--plugins",
     "reads": [], "writes": ["game/data/food.json", "game/gamemode-tables/FOODS.json"] },
   { "tool": "scripts/dev/Build-IngredientTable.js", "data": "--data", "plugins": "--plugins",
