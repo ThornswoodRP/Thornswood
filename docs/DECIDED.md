@@ -1129,6 +1129,9 @@ issue where the card did.
   stay on Patrick's account, since the cloud proxy sends his token on every
   request to api.github.com.** (dec_rNHtz1ReDDuIDqJBFhmWmQ) 21 Dec 2026,
   [#9775](https://github.com/ThornswoodRP/Thornswood/issues/9775#issuecomment-7932547234).
+- **Patrick's GitHub account has Event Streams, so cloud threads wait for a
+  pull request's checks with gh event listen.** (dec_L2ERfq14Im_mIKTBS_gEmg)
+  21 Dec 2026, [#9780](https://github.com/ThornswoodRP/Thornswood/issues/9780#issuecomment-7934015356).
 
 ### Runners
 
