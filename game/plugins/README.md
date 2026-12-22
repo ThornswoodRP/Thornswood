@@ -58,9 +58,9 @@ the `tests\test-*.js` harnesses read these files and check them.
 ## Where it runs
 
 In `Data\Platform\Plugins` in every person's game folder, the `Game` folder
-beside their launcher. A release takes them there: Ship runs Go.ps1 into the
-shipping machine's game folder and stops if a plugin there is not byte for
-byte the one in this folder, Publish-Update packs the ones that changed, and
-each launcher unpacks the pack into its game folder, keeps a copy of our files
-(Keep) and holds them read only while the game runs (Hold). Every change goes
-to the dev build first, with `.\scripts\release\Ship.ps1 -Channel dev "what changed"`.
+beside their launcher. The merge of a change here takes them there: it builds
+the game files and packs them with the launcher as dev's next release
+(`merge-release.yml`), and main gets the same files when the promotion is
+approved. Each launcher takes them from GitHub into its game folder, keeps a
+copy of our files (Keep) and holds them read only while the game runs (Hold).
+[Release to dev](../../docs/guide/release-to-dev.md) has the whole path.

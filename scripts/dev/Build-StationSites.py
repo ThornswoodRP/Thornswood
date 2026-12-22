@@ -59,6 +59,13 @@ against its rule and stops on one that does not follow it.
            Elements, the Hall of Countenance, the Hall of Attainment and the
            Arcanaeum, beside the tables or benches SITES names in that hall,
            where the College's own reading furniture stands.
+  altar    docs\\systems\\magic.md: a faction's own place is its semester and
+           teaches its list's master spells without their tomes (Patrick,
+           13 December 2026, A on q-8583-teachers, #8583). The Forsworn's
+           is a hagraven altar in Druadach Redoubt Cave, the Reach's
+           Forsworn and hagraven den, beside the hagravens' own dressing
+           there that SITES names. No record in the load order is a
+           hagraven's altar, so the plugin stands one (Add-ContentRecords.py).
 
 NO COORDINATE IN HERE IS TYPED FROM THE GAME. Each site's rule gives its
 anchors, nearest first: the chopping blocks or boats nearest its town (within
@@ -144,6 +151,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import gamemode_source  # noqa: E402
 import own_plugins  # noqa: E402
+
+sys.path.insert(1, os.path.join(HERE, '..', 'mods'))
+import content_ids  # noqa: E402
 
 
 def _module(name, path):
@@ -234,6 +244,12 @@ KINDS = {
     # marker at its origin facing +y, entered from behind, read on 26 Nov 2026
     # the way the smelter's and the lab's were: the cook stands where the lab's
     # user does.
+    # The Forsworn's hagraven altar (#8583) is an activator wearing Skyrim's
+    # HagravenDeadSpriggan01, a carcass bound to a pole (bounds x -37 to 17,
+    # y -15 to 15): somebody stands in front of it, inside the game's reach of
+    # it, to press it, as at the study desk.
+    'altar': {'base': 0x18033, 'edid': 'ThornswoodActivatorHagravenAltar', 'name': 'hagraven altar',
+              'user': (-30.0, -85.0, 30.0, -25.0), 'flat': 8.0, 'reach': 900, 'step': 16},
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
              'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 600, 'step': 16},
 }
@@ -269,6 +285,11 @@ RULES = {
               'Countenance, the Hall of Attainment and the Arcanaeum, beside the tables, or in the Hall of the '
               'Elements the benches, that the site names in that hall: a semester at the College is taken at a '
               'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md).'),
+    'altar': ('One in Druadach Redoubt Cave, the Reach\'s Forsworn and hagraven den, beside the hagravens\' own '
+              'dressing there that the site names: a faction\'s own place is its semester and teaches its list\'s '
+              'master spells without their tomes, and the Forsworn\'s is a hagraven altar (Patrick, 13 December '
+              '2026, A on q-8583-teachers, #8583; magic.md). No record in the load order is one, so the content '
+              'plugin stands it.'),
     'cook': ('One in each inn that has no cooking station of its own (#6893): a room the game counts as an inn '
              '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
              'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
@@ -282,10 +303,20 @@ RULES = {
             'injury.md).'),
 }
 
+def site_ref(name, site):
+    """The placement's form id: the one the row was given, or its name's. A
+    site the server stands is no placement of the plugin's and has none."""
+    if site.get('stand') == 'server':
+        return None
+    held = content_ids.own_id('site ' + name) & 0xFFFFFF
+    return '%x:%s' % (site.get('ref', held), CONTENT)
+
+
 # THE SITES. kind, where, anchor (the reference the spot is measured from),
 # the space it stands in (a worldspace, or the interior cell), ref: the
 # placement's form id in Thornswood-Content.esp, which never changes once
-# given. point: what the rule measures the anchor against (a kiln's town
+# given. A new site leaves ref out and gets the one its name works out to
+# (site_ref, scripts\mods\content_ids.py), so nobody picks the next number. point: what the rule measures the anchor against (a kiln's town
 # forge, a quarry's town forge or anvil, a hive's farm point).
 SITES = {
     # Kilns: the chopping block nearest the town's forge, 1,000 units or more from its bench.
@@ -429,6 +460,11 @@ SITES = {
     # Cooking pots (#6893): beside the room's own cooking scenery, or its
     # fireplace. room: the inn's cell. stand: 'server' where the content
     # plugin cannot place into that cell, which the builder checks.
+    # The Forsworn's hagraven altar (#8583): beside the skeever's head the
+    # hagravens set out by the cave's water, or else the bones over the
+    # hagraven's hut by the boss chest (read on the box, CellRefs, 21 Dec).
+    'altar-forsworn': {'kind': 'altar', 'where': 'Druadach Redoubt Cave, the Reach', 'room': '4401b:Skyrim.esm',
+                       'anchors': ['83b9b:Skyrim.esm', '78700:Skyrim.esm'], 'ref': 0x18158},
     'cook-newgnisis': {'kind': 'cook', 'where': 'the New Gnisis Cornerclub, Windhelm', 'room': '1677f:Skyrim.esm',
                        'anchors': ['10e3a7:Skyrim.esm'], 'ref': 0x18160},
     'cook-northkeep': {'kind': 'cook', 'where': 'the inn at North Keep', 'room': '3a988:North Keep.esp',
@@ -934,6 +970,12 @@ def main():
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}
     with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
         seam_ids = {row['id'] for row in json.load(f)['seams']}
+    # The scenery sacks given their container (#9500) stay the placement they
+    # were, so the world is measured with each sack where it stood. The Dwemer
+    # wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
+    # ruin's room; no station is measured there, and one that is stops below.
+    sacks = {row['ref'] for row in (lo_doc.get('scenerySacks') or {}).get('opened', [])}
+    wreckage = {row['ref']: row['cell'] for row in (lo_doc.get('dwemerWreckage') or {}).get('wreckage', [])}
     for n in OURS_AFTER:
         # Made in the Data folder from its recipe since #2791 (own_plugins.py).
         pl = wb.Plugin(own_plugins.plugin_path(args.data, n), n)
@@ -941,8 +983,8 @@ def main():
         pl.walk(lambda tag, p, size, flags, fid, w, c: placed.append((fid, flags)) if tag == b'REFR' else None,
                 tops={b'WRLD', b'CELL'})
         named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
+        seen_sacks, seen_wreckage = set(), set()
         other_live = set(lo_doc.get('questSatchels', []))
-        other_live.update(row['ref'] for row in lo_doc.get('hallDoors', []))
         other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
                           if lo_doc.get(key))
         seen_live = set()
@@ -965,6 +1007,12 @@ def main():
                 if i == len(pl.masters) and (fid & 0xFFFFFF) in seam_ids:
                     seen_seams.add(fid & 0xFFFFFF)
                     continue
+                if desc in sacks:
+                    seen_sacks.add(desc)
+                    continue
+                if identity in wreckage:
+                    seen_wreckage.add(identity)
+                    continue
             if n == 'Thornswood-Last.esp' and desc and flags & DISABLED and not flags & DELETED:
                 if desc == gate_off and not seen_gate:
                     seen_gate = True
@@ -982,6 +1030,9 @@ def main():
             return 1
         if n == 'Thornswood-Last.esp' and (seen_swaps != ore_swaps or seen_seams != seam_ids):
             print('STOP. %s does not match the recorded ore swaps and placed seams; rebuild it first.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and (seen_sacks != sacks or seen_wreckage != set(wreckage)):
+            print('STOP. %s does not match the recorded scenery sacks and Dwemer wreckage; rebuild it first.' % n)
             return 1
         if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
             print('STOP. %s is missing the disabled Ysgramor gate.' % n)
@@ -1061,6 +1112,11 @@ def main():
     for site in candidates:
         for k, r in candidates[site]:
             keys.add(k)
+    wrecked = sorted(ref for ref, cell in wreckage.items() if key_of(cell) in interiors)
+    if wrecked:
+        print('STOP. Thornswood-Last.esp places Dwemer wreckage in a room a station is measured in (%s); '
+              'this table would have to read it.' % ', '.join(wrecked[:6]))
+        return 1
     scan = Scan(plugins, world, keys, regions, interiors, set())
     gate = CellGate(order, args.data, scan, plugins)
     skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases}
@@ -1116,7 +1172,7 @@ def main():
         row = {
             'kind': s['kind'],
             'where': s['where'],
-            'ref': '%x:%s' % (s['ref'], CONTENT) if s.get('ref') is not None else None,
+            'ref': site_ref(site, s),
             'base': '%x:%s' % (KINDS[s['kind']]['base'], KINDS[s['kind']].get('plugin', CONTENT)),
             'anchor': world.desc(k),
             'anchorEdid': b[1] if b else '',
@@ -1310,6 +1366,19 @@ def anchors_for(site, s, world, first, benches):
                 return 'the anchor %s is not placed, or is switched off or has an enable parent' % a
             if r['space'] != ('cell', key_of(s['room'])):
                 return 'the anchor %s is not in the inn %s' % (a, s['room'])
+            out.append((key_of(a), r))
+        return out
+    if kind == 'altar':
+        out = []
+        for a in s['anchors']:
+            r = first.refs.get(key_of(a))
+            b = world.bases.get(r['base']) if r else None
+            if not r or not usable(r):
+                return 'the anchor %s is not placed, or is switched off or has an enable parent' % a
+            if not b or not b[1].startswith('Hagraven'):
+                return '%s is not one of the hagravens\' own dressing' % a
+            if r['space'] != ('cell', key_of(s['room'])):
+                return 'the anchor %s is not in the room %s' % (a, s['room'])
             out.append((key_of(a), r))
         return out
     if kind == 'study':

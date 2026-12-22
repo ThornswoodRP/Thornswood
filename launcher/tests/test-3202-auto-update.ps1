@@ -104,7 +104,7 @@ Yes 'and clears it when the update failed; one that went in closes the launcher'
 
 # ---- 6: the words -------------------------------------------------------------------
 Yes 'the setting says it installs, not that it checks' ($xaml -match '<CheckBox x:Name="ChkAutoUpdate"[^>]*Content="Install updates by themselves"'  -and -not $xaml.Contains('Check for updates when the launcher opens'))
-Yes 'and says the check runs either way' ($xaml.Contains('The launcher always checks for updates either way.'))
+Yes 'and the check beside it runs whatever it is set to' ($xaml.Contains('x:Name="BtnCheckNow"'))
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

@@ -14,11 +14,13 @@
 
   The server now takes the list (thornswoodTakeReleaseList) and never writes
   it. This holds:
-    S the take is the same text in the gamemode and in Server-Log.js;
+    S the take is in the gamemode alone: since #9567 the gamemode lets the
+      list go in the running world, the saves too, and Server-Log.js has no
+      copy;
     R the real release block out of game/gamemode.js, with a request merged
       in between its load and the merchants' part at NPC startup: the request
-      is still in the file afterwards, and at the next start (server-log.js
-      for real, then the block) every part runs for it;
+      is still in the file afterwards, and at the next start every part runs
+      for it, the saves last;
     T the take with a merge landing just before its rename and just after:
       the new request is kept either way, in what was taken or in the list;
     H a .taking left by a stop goes in first and nothing is renamed onto it,
@@ -29,12 +31,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
-const cp = require('child_process');
 
 const REPO = path.resolve(__dirname, '..');
 const GM = fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8').replace(/\r\n/g, '\n');
-const SL_FILE = path.join(REPO, 'scripts', 'vps', 'Server-Log.js');
-const SL = fs.readFileSync(SL_FILE, 'utf8').replace(/\r\n/g, '\n');
+const SL = fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Server-Log.js'), 'utf8').replace(/\r\n/g, '\n');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -46,8 +46,11 @@ function put(p, v) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writ
 
 const P1 = 5001, P2 = 5002;
 const A1 = 0xff000a01, A2 = 0xff000a02;
-// The parts, as server-log.js holds them (test-2758 holds that list to the gamemode's).
-const PARTS = require('../scripts/vps/Server-Log.js').RELEASE_PARTS;
+// The parts, as the release block holds them, 'saves' first.
+const PARTS = (function () {
+  const m = /var PARTS = (\[[^\]]*\]);/.exec(GM);
+  return m ? JSON.parse(m[1].replace(/'/g, '"')) : ['saves'];
+})();
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-4920-'));
 const home = process.cwd();
 
@@ -82,7 +85,7 @@ function between(src) {
 }
 const takeGm = between(GM), takeSl = between(SL);
 yes('S the take is in gamemode.js', !!takeGm);
-yes('S and Server-Log.js carries the same text', !!takeGm && takeGm === takeSl);
+yes('S and Server-Log.js carries no copy of it (#9567)', !!takeGm && takeSl === null);
 
 // ----------------------------------------- the release block, as it loads
 const RA = GM.indexOf('// ==== thornswood release of deleted characters ====');
@@ -94,8 +97,17 @@ yes('R the release block is in gamemode.js', BLOCK.length > 1000);
 function load(root) {
   const lines = [];
   const ctx = { require: require, console: console, log: function (l) { lines.push(String(l)); },
-    // Nobody made since: an id on the list is held by no form (#5036).
-    mp: { get: function (id) { throw new Error('Form with id 0x' + id.toString(16) + " doesn't exist"); } } };
+    // Nobody made since: an id on the list is held by no form (#5036), and
+    // nobody is in the world.
+    mp: {
+      get: function (id, key) {
+        if (id === 0 && key === 'onlinePlayers') { return []; }
+        throw new Error('Form with id 0x' + id.toString(16) + " doesn't exist");
+      },
+      getActorsByProfileId: function () { return []; }
+    },
+    __thornswoodRosterForget: function () { return true; },
+    __thornswoodTakeLimit: { forget: function () { return true; } } };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   process.chdir(root);
@@ -120,7 +132,7 @@ function ask(box, root, part) {
   const root = path.join(scratch, 'server');
   const priv = path.join(root, 'private');
   put(path.join(root, 'server-settings.json'), { privDir: 'private' });
-  // server-log.js has done the saves before the engine started.
+  // Its saves were done at an earlier start.
   put(path.join(priv, 'deleted-characters.json'), { profiles: [P1], actors: [A1], done: { saves: 1 } });
 
   const first = load(root);
@@ -138,13 +150,12 @@ function ask(box, root, part) {
       fs.readdirSync(priv).filter(function (f) { return /^deleted-characters/.test(f); }).join(', ') + ')',
       named(priv, P2));
 
-  // The next start: server-log.js for real, then the block.
-  put(path.join(root, 'exit.js'), 'process.exitCode = 0;');
-  const r = cp.spawnSync(process.execPath, [SL_FILE, '--log', path.join(root, 'server.log'), 'exit.js'], { cwd: root, encoding: 'utf8' });
-  yes('R the next start runs under server-log.js (' + r.status + ')', r.status === 0);
+  // The next start: the block, every part as it loads, the saves at the end.
   const second = load(root);
   const next = {};
   PARTS.slice(1).forEach(function (p) { next[p] = ask(second, root, p); });
+  process.chdir(root);
+  try { second.ctx.__thornswoodReleaseWaiting(); } finally { process.chdir(home); }
   yes('R and every part lets go of the merged request then (' + JSON.stringify(next) + ')',
       Object.keys(next).every(function (p) { return next[p].indexOf(P2) >= 0; }));
   yes('R once every part is done there is nothing left naming anybody',

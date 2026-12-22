@@ -928,10 +928,26 @@ $STATION_VERBS = @(
        What = 'the placed hive, dbf8b3:Thornswood-Content.esp, which is a farmer''s verb: classGate(actorId, ''farm''), one Honeycomb, no rank gate' }
 )
 
-# WHERE THE STATIONS ARE READ FROM. What the parts in game\gamemode build, the
-# gamemode the server runs, made by scripts\dev\Build-Gamemode.js --built
-# rather than read from a built copy on disk (#5348), so what the index
-# believes and what the server does are one source and not two.
+# WHERE THE STATIONS ARE READ FROM. The parts of the gamemode that hold what is
+# read, types stripped as the server's build has them, made by
+# scripts\dev\Build-Gamemode.js --built --parts rather than read from a built
+# copy on disk (#5348), so what the index believes and what the server does
+# are one source and not two.
+#
+# ONLY THESE PARTS: ITEMS is in header.ts, RANK_LADDER in gathering-stations.ts
+# and the verbs in the other two. Until 22 Dec 2026 all of game\gamemode was
+# read, so every change to any part made every table of the content build one
+# of older inputs, and the gate and the merge queue then left out every
+# harness that reads a table, the scenario harnesses with them (#9804 merged
+# that way with all of them failing, #9824). content-tables.json names the same
+# parts. A verb that moves to another part is named here and there:
+# game\tests\test-churn-producer.ps1 fails on the pull request that moves it.
+$GAMEMODE_READ = @(
+    'game/gamemode/header.ts',
+    'game/gamemode/gathering-stations.ts',
+    'game/gamemode/scripted-activators.ts',
+    'game/gamemode/the-three-starting-tools.ts'
+)
 $GAMEMODE_PARTS = Join-Path $PSScriptRoot '..\..\game\gamemode'
 $BUILD_GAMEMODE = Join-Path $PSScriptRoot 'Build-Gamemode.js'
 
@@ -1299,7 +1315,7 @@ $RUNGS_MUST_BE_STANDABLE = $true
 # the build, because a rung nobody can gather for is a rank that opens nothing.
 $HALVES_WITH_AN_UNSTANDABLE_RUNG = [ordered]@{
     'Cook/Confectioner' = 'every one of its 28 rows wants a Sack of Flour and a pat of Butter, counted over the whole half on 21 September, and flour is made from Wheat, which harvests.json ranks advanced for a gatherer and for a farmer alike. So the cheapest thing a Confectioner can bake is advanced work to gather for and the novice rung cannot be stood on whatever rule ranks the half: by input cost all 28 land 20 advanced and 8 expert and none novice (28 September), and filling the empty novice rung (HOLE_FILL_MOVES_ONE_RUNG) only relabels eight of the advanced ones. This appeared the day the hop was followed and it was always true; before it, flour had no producer at all and every row read as costing nothing. It closes when somebody decides where a Confectioner''s flour comes from. The two vanilla perks every row carried come off in Thornswood-Last.esp since #4826, so the rows are open to whoever the server allows.'
-    'Enchanter/Bladebinder' = 'all of its 161 rows but the Aetherial Staff want a Heart Stone, which is master mining (the miner page, issues #1380 and #1586, RANK_BY_ORE in Build-OreTable.ps1), so by input cost all 160 land on master. Patrick, 4 October (#1622): each college book staff at its spell''s rank, named in RECIPE_RANK. So the thirteen the Bladebinder page keeps sit novice 3, advanced 6 and expert 4, and the other 148, all cut, stay on master. The novice, advanced and expert rungs hold only staves whose stone nobody below master can dig, so a Bladebinder below master buys heart stones from a master miner. That is the decision, not a hole: the recipe says what the spell gate already says, because a staff is not made until its spell is on you and a Bladebinder unlocks a spell on K only at a rank at least the spell''s.'
+    'Enchanter/Bladebinder' = 'all of its 161 rows but the Aetherial Staff want a Heart Stone, which is master mining (the miner page, issues #1380 and #1586, RANK_BY_ORE in Build-OreTable.ps1), so by input cost all 160 land on master. Patrick, 4 October (#1622): each college book staff at its spell''s rank, named in RECIPE_RANK. So the staves the Bladebinder page keeps (every staff whose spell is in the book: thirteen until Odin''s spells went into it on 20 December 2026, eighty since) sit at their spells'' ranks, and the cut ones stay on master. The novice, advanced and expert rungs hold only staves whose stone nobody below master can dig, so a Bladebinder below master buys heart stones from a master miner. That is the decision, not a hole: the recipe says what the spell gate already says, because a staff is not made until its spell is on you and a Bladebinder unlocks a spell on K only at a rank at least the spell''s.'
 }
 
 # WHERE THE GOLD VALUE SITS IN EACH KIND OF RECORD. The first five were proved
@@ -2041,9 +2057,11 @@ foreach ($nameEntry in $RECIPE_NAMES.owner.PSObject.Properties) {
 # cost puts every staff on master. A staff is not made until its spell is
 # on you, and a Bladebinder unlocks a spell only at a rank at least the
 # spell's (the Bladebinder page, Staff spells), so the recipe says what the
-# spell gate already says. These are the thirteen the Bladebinder page
-# keeps; the other 147 and the Aetherial Staff are cut and stay where input
-# cost puts them. The rank is the spell's in the college book, the mage
+# spell gate already says. These are the staves the Bladebinder page keeps,
+# every staff whose spell is in the book (Write-CutItems.js reads it by the
+# spell's record): thirteen until Odin's spells went into the book (Patrick's
+# page, 20 December 2026), eighty since. The cut ones and the Aetherial Staff
+# stay where input cost puts them. The rank is the spell's in the college book, the mage
 # school pages and STAFF_SPELLS, and game\tests\test-1622-recipe-generator.js
 # holds each line to it. A Bladebinder below master buys the stones from a
 # master miner, which HALVES_WITH_AN_UNSTANDABLE_RUNG says for this half.
@@ -2054,6 +2072,29 @@ foreach ($nameEntry in $RECIPE_NAMES.rank.PSObject.Properties) {
     $knob = @{}
     foreach ($field in $nameEntry.Value.PSObject.Properties) { $knob[$field.Name] = [string]$field.Value }
     $RECIPE_RANK[$nameEntry.Name] = $knob
+}
+
+# A ROW THAT IS A CLASS'S WORK RATHER THAN A PROFESSION'S (#4675).
+#
+# Patrick, 26 Oct 2026, A on his report page (#3132): a Hunter grinds bone
+# meal from bones at the grain mill. A Hunter is a class, and every row this
+# script owns is a half of a profession, with the ladders, the sister halves
+# and the counts below all read off that. So a class's row is not owned and is
+# not unowned either: it goes in $classRows, which carries the class and the
+# rank, and its RECIPES_BY_ID row says "cls" in place of an owner, so the
+# craft gate asks the class (craftAnswer in game\gamemode\the-benches.ts) and
+# the work counts on that class's ladder. The rank is named, because a class's
+# rank is the rank of what it takes out of the world and no bench or price
+# rule here reads that. The entries are in records\recipe-owners.json, under
+# "class", each with its Class, its Rank and its Why.
+$CLASSES = @('farmer', 'fisher', 'gatherer', 'hunter', 'miner')
+$RECIPE_CLASS = [ordered]@{}
+if ($RECIPE_NAMES.PSObject.Properties['class']) {
+    foreach ($nameEntry in $RECIPE_NAMES.class.PSObject.Properties) {
+        $knob = @{}
+        foreach ($field in $nameEntry.Value.PSObject.Properties) { $knob[$field.Name] = [string]$field.Value }
+        $RECIPE_CLASS[$nameEntry.Name] = $knob
+    }
 }
 
 $BENCH_OWNER = [ordered]@{
@@ -2354,7 +2395,7 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 # a station that silently reads as producing nothing is the exact fault this
 # replaced: an input nothing in the world hands out, and no line anywhere saying
 # the reader lost it.
-function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelper) {
+function ReadStationVerbs([string]$parts, [string[]]$read, [string]$builder, [string]$scratchHelper) {
     $out = New-Object 'System.Collections.Generic.List[object]'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $res = [pscustomobject]@{ Rows = $out; Bad = $bad; Ladder = @() }
@@ -2365,7 +2406,7 @@ function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelp
     }
     $built = & $scratchHelper ('recipe-table-' + [Guid]::NewGuid().ToString('N') + '.js')
     try {
-        $said = @(& node $builder --source $parts --built $built 2>&1 | ForEach-Object { "$_" })
+        $said = @(& node $builder --source $parts --built $built --parts (($read | ForEach-Object { $_.Split('/')[-1] }) -join ',') 2>&1 | ForEach-Object { "$_" })
         if ($LASTEXITCODE -ne 0) {
             $bad.Add(("the gamemode in {0} did not build (exit {1}): {2}" -f $parts, $LASTEXITCODE, ($said -join ' ')))
             return $res
@@ -3246,6 +3287,38 @@ function Use-SeasonedRecipes($recipes, $seasoning) {
 }
 Ok ("{0} seasoned recipes take their exact source inputs and conditions before Last is built" -f (Use-SeasonedRecipes $recipes $seasoning))
 
+# #9612: the tomes of a mod's spells (game\data\mod-tomes.json, Odin's on
+# Patrick's page of 20 December 2026) are shells in Content too, because
+# Content keeps its five masters and cannot name the mod's tome. Last gives
+# each the tome, a Roll of Paper, an Inkwell and the soul gem of its rank at
+# the writing desk (Build-LastPlugin.py, mod_tome_pairs), the same recipe the
+# College's tomes have in Content, and this reads it that way before Last is
+# built. Set whole, so a pass with Last already in the order reads the same.
+$modTomesPath = Join-Path $PSScriptRoot '..\..\game\data\mod-tomes.json'
+$modTomes = ([IO.File]::ReadAllText($modTomesPath) | ConvertFrom-Json -AsHashtable).tomes
+$MOD_TOME_GEM = @{ novice = '2e4e2:Skyrim.esm'; advanced = '2e4e4:Skyrim.esm'; expert = '2e4f4:Skyrim.esm'; master = '2e4fc:Skyrim.esm' }
+function Use-ModTomeRecipes($recipes, $modTomes) {
+    $applied = 0
+    foreach ($row in $modTomes) {
+        $target = [string]$row.recipe
+        if (-not $recipes.Contains($target) -or $recipes[$target].Edid -ne [string]$row.editorId -or
+            -not $MOD_TOME_GEM.ContainsKey([string]$row.rank)) {
+            throw ("mod tome recipe {0} ({1}) is not in the load order as that shell, or its rank is not one" -f $target, $row.editorId)
+        }
+        $own = $recipes[$target]
+        $inputs = @(
+            [pscustomobject]@{ Desc = '33761:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = '4c3c6:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = $MOD_TOME_GEM[[string]$row.rank]; Count = 1 })
+        $own.InputList = $inputs; $own.Inputs = $inputs.Count; $own.Coct = $inputs.Count
+        $own.OutDesc = [string]$row.tome; $own.Count = 1; $own.BenchDesc = '24000:Thornswood-Content.esp'
+        $own.Conditions = @()
+        $applied++
+    }
+    return $applied
+}
+Ok ("{0} tomes of a mod's spells take paper, ink and their soul gem at the writing desk before Last is built" -f (Use-ModTomeRecipes $recipes $modTomes))
+
 # ------------------------------------------------- the re-costed counts --
 #
 # THE RE-COSTED COUNTS (#613, #5191). Thornswood-Last.esp carries each recipe
@@ -3687,6 +3760,8 @@ $unowned  = New-Object System.Collections.Specialized.OrderedDictionary
 # the collection read as empty everywhere it was used afterwards, because the
 # other assignment had replaced the whole variable in between. Nothing errored.
 $refusedRows = New-Object System.Collections.Specialized.OrderedDictionary
+# See $RECIPE_CLASS: a row one class makes, at a rank of that class (#4675).
+$classRows = New-Object System.Collections.Specialized.OrderedDictionary
 $instrumentRows = New-Object 'System.Collections.Generic.List[string]'
 $tailorByName   = New-Object 'System.Collections.Generic.List[string]'
 $noOutput = 0
@@ -3791,6 +3866,20 @@ foreach ($desc in $recipes.Keys) {
         $unowned[$desc] = [pscustomobject]@{
             Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
             Why = $BENCH_UNOWNED[$benchName]
+        }
+        continue
+    }
+
+    # 3a. A class's own work, named in RECIPE_CLASS (#4675). Before the bench
+    #     rules, because the bench it sits at (the grain mill) belongs to a
+    #     profession, and naming the row means what it says, as RECIPE_OWNER
+    #     does at 4a. It owns no half, so none of the ladders below count it.
+    if ($RECIPE_CLASS.Contains($r.Edid)) {
+        $named = $RECIPE_CLASS[$r.Edid]
+        $classRows[$desc] = [pscustomobject]@{
+            Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
+            Class = [string]$named.Class; Rank = [string]$named.Rank; Why = [string]$named.Why
+            Family = (FamilyOf $o $names)[0]; Count = $r.Count; InputList = $r.InputList
         }
         continue
     }
@@ -4478,7 +4567,7 @@ foreach ($t in $PRODUCER_TABLES) {
 # The stations this repository put in the world, which are in no json table at
 # all. Read out of the gamemode by ReadStationVerbs above rather than
 # copied into a list here, argued for at STATION_VERBS.
-$stationRead = ReadStationVerbs $GAMEMODE_PARTS $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
+$stationRead = ReadStationVerbs $GAMEMODE_PARTS $GAMEMODE_READ $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
 foreach ($b in $stationRead.Bad) { Bad $b }
 
 # The two ladders have to be the same ladder or every rankStep index read above
@@ -5423,6 +5512,30 @@ if ($badOwner.Count -gt 0) {
     Ok 'every owner is one of the professions in classes.md and every half is one of its two'
 }
 
+# every row named a class's work is in this load order, names one of the five
+# classes and one of the four ranks, and is in no other table (#4675)
+foreach ($edid in $RECIPE_CLASS.Keys) {
+    $named = $RECIPE_CLASS[$edid]
+    $found = @($classRows.Keys | Where-Object { $classRows[$_].Edid -ceq $edid })
+    if ($found.Count -ne 1) {
+        Bad ("records\recipe-owners.json names {0} a class's work and {1} row(s) of that editor id reached the class table: a named row has to be in the load order, once" -f $edid, $found.Count)
+        continue
+    }
+    if ($CLASSES -notcontains $named.Class) {
+        Bad ("{0} is named {1}'s work, and '{1}' is not one of the five classes in classes.md" -f $edid, $named.Class)
+    }
+    if ($RANKS -notcontains $named.Rank) {
+        Bad ("{0} is named {1}'s work at '{2}', which is not one of the four ranks" -f $edid, $named.Class, $named.Rank)
+    }
+    if ($owned.Contains($found[0]) -or $unowned.Contains($found[0]) -or $refusedRows.Contains($found[0])) {
+        Bad ("{0} is a class's row and is in another table as well" -f $edid)
+    }
+}
+if ($RECIPE_CLASS.Count -gt 0) {
+    Ok ("{0} row(s) are a class's work, named in records\recipe-owners.json: {1}" -f $classRows.Count,
+        (@($classRows.Keys | ForEach-Object { $classRows[$_].OutName + ' (' + $classRows[$_].Class + ', ' + $classRows[$_].Rank + ')' }) -join ', '))
+}
+
 # ------------------------------------------------------------- the counts ---
 
 Write-Host ''
@@ -5949,6 +6062,11 @@ foreach ($desc in $refusedRows.Keys) {
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }
 $doc.Add('  },')
+# An open row carries its inputs as an owned row does (#8415): anybody may
+# make it, so whatever it asks for has to come from somewhere, and
+# scripts/dev/Build-ItemSources.js asks for each one. Without them the makers
+# check never saw that the open ingot smelt wants Dwemer scrap nothing hands
+# out.
 $doc.Add('  "unowned": {')
 $n = 0
 foreach ($desc in $unowned.Keys) {
@@ -5959,6 +6077,31 @@ foreach ($desc in $unowned.Keys) {
     $doc.Add('    ' + (JsonStr $desc) + ': { "editorId": ' + (JsonStr $u.Edid) +
              ', "out": ' + (JsonStr $u.OutDesc) + ', "name": ' + (JsonStr $u.OutName) +
              ', "type": ' + (JsonStr $u.OutType) + ', "benchName": ' + (JsonStr $u.BenchName) +
+             $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) + ', "inputItems": ' + (InputsJson $recipes[$desc]) } else { '' }) +
+             ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
+}
+$doc.Add('  },')
+# A row one class makes (#4675), keyed like the others. cls and rank are what
+# the craft gate asks; inputItems is each input and how many, as the owned rows
+# list them, so a reader of where an item comes from sees what it takes.
+$doc.Add('  "classWork": {')
+$n = 0
+foreach ($desc in $classRows.Keys) {
+    $n++
+    $comma = ','
+    if ($n -eq $classRows.Count) { $comma = '' }
+    $u = $classRows[$desc]
+    $ins = @($u.InputList | ForEach-Object {
+        $iname = ''
+        if ($items.ContainsKey($_.Desc)) { $iname = [string]$items[$_.Desc].Name }
+        '{ "item": ' + (JsonStr $_.Desc) + ', "name": ' + (JsonStr $iname) + ', "count": ' + $_.Count + ' }'
+    })
+    $doc.Add('    ' + (JsonStr $desc) + ': { "editorId": ' + (JsonStr $u.Edid) +
+             ', "out": ' + (JsonStr $u.OutDesc) + ', "name": ' + (JsonStr $u.OutName) +
+             ', "type": ' + (JsonStr $u.OutType) + ', "makes": ' + $u.Count +
+             ', "inputItems": [' + ($ins -join ', ') + ']' +
+             ', "bench": ' + (JsonStr $u.BenchDesc) + ', "benchName": ' + (JsonStr $u.BenchName) +
+             ', "cls": ' + (JsonStr $u.Class) + ', "rank": ' + (JsonStr $u.Rank) + ', "family": ' + (JsonStr $u.Family) +
              $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) } else { '' }) +
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }
@@ -6118,6 +6261,16 @@ $staffLines.Add('  };')
 # And the refused rows, which carry a sentence instead of an owner. The gate
 # reads nobody before it reads anything else, so these never reach a question
 # about profession or rank: there is no rank at which a nail becomes useful.
+# A class's row (#4675): no owner and no half, and "cls" names the class whose
+# rank it asks, so craftAnswer asks the class and counts the work on its ladder.
+foreach ($desc in $classRows.Keys) {
+    $r = $classRows[$desc]
+    $blockRows.Add('    ' + (JsonStr $desc) + ': { "out": ' + (JsonStr $r.OutDesc) + ', "name": ' + (JsonStr $r.OutName) +
+                   ', "type": ' + (JsonStr $r.OutType) + ', "makes": ' + $r.Count +
+                   ', "owner": "", "half": "", "race": ""' +
+                   ', "rank": ' + (JsonStr $r.Rank) + ', "family": ' + (JsonStr $r.Family) +
+                   ', "open": true, "cls": ' + (JsonStr $r.Class) + ' },')
+}
 foreach ($desc in $refusedRows.Keys) {
     $r = $refusedRows[$desc]
     $nobodyWhy = $r.Why

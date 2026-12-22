@@ -4,8 +4,8 @@ using Avalonia.Controls;
 
 namespace Thornswood
 {
-    // Selection edits a preference only. The audio workers open the chosen
-    // devices at startup.
+    // Selection edits a preference only; what follows from it is the
+    // caller's (ShellAudioSettings.cs).
     //
     // A saved value is a device's own name or id, exactly as Windows gave it
     // when it was picked, and is compared as it is: the voice worker

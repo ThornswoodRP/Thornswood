@@ -95,10 +95,16 @@ Yes '  and a bot''s number reads as running only while the process holding it is
 . (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 $ps = Get-BoxPowerShell
+# A sleeper shares this harness's console. Start-Process -WindowStyle Hidden
+# gave each its own, and so a conhost of its own in the gate's job: killing
+# the sleeper left that conhost to end on its own, and when the harness ended
+# first the gate found it still running ("left conhost running", 21 Dec,
+# Build check run 50783113649, share 3 of 4).
 function Sleeper {
-    $o = @{ FilePath = $ps; ArgumentList = @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120'); PassThru = $true }
-    if ($OnWindows) { $o.WindowStyle = 'Hidden' }
-    Start-Process @o
+    $si = [Diagnostics.ProcessStartInfo]::new($ps)
+    foreach ($w in '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120') { $si.ArgumentList.Add($w) }
+    $si.UseShellExecute = $false
+    [Diagnostics.Process]::Start($si)
 }
 $started = New-Object System.Collections.Generic.List[object]
 try {
@@ -124,7 +130,7 @@ try {
     Stop-Process -Id $b.Id -Force -ErrorAction SilentlyContinue
     Yes 'by the number alone, as the stand-ins stopped, whatever holds it is ended' ($b.WaitForExit(10000))
 } finally {
-    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }
+    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill(); $null = $p.WaitForExit(10000) } } catch { } }
 }
 
 if (-not $OnWindows) {
@@ -179,7 +185,7 @@ Set-Content -LiteralPath $said -Value ('{0} {1} {2} {3}' -f $kid.Id, $kid.HasExi
     Yes '  and the one that one started' ($words.Count -eq 4 -and $words[3] -eq 'True')
     Yes '  and leaves a process it did not start running' (-not $outside.HasExited)
 } finally {
-    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }
+    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill(); $null = $p.WaitForExit(10000) } } catch { } }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 Done

@@ -17,9 +17,11 @@ The short form of the rules. The same decisions, with the dates they were made, 
   build (Patrick, 30 Oct). Nobody else decides that a main release, a
   hotfix or a live server or gamemode deploy goes out: not a developer, a
   lane, a Claude or a Bot, and nobody asks him whether main is ready.
-  Whoever he names runs it from a machine that can sign; once the Hermes
-  Bots take over, that is Bramble. Until 30 Oct any developer could ship
-  main. Ship.ps1 refuses
+  His word is his approval on GitHub's Main environment (#5181): each build
+  Dev runs starts its own promotion, which waits for him and then puts that
+  same build live ([Release to main](release-to-main.md)). A main Ship by hand
+  runs only when he names who runs it, from a machine that can sign.
+  Ship.ps1 refuses
   a main release that is not on main, is behind or ahead of origin, has
   anything uncommitted, has a file under `scripts` or another folder a release is built from that git does not know, or
   asks for a new number with `-Version`. A main Ship writes nothing to the
@@ -29,21 +31,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `git pull` exactly what shipped. Corrected 24 Sep: this bullet
   used to say a main Ship committed and pushed the source after the release,
   which stopped being true on 22 Sep (f917dd8).
-- The one live release that does not come off main is a hotfix, decided by
+- The one live release that is not a build of main is a hotfix, decided by
   Patrick on 24 Sep for a tester who could not get in while a day of dev work
   sat on main: "the only thing that should be going to main now is the fix
-  for him". A branch named `hotfix/...` starts from the commit the live
-  release was built from, carries only the fix, is pushed, and Ship runs from
-  a checkout of it; every other gate
-  above still applies, and Ship refuses a hotfix branch that is not on
-  GitHub. A hotfix leaves the dev feed alone. The fix also goes to main
-  through its own pull request, or the next main release loses it. 1.1.93 was
-  the first, built from 55ac6ef. A hotfix goes out on Patrick's word, the same as any live release, once
-  the fix's Build check result is green. Once it is live, its commit is kept as a tag, `live-<version>`,
-  and the branch is deleted, so no hotfix branch sits on GitHub: the next
-  hotfix starts with `git checkout -b hotfix/<name> live-<version>` from the
-  tag of the release that is live. None is kept today: `live-1.1.94` (25 Sep)
-  shared no history with main and was deleted on 31 Oct (#4177).
+  for him". It is the build Main runs plus the fix and nothing else
+  (Patrick, 21 Dec, #9810). The fix is merged to main first, through its own
+  pull request, and any developer may then start `hotfix.yml` for it, which
+  makes no branch. It goes out on Patrick's word, the same as any live
+  release: his approval of its promotion
+  ([A hotfix](release-to-main.md#a-hotfix)).
 - Nobody pushes to main any more, Patrick included. Everything goes through a
   pull request. This replaces the 18 Sep decision that his own work went
   straight to main. GitHub refuses a push to main from everybody, the admin
@@ -148,10 +144,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   His words: "start puttin these on the dev build and not the main build
   launcher unless it's a security issue or can make the game untestable,
   everything else even small changes go to the dev build launcher for
-  pretesting". Size is not a reason to skip it. A main Ship is for a
-  security fix or for something that leaves the game untestable, and he
-  says which.
-- The dev channel (`.\scripts\release\Ship.ps1 -Channel dev "what changed"`) may be
+  pretesting". Size is not a reason to skip it. Every merge that changes what
+  ships releases itself to dev (#5179), and main takes only a build dev ran.
+- A Ship to the dev channel by hand (`.\scripts\release\Ship.ps1 -Channel dev "what changed"`) may be
   run from any branch, from any developer's machine, to try work on the dev server.
   There is one dev feed and the last dev Ship wins, so a Dev says in
   #dev-coordination before taking it; the Lead Dev does not have to. A release
@@ -222,8 +217,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
     `worktrees\<name>` and `temp\<task>` for worktrees and scratch, each
     removed when its work is done, never a folder beside it such as
     `C:\ThornswoodRepoScratch`. That folder is the clone ([Clone the repository](set-up-a-machine.md#clone-the-repository)).
-    Notes live on the board and in Thornswood-Ops. The launcher's installs, the main one and
-    `<Root>-DevBuild`, are the product and stay. No other top-level folders
+    Notes live on the board and in Thornswood-Ops. The launcher's install is the product and stays. No other top-level folders
     and no scratch files in Downloads. And no copies of what GitHub or the VPS
     already holds: logs, report bundles, builds and backups are read where
     they live and cited by where they are. His words: "I dont need a million
@@ -239,8 +233,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
     mark: the nightly reads the label only.
   - At the start of a session, and before anything is shipped, look at what
     is open: `gh pr list --state open` and `git ls-remote --heads origin`.
-    Everything there other than main, the current `hotfix/` branch and work
-    somebody is doing today gets one of two things: fixed and merged, or,
+    Everything there other than main and work somebody is doing today gets one of two things: fixed and merged, or,
     when it is old or no longer wanted, its pull request closed with a line
     saying why and its branch deleted. Somebody else's branch is theirs to
     decide on: ask them, and put it on the board if they cannot be asked.
@@ -288,6 +281,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the killmove idle reader
   - Check the armour material reader
   - Check the armour material keywords Thornswood-Last.esp gives
+  - Check the attack timing reader
   - Check the cell flag reader
   - Check the model node reader
   - Check the script call reader
@@ -387,8 +381,8 @@ Several people, several machines, one repo. The short rules are above;
 this is the long form.
 
 - **main is what ships, on Patrick's word.** It goes out only when Patrick
-  says so for that exact build, run by whoever he names from a machine that
-  can sign (Patrick, 30 Oct; until then any developer could). `Ship.ps1`
+  approves that exact build's promotion on GitHub (Patrick, 30 and 31 Oct,
+  #5181), or names who runs a Ship by hand. `Ship.ps1`
   refuses a main release that is not on the `main` branch, is behind or
   ahead of `origin/main`, has anything uncommitted, or has a file under
   `scripts` or another folder a release is built from that git does not know. It commits and pushes nothing, so what
@@ -428,7 +422,8 @@ this is the long form.
 - **`git pull` before anything.** A conflicting pull is resolved on your
   branch (`git fetch`, `git rebase origin/main`), never on main. A rejected
   push means pull first; never `--force`.
-- **The dev channel is for trying.** `.\scripts\release\Ship.ps1 -Channel dev "..."`
+- **The dev channel is for trying.** Every merge goes there by itself.
+  `.\scripts\release\Ship.ps1 -Channel dev "..."`, by hand,
   runs from any branch on any machine and puts that build on the dev
   server. There is one dev feed and the last dev Ship wins, so a Dev says in #dev-coordination before taking it. A main Ship preserves the Dev feed and baseline.
 - **Settled design is a proposal first.** Where the game runs from (its own

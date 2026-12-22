@@ -545,9 +545,8 @@ attempt('C', function () {
     yes('C6 a failed restore retries through the existing camera hook and only applies once',
         reset === false && retried.join() === '90,65');
   }
-  yes('C7 the page is one of the overlays, and the cap can close it',
-      /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front) &&
-      /settings: 'thornswoodSettings'/.test(between(front, 'const CAP_CLOSES = {', '};') || ''));
+  yes('C7 the page is one of the overlays',
+      /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front));
   yes('C7 its opened and closed move the settings claim, ready and opened hand it the state, and set goes to setSetting',
       /if \(what === 'settings:opened'\) \{ settingsShown = true; T\.claimFocus\('settings', true\); settingsToPage\(''\); return; \}/.test(front) &&
       /if \(what === 'settings:closed'\) \{ settingsShown = false; T\.claimFocus\('settings', false\); return; \}/.test(front) &&
@@ -597,17 +596,15 @@ attempt('E', function () {
       !/static class (Fov|ChatFade|NeedsBars)\b/.test(displayCs));
   yes('E2 the launcher writes no key: Keys.cs only reads Thornswood.ini',
       !/Write(All)?(Lines|Text)|WriteIni|WriteJsonKey|static string Set\(/.test(keysCs) && /public static List<Binding> All\(\)/.test(keysCs));
-  // The launcher's display settings say it, beside what stayed, and so does
-  // the Play page's In game card (E4).
-  yes('E2 and the launcher\'s Settings says where the keys are changed',
-      /<TextBlock Theme="\{StaticResource Small\}" TextWrapping="Wrap"\s+Text="Open Settings in the game to change keys, field of view, chat and needs bars\."\/>/.test(xaml));
+  // The line on the launcher's Settings that said where they are changed went
+  // with the rest of its explanations in the round seven look (#9224).
   yes('E3 resolution, the display mode, the frame limit and VSync stay on the launcher (#3146)',
       /x:Name="BoxResolution"/.test(xaml) && /x:Name="BoxFrameLimit"/.test(xaml) && /x:Name="ChkVSync"/.test(xaml) &&
       /x:Name="DisplayModeRow"/.test(xaml));
   // #3146 took the card off with the help pages, which Patrick had not asked
   // for; it came back on 30 Oct. Each row is read out of Thornswood.ini.
   yes('E4 the Play page\'s In game card names the emote wheel, trade, party, friend, journal and character keys as bound',
-      /<Border x:Name="QuickKeysCard"[^>]*>\s*<StackPanel>\s*<TextBlock Text="In game"/.test(xaml) && /<StackPanel x:Name="QuickKeys"\/>/.test(xaml) &&
+      /<Border x:Name="QuickKeysCard"[^>]*>\s*<StackPanel>\s*<tw:CapsText Text="In game"/.test(xaml) && /<UniformGrid x:Name="QuickKeys"[^>]*\/>/.test(xaml) &&
       /keys = Keys\.All\(\);/.test(shellCs) &&
       ['emotewheel', 'tradewith', 'party', 'friendkey', 'journal', 'skills'].every(function (id) {
         return new RegExp('AddKeyFor\\(keys, "' + id + '",').test(shellCs) && new RegExp('Dx\\("' + id + '",').test(keysCs);

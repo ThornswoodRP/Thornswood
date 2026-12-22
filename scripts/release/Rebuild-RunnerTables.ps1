@@ -36,6 +36,19 @@
   A step that fails stops it with the step's own words, and it exits 1:
   the tables after it would be of a chain that did not finish.
 
+  WHAT IT CANNOT REBUILD. A step that reads a table a game step builds is
+  rebuilt here over the box's copy of that table, which is right only while
+  the game step's own sources are the build's. When this checkout changed
+  one of them since the build's commit (its tool, or a file it reads), the
+  box's table is of the old source, and a step reading it would hold the new
+  source to the old table: PR 9606 moved nine guild traders in
+  game/data/merchant-roster.json, the box's merchant-retrievals.json still
+  named the old ones, and Build-MerchantTables.js stopped on "Invalid
+  retrieval source evidence" in every gate share (#9629). So such a step is
+  left as the build's and said so (LEFT), and so is every step after it that
+  reads what it writes. Their tables, like every game step's, are the merge
+  release's to build.
+
   WHAT IT LEAVES. Every other table stays the box's. A harness that holds a
   changed source to one of those is still left out by the gate's pick and
   run by the merge release over the merge's own build (Run-Gate.ps1 -Content).
@@ -77,9 +90,18 @@ if ([string]$laid['key'] -ceq $mine) {
 Write-Host "OTHER KEY: the laid build is of $($laid['commit']), and this checkout's inputs are $mine. Rebuilding the tables that need no game from this checkout."
 
 $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
-$steps = Get-ThornswoodRunnerSteps $chain
+
+# What this checkout changed in the chain's inputs since the build's commit,
+# and which steps can run over the build for it.
+$built = [string]$laid['commit']
+if ($built -notmatch '^[0-9a-f]{40}$') { Stop-Rebuild "temp/content-laid.json names no commit the build was made of" }
+try { $changedInputs = Get-ThornswoodChangedInputs $Repo $built $paths } catch { Stop-Rebuild $_.Exception.Message }
+$plan = Get-ThornswoodRunnerPlan $chain $changedInputs
+$left = $plan.Left
+foreach ($tool in $left.Keys) { Write-Host ('LEFT {0}: it reads {1}, changed here since the build, so its tables stay the build''s' -f $tool, $left[$tool]) }
+
 $rebuilt = [ordered]@{}
-foreach ($s in $steps) {
+foreach ($s in $plan.Run) {
     $tool = [string]$s['tool']
     $full = Join-Path $Repo $tool
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { Stop-Rebuild "content-tables.json names $tool, which is not in this checkout" }
@@ -108,6 +130,7 @@ foreach ($s in $steps) {
     Write-Host ('REBUILT {0}: {1}' -f $tool, $(if ($changed.Count) { ($changed -join ', ') + ' now this checkout''s' } else { 'the same as the build''s' }))
 }
 $laid['rebuilt'] = $rebuilt
+if ($left.Count) { $laid['left'] = $left }
 [IO.File]::WriteAllText($laidAt, ($laid | ConvertTo-Json -Depth 5) + "`n", (New-Object Text.UTF8Encoding($false)))
-Write-Host ('{0} steps rebuilt from this checkout; every other table is still the build''s.' -f $steps.Count)
+Write-Host ('{0} steps rebuilt from this checkout, {1} left as the build''s; every other table is still the build''s.' -f $rebuilt.Count, $left.Count)
 exit 0

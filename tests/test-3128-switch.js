@@ -73,7 +73,7 @@ function lift(text, head) {
 
 // The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
 function capCloses(text) {
-  const start = text.indexOf('const CAP_CLOSES = {');
+  const start = text.indexOf('const WORLD_WINDOWS = {');
   const end = start < 0 ? -1 : text.indexOf('\n  };', start);
   return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
 }
@@ -108,7 +108,7 @@ function game(opts) {
     note: function (t) { g.notes.push(t); },
     guard: function (name, fn) { return fn; },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
-    CAP_CLOSES: capCloses(front),
+    WORLD_WINDOWS: capCloses(front),
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },

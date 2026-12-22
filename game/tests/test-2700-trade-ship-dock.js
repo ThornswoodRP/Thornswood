@@ -482,11 +482,11 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /ship is a word, and not one a player is told to type', WORDS.indexOf('/ship') >= 0 && !!PW && PW[1].indexOf("'/ship'") < 0);
   yes('R3 the word reaches the dock', /if \(word === '\/ship'\) \{[\s\S]{0,400}shipsApi\.command\(parts, actorId, profileId(?:,\s*cmd)?\)/.test(gm));
-  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
-  yes('R4 the Esc menu\'s Office tab offers staff Ports and routes while the ships are on', /tool === 'ships'\) wrap\.appendChild\(officeShips\(\)\)/.test(skills) &&
+  const skills = require('../../tests/fixtures/esc-menu').source();
+  yes('R4 the Esc menu\'s Office tab offers staff Ports and routes while the ships are on', /ships: function \(wrap\) \{ wrap\.appendChild\(officeShips\(\)\); \}/.test(skills) &&
       /officeButton\('Ports and routes', '\/ship staff'\)/.test(skills) && /ships: permitted\('world'\) && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
   const front = fs.readFileSync(path.join(REPO, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
-  yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) && /ship: 'thornswoodShip'/.test(front) &&
+  yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) &&
       /'ship:closed'\) \{ T\.claimFocus\('ship', false\)/.test(front));
   const unprovenMsg = 'Staff commands need the chat to have proved who you are, and this connection has not. Close the game, open the Thornswood launcher and press Play.';
   wx.box.__thornswoodStaff = { unproven: function (cmd) { return (!cmd || !cmd.proven) ? unprovenMsg : ''; } };

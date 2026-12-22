@@ -18,6 +18,10 @@
     L5  CellRefs (#7483) runs List-CellRefs.py --near with the spot -Near
         gives; -Near goes with CellRefs only, CellRefs needs it, and the
         gate's rule for -Near is the script's own pattern
+    L11 CellRefs with -Beside (#4672) runs List-CellRefs.py --beside with
+        the pattern and reach it gives instead of --near; it takes -Near or
+        -Beside, never both, a -Beside that is not <pattern>,<reach> is
+        refused, and the gate's rule for -Beside is the script's own pattern
     L6  no lister opens a file of game/data that git does not hold: the gate
         runs a lister from a commit, where built content is not (#5191), and
         List-CellRefs.py stopped on a missing last-plugin.json on its first
@@ -85,7 +89,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         return [pscustomobject]@{ Code = $code; Out = $out; Got = $got }
     }
 
-    foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
+    foreach ($name in 'ArmourMaterials', 'AttackAnimations', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
         # ArmourMaterials reads the whole load order, so it takes the plugin list
@@ -124,6 +128,21 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L5 -Near with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'CellRefs', '-Near', '1a26f:Skyrim.esm,29255,-1992')
     Yes 'L5 a -Near that is not world,x,y,reach is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+
+    $beside = 'CommonWritingChair*,200'
+    $r = Run @('-Lister', 'CellRefs', '-Beside', $beside)
+    Yes 'L12 CellRefs -Beside runs scripts/dev/List-CellRefs.py --data {data} --beside <pattern,reach>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --beside ' + $beside))
+    Yes 'L12 scripts/dev/List-CellRefs.py has --beside' (
+        (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--beside'"))
+    $r = Run @('-Lister', 'CellRefs', '-Near', $spot, '-Beside', $beside)
+    Yes 'L12 CellRefs with both -Near and -Beside is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'Records', '-Edids', 'MineOre*', '-Beside', $beside)
+    Yes 'L12 -Beside with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    foreach ($bad in 'CommonWritingChair*', 'Common.Chair,200', 'a b,200', 'Chair,-5', 'Chair,123456') {
+        $r = Run @('-Lister', 'CellRefs', '-Beside', $bad)
+        Yes "L12 -Beside $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
+    }
 
     $cells = '803:Dawnguard.esm,4401b:Skyrim.esm'
     $r = Run @('-Lister', 'CellRefs', '-Cell', $cells)
@@ -232,6 +251,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L4 the verb runs this script' ($verbs.verbs.'List-GameData'.script -ceq 'scripts/mods/List-GameDataOnBox.ps1')
     $near = @((Get-Command $script).Parameters['Near'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L5 the gate''s rule for -Near is the script''s own pattern' ($near.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Near -ceq $near[0])
+    $besideRule = @((Get-Command $script).Parameters['Beside'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
+    Yes 'L12 the gate''s rule for -Beside is the script''s own pattern' ($besideRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Beside -ceq $besideRule[0])
     $cellRule = @((Get-Command $script).Parameters['Cell'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L11 the gate''s rule for -Cell is the script''s own pattern' ($cellRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Cell -ceq $cellRule[0])
     Yes 'L9 the gate''s rule for -Edids is the script''s own pattern' ($edidRule.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Edids -ceq $edidRule[0])
