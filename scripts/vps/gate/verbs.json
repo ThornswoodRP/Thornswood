@@ -1238,6 +1238,7 @@
       "params": {
         "Server": "^(dev|main)$",
         "Stations": "switch",
+        "Branch": "^[0-9a-f]{40}$",
         "Queued": "^[0-9a-f]{40}$",
         "Limited": "switch",
         "Hotfix": "^[0-9a-f]{40}$"
