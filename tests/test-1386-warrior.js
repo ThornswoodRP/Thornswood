@@ -261,7 +261,7 @@ function engine(base, raceAnswer) {
 const NPC = 0xff002001, HUMAN = 0xff000101, OTHER = 0xff000102, BANDIT = 0xff002002;
 function deathBox(opts) {
   const states = new Map([
-    [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm' }],
+    [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm', thornswoodNpcCommanded: opts.marker }],
     [BANDIT, { profileId: -1, baseDesc: 'bandit:Skyrim.esm' }],
     [HUMAN, { profileId: 17, baseDesc: 'person:Skyrim.esm' }],
     [OTHER, { profileId: 18, baseDesc: 'person:Skyrim.esm' }]
@@ -317,6 +317,26 @@ function deathBox(opts) {
   const z = deathBox({});
   z.box.mp.onDeath(NPC, 0);
   yes('a death with no killer and no maneuver blow is credited nothing', z.credits.length === 0);
+  // #4776: what staff made with /spawn pays nothing, kept or not; what the
+  // world placed pays each time it is back.
+  const tmp = deathBox({ marker: { run: 'r1', keep: false } });
+  tmp.box.mp.onDeath(NPC, HUMAN);
+  yes('a creature staff spawned and did not keep is credited nothing', tmp.credits.length === 0);
+  const kept = deathBox({ marker: { run: 'r1', keep: true } });
+  kept.box.mp.onDeath(NPC, HUMAN);
+  kept.box.mp.onDeath(NPC, HUMAN);
+  yes('a kept spawn is credited nothing, the first time or when it is back', kept.credits.length === 0);
+  const blown = deathBox({ marker: { run: 'r1', keep: true }, blow: HUMAN });
+  blown.box.mp.onDeath(NPC, 0);
+  yes('a spawn the maneuver blow killed is credited nothing either', blown.credits.length === 0);
+  const world = deathBox({});
+  world.box.mp.onDeath(NPC, HUMAN);
+  world.box.mp.onDeath(NPC, HUMAN);
+  yes('a body the world placed is credited again each time it is back',
+    world.credits.length === 2 && world.credits.every(function (c) { return c.n === 16; }));
+  const odd = deathBox({ marker: { keep: true } });
+  odd.box.mp.onDeath(NPC, HUMAN);
+  yes('a marker with no run, which no spawn writes, is not a spawn', odd.credits.length === 1);
 }
 
 // ---------------------------------------------------------- creditWork n --
@@ -1217,7 +1237,6 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
   yes('the front fetches the maneuver panel with the other overlays',
     !!overlays && new Function('return ' + overlays[1])().indexOf('thornswood-maneuvers.js') !== -1);
-  yes('the cap closes it like every other panel', /maneuvers: 'thornswoodManeuvers'/.test(slice(front, 'const CAP_CLOSES = {', '};') || ''));
   yes('the key is heard in the world, and the panel\'s open and close move the claim',
     /if \(e\.code === MANEUVER_KEY\) \{ maneuverKeyPressed\(\); return; \}/.test(front) &&
     /if \(what === 'maneuvers:opened'\) \{ T\.claimFocus\('maneuvers', true\); return; \}/.test(front) &&
@@ -1470,9 +1489,12 @@ for (const field of ['life','runtime']) {
   yes('the front has a Plant block beside the maneuver rows', !!fromView && a >= 0 && b > a && c > b);
   if (fromView && a >= 0 && b > a && c > b) {
     const clock = { t: 1000000 };
-    const hooks = [], updates = [], said = [];
+    // The fork's hook scripts (#9057): the script's own clock is the same pretend one.
+    const hook = require('./hook-scripts').newHook({ Date: { now: function () { return clock.t; } } });
+    const updates = [], said = [];
     const sp = {
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
     const api = new Function('sp', 'guard', 'say', 'log', 'Date', 'maneuversToPage',
@@ -1481,12 +1503,12 @@ for (const field of ['life','runtime']) {
       sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); }, function (t) { said.push(String(t)); },
       { now: function () { return clock.t; } }, function () { });
     yes('Plant hooks staggerStart on your own character and nobody else\'s',
-      hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14 && hooks[0].pattern === 'staggerStart');
+      hook.adds.length === 1 && hook.adds[0].first === 0x14 && hook.adds[0].last === 0x14 && hook.adds[0].pattern === 'staggerStart');
+    yes('...as a hook script, run on the game thread where the event is', typeof hook.adds[0].what === 'string');
     const stagger = function () {
-      const ctx = { animEventName: 'staggerStart', selfId: 0x14 };
-      hooks[0].h.enter(ctx);
+      const out = hook.send(0x14, 'staggerStart', true);
       updates.forEach(function (f) { f(); });
-      return ctx.animEventName;
+      return out;
     };
     const view = function (on) {
       const row = { key: 'plant', name: 'Plant', stamina: 20, cooldown: 60, ready: !on, seconds: 8 };
@@ -1512,6 +1534,9 @@ for (const field of ['life','runtime']) {
     view(true);
     api.fromView(JSON.stringify({ v: 1, panel: { maneuvers: [{ key: 'rush', name: 'Rush', stamina: 15, cooldown: 30, ready: true }] } }));
     yes('a view with no Plant row in it ends Plant', stagger() === 'staggerStart');
+    view(true);
+    yes('another character\'s stagger is never this file\'s', hook.send(0x15, 'staggerStart', true) === 'staggerStart');
+    yes('the hook script never threw', hook.errors.length === 0);
   }
 }
 

@@ -290,12 +290,13 @@ function createSettlement(deps) {
           !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
           ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}))
         throw new Error('Merchant compact terms cannot be verified.');
+      if((pending.kind==='fund'||pending.kind==='restock')&&credit.length!==0)throw new Error('Merchant contribution cannot return payment.');
       if(tracked && (!Number.isSafeInteger(terms.units) || terms.units<1 ||
           terms.saleProof!==digest([terms.goods,terms.units,terms.gold])))
         throw new Error('Merchant sale terms cannot be verified.');
       var held=function(h) {
         return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
-          (pending.kind==='buy'?terms.goods===h.goods(credit):terms.gold===goldCount(credit));
+          (pending.kind==='buy'?terms.goods===h.goods(credit):pending.kind==='fund'?terms.gold>0&&credit.length===0&&terms.goods===h.goods([]):terms.gold===goldCount(credit));
       };
       var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
       if(!by) throw new Error('Merchant compact terms cannot be verified.');
@@ -310,13 +311,15 @@ function createSettlement(deps) {
     var removed=difference(nativeRows(pending.expected),nativeRows(pending.debit),false);
     var moved=pending.kind==='buy'?difference(stockRows(previous.stock),stockRows(next.stock),true):
       difference(stockRows(next.stock),stockRows(previous.stock),true);
-    if(!moved.length || moved.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
+    if(pending.kind!=='fund'&&(!moved.length || moved.some(function(row) {return row.entry.baseId===15;}))) throw new Error('Merchant goods cannot be verified.');
     // A commission's pay is new gold (#6180): the trader's purse stays as it
     // was, and the person is paid the promise's gold.
-    var gold=pending.kind==='buy'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
+    var gold=pending.kind==='buy'||pending.kind==='fund'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
     if(pending.kind==='commission'&&next.purse!==previous.purse)
       throw new Error('Merchant transfer does not conserve goods and gold.');
-    if(gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
+    if(pending.kind==='fund'){
+      if(gold<=0||gold>MAX_COUNT||moved.length||credit.length||goldCount(removed)!==gold)throw new Error('Merchant funding does not conserve gold.');
+    }else if((pending.kind==='restock'&&(gold!==0||credit.length!==0))||gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
       removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
@@ -341,7 +344,7 @@ function createSettlement(deps) {
   function commissionTransition(pending,previous,next,moved,gold) {
     if(pending.kind!=='commission') {
       if(!equal(canonical(previous.commissions),canonical(next.commissions)))throw new Error('Commission promises cannot change in an ordinary trade.');
-      if(previous.purse!==undefined&&pending.kind!=='buy'&&gold>COMMISSION_STATE.spendable(previous))
+      if(previous.purse!==undefined&&pending.kind!=='buy'&&pending.kind!=='fund'&&gold>COMMISSION_STATE.spendable(previous))
         throw new Error('The merchant gold is reserved for commissions.');
       return;
     }
@@ -418,7 +421,7 @@ function createSettlement(deps) {
       (pending.reserveBow===undefined || pending.reserveBow===true && pending.kind==='buy') &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
-      (['buy','sell','supply'].indexOf(pending.kind)>=0||hasCommissions(pending)&&pending.kind==='commission') &&
+      (['buy','sell','supply','restock','fund'].indexOf(pending.kind)>=0||hasCommissions(pending)&&pending.kind==='commission') &&
       (pending.phase === 'debit' || pending.phase === 'credit') &&
       Number.isSafeInteger(pending.sequence) && pending.sequence > 0 && pending.sequence < Number.MAX_SAFE_INTEGER &&
       pending.debitReceipt === receiptAt(pending.human, pending.sequence) &&

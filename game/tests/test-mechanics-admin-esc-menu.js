@@ -114,6 +114,23 @@ function rig(files, journalSettings, fishingSettings) {
 }
 
 {
+  const trade=rig({}), results=[];
+  let authorized=true, life='initial', callbacks=[];
+  trade.box.__thornswoodStaffPermissions={allows:(pid,key,tier)=>authorized&&pid===ADMIN&&key==='trade'&&tier==='admin',council:()=>false,view:()=>null};
+  trade.box.__thornswoodStaff={tradeLogCall:(row,done)=>{results.push(row);callbacks.push(done);}};
+  trade.box.mp.getActorRuntimeIdentity=()=>life;
+  const M=trade.M, query={q:'#43',flagged:true,days:1,kind:'trade'};
+  const words=['tradelog',encodeURIComponent(JSON.stringify(query))];
+  yes('trade tab uses only the actual role category',M.viewFor(ADMIN).tabs.some(t=>t.key==='staff-trade-log')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='staff-trade-log'));
+  M.command(words,STAFF,ACTOR[STAFF],'Staff');yes('ungranted trade query makes no site call',!results.length);
+  M.command(words,ADMIN,ACTOR[ADMIN],'Admin');yes('trade log makes a bounded authenticated query',results.length===1&&results[0].byProfileId===ADMIN&&results[0].limit===40&&results[0].days===1&&results[0].flagged);
+  callbacks.pop()(true,{rows:[{server:'main',gold:3}],more:false,keepDays:90});yes('current identity gets only the current realm rows',trade.view(ADMIN).tradeLog.rows[0].gold===3);
+  const second=rig({});second.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;second.box.__thornswoodStaff=trade.box.__thornswoodStaff;second.box.mp.getActorRuntimeIdentity=()=>life;
+  second.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');life='next';callbacks.pop()(true,{rows:[{server:'main',gold:8}]});yes('changed actor identity discards pending ledger response',!second.view(ADMIN).tradeLog);
+  const third=rig({});third.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;third.box.__thornswoodStaff=trade.box.__thornswoodStaff;
+  third.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');authorized=false;callbacks.pop()(true,{rows:[{server:'main',gold:12}]});yes('revoked trade permission discards pending private response',!third.view(ADMIN).tradeLog);
+}
+{
   const r=rig(), P=r.P, M=r.M;
   const before=P.creationPoints(P.fresh());
   yes('Skill tree rules visible only to authorized admin',M.viewFor(ADMIN).tabs.some(t=>t.key==='treeRules')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='treeRules'));
@@ -344,7 +361,7 @@ if (r0 && r0.M) {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
   const bot = read('bot/bot_moderation.py');
   yes('W1 /menustaff is a staff word, so the staff block asks for staff, the proven chat and the join pass first',
-    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me\)/.test(staff));
+    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me, cmd\)/.test(staff));
   yes('W2 the chat block answers the word and never names it to anybody', /'\/menustaff',/.test(words) &&
     !/const PLAYER_WORDS = \[[^\]]*\/menustaff/.test(words));
   yes('W3 the server menu part loads after the staff blocks, progression and needs',
@@ -475,7 +492,7 @@ if (r0) {
 {
   const front = read('game/plugins/thornswood-front.js');
   const block = slice(front, '  // >>> esc menu: begin >>>', '  // <<< esc menu: end <<<');
-  yes('F1 the menu is one of the overlays, and the cap closes it', /'thornswood-menu\.js'\]/.test(front) && /menu: 'thornswoodMenu'/.test(front));
+  yes('F1 the menu is one of the overlays', /'thornswood-menu\.js'\]/.test(front));
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {

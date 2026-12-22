@@ -1041,7 +1041,7 @@
         return true;
       }
       var beast = look.findBeast(a.want);
-      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want) || beast; }
+      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want, 'actor') || beast; }
       if (!beast.desc) { tell(pid, beast.why); return true; }
       var baseId = idOf(beast.desc);
       if (!baseId) { tell(pid, beast.name + '\'s plugin is not in this load order.'); return true; }
@@ -1153,6 +1153,36 @@
     return place.where ? { place: place.where, name: place.where.town } : { why: place.why };
   }
 
+  function canMoveSelf(pid, actorId) {
+    if (state.frozen[pid]) {
+      tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
+      return false;
+    }
+    var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
+    if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
+      tell(pid, 'Movement safeguards are unavailable.');
+      return false;
+    }
+    if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
+      tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
+      return false;
+    }
+    return true;
+  }
+
+  function goToHabitat(cmd,pid,actorId,key) {
+    var refusal=authorizeTool(cmd,pid,actorId,'staff'),policy=g.__thornswoodStaffPermissions;
+    if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
+    var population=g.__thornswoodNpcPopulation;
+    var dest=population&&population.staffHabitatDestination&&population.staffHabitatDestination(key);
+    var dungeons=g.__thornswoodDungeons;
+    if(!dest&&key.startsWith('dungeon:')&&dungeons&&dungeons.staffPopulationDestination)dest=dungeons.staffPopulationDestination(key.slice(8));
+    if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
+    if(!canMoveSelf(pid,actorId))return false;
+    var me=nameOf(actorId);
+    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+  }
+
   function toCommand(cmd, words, pid, actorId, look) {
     var refused = authorizeTool(cmd, pid, actorId, 'staff');
     if (refused) { tell(pid, refused); return true; }
@@ -1180,21 +1210,7 @@
     }
     if (!matches.length) { tell(pid, why || 'No destination found.'); return true; }
     var chosen = matches[0];
-    if (chosen.who.pid === pid) {
-      if (state.frozen[pid]) {
-        tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
-        return true;
-      }
-      var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
-      if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
-        tell(pid, 'Movement safeguards are unavailable.');
-        return true;
-      }
-      if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
-        tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
-        return true;
-      }
-    }
+    if (chosen.who.pid === pid && !canMoveSelf(pid, actorId)) { return true; }
     var destination = chosen.dest.place;
     if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
     sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
@@ -1212,7 +1228,7 @@
   */
   function siteCall(what, row, done) {
     var once = false;
-    function end(ok, v, j) { if (!once) { once = true; done(ok, v, j || null); } }
+    function end(ok, v, j, status) { if (!once) { once = true; done(ok, v, j || null,status||0); } }
     var conf = null;
     try {
       conf = JSON.parse(fs.readFileSync(path.join(String(settings().privDir || 'private'), 'door.json'), 'utf8')
@@ -1233,12 +1249,17 @@
                    'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         var buf = '';
-        resp.on('data', function (d) { buf += d; });
+        resp.on('data', function (d) {
+          buf += d;
+          if (what === 'trade-log' && Buffer.byteLength(buf) > 2 * 1024 * 1024) {
+            req.destroy(); end(false, 'the trade log response was too large');
+          }
+        });
         resp.on('end', function () {
           var j = null;
           try { j = JSON.parse(buf); } catch (e) { j = null; }
           if (resp.statusCode === 200 && j && j.ok) { end(true, j); return; }
-          end(false, 'the site answered ' + resp.statusCode + (j && j.error ? ' (' + j.error + ')' : ''), j);
+          end(false, 'the site answered ' + resp.statusCode + (j && j.error ? ' (' + j.error + ')' : ''), j,resp.statusCode);
         });
       });
     } catch (e) { end(false, String((e && e.message) || e)); return; }
@@ -1653,7 +1674,7 @@
 
     if (!staff && word === '/menustaff') {
       var menu=g.__thornswoodServerMenu;
-      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council');
+      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council',cmd);
     }
     if (!staff) {
       tell(pid, REFUSED);
@@ -1733,7 +1754,7 @@
         tell(pid, 'The Esc menu\'s settings are not running on this server. Say so in the dev channel.');
         return true;
       }
-      return menu.command(words, pid, actorId, me);
+      return menu.command(words, pid, actorId, me, cmd);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -1894,7 +1915,8 @@
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

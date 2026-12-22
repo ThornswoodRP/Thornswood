@@ -190,6 +190,7 @@ import bot_tickets  # noqa: E402,F401
 import bot_ticket_panels  # noqa: E402,F401
 import bot_rules_gate  # noqa: E402,F401
 import bot_pings  # noqa: E402,F401
+import bot_see_all  # noqa: E402,F401
 import bot_offices  # noqa: E402,F401
 import bot_factions  # noqa: E402,F401
 import bot_test_filters  # noqa: E402,F401
@@ -203,6 +204,7 @@ import bot_notices  # noqa: E402,F401
 import bot_main_news  # noqa: E402,F401
 import bot_news  # noqa: E402,F401
 import bot_restarts  # noqa: E402,F401
+import bot_game_announcements  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401

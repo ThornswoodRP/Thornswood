@@ -90,6 +90,10 @@ const shipped = fs.readFileSync(ESP);
 const recs = records(shipped);
 const said = description(shipped);
 const keys = recs.map(r => r.tag + ' ' + r.edid);
+// The tool names the dungeon tier copies once, as DUNGEON (#8100), when the
+// plugin holds any: each copied room's editor id is its own with its tier
+// after it (scripts/mods/dungeon_copies.py, renamed).
+if (recs.some(r => r.tag === 'CELL' && /Tier[2-5]$/.test(r.edid))) { keys.push('DUNGEON '); }
 
 // The tool's own CONTENTS and description_of, asked about a list of keys.
 const ASK = [
@@ -161,6 +165,7 @@ const HEAD = [
   'hs = struct.unpack_from("<I", raw, 4)[0]',
   'count = struct.unpack_from("<i", raw, 24 + 6 + 4)[0]',
   'keys = [r.tag.decode() + " " + r.editor_id() for r in acr.every_record(acr.parse(raw, 24 + hs, len(raw)))]',
+  'keys += ["DUNGEON "] if any(k.startswith("CELL ") and k[-5:-1] == "Tier" and k[-1] in "2345" for k in keys) else []',
   'text, unnamed = acr.description_of(keys)',
   'print("same" if acr.header(text, count) == raw[:24 + hs] and not unnamed else "differs")',
 ].join('\n');

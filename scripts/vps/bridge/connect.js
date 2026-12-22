@@ -115,7 +115,14 @@
 // loads nothing else, so the second starts as soon as it can.
 const CARRIER = '--carrier';
 if (!process.argv.includes(CARRIER)) {
-  const carrier = require('child_process').spawn(process.execPath, [__filename, CARRIER], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true });
+  // On Windows a non-detached child can be killed along with the wrapper's
+  // process group before reading bytes already written into inherited stdin.
+  // Keep the carrier outside that group while still retaining all inherited
+  // pipes, the IPC channel, and the wrapper's normal wait for the child.
+  const carrier = require('child_process').spawn(process.execPath, [__filename, CARRIER], {
+    stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true,
+    detached: process.platform === 'win32',
+  });
   // Once the second has ended its channel is gone and there is nothing to
   // pass on to. The listeners stay, so a SIGHUP that comes then is taken
   // here and does nothing; a listener keeps nothing running.

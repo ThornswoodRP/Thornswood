@@ -607,6 +607,8 @@ const asJson = { 'content-type': 'application/json' };
     r = await copy({byProfileId:7003,id:changedId});
     yes('an independent Main revision change refuses the outdated copy',r.status===200 && r.json.state==='failed');
 
+
+    // Only fixture state is written. The bot is never contacted or run here.
     fs.writeFileSync(linkedPath,JSON.stringify({
       [TESTER_ID]:{profiles:[7000],chars:[{id:7000,slot:1}]},
       [LORE_ID]:{profiles:[7002],chars:[{id:7002,slot:1}]},
@@ -649,6 +651,91 @@ const asJson = { 'content-type': 'application/json' };
     r = await turn('main',{...snapshot,revision:6});
     r = await askLedger('main',{byProfileId:7002});
     yes('revoked trade permission wins before rate status',r.status===403);
+
+    const announce=(realm,body,headers=serverKey)=>ask('POST',(realm==='dev'?'/dev':'')+'/api/staff/game/announcements',headers,JSON.stringify(body));
+    r=await turn('main',{...snapshot,revision:7});
+    r=await turn('dev',{...snapshot,revision:4});
+    r=await announce('main',{act:'list',byProfileId:7003},asJson);
+    yes('game announcement read requires game key',r.status===401);
+    r=await announce('main',{act:'list',byProfileId:7000});
+    yes('ordinary character cannot read announcements',r.status===403);
+    r=await announce('dev',{act:'list',byProfileId:7003});
+    yes('wrong realm staff character cannot act',r.status===403);
+    r=await announce('dev',{act:'list',byProfileId:7004,target:'moon'});
+    yes('unknown target is rejected',r.status===400);
+    r=await announce('dev',{act:'list',byProfileId:7003,target:'main'});
+    yes('target cannot override authenticated origin character',r.status===403);
+    r=await announce('dev',{act:'list',byProfileId:7004});
+    yes('authorized Council sees both eligible destinations while still on Dev',r.status===200&&r.json.target==='dev'&&r.json.targets.includes('main'));
+    const cross={act:'queue',byProfileId:7004,target:'main',id:'fixture-cross-route',text:'Explicit fixture destination',when:Date.now()+60000};
+    r=await announce('dev',cross);
+    yes('explicit cross realm request queues Main with exact channel and stable id',r.status===200&&r.json.target==='main'&&r.json.channel==='#announcements'&&r.json.id===cross.id);
+    r=await announce('dev',{act:'status',byProfileId:7004,id:cross.id});
+    yes('same id is isolated from other destination',r.status===404);
+    r=await announce('main',{act:'list',byProfileId:7003});
+    yes('destination queue includes the authorized cross realm request',r.json.rows.some(x=>x.id===cross.id));
+    r=await announce('dev',{act:'cancel',byProfileId:7004,target:'main',id:cross.id});
+    yes('explicit cross realm cancellation preserves its target receipt',r.status===200&&r.json.state==='cancelled'&&r.json.target==='main');
+    const schedule={act:'queue',byProfileId:7003,id:'fixture-announcement-1',text:'Fixture only',when:Date.now()+60000};
+    r=await announce('main',schedule);
+    yes('Main schedule gives a queued receipt with exact channel',r.status===200 && r.json.state==='queued' && r.json.canCancel && r.json.channel==='#announcements');
+    r=await announce('main',schedule);
+    yes('request retry is idempotent',r.status===200 && r.json.id===schedule.id);
+    r=await announce('main',{...schedule,text:'Changed fixture'});
+    yes('existing event id cannot be reused with new text',r.status===409);
+    r=await announce('dev',{act:'list',byProfileId:7004});
+    yes('Dev listing never reads Main messages',r.status===200 && r.json.rows.length===0);
+    r=await announce('main',{act:'cancel',byProfileId:7002,id:schedule.id});
+    yes('other non-admin staff cannot cancel a scheduled announcement',r.status===409);
+    r=await announce('main',{act:'cancel',byProfileId:7003,id:schedule.id});
+    yes('owner can cancel a future schedule',r.status===200 && r.json.state==='cancelled');
+    const instant={act:'queue',byProfileId:7004,id:'fixture-announcement-2',text:'Fixture only',when:0};
+    r=await announce('dev',instant);
+    yes('Dev send now queues only staff updates with no early cancellation',r.status===200 && r.json.state==='queued' && !r.json.canCancel && r.json.channel==='#staff-updates');
+    const receipts=path.join(dir,'data','from-bot','staff-announcement-receipts.json');
+    fs.mkdirSync(path.dirname(receipts),{recursive:true});
+    fs.writeFileSync(receipts,JSON.stringify({['dev:'+instant.id]:{state:'sent',message:'12345',sentAt:Date.now()}}));
+    r=await announce('dev',{act:'status',byProfileId:7004,id:instant.id});
+    yes('only the bot receipt confirms a sent announcement',r.status===200 && r.json.state==='sent' && r.json.sentAt>0);
+    r=await turn('main',{...snapshot,revision:8,overrides:{Loremaster:{world:false}}});
+    r=await announce('main',{act:'list',byProfileId:7002});
+    yes('world permission revocation stops private announcement requests',r.status===403);
+    const gameTurn=(realm,revision,capability,announcementReceipts=[])=>ask('POST',(realm==='dev'?'/dev':'')+'/api/live',serverKey,JSON.stringify({people:[],done:[],rolePolicy:{...snapshot,revision},announcementCapability:capability,announcementReceipts}));
+    const event={medium:'game',act:'queue',byProfileId:7004,target:'main',id:'a'.repeat(32),text:'Local fixture cross-game banner',when:0,banner:true};
+    r=await announce('dev',event);
+    yes('old destination game cannot receive a relay announcement',r.status===503);
+    r=await gameTurn('main',9,true);r=await gameTurn('dev',5,true);
+    r=await announce('dev',event);
+    yes('authorized explicit relay queues only game, with both real capabilities',r.status===200&&r.json.target==='main'&&r.json.state==='queued'&&r.json.gameTargets.includes('dev'));
+    r=await announce('dev',event);
+    yes('retrying the exact game event does not add a second queue item',r.status===200&&r.json.id===event.id);
+    r=await gameTurn('dev',5,true,[{id:event.id,state:'sent',targeted:1,dispatched:1}]);
+    yes('wrong destination poll cannot receive or acknowledge target game event',!r.json.announcements.some(x=>x.id===event.id));
+    r=await gameTurn('main',9,true);
+    yes('authenticated destination receives exact stable event only when due',r.json.announcements.some(x=>x.id===event.id&&x.banner&&x.text===event.text));
+    r=await gameTurn('main',9,true);
+    yes('uncertain transport replays the same stable delivery id',r.json.announcements.some(x=>x.id===event.id));
+    r=await gameTurn('main',9,true,[{id:event.id,state:'sent',targeted:2,dispatched:1}]);
+    yes('inconsistent game delivery receipt leaves the event waiting',r.json.announcements.some(x=>x.id===event.id));
+    r=await gameTurn('main',9,true,[{id:event.id,state:'sent',targeted:2,dispatched:2}]);
+    yes('confirmed destination receipt removes it from the dispatch list',!r.json.announcements.some(x=>x.id===event.id));
+    r=await announce('dev',{medium:'game',act:'list',target:'main',byProfileId:7004});
+    yes('actual game publication counts are displayed from the saved receipt',r.json.rows.some(x=>x.id===event.id&&x.state==='sent'&&x.targeted===2&&x.dispatched===2));
+    const futureGame={...event,id:'b'.repeat(32),when:Date.now()+60000};
+    r=await announce('dev',futureGame);
+    yes('future relay schedule is cancellable',r.status===200&&r.json.canCancel);
+    r=await announce('dev',{medium:'game',act:'cancel',target:'main',byProfileId:7004,id:futureGame.id});
+    yes('future relay cancellation persists',r.status===200&&r.json.state==='cancelled');
+    r=await gameTurn('main',9,true);
+    yes('cancelled and future events are never published early',!r.json.announcements.length);
+    fs.writeFileSync(linkedPath,JSON.stringify({
+      [TESTER_ID]:{profiles:[7000],chars:[{id:7000,slot:1}]},
+      [LORE_ID]:{profiles:[7002,7005],chars:[{id:7002,slot:1}],dev:{chars:[{id:7005,slot:1}]}},
+      [OWNER_ID]:{profiles:[7003,7004],chars:[{id:7003,slot:1}],dev:{chars:[{id:7004,slot:1}]}}
+    }));
+    r=await turn('main',{...snapshot,revision:10,overrides:{Loremaster:{world:false}}});
+    r=await announce('dev',{act:'list',byProfileId:7005,target:'main'});
+    yes('source staff permission cannot override revoked destination permission',r.status===403);
     // ---- nothing left the machine -------------------------------------------
     let log = '';
     try { log = fs.readFileSync(OUTBOUND, 'utf8'); } catch (e) { }

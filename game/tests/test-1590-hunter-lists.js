@@ -50,6 +50,9 @@ try {
     fs.copyFileSync(path.join(REPO_DIR, "game", "data", n + ".json"), path.join(tmp, "game", "data", n + ".json"));
   });
   fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode.js"), path.join(tmp, "game", "gamemode.js"));
+  // The College's book the Mage page counts from (#8430).
+  fs.mkdirSync(path.join(tmp, "game", "ui"), { recursive: true });
+  fs.copyFileSync(path.join(REPO_DIR, "game", "ui", "thornswood-skills.js"), path.join(tmp, "game", "ui", "thornswood-skills.js"));
   // The gamemode's tables and the helper that reads them (#5191).
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "GamemodeTables.js"), path.join(tmp, "scripts", "dev", "GamemodeTables.js"));
   copyDir(path.join(REPO_DIR, "game", "gamemode-tables"), path.join(tmp, "game", "gamemode-tables"));

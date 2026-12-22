@@ -532,7 +532,7 @@
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
-        rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
+        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
@@ -562,7 +562,7 @@
         if (seen[mb]) { continue; }
         seen[mb] = true;
         var mh = W.holderOf(mb);
-        rows.push({ name: W.placeOf(mb), mine: false, locked: !!(mh && mh.locked),
+        rows.push({ name: W.placeOf(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
                     keyed: true, master: true, by: mh ? mh.name : null, b: mb });
       }
       // Then the places somebody let you into. A key to a building you already
@@ -581,7 +581,7 @@
           if (label !== W.keyLabel(b2) || seen[b2]) { continue; }
           seen[b2] = true;
           var h2 = W.holderOf(b2);
-          rows.push({ name: W.placeOf(b2), mine: false, locked: !!(h2 && h2.locked),
+          rows.push({ name: W.placeOf(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
                       keyed: true, by: h2 ? h2.name : null, b: b2 });
           break;
         }
@@ -934,8 +934,9 @@
       // The last refusal, so the panel can say why under itself. The chat
       // line says the same; the panel cannot read the chat.
       note: s.note || null,
-      // While creating, the panel opens itself and shows the town list; the
-      // moment the home is chosen this flips and the panel closes.
+      // While creating, the panel opens itself, and the towns name the town
+      // and hold of the cellar door last opened (hallDoors); the moment the
+      // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
       hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
@@ -969,6 +970,15 @@
       var PKV = g.__thornswoodPerks;
       var perkClocks = (PKV && PKV.clocks && actorId) ? PKV.clocks(actorId, s) : null;
       if (perkClocks) { view.perkClocks = perkClocks; }
+      /*
+        Magic outside the College (#8583): each tradition this character's
+        faction books hold them in, with its spells, for the spell book page.
+        The college block owns the reading and loads after this one.
+      */
+      var CO = g.__thornswoodCollege;
+      var trad = (CO && CO.traditionView && CO.traditionsOf && actorId)
+        ? CO.traditionView(CO.traditionsOf(actorId)) : null;
+      if (trad) { view.traditions = trad; }
       // Masters and apprentices (#1634): see apprenticeView.
       var taughtView = apprenticeView(actorId, s);
       if (taughtView) { view.apprentice = taughtView; }
@@ -1234,6 +1244,35 @@
     };
   }
 
+  // Permanent purchases are available on Dev with the matching native engine.
+  // The realm setting can disable them without removing earned unlocks.
+  // The separate scoped test mode does not spend or grant permanent points.
+  function mountedPolicy(actorId, s) {
+    s.mountPolicy = 0;
+    s.mountPurchases = 0;
+    delete s.mountTest;
+    if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
+    try {
+      var settings = mp.getServerSettings() || {};
+      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
+      if (settings.thornswoodMountedSkillsEnabled !== false) {
+        s.mountPolicy = 1;
+        s.mountPurchases = 1;
+      }
+      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
+        var desc = mp.getDescFromId(actorId);
+        var profile = Number(mp.get(actorId,'profileId'));
+        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
+          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
+        });
+        if (test) {
+          s.mountPolicy = 1;
+          s.mountTest = {ride:true,saddle:test.saddle===true};
+        }
+      }
+    } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
+  }
+
   function writeState(actorId, s, redraw, nativeTome) {
     var expected = null;
     writeResults[actorId] = false;
@@ -1274,6 +1313,7 @@
       try { if (mp.supportsHeavyArmourSwimming() === true) s.swimPolicy = 1; }
       catch (eSwim) { /* Capability must be positively confirmed. */ }
     }
+    mountedPolicy(actorId, s);
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -1311,7 +1351,8 @@
       var dungeonRoles=g.__thornswoodCommandRoles;
       view.dungeonStaff=!!(g.__thornswoodDungeons&&(g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'world','staff'):dungeonRoles&&dungeonRoles.staff&&dungeonRoles.staff(pid)));
       var staffWorld=g.__thornswoodStaffWorld;
-      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff'));
+      view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
+      view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {
@@ -1653,8 +1694,10 @@
     // hasOwnProperty, not a bare lookup: a spell called 'constructor' would
     // otherwise find something on Object.prototype and hand a function to
     // Papyrus as a form id.
-    var desc = Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name)
-      ? P.SPELL_IDS[name] : null;
+    // The book's id (SPELL_IDS), or a tradition spell's read off its tome
+    // (#8583).
+    var desc = P.spellDesc ? (P.spellDesc(name) || null)
+      : (Object.prototype.hasOwnProperty.call(P.SPELL_IDS, name) ? P.SPELL_IDS[name] : null);
     if (!desc) {
       clog('no form id for', name, 'yet, so it is known and not granted');
       return false;
@@ -2528,6 +2571,11 @@
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
+          // Where to start is chosen by the cellar door gone through, and
+          // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
+          // pick and just use the door").
+          r = { ok: false, why: 'open the door of the hold you want to start in first' };
         } else {
           var s2 = P.clone(s);
           s2.home = town;
@@ -2557,8 +2605,21 @@
           }
           holdsTome = held > 0;
         }
-        r = P.pickSpell(s, wanted, holdsTome);
-        if (r.ok && bookWanted && bookWanted.rank === 'master') {
+        // The traditions this character's faction books hold them in (#8583).
+        var collegeBlock = g.__thornswoodCollege;
+        var member = (collegeBlock && collegeBlock.traditionsOf) ? collegeBlock.traditionsOf(actorId) : [];
+        // A faction's place teaches its spells (#8583, A on q-8583-teachers):
+        // standing there, a master spell of its list needs no tome.
+        var placeTeaches = false;
+        if (!holdsTome && bookWanted && bookWanted.tradition) {
+          var placeBlock = g.__thornswoodAskStaff;
+          try {
+            placeTeaches = !!(placeBlock && placeBlock.atFactionPlace &&
+                              placeBlock.atFactionPlace(actorId, bookWanted.tradition));
+          } catch (ePlace) { placeTeaches = false; }
+        }
+        r = P.pickSpell(s, wanted, holdsTome || placeTeaches, member);
+        if (r.ok && bookWanted && bookWanted.rank === 'master' && !placeTeaches) {
           var spentTome = false;
           try {
             spentTome = !!(typeof takeItemById === 'function' &&
@@ -2612,7 +2673,9 @@
         r = P.spendPoint(s, String(parts[2] || '').toLowerCase(), parts[3]);
       } else if (what === 'unlock') {
         about = 'spend';
-        r = P.buyUnlock(s,String(parts[2]||'').toLowerCase());
+        var unlock = String(parts[2]||'').toLowerCase();
+        if (unlock === 'ride' || unlock === 'saddle') mountedPolicy(actorId, s);
+        r = P.buyUnlock(s, unlock);
       } else if (what === 'refund') {
         about = 'spend';
         r = creating ? P.refundCreationPoints(s, String(parts[2] || '').toLowerCase()) : { ok: false, why: 'creation points cannot be taken back after arrival' };
@@ -2883,6 +2946,11 @@
     if (markers && markers.arrival) {
       try { markers.arrival(actorId); } catch (e) { clog('map markers at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // And the game is given back the character's favourites (#9059).
+    var favourites = g.__thornswoodFavourites;
+    if (favourites && favourites.arrival) {
+      try { favourites.arrival(actorId); } catch (e) { clog('favourites at arrival threw for', actorId.toString(16) + ':', e); }
+    }
     /*
       The trade window as the server holds it (#5464). A trade lives in memory
       and the window's view is a property the server keeps across a restart,
@@ -2917,7 +2985,7 @@
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
     forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
-    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, updateOwnerScript: updateOwnerScript,
+    beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,

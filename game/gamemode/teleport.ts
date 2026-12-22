@@ -192,7 +192,7 @@
   var HOLD_MAX = 20;
   var HOLD_ALL = 200;
   // The client's reports of a moment, never kept for later (see runsNow).
-  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked', '/mapfound'];
+  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/mapfound'];
   // Lines from a chat connection that did not prove who it is, logged at most
   // this often per profile (#410).
   var unprovenSaid = {};
@@ -329,9 +329,9 @@
       log('holding', word, 'for profile', profileId, 'until the character is in the world');
     }
     q.lines.push({ cmd: cmd, at: Date.now() });
-    // Said once, and never for the client's own lines: /face, a broken
-    // lockpick and the load order report are not things anybody typed.
-    if (!q.told && word !== '/face' && word !== '/tspicks' &&
+    // Said once, and never for the client's own lines: /face and the load
+    // order report are not things anybody typed.
+    if (!q.told && word !== '/face' &&
         word !== '/loadorder' && word !== '/loadorderlight' && word !== '/racedown') {
       q.told = true;
       toProfile(profileId, 'Your character is not back in the world yet. That will run ' +
@@ -389,7 +389,7 @@
                                 town: t.town + '\'s inn' };
       }
     }
-    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation cellar' };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -469,15 +469,43 @@
     capitals table, and both spellings are offered: "hall of the dead" now
     lists the seven, and "hall of the dead (whiterun)" goes straight there.
   */
+  /*
+    A DUNGEON'S TIER COPIES ARE NOT PLACES OF THEIR OWN (#8100, #8101). Each
+    room of a tier copy is a cell of Thornswood-Content.esp with its original
+    room's name and doors of its own, so the door table holds it as a
+    building. Indexed here, every copied room shared its name with the
+    original, which turned "/tp redbelly" into a pick between Redbelly Mine
+    and its copy, whose only door stands inside it. A copy is reached through
+    its place's door, at the tier picked there.
+  */
+  function tierCopyRooms() {
+    var out = {};
+    var l = g.__thornswoodDungeonLoot;
+    var list = (l && l.TIER_PLACES) || [];
+    for (var i = 0; i < list.length; i++) {
+      var copies = list[i].copies || {};
+      for (var t in copies) {
+        if (!Object.prototype.hasOwnProperty.call(copies, t)) { continue; }
+        var cells = (copies[t] && copies[t].cells) || {};
+        for (var c in cells) {
+          if (Object.prototype.hasOwnProperty.call(cells, c)) { out[String(cells[c]).toLowerCase()] = true; }
+        }
+      }
+    }
+    return out;
+  }
+
   function buildNamedDoors() {
     if (namedDoors) { return namedDoors; }
     namedDoors = {};
     try {
+      var copyRoom = tierCopyRooms();
       // One entry per BUILDING first, so two buildings with one name stay two.
       var byBuilding = {};
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
+        if (copyRoom[String(building).toLowerCase()]) { continue; }
         // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
         // the name Bleak Falls Barrow; the real place is the Temple, which
         // is given that name too below (#8558).
@@ -727,7 +755,8 @@
   function searchThings(want) {
     var query=String(want||'').trim().toLowerCase().slice(0,80);
     if(!query)return [];
-    var idx=buildThings(),exact=byFormId(query),seen=new Set(),rows=[];
+    var idx=buildThings(),exact=byFormId(query,'item'),seen=new Set(),rows=[];
+    if(exact&&!exact.desc)exact=null;
     function include(item){
       if(seen.has(item.desc))return;
       if(exact?item.desc!==exact.desc:String(item.name).toLowerCase().indexOf(query)===-1)return;
@@ -770,7 +799,32 @@
     something with a digit in it, so no name is ever taken for an id. A bare
     id is a Skyrim.esm one, and it has to resolve in this load order.
   */
-  function byFormId(want) {
+  /*
+    WHAT A FORM ID MAY NAME (#6746, #9549). The id has to be a record of the
+    kind asked for: an item a pack can hold for /give and its kin, a creature
+    or a person for /spawn. On Main on 18 Dec 2026 "/give 100000", meant as
+    gold, read 100000 as an id and put two of 100000:Skyrim.esm in a pack,
+    a record that is not an item. No game can hold one, so every later
+    login's outfit restore waited on it and gave up (thornswood-outfit.log,
+    "pack-entries", baseId 1048576), and none of that person's changes of
+    clothes reached the server for two sessions: a cloak taken off came back
+    on, and the other person saw an outfit that was not theirs.
+  */
+  var ITEM_RECORDS = { ARMO: 1, WEAP: 1, AMMO: 1, MISC: 1, ALCH: 1, INGR: 1, BOOK: 1, KEYM: 1, SLGM: 1, SCRL: 1, LIGH: 1 };
+  var LIGHT_CARRIED = 0x2;
+  function recordKind(id) {
+    var res = null;
+    try { res = mp.lookupEspmRecordById(id); } catch (e) { res = null; }
+    var rec = res && res.record;
+    if (!rec || !rec.type) { return ''; }
+    if (rec.type !== 'LIGH') { return String(rec.type); }
+    // A light is an item only when it can be carried (a torch).
+    var data = null;
+    (rec.fields || []).forEach(function (f) { if (String(f.type) === 'DATA' && !data) { data = f.data; } });
+    var carried = data && data.length >= 16 && ((data[12] | (data[13] << 8)) & LIGHT_CARRIED);
+    return carried ? 'LIGH' : 'LIGH (not carried)';
+  }
+  function byFormId(want, kind) {
     var m = /^(?:0x)?([0-9a-f]{1,6})(?::(\S+\.es[mpl]))?$/i.exec(String(want).trim());
     // A digit in it, so a name like bed or cab is never taken for an id.
     if (!m || !/[0-9]/.test(m[1])) { return null; }
@@ -784,7 +838,12 @@
     var desc = parseInt(m[1], 16).toString(16) + ':' + file;
     var id = 0;
     try { id = idOf(desc); } catch (e) { id = 0; }
-    return id ? { name: desc, desc: desc } : null;
+    if (!id) { return null; }
+    var type = recordKind(id);
+    var actor = kind === 'actor';
+    if (actor ? type === 'NPC_' : ITEM_RECORDS[type] === 1) { return { name: desc, desc: desc }; }
+    return { why: (type ? desc + ' is a ' + type + ' record, not ' : 'No record has the id ' + desc + ', so it is not ') +
+      (actor ? 'a creature or a person.' : 'an item. For an amount of something, put the count after its name: /give gold 100000.') };
   }
 
   /** The town a building's hold is named after, or ''. */
@@ -1303,22 +1362,6 @@
       return;
     }
 
-    // A lockpick that broke in somebody's game.
-    //
-    // Not a human command. The plugin sends it, so it answers nothing, says
-    // nothing back, and is deliberately absent from the help text.
-    //
-    // The server owns the pack. Skyrim destroys the pick in the person's own
-    // game and the server never hears about it, so the next inventory re-apply
-    // hands it straight back. That is why picks were endless and why a lock
-    // could be worked forever. There is no message for this: all 34 types in
-    // the protocol were read and none of them say an item was destroyed, so
-    // the only route a fact has from a person's game to here is this queue.
-    //
-    // The profile id is the one the voice service stamped from the connection
-    // rather than a number in the text, so the worst a modified client can do
-    // with this is throw away its own lockpicks. It is capped anyway, and
-    // takeItem refuses when the pack does not hold that many.
     // Profession, class and the tree. The character block owns these
     // words; it gets the same actor and profile id this function has.
     try {
@@ -1430,11 +1473,41 @@
       Turn back as /dungeon enter and /dungeon back; nobody types it. The
       dungeon entry block answers it.
     */
+    /*
+      A stray's or a pet's panel (#8109): Tame, Stay here, Follow me, Let it
+      go and Close send /pet and the button; nobody types it. The pets block
+      answers it.
+    */
+    if (word === '/pet') {
+      var petPanel = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodPets;
+      if (!petPanel) { toProfile(profileId, 'Pets are not running on this server.'); return true; }
+      try { petPanel.command(parts, actorId, profileId, toProfile); } catch (ePet) {
+        log('/pet threw:', ePet);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
     if (word === '/dungeon') {
       var dungeonDoor = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonEntry;
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
         log('/dungeon threw:', eDungeon);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      The carcass panel (#9215). Sent by its step buttons as /carcass dress,
+      skin, harvest or butcher, and by Close as /carcass close; nobody types
+      it. The carcass block (carcass.ts) answers it.
+    */
+    if (word === '/carcass') {
+      var carcassWork = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCarcass;
+      if (!carcassWork) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { carcassWork.command(parts, actorId, profileId, toProfile); } catch (eCarcass) {
+        log('/carcass threw:', eCarcass);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
@@ -1490,11 +1563,30 @@
       Refuse send them, so they are in WORDS and not in PLAYER_WORDS.
     */
     if (word === '/merchant') {
+      // The generic NPC press is also a fallback when the client's driver
+      // base table is unavailable or the driver appearance has changed.
+      if (actorId && parts.length === 3 && String(parts[1]).toLowerCase() === 'e' && /^[0-9a-f]+$/i.test(String(parts[2]))) {
+        var target = parseInt(parts[2], 16) >>> 0, driverBase = '';
+        try { driverBase = mp.get(target, 'baseDesc'); } catch (e) { log('NPC press target could not be read:', String(e)); }
+        var drivers = globalThis.__thornswoodCarriages;
+        if (drivers && drivers.activate && drivers.activate(actorId, target, driverBase, function(line) { toProfile(profileId, line); }, 'command')) return true;
+      }
       /*
         E on a person is also the first errand's Cook (#3166), whether or not
         trading is running: the first steps block answers the Cook's words
         for the one Cook of their errand, in reach, and nothing for anybody else.
       */
+      /*
+        E on a stray in a den or on a pet (#8109): the pets block opens its
+        panel, or says whose pet it is, and nothing else answers that press.
+      */
+      var petsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodPets;
+      if (actorId && petsApi && petsApi.pressed && String(parts[1] || '').toLowerCase() === 'e') {
+        var petPressed = false;
+        try { petPressed = petsApi.pressed(actorId, parseInt(String(parts[2] || ''), 16) || 0); }
+        catch (ePets) { log('pets threw at a press on', parts[2], ':', ePets); }
+        if (petPressed) { return true; }
+      }
       var stepsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFirstSteps;
       if (actorId && stepsApi && stepsApi.spoke && String(parts[1] || '').toLowerCase() === 'e') {
         var cookLine = null;
@@ -2052,6 +2144,19 @@
       character stands by that marker now. It answers nothing, because the
       game has already shown the marker.
     */
+    /*
+      Favourites marked or taken off in a menu (#9059). Not something anybody
+      types, and kept out of PLAYER_WORDS: the favourites block keeps a mark
+      only on what the character could mark. It answers nothing, because the
+      game has already shown the change.
+    */
+    if (word === '/favs') {
+      var fv = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFavourites;
+      if (fv && fv.changed && actorId) {
+        try { fv.changed(actorId, parts.slice(1)); } catch (e) { log('/favs could not be judged:', e); }
+      }
+      return true;
+    }
     if (word === '/mapfound') {
       var mm = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMapMarkers;
       if (mm && mm.found && actorId) {
@@ -2079,27 +2184,6 @@
           lo.take(profileId, parts, actorId, function (text) { toProfile(profileId, text); });
         }
       } catch (eLo) { log('/loadorder failed:', eLo); }
-      return;
-    }
-
-    if (word === '/tspicks') {
-      if (!needCharacter()) { return; }
-      var picks = Math.max(1, Math.min(20, Number(parts[1]) || 1));
-      if (takeItem(actorId, 'a:Skyrim.esm', picks)) {
-        log('spent ' + picks + ' lockpick(s) for ' + actorId.toString(16));
-      }
-      return;
-    }
-
-    // A property door's lock opened on this person's machine: a pick
-    // (#2680). The property block checks it all again and sends the
-    // holder word if it counts.
-    if (word === '/tspicked') {
-      if (!needCharacter()) { return; }
-      var propPick = g.__thornswoodProperty;
-      if (propPick && propPick.picked) {
-        try { propPick.picked(actorId, profileId, parts[1]); } catch (ePick) { log('/tspicked failed:', ePick); }
-      }
       return;
     }
 
@@ -2383,7 +2467,7 @@
       if (count > most) { count = most; }
 
       var hit = (word === '/give') ? findThing(want) : findBeast(want);
-      if (!hit.desc) { hit = byFormId(want) || hit; }
+      if (!hit.desc) { hit = byFormId(want, word === '/spawn' ? 'actor' : 'item') || hit; }
       if (!hit.desc) { toProfile(profileId, hit.why); return; }
 
       if (word === '/give') {
@@ -2630,10 +2714,12 @@
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
-    if (word === '/shrine-prayer' || word === '/shrine-blessing') {
+    if (word === '/shrine-prayer' || word === '/shrine-blessing' || word === '/shrine-study') {
       if (cmd.proven !== true || !needCharacter()) { return; }
       var prayers = g.__thornswoodAskStaff;
-      if (prayers && word === '/shrine-blessing') {
+      if (prayers && word === '/shrine-study') {
+        prayers.studyAtShrine(actorId, profileId, parts[1], toProfile);
+      } else if (prayers && word === '/shrine-blessing') {
         prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
       } else if (prayers) {
         prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
@@ -2720,9 +2806,9 @@
     exit. mp.kick ends it on our terms.
   */
   // On globalThis, so a hot reload in the middle of a countdown does not lose
-  // it and start announcing from ten minutes again. The online.json writer
-  // reads the same object to tell the client probe the server is on its way
-  // back rather than gone.
+  // it and start announcing from ten minutes again. The login block reads the
+  // same object to tell somebody who joins inside a restart why the world may
+  // look empty.
   if (!g.__thornswoodRestart) {
     g.__thornswoodRestart = { at: 0, said: {}, why: '', mode: 'update' };
   }
@@ -3233,16 +3319,13 @@
     if (left <= 0) {
       restart.at = 0;
       /*
-        When it ran out, kept so the probe stays patient across the stop.
+        When it ran out, kept so a login inside the stop is told why.
 
         The countdown reaching zero is not the moment the server goes away.
         Deploy-Server waits the countdown plus twenty seconds and then copies
         files up before it starts anything, and in notice and update mode
-        clearTheServer does not disconnect anybody, so the server carries on
-        answering with restarting already false. The client would read one of
-        those answers, forget it had been warned, and quit to the menu when
-        the process finally stopped. Which is the exact thing the warning
-        exists to prevent.
+        clearTheServer does not disconnect anybody, so somebody can still
+        join between the end of the countdown and the stop.
       */
       restart.went = Date.now();
       restart.said = {};

@@ -173,6 +173,7 @@ function boot(w) {
   const body = [
     'var boxes = {};', 'var funds = {};', 'var notices = {};', 'var GOLD_ID = ' + GOLD + ';',
     reads, holds, fees, seeding,
+    'var dropbox = {}; var BOX_LOG_KEEP = 100;', fn('dropboxOf'), fn('boxLog'),
     'function save() { }',
     'function refreshPanel() { }',
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],

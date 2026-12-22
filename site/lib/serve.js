@@ -76,6 +76,8 @@ const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
+const { staffAnnouncement } = require('./staff-announcements');
+const gameAnnouncements = require('./staff-game-announcements');
 const { requestCopy, copyTurn } = require('./staff-policy-copy');
 
 const staffLedgerReads = new Map();
@@ -395,7 +397,7 @@ async function handle(req, res) {
      the first thing either asks after the wipe. Here, as the ask comes in and
      below the question above, so each of those routes reads linked.json
      after it and a page on another site starts nothing. */
-  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters' || route === '/api/character-deletions' || route === '/dev/api/character-deletions') takeWipeRequests();
+  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters' || route === '/api/live' || route === '/dev/api/live') takeWipeRequests();
 
   // A page load (GET, HEAD was made GET above) waits SUBMIT_WAIT_MS (#1096).
   // A Submit waits that same short time (#467). Every other signed-in request,
@@ -1107,7 +1109,18 @@ async function handle(req, res) {
     const policyReady = staffPolicy.receivePolicy(srv, o, now);
     const turn = liveTurn(srv, o, now);
     const policyCopy = srv === 'main' && policyReady ? copyTurn(o.policyCopyDone, now) : null;
-    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy });
+    const announcements = gameAnnouncements.gameTurn(srv, policyReady && o.announcementCapability === true, o.announcementReceipts, now);
+    /*
+      Characters deleted at the character choice (#9567): this server's
+      queue goes out on every turn, and the profiles the server says it let
+      go of in the running world come off it. The server lets go of them at
+      once rather than at its next start.
+    */
+    const finished = Array.isArray(o.deletedCharacters) ? o.deletedCharacters.filter((n) => Number.isSafeInteger(n) && n > 0) : [];
+    const linked = jsonFile(LINKED, {});
+    const queue = chars.deletionQueue(linked, srv, finished);
+    if (queue.changed && !putJson(LINKED, linked)) return sendJson(res, 500, { error: 'could not save' });
+    return sendJson(res, 200, { ok: true, server: srv, policyReady, waiting: policyReady ? turn.waiting : [], next: turn.next, policyCopy, announcements, deletions: queue.pending });
   }
 
   if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {
@@ -1275,6 +1288,38 @@ async function handle(req, res) {
     const q = String(o.q||'').trim().slice(0,64).replace(/^#(?=\d+$)/,'');
     const found=searchLedger(q,srv,o.flagged===true,now,{days,kind,limit});
     return sendJson(res,200,{ok:true,keepDays:found.keepDays,rows:found.rows.slice(0,limit),more:found.more||found.rows.length>limit});
+  }
+  const gameAnnouncement = /^(\/dev)?\/api\/staff\/game\/announcements$/.exec(route);
+  if (gameAnnouncement && req.method === 'POST') {
+    if (!cfg.botKey || !sameSecret(String(req.headers['x-thornswood-key']||''),String(cfg.botKey))) return sendJson(res,401,{error:'no'});
+    let o;
+    try { o=await bodyObject(req,4096); }
+    catch(e){passBodyFailure(e);return sendJson(res,400,{error:'bad json'});}
+    const srv=gameAnnouncement[1]?'dev':'main';
+    const pid=Number(o.byProfileId),id=accountOf(pid), row=jsonFile(LINKED,{})[id];
+    const realm=srv==='dev'?row?.dev:row;
+    if(!Number.isSafeInteger(pid)||!id||!Array.isArray(realm?.chars)||!realm.chars.some(c=>c&&Number(c.id)===pid&&Number(c.slot)>0)||characterBar(pid,Date.now()))return sendJson(res,403,{error:'No eligible staff character on this realm.'});
+    const w=await standing(id),now=Date.now();
+    if(w.lookupFailed)return sendJson(res,503,{error:'Could not confirm staff role.'});
+    if((srv==='dev'&&!w.devBuild)||!staffPolicy.allowed(srv,w,'world',now))return sendJson(res,403,{error:'World announcement permission required.'});
+    const target=o.target===undefined?srv:o.target;
+    if(!['main','dev'].includes(target))return sendJson(res,400,{error:'Choose Main or Dev.'});
+    // Cross-realm actions require verified current policy on both realms and an
+    // eligible character on the destination. The game key authenticates the
+    // origin route and its actual acting profile, never the selected target.
+    const targets=[srv];
+    const other=srv==='main'?'dev':'main', otherRealm=other==='dev'?row?.dev:row;
+    if(staffPolicy.currentPolicy(srv,now)&&staffPolicy.currentPolicy(other,now)&&
+       (other!=='dev'||w.devBuild)&&staffPolicy.allowed(other,w,'world',now)&&
+       Array.isArray(otherRealm?.chars)&&otherRealm.chars.some(c=>c&&Number.isSafeInteger(Number(c.id))&&Number(c.id)>0&&Number(c.slot)>0&&!characterBar(Number(c.id),now)))targets.push(other);
+    if(!targets.includes(target))return sendJson(res,403,{error:'World announcement permission required on the destination.'});
+    w.council=staffPolicy.currentCouncil(target,w,now);
+    if(o.medium!==undefined&&!['discord','game'].includes(o.medium))return sendJson(res,400,{error:'Unknown announcement medium.'});
+    const game=o.medium==='game';
+    const gameTargets=targets.filter(t=>gameAnnouncements.current(t,now));
+    const available=game?gameTargets:targets;
+    const result=(game?gameAnnouncements.gameAnnouncement:staffAnnouncement)(target,w,{...o,byProfileId:pid},now);
+    return sendJson(res,result.code,result.body?{...result.body,target,targets:available,gameTargets}:{error:result.error});
   }
   const gameReports = /^(\/dev)?\/api\/staff\/game\/reports$/.exec(route);
   if(gameReports && req.method==='POST') {
@@ -3096,20 +3141,6 @@ async function handle(req, res) {
   */
   // Character deletion is fetched only by the authenticated game host at
   // startup. Acknowledgments name the world whose release has finished.
-  if ((route === '/api/character-deletions' || route === '/dev/api/character-deletions') && req.method === 'POST') {
-    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
-    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
-    let o = {};
-    try { o = await bodyObject(req, 1024 * 1024); } catch (e) { passBodyFailure(e); }
-    const finished = o.finished;
-    if (!Array.isArray(finished) || !finished.every((n) => Number.isSafeInteger(n) && n > 0)) return sendJson(res, 400, { error: 'bad receipts' });
-    const linked = jsonFile(LINKED, {});
-    const srv = route.startsWith('/dev/') ? 'dev' : 'main';
-    const queue = chars.deletionQueue(linked, srv, finished);
-    if (queue.changed && !putJson(LINKED, linked)) return sendJson(res, 500, { error: 'could not save' });
-    return sendJson(res, 200, { ok: true, pending: queue.pending });
-  }
-
   // Dev's door.json names the site as https://thornswood.net/dev, so its
   // roster lands on /dev/api/roster (#955).
   if ((route === '/api/roster' || route === '/dev/api/roster') && req.method === 'POST') {
@@ -3194,7 +3225,8 @@ async function handle(req, res) {
         name: String(row.name || '').slice(0, 64), race: String(row.race || '').slice(0, 32),
         female: !!row.female, trade: String(row.trade || '').slice(0, 32),
         town: String(row.town || '').slice(0, 32), where: String(row.where || '').slice(0, 80),
-        at: Number(row.at) || Date.now()
+        at: Number(row.at) || Date.now(),
+        preview: typeof row.preview === "string" && row.preview.length <= 10000 ? row.preview : ""
       };
       n++;
     }
@@ -3206,6 +3238,11 @@ async function handle(req, res) {
       for (const pid of Object.keys(b)) merged[pid] = b[pid];
     }
     store.who = Object.assign(merged, book);
+    // Render data is returned only by the account-authenticated roster.
+    for (const pid of Object.keys(store.who)) {
+      const { preview, ...publicRow } = store.who[pid];
+      store.who[pid] = publicRow;
+    }
     store.at = Date.now();
     // Said, not answered ok (#4379), the economy's way below.
     if (!putJson(ROSTER, store)) return sendJson(res, 500, { error: 'could not save' });

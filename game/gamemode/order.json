@@ -9,6 +9,7 @@
     "character-creation.ts",
     "event-handlers.ts",
     "scripted-activators.ts",
+    "carcass.ts",
     "crafting.ts",
     "building-doors.ts",
     "the-benches.ts",
@@ -57,6 +58,7 @@
     "strength-weapons.ts",
     "alchemy.ts",
     "map-markers.ts",
+    "favourites.ts",
     "staff-spells.ts",
     "character-knowledge.ts",
     "chat-commands.ts",
@@ -86,6 +88,9 @@
     "staff-heal.ts",
     "staff-crafting.ts",
     "staff-down.ts",
+    "player-base-rules.ts",
+    "combat-rules.ts",
+    "staff-restart.ts",
     "server-menu.ts",
     "server-menu-engine.ts",
     "staff-needs.ts",
@@ -102,6 +107,7 @@
     "events-register.ts",
     "npc-server-startup.ts",
     "custom-quests.ts",
-    "thalmor-patrols.ts"
+    "thalmor-patrols.ts",
+    "pets.ts"
   ]
 }

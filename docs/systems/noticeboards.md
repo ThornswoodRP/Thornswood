@@ -157,7 +157,7 @@ one character, by its profile, so somebody else who carries the same
 name is not it. A friend who is not in the world can be written to.
 With no friends yet, the panel says so and offers no letter.
 
-It costs 35 gold up front. 20 is the board fee and stays with the hold.
+It costs 35 gold up front. 20 is the default board fee. Fees are split between the court drop box and gold removed from circulation. The default split is 50/50, configurable for each hold and post type.
 15 is the courier's pay, and it is held
 the way a haul's pay is held. If the gold is not there, nothing is
 posted.
@@ -248,19 +248,19 @@ another action, editing a field, or closing the panel cancels it. If the
 post changes before the request arrives, review the current board and
 confirm again. Nothing is retried automatically.
 
-Take down is the poster's. The fee stays with the hold, and a job's
+Take down is the poster's. The fee is not refunded, and a job's
 reward comes back to the poster. A job somebody has taken stays up until
 they hand it back.
 
 A guard of the hold takes down any post on its board, taken or not
-(#502), and so does the hold's Jarl (#2551). The fee stays with the hold. Gold the post was holding goes back
+(#502), and so does the hold's Jarl (#2551). The fee is not refunded. Gold the post was holding goes back
 to whoever posted it: a job's reward, a letter's 15, a haul's pay. When they are away it
 is held for them and handed over when they are back. Whoever had taken
 it is told it is off their list. At another hold's board a guard or a
 Jarl is anybody. See [Offices](offices.md).
 
 A guard or Steward of the hold, or staff, may take down a wanted poster.
-Its fee stays with the hold. Existing posters with escrow return that
+Its fee is not refunded. Existing posters with escrow return that
 held reward to their poster. New written bounties do not have escrow.
 
 ## Where this is
@@ -285,7 +285,7 @@ type, and no help text names them.
 Fees of 20 and 30, a post's title of up to 60 and body of up to 600, a
 job's reward held and Pay the reward, the reach of 400, the newest 10,
 the gaps, the older count, Take, Put it back, Take down, Your jobs, and
-a steward moving a board are in the server. The fee lands on the hold's ledger.
+a steward moving a board are in the server. The court share lands in the hold's drop box and the remainder leaves circulation.
 A steward moves one of the ten boards; any other name is refused.
 
 Letters are in the server and on the panels (#1595): Write a letter

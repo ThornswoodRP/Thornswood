@@ -1,6 +1,11 @@
 <#
   test-2754-revision-layout.ps1
 
+  NIGHTLY CLOCK: 450 seconds. Hosted Windows runs reached 300 seconds while
+  the last serial revision cases were still running (254.9 processor seconds
+  and 627 processes on a fully occupied four-core gate). Keep all cases and
+  their existing checks, with a bounded clock for the complete harness.
+
       pwsh -NoProfile -File .\tests\test-2754-revision-layout.ps1
 
   ONE BUILD OF THE LAYOUT'S C# (#8976). Every case runs Install-NexusRevision.ps1

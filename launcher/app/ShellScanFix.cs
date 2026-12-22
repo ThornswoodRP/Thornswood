@@ -62,6 +62,7 @@ namespace Thornswood
         {
             if (fixing || scanning) return;
             scanning = true;
+            if (win != null) win.VerifyRows.IsEnabled = false;
             if (btnScan != null) btnScan.IsEnabled = false;
             if (btnFix != null) btnFix.IsEnabled = false;
             if (txtVerifyTitle != null) txtVerifyTitle.Text = "Scanning";
@@ -71,7 +72,7 @@ namespace Thornswood
                 plugins = Verify.Run(cfg);
                 Upkeep.Look(cfg, pressed);
             }); }
-            finally { scanning = false; }
+            finally { scanning = false; if (win != null) win.VerifyRows.IsEnabled = !fixing; }
             if (pressed) triedByFix.Clear();
             ShowVerify(plugins, true);
         }
@@ -134,7 +135,9 @@ namespace Thornswood
             if (notDeployed)
             {
                 shownScanIssues.RemoveAll(issue => issue.FileMissing);
-                shownScanIssues.Insert(0, new Issue("The collection is not deployed. Open the collection in Vortex and deploy it, then Scan.", true));
+                shownScanIssues.Insert(0, Issue.Of(IssueKind.Plugins, "The collection is not deployed.", null,
+                    "Open the collection in Vortex and deploy it, then Scan.", true));
+                shownScanIssues[0].FileMissing = true;
             }
             if (all.Count == 0)
                 txtVerifyTitle.Text = tried ? "Everything is put right" : "Everything matches";
@@ -374,6 +377,7 @@ namespace Thornswood
 
             fixing = true;
             makeFixRunning = afterMake;
+            if (win != null) win.VerifyRows.IsEnabled = false;
             btnFix.IsEnabled = false;
             btnScan.IsEnabled = false;
             triedByFix.Clear();

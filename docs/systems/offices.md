@@ -90,11 +90,12 @@ and the seam is on [Miner](classes/miner.md).
 
 A guard is a person in a guard's office, of one hold. There are no NPC
 guards (Patrick, 11 October, #502). A guard of a hold has the cells of
-that hold's jail, and no other hold's: in their own game every cell
-there is open to them, and at a cell door the lock key locks or unlocks
-that cell for everybody else. A cell a guard has locked opens for that
-hold's guards only; anybody else has to pick the lock. A cell no guard
-has turned is as the game ships it.
+that hold's jail, and no other hold's: at a cell door, or looking at
+one from outside the cell, the lock key locks or unlocks that cell. A
+cell's lock is the same for everybody (#9062): locked, it is locked for
+the hold's guards too until one of them unlocks it, and anybody else has
+to pick the lock, which opens it for everybody. A cell has no latch on
+the inside. A cell no guard has turned is as the game ships it.
 
 Each hold's jail is read from the world: Dragonsreach Dungeon, Castle
 Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
@@ -130,9 +131,17 @@ and takes (Patrick, 15 October, #2551), from the office panel in Discord
 or with Name and Remove on the Office tab of the Esc menu. A Jarl names and removes
 only their own hold's guards, themselves included.
 
-The Guard role is also to give handcuff access. There are no handcuffs
-in the game yet; what they do is a question for Patrick on #2551, and the
-role is what will open them.
+The Guard role is also what puts handcuffs on (#2573). A guard of a hold
+binds the person in front of them by putting on the Prisoner's Cuffs from
+their own pack, facing that person, in a place of that hold. Bound, they
+cannot fight, draw a weapon or take the cuffs off, and they still walk,
+talk, open doors and use menus. They stay bound through a logout, a
+restart and a death, until any guard of any hold frees them the same way;
+the pair goes back to that guard. Anybody else who puts the cuffs on is
+told only a hold's guards can. A guard who carries no pair is given one,
+at most once a real day. Nothing in the game moves a cuffed person into a
+cell: one who will not walk in is a matter for the guards, in roleplay
+(Patrick, 21 Dec 2026, #9747).
 
 ## Ambassador
 
