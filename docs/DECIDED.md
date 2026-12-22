@@ -597,6 +597,10 @@ link, and the old line goes.
 
 ## How work moves
 
+- **A Claude thread's own pull request needs no tap in the Hermes app**,
+  whatever files it changes. Its checks still have to pass. The Bots' own,
+  Codex's, Djinn's and outside work keep their card, and Main keeps his
+  approval on GitHub. 22 Dec 2026, Patrick in the project chat.
 - **A Claude makes the one Developer Guide edit for the engine build row**
   (a Ship machine takes CI's build of the pin). 22 Oct 2026,
   [#3056](https://github.com/EvilPatrick06/Thornswood/issues/3056#issuecomment-6335265473).
