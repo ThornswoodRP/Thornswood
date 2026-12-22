@@ -768,8 +768,7 @@ reads a feed that is not split the same as before, so the site can go first.
 
 ## Main and dev
 
-- **main** is written by a main Ship from Patrick's machine, or by a hotfix
-  Ship. It is also what `Set-Server.ps1`, `Set-Collection.ps1` and
+- **main** is written by a main Ship from Patrick's machine. It is also what `Set-Server.ps1`, `Set-Collection.ps1` and
   `Publish-Pack.ps1` edit.
 - **dev** is written by `Ship.ps1 -Channel dev` from any branch on any
   developer's machine; the last dev Ship wins. No Ship of either channel
