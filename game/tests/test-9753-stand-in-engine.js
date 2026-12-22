@@ -97,8 +97,8 @@ function engineCalls(source, known, takers) {
       .filter(function (h) { return h[2] === m[2]; });
     if (helpers.length) {
       const name = helpers[helpers.length - 1][1];
-      for (const c of text.matchAll(new RegExp('(?<![\\w$.])' + name.replace(/\$/g, '\\$') + '\\(\\s*\'([\\w$]+)\'', 'g'))) {
-        add(c[1], c.index);
+      for (const c of text.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\(\s*'([\w$]+)'/g)) {
+        if (c[1] === name) { add(c[2], c.index); }
       }
       continue;
     }
