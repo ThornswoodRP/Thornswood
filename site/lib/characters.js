@@ -48,9 +48,11 @@
   leaves a request beside linked.json (site\lib\wipes.js) and wipe() here
   takes the list's characters, retired ids and spare off it and keeps their
   numbers in wiped, by the wipe's stamp, so an id of the old world is never
-  minted, picked or let in on either server again. Only the numbers: the
-  characters went with the world (the privacy page, "until a wipe"), and so
-  do their slots and play time. The other server's list is not touched.
+  minted, picked or let in on either server again. The list as it was, slots
+  and play time too, is kept there beside the numbers for the 30 days the
+  world set aside is (#3620), so undoing the wipe puts it back (unwipe,
+  #8959); then forgetWipeDetail takes it off and only the numbers stay. The
+  other server's list is not touched.
 
   Pure: these change the linked object they are handed and touch no file, so
   the route reads linked.json, calls them, and writes it once, with nothing
@@ -446,26 +448,113 @@ function takeOver(from, to, pid) {
   already took, so taking the same request twice changes nothing. The
   other server's list is not touched. Returns how many accounts lost a list
   and how many characters went.
+
+  The list as it was goes under the stamp too (chars with their slots and
+  play time, retired, spare, deleting), so undoing the wipe puts it back
+  (unwipe, #8959). It is kept for as long as the world set aside is, 30
+  days from at (server-log.js deletes that copy by its stamp, #3620), and
+  then forgetWipeDetail takes it off and only the ids stay.
 */
 function wipe(linked, srv, stamp, at) {
   const key = serverKey(srv);
   const out = { accounts: 0, characters: 0 };
   for (const d of Object.keys(linked)) {
     if (!accountKey(d) || !linked[d] || typeof linked[d] !== 'object' || Array.isArray(linked[d])) continue;
-    const list = listOf(rowOf(linked, d), key);
-    if (list.wiped.some((w) => w.stamp === stamp)) continue;
-    const gone = list.chars.filter((c) => !(c.played > at));
-    if (!gone.length && !list.retired.length && !list.spare) continue;
-    const ids = gone.map((c) => c.id).concat(list.retired, list.spare ? [list.spare] : []);
-    list.wiped.push({ stamp, at, ids: ids.filter((n, i) => ids.indexOf(n) === i) });
-    list.chars = list.chars.filter((c) => c.played > at);
-    list.retired = [];
-    list.deleting = [];
-    list.spare = 0;
+    const gone = wipeList(listOf(rowOf(linked, d), key), stamp, at, false);
+    if (gone < 0) continue;
     out.accounts++;
-    out.characters += gone.length;
+    out.characters += gone;
   }
   return out;
+}
+
+/*
+  One list taken by the wipe of stamp: how many characters went, or -1 when
+  it was left (taken already, or nothing on it). With always, a list with
+  nothing on it still gets its (empty) record, so an undo that put a list
+  back knows it did, and taking its request again changes nothing.
+*/
+function wipeList(list, stamp, at, always) {
+  if (list.wiped.some((w) => w.stamp === stamp)) return -1;
+  const gone = list.chars.filter((c) => !(c.played > at));
+  if (!always && !gone.length && !list.retired.length && !list.spare) return -1;
+  const ids = gone.map((c) => c.id).concat(list.retired, list.spare ? [list.spare] : []);
+  list.wiped.push({ stamp, at, ids: ids.filter((n, i) => ids.indexOf(n) === i),
+                    chars: gone.map((c) => ({ id: c.id, slot: c.slot, played: c.played, seconds: c.seconds })),
+                    retired: list.retired.slice(), spare: list.spare, deleting: list.deleting.slice() });
+  list.chars = list.chars.filter((c) => c.played > at);
+  list.retired = [];
+  list.deleting = [];
+  list.spare = 0;
+  return gone.length;
+}
+
+// How long a wipe keeps the list it took: as long as the world set aside is kept (#3620).
+const WIPE_KEEP_MS = 30 * 86400000;
+
+/*
+  Undoing a wipe (#8959). Wipe-Saves.ps1 -Undo sets the world the wipe
+  started aside under a stamp of its own (stamp here) and puts back the
+  world set aside at undoes. So on every account's list for that server:
+  what the fresh world made goes exactly as a wipe takes it, under stamp,
+  so its ids are never minted or let in again; then the list kept under
+  undoes is put back whole, slots and play time included, and that record
+  leaves wiped, since its ids are on the list again. Refused for a list
+  that a later wipe than undoes took (other than this one), because the
+  world that wipe set aside is the one undoing would have to bring back;
+  and a record with no list kept (a wipe from before #8959, or one past
+  its 30 days) is left as it is and counted. Taking the same request twice
+  changes nothing: the wipe under stamp is kept once, and undoes's record is
+  gone. Returns the counts.
+*/
+function unwipe(linked, srv, undoes, stamp, at) {
+  const key = serverKey(srv);
+  const out = { accounts: 0, characters: 0, later: 0, unkept: 0 };
+  for (const d of Object.keys(linked)) {
+    if (!accountKey(d) || !linked[d] || typeof linked[d] !== 'object' || Array.isArray(linked[d])) continue;
+    const list = listOf(rowOf(linked, d), key);
+    const w = list.wiped.find((x) => x.stamp === undoes);
+    // No record of undoes (put back already, or never taken): only what the fresh world made goes.
+    if (!w) { wipeList(list, stamp, at, false); continue; }
+    if (list.wiped.some((x) => x !== w && x.stamp !== stamp && Number(x.at) > Number(w.at))) { out.later++; wipeList(list, stamp, at, false); continue; }
+    if (!Array.isArray(w.chars)) { out.unkept++; wipeList(list, stamp, at, false); continue; }
+    // What the fresh world made goes first, with a record even when empty, so this is done once.
+    wipeList(list, stamp, at, true);
+    const back = w.chars.map((c) => ({ id: num(c.id), slot: Number(c.slot) === DEAD ? DEAD : num(c.slot), played: num(c.played), seconds: num(c.seconds) }))
+      .filter((c) => c.id && c.slot !== 0 && !list.chars.some((x) => x.id === c.id));
+    list.chars = back.concat(list.chars);
+    list.retired = (Array.isArray(w.retired) ? w.retired : []).map(num).filter((n) => n > 0);
+    list.deleting = (Array.isArray(w.deleting) ? w.deleting : []).map(num).filter((n) => list.retired.includes(n));
+    if (!list.spare) list.spare = num(w.spare);
+    list.wiped = list.wiped.filter((x) => x !== w);
+    out.accounts++;
+    out.characters += back.length;
+  }
+  return out;
+}
+
+/*
+  A wipe's kept list goes once its world copy has (#8959): every record in
+  wiped older than WIPE_KEEP_MS at now keeps only its stamp, at and ids,
+  which stay so no wiped id is minted again. Returns how many records it
+  trimmed, so the caller writes linked.json only when it changed.
+*/
+function forgetWipeDetail(linked, now) {
+  let n = 0;
+  for (const d of Object.keys(linked)) {
+    const r = linked[d];
+    if (!accountKey(d) || !r || typeof r !== 'object' || Array.isArray(r)) continue;
+    for (const l of [r, (r.dev && typeof r.dev === 'object' && !Array.isArray(r.dev)) ? r.dev : null]) {
+      if (!l || !Array.isArray(l.wiped)) continue;
+      for (const w of l.wiped) {
+        if (!w || typeof w !== 'object' || !(Number(w.at) + WIPE_KEEP_MS <= now)) continue;
+        if (!('chars' in w || 'retired' in w || 'spare' in w || 'deleting' in w)) continue;
+        delete w.chars; delete w.retired; delete w.spare; delete w.deleting;
+        n++;
+      }
+    }
+  }
+  return n;
 }
 
 /* What the launcher is told about one server: its characters in slot order, then the dead. */
@@ -477,4 +566,4 @@ function answer(linked, d, srv, slots) {
            chars: live.concat(dead).map((c) => ({ id: c.id, slot: c.slot, played: c.played, seconds: c.seconds })) };
 }
 
-module.exports = { accountKey, answer, choose, deletionQueue, requestDeletion, DEAD, doorIds, forget, keepProfiles, mintId, played, retiredIds, rowOf, serverKey, settle, takeOver, tidySlots, wipe, wipedIds };
+module.exports = { accountKey, answer, choose, deletionQueue, requestDeletion, DEAD, doorIds, forget, forgetWipeDetail, keepProfiles, mintId, played, retiredIds, rowOf, serverKey, settle, takeOver, tidySlots, unwipe, wipe, wipedIds, WIPE_KEEP_MS };

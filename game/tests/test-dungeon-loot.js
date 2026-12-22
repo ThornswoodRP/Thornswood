@@ -35,7 +35,7 @@ function edidRecord(text) {
   return { record: { fields: [{ type: 'EDID', data: data }] } };
 }
 
-function rig(random, seed, extraKeep) {
+function rig(random, seed, extraKeep, themes) {
   const store = {};
   const records = {};
   const given = [];
@@ -90,7 +90,8 @@ function rig(random, seed, extraKeep) {
         ['20:Skyrim.esm', 'b:Skyrim.esm', 'c:Skyrim.esm', [0, 0, 0], 400, 30, 'enemy', 'bandit-camp', null, 4, '20:Skyrim.esm'],
         ['21:Skyrim.esm', 'b:Skyrim.esm', 'c:Skyrim.esm', [0, 0, 0], 400, 30, 'enemy', 'dungeon', 2, 4, '21:Skyrim.esm'],
         ['22:Skyrim.esm', 'wolf:Skyrim.esm', 'c:Skyrim.esm', [0, 0, 0], 400, 30, 'animal', 'wilderness', null, 4, '22:Skyrim.esm']
-      ].concat(extraKeep || [])
+      ].concat(extraKeep || []),
+      themes: themes || {}
     }
   };
   const math = {
@@ -122,6 +123,7 @@ function rig(random, seed, extraKeep) {
     records[idOf(desc)] = edidRecord(edid);
   };
   api.ledger = function () { return JSON.parse(JSON.stringify(saved)); };
+  api.store = function (id) { return store[id] || {}; };
   return api;
 }
 
@@ -534,9 +536,107 @@ if (block) {
   yes('a hunter carcass hands nothing', wolfRig.given.length === 0);
 }
 
+// A used trap comes back when its room has rested (#8918): the first stage
+// destruction takes a reference to is answered with the room's rest, the
+// chests' and enemies' rest, as the reference's reloot time in seconds.
+if (block) {
+  const api = rig();
+  function setOff(id, cell, oldStage) {
+    api.putActor(id, cell);
+    return api.onDestructionStage(id, oldStage);
+  }
+  const back = id => api.store(id).relootTime;
+  yes('a pool set off in a tier 1 room comes back after 30 minutes',
+    setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === 30 * 60);
+  yes('one in a tier 4 room after 90 minutes',
+    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === 90 * 60);
+  yes('one in a room with no tier rests as tier 1 does',
+    setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
+  yes('the room is read with its case ignored, as the chests read it',
+    setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
+  api.putActor(0x504, '142f0:Dragonborn.esm');
+  yes('a later stage is not timed again (the engine asks for the reloot once)',
+    api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);
+  yes('every tier rests as its chests do',
+    [1, 2, 3, 4, 5].every(t => api.RETURN_MIN[t] > 0) && api.trapRestSeconds('') === api.RETURN_MIN[1] * 60);
+  const after = src.slice(b);
+  yes('the gamemode answers OnDestructionStageChanged through guard() and never refuses it',
+    /mp\['onPapyrusEvent:OnDestructionStageChanged'\] = guard\('onPapyrusEvent:OnDestructionStageChanged', function \(refrId, oldStage\) \{[\s\S]*?onDestructionStage\(refrId, oldStage\);\s*return true;\s*\}\);/.test(after));
+  const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'dungeon-loot.md'), 'utf8').replace(/\s+/g, ' ');
+  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /comes back when its room has rested/.test(page));
+}
+
 // The burial set is dungeon only (Patrick, 26 October 2026, #4676): its four
 // Skyforge armour recipes are cuts since the first pass, which every recipe
 // build applies (game/tests/test-1714-cut-file.js), the maker check exempts
+// #8104: loot is themed by place. Every check here fails on the gamemode
+// before the change, where every chest of a tier drew from one mixed pile.
+if (block) {
+  const api = rig();
+  const names = function (rows) { return rows.map(function (r) { return r.name; }); };
+  const all = api.goodsFor(5, 'general');
+  yes('#8104 every row names only known themes', api.goodsFor(5, 'barrow').concat(all).every(function (r) {
+    return !r.themes || r.themes.every(function (t) { return api.THEMES.indexOf(t) >= 0; });
+  }) && api.THEMES.indexOf('general') === 0);
+  yes('#8104 every theme has a pile of its own at every tier', api.THEMES.every(function (t) {
+    return [1, 2, 3, 4, 5].every(function (n) { return api.goodsFor(n, t).length > 0; });
+  }));
+  yes('#8104 tier 1 keeps food and ingredients in every theme\'s pile', api.THEMES.every(function (t) {
+    const n = names(api.goodsFor(1, t));
+    return n.indexOf('bread') >= 0 && n.indexOf('imp stool') >= 0 && n.indexOf('lockpick') >= 0;
+  }));
+  const barrow = names(api.goodsFor(5, 'barrow'));
+  yes('#8104 a barrow pays burial goods and no steel sword or fur boots',
+    barrow.indexOf('silver ring') >= 0 && barrow.indexOf('nordic sword') >= 0 && barrow.indexOf('steel sword') < 0 &&
+    barrow.indexOf('fur boots') < 0 && barrow.indexOf('iron ore') < 0 && barrow.indexOf('hide armor') < 0);
+  const den = names(api.goodsFor(5, 'den'));
+  yes('#8104 a den pays hunter gear and no plate', den.indexOf('fur boots') >= 0 && den.indexOf('hunting bow') >= 0 &&
+    den.indexOf('steel armor') < 0 && den.indexOf('garnet') < 0);
+  const falmer = names(api.goodsFor(5, 'falmer'));
+  yes('#8104 a falmer hive pays falmer gear and chaurus chitin', falmer.indexOf('falmer sword') >= 0 &&
+    falmer.indexOf('chaurus chitin') >= 0 && falmer.indexOf('iron sword') < 0);
+  yes('#8104 a dwarven ruin pays dwarven gear and metal', names(api.goodsFor(5, 'dwemer')).indexOf('dwarven metal ingot') >= 0 &&
+    names(api.goodsFor(5, 'dwemer')).indexOf('steel sword') < 0);
+  yes('#8104 a warlock\'s lair pays robes', names(api.goodsFor(4, 'warlock')).indexOf('master robes') >= 0 &&
+    names(api.goodsFor(4, 'warlock')).indexOf('iron armor') < 0);
+  yes('#8104 the general pile is the mixed pile it was: no theme\'s own rows', all.every(function (r) {
+    return !r.themes || r.themes.indexOf('general') >= 0;
+  }) && names(all).indexOf('silver ring') < 0 && names(all).indexOf('steel sword') >= 0);
+  yes('#8104 no theme draws past its tier', api.goodsFor(1, 'dwemer').every(function (r) { return r.tier === 1; }));
+}
+if (block) {
+  const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
+  const copy2 = bf.copies['2'].cells['371de:Skyrim.esm'];
+  const t = rig(null, null, null, { '371de:skyrim.esm': 'barrow', '1382e:skyrim.esm': 'mine', 'ab:skyrim.esm': 'nonsense' });
+  yes('#8104 a room\'s theme is the catalogue\'s', t.themeOf('371DE:Skyrim.esm') === 'barrow' && t.themeOf('1382e:Skyrim.esm') === 'mine');
+  yes('#8104 a tier copy takes its original\'s theme', t.themeOf(copy2) === 'barrow');
+  yes('#8104 a room the catalogue does not name, or names wrongly, is general', t.themeOf('99:Skyrim.esm') === 'general' &&
+    t.themeOf('ab:Skyrim.esm') === 'general');
+  // A chest in a barrow draws only from the barrow's pile.
+  let seed = 7;
+  const lcg = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const r = rig(lcg, null, null, { '371de:skyrim.esm': 'barrow' });
+  r.putActor(9, '371de:Skyrim.esm');
+  r.putChest(0x4000, 'TreasureChestLarge');
+  const pile = {};
+  r.goodsFor(2, 'barrow').forEach(function (g) { pile[g.desc] = true; });
+  const outside = [];
+  let themed = 0, paid = 0;
+  for (let i = 0; i < 40; i++) {
+    r.advance(31 * 60 * 1000);
+    r.release({ actor: function (n) { return n === 9; } });
+    const got = r.onChest(9, 0x4000);
+    if (got) paid++;
+    (got ? got.items : []).forEach(function (it) {
+      if (it.rank || it.exclusive) return;
+      if (!pile[it.desc]) outside.push(it.name);
+      if (/ring|necklace/.test(it.name)) themed++;
+    });
+  }
+  yes('#8104 forty chests in a barrow pay nothing from outside the barrow\'s pile', paid === 40 && outside.length === 0);
+  yes('#8104 and the barrow\'s own goods turn up', themed > 0);
+}
+
 // the four pieces with the set's reason, and the loot page says so. The cut
 // files themselves are the content build's to write, and a checkout may hold
 // an older laid copy, so this reads what writes them.
