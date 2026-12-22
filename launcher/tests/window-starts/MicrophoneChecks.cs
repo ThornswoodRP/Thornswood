@@ -154,7 +154,8 @@ static class MicrophoneChecks
                 Press(PhysicalKey.Enter);
                 Require((string)mic.GetValue(cfg) == "Input A", "Keyboard selection did not save the input");
                 Require(AutomationProperties.GetHelpText(box).Contains("restart", StringComparison.OrdinalIgnoreCase), "Restart behavior is not explained to assistive technology");
-                Require(win.FindControl<TextBlock>("TxtMicrophoneNote").Text.Contains("restart", StringComparison.OrdinalIgnoreCase), "Restart behavior is not visible");
+                var note = win.FindControl<TextBlock>("TxtMicrophoneNote");
+                Require(note.IsVisible && note.Text.Contains("restart", StringComparison.OrdinalIgnoreCase), "Restart behavior is not visible");
             });
         }
         finally

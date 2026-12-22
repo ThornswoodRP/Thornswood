@@ -908,11 +908,14 @@ ShellUninstall.cs).
 InstallAgreements.cs, InstallSkyrim.cs, InstallShortcut.cs, #4824). Velopack's
 Setup.exe puts the launcher and Thornswood's own game files on the PC and
 starts the launcher; that first start finds no install recorded and shows the
-install window before anything else (startup row 2a). It asks what the old
-setup program asked, in its words: the drive, starting on Skyrim's, because
-Root\Game is made with hard links that cannot cross a drive (InstallPlace.cs);
-Thornswood's own folder; and the boxes that lock Install, with the record
-Acceptance reads (InstallAgreements.cs). InstallSteps runs the steps on a
+install window before anything else (startup row 2a). The window has four
+steps, each a wax seal down its spine (`InstallWindow.Stage`, #9224): Choices,
+the drive, which has to be Skyrim's, because Root\Game is made with hard links
+that cannot cross a drive (InstallPlace.cs), and Thornswood's own folder;
+Ready, what was chosen and the boxes that lock Install, with the record
+Acceptance reads (InstallAgreements.cs); Installing, with the log behind Show
+the log, and the reason, Try again and Send the log when it stops; and
+Installed, what was checked and what comes next. InstallSteps runs the steps on a
 thread of its own, every line in the window and in `Profile\setup-log.txt`:
 no Skyrim left running (InstallSkyrim.cs, which asks before it sends the game anything, #4705),
 then Thornswood's game files from the package into `Profile\Payload` or the
@@ -945,10 +948,13 @@ in `<Root>-DevBuild`, which read the dev update feed; `IsOldCopy` tells such
 a copy, which has no update source now, and `RemoveSelf`, from its own Settings, takes it
 away.
 
-**Smaller pieces.** Stats.cs (`Profile\stats.txt`), Leaks.cs (the shipped sign
+**Smaller pieces.** CapsText.cs (a label written in capitals with room between
+the letters, whose real words are what a screen reader reads), CardGrid.cs (cards of one
+width that fill the row, for the Gallery page, the setup window's drives and
+its last step), Stats.cs (`Profile\stats.txt`), Leaks.cs (the shipped sign
 in file, and what the 28 and 29 Sep dev records handed out), ModMenuFiles.cs
 (a person's saved mod menu values, out of the own folder before Play, #9210), Icons.cs (the shortcut icon), Stall.cs and Waiting.cs
-(section 1), Ask.cs (Windows' own message boxes, section 1), Http.cs (the one
+(section 1), Ask.cs (every question and notice, section 1), Http.cs (the one
 HttpClient the launcher's own requests go through, with the wait for an
 answer to start and the wait for each read that HttpWebRequest and WebClient
 had before .NET 10), LooseString.cs (a number or true where a document's
@@ -962,7 +968,9 @@ server's name looked up once, then that address pinged and its ports tried, so a
 failed lookup reads as one and not as a server that did not answer, #8908), Art.cs (the art inside the exe, and the
 full animated backdrop, `launcher-banner.webp`, an animated WebP that
 `HeaderFrames` decodes a frame at a time with SkiaSharp),
-Themes.cs (every colour; the install window is drawn in its Forge too, #2851,
+Themes.cs (every colour, the ones mixed from a theme's sixteen by
+`LookRecipes`, and the setup window's own leather, vellum and wax in
+`SetupColours`; the install window is drawn in its Forge too, #2851,
 or in Contrast, the person's own colours, when Windows has a contrast theme
 on, #4409), SystemLook.cs (what Windows asks of a window's look: its contrast
 theme, that theme's colours and its text size, read once for the install

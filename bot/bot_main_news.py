@@ -1,4 +1,4 @@
-"""Published build notes between two successful Main deployments."""
+"""Published build notes between two builds the dev or the live server ran."""
 import datetime
 import json
 import re
@@ -32,8 +32,8 @@ def _time(value):
             if parsed.tzinfo is not None:
                 return parsed
         except ValueError as error:
-            raise RuntimeError('invalid Main deployment timestamp') from error
-    raise RuntimeError('invalid Main deployment timestamp')
+            raise RuntimeError('invalid deployment timestamp') from error
+    raise RuntimeError('invalid deployment timestamp')
 
 
 def _pages(get, path, limit):
@@ -41,11 +41,11 @@ def _pages(get, path, limit):
     for page in range(1, limit + 1):
         rows = get(f'{API}{path}{separator}per_page={PAGE_SIZE}&page={page}')
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-            raise RuntimeError('invalid GitHub Main deployment response')
+            raise RuntimeError('invalid GitHub deployment response')
         yield from rows
         if len(rows) < PAGE_SIZE:
             return
-    raise RuntimeError('GitHub Main deployment lookup exceeded its page limit')
+    raise RuntimeError('GitHub deployment lookup exceeded its page limit')
 
 
 def _successful_at(get, deployment_id, at):
@@ -58,9 +58,9 @@ def _successful_at(get, deployment_id, at):
     return None
 
 
-def _promotions(get, tag, commit, at):
+def _deployed(get, environment, tag, commit, at):
     current = None
-    path = '/deployments?environment=Main&task=deploy'
+    path = f'/deployments?environment={environment}&task=deploy'
     for row in _pages(get, path, DEPLOYMENT_PAGES):
         payload = row.get('payload')
         if not isinstance(payload, dict):
@@ -68,12 +68,12 @@ def _promotions(get, tag, commit, at):
         build = payload.get('release')
         if not isinstance(build, str) or not BUILD_TAG.fullmatch(build):
             continue
-        if row.get('environment') != 'Main' or row.get('task') != 'deploy':
+        if row.get('environment') != environment or row.get('task') != 'deploy':
             continue
         sha = row.get('sha')
         number = row.get('id')
         if not isinstance(sha, str) or not COMMIT.fullmatch(sha) or type(number) is not int:
-            raise RuntimeError('invalid Main deployment commit or id')
+            raise RuntimeError('invalid deployment commit or id')
         if _time(row.get('created_at')) > at:
             continue
         if current is None and (build != tag or sha != commit):
@@ -86,7 +86,7 @@ def _promotions(get, tag, commit, at):
         else:
             return build, sha
     if current is None:
-        raise RuntimeError('no matching successful Main deployment for the news receipt')
+        raise RuntimeError(f'no matching successful {environment} deployment for the news receipt')
     return None, None
 
 
@@ -102,10 +102,10 @@ def _comparison(get, base, target, off_line=False):
     if status == 'diverged' and off_line:
         return OFF_LINE
     if status != 'ahead':
-        raise RuntimeError(f'Main promotion comparison does not hold the previous commit ({status})')
+        raise RuntimeError(f'deployment comparison does not hold the previous commit ({status})')
     count = first.get('ahead_by')
     if type(count) is not int or not 0 < count <= PAGE_SIZE * COMPARE_PAGES:
-        raise RuntimeError('Main promotion comparison exceeded its commit limit')
+        raise RuntimeError('deployment comparison exceeded its commit limit')
     shas = set()
     for page in range(1, (count - 1) // PAGE_SIZE + 2):
         result = first if page == 1 else get(path + str(page))
@@ -113,14 +113,14 @@ def _comparison(get, base, target, off_line=False):
         expected = min(PAGE_SIZE, count - (page - 1) * PAGE_SIZE)
         if (result.get('status') != status or result.get('ahead_by') != count
                 or not isinstance(rows, list) or len(rows) != expected):
-            raise RuntimeError('incomplete GitHub Main promotion comparison')
+            raise RuntimeError('incomplete GitHub deployment comparison')
         for row in rows:
             sha = row.get('sha')
             if not isinstance(sha, str) or not COMMIT.fullmatch(sha) or sha in shas:
-                raise RuntimeError('invalid commit in GitHub Main promotion comparison')
+                raise RuntimeError('invalid commit in GitHub deployment comparison')
             shas.add(sha)
     if target not in shas:
-        raise RuntimeError('target missing from GitHub Main promotion comparison')
+        raise RuntimeError('target missing from GitHub deployment comparison')
     return shas
 
 
@@ -176,7 +176,7 @@ def _note(release):
 
 
 def _public_deployment_get(url):
-    # Main promotions are public. The bot's installation need not have
+    # Deployments are public. The bot's installation need not have
     # Deployments read permission to resolve their receipts.
     request = Request(url, headers={'Accept': 'application/vnd.github+json',
                                     'User-Agent': 'thornswood-bot',
@@ -185,43 +185,45 @@ def _public_deployment_get(url):
         return json.load(response)
 
 
-def main_release_range(doc, get=None):
-    """Return the prior Main tag and immutable build notes, oldest first.
+def release_range(doc, get=None):
+    """Return the tag doc's server ran before it and the immutable build
+    notes since, oldest first. doc's environment is dev or main.
 
     An unproven lookup raises so the caller can retry without recording news.
-    The first promotion or a rollback supplies just the destination's notes.
+    The first deployment or a rollback supplies just the destination's notes.
     A hotfix is on no line of main's builds, so what came between it and
     another build is what came between the builds of main under them.
     """
-    get_promotions = get
+    get_deployments = get
     if get is None:
         from bot_github import _github_get
         get = _github_get
-        get_promotions = _public_deployment_get
+        get_deployments = _public_deployment_get
+    environment = {'dev': 'Dev', 'main': 'Main'}[str(doc.get('environment')).lower()]
     tag = doc.get('tag')
     commit = doc.get('commit')
     if not isinstance(tag, str) or not BUILD_TAG.fullmatch(tag):
-        raise RuntimeError('invalid Main build tag')
+        raise RuntimeError('invalid build tag')
     if not isinstance(commit, str) or not COMMIT.fullmatch(commit):
-        raise RuntimeError('invalid Main build commit')
-    previous, base = _promotions(get_promotions, tag, commit, _time(doc.get('deployedUtc')))
+        raise RuntimeError('invalid build commit')
+    previous, base = _deployed(get_deployments, environment, tag, commit, _time(doc.get('deployedUtc')))
     target = _release(get, tag)
     if target is None or _release_commit(get, target) != commit:
-        raise RuntimeError('the published Main build does not match the receipt commit')
+        raise RuntimeError('the published build does not match the receipt commit')
     first_tag, last_tag = previous, tag
     shas = _comparison(get, base, commit, off_line=True) if base else None
     if shas is OFF_LINE:
         first_tag, base = _main_build(get, previous)
         last_tag, under = _main_build(get, tag)
         if (first_tag, last_tag) == (previous, tag):
-            raise RuntimeError('Main promotion comparison does not hold the previous commit (diverged)')
+            raise RuntimeError('deployment comparison does not hold the previous commit (diverged)')
         shas = _comparison(get, base, under)
     releases = []
     if shas is not None:
         first = int(BUILD_TAG.fullmatch(first_tag)[1])
         last = int(BUILD_TAG.fullmatch(last_tag)[1])
         if not 0 < last - first <= BUILD_LIMIT:
-            raise RuntimeError('Main promotion exceeded its build tag range')
+            raise RuntimeError('the deployment exceeded its build tag range')
         # The build under a hotfix is one of those it brings, too.
         for number in range(first + 1, last + (last_tag != tag)):
             release = _release(get, f'build-1.3.{number}')
