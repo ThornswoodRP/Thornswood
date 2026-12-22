@@ -66,7 +66,6 @@ const SITES = {
   "bed ? '/rest bed' : '/rest sit'": { n: 1, kind: 'report', lines: ['/rest bed', '/rest sit'] },
   "'/rest up'": { n: 1, kind: 'report', lines: ['/rest up'] },
   "'/chopped'": { n: 1, kind: 'report', lines: ['/chopped'] },
-  "'/tspicks ' + n": { n: 1, kind: 'report', lines: ['/tspicks 1', '/tspicks 20'] },
   "'/mapfound ' + desc": { n: 1, kind: 'report', lines: ['/mapfound 1c4f2:Skyrim.esm', '/mapfound 812:Thornswood Light.esl'] },
   "'/racemenu'": { n: 1, kind: 'report', lines: ['/racemenu'] },
   // the favourites that changed in a menu, in lines (#9059)

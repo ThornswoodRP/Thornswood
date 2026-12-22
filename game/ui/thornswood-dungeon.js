@@ -139,6 +139,7 @@
     if (d.foes) { out += '<p>' + esc(d.foes) + '</p>'; }
     if (d.enemies) { out += '<p>' + esc(d.enemies) + '</p>'; }
     if (d.chests) { out += '<p>' + esc(d.chests) + '</p>'; }
+    if (d.group) { out += '<p>' + esc(d.group) + '</p>'; }
     if (d.inside) { out += '<div class="here">' + esc(d.inside) + '</div>'; }
     if (Number.isInteger(d.runsLeft)) { out += '<p>Tier 1 runs: '+ Array.from({length:3},(_,i)=>'<span class="pip'+(i<d.runsLeft?' on':'')+'" style="display:inline-block;margin-right:4px"></span>').join('')+' '+esc(d.runsLeft)+' of 3 left</p>'; }
     // The party's leader picks the tier and takes the ready party in; the others press Ready (#8998).

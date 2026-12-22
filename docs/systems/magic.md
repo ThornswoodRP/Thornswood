@@ -120,8 +120,11 @@ on K without its tome. The Daedric Cults' places are the Daedric
 shrines: Azura, Boethiah and Mephala in the Raven Rock temple, and
 Nocturnal's. Pressing one opens the shrine's window, which shows a
 member Study beside the blessing and the prayer. The Volkihar Clan's
-blood altar in Castle Volkihar and the Forsworn's hagraven altar at
-Druadach Redoubt are not in the world yet.
+place is the Blood Chalice in the hall of Volkihar Keep. Pressing it
+opens a window headed The Blood Chalice that holds Study alone, with no
+blessing or prayer, and somebody who is not a member is told only
+members of the Volkihar Clan study there. The Forsworn's hagraven altar
+at Druadach Redoubt is not in the world yet.
 
 A member who is a master Mage takes others on the way any master Mage
 does ([Masters and apprentices](apprenticeship.md)). Somebody they take
@@ -149,8 +152,15 @@ Dremora Champion, Conjure Dremora Honor Guard and Conjure Xivilai Lord.
 ## What you cannot do
 
 You cannot cast a spell that is not in the five schools on the mage
-page or on a faction list above that you belong to. Any other spell a
-mod adds, Apocalypse among them, is not in the book. It is not granted.
+page or on a faction list above that you belong to. A mod's spell is in
+the book only when Patrick has put it there. Odin's own spells are, at
+the rank of their tome's level (his page, 20 December 2026), except Mark
+and Recall, Leaguestep, Buried Storage, Create Object, Command Rune and
+the five that take a mind (Command, Subjugate, Dominate, Captivate and
+Propaganda), and the four that are already on a faction list above
+(Enervate, Viperbolt, Conjure Clannfear and Conjure Daedroth). Any other
+spell a mod adds, Apocalypse among them, is not in
+the book. It is not granted.
 
 You cannot learn a third school before master.
 
