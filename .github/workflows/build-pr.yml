@@ -134,9 +134,20 @@ jobs:
       # started with this run and running main's scripts, has the box build
       # it as its limited account and keeps it as content-queue-dev-<merge>.
       # A merge the box built nothing for fails here, as a red check does.
+      # Only a merge that changes a content input of the commit its group was
+      # made on waits for a build (#9130): one that changes none has its
+      # base's content checks, and the box builds one merge at a time.
+      - name: Read whether this merge changes a content input
+        id: changes
+        if: ${{ github.event_name == 'merge_group' && steps.content.outputs.same != 'yes' }}
+        shell: pwsh
+        env:
+          QUEUED: ${{ github.sha }}
+          BASE: ${{ github.event.merge_group.base_sha }}
+        run: ./scripts/release/Get-ContentBuild.ps1 -Server dev -Commit $env:QUEUED -Queued $env:QUEUED -Base $env:BASE
       - name: Lay the box's build of this merge
         id: queued
-        if: ${{ github.event_name == 'merge_group' && steps.content.outputs.same != 'yes' }}
+        if: ${{ github.event_name == 'merge_group' && steps.content.outputs.same != 'yes' && steps.changes.outputs.changes == 'yes' }}
         uses: ./.github/actions/lay-content
         with:
           queued: ${{ github.sha }}

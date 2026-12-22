@@ -41,6 +41,11 @@
        merge group's pick names queue-content.yml's artifact of that merge
        alone and stops when none comes, lays it held to its own key, and
        stops on the refused.txt a build that never came leaves;
+    3i. only a merge that changes a content input waits for a build (#9130):
+       -Queued -Base reads the merge's key and its base's from git and says
+       changes=no or changes=yes, queue-content.yml asks for nothing for a
+       merge that changes none, and the merge group's pick waits only for a
+       merge that changes one;
     7. every workflow lays the build with .github/actions/lay-content, which
        has GitHub's download step take it, and none downloads it itself;
     6. the merge release runs the content checks over the build it took, in
@@ -539,8 +544,60 @@ exit 1
     foreach ($f in 'build.yml', 'build-pr.yml') {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github/workflows/$f")) -replace "`r`n", "`n")
         Check "3h $f`: in a merge group whose inputs are not the newest build's, the pick lays the box's build of the merge itself with the action, and the gate reads that" (
-            $b -match "(?s)- name: Lay the box's build of this merge\s+id: queued\s+if: \$\{\{ github\.event_name == 'merge_group' && steps\.content\.outputs\.same != 'yes' \}\}\s+uses: \./\.github/actions/lay-content\s+with:\s+queued: \$\{\{ github\.sha \}\}" -and
+            $b -match "(?s)- name: Lay the box's build of this merge\s+id: queued\s+if: \$\{\{ github\.event_name == 'merge_group' && steps\.content\.outputs\.same != 'yes'[^\n]*\}\}\s+uses: \./\.github/actions/lay-content\s+with:\s+queued: \$\{\{ github\.sha \}\}" -and
             $b -match 'CONTENT_SAME: \$\{\{ steps\.queued\.outputs\.same \|\| steps\.content\.outputs\.same \}\}')
+    }
+
+    # 3i. Only a merge that changes a content input waits for a build
+    # (#9130). Two merges made on this commit with git's plumbing, so the
+    # working tree is left as it is: one adds a file no content step reads,
+    # the other changes a file the content key is made of.
+    $was9130 = $env:GIT_INDEX_FILE
+    $note = Join-Path $tmp 'note-9130.txt'
+    'a note no content step reads' | Set-Content -LiteralPath $note
+    $input9130 = (TGit $repo @(@('ls-tree', '-r', '--name-only', $head, '--') + @($paths)))[0]
+    function Merge9130([string]$Path) {
+        $blob = (TGit $repo @('hash-object', '-w', $note))[0]
+        $env:GIT_INDEX_FILE = Join-Path $tmp ('index-9130-' + [Guid]::NewGuid().ToString('n').Substring(0, 6))
+        try {
+            TGit $repo @('read-tree', $head) | Out-Null
+            TGit $repo @('update-index', '--add', '--cacheinfo', "100644,$blob,$Path") | Out-Null
+            $tree = (TGit $repo @('write-tree'))[0]
+        } finally { if ($null -eq $was9130) { Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue } else { $env:GIT_INDEX_FILE = $was9130 } }
+        return (TGit $repo @('commit-tree', $tree, '-p', $head, '-m', "merge 9130 $Path"))[0]
+    }
+    $quiet = Merge9130 'docs/note-9130.txt'
+    $loud = Merge9130 $input9130
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Commit', $quiet, '-Queued', $quiet, '-Base', $head, '-Output', $out)
+    Check '3i -Queued -Base: a merge that changes no content input of its base says changes=no and asks for nothing' (
+        $r.Code -eq 0 -and $r.Text -match "changes no content input of its base $head" -and @(Get-Content -LiteralPath $out) -ccontains 'changes=no')
+    Remove-Item -LiteralPath $dep -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Commit', $quiet, '-Queued', $quiet, '-Base', $head, '-Ask', '-DeploymentFile', $dep, '-Output', '')
+    Check '3i and with -Ask it asks the box for nothing' ($r.Code -eq 0 -and -not (Test-Path -LiteralPath $dep))
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Commit', $loud, '-Queued', $loud, '-Base', $head, '-Output', $out)
+    Check "3i a merge that changes a content input ($input9130) says changes=yes" (
+        $r.Code -eq 0 -and $r.Text -match "changes a content input of its base $head" -and @(Get-Content -LiteralPath $out) -ccontains 'changes=yes')
+    Remove-Item -LiteralPath $dep -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Commit', $loud, '-Queued', $loud, '-Base', $head, '-Ask', '-DeploymentFile', $dep, '-Output', '')
+    $d = if (Test-Path -LiteralPath $dep) { Get-Content -LiteralPath $dep -Raw | ConvertFrom-Json } else { $null }
+    Check '3i and with -Ask it goes on to ask for that merge''s build' ($r.Code -eq 0 -and $d -and $d.payload.queued -ceq $loud)
+    $r = Run @('-Repo', $repo, '-Commit', $quiet, '-Base', $head, '-Output', '')
+    Check '3i -Base goes with -Queued' ($r.Code -eq 1 -and $r.Text -match '-Base names the commit a queued merge was made on, so it goes with -Queued')
+    $r = Run @('-Repo', $repo, '-Commit', $quiet, '-Queued', $quiet, '-Base', 'HEAD', '-Output', '')
+    Check '3i -Base takes a whole commit' ($r.Code -eq 1 -and $r.Text -match "-Base names the queued merge's base commit, 40 hex")
+    $r = Run @('-Repo', $repo, '-Commit', $quiet, '-Queued', $quiet, '-Base', ('0' * 40), '-Output', '')
+    Check '3i a base git does not hold stops, naming both keys could not be read' ($r.Code -eq 1 -and $r.Text -match 'the content keys of the queued merge and its base could not be read')
+    Check '3i queue-content.yml reads the merge and its parent, asks only when changes=yes, and keeps unchanged.txt when not' (
+        $qc -match '(?s)path: queued\s+persist-credentials: false\s+(?:#[^\n]*\n\s+)*fetch-depth: 2' -and
+        $qc -match 'Get-ContentBuild\.ps1 -Server dev -Repo \$merge -Commit \$env:QUEUED -Queued \$env:QUEUED -Base \$base -Output \$said' -and
+        $qc -match "(?s)-contains 'changes=no'.*?unchanged\.txt.*?exit 0.*?-Queued \`$env:QUEUED -Ask")
+    foreach ($f in 'build.yml', 'build-pr.yml') {
+        $b = ([IO.File]::ReadAllText((Join-Path $root ".github/workflows/$f")) -replace "`r`n", "`n")
+        Check "3i $f`: the pick reads whether the merge changes a content input of its group's base, and lays the box's build only when it does" (
+            $b -match '(?s)- name: Read whether this merge changes a content input\s+id: changes\s+if: \$\{\{ github\.event_name == ''merge_group'' && steps\.content\.outputs\.same != ''yes'' \}\}.*?BASE: \$\{\{ github\.event\.merge_group\.base_sha \}\}\s+run: \./scripts/release/Get-ContentBuild\.ps1 -Server dev -Commit \$env:QUEUED -Queued \$env:QUEUED -Base \$env:BASE\s' -and
+            $b -match 'id: queued\s+if: \$\{\{ github\.event_name == ''merge_group'' && steps\.content\.outputs\.same != ''yes'' && steps\.changes\.outputs\.changes == ''yes'' \}\}')
     }
 
     # ------------------------------------------------------- 4. refusals

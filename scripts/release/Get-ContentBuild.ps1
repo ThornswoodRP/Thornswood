@@ -151,6 +151,19 @@
   inputs fails, as a red check does. .github/actions/lay-content does both
   with its input queued.
 
+  ONLY A MERGE THAT CHANGES A CONTENT INPUT (#9130). The box builds one
+  merge at a time, so a build asked for every merge group piled up: on 22
+  Dec asks waited up to 12 minutes to start and one key was built 8 times.
+  -Base <commit> names the commit the merge group was made on (its parent:
+  main, or the group ahead of it). With -Queued, the two keys are read from
+  git; when they are the same the merge changes no content input, its
+  checks are its base's, and nothing is found, asked for or taken: it writes
+  changes=no to -Output and stops there with exit 0. Otherwise it writes
+  changes=yes and goes on (with no -Ask, -Take or -Find it stops there).
+  queue-content.yml asks only for a merge that changes one, and the merge
+  group's pick waits only for that build.
+
+      pwsh scripts/release/Get-ContentBuild.ps1 -Queued <commit> -Commit <commit> -Base <its parent>
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find -Queued <commit> -Minutes 50
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir <folder> -Queued <commit>
 
@@ -186,6 +199,7 @@ param(
     [string]$BuildKey = '',
     [string]$Kept = '',
     [string]$Queued = '',
+    [string]$Base = '',
     [int]$Minutes = 0,
     [string]$Builds = ''
 )
@@ -202,6 +216,26 @@ function Stop-Take([string]$Why) { Write-Host ('::error::' + $Why); Write-Host (
 if ($Queued -and $Queued -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "-Queued names the queued merge's commit, 40 hex, not '$Queued'" }
 function Say-Output([string]$Line) { if ($Output) { Add-Content -LiteralPath $Output -Value $Line } }
 function Get-Sha256Bytes([byte[]]$B) { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
+
+# ONLY A MERGE THAT CHANGES A CONTENT INPUT (#9130, above).
+if ($Base) {
+    if (-not $Queued) { Stop-Take '-Base names the commit a queued merge was made on, so it goes with -Queued' }
+    if ($Base -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "-Base names the queued merge's base commit, 40 hex, not '$Base'" }
+    if ($Newest -or $Kept -or $Hotfix) { Stop-Take '-Base reads whether a queued merge changes a content input, so it goes without -Newest, -Kept and -Hotfix' }
+    $inputs = (Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+    try {
+        $mergeKey = (Get-ThornswoodContentKey -Repo $Repo -Commit $Queued -Server $Server -Paths $inputs).Key
+        $baseKey = (Get-ThornswoodContentKey -Repo $Repo -Commit $Base -Server $Server -Paths $inputs).Key
+    } catch { Stop-Take ("the content keys of the queued merge and its base could not be read: " + $_.Exception.Message) }
+    if ($mergeKey -ceq $baseKey) {
+        Write-Host "The queued merge $Queued changes no content input of its base $Base (both are key $mergeKey), so the queue needs no build of it."
+        Say-Output 'changes=no'
+        exit 0
+    }
+    Write-Host "The queued merge $Queued changes a content input of its base $Base (key $mergeKey, its base's $baseKey)."
+    Say-Output 'changes=yes'
+    if (-not ($Ask -or $Take -or $Find)) { exit 0 }
+}
 
 # THE CUT DECISIONS (#6330): the rows of a decision file, by id. A list of
 # ids (cut-kept.json) is a row per id; a list of items (cut-items.json) is a

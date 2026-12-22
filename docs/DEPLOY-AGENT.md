@@ -579,6 +579,12 @@ one drops it from the queue.
   draft. It keeps the two files as the artifact
   `content-queue-dev-<merge commit>`, or `refused.txt` saying why there is
   no build.
+- Only a merge that changes a content input of the commit its group was
+  made on (its parent: main, or the group ahead) asks and waits (#9130):
+  `Get-ContentBuild.ps1 -Queued <merge> -Base <parent>` reads both keys from
+  git. One that changes none has its base's content checks, asks the box
+  for nothing and keeps `unchanged.txt`, since the box builds one merge at a
+  time and a build asked for every group kept the queue waiting.
 - The merge group's pick lays that artifact over the merge, held to the
   merge's own content key (`.github/actions/lay-content` with `queued`), and
   the gate's content checks run over it. A `refused.txt`, or no artifact
