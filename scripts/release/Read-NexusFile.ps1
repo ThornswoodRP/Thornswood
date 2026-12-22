@@ -49,6 +49,10 @@
       makes it, and whether that is the file its recipe names. That is how a
       menu the launcher edits (scripts\mods\Build-ModMenus.py) is read
       against the author's own file without One.
+    - with -HandLoops, every model in the archive that carries a belt loop or
+      a sheath, with its size and sha256 and those of the same model with a
+      left-hand loop in it, as scripts\dev\List-HandLoops.py makes it
+      (#9742): what the launcher's list of a mod's weapons is written from.
   The archive and everything unpacked from it are deleted before it ends: the
   files are the mod author's, read and never kept.
 
@@ -109,6 +113,12 @@
 .PARAMETER Made
   Reads -Movie as the launcher makes it, with Build-ModMenus.py's edit in it.
 
+.PARAMETER HandLoops
+  Reads every .nif of the archive for a belt loop or a sheath (a shape named
+  Scb). Prints names, sizes and sha256s only, never a model:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 16788 -FileId 52498 -HandLoops'
+
 .PARAMETER NoPause
   Does not wait for Enter at the end or on a stop.
 #>
@@ -124,6 +134,7 @@ param(
     [string]$Movie,
     [string[]]$Functions = @(),
     [switch]$Made,
+    [switch]$HandLoops,
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
@@ -239,6 +250,17 @@ if ($rigFiles.Count) {
     $code = $LASTEXITCODE
     foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
     if ($code -ne 0) { Die ('List-RigBones.py could not read every rig (exit ' + $code + '); its lines above say which and why.') }
+}
+
+if ($HandLoops) {
+    Head 'Models with a belt loop or a sheath (List-HandLoops.py)'
+    $py = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $py.Count) { Die 'There is no Python on this machine to read the models with.' }
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-HandLoops.py'
+    $out = & $py[0].Source $lister --meshes $mp.Unpacked 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
+    if ($code -ne 0) { Die ('List-HandLoops.py could not read the models (exit ' + $code + '); its lines above say why.') }
 }
 
 $pluginFiles = @()

@@ -100,7 +100,7 @@ const out = hbox.chatText([
 ]).split('\n');
 yes('D1 a typed command still reads [command]', /\[command\]/.test(out[0]) && !/key press/.test(out[0]));
 yes('D2 the lock key reads [key press], not [command]: ' + out[1].trim(), /\[key press\]/.test(out[1]) && !/\[command\]/.test(out[1]));
-yes('D3 the session table labels it key press too', /l\.via === 'press' \? '<span class="pill">key press<\/span> '/.test(HUB));
+yes('D3 the Chat tab of a session\'s logs is that same text', /: chatText\(d\.chat \|\| \[\]\);/.test(grab(HUB, 'logPane')));
 
 // E
 const lp = grab(FRONT, 'lockPress');
