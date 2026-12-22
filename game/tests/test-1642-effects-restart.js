@@ -570,12 +570,11 @@ delete srv.ctx.__thornswoodChargen;
     /if \(what === 'refresh'\) \{[\s\S]{0,300}writeState\(actorId, s, true\);/.test(CHARACTER) &&
     (CHARACTER.match(/\.sent = /g) || []).length === 1 && /s\.panel = view;\n\s*s\.sent = sentNow\(\);/.test(CHARACTER));
   yes('F4 arrival is not a redraw, so a view this server already sent is not sent again',
-    // 2000, not 300: withered's end is armed first (#1387), the game is
-    // taught what the character knows of alchemy (#3134), the map is shown
-    // the markers the character found (#9059) and the trade window is sent
-    // as the server holds it (#5464), and the view is still written by
-    // writeState, which sends only a view not sent before.
-    /function arrival\(actorId\) \{[\s\S]{0,2000}return writeState\(actorId, stateOf\(actorId\)\);/.test(CHARACTER));
+    // Whatever arrival does first (withered's end, #1387; what the character
+    // knows of alchemy, #3134; the markers and favourites, #9059; the trade
+    // window, #5464), its last line writes the view with writeState, which
+    // sends only a view not sent before.
+    /\n\s*return writeState\(actorId, stateOf\(actorId\)\);\n  \}\n$/.test(between(CHARACTER, '  function arrival(actorId) {', '\n  }\n')));
   yes('F5 nothing here watches for a stale effect: no timer in the character block reads one',
     !/setInterval\(/.test(CHARACTER) && !/setTimeout\(/.test(between(CHARACTER, '  function arrival(actorId) {', '\n  }\n')));
 }

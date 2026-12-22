@@ -81,7 +81,11 @@ made_ids = set(r.fid for r in made)
 stray = ['%s 0x%07X %s' % (r.tag.decode(), r.fid, r.editor_id()) for r in have
          if r.tag in kinds and r.fid not in made_ids and r.fid not in copied]
 count = struct.unpack_from('<i', raw, 24 + 6 + 4)[0]
-text, unnamed = m.description_of(['%s %s' % (r.tag.decode(), r.editor_id()) for r in have])
+keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in have]
+# The tool names the dungeon tier copies once, as DUNGEON (#8100): a copied
+# room's editor id is its own with its tier after it.
+keys += ['DUNGEON '] if any(k.startswith('CELL ') and k[-5:-1] == 'Tier' and k[-1] in '2345' for k in keys) else []
+text, unnamed = m.description_of(keys)
 changed = bytearray(raw)
 first = made[0].bytes()
 at = raw.index(first)

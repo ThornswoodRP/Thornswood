@@ -117,6 +117,12 @@ function skyrim(moved) {
                      rec('MISC', NOTSCRAP, [sub('EDID', z('OreTest')), sub('DATA', Buffer.concat([u32(40), f32(1)]))]),
                      rec('MISC', INGOT, [sub('EDID', z('IngotDwarven')), sub('DATA', Buffer.concat([u32(30), f32(1)]))])]),
     grup('DOOR', 0, [rec('DOOR', DOOR, [sub('EDID', z('DoorTest'))])]),
+    // #9772: a projectile of each kind #8569 asks about. DATA: flags, type,
+    // gravity, speed, range, then the rest of its 92 bytes.
+    grup('PROJ', 0, [rec('PROJ', 0x950, [sub('EDID', z('SpearProjTestArrow')),
+                       sub('DATA', Buffer.concat([Buffer.from([0x40, 0x01, 0x40, 0x00]), f32(0.25, 3500, 12000), Buffer.alloc(76)]))]),
+                     rec('PROJ', 0x951, [sub('EDID', z('SpearProjTestMissile')),
+                       sub('DATA', Buffer.concat([Buffer.from([0x00, 0x00, 0x01, 0x00]), f32(0, 1800, 6000), Buffer.alloc(76)]))])]),
     grup('KYWD', 0, [rec('KYWD', RUIN_SET, [sub('EDID', z('LocSetDwarvenRuin'))]),
                      rec('KYWD', DWELLING, [sub('EDID', z('LocTypeDwelling'))])]),
     grup('LCTN', 0, [rec('LCTN', RUIN_LOC, [sub('EDID', z('DweRuinTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(RUIN_SET))]),
@@ -202,6 +208,12 @@ try {
     /REFR 727:Skyrim\.esm .* deleted/.test(room) && /REFR 724:Skyrim\.esm .* starts disabled/.test(room));
   const bad = node(['scripts/dev/List-Records.js', '--data', data, '--edids', 'a.b']);
   yes('R7 a pattern of anything but letters, digits, _ and * is refused', bad.status !== 0 && /STOP\./.test(bad.stdout));
+  // #9772: a projectile says its type by name, so whether it sticks like an
+  // arrow can be read through the gate (#8569).
+  const proj = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'SpearProjTest*']).stdout;
+  yes('R9 a projectile prints its type by name, its flags, and its gravity, speed and range',
+    /PROJ 950:Skyrim\.esm SpearProjTestArrow[\s\S]*?  DATA type Arrow \(0x40\), flags 0x140, gravity 0\.25, speed 3500, range 12000/.test(proj) &&
+    /PROJ 951:Skyrim\.esm SpearProjTestMissile[\s\S]*?  DATA type Missile \(0x1\), flags 0x0, gravity 0, speed 1800, range 6000/.test(proj));
 
   // ---------------------------------------------------------------- W --
   const table = path.join(work, 'wreckage.json');

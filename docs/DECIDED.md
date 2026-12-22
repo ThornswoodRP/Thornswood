@@ -1125,6 +1125,10 @@ issue where the card did.
   Patrick changes the setting, and Ops merges resume only at heads whose
   checks are all green.** (dec_ueRLq25Lkc1yXeV5RH35nw) 29 Nov 2026,
   [#7584](https://github.com/ThornswoodRP/Thornswood/issues/7584#issuecomment-7261194985).
+- **Cloud threads wait on events instead of polling GitHub, and their reads
+  stay on Patrick's account, since the cloud proxy sends his token on every
+  request to api.github.com.** (dec_rNHtz1ReDDuIDqJBFhmWmQ) 21 Dec 2026,
+  [#9775](https://github.com/ThornswoodRP/Thornswood/issues/9775#issuecomment-7932547234).
 
 ### Runners
 

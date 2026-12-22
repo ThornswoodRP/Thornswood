@@ -487,6 +487,32 @@ src = inspect.getsource(B.apply_changes)
 yes('I4 a run of the plan\'s changes looks at the index every time',
     'planned_indexes(guild)' in src and 'write_index' in src)
 
+# #9736: the gate runs Apply-Discord without -Whole, and -Posts goes only
+# with -Whole, so a run of the plan's changes has to write the index itself.
+fresh = Forum([('The Hierarchy of a Hold', ['Hold law'], False)])
+B.CHECK, B.POSTS = False, False
+B.failed[:] = []
+_, out = quiet(B.write_index(fresh, 'Index of the laws', write=True))
+made = index_of(fresh)
+yes('I5 a run that writes it makes the index without -Posts, pinned',
+    made is not None and made.flags.pinned and '<#500>' in made.msgs[0].content
+    and 'wrote' in out and B.failed == [])
+B.CHECK = True
+other = Forum([('The Hierarchy of a Hold', ['Hold law'], False)])
+_, out = quiet(B.write_index(other, 'Index of the laws', write=True))
+yes('I5 and -Check on that run says it would write, and changes nothing',
+    other.calls == [] and 'would write' in out)
+fresh.calls[:] = []
+_, out = quiet(B.write_index(fresh, 'Index of the laws', write=True))
+yes('I5 and -Check says same for an index that is right, and changes nothing',
+    fresh.calls == [] and 'same' in out and 'would write' not in out)
+B.CHECK = False
+yes('I5 a run of the plan\'s changes writes it, with or without -Posts',
+    'write_index(ch, title, write=True)' in src)
+ps1 = open(os.path.join(HERE, '..', 'scripts', 'deploy', 'Apply-Discord.ps1'), encoding='utf-8').read()
+yes('I5 (Apply-Discord.ps1 still takes -Posts only with -Whole, which is why)',
+    "-Posts and -Only go with -Whole" in ps1)
+
 print('')
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))
 sys.exit(1 if FAIL else 0)
