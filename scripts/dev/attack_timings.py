@@ -47,15 +47,8 @@ its triggers ("HitFrame:0.633333"), then each animation's length. A clip's
 length is the animation's, less the crops, over the speed; a trigger's time
 is from the clip's start, over the speed.
 """
-import os
 import re
 import struct
-import sys
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-if HERE not in sys.path:
-    sys.path.insert(0, HERE)
-import bsa  # noqa: E402
 
 SINGLEFILE = 'meshes\\animationdatasinglefile.txt'
 # The events that start an attack: attackStart, attackStart_Bite1,
