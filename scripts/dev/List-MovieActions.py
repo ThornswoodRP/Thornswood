@@ -40,6 +40,7 @@ import fnmatch
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import struct
@@ -125,7 +126,7 @@ def pushed(b, at, end, pool):
             raise MovieError('a Push holds a value of kind %d, which is not known' % kind)
     if at != end:
         raise MovieError('a Push runs past its end')
-    return [round(v, 6) if isinstance(v, float) and v == v and abs(v) != float('inf') else
+    return [round(v, 6) if isinstance(v, float) and math.isfinite(v) else
             str(v) if isinstance(v, float) else v for v in out]
 
 
