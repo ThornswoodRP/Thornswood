@@ -184,6 +184,11 @@ let bonesAsk = null;       // a watch of creatures' bones (#8603): the step, rea
 let bonesSeen = {};        // per actor, by form id: what the watch has read of it
 let bonesState = null;     // the watch's own counts: rows and shots written
 const animSeen = {};       // per actor, by form id: the last animation events the game sent for it (#8603)
+let faceName = '';         // an actor face step's name, when it names no reference (#9552)
+let facedActor = 0;        // the actor an actor face step stood before, by form id (#9552)
+const hits = [];           // the character's own blows as the game reported them, for a hit watch (#9552)
+const healthSeen = [];     // the faced actor's health on each update, in a run with a hit watch (#9552)
+const watchesHits = steps.some(function (s) { return s && s.do === 'watch' && s.what === 'hit'; });
 function isBed(ref) {
   const T = globalThis.Thornswood;
   return !!(T && typeof T.isBedRef === 'function' && T.isBedRef(ref));
@@ -469,7 +474,19 @@ function faceMoveStep() {
   m.stood = 'stands at ' + Math.round(x) + ',' + Math.round(y) + ',' + Math.round(z) + ', ' + off + ' units from the spot ' +
     Math.round(m.sx) + ',' + Math.round(m.sy) + ',' + Math.round(m.sz);
   if (off > FACE_LANDED) { return null; }
-  pc.setAngle(0, 0, m.heading);
+  let heading = m.heading, pitch = 0;
+  if (m.actor) {
+    // An actor may have moved while the character was moved (#9552).
+    const a = sp.Actor.from(sp.Game.getFormEx(m.actor));
+    if (a) {
+      const ax = a.getPositionX(), ay = a.getPositionY();
+      const flat = Math.hypot(ax - x, ay - y);
+      heading = Math.atan2(ax - x, ay - y) * 180 / Math.PI;
+      pitch = Math.atan2(z + EYE_HEIGHT - (a.getPositionZ() + m.up), flat) * 180 / Math.PI;
+      m.stood += ', it ' + Math.round(flat) + ' units off, pitch ' + Math.round(pitch);
+    }
+  }
+  pc.setAngle(pitch, 0, heading);
   faceMove = null;
   return { ok: true, note: m.note + ', ' + m.stood };
 }
@@ -496,6 +513,66 @@ function turnToRef(desc, up) {
   const pitch = Math.atan2(eye - bz, flat) * 180 / Math.PI;
   pc.setAngle(pitch, 0, heading);
   return { ok: true, note: 'turned to ' + refName(ref) + ', ' + Math.round(flat) + ' units off, heading ' + Math.round((heading + 360) % 360) + ', pitch ' + Math.round(pitch) };
+}
+// Stand "out" units (90 when not given) from an actor, on the side the
+// character is on, turned to it and looking at "up" units above its feet (90
+// when not given), in first person so the crosshair is the eyes' line, as
+// somebody squares up to strike it (#9552). The actor is named by its placed
+// reference "<id>:<plugin>" (Jonna, 1aa62:Skyrim.esm), or by "name": the
+// nearest living actor in the character's cell whose base name holds it,
+// which is how a creature /spawn made is found. The move waits to land as a
+// ref step's does, and the turn is taken then, at where the actor stands by
+// that time, since it may have moved. A hit watch after it reads this
+// actor's health.
+function faceActor(desc, name, out, up) {
+  if (faceMove) { return faceMoveStep(); }
+  const pc = sp.Game.getPlayer();
+  const cell = pc ? pc.getParentCell() : null;
+  if (!cell) { return { ok: false, note: 'not in a cell' }; }
+  let ac = null;
+  if (desc) {
+    const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(desc));
+    if (!m) { return { ok: false, note: 'an actor step names its reference as <id>:<plugin>, not ' + JSON.stringify(desc) }; }
+    const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
+    const ref = form ? sp.ObjectReference.from(form) : null;
+    ac = ref ? sp.Actor.from(ref) : null;
+    if (!ac) { return { ok: false, note: 'no actor ' + desc + ' in this load order' }; }
+    const c = ac.getParentCell();
+    if (!c || (c.getFormID() >>> 0) !== (cell.getFormID() >>> 0)) {
+      return { ok: false, note: refName(ac) + ' is not in the cell the character is in' + (cellName ? ', ' + cellName : '') };
+    }
+  } else {
+    const want = String(name || '').toLowerCase();
+    if (!want) { return { ok: false, note: 'an actor step names a reference or a name' }; }
+    const px = pc.getPositionX(), py = pc.getPositionY();
+    let bestD = Infinity;
+    const n = cell.getNumRefs(62);
+    for (let i = 0; i < n; i++) {
+      const r = cell.getNthRef(i, 62);
+      const a = r ? sp.Actor.from(r) : null;
+      if (!a || (a.getFormID() >>> 0) === 0x14 || a.isDead()) { continue; }
+      const b = a.getBaseObject();
+      if (String(b ? b.getName() || '' : '').toLowerCase().indexOf(want) < 0) { continue; }
+      const d = Math.hypot(a.getPositionX() - px, a.getPositionY() - py);
+      if (d < bestD) { bestD = d; ac = a; }
+    }
+    if (!ac) { return { ok: false, note: 'no living ' + name + ' in ' + (cellName || 'the cell the character is in') }; }
+  }
+  if (ac.isDead()) { return { ok: false, note: refName(ac) + ' is dead' }; }
+  const d = Number(out) > 0 ? Number(out) : 90;
+  const above = Number(up) > 0 ? Number(up) : 90;
+  const px = pc.getPositionX(), py = pc.getPositionY();
+  const ax = ac.getPositionX(), ay = ac.getPositionY(), az = ac.getPositionZ();
+  const len = Math.hypot(px - ax, py - ay) || 1;
+  const sx = ax + (px - ax) / len * d, sy = ay + (py - ay) / len * d;
+  try { sp.Game.forceFirstPerson(); } catch (e) { log('could not go to first person:', e); }
+  pc.setPosition(sx, sy, az + 10);
+  facedActor = ac.getFormID() >>> 0;
+  faceMove = { sx: sx, sy: sy, sz: az + 10, heading: Math.atan2(ax - sx, ay - sy) * 180 / Math.PI, stood: '',
+               actor: facedActor, up: above,
+               note: 'before ' + refName(ac) + ', ' + d + ' units off, it was ' + Math.round(len) + ' units off, health ' +
+                 Math.round(ac.getActorValue('Health') * 10) / 10 };
+  return null;
 }
 // What the game holds for each reference a refs step names (#7480): whether
 // it is disabled, its open state (a door's: 0 none, 1 open, 2 opening, 3
@@ -752,6 +829,7 @@ sp.on('update', function () {
     try {
       if (faceAsked === 'driver') { faceDone = faceDriver(faceRef); }
       else if (faceAsked === 'ref') { faceDone = faceStay ? turnToRef(faceRef, faceUp) : faceNamedRef(faceRef, faceOut, faceSide); }
+      else if (faceAsked === 'actor') { faceDone = faceActor(faceRef, faceName, faceOut, faceUp); }
       else { faceDone = faceTry ? faceStep() : faceStart(faceAsked); }
     } catch (e) { faceTry = null; faceMove = null; faceDone = { ok: false, note: 'facing threw: ' + e }; }
   }
@@ -763,6 +841,9 @@ sp.on('update', function () {
       if (gearAsk && !gearDone) { gearDone = gearStep(pc, gearAsk, lastUpdateAt); }
       if (stacksAsk && !stacksDone) { stacksDone = readStacks(pc, stacksAsk, lastUpdateAt); }
       if (refsAsk && !refsDone && inWorld) { refsDone = readRefs(pc, refsAsk); }
+      if (watchesHits && facedActor && inWorld) {
+        try { readHealth(lastUpdateAt); } catch (e) { log('could not read the faced actor\'s health:', e); }
+      }
       if (bonesAsk && inWorld) {
         try { readBones(pc, bonesAsk, lastUpdateAt); } catch (e) { log('could not read the bones of the creatures around:', e); }
       }
@@ -788,6 +869,28 @@ if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'activa
       if (presses.length > 64) { presses.shift(); }
     } catch (err) { log('could not note a press:', err); }
   });
+}
+// The character's own blows (#9552): the game's hit event for every blow
+// whose aggressor is the character, with what it struck, with what and how.
+// Only a run that watches blows hooks it.
+if (watchesHits) {
+  sp.on('hit', function (e) {
+    try {
+      if (!e || !e.aggressor || (e.aggressor.getFormID() >>> 0) !== 0x14) { return; }
+      const id = function (f) { try { return f ? f.getFormID() >>> 0 : 0; } catch (err) { return 0; } };
+      hits.push({ at: Date.now(), target: id(e.target), source: id(e.source), projectile: id(e.projectile),
+        power: !!e.isPowerAttack, sneak: !!e.isSneakAttack, bash: !!e.isBashAttack, blocked: !!e.isHitBlocked });
+      if (hits.length > 64) { hits.shift(); }
+    } catch (err) { log('could not note a blow:', err); }
+  });
+}
+// The faced actor's health as this game holds it, on every update: what the
+// server sent for it, and what this game took off it itself.
+function readHealth(now) {
+  const a = sp.Actor.from(sp.Game.getFormEx(facedActor));
+  if (!a) { return; }
+  healthSeen.push({ t: now, id: facedActor, hp: a.getActorValue('Health'), pct: a.getActorValuePercentage('Health'), dead: !!a.isDead() });
+  if (healthSeen.length > 600) { healthSeen.splice(0, healthSeen.length - 600); }
 }
 function readCrop(pc, ask, now) {
   const ref = facedCrop ? sp.ObjectReference.from(sp.Game.getFormEx(facedCrop)) : null;
@@ -972,7 +1075,7 @@ let ackReadAt = 0;
 function ask(what, arg) {
   askNo++;
   const row = { t: 'ask', n: askNo, do: what, arg: arg };
-  if (what === 'wheel' || what === 'turn') { row.i = at; }
+  if (what === 'wheel' || what === 'turn' || what === 'click') { row.i = at; }
   write(row);
   return askNo;
 }
@@ -1480,6 +1583,29 @@ sp.on('tick', function () {
           (read.error ? ', read threw: ' + read.error : ''));
         return;
       }
+      if (s.what === 'hit') {
+        // The character's own blows from the start of the step before (the
+        // click) for ms, as the game reported them, and the faced actor's
+        // health in this game before that step and at the end (#9552). The
+        // server's side is its line for each blow in its log. A measurement:
+        // one line, passed either way.
+        if (now - stepAt < (Number(s.ms) || 2000)) { return; }
+        const hex = function (n) { return n ? n.toString(16) : ''; };
+        const seen = hits.filter(function (h) { return h.at >= prevAt; });
+        const on = seen.filter(function (h) { return facedActor && h.target === facedActor; });
+        const mine = healthSeen.filter(function (h) { return h.id === facedActor; });
+        const before = mine.filter(function (h) { return h.t < prevAt; }).pop() || null;
+        const after = mine.length ? mine[mine.length - 1] : null;
+        const hp = function (h) { return h ? { hp: Math.round(h.hp * 10) / 10, pct: Math.round(h.pct * 1000) / 10, dead: h.dead } : null; };
+        const say = function (h) { return h ? Math.round(h.hp * 10) / 10 + (h.dead ? ' (dead)' : '') : 'unread'; };
+        write({ t: 'watch', what: 'hit', did: on.length > 0, value: seen.length, onTarget: on.length, target: hex(facedActor),
+          hits: seen.map(function (h) { return { ms: h.at - prevAt, target: hex(h.target), source: hex(h.source), projectile: hex(h.projectile),
+            power: h.power, sneak: h.sneak, bash: h.bash, blocked: h.blocked }; }),
+          before: hp(before), after: hp(after), label: String(s.label || '') });
+        pass((s.label ? s.label + ': ' : '') + seen.length + ' blow(s) the game reported, ' + on.length + ' on ' +
+          (facedActor ? hex(facedActor) : 'no faced actor') + '; its health ' + say(before) + ' before, ' + say(after) + ' after');
+        return;
+      }
       if (s.what === 'bones') {
         // Creatures' bones (#8603), read on every update for ms; at the end
         // one line a creature, and the step passes either way.
@@ -1527,7 +1653,7 @@ sp.on('tick', function () {
       if (!faceAsked) {
         faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null;
         faceOut = Number(s.out) || 0; faceSide = Number(s.side) || 1;
-        faceStay = s.stay === true; faceUp = Number(s.up) || 0;
+        faceStay = s.stay === true; faceUp = Number(s.up) || 0; faceName = String(s.name || '');
         faceForms = Array.isArray(s.forms) ? s.forms.map(String) : [];
         if (faceAsked === 'crop') { facedCrop = 0; }
         return;
@@ -1548,6 +1674,7 @@ sp.on('tick', function () {
       return;
     }
     case 'shot':
+    case 'click':
     case 'key': {
       // A key with "ifMenu": [names] is pressed only while one of those menus
       // is open: the first step of a task shuts what a failed task before it
@@ -1566,14 +1693,18 @@ sp.on('tick', function () {
         }
         // A held key, or keys held together, go as { code, hold, with }.
         const held = s.do === 'key' && (Number(s.hold) > 0 || Array.isArray(s.with));
+        // A click (#9552) goes as { button, hold }: the left button swings
+        // or, held, draws and lets fly a bow.
         waitingAsk = ask(s.do, s.do === 'shot' ? String(s.name || ('step-' + at)) :
+          s.do === 'click' ? { button: String(s.button || 'left'), hold: Number(s.hold) || 150 } :
           held ? { code: Number(s.code), hold: Number(s.hold) || 120, with: (s.with || []).map(Number) } : Number(s.code));
         return;
       }
       const reply = readAck(waitingAsk);
       if (reply) {
-        if (s.do === 'key' && reply.ok !== true) {
-          fail(reply.legacy ? 'the runner did not confirm keyboard delivery; update Run-RealClient.ps1' : String(reply.note || 'the runner could not deliver the key'));
+        if ((s.do === 'key' || s.do === 'click') && reply.ok !== true) {
+          fail(reply.legacy ? 'the runner did not confirm ' + (s.do === 'key' ? 'keyboard' : 'mouse') + ' delivery; update Run-RealClient.ps1' :
+            String(reply.note || 'the runner could not deliver the ' + (s.do === 'key' ? 'key' : 'click')));
         } else { pass(reply.note); }
         return;
       }
