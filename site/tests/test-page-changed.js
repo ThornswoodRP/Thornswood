@@ -18,7 +18,7 @@ const { PRIVACY, PENDING, wording, sha, longDate, forMode, gitIn, treeErrors, ch
 const ROOT = path.join(__dirname, '..', '..');
 const PAGES = ['terms', 'privacy', 'rules'];
 const EXPECT = {
-  terms: '2026-12-15',
+  terms: '2026-12-22',
   rules: '2026-12-04'
 };
 

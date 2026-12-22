@@ -3,7 +3,7 @@
 The agreement between you and Thornswood, in the shortest form that is still
 honest.
 
-Last changed: 15 December 2026.
+Last changed: 22 December 2026.
 
 Thornswood is a free fan project run by a small team in their own time. Using the
 site, the launcher, the Discord or the server means you accept what is below.
