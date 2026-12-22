@@ -37,7 +37,8 @@ const expression = C.readText + ';(' + (async function (files) {
     fr.srcdoc = '<!DOCTYPE html><html><head><style>#chat{position:absolute;bottom:30px;left:30px}#chat .chat-main{position:relative;width:495px}</style></head><body><div id="chat"><div class="chat-main"><div class="list" style="height:320px">' +
       '<div class="chat-list" style="height:100%;overflow-y:scroll;font-size:16px"></div></div><div class="input"><div class="chat-input">' +
       '<span id="chatInput" contenteditable="true" placeholder="Say something" style="display:block"></span></div></div></div></div></body></html>';
-    fr.onload = () => ok(fr);
+    // Laid out first: until then its 100vw is 0, and so is every size drawn from it.
+    fr.onload = () => { fr.getBoundingClientRect(); ok(fr); };
     document.body.appendChild(fr);
   });
   const win = f.contentWindow, doc = win.document, $ = (id) => doc.getElementById(id);

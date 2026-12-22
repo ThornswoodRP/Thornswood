@@ -34,7 +34,8 @@ const expression = C.readText + ';(' + (async function (files, voice) {
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:absolute;left:0;top:0;border:0;width:1280px;height:720px';
     fr.srcdoc = '<!DOCTYPE html><html><body></body></html>';
-    fr.onload = () => ok(fr);
+    // Laid out first: until then its 100vw is 0, and so is every size drawn from it.
+    fr.onload = () => { fr.getBoundingClientRect(); ok(fr); };
     document.body.appendChild(fr);
   });
   const win = f.contentWindow, doc = win.document, $ = (id) => doc.getElementById(id);
