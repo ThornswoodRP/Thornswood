@@ -26,6 +26,7 @@ function makePage() {
         return c;
       },
       remove() { if (this.parentNode) { this.parentNode.removeChild(this); } },
+      dispatchEvent(ev) { pg.fire(this, ev.type, ''); return true; },
       after(c) { this.parentNode.insertBefore(c, this.nextSibling); },
       replaceWith(c) { this.parentNode.insertBefore(c, this); this.remove(); },
       insertBefore(c, ref) {
@@ -142,7 +143,8 @@ function makePage() {
     return '<' + tag + attrs + '>' + (VOID.indexOf(tag) >= 0 ? '' : k.innerHTML + '</' + tag + '>');
   }
   function matcher(sel) {
-    const last = String(sel).trim().split(/\s+/).pop();
+    const parts = String(sel).trim().split(/\s+/), last = parts.pop();
+    const inside = parts.length ? matcher(parts.join(' ')) : null;
     const m = /^([a-z0-9]*)(?:#([\w-]+))?((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/i.exec(last);
     if (!m) { return function () { return false; }; }
     const classes = m[3] ? m[3].split('.').filter(Boolean) : [];
@@ -154,6 +156,7 @@ function makePage() {
       if (classes.some(function (c) { return have.indexOf(c) < 0; })) { return false; }
       if (m[4] && !el.hasAttribute(m[4])) { return false; }
       if (m[4] && m[5] !== undefined && el.getAttribute(m[4]) !== m[5]) { return false; }
+      for (let up = el.parentNode; inside && !inside(up); up = up.parentNode) { if (!up.parentNode) { return false; } }
       return true;
     };
   }
@@ -284,8 +287,9 @@ function makePage() {
         l.heard++;
         l.fn.call(node, ev);
       }
-      // The handler a page set as a property, when the event bubbles or is on its own node.
-      if (!capture && !ev.now && node.nodeType === 1 && typeof node['on' + type] === 'function') { ev.currentTarget = node; node['on' + type](ev); }
+      // The handler a page set as a property, when the event bubbles or is on its own node. A click's is
+      // left to click(), which the harnesses that fire one call or stand in for.
+      if (type !== 'click' && !capture && !ev.now && node.nodeType === 1 && typeof node['on' + type] === 'function') { ev.currentTarget = node; node['on' + type](ev); }
     }
     for (let i = pathUp.length - 1; i >= 1 && !ev.stopped; i--) { run(pathUp[i], true, false); }
     if (!ev.stopped) { run(pathUp[0], false, true); }
