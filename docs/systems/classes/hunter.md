@@ -83,6 +83,12 @@ and it is a different yield and a different wait from dressing a body.
 | Rabbit, gives Raw Rabbit Leg | 2 (`38b0e`, `38b0f`, both Skyrim.esm) | Novice |
 | Charred skeever, gives Cooked Skeever | 1 advanced (`775fe:Skyrim.esm`), 2 expert (`52185`, `52189`, both Skyrim.esm) | The record's own rank |
 | Dead horker in the Skaal village, gives what its record's list holds | 1 (`38a83:Dragonborn.esm`) | Advanced, the rank of a horker body |
+| Spider egg sac in a spider lair, gives Spider Egg | 1 (`3fa7d:Skyrim.esm`) | Novice |
+| Web sac with a meal in it, gives Spider Egg | 1 (`2066a:Skyrim.esm`) | Novice |
+
+The egg sacs and web sacs in spiders' lairs are where Skyrim keeps its
+spider eggs, and no spider carries any (Patrick, 22 December 2026). They
+work like a rack: press E on one.
 
 The wait is the rack's rank, not yours. It is kept on the rack, not
 on you: once a rack is picked, it is picked for every hunter until the
