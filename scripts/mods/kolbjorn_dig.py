@@ -17,7 +17,9 @@ it. This puts those markers in the state the finished quest leaves them in:
 
 A few things in the way are no marker's (SPENT). The quest, or a script that
 counts its first run's dead, opens them once and they stay open. Those start
-switched off, as they are once that has happened.
+switched off, as they are once that has happened. One gate (UNTIED) starts open
+and that same fight shuts it and opens it again, so it is let go of the two
+things that move it; the levers in the catacomb still do.
 """
 import struct
 
@@ -54,10 +56,12 @@ SPENT = (
     (0x20d66, 0x23912),  # the stone door between the entrance hall and the main hall, a quest skull's
     (0x18142, 0x23a32),  # the gate over the main hall's bridge, open once four draugr are dead
     (0x20d50, 0x48ac0),  # what shuts the room past it on whoever comes in, for that fight
-    (0x20d52, 0x79986),  # what opens both gates after it, and would shut the second again
     (0x17fb3, 0x6bdd3),  # the sarcophagus lid over the way out of the boss room
     (0x28b12, 0x21),     # the mark that keeps walkers off that way while the lid is on
 )
+# The gate between the upper room and the catacomb, and what moves it for the fight.
+UNTIED, UNTIED_BASE, UNTIED_FROM = 0x20d4b, 0x23a32, [0x20d50, 0x20d52]
+TIES = (b'XAPD', b'XAPR')  # who activates it, and the flags of that list
 
 
 def stop(why):
@@ -78,14 +82,16 @@ def receipt(policy):
         return None
     on = [fid for fid, _, mode in MARKERS if mode == 'enable']
     off = [fid for fid, _, mode in MARKERS if mode == 'disable'] + [fid for fid, _ in SPENT]
-    return {key: ['%x:Dragonborn.esm' % fid for fid in fids] for key, fids in (('enabled', on), ('disabled', off))}
+    return {key: ['%x:Dragonborn.esm' % fid for fid in fids]
+            for key, fids in (('enabled', on), ('disabled', off), ('untied', [UNTIED]))}
 
 
 def switch(refs, policy):
     """Give the tables the cast and the catalogue read (reference to its row)
     the state the last plugin gives these. Neither reads the last plugin."""
-    for key, refs_of in (receipt(policy) or {}).items():
-        for ref in refs_of:
+    state = receipt(policy) or {'enabled': [], 'disabled': []}
+    for key in ('enabled', 'disabled'):
+        for ref in state[key]:
             refs.setdefault(ref, {})['disabled'] = key == 'disabled'
 
 
@@ -116,7 +122,7 @@ def entries(plugins, win, policy, subrecords, vmad_parse):
             stop('the quest no longer calls %x %s' % (fid, name))
     chosen = []
     for fid, base, mode in ([(fid, MARKER[1], mode) for fid, _, mode in MARKERS] +
-                            [(fid, base, 'disable') for fid, base in SPENT]):
+                            [(fid, base, 'disable') for fid, base in SPENT] + [(UNTIED, UNTIED_BASE, 'untie')]):
         row = win.get((b'REFR', (OWNER, fid)))
         if row is None or row.flags & DELETED:
             stop('%x is missing' % fid)
@@ -127,13 +133,20 @@ def entries(plugins, win, policy, subrecords, vmad_parse):
             stop('%x is no longer the %x that stands by itself' % (fid, base))
         if bool(row.flags & DISABLED) != (mode == 'enable'):
             stop('%x already starts switched %s' % (fid, 'off' if row.flags & DISABLED else 'on'))
+        if mode == 'untie' and sorted(src.gid(struct.unpack_from('<I', b)[0]) for t, b in fields
+                                      if t == b'XAPR') != [(OWNER, by) for by in UNTIED_FROM]:
+            stop('something else moves the gate %x now' % fid)
         chosen.append((row, mode))
     return chosen
 
 
 def flags(row, mode):
     clean = row.flags & ~COMPRESSED
-    return clean & ~DISABLED if mode == 'enable' else clean | DISABLED
+    return clean | DISABLED if mode == 'disable' else clean & ~DISABLED
+
+
+def fields_of(pairs, mode):
+    return [(t, b) for t, b in pairs if mode != 'untie' or t not in TIES]
 
 
 def verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse, copied):
@@ -149,7 +162,6 @@ def verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_pa
         actual = win.get((b'REFR', gid))
         if (actual is None or actual.pi != last.index or actual.flags != flags(source, mode) or
                 last.gid(actual.ctx[1]) != src.gid(source.ctx[1]) or actual.ctx[2] != source.ctx[2] or
-                subrecords(last.data(actual)) != copied(source)):
-            fails.append('Kolbjorn Barrow: %x is not switched %s, as it stands, in the last plugin'
-                         % (gid[1], 'on' if mode == 'enable' else 'off'))
+                subrecords(last.data(actual)) != fields_of(copied(source), mode)):
+            fails.append('Kolbjorn Barrow: %x is not what "%s" makes of it in the last plugin' % (gid[1], mode))
     return fails

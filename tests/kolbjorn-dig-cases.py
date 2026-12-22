@@ -39,10 +39,15 @@ def placed(fid, base, off, extra=()):
             0x400 | (0x800 if off else 0))
 
 
+def ties(*by):
+    return [(b'XAPD', b'\0')] + [(b'XAPR', struct.pack('<If', MINE | fid, 0)) for fid in by]
+
+
 def source(change=None):
     rows = {fid: placed(fid, 0x3b, fid in OFF_AT_FIRST, [(b'XLRT', struct.pack('<I', MINE | 0x99))])
             for fid, _, _ in K.MARKERS}
     rows.update({fid: placed(fid, base, False, [(b'XTRI', struct.pack('<I', 49))]) for fid, base in K.SPENT})
+    rows[K.UNTIED] = placed(K.UNTIED, K.UNTIED_BASE, False, ties(*K.UNTIED_FROM))
     rows[FIRST_FLOOR], rows[FIRST_DEAD] = placed(FIRST_FLOOR, 0x3b, True), placed(FIRST_DEAD, 0x3b, False)
     names = [(fid, name) for fid, name, _ in K.MARKERS]
     if change:
@@ -56,7 +61,7 @@ def source(change=None):
                 F.group(label, 6, F.group(label, 8, b''.join(refs))))
 
     skyrim = F.plugin([F.group(b'STAT', 0, b''.join(
-        F.record(b'STAT', base, [(b'EDID', b'Base%x\0' % base)]) for base in sorted({0x3b} | {b for _, b in K.SPENT})))])
+        F.record(b'STAT', base, [(b'EDID', b'Base%x\0' % base)]) for base in sorted({0x3b, K.UNTIED_BASE} | {b for _, b in K.SPENT})))])
     zero = struct.pack('<i', 0)
     dragonborn = F.plugin([
         F.group(b'QUST', 0, F.record(b'QUST', MINE | K.QUEST, [(b'EDID', K.QUEST_NAME),
@@ -84,11 +89,19 @@ class KolbjornTests(unittest.TestCase):
     def test_everything_starts_as_the_finished_quest_leaves_it(self):
         chosen = {row.fid & 0xffffff: K.flags(row, mode) for row, mode in entries()}
         on = {fid for fid, flags in chosen.items() if not flags & 0x800}
-        self.assertEqual(on, OFF_AT_FIRST)
+        self.assertEqual(on, OFF_AT_FIRST | {K.UNTIED})
         self.assertEqual(set(chosen) - on, {0x2665a, 0x181c7, 0x181c8, 0x181c9, 0x181ca,  # the ash outside
                                             0x182b1, 0x181c2, 0x181c3, 0x181c4} |         # and inside, dig by dig
                          {fid for fid, _ in K.SPENT})
         self.assertEqual({int(ref.split(':')[0], 16) for refs in K.receipt(POLICY).values() for ref in refs}, set(chosen))
+
+    def test_the_catacomb_gate_is_let_go_of_the_fight_and_keeps_the_rest(self):
+        plugins, win = source()
+        row = win[b'REFR', ('dragonborn.esm', K.UNTIED)]
+        fields = L.subrecords(plugins[1].data(row))
+        self.assertEqual([t for t, _ in fields], [b'NAME', b'XAPD', b'XAPR', b'XAPR', b'DATA'])
+        self.assertEqual(K.fields_of(fields, 'untie'), [fields[0], fields[-1]])
+        self.assertEqual(K.fields_of(fields, 'disable'), fields)
 
     def test_one_floor_in_the_main_hall_and_every_later_digs_dead(self):
         floors = [name for _, name, mode in K.MARKERS if name.endswith('MainRoomDebris')]
@@ -124,6 +137,8 @@ class KolbjornTests(unittest.TestCase):
                 'already off': edit(0x181c7, flags=0xc00),
                 'already on': edit(0x20e3e, flags=0x400),
                 'a gate that is another thing': lambda rows, names: rows.update({0x18142: placed(0x18142, 0x3b, False)}),
+                'a gate something else moves too': lambda rows, names: rows.update(
+                    {K.UNTIED: placed(K.UNTIED, K.UNTIED_BASE, False, ties(*K.UNTIED_FROM, 0x99))}),
                 'renamed in the quest': lambda rows, names: names.pop(0)}.items():
             with self.subTest(why), self.assertRaises(SystemExit):
                 entries(change)
@@ -142,7 +157,7 @@ class KolbjornTests(unittest.TestCase):
         made = {'achr': [], 'refr': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [], 'alch': []}
         chosen = K.entries(plugins, source_win, POLICY, L.subrecords, L.vmad_parse)
         for e, mode in chosen:
-            made['refr'].append((rn.one(src, e.fid, 'fixture'), K.flags(e, mode), L.pack_subrecords(copied(e)), e))
+            made['refr'].append((rn.one(src, e.fid, 'fixture'), K.flags(e, mode), L.pack_subrecords(K.fields_of(copied(e), mode)), e))
             ce = source_win[b'CELL', src.gid(e.ctx[1])]
             made['cell'][src.gid(ce.fid)] = (rn.one(src, ce.fid, 'fixture'), ce.flags, src.data(ce), ce)
             if e.ctx[0] is not None:

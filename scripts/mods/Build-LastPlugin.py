@@ -284,7 +284,7 @@ WHAT IT PUTS IN THE PLUGIN
       ash, inside and out, until its dig quest clears it, and step 2 stops
       that quest. kolbjorn_dig.py switches the quest's own markers as the
       finished quest leaves them, and whatever stands under one follows it;
-      and it switches off the few gates the quest opens for good. The draugr
+      and it opens for good the few gates the quest does. The draugr
       stand under those markers, so the catalogue is told of them too.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
@@ -3764,7 +3764,7 @@ def build(data_dir, tables_dir=None):
             src = plugins[e.pi]
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
-                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+                                pack_subrecords(kolbjorn_dig.fields_of(copy_record(src, e, rn, strings, what), mode)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
             pairs = claimable_doors.copy_pairs(src, subrecords(src.data(e)), rn)
