@@ -167,7 +167,7 @@ A new character arrives in the creation cellar in a tunic and boots, and the
 race menu opens. That is where you make your face and give your character a
 name that belongs in Skyrim.
 
-When you close it, the panel behind **K** opens on its own. It holds the three
+When you close it, the panel to make your character opens on its own. It holds the three
 choices on the [Professions](/classes) page: your class, your profession and
 the half of it you will make your own.
 
@@ -189,7 +189,7 @@ You start with the clothes you stand in and forty gold, once. A Miner, a
 Farmer, a Fisher and a Woodworker are handed the tool their work needs the
 moment they pick it. Everything else you earn, make, buy or are given.
 
-The same panel is behind **K** from then on: your rank, your recipe book and
+The same pages are in the menu on **Escape** from then on: your rank, your recipe book and
 your skill points.
 
 ---

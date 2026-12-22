@@ -1049,7 +1049,7 @@
                   </Grid>
                 </tw:NavButton>
                 <!-- Help is the site's help page, opened in the browser (#3146).
-                     In the game it is F7; the launcher keeps no third copy. -->
+                     In the game it is in the Esc menu; the launcher keeps no third copy. -->
                 <Button x:Name="NavHelp" Theme="{StaticResource Nav}" ToolTip.Tip="Opens the help on the site" AutomationProperties.Name="Help, opens the help on the site">
                   <StackPanel>
                     <Path Width="21" Height="21" Stretch="Uniform" HorizontalAlignment="Center"
