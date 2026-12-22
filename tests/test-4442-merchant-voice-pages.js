@@ -99,7 +99,7 @@ const silenceBranch = (/if \(word === '\/silence'\) \{([\s\S]*?)\n    \}/.exec(s
 const unsilenceBranch = (/if \(word === '\/unsilence'\) \{([\s\S]*?)\n    \}/.exec(staff) || [])[1] || '';
 
 const party = read('game/ui/thornswood-party.js');
-const partyRows = party.slice(party.indexOf("html += '<div data-esc-part=\"party\"><h3>Your party</h3>';"), party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"));
+const partyRows = party.slice(party.indexOf("html += '<div data-esc-part=\"party\"><h3>Your party'"), party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"));
 const friendRows = party.slice(party.indexOf("html += '<div data-esc-part=\"friends\"><h3>Friends</h3>';"), party.indexOf("html += '<div data-esc-part=\"online\"><h3>Near you</h3>';"));
 
 const discord = read('bot/Apply-Discord.py');

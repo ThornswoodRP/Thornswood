@@ -11101,7 +11101,7 @@
 
     if (returnFromHallWalk(e)) return;
 
-    if (typeof giveUpPress === 'function' && giveUpPress(e)) return;
+    if (giveUpPress(e)) return;
     // Independent look actions take priority only when they apply to this target.
     if (lookActionPress(e)) return;
     if (driverPress(e)) return;

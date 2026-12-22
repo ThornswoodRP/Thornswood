@@ -260,7 +260,7 @@ function rig(opts) {
     // for. Nobody is looked at here; test-1595-deliver.js has the press.
     'function deliverPress() { return false; }\n' +
     'function robPress() { return false; }\n' +
-    'let hallDoorEscapeAt = 0; function returnFromHallWalk() { return false; }\n' +
+    'let hallDoorEscapeAt = 0; function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
     // The same key's check in the inventory (#1384). No inventory is open
     // here, so it passes every key on as well.
     "function repairPress() { return false; }\n" +

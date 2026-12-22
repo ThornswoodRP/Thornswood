@@ -199,7 +199,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
       const button = { tagName: 'BUTTON', click() { st.clicks++; } };
       const doc = { activeElement: button };
       const make = new Function('root', 'introKey', 'slots', 'draw', 'play', 'forget', 'tell', 'Date', 'setTimeout', 'clearTimeout', 'frontHere', 'document',
-        'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = true, forgetInput = null;\n' + KEYS + '\n' + 'return { onKey: onKey, keys: keysSay };');
+        'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = true, quitting = false, elQuit = null;\n' + KEYS + '\n' + 'return { onKey: onKey, keys: keysSay };');
       const api = make({ className: 'waiting turn', contains(n) { return n === button; } }, () => false, () => [{ id: 1, c: 1 }], () => { }, () => { st.played++; }, () => { },
         s => st.told.push(s), { now: () => st.now }, () => ({}), () => { }, () => { }, doc);
       const key = k => { let stopped = false; api.onKey({ key: k, preventDefault() { stopped = true; } }); return stopped; };
@@ -224,7 +224,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
       yes('line: Enter with no button focused is left alone', r.key('Enter') === false && r.st.clicks === 0 && r.st.played === 0);
     }
   }
-  yes('line: Join now takes the keyboard when the turn comes', /if \(first && elTurn\) elTurn\.focus\(\);/.test(src));
+  yes('line: Join now takes the keyboard when the turn comes', /if \(first && elTurn\) \{ elTurn\.focus\(\);/.test(src));
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

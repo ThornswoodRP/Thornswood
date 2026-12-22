@@ -126,7 +126,7 @@ function rig(opts) {
     // carry a letter for; test-1595-deliver.js has what it does.
     'function deliverPress() { return false; }\n' +
     'function robPress() { return false; }\n' +
-    'function returnFromHallWalk() { return false; }\n' +
+    'function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
     'function driverPress() { return false; }\n' +
