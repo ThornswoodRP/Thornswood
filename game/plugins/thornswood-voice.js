@@ -83,7 +83,8 @@ function iniNumber(text, key, fallback) {
 
   voice-status.txt   written by the launcher   "<mic> <peers> <talking> <mode> <silent>"
   voice-ptt.txt      written by us             "<on> <mode>"
-  voice-muted.txt    written by us             "<profileId> <profileId> ..."
+  voice-muted.txt    written by us             "<profileId> <profileId> ...", ended by
+                                               a new line, also when it is empty
 */
 const STATUS_FILE = 'voice-status.txt';
 const PTT_FILE    = 'voice-ptt.txt';
@@ -642,7 +643,7 @@ function writeMuted(raw) {
   lastMutedWritten = line;
   const n = line ? line.split(' ').length : 0;
   log('mute list for the launcher: ' + n + (n === 1 ? ' person' : ' people') +
-      (writeChannel(MUTED_FILE, line) ? '' : ', but the file could not be written'));
+      (writeChannel(MUTED_FILE, line + '\n') ? '' : ', but the file could not be written'));
 }
 
 sp.on('browserMessage', guard('browserMessage', (event) => {
