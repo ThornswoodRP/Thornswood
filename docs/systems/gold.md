@@ -133,7 +133,7 @@ container in a claimed building loses 5% a day, written when the chest
 is next opened. See [Durability](durability.md). Notice fees, job fees, a job's reward, letter fees, and a haul's fee and pay are counted
 on the ledger. The courts' shares of fares and board fees, and their taxes, are
 real gold in the court's coffer (#9846). Gold people put in the drop
-box, rent among it, is real gold in the hold's drop box (#2298), which
+box, rent among it, are real gold in the hold's drop box (#2298), which
 the hold's officers take out. The payouts are a
 letter's 15, to the courier on delivery or back to the sender when
 they take it down, a job's reward, to whoever took the job on Pay the

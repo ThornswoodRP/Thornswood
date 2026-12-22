@@ -222,7 +222,9 @@ not turn eviction, rent, the box or the board off.
 It does not grant a recipe, a spell, a class verb, or a rank. It does
 not mint coin. A Jarl who wants gold takes it from the court's coffer,
 which holds the fares, the board fees and the taxes, from the hold's drop box,
-which holds what people put in, or from somebody under the theft rule. See
+which holds what people put in, or from somebody under the theft rule. The hold's ledger is a record only: only the
+payouts on the trading company page, a job's reward and a letter's 15
+leave it. See
 [Notice boards](noticeboards.md), the drop box.
 
 ## Where this is

@@ -2,6 +2,8 @@
 /*
   test-scenario-courts.js
 
+  Scenario: systems/offices.md
+
   Scenario: systems/offices.md, "A court on the Office pages"
 
   Whiterun's court end to end: the WHOLE of game/gamemode.js over the stand-in
