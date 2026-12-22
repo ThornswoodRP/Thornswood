@@ -9625,11 +9625,35 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
   if (!work) return 'This carcass is unavailable for now.';
   return work.open(actorId, refrId, baseDesc);
+}
+
+/**
+ * Writes where the server has a body somebody pressed and was refused for
+ * reach (#9716). A game only lets E be pressed on what is in front of the
+ * person, so the person's place is where that game shows the body to within a
+ * press, and the distance is how far the two places for it are apart. The
+ * activity is what the server's runtime had the animal doing when it died:
+ * wandering, fighting or running away.
+ */
+function logBodyOutOfReach(actorId, refrId) {
+  try {
+    const person = mp.get(actorId, 'locationalData'), body = mp.get(refrId, 'locationalData');
+    const runtime = globalThis.__thornswoodNpcRuntime;
+    const status = runtime && runtime.getActorStatus ? runtime.getActorStatus(refrId) : null;
+    const place = at => at.pos.map(v => Math.round(v)).join(',') + ' in ' + at.cellOrWorldDesc;
+    log('carcass out of reach: body', Number(refrId).toString(16), 'at', place(body) + ',',
+        'pressed by', Number(actorId).toString(16), 'at', place(person) + ',',
+        Math.round(Math.hypot(...person.pos.map((v, i) => v - body.pos[i]))), 'apart, last activity',
+        status ? status.mode : 'unknown');
+  } catch (e) {
+    log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
+  }
 }
 
 /**
@@ -9671,7 +9695,7 @@ function huntGate(actorId, refrId, baseDesc) {
 
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
-  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.' };
+  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.', outOfReach: true };
   if(!globalThis.__thornswoodResourceStock) return { refusal: 'This carcass is unavailable for now.' };
 
   const refusal = classGate(actorId, 'loot');
