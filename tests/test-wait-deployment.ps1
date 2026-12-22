@@ -87,7 +87,8 @@ Yes '4. several end 0 once every one is done' ($r.Code -eq 0 -and $r.Text -match
 $r = Run @(5, 3)
 Yes '   and 1 when any one fails' ($r.Code -eq 1 -and $r.Text -match 'deployment 3: failure')
 
-$mr = Get-Content -LiteralPath (Join-Path $Repo '.github/workflows/merge-release.yml') -Raw
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+$mr = Get-MergeReleaseText
 $pm = Get-Content -LiteralPath (Join-Path $Repo '.github/workflows/promote-main.yml') -Raw
 Yes '5. merge-release.yml waits on its Deployments to Dev, Site and Discord bot' ($mr.Contains('name: The box ran it') -and $mr.Contains('steps.devdeploy.outputs.id') -and $mr.Contains('steps.appdeploy.outputs.ids') -and $mr.Contains('./scripts/release/Wait-Deployment.ps1'))
 Yes '   and promote-main.yml on its Deployment to Main' ($pm.Contains('name: The live server ran it') -and $pm.Contains('steps.deploy.outputs.id') -and $pm.Contains('./scripts/release/Wait-Deployment.ps1'))

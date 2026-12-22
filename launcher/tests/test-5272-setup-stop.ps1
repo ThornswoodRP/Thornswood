@@ -76,9 +76,9 @@ $sep = [IO.Path]::DirectorySeparatorChar
 # ---- the window, read -------------------------------------------------------------
 $start = Code (Body $win 'void Start()')
 Yes 'Install leaves the button on, as Stop, for the whole install' (
-    $start -match 'installing = true;' -and $start -notmatch 'btnClose\.IsEnabled = false;' -and $start -match 'btnClose\.Content = StopLabel\(')
+    $start -match 'installing = true;' -and $start -notmatch 'btnClose\.IsEnabled = false;' -and (Code (Body $win 'void SetStage(')) -match 'btnClose\.Content = value == Stage\.Installing && !stopped \? StopLabel\(null\)')
 Yes 'a press while installing asks the stop, and closes the window only when not installing' (
-    $win -match 'btnClose\.Click \+= delegate \{ BackOrClose\(\); \};' -and (Code (Body $win 'void BackOrClose()')) -match 'if \(installing\) AskStop\(\);')
+    $win -match 'btnClose\.Click \+= delegate \{ NotNowOrClose\(\); \};' -and (Code (Body $win 'void NotNowOrClose()')) -match 'if \(installing\) AskStop\(\);')
 $closing = Code (Body $win 'void OnClosing(')
 Yes 'the X and Alt+F4 while installing ask the same stop, and keep the window up for what it did' (
     $closing -match 'if \(!installing\)\s*\{' -and $closing -match 'e\.Cancel = true;' -and $closing -match 'AskStop\(\);')

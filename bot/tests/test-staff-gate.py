@@ -113,10 +113,6 @@ BUTTONS = [
     # Report a problem in #test-findings (#3155): playtesters and staff, five
     # an hour each, problem_refusal. bot/tests/test-3155-problems.py holds it.
     ('thornswood:problem', ANYBODY),
-    # See every faction and hold in #staff-updates (#7535): staff ranks only,
-    # and the button checks the rank again, toggle_see_all.
-    # bot/tests/test-7535-see-all-and-law-index.py presses it.
-    ('thornswood:see-all', ANYBODY),
 ]
 
 # Staff: the council (Owner, Co-Owner and every lead, #3317, Patrick, 22 Oct)
@@ -337,10 +333,10 @@ hook = inspect.getsource(bot.Thornswood.setup_hook)
 VIEWS = re.findall(r'add_view\((\w+)\((?:desk)?\)\)', hook)
 yes('setup_hook registers the ticket panel and each ticket desk\'s (#3317), the '
     'ticket tools, the hold panel, the ping buttons in #welcome, the office panel '
-    '(#2551), the faction panel (#3317), Report a problem (#3155), See every '
-    'faction and hold (#7535) and no other panel (the Live smoke rows are gone)',
+    '(#2551), the faction panel (#3317), Report a problem (#3155) and no other '
+    'panel (the Live smoke rows and the see-all button of #7535 are gone)',
     sorted(VIEWS) == ['FactionPanel', 'HoldPanel', 'OfficePanel', 'PingPanel',
-                      'ProblemPanel', 'SeeAllPanel', 'TicketPanel', 'TicketPanel',
+                      'ProblemPanel', 'TicketPanel', 'TicketPanel',
                       'TicketTools']
     and 'live_smoke' not in hook
     and hook.count('add_view(') == len(VIEWS))

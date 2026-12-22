@@ -29,12 +29,28 @@
 # check. A promotion somebody started by hand is never cancelled: it may be
 # main going back to an older build on purpose (promote-main.yml's header).
 #
+# A HOTFIX (#9810). hotfix.yml's build never runs on Dev: the box tries it on
+# a copy of the live server, for a Deployment to Hotfix, whose success starts
+# this the same way. It goes ahead of whatever waits: a promotion this
+# workflow started that still waits for his approval is cancelled, a newer
+# build's too, so he is asked for the urgent one at once. While a hotfix's
+# promotion is not over, no other build's is started, since it would wait
+# behind it or take its place in line. When it is over, promote-main.yml
+# starts this itself (workflow_dispatch, naming its run), and the build Dev
+# runs then is asked for, one cancelled for the hotfix again too. One
+# Patrick rejected is still not asked again.
+#
 # The run's own token. It runs no action and checks nothing out.
 name: Promote what Dev runs
 run-name: Promote what Dev runs now
 
 on:
   deployment_status:
+  workflow_dispatch:
+    inputs:
+      after:
+        description: 'The run of promote-main.yml, for a hotfix, that is over'
+        required: true
 
 permissions:
   contents: read
@@ -43,9 +59,10 @@ jobs:
   start:
     name: Start the promotion to main
     if: >-
-      ${{ github.event.deployment_status.state == 'success' &&
-          github.event.deployment.environment == 'Dev' &&
-          github.event.deployment.payload.release != '' }}
+      ${{ (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+          (github.event.deployment_status.state == 'success' &&
+          (github.event.deployment.environment == 'Dev' || github.event.deployment.environment == 'Hotfix') &&
+          github.event.deployment.payload.release != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # On the job, after its if, never at the top of the file (#8902). The box
@@ -54,11 +71,14 @@ jobs:
     # cancelling the older. With the group at the top every status joined it,
     # so on 13 Dec 2026 the run for Dev's build-1.3.209 waited behind one of
     # them and was cancelled by the next, and that build was never put to
-    # Patrick. Here only a Dev success waits in the group, and a newer one
-    # taking an older one's place is right: the step asks about the newest.
+    # Patrick. Here only a run the if lets through waits in the group. All of
+    # them wait, in the order they came (queue: max), since a hotfix's and a
+    # Dev build's ask for different things and neither may take the other's
+    # place (#9810).
     concurrency:
       group: promote-on-dev
       cancel-in-progress: false
+      queue: max
     permissions:
       actions: write
       deployments: read
@@ -116,9 +136,25 @@ jobs:
           $repo = $env:GITHUB_REPOSITORY
 
           # The Release's tag, from the Deployment in the event file, never
-          # pasted into this script's text.
+          # pasted into this script's text. After a hotfix's promotion, from
+          # the newest Deployment to Dev that ended in success.
           $event = Get-Content -Raw -LiteralPath $env:GITHUB_EVENT_PATH | ConvertFrom-Json
-          $tag = Release-Of $event.deployment
+          $after = ''
+          $hotfix = $false
+          $tag = ''
+          if ($event.PSObject.Properties['deployment']) {
+            $tag = Release-Of $event.deployment
+            $hotfix = [string]$event.deployment.environment -ceq 'Hotfix'
+          } else {
+            $after = [string]$event.inputs.after
+            if ($after -notmatch '^\d{1,20}$') { Stop-Start "'$after' is no run" }
+            $raw = gh api "repos/$repo/deployments?environment=Dev&per_page=30"
+            if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Dev could not be read' }
+            foreach ($d in @(($raw -join "`n") | ConvertFrom-Json)) {
+              if ((Release-Of $d) -and (Deployment-Status $d).state -eq 'success') { $tag = Release-Of $d; break }
+            }
+            if (-not $tag) { Leave 'No build runs on Dev, so no promotion is started.' }
+          }
           $version = Version-Of $tag
           if ($null -eq $version -or $tag -notmatch '^build-1\.3\.\d{1,5}$') { Leave "Dev runs $tag, which is no build-1.3.<n> Release, so no promotion is started." }
 
@@ -135,6 +171,11 @@ jobs:
             break
           }
 
+          # Which builds are hotfixes: each has a Deployment to Hotfix.
+          $raw = gh api "repos/$repo/deployments?environment=Hotfix&per_page=100"
+          if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Hotfix could not be read' }
+          $hotfixes = @(@(($raw -join "`n") | ConvertFrom-Json) | ForEach-Object { Release-Of $_ } | Where-Object { $_ })
+
           # The promotions started before.
           $raw = gh api "repos/$repo/actions/workflows/promote-main.yml/runs?per_page=50"
           if ($LASTEXITCODE -ne 0) { Stop-Start 'the runs of promote-main.yml could not be read' }
@@ -142,11 +183,15 @@ jobs:
           foreach ($r in @((($raw -join "`n") | ConvertFrom-Json).workflow_runs)) {
             if ([string]$r.display_title -notmatch '^Promote (\S+) to main$') { continue }
             $rtag = $Matches[1]
+            # One cancelled for the hotfix is asked again once that is over.
+            if ($rtag -eq $tag -and $after -and $r.status -eq 'completed' -and $r.conclusion -eq 'cancelled') { continue }
             if ($rtag -eq $tag) { Leave "A promotion of $tag was started before (run $($r.id), $($r.status) $($r.conclusion)): $($r.html_url)" }
-            if ($r.status -eq 'completed') { continue }
+            if ($r.status -eq 'completed' -or [string]$r.id -eq $after) { continue }
+            if (-not $hotfix -and $hotfixes -ccontains $rtag) { Leave "A promotion of the hotfix $rtag is $($r.status) (run $($r.id)), so $tag is asked for once that is over." }
             $rv = Version-Of $rtag
-            if ($null -ne $rv -and $rv -gt $version) { Leave "A promotion of the newer $rtag is $($r.status) (run $($r.id)), so $tag is not promoted." }
-            if ($null -ne $rv -and $rv -lt $version -and $rtag -match '^build-1\.3\.\d{1,5}$' -and
+            $ahead = $hotfix -and $hotfixes -cnotcontains $rtag
+            if ($null -ne $rv -and $rv -gt $version -and -not $ahead) { Leave "A promotion of the newer $rtag is $($r.status) (run $($r.id)), so $tag is not promoted." }
+            if ($null -ne $rv -and ($rv -lt $version -or $ahead) -and $rtag -match '^build-1\.3\.\d{1,5}$' -and
                 $r.status -in 'waiting', 'queued' -and $r.event -eq 'workflow_dispatch' -and $r.head_branch -eq 'main' -and
                 $r.actor.login -eq 'github-actions[bot]' -and $r.triggering_actor.login -eq 'github-actions[bot]') { $older += $r }
           }
@@ -155,9 +200,9 @@ jobs:
             if (-not (Waits-For-MainApproval $r $mainDeployments)) { continue }
             gh api -X POST "repos/$repo/actions/runs/$($r.id)/cancel" | Out-Null
             if ($LASTEXITCODE -ne 0) { Stop-Start "the waiting promotion run $($r.id) could not be cancelled" }
-            Write-Host "Cancelled run $($r.id), $($r.display_title), which waited for approval: $tag is newer."
+            Write-Host "Cancelled run $($r.id), $($r.display_title), which waited for approval: $tag $(if ($hotfix) { 'is a hotfix and goes first' } else { 'is newer' })."
           }
 
           gh api -X POST "repos/$repo/actions/workflows/promote-main.yml/dispatches" -f ref=main -f "inputs[tag]=$tag" | Out-Null
           if ($LASTEXITCODE -ne 0) { Stop-Start "promote-main.yml could not be started for $tag" }
-          Leave "Started promote-main.yml for **$tag**, which Dev runs now. It goes on the live server once Patrick approves that run."
+          Leave "Started promote-main.yml for **$tag**, which $(if ($hotfix) { 'passed on a copy of the live server' } else { 'Dev runs now' }). It goes on the live server once Patrick approves that run."

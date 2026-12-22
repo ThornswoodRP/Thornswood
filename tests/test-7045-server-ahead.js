@@ -80,7 +80,7 @@ const block = play.slice(blockAt, notLaunching);
 yes('3. Play asks before its refusal', blockAt >= 0 && notLaunching > blockAt &&
   /Verify\.ServerAheadOfRelease\(found, Updater\.ReleaseCopy\(cfg\)\)/.test(block) && /await AskForServersRelease\(ahead\);/.test(block));
 yes('3. and takes the waiting update when updates go in by themselves', /if \(cfg\.AutoUpdate\) UpdateBySelf\(\);/.test(block));
-yes('3. or says Install now when they do not', /Press Install now on the card above Play, then Play\./.test(block));
+yes('3. or offers Install now when they do not', /yes: "Install now", no: "Close"\)\) AfterThisPlay\(InstallNowPressed\);/.test(block));
 yes('3. and does not then send anybody to Fix', /return;\s*\}\s*\}\s*$/.test(block.trimEnd()) && !/Press Fix/.test(block));
 
 // 4. Fix asks before it judges the update.

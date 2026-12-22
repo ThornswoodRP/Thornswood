@@ -91,7 +91,8 @@ if ($null -ne $wj) {
 }
 
 # ---------------------------------------------------------------- R ----
-$wf = [IO.File]::ReadAllText((P '.github/workflows/merge-release.yml'))
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+$wf = Get-MergeReleaseText
 Yes 'R1 merge-release.yml adds it as the part modlist' ($wf.Contains("`$adds += @('modlist=' + (Resolve-Path 'records\collection-modlist.wabbajack').Path)"))
 $nsm = [IO.File]::ReadAllText((P 'scripts/release/New-SignedManifest.ps1'))
 Yes 'R2 New-SignedManifest.ps1 takes the part modlist into the signed record' ($nsm -match "\`$addParts = @\([^)]*'modlist'[^)]*\)")

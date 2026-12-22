@@ -65,8 +65,7 @@
   cursor rule restyles nothing.
 
   THE CONTRACT with thornswood-front.js, unchanged from the first cut:
-    window.thornswoodSkills = { open, close, toggle, isOpen, isCreating, setData, takeOn, setKey }
-    setKey(name)    SkillsKey's name, K unless it is bound elsewhere (#1919)
+    window.thornswoodSkills = { open, close, toggle, isOpen, isCreating, setData, takeOn }
     page -> plugin  'skills:ready' | 'skills:opened' | 'skills:closed' |
                     'skills:refresh' | 'skills:pick <words>' |
                     'skills:switch' (Change character, #3128)
@@ -264,8 +263,8 @@
     },
     'class': {
       title: 'Class',
-      lead: 'One class, for good. It is the one kind of work only you can do. Everything else you buy, trade for, or ask a friend to do.',
-      later: 'You can pick your class in the world, from this panel. One class, for good, when you do.',
+      lead: 'One class. It is the one kind of work only you can do. Everything else you buy, trade for, or ask a friend to do. A Master of another class can teach you its novice work, once in a life. Your first change of class is free; later ones cost skill points.',
+      later: 'You can pick your class in the world, from this panel.',
       rows: [
         { key: 'hunter', name: 'Hunter', desc: 'The only ones who can loot an animal they have brought down. Hides, meat and horn come from a hunter or from nobody.' },
         { key: 'fisher', name: 'Fisher', desc: 'The only ones who can take fish from the water. Every fish on every table was caught by one of you.' },
@@ -276,7 +275,7 @@
     },
     profession: {
       title: 'Profession',
-      lead: 'One profession, and one half of it to make your own. You know the novice work of the other half from the start. A Master of another profession can teach you their basics, and you may take that up twice.',
+      lead: 'One profession, and one half of it to make your own. You know the novice work of the other half from the start, and a Master of it can take it to Advanced. A Master of another profession can teach you their basics, and you may take that up twice. Your first change of profession is free; later ones cost skill points.',
       later: 'You can pick your profession in the world, from this panel.',
       rows: [
         { key: 'warrior', name: 'Warrior', desc: 'Arms, and the people who carry them.',
@@ -439,7 +438,7 @@
     */
     apprentice: {
       title: 'Masters and apprentices',
-      lead: 'A Master can take you on in your sister half, so it climbs past novice, or teach you the novice work of a half from another profession, twice in a life. Either of you can end it here.',
+      lead: 'A Master can take you on in your sister half, so it climbs past novice to Advanced, teach you the novice work of a half from another profession, twice in a life, or teach you the novice work of another class, once in a life. Either of you can end it here.',
       rows: []
     },
     /*
@@ -590,7 +589,7 @@
     enchanter: {
       craft: true,
       makes: {
-        wardweaver: 'Enchantments on armour and clothing, at the arcane enchanter. Learn one by breaking an item down, then put it on a piece. There are no recipe rows to count.'
+        wardweaver: 'Enchantments on armour and clothing, at the arcane enchanter. Learn one by breaking an item down, then put it on a piece. Soul gems too, at the soul gem bench beside a capital\'s arcane enchanter: two of one size make the next, lesser at Novice up to grand and black at Master.'
       },
       climb: 'Every staff made, and every enchantment put on a piece at the arcane enchanter, is one piece of work. Staff spells are unlocked on the Staff spells page, with the points each Bladebinder rank hands you.',
       where: 'A soul gem holds the soul an enchantment is made from. A Miner brings the heart stone a staff is bound around.'
@@ -680,7 +679,6 @@
   var drawnKey = '';       // JSON of what head and nav were last drawn from; pageKey is the body's
   var drawnRow = -1;       // tracked separately so an arrow only updates the rendered highlight
   var footKey = '';        // the same for the foot
-  var keyName = 'K';       // SkillsKey as bound, until the front says otherwise (#1919)
   var progRows = [];       // the value half of each progress line on the page, in order
   var progBars = [];       // and its bar (#7173), or null on a line that has no numbers to fill one
   var progKey = '';        // the same for those lines: their words, so a tick writes once
@@ -705,146 +703,146 @@
   var css = [
     '#ts-skills{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;',
     'background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4;user-select:none;pointer-events:auto}',
+    'font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4);user-select:none;pointer-events:auto}',
     '#ts-skills.gone{display:none}',
     '#ts-skills *{box-sizing:border-box}',
     '#ts-skills .panel{width:1120px;max-width:calc(100vw - 48px);height:700px;max-height:calc(100vh - 48px);display:grid;',
     'grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;',
-    'background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
+    'background:rgba(11,10,8,.94);border:1px solid var(--edge,rgba(198,170,109,.42));outline:1px solid var(--line,rgba(198,170,109,.14));outline-offset:4px;',
     'box-shadow:0 24px 80px rgba(0,0,0,.7);position:relative}',
     // head
     '#ts-skills .head{grid-column:1/3;min-width:0;display:flex;align-items:flex-end;justify-content:space-between;gap:32px;',
-    'padding:22px 32px 16px;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#ts-skills .eyebrow{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:6px}',
-    '#ts-skills .title{font-size:26px;color:#f6e9c8;line-height:1.1;white-space:nowrap}',
-    '#ts-skills .who{flex:0 1 560px;min-width:0;text-align:right;font-size:13.5px;color:#d9cfb4;line-height:1.5}',
-    '#ts-skills .who .dim{color:rgba(217,207,180,.7);font-style:italic}',
-    '#ts-skills .who .pts{color:#e9d19b}',
+    'padding:22px 32px 16px;border-bottom:1px solid var(--line,rgba(198,170,109,.22))}',
+    '#ts-skills .eyebrow{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--acc,rgba(198,170,109,.85));margin-bottom:6px}',
+    '#ts-skills .title{font-size:26px;color:var(--bright,#f6e9c8);line-height:1.1;white-space:nowrap}',
+    '#ts-skills .who{flex:0 1 560px;min-width:0;text-align:right;font-size:13.5px;color:var(--text,#d9cfb4);line-height:1.5}',
+    '#ts-skills .who .dim{color:var(--dim,rgba(217,207,180,.7));font-style:italic}',
+    '#ts-skills .who .pts{color:var(--acc,#e9d19b)}',
     // nav: the first row's text sits 22px under the head line, level with the body's lead,
     // and 32px in from the panel's edge, level with the head and the body
-    '#ts-skills .nav{grid-column:1;min-width:0;border-right:1px solid rgba(198,170,109,.22);padding:8px 0;overflow:auto}',
+    '#ts-skills .nav{grid-column:1;min-width:0;border-right:1px solid var(--line,rgba(198,170,109,.22));padding:8px 0;overflow:auto}',
     // Every action is a real button (#4419). This takes off only what a
     // browser puts on a button, below every class rule here, so each action
     // keeps the look it had as a span or a div; and the ring shows which
     // one the keyboard is on.
     '#ts-skills button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer}',
     '#ts-skills button.half{display:block;width:100%}',
-    '#ts-skills button:focus-visible{outline:2px solid #e9d19b;outline-offset:2px}',
+    '#ts-skills button:focus-visible{outline:2px solid var(--acc,#e9d19b);outline-offset:2px}',
     '#ts-skills .navrow{display:block;width:100%;font:inherit;text-align:inherit;color:inherit;background:none;border:0;border-radius:0;padding:14px 20px 13px 29px;border-left:3px solid transparent;cursor:pointer}',
-    '#ts-skills .navrow.on{border-left-color:#e9d19b;background:rgba(120,94,44,.24)}',
-    '#ts-skills .navrow .k{font-size:16px;color:#d9cfb4;letter-spacing:.02em}',
-    '#ts-skills .navrow.on .k{color:#f6e9c8}',
-    '#ts-skills .navrow .v{font-size:12.5px;color:rgba(217,207,180,.7);font-style:italic;margin-top:3px}',
-    '#ts-skills .navrow .v.set{color:#9fcf92;font-style:normal}',
-    '#ts-skills .navrow .v.need{color:#e9d19b}',
-    '#ts-skills .navrow .v.chosen{color:#e9d19b;font-style:normal}',   // a soft choice while creating, gold like .tag.gold
+    '#ts-skills .navrow.on{border-left-color:var(--acc,#e9d19b);background:var(--accsoft,rgba(120,94,44,.24))}',
+    '#ts-skills .navrow .k{font-size:16px;color:var(--text,#d9cfb4);letter-spacing:.02em}',
+    '#ts-skills .navrow.on .k{color:var(--bright,#f6e9c8)}',
+    '#ts-skills .navrow .v{font-size:12.5px;color:var(--dim,rgba(217,207,180,.7));font-style:italic;margin-top:3px}',
+    '#ts-skills .navrow .v.set{color:var(--ok,#9fcf92);font-style:normal}',
+    '#ts-skills .navrow .v.need{color:var(--acc,#e9d19b)}',
+    '#ts-skills .navrow .v.chosen{color:var(--acc,#e9d19b);font-style:normal}',   // a soft choice while creating, gold like .tag.gold
     // body
     '#ts-skills .body{grid-column:2;min-width:0;padding:22px 32px 18px;overflow:auto}',
-    '#ts-skills .lead{font-size:13.5px;line-height:1.55;color:rgba(217,207,180,.7);font-style:italic;margin:0 0 16px;max-width:680px}',
+    '#ts-skills .lead{font-size:13.5px;line-height:1.55;color:var(--dim,rgba(217,207,180,.7));font-style:italic;margin:0 0 16px;max-width:680px}',
     '#ts-skills .cards{display:grid;grid-template-columns:1fr;gap:9px}',
     '#ts-skills .cards.three{grid-template-columns:repeat(3,1fr)}',
-    '#ts-skills .card{border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);padding:13px 18px 12px;position:relative;cursor:pointer}',
-    '#ts-skills .card.at{border-color:rgba(198,170,109,.55);box-shadow:inset 3px 0 0 0 #c6aa6d}',
-    '#ts-skills .card.mine{border-color:rgba(160,205,150,.85);background:rgba(120,170,115,.13)}',
+    '#ts-skills .card{border:1px solid var(--line,rgba(198,170,109,.30));background:var(--panel,rgba(0,0,0,.20));padding:13px 18px 12px;position:relative;cursor:pointer}',
+    '#ts-skills .card.at{border-color:var(--edge,rgba(198,170,109,.55));box-shadow:inset 3px 0 0 0 var(--acc,#c6aa6d)}',
+    '#ts-skills .card.mine{border-color:var(--ok,rgba(160,205,150,.85));background:var(--panel2,rgba(120,170,115,.13))}',
     // A card you cannot take now is quieter, but still reads at 4.5 to 1 (#4474):
     // its frame fades, and its words take the faint parchment rather than the
     // whole card going to 42 percent, which left them at 2.2 to 1.
-    '#ts-skills .card.off{border-color:rgba(198,170,109,.14);background:rgba(0,0,0,.10)}',
-    '#ts-skills .card.off .name,#ts-skills .card.off .desc,#ts-skills .card.off .inn{color:rgba(217,207,180,.7)}',
-    '#ts-skills .card.chosen{border-color:#e9d19b;background:rgba(201,162,75,.16)}',
-    '#ts-skills .spell.on{background:rgba(201,162,75,.16)}',
-    '#ts-skills .spell.mine{background:rgba(120,170,115,.11)}',
-    '#ts-skills .skill.full{background:rgba(120,170,115,.11)}',
-    '#ts-skills .skill.full .sn{color:#9fcf92}',
-    '#ts-skills .skill.full .pip.lit{background:#7fb877;border-color:#9fcf92}',
-    '#ts-skills .skill.some .pip.lit{background:#c6aa6d;border-color:#e9d19b}',
+    '#ts-skills .card.off{border-color:var(--line,rgba(198,170,109,.14));background:var(--panel,rgba(0,0,0,.10))}',
+    '#ts-skills .card.off .name,#ts-skills .card.off .desc,#ts-skills .card.off .inn{color:var(--dim,rgba(217,207,180,.7))}',
+    '#ts-skills .card.chosen{border-color:var(--acc,#e9d19b);background:var(--accsoft,rgba(201,162,75,.16))}',
+    '#ts-skills .spell.on{background:var(--accsoft,rgba(201,162,75,.16))}',
+    '#ts-skills .spell.mine{background:var(--panel2,rgba(120,170,115,.11))}',
+    '#ts-skills .skill.full{background:var(--panel2,rgba(120,170,115,.11))}',
+    '#ts-skills .skill.full .sn{color:var(--ok,#9fcf92)}',
+    '#ts-skills .skill.full .pip.lit{background:var(--ok,#7fb877);border-color:var(--ok,#9fcf92)}',
+    '#ts-skills .skill.some .pip.lit{background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b)}',
     '#ts-skills .card.later{border-style:dashed}',
-    '#ts-skills .card .name{font-size:16.5px;color:#f6e9c8;display:flex;align-items:baseline;gap:12px}',
-    '#ts-skills .card .desc{font-size:13px;line-height:1.5;color:rgba(217,207,180,.78);margin-top:4px}',
-    '#ts-skills .card .inn{font-size:12.5px;color:rgba(217,207,180,.7);font-style:italic;margin-top:3px}',
-    '#ts-skills .card .guest{display:flex;align-items:center;gap:12px;font-size:13px;color:#d9cfb4;margin-top:5px}',
-    '#ts-skills .card .guest .stop{border:1px solid rgba(198,170,109,.55);color:#e9d19b;padding:1px 9px;font-size:12px;cursor:pointer}',
+    '#ts-skills .card .name{font-size:16.5px;color:var(--bright,#f6e9c8);display:flex;align-items:baseline;gap:12px}',
+    '#ts-skills .card .desc{font-size:13px;line-height:1.5;color:var(--dim,rgba(217,207,180,.78));margin-top:4px}',
+    '#ts-skills .card .inn{font-size:12.5px;color:var(--dim,rgba(217,207,180,.7));font-style:italic;margin-top:3px}',
+    '#ts-skills .card .guest{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--text,#d9cfb4);margin-top:5px}',
+    '#ts-skills .card .guest .stop{border:1px solid var(--edge,rgba(198,170,109,.55));color:var(--acc,#e9d19b);padding:1px 9px;font-size:12px;cursor:pointer}',
     // Take on and End on Masters and apprentices (#1634); End asks twice, in Close Skyrim's colours.
-    '#ts-skills .card .act{flex:0 0 auto;margin-left:auto;border:1px solid rgba(198,170,109,.55);color:#e9d19b;padding:1px 9px;',
+    '#ts-skills .card .act{flex:0 0 auto;margin-left:auto;border:1px solid var(--edge,rgba(198,170,109,.55));color:var(--acc,#e9d19b);padding:1px 9px;',
     'font-size:12px;white-space:nowrap;cursor:pointer}',
-    '#ts-skills .card .act.armed{border-color:#e9a27a;color:#f6c9b0;background:rgba(120,40,30,.45)}',
+    '#ts-skills .card .act.armed{border-color:var(--bad,#e9a27a);color:var(--bad,#f6c9b0);background:var(--panel2,rgba(120,40,30,.45))}',
     // The Office tab (#1638): its rows are guest rows, and these wrap.
     '#ts-skills .card .guest.wrap{flex-wrap:wrap;gap:8px}',
     '#ts-skills .card .guest .who{flex:1;min-width:160px}',
-    '#ts-skills .card .guest .dim{color:rgba(217,207,180,.7)}',
-    '#ts-skills .card .guest input{width:80px;font-family:inherit;font-size:13px;color:#d9cfb4;background:rgba(0,0,0,.25);border:1px solid rgba(198,170,109,.42);padding:1px 6px}',
-    '#ts-skills .tag{margin-left:auto;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#9fcf92;white-space:nowrap}',
-    '#ts-skills .tag.gold{color:#e9d19b}',
-    '#ts-skills .tag.dim{color:rgba(217,207,180,.7)}',
+    '#ts-skills .card .guest .dim{color:var(--dim,rgba(217,207,180,.7))}',
+    '#ts-skills .card .guest input{width:80px;font-family:inherit;font-size:13px;color:var(--text,#d9cfb4);background:var(--panel,rgba(0,0,0,.25));border:1px solid var(--edge,rgba(198,170,109,.42));padding:1px 6px}',
+    '#ts-skills .tag{margin-left:auto;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--ok,#9fcf92);white-space:nowrap}',
+    '#ts-skills .tag.gold{color:var(--acc,#e9d19b)}',
+    '#ts-skills .tag.dim{color:var(--dim,rgba(217,207,180,.7))}',
     // halves and schools inside an open profession card
     '#ts-skills .halves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}',
     '#ts-skills .halves.five{grid-template-columns:repeat(5,1fr)}',
     // the profession guides' tabs (#3165): eight professions, four to a row
     '#ts-skills .halves.eight{grid-template-columns:repeat(4,1fr);margin:0 0 16px}',
     '#ts-skills .guidehead{margin-top:18px}',
-    '#ts-skills .guideline{font-size:13px;line-height:1.55;color:rgba(217,207,180,.78);margin:6px 0 0;max-width:680px}',
-    '#ts-skills .half{border:1px solid rgba(198,170,109,.32);padding:9px 12px;background:rgba(0,0,0,.22);cursor:pointer}',
-    '#ts-skills .half.on{border-color:#e9d19b;background:rgba(201,162,75,.20)}',
-    '#ts-skills .half.mine{border-color:rgba(160,205,150,.85);background:rgba(120,170,115,.13)}',
-    '#ts-skills .half .hn{font-size:14.5px;color:#f6e9c8}',
-    '#ts-skills .half .hd{font-size:12px;color:rgba(217,207,180,.7);margin-top:2px}',
-    '#ts-skills .half .hr{font-size:12px;color:#9fcf92;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}',
-    '#ts-skills .perk{font-size:12.5px;line-height:1.5;color:rgba(198,170,109,.85);margin-top:10px;padding-top:8px;border-top:1px solid rgba(198,170,109,.18)}',
+    '#ts-skills .guideline{font-size:13px;line-height:1.55;color:var(--dim,rgba(217,207,180,.78));margin:6px 0 0;max-width:680px}',
+    '#ts-skills .half{border:1px solid var(--line,rgba(198,170,109,.32));padding:9px 12px;background:var(--panel,rgba(0,0,0,.22));cursor:pointer}',
+    '#ts-skills .half.on{border-color:var(--acc,#e9d19b);background:var(--accsoft,rgba(201,162,75,.20))}',
+    '#ts-skills .half.mine{border-color:var(--ok,rgba(160,205,150,.85));background:var(--panel2,rgba(120,170,115,.13))}',
+    '#ts-skills .half .hn{font-size:14.5px;color:var(--bright,#f6e9c8)}',
+    '#ts-skills .half .hd{font-size:12px;color:var(--dim,rgba(217,207,180,.7));margin-top:2px}',
+    '#ts-skills .half .hr{font-size:12px;color:var(--ok,#9fcf92);letter-spacing:.12em;text-transform:uppercase;margin-top:4px}',
+    '#ts-skills .perk{font-size:12.5px;line-height:1.5;color:var(--acc,rgba(198,170,109,.85));margin-top:10px;padding-top:8px;border-top:1px solid var(--line,rgba(198,170,109,.18))}',
     // the tree
     '#ts-skills .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}',
-    '#ts-skills .colhead{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85);',
-    'padding-bottom:8px;border-bottom:1px solid rgba(198,170,109,.22);margin-bottom:6px}',
+    '#ts-skills .colhead{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--acc,rgba(198,170,109,.85));',
+    'padding-bottom:8px;border-bottom:1px solid var(--line,rgba(198,170,109,.22));margin-bottom:6px}',
     '#ts-skills .skill{display:grid;grid-template-columns:1fr auto auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;',
     'padding:9px 6px 8px;border:1px solid transparent}',
-    '#ts-skills .skill.at{border-color:transparent;box-shadow:inset 3px 0 0 0 rgba(198,170,109,.75)}',
-    '#ts-skills .skill .sn{font-size:15px;color:#f6e9c8}',
-    '#ts-skills .skill .sd{grid-column:1/4;font-size:12px;color:rgba(217,207,180,.7);line-height:1.45;margin-top:3px}',
-    '#ts-skills .skill .sd.lit{color:#9fcf92}',
+    '#ts-skills .skill.at{border-color:transparent;box-shadow:inset 3px 0 0 0 var(--edge,rgba(198,170,109,.75))}',
+    '#ts-skills .skill .sn{font-size:15px;color:var(--bright,#f6e9c8)}',
+    '#ts-skills .skill .sd{grid-column:1/4;font-size:12px;color:var(--dim,rgba(217,207,180,.7));line-height:1.45;margin-top:3px}',
+    '#ts-skills .skill .sd.lit{color:var(--ok,#9fcf92)}',
     '#ts-skills .pips{display:flex;gap:4px}',
-    '#ts-skills .pip{width:10px;height:10px;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.2)}',
-    '#ts-skills .pip.lit{background:#c6aa6d;border-color:#e9d19b}',
+    '#ts-skills .pip{width:10px;height:10px;border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.2))}',
+    '#ts-skills .pip.lit{background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b)}',
     // A point that came with your class or profession rather than one you
     // spent: green, which in this panel is what is already yours. Written at
     // the same weight as the .some and .full pip rules above and after them,
     // so it wins the tie whatever the rest of the row is.
     '#ts-skills .skill.some .pip.given,#ts-skills .skill.full .pip.given,#ts-skills .skill .pip.given{',
-    'background:#7fb877;border-color:#9fcf92}',
+    'background:var(--ok,#7fb877);border-color:var(--ok,#9fcf92)}',
     // how far off the next rank is, one line per half, above the tree. Words,
     // a number and a bar (#7173): the bar shows how far, the words how many,
     // so neither is drawn without the other.
-    '#ts-skills .progress{max-width:680px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid rgba(198,170,109,.18)}',
+    '#ts-skills .progress{max-width:680px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line,rgba(198,170,109,.18))}',
     '#ts-skills .prow{display:flex;align-items:baseline;gap:18px;padding:4px 0}',
-    '#ts-skills .prow .pk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
-    '#ts-skills .prow .pv{flex:0 0 auto;min-width:0;font-size:14px;color:#d9cfb4}',
+    '#ts-skills .prow .pk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--acc,rgba(198,170,109,.85))}',
+    '#ts-skills .prow .pv{flex:0 0 auto;min-width:0;font-size:14px;color:var(--text,#d9cfb4)}',
     '#ts-skills .prow .pbar{flex:1 1 auto;min-width:60px;max-width:260px;height:8px;align-self:center;',
-    'border:1px solid rgba(198,170,109,.45);background:rgba(0,0,0,.35)}',
-    '#ts-skills .prow .pfill{height:100%;background:#c6aa6d}',
-    '#ts-skills .prow .pbar.done .pfill{background:#7fb877}',
-    '#ts-skills .progress .phow{margin:0 0 6px 168px;max-width:512px;font-size:12px;line-height:1.45;color:rgba(217,207,180,.7)}',
-    '#ts-skills .plus{width:26px;height:26px;border:1px solid rgba(198,170,109,.55);color:#e9d19b;display:grid;place-items:center;',
-    'font-size:18px;line-height:1;background:rgba(0,0,0,.25);cursor:pointer}',
+    'border:1px solid var(--edge,rgba(198,170,109,.45));background:var(--field,rgba(0,0,0,.35))}',
+    '#ts-skills .prow .pfill{height:100%;background:var(--acc,#c6aa6d)}',
+    '#ts-skills .prow .pbar.done .pfill{background:var(--ok,#7fb877)}',
+    '#ts-skills .progress .phow{margin:0 0 6px 168px;max-width:512px;font-size:12px;line-height:1.45;color:var(--dim,rgba(217,207,180,.7))}',
+    '#ts-skills .plus{width:26px;height:26px;border:1px solid var(--edge,rgba(198,170,109,.55));color:var(--acc,#e9d19b);display:grid;place-items:center;',
+    'font-size:18px;line-height:1;background:var(--panel,rgba(0,0,0,.25));cursor:pointer}',
     '#ts-skills .plus.off{opacity:.25;pointer-events:none}',
     // A filled perk a person starts (Font of Magic): under the perk's words.
-    '#ts-skills .skill .use{grid-column:1/4;justify-self:start;margin-top:6px;padding:3px 14px;border:1px solid rgba(198,170,109,.55);',
-    'color:#e9d19b;background:rgba(0,0,0,.25);font-size:12px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}',
+    '#ts-skills .skill .use{grid-column:1/4;justify-self:start;margin-top:6px;padding:3px 14px;border:1px solid var(--edge,rgba(198,170,109,.55));',
+    'color:var(--acc,#e9d19b);background:var(--panel,rgba(0,0,0,.25));font-size:12px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}',
     '#ts-skills .skill .use.off{opacity:.35;pointer-events:none}',
     // foot: the hint on the left takes what is left and wraps; the buttons never shrink
     '#ts-skills .foot{grid-column:1/3;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:24px;',
-    'padding:14px 32px;border-top:1px solid rgba(198,170,109,.22)}',
-    '#ts-skills .status{flex:1 1 auto;min-width:0;font-size:13.5px;line-height:1.4;color:rgba(217,207,180,.7);font-style:italic;min-height:1.4em}',
-    '#ts-skills .status.ok{color:#9fcf92;font-style:normal}',
-    '#ts-skills .status.no{color:#d9a27a;font-style:normal}',
+    'padding:14px 32px;border-top:1px solid var(--line,rgba(198,170,109,.22))}',
+    '#ts-skills .status{flex:1 1 auto;min-width:0;font-size:13.5px;line-height:1.4;color:var(--dim,rgba(217,207,180,.7));font-style:italic;min-height:1.4em}',
+    '#ts-skills .status.ok{color:var(--ok,#9fcf92);font-style:normal}',
+    '#ts-skills .status.no{color:var(--bad,#d9a27a);font-style:normal}',
     '#ts-skills .btns{flex:0 0 auto;display:flex;gap:10px;align-items:stretch}',
     '#ts-skills .tsbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:40px;padding:0 24px;',
-    'border:1px solid rgba(198,170,109,.55);font-size:13px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;',
-    'color:#e9d19b;background:rgba(0,0,0,.25);font-family:inherit;cursor:pointer}',
-    '#ts-skills .tsbtn.primary{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    'border:1px solid var(--edge,rgba(198,170,109,.55));font-size:13px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;',
+    'color:var(--acc,#e9d19b);background:var(--panel,rgba(0,0,0,.25));font-family:inherit;cursor:pointer}',
+    '#ts-skills .tsbtn.primary{background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b);color:var(--acc-ink,#1b1205)}',
     '#ts-skills .tsbtn.primary.off{opacity:.35;pointer-events:none}',
     '#ts-skills .tsbtn:disabled{color:#89857c;border-color:rgba(137,133,124,.4);cursor:default}',
-    '#ts-skills .tsbtn:focus-visible{outline:2px solid #e9d19b;outline-offset:3px}',
+    '#ts-skills .tsbtn:focus-visible{outline:2px solid var(--acc,#e9d19b);outline-offset:3px}',
     // Close Skyrim once it is armed, the colours of the character page's own
     // Close the game when it asks the second time (thornswood-select.js).
-    '#ts-skills .tsbtn.danger{border-color:#e9a27a;color:#f6c9b0;background:rgba(120,40,30,.45)}',
+    '#ts-skills .tsbtn.danger{border-color:var(--bad,#e9a27a);color:var(--bad,#f6c9b0);background:var(--panel2,rgba(120,40,30,.45))}',
     // The buttons are .tsbtn, not .btn, and the name matters: the front's own
     // stylesheet (build.js, in this same document) carries an unscoped .btn
     // rule with width 50px, height 50px and margin 20px. Our rules are scoped
@@ -855,32 +853,32 @@
     // write.
     // review, while creating: one row per choice, the key on the left
     '#ts-skills .review{max-width:680px;margin:2px 0 18px}',
-    '#ts-skills .starterkit{margin:12px 0 18px;padding:12px 16px;border:1px solid rgba(198,170,109,.24);max-width:680px}',
-    '#ts-skills .starterkit h3{font-size:16px;color:#e9d19b;margin:0 0 8px}',
+    '#ts-skills .starterkit{margin:12px 0 18px;padding:12px 16px;border:1px solid var(--line,rgba(198,170,109,.24));max-width:680px}',
+    '#ts-skills .starterkit h3{font-size:16px;color:var(--acc,#e9d19b);margin:0 0 8px}',
     '#ts-skills .starterkit ul{margin:0;padding-left:20px;display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}',
-    '#ts-skills .starterkit li{font-size:14px;color:#f6e9c8}',
-    '#ts-skills .rrow{display:flex;align-items:baseline;gap:24px;padding:11px 0;border-bottom:1px solid rgba(198,170,109,.18)}',
-    '#ts-skills .rrow .rk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
-    '#ts-skills .rrow .rv{flex:1 1 auto;min-width:0;font-size:16px;color:#f6e9c8}',
-    '#ts-skills .rrow .rv.chosen{color:#e9d19b}',
-    '#ts-skills .rrow .rv.set{color:#9fcf92}',
-    '#ts-skills .rrow .rv.dim{color:rgba(217,207,180,.7);font-style:italic}',
-    '#ts-skills .rrow .rv.need{color:#e9d19b;font-style:italic}',
+    '#ts-skills .starterkit li{font-size:14px;color:var(--bright,#f6e9c8)}',
+    '#ts-skills .rrow{display:flex;align-items:baseline;gap:24px;padding:11px 0;border-bottom:1px solid var(--line,rgba(198,170,109,.18))}',
+    '#ts-skills .rrow .rk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--acc,rgba(198,170,109,.85))}',
+    '#ts-skills .rrow .rv{flex:1 1 auto;min-width:0;font-size:16px;color:var(--bright,#f6e9c8)}',
+    '#ts-skills .rrow .rv.chosen{color:var(--acc,#e9d19b)}',
+    '#ts-skills .rrow .rv.set{color:var(--ok,#9fcf92)}',
+    '#ts-skills .rrow .rv.dim{color:var(--dim,rgba(217,207,180,.7));font-style:italic}',
+    '#ts-skills .rrow .rv.need{color:var(--acc,#e9d19b);font-style:italic}',
     // the spell book
     '#ts-skills .spellbar{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 12px}',
-    '#ts-skills .spellpts{font-size:14px;color:#e9d19b}',
-    '#ts-skills .spellnote{font-size:12px;font-style:italic;color:rgba(217,207,180,.7)}',
+    '#ts-skills .spellpts{font-size:14px;color:var(--acc,#e9d19b)}',
+    '#ts-skills .spellnote{font-size:12px;font-style:italic;color:var(--dim,rgba(217,207,180,.7))}',
     '#ts-skills .spellcols{grid-template-columns:repeat(2,minmax(0,1fr))}',
     // the school's name on the left, the server's rank in it on the right
     '#ts-skills .spellcols .colhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}',
-    '#ts-skills .rankhead{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:rgba(217,207,180,.7);margin:10px 0 4px}',
+    '#ts-skills .rankhead{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim,rgba(217,207,180,.7));margin:10px 0 4px}',
     '#ts-skills .spell{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;',
     'border:1px solid transparent;cursor:pointer}',
-    '#ts-skills .spell.at{border-color:transparent;box-shadow:inset 3px 0 0 0 rgba(198,170,109,.75)}',
-    '#ts-skills .spell.on .spellname{color:#f6e9c8}',
-    '#ts-skills .spell.mine .spellname{color:#9fcf92}',
+    '#ts-skills .spell.at{border-color:transparent;box-shadow:inset 3px 0 0 0 var(--edge,rgba(198,170,109,.75))}',
+    '#ts-skills .spell.on .spellname{color:var(--bright,#f6e9c8)}',
+    '#ts-skills .spell.mine .spellname{color:var(--ok,#9fcf92)}',
     '#ts-skills .spellname{font-size:14px}',
-    '#ts-skills .spell.shut .spellname{color:rgba(217,207,180,.7)}',
+    '#ts-skills .spell.shut .spellname{color:var(--dim,rgba(217,207,180,.7))}',
     '#ts-skills .spell.shut{cursor:default}',
     // the recipe book, written against the spell book's rules above so the two
     // sections read as one panel: the same two columns, the same column head
@@ -892,12 +890,12 @@
     // there can ever be and three across fits them without a second row.
     '#ts-skills .bookcols.wide{grid-template-columns:repeat(3,minmax(0,1fr))}',
     '#ts-skills .bookcols .colhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}',
-    '#ts-skills .bookhow{font-size:12px;font-style:italic;color:rgba(217,207,180,.7);line-height:1.45;margin:8px 0 2px}',
-    '#ts-skills .bookopen{font-size:13px;color:#e9d19b;margin:0 0 6px}',
+    '#ts-skills .bookhow{font-size:12px;font-style:italic;color:var(--dim,rgba(217,207,180,.7));line-height:1.45;margin:8px 0 2px}',
+    '#ts-skills .bookopen{font-size:13px;color:var(--acc,#e9d19b);margin:0 0 6px}',
     '#ts-skills .bookrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px}',
-    '#ts-skills .bookrow .bn{font-size:14px;color:#f6e9c8}',
-    '#ts-skills .bookrow .bv{font-size:12.5px;color:rgba(217,207,180,.7);white-space:nowrap}',
-    '#ts-skills .bookwhy{font-size:12.5px;line-height:1.5;color:rgba(217,207,180,.7);margin:8px 0 0}',
+    '#ts-skills .bookrow .bn{font-size:14px;color:var(--bright,#f6e9c8)}',
+    '#ts-skills .bookrow .bv{font-size:12.5px;color:var(--dim,rgba(217,207,180,.7));white-space:nowrap}',
+    '#ts-skills .bookwhy{font-size:12.5px;line-height:1.5;color:var(--dim,rgba(217,207,180,.7));margin:8px 0 0}',
     /*
       Scrollbars, here and everywhere else in this window.
 
@@ -911,15 +909,11 @@
       before this one is loaded.
     */
     '::-webkit-scrollbar{width:10px;height:10px}',
-    '::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
+    '::-webkit-scrollbar-track{background:var(--panel,rgba(0,0,0,.25))}',
+    '::-webkit-scrollbar-thumb{background:var(--line,rgba(198,170,109,.35));border:2px solid transparent;',
     'background-clip:padding-box;border-radius:6px}',
-    '::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
-    '::-webkit-scrollbar-corner{background:transparent}',
-    // the K, drawn as a key cap beside Close
-    '#ts-skills .key{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;',
-    'border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;border-radius:3px;background:rgba(0,0,0,.35);',
-    'font-size:12px;letter-spacing:0;line-height:1;color:#e9d19b}'
+    '::-webkit-scrollbar-thumb:active{background:var(--edge,rgba(233,209,155,.55));background-clip:padding-box}',
+    '::-webkit-scrollbar-corner{background:transparent}'
   ].join('');
 
   var style = document.createElement('style');
@@ -943,7 +937,7 @@
         '<button type="button" class="tsbtn ghost" data-act="settings">Settings</button>' +
         '<button type="button" class="tsbtn ghost" data-act="back">Back</button>' +
         '<button type="button" class="tsbtn ghost" data-act="next">Next</button>' +
-        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></button>' +
+        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span></button>' +
         '<button type="button" class="tsbtn primary" data-act="confirm">Confirm</button>' +
       '</div></div>' +
     '</div>';
@@ -969,11 +963,8 @@
   // Settings beside it (#3126), and never while creating either.
   var elSettings = root.querySelector('[data-act="settings"]');
   // The word inside the Close button, so drawFoot can say Close Skyrim while
-  // creating without rebuilding the button or losing its key cap.
+  // creating without rebuilding the button.
   var elCloseLabel = elClose.querySelector('span');
-  // And its K key cap, which is hidden while creating: there the button
-  // closes Skyrim, and K never does. See closeButton.
-  var elCloseKey = elClose.querySelector('.key');
   var elPanel = root.querySelector('.panel');
 
   /*
@@ -1546,6 +1537,26 @@
   }
 
   function rows() { return DATA[section] ? DATA[section].rows : []; }
+  /*
+    A branch of the server's tree (#9823) as this page's rows: a group is a
+    column, a skill a row, its words the drawing's. A perk that is not in the
+    game yet says so; why is the server's reason a point cannot go in.
+  */
+  function serverBranchRows(name) {
+    var all = mine && mine.treeBranches;
+    if (!all || !all.length) return null;
+    var b = null;
+    for (var i = 0; i < all.length; i++) if (all[i] && all[i].name === name) b = all[i];
+    if (!b || !b.groups || !b.groups.length) return null;
+    return b.groups.map(function (gr) {
+      return { key: gr.key, name: gr.name, subs: (gr.skills || []).map(function (k) {
+        var perk = k.perk || {};
+        return { key: k.key, name: k.name, desc: k.perPoint + ' a point',
+                 perk: perk.name + ': ' + perk.does + (perk.inGame === false ? ' (not in the game yet)' : '') + '.',
+                 why: k.why || '' };
+      }) };
+    });
+  }
   function titleOf(sec) { return DATA[sec] ? DATA[sec].title : cap(sec); }
   function rowOf(sec, key) {
     var rs = DATA[sec] ? DATA[sec].rows : [];
@@ -2833,6 +2844,8 @@
       var bar = el('div', 'spellbar');
       bar.appendChild(el('div', 'spellpts', (Number(v.used) || 0) + ' of your ' + (Number(v.of) || 0) +
         ' outside trades used in this life'));
+      if (v.classOf) bar.appendChild(el('div', 'spellpts', (Number(v.classUsed) || 0) + ' of your ' + (Number(v.classOf) || 0) +
+        ' extra class' + (Number(v.classOf) === 1 ? '' : 'es') + ' used in this life'));
       bar.appendChild(el('div', 'spellnote', 'Your sister half does not count toward them.'));
       elBody.appendChild(bar);
     }
@@ -2858,8 +2871,10 @@
       candidate.halves.forEach(function (h) {
         var line = el('div', 'guest');
         line.appendChild(el('span', '', h.k === 'sister'
-          ? nameOf('profession', h.h) + ', their sister half. It climbs past novice on their own work while you stand as their Master, and costs them nothing.'
-          : 'Novice ' + nameOf('profession', h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.'));
+          ? apprName(h.h) + ', their sister half. It climbs past novice to Advanced on their own work while you stand as their Master, and costs them nothing.'
+          : (h.k === 'class'
+            ? 'Novice ' + apprName(h.h) + ', a second class. It never climbs past novice, and it is the one extra class they can ever take.'
+            : 'Novice ' + apprName(h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.')));
         var go = el('button', 'act', 'Take on');
         go.onclick = function (ev) { ev.stopPropagation(); takeOnPress(h.h); };
         line.appendChild(go);
@@ -2869,9 +2884,10 @@
     }
     if (took.length) wrap.appendChild(el('div', 'rankhead', 'You took on'));
     took.forEach(function (r) {
-      var half = nameOf('profession', r.half);
+      var half = apprName(r.half);
       apprCard(wrap, 'took:' + r.id + ':' + r.half, r.name, half,
         r.kind === 'sister' ? 'Their sister half. Ending it keeps every rank they earned in it; past them, their count waits again.'
+        : r.kind === 'class' ? 'Novice ' + half + ', a second class. Ending it takes its novice work from them, and it still counts as their one extra class.'
         : (r.kind === 'outside' ? 'Novice ' + half + ', an outside trade. Ending it takes its novice list from them' +
                                   (spellHalf(r.half) ? ', the spells they already learned from it stay' : '') +
                                   ', and it still counts as one of their two.'
@@ -2880,12 +2896,14 @@
     });
     if (by.length) wrap.appendChild(el('div', 'rankhead', 'Took you on'));
     by.forEach(function (r) {
-      var half = nameOf('profession', r.half);
+      var half = apprName(r.half);
       apprCard(wrap, 'by:' + r.half, r.name, half,
-        r.kind === 'outside'
+        r.kind === 'class'
+          ? 'Novice ' + half + ', a second class they taught you. Ending it takes its novice work away, and it still counts as your one extra class.'
+          : r.kind === 'outside'
           ? 'Novice ' + half + ', an outside trade they taught you. Ending it takes its novice list away' +
             (spellHalf(r.half) ? ', the spells you already learned from it stay' : '') + ', and it still counts as one of your two.'
-          : (r.stands ? 'Your sister half, past novice while they stand as your Master. Ending it keeps every rank you earned in it.'
+          : (r.stands ? 'Your sister half, past novice to Advanced while they stand as your Master. Ending it keeps every rank you earned in it.'
                       : 'Your sister half. This no longer stands: they no longer list you, or are no longer a Master of it, ' +
                         'so it climbs no further. End clears it from your side.'),
         '/apprentice leave ' + r.half);
@@ -2895,15 +2913,21 @@
     var notes = [];
     if (!took.length && !by.length && !candidate) notes.push('Nobody has taken you on, and you have taken nobody on.');
     if (v.sister && v.sister.half) {
-      notes.push(nameOf('profession', v.sister.half) + ', your sister half, waits at ' +
+      notes.push(apprName(v.sister.half) + ', your sister half, waits at ' +
         (RANK_NAMES[v.sister.rank] || cap(v.sister.rank) || 'Novice') + ' until a Master of it takes you on.');
     }
-    var ms = Array.isArray(v.mastered) ? v.mastered.map(function (k) { return nameOf('profession', k); }) : [];
+    var ms = Array.isArray(v.mastered) ? v.mastered.map(function (k) { return apprName(k); }) : [];
     if (ms.length) {
       notes.push('You are a Master of ' + (ms.length > 1 ? ms.slice(0, -1).join(', ') + ' and ' + ms[ms.length - 1] : ms[0]) +
         '. Look at somebody: when you could take them on, the prompt says so, and its key opens this page on them.');
     }
     notes.forEach(function (t) { elBody.appendChild(el('p', 'lead', t)); });
+  }
+  /* A half, a school or a class by its name: a Master of a class teaches it too (#9574). */
+  function apprName(key) {
+    var classes = DATA['class'].rows;
+    for (var i = 0; i < classes.length; i++) if (classes[i].key === key) return classes[i].name;
+    return nameOf('profession', key);
   }
   /* One arrangement: who, which half, what ending it does, and its End. */
   function apprCard(wrap, key, name, half, desc, line) {
@@ -3142,7 +3166,7 @@
       var rest = ladder.rest || {};
       guideLine('Each piece of work costs rest: ' + RANK_ORDER.map(function (rk) { return rest[rk] + ' at ' + guideRank(rk); }).join(', ') + '.' +
                 (text.craft ? ' Under ' + ladder.craftRest + ' rest, nothing is made at a bench.' : ''));
-      guideLine(text.sister || 'Your sister half gives you its Novice work, and climbs past Novice only when a Master of it takes you on.');
+      guideLine(text.sister || 'Your sister half gives you its Novice work, and climbs past Novice, as far as Advanced, only when a Master of it takes you on.');
     }
     guideLine('Work done while somebody from your party is in the same cell banks ' + ladder.party + '% more.');
   }
@@ -3455,19 +3479,21 @@
       });
       elBody.appendChild(tabs);
       if(treeTab==='Unlocks'){drawUnlocks();return;}
-      if(treeTab!=='Body') {
-        var groupKeys={Combat:['dual','saddle'],Magic:[],Stealth:['locks','rob','sneak']}[treeTab];
-        if(groupKeys.length) (mine.unlocks||[]).filter(function(u){return groupKeys.indexOf(u.id)>=0;}).forEach(function(u){
-          elBody.appendChild(el('p','lead',u.name+' · '+(u.owned?'Unlocked':'Locked')));
-        });
-        else elBody.appendChild(el('p','lead','Spell training is in the Spell book.'));
-        return;
-      }
+    }
+    /*
+      Combat, Magic and Stealth (#9823) are the server's: treeBranches in the
+      view has every skill, the drawing's words and why a point cannot go in.
+      Body keeps this page's own rows and words.
+    */
+    var branchRows = treeTab !== 'Body' ? serverBranchRows(treeTab) : null;
+    if (treeTab !== 'Body' && !branchRows) {
+      elBody.appendChild(el('p','lead','The server has not sent the '+treeTab+' skills yet.'));
+      return;
     }
     // The work towards the next rank, when the server has sent it, above the
     // fifteen skills: they are the two things a person came here to read.
     var prog = progressLines();
-    if (prog.length) {
+    if (prog.length && !branchRows) {
       var pw = el('div', 'progress');
       prog.forEach(function (p) {
         var prow = el('div', 'prow');
@@ -3492,7 +3518,7 @@
     var tree = (mine && mine.tree) || {};
     var pending = pendingPlaced();
     var flat = [];
-    rows().forEach(function (attr) {
+    (branchRows || rows()).forEach(function (attr) {
       var col = el('div', 'col');
       col.appendChild(el('div', 'colhead', attr.name));
       (attr.subs || []).forEach(function (s) {
@@ -3529,8 +3555,8 @@
           minus.onclick = function (ev) { ev.stopPropagation(); refundPoint(s.key); };
           pips.appendChild(minus);
         }
-        var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
-        plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
+        var plus = el('button', 'plus' + ((pts > 0 && !full && !s.why && !pickInFlight('tree')) ? '' : ' off'), '+');
+        plus.title = s.why ? s.why : (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
                      (given ? '. ' + given + ' of these came with what you chose and do not move.' : '');
         if (/ off$/.test(plus.className)) { plus.setAttribute('aria-disabled', 'true'); plus.disabled = true; }
@@ -3553,6 +3579,7 @@
           tests/test-2262-strength-weapons.js.
         */
         if (s.gate) row.appendChild(el('div', 'sd gate', gateLine(s.gate, have)));
+        if (s.why && !full) row.appendChild(el('div', 'sd gate', s.why + '.'));
         row.onclick = function () { rowAt = idx; draw(); };
         col.appendChild(row);
       });
@@ -3589,7 +3616,7 @@
       : (section !== 'start' && section !== 'tree' && section !== 'recipes' && section !== 'guides' && section !== 'property' &&
          section !== 'apprentice' && section !== 'hairdye' && section !== 'body' && section !== 'alchemy' && section !== 'college' && section !== 'contracts');
     var shut = closeWord();
-    var key = JSON.stringify([line, statusKind, can, label, showConfirm, cr, shut, keyName]);
+    var key = JSON.stringify([line, statusKind, can, label, showConfirm, cr, shut]);
     if (key === footKey) return;
     footKey = key;
     elStatus.className = 'status' + (statusKind ? ' ' + statusKind : '');
@@ -3605,8 +3632,6 @@
     // does not any more.
     elClose.className = 'tsbtn ghost' + ((cr && quitArmed) ? ' danger' : '');
     elCloseLabel.textContent = shut;
-    elCloseKey.textContent = keyName;
-    elCloseKey.style.display = (cr || !keyName) ? 'none' : '';
     elHelp.style.display = cr ? 'none' : '';
     elSwitch.style.display = cr ? 'none' : '';
     elSettings.style.display = cr ? 'none' : '';
@@ -3662,10 +3687,10 @@
     }
     // The later lines are creation's: the mark is only ever set there.
     if (section === 'class') {
-      if (haveClass()) return changeInfo('class') ? 'Choose a different class to change.' : 'Your class is set for good.';
+      if (haveClass()) return changeInfo('class') ? 'Choose a different class to change.' : 'Your class is set.';
       if (later['class']) return 'Class left for later. Pick one now if you would rather, or move on.';
       if (creating()) return 'Pick a class and move on, or choose later and pick it in the world. Nothing is sent until Confirm.';
-      return 'Pick a class, then confirm. One class, for good.';
+      return 'Pick a class, then confirm.';
     }
     if (section === 'profession') {
       if (haveProf()) return changeInfo('profession') ? 'Choose a different profession to change.' : 'Your profession is set. Ranks come from doing the work.';
@@ -3954,7 +3979,7 @@
       if (allWrap.children.length) elBody.appendChild(allWrap);
     }
     if (!contractWith && !wrap.children.length) {
-      elBody.appendChild(el('div', 'desc', 'No contracts yet. Look at somebody and press ' + (keyName || 'K') + ' to write one with them.'));
+      elBody.appendChild(el('div', 'desc', 'No contracts yet.'));
     }
   }
   function takeOnPress(half) {
@@ -4413,31 +4438,11 @@
     }
     // A number being typed into the Office tab's rent (#1638) is the box's,
     // Enter and the arrows included. Escape still closes. And the terms of a
-    // contract (#4561), K among them: a contract may say "keep". A drop-down
+    // contract (#4561). A drop-down
     // (the company's terms) is the same: its arrows pick an option (#4419).
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
         e.target.tagName === 'SELECT') && e.key !== 'Escape') return;
     if (e.key === 'Escape') { closeByHand(); e.preventDefault(); return; }
-    /*
-      K closes it too, as the K on the Close button says (#1919). The
-      front's K branch, which toggles the panel, waits for a buttonEvent that
-      does not come while the panel holds the keyboard, so K did nothing
-      here: the same fault as J on the journal (#530) and G on the wheel
-      (#1852). K is SkillsKey as bound, handed over with setKey. Not in the
-      rent box (above), not a repeat, and not with Ctrl, Alt or the Windows
-      key held. While creating it puts the panel down the way Escape does.
-
-      The tap of K that opens the panel cannot also close it: the fork reads
-      the keyboard for this page in the same call that hands the game K
-      going down, or an earlier one, so by the time the front hears K and the
-      panel takes the keyboard, K is already down there and this page hears
-      at most K coming up (the note over LETTERS in
-      game/plugins/thornswood-emotes.js has the code path).
-    */
-    if (keyName && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey &&
-        String(e.key || '').toUpperCase() === keyName.toUpperCase()) {
-      closeByHand(); e.preventDefault(); return;
-    }
     if (e.key === 'Enter') {
       if (e.repeat) { e.preventDefault(); return; }
       if (section === 'tree') {
@@ -4548,17 +4553,6 @@
     // null before the server has said anything (the real game run, #5197).
     isCreating: function () { return mine ? !!mine.creating : null; },
     /*
-      SkillsKey's name, handed over by the front when this page says it is
-      ready. A key the front has no name for (#57, say) is not one this page
-      can hear, so Escape and Close are the way out then, and the Close
-      button shows no key.
-    */
-    setKey: function (name) {
-      var k = String(name == null ? '' : name);
-      keyName = k.charAt(0) === '#' ? '' : k;
-      drawFoot();
-    },
-    /*
       The look prompt's K on somebody a Master could take on (#1634): the
       front hands over the form id under the crosshair, the name, and the
       halves the server's near list says could be meant, and the panel opens
@@ -4569,7 +4563,7 @@
       if (creating() || !who || typeof who !== 'object') return;
       var halves = (Array.isArray(who.halves) ? who.halves : []).filter(function (h) {
         return h && typeof h.h === 'string' && /^[a-z]+$/.test(h.h);
-      }).map(function (h) { return { h: h.h, k: h.k === 'sister' ? 'sister' : 'outside' }; });
+      }).map(function (h) { return { h: h.h, k: h.k === 'sister' || h.k === 'class' ? h.k : 'outside' }; });
       var id = String(who.id || '');
       if (!/^[0-9a-f]+$/i.test(id) || !halves.length) return;
       candidate = { id: id, name: String(who.name || 'Somebody'), halves: halves };

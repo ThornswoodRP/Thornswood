@@ -199,7 +199,7 @@ Sync.cs 3
 ThornIni.cs 2
 Uninstall.cs 14
 Verify.cs 4
-Voice.cs 4
+Voice.cs 1
 VoiceIce.cs 1
 #
 # THE SCRIPTS, since #2711 (18 Oct). Check-Swallow.ps1 counts the PowerShell
@@ -356,7 +356,7 @@ game\gamemode\mod-settings.ts 4
 game\gamemode\needs.ts 19
 game\gamemode\npc-server-runtime.ts 1
 game\gamemode\property.ts 34
-game\gamemode\scripted-activators.ts 8
+game\gamemode\scripted-activators.ts 7
 game\gamemode\season.ts 5
 game\gamemode\server-manifest.ts 1
 game\gamemode\small-helpers.ts 5
@@ -379,8 +379,8 @@ game\gamemode\voice-feed.ts 7
 game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
-game\plugins\thornswood-emotes.js 6
-game\plugins\thornswood-front.js 177
+game\plugins\thornswood-emotes.js 5
+game\plugins\thornswood-front.js 164
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 4

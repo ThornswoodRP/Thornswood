@@ -94,14 +94,14 @@ if (block !== null) {
     const r = rig();
     const ten = ['Corundum Ore', 'Silver Ore'];
     const slow = ['Clay', 'Quarried Stone', 'Moonstone Ore', 'Quicksilver Ore',
-                  'Orichalcum Ore', 'Malachite Ore', 'Shellbug Chitin'];
+                  'Orichalcum Ore', 'Malachite Ore', 'Shellbug Chitin', 'Large Dwemer Plate Metal'];
     let allTen = true, allSlow = true;
     ten.forEach(function (n) { if (r.backMs(n) !== 10 * 60000) { allTen = false; } });
     slow.forEach(function (n) { if (r.backMs(n) !== 30 * 60000) { allSlow = false; } });
     yes('S4 iron comes back in fifteen minutes', r.backMs('Iron Ore') === 15 * 60000);
     yes('S4 gold in twenty', r.backMs('Gold Ore') === 20 * 60000);
     yes('S4 corundum and silver in ten', allTen);
-    yes('S4 clay, quarried stone, moonstone, quicksilver, orichalcum, malachite and shellbug in thirty', allSlow);
+    yes('S4 clay, quarried stone, moonstone, quicksilver, orichalcum, malachite, shellbug and the Dwemer plate in thirty', allSlow);
     yes('S4 and an ore nobody named takes the LONGER one, not the shorter',
         r.backMs('Some Modded Ore') === 30 * 60000);
     yes('S4 and so does one with no name at all', r.backMs('') === 30 * 60000);

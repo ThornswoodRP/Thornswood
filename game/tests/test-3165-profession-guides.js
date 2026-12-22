@@ -97,10 +97,16 @@ yes('B2 the rest a piece costs, the craft floor, the party bonus, the study work
 const ACCESS = JSON.parse(/const BENCH_ACCESS = (\{.*\});/.exec(gm)[1]);
 const BUILD = require(path.join(REPO, 'scripts', 'dev', 'Build-ProfessionGuides.js'));
 const benchMiss = [];
+// A class's own row (#4675: a Hunter grinds bone meal at the grain mill) is
+// the class's work, not a profession half's, so it is on no half's page.
+const CLASS_WORK = recipes.classWork || {};
+const classOf = {};
+Object.keys(CLASS_WORK).forEach(function (k) { classOf[CLASS_WORK[k].cls] = true; });
 Object.keys(ACCESS).forEach(function (id) {
   const bench = ACCESS[id];
   if (bench.shut) return;
   Object.keys(bench.halves || {}).forEach(function (h) {
+    if (classOf[h] && !halvesHere[h]) return;
     const words = BUILD.BENCH_WORDS[bench.name];
     const got = (halvesHere[h] && halvesHere[h].benches) || [];
     if (!got.some(function (x) { return x[0] === words; })) benchMiss.push(h + ' ' + bench.name);
@@ -345,7 +351,7 @@ yes('C8 API close still cannot release an unfinished character', !/\bgone\b/.tes
 
 // ---------------------------------------------------------- D. the words --
 const help = read('game', 'ui', 'thornswood-help.js');
-yes('D2 the help\'s Work topic says where the guides are', /Its Profession guides have a page for every ' \+\s*'profession/.test(help));
+yes('D2 the guides are a page of Help', /\{ id: 'guides', title: 'Profession guides' \}/.test(help));
 const words = pages.join('\n');
 yes('D1 no em dash on any page', words.indexOf('—') < 0 && !/&mdash;/.test(words));
 yes('D1 no banned word on any page', !/\bplayers?\b/i.test(words));

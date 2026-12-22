@@ -50,6 +50,14 @@ Yes 'it carries one request writer for the box' ($wr.Count -eq 1)
 if ($wr.Count -ne 1) { Write-Host ''; Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail); exit 1 }
 $writer = [string](& ([scriptblock]::Create($wr[0].Right.Extent.Text)))
 . ([scriptblock]::Create($writer))
+$wu = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$WipeUndo' }, $true))
+Yes 'it carries one undo step for the box (#8959)' ($wu.Count -eq 1)
+if ($wu.Count -ne 1) { Write-Host ''; Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail); exit 1 }
+. ([scriptblock]::Create([string](& ([scriptblock]::Create($wu[0].Right.Extent.Text)))))
+# Stands in for World.ps1's restore, which needs the box's MongoDB.
+$script:restored = @()
+$script:restoreSays = 'WORLDSAVED|mongodb|3|0|0|3'
+function Restore-ThornswoodWorld($World, [string]$Forms) { $script:restored += $Forms; return $script:restoreSays }
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-7498-' + [guid]::NewGuid().ToString('N'))
 try {
@@ -85,22 +93,105 @@ try {
     $from = $text.IndexOf("Head 'Moving the old storage aside'")
     $to = $text.IndexOf("Head 'Starting them again'")
     $move = if ($from -ge 0 -and $to -gt $from) { $text.Substring($from, $to - $from) } else { '' }
-    $calls = [regex]::Matches($move, 'Write-ThornswoodWipeRequest ')
-    Yes 'M1 the move sends the writer and calls it once' ($move.Contains("`n`$WipeRequest`n") -and $calls.Count -eq 1)
+    $calls = @([regex]::Matches($move, 'Write-ThornswoodWipeRequest [^\n]*'))
+    $wipeCall = @($calls | Where-Object { $_.Value -notmatch '-Undoes' })
+    $undoCall = @($calls | Where-Object { $_.Value -match '-Undoes' })
+    Yes 'M1 the move sends the writer and the undo step, and calls the writer once for a wipe and once for an undo' (
+        $move.Contains("`n`$WipeRequest`n") -and $move.Contains("`n`$WipeUndo`n") -and $wipeCall.Count -eq 1 -and $undoCall.Count -eq 1)
     $rel = $move.IndexOf('Write-ThornswoodReleaseList -Root')
     $else = $move.LastIndexOf('else {', $rel)
     $ifFailed = $move.LastIndexOf('if (`$failed) {', $else)
-    Yes 'M2 only after the move finished and the release list was written, in that branch' (
-        $calls.Count -eq 1 -and $rel -ge 0 -and $calls[0].Index -gt $rel -and $ifFailed -ge 0 -and $else -gt $ifFailed -and
-        $move.IndexOf("`n}", $rel) -gt $calls[0].Index)
+    Yes 'M2 a wipe''s request comes only after the move finished and the release list was written, in that branch' (
+        $wipeCall.Count -eq 1 -and $rel -ge 0 -and $wipeCall[0].Index -gt $rel -and $ifFailed -ge 0 -and $else -gt $ifFailed -and
+        $move.IndexOf("`n}", $rel) -gt $wipeCall[0].Index)
     Yes 'M3 with that server''s own name, as its settings said, and the site''s data folder' (
         $move.Contains('-Data $siteDataLit -Root `$r -Server ([string]`$serverOf[`$r]) -Stamp ''$stamp''') -and
         $move.Contains('`$serverOf = @{ $serverOfLit }') -and
         $text.Contains('$serverOfLit = (@($roots | ForEach-Object { (Lit @($_)) + '' = '' + (Lit @([string]$nameOf[$_])) }) -join ''; '')') -and
         $text -match "(?m)^\`$SiteData = 'C:\\Thornswood-Docs\\data'$")
     Yes 'M4 and says each line it answers: done in green, a note in yellow, a failure in red' (
-        $move -match "'WIPEREQ'\) \{ Say [^\n]*'Green' \}" -and $move -match "'WIPEREQNOTE'\) \{ Say [^\n]*'Yellow' \}" -and
-        $move -match "'WIPEREQBAD'\) \{ Say [^\n]*'Red' \}")
+        $move -match "'WIPEREQ'\) \{\n[^\n]*'Green' \}\n[^\n]*'Green' \}" -and $move -match "'WIPEREQNOTE'\) \{ Say [^\n]*'Yellow' \}" -and
+        $move -match "'WIPEREQBAD'\) \{ Say [^\n]*'Red' \}" -and $move -match "'UNDONOTE'\) \{ Say [^\n]*'Red' \}")
+
+    # ---- MU: the undo in the move (#8959) ----------------------------------------
+    $ub = $move.IndexOf('if (`$undo) {')
+    $ue = if ($ub -ge 0) { $move.IndexOf("`n  continue`n}", $ub) } else { -1 }
+    $undoPart = if ($ue -gt $ub) { $move.Substring($ub, $ue - $ub) } else { '' }
+    Yes 'MU1 the undo runs after the world now moved aside, and before any fresh ledger or release list, which it skips' (
+        $ub -gt $move.IndexOf('foreach (`$n in `$moveNames) {') -and $move.IndexOf('`$moveNames = @($movesLit)') -gt 0 -and
+        $ub -lt $move.IndexOf('New-ThornswoodFreshMerchantLedger `$r') -and
+        $ub -lt $rel -and $ue -gt $ub)
+    $restoreAt = $undoPart.IndexOf('Restore-ThornswoodWipeAside -Root `$r -Undo `$undo -Stamp ''$stamp'' -World `$w -Moves `$moveNames')
+    Yes 'MU2 it puts the wipe''s world back only when the world now all moved aside, and asks the site only when it all came back' (
+        $undoPart -match "if \(``\`$failed\) \{ 'UNDONOTE\|'" -and $restoreAt -gt 0 -and $undoCall.Count -eq 1 -and
+        ($ub + $undoPart.IndexOf('-Undoes `$undo')) -gt ($ub + $restoreAt) -and $undoPart -match "FAILED\*' \}\)\.Count\) \{ 'UNDONOTE\|'")
+    Yes 'MU3 the stamp it undoes goes across as the checked -Undo' ($move.Contains('`$undo = ''$Undo''') -and $text.Contains('[ValidatePattern(''^(\d{8}-\d{6})?$'')]'))
+    Yes 'MU4 -Undo needs -Server, and takes only the newest world set aside, checked before anything is stopped' (
+        $text.Contains('if ($Undo -and -not $Server) { Die ') -and $text.Contains('if ($a[-1] -ne $Undo) { Die ') -and
+        $text.IndexOf('if ($a[-1] -ne $Undo)') -lt $text.IndexOf("Head 'Stopping the servers'") -and $text.Contains('''ASIDE|'' + `$r + ''|'''))
+
+    # ---- U: the undo step, run on a scratch server folder (#8959) -----------------
+    $u1 = Write-ThornswoodWipeRequest -Data $data -Root 'C:\Thornswood-Server-Dev' -Server 'dev' -Stamp '20261214-090000' -Undoes '20261213-140000'
+    $uf = Join-Path $dir 'dev-20261214-090000.json'
+    $ur = if (Test-Path -LiteralPath $uf) { Get-Content -LiteralPath $uf -Raw | ConvertFrom-Json } else { $null }
+    Yes ('U1 an undo''s request names the stamp it undoes (' + $u1 + ')') ($u1 -like 'WIPEREQ|*' -and $ur -and $ur.undoes -eq '20261213-140000' -and $ur.stamp -eq '20261214-090000')
+    Remove-Item -LiteralPath $uf
+    $u2 = Write-ThornswoodWipeRequest -Data (Join-Path $scratch 'no-site') -Root 'C:\Thornswood-Server' -Server 'main' -Stamp '20261214-090000' -Undoes '20261213-140000'
+    Yes ('U2 and when it cannot be written, says what that leaves (' + $u2 + ')') ($u2 -like 'WIPEREQBAD|*stays empty of the characters put back')
+
+    $U = '20261213-140000'; $S = '20261214-090000'
+    $root = Join-Path $scratch 'server'
+    function Lay {
+        if (Test-Path -LiteralPath $root) { Remove-Item -LiteralPath $root -Recurse -Force }
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path $root "world-before-$U/changeForms"), (Join-Path $root 'private')
+        Put2 (Join-Path $root "world-before-$U/changeForms/a01.json") 'old world'
+        Put2 (Join-Path $root "private/characters-before-$U.json") 'old characters'
+        Put2 (Join-Path $root "private/merchant-ledger-before-$U.json") 'old ledger'
+        Put2 (Join-Path $root 'private/merchant-ledger.json') 'fresh ledger'
+    }
+    function Put2([string]$p, [string]$t) { [IO.File]::WriteAllText($p, $t) }
+    function Txt([string]$p) { if (Test-Path -LiteralPath $p) { [IO.File]::ReadAllText($p) } else { $null } }
+    $moves = @('world', 'private\characters.json', 'private\property.json')
+    $sep = [IO.Path]::DirectorySeparatorChar
+    $movesHere = @($moves | ForEach-Object { $_.Replace('\', $sep) })
+
+    Lay
+    $said = @(Restore-ThornswoodWipeAside -Root $root -Undo $U -Stamp $S -World @{ Driver = 'file' } -Moves $movesHere)
+    Yes ('U3 a file world and its registers come back by their own names (' + ($said -join ' / ') + ')') (
+        (Txt (Join-Path $root 'world/changeForms/a01.json')) -eq 'old world' -and (Txt (Join-Path $root 'private/characters.json')) -eq 'old characters' -and
+        -not (Test-Path -LiteralPath (Join-Path $root "world-before-$U")) -and -not @($said | Where-Object { $_ -like 'FAILED*' }).Count)
+    Yes 'U4 a register that wipe never set aside is passed over' (-not (Test-Path -LiteralPath (Join-Path $root 'private/property.json')))
+    Yes 'U5 the merchant ledger the wipe started over is set aside under this run''s stamp, and the old one is back' (
+        (Txt (Join-Path $root 'private/merchant-ledger.json')) -eq 'old ledger' -and (Txt (Join-Path $root "private/merchant-ledger-before-$S.json")) -eq 'fresh ledger')
+
+    Lay
+    Put2 (Join-Path $root 'private/characters.json') 'fresh characters'
+    $said = @(Restore-ThornswoodWipeAside -Root $root -Undo $U -Stamp $S -World @{ Driver = 'file' } -Moves $movesHere)
+    Yes ('U6 a name still in use is never written over: it stops there (' + ($said[-1]) + ')') (
+        $said[-1] -like 'FAILED *characters.json  is still there*' -and (Txt (Join-Path $root 'private/characters.json')) -eq 'fresh characters' -and
+        (Txt (Join-Path $root "private/characters-before-$U.json")) -eq 'old characters')
+
+    Lay
+    Remove-Item -LiteralPath (Join-Path $root "world-before-$U") -Recurse -Force
+    $said = @(Restore-ThornswoodWipeAside -Root $root -Undo $U -Stamp $S -World @{ Driver = 'file' } -Moves $movesHere)
+    Yes ('U7 with no world from that wipe it stops, and puts no register back (' + ($said[-1]) + ')') (
+        $said[-1] -like 'FAILED *is not there, so the world the wipe of 20261213-140000 set aside cannot be put back' -and
+        -not (Test-Path -LiteralPath (Join-Path $root 'private/characters.json')))
+
+    Lay
+    $script:restored = @(); $script:restoreSays = 'WORLDSAVED|mongodb|1|0|0|1'
+    $said = @(Restore-ThornswoodWipeAside -Root $root -Undo $U -Stamp $S -World @{ Driver = 'mongodb'; Db = 'thornswood-dev' } -Moves $movesHere)
+    Yes ('U8 a MongoDB world goes back into the database from the folder, and the folder then goes (' + ($said -join ' / ') + ')') (
+        $script:restored.Count -eq 1 -and $script:restored[0] -eq (Join-Path (Join-Path $root "world-before-$U") 'changeForms') -and
+        -not (Test-Path -LiteralPath (Join-Path $root "world-before-$U")) -and -not (Test-Path -LiteralPath (Join-Path $root 'world')) -and
+        (Txt (Join-Path $root 'private/characters.json')) -eq 'old characters')
+    Lay
+    $script:restored = @(); $script:restoreSays = 'STOP|the database said no'
+    $said = @(Restore-ThornswoodWipeAside -Root $root -Undo $U -Stamp $S -World @{ Driver = 'mongodb'; Db = 'thornswood-dev' } -Moves $movesHere)
+    Yes ('U9 a restore the database refused stops it, with the folder kept (' + ($said[-1]) + ')') (
+        $said[-1] -eq 'FAILED thornswood-dev in MongoDB  the database said no' -and (Test-Path -LiteralPath (Join-Path $root "world-before-$U/changeForms/a01.json")) -and
+        -not (Test-Path -LiteralPath (Join-Path $root 'private/characters.json')))
+    $script:restoreSays = 'WORLDSAVED|mongodb|3|0|0|3'
 
     # ---- E ----------------------------------------------------------------------
     $node = Get-Command node -ErrorAction SilentlyContinue
