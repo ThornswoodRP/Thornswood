@@ -49,9 +49,12 @@ numbering for the reason above.
 THE WAYS IN. The table names each door from outside into a place with copies
 (waysIn): the room it opens into and where it puts you, which is where the
 door panel puts somebody who picks a higher tier, in that tier's copy of the
-room (#8101). Every door's teleport (XTEL) in the masters is read, and the build
-stops when the doors into the place, their rooms or their spots are not the
-table's to the last bit.
+room (#8101). A door that only leads out of the higher tiers (waysOut, such as
+Bleak Falls Barrow's top door, which would skip the Golden Claw's door) names
+its room only: from outside it opens the place as Skyrim has it. Every door's
+teleport (XTEL) in the masters is read, and the build stops when the doors into
+the place, their rooms or the ways in's spots are not the table's to the last
+bit.
 
 WHAT STOPS IT. A copied placed thing that names a hold-only one left out, a placed thing
 with a subrecord this does not know, a known
@@ -476,21 +479,28 @@ def ways_in(w, rooms):
 
 
 def check_ways_in(place, w, fid_of):
-    """The table's ways in are every door into the place, each opening into the
-    room it says at the spot it says (#8101 enters a copy there)."""
+    """The table's ways in and ways out are every door into the place, each
+    opening into the room it says; a way in also at the spot it says (#8101
+    enters a copy there). A way out offers no pick, so no spot is kept for it."""
     rooms = {fid_of(c) for c in place['cells']}
     found = ways_in(w, rooms)
     table = place.get('waysIn') or {}
-    named = {fid_of(d): d for d in table}
+    out_only = place.get('waysOut') or {}
+    both = set(table) & set(out_only)
+    if both:
+        raise ValueError('%s names %s both as a way in and as a way out' % (place['name'], ', '.join(sorted(both))))
+    named = {fid_of(d): d for d in list(table) + list(out_only)}
     if set(named) != set(found):
         raise ValueError('%s has the ways in %s, and the table names %s'
                          % (place['name'], ', '.join('%x' % f for f in sorted(found)),
                             ', '.join('%x' % f for f in sorted(named))))
     for f, (room, at) in found.items():
-        way = table[named[f]]
+        way = table.get(named[f]) or out_only[named[f]]
         if fid_of(way['room']) != room:
             raise ValueError('%s: door %s opens into %x, and the table says %s'
                              % (place['name'], named[f], room, way['room']))
+        if named[f] in out_only:
+            continue
         if struct.pack('<6f', *(list(way['pos']) + list(way['rot']))) != at:
             raise ValueError('%s: door %s puts you at %r, and the table says %r %r'
                              % (place['name'], named[f], struct.unpack('<6f', at), way['pos'], way['rot']))

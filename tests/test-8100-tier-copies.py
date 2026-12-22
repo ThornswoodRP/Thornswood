@@ -211,6 +211,16 @@ class TheTable(unittest.TestCase):
             for door, way in ways.items():
                 self.assertIn(way['room'], place['cells'], place['name'])
                 self.assertEqual((len(way['pos']), len(way['rot'])), (3, 3), door)
+            for door, way in (place.get('waysOut') or {}).items():
+                self.assertIn(way['room'], place['cells'], place['name'])
+                self.assertNotIn(door, ways, place['name'])
+
+    def test_bleak_falls_top_door_is_a_way_out_only(self):
+        # Patrick's answer A on 13 Dec 2026: no tier pick at the top door, so
+        # no tier skips the Golden Claw's door into the sanctum.
+        bleak = [p for p in DC.load()['places'] if p['name'] == 'Bleak Falls Barrow'][0]
+        self.assertEqual(list(bleak['waysIn']), ['15da5:Skyrim.esm'])
+        self.assertEqual(bleak['waysOut']['2893f:Skyrim.esm']['room'], '371dd:Skyrim.esm')
 
     def test_a_copy_at_the_wrong_id_stops_it(self):
         t = table()
@@ -297,6 +307,27 @@ class TheCopies(unittest.TestCase):
         t = table()
         t['places'][0]['waysIn']['300:Skyrim.esm']['room'] = '101:Skyrim.esm'
         with self.assertRaisesRegex(ValueError, 'opens into 100'):
+            build(t)
+
+    def test_a_way_out_needs_only_its_room(self):
+        # #8101, Patrick's answer A on 13 Dec 2026: a door that only leads out
+        # of the higher tiers names its room, and no spot, and the build takes it.
+        t = table()
+        way = t['places'][0]['waysIn'].pop('300:Skyrim.esm')
+        t['places'][0]['waysOut'] = {'300:Skyrim.esm': {'room': way['room'], 'why': 'a test'}}
+        build(t)
+
+    def test_a_way_out_into_another_room_stops_it(self):
+        t = table()
+        t['places'][0]['waysIn'].pop('300:Skyrim.esm')
+        t['places'][0]['waysOut'] = {'300:Skyrim.esm': {'room': '101:Skyrim.esm', 'why': 'a test'}}
+        with self.assertRaisesRegex(ValueError, 'opens into 100'):
+            build(t)
+
+    def test_a_door_both_in_and_out_stops_it(self):
+        t = table()
+        t['places'][0]['waysOut'] = {'300:Skyrim.esm': {'room': '100:Skyrim.esm', 'why': 'a test'}}
+        with self.assertRaisesRegex(ValueError, 'both as a way in and as a way out'):
             build(t)
 
     def test_a_subrecord_it_does_not_know_stops_it(self):
