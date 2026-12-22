@@ -8073,7 +8073,9 @@ var WORLD_PRODUCE_NOBODY = {
   'd8e80:Skyrim.esm': NOT_A_HARVEST,
   'd8e8a:Skyrim.esm': NOT_A_HARVEST,
   'd8e8b:Skyrim.esm': NOT_A_HARVEST,
-  'd8e8c:Skyrim.esm': NOT_A_HARVEST
+  'd8e8c:Skyrim.esm': NOT_A_HARVEST,
+  // The fishing plugin's one purse (#9902), in Solitude.
+  'e62:ccBGSSSE001-Fish.esm': NOT_A_HARVEST
 };
 
 var unownedProduceSeen = {};
@@ -94990,8 +94992,9 @@ var SPEC=[
   {id:'camp',hold:'Whiterun',place:'Halted Stream Camp',count:3,world:'3c',bounds:[14000,18000,16000,22000],
     refs:{'50533':'b623b','50549':'b6fcd','5054a':'1e79f','5054e':'b623b'}},
   {id:'bear',hold:'the Rift',place:'Pinepeak Cavern',count:1,world:'15230',refs:{'19f3e':'1e7a4'}},
+  // The lowest tier's skeletons (#8854), at the four places the barrow's draugr stood.
   {id:'barrow',hold:'Falkreath',place:'Bleak Falls Temple',count:1,world:'371de',
-    refs:{'1d219':'1e7ad','380b3':'4a59a','380b5':'567c8','380b7':'bf7b3'}},
+    refs:{'1d219':'2d1e0','380b3':'52543','380b5':'524e5','380b7':'524e5'}},
   {id:'giant',hold:'Whiterun',place:'Bleakwind Basin',count:1,world:'3c',bounds:[-500,2500,-1000,3000],
     refs:{'33f9f':'3053f','33fa3':'3053f'}}
 ];
@@ -95009,7 +95012,7 @@ function speciesOf(race) {
   if(lower.indexOf('sabre')>=0)return 'sabre-cat';
   return lower.replace(/race$/,'');
 }
-var SPECIES={wolf:'wolf',sabre:'sabre-cat',bear:'bear',barrow:'draugr',giant:'giant'};
+var SPECIES={wolf:'wolf',sabre:'sabre-cat',bear:'bear',barrow:'skeleton',giant:'giant'};
 var BANDITS={'50533':'imperial','50549':'imperial','5054a':'breton','5054e':'imperial'};
 var PLAYABLE_SPECIES=new Set(['argonian','breton','darkelf','highelf','imperial','khajiit','nord','orc','redguard','woodelf']);
 // A leveled placement keeps its authored parent for saved work, while the
@@ -99391,7 +99394,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     { gate: {open: true}, id: 'sabre', name: 'A sabre cat', check: 'You kill a sabre cat in the place they name.', gold: 40, hours: 6, kind: 'kill', count: 1, match: 'sabre cat' },
     { gate: {open: true}, id: 'camp', name: 'The camp', check: 'You kill three different bandits in the camp they name.', gold: 45, hours: 6, kind: 'kill', count: 3, match: 'bandit' },
     { gate: {open: true}, id: 'bear', name: 'A bear', check: 'You kill a bear in the place they name.', gold: 50, hours: 8, kind: 'kill', count: 1, match: 'bear' },
-    { gate: {open: true}, id: 'barrow', name: 'The barrow', check: 'You kill a draugr in the barrow they name.', gold: 60, hours: 10, kind: 'kill', count: 1, match: 'draugr' },
+    { gate: {open: true}, id: 'barrow', name: 'The barrow', check: 'You kill a skeleton in the barrow they name.', gold: 60, hours: 10, kind: 'kill', count: 1, match: 'skeleton' },
     { gate: {open: true}, id: 'giant', name: 'A giant', check: 'You kill a giant in this hold.', gold: 100, hours: 18, kind: 'kill', count: 1, match: 'giant' }
   ];
   var expandedRows=typeof MERCHANT_TRADING!=='undefined' && typeof MERCHANT_TRADING.expandedScenes==='function' ?
@@ -99789,7 +99792,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (match === 'sabre cat') return n.indexOf('sabre cat') >= 0 || n.indexOf('sabrecat') >= 0;
       if (match === 'bandit') return n.indexOf('bandit') >= 0;
       if (match === 'bear') return /(?:^|\s)bear(?:$|\s)/.test(n);
-      if (match === 'draugr') return n.indexOf('draugr') >= 0;
+      if (match === 'skeleton') return n.indexOf('skeleton') >= 0;
       if (match === 'giant') return /(?:^|\s)giant(?:$|\s)/.test(n) && n.indexOf('spider') < 0;
       return false;
     }

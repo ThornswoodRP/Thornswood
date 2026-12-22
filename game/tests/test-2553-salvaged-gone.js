@@ -275,7 +275,13 @@ for(let i=0;i<5;i++){
 // held by their own harnesses; here they are declared rooms, not stations.
 const inCell = (r, cells) => r.groups.some(g => (g[1] === 8 || g[1] === 9) && cells.has(g[0]));
 const tierCells = new Set();
+// A place as Skyrim has it is its lowest tier (#8854): the plugin writes over
+// what stands in its rooms, under the masters' own ids, and switches off what
+// the place takes out of the world.
+const lowestCells = new Set(), takenOut = new Set();
 for (const place of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/dungeon-tiers.json'), 'utf8')).places)) {
+  for (const c of place.cells || []) { lowestCells.add(localFid(c)); }
+  for (const d of Object.keys(place.takenOut || {})) { takenOut.add(localFid(d)); }
   for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { tierCells.add(localFid(c)); } }
 }
 const cellar = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/creation-cellar.json'), 'utf8'));
@@ -283,13 +289,17 @@ const cellarFrom = localFid(cellar.refs), cellarTo = localFid(cellar.refsEnd), c
 // Its nine doors, one to each hold (game/data/chargen.json hallDoors).
 const hallDoors = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/chargen.json'), 'utf8')).hallDoors || {})
   .map(d => localFid(d.ref)));
-const roomIds = new Set(allRefs.filter(r => inCell(r, tierCells) ||
+const mastersOwn = r => (r.fid >>> 24) < 5;
+const outRefs = allRefs.filter(r => takenOut.has(r.fid));
+yes('3 what a dungeon takes out of the world is there, switched off (' + takenOut.size + ')',
+    takenOut.size > 0 && outRefs.length === takenOut.size && outRefs.every(r => mastersOwn(r) && (r.flags & 0x800)));
+const roomIds = new Set(allRefs.filter(r => inCell(r, tierCells) || takenOut.has(r.fid) || (mastersOwn(r) && inCell(r, lowestCells)) ||
   (((r.fid >= cellarFrom && r.fid <= cellarTo) || hallDoors.has(r.fid)) && inCell(r, cellarCell))).map(r => r.fid));
 const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
 const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds]);
-yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or in a copied room (' +
-    roomIds.size + ' in ' + tierCells.size + ' dungeon tier rooms and the creation cellar)',
+yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or a dungeon tier\'s (' +
+    roomIds.size + ' in ' + tierCells.size + ' copied rooms, the lowest tiers\' own rooms, what they take out and the creation cellar)',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);
 yes('3 the placements in the plugin are exactly the station table\'s ' + sites.length,

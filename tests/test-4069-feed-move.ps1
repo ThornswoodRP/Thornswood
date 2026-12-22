@@ -101,7 +101,11 @@ try {
     $realOrder = @(((Get-Content -LiteralPath (Join-Path $repo 'game\data\last-plugin.json') -Raw) | ConvertFrom-Json).loadOrder)
     $fr = Get-ShipFeedOrderProblem (@($realOrder) + $ShipLastPlugin) $real.Enabled
     Yes 'the repository''s last-plugin.json makes a list its own server order passes' ($fr.Problem -eq '' -and $real.Enabled[-1] -eq $ShipLastPlugin)
-    Yes '  every plugin of the order but the masters and _ResourcePack.esl is on' ($real.Enabled.Count -eq ($realOrder.Count - $ShipBaseMasters.Count - 1 + 1))
+    # Last is on beside them. The game loads _ResourcePack.esl and the fishing
+    # plugin (#9886) on its own, so neither is a line of the list.
+    $itself = @($realOrder | Where-Object { $real.Own -contains $_ })
+    Yes ('  every plugin of the order but the masters and what the game loads on its own ({0}) is on' -f ($itself -join ', ')) (
+        $itself -contains '_ResourcePack.esl' -and $real.Enabled.Count -eq ($realOrder.Count - $ShipBaseMasters.Count - $itself.Count + 1))
     Yes '  and Thornswood-Last.esp was built against that list (Get-ShipLastPluginProblem)' ((Get-ShipLastPluginProblem $repo $real.Enabled @($fr.Ccc)) -eq '')
 
     Put (Join-Path $T 'bad\game\data\last-plugin.json') (([ordered]@{ loadOrder = @('Update.esm', 'Skyrim.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', 'A.esp') } | ConvertTo-Json))
