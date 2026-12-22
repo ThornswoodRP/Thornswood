@@ -23,8 +23,8 @@ console.log('PASS News screenshot contract, shared browser/server rendering, esc
 
 async function integration() {
   const fixture = { launcher: '1.3.99', news: [{ title: 'A clearer character panel', details: ['Keep this text'], image: cases[1].image }] };
-  // One line end on every machine: a Windows checkout has CRLF, and the end of drawNews is found by its line ends.
-  const home = fs.readFileSync(path.join(__dirname, '../site/public/home.js'), 'utf8').split('\r\n').join('\n');
+  const siteFiles = require('./site-files'), os = require('os'), crypto = require('crypto');
+  const home = siteFiles.page('home.js');
   const branch = home.slice(home.indexOf("} else if (here === '/news') {") + "} else if (here === '/news') {".length, home.indexOf("} else if (here === '/gallery') {"));
   const drawNews = home.slice(home.indexOf('function drawNews(d) {'), home.indexOf('\n}\n', home.indexOf('function drawNews(d) {')) + 3);
   const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -38,7 +38,6 @@ async function integration() {
     assert.equal(output.includes('news-picture'), !!helper, 'public client renderer tolerates a missing helper');
     assert(output.includes('&lt;tags&gt;'), 'public client preserves the caption even without its image helper');
   }
-  const siteFiles = require('./site-files'), os = require('os'), crypto = require('crypto');
   const {spawn} = require('child_process');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-news-pictures-'));
   let child;

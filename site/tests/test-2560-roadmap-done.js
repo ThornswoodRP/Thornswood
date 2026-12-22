@@ -22,8 +22,7 @@ const { listWriters } = require('../../tests/fixtures/known-page');
 const root = path.join(__dirname, '..', '..');
 let fails = 0;
 function yes(name, ok) { console.log((ok ? 'ok   ' : 'FAIL ') + name); if (!ok) fails++; }
-// One line end on every machine: a Windows checkout has CRLF, and the drawing is found by its line ends.
-const read = p => fs.readFileSync(path.join(root, p), 'utf8').split('\r\n').join('\n');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 
 // 1. The bot's lists, planted, as server.js turns them into the roadmap.
 const writers = listWriters(siteFiles.source());
@@ -44,7 +43,7 @@ yes('a row reads like the board it replaced: What, then Where it stands',
     secs[0].rows[0].cells.what === 'Guards and cells run by people');
 
 // 2. home.js draws Done: run its /roadmap branch on that roadmap
-const home = read('site/public/home.js');
+const home = siteFiles.page('home.js');
 const start = home.indexOf("} else if (here === '/roadmap') {");
 const end = home.indexOf("} else if (here === '/news') {");
 yes('home.js has its /roadmap branch', start > 0 && end > start);
