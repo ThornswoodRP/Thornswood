@@ -128,6 +128,10 @@ link, and the old line goes.
 - **No fine or sentence system;** guards and Jarls roleplay fines and jail
   time, and coin changes hands by trade. 22 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6335277275).
+- **Nothing in the game moves a cuffed person into a cell; one who will not
+  walk in is a matter for the guards, in roleplay.**
+  (dec_UUihJhAcPYssDHOfMyUjpg) 21 Dec 2026,
+  [#9747](https://github.com/ThornswoodRP/Thornswood/issues/9747#issuecomment-7923825905).
 - **Only people the Trading Company has taken on may charter a ship's hold**
   by default (a staff setting). 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
@@ -178,6 +182,12 @@ link, and the old line goes.
 - **Records whose author does not allow us to hand them out are rebuilt as
   our own**, so places keep their look. 22 Oct 2026,
   [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6335266988).
+- **Thornswood-Last.esp goes out only as a recipe;** each machine builds
+  the plugin from the plugins it already has, so no other author's records
+  are handed out by us, and the rebuild above has nothing left to cover
+  there. 26 Oct 2026,
+  [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6429350941)
+  (#3721).
 - **Every file we ship from Nexus has its author and terms recorded;** any
   with no permission is rebuilt as ours. 22 Oct 2026,
   [#2793](https://github.com/EvilPatrick06/Thornswood/issues/2793#issuecomment-6335267215).
@@ -498,6 +508,47 @@ link, and the old line goes.
   published under new IDs, and the old IDs are retired, so a parcel held under
   one goes to staff recovery.** (dec_8FzYKRdn6WnvL9dqIZZdpw) 6 Dec 2026,
   [#8205](https://github.com/ThornswoodRP/Thornswood/issues/8205#issuecomment-7468936053).
+- **Jobs stay specialised so people rely on each other.** Nobody gets a
+  little of every trade to survive: only Gatherers pick plants and only
+  Hunters loot animals. 20 Dec 2026, Patrick's answer on his report page,
+  [#9576](https://github.com/ThornswoodRP/Thornswood/issues/9576#issuecomment-7892961424).
+- **There is no Operative, and Enchanter is a profession.** 16 Dec 2026,
+  Patrick, on the designer's profession list.
+- **Carpenter takes over from Woodworker: furniture, bows, arrows and the
+  other woodwork. Walls, roofs and doors stay open to anybody. Woodcutting is
+  a class that chops wood and works the kiln.** 20 Dec 2026, Patrick's
+  answers on his report page,
+  [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572#issuecomment-7893069715).
+- **Horse riding, lockpicking and pickpocketing are skills bought with skill
+  points.** 16 Dec 2026, Patrick, on the designer's profession list
+  ([#9273](https://github.com/ThornswoodRP/Thornswood/issues/9273),
+  [#9274](https://github.com/ThornswoodRP/Thornswood/issues/9274)).
+- **A class or a profession can be changed at any time: the first change is
+  free, later ones cost 5, 10, 15 skill points and so on. The work count
+  starts again and the tree is kept; the points the old pick placed come
+  back as free points, and the new pick places none.** 16 and 20 Dec 2026,
+  Patrick's answers on his report page,
+  [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7893069414).
+- **Swapping your profession's half counts as the change; the old
+  profession's recipes and spells go with it; your outside trades stay as
+  they are.** 16 Dec 2026, Patrick's answers on the UI questions (U32, U33,
+  U34), [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573).
+- **A profession change cannot be into a profession that owns one of your
+  outside trades; a Master can still end an outside trade they taught;
+  changing back to a profession gives back only the spell points still
+  unspent.** 22 Dec 2026, Patrick's answers on his report page,
+  [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7935811920).
+- **A Master takes the sister half to Advanced and no further, teaches up to
+  two halves of other professions at novice, and teaches one other class at
+  novice. Nothing else is taught past novice.** 20 Dec 2026, Patrick's
+  answer on his report page,
+  [#9574](https://github.com/ThornswoodRP/Thornswood/issues/9574#issuecomment-7893069557).
+- **Creation does not suggest which class feeds a profession.** 20 Dec
+  2026, Patrick's answer on his report page.
+- **An undead plague after the war and the Dragon Crisis is part of the
+  lore, and the undead it left in the open stay dead once killed.** 20 Dec
+  2026, Patrick's answer on his report page,
+  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
 
 ## The site
 
@@ -827,6 +878,10 @@ issue where the card did.
 
 ### Builds and releases
 
+- **A hotfix gets a path of its own in the new releases:** the live build plus
+  the one fix, with Patrick's approval, and nothing else goes along
+  (q-hotfix-path). 21 Dec 2026,
+  [#9810](https://github.com/ThornswoodRP/Thornswood/issues/9810).
 - **The version comes from the build** (the date and the run), so there are no
   number pull requests (q-p07-build-version). 31 Oct 2026,
   [#5179](https://github.com/ThornswoodRP/Thornswood/issues/5179).
@@ -1035,6 +1090,10 @@ issue where the card did.
   package from GitHub through Velopack, game files included; no second copy
   of the launcher is made for dev (q-dev-build-no-feed, answer B). 11 Nov
   2026, [#5608](https://github.com/ThornswoodRP/Thornswood/issues/5608).
+- **The launcher stack study's WinUI 3 and Electron rows are measured on One,
+  by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
+  21 Dec 2026,
+  [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
 
 ### The site, the bot and voice
 
@@ -1111,6 +1170,13 @@ issue where the card did.
   Patrick changes the setting, and Ops merges resume only at heads whose
   checks are all green.** (dec_ueRLq25Lkc1yXeV5RH35nw) 29 Nov 2026,
   [#7584](https://github.com/ThornswoodRP/Thornswood/issues/7584#issuecomment-7261194985).
+- **Cloud threads wait on events instead of polling GitHub, and their reads
+  stay on Patrick's account, since the cloud proxy sends his token on every
+  request to api.github.com.** (dec_rNHtz1ReDDuIDqJBFhmWmQ) 21 Dec 2026,
+  [#9775](https://github.com/ThornswoodRP/Thornswood/issues/9775#issuecomment-7932547234).
+- **Patrick's GitHub account has Event Streams, so cloud threads wait for a
+  pull request's checks with gh event listen.** (dec_L2ERfq14Im_mIKTBS_gEmg)
+  21 Dec 2026, [#9780](https://github.com/ThornswoodRP/Thornswood/issues/9780#issuecomment-7934015356).
 
 ### Runners
 

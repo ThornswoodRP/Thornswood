@@ -471,7 +471,10 @@ the needs block measures the fire from (#4722, #4940).
 
 ## Deploying it
 
-Everything goes to the dev server first.
+A merged change goes on by itself: `merge-release.yml` puts it in a signed
+Release, the box deploy agent reloads the dev server with it, and Patrick's
+approval of the promotion puts the same Release on main
+([DEPLOY-AGENT.md](DEPLOY-AGENT.md)). What follows is the hand way, dev first.
 
 - **Dev:** `.\scripts\deploy\Deploy-DevGamemode.ps1`. It checks the file parses with
   `node --check` (`scripts\deploy\Deploy-DevGamemode.ps1:& node --check $Gamemode`)

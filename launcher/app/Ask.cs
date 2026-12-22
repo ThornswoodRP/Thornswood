@@ -40,7 +40,7 @@ namespace Thornswood
         /// them the one Enter presses unless Default says another, the last
         /// the one Esc and the window's close press.
         /// </summary>
-        public sealed class Box
+        public sealed partial class Box
         {
             public string Title = "";
             public string Text = "";
@@ -80,7 +80,20 @@ namespace Thornswood
             if (box.Default == 1) type |= MB_DEFBUTTON2;
             if (Owner == IntPtr.Zero) type |= MB_TASKMODAL;
             string title = string.IsNullOrEmpty(box.Title) ? "Thornswood" : box.Title;
-            int r = MessageBoxW(Owner, box.Text ?? "", title, type);
+            string text = box.Text ?? "";
+            // Windows' own box has only Yes, No, OK and Cancel, so one whose
+            // buttons are named says which of those does which.
+            if (winAnswers.Length > 1)
+            {
+                var keys = new System.Collections.Generic.List<string>();
+                for (int i = 0; i < box.Buttons.Length && i < winAnswers.Length; i++)
+                {
+                    string own = winAnswers[i] == IDYES ? "Yes" : winAnswers[i] == IDNO ? "No" : winAnswers[i] == IDOK ? "OK" : "Cancel";
+                    if (box.Buttons[i] != own) keys.Add(own + ": " + box.Buttons[i] + ".");
+                }
+                if (keys.Count > 0) text += "\n\n" + string.Join("  ", keys.ToArray());
+            }
+            int r = MessageBoxW(Owner, text, title, type);
             for (int i = 0; i < winAnswers.Length; i++) if (winAnswers[i] == r) return i;
             return box.Escape;
         }

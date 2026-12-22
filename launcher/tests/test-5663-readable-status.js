@@ -18,10 +18,11 @@ yes('the existing banner title is a polite live region', title.includes('Automat
 const bar = shell.split('static void ShowCollectionBar(int revision = -1)')[1]?.split('static string CollectionLink()')[0] || '';
 yes('the collection warning makes the banner visible before changing its live title', /updateBar\.IsVisible = true;[\s\S]*txtUpdateTitle\.Text = "Your mods need updating"/.test(bar));
 yes('Diagnostics renders each reading through ReadingRow', /diagReadings\.Children\.Add\(ReadingRow\(r\)\)/.test(pages));
-const row = pages.split('static Control ReadingRow(Reading r)')[1]?.split('return card;')[0] || '';
-yes('the reading title puts its result in visible words as well as colour',
+const row = pages.split('static Control ReadingRow(Reading r)')[1]?.split('internal static ControlTheme Look')[0] || '';
+yes('the reading title puts its result in a shape and in words for a screen reader, as well as colour',
   /string result = r\.Level == 0 \? "Passed" : r\.Level == 1 \? "Warning" : "Problem";/.test(row) &&
-  /t\.Text = result \+ ": " \+ r\.Title;/.test(row) && /sp\.Children\.Add\(t\)/.test(row) &&
-  /dot\.Fill = Res\(r\.Level == 0 \? "Ok" : r\.Level == 1 \? "Warn" : "Bad"\)/.test(row));
+  /AutomationProperties\.SetName\(t, result \+ ": " \+ r\.Title\);/.test(row) && /sp\.Children\.Add\(t\)/.test(row) &&
+  /Data = StreamGeometry\.Parse\(r\.Level == 0 \? "[^"]+"\s*: r\.Level == 1 \? "[^"]+"\s*: "[^"]+"\)/.test(row) &&
+  /Fill = Res\(r\.Level == 0 \? "Ok" : r\.Level == 1 \? "Warn" : "Bad"\)/.test(row));
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;

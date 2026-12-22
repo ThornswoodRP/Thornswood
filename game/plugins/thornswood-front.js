@@ -99,7 +99,18 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-menu.js'];
+                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js',
+                    // The Esc menu: what its pages share, a file for each page, and the frame last.
+                    'thornswood-menu-kit.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
+                    'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
+                    'thornswood-menu-tabs.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -2940,7 +2951,7 @@
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
     furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
-    carcass: 'thornswoodCarcass'
+    carcass: 'thornswoodCarcass', pet: 'thornswoodPet'
   };
 
   T.claimFocus = function (who, on) {
@@ -4227,13 +4238,15 @@
     }
   }
 
+  // A handler, told on the next frame (#9057): ctx.time is when the game
+  // sent the event, so the swing's timings are the game's, not this frame's.
   try {
     sp.hooks.sendAnimationEvent.add({
       enter: (ctx) => {
         try {
           const name = String(ctx.animEventName || '');
           if (!name) { return; }
-          const now = Date.now();
+          const now = ctx.time;
 
           watchTheSwing(name, now);
           if (!hasWoodChopImpact && (name === 'SoundPlay.NPCHumanWoodChop' ||
@@ -4330,42 +4343,43 @@
   const LOCKPICK_MENU = 'Lockpicking Menu';
   const LOCKPICK_COMBAT = /^(?:weaponDraw|attack(?:Power)?Start|attackRelease|bow(?:Draw|AttackStart)|crossbowAttackStart|bashStart|blockStart|castStart|shoutStart)/i;
   let lockpicking = false;
-  let lockCombatEvent = '';
-  let lockCombatReported = false;
 
   sp.on('menuOpen', guard('lockpicking opens', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
     lockpicking = true;
-    lockCombatReported = false;
+    sp.hooksStorage.set('tw.lockpicking', true);
+    sp.hooksStorage.set('tw.lockCombatUnreported', true);
   }));
   sp.on('menuClose', guard('lockpicking closes', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
     lockpicking = false;
+    sp.hooksStorage.erase('tw.lockpicking');
   }));
   sp.on('loadGame', guard('lockpicking resets', () => {
     lockpicking = false;
-    lockCombatEvent = '';
+    sp.hooksStorage.erase('tw.lockpicking');
+    sp.hooksStorage.erase('tw.lockCombatEvent');
   }));
   sp.on('update', guard('lockpicking combat receipt', () => {
-    if (!lockCombatEvent) { return; }
-    say('lockpicking: blocked local combat animation ' + lockCombatEvent);
-    lockCombatEvent = '';
+    const blocked = sp.hooksStorage.pop('tw.lockCombatEvent');
+    if (typeof blocked !== 'string') { return; }
+    say('lockpicking: blocked local combat animation ' + blocked);
   }));
 
+  // A hook script (#9057): it runs on the game's thread and reads the
+  // lockpicking flag from hooksStorage. The first name it blanks in a
+  // lockpicking is handed back for the log line above.
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter(ctx) {
-        if (!lockpicking) { return; }
-        const name = String(ctx.animEventName || '');
-        if (!LOCKPICK_COMBAT.test(name)) { return; }
-        ctx.animEventName = '';
-        if (!lockCombatReported) {
-          lockCombatReported = true;
-          lockCombatEvent = name;
-        }
-      },
-      leave() { }
-    }, 0x14, 0x14);
+    sp.hooks.sendAnimationEvent.add([
+      'var COMBAT = ' + LOCKPICK_COMBAT.toString() + ';',
+      'function enter(ctx) {',
+      '  if (hooksStorage.get("tw.lockpicking") !== true) { return; }',
+      '  var name = String(ctx.animEventName || "");',
+      '  if (!COMBAT.test(name)) { return; }',
+      '  ctx.animEventName = "";',
+      '  if (hooksStorage.take("tw.lockCombatUnreported")) { hooksStorage.set("tw.lockCombatEvent", name); }',
+      '}'
+    ].join('\n'), 0x14, 0x14);
   } catch (e) {
     say('could not hold combat during lockpicking: ' + e);
   }
@@ -4460,7 +4474,7 @@
         try {
           const name = String(ctx.animEventName || '');
           if (!name) { return; }
-          const now = Date.now();
+          const now = ctx.time;   // a handler, told a frame later (#9057)
           if (MINE_START.test(name)) {
             afterPick = true;
             const before = afterRecent.filter((r) => now - r[1] <= AFTER_BEFORE_MS)
@@ -6468,7 +6482,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.ct || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0)) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6506,7 +6520,7 @@
       keyRow('Invite', row.y ? 'Party menu' : 'Ask to party', !!row.y) +
       (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here', row.s === 2) : '') +
       (row.d ? keyRow('Letter', 'Hand over the letter', false) : '') +
-      (row.rb ? keyRow('Rob', 'Rob', false) : '') +
+      (row.rb ? keyRow('Rob', row.dn ? 'Open their pack' : 'Rob', false) : '') +
       (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', 'Take on as apprentice', false) : '') +
       (row.hd ? keyRow('Hair', 'Dye their hair', false) : '') +
       keyRow('Contract', row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) +
@@ -6796,14 +6810,19 @@
       if (cover) { say('look prompt down while ' + cover + ' is open'); }
       lookCover = cover;
     }
-    lookingRob = robReach(ref);
+    lookingDown = !!row.dn;
+    lookingRob = robReach(ref, lookingDown);
     drawPrompt(cover ? null : (lookingRob ? Object.assign({}, row, { rb: 1 }) : row));
   }));
 
   // Whether the last poll found the person under the crosshair robbable (#8599).
   let lookingRob = false;
+  // Whether the near list says that person is down (#9546).
+  let lookingDown = false;
   // The person a Rob press asked for, activated in the next update.
   let robAsked = '';
+  // Whether they were down when it was pressed (#9546).
+  let robAskedDown = false;
   globalThis.__thornswoodRobKeys = true;
 
   /*
@@ -6817,15 +6836,22 @@
     it opens their pack in Skyrim's steal window. A press that comes too late
     opens nothing.
   */
+  /*
+    A PERSON WHO IS DOWN (#9546). Patrick, 20 Dec 2026: "Anyone can open
+    their pack". While the near list marks them down (dn), the same key
+    reads Open their pack, for anybody within the same reach, with no sneak
+    and no rob unlock; the server opens the pack plain, not in the steal
+    window (MpActor::MaySearchDowned).
+  */
   const ROB_REACH = 256;
-  function robReach(ref) {
+  function robReach(ref, downed) {
     const unlocks=globalThis.thornswoodPaidUnlocks;
-    if (unlocks && !unlocks.rob) return false;
+    if (!downed && unlocks && !unlocks.rob) return false;
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
     if (!pc || !ref) { return false; }
     try {
-      if (!pc.isSneaking()) { return false; }
+      if (!downed && !pc.isSneaking()) { return false; }
       if (pc.getParentCell() && ref.getParentCell() &&
           pc.getParentCell().getFormID() !== ref.getParentCell().getFormID()) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -6844,13 +6870,16 @@
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     robAsked = lookingAt;
+    robAskedDown = lookingDown;
     return true;
   }
 
   sp.on('update', guard('rob', () => {
     if (!robAsked) { return; }
     const want = robAsked;
+    const wantDown = robAskedDown;
     robAsked = '';
+    robAskedDown = false;
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
     let hex = '';
@@ -6859,7 +6888,7 @@
       const serverId = ref && typeof convert === 'function' ? convert(ref.getFormID() >>> 0) : 0;
       if (serverId) { hex = (serverId >>> 0).toString(16); }
     } catch (e) { hex = ''; }
-    if (hex !== want || !robReach(ref)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
+    if (hex !== want || !robReach(ref, wantDown)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
     try {
       const request = globalThis.__thornswoodRequestRobbery;
       if (typeof request === 'function') {
@@ -6868,7 +6897,7 @@
         // An older engine can still perform the explicit action by activation.
         ref.activate(sp.Game.getPlayer(), false);
       }
-      say('rob on ' + want + ': asked the server');
+      say((wantDown ? 'open the pack of ' : 'rob on ') + want + ': asked the server');
     } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
 
@@ -9421,29 +9450,24 @@
   }
 
   try {
-    // 0x14 to 0x14 is your own character and nobody else's.
+    // 0x14 to 0x14 is your own character and nobody else's. A handler, told
+    // a frame after the game finished the event (#9057): originalEventName
+    // is what the game sent, animEventName what it got once every hook
+    // script had run ('' when one blanked it), and time is when.
     sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        probeHookCalls++;
-        try {
-          const name = String(ctx.animEventName || '');
-          // Empty means a hook before this one already blanked it.
-          if (name === '' || /^Jump/i.test(name) || name === 'SprintStart') {
-            ctx.storage.set('thornswoodProbe', name);
-          }
-        } catch (e) { probeHookErrors++; }
-      },
       leave: function (ctx) {
+        probeHookCalls++;
         try {
           // Every event that passes through, not only the ones kept below: the
           // tally is about whether the flag answers at all.
           if (ctx.animationSucceeded) { probeHookOk++; } else { probeHookNo++; }
-          if (!ctx.storage.has('thornswoodProbe')) { return; }
+          const name = String(ctx.originalEventName || '');
+          if (!/^Jump/i.test(name) && name !== 'SprintStart') { return; }
           probeSeen.push({
-            name: ctx.storage.get('thornswoodProbe'),
+            name: name,
             out: String(ctx.animEventName || ''),
             ok: !!ctx.animationSucceeded,
-            at: Date.now()
+            at: ctx.time
           });
           if (probeSeen.length > 32) { probeSeen.shift(); }
         } catch (e) { probeHookErrors++; }
@@ -9454,7 +9478,6 @@
   }
 
   function probeVerdict(p) {
-    let blanked = false;
     for (const s of probeSeen) {
       if (s.at < p.at - 100 || s.at > p.at + PROBE_WINDOW_MS) { continue; }
       if (probeStart(p.kind, s.name)) {
@@ -9462,9 +9485,7 @@
         if (!s.ok) { return 'refused, ' + s.name + ' went through and the animation graph turned it down'; }
         return 'played ' + s.name;
       }
-      if (s.name === '') { blanked = true; }
     }
-    if (blanked) { return 'cancelled, an animation was blanked before this file saw its name'; }
     return 'no event, the game never sent the ' + p.kind + ' animation';
   }
 
@@ -9546,10 +9567,12 @@
     blanked on 0x14, your own character, so the game never starts them.
     BleedoutStart and BleedoutStop are the script's own and always pass.
 
-    Script functions cannot be called inside a hook, so the flag is copied
-    out of sp.storage once a frame in update. Each name refused is said once
-    a down, and so is each other event the graph took while down, so the
-    session logs say what a downed body did.
+    The blanking is a hook script (#9057), run on the game's own thread, so
+    the flag is copied out of sp.storage once a frame in update into
+    hooksStorage as tw.heldDown, the number of this down. Each name refused
+    is said once a down, and so is each other event the graph took while
+    down, so the session logs say what a downed body did: the script hands
+    those lines back in tw.heldDownSaid and update says them.
 
     The block between the markers is lifted out by
     game/tests/test-7705-down-way-out.js, which drives it against a fake
@@ -9557,33 +9580,45 @@
   */
   const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
   let heldDown = false;
-  let downSaid = {};
+  let downs = 0;
 
   sp.on('update', guard('held down', () => {
     // Skyrim Platform returns a callable placeholder for unset storage keys.
     const d = sp.storage.thornswoodDown === true;
     if (d !== heldDown) {
       heldDown = d;
-      downSaid = {};
+      if (d) { sp.hooksStorage.set('tw.heldDown', ++downs); } else { sp.hooksStorage.erase('tw.heldDown'); }
       say('held down: ' + (d ? 'down, refusing what would stand you up' : 'up, nothing refused'));
     }
+    const lines = sp.hooksStorage.pop('tw.heldDownSaid');
+    if (typeof lines !== 'string') { return; }
+    lines.split('\n').forEach((line) => { if (line) { say('held down: ' + line); } });
   }));
 
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!heldDown) { return; }
-        const name = String(ctx.animEventName || '');
-        if (!name || /^Bleedout/i.test(name)) { return; }
-        if (DOWN_REFUSED.test(name)) {
-          ctx.animEventName = '';
-          if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
-          return;
-        }
-        if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
-      },
-      leave: function () { }
-    }, 0x14, 0x14);
+    sp.hooks.sendAnimationEvent.add([
+      'var REFUSED = ' + DOWN_REFUSED.toString() + ';',
+      'var down = 0;',
+      'var said = {};',
+      'function tell(key, line) {',
+      '  if (said[key]) { return; }',
+      '  said[key] = true;',
+      '  hooksStorage.append("tw.heldDownSaid", line + "\\n");',
+      '}',
+      'function enter(ctx) {',
+      '  var now = hooksStorage.get("tw.heldDown");',
+      '  if (typeof now !== "number") { return; }',
+      '  if (now !== down) { down = now; said = {}; }',
+      '  var name = String(ctx.animEventName || "");',
+      '  if (!name || /^Bleedout/i.test(name)) { return; }',
+      '  if (REFUSED.test(name)) {',
+      '    ctx.animEventName = "";',
+      '    tell(name, "refused " + name);',
+      '    return;',
+      '  }',
+      '  tell("+" + name, "let " + name + " through");',
+      '}'
+    ].join('\n'), 0x14, 0x14);
   } catch (e) {
     log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
   }
@@ -11113,12 +11148,14 @@
   // ------------------------------------------------------------- overlays --
   // Each overlay is fetched by the page rather than pasted in as source, so it
   // stays a file that can be edited without touching any plugin.
+  // async is off so the files run in the order OVERLAYS has them, whichever is
+  // read first: the Esc menu's pages need its kit before them and its frame after.
   function inject(file) {
     const id = 'ts-' + file.replace(/[^a-z0-9]/gi, '-');
     return T.js(
       '(function(){' +
       'if(document.getElementById("' + id + '")){return;}' +
-      'var s=document.createElement("script");' +
+      'var s=document.createElement("script");s.async=false;' +
       's.id="' + id + '";' +
       's.src="' + file + '";' +
       's.onerror=function(){try{window.skyrimPlatform.sendMessage("thornswood-front","could not fetch ' + file + '");}catch(e){}};' +
@@ -12022,6 +12059,12 @@
     if (what === 'carcass:opened') { T.claimFocus('carcass', true); return; }
     if (what === 'carcass:closed') { T.claimFocus('carcass', false); return; }
     if (what === 'carcass:ready') { log('the carcass panel is in'); return; }
+    // A stray in its den, or your own pet (#8109): the server's view, sent
+    // when E on it reached the server as /merchant e, opens it; its buttons
+    // go to the server as /pet.
+    if (what === 'pet:opened') { T.claimFocus('pet', true); return; }
+    if (what === 'pet:closed') { T.claimFocus('pet', false); return; }
+    if (what === 'pet:ready') { log('the pet panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -12294,6 +12337,7 @@
       Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
+      Game hour 3:46 PM, on UTC
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
@@ -12314,6 +12358,16 @@
     the clock the sky already runs on. Yours shows only when your zone is not
     the server's. Before the server has said anything, the date shows alone.
 
+    THE GAME HOUR (#9741) is the hour the sky and the game's own menus show,
+    the GameHour global (0x38), which the engine's TimeService sets from UTC
+    (#9083). It is neither the server clock nor yours, so without this line
+    the game's 5:23 PM next to "Server clock 10:24 AM MST, yours 12:24 PM"
+    read as two clocks that disagree. The line reads the global itself rather
+    than working the hour out again, so it always shows what the game shows.
+    After it comes the clock the server says the hour is on: "on UTC" for the
+    plain realm clock, "set by staff" once staff moved the hour or its rate on
+    the staff panel, nothing before the server has said.
+
     Read once a second while the map is up, and written to the page only when
     a line changed, which is once a minute.
   */
@@ -12327,6 +12381,7 @@
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
   const GAME_DAYS_PASSED = 0x39;
+  const GAME_HOUR = 0x38;
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
@@ -12405,8 +12460,26 @@
     return line;
   }
 
+  function mapGameHourLine(cal) {
+    let h;
+    try {
+      const gv = sp.GlobalVariable.from(sp.Game.getFormEx(GAME_HOUR));
+      h = gv ? gv.getValue() : NaN;
+    } catch (e) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour could not be read: ' + e); }
+      return '';
+    }
+    if (typeof h !== 'number' || !(h >= 0 && h < 24)) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour reads ' + h + ', so no game hour'); }
+      return '';
+    }
+    const mins = Math.floor(h * 60);
+    const on = cal && cal.clock === 'utc' ? ', on UTC' : cal && cal.clock === 'staff' ? ', set by staff' : '';
+    return 'Game hour ' + clock12(Math.floor(mins / 60), mins % 60) + on;
+  }
+
   function mapCalendarLines(now) {
-    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now)]
+    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now), mapGameHourLine(mapCalendar)]
       .filter(function (l) { return !!l; });
   }
 
@@ -12937,8 +13010,9 @@
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
   let unshakeableBlocking = false;  // IsBlocking at the last frame, read only while Unshakeable is held
-  let unshakeableRefused = 0;       // staggers refused while blocking, for the log
-  let unshakeableOpen = 0;          // staggers that played with the block down, for the log
+  // The hook script counts in hooksStorage (#9057): tw.unshakeableRefused,
+  // staggers refused while blocking, and tw.unshakeableOpen, staggers that
+  // played with the block down, for the log.
   let unshakeableSaid = 0;
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
@@ -12964,7 +13038,11 @@
     perksSig = sig;
     perksHeld = held;
     perksDirty = true;
-    if (!held.unshakeable) { unshakeableBlocking = false; }
+    sp.hooksStorage.set('tw.unshakeable', !!held.unshakeable);
+    if (!held.unshakeable) {
+      unshakeableBlocking = false;
+      sp.hooksStorage.erase('tw.unshakeableBlocking');
+    }
   }
 
   function perkNatural() {
@@ -13046,16 +13124,20 @@
     }
   }
 
+  // A hook script (#9057): it runs on the game's own thread and knows only
+  // what update and the view put in hooksStorage.
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!perksHeld.unshakeable) { return; }
-        if (!unshakeableBlocking) { unshakeableOpen++; return; }
-        ctx.animEventName = '';
-        unshakeableRefused++;
-      },
-      leave: function () { }
-    }, 0x14, 0x14, 'staggerStart');
+    sp.hooks.sendAnimationEvent.add([
+      'function enter(ctx) {',
+      '  if (hooksStorage.get("tw.unshakeable") !== true) { return; }',
+      '  if (hooksStorage.get("tw.unshakeableBlocking") !== true) {',
+      '    hooksStorage.add("tw.unshakeableOpen", 1);',
+      '    return;',
+      '  }',
+      '  ctx.animEventName = "";',
+      '  hooksStorage.add("tw.unshakeableRefused", 1);',
+      '}'
+    ].join('\n'), 0x14, 0x14, 'staggerStart');
   } catch (e) {
     log('unshakeable: could not hook animation events, so Unshakeable stops only the server\'s own staggers:', e);
   }
@@ -13072,9 +13154,12 @@
       try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
       let up = false;
       if (pc) { try { up = !!pc.getAnimationVariableBool('IsBlocking'); } catch (e) { up = false; } }
+      if (up !== unshakeableBlocking) { sp.hooksStorage.set('tw.unshakeableBlocking', up); }
       unshakeableBlocking = up;
     }
     // One line for each stagger, said outside the hook.
+    const unshakeableRefused = sp.hooksStorage.get('tw.unshakeableRefused') || 0;
+    const unshakeableOpen = sp.hooksStorage.get('tw.unshakeableOpen') || 0;
     if (unshakeableRefused !== unshakeableSaid) {
       unshakeableSaid = unshakeableRefused;
       say('unshakeable: refused a stagger while blocking (' + unshakeableRefused + ' so far)');
@@ -13162,15 +13247,18 @@
     seen, is the end: nothing here outlasts the maneuver.
   */
   let plantUntil = 0;     // when this machine stops refusing staggers, 0 for not planted
-  let plantRefused = 0;   // staggers refused in this Plant, for the log
   let plantSaid = 0;
+  // The hook script reads tw.plantUntil and counts the staggers it refused
+  // in this Plant in tw.plantRefused, for the log (#9057).
+  function plantRefused() { return sp.hooksStorage.get('tw.plantRefused') || 0; }
 
   function plantSeen(on, secs) {
     const now = Date.now();
     if (!on) {
       if (plantUntil) {
-        say('plant: over, ' + plantRefused + ' stagger(s) refused');
+        say('plant: over, ' + plantRefused() + ' stagger(s) refused');
         plantUntil = 0;
+        sp.hooksStorage.erase('tw.plantUntil');
       }
       return;
     }
@@ -13178,29 +13266,31 @@
     const len = Math.max(0, Math.min(60, secs)) * 1000;
     if (!len) { return; }
     plantUntil = now + len;
-    plantRefused = 0;
+    sp.hooksStorage.erase('tw.plantRefused');
+    sp.hooksStorage.set('tw.plantUntil', plantUntil);
     plantSaid = 0;
     say('plant: no stagger lands on this character for ' + (len / 1000) + ' seconds');
   }
 
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!plantUntil || Date.now() >= plantUntil) { return; }
-        ctx.animEventName = '';
-        plantRefused++;
-      },
-      leave: function () { }
-    }, 0x14, 0x14, 'staggerStart');
+    sp.hooks.sendAnimationEvent.add([
+      'function enter(ctx) {',
+      '  var until = hooksStorage.get("tw.plantUntil");',
+      '  if (typeof until !== "number" || Date.now() >= until) { return; }',
+      '  ctx.animEventName = "";',
+      '  hooksStorage.add("tw.plantRefused", 1);',
+      '}'
+    ].join('\n'), 0x14, 0x14, 'staggerStart');
   } catch (e) {
     log('plant: could not hook animation events, so Plant stops only the server\'s own staggers:', e);
   }
 
   // One line for each stagger refused, said outside the hook.
   sp.on('update', guard('plant', () => {
-    if (plantRefused === plantSaid) { return; }
-    plantSaid = plantRefused;
-    say('plant: refused a stagger (' + plantRefused + ' in this Plant)');
+    const refused = plantRefused();
+    if (refused === plantSaid) { return; }
+    plantSaid = refused;
+    say('plant: refused a stagger (' + refused + ' in this Plant)');
   }));
 
   /* The maneuver key, with the panel shut: a panel up holds the keyboard, and
