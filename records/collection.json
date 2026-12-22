@@ -158,7 +158,7 @@
     { "name": "KS_Hairdo's_Lite_NoNPCs.esp", "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dragonborn.esm", "Dawnguard.esm"], "after": ["Playable Rieklings.esp"] },
     { "name": "Improved Eyes Skyrim.esp", "master": false, "light": false, "masters": ["Skyrim.esm"], "after": ["KS_Hairdo's_Lite_NoNPCs.esp", "RaceMenuMorphsCBBE.esp"] },
     { "name": "Hunterborn.esp", "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"], "after": ["Improved Eyes Skyrim.esp"] },
-    { "name": "Bowgasm.esp", "master": false, "light": true, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm"], "after": [] },
+    { "name": "Bowgasm.esp", "master": false, "light": true, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm"], "after": ["Hunterborn.esp"] },
     { "name": "CBBE.esp", "enabled": false, "master": false, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "Dragonborn.esm"], "after": ["RaceMenu.esp", "Hothtrooper44_ArmorCompilation.esp"] },
     { "name": "RaceMenuMorphsCBBE.esp", "enabled": false, "master": false, "light": false, "masters": ["Skyrim.esm"], "after": ["RaceMenuPlugin.esp", "CBBE.esp"] }
   ],

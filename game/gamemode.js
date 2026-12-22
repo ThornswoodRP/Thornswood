@@ -10497,125 +10497,6 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   log(ids.length, 'bases wait for the server before the client acts on them');
 })();
 
-/*
-  THE BASES THE DUNGEON PUZZLES BLOCK TURNS (#8106): every base a ring, a
-  pillar or a keyhole of a claw door stands on in the five masters, measured
-  7 Dec 2026 (the reader is in issues/8106.md in Ops), the ones whose own
-  record carries the game's script and the ones only the placed things on
-  them carry it on. Here and not in that block because the list below is
-  published when this block loads, before that one has.
-*/
-const PUZZLE_BASES = [
-  // keyholes
-  '4e2b2:Skyrim.esm', '4dac6:Skyrim.esm', '4dac7:Skyrim.esm', '4dac8:Skyrim.esm', '4dac9:Skyrim.esm',
-  '4daca:Skyrim.esm', '4dacb:Skyrim.esm', '4dacc:Skyrim.esm', '8cdcc:Skyrim.esm', '95576:Skyrim.esm',
-  '38d44:Dragonborn.esm',
-  // rings
-  '4e2ae:Skyrim.esm', '4e2b0:Skyrim.esm', '4e2b1:Skyrim.esm',
-  '50553:Skyrim.esm', '50554:Skyrim.esm', '50555:Skyrim.esm',
-  '5b35b:Skyrim.esm', '5b35c:Skyrim.esm', '5b35d:Skyrim.esm',
-  '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
-  '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
-  // pillars
-  'aa8ce:Skyrim.esm', 'f13ae:Skyrim.esm',
-  // Geirmund's activator lever owns this base, unlike the general levers.
-  'f13ac:Skyrim.esm'
-];
-
-/*
-  The bases this server answers for, published where the client can read them.
-
-  thornswood-front.js re-activates every ACTI it sees, because a handful of
-  vanilla handle and lever scripts never start under SkyMP. The client forwards
-  that second activation as well, so onActivate below ran twice for every press
-  on anything the server already handles: a quarry strike and then "the seam
-  needs 20 more seconds", a blessing removed and re-added.
-
-  The client cannot know which bases those are without being told, so it is
-  told. This goes into the same folder the client already fetches online.json
-  and the manifest from, as runtime form ids, which is exactly what the
-  client's getBaseObject().getFormID() hands back.
-*/
-(function publishServerBases() {
-  var ids = [];
-  var seen = {};
-  function add(desc) {
-    var id = idOf(desc);
-    // 0 means the plugin that owns it is not loaded, which is a different
-    // problem and not one this list should carry. Deduped because two keys
-    // resolving to one record would otherwise be sent twice.
-    if (id && !seen[id]) { seen[id] = true; ids.push(id); }
-  }
-  try {
-    add(STATIONS.saltQuarry);
-    for (var shrine in SHRINES) { add(shrine); }
-    for (var altar in FACTION_ALTARS) { add(altar); }
-    for (var handPlant in HARVESTS) { add(handPlant); }
-    // Every farm crop as well. A crop base missing from this list is pressed
-    // twice for every press: once by the person and once by the client
-    // re-activating it, so the first press brings the crop in and the second
-    // is told the plot is empty a tick later.
-    for (var cropBase in CROPS) { add(cropBase); }
-    // And every base the two generated tables answer for, which is the 181
-    // plants and the 581 seams. This is the same defect as the crops one
-    // above and it is worth saying again in the shape it takes here: the
-    // second press lands inside the cooldown, so a gatherer who picks a
-    // deathbell is told a tick later that it has already been picked, and a
-    // miner who works an iron vein is told the seam needs 20 more seconds.
-    // The yield is right and the sentence on the screen is the wrong one,
-    // which is the hardest kind of fault to be shown a bug report for.
-    for (var plantBase in HARVESTS_BY_BASE) { add(plantBase); }
-    for (var unrankedPlant in GATHER_UNRANKED) { add(unrankedPlant); }
-    for (var veinBase in ORES_BY_BASE) { add(veinBase); }
-    // And the water produce, which is on this list today only because every one
-    // of those fifteen bases is still a row in the plant table above. The next
-    // run of the harvests script takes them out of that table, and this line is
-    // what keeps them on the list once it has: the server answers for them
-    // either way, so the client must not activate them a second time.
-    for (var fishBase in FISH_BY_BASE) { add(fishBase); }
-    // The rings, pillars and keyholes the dungeon puzzles block turns (#8106).
-    // Its block comes after this one, so the list is read where it is kept.
-    for (var pb = 0; pb < PUZZLE_BASES.length; pb++) { add(PUZZLE_BASES[pb]); }
-    /*
-      A BODY IS NOT ON THIS LIST, AND THAT IS THE ANSWER RATHER THAN AN
-      OVERSIGHT.
-
-      This list exists for one defect: thornswood-front.js re-activates things
-      whose vanilla script never starts under SkyMP, the client forwards that
-      second activation, and the server answers the same press twice. Read the
-      client on 20 September: that handler gives up at 'if (type !== 24)
-      return', and 24 is kActivator. An animal's base record is an NPC_, which
-      is form type 43, so the client never re-activates a body and there is no
-      second press to suppress.
-
-      Putting the hunt bases on here anyway would cost something real. The seed
-      is nine animals and the built table will be every animal in the load
-      order, and every id on this list is sent to every client, to stop a
-      re-activation that cannot happen. So the bodies stay off it. If the client
-      ever starts re-activating actors, this is the line that has to change, and
-      the symptom will be the one the plants and the seams already showed: the
-      yield is right and the sentence on the screen says the body has already
-      been worked.
-    */
-
-    var fsb = require('fs');
-    var pathb = require('path');
-    var dataDirB = 'data';
-    try {
-      var cfgB = JSON.parse(fsb.readFileSync('server-settings.json', 'utf8'));
-      if (cfgB && cfgB.dataDir) { dataDirB = String(cfgB.dataDir); }
-    } catch (e) { }
-    // Whole, never in place (#2740): the port may be handing it to a client
-    // that is loading at that moment, a hot reload included.
-    mp.writeFileWhole(pathb.join(dataDirB, 'server-bases.json'),
-                      JSON.stringify({ at: Date.now(), bases: ids }));
-    log('published', ids.length, 'server handled bases for the client');
-  } catch (e) {
-    log('could not publish the server handled bases, the client will keep ' +
-        're-activating them:', e);
-  }
-})();
-
 // ---------------------------------------------------------------------------
 // THE CARCASS PANEL: A BODY IS WORKED IN STEPS (#9215).
 //
@@ -42007,20 +41888,19 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   "Trigger03" for a turn, "open" for a gate (default2StateActivator),
   "Open" for a claw door, "FXDoorOpen" for its dust.
 
-  NO PRESS IS ANSWERED TWICE. The front plugin presses an activator again so
-  its own script runs, unless the server answers for its base
-  (server-bases.json, published by the scripted activators block). PUZZLE_BASES
-  (kept in that block, which publishes them before this one loads) are every
-  base a ring, a pillar or a keyhole stands on in the masters, so the game's own script no longer turns a
-  ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
-  levers are furniture, which the front plugin never presses again, and the
-  pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
-  one out on the tundra) wait for the server by their placed references
-  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
-  on the presser's machine as well as here, and fired the room's traps on
-  that one screen whenever its own copy of the pillars was wrong. The server
-  plays the pull itself, so everybody sees the chain or the bar move.
+  NO PRESS IS ANSWERED TWICE. This block answers every press on a piece with
+  false, and the engine sends the game's OnActivate only for a press the
+  gamemode did not refuse, so the piece's own script on the server never
+  turns it as well. The front plugin presses nothing a second time on the
+  presser's machine (#9022; until then it did, unless the server had listed
+  the base for it to skip). The pull chain and pull bar two puzzles use
+  stand all over Skyrim on chains that are no puzzle's. Those two (Kolbjorn
+  Barrow's first puzzle and one out on the tundra) wait for the server by
+  their placed references (PILLAR_PUZZLE_PULLS, #8491): before that the
+  game's own script ran on the presser's machine as well as here, and fired
+  the room's traps on that one screen whenever its own copy of the pillars
+  was wrong. The server plays the pull itself, so everybody sees the chain or
+  the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference
@@ -42157,14 +42037,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var own = {};
     var ownV = fieldsOf(res, 'VMAD');
     if (ownV.length) { own = readVmad(res, ownV[0]); }
-    if (FOLGUNTHUR_SHAFT_CONTROLS.indexOf(refrId) > 0) {
-      var shaftPillar = own.defaultpuzzlepillarpullbarnofurn;
-      var shaftLink = fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
-      if (shaftPillar && shaftLink && globalOf(res, u32(shaftLink, 4)) === FOLGUNTHUR_SHAFT_CONTROLS[0]) {
-        return { kind: 'shaftPillar', props: shaftPillar, link: FOLGUNTHUR_SHAFT_CONTROLS[0], base: base };
-      }
-      return null;
-    }
     var onBase = {};
     var bres = base ? lookup(base) : null;
     if (bres) {
@@ -42231,314 +42103,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     posed[Number(refrId) >>> 0] = true;
   }
 
-  // The placed bridge at Daynas has a raised start pose. Its original
-  // OnLoad initializes that pose in Skyrim, but the multiplayer client
-  // blocks the vanilla script. Load the saved latch before putting it back.
-  var bridgeLatch = 'private.thornswoodFolgunthurBridge';
-  var bridgeRuntime = g.__thornswoodFolgunthurBridge || { initialized: false, moving: false };
-  g.__thornswoodFolgunthurBridge = bridgeRuntime;
-
-  function linkedWith(ref, keyword) {
-    var matches = fieldsOf(ref, 'XLKR').filter(data => data.length >= 8 && globalOf(ref, u32(data, 0)) === keyword);
-    return matches.length === 1 ? globalOf(ref, u32(matches[0], 4)) : 0;
-  }
-
   function placementBase(ref) {
     var name = ref && fieldsOf(ref, 'NAME')[0];
     return name && name.length >= 4 ? globalOf(ref, u32(name, 0)) : 0;
-  }
-
-  function initializeFolgunthurBridge() {
-    if (bridgeRuntime.initialized) { return true; }
-    var pedestal = lookup(FOLGUNTHUR_BRIDGE_KEYHOLE);
-    var bridge = idOf('ab5a4:Skyrim.esm');
-    var initialLink = idOf('e6cd6:Skyrim.esm');
-    var claw = idOf('ab7bb:Skyrim.esm');
-    var vmad = pedestal && fieldsOf(pedestal, 'VMAD')[0];
-    var props = vmad && readVmad(pedestal, vmad).dunfolgunthurdragonkeyholeactivator;
-    if (!props || !claw || props.myclawobject !== claw ||
-        placementBase(pedestal) !== idOf('abaa5:Skyrim.esm') ||
-        !bridge || linkedWith(pedestal, props.mainactivationlink) !== bridge ||
-        placementBase(lookup(bridge)) !== idOf('42ec6:Skyrim.esm') ||
-        !initialLink || linkedWith(pedestal, props.initialactivationlink) !== initialLink ||
-        placementBase(lookup(initialLink)) !== idOf('79986:Skyrim.esm')) {
-      return false;
-    }
-    var savedLatch = mp.get(bridge, bridgeLatch);
-    if (savedLatch != null && typeof savedLatch !== 'boolean') {
-      throw new Error('The saved Folgunthur bridge latch is invalid');
-    }
-    var lowered = savedLatch === true;
-    // SkyMP reapplies the reference's latest named animation on stream-in.
-    // A late client is already lowered by default, so Lower is safe there too.
-    play(bridge, lowered ? 'Lower' : 'StartRaised');
-    Object.assign(bridgeRuntime, { initialized: true, bridge: bridge, initialLink: initialLink,
-      claw: claw, lowered: lowered });
-    return true;
-  }
-
-  function operateFolgunthurBridge(actorId, pedestalId) {
-    if (!withinResourceReach(actorId, pedestalId)) { return; }
-    if (!initializeFolgunthurBridge()) { return; }
-    if (bridgeRuntime.moving || bridgeRuntime.lowered) { return; }
-    if (!hasItem(actorId, bridgeRuntime.claw)) {
-      say(actorId, 'The pedestal takes the Ivory Dragon Claw.');
-      return;
-    }
-    bridgeRuntime.moving = true;
-    try {
-      var form = id => ({ type: 'form', desc: mp.getDescFromId(id) });
-      mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', form(bridgeRuntime.initialLink),
-        [form(actorId), false]);
-      play(pedestalId, 'Trigger01');
-      setTimeout(() => {
-        try {
-          mp.set(bridgeRuntime.bridge, bridgeLatch, true);
-          bridgeRuntime.lowered = true;
-          play(bridgeRuntime.bridge, 'Lower');
-        } catch (error) {
-          // If animation failed after persisting the latch, reapply the
-          // saved state at the next interaction or gamemode load.
-          bridgeRuntime.initialized = false;
-          plog('Folgunthur bridge could not lower:', error);
-        } finally {
-          bridgeRuntime.moving = false;
-        }
-      }, 3000);
-    } catch (error) {
-      bridgeRuntime.moving = false;
-      throw error;
-    }
-  }
-
-  try { initializeFolgunthurBridge(); }
-  catch (error) { plog('Could not restore the Folgunthur bridge:', error); }
-
-  /*
-    Folgunthur's freestanding claw keyholes (#8594). Five of them run the
-    same game script as the bridge pedestal, dunFolgunthurDragonKeyholeActivator,
-    which the server does not run: with the Ivory Dragon Claw in the pack
-    (GetItemCount, so the claw is kept) it plays "Trigger01", waits three
-    seconds and activates its MainActivationLink (LinkCustom02). Neither
-    names an InitialActivationLink. What that link is decides what opens:
-
-    - ab7bd and ab7ec, in the lower halls: a TrapLinker whose
-      defaultActivateActivateLinkedRefOnce activates, once, the TrapLinker
-      linked from it, the activate parent of every pole of a gate. The
-      poles run default2StateActivator, whose "open" lowers them.
-    - ad650, in the pillar room past the entrance: the small secret door
-      ad649, whose NorPortcullisSCRIPT plays "open" once and stays open. The
-      pull bar 85646, its activate parent, opens it too. (Its script also
-      disables a black plane, a STAT the server does not load.)
-    - ad647 and ad653, in that room: the portcullis ad648, and the pillar
-      puzzle's control ad654, whose BFBPuzzle01Control opens its
-      refActOnSuccess01, the portcullis ad64e, when all four pillars stand
-      right. Both portcullises are authored open (isOpen), and so are all
-      four pillars (initialState is solveState). Each also has a chain,
-      85643 and 85644, as activate parent.
-
-    The game stands a default2StateActivator in its start pose in OnLoad,
-    which the client does not run either, so the two portcullises stood in
-    their model's shut pose. The server stands them open for everybody. As
-    every open gate here, they stay open: their chains and keyholes say so
-    and shut nothing. The pillars do not turn, so they stay right.
-
-    The chain behind each keyhole is read off the records and checked
-    first. A gate or door that opens stays open, across restarts too: the
-    latch is saved on the keyhole, and it is put back open at load.
-  */
-  var clawGateLatch = 'private.thornswoodFolgunthurClawGate';
-  var clawGates = g.__thornswoodFolgunthurClawGates || {};
-  g.__thornswoodFolgunthurClawGates = clawGates;
-
-  // A placed thing's scripts, with those on its base first: a script set on
-  // the base runs on every placement, its own properties set on top.
-  function scriptsOf(id) {
-    var res = id && lookup(id);
-    if (!res) { return {}; }
-    var out = {};
-    var base = String(res.record.type) === 'REFR' ? placementBase(res) : 0;
-    var bres = base && lookup(base);
-    var bv = bres && fieldsOf(bres, 'VMAD')[0];
-    var onBase = bv ? readVmad(bres, bv) : {};
-    var ov = fieldsOf(res, 'VMAD')[0];
-    var own = ov ? readVmad(res, ov) : {};
-    Object.keys(onBase).forEach(k => { out[k] = Object.assign({}, onBase[k]); });
-    Object.keys(own).forEach(k => { out[k] = Object.assign(out[k] || {}, own[k]); });
-    return out;
-  }
-
-  function parentsOf(id) {
-    var res = id && lookup(id);
-    return res ? fieldsOf(res, 'XAPR').filter(field => field.length >= 4).map(field => globalOf(res, u32(field, 0))) : [];
-  }
-
-  // A default2StateActivator gate the game places open, and the animation
-  // that stands it so.
-  function authoredOpen(id) {
-    var props = scriptsOf(id).default2stateactivator;
-    return props && props.isopen === true ? String(props.startopenanim || 'opened') : '';
-  }
-
-  function polesOf(linker) {
-    var near = mp.getNeighborsByPosition(mp.get(linker, 'worldOrCellDesc'), mp.get(linker, 'pos')) || [];
-    return near.map(id => Number(id) >>> 0)
-      .filter(id => id < 0xff000000 && !!lookup(id) && parentsOf(id).includes(linker))
-      .sort((a, b) => a - b);
-  }
-
-  function resolveClawGate(keyholeId) {
-    if (clawGates[keyholeId] && clawGates[keyholeId].kind) { return clawGates[keyholeId]; }
-    var keyhole = lookup(keyholeId);
-    var props = scriptsOf(keyholeId).dunfolgunthurdragonkeyholeactivator;
-    var claw = idOf('ab7bb:Skyrim.esm');
-    if (!props || !claw || props.myclawobject !== claw) {
-      throw new Error('keyhole ' + hex(keyholeId) + ' does not ask for the Ivory Dragon Claw');
-    }
-    if (props.initialactivationlink && linkedWith(keyhole, props.initialactivationlink)) {
-      throw new Error('keyhole ' + hex(keyholeId) + ' names an initial link this does not run');
-    }
-    var target = linkedWith(keyhole, props.mainactivationlink);
-    var scripts = target ? scriptsOf(target) : {};
-    var gate = { claw: claw, moving: false };
-    if (scripts.defaultactivateactivatelinkedrefonce) {
-      var plain = fieldsOf(lookup(target), 'XLKR').filter(data => data.length >= 8 && u32(data, 0) === 0);
-      var last = plain.length === 1 ? globalOf(lookup(target), u32(plain[0], 4)) : 0;
-      if (!last || !lookup(last)) { throw new Error('linker ' + hex(target) + ' links on to nothing known'); }
-      var poles = polesOf(last);
-      if (!poles.length) { throw new Error('linker ' + hex(last) + ' has no poles'); }
-      Object.assign(gate, { kind: 'poles', opens: poles });
-    } else if (scripts.norportcullisscript) {
-      Object.assign(gate, { kind: 'door', opens: [target] });
-    } else if (scripts.bfbpuzzle01control) {
-      var control = scripts.bfbpuzzle01control;
-      var success = control.refactonsuccess01;
-      var pillars = (mp.getNeighborsByPosition(mp.get(target, 'worldOrCellDesc'), mp.get(target, 'pos')) || [])
-        .map(id => Number(id) >>> 0).filter(id => {
-          var res = id < 0xff000000 && lookup(id);
-          var link = res && fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
-          return !!link && globalOf(res, u32(link, 4)) === target && !!scriptsOf(id).bfbpuzzle01pillar;
-        });
-      var right = pillars.filter(id => {
-        var p = scriptsOf(id).bfbpuzzle01pillar;
-        return Number(p.initialstate) === Number(p.solvestate);
-      });
-      if (!success || !authoredOpen(success) || pillars.length !== Number(control.pillarcount) || right.length !== pillars.length) {
-        throw new Error('pillar control ' + hex(target) + ' is not a solved puzzle over an open gate');
-      }
-      Object.assign(gate, { kind: 'open', opens: [success] });
-    } else if (target && authoredOpen(target)) {
-      Object.assign(gate, { kind: 'open', opens: [target] });
-    } else {
-      throw new Error('keyhole ' + hex(keyholeId) + ' main link ' + hex(target) + ' is nothing this runs');
-    }
-    var saved = mp.get(keyholeId, clawGateLatch);
-    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved claw gate latch is invalid'); }
-    gate.open = gate.kind === 'open' || saved === true;
-    clawGates[keyholeId] = gate;
-    plog('claw keyhole', hex(keyholeId), 'opens', gate.kind, gate.opens.map(hex).join(' '));
-    return gate;
-  }
-
-  function openWith(gate) {
-    gate.opens.forEach(id => play(id, 'open'));
-  }
-
-  function operateClawGate(actorId, keyholeId) {
-    if (!withinResourceReach(actorId, keyholeId)) { return; }
-    var gate = resolveClawGate(keyholeId);
-    if (gate.moving) { return; }
-    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
-    if (!hasItem(actorId, gate.claw)) {
-      say(actorId, 'The keyhole takes the Ivory Dragon Claw.');
-      return;
-    }
-    gate.moving = true;
-    play(keyholeId, 'Trigger01');
-    setTimeout(() => {
-      try {
-        mp.set(keyholeId, clawGateLatch, true);
-        gate.open = true;
-        openWith(gate);
-        plog('claw keyhole', hex(keyholeId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
-      } catch (error) {
-        plog('claw keyhole', hex(keyholeId), 'could not open:', error);
-      } finally {
-        gate.moving = false;
-      }
-    }, 3000);
-  }
-
-  // The chains and the pull bar in the pillar room work the same gates and
-  // door as the keyholes there: the one whose activate parent they are.
-  function operateEntryPull(actorId, pullId) {
-    if (!withinResourceReach(actorId, pullId)) { return; }
-    var keyhole = FOLGUNTHUR_CLAW_GATES.find(id => {
-      var gate = resolveClawGate(id);
-      return gate.kind !== 'poles' && gate.opens.some(target => parentsOf(target).includes(pullId));
-    });
-    if (!keyhole) { throw new Error('pull ' + hex(pullId) + ' is the parent of nothing a keyhole opens'); }
-    var gate = clawGates[keyhole];
-    play(pullId, 'Pull');
-    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
-    mp.set(keyhole, clawGateLatch, true);
-    gate.open = true;
-    openWith(gate);
-    plog('pull', hex(pullId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
-  }
-
-  // At load, every gate the game places open stands open, and a door or
-  // gate opened before a restart is put back open, for everybody.
-  (FOLGUNTHUR_CLAW_GATES || []).forEach(function (keyholeId) {
-    try {
-      var gate = resolveClawGate(keyholeId);
-      if (gate.kind === 'open') { gate.opens.forEach(id => play(id, authoredOpen(id))); }
-      else if (gate.open) { openWith(gate); }
-    } catch (error) { plog('Could not stand claw keyhole', hex(keyholeId) + ':', error); }
-  });
-
-  // The Catacombs controller in Folgunthur toggles a different set of
-  // portcullises with each press. It has no server Papyrus script.
-  var cataGateRoutes = [[0, 2, 3], [1, 2], [2], [0, 3]];
-  var cataGates = null;
-  var cataRaised = new Set();
-  var cataLeverUp = new Set();
-  var cataLeverMoving = false;
-
-  function pullCataLever(actorId, leverId, index) {
-    if (cataLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
-    if (!cataGates) {
-      var controller = lookup(idOf('ae74e:Skyrim.esm'));
-      var vmad = controller && fieldsOf(controller, 'VMAD')[0];
-      var props = vmad && readVmad(controller, vmad).dunfolgunthurcataleverpuzzle;
-      if (!props || !FOLGUNTHUR_CATA_LEVERS.every((id, i) => props['lever' + (i + 1)] === id)) {
-        throw new Error('Folgunthur gate controller does not match its levers');
-      }
-      var gates = [props.gate1, props.gate2, props.gate3, props.gate4];
-      if (new Set(gates).size !== gates.length || !gates.every(id => id > 0 && lookup(id))) {
-        throw new Error('Folgunthur gate controller does not name four known gates');
-      }
-      cataGates = gates;
-    }
-    for (var offset of cataGateRoutes[index]) {
-      var gate = cataGates[offset];
-      var raised = cataRaised.has(gate);
-      play(gate, raised ? 'close' : 'open');
-      if (raised) { cataRaised.delete(gate); } else { cataRaised.add(gate); }
-    }
-    var up = cataLeverUp.has(leverId);
-    if (up) { cataLeverUp.delete(leverId); } else { cataLeverUp.add(leverId); }
-    // The lever room rejects another press while its current lever moves.
-    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-      { type: 'form', desc: mp.getDescFromId(leverId) },
-      up ? ['FullPull', 'FullPulledDown'] : ['FullPush', 'FullPushedUp']);
-    if (completion && typeof completion.then === 'function') {
-      cataLeverMoving = true;
-      completion.then(() => { cataLeverMoving = false; }, error => {
-        cataLeverMoving = false;
-        plog('Folgunthur lever animation failed:', error);
-      });
-    }
   }
 
   // Either chain can operate the same portcullis in Ysgramor's Tomb.
@@ -42727,157 +42294,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   try { showHarmugstahl(); }
   catch (error) { plog('Could not set the Harmugstahl gates:', error); }
 
-  var shaftPillarMoving = new Set();
-  var shaftLeverMoving = false;
-  var shaftRoom;
-
-  function resolveShaftRoom() {
-    var lever = FOLGUNTHUR_SHAFT_CONTROLS[0];
-    var shaftPillars = FOLGUNTHUR_SHAFT_CONTROLS.slice(1);
-    var record = lookup(lever);
-    var vmad = record && fieldsOf(record, 'VMAD')[0];
-    var props = vmad && readVmad(record, vmad).defaultpillarpuzzlepullbarnofurn;
-    var trapdoor = idOf('85ddc:Skyrim.esm');
-    var target = lookup(trapdoor);
-    var names = target ? fieldsOf(target, 'NAME') : [];
-    var base = names.length && names[0].length >= 4 ? lookup(globalOf(target, u32(names[0], 0))) : null;
-    if (!props || props.pillarcount !== shaftPillars.length || props.refactonsuccess01 !== trapdoor ||
-        props.puzzledooractivator !== trapdoor || !base || String(base.record.type) !== 'DOOR' ||
-        !shaftPillars.every(id => {
-          var p = pieceOf(id);
-          return p && p.kind === 'shaftPillar' && p.props.solvestate >= 1 && p.props.solvestate <= 3;
-        })) {
-      throw new Error('Folgunthur shaft controls do not match their placed room');
-    }
-    return { lever: lever, pillars: shaftPillars, trapdoor: trapdoor, props: props };
-  }
-
-  function playShaftControl(refrId, animation, event, finish) {
-    var completion;
-    try {
-      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-        { type: 'form', desc: mp.getDescFromId(refrId) }, [animation, event]);
-    } catch (error) {
-      finish();
-      throw error;
-    }
-    if (completion && typeof completion.then === 'function') {
-      completion.then(finish, error => {
-        finish();
-        plog('Folgunthur shaft control animation failed:', error);
-      });
-    } else {
-      finish();
-    }
-  }
-
-  function operateShaftControl(actorId, control) {
-    if (!withinResourceReach(actorId, control)) { return; }
-    if (!shaftRoom) { shaftRoom = resolveShaftRoom(); }
-    var room = shaftRoom;
-    if (control === room.lever) {
-      if (shaftLeverMoving || shaftPillarMoving.size) { return; }
-      var solved = room.pillars.every(id => right(id, pieceOf(id)));
-      if (solved) {
-        opened[room.lever] = !opened[room.lever];
-        mp.set(room.trapdoor, 'isOpen', opened[room.lever]);
-      }
-      shaftLeverMoving = true;
-      playShaftControl(control, 'Pull', 'Reset', () => { shaftLeverMoving = false; });
-      if (!solved) {
-        setOffFailures(room.lever, room.props);
-        say(actorId, 'The pillars do not stand right, and the shaft stays shut.');
-      }
-      return;
-    }
-    if (shaftPillarMoving.has(control)) { return; }
-    var piece = pieceOf(control);
-    var from = positionOf(control, piece);
-    at[control] = from === 3 ? 1 : from + 1;
-    if (opened[room.lever] && !right(control, piece)) {
-      mp.set(room.trapdoor, 'isOpen', false);
-      opened[room.lever] = false;
-    }
-    shaftPillarMoving.add(control);
-    playShaftControl(control, 'Trigger0' + from, 'Turned0' + from, () => { shaftPillarMoving.delete(control); });
-  }
-
-  /*
-    The rotating doors beside Folgunthur's shaft (#8594). Two levers, 85d9f
-    and 85da0, are the activate parents of the controller 85da1, whose
-    dunFolgunthurRotatingDoorPuzzle names both doors and both levers. Its
-    OnInit stands Door01 open and Door02 shut ("SnapOpen", "SnapClosed").
-    Each pull turns both doors the other way ("RotateClosed",
-    "RotateOpen") and moves both levers, "FullPush" then "FullPull". Its
-    collision marker is only there while the doors turn, and it starts off,
-    so it is left alone.
-
-    The client runs no game scripts, so the doors stood in their model's
-    own pose and the levers moved nothing. The server does the script's
-    part for everybody, saves which way the doors stand on the controller,
-    and stands them that way again after a restart.
-  */
-  var rotatingLatch = 'private.thornswoodFolgunthurRotating';
-  var rotating = g.__thornswoodFolgunthurRotating || null;
-
-  function resolveRotatingDoors() {
-    var controller = idOf('85da1:Skyrim.esm');
-    var record = controller && lookup(controller);
-    var vmad = record && fieldsOf(record, 'VMAD')[0];
-    var props = vmad && readVmad(record, vmad).dunfolgunthurrotatingdoorpuzzle;
-    var parents = record ? fieldsOf(record, 'XAPR').filter(field => field.length >= 4)
-      .map(field => globalOf(record, u32(field, 0))) : [];
-    if (!props || !props.lever01 || !props.lever02 || !props.door01 || !props.door02 ||
-        [props.lever01, props.lever02].sort().join() !== FOLGUNTHUR_ROTATING_LEVERS.slice().sort().join() ||
-        !FOLGUNTHUR_ROTATING_LEVERS.every(id => parents.includes(id)) ||
-        !lookup(props.door01) || placementBase(lookup(props.door01)) !== placementBase(lookup(props.door02))) {
-      throw new Error('Folgunthur rotating doors do not match their controller');
-    }
-    var saved = mp.get(controller, rotatingLatch);
-    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved rotating door state is invalid'); }
-    rotating = g.__thornswoodFolgunthurRotating = { controller: controller, lever01: props.lever01,
-      lever02: props.lever02, door01: props.door01, door02: props.door02, turned: saved === true, moving: false };
-    return rotating;
-  }
-
-  function standRotatingDoors(r) {
-    play(r.door01, r.turned ? 'SnapClosed' : 'SnapOpen');
-    play(r.door02, r.turned ? 'SnapOpen' : 'SnapClosed');
-  }
-
-  function pullRotatingDoors(actorId, leverId) {
-    if (!withinResourceReach(actorId, leverId)) { return; }
-    var r = rotating || resolveRotatingDoors();
-    if (r.moving) { return; }
-    r.turned = !r.turned;
-    mp.set(r.controller, rotatingLatch, r.turned);
-    play(r.door01, r.turned ? 'RotateClosed' : 'RotateOpen');
-    play(r.door02, r.turned ? 'RotateOpen' : 'RotateClosed');
-    var lever = r.turned ? 'FullPush' : 'FullPull';
-    play(r.lever01, lever);
-    r.moving = true;
-    var completion;
-    try {
-      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-        { type: 'form', desc: mp.getDescFromId(r.lever02) }, [lever, r.turned ? 'FullPushedUp' : 'FullPulledDown']);
-    } catch (error) {
-      r.moving = false;
-      throw error;
-    }
-    if (completion && typeof completion.then === 'function') {
-      completion.then(() => { r.moving = false; }, error => {
-        r.moving = false;
-        plog('Folgunthur rotating door lever failed:', error);
-      });
-    } else {
-      r.moving = false;
-    }
-    plog('rotating doors', r.turned ? 'turned' : 'turned back', 'by', hex(actorId));
-  }
-
-  try { if (FOLGUNTHUR_ROTATING_LEVERS.length) { standRotatingDoors(rotating || resolveRotatingDoors()); } }
-  catch (error) { plog('Could not stand the Folgunthur rotating doors:', error); }
-
   /*
     What a lever opens. A gate is an activator the game's default2StateActivator
     script opens with its "open" animation (Bleak Falls Barrow's portcullis,
@@ -43053,33 +42469,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   */
   function pressed(actorId, refrId) {
     refrId = Number(refrId) >>> 0;
-    var cataLever = FOLGUNTHUR_CATA_LEVERS.indexOf(refrId);
-    if (cataLever >= 0) {
-      pullCataLever(actorId, refrId, cataLever);
-      return true;
-    }
     if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
       pullYsgramorExit(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_SHAFT_CONTROLS.includes(refrId)) {
-      operateShaftControl(actorId, refrId);
-      return true;
-    }
-    if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
-      operateFolgunthurBridge(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_ROTATING_LEVERS.includes(refrId)) {
-      pullRotatingDoors(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_ENTRY_PULLS.includes(refrId)) {
-      operateEntryPull(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_CLAW_GATES.includes(refrId)) {
-      operateClawGate(actorId, refrId);
       return true;
     }
     if (refrId && refrId === GEIRMUND_EXIT_LEVER) {
@@ -43120,186 +42511,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   plog('ready');
 })();
 // ==== end thornswood dungeon puzzles ====
-// ==== thornswood pressure plates ====
-/*
-  A PRESSURE PLATE THAT HOLDS A GATE OPEN (#8589).
-
-  In Serpent's Bluff Redoubt the way on is a small portcullis (d2815) behind
-  the altar, and the round plate on the altar (26460) holds it open. The
-  plate's game script, dunSerpentsBluffPressurePlate, counts what stands in
-  the plate's trigger (GetTriggerObjectCount) and checks once a second: with
-  anything on the plate it plays "Down" on the plate and activates the
-  portcullis, whose NorPortcullisSCRIPT plays "open"; with the plate clear
-  again it plays "Up" and the portcullis plays "close". The portcullis is
-  the plate's activate child (its XAPR).
-
-  This server runs no game scripts (docs/systems/quests.md), and it has no
-  trigger volume to read: the trigger is collision inside the plate's model.
-  So on 9 December nothing could open the gate, and the testers went on only
-  with staff movement.
-
-  The server counts what stands on the plate itself, the same way, once a
-  second, and plays the same four animations for everybody (PlayAnimation on
-  the server, which every client with the room loaded plays, and which a
-  client that loads the room later plays on arrival as the thing's last
-  animation). What stands on it:
-    - an actor (a player, an NPC or a body) whose feet are within
-      ACTOR_REACH of the plate's centre across and up to ABOVE above it;
-    - a thing a player dropped (a form the server made, 0xff000000 and up)
-      within ITEM_REACH across and up to ABOVE above it.
-  Measured on the model on 11 Dec 2026 (List-ModelNodes.py,
-  Traps\PressurePlateMetal\TrapPressurePlateMetal01.nif): the moving plate's
-  bound has a radius of 24 and the frame's 32.9, and this one is placed at
-  scale 0.75, so 18 and 24.7. ITEM_REACH is the frame, and ACTOR_REACH adds
-  an actor's own half width (20) to it. The server places a dropped thing at
-  the feet of the one who dropped it, not where the game's physics later
-  rolls it, so a thing dropped by somebody standing on the plate holds it.
-
-  WHICH PLATES. Read off the records, not assumed: a plate is run when its
-  own script is dunSerpentsBluffPressurePlate, its portcullis property is the
-  gate, the gate's only activate parent is the plate, and the gate's base
-  runs NorPortcullisSCRIPT. Anything else is left alone and the log says why.
-  The wall button in the same room is its own activate parent of another
-  gate, and the three trap plates in the corridor are trap plates; neither
-  is touched here.
-
-  WHAT IS KEPT. Nothing: the gate follows the plate. After a restart the gate
-  stands shut, as the Creation Kit set it, until something stands on the
-  plate again.
-*/
-(function () {
-  'use strict';
-  var g = globalThis;
-
-  function plog() {
-    console.log('[thornswood plates] ' + Array.prototype.slice.call(arguments).join(' '));
-  }
-  function hex(id) { return (Number(id) >>> 0).toString(16); }
-
-  var EVERY_MS = 1000;
-  var ITEM_REACH = 25;
-  var ACTOR_REACH = 45;
-  var BELOW = 10;
-  var ABOVE = 60;
-  // A gate takes about a second to move; it is not asked again before then.
-  var SETTLE_MS = 1500;
-
-  var PLATES = [{ plate: '26460:Skyrim.esm', gate: 'd2815:Skyrim.esm' }];
-
-  var run = g.__thornswoodPlates || { plates: {} };
-  g.__thornswoodPlates = run;
-
-  function play(refrId, animation) {
-    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
-      { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
-  }
-
-  // The plate and its gate as the records have them, or why not.
-  function resolve(spec) {
-    var R = g.__thornswoodPuzzles && g.__thornswoodPuzzles.records;
-    if (!R) { return { why: 'the puzzle block has not loaded its record readers' }; }
-    var plate = mp.getIdFromDesc(spec.plate) >>> 0;
-    var gate = mp.getIdFromDesc(spec.gate) >>> 0;
-    var plateRes = R.lookup(plate), gateRes = R.lookup(gate);
-    if (!plateRes || !gateRes) { return { why: 'no record for the plate or the gate' }; }
-    var vm = R.fieldsOf(plateRes, 'VMAD');
-    var scripts = vm.length ? R.readVmad(plateRes, vm[0]) : {};
-    var own = scripts.dunserpentsbluffpressureplate;
-    if (!own) { return { why: 'the plate does not run dunSerpentsBluffPressurePlate' }; }
-    if ((Number(own.portcullis) >>> 0) !== gate) { return { why: 'the plate names portcullis ' + hex(own.portcullis) }; }
-    var parents = R.fieldsOf(gateRes, 'XAPR');
-    var parentIds = [];
-    parents.forEach(function (data) {
-      for (var p = 0; p + 4 <= data.length; p += 8) { parentIds.push(R.globalOf(gateRes, R.u32(data, p))); }
-    });
-    if (parentIds.length !== 1 || parentIds[0] !== plate) { return { why: 'the gate\'s activate parents are ' + parentIds.map(hex).join(' ') }; }
-    var names = R.fieldsOf(gateRes, 'NAME');
-    var base = names.length && names[0].length >= 4 ? R.globalOf(gateRes, R.u32(names[0], 0)) : 0;
-    var baseRes = base && R.lookup(base);
-    var bvm = baseRes ? R.fieldsOf(baseRes, 'VMAD') : [];
-    var baseScripts = bvm.length ? R.readVmad(baseRes, bvm[0]) : {};
-    if (!baseScripts.norportcullisscript) { return { why: 'the gate\'s base ' + hex(base) + ' does not run NorPortcullisSCRIPT' }; }
-    return { plate: plate, gate: gate };
-  }
-
-  function stateOf(spec) {
-    var s = run.plates[spec.plate];
-    if (!s) {
-      s = run.plates[spec.plate] = { open: false, movedAt: 0 };
-      var r;
-      try { r = resolve(spec); } catch (e) { r = { why: String(e) }; }
-      s.plate = r.plate || 0; s.gate = r.gate || 0;
-      if (r.why) { plog('not running plate', spec.plate + ':', r.why); }
-      else { plog('running plate', hex(s.plate), 'for gate', hex(s.gate)); }
-    }
-    return s;
-  }
-
-  // Somebody is in the plate's room, so it is worth counting.
-  function someoneIn(cellDesc) {
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      try { if (mp.get(online[i], 'worldOrCellDesc') === cellDesc) { return true; } } catch (e) { /* gone */ }
-    }
-    return false;
-  }
-
-  // How many things stand on the plate, as its trigger would count them.
-  function onPlate(s, cellDesc, at) {
-    var near = mp.getNeighborsByPosition(cellDesc, at) || [];
-    var count = 0;
-    for (var i = 0; i < near.length; i++) {
-      var id = Number(near[i]) >>> 0;
-      if (id === s.plate || id === s.gate) { continue; }
-      var actor = false, made = id >= 0xff000000;
-      try { actor = mp.get(id, 'type') === 'MpActor'; } catch (e) { continue; }
-      if (!actor && !made) { continue; }
-      try { if (mp.get(id, 'isDisabled')) { continue; } } catch (e) { /* not a reference */ }
-      var p;
-      try { p = mp.get(id, 'pos'); } catch (e) { continue; }
-      if (!p || mp.get(id, 'worldOrCellDesc') !== cellDesc) { continue; }
-      var dz = p[2] - at[2];
-      if (dz < -BELOW || dz > ABOVE) { continue; }
-      var across = Math.sqrt((p[0] - at[0]) * (p[0] - at[0]) + (p[1] - at[1]) * (p[1] - at[1]));
-      if (across <= (actor ? ACTOR_REACH : ITEM_REACH)) { count++; }
-    }
-    return count;
-  }
-
-  function check(spec, now) {
-    var s = stateOf(spec);
-    if (!s.plate) { return; }
-    if (now - s.movedAt < SETTLE_MS) { return; }
-    var cellDesc = mp.get(s.plate, 'worldOrCellDesc');
-    if (!someoneIn(cellDesc)) { return; }
-    var count = onPlate(s, cellDesc, mp.get(s.plate, 'pos'));
-    if (count > 0 && !s.open) {
-      s.open = true; s.movedAt = now;
-      play(s.plate, 'Down');
-      play(s.gate, 'open');
-      plog('plate', hex(s.plate), 'pressed by', count, '- gate', hex(s.gate), 'opens');
-    } else if (count === 0 && s.open) {
-      s.open = false; s.movedAt = now;
-      play(s.plate, 'Up');
-      play(s.gate, 'close');
-      plog('plate', hex(s.plate), 'clear - gate', hex(s.gate), 'closes');
-    }
-  }
-
-  function tick() {
-    var now = Date.now();
-    for (var i = 0; i < PLATES.length; i++) {
-      try { check(PLATES[i], now); } catch (e) { plog('plate', PLATES[i].plate, 'check failed:', e); }
-    }
-  }
-
-  if (g.__thornswoodPlateTimer) { clearInterval(g.__thornswoodPlateTimer); }
-  g.__thornswoodPlateTimer = setInterval(tick, EVERY_MS);
-  run.tick = tick;
-  plog('ready');
-})();
-// ==== end thornswood pressure plates ====
 // ==== thornswood start poses ====
 /*
   GATES SKYRIM PLACES OPEN STAND OPEN (#8778).
@@ -52120,6 +51331,14 @@ return module.exports;
     return false;
   }
 
+  /*
+    The emote powers (#4577): WAVE_POWER in scripts/mods/Add-ContentRecords.py,
+    by descriptor. Every character holds them. A character with a spell
+    history gets them in the one atomic spell write (character-knowledge.ts
+    commit), every other character from grantKnown below.
+  */
+  var EMOTE_POWERS = ['27000:Thornswood-Content.esp'];
+
   /**
     Everything in somebody's book, back onto their character.
 
@@ -52168,6 +51387,20 @@ return module.exports;
     if (staff.length) {
       clog('spawn:', put, 'of', staff.length, 'staff spells put back on', actorId.toString(16));
     }
+    // And the emote powers (#4577), on every character, so an emote can sit
+    // on a favourites key: the content plugin's own lesser powers, which do
+    // nothing of their own (game/plugins/thornswood-emotes.js plays the
+    // emote when it is cast). The College's sweep above takes off only
+    // spells of a school, never a power.
+    var powers = 0;
+    for (var k = 0; k < EMOTE_POWERS.length; k++) {
+      try {
+        if (spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
+      } catch (e) {
+        clog('could not put emote power', EMOTE_POWERS[k], 'on', actorId.toString(16), e);
+      }
+    }
+    if (powers) { clog('spawn:', powers, 'emote power(s) put on', actorId.toString(16)); }
     // And the second enchantment slot Twin Souls gives (#1389): a session
     // starts from a save with no perks on it.
     if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); }
@@ -53413,7 +52646,7 @@ return module.exports;
   }
 
   g.__thornswoodCharacter = {
-    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, previewState: previewState, writeState: writeState,
+    PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,
     // ReadBookEvent owns AddSpell and consuming the tome after this returns.
     // Saving eligible book/history here must not pre-add that engine spell.
     writeTomeState: function (actorId, s) {
@@ -59890,8 +59123,11 @@ function thornswoodBooks(env) {
       return !Number.isInteger(id) || id <= 0 || id >= 0xff000000 || current.indexOf(id) !== i;
     })) { throw new Error('The full learned spell snapshot cannot be read safely.'); }
     current = current.slice();
+    // The emote powers (#4577) are the server's like the book and the staff
+    // spells: on every character, so the active set always holds them.
+    var emotePowers = g.__thornswoodCharacter.EMOTE_POWERS || [];
     var managed = Object.keys(P.SPELL_IDS).map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(Object.keys(SS.STAFF_SPELLS)).map(function (desc) { return mp.getIdFromDesc(desc); });
+      .concat(Object.keys(SS.STAFF_SPELLS)).concat(emotePowers).map(function (desc) { return mp.getIdFromDesc(desc); });
     var college = g.__thornswoodCollege;
     if (!college || !college.spellKind) { throw new Error('The spell type catalogue is not running.'); }
     var history = replacement.spellHistory.otherSpells;
@@ -59909,7 +59145,7 @@ function thornswoodBooks(env) {
       return false;
     });
     var wanted = replacement.spells.known.map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(replacement.staffSpells);
+      .concat(replacement.staffSpells).concat(emotePowers);
     wanted.forEach(function (desc) {
       var id = mp.getIdFromDesc(desc);
       if (!Number.isInteger(id) || id <= 0) { throw new Error('An eligible spell has no form in this load order.'); }
