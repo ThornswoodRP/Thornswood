@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-test-4155-script-pack-split.py
+script-pack-split-cases.py
 
 The script pack in two parts (#4155): a base part made only from the archives
 records/skyrim-files.json pins, and a collection part made from a folder the
@@ -10,11 +10,13 @@ the one pack. Until 22 Dec 2026 New-ScriptPack.py made one pack from a game
 PC's whole Data folder, so the collection's scripts could only be refreshed
 where the game and the collection were both installed.
 
-    python tests/test-4155-script-pack-split.py
+tests/test-4155-script-pack-split.js runs it; on its own:
+
+    python tests/script-pack-split-cases.py
 
 Builds its own archives, modlist and folders in a temp folder. Reads the
 committed records/collection-modlist.wabbajack and records/papyrus-scripts.json
-for the two checks against the real records. Writes nothing in the repo.
+for the checks against the real records. Writes nothing in the repo.
 """
 import base64
 import hashlib
@@ -243,7 +245,7 @@ try:
         got.get('loose/shared.pex') == pex('shared from B'), got.get('loose/shared.pex'))
     yes('C4 each other loose script of a mod that is on goes in', got.get('loose/moda_only.pex') == pex('only A') and got.get('loose/actor.pex') == pex('skse actor'))
     yes('C5 a mod the profile has off, a file the modlist does not place and an archive with no script stay out',
-        'loose/off.pex' not in got and 'loose/stray.pex' not in got and not any('Textures' in k for k in got), sorted(got))
+        bool(got) and 'loose/off.pex' not in got and 'loose/stray.pex' not in got and not any('Textures' in k for k in got), sorted(got))
     crec = {}
     try:
         with open(os.path.join(cout, 'papyrus-scripts-collection.json')) as fh:
@@ -337,8 +339,11 @@ try:
             pinned_names = set(k.split('\\')[-1].lower() for k in json.load(fh)['files'] if k.lower().endswith('.bsa'))
         mods = sorted(a for a in pack['archives'] if a.lower() not in pinned_names)
         dropped = [a for a in mods if a.lower() not in archives]
-        yes('R1 every mod archive the whole pack holds is placed by the committed modlist, or the collection dropped its mod (%d of %d placed)'
-            % (len(mods) - len(dropped), len(mods)), dropped == ['atlas map markers.bsa'], dropped)
+        # Measured 22 Dec 2026: the whole pack of 9 Nov predates revision 6,
+        # which dropped Atlas Map Markers; no other mod archive of it is
+        # missing from the published revision's modlist.
+        yes('R1 every mod archive the whole pack holds is placed by the committed modlist, but one the collection dropped (%d of %d placed)'
+            % (len(mods) - len(dropped), len(mods)), len(mods) > 0 and set(dropped) <= {'atlas map markers.bsa'}, dropped)
         yes('R2 and every archive in the whole pack that is not a mod\'s is one records/skyrim-files.json pins',
             all(a.lower() in pinned_names for a in pack['archives'] if a not in mods), sorted(pack['archives']))
         yes('R3 the committed modlist places SKSE\'s own scripts, so the collection part carries them',

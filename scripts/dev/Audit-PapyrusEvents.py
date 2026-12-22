@@ -85,7 +85,10 @@ the game reads them. A folder with no script archive of its own (the run's
 data folder on the box) may hold the script pack instead,
 papyrus-scripts.zip, which scripts\\mods\\New-ScriptPack.py makes on a PC
 with the game: each archive's scripts under its own name and the loose ones,
-read here as if those archives and Data\\Scripts were there (#3105).
+read here as if those archives and Data\\Scripts were there (#3105). Or the
+pack's two parts together, papyrus-scripts-base.zip (the archives the game
+build pins) and papyrus-scripts-collection.zip (what the collection's modlist
+places, made with no game), read the same way (#4155).
 
 WHAT IT DOES NOT KNOW, and says so rather than guess.
   Fragments. Quest stage, dialogue, scene, package and perk fragments are
@@ -614,8 +617,27 @@ class NoScripts(Exception):
 
 # The script pack's name in a data folder, and its layout: archives/<archive
 # file name>/<the file's path in the archive>, and loose/<name>.pex for the
-# files of Data\\Scripts. scripts/mods/New-ScriptPack.py writes it.
+# files of Data\\Scripts. scripts/mods/New-ScriptPack.py writes it, or the
+# same in two parts (#4155): the base part, the archives the game build pins,
+# and the collection part, what the collection's modlist places.
 SCRIPT_PACK = 'papyrus-scripts.zip'
+SCRIPT_PACK_PARTS = ('papyrus-scripts-base.zip', 'papyrus-scripts-collection.zip')
+
+
+def script_packs(data_dir):
+    """The packs to read in data_dir: the one pack, or both parts. Half of the
+    split, or the one pack beside the parts, stops it: a run would lack the
+    other part's scripts, or read two sources for one script."""
+    parts = [p for p in SCRIPT_PACK_PARTS if os.path.isfile(os.path.join(data_dir, p))]
+    whole = os.path.isfile(os.path.join(data_dir, SCRIPT_PACK))
+    if parts and len(parts) != len(SCRIPT_PACK_PARTS):
+        lacks = [p for p in SCRIPT_PACK_PARTS if p not in parts]
+        raise NoScripts('%s holds %s and not %s: the two parts of the script pack go together'
+                        % (data_dir, ', '.join(parts), ', '.join(lacks)))
+    if parts and whole:
+        raise NoScripts('%s holds %s and its two parts, %s: two sources for one script, so take one away'
+                        % (data_dir, SCRIPT_PACK, ', '.join(parts)))
+    return list(parts) or ([SCRIPT_PACK] if whole else [])
 
 
 def read_script_pack(path):
@@ -657,16 +679,22 @@ def script_index(data_dir, order, stats):
         if archive.lower().endswith('.bsa'):
             ranked.append((rank_of(archive), archive.lower(), archive, None))
     packed, packed_loose = {}, {}
-    pack = os.path.join(data_dir, SCRIPT_PACK)
-    if os.path.isfile(pack):
+    for name in script_packs(data_dir):
         try:
-            packed, packed_loose = read_script_pack(pack)
+            archives, loose_in = read_script_pack(os.path.join(data_dir, name))
         except (zipfile.BadZipFile, OSError) as exc:
-            stats['unreadable archives'].append('%s: %s' % (SCRIPT_PACK, exc))
-        for archive in packed:
-            if archive.lower() not in here:
-                ranked.append((rank_of(archive), archive.lower(), archive, packed[archive]))
-                stats['packed archives'] += 1
+            stats['unreadable archives'].append('%s: %s' % (name, exc))
+            continue
+        both = sorted(set(a.lower() for a in archives) & set(a.lower() for a in packed)) + \
+            sorted(set(f.lower() for f in loose_in) & set(f.lower() for f in packed_loose))
+        if both:
+            raise NoScripts('%s and another part of the script pack both hold %s' % (name, ', '.join(both[:8])))
+        packed.update(archives)
+        packed_loose.update(loose_in)
+    for archive in packed:
+        if archive.lower() not in here:
+            ranked.append((rank_of(archive), archive.lower(), archive, packed[archive]))
+            stats['packed archives'] += 1
     index = {}
     for _rank, _low, archive, files in sorted(ranked, key=lambda r: (r[0], r[1])):
         if files is None:
