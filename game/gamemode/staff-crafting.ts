@@ -65,7 +65,6 @@
   // offering the people again.
   if (!g.__thornswoodStaffCraftState) { g.__thornswoodStaffCraftState = { picked: {}, checks: {} }; }
   var state = g.__thornswoodStaffCraftState;
-  state.items=state.items||{};
 
   function clog() {
     log.apply(null, ['staff crafting:'].concat(Array.prototype.slice.call(arguments)));
@@ -205,8 +204,7 @@
     view.them = {
       pid: picked, name: nameOfActor(actorId), self: picked === pid,
       ranks: canProgression?ranksOf(r, actorId, r.C.stateOf(actorId)):[],
-      check: (canProgression && check && check.pid === picked) ? checkOf(actorId, check.want) : null,
-      itemSearch:canItems&&state.items[pid]&&state.items[pid].pid===picked?state.items[pid]:null
+      check: (canProgression && check && check.pid === picked) ? checkOf(actorId, check.want) : null
     };
     return view;
   }
@@ -234,7 +232,7 @@
     }
     if (verb === 'pick') {
       var want = String(words[1] || '');
-      delete state.checks[pid];delete state.items[pid];
+      delete state.checks[pid];
       if (want === '-') { delete state.picked[pid]; redraw(actorId); return true; }
       var n = /^\d+$/.test(want) ? Number(want) : 0;
       if (!n || !actorOf(n)) { tell(pid, 'That person is not in the world now.'); redraw(actorId); return true; }
@@ -271,12 +269,6 @@
       }
       redraw(actorId);
       return true;
-    }
-
-    if(verb==='items'){
-      var query=words.slice(2).join(' ').trim().slice(0,80);
-      var rows=query&&look&&look.searchThings?look.searchThings(query):[];
-      state.items[pid]={pid:whoPid,query:query,rows:rows};redraw(actorId);return true;
     }
 
     // Everything below changes the person, so it is never your own.

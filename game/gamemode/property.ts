@@ -10628,7 +10628,9 @@
   function boxItems(id) {
     var inv = mp.get(id, 'inventory');
     return ((inv && inv.entries) || []).filter(function (e) { return e && e.count > 0; }).map(function (e) {
-      return { name: String(e.name || '') || itemName(e) || 'something', count: Number(e.count) || 0 };
+      var row = { name: String(e.name || '') || itemName(e) || 'something', count: Number(e.count) || 0 };
+      if (e.worn || e.wornLeft) { row.worn = true; }
+      return row;
     }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
   /* Where staff who go to it stand: in front of its street door, or just inside when they ask for that. */
@@ -10919,21 +10921,18 @@
     return out;
   }
 
-  function officeBuildings(actorId,pid,holds,staff) {
+  function officeBuildings(actorId,holds) {
     var current=here(actorId), seen={}, rows=[];
     rentDue();
     Object.keys(BUILDING_NAME).concat(Object.keys(claims),Object.keys(arrears)).forEach(function(id){
       if(seen[id])return;
       seen[id]=true;
       var hold=holdOfBuilding(id), c=holderOf(id);
-      if (!staff && holds.indexOf(hold)<0) return;
-      if (staff && !c && !Object.prototype.hasOwnProperty.call(arrears,id) && id!==current) return;
+      if (holds.indexOf(hold)<0) return;
       if (isPublicDungeon(id) && !c) return;
-      var f=g.__thornswoodFurniture, furniture=null;
-      try {if(staff&&f&&f.buildingView) furniture=f.buildingView(id);}catch(e){plog('could not read the furniture cap for',id,e);}
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0}:null,
-        owing:rentOwing(id,true),furniture:furniture});
+        owing:rentOwing(id,true)});
     });
     rows.sort(function(a,b){return Number(b.current)-Number(a.current)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id);});
     return rows;
@@ -10987,8 +10986,8 @@
                  }),
                  // The people pages under Staff this person may open (staff-people.ts).
                  pages: anyStaff && g.__thornswoodStaffPeople ? g.__thornswoodStaffPeople.pagesFor(pid) : [],
-                 steward: keeps.length > 0, staff: anyStaff, claimsStaff:staff, door: null, boards: [],
-                 buildings: (staff||keeps.length)?officeBuildings(actorId,pid,keeps,staff):[],
+                 steward: keeps.length > 0, staff: anyStaff, door: null, boards: [],
+                 buildings: keeps.length?officeBuildings(actorId,keeps):[],
                  // The trade ships' ports and routes (#2700), for staff while the ships are on.
                  ships: permitted('world') && !!(g.__thornswoodTradeShips && g.__thornswoodTradeShips.command),
                  // The trade carts' stops and roads (#3158), for staff while the carts are on.
@@ -11008,8 +11007,6 @@
       if(court){dropboxOf(h).items.forEach(function(row){if(row.kind==='stall-rent')rent+=Number(row.count)||0;else if(Array.isArray(row.rent))rent+=row.rent.reduce(function(sum,r){return sum+(Number(r.amount)||0);},0);});}
       return {hold:h,where:data.where,rows:data.rows,records:data.records||[],rent:court?rent:null};
     });
-    var stallsApi=g.__thornswoodStalls;
-    view.stalls=staff&&stallsApi&&stallsApi.claimsView?stallsApi.claimsView(pid):[];
     // Where the world is, for staff only (#513): the world stage block's staff card.
     var worldStageApi = g['__thornswoodWorldStage'];
     try { view.world = (permitted('world') && worldStageApi && worldStageApi.staffView) ? worldStageApi.staffView(pid) : null; }
@@ -11046,10 +11043,6 @@
     var companyApi = g['__thornswoodCompany'];
     try { view.company = (permitted('rules') && companyApi && companyApi.staffView) ? companyApi.staffView(pid) : null; }
     catch (eCompany) { view.company = null; }
-    // The crafting tools, for staff only (#3167): the staff crafting block's card.
-    var craftApi = g['__thornswoodStaffCraft'];
-    try { view.craft = ((permitted('progression')||permitted('items')) && craftApi && craftApi.staffView) ? craftApi.staffView(pid) : null; }
-    catch (eCraft) { view.craft = null; }
     // Who is down, for staff only (#6409): the staff down block's card.
     var downApi = g['__thornswoodStaffDown'];
     try { view.down = ((permitted('progression')||permitted('rules')) && downApi && downApi.staffView) ? downApi.staffView(pid) : null; }
@@ -11081,9 +11074,6 @@
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
     }
-    if(staff)view.staffBoards=LEDGER_HOLDS.filter(function(h){return Object.prototype.hasOwnProperty.call(boards,h);}).map(function(h){
-      return {hold:h,where:boards[h].where||h,posts:(notices[h]||[]).filter(function(n){return !n.down;}).length};
-    });
     // The boards are a steward's own hold's; staff are no steward.
     if (!view.steward) { return view; }
     // The boards of the holds this person keeps, and no other (#2551).
@@ -11285,7 +11275,7 @@
              storagePlace: function (desc) { var c = storageHolder(desc); return c ? staffPlace(c.cell, true) : null; },
              boardPlace: staffBoardPlace, chests: staffChests, rename: staffRename, addDays: staffDays, locks: staffLocks,
              assign: staffAssign, unclaim: staffUnclaim, storage: staffStorage, storageRename: staffStorageRename, storageAssign: staffStorageAssign,
-             storageItems: function (desc) { return boxItems(idOf(desc)); }, rents: staffRents, forgive: staffForgive,
+             storageItems: function (desc) { return boxItems(idOf(desc)); }, pack: boxItems, rents: staffRents, forgive: staffForgive,
              boards: staffBoards, wall: staffWall, takedown: staffTakedown },
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,

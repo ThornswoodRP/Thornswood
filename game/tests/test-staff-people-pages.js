@@ -19,6 +19,8 @@
        the Council's own goes through.
     F  Record: the whole staff log, and a character who is not in the world.
     G  Every hold's board: read, written and taken down.
+    I  Progression: a rank down, work, a secondary, points and a perk.
+    J  Contracts, the trade log and its flag, a look at somebody, a message.
     Z  No handler threw and no missing server method was called.
 
   Read only, apart from its temp folders, which it removes.
@@ -196,6 +198,55 @@ send(BRILL, { do: 'close' });
 const closed = view(BRILL).at;
 w.activate(DOOR, HULDA); w.say(HULDA, '/claim'); w.run(6000);
 yes('H1 a page that was closed is sent nothing', view(BRILL).at === closed);
+
+// ----------------------------------------------------- I. the progression --
+policy.council = was;
+const could = policy.allows; policy.allows = (pid, key, tier) => Number(pid) === 2000 || could(pid, key, tier);
+w.say(BRILL, '/setclass gatherer for #1000'); w.say(BRILL, '/setprofession alchemist blightbrewer for #1000');
+v = await ask(BRILL, { do: 'open', page: 'progression', pick: { pid: 1000 } });
+const lane = key => view(BRILL).data.person.lanes.filter(l => l.key === key)[0];
+yes('I1 her class and profession', v.data.may && v.data.person.cls === 'gatherer' && lane('gatherer').kind === 'class' && lane('blightbrewer').kind === 'profession' && lane('gatherer').need > 0);
+w.say(BRILL, '/craftstaff raise 1000 gatherer'); w.run(3000);
+yes('I2 a rank up shows by itself', lane('gatherer').rank === 'advanced');
+const points = view(BRILL).data.person.points;
+const progress = changes => ask(BRILL, { do: 'progress', pid: 1000, changes });
+v = await progress([{ what: 'work', key: 'gatherer', n: 42 }, { what: 'points', n: 5 }]);
+yes('I3 work and points at once (' + v.said.text + ')', v.said.ok && lane('gatherer').work === 42 && v.data.person.points === points + 5);
+v = await progress([{ what: 'lower', key: 'gatherer' }]);
+yes('I4 a rank down takes the point it gave', v.said.ok && lane('gatherer').rank === 'novice' && v.data.person.points === points + 4);
+yes('I5 and says so to both, and in the staff log', /rank in Gatherer from Advanced to Novice/.test(last(HULDA)) && lastLog().did === 'progression' && lastLog().who === 1000);
+const skill = v.data.person.tree[0].key, cap = v.data.person.cap;
+v = await progress([{ what: 'skill', key: skill, n: cap }]);
+yes('I6 a skill filled gives its perk', v.said.ok && v.data.person.perks.some(p => p.skill === skill && p.has));
+yes('I7 more than fills it is refused', !(await progress([{ what: 'skill', key: skill, n: cap + 1 }])).said.ok);
+const other = v.data.person.secondaries[0].key;
+v = await progress([{ what: 'teach', key: other }]);
+yes('I8 a secondary (' + v.said.text + ')', v.said.ok && lane(other).kind === 'secondary' && lane(other).rank === 'novice');
+yes('I9 nobody changes themselves', !(await ask(BRILL, { do: 'progress', pid: 2000, changes: [{ what: 'points', n: 5 }] })).said.ok);
+
+// ------------------------------------- J. contracts, trades, and a look --
+w.say(HULDA, '/contract offer Jon :: Ten draughts by Fredas.');
+v = await ask(BRILL, { do: 'open', page: 'contracts', pick: {} });
+yes('J1 a contract nobody has signed yet is there (' + JSON.stringify(v.data.rows).slice(0, 120) + ')', v.data.rows.length === 1 && v.data.rows[0].fromPid === 1000 && v.data.rows[0].toPid === 3000 && !v.data.rows[0].signedAt);
+const S = w.box().__thornswoodStaff, site = S.tradeLogCall, calls = [];
+S.tradeLogCall = (row, done) => { calls.push(row); done(true, { rows: [{ at: w.now(), kind: 'trade', gold: 5 }], more: false }); };
+v = await ask(BRILL, { do: 'open', page: 'trades', pick: { kind: 'trade', days: 7, q: 'Hulda' } });
+yes('J2 the trade log is asked for as it was picked', calls.length === 1 && calls[0].byProfileId === 2000 && calls[0].kind === 'trade' && calls[0].days === 7 && calls[0].q === 'Hulda' && v.data.rows.length === 1 && v.data.over === 1000);
+const now = pick => w.box().__thornswoodStaffPeople.command([encodeURIComponent(JSON.stringify({ do: 'open', page: 'trades', pick: pick }))], 2000, BRILL, 'Brill');
+w.run(2000); calls.length = 0; now({ kind: 'sale' }); now({ kind: 'drop' });
+yes('J3 the site is asked once a second at most', calls.length === 1 && view(BRILL).data.rows === null);
+w.run(3000);
+yes('J4 and what was picked last is what comes', calls.length === 2 && calls[1].kind === 'drop' && view(BRILL).data.rows.length === 1);
+v = await ask(BRILL, { do: 'flag', n: 300 });
+S.tradeLogCall = site;
+yes('J5 the flag is changed and kept (' + v.said.text + ')', v.said.ok && w.box().__thornswoodLedger.flagOver() === 300 && lastLog().did === 'settings');
+v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'inspect' } });
+yes('J6 how somebody is', v.data.look.pid === 1000 && v.data.look.cls === 'Gatherer' && v.data.look.prof === 'Alchemist');
+v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'pack' } });
+yes('J7 and what they carry', v.data.look.items.some(x => /gold/i.test(x.name) || x.count > 1000));
+v = await ask(BRILL, { do: 'message', pid: 1000, text: 'come to the gate' });
+yes('J8 a message reaches them', v.said.ok && /Message from staff, Brill: come to the gate/.test(last(HULDA)));
+send(BRILL, { do: 'close' });
 yes('Z the gamemode stayed loaded and no handler threw (' + w.faults.slice(0, 3).join(' | ') + ')', w.loaded() && w.faults.length === 0);
 t.done(w);
 })();

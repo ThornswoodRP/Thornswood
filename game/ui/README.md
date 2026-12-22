@@ -51,22 +51,29 @@ and section each stands in. Each page between them is a file of its own:
 | --- | --- |
 | `thornswood-menu-character.js` | You, Character, with the live portrait |
 | `thornswood-menu-purse.js` | You, Purse |
-| `thornswood-menu-records.js` | You, Records, and staff's Record |
+| `thornswood-menu-records.js` | You, Records |
 | `thornswood-menu-health.js` | Health |
 | `thornswood-menu-quests.js` | People, Quests, the destination map, the compass mark, and staff's quest settings |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-office.js` | Office: the offices this character holds |
-| `thornswood-menu-doors.js` | Claims: the door just opened, a hold's buildings, the stalls |
-| `thornswood-menu-boards.js` | Notice boards |
+| `thornswood-menu-doors.js` | A steward's claims: the door just opened, and the hold's buildings |
+| `thornswood-menu-boards.js` | A steward's notice boards, and turning a board into place |
 | `thornswood-menu-jail.js` | The jail ledger |
 | `thornswood-menu-company.js` | The company's terms |
 | `thornswood-menu-transport.js` | Trade ships, trade carts, carriages and ferries |
 | `thornswood-menu-war.js` | The war's stage |
-| `thornswood-menu-down.js` | Death: who is down |
-| `thornswood-menu-craft.js` | Progression, and giving back what was lost |
-| `thornswood-menu-contracts.js` | Staff's Contracts |
-| `thornswood-menu-reports.js` | Reports |
-| `thornswood-menu-trades.js` | Trade log |
+| `thornswood-menu-staff-pages.js` | No page: what the staff pages below share, and how one asks the server (`staff-people.ts`) |
+| `thornswood-menu-staff-online.js` | Staff, People, Online, and the strip while staff watch somebody |
+| `thornswood-menu-down.js` | Who is down, and the down clock's length on Rules, Death |
+| `thornswood-menu-staff-claims.js` | Claims: property, farms, storage and stalls |
+| `thornswood-menu-staff-rents.js` | Doors and rent |
+| `thornswood-menu-staff-progression.js` | Progression |
+| `thornswood-menu-staff-give.js` | Give back, and the gifts waiting for the Council |
+| `thornswood-menu-staff-contracts.js` | Contracts |
+| `thornswood-menu-staff-reports.js` | Reports |
+| `thornswood-menu-staff-record.js` | Record: the staff log, and any character's own record |
+| `thornswood-menu-staff-trades.js` | Trade log |
+| `thornswood-menu-staff-boards.js` | Staff, World, Notice boards |
 | `thornswood-menu-rules.js` | The number settings, and the Crafting and Combat rows |
 | `thornswood-menu-race-base.js` | What each race starts with |
 | `thornswood-menu-combat.js` | Combat, Whole server |
