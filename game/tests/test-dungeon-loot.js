@@ -97,7 +97,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     __thornswoodDungeonRumours: rumours
   };
   const math = {
-    floor: Math.floor,
+    floor: Math.floor, max: Math.max,
     random: typeof random === 'function' ? random : Math.random
   };
   const api = fn(

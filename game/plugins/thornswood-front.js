@@ -108,7 +108,7 @@
                     'thornswood-menu-staff-claims.js', 'thornswood-menu-staff-rents.js', 'thornswood-menu-staff-progression.js',
                     'thornswood-menu-staff-give.js', 'thornswood-menu-staff-record.js',
                     'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
-                    'thornswood-menu-boards.js', 'thornswood-menu-staff-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-staff-boards.js', 'thornswood-menu-staff-loot.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
                     'thornswood-menu-quests.js', 'thornswood-menu-staff-reports.js', 'thornswood-menu-records.js',
                     'thornswood-menu-staff-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
                     'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
