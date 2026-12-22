@@ -17,9 +17,11 @@ The short form of the rules. The same decisions, with the dates they were made, 
   build (Patrick, 30 Oct). Nobody else decides that a main release, a
   hotfix or a live server or gamemode deploy goes out: not a developer, a
   lane, a Claude or a Bot, and nobody asks him whether main is ready.
-  Whoever he names runs it from a machine that can sign; once the Hermes
-  Bots take over, that is Bramble. Until 30 Oct any developer could ship
-  main. Ship.ps1 refuses
+  His word is his approval on GitHub's Main environment (#5181): each build
+  Dev runs starts its own promotion, which waits for him and then puts that
+  same build live ([Release to main](release-to-main.md)). A main Ship by hand
+  runs only when he names who runs it, from a machine that can sign.
+  Ship.ps1 refuses
   a main release that is not on main, is behind or ahead of origin, has
   anything uncommitted, has a file under `scripts` or another folder a release is built from that git does not know, or
   asks for a new number with `-Version`. A main Ship writes nothing to the
@@ -148,10 +150,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   His words: "start puttin these on the dev build and not the main build
   launcher unless it's a security issue or can make the game untestable,
   everything else even small changes go to the dev build launcher for
-  pretesting". Size is not a reason to skip it. A main Ship is for a
-  security fix or for something that leaves the game untestable, and he
-  says which.
-- The dev channel (`.\scripts\release\Ship.ps1 -Channel dev "what changed"`) may be
+  pretesting". Size is not a reason to skip it. Every merge that changes what
+  ships releases itself to dev (#5179), and main takes only a build dev ran.
+- A Ship to the dev channel by hand (`.\scripts\release\Ship.ps1 -Channel dev "what changed"`) may be
   run from any branch, from any developer's machine, to try work on the dev server.
   There is one dev feed and the last dev Ship wins, so a Dev says in
   #dev-coordination before taking it; the Lead Dev does not have to. A release
@@ -222,8 +223,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
     `worktrees\<name>` and `temp\<task>` for worktrees and scratch, each
     removed when its work is done, never a folder beside it such as
     `C:\ThornswoodRepoScratch`. That folder is the clone ([Clone the repository](set-up-a-machine.md#clone-the-repository)).
-    Notes live on the board and in Thornswood-Ops. The launcher's installs, the main one and
-    `<Root>-DevBuild`, are the product and stay. No other top-level folders
+    Notes live on the board and in Thornswood-Ops. The launcher's install is the product and stays. No other top-level folders
     and no scratch files in Downloads. And no copies of what GitHub or the VPS
     already holds: logs, report bundles, builds and backups are read where
     they live and cited by where they are. His words: "I dont need a million
@@ -388,8 +388,8 @@ Several people, several machines, one repo. The short rules are above;
 this is the long form.
 
 - **main is what ships, on Patrick's word.** It goes out only when Patrick
-  says so for that exact build, run by whoever he names from a machine that
-  can sign (Patrick, 30 Oct; until then any developer could). `Ship.ps1`
+  approves that exact build's promotion on GitHub (Patrick, 30 and 31 Oct,
+  #5181), or names who runs a Ship by hand. `Ship.ps1`
   refuses a main release that is not on the `main` branch, is behind or
   ahead of `origin/main`, has anything uncommitted, or has a file under
   `scripts` or another folder a release is built from that git does not know. It commits and pushes nothing, so what
@@ -429,7 +429,8 @@ this is the long form.
 - **`git pull` before anything.** A conflicting pull is resolved on your
   branch (`git fetch`, `git rebase origin/main`), never on main. A rejected
   push means pull first; never `--force`.
-- **The dev channel is for trying.** `.\scripts\release\Ship.ps1 -Channel dev "..."`
+- **The dev channel is for trying.** Every merge goes there by itself.
+  `.\scripts\release\Ship.ps1 -Channel dev "..."`, by hand,
   runs from any branch on any machine and puts that build on the dev
   server. There is one dev feed and the last dev Ship wins, so a Dev says in #dev-coordination before taking it. A main Ship preserves the Dev feed and baseline.
 - **Settled design is a proposal first.** Where the game runs from (its own

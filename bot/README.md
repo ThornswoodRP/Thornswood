@@ -254,8 +254,8 @@ once in the log.
   Its tag says where it was found and stays Dev or Main as before.
 - `#test-tasks`: one post for each issue closed as fixed from the day this
   began, always tagged Main. Its title and body are the issue's last
-  `Test task:` comment that is not `Server: Dev`, written when a main Ship
-  carries the fix (a newer Dev one beside it does not hide it):
+  `Test task:` comment that is not `Server: Dev`, written when a main
+  release carries the fix (a newer Dev one beside it does not hide it):
 
       Test task: <what to try, at most 45 characters>
       <numbered steps in the game, then what should happen>
@@ -292,8 +292,8 @@ once in the log.
   testers cannot make (Patrick, 22 Oct). The post is made as soon as the
   comment is there, open issue or closed, and it stays when the issue
   closes, because a dev check can still be wanted while the fix is on main.
-  A newer Main `Test task:` comment beside it, such as the one the main Ship
-  writes when it closes the issue, leaves it up. It goes when the comment is
+  A newer Main `Test task:` comment beside it, such as the one written
+  when a main release closes the issue, leaves it up. It goes when the comment is
   taken back; staff close it once it is done. An issue can have both: its
   Dev post here and its Main one in `#test-tasks` once it closes. The post is deleted when it goes, so what was measured belongs
   on the issue.

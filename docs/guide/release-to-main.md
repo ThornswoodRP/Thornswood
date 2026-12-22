@@ -2,7 +2,19 @@
 
 Part of the [Developer Guide](../../Developer-Guide.md), the index of every page and section.
 
-A main release is for a security fix, for something that leaves the game untestable, or for work the team has agreed goes live. It goes out only on Patrick's word for that exact build, and whoever he names runs it from a machine that can sign (Patrick, 30 Oct). Nobody asks him whether main is ready. A release gets no #staff-updates line; the update channel, the app and site News tabs and GitHub say it. A main release runs from `main` after `git pull`, with a clean tree that matches GitHub.
+A main release is a build dev already ran, put on the live server and main's launchers byte for byte. It goes out only on Patrick's word for that exact build, and his word is his approval of its promotion on GitHub (Patrick, 30 and 31 Oct, #5181).
+
+## A main release is an approved promotion
+
+Once dev runs a build, [promote-on-dev.yml](../../.github/workflows/promote-on-dev.yml) starts its promotion by itself, and [promote-main.yml](../../.github/workflows/promote-main.yml) waits in the Main environment until Patrick approves it ("Review deployments" on the run). A newer build replaces an older one that is still waiting, so he is asked once, for the newest. Nobody asks him whether main is ready, and nobody else approves. Once he does, main's launcher, the live server and voice take that Release, and `close-shipped.yml` closes the issues it carries with their test tasks. A release gets no #staff-updates line; the update channel, the app and site News tabs and GitHub say it. [docs/DEPLOY-AGENT.md](../DEPLOY-AGENT.md), "Main", has each step.
+
+To go back to an older build, start its promotion by hand; it waits for the same approval:
+
+```powershell
+gh workflow run promote-main.yml --ref main -f tag=build-1.3.<n>
+```
+
+The sections below on Ship are the release by hand, from before that path. A Ship writes the update feed, which no launcher has read since #5608, and #7877 takes it out. A main Ship runs only when Patrick names who runs it, from a machine that can sign, from `main` after `git pull`, with a clean tree that matches GitHub.
 
 ## The version comes from the build
 
@@ -32,7 +44,7 @@ Ship writes nothing to this repository. The note has the same shape as a dev not
 
 ## Deploy the live pieces the pull request touched
 
-A gamemode change, from any machine:
+The promotion carries the gamemode, the server build, the plugins and voice, so these are only for a deploy by hand on Patrick's word. A gamemode change, from any machine:
 
 ```powershell
 .\scripts\deploy\Deploy-Server.ps1 -GamemodeOnly
@@ -47,22 +59,14 @@ A new server build, or a change to the live settings, from a machine with the fo
 
 The gamemode command, then the server command, is the live pair. `-GamemodeOnly` refuses, with nothing sent, when the live server runs another server build than the one your commit records; then the live pair is the way. What each one sends is in [What any developer may do](release-to-dev.md#what-any-developer-may-do). The full list, including the site, the bot, and voice, is [After a pull request is merged](after-a-merge.md).
 
-Once the box deploy agent looks after main (`Install-DeployAgent -Main`, docs/DEPLOY-AGENT.md "Main"), the gamemode and the server build reach the live server another way: the Release dev ran is promoted, and goes out when Patrick approves it on GitHub, which is his word for that exact build (#5181). Each build Dev runs starts its own promotion (promote-on-dev.yml), so nobody needs to; by hand, to go back to an older build:
-
-```powershell
-gh workflow run promote-main.yml --ref main -f tag=build-1.3.<n>
-```
-
 ## A hotfix
 
 A hotfix is the one live release that does not come off `main`. The branch starts from the tag of the release that is live, carries only the fix, and is pushed. Ship runs from a checkout of that branch, and accepts a clean `hotfix/` branch that matches GitHub (#2436), with no `-AllowStaleCheckout`. The setup program is the launcher itself since #4824, so there is no separate installer to rebuild. The dev feed stays as it is. The fix also goes to `main` through its own pull request, or the next main release loses it. The long form is in [How a release goes out](#how-a-release-goes-out).
 
 ## How a release goes out
 
-**Everything goes to the dev build first** (decided 23 Sep).
-A main release is for a security fix, for something that leaves the game
-untestable, or for work the team has agreed goes live. Any developer who
-is confident may run it.
+**Everything goes to the dev build first** (decided 23 Sep). This section is
+the Ship by hand; a main one runs only on Patrick's word (30 Oct).
 
 ```
 .\scripts\release\Ship.ps1 -Channel dev "what changed, in plain words"
