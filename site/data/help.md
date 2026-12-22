@@ -54,7 +54,7 @@ Skyrim the way it was.
    marked adult, so first turn on adult content in your Nexus Mods settings,
    or Nexus shows the collection as hidden. On a free account Vortex opens
    each file's page on Nexus and you press **Slow download** there, once for
-   each file: 120 files, from 112 mods.
+   each file: 119 files, from 112 mods.
 4. Press **Connect Discord** at the bottom of the launcher's left sidebar,
    above Settings. Your browser opens, you say yes, and it closes itself. You
    never do this again.
@@ -146,17 +146,18 @@ Give your character a name that belongs in Skyrim: a first name and a family
 name or a byname, and not your own. That name is what other people see above
 your head, and it cannot be changed later without a new character.
 
-You arrive dressed in a plain tunic and boots in a quiet stone hall.
+You arrive dressed in a plain tunic and boots in the creation cellar, a cellar
+like the one under the inn at Winterhold, with nine doors, one for each hold.
 The race menu opens there to make your face, with your clothes kept on as you
 change race. When you are done, the panel behind **K** opens by itself. That panel is
 where the rest is chosen: your profession and the half of it you will make your
-own, your class, and your Starting Location, the town you start in. Those are the choices
-on the [Professions](/classes) page.
+own, and your class. Those are the choices on the [Professions](/classes) page.
 
-Only the town has to be chosen before you leave the hall. Your class and
-profession can wait, and can be picked later in the world from the same panel.
-Press **Confirm** on the Review page and you are sent to a quiet spot in or
-near the town you chose, not its inn.
+Where you start is the door you open. Press **Go to the doors** on the Review
+page, walk to the door of the hold you want, and open it. The panel comes back
+to ask whether you are ready; press **Begin** and you are sent to a quiet spot
+in or near that hold's town, not its inn. Your class and profession can wait,
+and can be picked later in the world from the same panel.
 
 You start with forty gold, once, and nothing else is handed out, except a tool
 to the nine picks whose work needs one: a Miner is handed a pickaxe, a

@@ -276,7 +276,8 @@ function at(p, door) { W.touched(p.a, door); }
 function claim(p, door) { at(p, door); return W.claim(p.a, p.pid, to); }
 function lock(p, door) { at(p, door); W.setLock(p.a, p.pid, to, true); }
 function holder(b) { const c = W.claims()[b]; return c ? c.by : 0; }
-function shutTo(p, door) { return W.shutFor(p.a, p.pid).shut.indexOf(door) !== -1; }
+// Shut to this person: locked on the server (#9062) and theirs not to unlock.
+function shutTo(p, door) { return W.lockedNow(door) && !W.mayPass(p.a, p.pid, W.buildingOf(door)); }
 
 yes('B0 a street door into each of two Halls of the Dead: ' + W_DOOR + ', ' + M_DOOR, !!W_DOOR && !!M_DOOR);
 if (!W_DOOR || !M_DOOR) { done(); } else {

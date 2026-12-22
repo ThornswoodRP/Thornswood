@@ -1688,6 +1688,17 @@ function thornswoodBooks(env) {
       }) : [];
     },
     books: function () { return active ? JSON.parse(JSON.stringify(store)) : []; },
+    // The Leader roles of the faction books this profile is a member of
+    // (#8583), read without copying the store: magic outside the College
+    // asks it whenever K is drawn.
+    factionsOf: function (pid) {
+      var out = [];
+      if (!active) { return out; }
+      for (var i = 0; i < store.length; i++) {
+        if (store[i].kind === 'faction' && store[i].leader && memberOf(store[i], pid)) { out.push(String(store[i].leader)); }
+      }
+      return out;
+    },
     guildPrice: guildPrice,
     catalog: catalog,
     rewardPrice: rewardPrice,

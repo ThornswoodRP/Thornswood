@@ -1,6 +1,1311 @@
 {
  "issue": 8415,
  "builtBy": "scripts/dev/Measure-DwemerWreckage.js",
- "wreckage": [],
+ "rules": {
+  "kitMin": 20,
+  "kitShare": 0.4,
+  "ruinSet": "LocSetDwarvenRuin",
+  "perCell": 4,
+  "wreckGap": 800,
+  "thingGap": 150,
+  "ids": [
+   3584,
+   3839
+  ]
+ },
+ "scrap": [
+  {
+   "item": "c8864:skyrim.esm",
+   "editorId": "DwarvenPlateMetalLarge",
+   "model": "Clutter\\Dwemer\\LargeDwarvenPlate.nif"
+  },
+  {
+   "item": "c8866:skyrim.esm",
+   "editorId": "DwarvenPlateMetalSmall",
+   "model": "Clutter\\Dwemer\\DwarvenPlate.nif"
+  },
+  {
+   "item": "c886c:skyrim.esm",
+   "editorId": "DwarvenScrapBent",
+   "model": "Clutter\\Dwemer\\DwarvenScrap2.nif"
+  },
+  {
+   "item": "c8872:skyrim.esm",
+   "editorId": "DwarvenLargeScrap",
+   "model": "Clutter\\Dwemer\\DwarvenScrapLarge1.nif"
+  },
+  {
+   "item": "c8874:skyrim.esm",
+   "editorId": "DwarvenLargeScrap2",
+   "model": "Clutter\\Dwemer\\ArmScrap.nif"
+  },
+  {
+   "item": "c8878:skyrim.esm",
+   "editorId": "DwarvenLargeScrap3",
+   "model": "Clutter\\Dwemer\\DwarvenScrapLarge2.nif"
+  }
+ ],
+ "wreckage": [
+  {
+   "id": 3584,
+   "cell": "1523d:Skyrim.esm",
+   "from": "f745e:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    -12803.84,
+    2999.51,
+    -2058.7
+   ],
+   "pos": [
+    -12803.84,
+    2999.51,
+    -2058.7
+   ],
+   "rot": [
+    0,
+    0,
+    0.002763
+   ]
+  },
+  {
+   "id": 3585,
+   "cell": "1523d:Skyrim.esm",
+   "from": "f7461:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    -12189.53,
+    3524.24,
+    -2066.3
+   ],
+   "pos": [
+    -12189.53,
+    3524.24,
+    -2066.3
+   ],
+   "rot": [
+    0,
+    0,
+    0.014502
+   ]
+  },
+  {
+   "id": 3586,
+   "cell": "1523f:Skyrim.esm",
+   "from": "d9d8f:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    -11392.74,
+    -11095.03,
+    -1690.17
+   ],
+   "pos": [
+    -11392.74,
+    -11095.03,
+    -1690.17
+   ],
+   "rot": [
+    0,
+    0,
+    0.737629
+   ]
+  },
+  {
+   "id": 3587,
+   "cell": "1523f:Skyrim.esm",
+   "from": "f9202:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    4952.52,
+    15927.03,
+    222.7
+   ],
+   "pos": [
+    4952.52,
+    15927.03,
+    222.7
+   ],
+   "rot": [
+    0,
+    0,
+    5.742066
+   ]
+  },
+  {
+   "id": 3588,
+   "cell": "1523f:Skyrim.esm",
+   "from": "f897b:Skyrim.esm",
+   "fromBase": "c8878:skyrim.esm",
+   "fromAt": [
+    -4097.07,
+    3802.63,
+    -723.41
+   ],
+   "pos": [
+    -4097.07,
+    3802.63,
+    -723.41
+   ],
+   "rot": [
+    0,
+    0,
+    2.61689
+   ]
+  },
+  {
+   "id": 3589,
+   "cell": "1523f:Skyrim.esm",
+   "from": "f90d4:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    -3112.64,
+    -5936.1,
+    -764.75
+   ],
+   "pos": [
+    -3112.64,
+    -5936.1,
+    -764.75
+   ],
+   "rot": [
+    0,
+    0,
+    6.282533
+   ]
+  },
+  {
+   "id": 3590,
+   "cell": "15257:Skyrim.esm",
+   "from": "eb334:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    3249.7,
+    -4165.55,
+    224.38
+   ],
+   "pos": [
+    3249.7,
+    -4165.55,
+    224.38
+   ],
+   "rot": [
+    0,
+    0,
+    0.000113
+   ]
+  },
+  {
+   "id": 3591,
+   "cell": "15257:Skyrim.esm",
+   "from": "ec58c:Skyrim.esm",
+   "fromBase": "c8878:skyrim.esm",
+   "fromAt": [
+    3404.73,
+    1789.56,
+    607.24
+   ],
+   "pos": [
+    3404.73,
+    1789.56,
+    607.24
+   ],
+   "rot": [
+    0,
+    0,
+    0.006493
+   ]
+  },
+  {
+   "id": 3592,
+   "cell": "15257:Skyrim.esm",
+   "from": "ec590:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    3576.37,
+    715.35,
+    451.9
+   ],
+   "pos": [
+    3576.37,
+    715.35,
+    451.9
+   ],
+   "rot": [
+    0,
+    0,
+    0.000049
+   ]
+  },
+  {
+   "id": 3593,
+   "cell": "152c3:Skyrim.esm",
+   "from": "f8e2e:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    867.66,
+    6884.94,
+    -1033.05
+   ],
+   "pos": [
+    867.66,
+    6884.94,
+    -1033.05
+   ],
+   "rot": [
+    0,
+    0,
+    2.616471
+   ]
+  },
+  {
+   "id": 3594,
+   "cell": "152c3:Skyrim.esm",
+   "from": "f8e6d:Skyrim.esm",
+   "fromBase": "c8866:skyrim.esm",
+   "fromAt": [
+    2005.06,
+    11907.82,
+    -953.13
+   ],
+   "pos": [
+    2005.06,
+    11907.82,
+    -953.13
+   ],
+   "rot": [
+    0,
+    0,
+    6.134717
+   ]
+  },
+  {
+   "id": 3595,
+   "cell": "152c3:Skyrim.esm",
+   "from": "f8eb6:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    -1915.67,
+    10177.93,
+    -710.8
+   ],
+   "pos": [
+    -1915.67,
+    10177.93,
+    -710.8
+   ],
+   "rot": [
+    0,
+    0,
+    0.02097
+   ]
+  },
+  {
+   "id": 3596,
+   "cell": "37b76:Skyrim.esm",
+   "from": "55bb4:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    8833.07,
+    -3339.15,
+    -249.99
+   ],
+   "pos": [
+    8833.07,
+    -3339.15,
+    -249.99
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3597,
+   "cell": "37b76:Skyrim.esm",
+   "from": "f6ed4:Skyrim.esm",
+   "fromBase": "c8878:skyrim.esm",
+   "fromAt": [
+    -5265.58,
+    -8062.69,
+    -1665.39
+   ],
+   "pos": [
+    -5265.58,
+    -8062.69,
+    -1665.39
+   ],
+   "rot": [
+    0,
+    0,
+    0.009008
+   ]
+  },
+  {
+   "id": 3598,
+   "cell": "37b76:Skyrim.esm",
+   "from": "f6ed1:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    4503.22,
+    -747.19,
+    -149.45
+   ],
+   "pos": [
+    4503.22,
+    -747.19,
+    -149.45
+   ],
+   "rot": [
+    0,
+    0,
+    3.647596
+   ]
+  },
+  {
+   "id": 3599,
+   "cell": "37b76:Skyrim.esm",
+   "from": "f6ed0:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    4513.82,
+    -1767.35,
+    -152.82
+   ],
+   "pos": [
+    4513.82,
+    -1767.35,
+    -152.82
+   ],
+   "rot": [
+    0,
+    0,
+    0.174533
+   ]
+  },
+  {
+   "id": 3600,
+   "cell": "54b6f:Skyrim.esm",
+   "from": "8f8c2:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    11296.65,
+    6770.32,
+    -705.66
+   ],
+   "pos": [
+    11296.65,
+    6770.32,
+    -705.66
+   ],
+   "rot": [
+    0,
+    0,
+    3.308192
+   ]
+  },
+  {
+   "id": 3601,
+   "cell": "54b6f:Skyrim.esm",
+   "from": "f9e1b:Skyrim.esm",
+   "fromBase": "c8866:skyrim.esm",
+   "fromAt": [
+    -807.35,
+    6165.52,
+    1370
+   ],
+   "pos": [
+    -807.35,
+    6165.52,
+    1370
+   ],
+   "rot": [
+    0,
+    0,
+    0.000095
+   ]
+  },
+  {
+   "id": 3602,
+   "cell": "54b6f:Skyrim.esm",
+   "from": "f9d48:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    5349.59,
+    4097.53,
+    259.16
+   ],
+   "pos": [
+    5349.59,
+    4097.53,
+    259.16
+   ],
+   "rot": [
+    0,
+    0,
+    0.000107
+   ]
+  },
+  {
+   "id": 3603,
+   "cell": "54b6f:Skyrim.esm",
+   "from": "f9ef0:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    16948.13,
+    6801.03,
+    -759.11
+   ],
+   "pos": [
+    16948.13,
+    6801.03,
+    -759.11
+   ],
+   "rot": [
+    0,
+    0,
+    5.927507
+   ]
+  },
+  {
+   "id": 3604,
+   "cell": "54b70:Skyrim.esm",
+   "from": "f9b76:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    -1465.72,
+    166.84,
+    -1020.76
+   ],
+   "pos": [
+    -1465.72,
+    166.84,
+    -1020.76
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3605,
+   "cell": "54b70:Skyrim.esm",
+   "from": "f9cc1:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    -1237,
+    19617.99,
+    -521.62
+   ],
+   "pos": [
+    -1237,
+    19617.99,
+    -521.62
+   ],
+   "rot": [
+    0,
+    0,
+    5.759587
+   ]
+  },
+  {
+   "id": 3606,
+   "cell": "54b70:Skyrim.esm",
+   "from": "f9c7e:Skyrim.esm",
+   "fromBase": "c8878:skyrim.esm",
+   "fromAt": [
+    4705.73,
+    16015.22,
+    -349.16
+   ],
+   "pos": [
+    4705.73,
+    16015.22,
+    -349.16
+   ],
+   "rot": [
+    0,
+    0,
+    0.277832
+   ]
+  },
+  {
+   "id": 3607,
+   "cell": "54b70:Skyrim.esm",
+   "from": "f9c18:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    3298.35,
+    4918.09,
+    -447.04
+   ],
+   "pos": [
+    3298.35,
+    4918.09,
+    -447.04
+   ],
+   "rot": [
+    0,
+    0,
+    0.864419
+   ]
+  },
+  {
+   "id": 3608,
+   "cell": "56c1b:Skyrim.esm",
+   "from": "10f3a9:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    5376.71,
+    -4378.04,
+    -5213.59
+   ],
+   "pos": [
+    5376.71,
+    -4378.04,
+    -5213.59
+   ],
+   "rot": [
+    0,
+    0,
+    0.125001
+   ]
+  },
+  {
+   "id": 3609,
+   "cell": "56c1b:Skyrim.esm",
+   "from": "10f3e4:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    10460.54,
+    -4369.35,
+    -5842.72
+   ],
+   "pos": [
+    10460.54,
+    -4369.35,
+    -5842.72
+   ],
+   "rot": [
+    0,
+    0,
+    0.255866
+   ]
+  },
+  {
+   "id": 3610,
+   "cell": "56c1b:Skyrim.esm",
+   "from": "10f436:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    8584.63,
+    -1342.11,
+    -6494.54
+   ],
+   "pos": [
+    8584.63,
+    -1342.11,
+    -6494.54
+   ],
+   "rot": [
+    0,
+    0,
+    6.142025
+   ]
+  },
+  {
+   "id": 3611,
+   "cell": "56c1b:Skyrim.esm",
+   "from": "10f3d5:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    8980.79,
+    -4130.76,
+    -6084.61
+   ],
+   "pos": [
+    8980.79,
+    -4130.76,
+    -6084.61
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3612,
+   "cell": "571b4:Skyrim.esm",
+   "from": "fccf7:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    1027.23,
+    -924.76,
+    117.3
+   ],
+   "pos": [
+    1027.23,
+    -924.76,
+    117.3
+   ],
+   "rot": [
+    0,
+    0,
+    6.158153
+   ]
+  },
+  {
+   "id": 3613,
+   "cell": "571b4:Skyrim.esm",
+   "from": "fcd45:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    -1198.18,
+    1300.6,
+    548.81
+   ],
+   "pos": [
+    -1198.18,
+    1300.6,
+    548.81
+   ],
+   "rot": [
+    0,
+    0,
+    5.224527
+   ]
+  },
+  {
+   "id": 3614,
+   "cell": "571b4:Skyrim.esm",
+   "from": "fcd39:Skyrim.esm",
+   "fromBase": "c8878:skyrim.esm",
+   "fromAt": [
+    246.94,
+    715.5,
+    546.64
+   ],
+   "pos": [
+    246.94,
+    715.5,
+    546.64
+   ],
+   "rot": [
+    0,
+    0,
+    0.00021
+   ]
+  },
+  {
+   "id": 3615,
+   "cell": "571b4:Skyrim.esm",
+   "from": "fcd1d:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    986.89,
+    119.83,
+    644.58
+   ],
+   "pos": [
+    986.89,
+    119.83,
+    644.58
+   ],
+   "rot": [
+    0,
+    0,
+    0.385223
+   ]
+  },
+  {
+   "id": 3616,
+   "cell": "5734:Dawnguard.esm",
+   "from": "1a83b:Dawnguard.esm",
+   "fromBase": "c8878:skyrim.esm",
+   "fromAt": [
+    13952.78,
+    1254.9,
+    33.56
+   ],
+   "pos": [
+    13952.78,
+    1254.9,
+    33.56
+   ],
+   "rot": [
+    0,
+    0,
+    0.006632
+   ]
+  },
+  {
+   "id": 3617,
+   "cell": "5734:Dawnguard.esm",
+   "from": "1a8d2:Dawnguard.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    9285.98,
+    13376.26,
+    262.7
+   ],
+   "pos": [
+    9285.98,
+    13376.26,
+    262.7
+   ],
+   "rot": [
+    0,
+    0,
+    0.690666
+   ]
+  },
+  {
+   "id": 3618,
+   "cell": "5734:Dawnguard.esm",
+   "from": "1a8cc:Dawnguard.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    8716.93,
+    6525.72,
+    255.61
+   ],
+   "pos": [
+    8716.93,
+    6525.72,
+    255.61
+   ],
+   "rot": [
+    0,
+    0,
+    5.72094
+   ]
+  },
+  {
+   "id": 3619,
+   "cell": "5734:Dawnguard.esm",
+   "from": "1a8d6:Dawnguard.esm",
+   "fromBase": "c8866:skyrim.esm",
+   "fromAt": [
+    9403.33,
+    12276.09,
+    772.29
+   ],
+   "pos": [
+    9403.33,
+    12276.09,
+    772.29
+   ],
+   "rot": [
+    0,
+    0,
+    0.07471
+   ]
+  },
+  {
+   "id": 3620,
+   "cell": "58663:Skyrim.esm",
+   "from": "f7546:Skyrim.esm",
+   "fromBase": "c8866:skyrim.esm",
+   "fromAt": [
+    -1719.33,
+    6378.36,
+    -625.36
+   ],
+   "pos": [
+    -1719.33,
+    6378.36,
+    -625.36
+   ],
+   "rot": [
+    0,
+    0,
+    0.004841
+   ]
+  },
+  {
+   "id": 3621,
+   "cell": "58663:Skyrim.esm",
+   "from": "f7547:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    -1708.48,
+    4726.03,
+    -625.12
+   ],
+   "pos": [
+    -1708.48,
+    4726.03,
+    -625.12
+   ],
+   "rot": [
+    0,
+    0,
+    6.279888
+   ]
+  },
+  {
+   "id": 3622,
+   "cell": "58b4c:Skyrim.esm",
+   "from": "fddff:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    919.97,
+    5275.9,
+    -374.67
+   ],
+   "pos": [
+    919.97,
+    5275.9,
+    -374.67
+   ],
+   "rot": [
+    0,
+    0,
+    6.097586
+   ]
+  },
+  {
+   "id": 3623,
+   "cell": "58b4c:Skyrim.esm",
+   "from": "fde46:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    -4118.77,
+    3937.97,
+    320.89
+   ],
+   "pos": [
+    -4118.77,
+    3937.97,
+    320.89
+   ],
+   "rot": [
+    0,
+    0,
+    1.989433
+   ]
+  },
+  {
+   "id": 3624,
+   "cell": "58b4c:Skyrim.esm",
+   "from": "fde6d:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    1525.04,
+    2396.39,
+    145.92
+   ],
+   "pos": [
+    1525.04,
+    2396.39,
+    145.92
+   ],
+   "rot": [
+    0,
+    0,
+    0.497056
+   ]
+  },
+  {
+   "id": 3625,
+   "cell": "58b4c:Skyrim.esm",
+   "from": "fde38:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    -2003.46,
+    4714.04,
+    -147.62
+   ],
+   "pos": [
+    -2003.46,
+    4714.04,
+    -147.62
+   ],
+   "rot": [
+    0,
+    0,
+    0.491125
+   ]
+  },
+  {
+   "id": 3626,
+   "cell": "58b4d:Skyrim.esm",
+   "from": "fdd09:Skyrim.esm",
+   "fromBase": "c8878:skyrim.esm",
+   "fromAt": [
+    720.78,
+    363.11,
+    124.38
+   ],
+   "pos": [
+    720.78,
+    363.11,
+    124.38
+   ],
+   "rot": [
+    0,
+    0,
+    1.299476
+   ]
+  },
+  {
+   "id": 3627,
+   "cell": "58b4d:Skyrim.esm",
+   "from": "fddc7:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    -5303.43,
+    -3123.58,
+    -379.97
+   ],
+   "pos": [
+    -5303.43,
+    -3123.58,
+    -379.97
+   ],
+   "rot": [
+    0,
+    0,
+    0.100053
+   ]
+  },
+  {
+   "id": 3628,
+   "cell": "58b4d:Skyrim.esm",
+   "from": "fdd5c:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    5470.58,
+    -679.84,
+    212.58
+   ],
+   "pos": [
+    5470.58,
+    -679.84,
+    212.58
+   ],
+   "rot": [
+    0,
+    0,
+    6.282993
+   ]
+  },
+  {
+   "id": 3629,
+   "cell": "58b4d:Skyrim.esm",
+   "from": "fddf9:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    -5435.19,
+    379.74,
+    -63.32
+   ],
+   "pos": [
+    -5435.19,
+    379.74,
+    -63.32
+   ],
+   "rot": [
+    0,
+    0,
+    0.785391
+   ]
+  },
+  {
+   "id": 3630,
+   "cell": "69858:Skyrim.esm",
+   "from": "f97ec:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    1034.42,
+    9588.38,
+    -6754.92
+   ],
+   "pos": [
+    1034.42,
+    9588.38,
+    -6754.92
+   ],
+   "rot": [
+    0,
+    0,
+    4.808187
+   ]
+  },
+  {
+   "id": 3631,
+   "cell": "69858:Skyrim.esm",
+   "from": "f9881:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    381.06,
+    7604.19,
+    -5463.54
+   ],
+   "pos": [
+    381.06,
+    7604.19,
+    -5463.54
+   ],
+   "rot": [
+    0,
+    0,
+    0.00031
+   ]
+  },
+  {
+   "id": 3632,
+   "cell": "69858:Skyrim.esm",
+   "from": "f97f9:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    1910.28,
+    8173.21,
+    -7116.15
+   ],
+   "pos": [
+    1910.28,
+    8173.21,
+    -7116.15
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3633,
+   "cell": "69858:Skyrim.esm",
+   "from": "f980b:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    -459.16,
+    8958.86,
+    -5966.77
+   ],
+   "pos": [
+    -459.16,
+    8958.86,
+    -5966.77
+   ],
+   "rot": [
+    0,
+    0,
+    4.45863
+   ]
+  },
+  {
+   "id": 3634,
+   "cell": "7614c:Skyrim.esm",
+   "from": "102f97:Skyrim.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    17387.66,
+    3440.03,
+    13301.25
+   ],
+   "pos": [
+    17387.66,
+    3440.03,
+    13301.25
+   ],
+   "rot": [
+    0,
+    0,
+    5.735116
+   ]
+  },
+  {
+   "id": 3635,
+   "cell": "78124:Skyrim.esm",
+   "from": "10c001:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    7693.08,
+    1703.18,
+    13250.01
+   ],
+   "pos": [
+    7693.08,
+    1703.18,
+    13250.01
+   ],
+   "rot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": 3636,
+   "cell": "78124:Skyrim.esm",
+   "from": "10d34a:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    174.5,
+    8989.69,
+    13557.14
+   ],
+   "pos": [
+    174.5,
+    8989.69,
+    13557.14
+   ],
+   "rot": [
+    0,
+    0,
+    6.282939
+   ]
+  },
+  {
+   "id": 3637,
+   "cell": "78124:Skyrim.esm",
+   "from": "f8fd5:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    4396.08,
+    4128.52,
+    13590.03
+   ],
+   "pos": [
+    4396.08,
+    4128.52,
+    13590.03
+   ],
+   "rot": [
+    0,
+    0,
+    0.85
+   ]
+  },
+  {
+   "id": 3638,
+   "cell": "78124:Skyrim.esm",
+   "from": "b618:Dawnguard.esm",
+   "fromBase": "c8872:skyrim.esm",
+   "fromAt": [
+    2345.12,
+    9932.99,
+    13550.84
+   ],
+   "pos": [
+    2345.12,
+    9932.99,
+    13550.84
+   ],
+   "rot": [
+    0,
+    0,
+    5.233186
+   ]
+  },
+  {
+   "id": 3639,
+   "cell": "af227:Skyrim.esm",
+   "from": "3dd7:Dawnguard.esm",
+   "fromBase": "c8866:skyrim.esm",
+   "fromAt": [
+    1421.64,
+    -1675.68,
+    -133.14
+   ],
+   "pos": [
+    1421.64,
+    -1675.68,
+    -133.14
+   ],
+   "rot": [
+    0,
+    0,
+    0.055374
+   ]
+  },
+  {
+   "id": 3640,
+   "cell": "af227:Skyrim.esm",
+   "from": "f9f07:Skyrim.esm",
+   "fromBase": "c8864:skyrim.esm",
+   "fromAt": [
+    78.78,
+    -614.71,
+    -246.8
+   ],
+   "pos": [
+    78.78,
+    -614.71,
+    -246.8
+   ],
+   "rot": [
+    0,
+    0,
+    4.099601
+   ]
+  },
+  {
+   "id": 3641,
+   "cell": "af227:Skyrim.esm",
+   "from": "8bf67:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    1.89,
+    -1730.84,
+    -49.59
+   ],
+   "pos": [
+    1.89,
+    -1730.84,
+    -49.59
+   ],
+   "rot": [
+    0,
+    0,
+    5.583189
+   ]
+  },
+  {
+   "id": 3642,
+   "cell": "af227:Skyrim.esm",
+   "from": "8bf30:Skyrim.esm",
+   "fromBase": "c886c:skyrim.esm",
+   "fromAt": [
+    907.81,
+    -635.3,
+    -51.23
+   ],
+   "pos": [
+    907.81,
+    -635.3,
+    -51.23
+   ],
+   "rot": [
+    0,
+    0,
+    5.408188
+   ]
+  },
+  {
+   "id": 3643,
+   "cell": "be46a:Skyrim.esm",
+   "from": "10a774:Skyrim.esm",
+   "fromBase": "c8874:skyrim.esm",
+   "fromAt": [
+    -3253.17,
+    6085.67,
+    -4761.35
+   ],
+   "pos": [
+    -3253.17,
+    6085.67,
+    -4761.35
+   ],
+   "rot": [
+    0,
+    0,
+    5.00959
+   ]
+  }
+ ],
  "retired": []
 }

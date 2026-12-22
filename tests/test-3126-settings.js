@@ -200,7 +200,8 @@ attempt('A', function () {
   yes('A3 opening shows it and tells the plugin, which takes the keyboard for it',
       s.isOpen() && root.className === 'on' && p.told.indexOf('thornswood-front settings:opened') !== -1);
   const tabs = root.querySelector('#' + ID + '-nav').querySelectorAll('button[data-tab]').map(function (b) { return b.textContent; });
-  yes('A3 two tabs, Keys and Screen and chat (' + tabs.join(', ') + ')', tabs.join('|') === 'Keys|Screen and chat');
+  yes('A3 three tabs, Keys, Screen and chat, and Connection (#9081) (' + tabs.join(', ') + ')',
+      tabs.join('|') === 'Keys|Screen and chat|Connection');
 
   s.setState({ keys: Object.assign({}, keys, { WheelKey: 33 }), mods: { search: 57 },
                fov: { value: 90, min: 60, max: 140, def: 65 }, chatFade: 5, chatChoices: [5, 10, 15, 20, 0],
@@ -321,6 +322,7 @@ function writerRig(fileText, mapped, fovApplied = true) {
     'let CHAT_FADE = 10, NEEDS_BARS = true;\n' +
     'const TEXT_SIZE_CHOICES = [100, 115, 130, 150];\n' +
     'let TEXT_SIZE = 100;\n' +
+    'let pingNow = null;\n' +
     pieces.join('\n') + '\n' +
     'let SKILLS_KEY = 37;\n' +
     'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); return fovApplied; }\n' +
@@ -543,12 +545,11 @@ attempt('C', function () {
     yes('C6 a failed restore retries through the existing camera hook and only applies once',
         reset === false && retried.join() === '90,65');
   }
-  yes('C7 the page is one of the overlays, and the cap can close it',
-      /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front) &&
-      /settings: 'thornswoodSettings'/.test(between(front, 'const CAP_CLOSES = {', '};') || ''));
+  yes('C7 the page is one of the overlays',
+      /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front));
   yes('C7 its opened and closed move the settings claim, ready and opened hand it the state, and set goes to setSetting',
-      /if \(what === 'settings:opened'\) \{ T\.claimFocus\('settings', true\); settingsToPage\(''\); return; \}/.test(front) &&
-      /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&
+      /if \(what === 'settings:opened'\) \{ settingsShown = true; T\.claimFocus\('settings', true\); settingsToPage\(''\); return; \}/.test(front) &&
+      /if \(what === 'settings:closed'\) \{ settingsShown = false; T\.claimFocus\('settings', false\); return; \}/.test(front) &&
       /if \(what === 'settings:ready'\) \{[^\n]*settingsToPage\(''\); return; \}/.test(front) &&
       /what\.indexOf\('settings:set '\) === 0[\s\S]{0,200}setSetting\(bits\[0\], bits\[1\]\)/.test(front));
   yes('C7 native thumb-button down is offered to Settings or its grouped menu',

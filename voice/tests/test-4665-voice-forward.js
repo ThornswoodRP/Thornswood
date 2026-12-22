@@ -161,10 +161,10 @@ async function join(svc, profileId, name, voice) {
       ws.send(JSON.stringify(msg));
     };
     ws.onmessage = (ev) => {
-      if (typeof ev.data !== 'string') { c.got.push(Buffer.from(ev.data)); return; }
+      if (typeof ev.data !== 'string') { c.got.push(Buffer.from(ev.data)); c.lastAt = Date.now(); return; }
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; c.peer = m.peer; svc.socks.push(c); clearTimeout(late); done(c); }
+      if (m.t === 'welcome') { ok = true; c.peer = m.peer; svc.socks.push(c); done(c); }
       if (m.t === 'peers') { c.roster = m; }
       if (m.t === 'pos' || m.t === 'moved') {
         const ownRow = m.who && m.who[c.profileId];
@@ -173,7 +173,7 @@ async function join(svc, profileId, name, voice) {
     };
     ws.onclose = () => { c.closed = true; };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    ws.addEventListener('close', (ev) => failed(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 const send = (c, m) => c.ws.send(JSON.stringify(m));
@@ -235,6 +235,7 @@ const OPUS = Buffer.from([0x78, 0x0b, 0xe4, 0x51, 0x9a, 0x00, 0xff, 0x3c, 0x81, 
 async function speak(svc, c, frames, expect) {
   await placeBeforeSpeaking(svc, c);
   for (const s of svc.socks) { s.got.length = 0; }
+  svc.sentAt = Date.now();
   for (const f of frames) { c.ws.send(f); }
   const want = svc.socks.filter((s) => (expect || []).indexOf(s.name) >= 0);
   const until = Date.now() + 3000;
@@ -339,8 +340,15 @@ async function on() {
     const burst = [];
     for (let i = 0; i < 40; i++) burst.push(packet(100 + i, OPUS));
     await speak(svc, c.Aela, burst, ['Dagny']);
-    yes('ON forty at once: at most the ten of a burst get through (' + c.Dagny.got.length + ')',
-        c.Dagny.got.length >= 10 && c.Dagny.got.length <= 12);
+    // The service lets ten through, then one more for each 18 ms of its own
+    // clock (#9148). It took the forty after svc.sentAt and passed the last
+    // one on before Dagny's lastAt, so over that time at most ten and one
+    // each 18 ms can get through, however long a busy machine took.
+    const through = c.Dagny.got.length;
+    const span = c.Dagny.lastAt - svc.sentAt;
+    const most = 10 + Math.ceil(span / 18);
+    yes('ON forty at once: the ten of a burst, then one each 18 ms (' + through + ' in ' + span + ' ms, at most ' + most + ')',
+        through >= 10 && through <= most && through < 40);
 
     await sleep(300);
     const bad = [Buffer.from([0x01, 0x00]), Buffer.concat([Buffer.from([0x02, 0x00, 0x01]), OPUS]),
@@ -354,7 +362,7 @@ async function on() {
     const h = await svc.health();
     const v = h.voiceForward || {};
     yes('ON /health says it is on and counts where they went (' + JSON.stringify(v) + ')',
-        v.on === true && v.out > 0 && v.silenced === 1 && v.tooFast >= 28 && v.bad >= 4 && v.in >= v.out / 3);
+        v.on === true && v.out > 0 && v.silenced === 1 && v.tooFast >= 40 - through && v.bad >= 4 && v.in >= v.out / 3);
   } finally { await svc.stop(); }
 }
 

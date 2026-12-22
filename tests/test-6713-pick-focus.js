@@ -110,12 +110,12 @@ function world() {
     setMenuPhase: () => { },
     pickedAgain: () => { },
     relogAs: () => { },
-    PROFILE: 0, CHOICE_FILE: 'choice', CAP_CLOSES: {},
+    PROFILE: 0, CHOICE_FILE: 'choice',
     menuChosenId: 0, menuChosenAt: 0, menuGiveUpTold: false,
     menuAgain: null, lineId: 0, lineSince: 0,
   };
   vm.createContext(ctx);
-  vm.runInContext(arbiter + '\nconst claimedAt = {};\n' + claimFocus + '\n' + menuChose +
+  vm.runInContext(arbiter + '\n' + claimFocus + '\n' + menuChose +
     '\nG.menuChose = menuChose; G.claims = claims;', ctx);
   G.run = (code) => vm.runInContext(code, ctx);
   return G;
