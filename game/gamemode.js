@@ -6872,7 +6872,9 @@ const WARRIOR_KILL = {
     ['deer', 1, ['DeerRace', 'DLC1DeerGlowRace', 'ElkRace', 'WhiteStagRace']],
     ['wolf', 1, ['WolfRace', 'C06WolfSpiritRace', 'ccBGSSSE036_BoneWolfCompanionRace']],
     ['skeever', 1, ['SkeeverRace', 'SkeeverWhiteRace']],
-    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace']],
+    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace',
+                    'ccBGSSSE001_MudcrabRaceFlamingPot', 'ccBGSSSE001_MudcrabRaceFrenzied',
+                    'ccBGSSSE001_ViriyaMudcrabPetRace']],
     ['goat', 1, ['GoatRace', 'GoatDomesticsRace', 'EE_GoatAnimalRace01']],
     ['cow', 1, ['CowRace', 'EE_CowAnimalRace01']],
     ['dog', 1, ['DogRace', 'DogCompanionRace', 'MG07DogRace', 'DA03BarbasDogRace', 'DLC1HuskyBareRace',
@@ -6882,7 +6884,7 @@ const WARRIOR_KILL = {
     ['spider', 2, ['FrostbiteSpiderRace', 'FrostbiteSpiderRaceGiant', 'FrostbiteSpiderRaceLarge',
                    'DLC2ExpSpiderBaseRace', 'DLC2ExpSpiderPackmuleRace']],
     ['horse', 2, ['HorseRace', 'CartHorseRace']],
-    ['horker', 2, ['HorkerRace']],
+    ['horker', 2, ['HorkerRace', 'ccBGSSSE001_HorkerRaceVampire']],
     ['netch calf', 2, ['DLC2NetchCalfRace']],
     ['bear', 4, ['BearBlackRace', 'BearBrownRace', 'BearSnowRace']],
     ['chaurus', 4, ['ChaurusRace', 'ChaurusReaperRace', 'DLC1_BF_ChaurusRace', 'DLC1ChaurusHunterRace']],
@@ -10637,6 +10639,7 @@ function createCarcassWork(env) {
   const SIZE_BY_RACE = {
     ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
     SlaughterfishRace: 1, FrostbiteSpiderRace: 1, DLC2AshHopperRace: 1,
+    ccBGSSSE001_MudcrabRaceFlamingPot: 1, ccBGSSSE001_MudcrabRaceFrenzied: 1,
     DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2, EE_GoatAnimalRace01: 2,
     DogRace: 2, DogCompanionRace: 2, DLC1HuskyBareRace: 2, DLC1HuskyArmoredRace: 2,
     DLC1HuskyBareCompanionRace: 2, DLC1HuskyArmoredCompanionRace: 2, FrostbiteSpiderRaceLarge: 2,
@@ -10645,7 +10648,7 @@ function createCarcassWork(env) {
     SabreCatSnowyRace: 3, DLC1SabreCatGlowRace: 3, ChaurusRace: 3, ChaurusReaperRace: 3,
     DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3, ZWJ_Polymorph68_GiantMudcrabRace: 3,
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
-    BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, TrollRace: 5, TrollFrostRace: 5,
+    BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
     MammothRace: 7
   };
@@ -14065,6 +14068,8 @@ const CRAFT_SIZE_BY_FAMILY = {
   // Build-RecipeTable.ps1's family for a record type it names no family for.
   // Its one row today is the forge's Key (KEYM, #7546): 5 seconds, as before.
   'Everything else': 'medium',
+  // The soul gem bench's own family (#4673): 5 seconds, as before it had a size.
+  'Soul gems': 'medium',
   // The furniture (#9255): its families are the categories of furniture.json.
   'Small odds and ends': 'small', 'Seating': 'medium', 'Rugs': 'medium', 'Curtains and banners': 'medium',
   'Bedrolls': 'medium', 'Lights': 'medium', 'Metal pieces': 'medium', 'Tables and desks': 'large',

@@ -21,7 +21,8 @@
 //      rank, and refuses a higher one, another school's, anybody who is not a
 //      Mage, and somebody a Master mage taught the school;
 //   4. the makers waiting list no longer waits on #4672, nor on #8423 for
-//      paper and ink, which a Haberdasher and a Charburner make since then.
+//      paper and ink, which a Haberdasher and a Charburner make since then,
+//      nor on #4673 for the soul gems, which the Wardweaver makes.
 //
 // Read only.
 'use strict';
@@ -276,7 +277,7 @@ yes('4 nothing on the makers waiting list waits on #4672 any more',
 function waits(desc) { return waiting.items.filter(function (e) { return e.desc === desc; })[0]; }
 yes('4 the Roll of Paper and the Inkwell wait on nothing: a Haberdasher and a Charburner make them since #8423',
     !waits('33761:Skyrim.esm') && !waits('4c3c6:Skyrim.esm'));
-yes('4 the Lesser, Greater and Grand soul gems still wait on the Wardweaver (#4673)',
-    ['2e4e4:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'].every(function (d) { return (waits(d) || {}).issue === '#4673'; }));
+yes('4 the Lesser, Greater and Grand soul gems wait on nothing: the Wardweaver makes them since #4673',
+    ['2e4e4:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'].every(function (d) { return !waits(d); }));
 
 done();

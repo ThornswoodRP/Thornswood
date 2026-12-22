@@ -1,6 +1,8 @@
 'use strict';
 // An actual pre-change target: generic Dungeon + Cave-set metadata must not
 // invalidate accepted work. This uses the unchanged canonical contract module.
+// The target's cap is its tier's today, the designer's 14 (#8887): the quest
+// table and the cast come out of one build, and accepted work saves no cap.
 const assert = require('node:assert/strict');
 const {createKillContracts} = require('../kill-contracts');
 const population = require('../data/npc-population.json');
