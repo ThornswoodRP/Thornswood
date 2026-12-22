@@ -155,7 +155,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   const p = makePage();
   p.run('bridge', ui('bridge'));
   p.run('skills', ui('skills'));
-  p.run('menu', ui('menu'));
+  p.run('menu', require('../../tests/fixtures/esc-menu').source());
   const api = p.win.thornswoodSkills;
   const menu = p.win.thornswoodMenu;
   const door = name => ({ name, by: 'Aldis', hold: 'whiterun', where: 'Whiterun', ours: true, rent: { amount: 5, every: 7, owed: 0 } });

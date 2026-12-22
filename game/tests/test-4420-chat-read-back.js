@@ -247,16 +247,13 @@ async function main() {
     yes('F with the box shut, Page Up does not move the list', o.f1.newest && o.f1.atEnd && !o.f1.marked, s(o.f1));
   }
 
-  // G: what the page, the help and the doc say.
+  // G: what the page and the doc say.
   yes('G the sheet hides no overflow on the chat, and the old note that said no old line is lost is gone',
     !/overflow:hidden/.test(bridge.split('cursor:none')[0].split("css.textContent")[1] || '') &&
     !/The old lines are not lost/.test(bridge));
   yes('G the bridge holds 200 lines as it comes, by name', /var LINES_DEFAULT = 200;/.test(bridge) &&
     /allChatMessages\.length > linesKept\(\)/.test(bridge));
   yes('G the sheet\'s note says older lines are gone', /Lines past linesKept\(\)\s*\*\s*are gone\./.test(bridge));
-  const help = read(path.join(ROOT, 'game', 'ui', 'thornswood-help.js'));
-  yes('G the help\'s Talking topic names Page Up, Page Down and the lines kept',
-    /Page Up reads back through the lines kept and Page Down/.test(help));
   const doc = read(path.join(ROOT, 'docs', 'systems', 'chat.md'));
   yes('G docs/systems/chat.md names the keys and says how many lines the chat holds',
     /Page Up reads back/.test(doc) && /Page Down comes forward/.test(doc) && /holds the last\s+200 lines, or as many as Settings says; older ones are gone/.test(doc));

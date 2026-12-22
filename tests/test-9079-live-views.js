@@ -152,6 +152,7 @@ const box = {
 };
 vm.createContext(box);
 box.__thornswoodAccountOf = function (p) { return { [STAFFER]: '511111111111111111', [BJORN]: '544444444444444444' }[p] || ''; };
+box.__thornswoodStaffGifts = { hold: function () { return ''; } };
 box.__thornswoodPlaceName = function (desc) { return desc === '1a26f:Skyrim.esm' ? 'Dragonsreach' : ''; };
 box.__thornswoodProperty = { itemName: function (e) { return { 15: 'Gold', 77495: 'Iron Sword' }[Number(e.baseId)] || ''; } };
 box.__thornswoodProgression = { TABLE: { classes: { warrior: { name: 'Warrior' } }, professions: { smith: { name: 'Smith' } } } };
@@ -355,6 +356,8 @@ if (loaded && L && S) {
   const OWNER = '599999999999999999', STAFFONLY = '588888888888888888', PLAYER = '544444444444444444';
   const A1 = sw.person(0xff009101, { profileId: AELA, name: 'Aela', cell: '3c:Skyrim.esm', pos: [1000, 0, 0] });
   const B1 = sw.person(0xff009102, { profileId: BJ, name: 'Bjorn', cell: '3c:Skyrim.esm', pos: [5000, 0, 0] });
+  // What an ingot is worth, 7 gold, so a few are under the limit a gift may have without a Council yes.
+  sw.record('5ace4:Skyrim.esm', 'MISC', { fields: [{ type: 'DATA', data: [7, 0, 0, 0, 0, 0, 128, 63] }] });
   yes('D the whole gamemode loads in the stand-in server', sw.boot());
   if (sw.loaded()) {
     [A1, B1].forEach(sw.arrive);

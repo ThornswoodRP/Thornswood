@@ -1081,7 +1081,10 @@
         The symptom was the meter looking exactly like it did before any of it
         was written, which is the most expensive kind of bug there is.
       */
-      sky: String(v.sky || ''),
+      // The weather by its plugin (#9874), "817:Cathedral Weathers.esp". A bare
+      // number is no weather: it says nothing without the load order it was
+      // read under, and the next /place or tick names the sky again.
+      sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -2049,8 +2052,8 @@
   */
   var skyIndex = null;
 
-  function weatherRow(hexId) {
-    if (!hexId) { return null; }
+  function weatherRow(desc) {
+    if (!desc) { return null; }
     if (!skyIndex) {
       skyIndex = {};
       var table = null;
@@ -2064,12 +2067,12 @@
           if (!Object.prototype.hasOwnProperty.call(table, d)) { continue; }
           var id = 0;
           try { id = idOf(d); } catch (e) { id = 0; }
-          if (id) { skyIndex[id.toString(16)] = table[d]; n++; }
+          if (id) { skyIndex[descOfForm(id).toLowerCase()] = table[d]; n++; }
         }
       }
       nlog('weather: ' + n + ' resolved in this load order');
     }
-    return skyIndex[String(hexId).toLowerCase()] || null;
+    return skyIndex[String(desc).toLowerCase()] || null;
   }
 
   /*
@@ -2635,7 +2638,7 @@
     own game, or the clothes being worth so little on a mild day that the
     difference is under a degree.
 
-    The first is answered by the Body page on K (it was /needs until #1631)
+    The first is answered by the Body page in the Esc menu (it was /needs until #1631)
     saying where the warmth is heading. This answers the other three: every
     worn thing the server can see, whether the table knows it, and what it
     is worth. A piece the server has no record of
@@ -3118,7 +3121,7 @@
     find it all". #1631 took /needs out on 4 Oct under "buttons, not
     commands", and on 11 Oct Patrick put it back as an exception to that
     rule: for somebody who hid the bars and wants a quick text version of
-    them. It is another view of what the bars and the Body page on K already
+    them. It is another view of what the bars and the Body page in the Esc menu already
     show, so it says the same things the bars say, with the same words: the
     three meters as a per cent with their band, Temp as its word and number,
     where the warmth is heading, and where they are resting. The working out
@@ -3161,7 +3164,7 @@
     var rest = v.resting ? ' You are resting, ' + (REST_SAID[v.resting] || v.resting) + '.' : '';
     return 'Hunger ' + v.food + '% (' + v.foodBand + '), Thirst ' + v.drink + '% (' + v.drinkBand +
            '), Rest ' + v.rest + '% (' + v.restBand + '), Temp ' + tempWord(v.temp) + ' ' + v.temp +
-           heading + '.' + rest + ' The Body page on K says what sets each one.';
+           heading + '.' + rest + ' Needs in the Esc menu says what sets each one.';
   }
 
   /*
@@ -3472,7 +3475,9 @@
       to the whole time they were standing somewhere else.
     */
     var n = settle(actorId);
-    var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
+    // The client's id is this load order's; what is kept is the weather's
+    // plugin and its number in it (#9874).
+    var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
     var isNight = String(night) === '1';
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
@@ -4089,7 +4094,7 @@
   }
 
   /*
-    What logging out now would do, in words, for the Body page on K (#2246).
+    What logging out now would do, in words, for the Body page in the Esc menu (#2246).
     Worked out from the same NEEDS.away row that settle and arrived read at
     the arrival, so a change of numbers changes the page with it.
   */

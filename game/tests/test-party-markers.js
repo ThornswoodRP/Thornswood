@@ -194,9 +194,9 @@ function code(s) {
   const strip = sa >= 0 && sb > sa ? page.slice(sa, sb) : '';
   yes('the strip\'s code was found', strip.length > 0);
   yes('the strip uses the window\'s Palatino', /font-family:"Palatino Linotype",Palatino,Georgia,serif/.test(strip) && !/font-family:Georgia,serif/.test(strip));
-  yes('the strip\'s text is the window\'s parchment', /color:#d9cfb4/.test(strip));
+  yes('the strip\'s text is the window\'s parchment', /color:var\(--text,#d9cfb4\)/.test(strip));
   yes('the same room is the window\'s green and anywhere else its gold',
-      /inside \? '#9fcf92' : '#e9d19b'/.test(strip) && /color:#e9d19b">' \+ name/.test(strip));
+      /inside \? 'var\(--ok,#9fcf92\)' : 'var\(--acc,#e9d19b\)'/.test(strip) && /color:#e9d19b">' \+ name/.test(strip));
   yes('none of the old web page colours is left on the strip',
       !/#8fb85e|#d9ab52|#98a2ae|#e9e7e1/i.test(strip));
 

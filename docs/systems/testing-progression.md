@@ -54,7 +54,7 @@ The new profession and its chosen half or schools start at Novice. The old
 profession's ranks, work and placed attribute bonuses are removed through
 the normal allocation rules. Your gathering class, spent skill points,
 free earned skill points and carried equipment stay. An active apprenticeship
-or teaching relationship must end through its normal K page first.
+or teaching relationship must end through its normal page in the menu first.
 
 Learned spell and staff knowledge stays in saved history. Only knowledge
 allowed by the current profession, chosen schools and rank is active in

@@ -20,6 +20,11 @@
 //      that commit is refused, never read as nothing new.
 //   3. gate-map.yml's map job runs the check on the map it built, after it
 //      keeps the map, with the history the check reads.
+//   4. before the merge (#9702): --added names the harnesses in tests/ that a
+//      change adds to the main it would land on, those the pick's plan runs
+//      and no other; --judge fails one that reads one product, and one whose
+//      reads are not known, and passes the rest. build.yml's pick names them
+//      and its job "homes" traces and judges them.
 // Writes only under its own folder in the system's temp folder, which it
 // removes.
 'use strict';
@@ -114,6 +119,56 @@ try {
   yes('a history without the commit is refused, never read as nothing new', /is not in this checkout's history/.test(refused));
   yes('the commit the check counts from is a full commit id', /^[0-9a-f]{40}$/.test(H.SINCE));
 
+  // ---- 4. what a change adds, before it merges (#9702) ------------------------
+  // HEAD as GitHub makes it: main's tip first, the change's branch second,
+  // with main having gained a harness of its own since the branch began.
+  const main0 = git(['rev-parse', 'HEAD']).stdout.trim();
+  git(['checkout', '-q', '-b', 'change']);
+  put('tests/test-add-site.js', '1');
+  put('tests/test-add-content.js', '1');
+  put('tests/test-add-helper.py', '1');
+  put('tests/add-helper.js', '1');
+  put('site/tests/test-add-home.js', '1');
+  put('tests/test-old-site.js', '2');
+  git(['mv', 'tests/test-new-mixed.js', 'tests/test-renamed.js']);
+  git(['add', '-A']); git(['commit', '-q', '-m', 'the change']);
+  git(['checkout', '-q', '-b', 'land', main0]);
+  put('tests/test-mains-own.js', '1');
+  git(['add', '-A']); git(['commit', '-q', '-m', 'main moved on']);
+  const merged = git(['merge', '-q', '--no-ff', '-m', 'the merge', 'change']).status === 0;
+  const plan = { shares: [['test-add-site.js', 'test-mains-own.js', 'test-old-site.js'], ['site/tests/test-add-home.js']], linux: { of: 1, shares: [['test-renamed.js']] } };
+  const adds = merged ? H.addedBy(repo, 'HEAD~1', plan).join(' ') : 'no merge';
+  yes('a change\'s new harnesses in tests/ are named, a renamed one too, and not main\'s own, a changed one, one in a product\'s folder, or one the plan does not run (' + adds + ')',
+    adds === 'test-add-site.js test-renamed.js');
+  yes('  a plan with no Linux part is read', merged && H.addedBy(repo, 'HEAD~1', { shares: [['test-add-site.js']] }).join(' ') === 'test-add-site.js');
+  yes('  and a change that adds none names none', H.addedBy(repo, 'HEAD', plan).length === 0);
+  let noBase = '';
+  try { H.addedBy(repo, 'f'.repeat(40), plan); } catch (x) { noBase = x.message; }
+  yes('  a base commit that is not there is refused, never read as nothing added', /git could not list/.test(noBase));
+
+  const traced = { harnesses: {
+    'test-p.js': e('test-p.js', ['game/gamemode.js']),
+    'test-q.js': e('test-q.js', ['game/gamemode.js', 'docs/a.md']),
+    'test-git.js': { always: 'asks git about the tree (.git/index)', seconds: 1 },
+    'test-red.js': { always: 'did not pass when traced (exit 1)', seconds: 1 },
+    'test-lost.js': { always: 'the trace holds no read of its own file, so the tracer lost its run', seconds: 1 },
+    'test-window.js': { always: 'another process (csrss.exe) opened out/harness/a/b.DLL in the checkout while it ran', seconds: 1 },
+  } };
+  fs.mkdirSync(path.join(root, 'game', 'tests'), { recursive: true });
+  const j = H.judge(traced, root, ['test-p.js', 'test-q.js', 'test-git.js', 'test-red.js', 'test-lost.js', 'test-window.js', 'test-gone.js']);
+  yes('of the traced ones, the one that reads one product is in the wrong folder', names(j.wrong) === 'test-p.js game');
+  yes('  one that reads more, one that asks git and one that opened a window stay', j.fine.map(h => h.name).join(' ') === 'test-q.js test-git.js test-window.js');
+  yes('  and one that did not pass, was lost or has no entry is not known, never fine',
+    j.unknown.map(h => h.name).join(' ') === 'test-red.js test-lost.js test-gone.js');
+  const mapFile = path.join(tmp, 'added.map.json');
+  fs.writeFileSync(mapFile, JSON.stringify(traced));
+  const run = (words) => cp.spawnSync(process.execPath, [script].concat(words), { encoding: 'utf8' });
+  const wrong = run(['--judge', mapFile, 'test-p.js']), fine = run(['--judge', mapFile, 'test-q.js', 'test-git.js']), lost = run(['--judge', mapFile, 'test-q.js', 'test-red.js']);
+  yes('run on it, a wrong one ends 1 and says where it goes', wrong.status === 1 && /::error file=tests\/test-p\.js::.*reads only game\/, so it belongs in game\/tests\//.test(wrong.stdout));
+  yes('  only right ones end 0', fine.status === 0 && !/::error/.test(fine.stdout));
+  yes('  and one not known ends 1 and says why', lost.status === 1 && /test-red\.js reads is not known.*did not pass when traced/.test(lost.stdout));
+  yes('  and with nothing to judge it says what to give and ends 2', run(['--judge', mapFile]).status === 2 && run(['--added']).status === 2);
+
   const cli = cp.spawnSync(process.execPath, [script], { encoding: 'utf8' });
   yes('run with no map, it says what to give and ends 2', cli.status === 2 && /give the map/.test(cli.stderr));
 } finally {
@@ -129,6 +184,22 @@ const run = mapJob.search(/node scripts\/dev\/Harness-Home\.js \(Join-Path \$map
 yes('gate-map.yml\'s map job runs Harness-Home.js on the map it built', run >= 0);
 yes('  after it keeps the map and the trial map, so a harness in the wrong place never costs the map', keep >= 0 && trial >= 0 && run > keep && run > trial);
 yes('  with the history the check reads (fetch-depth 0)', /- name: Check out the code\n\s+uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n\s+with:\n\s+fetch-depth: 0\n/.test(mapJob));
+
+// ---- 4b. build.yml runs it --------------------------------------------------
+for (const f of ['build.yml', 'build-pr.yml']) {
+  const b = fs.readFileSync(path.join(REPO, '.github', 'workflows', f), 'utf8').split('\r\n').join('\n');
+  const jobOf = (id) => (new RegExp('\\n  ' + id + ':\\n([\\s\\S]*?)(?=\\n  [a-z][\\w-]*:\\n|$)').exec(b) || ['', ''])[1];
+  const pick = jobOf('pick'), homes = jobOf('homes');
+  yes(f + '\'s pick names what a pull request or the queue adds, against the main it lands on, and hands it on',
+    /if: \$\{\{ github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group' \}\}/.test(pick) &&
+    /node scripts\/dev\/Harness-Home\.js --added HEAD~1 \$plan\)\n\s+if \(\$LASTEXITCODE -ne 0\) \{ exit \$LASTEXITCODE \}/.test(pick) &&
+    /\n      added: \$\{\{ steps\.added\.outputs\.added \}\}\n/.test(pick));
+  yes('  its job "homes" runs only when there is one, where the trace sees node\'s stats',
+    /\n    if: \$\{\{ .*needs\.pick\.outputs\.added != '' \}\}\n    runs-on: windows-2022\n/.test(homes));
+  const order = ['-Mode selftest', '-Mode start', '-Only $env:ADDED', '-Mode stop', '-Mode read', 'Affected-Harnesses.js build', 'Harness-Home.js --judge'].map(t => homes.indexOf(t));
+  yes('  starts the trace, runs them, reads the trace and judges them, in that order', order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])));
+  yes('  and no step of it goes on past its own failure', homes !== '' && !/continue-on-error/.test(homes));
+}
 }
 main();
 done();

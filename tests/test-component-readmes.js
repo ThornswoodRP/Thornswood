@@ -526,7 +526,7 @@ SIX.forEach(function (d) {
   yes('and pressing it is what switches to the dev channel (Shell.cs, SwitchToDev)',
       /btnServerDev\s*=\s*win\.BtnServerDev\b/.test(shell) &&
       /btnServerDev\.Click\s*\+=[\s\S]{0,160}?SwitchToDev\(\)/.test(shell) &&
-      /static void SwitchToDev\(\)[\s\S]*?SwitchChannel\("dev"\)/.test(shell));
+      /static async void SwitchToDev\(\)[\s\S]*?SwitchChannel\("dev"\)/.test(shell));
 
   const ship = read('scripts/release/Ship.ps1') || '';
   yes('Ship.ps1 refuses the dev channel without the dev build, as the paragraph says',

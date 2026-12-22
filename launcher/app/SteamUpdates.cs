@@ -354,7 +354,7 @@ namespace Thornswood
         /// and in the log line after it (#3600).
         /// </summary>
         public const string NotNow =
-            "No means not now: Steam stays open and nothing is changed yet. The launcher makes the change by itself the next time it starts while Steam is closed, and asks again the next time it starts while Steam is open.";
+            "Not now: Steam stays open and nothing is changed yet. The launcher makes the change by itself the next time it starts while Steam is closed, and asks again the next time it starts while Steam is open.";
 
         /// <summary>
         /// Said when Steam was asked to exit after Yes and is still there a
@@ -377,14 +377,15 @@ namespace Thornswood
         /// </summary>
         public static string Question(string manifest)
         {
+            const string first = "Steam closes for a moment while one setting changes.\n\n";
             const string close =
-                "Steam has to be closed while the file changes, or it writes the old setting back when it closes. Close Steam now? Yes closes Steam, makes the change and starts Steam again.\n\n" +
+                "Steam has to be closed while the file changes, or it writes the old setting back when it closes. The launcher closes Steam, makes the change and starts Steam again.\n\n" +
                 NotNow;
             if (Read(manifest) == OnLaunchOnly)
-                return "Steam's Updates setting for Skyrim is already \"" + OnLaunchWords + "\", which is what keeps Skyrim on 1.6.1170.\n\n" +
+                return first + "Steam's Updates setting for Skyrim is already \"" + OnLaunchWords + "\", which is what keeps Skyrim on 1.6.1170.\n\n" +
                        "But Steam's file for Skyrim is marked read only, which stops Steam saving Skyrim's state in it, so Steam logs a failure every six seconds:\n\n    " + manifest + "\n\n" +
                        "The launcher takes that mark off and changes nothing in the file.\n\n" + close;
-            return "Steam can update its copy of Skyrim by itself. Thornswood's own game folder keeps its own 1.6.1170 files whatever Steam does, but until that folder is made, an update means downloading 1.6.1170's files for it first.\n\n" +
+            return first + "Steam can update its copy of Skyrim by itself. Thornswood's own game folder keeps its own 1.6.1170 files whatever Steam does, but until that folder is made, an update means downloading 1.6.1170's files for it first.\n\n" +
                    "So the launcher changes Steam's Updates setting for Skyrim to \"" + OnLaunchWords + "\", the same as picking it under Automatic Updates on Steam's own Properties, Updates page. " +
                    "Thornswood never starts Skyrim through Steam, so Steam then leaves it on 1.6.1170. " +
                    "It changes that one value in Steam's file for Skyrim and nothing else:\n\n    " + manifest + "\n\n" +

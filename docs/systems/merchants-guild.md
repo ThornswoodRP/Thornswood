@@ -41,7 +41,7 @@ price is the average of the sell prices on the same lines, so a trader
 never pays more for an item than it sells it for. 0 is free, and it
 counts. The average is rounded to the nearest gold. A half rounds up.
 
-A line with one side blank stays in the book and still shows in J,
+A line with one side blank stays in the book and still shows there,
 but no trader uses it. A book line cannot buy above its own sell: the
 book refuses it when the price is set. Two names for the same item,
 such as Iron Ingot and Iron Ingots, are one item.
@@ -76,6 +76,12 @@ out of the menu. If there is no new work, the trader says they have nothing
 for the person at the moment. Accepted work keeps its return and leave
 controls, including work that needs recovery. The server checks every
 request again; hiding an offer does not change who can accept it.
+
+## Talk in the shop
+
+A trader's panel also says what talk in the shop is of that day: a
+dungeon with a pick of tiers, where it is, and which tiers its door
+offers. See [Dungeon loot](dungeon-loot.md#how-a-place-is-found) (#8113).
 
 ## Guild sites
 
