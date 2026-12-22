@@ -51,6 +51,22 @@
 # the build's own commit). A Release from before the Dev collection copies
 # nothing.
 #
+# MAIN'S SOURCE NOTICE (#6464). THIRD-PARTY.md says which engine Main runs,
+# with its source link, and nothing here is a commit, so once the live server
+# runs the Release the last job starts a look of engine-pin.yml, which writes
+# that line from the Release Main now runs (EnginePin.ps1,
+# Get-EngineMainRuns) in a pull request of its own.
+#
+# A HOTFIX (#9810). hotfix.yml's Release is the build Main runs plus one fix,
+# and Dev never runs it: the box tries it on a copy of the live server instead
+# (Patrick's A on q-9810-hotfix-dev, 21 Dec 2026), and promote-on-dev.yml
+# starts this for it once that passed. The check holds it to that, to standing
+# on the build Main runs now, and to being made of main's own merges and
+# nothing else; and while Main runs a hotfix, it holds every other build to
+# having the fix (HotfixPromotion.ps1). Once a hotfix is decided, whichever
+# way, the last job asks promote-on-dev.yml for the build Dev runs, whose
+# own promotion the hotfix went ahead of.
+#
 # Main goes back the same way: promote the Release main ran before. That puts
 # the server back; main's launchers keep the newer package, because Velopack
 # only moves a launcher forward. The gate's Deploy-Release verb never puts a
@@ -92,8 +108,10 @@ jobs:
       main_tag: ${{ steps.check.outputs.main_tag }}
       main_commit: ${{ steps.check.outputs.main_commit }}
       main_package: ${{ steps.check.outputs.main_package }}
+      hotfix_of: ${{ steps.check.outputs.hotfix_of }}
     steps:
-      # For MergeRelease.ps1, which finds main's launcher package.
+      # For MergeRelease.ps1, which finds main's launcher package, and
+      # HotfixPromotion.ps1, which fetches what it needs of main itself.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,12 +126,16 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           function Stop-Promote([string]$why) { Write-Host "::error title=Not promoted::$why"; exit 1 }
+          . ./scripts/release/HotfixPromotion.ps1
           $tag = $env:TAG
           if ($tag -notmatch '^build-1\.3\.\d{1,5}$') { Stop-Promote "$tag is not a build Release tag, build-1.3.<n>" }
           $repo = $env:GITHUB_REPOSITORY
           $raw = gh api "repos/$repo/releases/tags/$tag"
           if ($LASTEXITCODE -ne 0) { Stop-Promote "there is no Release $tag" }
           $rel = ($raw -join "`n") | ConvertFrom-Json
+          # First, so the last job knows a hotfix whatever stops it below.
+          $of = Get-HotfixReleaseOf $rel
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("hotfix_of=" + $of)
           if ($rel.draft) { Stop-Promote "$tag is a draft, never published, so dev never ran it" }
           $names = @($rel.assets | ForEach-Object { $_.name })
           if ($names -notcontains 'manifest.json' -or $names -notcontains 'manifest.cat') { Stop-Promote "$tag has no signed manifest" }
@@ -122,25 +144,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Stop-Promote "the manifest of $tag could not be read" }
           $m = ($mraw -join "`n") | ConvertFrom-Json
           if ([string]$m.tag -ne $tag -or [string]$m.commit -notmatch '^[0-9a-f]{40}$') { Stop-Promote "the manifest of $tag names $($m.tag) at $($m.commit)" }
-          $draw = gh api "repos/$repo/deployments?environment=Dev&per_page=100"
-          if ($LASTEXITCODE -ne 0) { Stop-Promote 'the Deployments to Dev could not be read' }
-          $ran = $false
-          foreach ($d in @(($draw -join "`n") | ConvertFrom-Json)) {
-            $p = $d.payload
-            if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { continue } }
-            if ($null -eq $p -or [string]$p.release -ne $tag) { continue }
-            $st = gh api "repos/$repo/deployments/$($d.id)/statuses?per_page=100"
-            if ($LASTEXITCODE -ne 0) { Stop-Promote "the statuses of Deployment $($d.id) could not be read" }
-            if (@(($st -join "`n") | ConvertFrom-Json | Where-Object state -eq 'success').Count) { $ran = $true; Write-Host "dev ran ${tag}: Deployment $($d.id)"; break }
-          }
-          if (-not $ran) { Stop-Promote "dev has not run ${tag}: no Deployment of it to Dev ended in success" }
+          # Dev ran it, or, for a hotfix, the box did on a copy of the live
+          # server (A HOTFIX, above).
+          try {
+            if ($of) {
+              if (-not (Test-ReleaseRan -Tag $tag -Environment 'Hotfix')) { Stop-Promote "the hotfix ${tag} has not passed on a copy of the live server: no Deployment of it to Hotfix ended in success" }
+            } elseif (-not (Test-ReleaseRan -Tag $tag -Environment 'Dev')) { Stop-Promote "dev has not run ${tag}: no Deployment of it to Dev ended in success" }
+          } catch { Stop-Promote $_.Exception.Message }
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("commit=" + $m.commit)
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "**$tag** (commit $($m.commit.Substring(0, 12))) ran on dev. It goes on the live server once Patrick approves this run."
+          $ran = if ($of) { "is a hotfix on **$of**, and passed on a copy of the live server" } else { 'ran on dev' }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "**$tag** (commit $($m.commit.Substring(0, 12))) $ran. It goes on the live server once Patrick approves this run."
 
           # Main's launcher package (MAIN'S LAUNCHER above): found now, so
           # the approval names it and nothing is missing once it is given.
-          . ./scripts/release/MergeRelease.ps1
           try { $pkg = Find-MainPackage -Tag $tag -Manifest $m -Repo $repo } catch { Stop-Promote $_.Exception.Message }
+          # What a hotfix may stand on, and what may follow one.
+          try { $why = Get-HotfixPromotionProblem -Release $rel -Manifest $m -Package $pkg -Repo $repo } catch { Stop-Promote $_.Exception.Message }
+          if ($why) { Stop-Promote $why }
           if ($null -eq $pkg) {
             Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "No build Release up to $tag made a main launcher package, so main's launcher is left as it is."
           } else {
@@ -327,6 +347,25 @@ jobs:
           & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$env:ID) -Minutes 15
           exit $LASTEXITCODE
 
+  notice:
+    name: Bring the source notice up to Main
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only to start engine-pin.yml, which reads what Main runs and opens the
+    # pull request with the pin robot's own token (#6464).
+    permissions:
+      actions: write
+    steps:
+      - name: Start a look of engine-pin.yml
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run engine-pin.yml --repo $env:GITHUB_REPOSITORY --ref main
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::engine-pin.yml could not be started'; exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'engine-pin.yml was started, so THIRD-PARTY.md names the engine Main now runs.'
+
   # THE BOARD (6 Dec 2026). While the promote job waits for Patrick, the
   # issue labelled "notice: main approval" is open with a comment naming the
   # build and linking this run, and once the wait is over it says how it
@@ -359,6 +398,7 @@ jobs:
           REPO: ${{ github.repository }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TAG: ${{ inputs.tag }}
+          HOTFIX_OF: ${{ needs.check.outputs.hotfix_of }}
         run: ./scripts/release/Promote-Waits.ps1 -State waiting
 
   # Approved, rejected, or cancelled (promote-on-dev.yml cancels an older
@@ -389,3 +429,24 @@ jobs:
           TAG: ${{ inputs.tag }}
           OUTCOME: ${{ needs.promote.result }}
         run: ./scripts/release/Promote-Waits.ps1 -State decided
+
+  # The build Dev runs waited behind the hotfix (promote-on-dev.yml), so it is
+  # asked for now, whether the hotfix went out, was rejected or never got as
+  # far as Patrick. promote-on-dev.yml decides what is still owed.
+  next:
+    name: Ask for the build Dev runs, after a hotfix
+    needs: [check, promote, collection, deploy]
+    if: ${{ always() && needs.check.outputs.hotfix_of != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start promote-on-dev.yml
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$env:GITHUB_REPOSITORY/actions/workflows/promote-on-dev.yml/dispatches" -f ref=main -f "inputs[after]=$env:GITHUB_RUN_ID" | Out-Null
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::promote-on-dev.yml could not be started'; exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'promote-on-dev.yml was started, so the build Dev runs waits for Patrick next.'

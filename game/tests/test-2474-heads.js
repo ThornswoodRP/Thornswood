@@ -64,6 +64,8 @@ function constLine(src, name) {
   const calls = [];
   const rendered = new Map();
   const positions = new Map();
+  const sizes = new Map();
+  const numberWrites = [];
   let nextTextId = 100;
   const store = {};
   const g = {};
@@ -71,13 +73,20 @@ function constLine(src, name) {
     storage: store,
     setTextColor: function (id, c) { calls.push([id, c.join(',')]); },
     getTextPos: id => positions.get(id),
+    getTextSize: id => sizes.get(id) ?? 0.5,
     createText(x, y, text, color) {
       const id = nextTextId++;
       rendered.set(id, { x, y, text, color });
       return id;
     },
-    setTextSize(id, size) { rendered.get(id).size = size; },
-    setTextPos(id, x, y) { Object.assign(rendered.get(id), { x, y }); },
+    setTextSize(id, size) {
+      numberWrites.push('size');
+      rendered.get(id).size = size;
+    },
+    setTextPos(id, x, y) {
+      numberWrites.push('position');
+      Object.assign(rendered.get(id), { x, y });
+    },
     destroyText(id) { rendered.delete(id); },
     on: function (ev, fn) { if (ev === 'update') { handlers.push(fn); } }
   };
@@ -165,6 +174,28 @@ function constLine(src, name) {
   yes('a stranger shows the smaller muted character number below the name',
       firstNumber?.text === '#123456789' && firstNumber.y > 150 && firstNumber.size < 0.5 &&
       firstNumber.color.slice(0, 3).every(value => value > 0.5 && value < 1));
+  const nearSize = firstNumber.size;
+  const nearGap = firstNumber.y - 150;
+  yes('at the near size the number sits 26 px below the name, clear of a g or y (#8639)', nearGap === 26);
+  sizes.set(6, 0.375);
+  frame();
+  yes('the number follows the parent size and stays closer below the shrinking name',
+      rendered.get(firstNumberId)?.size === nearSize * 0.75 &&
+      rendered.get(firstNumberId)?.y - 150 < nearGap && rendered.size === 1);
+  const scaledY = rendered.get(firstNumberId).y;
+  numberWrites.length = 0;
+  frame();
+  yes('an unchanged name position and scale do not rewrite the number', numberWrites.length === 0);
+  positions.set(6, [236, 201]);
+  frame();
+  yes('the same scaled number follows the moving name with the smaller gap',
+      numberWrites.join() === 'position' && rendered.get(firstNumberId)?.x === 236 &&
+      rendered.get(firstNumberId)?.y - 201 === scaledY - 150);
+  positions.set(6, [200, 150]);
+  sizes.set(6, 0.5);
+  frame();
+  yes('approaching again restores the original size and gap on the same number',
+      rendered.get(firstNumberId)?.size === nearSize && rendered.get(firstNumberId)?.y - 150 === nearGap);
   near[bjornHex].n = 'Bjorn';
   positions.set(6, [240, 220]);
   frame();
@@ -235,8 +266,10 @@ function constLine(src, name) {
   }
   const MODES = /var MODES = \{([\s\S]*?)\};/.exec(voice);
   const modes = MODES ? new Function('return {' + MODES[1] + '};')() : {};
-  const nativeMarks = /var NATIVE_MARK_MAX = (\{[^}]+\});/.exec(voice);
-  const nativeMax = nativeMarks ? new Function('return ' + nativeMarks[1])() : {};
+  // The launcher's mixer is the only voice (#7002), so a mark's distance is
+  // where the mixer has that voice at nothing.
+  const nativeMax = {};
+  for (const k of Object.keys(modes)) { nativeMax[k] = modes[k].max; }
   const nativeVoice = fs.readFileSync(path.join(__dirname, '../../launcher/app/VoiceSession.cs'), 'utf8');
   const quietAt = Object.fromEntries(Array.from(nativeVoice.matchAll(
     /\{ "(whisper|local|yell)",\s*new Range \{ Full = [\d.]+,\s*Quiet = ([\d.]+)/g),
@@ -262,25 +295,26 @@ function constLine(src, name) {
   yes('the voice page publishes marks', !!pub);
   if (pub) {
     const sent = [];
-    const run = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'NATIVE_MARK_MAX', 'inRelay', 'UNITS_PER_METRE', 'window',
+    const run = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'UNITS_PER_METRE', 'window',
       'var markSig = "";\n' + pub[0] + '\nreturn publishMarks;');
     const who = {
       1: { pos: [0, 0, 0], cell: 'c', actor: 0xff000001 },
-      2: { pos: [20 * 70, 0, 0], cell: 'c', actor: 0xff000002, talk: 1, mode: 'local' },
-      3: { pos: [20 * 70, 0, 0], cell: 'c', actor: 0xff000003, talk: 1, mode: 'whisper' },
-      4: { pos: [80 * 70, 0, 0], cell: 'c', actor: 0xff000004, talk: 1, mode: 'yell' },
-      5: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000005, talk: 0, mode: 'local' }
+      2: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000002, talk: 1, mode: 'local' },
+      3: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000003, talk: 1, mode: 'whisper' },
+      4: { pos: [25 * 70, 0, 0], cell: 'c', actor: 0xff000004, talk: 1, mode: 'yell' },
+      5: { pos: [1 * 70, 0, 0], cell: 'c', actor: 0xff000005, talk: 0, mode: 'local' },
+      6: { pos: [10 * 70, 0, 0], cell: 'c', actor: 0xff000006, talk: 1, mode: 'local' }
     };
-    let relay = false;
-    const publish = run(who, { profileId: 1 }, {}, {}, modes, nativeMax, () => relay, 70,
+    const publish = run(who, { profileId: 1 }, {}, {}, modes, 70,
       { skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } } });
     publish();
     const list = sent.length ? JSON.parse(sent[0].slice(6)) : [];
     const by = {};
     list.forEach(r => { by[r.a] = r.m; });
-    yes('ordinary speech at 20 metres is marked, white', by[0xff000002] === 'local');
-    yes('a whisper at 20 metres is not: you cannot hear it', !(0xff000003 in by));
-    yes('a yell at 80 metres is marked, amber', by[0xff000004] === 'yell');
+    yes('ordinary speech at 5 metres is marked, white', by[0xff000002] === 'local');
+    yes('a whisper at 5 metres is not: you cannot hear it', !(0xff000003 in by));
+    yes('a yell at 25 metres is marked, amber', by[0xff000004] === 'yell');
+    yes('ordinary speech at 10 metres is not: the launcher has it at nothing', !(0xff000006 in by));
     yes('somebody close with the key up has no mark', !(0xff000005 in by));
     who[5].talk = 1;
     publish();
@@ -288,9 +322,7 @@ function constLine(src, name) {
     who[5].talk = 0;
     publish();
     yes('and it goes when they let go', sent.length === 3 && !/4278190085/.test(sent[2]));
-    relay = true;
-    publish();
-    yes('taking audio over in the launcher clears marks beyond its audible range', sent.at(-1) === 'marks:[]');
+    delete who[3]; delete who[4]; delete who[6];
     for (const [mode, metres] of Object.entries(quietAt)) {
       who[2].mode = mode;
       who[2].pos[0] = metres * 70 - 1;

@@ -105,7 +105,7 @@ $ship = [IO.File]::ReadAllText((Join-Path (Join-Path (Join-Path $Repo 'scripts')
 $sAsks = [regex]::Matches($ship, 'Get-ShipCollectionRevisionProblem -RepoDir \$RepoDir -Built \$revBuilt')
 # Where Ship starts building from the root. It read the launcher's number
 # there until #4825, when Ship stopped building a launcher.
-$bump = $ship.IndexOf("Head 'Animation and body files'")
+$bump = $ship.IndexOf("Head 'Animation, body and outfit files'")
 $root = $ship.IndexOf("Head 'The ship root'")
 Yes 'it asks on both paths' ($sAsks.Count -eq 2)
 Yes '  after the ship root is staged and before anything is built from it' ($root -gt 0 -and $bump -gt 0 -and $sAsks.Count -eq 2 -and $sAsks[0].Index -gt $root -and $sAsks[1].Index -lt $bump)
@@ -120,7 +120,7 @@ $appDir = Join-Path (Join-Path $Repo 'launcher') 'app'
 $shell = [IO.File]::ReadAllText((Join-Path $appDir 'Shell.cs'))
 $packs = [IO.File]::ReadAllText((Join-Path $appDir 'ShellCollection.cs'))
 Yes 'no bar calls the feed''s number the collection''s revision' (-not ($shell + $packs).Contains('"The collection is on revision "'))
-Yes 'the behind bar names the revision the server was built against' ($shell.Contains('"The server was built against collection revision " + wants'))
+Yes 'the behind bar names the revision here and the server''s' ($shell.Contains('txtUpdateNote.Text = "Revision " + mine + " \u2192 " + wants;'))
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

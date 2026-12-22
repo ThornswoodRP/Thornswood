@@ -280,21 +280,27 @@ not a recipe and not a mint.
 rent, and what a home is for.
 
 [Market stalls](systems/stalls.md). The stalls already in the towns'
-markets, claimed like a building for nothing. The keeper lays out goods
-at their own price, in gold or in goods, and a stall sells only while
-its keeper is standing at it.
+markets, assigned by the hold's Steward with weekly rent. The keeper lays
+out goods at their own price in gold or goods. Buyers can shop while the
+keeper is away.
 
-[Gold](systems/gold.md). 40 gold once for a person. A guild trader
+[Gold](systems/gold.md). 40 gold once for each new character, up to the account's slots. A guild trader
 starts with 250, once. A scene quest creates the gold written on it,
 on that quest's cooldown. A company sale can take some coin out of
 the world. It does not buy a rank.
 
-[Dungeon loot](systems/dungeon-loot.md). A chest in a dungeon, a cave,
-or a sewer pays gold, ordinary goods, and sometimes a novice or master
-spell tome, from the tier of that place. The boss chest at the end
-pays one tier higher. A few burial goods are found
-only this way. A dead body can be searched too, and anything good on
-it is rare.
+[Dungeon loot](systems/dungeon-loot.md). An urn or a chest in a dungeon,
+a cave, or a sewer pays gold, ordinary goods, and sometimes a novice or
+master spell tome, from the tier of that place. The chest at the end
+holds that tier's largest pile and one piece of gear. A few burial goods
+are found only this way. A dead body can be searched too: an enemy in a
+dungeon carries one thing that fits it, and anything good on any other
+body is rare.
+
+[Pets](systems/pets.md). No NPC followers. A few tier 4 and tier 5
+dungeons have a stray in a den, tamed with the food it eats. A character
+keeps one pet, which follows them, keeps out of fights, and leaves and
+comes back with them.
 
 [Notice boards](systems/noticeboards.md). One board a hold. 20 gold for a
 notice, 30 for a job. A letter costs the board fee plus 15 for the

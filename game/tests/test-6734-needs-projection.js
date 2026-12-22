@@ -11,7 +11,7 @@ let writes = 0, notices = 0;
 const g = {};
 const mp = {makeProperty() {}, get() {return [];}, set() {writes++;}};
 const N = new Function('globalThis', 'mp', 'Date', 'setInterval', 'clearInterval', 'guard', 'notify', 'say',
-  src.slice(start, end) + '\nreturn globalThis.__thornswoodNeeds;')(
+  'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + src.slice(start, end) + '\nreturn globalThis.__thornswoodNeeds;')(
   g, mp, {now: () => now}, () => 0, () => {}, (_, fn) => fn,
   () => notices++, () => notices++);
 function check(name, fn) { fn(); pass++; console.log('PASS ' + name); }

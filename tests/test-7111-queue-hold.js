@@ -24,7 +24,9 @@
 //      lands only with Bramble's word that Patrick authorized its head, or
 //      that his yes carries to it: #6243's new head on its old head's card is
 //      refused, so is a card that only waits, or the same words from anyone
-//      but Bramble; a head with its card, or a carried yes, read on the
+//      but Bramble, except Patrick's own words written down from his
+//      account with the head and a quote of what he said (10 Dec 2026),
+//      which pass for that head only; a head with its card, or a carried yes, read on the
 //      comments' second page, passes, as do a claude/ branch that changes
 //      nothing of the box's, Patrick's own branch, and a renamed box file
 //      counts by its old name. Main's records that cannot be read refuse it.
@@ -94,8 +96,27 @@ yes('  or that his yes carries to it', hold.cardHeld(pr6243, wf, boxScripts, [au
 yes('a card that only waits for Patrick holds it', hold.cardHeld(pr6243, wf, boxScripts, [waits(h6243)]) !== '');
 yes('  and so do the same words from anyone but Bramble',
   hold.cardHeld(pr6243, wf, boxScripts, [{ user: { login: 'EvilPatrick06' }, body: authorized(h6243).body }]) !== '');
+// Patrick, 10 Dec 2026, with Bramble out of usage: his own words from a
+// session, written down from his account with the head and what he said.
+const patrickSaid = (h, login, quote) => ({ user: { login: login || 'EvilPatrick06' }, body:
+  'Patrick authorized this head, ' + h.slice(0, 7) + ', in his own words in a session.\n' +
+  (quote === undefined ? 'Patrick: "you fucking do it like I fucking asked"' : quote) +
+  '\n\n<!-- tw:main-card:' + h + ' -->' });
+yes("Patrick's own words from a session, from his account, with the head and what he said, pass",
+  hold.cardHeld(pr6243, wf, boxScripts, [patrickSaid(h6243)]) === '');
+yes('  but not for another head', hold.cardHeld(pr6243, wf, boxScripts, [patrickSaid(h605)]) !== '');
+yes('  nor without what he said', hold.cardHeld(pr6243, wf, boxScripts, [patrickSaid(h6243, null, '')]) !== '');
+yes('  nor the same comment from anyone but Patrick or Bramble',
+  hold.cardHeld(pr6243, wf, boxScripts, [patrickSaid(h6243, 'someone')]) !== '' &&
+  hold.cardHeld(pr6243, wf, boxScripts, [patrickSaid(h6243, 'thornswood-workers[bot]')]) !== '');
 yes('a verb\'s script counts as the box\'s (' + boxScripts[0] + ')', hold.cardHeld(pr6243, [boxScripts[0]], boxScripts, []) !== '');
 yes('a claude/ branch that changes nothing of the box\'s needs no card', hold.cardHeld(pr6243, ['docs/README.md'], boxScripts, []) === '');
+// 7 Dec 2026 (Patrick's A on q-8078-codex-box-prs): Codex's #8078 changed
+// Build-LastPlugin.py, a verb's file, from codex/7468-windhelm-throne-camera.
+const h8078 = '723d34b' + '0'.repeat(33);
+yes("a Codex session's branch without its card is held, and says it is Codex's",
+  /^#8078 is a Codex session's branch that changes what runs on the live box \(scripts\/mods\/Build-LastPlugin\.py\), and Patrick has not authorized its head, 723d34b, on its Main card$/.test(
+    hold.cardHeld({ number: 8078, head: { ref: 'codex/7468-windhelm-throne-camera', sha: h8078 } }, ['scripts/mods/Build-LastPlugin.py'], ['scripts/mods/Build-LastPlugin.py'], [])));
 yes("Patrick's own branch needs none here", hold.cardHeld({ number: 1, head: { ref: 'patrick/wf', sha: h6243 } }, wf, boxScripts, []) === '');
 
 const card = {

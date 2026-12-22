@@ -24,6 +24,10 @@
     nobody and is told why, and a stopped position feed falls back to
     everybody rather than silencing the server.
 
+    TWICE (#4813). "Nobody near enough" counts other people who were sent
+    the line: not the speaker's own second connection, and not somebody
+    with the speaker's text off.
+
   It also draws each kind through the chat page's own partsFor, and checks
   that a line with no kind is drawn exactly as the page always drew it.
 
@@ -110,7 +114,11 @@ async function service(range) {
     THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: SITE,
-    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
+    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
+    // This is about who hears a line, not how many lines go: Aela says
+    // dozens here, and since #8203 her /roll draws from the same chat limit.
+    // test-chat-limit.js and test-8203-roll-limit.js are the limit's own.
+    THORNSWOOD_CHAT_BURST: '1000'
   });
   delete env.THORNSWOOD_CHAT_RANGE;
   if (range != null) { env.THORNSWOOD_CHAT_RANGE = range; }
@@ -202,11 +210,11 @@ async function join(svc, profileId, name) {
     ws.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; svc.socks.push(c); clearTimeout(late); done(c); }
+      if (m.t === 'welcome') { ok = true; svc.socks.push(c); done(c); }
       if (m.t === 'chat') { c.got.push(m); }
     };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    ws.addEventListener('close', (ev) => failed(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 
@@ -257,6 +265,18 @@ function heardBy(heard, want) {
 }
 const lineOf = (c) => c.got.filter((m) => m.from !== 0)[0] || null;
 const noteOf = (c) => c.got.filter((m) => m.from === 0)[0] || null;
+/* Whether the service's first note to this one says this, and every chat
+   line it was sent when not (#8883: on a Windows runner Aela's silenced
+   /ooc now and then brought no such note, and nothing said what came). */
+function toldLike(c, re) {
+  const note = noteOf(c);
+  const ok = !!note && re.test(note.text);
+  if (!ok) {
+    console.log('      ' + c.name + ' was sent ' + (c.got.length ? c.got.length + ' chat lines:' : 'nothing'));
+    for (const m of c.got) { console.log('        from ' + m.from + ': ' + JSON.stringify(m.text)); }
+  }
+  return ok;
+}
 
 /* The road, near Whiterun. Aela and Brand are robbing somebody; Cass is
    eighty metres up the road; Dagny is at Aela's elbow; Eorlund is a hundred
@@ -439,35 +459,47 @@ async function on() {
         !!lineOf(a) && lineOf(a).kind === 'ooc' && lineOf(a).head === '(( fine ))');
     yes('ON and /o is not queued', (await queued(svc)).length === 0);
 
+    // Every line below is placed afresh, as the blocks above are: positions
+    // older than the service's STALE_MS (3 s) count for nobody, and five
+    // lines and three requests after one place() can pass that on a busy
+    // gate share, when a line reaches only its speaker (#9163).
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc', ['Aela']);
     yes('ON /ooc on its own goes to nobody else', heardBy(heard, ['Aela']));
     yes('ON and says how it is used',
         !!noteOf(a) && noteOf(a).text === 'Say /ooc and then whatever you meant to say.');
     yes('ON and is not queued', (await queued(svc)).length === 0);
 
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc ' + 'a'.repeat(400), ['Aela', 'Brand', 'Dagny']);
     const cutLine = lineOf(b);
     yes('ON an /ooc over 300 characters is cut to 300',
         heardBy(heard, ['Aela', 'Brand', 'Dagny']) && !!cutLine && cutLine.text === 'a'.repeat(300));
 
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, c, '/ooc anyone?', ['Cass']);
     yes('ON an /ooc nobody is near enough for goes back to the sender alone', heardBy(heard, ['Cass']));
     yes('ON and they are told nobody heard it',
         !!noteOf(c) && noteOf(c).text === 'Nobody near enough to hear that.');
 
+    // Away from the rounding boundary: Windows processes may observe
+    // slightly different wall-clock ticks while the service is busy.
     const hushed = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ profiles: { 101: Date.now() + 5 * 60000 } })
+      body: JSON.stringify({ profiles: { 101: Date.now() + 4.5 * 60000 } })
     });
     yes('ON (staff silence Aela)', hushed.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc can you hear me', ['Aela']);
     yes('ON a silenced /ooc reaches nobody else', heardBy(heard, ['Aela']) && !lineOf(b));
     yes('ON and she is told how long is left',
-        !!noteOf(a) && /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/.test(noteOf(a).text));
+        toldLike(a, /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/));
     yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
-    await ask(svc.base + '/silenced', {
+    const lifted = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })
     });
+    yes('ON (staff lift it)', lifted.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
     heard = await say(svc, a, '/ooc back', ['Aela', 'Brand', 'Dagny']);
     yes('ON and once it is lifted she is heard again', heardBy(heard, ['Aela', 'Brand', 'Dagny']));
 
@@ -498,6 +530,75 @@ async function on() {
     heard = await say(svc, a, 'Still there?', ['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund', 'Frea']);
     yes('ON with no positions at all, a line goes to everybody rather than nobody',
         heardBy(heard, ['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund', 'Frea']));
+  } finally { await svc.stop(); }
+}
+
+// ------------------------------------------------- who counts as heard ----
+// #4813: "nobody heard" used to count connections. Somebody with the game's
+// chat and the launcher's voice page open holds two in one place, so their
+// own second one counted as a listener and they were never told. A plain
+// line also counted people with the speaker's text off, who are sent
+// nothing. It counts other people who were sent the line now.
+async function twice() {
+  console.log('');
+  console.log('THORNSWOOD_CHAT_RANGE=on, somebody connected twice:');
+  const svc = await service('on');
+  try {
+    const a = await join(svc, 101, 'Aela');
+    const a2 = await join(svc, 101, 'Aela, voice page');
+    const b = await join(svc, 102, 'Brand');
+    const c = await join(svc, 103, 'Cass');
+    await place(svc, rows(['Aela', 'Cass']));
+
+    let heard = await say(svc, a, 'Is anyone on this road?', ['Aela', 'Aela, voice page']);
+    yes('TWICE a plain line with nobody else near reaches only her own two connections',
+        heardBy(heard, ['Aela', 'Aela, voice page']));
+    yes('  and she is told nobody heard it, though her voice page was sent it',
+        !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await place(svc, rows(['Aela', 'Cass']));
+    heard = await say(svc, a, '/me looks up the road', ['Aela', 'Aela, voice page']);
+    yes('TWICE an action with nobody else near: told nobody saw it',
+        heardBy(heard, ['Aela', 'Aela, voice page']) && !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    // Brand at her side, but he has her text off.
+    const off = await fetch(svc.base + '/textmute', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ by: { 102: [101] } })
+    });
+    yes('TWICE (Brand turns Aela\'s text off)', off.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, 'Brand, are you listening?', ['Aela', 'Aela, voice page']);
+    yes('TWICE a plain line beside somebody with her text off is not sent to him',
+        heardBy(heard, ['Aela', 'Aela, voice page']) && b.got.length === 0);
+    yes('  and she is told nobody heard it',
+        !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, '/me waves at Brand', ['Aela', 'Aela, voice page']);
+    yes('TWICE the same for an action', b.got.length === 0 && !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await fetch(svc.base + '/textmute', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ by: {} })
+    });
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, 'There you are.', ['Aela', 'Aela, voice page', 'Brand']);
+    yes('TWICE once he turns her text back on he hears her',
+        heardBy(heard, ['Aela', 'Aela, voice page', 'Brand']));
+    yes('  and she is not told nobody heard', !noteOf(a));
+    yes('  and her own voice page is never told so either, only the connection that sent it',
+        !noteOf(a2) && c.got.length === 0);
+
+    await place(svc,rows(['Aela','Brand','Cass']).map(row=>Object.assign(row,{actor:0xff000000+row.profileId})));
+    await say(svc,a,'Evidence near the reporter',['Aela','Aela, voice page','Brand']);
+    await say(svc,c,'Private distant conversation',['Cass']);
+    b.ws.send(JSON.stringify({t:'chat',text:'/report #101 report test'}));
+    let report;
+    for(let i=0;i<30&&!report;i++){await sleep(50);report=(await queued(svc)).find(row=>row.text==='/report #101 report test');}
+    yes('the reporter command carries only relay-written nearby evidence',report&&report.reportChat.some(row=>row.text==='Evidence near the reporter')&&!report.reportChat.some(row=>row.text==='Private distant conversation'||row.text==='Brand, are you listening?'));
+    yes('evidence reaches only the private game command queue',report&&report.proven===true&&report.profileId===102);
+
   } finally { await svc.stop(); }
 }
 
@@ -566,6 +667,7 @@ function page() {
     page();
     await off();
     await on();
+    await twice();
     await values();
   } catch (e) {
     fail++;
