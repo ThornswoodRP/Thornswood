@@ -365,7 +365,8 @@ let pttHeld = false;
 // The lock. Talking is the key held OR the lock on, so letting go of V while
 // it is locked leaves the microphone open, and the lock key is what shuts it.
 let voiceLocked = false;
-function talkingNow() { return pttHeld || voiceLocked; }
+function observing() { return !!(sp.storage && sp.storage.thornswoodObservationActive); }
+function talkingNow() { return !observing() && (pttHeld || voiceLocked); }
 const MODE_ORDER = ['whisper', 'local', 'yell'];
 let lastPttWritten = '';
 
@@ -388,6 +389,9 @@ function readStatusFile() {
 }
 
 sp.on('update', guard('status', () => {
+  if (observing() && (pttHeld || voiceLocked)) {
+    pttHeld = false; voiceLocked = false; sendTalking();
+  }
   const now = Date.now();
   // The file is asked for every 400 ms, as before. What came back is looked
   // at every frame, which is one string compared with another, so a new line
@@ -429,6 +433,11 @@ function once(what, line) {
 }
 
 sp.on('buttonEvent', guard('keys', (e) => {
+  // The camera is read-only, including a microphone which was locked open.
+  if (observing()) {
+    if (pttHeld || voiceLocked) { pttHeld=false; voiceLocked=false; sendTalking(); }
+    return;
+  }
   if (e.code === PTT_KEY || e.code === MODE_KEY) {
     once('arrived-' + e.code,
          'key ' + e.code + ' reached the plugin' +
