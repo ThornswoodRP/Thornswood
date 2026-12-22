@@ -439,15 +439,7 @@ namespace Thornswood
 
         static void PassTokenAsk(string[] dirs)
         {
-            string now = null;
-            foreach (string d in dirs)
-            {
-                string f = Path.Combine(d, "voice-token-ask.txt");
-                if (!File.Exists(f)) continue;
-                try { now = File.ReadAllText(f).Trim(); }
-                catch { now = null; readAgain = true; }   // mid-write, try again in 100ms
-                if (now != null) break;
-            }
+            string now = FromGame(dirs, "voice-token-ask.txt")?.Trim();
             if (string.IsNullOrEmpty(now) || now == askSeen) return;
             askSeen = now;
 
@@ -692,6 +684,28 @@ namespace Thornswood
         static volatile bool readAgain;
 
         /// <summary>
+        /// What the game last wrote into one of its files, out of the first
+        /// folder that has it, or null when none has it or it cannot be read.
+        /// </summary>
+        static string FromGame(string[] dirs, string name)
+        {
+            foreach (string d in dirs)
+            {
+                string f = Path.Combine(d, name);
+                if (!File.Exists(f)) continue;
+                try { return File.ReadAllText(f); }
+                catch (IOException)
+                {
+                    // The game holds the file while it writes it, many times a
+                    // session. The next look, 100ms on, reads the whole line.
+                    readAgain = true;
+                }
+                catch (Exception ex) { Swallow.Note("Voice.FromGame, " + name, ex); }
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Who this person has muted, from the game to the launcher's voice,
         /// which plays the audio.
         ///
@@ -706,15 +720,7 @@ namespace Thornswood
         /// </summary>
         static void PassMuted(string[] dirs)
         {
-            string now = null;
-            foreach (string d in dirs)
-            {
-                string f = Path.Combine(d, "voice-muted.txt");
-                if (!File.Exists(f)) continue;
-                try { now = File.ReadAllText(f).Trim(); }
-                catch { now = null; readAgain = true; }   // mid-write, try again in 100ms
-                if (now != null) break;
-            }
+            string now = FromGame(dirs, "voice-muted.txt")?.Trim();
             if (now == null || now == mutedSeen) return;
             mutedSeen = now;
             VoiceSession s = session;
@@ -764,15 +770,7 @@ namespace Thornswood
         /// </summary>
         static void PassChoices(string[] dirs, bool first)
         {
-            string text = null;
-            foreach (string d in dirs)
-            {
-                string f = Path.Combine(d, VoicePage.SettingsFile);
-                if (!File.Exists(f)) continue;
-                try { text = File.ReadAllText(f); }
-                catch { readAgain = true; }   // mid-write, try again in 100ms
-                if (text != null) break;
-            }
+            string text = FromGame(dirs, VoicePage.SettingsFile);
             if (text == null) return;
 
             VoicePage.Asked asked = VoicePage.Read(text);
@@ -894,15 +892,7 @@ namespace Thornswood
 
                         // The game folder copy is read first: it is the one a
                         // plugin on a collection install can write.
-                        string now = null;
-                        foreach (string d in dirs)
-                        {
-                            string f = Path.Combine(d, "voice-ptt.txt");
-                            if (!File.Exists(f)) continue;
-                            try { now = File.ReadAllText(f).Trim(); }
-                            catch { now = null; readAgain = true; }   // mid-write, try again in 100ms
-                            if (now != null) break;
-                        }
+                        string now = FromGame(dirs, "voice-ptt.txt")?.Trim();
                         VoiceSession s = session;
                         if (now == null || now.Length == 0 || (now == seen && s == pttSession)) continue;
                         seen = now;
