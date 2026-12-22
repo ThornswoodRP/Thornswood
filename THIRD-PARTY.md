@@ -1279,10 +1279,19 @@ Thornswood's own collision (`FromGameBoard.cs`). `Ship-Rules.ps1`
 `$ShipMadeFromGame` keeps the three out of every pack, release record and
 installer, and the terms page says Thornswood ships no game files.
 
+The launcher makes Skyrim's one-handed weapons that hang from a belt loop the
+same way (#9742). A model only carries a loop for the right hip, so one held in
+the left hand left its loop floating beside the left one. Each model is the
+game's own with that loop put in a second time, turned over for the left hip,
+which is where Simple Dual Sheath looks for it. The repository holds the paths,
+sizes and sha256s (`FromGameLoopList.cs`, written by
+`scripts\mods\Build-HandLoops.py`) and the code that adds the loop
+(`FromGameLoops.cs`), and `$ShipMadeGameLoops` keeps the models out the same way.
+
 Bethesda's terms for Skyrim Special Edition mods are the Creation Kit End User
 License Agreement (https://store.steampowered.com/eula/1946180_eula_0, Steam
 app 1946180), read on 19 October 2026 for #2792. What it says that bears on
-these three files:
+these files:
 
 - Its preamble: "Any rights not granted to You in this Agreement are reserved
   by ZeniMax."

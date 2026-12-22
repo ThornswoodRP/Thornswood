@@ -26,12 +26,14 @@ belong to somebody under eighteen is removed rather than warned.
 
 Thornswood contains sexual content between adult characters, violence, and language that is not written for children. Confirming on the download or join page, and the checkbox in the installer, are kept as a record of a statement somebody made, not as verification of age.
 
-You also need to own Skyrim Special Edition on Steam. Three files Thornswood
+You also need to own Skyrim Special Edition on Steam. Some files Thornswood
 uses are made on your own computer from your own copy of the game: the main
 menu's interface file, `Data\Interface\startmenu.swf`, which is the game's own
-with its Bethesda logo and button list taken out, and the notice board
+with its Bethesda logo and button list taken out, the notice board
 (`noticeboard01.nif`) and drop box (`dropbox01.nif`) meshes, put together from
-pieces of Skyrim's own. The launcher makes them from the game's archives before
+pieces of Skyrim's own, and the models of its one-handed axes, maces and other
+weapons that hang from a belt loop, with a second loop put in for the left hip.
+The launcher makes them from the game's archives before
 you play, and none of them is sent to you.
 
 Thornswood does send you one kind of file made partly from the game's own: the
