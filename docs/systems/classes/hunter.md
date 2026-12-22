@@ -107,9 +107,9 @@ toward an extra piece, paid on the seventh.
 
 ## What you are handed
 
-1 in Precision (+2 critical chance). The game may ignore it. You do
-not get a profession's points from this class. If you are also a
-smith, those are the smith page.
+1 in Precision (+2 critical chance). You do not get a profession's
+points from this class. If you are also a smith, those are the smith
+page.
 
 ## What you cannot do
 

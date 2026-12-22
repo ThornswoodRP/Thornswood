@@ -642,8 +642,9 @@
       it. Nothing in this table needs changing to read it; the turn is one line
       and it is documented where it happens.
 
-      critChance is the one name left with nothing behind it. It is sent because
-      the rulebook promises it and the client decides how to land it.
+      critChance is rolled by the server on every blow (the engine fork's
+      TES5DamageFormula, #9089), as the game does it: a fifth of it with a
+      weapon, times that weapon's own share, and all of it with bare fists.
     */
     perPoint: {
       vitality:   { health: 10 },

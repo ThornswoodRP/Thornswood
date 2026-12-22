@@ -33,8 +33,8 @@ Read the Race column for a recipe's restriction.
 
 ## What you are handed
 
-The half places 1 in Precision (+2 critical chance). The game may
-ignore it. Endurance and Burden from the profession still land.
+The half places 1 in Precision (+2 critical chance). Endurance and
+Burden from the profession still land.
 
 A bow does not take a tool handle. A battleaxe does, when the row is
 hafted, and that handle is Charburner novice. Your sister half is
