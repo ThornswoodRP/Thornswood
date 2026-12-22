@@ -215,6 +215,62 @@ function killPieces(actorId) {
   return warriorPieces(base, raceEdidOf(actorId));
 }
 
+/*
+  WHAT A WARRIOR TAKES OFF A DWEMER MACHINE (#8415).
+
+  Patrick, 7 December, on his page (q-8415-dwemer-scrap, "A and B"): a
+  Warrior who destroys a Dwemer automaton is handed its scrap as the kill's
+  spoils, and a Miner breaks the same scrap off wreckage in the ruins. Until
+  this nothing handed out Large Dwemer Plate Metal, the scrap every Dwarven
+  Metal Ingot is smelted from, so no recipe that asks for an ingot could be
+  made.
+
+  ONE PLATE FOR EVERY TWO PIECES THE KILL IS WORTH on the lines above: a
+  dwarven spider (2) gives 1, a sphere or a ballista (4) gives 2, a centurion
+  or the forgemaster (8) gives 4. It goes into the Warrior's pack when the
+  machine falls, as the kill's work does. Anybody else who brings one down
+  takes nothing off it, and the body keeps what it carried, as every body
+  does.
+
+  scripts/dev/Build-ItemSources.js reads this literal for where the plate
+  comes from, so the makers check (scripts/dev/Check-Makers.js) sees a
+  Warrior gather it.
+*/
+const WARRIOR_SPOILS = {
+  item: 'c8864:Skyrim.esm',
+  name: 'Large Dwemer Plate Metal',
+  byRace: {
+    DwarvenSpiderRace: 1,
+    DwarvenSphereRace: 2,
+    DLC2DwarvenBallistaRace: 2,
+    DwarvenCenturionRace: 4,
+    DLC1LD_ForgemasterRace: 4
+  }
+};
+
+/** How many plates a Warrior takes off a body of this race: 0 for anything
+ *  that is not a Dwemer machine. Pure, so the harness can ask it. */
+function warriorSpoils(raceEdid) {
+  const race = String(raceEdid || '').toLowerCase();
+  for (const k of Object.keys(WARRIOR_SPOILS.byRace)) {
+    if (k.toLowerCase() === race) { return WARRIOR_SPOILS.byRace[k]; }
+  }
+  return 0;
+}
+
+/** Hands the Warrior who brought this body down the plates it gives, and
+ *  answers what to tell them: '' when it gives none. The pack is written
+ *  whole by addItemsAtomic, so a plate is never half given. */
+function warriorSpoilsFor(killerId, actorId) {
+  const plates = warriorSpoils(raceEdidOf(actorId));
+  if (!plates) { return ''; }
+  if (!addItemsAtomic(killerId, [{ item: WARRIOR_SPOILS.item, count: plates }])) {
+    return 'The machine comes apart and there is nothing in this load order to put in your hands. Tell staff with /helpme.';
+  }
+  economyGathered(killerId, WARRIOR_SPOILS.item, plates);
+  return 'You pull ' + plates + ' ' + WARRIOR_SPOILS.name + ' out of the wreck.';
+}
+
 /**
  * ASKED BEFORE A DEATH (#1626). The engine raises onDying when a write is about
  * to take somebody's health to nothing (a blow, a spell, a bleed, or a write of
@@ -420,9 +476,13 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
           // handler, #1386): a chicken is 1 and a dragon 16. Whatever the
           // body carried staying in the pack is the hunt, not a piece more.
           var raised = creditWork(kid, st.half, killPieces(actorId));
-          if (raised) {
-            notify(kid, raised);
-            say(kid, raised);
+          // A Dwemer machine's scrap goes to the Warrior with the kill
+          // (warriorSpoilsFor, over this handler, #8415).
+          var took = warriorSpoilsFor(kid, actorId);
+          var saying = [raised, took].filter(function (x) { return !!x; }).join(' ');
+          if (saying) {
+            notify(kid, saying);
+            say(kid, saying);
           }
         }
       }

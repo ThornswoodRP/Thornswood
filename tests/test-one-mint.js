@@ -612,8 +612,10 @@ for (const at of Object.keys(WRITERS)) {
   // A fish trap taken up hands back the trap and its water's catch, a
   // FISH_BY_BASE row, in one write (#4655). A body's parts come off one step
   // of the carcass panel at a time, each step one write (carcassPart, #9215).
-  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, and starter supplies',
-      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/fish,outer/game');
+  // A warrior who destroys a Dwemer machine takes its plates as scrap, in one
+  // write (warriorSpoilsFor, #8415).
+  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/fish,outer/game,outer/warriorSpoilsFor');
   const reward=bodyOf('dungeon loot/give') || '';
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
