@@ -205,7 +205,8 @@ try {
     foreach ($t in 'build-1.3.9', 'build-1.3.13') { [IO.File]::WriteAllText((Join-Path $rd ($t + '.json')), (@{ tag = $t; commit = $commit; parts = @{} } | ConvertTo-Json)) }
     $p = Get-MergeReleasePrevious -ReleasesFile $rf -ManifestDir $rd
     Yes '  by the number in its tag, not GitHub''s list order: 1.3.13, never 1.3.9 listed first' ($null -ne $p -and $p.Tag -eq 'build-1.3.13' -and $p.Id -eq 24)
-    $wfText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.github/workflows/merge-release.yml')
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $wfText = Get-MergeReleaseText
     Yes '  and the workflow reads every page of Releases, never one page alone' (
         $wfText -notmatch 'releases\?per_page' -and ([regex]::Matches($wfText, 'Get-MergeReleaseList')).Count -ge 2)
     [IO.File]::WriteAllText($rf, '[]')
@@ -220,7 +221,7 @@ try {
     $date = [pscustomobject]@{ tag_name = 'build-20261108.2'; assets = @([pscustomobject]@{ name = 'Thornswood-2026.1108.2-dev-full.nupkg' }) }
     Yes '  a date numbered one reads as its number, which is not below 1.3.0, so the first 1.3.x makes no delta' ([version](Get-VelopackFullOf -Release $date -Channel dev).Version -ge [version]'1.3.0')
     Yes '  and a Release with none has none' ($null -eq (Get-VelopackFullOf -Release ([pscustomobject]@{ tag_name = 'x'; assets = @() }) -Channel dev))
-    $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
+    $wf = Get-MergeReleaseText
     Yes 'merge-release.yml takes the delta''s base from dev''s newest Release by its time, only when numbered below this one, and never by vpk download' (
         $wf -notmatch 'vpk download github' -and $wf -match 'Get-VelopackFullOf -Release \$on -Channel dev' -and $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
         $wf -match '\[version\]\$was\.Version -lt \[version\]\$env:VERSION' -and
@@ -322,12 +323,23 @@ try {
     # package again (Test-MainPackageReachable, the launcher step).
     $rf5 = Write-Rels $base5181
     $tagAt = { param($want) { param($name) if ($name -eq 'main-build-1.3.21') { $want } else { '' } }.GetNewClosure() }
-    Yes 'main''s newest package with its main tag on the commit that built it can go out' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { $true })
-    Yes '  one with no main tag cannot, so the merge packs again' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt '') -Kept { $true }))
-    Yes '  nor one kept only as an artifact, as before 8 Nov, not as a GitHub Package' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { param($p) $p.From -ne 'build-1.3.21' }))
-    Yes '  nor one whose main tag names another commit' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt ('commit ' + ('e' * 40))) -Kept { $true }))
-    Yes '  one out already can, tag or not' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels (& $out5 @((Asset 201 'Thornswood-1.3.21-full.nupkg' $pkgSha), (Asset 202 'releases.main.json' $feedSha)) $false)) -ManifestDir $md -TagCommit (& $tagAt ''))
-    Yes '  and with no package made at all there is nothing to pack for' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels $none) -ManifestDir $md -TagCommit (& $tagAt ''))
+    Yes 'main''s newest package with its main tag on the commit that built it can go out' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { $true })
+    Yes '  one with no main tag cannot, so the merge packs again' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt '') -Kept { $true }))
+    Yes '  nor one kept only as an artifact, as before 8 Nov, not as a GitHub Package' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { param($p) $p.From -ne 'build-1.3.21' }))
+    Yes '  nor one whose main tag names another commit' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ('commit ' + ('e' * 40))) -Kept { $true }))
+    Yes '  one out already can, tag or not' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels (& $out5 @((Asset 201 'Thornswood-1.3.21-full.nupkg' $pkgSha), (Asset 202 'releases.main.json' $feedSha)) $false)) -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ''))
+    Yes '  and with no package made at all there is nothing to pack for' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels $none) -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ''))
+    # A hotfix's package is numbered above main's builds, and a launcher takes
+    # no lower number, so the merge after it packs again (#9810).
+    $hot = Rel 12 'build-1.3.30' $false @(Asset 112 'manifest.json' ''); $hot['name'] = 'Hotfix build-1.3.30 on build-1.3.27'
+    Write-M (MM 'build-1.3.30' $lv 'g1' $true)
+    $rf6 = Write-Rels (@($base5181) + @($hot))
+    $can = { param($file, $tags) Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $file -ManifestDir $md -MainTags { $tags }.GetNewClosure() -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { $true } }
+    Yes 'main''s newest package cannot go out once a hotfix''s is numbered above it' (-not (& $can $rf6 @('main-build-1.3.21', 'main-build-1.3.30')))
+    Yes '  nor while a tag above it has no Release yet: a hotfix still being made' (-not (& $can $rf5 @('main-build-1.3.21', 'main-build-1.3.30')))
+    Yes '  a tag below it changes nothing' (& $can $rf5 @('main-build-1.3.2', 'main-build-1.3.21'))
+    Write-M (MM 'build-1.3.30' $lv 'g1' $false)
+    Yes '  and nor does a hotfix that made no package' (& $can $rf6 @('main-build-1.3.21', 'main-build-1.3.30'))
     $rec = MM 'build-1.3.21' $lv 'g1' $true
     $exact = @{ 'Thornswood-1.3.21-full.nupkg' = $pkgSha.ToUpperInvariant(); 'releases.main.json' = $feedSha }
     Yes 'the files of main''s package are held to the record by name and sha256' ((Get-MainPackageProblem -Record $rec -Have $exact) -eq '')
@@ -389,6 +401,14 @@ try {
     Put (Join-Path $other 'releases.main.json') '{"Assets":[]}'
     $why = ''; try { Push-MainPackage -Folder $other -Tag 'build-1.3.21' -Commit $c40 @pp | Out-Null } catch { $why = $_.Exception.Message }
     Yes ('  and never replaced with other files: ' + $why) ($why -match 'never replaced')
+    # #8862: a request that gets no answer names itself, what it sent, how
+    # long it ran and the reasons under the top one, and never its query.
+    $one = Join-Path $held 'Thornswood-1.3.21-full.nupkg'
+    $why = ''; try { Invoke-MainPackageHttp 'PUT' 'https://127.0.0.1:1/v2/o/p/blobs/uploads/u1?_state=not-printed&digest=sha256:0' @{} $one '' $null 'application/octet-stream' | Out-Null } catch { $why = $_.Exception.Message }
+    Yes ('a request with no answer says which, what it sent and why (#8862): ' + $why) ($why -like 'PUT 127.0.0.1/v2/o/p/blobs/uploads/u1, sending Thornswood-1.3.21-full.nupkg (13 bytes) got no answer after * s: *' -and
+        $why -match '\(HttpRequestException\) <- ' -and $why -notmatch 'not-printed|digest=')
+    $deep = New-Object Exception 'top', (New-Object IO.IOException 'middle', (New-Object Net.Sockets.SocketException 10054))
+    Yes '  every reason under the top one, each with its type' ((Get-ExceptionChain $deep) -match '^top \(Exception\) <- middle \(IOException\) <- .+ \(SocketException\)$')
     $look = Save-MainPackage -Tag 'build-1.3.21' -Commit $c40 -Look @pp
     Yes 'the promotion''s check reads the package''s files from its manifest, without fetching them' ($look['Thornswood-1.3.21-full.nupkg'] -eq (Sha (Join-Path $held 'Thornswood-1.3.21-full.nupkg')) -and
         -not @($reg.State.asked | Where-Object { $_ -match '/blobs/sha256:' -and $_ -like 'GET *' }).Count)
@@ -519,20 +539,28 @@ try {
         ':gone:Data\old.esp' = 'always'
         ':gone:Data\b.esp' = 'removed'
         ':gone:Data\named.esp' = 'removed'
+        ':gone:Data\Interface\skyui\config.txt' = $shaA
     }) | ConvertTo-Json)
     $prevList = Join-Path $tmp 'prev/game-files.json'
     Put $prevList (([ordered]@{ schema = 1; commit = $commit; channel = 'dev'; from = 'r1'
         files = @([ordered]@{ path = 'Data/a.esp'; size = 1; sha256 = $shaA }, [ordered]@{ path = 'Data/dropped.esp'; size = 1; sha256 = $shaB },
-                  [ordered]@{ path = 'Data/old.esp'; size = 1; sha256 = $shaC })
+                  [ordered]@{ path = 'Data/old.esp'; size = 1; sha256 = $shaC }, [ordered]@{ path = 'Data/Thornswood-Last.esp'; size = 1; sha256 = $shaC })
         gone = @([ordered]@{ path = 'Data/carried.esp'; value = $shaD }, [ordered]@{ path = 'Data/word.esp'; value = 'removed' },
-                 [ordered]@{ path = 'Data/named.esp'; value = $shaD })
+                 [ordered]@{ path = 'Data/named.esp'; value = $shaD }, [ordered]@{ path = 'Data/Interface/racesex_menu.swf'; value = $shaB },
+                 [ordered]@{ path = 'Data/meshes/actors/character/behaviors/0_master.hkx'; value = $shaD })
     }) | ConvertTo-Json -Depth 4)
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g5') -Root $root -Commit $commit -SkipStage -PreviousList $prevList 2>&1
     $rc5 = $LASTEXITCODE
     $g5 = if ($rc5 -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'g5/game-files.json')) | ConvertFrom-Json } else { $null }
     $gone = if ($null -ne $g5) { @($g5.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',' } else { '' }
+    # The built behavior file ships in every release since #4571, so the gone
+    # before's sha256 for it is carried like any file of ours.
     Yes ('Build-GameFiles.ps1 lists what is gone, sorted by path: ' + $gone) ($rc5 -eq 0 -and
-        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/named.esp=removed,Data/old.esp=always"))
+        $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/meshes/actors/character/behaviors/0_master.hkx=$shaD,Data/named.esp=removed,Data/old.esp=always"))
+    # Nor anything the launcher makes on each computer (#4798), whichever list
+    # named it: the record, the files before or the gone before.
+    Yes '  and none of the menus or Thornswood-Last.esp, which the launcher makes on each computer' ($rc5 -eq 0 -and
+        $gone -notmatch 'skyui|racesex_menu|Thornswood-Last')
     Yes '  and the game zip is the same bytes, the gone list being only in the list' ($rc5 -eq 0 -and (Sha (Join-Path $tmp 'g5/game.zip')) -eq (Sha $z1))
     $badList = Join-Path $tmp 'prev/bad.json'
     Put $badList (([ordered]@{ schema = 1; files = @([ordered]@{ path = 'Data/x.esp'; size = 1; sha256 = 'nope' }) }) | ConvertTo-Json -Depth 4)
@@ -541,8 +569,63 @@ try {
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g7') -Root $root -Commit $commit -SkipStage -PreviousList (Join-Path $tmp 'prev/none.json') 2>&1
     Yes '  and so does a list before that is not there' ($LASTEXITCODE -ne 0)
 
+    # THE LOCKED FILES (#4571, Build-GameFiles.ps1): what the ship root builds
+    # is named under "locked", with its size and sha256, and never zipped; the
+    # zip carries the list as Data/Platform/thornswood-locked.txt, so a change
+    # to a locked file alone still changes game.zip; a locked path is never
+    # gone while it is named, and one the release before named is gone once it
+    # is not.
+    $lr = Join-Path $tmp 'gl'
+    Put (Join-Path $lr 'Game/Data/a.esp') 'a'
+    $body = Join-Path $lr 'Game/Data/meshes/actors/character/character assets/femalebody_0.nif'
+    Put $body 'a body'
+    Put (Join-Path $lr 'Game/Data/meshes/actors/character/behaviors/0_master.hkx') 'a graph'
+    $lprev = Join-Path $tmp 'prev/locked-before.json'
+    Put $lprev (([ordered]@{ schema = 1; commit = $commit; channel = 'dev'; from = 'r1'; files = @()
+        gone = @([ordered]@{ path = 'Data/meshes/actors/character/character assets/femalebody_0.nif'; value = $shaA })
+        locked = @([ordered]@{ path = 'Data/meshes/actors/character/character assets/malebody_0.nif'; size = 1; sha256 = $shaB },
+                   [ordered]@{ path = 'Data/meshes/actors/character/behaviors/0_master.hkx'; size = 1; sha256 = $shaC }) }) | ConvertTo-Json -Depth 4)
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl1') -Root $lr -Commit $commit -SkipStage -PreviousList $lprev 2>&1
+    $rcl = $LASTEXITCODE
+    $gl = if ($rcl -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'gl1/game-files.json')) | ConvertFrom-Json } else { $null }
+    $lockedPaths = if ($gl) { @($gl.locked | ForEach-Object { $_.path }) -join ',' } else { '' }
+    Yes ('locked: the built body and graph are named under locked, sorted: ' + $lockedPaths) ($rcl -eq 0 -and
+        $lockedPaths -eq 'Data/meshes/actors/character/behaviors/0_master.hkx,Data/meshes/actors/character/character assets/femalebody_0.nif' -and
+        @($gl.locked)[1].sha256 -eq (Sha $body) -and [int64]@($gl.locked)[1].size -eq (Get-Item -LiteralPath $body).Length)
+    $lz = Join-Path $tmp 'gl1/game.zip'
+    $lnames = @(); $note = ''
+    if (Test-Path -LiteralPath $lz) {
+        $za = [IO.Compression.ZipFile]::OpenRead($lz)
+        try {
+            $lnames = @($za.Entries | ForEach-Object { $_.FullName })
+            $ne = $za.GetEntry('Data/Platform/thornswood-locked.txt')
+            if ($ne) { $sr = New-Object IO.StreamReader($ne.Open()); try { $note = $sr.ReadToEnd() } finally { $sr.Dispose() } }
+        } finally { $za.Dispose() }
+    }
+    Yes '  and neither is in game.zip or among its files' (@($lnames | Where-Object { $_ -like 'Data/meshes/*' }).Count -eq 0 -and
+        @($gl.files | Where-Object { $_.path -like 'Data/meshes/*' }).Count -eq 0 -and ($lnames -contains 'Data/a.esp'))
+    Yes '  the zip carries the locked list, one sha256, size and path a line' ($note -match ('(?m)^' + (Sha $body) + ' \d+ Data/meshes/actors/character/character assets/femalebody_0\.nif$') -and
+        @($gl.files | Where-Object { $_.path -eq 'Data/Platform/thornswood-locked.txt' }).Count -eq 1)
+    $lgone = if ($gl) { @($gl.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',' } else { '' }
+    Yes ('  a locked path named now is never gone, and one named before and not now is: ' + $lgone) ($lgone -eq
+        "Data/meshes/actors/character/character assets/malebody_0.nif=$shaB")
+    $lsha1 = if (Test-Path -LiteralPath $lz) { Sha $lz } else { '' }
+    Put $body 'another body'
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl2') -Root $lr -Commit $commit -SkipStage 2>&1
+    Yes '  a change to a locked file alone changes game.zip, so the merge release is made' ($LASTEXITCODE -eq 0 -and $lsha1 -and
+        (Test-Path -LiteralPath (Join-Path $tmp 'gl2/game.zip')) -and (Sha (Join-Path $tmp 'gl2/game.zip')) -ne $lsha1)
+    Put (Join-Path $lr 'record/locked.json') (([ordered]@{ schema = 1; record = 'r1'; files = @([ordered]@{ path = 'Data/a.esp'; size = 1; sha256 = $shaA }) }) | ConvertTo-Json -Depth 4)
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl3') -Root $lr -Commit $commit -SkipStage 2>&1
+    Yes '  a locked list naming a file Ship-Rules.ps1 does not lock stops it' ($LASTEXITCODE -ne 0)
+    Put (Join-Path $lr 'record/locked.json') (([ordered]@{ schema = 1; record = 'r1'; files = @([ordered]@{ path = 'Data/meshes/actors/character/character assets/malebody_1.nif'; size = 7; sha256 = $shaD }) }) | ConvertTo-Json -Depth 4)
+    $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'gl4') -Root $lr -Commit $commit -SkipStage 2>&1
+    $gl4 = if ($LASTEXITCODE -eq 0) { [IO.File]::ReadAllText((Join-Path $tmp 'gl4/game-files.json')) | ConvertFrom-Json } else { $null }
+    Yes '  and one New-FeedRoot.ps1 listed but did not fetch is named from the list' ($gl4 -and
+        @($gl4.locked | Where-Object { $_.path -like '*malebody_1.nif' -and $_.sha256 -eq $shaD -and [int64]$_.size -eq 7 }).Count -eq 1)
+    Yes 'the merge release stages without the locked files (-Locked Skip)' ([IO.File]::ReadAllText($bg) -match 'New-FeedRoot\.ps1''\) -Channel dev -Root \$Root -Locked Skip')
+
     # ---- the workflow ----------------------------------------------------------------------
-    $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
+    $wf = Get-MergeReleaseText
     Yes 'merge-release.yml runs on main for the game, the launcher, the records and the bot pass' ($wf -match "(?m)^\s+branches: \[main\]\s*$" -and
         $wf -match "(?m)^\s+- 'game/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'launcher/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'records/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'scripts/bot/Bot-Pass\.js'\s*$")
     . (Join-Path $Repo 'scripts/mods/ContentPaths.ps1')
@@ -581,10 +664,15 @@ try {
     # Deployments.
     $newestStep = if ($newestAt -gt 0 -and $publishAt -gt $newestAt) { $wf.Substring($newestAt, $publishAt - $newestAt) } else { '' }
     Yes 'main''s newest merge is published' ($newestAt -gt 0 -and $publishAt -gt $newestAt -and
-        $wf.Contains('gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha') -and $wf.Contains("if ([string]`$head -eq `$env:RELEASE_SHA) { Add-Content -LiteralPath `$env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }") -and
+        $wf.Contains('gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha') -and $wf.Contains('if ([string]$head -eq $env:RELEASE_SHA) { Take-Number }') -and
         ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.newest.outputs.release == 'yes'"))).Count -eq 5)
     Yes '  and so is a merge main moved past, only when no workflow file differs between it and main, and fewer than 300 files do' ($newestStep.Contains('compare/$($env:RELEASE_SHA)...$head') -and
         $newestStep.Contains("Where-Object { `$_ -like '.github/workflows/*' }") -and $newestStep.Contains('if ($files.Count -lt 300 -and -not $flows.Count) {'))
+    # A hotfix counts numbers too (#9810): the tag is made first, GitHub makes
+    # a tag once, and the run that finds its number gone releases nothing.
+    Yes '  and only once its tag is made on it: a run whose number a hotfix took starts a run of main''s newest merge and releases nothing' (
+        $newestStep.Contains('-f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and $newestStep.Contains("-notmatch 'Reference already exists'") -and
+        ([regex]::Matches($newestStep, "Value 'release=yes'")).Count -eq 1 -and $wf.Contains('gh release create $env:TAG --draft --prerelease --verify-tag'))
     # A merge outside the paths above starts no run, so it cancels nothing and
     # releases nothing: the site fix #5451 was built and dropped that way on
     # 2 Nov. The run main moved past starts one of main's newest merge, and
@@ -659,7 +747,7 @@ try {
         $setupAt -gt $gameAt -and $launcherAt -gt $setupAt -and -not $wf.Substring($setupAt, 900).Contains('if: ${{') -and
         $wf.Contains('SETUP_DEV_LIST: ${{ steps.setup.outputs.dev_list }}') -and
         $wf.Contains('$setupMoved = Test-MergeReleaseSetupChanged -SetupFiles $setupNow -Before $setupBefore') -and
-        $wf.Contains("-p 'manifest.json' -p 'setup-files.dev.json'") -and $wf.Contains('is not the one its manifest names') -and
+        $wf.Contains('$list = "setup-files.$ch.json"') -and $wf.Contains('gh release download $at -R $env:GITHUB_REPOSITORY -p $list -D $sdir --clobber') -and $wf.Contains('is not the one its manifest names') -and
         $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
         $wf -match "(?m)^\s+- 'scripts/release/Reference-List\.ps1'\s*$")
     Yes 'the setup files are built for dev and for main' ($wf.Contains("foreach (`$ch in 'dev', 'main')") -and

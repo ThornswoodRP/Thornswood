@@ -32,7 +32,7 @@ yes('front has isBedRef', /function isBedRef\(ref\)/.test(front));
 yes('front has clearBedOwnership', /function clearBedOwnership\(ref\)/.test(front));
 yes('front clears actor and faction owners', /setActorOwner\(null\)/.test(front) && /setFactionOwner\(null\)/.test(front));
 yes('front clears a bed\'s owner when it loads, not at the press (#4583)',
-    /sp\.on\('objectLoaded', guard\('bed owner'/.test(front) && /if \(type === 40\) \{ return; \}/.test(front));
+    /sp\.on\('objectLoaded', guard\('bed owner'/.test(front) && /if \(type !== 24\) \{ return; \}/.test(front));
 yes('front never presses a bed a second time (#4583)', !/cleared ownership on/.test(front));
 yes('front watches furnitureEnter: a bed is /rest bed, any other furniture /rest sit (#1603)',
     /furnitureEnter/.test(front) && /tellServer\(bed \? '\/rest bed' : '\/rest sit'\)/.test(front));

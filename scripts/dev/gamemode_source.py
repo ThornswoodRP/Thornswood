@@ -12,6 +12,10 @@ source, through Build-Gamemode.js --read and --write, so the join and the
 split live in one place. Any other path is one plain gamemode file, read and
 written as it is, which is what a harness hands a builder.
 
+built(target) is the gamemode as the server runs it, for a builder that only
+reads it: what a source folder builds (Build-Gamemode.js --built), or a plain
+file as it is. It needs no game/gamemode.js on disk (#5348).
+
 Node is found on PATH; every machine that runs these builders has it (the
 build machines, the cloud and the box, scripts/vps/Bootstrap-VPS.ps1).
 """
@@ -52,6 +56,17 @@ def read(target):
     name = _scratch()
     try:
         _node(['--read', name, '--source', target])
+        return io.open(name, encoding='utf-8', newline='').read()
+    finally:
+        os.remove(name)
+
+
+def built(target):
+    if not is_source(target):
+        return io.open(target, encoding='utf-8', newline='').read()
+    name = _scratch()
+    try:
+        _node(['--built', name, '--source', target])
         return io.open(name, encoding='utf-8', newline='').read()
     finally:
         os.remove(name)

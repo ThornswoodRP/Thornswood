@@ -205,6 +205,7 @@ const refused = (r) => r.status === 403 && r.j.why === 'cross-site' && fair(r.j.
       ['POST', '/api/gallery/submit?name=forged.png', 'forged'],
       ['POST', '/api/gallery/approve', { name: 'kept.txt' }],
       ['DELETE', '/api/gallery/approved', { name: 'kept.txt' }],
+      ['POST', '/api/support/launcher', {consent:true, subject:'forged', details:'forged'}],
       ['POST', '/api/report', { kind: 'report', title: 'forged', about: 'Bjorn' }],
       ['POST', '/api/logout', undefined]
     ];

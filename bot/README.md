@@ -79,13 +79,13 @@ Member and hold Manage Roles; the log says so when it does not.
 
 ### Tickets and Applications
 
-Each of these five channels has its own panel, with only its kinds of ticket
-(`TICKET_DESKS` in `bot_core.py`; page card q-3317-ticket-split, A):
+Choose any kind in the consolidated `#tickets` panel. The three remaining
+application channels provide links to it (the historical fallback desks are
+listed in `TICKET_DESKS` in `bot_core.py`).
 
 | Channel | Category | What it opens |
 |---|---|---|
-| `#get-help` | Tickets | Cannot install, start or connect. Support answers |
-| `#report-someone` | Tickets | A report about somebody. Moderation answers |
+| `#tickets` | Tickets | Private help, reporting and all applications |
 | `#apply-to-playtest` | Applications | The playtest application |
 | `#apply-for-a-seat` | Applications | Jarl and Faction Leader, listing only open seats |
 | `#apply-for-staff` | Applications | Gamemaster, Loremaster, Moderator, Dev, Content Creator |
@@ -254,8 +254,8 @@ once in the log.
   Its tag says where it was found and stays Dev or Main as before.
 - `#test-tasks`: one post for each issue closed as fixed from the day this
   began, always tagged Main. Its title and body are the issue's last
-  `Test task:` comment that is not `Server: Dev`, written when a main Ship
-  carries the fix (a newer Dev one beside it does not hide it):
+  `Test task:` comment that is not `Server: Dev`, written when a main
+  release carries the fix (a newer Dev one beside it does not hide it):
 
       Test task: <what to try, at most 45 characters>
       <numbered steps in the game, then what should happen>
@@ -292,8 +292,8 @@ once in the log.
   testers cannot make (Patrick, 22 Oct). The post is made as soon as the
   comment is there, open issue or closed, and it stays when the issue
   closes, because a dev check can still be wanted while the fix is on main.
-  A newer Main `Test task:` comment beside it, such as the one the main Ship
-  writes when it closes the issue, leaves it up. It goes when the comment is
+  A newer Main `Test task:` comment beside it, such as the one written
+  when a main release closes the issue, leaves it up. It goes when the comment is
   taken back; staff close it once it is done. An issue can have both: its
   Dev post here and its Main one in `#test-tasks` once it closes. The post is deleted when it goes, so what was measured belongs
   on the issue.
@@ -404,6 +404,13 @@ board themselves, from two places, and each one becomes an issue in
   required-tag forum with no available tag gets a repair message in the log
   and no post. `bot\tests\test-5241-problem-panel-tag.py` checks creation,
   restart reuse, Discord refusals and the library's tag-ID serialization.
+- `#test-findings`' tags: the plan gives it the five area tags (Launcher,
+  Installer, Discord, Website, In-Game), open to everyone (#9530). A run of
+  Apply-Discord adds one that is missing and opens one marked for moderators
+  only, since a forum that requires a tag takes no post from a tester who
+  can pick none. Every other tag, its id and the forum's require setting
+  stay as set in Discord; `-Check` says what a run would change.
+  `bot\tests\test-9530-findings-tags.py` checks it.
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
@@ -706,13 +713,14 @@ account: the one the Jarl named there, or the one its holder chooses on the
 Office page of K.
 
 The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. They work
-only for whoever holds a hold's Jarl role, and only for that hold. Add asks
+panel: Add and Remove beside the Court, the Steward and the Guard. An attached
+roster lists actual Discord role holders and refreshes when office membership
+or names change. Staff can choose any hold; Jarls manage their own hold. Add asks
 who, Remove offers who holds it, and the bot gives or takes the role with the
 reason in Discord's audit log. If two accounts hold the same hold's Jarl
 role, neither can use it until staff take it from all but one. Each change is
 said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office page is made by the site with the bot's token
+change from the game's Office tab is made by the site with the bot's token
 and comes to the same channel through the site's `moderation.log`, and so do
 two accounts holding one Jarl role and the end of that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door
@@ -821,6 +829,11 @@ file: `bot\harness_bot.py`'s `whole()` reads a name from the module that has
 it, and a name a harness stands in for (`log`, `client`, a record's path) is
 put in every module that uses it. Harnesses that read the code itself read
 all of it, `harness_bot.source()`, `tests\bot-files.js` or `tests\BotFiles.ps1`.
+`whole()` also gives a harness that names no `THORNSWOOD_BOT_DATA` a data
+folder of its own under the temp folder before the bot loads, so no harness
+writes `roots.pem` into the checkout's `bot\` folder (#7924). Outside `bot\`,
+nothing imports the bot but through `whole()`
+(`bot\tests\test-7924-bot-data-own.py` holds that).
 
 ## Running the bot's tests
 
@@ -944,10 +957,10 @@ folder.
 Since #5187 a release's news is posted when the release is deployed. The box's
 deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
-merge's release in #staff-news (`dev-channel.txt`), a main release
+release the dev server runs in #staff-news (`dev-channel.txt`), a main release
 in #updates (`news-channel.txt`, by id; the channel was called news until 28
-Nov 2026). Notes that say nothing people would
-notice are not posted. What follows is how a Ship posts, which still holds
+Nov 2026). Each post covers every build since the one that server ran before,
+and notes too long for it go with it as a text file. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
 The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside

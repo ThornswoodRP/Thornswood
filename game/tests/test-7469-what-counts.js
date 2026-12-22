@@ -116,8 +116,9 @@ function rig(mine) {
   const line = ev.indexOf('creditWork(kid, st.half, killPieces(actorId))');
   yes('C a warrior half is credited in one place, the death handler', credited.length === 1 && at >= 0 && line > at, JSON.stringify(credited));
   const before = ev.slice(at, line);
-  yes('C and only when a person killed something that is not a person',
-      /if \(!deadIsPerson && killerIsPerson\)/.test(before) && /st\.prof === 'warrior' && st\.half/.test(before));
+  // A tamed pet's death is not work either (#8109).
+  yes('C and only when a person killed something that is not a person, nor a pet',
+      /if \(!deadIsPerson && killerIsPerson && !deadIsPet\)/.test(before) && /st\.prof === 'warrior' && st\.half/.test(before));
   const other = fs.readdirSync(path.join(ROOT, 'game', 'gamemode')).filter((f) => /\.ts$/.test(f) && f !== 'event-handlers.ts')
     .filter((f) => /creditWork\([^)]*(bulwark|berserker)/.test(read('game/gamemode/' + f)));
   yes('C nothing else credits Bulwark or Berserker (a block or a hit taken is not work)', !other.length, JSON.stringify(other));

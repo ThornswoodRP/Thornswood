@@ -195,8 +195,8 @@ foreach ($wf in Get-ChildItem -LiteralPath $Workflows -Filter *.yml) {
         $anyRunner = $k.Contains('runs-on') -and $null -eq $labels
         # The records' labels reach the box too: its runners carry them beside
         # the production label, and the pull request build's fallback asks for
-        # its label alone, so One's off-box runners take it as well as box
-        # runner 2 (26 Oct 2026, #4010).
+        # its label alone, which box runner 2 takes (26 Oct 2026, #4010; One's
+        # off-box runners took it too until they went, #9098, #9159).
         $onProd = $anyRunner -or ($labels -and (@($labels | Where-Object { @((@($r.productionLabel) + $boxLabels) | ForEach-Object { ([string]$_).ToLowerInvariant() }) -contains $_ }).Count -gt 0))
         if ($onProd) {
             $prodJobs += $jk

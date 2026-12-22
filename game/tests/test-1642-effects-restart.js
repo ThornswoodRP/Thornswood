@@ -141,8 +141,7 @@ function server(t) {
     notify: function () { },
     say: function (id, m) { said.push({ id: id, text: m }); },
     log: function () { },
-    giveTool: function () { return null; },
-    INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+    giveTool: function () { return null; }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -159,7 +158,6 @@ function server(t) {
     ctx: ctx, C: C, P: ctx.__thornswoodProgression, PK: ctx.__thornswoodPerks,
     M: ctx.__thornswoodManeuvers, CO: ctx.__thornswoodCollege, said: said,
     nativeValues: function (id) { return mp.get(id, 'valueAdds'); },
-    setNativeValues: function (id, values) { mp.set(id, 'valueAdds', values); },
     now: function () { return clock; },
     /* Time passes on this server, and every timer due by then runs. */
     run: function (ms) {
@@ -279,7 +277,6 @@ const W = 0xff000011, F = 0xff000012, R = 0xff000013, MAKING = 0xff000014;
 // ---------------------------------- A. a restart, the game still connected --
 let srv = server(T0);
 person(srv, W, 11);
-srv.setNativeValues(W, { DamageResist: 17 });
 const w = client(W, true);
 yes('A1 the client draws the view and sets the tree: speed is the tree\'s, no school is free',
   w.drawn.length >= 1 && w.value('speedMult') === 100 + treeOnly(srv, W, 'speedMult') &&
@@ -288,6 +285,9 @@ yes('A1 the client draws the view and sets the tree: speed is the tree\'s, no sc
 yes('A2 Rush starts', srv.M.use(W, 'rush') === 'Rush: +4 speed for 5 seconds.');
 const font = srv.PK.use(W, srv.C.stateOf(W), 'fontofmagic');
 yes('A2 Font of Magic starts', font.ok === true);
+// The engine's values as the character write left them (#8416: it writes
+// valueAdds whole, from the same map the client is sent), before the strain.
+const beforeStrain = srv.nativeValues(W);
 for (let i = 0; i < 4; i++) { srv.CO.cast(W, { desc: HEALING }); }
 yes('A2 and four restoration spells strain them', !!srv.CO.effects(W) && srv.CO.effects(W).RestorationMod === -1000000);
 yes('A3 the client has +4 speed on',
@@ -299,9 +299,15 @@ yes('A3 and every school\'s cost value 100 more, restoration also shut by the st
 yes('A3 and stamina and health come back 20 slower',
   w.value('staminaRateMult') === 100 + treeOnly(srv, W, 'staminaRateMult') - 20 &&
   w.value('healRateMult') === 100 + treeOnly(srv, W, 'healRateMult') - 20);
-yes('A3 the native engine has the same restoration price including strain',
+// Every value the character had besides the restoration price stays: the
+// strain only changes that price and adds its own slower recovery.
+function keeps(now, before, skip) {
+  const keys = Object.keys(before).filter(function (k) { return k !== skip; });
+  return keys.length > 0 && keys.every(function (k) { return now[k] === before[k]; });
+}
+yes('A3 the native engine has the same restoration price including strain, and keeps its other values',
   srv.nativeValues(W).RestorationMod === w.value('RestorationMod') &&
-  srv.nativeValues(W).DamageResist === 17);
+  keeps(srv.nativeValues(W), beforeStrain, 'RestorationMod'));
 
 const S = 0xff000015;
 person(srv, S, 15);
@@ -310,12 +316,13 @@ yes('A3 a second actor gets their own refusal on the native engine',
   srv.nativeValues(S).RestorationMod < -100000);
 const expiry = server(T0);
 person(expiry, 0xff000016, 16);
-expiry.setNativeValues(0xff000016, { DamageResist: 22 });
+const unstrained = expiry.nativeValues(0xff000016);
 for (let i = 0; i < 4; i++) { expiry.CO.cast(0xff000016, { desc: HEALING }); }
 expiry.run(20050);
 yes('A3 the refusal expires on the native engine without removing other values',
   (expiry.nativeValues(0xff000016).RestorationMod || 0) === treeOnly(expiry, 0xff000016, 'RestorationMod') &&
-  expiry.nativeValues(0xff000016).DamageResist === 22);
+  keeps(expiry.nativeValues(0xff000016), unstrained, 'RestorationMod') &&
+  keeps(unstrained, expiry.nativeValues(0xff000016), 'RestorationMod'));
 
 // Two seconds in, the server restarts. Its timers go with it.
 srv.run(2000);
@@ -472,6 +479,85 @@ delete srv.ctx.__thornswoodChargen;
     near(base.restorationmod, 12.7));
 }
 
+// ------------------------- H. absolute base rules and relative effects --
+{
+  const base = {health: 100, stamina: 100, magicka: 100, healrate: 0.7, staminarate: 5, magickarate: 3};
+  const current = {health: 45, stamina: 20, magicka: 0};
+  // A worn effect is independent of the base being edited.
+  const worn = {health: 20, stamina: 0, magicka: 0};
+  function max(k) { return base[k] + (worn[k] || 0); }
+  const pc = {
+    getBaseActorValue: name => base[name.toLowerCase()] || 0,
+    getActorValue: name => current[name.toLowerCase()],
+    getActorValuePercentage(name) { const k = name.toLowerCase(); return current[k] / max(k); },
+    setActorValue: (name, value) => { base[name.toLowerCase()] = Math.fround(value); },
+    restoreActorValue(name, value) { current[name.toLowerCase()] += value; },
+    damageActorValue(name, value) { current[name.toLowerCase()] -= value; },
+    isDead: () => false
+  };
+  let update;
+  const hand = {T:{js(){}}, log(){}, guard: (_n, f) => f,
+    sp:{on: (_e,f) => {update=f;},Game:{getPlayer:() => pc}}};
+  hand.globalThis = hand; hand.__thornswoodInWorld=true;
+  vm.createContext(hand); vm.runInContext(TREE, hand);
+  const original={health:100,stamina:100,magicka:100,healRate:0.7,staminaRate:5,magickaRate:3};
+  const rules = overrides => hand.T.playerBase({original, value:{...original,...overrides}, overrides});
+  const effect = map => hand.treeFromMap(JSON.stringify(map));
+  const near = (a,b) => Math.abs(a-b)<0.001;
+  rules({health:180,stamina:160,magicka:120,healRate:0});
+  effect({health:10,Stamina:5,healRateMult:20});
+  update();
+  yes('H1 the absolute rules and relative tree add exactly once, including zero regen', base.health===190 && base.stamina===165 && base.magicka===120 && base.healrate===0 && base.healratemult===20);
+  yes('H2 the override preserves current fractions, zero mana and equipment', near(current.health/210,45/120) && near(current.stamina/165,0.2) && current.magicka===0 && worn.health===20);
+  rules({health:180,stamina:160,magicka:120,healRate:0}); update();
+  yes('H3 an unchanged rule does not repeat the relative addition', base.health===190);
+  rules({health:160}); update();
+  yes('H4 removing some rule fields resets them to original but retains tree', base.stamina===105 && base.magicka===100 && near(base.healrate,0.7) && base.health===170);
+  rules({}); update();
+  yes('H5 reset removes the remaining override while keeping the filled node and fraction', base.health===110 && near(current.health/130,45/120));
+  effect({}); update();
+  yes('H6 removing the tree does not leave an override behind', base.health===100 && base.stamina===100);
+  // New owner bootstrap has restored the server's own rate and pool base.
+  rules({health:180}); effect({health:10}); update();
+  hand.T.resetPlayerBase();
+  base.health=140;
+  const second={...original,health:140};
+  hand.T.playerBase({original:second,value:second,overrides:{}}); effect({health:5}); update();
+  yes('H7 a new owner never inherits the previous actor rule or tree', base.health===145);
+  base.health=140; hand.T.playerBaseBootstrapped(); update();
+  yes('H8 late native owner bootstrap reapplies the current tree exactly once', base.health===145);
+}
+
+// ---------------------- I. carry weight and SpeedMult in the real owner AV path --
+{
+  const base={carryweight:300,speedmult:102};
+  const writes=[];
+  const pc={getBaseActorValue:n=>base[n.toLowerCase()]||0,
+    setActorValue(n,v){base[n.toLowerCase()]=v;writes.push([n,v]);}};
+  let update;
+  const h={T:{js(){}},log(){},guard:(_n,f)=>f,sp:{on:(_e,f)=>{update=f;},Game:{getPlayer:()=>pc}}};
+  h.globalThis=h;h.__thornswoodInWorld=true;vm.createContext(h);vm.runInContext(TREE,h);
+  const original={health:100,stamina:100,magicka:100,healRate:0.7,staminaRate:5,magickaRate:3,carryWeight:null,speedMult:100};
+  const rules=overrides=>h.T.playerBase({original,value:{...original,...overrides},overrides});
+  const effect=map=>h.treeFromMap(JSON.stringify(map));
+  rules({});effect({carryWeight:15,speedMult:2});update();
+  yes('I1 the existing Burden and Agility remain relative to native local defaults',base.carryweight===315 && base.speedmult===104);
+  rules({carryWeight:400,speedMult:120});update();
+  yes('I2 realm movement rules replace real bases but retain the relative nodes',base.carryweight===415 && base.speedmult===122);
+  h.T.playerBaseBootstrapped();update();
+  yes('I3 late pool bootstrap does not duplicate movement bonuses',base.carryweight===415 && base.speedmult===122);
+  const n=writes.length;rules({carryWeight:400,speedMult:120});update();
+  yes('I4 repeated owner values do not rewrite or accumulate movement changes',writes.length===n);
+  rules({carryWeight:0,speedMult:1});update();
+  yes('I5 valid minimums remain actual bases plus earned values',base.carryweight===15 && base.speedmult===3);
+  rules({});update();
+  yes('I6 reset restores the game-derived original, including a non-100 local speed',base.carryweight===315 && base.speedmult===104);
+  h.T.resetPlayerBase();rules({});effect({carryWeight:5,speedMult:4});update();
+  yes('I7 new owner on same native reference never inherits the old relative values',base.carryweight===305 && base.speedmult===106);
+  h.T.resetPlayerBase();base.carryweight=350;base.speedmult=110;rules({});effect({carryWeight:15,speedMult:2});update();
+  yes('I8 if a loaded character has a different local base it is preserved',base.carryweight===365 && base.speedmult===112);
+}
+
 // ------------------------------------------------------------ the wiring --
 {
   const at = FIRST_SIGHT.indexOf('c.arrival(actorId)');
@@ -484,11 +570,11 @@ delete srv.ctx.__thornswoodChargen;
     /if \(what === 'refresh'\) \{[\s\S]{0,300}writeState\(actorId, s, true\);/.test(CHARACTER) &&
     (CHARACTER.match(/\.sent = /g) || []).length === 1 && /s\.panel = view;\n\s*s\.sent = sentNow\(\);/.test(CHARACTER));
   yes('F4 arrival is not a redraw, so a view this server already sent is not sent again',
-    // 1600, not 300: withered's end is armed first (#1387), the game is
-    // taught what the character knows of alchemy (#3134) and the trade
-    // window is sent as the server holds it (#5464), and the view is still
-    // written by writeState, which sends only a view not sent before.
-    /function arrival\(actorId\) \{[\s\S]{0,1600}return writeState\(actorId, stateOf\(actorId\)\);/.test(CHARACTER));
+    // Whatever arrival does first (withered's end, #1387; what the character
+    // knows of alchemy, #3134; the markers and favourites, #9059; the trade
+    // window, #5464), its last line writes the view with writeState, which
+    // sends only a view not sent before.
+    /\n\s*return writeState\(actorId, stateOf\(actorId\)\);\n  \}\n$/.test(between(CHARACTER, '  function arrival(actorId) {', '\n  }\n')));
   yes('F5 nothing here watches for a stale effect: no timer in the character block reads one',
     !/setInterval\(/.test(CHARACTER) && !/setTimeout\(/.test(between(CHARACTER, '  function arrival(actorId) {', '\n  }\n')));
 }
