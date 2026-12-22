@@ -419,7 +419,8 @@ yes('F7 the chat knows the words, so none of them says "unknown command"',
 // ------------------------------------------------- G. the press, the bench, the release
 yes('G1 a press on a container asks the storage block, and is refused only on its word: a held building\'s chest (#9507)',
     /storageNo = prop\.storageOpened\(casterRefrId, refrId\) \|\| '';/.test(gm) && /if \(storageNo\) \{[\s\S]{0,160}return false;/.test(gm));
-yes('G2 a bench does not draw from storage somebody else claimed', /claimedBy && claimedBy\.by !== pid\) \{ continue; \}/.test(propBlock));
+yes('G2 a bench does not draw from storage somebody else claimed, nor from a group\'s coffer (#9838)',
+    /\(claimedBy && claimedBy\.by !== pid\) \|\| cofferOf\(containerDesc\(id\)\)\) \{ continue; \}/.test(propBlock));
 heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 let rel = null;
 inDir(function () { rel = W.release({ profile: function (n) { return n === BOB.pid; } }); });

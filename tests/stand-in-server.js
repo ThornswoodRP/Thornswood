@@ -263,7 +263,7 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } },
+  const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
     STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
@@ -1317,25 +1317,33 @@ function world(opts) {
     if (n) { noticesTold.set(key, n.seq); }
     return 'accepted';
   }
-  function answer(cb, result) {
-    if (typeof cb !== 'function') { return; }
+  function answer(cb, result) { if (typeof cb === 'function') { answerWith(cb, { result: result }); } }
+  function answerWith(cb, doc) {
     const h = {};
     const res = { statusCode: 200, headers: {}, on: function (ev, fn) { h[ev] = fn; return res; }, setEncoding: function () { }, resume: function () { } };
     cb(res);
-    if (h.data) { h.data(JSON.stringify({ result: result })); }
+    if (h.data) { h.data(JSON.stringify(doc)); }
     if (h.end) { h.end(); }
   }
   function fakeHttp() {
     function request(o, cb) {
       if (typeof o === 'string') { o = new URL(o); }
+      let failed = null;
       const r = {
-        on: function () { return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
+        on: function (ev, fn) { if (ev === 'error') { failed = fn; } return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
         end: function (body) {
           const where = String((o && o.path) || (o && o.pathname) || '');
           if (where === '/say' && body) { try { w.said.push(JSON.parse(body)); } catch (e) { } }
           else if (where === '/say-targeted' && body) { answer(cb, targeted(body)); }
           else if (body && String((o && o.method) || '').toUpperCase() === 'POST') {
             try { w.toVoice.push({ path: where, body: JSON.parse(body), at: clock }); } catch (e) { }
+          }
+          // The site, when the scenario has one (opts.site): its answer to this path, or null while it is down.
+          if (opts.site && typeof cb === 'function' && String((o && o.hostname) || '') === 'site.invalid') {
+            const doc = opts.site(where, body ? JSON.parse(body) : null);
+            if (doc) { answerWith(cb, doc); }
+            else if (failed) { failed(new Error('the site is down')); }
+            return;
           }
           if (where.indexOf('/commands') === 0 && typeof cb === 'function') {
             const list = waiting.splice(0);
@@ -1349,7 +1357,14 @@ function world(opts) {
       };
       return r;
     }
-    return { request: request, get: request, createServer: function () { return { listen: function () { }, on: function () { }, close: function () { } }; } };
+    // get(url, options, cb), the form the door reads its list with, sends itself.
+    function get(o, options, cb) {
+      if (typeof cb !== 'function') { return request(o, options); }
+      const r = request(o, cb);
+      r.end();
+      return r;
+    }
+    return { request: request, get: get, createServer: function () { return { listen: function () { }, on: function () { }, close: function () { } }; } };
   }
   const HTTP = fakeHttp();
   function fakeRequire(name) {
@@ -1773,6 +1788,8 @@ function world(opts) {
     if (allowed) {
       moved = name === 'onPutItem' ? moveItems(actorId, ref, baseId, count, stackName) : moveItems(ref, actorId, baseId, count, stackName);
       if (!moved) { fault(name + ' allowed ' + count + ' of ' + baseId.toString(16) + ' that was not there'); }
+      // The engine says so once the take is done (TakeItemEvent.cpp, OnFireSuccess).
+      if (moved && name === 'onTakeItem') { fire('onLootTaken', [actorId, ref, baseId, count]); }
     }
     return { sent: true, allowed: allowed, moved: moved };
   }

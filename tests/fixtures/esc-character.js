@@ -110,7 +110,7 @@ module.exports = function (now) {
         { from: 'Whiterun Court', owner: 61, id: 'k2', title: 'Whiterun petitions', whole: true, access: 'write', others: 14, mayLeave: false, pages: [{ id: 'q2', title: 'A stall', text: 'I ask for stall 3.', access: 'write' }] }] },
     members: { 41: { w: 'Riften', h: 100 }, 45: { w: 'The Bee and Barb', h: 62 } },
     events: {
-      profile: 41, staff: false, hosts: ['Honeyside Apothecary'], error: '', rows: [
+      profile: 41, staff: false, hosts: [{key: 'book:b1', name: 'Honeyside Apothecary'}], error: '', rows: [
         { id: 'e1', revision: 1, title: 'Whiterun market festival', host: 'Whiterun Court', place: 'Plains District', details: 'Free stalls for the night. Music, a cheese roll, a fist-fighting ring.', when: now + 2 * DAY, until: now + 2 * DAY + 3 * HOUR,
           state: 'open', gold: 200, places: 40, item: { name: 'Festival Ribbon', count: 1 }, staff: false, mine: false, joined: true, count: 14, spot: { cell: '3c:Skyrim.esm', pos: [1, 2, 3], map: null } },
         { id: 'e2', revision: 1, title: 'The Pale hunt', host: 'Companions', place: 'Dawnstar gate', details: 'Bears.', when: now + 3 * DAY, until: now + 3 * DAY + 2 * HOUR, state: 'open', gold: 0, places: 80, item: null, joined: false, count: 6, spot: null },

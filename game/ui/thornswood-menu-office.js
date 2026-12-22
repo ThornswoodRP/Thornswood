@@ -101,6 +101,26 @@
     });
     wrap.appendChild(card);
   }
+  /* Every hold's offices, for staff, who name them too (R239): the hold first, then its three offices. */
+  var officeHold = '';
+  function holdOffices(wrap, offices) {
+    var holds = Array.isArray(offices && offices.holds) ? offices.holds : [];
+    var hold = holds.filter(function (h) { return h.hold === officeHold; })[0] || holds[0];
+    if (!hold) return;
+    var pick = document.createElement('select');
+    pick.setAttribute('aria-label', 'Hold');
+    holds.forEach(function (h) { var o = el('option', '', h.where); o.value = h.hold; pick.appendChild(o); });
+    pick.value = hold.hold;
+    pick.onchange = function () { officeHold = pick.value; K.draw(true); };
+    var card = el('div', 'card');
+    card.appendChild(pick);
+    wrap.appendChild(card);
+    hold.offices.forEach(function (o) {
+      officeGiven(wrap, hold.hold, o.office, { role: o.role, holders: o.holders, people: (offices.people || []).filter(function (p) {
+        return !o.holders.some(function (w) { return w.chosen && w.pid === p.pid; });
+      }) });
+    });
+  }
   function officeCourtBoxes(boxes){
     var card=el('div','card');card.appendChild(el('div','name','Court drop boxes'));
     boxes.forEach(function(box){
@@ -204,7 +224,7 @@
   }
 
   K.share({officeSummary: officeSummary});
-  K.page({name: 'office', views: {office: function () {
+  K.page({name: 'office', tools: {offices: function (wrap, o) { holdOffices(wrap, o.offices); }}, views: {office: function () {
     S.elBody.appendChild(el('p', 'lead', 'The offices your Discord roles give you. The Jarl of a hold names its Court, its Steward and ' +
       'its Guards. A steward ends a claim and sets the rent at a door, and moves their hold\'s notice board. A guard keeps the ' +
       'cells of their hold\'s jail. Staff hold no office, but end a claim and set the rent at any door, and have every staff ' +

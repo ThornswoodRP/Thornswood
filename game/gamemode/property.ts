@@ -1645,6 +1645,7 @@
       if (held.deed) { claims[building].deed = held.deed; }
       if (keepRent) { claims[building].rent = keepRent; }
       save();
+      hallMoved(building);
       pushAll();
       /*
         A NEW HOLDER, A NEW MASTER KEY (#2254). The claim above is a new
@@ -2267,7 +2268,10 @@
     if (!lockBuilding(building, false)) {
       plog('the doors of', nameOf(building), 'could not all be unlocked as its claim ended');
     }
+    hallMoved(building);
   }
+  /* The building may be a group's hall, whose board stands there while it is (office.ts). */
+  function hallMoved(building) { if (g.__thornswoodOffice) { g.__thornswoodOffice.hallMoved(building); } }
 
   /*
     Everything in this person's pack of one base with one exact name.
@@ -3588,9 +3592,10 @@
         at = mp.get(id, 'pos');
       } catch (e) { continue; }
       if (its !== cell || !at || !kindIsContainer(base)) { continue; }
-      // Storage somebody else claimed in this building is theirs, not the bench's (#7471).
+      // Storage somebody else claimed in this building is theirs, not the bench's (#7471),
+      // and a group's coffer is the group's.
       var claimedBy = storageHolder(containerDesc(id));
-      if (claimedBy && claimedBy.by !== pid) { continue; }
+      if ((claimedBy && claimedBy.by !== pid) || cofferOf(containerDesc(id))) { continue; }
       var dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
       found.push({ id: id, d: dx * dx + dy * dy + dz * dz });
     }
@@ -6871,6 +6876,28 @@
     return true;
   }
 
+  /*
+    THE BOARD IN A GROUP'S HALL (office.ts), the same board with no box. It
+    stands where this person stands, facing them. ref is the one it has, moved
+    when it still stands. Answers the reference, or 0.
+  */
+  function hangBoard(ref, actorId) {
+    try {
+      var id = refStands(ref, BOARD_BASE_DESC, '') ? ref : 0, base = id ? 0 : placedBase(BOARD_BASE_DESC);
+      if (!id && !base) { plog('boards: the message board record is not in the load order'); return 0; }
+      var pos = mp.get(actorId, 'pos'), look = Number((mp.get(actorId, 'angle') || [])[2]) || 0;
+      if (!id) { id = mp.place(base) >>> 0; }
+      refCall('SetAngle', id, [0, 0, (((look + 180) % 360) + 360) % 360]);
+      moveOnto(id, actorId, pos);
+      return id;
+    } catch (e) { plog('boards: could not stand a hall\'s board:', e); return 0; }
+  }
+  function boardUp(ref, cell) { return refStands(ref, BOARD_BASE_DESC, cell); }
+  function dropBoard(ref) {
+    if (!refStands(ref, BOARD_BASE_DESC, '')) { return; }
+    try { refCall('Delete', ref, []); } catch (e) { plog('boards: could not take down a hall\'s board', Number(ref).toString(16) + ':', e); }
+  }
+
   /* Every board and box stood where it should be, once, when the server starts. */
   function standBoards() {
     for (var hold in boards) {
@@ -9486,6 +9513,7 @@
   */
   mp.onLockOpened = guard('onLockOpened', function (refrId, actorId, how) {
     picked(refrId, actorId, how);
+    if (g.__thornswoodOffice) { g.__thornswoodOffice.lockOpened(refrId, how); }
     return true;
   });
 
@@ -9960,11 +9988,14 @@
       return true;
     }
     var town = HOLD_TOWN[hold];
-    if (!isJarlOf(profileId, hold)) {
+    // Staff name them in any hold (Patrick, R239), as they did on the Discord panel this took the place of.
+    var asStaff = !isJarlOf(profileId, hold) && isStaffHere(profileId);
+    var giver = asStaff ? 'Staff' : 'The Jarl of ' + town;
+    if (!asStaff && !isJarlOf(profileId, hold)) {
       toProfile(profileId, jarlClashOf(profileId).indexOf(hold) !== -1
         ? 'Two Discord accounts hold the Jarl of ' + town + ' role, so neither acts as Jarl until staff fix it. ' +
           'Staff have been told.'
-        : 'Only the Jarl of ' + town + ' gives its offices.');
+        : 'Only the Jarl of ' + town + ' or staff give its offices.');
       return true;
     }
     var take = arg.charAt(0) === '-';
@@ -9981,8 +10012,8 @@
       pushAll();
       officeRedraw(actorId, pid);
       if (onlineActorOf(pid)) {
-        toProfile(pid, take ? 'The Jarl of ' + town + ' takes the ' + role + ' office back from you.'
-                            : 'The Jarl of ' + town + ' names this character ' + role + '. ' + officeDoes(office, hold));
+        toProfile(pid, take ? giver + (asStaff ? ' take' : ' takes') + ' the ' + role + ' office back from you.'
+                            : giver + (asStaff ? ' name' : ' names') + ' this character ' + role + '. ' + officeDoes(office, hold));
       }
     };
     // The account already holds the role: the office moves to this character, and Discord has nothing to change.
@@ -9992,7 +10023,7 @@
         return true;
       }
       var had = holdHere(office, hold, pid, who);
-      plog('law: the Jarl of', hold, '(' + jarlName + ', profile ' + profileId + ') names', who, '(profile ' + pid + ')',
+      plog('law:', giver, '(' + jarlName + ', profile ' + profileId + ') names', who, '(profile ' + pid + ')',
            role + ', a role their account holds' + (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
       toProfile(profileId, who + ' holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '.');
       if (had && had.pid !== pid) { officeRedraw(actorId, had.pid); }
@@ -10004,7 +10035,7 @@
       toProfile(profileId, 'This server cannot ask the site, so no office changes here.');
       return true;
     }
-    plog('law: the Jarl of', hold, '(' + jarlName + ', profile ' + profileId + ') asks the site to',
+    plog('law:', giver, '(' + jarlName + ', profile ' + profileId + ') asks the site to',
          take ? 'take ' + role + ' from' : 'give ' + role + ' to', who, '(profile ' + pid + ')');
     ask('/api/office', { by: Number(profileId) || 0, byName: jarlName, who: pid, whoName: who,
                          office: office, hold: hold, give: !take }, function (why, doc) {
@@ -10021,7 +10052,7 @@
       } else {
         holdHere(office, hold, pid, who);
       }
-      plog('law: the Jarl of', hold, '(profile ' + profileId + ')', take ? 'took ' + role + ' from' : 'gave ' + role + ' to',
+      plog('law:', giver, '(profile ' + profileId + ')', take ? 'took ' + role + ' from' : 'gave ' + role + ' to',
            who, '(profile ' + pid + '); the role is set in Discord');
       toProfile(profileId, said);
       var readNow = g['__thornswoodDoorReadNow'];
@@ -10229,6 +10260,10 @@
       out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
+    if (cofferOf(desc)) {
+      out.why = 'Somebody has claimed this already.';
+      return out;
+    }
     var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
     for (var i = 0; i < crates.length; i++) {
       var isCrate = false;
@@ -10275,7 +10310,15 @@
     var far = at ? distanceTo(actorId, refrId) : -1;
     if (at && far >= 0 && far <= STORAGE_REACH) {
       var held = at.why ? null : storageHolder(at.desc);
-      if (at.why) {
+      var coffer = cofferOf(at.desc);
+      if (coffer) {
+        // Only to whoever may turn its lock: a coffer is not said to be one to anybody else.
+        if (mayTurnCoffer(coffer, profileId)) {
+          line.v = lockedNow(at.desc) ? 'unlock' : 'lock';
+          line.t = 'The coffer of ' + coffer.name + (line.v === 'unlock' ? ', locked.' : ', unlocked.');
+          line.x = line.v === 'unlock' ? 'Unlock the coffer' : 'Lock the coffer';
+        }
+      } else if (at.why) {
         // Only a reason worth reading: an ordinary chest in somebody's house says nothing.
         line.t = '';
       } else if (held && held.by === profileId) {
@@ -10387,6 +10430,8 @@
     var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
     var desc = refrId ? containerDesc(refrId) : '';
     var held = desc ? storageHolder(desc) : null;
+    var coffer = desc ? cofferOf(desc) : null;
+    if (coffer && mayTurnCoffer(coffer, profileId)) { return cofferLock(actorId, profileId, toProfile, on, refrId, desc, coffer); }
     if (!held || !profileId || held.by !== profileId) {
       toProfile(profileId, 'Only whoever claimed this storage locks and unlocks it.');
       return true;
@@ -10423,6 +10468,8 @@
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
+    // A coffer's own lock is what keeps people out of it, in a held building too.
+    if (desc && cofferOf(desc)) { return ''; }
     if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return heldBuildingStorage(actorId, refrId); }
     var c = storageHolder(desc);
     if (!c) { return ''; }
@@ -10459,6 +10506,95 @@
     if (pid && held.by === pid) { return ''; }
     if (holdsKey(actorId, cell) || holdsDeed(actorId, cell) || holdsMasterKey(actorId, cell)) { return ''; }
     return 'This is in ' + nameOf(cell) + ', which somebody holds, and only they and whoever has its key open it.';
+  }
+
+  /*
+    A GROUP'S COFFER (docs/systems/factions.md, "The coffer"; the office block
+    keeps which chest it is). It is one of the world's own chests, picked by
+    the group's owner: one they claimed as their storage, or one standing in a
+    building they hold. From then on it is the group's: it leaves the owner's
+    own claims, stays the coffer when the building changes hands (Patrick,
+    21 Dec 2026: its chest opens for the new Leader, even in the old Leader's
+    building), and its lock is turned by whoever the group lets at its storage.
+    Anybody else has to pick the lock, in a held building too, so it can be
+    robbed like any other chest.
+  */
+  function cofferOf(desc) {
+    var office = g.__thornswoodOffice;
+    return office ? office.cofferAt(desc) : null;
+  }
+  function mayTurnCoffer(coffer, profileId) { return !!profileId && g.__thornswoodOffice.can(coffer.key, profileId, 'Storage'); }
+
+  function cofferLock(actorId, profileId, toProfile, on, refrId, desc, coffer) {
+    var far = distanceTo(actorId, refrId);
+    if (far < 0 || far > STORAGE_REACH) { toProfile(profileId, 'Stand at the coffer to ' + (on ? 'lock' : 'unlock') + ' it.'); return true; }
+    if (lockedNow(desc) === !!on) { toProfile(profileId, 'The coffer is already ' + (on ? 'locked' : 'unlocked') + '.'); return true; }
+    if (!turnLock(desc, on)) { toProfile(profileId, 'The lock did not turn, so nothing changed. Ask staff to check it.'); return true; }
+    g.__thornswoodOffice.lockTurned(desc);
+    plog(personName(actorId), on ? 'locked' : 'unlocked', 'the coffer of', coffer.name, '(' + desc + ')');
+    toProfile(profileId, on ? 'You lock the coffer.' : 'You unlock the coffer. Anybody can open it until it is locked again.');
+    return true;
+  }
+
+  /* Whether this person stands at the container with this plugin form. */
+  function standsAt(actorId, desc) {
+    var id = idOf(desc), far = id ? distanceTo(actorId, id) : -1;
+    return far >= 0 && far <= STORAGE_REACH;
+  }
+
+  /* The nearest chest within reach that may be the coffer of a group this profile owns: { desc, place }, or { why }. */
+  function chestFor(actorId, ownerId) {
+    var cell = '', pos = null, near = [], best = null, why = 'Stand at the chest you want as the coffer.';
+    try {
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+      near = (cell && pos && mp.getNeighborsByPosition(cell, pos)) || [];
+    } catch (e) { return { why: why }; }
+    near.forEach(function (id) {
+      var far = distanceTo(actorId, id);
+      if (far < 0 || far > STORAGE_REACH || (best && best.far <= far)) { return; }
+      var at = storageAt(id, ownerId);
+      if (at) { best = { far: far, at: at }; }
+    });
+    if (!best) { return { why: why }; }
+    var at = best.at, claimed = storageHolder(at.desc), house = holderOf(at.cell);
+    if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
+    var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
+    if (!ours || isPublicDungeonStorage(at.cell)) {
+      return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
+    }
+    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
+  }
+
+  /* The chest is a coffer now: no longer its owner's own storage, and locked. */
+  function cofferTaken(desc) {
+    if (storageHolder(desc)) {
+      delete storage[desc];
+      save();
+    }
+    if (!turnLock(desc, true)) { plog('the lock of the coffer', desc, 'did not turn'); }
+    pushAll();
+  }
+
+  /*
+    The chest is a coffer no longer, with what is in it left in it. In a held
+    building it is the building's again; anywhere else it is the owner's
+    storage when they hold none, and nobody's when they do. Its lock was the
+    group's, so it goes with it, except on storage, which stays locked.
+  */
+  function cofferLeft(desc, owner) {
+    var id = idOf(desc), cell = '';
+    try { cell = id ? String(mp.get(id, 'worldOrCellDesc') || '') : ''; } catch (e) { cell = ''; }
+    var kept = false;
+    if (cell && owner.pid && !holderOf(cell) && !storageHeldBy(owner.pid).length) {
+      var now = Date.now();
+      storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell) };
+      kept = save();
+      if (!kept) { delete storage[desc]; }
+    }
+    if (!kept) { turnLock(desc, false); }
+    plog('the chest', desc, 'is a coffer no longer', kept ? 'and its owner\'s storage again' : 'and is unlocked');
+    pushAll();
   }
 
   /*
@@ -11061,6 +11197,16 @@
     var worldStageApi = g['__thornswoodWorldStage'];
     try { view.world = (permitted('world') && worldStageApi && worldStageApi.staffView) ? worldStageApi.staffView(pid) : null; }
     catch (eWorld) { view.world = null; }
+    // Every hold's offices, for staff, who name them too: who holds each, and everybody in the world once.
+    if (staff) {
+      view.offices = { people: order.map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX),
+        holds: Object.keys(HOLD_TOWN).map(function (h) {
+          return { hold: h, where: HOLD_TOWN[h], offices: Object.keys(OFFICE_GIVEN).map(function (k) {
+            return { office: k, role: officeRole(k, h), holders: officeHolders(k, h, names)
+              .map(function (x) { return { pid: x.pid, name: x.name, was: x.was, chosen: x.chosen }; }).sort(byName) };
+          }) };
+        }) };
+    }
     for (var j = 0; j < o.jarl.length; j++) {
       var hold = o.jarl[j];
       var row = { hold: hold, where: HOLD_TOWN[hold], offices: {} };
@@ -11336,7 +11482,7 @@
              boards: staffBoards, wall: staffWall, takedown: staffTakedown },
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
-    holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
+    holderOf: holderOf, buildingOf: buildingOf, holdOfBuilding: holdOfBuilding, nameOf: nameOf, giveDeed: giveDeed,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed, pageRow: pageRow, spotOf: spotOf,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
@@ -11407,6 +11553,8 @@
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
+    // A group's coffer. See A GROUP'S COFFER.
+    standsAt: standsAt, chestFor: chestFor, cofferTaken: cofferTaken, cofferLeft: cofferLeft,
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
@@ -11415,6 +11563,7 @@
     boardRuleRows:boardRuleRows, setBoardRule:setBoardRule,
     jobsOf:jobsOf, finishedOf:finishedOf, owedGold:owedGold, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
+    hangBoard: hangBoard, boardUp: boardUp, dropBoard: dropBoard,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
     boxOffset: boxOffset, boardAngle: boardAngle,
     standBench: standBench, standBenches: standBenches,

@@ -141,8 +141,7 @@ so the two cannot disagree.
 
 `#choose-your-hold` in In Character has the bot's hold buttons, where a
 Member opens as many holds as they like and presses one again to close it
-(#7053), and, under them, the office panel, where a Jarl gives and takes their hold's Court,
-Steward and Guards (#2551). Each hold then has a category of its own:
+(#7053). Each hold then has a category of its own:
 `#<hold>-announcements`, the hold's hall, `#<hold>-court`, `#<hold>-guard`
 and a `<Hold> Court` voice room. A hold's Citizen role opens its category.
 
@@ -164,18 +163,24 @@ renamed News Pings and Updates Pings to match, so each kept its holders.
 Each of the sixteen factions in `factions.json` has a category of its own
 (#3317, Patrick, 22 Oct; page card q-3317-faction-category, C):
 `#<faction>-announcements` (its members read; the Leader and Officers post),
-the faction's chat, `#<faction>-leadership` (the Leader and Officers),
-`#<faction>-seats` and a voice room. The faction's member role opens its
-category.
+the faction's chat, `#<faction>-leadership` (the Leader and Officers) and a
+voice room. The faction's member role opens its category.
 
-`#<faction>-seats` is the Leader's panel, and only the Leader and the faction
-staff see it: Add and Remove for the faction's members and its Officers
-(`<short> Officer`, one role per faction; Patrick picked it over a Court and
-a Steward, and named the channel leadership "since it's not a court"). The
-panel's faction is the channel's. The Officer role goes only to a member,
-and taking somebody's membership takes it with it.
-The one shared seats channel and its panel, in the old Factions category, are
-retired; until `-Prune` deletes it, the old panel says where the panels went.
+People join and leave a faction in the game only (Patrick, 21 Dec 2026,
+docs/systems/factions.md). The game tells the site who is in the faction's
+book, and the site sets the member role, and `<short> Officer` for those whose
+role in the book holds Discord Officer, with the bot's token (`changeFaction`
+in `site/lib/members.js`). The seats channels the Leaders' buttons were in are
+retired: the bot takes the buttons down when it starts (`bot_panels_down.py`)
+and `-Prune` deletes the channels.
+
+`/logo` sends the logo picture of somebody's business, faction or hold
+(`bot_logos.py`, #9838), after they press Send a picture on its Overview page
+in the game. The bot cuts it to 128 pixels square and posts it in
+`#staff-updates` with Approve and Refuse, which only staff may press. The site
+holds whose turn it is and the approved picture until the game takes it
+(`site/lib/logos.js`). Anybody may run `/logo`; with no picture asked for, it
+says where to press.
 
 ### Testing
 
@@ -644,8 +649,8 @@ two different servers stitched together.
 | Playtester | Plays the main build. Opens the Discord past Information |
 | Thalmor Boot-Licker, Talos Worshiper, Milk Drinker | The three Patreon tiers |
 | Citizen of *hold* | Opens that hold's channels. Picked in `#choose-your-hold`, as many as somebody wants (#7053); not where a character lives in the game |
-| *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl gives (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
-| *Faction*, *Faction* Officer | A faction's members and its Officers, which its Leader gives and takes |
+| *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl, or staff, give in the game (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
+| *Faction*, *Faction* Officer | A faction's members and its Officers, as its book in the game has them |
 | Business Owner | Owns a business book in the game. Support gives it |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
@@ -709,24 +714,22 @@ nothing else. The builder never deletes any of them (KEEP). The running bot
 makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
 the token at a prompt. In the game the office is held by one character of the
-account: the one the Jarl named there, or the one its holder chooses on the
-Office page of K.
+account: the one named there, or the one its holder chooses on the Office page
+of the Esc menu.
 
-The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. An attached
-roster lists actual Discord role holders and refreshes when office membership
-or names change. Staff can choose any hold; Jarls manage their own hold. Add asks
-who, Remove offers who holds it, and the bot gives or takes the role with the
-reason in Discord's audit log. If two accounts hold the same hold's Jarl
-role, neither can use it until staff take it from all but one. Each change is
-said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office tab is made by the site with the bot's token
-and comes to the same channel through the site's `moderation.log`, and so do
-two accounts holding one Jarl role and the end of that (`office_text`).
+The offices are given and taken in the game only (Patrick, 21 Dec 2026): a
+Jarl names their own hold's on the Office page of the Esc menu, and staff any
+hold's on Hold offices. The site sets the role with the bot's token and the
+reason in Discord's audit log. If two accounts hold the same hold's Jarl role,
+neither names anybody until staff take it from all but one. Each change comes
+to the staff channel, with who changed what, through the site's
+`moderation.log`, and so do two accounts holding one Jarl role and the end of
+that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door
 (#2551) comes from the game's own `moderation.log` as `evict`, `rent` and
 `norent`, said like the other staff actions with the building and its hold.
-`test-2551-hold-offices.py` holds the roles and the panel.
+`test-2551-hold-offices.py` holds the roles and the staff channel's lines, and
+`test-role-panels-down.py` the old buttons coming down.
 
 Twenty hold roles, a Jarl and a Citizen role for each of the nine holds and
 Raven Rock, sounds like a lot for a small server. Discord only shows a

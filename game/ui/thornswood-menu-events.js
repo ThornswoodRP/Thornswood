@@ -43,7 +43,7 @@
   function local(ms) { var d = new Date(ms); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' + hour(ms); }
   function blank(staff) {
     var start = Math.ceil((Date.now() + HOUR) / HOUR) * HOUR;
-    return {staff: staff, host: S.events.hosts[0] || '', title: '', place: '', details: '', when: local(start), until: local(start + 2 * HOUR), gold: '0', places: '20', here: false, item: null, count: '1'};
+    return {staff: staff, group: (S.events.hosts[0] || {}).key || '', only: false, title: '', place: '', details: '', when: local(start), until: local(start + 2 * HOUR), gold: '0', places: '20', here: false, item: null, count: '1'};
   }
   function editing(e, staff) {
     return {id: e.id, revision: e.revision, staff: staff, paid: !e.staff, host: e.host, title: e.title, place: e.place, details: e.details, when: local(e.when), until: local(e.until),
@@ -66,7 +66,7 @@
     var out = {title: form.title.trim(), place: form.place.trim(), details: form.details.trim().replace(/\s+/g, ' '), when: new Date(form.when).getTime(), until: new Date(form.until).getTime(),
       gold: Number(form.gold), places: Number(form.places), here: form.here, item: form.item ? {desc: form.item.desc, count: Number(form.count)} : null};
     if (form.id) send(['edit', form.id, form.revision, out]);
-    else { out.staff = form.staff; out.host = form.host; send(['create', out]); }
+    else { out.staff = form.staff; if (!form.staff) { out.group = form.group; out.only = form.only; } send(['create', out]); }
     form = null; draw(true);
   }
   function itemRow() {
@@ -84,12 +84,13 @@
     var hosts = S.events.hosts, host = null;
     if (!form.staff && !form.id && hosts.length > 1) {
       host = el('select'); host.setAttribute('aria-label', 'By');
-      hosts.forEach(function (name) { var o = el('option', '', name); o.value = name; host.appendChild(o); });
-      host.value = form.host; host.onchange = function () { form.host = host.value; };
+      hosts.forEach(function (row) { var o = el('option', '', row.name); o.value = row.key; host.appendChild(o); });
+      host.value = form.group; host.onchange = function () { form.group = host.value; };
     }
     var held = form.id && form.paid;
     return K.sheet(form.id ? 'Edit event' : 'New event', '', [K.pairs([
-      form.staff && !form.id ? null : ['By', host || form.host],
+      form.staff && !form.id ? null : ['By', form.id ? form.host : host || (hosts[0] || {}).name || ''],
+      form.staff || form.id ? null : ['Shown to', K.chips([['all', 'Everybody'], ['group', 'Only the group']], form.only ? 'group' : 'all', function (k) { form.only = k === 'group'; draw(true); })],
       ['Name', field('title', 'Name', 'text', 70)],
       ['Where', [field('place', 'Where', 'text', 100), ' ', K.press('Mark where I stand', function () { form.here = !form.here; draw(true); }, form.here ? 'on' : '')]],
       ['Starts', field('when', 'Starts', 'datetime-local')], ['Ends', field('until', 'Ends', 'datetime-local')],
@@ -173,7 +174,8 @@
     var side = form ? formCard() : at && came ? cameCard(at) : at ? K.sheet(at.title, whenWords(at.when), [stateDot(at), K.pairs([
       ['By', at.host], ['Where', [at.place, ' ', at.spot ? K.press('Go to', function () { K.close(''); act('goto', at); }) : '']], ['Runs', hour(at.when) + ' to ' + hour(at.until)], ['What', at.details],
       ['Rewards', [rewards(at), at.staff || !at.gold ? '' : K.dot('ok', 'paid by the host')]],
-      ['Announced', 'on Discord and in the game, the day before and 10 minutes before'], ['Sign-ups', at.count + ' of ' + at.places]]),
+      at.group ? ['Shown to', at.only ? 'only the group' : 'everybody'] : null,
+      at.only ? null : ['Announced', 'on Discord and in the game, the day before and 10 minutes before'], ['Sign-ups', at.count + ' of ' + at.places]]),
     at.members.length ? K.table(['Who', ''], at.members.map(function (m) { return [m.name + ' #' + m.pid, m.came ? m.place ? 'came ' + nth(m.place) : 'came' : '']; })) : null, K.line(can)]) : null;
     K.show(data.error ? K.none(data.error) : null, K.line(K.chips([['coming', 'Coming, ' + lists.coming.length], ['running', 'Running, ' + lists.running.length], ['past', 'Past']], show,
       function (k) { show = k; form = came = null; draw(true); }), null, newEvent(true)),

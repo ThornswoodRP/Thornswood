@@ -40,16 +40,10 @@ function audit(p,label,minimum){
   const p=page('help');p.win.thornswoodHelp.open('report');audit(p,'help report',1);p.doc.querySelector('[data-kind="person"]').onclick();audit(p,'help report about a person',2);
 }
 {
-  // The Journal page of the Esc menu, and the group book and boards it draws beside it.
+  // The Journal page of the Esc menu.
   const m=require('../../tests/fixtures/esc-pages')(),p={doc:m.doc,win:m.win};
   m.show('journal',{});audit(p,'journal page',3);
   m.press('Share');audit(p,'journal sharing',3);
-}
-{
-  const p=page('journal'),api=p.win.thornswoodJournal;
-  const groupBook={id:'g1',name:'Market book',kind:'business',read:true,canPrices:true,speak:true,invite:true,canRoles:true,owner:true,staff:true,people:[],roles:[]};
-  api.setData({group:{show:true,canBusiness:true,canFaction:true,books:[groupBook]}});api.attachEsc(p.doc.body.appendChild(p.doc.createElement('div')),'books');
-  audit(p,'group book tools',13);
 }
 {
   const p=page('board'),api=p.win.thornswoodBoard;

@@ -99,7 +99,7 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js',
+                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
                     'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
@@ -116,6 +116,7 @@
                     'thornswood-menu-masters.js', 'thornswood-menu-dye.js', 'thornswood-menu-claims.js',
                     'thornswood-menu-online.js', 'thornswood-menu-party.js', 'thornswood-menu-friends.js',
                     'thornswood-menu-journal.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
+                    'thornswood-menu-group.js', 'thornswood-menu-business.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js',
                     'thornswood-creation.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
@@ -2871,7 +2872,7 @@
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
     furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
-    carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing'
+    carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing', hallboard: 'thornswoodHallBoard'
   };
 
   T.claimFocus = function (who, on) {
@@ -6875,27 +6876,6 @@
     if (!row || row.y) { return false; }
     return lookVerb('party');
   }
-
-  /*
-    Who is in front of you, for the group book (#1630). factions.md: "You
-    invite the character in front of you, or by name". The page cannot see the
-    crosshair, so as the Esc menu opens it is told who the look prompt is
-    drawn for: the form id the prompt's keys send, and the name the server put
-    on the near list. Books and ledgers then offers Invite with that name, and
-    the line it sends is /book invite with the id, which the server checks
-    again. The menu's opening and not the journal's: inside the menu the
-    journal is put in its place and never says it opened.
-    Nobody in front clears it, so the button is there only while it applies.
-  */
-  sp.on('browserMessage', guard('journal facing', (event) => {
-    const a = event && event.arguments;
-    if (!a || a[0] !== 'thornswood-front' || a[1] !== 'menu:opened') { return; }
-    const near = nearList();
-    const row = (lookingAt && near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
-    const facing = row ? { id: lookingAt, name: String(row.n || '') } : null;
-    T.js('try{if(window.thornswoodJournal&&window.thornswoodJournal.setFacing){' +
-         'window.thornswoodJournal.setFacing(' + JSON.stringify(facing) + ');}}catch(e){}');
-  }));
 
   /*
     ------------------------------------------ a key mold, into a door's lock

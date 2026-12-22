@@ -202,6 +202,13 @@ information about other people. Ask in the Discord to have a submission
 removed. Removing one deletes its file from the site. See [Terms](/terms)
 for publication permissions.
 
+**A group's logo picture.** A picture you send with /logo in the Discord, for
+your business, faction or hold, is cut to a small square and posted in the
+staff channel with your name, where staff approve or refuse it. The site
+keeps your Discord id and the group beside it until the game has staff's
+answer. An approved one is kept with the group, without your name. The post
+stays in the channel.
+
 ## What is not stored
 
 - No email address, no password, no payment details. Patreon holds the
@@ -329,6 +336,8 @@ until 24 September 2026, and both are served from here now.
 - **A gallery submission waiting for staff** waits for 90 days at most. One
   staff have neither accepted nor deleted by then is taken off the queue and
   its file deleted. An accepted one stays up until it is removed.
+- **A logo picture on its way to the game** goes from the site when the game
+  has staff's answer, and after 90 days at most.
 
 - **Your application** on the site is kept for 365 days, like a report, then
   dropped. The ticket itself is a private thread in the Discord. Staff close
@@ -441,7 +450,8 @@ and picture from it, and uninstalling removes all of it (above).
 What deletion means here: your Discord link, which PCs your account played
 from, your session records and the logs your launcher sent with them, your chat, your character, your list of
 characters and your settings, your answer to the rules, the applications and calls for
-help you sent through the site, your gallery pictures and your join number.
+help you sent through the site, your gallery pictures, a logo picture still
+waiting and your join number.
 A ticket in the Discord, and the bot's lines about it in the staff ticket
 log, are not deleted by a request: each stays until its 365 days above are
 up, because it is the record of what you were told. What cannot be undone is something you said that somebody

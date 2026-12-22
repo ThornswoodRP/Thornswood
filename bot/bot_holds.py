@@ -190,8 +190,8 @@ async def ensure_hold_panel(guild):
 
     try:
         async for m in ch.history(limit=30):
-            # Its own message, by its buttons: the office panel (#2551) is
-            # the bot's too, in the same channel, and must not be written over.
+            # Its own message, by its buttons: anything else of
+            # the bot's in this channel must not be written over.
             if (m.author.id == client.user.id and m.components and
                     any(i.startswith('thornswood:hold:') for i in _hold_ids(m))):
                 if hold_panel_is_current(m):

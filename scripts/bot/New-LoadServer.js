@@ -249,7 +249,7 @@ const GAMEPLAY_KEYS = ['thornswoodCalendar', 'thornswoodPlotLine', 'thornswoodLo
 const PROGRAM = ['dist_back', 'scam_native.node', 'package.json', 'gamemode.js', 'gamemode-tables'];
 const LEDGER = ['merchant-ledger.json', 'merchant-ledger.initialized'];
 // The hold price lists the factions and businesses submitted at the drop
-// boxes, kept in the books file (staff-spells.ts), which set what a guild
+// boxes, kept in the books file (groups.ts), which set what a guild
 // trader buys and sells, and the reward prices staff set for guild work
 // beside it (#6180), which set what a commission pays; a good staff never
 // changed pays its starting price from the gamemode's tables. The copy once

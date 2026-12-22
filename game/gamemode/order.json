@@ -62,6 +62,8 @@
     "map-markers.ts",
     "favourites.ts",
     "staff-spells.ts",
+    "groups.ts",
+    "office.ts",
     "character-knowledge.ts",
     "chat-commands.ts",
     "teleport.ts",

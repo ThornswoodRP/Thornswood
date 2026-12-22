@@ -90,7 +90,7 @@ yes('W3 and the staff block hands it on only after the staff and proof checks',
     officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
     jarlClashOf: () => [], stewardHoldsOf: () => [], officesToHold: () => [],
     officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
-    LEDGER_HOLDS: [], g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
+    LEDGER_HOLDS: [], OFFICE_PEOPLE_MAX: 40, HOLD_TOWN: {}, g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
   });
   yes('W4 the Office page calls Who is down with the staff profile', !!office(100, 23).down && calls.join(',') === '23');
   officeStaff = false;

@@ -1310,6 +1310,19 @@ return module.exports;
     g.__thornswoodTradeShips = {
       counts: function () { return TRADE_CARGO.countsOf(reg); },
       routes: function () { return copy(reg.routes); },
+      // Every ship and where it is, and the routes, for the Trading Company's pages (groups.ts).
+      fleet: function () {
+        var name = {};
+        reg.routes.ports.forEach(function (p) { name[p.key] = p.name; });
+        return {
+          ships: Object.keys(reg.state.holds).sort().map(function (id) {
+            var h = reg.state.holds[id];
+            return { id: id, at: h.sailing ? '' : name[h.port] || h.port, to: h.sailing ? name[h.sailing.to] || h.sailing.to : '',
+                     arrives: h.sailing ? h.sailing.arriveAt : 0, used: reg.ships.used(reg.state, id), max: reg.ships.MAX_LINES };
+          }),
+          routes: reg.routes.routes.map(function (r) { return { from: name[r.from] || r.from, to: name[r.to] || r.to, minutes: r.minutes }; })
+        };
+      },
       aboard: function (id) { return reg.ships.aboard(reg.state, id); },
       propose: function (next) { return TRADE_CARGO.proposeRoutes(reg.routes, next, reg.state); },
       adopt: function (next) {

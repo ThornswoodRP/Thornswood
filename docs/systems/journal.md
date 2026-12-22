@@ -70,12 +70,16 @@ Shared with me while you are in the world, and waits until you are
 back when you leave. Somebody you shared a whole journal with can
 leave it. Removing a friend ends every share with them.
 
+## Factions and businesses
+
+A group's pages are not in the journal. They are in the Esc menu under the group's
+name: see [Factions and businesses](factions.md). A group does not use one
+of the 12 journals.
+
 ## Where this is
 
 All of it is in the server, on the character, and survives a restart.
 The page sends the server a line for each button; nobody is told to
 type one, and no help names it (#1630).
 
-A group's own book, with its prices, members and chat, is on
-[Factions and businesses](factions.md), and a hold's notice board is
-on [Notice boards](noticeboards.md).
+A hold's notice board is on [Notice boards](noticeboards.md).

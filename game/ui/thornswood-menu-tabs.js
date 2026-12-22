@@ -35,10 +35,18 @@
       if(S.character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
       if(S.events&&S.events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
-        var ledgers = window.thornswoodJournal.escSections();
         add('journal','Journal','People','People','journal','');
-        if (o && o.staff && ledgers.indexOf('boards') >= 0) add('boards','Boards','People','People','ledgers','boards');
-        if (ledgers.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','ledgers','books');
+        if (o && o.staff && window.thornswoodJournal.escSections().indexOf('boards') >= 0) add('boards','Boards','People','People','ledgers','boards');
+      }
+      /* A section of Office for each business, faction or court this character is in. */
+      var G = K.groups, mine = G.view();
+      if (mine) {
+        G.rows(false).forEach(function (row) {
+          G.tabsOf(row).forEach(function (t) {
+            out.push({key:'group-'+row.key+'-'+t.name,label:t.label,group:'Office',section:G.sectionOf(row),source:'group',sub:t.name,row:row.key,ready:true});
+          });
+        });
+        if (mine.can && (mine.can.business || mine.can.faction)) out.push({key:'group-new',label:'New group',group:'Office',section:'New group',source:'group-new',ready:true});
       }
       if (c.activeQuests) add('quests','Quests','People','People','quests','');
       add('events','Events','People','People','events','');
@@ -46,6 +54,7 @@
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
       if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
+      if (G.rows(true).length) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
     }
     if (o) {
       var hasOffice = !o.staff || ['jarls','toHold','clash','stewardOf','courtOf','guardOf'].some(function (k) {
@@ -60,7 +69,7 @@
           var t = K.STAFF_TABS[page];
           if (pages.indexOf(page) >= 0) out.push({key:t[0],label:t[1],group:'Staff',section:t[2],source:'staff-people',page:page,ready:true});
         });
-        [['down','Death','Rules'],['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
+        [['offices','Hold offices','People'],['down','Death','Rules'],['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['quests','Quests','Rules']].forEach(function (r) {
           if (o[r[0]]) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });

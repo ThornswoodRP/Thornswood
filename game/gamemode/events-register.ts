@@ -40,7 +40,8 @@
       validDate(row.when) && validDate(row.until) && row.until > row.when && whole(row.revision, 0, Number.MAX_SAFE_INTEGER) && STATES.includes(row.state) &&
       typeof row.staff === 'boolean' && whole(row.gold, 0, MOST_GOLD) && whole(row.places, 1, MOST_PLACES) && validItem(row.item) && validSpot(row.spot) &&
       Array.isArray(row.members) && row.members.length <= MOST_PLACES && row.members.every(validMember) &&
-      new Set(row.members.map(function (m) { return m.pid; })).size === row.members.length;
+      new Set(row.members.map(function (m) { return m.pid; })).size === row.members.length &&
+      (row.group === undefined ? row.only === undefined : /^[a-z]{1,20}:[A-Za-z0-9_-]{1,100}$/.test(row.group) && typeof row.only === 'boolean');
   }
   function validPayment(row) {
     return !!row && validId(row.id) && validPid(row.pid) && str(row.title, 70) && whole(row.gold, 0, MOST_GOLD * MOST_PLACES) && validItem(row.item) &&
@@ -55,7 +56,7 @@
   function fromFirst(data) {
     var next = { version: 2, events: [], payments: [] };
     data.events.forEach(function (e) {
-      next.events.push({ id: e.id, owner: e.owner, host: e.host, title: e.title, place: e.place, details: e.details, when: e.when, until: e.when + 3 * 3600000,
+      next.events.push({ id: e.id, owner: e.owner, host: e.host, group: e.group, only: e.only, title: e.title, place: e.place, details: e.details, when: e.when, until: e.when + 3 * 3600000,
         revision: e.revision, state: e.state === 'closed' ? 'done' : e.state, staff: false, gold: 0, places: MOST_PLACES, item: null, spot: null,
         members: e.members.map(function (m) { return { pid: m.pid, name: m.name, came: !!m.reward, place: 0 }; }) });
       e.members.forEach(function (m) {
@@ -95,16 +96,14 @@
     var facts = typeof g.__thornswoodOwnRoleFacts === 'function' ? g.__thornswoodOwnRoleFacts(pid) : null;
     return !!facts && facts.roles.some(function (name) { return /^(?:Gamemaster|Loremaster)$/i.test(name); });
   }
-  // The groups somebody may put an event on for: their own business or faction, and the court they hold.
-  function hostsOf(pid) {
-    var names = [], books = g.__thornswoodBooks, roles = g.__thornswoodBookRoles && g.__thornswoodBookRoles(pid), property = g.__thornswoodProperty;
-    if (roles && books && books.books) books.books().forEach(function (b) {
-      if (b.name && (Number(b.owner) === pid || b.kind === 'business' && roles.business && b.account === roles.account)) names.push(String(b.name));
-    });
-    var office = property && property.officeOf ? property.officeOf(pid) : null;
-    if (office) (office.jarlOf || []).concat(office.stewardOf || []).forEach(function (hold) { names.push(((property.HOLD_TOWN || {})[hold] || hold) + ' Court'); });
-    return names.map(function (n) { return n.trim().slice(0, 120); }).filter(function (n, i, all) { return n && all.indexOf(n) === i; });
-  }
+  /*
+    An event of a business, faction or court (office.ts): group is its key, and
+    only says it is for the group alone. What a role may do is asked of the
+    group each time, and a staff role counts for nothing here.
+  */
+  function groupsOf(pid, perm) { var office = g.__thornswoodOffice; return office ? office.groupsWith(pid, perm) : []; }
+  function inGroup(e, groups) { return !!e.group && groups.some(function (row) { return row.key === e.group; }); }
+  function runs(e, pid) { return e.owner === pid || inGroup(e, groupsOf(pid, 'Events')); }
   function actorName(actor) { return String(g.__thornswoodStaff.nameOf(actor) || 'Somebody').trim().slice(0,120) || 'Somebody'; }
   function me(actor, pid, cmd) {
     var staff = g.__thornswoodStaff, roles = g.__thornswoodCommandRoles;
@@ -116,17 +115,19 @@
   }
   function isPast(e) { return e.state === 'done' || e.state === 'cancelled'; }
   function makeView(pid) {
-    var allowed = trusted(pid), staff = allowed && isStaff(pid), hosts = allowed ? hostsOf(pid) : [];
+    var allowed = trusted(pid), staff = allowed && isStaff(pid), hosts = allowed ? groupsOf(pid, 'Events') : [], groups = allowed ? groupsOf(pid, 'Read') : [];
     var visible = store.events.filter(function (e) {
-      return allowed && (e.state === 'open' || staff || e.owner === pid || e.members.some(function (m) { return m.pid === pid; }));
+      return allowed && (e.state === 'open' && !e.only || staff || inGroup(e, groups) || e.owner === pid || e.members.some(function (m) { return m.pid === pid; }));
     });
     var coming = visible.filter(function (e) { return !isPast(e); }).sort(function (a, b) { return a.when - b.when; });
     var past = visible.filter(isPast).sort(function (a, b) { return b.when - a.when; });
     return { at: ++stamp, profile: pid, now: Date.now(), staff: staff, hosts: hosts, error: error, rows: coming.concat(past).slice(0, 100).map(function (e) {
       var me = e.members.find(function (m) { return m.pid === pid; });
       var row = { id: e.id, revision: e.revision, title: e.title, place: e.place, details: e.details, when: e.when, until: e.until, host: e.host, state: e.state,
-        gold: e.gold, places: e.places, item: e.item && { name: e.item.name, count: e.item.count }, staff: e.staff, mine: e.owner === pid, joined: !!me, count: e.members.length,
+        gold: e.gold, places: e.places, item: e.item && { name: e.item.name, count: e.item.count }, staff: e.staff, mine: e.owner === pid || inGroup(e, hosts), joined: !!me, count: e.members.length,
         spot: e.spot && { cell: e.spot.cell, pos: e.spot.pos, map: g.__thornswoodMapLocation ? g.__thornswoodMapLocation(e.spot.cell, e.spot.pos) : null } };
+      // Nobody outside a group is shown that it exists (Patrick, 21 Dec 2026): to them it is by the one who sent it in.
+      if (e.group && (staff || inGroup(e, groups))) { row.group = e.group; row.only = e.only; row.host = g.__thornswoodOffice.nameOf(e.group) || e.host; }
       if (me && e.state === 'done') { row.came = me.came; row.finished = me.place; }
       if (staff) {
         row.members = e.members.map(function (m) { return { pid: m.pid, name: m.name, came: m.came, place: m.place }; });
@@ -187,13 +188,14 @@
     What is said about an event before it starts: the day before, and ten
     minutes before. Each has an id of its own for the hour it is about, so the
     world's announcements and the site's Discord queue take it once however
-    often it is handed over, and an event that is moved is said again.
+    often it is handed over, and an event that is moved is said again. One for
+    a group alone is never said: the world and Discord would both hear of it.
   */
   var CALLS = [[DAY, 'Tomorrow at this time: '], [600000, 'In ten minutes: ']], CALL_WINDOW = 600000;
   function reminders() {
     var now = Date.now(), due = [];
     store.events.forEach(function (e) {
-      if (e.state === 'open') CALLS.forEach(function (call) {
+      if (e.state === 'open' && !e.only) CALLS.forEach(function (call) {
         var at = e.when - call[0];
         if (now < at || now >= at + CALL_WINDOW || now >= e.when) return;
         due.push({ id: crypto.createHash('sha256').update(e.id + ' ' + e.when + ' ' + call[0]).digest('hex').slice(0, 32), by: e.owner, name: e.host.slice(0, 80),
@@ -274,15 +276,16 @@
     return { title: form.title, place: form.place, details: form.details, when: form.when, until: form.until, gold: form.gold, places: form.places, item: item, spot: spot };
   }
   function create(actor, pid, form, next) {
-    var own = !!form && form.staff === true && isStaff(pid), hosts = hostsOf(pid);
-    if (!own && !hosts.includes(form && form.host)) return 'Only a group you lead can put on an event.';
+    var own = !!form && form.staff === true && isStaff(pid);
+    if (!own && !(form && groupsOf(pid, 'Events').some(function (row) { return row.key === form.group; }))) return 'Your role may not make events for that group.';
+    if (!own && typeof form.only !== 'boolean') return 'Choose who the event is shown to.';
     var made = read(form, actor, pid, own);
     if (typeof made === 'string') return made;
     if (next.events.filter(function (row) { return row.owner === pid && !isPast(row); }).length >= 10) return 'You have ten events coming already.';
     var stake = own ? 0 : made.gold * made.places;
     if (stake > goldOf(actor)) return 'That needs ' + stake + ' gold in your pack: ' + made.gold + ' for each of ' + made.places + ' places.';
-    var e = Object.assign({ id: newId(), owner: pid, host: own ? 'Staff' : form.host, revision: 0, staff: own, members: [],
-      state: stake ? 'paying' : own && made.gold <= COUNCIL_GOLD ? 'open' : 'pending' }, made);
+    var e = Object.assign({ id: newId(), owner: pid, host: own ? 'Staff' : actorName(actor), revision: 0, staff: own, members: [],
+      state: stake ? 'paying' : own && made.gold <= COUNCIL_GOLD ? 'open' : 'pending' }, own ? {} : { group: form.group, only: form.only }, made);
     next.events = next.events.filter(function (row) { return !isPast(row) || row.until > Date.now() - 90 * DAY; }).concat([e]);
     if (!save(next)) return error;
     if (own) audit('create', pid, actor, e);
@@ -335,14 +338,14 @@
     if (verb === 'goto' && staff && e && e.spot) { g.__thornswoodStaff.goToSpot(cmd, pid, actor, { desc: e.spot.cell, pos: e.spot.pos, rot: [0, 0, 0] }, e.place); return; }
     if (!e || !Number.isSafeInteger(payload[2]) || e.revision !== payload[2]) { tell(pid, 'The event has changed. Look again and press once more.'); show(actor, pid); return; }
     var member = e.members.find(function (m) { return m.pid === pid; }), now = Date.now(), waits = e.state === 'pending' || e.state === 'open';
-    if (verb === 'signup' && e.state === 'open' && e.until > now && !member) {
+    if (verb === 'signup' && e.state === 'open' && e.until > now && !member && (!e.only || staff || inGroup(e, groupsOf(pid, 'Read')))) {
       if (e.members.length >= e.places) answer = 'Every place is taken.';
       else { e.members.push({ pid: pid, name: actorName(actor), came: false, place: 0 }); answer = 'You are going to ' + e.title + '.'; }
     }
     else if (verb === 'withdraw' && e.state === 'open' && member) { e.members = e.members.filter(function (m) { return m.pid !== pid; }); answer = 'You are not going to ' + e.title + '.'; }
     else if (verb === 'approve' && e.state === 'pending' && e.until > now && mayApprove(pid, e)) { e.state = 'open'; answer = 'Approved.'; tell(e.owner, e.title + ' is approved.'); }
     else if (verb === 'start' && staff && e.state === 'open' && e.when > now) { e.until = now + (e.until - e.when); e.when = now; answer = 'Started.'; }
-    else if (verb === 'edit' && waits && (staff || e.owner === pid && e.state === 'pending')) {
+    else if (verb === 'edit' && waits && (staff || e.state === 'pending' && runs(e, pid))) {
       var made = read(payload[3], actor, pid, staff), running = e.when <= now;
       if (running && payload[3]) made = read(Object.assign({}, payload[3], { when: now + 1000 }), actor, pid, staff);
       if (typeof made === 'string') { tell(pid, made); show(actor, pid); return; }
@@ -355,7 +358,7 @@
       if (e.staff && made.gold > COUNCIL_GOLD && made.gold > e.gold) e.state = 'pending';
       Object.assign(e, made); answer = 'Saved.';
     }
-    else if (verb === 'cancel' && waits && (staff || e.owner === pid)) { giveBack(next, e, 0); e.state = 'cancelled'; answer = 'Cancelled.'; }
+    else if (verb === 'cancel' && waits && (staff || runs(e, pid))) { giveBack(next, e, 0); e.state = 'cancelled'; answer = 'Cancelled.'; }
     else if (verb === 'reward' && staff && e.state === 'open' && e.when <= now) {
       var why = give(next, e, pid, payload[3]);
       if (why) { tell(pid, why); show(actor, pid); return; }

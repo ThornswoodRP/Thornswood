@@ -89,7 +89,8 @@ const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, serverLogTail, sessionRow } = require('./serverlogs');
-const { changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
+const { changeFaction, changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
+const { logosForDoor, logoFromBot, logoFromGame } = require('./logos');
 const chars = require('./characters');
 const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
@@ -3486,8 +3487,7 @@ async function handle(req, res) {
     /* THE FACTION BOOKS (#3317): each faction's Leader role and the profiles
        of the account that holds it. One Leader a faction, like one Jarl a
        hold: a Leader role two accounts hold goes to neither, so the book
-       stays with nobody new until staff fix it, and the bot's faction panel
-       refuses both the same way (bot.py leader_held_twice). */
+       stays with nobody new until staff fix it. */
     for (const [role, accounts] of leaderAccounts) {
       if (accounts.size > 1) { out.factionLeaderClash.push(role); continue; }
       for (const pl of accounts.values()) out.factionLeaderProfiles[role] = pl.slice();
@@ -3498,6 +3498,8 @@ async function handle(req, res) {
        and the bans go to the door with why and until, so the game server can
        end the session of anybody banned who is online and tell them both. */
     out.bans = activeBans(Date.now());
+    // What became of the logo pictures the game's groups sent (logos.js).
+    out.logos = logosForDoor(devDoor ? 'dev' : 'main');
     /* And every character staff have killed for good (#1010), sent as pk.
        Since #7475 (Patrick, 28 Nov 2026: "We will use Soul Cairn as the place
        for PKs") the dead one is still let in, so it stays on profiles and in
@@ -3574,6 +3576,32 @@ async function handle(req, res) {
       return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
     }
     return sendJson(res, 200, await changeOffice(o, route === '/dev/api/office' ? 'dev' : 'main'));
+  }
+  /* Who is in a faction, from the game the same way: changeFaction. */
+  if ((route === '/api/faction' || route === '/dev/api/faction') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    const given = req.headers['x-thornswood-key'];
+    if (given === undefined || !sameSecret(String(given), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o = {};
+    try { o = await bodyObject(req, 4096); } catch (e) {
+      return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
+    }
+    return sendJson(res, 200, await changeFaction(o, route === '/dev/api/faction' ? 'dev' : 'main'));
+  }
+  /* A group's logo picture, between the game and the bot the same way: logos.js. */
+  if ((route === '/api/logo' || route === '/dev/api/logo' || route === '/api/logo/bot') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    const given = req.headers['x-thornswood-key'];
+    if (given === undefined || !sameSecret(String(given), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o = {};
+    try { o = await bodyObject(req, 50000); } catch (e) {
+      return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
+    }
+    return sendJson(res, 200, route === '/api/logo/bot' ? logoFromBot(o) : logoFromGame(o, route === '/dev/api/logo' ? 'dev' : 'main'));
   }
 
   /*

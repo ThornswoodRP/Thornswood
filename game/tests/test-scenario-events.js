@@ -60,13 +60,14 @@ function heard(a, re) { return w.heard(a).filter(function (l) { return re.test(l
 function form(title, extra) {
   return Object.assign({ title: title, place: 'The market', details: 'Bring a bow.', when: w.now() + 2 * HOUR, until: w.now() + 3 * HOUR, gold: 50, places: 2 }, extra);
 }
-w.say(YSOLDA, '/book new business The Bee');
+w.say(YSOLDA, '/group-v1 ' + JSON.stringify(['found', 'business', 'The Bee']));
+const BEE = 'book:' + ((w.readPrivate('books.json').books[0] || {}).id);
 
 // ------------------------------------------------------- A. sending one in --
 const had = { ysolda: gold(YSOLDA), vilkas: gold(VILKAS), aela: gold(AELA), all: total() };
-send(VILKAS, ['create', form('Vilkas\'s fight', { host: 'The Bee' })]);
-yes('A1 Vilkas leads no group and cannot put one on', heard(VILKAS, /^Only a group you lead/) === 1 && gold(VILKAS) === had.vilkas);
-send(YSOLDA, ['create', form('Archery at the Bee', { host: 'The Bee' })]);
+send(VILKAS, ['create', form('Vilkas\'s fight', { group: BEE, only: false })]);
+yes('A1 Vilkas leads no group and cannot put one on', heard(VILKAS, /^Your role may not make events for that group/) === 1 && gold(VILKAS) === had.vilkas);
+send(YSOLDA, ['create', form('Archery at the Bee', { group: BEE, only: false })]);
 yes('A2 Ysolda\'s own gold leaves her pack for both places (' + (gold(YSOLDA) - had.ysolda) + ')', gold(YSOLDA) === had.ysolda - 100);
 yes('A2 it waits for staff, and she is told what is held', (event(YSOLDA, 'Archery at the Bee') || {}).state === 'pending' && heard(YSOLDA, /100 gold is held for it/) === 1);
 const purse = w.box().__thornswoodPurse.view(YSOLDA)[0] || {};
@@ -100,7 +101,7 @@ w.run(60000);
 yes('C4 nothing more is paid a minute later', gold(AELA) === had.aela + 50 && gold(VILKAS) === had.vilkas + 50 && total() === had.all);
 
 // ------------------------------------------------------------ D. cancelled --
-send(YSOLDA, ['create', form('A quiet evening', { host: 'The Bee', places: 4 })]);
+send(YSOLDA, ['create', form('A quiet evening', { group: BEE, only: false, places: 4 })]);
 yes('D1 the gold for four places is held (' + (gold(YSOLDA) - had.ysolda) + ')', gold(YSOLDA) === had.ysolda - 300);
 press(YSOLDA, 'cancel', 'A quiet evening');
 yes('D2 and all of it comes back when she cancels', gold(YSOLDA) === had.ysolda - 100 && heard(YSOLDA, /came back to you from A quiet evening/) === 1);

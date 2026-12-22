@@ -6,12 +6,15 @@ staff's page for them is under Staff.
 
 ## Who puts one on
 
-Somebody who leads a group: the owner of a business, a faction's leader,
-or a jarl or steward for their court. New event is on the page only for
-them. They say its name, where it is, what happens there, when it starts
-and ends, how many places it has (up to 80) and the gold each person who
-comes is given. An event is at most a day long and a year away. One
-person has at most ten coming at a time.
+Somebody whose role in a business, faction or court has Events
+([Factions and businesses](factions.md)). New event is on the page only
+for them. They say its name, where it is, what happens there, when it
+starts and ends, how many places it has (up to 80) and the gold each
+person who comes is given. An event is at most a day long and a year
+away. One person has at most ten coming at a time.
+
+It is shown to everybody or only to the group. Only the group and staff
+see whose it is: to anybody else it is by the person who sent it in.
 
 A group's event is approved by a Gamemaster or a Loremaster, or by the
 Council, before anybody else sees it.
@@ -45,7 +48,7 @@ An event with no reward ends by itself at its end time.
 ## Being told
 
 The day before, and ten minutes before, the event is announced in the
-world and on Discord. One that is moved is announced again for its new
+world and on Discord. One for a group alone is not. One that is moved is announced again for its new
 time. Mark on map puts its place on your map, when the host pinned one.
 
 ## Where this is

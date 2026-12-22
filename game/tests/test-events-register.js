@@ -24,6 +24,7 @@
 //      Council; goods; nobody gives themselves a reward
 //   H  what is said before it starts, the first register carried over, a
 //      deleted character, and a file that cannot be written
+//   I  who is shown a group's event, and whose it is
 //
 // Read only.
 const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
@@ -36,7 +37,7 @@ function yes(what, cond, why) {
 }
 const copy = (v) => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const SWORD = { desc: '12eb7:Skyrim.esm', name: 'Iron Sword' }, HOUR = 3600000, DAY = 24 * HOUR;
-const GOLD = 15, STAFF = 1, HOST = 2, ANA = 3, BO = 4, GM = 5, LORE = 6, COUNCIL = 7, STAFF2 = 8;
+const GOLD = 15, STAFF = 1, HOST = 2, ANA = 3, BO = 4, GM = 5, LORE = 6, COUNCIL = 7, STAFF2 = 8, PINE = 'book:pine';
 
 function world(disk) {
   const w = { clock: 1800000000000, disk: disk || null, online: [STAFF, HOST, ANA, BO, GM, LORE, COUNCIL, STAFF2], staff: new Set([STAFF, GM, LORE, COUNCIL, STAFF2]),
@@ -80,8 +81,9 @@ function world(disk) {
       __thornswoodOwnRoleFacts: (id) => ({ roles: id === GM ? ['Gamemaster'] : id === LORE ? ['Loremaster'] : ['Helper'] }),
       __thornswoodDungeonLoot: { GOLD_DESC: 'f:Skyrim.esm' },
       __thornswoodIsCouncil: (id) => id === COUNCIL,
-      __thornswoodBookRoles: () => ({ business: false }),
-      __thornswoodBooks: { books: () => [{ name: 'Grey Pine Company', owner: HOST, kind: 'business' }] },
+      // The Grey Pine Company: the host's role makes its events, Ana is in it, Bo is not.
+      __thornswoodOffice: { nameOf: (key) => key === PINE ? 'Grey Pine Company' : '',
+        groupsWith: (id, perm) => id === HOST || id === ANA && perm === 'Read' ? [{ key: PINE, name: 'Grey Pine Company' }] : [] },
       __thornswoodStaff: { unproven: (cmd) => cmd.proven ? '' : 'unproven', nameOf: (id) => 'Character ' + id, record: (...row) => w.audits.push(row) },
       __thornswoodToProfile: (id, text) => w.said.push([id, text]),
       __thornswoodStaffWorld: { receiveRemote: (rows) => w.calls.push(...copy(rows)) },
@@ -100,7 +102,7 @@ function world(disk) {
   w.act = (pid, verb, title, ...more) => { const r = w.row(STAFF, title); return w.say(pid, verb, r.id, r.revision, ...more); };
   w.gold = (id) => w.packs[id].entries.filter((e) => e.baseId === GOLD).reduce((n, e) => n + e.count, 0);
   w.goldIn = () => Object.keys(w.packs).reduce((n, id) => n + w.gold(id), 0);
-  w.form = (more) => Object.assign({ host: 'Grey Pine Company', title: 'Log race', place: 'Riverwood mill', details: 'First log down wins.',
+  w.form = (more) => Object.assign({ group: PINE, only: false, title: 'Log race', place: 'Riverwood mill', details: 'First log down wins.',
     when: w.clock + HOUR, until: w.clock + 3 * HOUR, gold: 50, places: 4 }, more);
   w.boot();
   return w;
@@ -109,11 +111,12 @@ function world(disk) {
 // ------------------------------------------------------------------ A --
 {
   const w = world(), before = w.disk;
-  yes('A somebody who leads nothing cannot send one in', /group you lead/.test(w.say(ANA, 'create', w.form())) && w.disk === before);
-  yes('A nor in the name of a group that is not theirs', /group you lead/.test(w.say(HOST, 'create', w.form({ host: 'The Companions' }))) && w.disk === before);
-  yes('A nor as staff without being staff', /group you lead/.test(w.say(HOST, 'create', w.form({ staff: true, host: 'Staff' }))) && w.disk === before);
+  yes('A somebody whose role has no Events cannot send one in', /may not make events for that group/.test(w.say(ANA, 'create', w.form())) && w.disk === before);
+  yes('A nor in the name of a group that is not theirs', /may not make events for that group/.test(w.say(HOST, 'create', w.form({ group: 'book:companions' }))) && w.disk === before);
+  yes('A nor as staff without being staff', /may not make events for that group/.test(w.say(HOST, 'create', w.form({ staff: true, group: undefined }))) && w.disk === before);
   w.api.command(HOST, HOST, { proven: false, text: '/event-v1 ' + JSON.stringify(['create', w.form()]) });
   yes('A an unproven line does nothing', w.disk === before);
+  yes('A nor without saying who it is shown to', /shown to/.test(w.say(HOST, 'create', w.form({ only: undefined }))) && w.disk === before);
   const bad = { title: '', place: ' ', details: 'x'.repeat(341), when: w.clock - 1, until: w.clock + 1, gold: 1.5, places: 0 };
   const no = Object.keys(bad).filter((k) => { w.say(HOST, 'create', w.form({ [k]: bad[k] })); return w.disk !== before; });
   yes('A a part that is missing or wrong is refused, each of them', no.length === 0, no);
@@ -150,7 +153,7 @@ function world(disk) {
 {
   const w = world();
   w.say(HOST, 'create', w.form());
-  yes('C others do not see it yet', w.rows(ANA).length === 0);
+  yes('C others do not see it yet', w.rows(BO).length === 0);
   yes('C the host may not approve it', /cannot be done/.test(w.act(HOST, 'approve', 'Log race')));
   yes('C nor staff who are neither Gamemaster nor Loremaster', /cannot be done/.test(w.act(STAFF, 'approve', 'Log race')) && w.row(STAFF, 'Log race').mayApprove === false);
   yes('C each of the three who may is offered it', [GM, LORE, COUNCIL].every((id) => w.row(id, 'Log race').mayApprove === true));
@@ -215,7 +218,7 @@ function world(disk) {
 
 // ------------------------------------------------------------------ G --
 {
-  const w = world(), form = (more) => w.form(Object.assign({ staff: true, host: 'Staff' }, more));
+  const w = world(), form = (more) => w.form(Object.assign({ staff: true }, more));
   yes('G an event of staff\'s own is up at once, and takes nobody\'s gold', w.say(STAFF, 'create', form({ item: { desc: SWORD.desc, count: 2 } })) === 'The event is up.' && w.gold(STAFF) === 0);
   w.act(ANA, 'signup', 'Log race'); w.act(STAFF, 'signup', 'Log race'); w.act(STAFF, 'start', 'Log race');
   yes('G nobody gives themselves a reward', /Another staff member/.test(w.act(STAFF, 'reward', 'Log race', [[STAFF, 1]])) && w.gold(STAFF) === 0);
@@ -267,7 +270,24 @@ function world(disk) {
   yes('H a file that cannot be written: said, nothing taken, and nothing more is allowed', /could not save/.test(full.say(HOST, 'create', full.form({ title: 'Next' }))) &&
       full.gold(HOST) === 800 && full.disk === text && (full.say(HOST, 'cancel', full.row(STAFF, 'First').id, full.row(STAFF, 'First').revision), full.row(STAFF, 'First').state === 'pending'));
   const broken = world('{"version":2,"events":[{}],"payments":[]}');
-  yes('H a file that cannot be read is left as it is', /cannot be read/.test(broken.say(STAFF, 'create', broken.form({ staff: true, host: 'Staff' }))) && broken.disk === '{"version":2,"events":[{}],"payments":[]}');
+  yes('H a file that cannot be read is left as it is', /cannot be read/.test(broken.say(STAFF, 'create', broken.form({ staff: true }))) && broken.disk === '{"version":2,"events":[{}],"payments":[]}');
+}
+
+// ------------------------------------------------------------------ I --
+{
+  const w = world();
+  w.say(HOST, 'create', w.form({ only: true })); w.act(GM, 'approve', 'Log race');
+  yes('I one for the group alone reaches the group, by its name', (w.row(ANA, 'Log race') || {}).host === 'Grey Pine Company' && w.row(ANA, 'Log race').only === true && !w.row(ANA, 'Log race').mine);
+  yes('I and nobody outside it, who cannot sign up by its number either', w.rows(BO).length === 0 && /cannot be done/.test(w.act(BO, 'signup', 'Log race')));
+  w.act(ANA, 'signup', 'Log race');
+  yes('I somebody in it can', w.row(ANA, 'Log race').joined === true);
+  w.clock += HOUR - 5 * 60000; w.tick();
+  yes('I and it is not announced to the world or Discord', w.calls.length === 0);
+  yes('I a role without Events cannot cancel it', /cannot be done/.test(w.act(ANA, 'cancel', 'Log race')));
+  w.say(HOST, 'create', w.form({ title: 'Open day' })); w.act(GM, 'approve', 'Open day');
+  yes('I one for everybody is by who sent it in, and does not say there is a group', w.row(BO, 'Open day').host === 'Character ' + HOST && !/pine/i.test(JSON.stringify(w.row(BO, 'Open day'))));
+  w.clock += HOUR - 5 * 60000; w.tick();
+  yes('I and neither does what is announced', w.calls.length === 1 && w.calls[0].name === 'Character ' + HOST && !/pine/i.test(JSON.stringify(w.calls)));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

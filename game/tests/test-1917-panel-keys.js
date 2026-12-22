@@ -89,7 +89,7 @@ yes('the pages index.html loads are read too, the character choice among them ('
 // The Esc menu is one page in many files, read whole under its frame's name.
 const escMenu = require('../../tests/fixtures/esc-menu');
 const PAGES = OVERLAYS.concat(IN_INDEX).filter(function (f) { return f === 'thornswood-menu.js' || escMenu.files.indexOf(f) < 0; });
-const THEMED = ['thornswood-help.js', 'thornswood-settings.js'];
+const THEMED = ['thornswood-hallboard.js', 'thornswood-help.js', 'thornswood-settings.js'];
 function pageText(file) {
   return file === 'thornswood-menu.js' ? escMenu.source() : THEMED.indexOf(file) >= 0 ? escMenu.themed(file) : read('game', 'ui', file);
 }
@@ -141,6 +141,8 @@ const OPEN = {
   'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },
   'thornswood-menu.js': { name: 'thornswoodMenu', open(p) { p.win.thornswoodMenu.setOffice({ staff: true, door: null }); p.win.thornswoodMenu.open(); } },
   // A stray in its den or your own pet (#8109): the server's view, with open, opens it.
+  // The board in a group's hall (#9838).
+  'thornswood-hallboard.js': { name: 'thornswoodHallBoard', open(p) { p.win.thornswoodHallBoard.setData({ notes: [{ title: 'Hives', text: 'The north hives are full.', name: 'Aela', at: 1793016151000 }] }); } },
   'thornswood-pet.js': { name: 'thornswoodPet', open(p) { p.win.thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here.'], meets: [{ ok: true, text: 'You have no pet yet.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true }] }); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
   // The group book and staff's boards, which the Esc menu draws in its own page.
@@ -266,6 +268,7 @@ escCloses('thornswood-repair.js', 'repair');
 escCloses('thornswood-treat.js', 'treat');
 escCloses('thornswood-preserve.js', 'preserve');
 escCloses('thornswood-furniture.js', 'furniture');
+escCloses('thornswood-hallboard.js', 'hallboard');
 escCloses('thornswood-party.js', 'party');
 escCloses('thornswood-ship.js', 'ship', function (p) {
   yes('C1 and tells the server the dock is left', p.sent.indexOf('/ship close') >= 0);

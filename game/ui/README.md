@@ -30,6 +30,7 @@ overlays into that one page:
 - the carcass panel a Hunter's E on an animal body opens, Field dress, Skin, Harvest and Butcher (`thornswood-carcass.js`, #9215),
 - fishing: E on a set of fishing supplies casts a line, then the catch game and what came of it (`thornswood-fishing.js`, the Server Mechanics package),
 - the panel E on a stray in a dungeon den, or on your own pet, opens: Tame, Stay here, Follow me, Let it go (`thornswood-pet.js`, #8109),
+- the board in a group's hall, which E opens for anybody (`thornswood-hallboard.js`, #9838),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
@@ -73,6 +74,8 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
 | `thornswood-menu-office.js` | Office: the offices this character holds |
+| `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
+| `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions |
 | `thornswood-menu-doors.js` | A steward's claims: the door just opened, and the hold's buildings |
 | `thornswood-menu-boards.js` | A steward's notice boards, and turning a board into place |
 | `thornswood-menu-jail.js` | The jail ledger |
