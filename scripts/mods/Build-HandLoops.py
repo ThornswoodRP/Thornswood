@@ -127,14 +127,14 @@ def put(path, text, check):
             had = fh.read()
     crlf = had is not None and '\r\n' in had
     if had is not None and had.replace('\r\n', '\n') == text:
-        print('  ok       ' + os.path.relpath(path, ROOT))
+        print('  ok       ' + path)
         return True
     if check:
-        print('  DIFFERS  ' + os.path.relpath(path, ROOT))
+        print('  DIFFERS  ' + path)
         return False
     with open(path, 'w', encoding='utf-8', newline='') as fh:
         fh.write(text.replace('\n', '\r\n') if crlf else text)
-    print('  wrote    ' + os.path.relpath(path, ROOT))
+    print('  wrote    ' + path)
     return True
 
 
