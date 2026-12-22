@@ -74,7 +74,11 @@ plugins, data and pages, and the builders in `scripts\dev` and
 `scripts\mods` that make its tables; and the scripts' (`scripts\tests\`),
 every harness that reads only the box, release and developer scripts. A
 harness that reads two products, the game and the launcher say, stays here,
-because it checks how they fit together. The few that open pull requests
+because it checks how they fit together. A pull request that adds a harness
+here is held to that before it merges (#9702): the check "New harnesses are
+in the right folder" runs each new one under the gate's Windows trace, and
+fails, naming the folder it belongs in, when the trace shows it read only
+one product. The few that open pull requests
 were changing on 12 Nov stay here until those merge (#5341).
 
 A product's harnesses are no part of it. `LauncherVersion.ps1` and Ship's

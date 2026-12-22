@@ -893,7 +893,7 @@
 
   /*
     THE SERVER'S OWN RESOURCE PORT, the HTTP beside the game port that serves
-    online.json, server-bases.json and the load order manifest. The rule is
+    online.json and the load order manifest. The rule is
     SkyMp.ResourcePortFor's: 3000 for the main server on 7777, the game port
     plus one for any other, so 7788 for the dev server on 7787.
 
@@ -3150,40 +3150,6 @@
    * activation ran and the Papyrus script behind it did not, which is a
    * different problem in a different place.
    */
-  // Set while we are re-activating something, so our own call does not come
-  // back through this handler and recurse.
-  let reActivating = false;
-  const lastForced = {};
-
-  /*
-    Whether the door rescue runs. It does not, and the long comment in the
-    type 29 branch below is the incident that switched it off on 16 September.
-
-    It has a name now because it was a bare return with thirty-one lines
-    behind it, which reads as a mistake rather than as a decision: anybody
-    tidying the file would have deleted the block, and the next person wanting
-    cage gates to work would have started from nothing. The flag says the code
-    is kept on purpose and says where to turn it on, and turning it on still
-    needs what the comment asks for, which is a signal only a real key press
-    produces.
-  */
-  const DOOR_RESCUE = false;
-
-  /*
-    Bases the server answers for, so they are not activated twice.
-
-    Every ACTI below is re-activated with default processing off, because some
-    vanilla handle and lever scripts never start under SkyMP. The client
-    forwards that second activation too, so anything the server handles ran
-    twice per press: a quarry strike and then "the seam needs 20 more seconds".
-
-    The gamemode writes the list into the same folder this file already probes,
-    as runtime form ids. Until it arrives the set is empty, which is exactly
-    the behaviour this file had before, so a server that has not been deployed
-    yet changes nothing.
-  */
-  const serverBases = {};
-  let serverBasesAsked = 0;
   /* target -> when its activation was last written down. See the log line
      in the activate handler: one per press was one per door in the town. */
   const lastLogged = {};
@@ -3302,8 +3268,7 @@
       if (classKey !== 'gatherer') {
         sp.Debug.notification(classKey ? 'Only a Gatherer can catch torchbugs.' : 'Your character is still loading. Wait before catching torchbugs.');
       }
-      // A qualified insect runs its own original activation, once. It is not
-      // a lever needing the generic ACTI reactivation below.
+      // A qualified insect runs its own original activation, once.
       return true;
     }
     return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
@@ -3606,8 +3571,6 @@
     try { casterId = e.caster ? e.caster.getFormID() : 0; } catch (err) { }
     if (casterId !== 0x14) { return; }
 
-    if (reActivating) { return; }
-
     let target = 0, base = 0, type = -1, blocked = 'unknown', name = '';
     try { target = e.target ? e.target.getFormID() : 0; } catch (err) { }
     try {
@@ -3634,131 +3597,25 @@
     }
 
     /*
-      Activators get one real activation, asked for explicitly.
+      ONE PRESS, ANSWERED BY THE SERVER (#8189, #9022).
 
-      The log settled what was happening and ruled out everything cheap. The
-      event fires, the ref is not blocked, and the handle still does nothing,
-      and no handle or lever script appears anywhere in the Papyrus log. So the
-      game registers the press and the script behind it never starts.
+      Until 13 Dec 2026 the server loaded no game scripts, so an activator
+      (a handle, a lever, a chain, a shrine) did nothing when pressed, and an
+      ACTI here was pressed a second time with default processing off so its
+      script ran on this machine alone; the server's answers were kept off a
+      list it published (server-bases.json), and a door had a rescue that
+      pressed it again after a second and a half. Every deploy now lays the
+      game's scripts out for the server, which runs the thing's own script
+      once, for everybody, on the person's own press. A second press here
+      would run it a second time, so there is none.
 
-      This asks for the activation again with abDefaultProcessingOnly FALSE,
-      which is the argument that says run the attached script rather than only
-      the built in behaviour. If something upstream is consuming the press
-      before the script sees it, this is the press the script gets.
-
-      Only ACTI, because that is what a handle, a lever, a chain and a cage bar
-      are. Doors and containers are left alone: their state is shared and the
-      server owns it, and this would open them twice. Once every two seconds
-      per ref, so holding the key down does not toggle a lever back and forth.
-
-      If a handle starts working, that was it. If a handle now works twice, the
-      script was running all along and the problem is what it is linked to. Both
-      are answers.
+      What is left is the torchbug gate: a torchbug is spawned on this
+      machine alone and the server never hears of it, so its press is
+      answered here.
     */
-    /*
-      A door the server never answers gets activated anyway, eventually.
-
-      Cage Gate came back "type 29 blocked yes". Doors are the one thing still
-      blocked on purpose, because their open state is shared and the server is
-      supposed to be the one that opens them: press, the block holds, an Activate
-      goes up, the server replies, the client activates. That works for a door
-      somebody walks through. It cannot work for a cage gate, because what opens
-      a cage gate is a chain running a Papyrus script, and the server has no
-      scripts, so the reply never comes and the press is simply lost.
-
-      So the server gets first refusal, and then this asks. A second and a half
-      later, if the ref is still there, still within reach, and still in the
-      same open state it was in, nothing answered and the door is activated
-      properly. A load door is gone from under this long before then, and the
-      distance check is the second guard against acting on one.
-    */
-    if (type === 29) {
-      /*
-        The rescue below is OFF, and it has to stay off until it can tell a
-        press from an echo.
-
-        The activate event does not only fire for the person's own press. It
-        also fires when the server answers that press and the client
-        activates the door on its behalf, and for whatever the game activates
-        on its own while a cell loads. This code cannot tell those apart, so
-        on 2026-09-16, the first day it actually ran (a misplaced const had
-        thrown on its first line until then), it saw the server's own
-        activation of the inn door as an unanswered press, waited a second
-        and a half, and activated the door itself. That door is a load door,
-        so the person was sent through it, which fired activate again, and
-        they were pulled through the same door every three seconds for as
-        long as they stood within reach of it: "loads in, loads in again,
-        then keeps flashing".
-
-        Cage gates stay unsolved for now. A rescue for them needs a signal
-        that only a real key press produces, not the activate event.
-      */
-      if (!DOOR_RESCUE) { return; }
-
-      const id = target;
-      let openWas = -1;
-      try { openWas = e.target.getOpenState(); } catch (err) { return; }
-      if (lastForced[id] && now - lastForced[id] < 3000) { return; }
-      lastForced[id] = now;
-
-      sp.Utility.wait(1.5).then(guard('doorrescue', () => {
-        const refr = sp.ObjectReference.from(sp.Game.getFormEx(id));
-        if (!refr) { return; }
-        let openNow = -1;
-        try { openNow = refr.getOpenState(); } catch (err) { return; }
-        if (openNow !== openWas) { return; }
-
-        const pc = sp.Game.getPlayer();
-        if (!pc) { return; }
-        const dx = refr.getPositionX() - pc.getPositionX();
-        const dy = refr.getPositionY() - pc.getPositionY();
-        const dz = refr.getPositionZ() - pc.getPositionZ();
-        if (Math.sqrt(dx * dx + dy * dy + dz * dz) > 400) { return; }
-
-        try {
-          reActivating = true;
-          try { refr.activate(pc, false); } finally { reActivating = false; }
-          say('  nothing answered for ' + (name || 'that door') +
-              ', activated it here instead');
-        } catch (err) {
-          reActivating = false;
-          say('  rescuing ' + (name || 'that door') + ' threw: ' + err);
-        }
-      }));
-      return;
-    }
-
-    // Furniture: beds were cleared and pressed again here. They are cleared
-    // when they load now, and the person's own press is the only one (#4583).
-    if (type === 40) { return; }
-
     if (type !== 24) { return; }
-
     const critters = globalThis.Thornswood && globalThis.Thornswood.localCritterGate;
-    if (critters && critters.activate(e.target)) { return; }
-
-    // The server already answers for this one, and the client forwards the
-    // re-activation too, so asking again is what made every press count twice.
-    if (sp.storage?.thornswoodServerFirstReferences?.has(target)) { return; }
-    if (base && serverBases[base]) { return; }
-
-    if (lastForced[target] && now - lastForced[target] < 2000) { return; }
-    lastForced[target] = now;
-
-    try {
-      const pc = sp.Game.getPlayer();
-      if (!pc) { return; }
-      reActivating = true;
-      try {
-        e.target.activate(pc, false);
-        say('  asked ' + (name || 'it') + ' to run its own script');
-      } finally {
-        reActivating = false;
-      }
-    } catch (err) {
-      reActivating = false;
-      say('  re-activating ' + (name || 'it') + ' threw: ' + err);
-    }
+    if (critters) { critters.activate(e.target); }
   }));
 
   /*
@@ -11022,7 +10879,6 @@
     }
 
     checkServer(now);
-    askServerBases(now);
 
     // Five seconds between saying so and doing it, so the line is readable.
     /*
@@ -11179,39 +11035,6 @@
     and nothing more is read from online.json.
   */
 
-  let probe = null;
-  try { probe = RESOURCE_URL ? new sp.HttpClient(RESOURCE_URL) : null; } catch (e) { probe = null; }
-
-  /*
-    How long the server-bases ask may go unanswered, given to the request
-    itself (#9096): since the fork's #9073 change HttpClient takes
-    options.timeout and always calls back once, with status 0 when no answer
-    came, so a server that says nothing does not hold one of the pool's three
-    threads for cpp-httplib's five-minute default.
-  */
-  const BASES_TIMEOUT_MS = 15000;
-
-  // Asked for once, and again every ten minutes in case the server was
-  // deployed while somebody was playing. Failure is silent and harmless.
-  function askServerBases(now) {
-    if (!probe) { return; }
-    if (serverBasesAsked && now - serverBasesAsked < 600000) { return; }
-    serverBasesAsked = now;
-    try {
-      probe.get('/server-bases.json', { timeout: BASES_TIMEOUT_MS }, guard('bases', (res) => {
-        if (!res || res.status < 200 || res.status >= 300) { return; }
-        let list = [];
-        try { list = (JSON.parse(String(res.body || '{}')) || {}).bases || []; }
-        catch (e) { return; }
-        let n = 0;
-        for (const id of list) {
-          const num = Number(id);
-          if (num > 0 && !serverBases[num]) { serverBases[num] = true; n++; }
-        }
-        if (n) { log('the server answers for', n, 'more bases, not re-activating those'); }
-      }));
-    } catch (e) { }
-  }
 
   /*
     The last connection event of the engine's (#8956), as networkingService.ts

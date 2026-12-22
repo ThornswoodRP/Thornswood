@@ -19,9 +19,13 @@ only the box holds (scripts/mods/OnBox.ps1 keeps it there since 21 Dec):
 
 On 22 Dec its first form dumped the spider's, Falmer's, troll's and draugr's
 behaviours whole, and the layouts scripts/dev/attack_timings.py reads were
-checked against those dumps. This form reads every project with them, so
-the people's attacks (DefaultMale and DefaultFemale, whose attacks sit in
-behaviour files that 0_Master.hkx refers to) are read too.
+checked against those dumps. Its second form read every project: each
+creature's events played one clip each, but the people's attackStart named
+every clip of their attack machine, since which one plays depends on the
+weapon in hand, on the walk forms of each attack and on what the graph is
+doing. Its dumps of those behaviours showed how the game picks, and this form
+works the first swing out the way the game does (attack_timings.first_swing,
+for each weapon a server NPC can hold) and prints it as SWING.
 
 WHAT IT PRINTS
   ARCHIVE <archive> <files>       every archive in --data
@@ -39,10 +43,15 @@ WHAT IT PRINTS
                                   each clip an EVENT line names: its length
                                   and its HitFrame and attackStop times, in
                                   seconds of play
-  HKX ..., OBJ, STR, PTR, HEX     a whole dump, as before, of each behaviour
-                                  file in which an attack event found no
-                                  clip or more than one, so what is left can
-                                  be read
+  SWING <project> <event> <hands> length <s> hits <s,...> speed <weapon|clip> clips <clips>
+                                  each attack event as a server NPC's first
+                                  swing plays it, for the hands named (any:
+                                  every weapon alike): when it is over and
+                                  when its blows land, in seconds at speed 1,
+                                  and whether the clips play at the weapon's
+                                  speed or their own (attack_timings.swing)
+  UNTIMED <project> <event> <hands> <reason>
+                                  an event with no such swing for those hands
   NONE <what>                     something looked for and not found
 """
 import argparse
@@ -54,47 +63,6 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import bsa  # noqa: E402
 import attack_timings as at  # noqa: E402
-
-DUMPED = {
-    'hkbBehaviorGraphStringData', 'hkbStateMachine', 'hkbStateMachineStateInfo',
-    'hkbStateMachineTransitionInfoArray', 'hkbClipGenerator', 'hkbClipTriggerArray',
-    'hkbBehaviorReferenceGenerator', 'hkbManualSelectorGenerator', 'hkbBlenderGeneratorChild',
-    'hkbModifierGenerator', 'hkbStateMachineEventPropertyArray', 'BSiStateTaggingGenerator',
-    'BSCyclicBlendTransitionGenerator', 'hkbCharacterStringData', 'hkbProjectStringData',
-    'hkbVariableBindingSet',
-}
-
-
-def dump(path, raw):
-    try:
-        version, objects, body, local, glob = at.packfile(raw)
-    except Exception as e:  # said, not hidden
-        print('HKX %s %d could not be read: %s' % (path, len(raw), e))
-        return
-    print('HKX %s %d version %d objects %d' % (path, len(raw), version, len(objects)))
-    index = {o[0]: i for i, o in enumerate(objects)}
-    starts = [o[0] for o in objects]
-    strs, ptrs = {}, {}
-    for src, dst in local:
-        i = at.Behaviour._owner(starts, src)
-        if i >= 0:
-            text = at.cstring(body, dst)
-            if text is not None:
-                strs.setdefault(i, []).append((src - objects[i][0], text))
-    for src, _sec, dst in glob:
-        i = at.Behaviour._owner(starts, src)
-        if i >= 0 and dst in index:
-            ptrs.setdefault(i, []).append((src - objects[i][0], index[dst]))
-    for i, (start, size, cls) in enumerate(objects):
-        print('OBJ %d %s at %d size %d' % (i, cls, start, size))
-        for off, text in strs.get(i, []):
-            print('STR %d +%d %s' % (i, off, text))
-        for off, j in ptrs.get(i, []):
-            print('PTR %d +%d -> %d' % (i, off, j))
-        if cls in DUMPED:
-            for o in range(0, size, 32):
-                print('HEX %d +%d %s' % (i, o, body[start + o:start + min(size, o + 32)].hex()))
-
 
 class Archives:
     """Every file under meshes in the archives of a Data folder, read a
@@ -159,7 +127,6 @@ def main():
     for key in store.where:
         if key.startswith('meshes\\actors\\') and key.endswith('.hkx'):
             by_name.setdefault(key.rsplit('\\', 1)[1], []).append(key)
-    unresolved = {}
     for name, info in projects.items():
         if not info['clips']:
             continue
@@ -182,6 +149,7 @@ def main():
         print('PROJECT %s %s %s %s' % (name, folder, character or '-', root or '-'))
         files = [f for f in info['files'] if at.norm(f).startswith('behaviors\\')]
         named = set()
+        events = {}
         for f in files:
             graph = project.behaviour(f)
             if graph is None:
@@ -197,8 +165,21 @@ def main():
                         name, graph.name, event, '|'.join(clips) or '-', graph.name_of(sm), graph.name_of(state),
                         '/%d' % nested if nested is not None else '', ' by ' + ','.join(why) if why else ''))
                     named.update(clips)
-                    if len(clips) != 1:
-                        unresolved.setdefault(graph.name, graph)
+                    events.setdefault(event.lower(), event)
+        top = project.behaviour(root) if root else None
+        for key in sorted(events) if top is not None else []:
+            event = events[key]
+            groups = {}
+            for hand, got in at.swings(project, top, event, info['clips']).items():
+                groups.setdefault(repr(got), (got, []))[1].append(at.HANDS[hand])
+            for got, hands in groups.values():
+                named_hands = 'any' if len(hands) == len(at.HANDS) else ','.join(hands)
+                if isinstance(got, str):
+                    print('UNTIMED %s %s %s %s' % (name, event, named_hands, got))
+                else:
+                    print('SWING %s %s %s length %s hits %s speed %s clips %s' % (
+                        name, event, named_hands, got['length'], ','.join(str(h) for h in got['hits']),
+                        got['speed'], '|'.join(got['clips'])))
         for problem in project.problems:
             print('NONE %s' % problem)
         for clip in sorted(named):
@@ -215,8 +196,6 @@ def main():
                     name, clip, t['length'], ','.join(str(h) for h in t['hits']) or '-',
                     t['stop'] if t['stop'] is not None else '-', c['speed'], c['cropStart'], c['cropEnd'],
                     ','.join('%s:%s' % tr for tr in c['triggers']) or '-'))
-    for key in sorted(unresolved):
-        dump(key, store.read(key))
     return 0
 
 

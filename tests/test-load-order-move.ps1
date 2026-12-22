@@ -270,10 +270,12 @@ try {
     $three = $masters5 + @('_ResourcePack.esl', 'A.esm', 'B.esp', 'Thornswood-Content.esp', 'Thornswood-Last.esp')
     Put (Join-Path $root 'records/load-order.json') (Format-ThornswoodLoadOrderRecord -Slug abc -Revision 3 -Order $three)
     Put (Join-Path $root 'records/collection.json') '{"collection":"abc","revision":4,"plugins":[{"name":"A.esm","master":true},{"name":"B.esp","master":false},{"name":"New.esp","master":false}]}'
-    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"B.esp","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"New.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}')
     Copy-Item -LiteralPath $fixtureRecord -Destination (Join-Path $root 'records\creation-plugins.json')
     $co = Get-ThornswoodContentOrder -Repo $root
     Same 'C8 the content order: Fish.esm after the masters, the revision''s new plugin on the end of the rest' $co.Names ($masters5 + @($fish, '_ResourcePack.esl', 'A.esm', 'B.esp', 'Thornswood-Content.esp', 'New.esp', 'Thornswood-Last.esp'))
+    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"B.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Yes 'C8 a plugin the record names before its revision is published stays out of the content order' ((Get-ThornswoodContentOrder -Repo $root).Names -notcontains 'New.esp')
     Remove-Item -LiteralPath (Join-Path $root 'records\creation-plugins.json')
     $co2 = Get-ThornswoodContentOrder -Repo $root
     Yes 'C9 without the record nothing goes in ahead' ($co2.Names -notcontains $fish -and $co2.Names[5] -eq '_ResourcePack.esl')
@@ -399,6 +401,26 @@ if (mode === 'clean') {
   yes('E11 and passes once forgetPlugins names that plugin', r4.stops.length === 0);
   const r5 = C.scan(asFiles(forms), [{ name: 'private/y.json', doc: { baseId: 0x0001a26f, guard: 'ff000abc', '0001a26f': 1 } }], was, now, []);
   yes('E12 a raw base master id in a register names the same record either way and is let be', r5.stops.length === 0 && r5.kept >= 2);
+  // #9874: a character's number and an old needs record's weather look like
+  // raw ids of a plugin that moves. 0x07000801 is Sword.esp's before the move.
+  const sword = C.idOfDesc('801:Sword.esp', was);
+  const f6 = JSON.parse(JSON.stringify(forms));
+  f6[0].profileId = sword;
+  f6[0].dynamicFields.thornswoodSocialView = { letterTo: [ { pid: sword } ], owner: { profileId: sword } };
+  f6[0].dynamicFields.thornswoodNeeds = { sky: sword.toString(16).padStart(8, '0') };
+  const eight = '13230601';   // a character's number in decimal, eight digits
+  const wide = C.makeOrder(was.all.concat(Array.from({ length: 24 }, (x, i) => 'Pad' + i + '.esp')), (n) => (was.at.get(n.toLowerCase()) || {}).light);
+  const wideNow = C.makeOrder(now.all.concat(Array.from({ length: 24 }, (x, i) => 'Pad' + i + '.esp')), (n) => (now.at.get(n.toLowerCase()) || {}).light);
+  const r6 = C.scan(asFiles(f6), [{ name: 'private/characters.json', doc: { who: { [eight]: { name: 'A' } } } },
+    { name: 'private/x.json', doc: { guests: { [eight]: 1 }, by: eight, masterPid: sword } }], wide, wideNow, []);
+  yes("E15 a character's number is no form id, under a key that names a person or as somebody the registers know", r6.stops.length === 0 && r6.people >= 7);
+  if (r6.stops.length) { r6.stops.forEach((s) => out.push('      ' + s)); }
+  yes('E16 a weather an old needs record kept as a bare number is counted apart', r6.skies === 1);
+  const r7 = C.scan(asFiles(forms), [{ name: 'private/x.json', doc: { guests: { [eight]: 1 } } }], wide, wideNow, []);
+  yes('E17 the same eight digits nobody is known by still stop it', r7.stops.some((s) => /key 13230601 is the raw id 13230601/.test(s)));
+  const f8 = JSON.parse(JSON.stringify(forms)); f8[0].dynamicFields.thornswoodOther = { sky: '07000801', grid: sword };
+  const r8 = C.scan(asFiles(f8), [], was, now, []);
+  yes('E18 and so does a bare number anywhere else, or under a word that only ends like one', r8.stops.length === 2);
 }
 console.log(out.join('\n'));
 '@
