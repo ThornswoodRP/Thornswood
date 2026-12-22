@@ -143,6 +143,6 @@ try {
     process.exitCode = fail ? 1 : 0;
   }
 } catch (e) {
-  console.log('FAIL  the harness ran to the end: ' + (e && e.stack || e));
+  console.log('FAIL  the harness ran to the end: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
 }
