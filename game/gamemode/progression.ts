@@ -870,7 +870,7 @@
   /* The unlocks and the fishing level one still waits for, as words, '' when it waits for none. */
   function unlockWaits(state,id) {
     var u=UNLOCKS[id], waits=(u.needs||[]).filter(function(need){return !holdsUnlock(state,need);}).map(function(need){return UNLOCKS[need].name;});
-    var level=state && Number(state.fishingLevel)||0;
+    var level=(state && Number(state.fishingLevel)) || 0;
     if (u.level && level<u.level) waits.push('fishing level '+u.level);
     return waits.join(' and ');
   }
