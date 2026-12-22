@@ -966,7 +966,8 @@ instead of refusing the whole document), Keys.cs (the few Thornswood keys the
 Play page and the voice line name, read out of `Thornswood.ini`), Diag.cs (`Profile\Reports`), Files.cs (the logs and the newest crash
 for the support report), Secrets.cs (DPAPI and locking a file to this account), Junction.cs
 (making and reading junctions without cmd), Steam.cs (finding Steam and its
-Skyrim), Online.cs (the headcount the server publishes), Reach.cs (the server test: the
+Skyrim), Online.cs (the headcount the server publishes), ReadTrace.cs (how far
+a failed plain http read of the game server got, for launcher.log, #8963), Reach.cs (the server test: the
 server's name looked up once, then that address pinged and its ports tried, so a
 failed lookup reads as one and not as a server that did not answer, #8908), Art.cs (the art inside the exe, and the
 full animated backdrop, `launcher-banner.webp`, an animated WebP that

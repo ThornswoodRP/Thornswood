@@ -66,6 +66,7 @@ namespace Thornswood
             got.Max = fallbackMax;
             string url = "";
             string why = null;
+            string traced = null, tracedShape = null;
             Exception error = null;
             try
             {
@@ -75,7 +76,12 @@ namespace Thornswood
                     // A server that is up but has not written the file yet
                     // should not hold the page for thirty seconds: the answer
                     // has 2.5 seconds to start (Http).
-                    byte[] raw = Http.GetOrNull(url, 2500, Http.DefaultReadMs, out why);
+                    byte[] raw;
+                    using (ReadTrace trace = ReadTrace.Watch(url))
+                    {
+                        raw = Http.GetOrNull(url, 2500, Http.DefaultReadMs, out why);
+                        if (raw == null && trace != null) { traced = trace.Line(); tracedShape = trace.Shape; }
+                    }
                     if (raw != null)
                     {
                         int at = 0;
@@ -98,6 +104,7 @@ namespace Thornswood
             }
             catch (Exception ex) { why = Failure.Plain(ex, null); error = ex; }
             SayWhenItChanges(resourcePort, url, why, error);
+            SayTraceWhenItChanges(resourcePort, url, traced, tracedShape);
             return got;
         }
 
@@ -128,6 +135,30 @@ namespace Thornswood
                     ". The Play page shows the seats alone until it reads. Said again when that changes.");
             else if (was != null)
                 Swallow.Say("Online.AskPort", "how many are awake reads again from " + url + ".");
+        }
+
+        // What shape the last failed read of each port had (ReadTrace.Shape):
+        // null when it read, or when nothing could be traced.
+        static readonly System.Collections.Generic.Dictionary<int, string> lastShape = new System.Collections.Generic.Dictionary<int, string>();
+
+        /// <summary>
+        /// How far a failed read got, in launcher.log (#8963): the route,
+        /// whether the connection was new or reused, and the connect and
+        /// answer times, which the one wait in Http cannot tell apart. Said
+        /// when the shape of the failure changes, not on every ask, as
+        /// SayWhenItChanges does for the reason.
+        /// </summary>
+        static void SayTraceWhenItChanges(int port, string url, string traced, string shape)
+        {
+            lock (lastShape)
+            {
+                string was;
+                if (!lastShape.TryGetValue(port, out was)) was = null;
+                if (string.Equals(was, shape, StringComparison.Ordinal)) return;
+                lastShape[port] = shape;
+            }
+            if (traced != null)
+                Swallow.Say("Online.AskPort", "the read of " + url + " " + traced + ". Said again when that changes.");
         }
 
         /// <summary>What to put on the Play page. Empty when there is nothing worth saying.</summary>

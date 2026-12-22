@@ -654,11 +654,19 @@ namespace Thornswood
             // list could not be read" left no line to say whether the server
             // was down, answered 404 or sent a list that did not parse.
             string why;
-            byte[] raw = Http.GetOrNull(url, 4000, 4000, out why);
+            byte[] raw;
+            string traced = null;
+            // How far a failed read got, said with it (#8963).
+            using (ReadTrace trace = ReadTrace.Watch(url))
+            {
+                raw = Http.GetOrNull(url, 4000, 4000, out why);
+                if (raw == null && trace != null) traced = trace.Line();
+            }
             if (raw == null)
             {
                 manifestFailedFrom = url; manifestFailedAt = DateTime.UtcNow;
                 Swallow.Say("Verify.Manifest", "the server's mod list could not be read from " + url + ": " + why);
+                if (traced != null) Swallow.Say("Verify.Manifest", "the read of " + url + " " + traced + ".");
                 return null;
             }
             try
