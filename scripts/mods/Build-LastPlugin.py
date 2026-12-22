@@ -1203,11 +1203,11 @@ FIELDS = {
     # form id first.
     b'REFR': {
         'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'XOWN', b'XLIB', b'XEMI', b'XMBR', b'XLTW', b'XTNM',
-                b'XATR', b'INAM'},
+                b'XATR', b'INAM', b'XLRM'},
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,)), b'XPWR': (8, (0,)),
-                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,))},
-        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW',
+                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,)), b'XPOD': (8, (0, 4)), b'XLOC': (20, (4,))},
+        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW', b'XRMR',
                   b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XTRI', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
         'strings': set(),
         'drop': set(),
@@ -1364,11 +1364,11 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
                 o = 8 + 8 * i
                 struct.pack_into('<I', b, o, rn.one(src, struct.unpack_from('<I', b, o)[0], what))
             b = bytes(b)
-        elif entry.tag == b'ACHR' and t in (b'XPRD', b'XPPA'):
+        elif entry.tag in (b'ACHR', b'REFR') and t in (b'XPRD', b'XPPA'):
             if len(b) != (4 if t == b'XPRD' else 0):
                 raise SystemExit('STOP. %s carries malformed patrol data. Nothing was written.' % what)
-        elif t == b'PDTO' and entry.tag == b'ACHR':
-            # TES5Edit's placed-NPC definition: the union is either a
+        elif t == b'PDTO' and entry.tag in (b'ACHR', b'REFR'):
+            # TES5Edit's placed-NPC and placed-object definitions: the union is either a
             # dialogue FormID (0) or a four-character subtype (1).
             if len(b) != 8:
                 raise SystemExit('STOP. %s carries malformed patrol topic data. Nothing was written.' % what)
