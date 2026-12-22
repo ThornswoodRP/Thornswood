@@ -56,7 +56,8 @@ const HALL = '115c21:WindhelmSSE.esp', START = Date.UTC(2026, 9, 26);
 const w = standIn.world({ name: 'office', settings: { thornswoodDevs: [1009] }, files: { 'private/allowed.json': {
   profiles: [1000, 1001, 1002, 1003, 1009],
   accounts: { 1000: 'acct-ysolda', 1001: 'acct-kodlak', 1002: 'acct-vilkas', 1003: 'acct-aela', 1009: 'acct-sam' },
-  businessOwnerProfiles: [1000], factionLeaderProfiles: { 'Companions Leader': [1001] }, staffRoleProfiles: [1009]
+  businessOwnerProfiles: [1000], factionLeaderProfiles: { 'Companions Leader': [1001] }, staffRoleProfiles: [1009],
+  people: [{ id: 'acct-sam', name: 'Sam', profiles: [1009], roles: ['Gamemaster'] }]
 }, 'private/property.json': { claims: { [HALL]: { by: 1000, name: 'Ysolda', at: START - 86400000, touched: START - 86400000, locked: false } } } } });
 const CITY = '1a26f:Skyrim.esm', GOLD = 0xf, HONEY = w.idOf('10394d:Skyrim.esm');
 const CHEST_BASE = '1a6f3:Skyrim.esm';
@@ -248,7 +249,7 @@ yes('J1 a role without Events makes none for the group (' + put(VILKAS, 'Honey f
 yes('J2 the owner makes one for the group alone (' + put(YSOLDA, 'Tasting', 'The hall', 'Mead.', true) + ')', LAST === 'Your event is with staff for approval.');
 let ev = eventRows(VILKAS)[0] || {};
 yes('J3 a member sees it waiting, by the group (' + ev.host + ')', ev.group === KEY && ev.state === 'pending' && ev.host === 'The Bee' && !ev.mine);
-yes('J4 staff approve it', event(SAM, 'approve', ev.id, ev.revision) === 'Approved.');
+yes('J4 Sam, a Gamemaster, approves it', event(SAM, 'approve', ev.id, ev.revision) === 'Approved.');
 ev = eventRows(VILKAS)[0] || {};
 yes('J5 the member signs up', event(VILKAS, 'signup', ev.id, ev.revision) === 'You are going to Tasting.');
 yes('J6 Kodlak is not sent it, and cannot sign up by its number (' + event(KODLAK, 'signup', ev.id, ev.revision + 1) + ')', eventRows(KODLAK).length === 0 && !/are going/.test(w.heard(KODLAK).slice(-1)[0]));

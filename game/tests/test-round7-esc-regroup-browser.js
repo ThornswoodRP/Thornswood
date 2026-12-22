@@ -249,6 +249,18 @@ const expression = C.readText + ';(' + (function (sources) {
   events(false,eventRow);
   pressed('Sign up').click();
   yes('event signup sends the exact event identity and revision',lines.includes('/event-v1 '+JSON.stringify(['signup',eventRow.id,2])));
+  yes('nobody without Events in a group is offered a new one',!pressed('New event'));
+  menu.setEvents({profile:41,staff:false,hosts:[{key:'book:a',name:'The Bee'},{key:'book:b',name:'The Wasp'}],error:'',rows:[eventRow]});
+  pressed('New event').click();
+  [['Name','Archery'],['Where','The market'],['What','Bring a bow.'],['Gold each','50'],['Places','4']].forEach(function (f) {
+    var box=root.querySelector('[aria-label="'+f[0]+'"]');box.value=f[1];box.dispatchEvent(new Event('input'));
+  });
+  var host=root.querySelector('select[aria-label=By]');host.value='book:b';host.dispatchEvent(new Event('change'));
+  pressed('Only the group').click();
+  yes('the form says what leaves the pack',/200 gold/.test(root.querySelector('[data-total]').textContent));
+  pressed('Send to staff').click();
+  var made=JSON.parse((lines.filter(function (l) {return l.indexOf('/event-v1 ["create"')===0;}).pop()||'/event-v1 [0,{}]').slice(10))[1];
+  yes('a new event names its group, who sees it, the gold and the places',made.group==='book:b'&&made.only===true&&made.staff===false&&made.title==='Archery'&&made.gold===50&&made.places===4&&made.until>made.when);
   events(true,Object.assign({},eventRow,{state:'pending',members:[],mayApprove:false}));menu.openTab('staff-events');
   yes('staff who may not approve are not offered it',!!pressed('Edit')&&!pressed('Approve'));
   events(true,Object.assign({},eventRow,{state:'pending',members:[],mayApprove:true}));
