@@ -135,9 +135,13 @@ def av_object(b, at, strings):
     o += 4
     t = struct.unpack_from('<3f', b, o)
     o += 12
-    m = struct.unpack_from('<9f', b, o)                 # m11 m21 m31 m12 ... (nif.xml Matrix33)
+    # The turn's rows one after the other, as the game applies it to a point
+    # standing up beside it. nif.xml calls the second float m21, which reads as
+    # a column; taken so, a skeleton's hands sat 40 units behind its back
+    # (#9933).
+    m = struct.unpack_from('<9f', b, o)
     o += 36
-    rot = ((m[0], m[3], m[6]), (m[1], m[4], m[7]), (m[2], m[5], m[8]))
+    rot = (m[0:3], m[3:6], m[6:9])
     s = struct.unpack_from('<f', b, o)[0]
     o += 4 + 4                                          # scale, collision
     name = strings[name_i] if 0 <= name_i < len(strings) else ''
@@ -271,6 +275,19 @@ def havok_transform(m):
     return {'turn': turn, 'move': [round(m[12 + k] * HAVOK, 2) for k in range(3)]}
 
 
+def body_transform(b, at):
+    """Where a bhkRigidBodyT holds its shape under its node, as
+    havok_transform gives it: a move of four floats 52 bytes in, then the turn
+    as a quaternion, x, y, z, w. A plain bhkRigidBody has the same fields and
+    the game does not use them."""
+    x, y, z, w = struct.unpack_from('<4f', b, at + 68)
+    turn = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+    return {'turn': [[round(v, 4) for v in t] for t in turn],
+            'move': [round(v * HAVOK, 2) for v in struct.unpack_from('<3f', b, at + 52)]}
+
+
 def collision(b, blocks, names):
     """One dict a Havok block (bhk...): a collision object's node and body,
     a body's layer and shape, a shape's size in Skyrim's units, and the
@@ -296,6 +313,8 @@ def collision(b, blocks, names):
                     m = struct.unpack_from('<16f', b, at + 28 + 8)
                     row['transformHex'] = [round(v, 4) for v in m]
                     row['transform'] = havok_transform(m)
+                elif kind == 'bhkRigidBodyT':
+                    row['transform'] = body_transform(b, at)
             elif kind == 'bhkBoxShape':
                 hx, hy, hz = struct.unpack_from('<3f', b, at + 16)
                 row['halfExtents'] = [round(v * HAVOK, 1) for v in (hx, hy, hz)]
