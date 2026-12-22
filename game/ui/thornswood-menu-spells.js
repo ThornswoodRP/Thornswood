@@ -150,7 +150,7 @@
     left: function (t) { if (t && t.source === 'learning') typed = ''; },
     drawnFrom: function (t) {
       var c = S.character;
-      return t.source === 'learning' ? {data: [c.book, c.spells, c.spellPoints, c.spellFrom, c.staff, c.college, c.traditions, c.ranks, c.schools, c.note]} : null;
+      return t.source === 'learning' ? {data: [c.book, c.spells, c.spellPoints, c.spellFrom, c.staff, c.college, c.traditions, c.ranks, c.schools, c.note, K.picking()]} : null;
     }
   });
   K.share({learningParts: parts});

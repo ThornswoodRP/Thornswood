@@ -411,6 +411,8 @@
 
   document.addEventListener('keydown', function (ev) {
     if (K.each('keydownAlways', ev)) return;
+    // Enter held down on a button is one press of it.
+    if (S.shown && ev.repeat && ev.key === 'Enter' && ev.target && ev.target.tagName === 'BUTTON' && ev.preventDefault) ev.preventDefault();
     if (!S.shown || ev.defaultPrevented || ev.repeat) return;
     if (K.each('keydown', ev)) return;
     if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (S.leaveChoice) cancelLeave(); else if (inboxBox) showInbox(false); else requestClose('escape'); return; }

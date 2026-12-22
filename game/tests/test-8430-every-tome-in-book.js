@@ -20,7 +20,7 @@
 //      (Spell Tome: Detect Undead teaches Detect Dead), so no tome the world
 //      hands out, or a Mage writes, is refused as off the book;
 //   3. scripts/dev/Write-SystemLists.js keeps no copy of its own: it reads the
-//      K panel's book, and the content chain names that file among its uses;
+//      menu's book, and the content chain names that file among its uses;
 //   4. the rules teach a rune and Turn Lesser Undead from their tomes to a
 //      Mage of the school at Advanced with a point, and refuse a Mage still
 //      Novice there.
@@ -57,12 +57,12 @@ const server = new Function('return ' + prog.slice(at + 'var SPELLS = '.length, 
 const ui = read('game/ui/thornswood-skills.js');
 const uat = ui.indexOf('    spells: {');
 const ufrom = ui.indexOf('schools: {', uat);
-const uto = ui.indexOf('\n    },', ufrom);
+const uto = ui.indexOf('\n    }', ufrom);
 let panel = null;
 try { panel = new Function('return ' + ui.slice(ufrom + 'schools: '.length, uto))(); } catch (e) { console.log('  ' + e.message); }
-yes('1 the K panel\'s book reads', !!panel);
+yes('1 the menu\'s book reads', !!panel);
 if (!panel) { done(); return; }
-yes('1 the server\'s book and the K panel\'s book are the same lists, in the same order',
+yes('1 the server\'s book and the menu\'s book are the same lists, in the same order',
     JSON.stringify(server) === JSON.stringify(panel));
 yes('1 the three runes are Advanced Destruction and Turn Lesser Undead Advanced Restoration, in both',
     Object.keys(FOUR).every(function (n) {
@@ -86,7 +86,7 @@ yes('2 every one of them teaches a spell in the book' + (offBook.length ? ' (not
 const lists = read('scripts/dev/Write-SystemLists.js');
 yes('3 the system lists keep no spell list of their own',
     !/advanced:\s*\['Firebolt'/.test(lists) && /const spellLists = bookSchools\(\);/.test(lists));
-yes('3 they read the K panel\'s book', /'game', 'ui', 'thornswood-skills\.js'/.test(lists));
+yes('3 they read the menu\'s book', /'game', 'ui', 'thornswood-skills\.js'/.test(lists));
 const chain = JSON.parse(read('scripts/mods/content-tables.json'));
 const step = (chain.steps || chain.chain || []).filter(function (x) { return x.tool === 'scripts/dev/Write-SystemLists.js'; })[0] ||
   (function () { for (const k in chain) { if (Array.isArray(chain[k])) { const f = chain[k].filter(function (x) { return x && x.tool === 'scripts/dev/Write-SystemLists.js'; })[0]; if (f) return f; } } return null; })();

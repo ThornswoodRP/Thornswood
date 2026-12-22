@@ -13,13 +13,13 @@
 //      the same measured path as the Wall: one garment, two, a warm one, an
 //      enchanted one, one at 85%, one in the pack, somebody who is not a
 //      person, a Wall on top, and a blow that kills
-//   C  the K panel's profession card in a stand-in document: Warmth and
+//   C  the menu's Class and profession page: Warmth and Hidden
 //      Armour, the lit one, the press that sends, the answer and a refusal
 //   D  the page, the numbers and the words: the tailor page against the
 //      code, and nobody told to type the line
 //
 // Read only. Drives the real blocks out of gamemode.js and the real page out
-// of game/ui/thornswood-skills.js.
+// of game/ui.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -380,7 +380,7 @@ attempt('B: the 10%', function () {
 // ----------------------------------------- C. the Class and profession page --
 attempt('C: the page of the menu', function () {
   const m = require('../../tests/fixtures/esc-pages')();
-  const picks = function () { return m.told.filter(function (l) { return /pick weave/.test(l); }).map(function (l) { return l.slice(l.indexOf('pick ')); }); };
+  const picks = function () { return m.lines.filter(function (l) { return /^\/pick weave/.test(l); }); };
   const lit = function () { return ['Warmth', 'Hidden armour'].filter(function (n) { const b = m.button(n); return b && b.classList.contains('on'); }).join(); };
   send(WEAVER, '/pick weave warmth');
   m.show('skill-class', view(TAILOR));
@@ -391,15 +391,15 @@ attempt('C: the page of the menu', function () {
   m.press('Warmth');
   yes('C3: a press on the lit one sends nothing', picks().length === 0);
   m.press('Hidden armour');
-  yes('C3: a press on Hidden armour sends the pick, once (' + picks().join(' | ') + ')', picks().join() === 'pick weave armour');
+  yes('C3: a press on Hidden armour sends the pick, once (' + picks().join(' | ') + ')', picks().join() === '/pick weave armour');
   // Through the server, the way the front plugin turns it into /pick.
-  send(WEAVER, '/' + picks()[0]);
+  send(WEAVER, picks()[0]);
   m.show('skill-class', view(WEAVER));
   yes('C4: the answer lights Hidden armour', lit() === 'Hidden armour');
   m.press('Warmth');
-  yes('C5: and Warmth can be pressed again straight away', picks().length === 2 && picks()[1] === 'pick weave warmth');
+  yes('C5: and Warmth can be pressed again straight away', picks().length === 2 && picks()[1] === '/pick weave warmth');
   m.show('skill-class', Object.assign(view(WEAVER), { note: { text: 'a garment carries warmth or armour', at: Date.now() + 1, about: 'weave' } }));
-  yes('C6: a refusal about weave is shown (' + m.status() + ')', /a garment carries warmth or armour/.test(m.status()));
+  yes('C6: a refusal about weave is shown (' + m.status() + ')', /a garment carries warmth or armour/i.test(m.status()));
   m.press('Warmth');
   yes('C6: and Warmth can be sent again', picks().length === 3);
 });

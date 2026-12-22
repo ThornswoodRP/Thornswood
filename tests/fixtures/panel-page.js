@@ -284,6 +284,8 @@ function makePage() {
         l.heard++;
         l.fn.call(node, ev);
       }
+      // The handler a page set as a property, when the event bubbles or is on its own node.
+      if (!capture && !ev.now && node.nodeType === 1 && typeof node['on' + type] === 'function') { ev.currentTarget = node; node['on' + type](ev); }
     }
     for (let i = pathUp.length - 1; i >= 1 && !ev.stopped; i--) { run(pathUp[i], true, false); }
     if (!ev.stopped) { run(pathUp[0], false, true); }

@@ -161,7 +161,7 @@
     name: 'skill tree', views: {'from:tree': view},
     drawnFrom: function (t) {
       var c = S.character;
-      return t.source === 'tree' ? {data: [c.treeBranches, c.points, c.pointOrigins, c.unlocks, c.changeChoices, c.perkClocks, c.note]} : null;
+      return t.source === 'tree' ? {data: [c.treeBranches, c.points, c.pointOrigins, c.unlocks, c.changeChoices, c.perkClocks, c.note, K.picking()]} : null;
     }
   });
 })();

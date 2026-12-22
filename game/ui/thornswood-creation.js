@@ -288,6 +288,8 @@
     style.textContent = [window.thornswoodTheme.css('#' + ID), K.partCss('#' + ID), CSS].join('\n');
     document.head.appendChild(style);
     root = el('div'); root.id = ID;
+    // Enter held down on a button is one press of it.
+    root.onkeydown = function (ev) { if (ev.repeat && ev.key === 'Enter' && ev.target.tagName === 'BUTTON') ev.preventDefault(); };
     stepLine = el('span', 'dim');
     head.appendChild(stepLine);
     side = el('div', 'side'); content = el('div', 'content'); foot = el('div', 'foot');

@@ -119,7 +119,7 @@
     name: 'class and profession', views: {'from:class': view},
     drawnFrom: function (t) {
       var c = S.character;
-      return t.source === 'class' ? {data: [c['class'], c.profession, c.half, c.schools, c.ranks, c.progress, c.apprentice, c.changeChoices, c.points, c.weave, c.note]} : null;
+      return t.source === 'class' ? {data: [c['class'], c.profession, c.half, c.schools, c.ranks, c.progress, c.apprentice, c.changeChoices, c.points, c.weave, c.note, K.picking()]} : null;
     }
   });
 })();
