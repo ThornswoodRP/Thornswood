@@ -91,7 +91,9 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   station stands on the lowest sample. Out of doors every sample lies above
   the water of its cell, and on no triangle the navmesh marks as a preferred
   path, the roads and streets Bethesda sets so people walk them (#8980: a
-  kiln stood in Dawnstar's street).
+  kiln stood in Dawnstar's street). Indoors a lab's back, the side away from
+  where its user stands, is against a wall: all along it, 24 units behind,
+  there is no navmesh at its floor (#9501: labs stood out in a shop's floor).
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or small static overlaps it (each one's bounds, turned and scaled as it is
@@ -220,8 +222,11 @@ KINDS = {
              'user': (-35.0, -300.0, 35.0, -236.0), 'flat': 32.0, 'reach': 1600, 'step': 48, 'sample': 32.0, 'shore': 120.0, 'embedded': True},
     'hive': {'base': 0xDBF8B3, 'edid': 'ThornswoodFloraBeehive', 'name': 'beehive',
              'user': (-35.0, -180.0, 35.0, -115.0), 'flat': 40.0, 'reach': 1200, 'step': 32},
+    # The lab stands with its back to a wall (#9501): out in a shop's floor
+    # it stood where people walk (166 units out from Skyrim's lab in
+    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut).
     'lab': {'base': 0x42E69, 'edid': 'ThornswoodCraftingAlchemyWorkbench', 'name': 'alchemy lab',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16, 'wall': 24.0},
     # The well bucket (#1382) is an activator somebody walks up to and
     # presses: they stand in front of it, inside the game's reach of it.
     'well': {'base': 0x18030, 'edid': 'ThornswoodActivatorWellBucket', 'name': 'well bucket',
@@ -856,10 +861,26 @@ class Spot(object):
                     return None, 'the vein hangs over a drop'
                 if self.water is not None and g < self.water + DRY:
                     return None, 'the vein lies in the water'
+        if self.k.get('wall') and not self.outdoors and not self.against_wall(x, y, a, ob, z):
+            return None, 'its back is not against a wall'
         hit = self.touching(close, mine, boxes, z + CLEAR_BELOW, z + CLEAR_ABOVE)
         if hit:
             return None, hit
         return (z, lo, hi), 'clear'
+
+    def against_wall(self, x, y, a, ob, z):
+        """Whether the station's back, the side away from where its user
+        stands, is against a wall (#9501): all along it, the kind's wall
+        units behind it, there is no navmesh at its floor. The navmesh is cut
+        round every wall and everything solid, so where it stops nobody
+        walks."""
+        back = ob[4] + self.k['wall']
+        for lx, _ in grid(ob[0] + 8.0, back, ob[3] - 8.0, back, SAMPLE):
+            dx, dy = wb.turn_xy(lx, back, a)
+            g = self.ground.at(x + dx, y + dy, z)
+            if g is not None and abs(g - z) <= self.storey:
+                return False
+        return True
 
     def nearest(self, x, y, a, z, ob):
         best = (1e9, None)

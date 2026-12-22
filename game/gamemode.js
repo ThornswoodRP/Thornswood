@@ -30,7 +30,7 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
-"dungeon-tiers.json":{"issue":8100,"decided":"Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).","about":"The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn is every door from outside a place with copies into its rooms: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101).","copyIds":{"first":"200000","step":"4000"},"places":[{"name":"Redbelly Mine","hold":"the Rift","location":"1382e:Skyrim.esm","tiers":[1,2],"cells":["1382e:Skyrim.esm"],"waysIn":{"60c5f:Skyrim.esm":{"room":"1382e:Skyrim.esm","pos":[1521.3955078125,-340.5740966796875,217.80494689941406],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"200000","cells":{"1382e:Skyrim.esm":"200000:Thornswood-Content.esp"}}}},{"name":"Pinewatch","hold":"Falkreath","location":"1928a:Skyrim.esm","tiers":[1,2],"cells":["1522f:Skyrim.esm","1f359:Skyrim.esm"],"waysIn":{"15e65:Skyrim.esm":{"room":"1522f:Skyrim.esm","pos":[-1542.009521484375,-445.98187255859375,624],"rot":[0,0,-1.570786952972412]}},"copies":{"2":{"first":"204000","cells":{"1522f:Skyrim.esm":"204000:Thornswood-Content.esp","1f359:Skyrim.esm":"204001:Thornswood-Content.esp"}}}},{"name":"Folgunthur","hold":"Hjaalmarch","location":"19179:Skyrim.esm","tiers":[1,2],"cells":["15280:Skyrim.esm","ab531:Skyrim.esm"],"waysIn":{"15dc9:Skyrim.esm":{"room":"15280:Skyrim.esm","pos":[10830.5986328125,5827.40185546875,1296],"rot":[0,0,-0.7853981852531433]}},"copies":{"2":{"first":"208000","cells":{"15280:Skyrim.esm":"208000:Thornswood-Content.esp","ab531:Skyrim.esm":"208001:Thornswood-Content.esp"}}}},{"name":"Chillwind Depths","hold":"Hjaalmarch","location":"19154:Skyrim.esm","tiers":[1,2],"cells":["3e908:Skyrim.esm"],"waysIn":{"15d7d:Skyrim.esm":{"room":"3e908:Skyrim.esm","pos":[2216.749267578125,4959.0771484375,6305.5869140625],"rot":[0,0,-1.9499927759170532]}},"copies":{"2":{"first":"20c000","cells":{"3e908:Skyrim.esm":"20c000:Thornswood-Content.esp"}}}},{"name":"Harmugstahl","hold":"the Reach","location":"19194:Skyrim.esm","tiers":[1,2],"cells":["5f536:Skyrim.esm"],"waysIn":{"15e01:Skyrim.esm":{"room":"5f536:Skyrim.esm","pos":[3022.411865234375,3143.60986328125,50.54911804199219],"rot":[0,0,-3.1415927410125732]}},"copies":{"2":{"first":"210000","cells":{"5f536:Skyrim.esm":"210000:Thornswood-Content.esp"}}}},{"name":"Serpent's Bluff Redoubt","hold":"Whiterun","location":"192c4:Skyrim.esm","tiers":[1,2],"cells":["151fa:Skyrim.esm"],"waysIn":{"54b68:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[944,1408,477.987548828125],"rot":[0,0,1.408996820449829]},"5ce60:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[1976,-1536,832],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"214000","cells":{"151fa:Skyrim.esm":"214000:Thornswood-Content.esp"}}}},{"name":"Haemar's Shame","hold":"Falkreath","location":"1918f:Skyrim.esm","tiers":[1,2],"cells":["216bb:Skyrim.esm","15268:Skyrim.esm"],"waysIn":{"52537:Skyrim.esm":{"room":"15268:Skyrim.esm","pos":[4833.59375,1912.4342041015625,-197.6555633544922],"rot":[0,0,-1.5291998386383057]},"5253e:Skyrim.esm":{"room":"216bb:Skyrim.esm","pos":[1635.6455078125,-5952.63623046875,7167.77001953125],"rot":[0,0,-0.10000025480985641]}},"copies":{"2":{"first":"218000","cells":{"216bb:Skyrim.esm":"218000:Thornswood-Content.esp","15268:Skyrim.esm":"218001:Thornswood-Content.esp"}}}},{"name":"Geirmund's Hall","hold":"the Rift","location":"19188:Skyrim.esm","tiers":[1,2,3],"cells":["a5a71:Skyrim.esm"],"waysIn":{"15de7:Skyrim.esm":{"room":"a5a71:Skyrim.esm","pos":[-559.4869384765625,-368.5782165527344,469.62225341796875],"rot":[-0.0000023841860183893004,8.742288315488622e-8,0.0000014305115882962127]}},"copies":{"2":{"first":"21c000","cells":{"a5a71:Skyrim.esm":"21c000:Thornswood-Content.esp"}},"3":{"first":"220000","cells":{"a5a71:Skyrim.esm":"220000:Thornswood-Content.esp"}}}},{"name":"Kilkreath Ruins","hold":"Haafingar","location":"19260:Skyrim.esm","tiers":[1,2,3],"cells":["4624f:Skyrim.esm","27d1c:Skyrim.esm"],"waysIn":{"465a1:Skyrim.esm":{"room":"4624f:Skyrim.esm","pos":[1311.9696044921875,-2848.054443359375,896],"rot":[0,0,0]}},"copies":{"2":{"first":"224000","cells":{"4624f:Skyrim.esm":"224000:Thornswood-Content.esp","27d1c:Skyrim.esm":"224001:Thornswood-Content.esp"}},"3":{"first":"228000","cells":{"4624f:Skyrim.esm":"228000:Thornswood-Content.esp","27d1c:Skyrim.esm":"228001:Thornswood-Content.esp"}}}},{"name":"Bleak Falls Barrow","hold":"Falkreath","location":"18ee9:Skyrim.esm","tiers":[1,2,3,4],"cells":["371dd:Skyrim.esm","371de:Skyrim.esm"],"waysIn":{"15da5:Skyrim.esm":{"room":"371de:Skyrim.esm","pos":[-7329.4384765625,978.8897705078125,573.1339111328125],"rot":[0,0,1.5707985162734985]},"2893f:Skyrim.esm":{"room":"371dd:Skyrim.esm","pos":[-13484.37890625,-469.65704345703125,1688.04541015625],"rot":[0,0,1.5707980394363403]}},"copies":{"2":{"first":"22c000","cells":{"371dd:Skyrim.esm":"22c000:Thornswood-Content.esp","371de:Skyrim.esm":"22c001:Thornswood-Content.esp"}},"3":{"first":"230000","cells":{"371dd:Skyrim.esm":"230000:Thornswood-Content.esp","371de:Skyrim.esm":"230001:Thornswood-Content.esp"}},"4":{"first":"234000","cells":{"371dd:Skyrim.esm":"234000:Thornswood-Content.esp","371de:Skyrim.esm":"234001:Thornswood-Content.esp"}}}},{"name":"Labyrinthian","hold":"Hjaalmarch","location":"19262:Skyrim.esm","tiers":[5],"cells":["83559:Skyrim.esm","91872:Skyrim.esm","f2cab:Skyrim.esm"],"copies":{}},{"name":"Ysgramor's Tomb","hold":"Winterhold","location":"19265:Skyrim.esm","tiers":[5],"cells":["15254:Skyrim.esm"],"copies":{}}]},
+"dungeon-tiers.json":{"issue":8100,"decided":"Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).","about":"The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.","copyIds":{"first":"200000","step":"4000"},"places":[{"name":"Redbelly Mine","hold":"the Rift","location":"1382e:Skyrim.esm","tiers":[1,2],"cells":["1382e:Skyrim.esm"],"waysIn":{"60c5f:Skyrim.esm":{"room":"1382e:Skyrim.esm","pos":[1521.3955078125,-340.5740966796875,217.80494689941406],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"200000","cells":{"1382e:Skyrim.esm":"200000:Thornswood-Content.esp"}}}},{"name":"Pinewatch","hold":"Falkreath","location":"1928a:Skyrim.esm","tiers":[1,2],"cells":["1522f:Skyrim.esm","1f359:Skyrim.esm"],"waysIn":{"15e65:Skyrim.esm":{"room":"1522f:Skyrim.esm","pos":[-1542.009521484375,-445.98187255859375,624],"rot":[0,0,-1.570786952972412]}},"copies":{"2":{"first":"204000","cells":{"1522f:Skyrim.esm":"204000:Thornswood-Content.esp","1f359:Skyrim.esm":"204001:Thornswood-Content.esp"}}}},{"name":"Folgunthur","hold":"Hjaalmarch","location":"19179:Skyrim.esm","tiers":[1,2],"cells":["15280:Skyrim.esm","ab531:Skyrim.esm"],"waysIn":{"15dc9:Skyrim.esm":{"room":"15280:Skyrim.esm","pos":[10830.5986328125,5827.40185546875,1296],"rot":[0,0,-0.7853981852531433]}},"copies":{"2":{"first":"208000","cells":{"15280:Skyrim.esm":"208000:Thornswood-Content.esp","ab531:Skyrim.esm":"208001:Thornswood-Content.esp"}}}},{"name":"Chillwind Depths","hold":"Hjaalmarch","location":"19154:Skyrim.esm","tiers":[1,2],"cells":["3e908:Skyrim.esm"],"waysIn":{"15d7d:Skyrim.esm":{"room":"3e908:Skyrim.esm","pos":[2216.749267578125,4959.0771484375,6305.5869140625],"rot":[0,0,-1.9499927759170532]}},"copies":{"2":{"first":"20c000","cells":{"3e908:Skyrim.esm":"20c000:Thornswood-Content.esp"}}}},{"name":"Harmugstahl","hold":"the Reach","location":"19194:Skyrim.esm","tiers":[1,2],"cells":["5f536:Skyrim.esm"],"waysIn":{"15e01:Skyrim.esm":{"room":"5f536:Skyrim.esm","pos":[3022.411865234375,3143.60986328125,50.54911804199219],"rot":[0,0,-3.1415927410125732]}},"copies":{"2":{"first":"210000","cells":{"5f536:Skyrim.esm":"210000:Thornswood-Content.esp"}}}},{"name":"Serpent's Bluff Redoubt","hold":"Whiterun","location":"192c4:Skyrim.esm","tiers":[1,2],"cells":["151fa:Skyrim.esm"],"waysIn":{"54b68:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[944,1408,477.987548828125],"rot":[0,0,1.408996820449829]},"5ce60:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[1976,-1536,832],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"214000","cells":{"151fa:Skyrim.esm":"214000:Thornswood-Content.esp"}}}},{"name":"Haemar's Shame","hold":"Falkreath","location":"1918f:Skyrim.esm","tiers":[1,2],"cells":["216bb:Skyrim.esm","15268:Skyrim.esm"],"waysIn":{"52537:Skyrim.esm":{"room":"15268:Skyrim.esm","pos":[4833.59375,1912.4342041015625,-197.6555633544922],"rot":[0,0,-1.5291998386383057]},"5253e:Skyrim.esm":{"room":"216bb:Skyrim.esm","pos":[1635.6455078125,-5952.63623046875,7167.77001953125],"rot":[0,0,-0.10000025480985641]}},"copies":{"2":{"first":"218000","cells":{"216bb:Skyrim.esm":"218000:Thornswood-Content.esp","15268:Skyrim.esm":"218001:Thornswood-Content.esp"}}}},{"name":"Geirmund's Hall","hold":"the Rift","location":"19188:Skyrim.esm","tiers":[1,2,3],"cells":["a5a71:Skyrim.esm"],"waysIn":{"15de7:Skyrim.esm":{"room":"a5a71:Skyrim.esm","pos":[-559.4869384765625,-368.5782165527344,469.62225341796875],"rot":[-0.0000023841860183893004,8.742288315488622e-8,0.0000014305115882962127]}},"copies":{"2":{"first":"21c000","cells":{"a5a71:Skyrim.esm":"21c000:Thornswood-Content.esp"}},"3":{"first":"220000","cells":{"a5a71:Skyrim.esm":"220000:Thornswood-Content.esp"}}}},{"name":"Kilkreath Ruins","hold":"Haafingar","location":"19260:Skyrim.esm","tiers":[1,2,3],"cells":["4624f:Skyrim.esm","27d1c:Skyrim.esm"],"waysIn":{"465a1:Skyrim.esm":{"room":"4624f:Skyrim.esm","pos":[1311.9696044921875,-2848.054443359375,896],"rot":[0,0,0]}},"copies":{"2":{"first":"224000","cells":{"4624f:Skyrim.esm":"224000:Thornswood-Content.esp","27d1c:Skyrim.esm":"224001:Thornswood-Content.esp"}},"3":{"first":"228000","cells":{"4624f:Skyrim.esm":"228000:Thornswood-Content.esp","27d1c:Skyrim.esm":"228001:Thornswood-Content.esp"}}}},{"name":"Bleak Falls Barrow","hold":"Falkreath","location":"18ee9:Skyrim.esm","tiers":[1,2,3,4],"cells":["371dd:Skyrim.esm","371de:Skyrim.esm"],"waysIn":{"15da5:Skyrim.esm":{"room":"371de:Skyrim.esm","pos":[-7329.4384765625,978.8897705078125,573.1339111328125],"rot":[0,0,1.5707985162734985]}},"copies":{"2":{"first":"22c000","cells":{"371dd:Skyrim.esm":"22c000:Thornswood-Content.esp","371de:Skyrim.esm":"22c001:Thornswood-Content.esp"}},"3":{"first":"230000","cells":{"371dd:Skyrim.esm":"230000:Thornswood-Content.esp","371de:Skyrim.esm":"230001:Thornswood-Content.esp"}},"4":{"first":"234000","cells":{"371dd:Skyrim.esm":"234000:Thornswood-Content.esp","371de:Skyrim.esm":"234001:Thornswood-Content.esp"}}},"waysOut":{"2893f:Skyrim.esm":{"room":"371dd:Skyrim.esm","why":"The way out at the top, straight into the sanctum past the Golden Claw's door; a way out only, so no tier pick skips the claw (Patrick's answer A on 13 Dec 2026)."}}},{"name":"Labyrinthian","hold":"Hjaalmarch","location":"19262:Skyrim.esm","tiers":[5],"cells":["83559:Skyrim.esm","91872:Skyrim.esm","f2cab:Skyrim.esm"],"copies":{}},{"name":"Ysgramor's Tomb","hold":"Winterhold","location":"19265:Skyrim.esm","tiers":[5],"cells":["15254:Skyrim.esm"],"copies":{}}]},
 "furniture.json":{"_about":["Placeable furniture in a held building (#2679, the full list #9255). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.smithReach is how near a Smith must stand while a crafting station is made, in units. A maker who is a Smith counts.","limits.types says which kinds of base may be placed. A row whose type is off is not in the game at all.","categories: bench is where its pieces are made (woodworking, loom or forge), maker the half of a profession whose work they are, rank the rank they ask, kind what the panel calls them, inputs what one takes, by size where a category has sizes. smith: true asks for a Smith near.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/content_records/furniture.py writes them). A new row's ids are its editor ids' own: python3 scripts/mods/content_ids.py <editor id> prints one.","base is the record the piece stands as, and a look is offered once. A game chest holds loot and fills up again, so a container has own: true: it stands as a record of ours, an empty copy of like that never refills.","size picks the inputs in a category that has sizes. inputs, maker and kind on a row win over its category's. mid is half the height, where a hand on the piece is aimed.","decorationOnly: true is a station nobody can work at. road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":true},"smithReach":600},"categories":{"Seating":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Functional","inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Tables and desks":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Decoration","inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",2]]},"Shelves and cupboards":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Decoration","inputs":[["6f993:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},"Beds":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Functional","inputs":[["6f993:Skyrim.esm",10],["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",6]]},"Chests and containers":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Storage","inputs":[["6f993:Skyrim.esm",8],["5ace4:Skyrim.esm",3],["800e4:Skyrim.esm",2]]},"Small odds and ends":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Decoration","inputs":[["6f993:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},"Rugs":{"bench":"loom","maker":"Liverywright","rank":"novice","kind":"Decoration","inputs":[["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Curtains and banners":{"bench":"loom","maker":"Liverywright","rank":"novice","kind":"Decoration","inputs":[["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Bedrolls":{"bench":"loom","maker":"Liverywright","rank":"novice","kind":"Functional","inputs":[["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Lights":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["5ace4:Skyrim.esm",2]],"large":[["5ace4:Skyrim.esm",6]]}},"Metal pieces":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["5ace4:Skyrim.esm",2]],"large":[["5ace4:Skyrim.esm",6]]}},"Stone and pillars":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["71cf3:Skyrim.esm",8]],"large":[["71cf3:Skyrim.esm",50]]}},"Statues and shrines":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["71cf3:Skyrim.esm",25],["5ace4:Skyrim.esm",4]],"medium":[["71cf3:Skyrim.esm",50],["5ace4:Skyrim.esm",10]],"large":[["71cf3:Skyrim.esm",100],["5ace4:Skyrim.esm",10]]}},"Large odds and ends":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":[["71cf3:Skyrim.esm",50],["6f993:Skyrim.esm",12],["5ace4:Skyrim.esm",4]]},"Crafting stations":{"bench":"forge","maker":"Platewright","rank":"master","kind":"Functional","smith":true}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":57},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":48},{"key":"lowbackedchair","item":"6b234a","recipe":"c2b33e","edid":"ThornswoodFurnitureLowBackedChair","name":"Low-Backed Chair","base":"b9c04:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finearmchair","item":"c60193","recipe":"c8afbb","edid":"ThornswoodFurnitureFineArmchair","name":"Fine Armchair","base":"c8db9:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"upholsteredfinebench","item":"b33c95","recipe":"6732be","edid":"ThornswoodFurnitureUpholsteredFineBench","name":"Upholstered Fine Bench","base":"c2a00:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":54},{"key":"shortupholsteredbench","item":"b5c500","recipe":"c7e1ca","edid":"ThornswoodFurnitureShortUpholsteredBench","name":"Short Upholstered Bench","base":"c2a03:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":54},{"key":"plainfinebench","item":"c5c92d","recipe":"b2ab8c","edid":"ThornswoodFurniturePlainFineBench","name":"Plain Fine Bench","base":"c2a02:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finediningbench","item":"8db621","recipe":"80d8f6","edid":"ThornswoodFurnitureFineDiningBench","name":"Fine Dining Bench","base":"c84a4:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":48},{"key":"upperchair","item":"a4bd4a","recipe":"cc1e6c","edid":"ThornswoodFurnitureUpperChair","name":"Upper Chair","base":"21375:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"upperbench","item":"a1f54b","recipe":"a160f4","edid":"ThornswoodFurnitureUpperBench","name":"Upper Bench","base":"21374:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"shortupperbench","item":"c9b75b","recipe":"be09a1","edid":"ThornswoodFurnitureShortUpperBench","name":"Short Upper Bench","base":"77078:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"upperfootstoolbench","item":"a612f6","recipe":"98f99a","edid":"ThornswoodFurnitureUpperFootstoolBench","name":"Upper Footstool Bench","base":"1018e1:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8,"mid":25},{"key":"orcishchair","item":"a6adae","recipe":"8fc7d9","edid":"ThornswoodFurnitureOrcishChair","name":"Orcish Chair","base":"42b7f:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"farmhousebench","item":"6ba8ab","recipe":"bc54e3","edid":"ThornswoodFurnitureFarmhouseBench","name":"Farmhouse Bench","base":"a4ad6:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"highmoonchair","item":"94729b","recipe":"b5627e","edid":"ThornswoodFurnitureHighmoonChair","name":"Highmoon Chair","base":"102733:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"highmoonbench","item":"c44605","recipe":"948cce","edid":"ThornswoodFurnitureHighmoonBench","name":"Highmoon Bench","base":"2fcbb:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"plankchair","item":"c6d05c","recipe":"a58ada","edid":"ThornswoodFurniturePlankChair","name":"Plank Chair","base":"36340:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"darkelfchair","item":"b6ba33","recipe":"d6f43e","edid":"ThornswoodFurnitureDarkElfChair","name":"Dark Elf Chair","base":"2174b:Dragonborn.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"darkelfbench","item":"822109","recipe":"a312d1","edid":"ThornswoodFurnitureDarkElfBench","name":"Dark Elf Bench","base":"2174a:Dragonborn.esm","type":"FURN","category":"Seating","value":26,"weight":8},{"key":"dwarvenchair","item":"6ee7bb","recipe":"74a975","edid":"ThornswoodFurnitureDwarvenChair","name":"Dwarven Chair","base":"63df0:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"dwarvenarmchair","item":"6c7cea","recipe":"99eede","edid":"ThornswoodFurnitureDwarvenArmchair","name":"Dwarven Armchair","base":"66024:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"dwarvenbench","item":"c7ee4d","recipe":"cf015a","edid":"ThornswoodFurnitureDwarvenBench","name":"Dwarven Bench","base":"66015:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"highdwarvenbench","item":"6f982b","recipe":"9643ef","edid":"ThornswoodFurnitureHighDwarvenBench","name":"High Dwarven Bench","base":"1ee50:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"shorthighdwarvenbench","item":"9cdc5c","recipe":"bfca11","edid":"ThornswoodFurnitureShortHighDwarvenBench","name":"Short High Dwarven Bench","base":"1edf6:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"highdwarvenchair","item":"63a7c4","recipe":"c8e429","edid":"ThornswoodFurnitureHighDwarvenChair","name":"High Dwarven Chair","base":"1edf7:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"highdwarvenarmchair","item":"9a52af","recipe":"b275bb","edid":"ThornswoodFurnitureHighDwarvenArmchair","name":"High Dwarven Armchair","base":"1ee09:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"nordicstonebench","item":"61713a","recipe":"c4ec26","edid":"ThornswoodFurnitureNordicStoneBench","name":"Nordic Stone Bench","base":"289d8:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"carvedstonebench","item":"9c2340","recipe":"6e4ca4","edid":"ThornswoodFurnitureCarvedStoneBench","name":"Carved Stone Bench","base":"10c7c:Dawnguard.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"nordicstonechair","item":"d19a46","recipe":"bc8b95","edid":"ThornswoodFurnitureNordicStoneChair","name":"Nordic Stone Chair","base":"267d5:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8,"mid":70},{"key":"markarththrone","item":"b6d13f","recipe":"8a62bb","edid":"ThornswoodFurnitureMarkarthThrone","name":"Markarth Throne","base":"1075fe:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":76},{"key":"dawnstarthrone","item":"857978","recipe":"abfe71","edid":"ThornswoodFurnitureDawnstarThrone","name":"Dawnstar Throne","base":"107354:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"falkreaththrone","item":"850577","recipe":"8188b8","edid":"ThornswoodFurnitureFalkreathThrone","name":"Falkreath Throne","base":"107352:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"riftenthrone","item":"ce1208","recipe":"c8fc5f","edid":"ThornswoodFurnitureRiftenThrone","name":"Riften Throne","base":"107355:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"winterholdthrone","item":"814764","recipe":"788026","edid":"ThornswoodFurnitureWinterholdThrone","name":"Winterhold Throne","base":"107353:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"windhelmthrone","item":"c0780a","recipe":"d454fd","edid":"ThornswoodFurnitureWindhelmThrone","name":"Windhelm Throne","base":"10f636:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":128},{"key":"hallofvalorthrone","item":"a1dec6","recipe":"d285e6","edid":"ThornswoodFurnitureHallOfValorThrone","name":"Hall of Valor Throne","base":"5e511:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":60},{"key":"vampirethrone","item":"aa6257","recipe":"9cdaea","edid":"ThornswoodFurnitureVampireThrone","name":"Vampire Throne","base":"19a7d:Dawnguard.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":71},{"key":"darkelfthrone","item":"741ff9","recipe":"65fbfd","edid":"ThornswoodFurnitureDarkElfThrone","name":"Dark Elf Throne","base":"2b086:Dragonborn.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":71},{"key":"rieklingthrone","item":"839cbc","recipe":"890cbe","edid":"ThornswoodFurnitureRieklingThrone","name":"Riekling Throne","base":"2b243:Dragonborn.esm","type":"STAT","category":"Seating","value":26,"weight":8,"mid":88},{"key":"brokennordicbench1","item":"6e1314","recipe":"b0e7cc","edid":"ThornswoodFurnitureBrokenNordicBench1","name":"Broken Nordic Bench 1","base":"3f7ec:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"brokennordicbench2","item":"6aaed1","recipe":"b263ba","edid":"ThornswoodFurnitureBrokenNordicBench2","name":"Broken Nordic Bench 2","base":"3f7ee:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"brokennordicbench3","item":"61aed5","recipe":"a5756b","edid":"ThornswoodFurnitureBrokenNordicBench3","name":"Broken Nordic Bench 3","base":"3f7f0:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"brokennordicbench4","item":"65cafc","recipe":"6fd0cb","edid":"ThornswoodFurnitureBrokenNordicBench4","name":"Broken Nordic Bench 4","base":"3f7f2:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"commontable","item":"671db1","recipe":"ce8f2f","edid":"ThornswoodFurnitureCommonTable","name":"Common Table","base":"24cb9:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"smallcommontable","item":"a5edc0","recipe":"aa2500","edid":"ThornswoodFurnitureSmallCommonTable","name":"Small Common Table","base":"e2604:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"lowcommontable","item":"b13959","recipe":"a911c3","edid":"ThornswoodFurnitureLowCommonTable","name":"Low Common Table","base":"e25db:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"smalllowcommontable","item":"8405d9","recipe":"b3caf4","edid":"ThornswoodFurnitureSmallLowCommonTable","name":"Small Low Common Table","base":"e25dc:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"narrowcommontable","item":"6071e4","recipe":"933c6b","edid":"ThornswoodFurnitureNarrowCommonTable","name":"Narrow Common Table","base":"ce783:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"commontablewithabench","item":"a66d22","recipe":"6617d2","edid":"ThornswoodFurnitureCommonTableWithABench","name":"Common Table with a Bench","base":"b0105:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"commontablewithtwobenches","item":"bc274d","recipe":"82efa3","edid":"ThornswoodFurnitureCommonTableWithTwoBenches","name":"Common Table with Two Benches","base":"b0104:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"shopcounter","item":"dab209","recipe":"ba5dbd","edid":"ThornswoodFurnitureShopCounter","name":"Shop Counter","base":"101e97:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"shopcountercorner","item":"d58138","recipe":"bbf600","edid":"ThornswoodFurnitureShopCounterCorner","name":"Shop Counter Corner","base":"101e6f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"shopcountercornerwitharack","item":"6165f5","recipe":"6f21b8","edid":"ThornswoodFurnitureShopCounterCornerWithARack","name":"Shop Counter Corner with a Rack","base":"101e8e:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":77},{"key":"shopcounterwitharack","item":"c8af6d","recipe":"cf0aa5","edid":"ThornswoodFurnitureShopCounterWithARack","name":"Shop Counter with a Rack","base":"101e9f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":77},{"key":"taverncounter","item":"6a67fa","recipe":"b0de53","edid":"ThornswoodFurnitureTavernCounter","name":"Tavern Counter","base":"28b10:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounterleftend","item":"b6f4f5","recipe":"abd6e9","edid":"ThornswoodFurnitureTavernCounterLeftEnd","name":"Tavern Counter Left End","base":"28b0e:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounterrightend","item":"9f5e71","recipe":"6526ec","edid":"ThornswoodFurnitureTavernCounterRightEnd","name":"Tavern Counter Right End","base":"28b0f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounterinnercorner","item":"bd4a41","recipe":"9e875d","edid":"ThornswoodFurnitureTavernCounterInnerCorner","name":"Tavern Counter Inner Corner","base":"28b14:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounteroutercorner","item":"761086","recipe":"7ff435","edid":"ThornswoodFurnitureTavernCounterOuterCorner","name":"Tavern Counter Outer Corner","base":"28b16:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"farmhousetable","item":"644e7d","recipe":"7ff4c2","edid":"ThornswoodFurnitureFarmhouseTable","name":"Farmhouse Table","base":"c234d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"farmhousetablewithabench","item":"769d31","recipe":"c110ea","edid":"ThornswoodFurnitureFarmhouseTableWithABench","name":"Farmhouse Table with a Bench","base":"a4abb:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"farmhousetablewithtwobenches","item":"c467dc","recipe":"93cc6b","edid":"ThornswoodFurnitureFarmhouseTableWithTwoBenches","name":"Farmhouse Table with Two Benches","base":"a4aba:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"snowyfarmhousetable","item":"9648b8","recipe":"74379d","edid":"ThornswoodFurnitureSnowyFarmhouseTable","name":"Snowy Farmhouse Table","base":"9b769:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"commonendtable","item":"72b7ba","recipe":"d78789","edid":"ThornswoodFurnitureCommonEndTable","name":"Common End Table","base":"b8cf83:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"24ca6:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":31},{"key":"finewritingtable","item":"943136","recipe":"96a9c0","edid":"ThornswoodFurnitureFineWritingTable","name":"Fine Writing Table","base":"d70ec:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"longfinewritingtable","item":"c64cba","recipe":"62a7fa","edid":"ThornswoodFurnitureLongFineWritingTable","name":"Long Fine Writing Table","base":"d70ed:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"longfinetable","item":"8b4a5d","recipe":"a7f130","edid":"ThornswoodFurnitureLongFineTable","name":"Long Fine Table","base":"8c4b1:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"greathalltable","item":"c09b56","recipe":"8d8ed5","edid":"ThornswoodFurnitureGreatHallTable","name":"Great Hall Table","base":"c1113:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"feasttable","item":"7ebcd5","recipe":"b378d7","edid":"ThornswoodFurnitureFeastTable","name":"Feast Table","base":"c1114:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"finetable","item":"99830f","recipe":"6092a0","edid":"ThornswoodFurnitureFineTable","name":"Fine Table","base":"c29df:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"broadfinetable","item":"c69907","recipe":"6d53ca","edid":"ThornswoodFurnitureBroadFineTable","name":"Broad Fine Table","base":"6b28d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"squarefinetable","item":"a7e5dc","recipe":"8c8512","edid":"ThornswoodFurnitureSquareFineTable","name":"Square Fine Table","base":"d4a2c:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"narrowfinetable","item":"8e129b","recipe":"bf79a2","edid":"ThornswoodFurnitureNarrowFineTable","name":"Narrow Fine Table","base":"c4d58:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"lowfinetable","item":"c5122b","recipe":"731d48","edid":"ThornswoodFurnitureLowFineTable","name":"Low Fine Table","base":"c29e0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"smalllowfinetable","item":"6df434","recipe":"a83217","edid":"ThornswoodFurnitureSmallLowFineTable","name":"Small Low Fine Table","base":"c57aa:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"horseshoetablewithbenches","item":"7f7519","recipe":"92b8c1","edid":"ThornswoodFurnitureHorseshoeTableWithBenches","name":"Horseshoe Table with Benches","base":"dfb39:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"greathalltablewithbenches","item":"8b2fcf","recipe":"bcefb3","edid":"ThornswoodFurnitureGreatHallTableWithBenches","name":"Great Hall Table with Benches","base":"c0c2c:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"longfinetablewithabench","item":"6a0f0b","recipe":"8d8295","edid":"ThornswoodFurnitureLongFineTableWithABench","name":"Long Fine Table with a Bench","base":"c07f2:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"longfinetablewithtwobenches","item":"888495","recipe":"784e4c","edid":"ThornswoodFurnitureLongFineTableWithTwoBenches","name":"Long Fine Table with Two Benches","base":"c07f3:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"finetablewithabench","item":"6ea32a","recipe":"9feaed","edid":"ThornswoodFurnitureFineTableWithABench","name":"Fine Table with a Bench","base":"c84d6:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"finetablewithtwobenches","item":"6a1eaa","recipe":"a04dd4","edid":"ThornswoodFurnitureFineTableWithTwoBenches","name":"Fine Table with Two Benches","base":"c84d9:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"fineendtable","item":"ceea36","recipe":"9cbfd3","edid":"ThornswoodFurnitureFineEndTable","name":"Fine End Table","base":"d5acf:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"roundfineendtable","item":"b18163","recipe":"d7f793","edid":"ThornswoodFurnitureRoundFineEndTable","name":"Round Fine End Table","base":"d5ace:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"lowroundfineendtable","item":"625879","recipe":"a1367a","edid":"ThornswoodFurnitureLowRoundFineEndTable","name":"Low Round Fine End Table","base":"d5ad0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":21},{"key":"lowfineendtable","item":"a83aa0","recipe":"bdb145","edid":"ThornswoodFurnitureLowFineEndTable","name":"Low Fine End Table","base":"d5ad1:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":21},{"key":"finenightstand","item":"7af0e7","recipe":"80de8c","edid":"ThornswoodFurnitureFineNightstand","name":"Fine Nightstand","base":"8b0fb2:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"c2a06:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":32},{"key":"finesideboard","item":"ac2bd9","recipe":"7f2b9f","edid":"ThornswoodFurnitureFineSideboard","name":"Fine Sideboard","base":"c29dd:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"uppertable","item":"81f2d0","recipe":"d5541d","edid":"ThornswoodFurnitureUpperTable","name":"Upper Table","base":"7724b:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":30},{"key":"castlehalltable","item":"839596","recipe":"91a940","edid":"ThornswoodFurnitureCastleHallTable","name":"Castle Hall Table","base":"77ffc:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":30},{"key":"uppertablewithabench","item":"d23516","recipe":"a479d4","edid":"ThornswoodFurnitureUpperTableWithABench","name":"Upper Table with a Bench","base":"c07f4:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"uppertablewithtwobenches","item":"c34633","recipe":"7e9f64","edid":"ThornswoodFurnitureUpperTableWithTwoBenches","name":"Upper Table with Two Benches","base":"c07f5:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"rounduppertable","item":"c2e7c2","recipe":"7c1844","edid":"ThornswoodFurnitureRoundUpperTable","name":"Round Upper Table","base":"2136b:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squareuppertable","item":"7fcf9d","recipe":"811f06","edid":"ThornswoodFurnitureSquareUpperTable","name":"Square Upper Table","base":"2136c:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"upperendtable","item":"6e3777","recipe":"81c0de","edid":"ThornswoodFurnitureUpperEndTable","name":"Upper End Table","base":"d6ce5e:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"21366:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":38},{"key":"uppercornertable","item":"a5695f","recipe":"915495","edid":"ThornswoodFurnitureUpperCornerTable","name":"Upper Corner Table","base":"d992d9:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"7df28:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":30},{"key":"uppernightstand","item":"6b7943","recipe":"69e588","edid":"ThornswoodFurnitureUpperNightstand","name":"Upper Nightstand","base":"2136d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"orcishtable","item":"91b29e","recipe":"bf5e9f","edid":"ThornswoodFurnitureOrcishTable","name":"Orcish Table","base":"42d30:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"roundorcishtable","item":"67d000","recipe":"a3a0cf","edid":"ThornswoodFurnitureRoundOrcishTable","name":"Round Orcish Table","base":"42d3d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squareorcishtable","item":"d5627a","recipe":"657545","edid":"ThornswoodFurnitureSquareOrcishTable","name":"Square Orcish Table","base":"42d32:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"orcishendtable","item":"99c168","recipe":"8baa74","edid":"ThornswoodFurnitureOrcishEndTable","name":"Orcish End Table","base":"a55f70:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"42d91:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":31},{"key":"commondesk","item":"9ea1d7","recipe":"bc1cea","edid":"ThornswoodFurnitureCommonDesk","name":"Common Desk","base":"31f91:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":55},{"key":"lowplanktable","item":"64d695","recipe":"b16824","edid":"ThornswoodFurnitureLowPlankTable","name":"Low Plank Table","base":"31aca:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"lownarrowtable","item":"d612e0","recipe":"bfb21f","edid":"ThornswoodFurnitureLowNarrowTable","name":"Low Narrow Table","base":"31ac8:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":27},{"key":"darkelftable","item":"9d7023","recipe":"79dbd3","edid":"ThornswoodFurnitureDarkElfTable","name":"Dark Elf Table","base":"21744:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"smalldarkelftable","item":"9f513d","recipe":"bf34a5","edid":"ThornswoodFurnitureSmallDarkElfTable","name":"Small Dark Elf Table","base":"21745:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"rounddarkelftable","item":"ae9cb3","recipe":"97ba09","edid":"ThornswoodFurnitureRoundDarkElfTable","name":"Round Dark Elf Table","base":"21746:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squaredarkelftable","item":"d03266","recipe":"d9d234","edid":"ThornswoodFurnitureSquareDarkElfTable","name":"Square Dark Elf Table","base":"21747:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"narrowdarkelftable","item":"884b47","recipe":"9d4cab","edid":"ThornswoodFurnitureNarrowDarkElfTable","name":"Narrow Dark Elf Table","base":"21748:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"dwarventable","item":"772393","recipe":"a4cdf9","edid":"ThornswoodFurnitureDwarvenTable","name":"Dwarven Table","base":"63dee:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"plaindwarventable","item":"747919","recipe":"94ab74","edid":"ThornswoodFurniturePlainDwarvenTable","name":"Plain Dwarven Table","base":"63def:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"narrowdwarventable","item":"d3954a","recipe":"739ef7","edid":"ThornswoodFurnitureNarrowDwarvenTable","name":"Narrow Dwarven Table","base":"889af:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"squaredwarventable","item":"87194e","recipe":"7d10de","edid":"ThornswoodFurnitureSquareDwarvenTable","name":"Square Dwarven Table","base":"889b0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"dwarventablewithabench","item":"d7211e","recipe":"ca4963","edid":"ThornswoodFurnitureDwarvenTableWithABench","name":"Dwarven Table with a Bench","base":"f5b9b:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"dwarventablewithtwobenches","item":"b19b5e","recipe":"9ab730","edid":"ThornswoodFurnitureDwarvenTableWithTwoBenches","name":"Dwarven Table with Two Benches","base":"f5b9c:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"brokennordictable1","item":"88e04a","recipe":"97d8df","edid":"ThornswoodFurnitureBrokenNordicTable1","name":"Broken Nordic Table 1","base":"3f7e0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"brokennordictable2","item":"7115ab","recipe":"cd9f31","edid":"ThornswoodFurnitureBrokenNordicTable2","name":"Broken Nordic Table 2","base":"3f7e2:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":76},{"key":"commonhalfshelf","item":"cc8802","recipe":"752b45","edid":"ThornswoodFurnitureCommonHalfShelf","name":"Common Half Shelf","base":"ce784:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":56},{"key":"lowcommoncupboard","item":"abb5d1","recipe":"9a0e95","edid":"ThornswoodFurnitureLowCommonCupboard","name":"Low Common Cupboard","base":"ce786:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":32},{"key":"openlowcommonshelf","item":"61c60b","recipe":"9a9803","edid":"ThornswoodFurnitureOpenLowCommonShelf","name":"Open Low Common Shelf","base":"df47b:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":32},{"key":"narrowlowcommonshelf","item":"98ad15","recipe":"a4ed0a","edid":"ThornswoodFurnitureNarrowLowCommonShelf","name":"Narrow Low Common Shelf","base":"e2626:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":32},{"key":"commoncupboard","item":"602264","recipe":"b697fe","edid":"ThornswoodFurnitureCommonCupboard","name":"Common Cupboard","base":"b0bc2a:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"24ca4:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":76},{"key":"commonwardrobe","item":"864930","recipe":"7ce707","edid":"ThornswoodFurnitureCommonWardrobe","name":"Common Wardrobe","base":"93860b:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"24ca7:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":76},{"key":"commondresser","item":"a1be7a","recipe":"c17740","edid":"ThornswoodFurnitureCommonDresser","name":"Common Dresser","base":"9a3085:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"24ca5:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":31},{"key":"narrowcommonshelf","item":"6ed5e3","recipe":"a416b5","edid":"ThornswoodFurnitureNarrowCommonShelf","name":"Narrow Common Shelf","base":"31ac6:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":76},{"key":"slimcommonshelf","item":"98e27c","recipe":"62944f","edid":"ThornswoodFurnitureSlimCommonShelf","name":"Slim Common Shelf","base":"31ac7:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":76},{"key":"smallwallshelf","item":"6f0fa5","recipe":"a3b070","edid":"ThornswoodFurnitureSmallWallShelf","name":"Small Wall Shelf","base":"31ad6:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"widefineshelf","item":"d855f2","recipe":"bc08d6","edid":"ThornswoodFurnitureWideFineShelf","name":"Wide Fine Shelf","base":"6b2af:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":101},{"key":"tallfineshelf","item":"72bef1","recipe":"c97b1a","edid":"ThornswoodFurnitureTallFineShelf","name":"Tall Fine Shelf","base":"c29db:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":100},{"key":"fineshelf","item":"8163da","recipe":"7ec590","edid":"ThornswoodFurnitureFineShelf","name":"Fine Shelf","base":"c29dc:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":80},{"key":"lowfineshelf","item":"8211b4","recipe":"9e57f3","edid":"ThornswoodFurnitureLowFineShelf","name":"Low Fine Shelf","base":"c29f5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":58},{"key":"slimfineshelf","item":"6203fd","recipe":"da05ce","edid":"ThornswoodFurnitureSlimFineShelf","name":"Slim Fine Shelf","base":"c8471:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":100},{"key":"finecornershelf","item":"c88866","recipe":"cb2555","edid":"ThornswoodFurnitureFineCornerShelf","name":"Fine Corner Shelf","base":"c29da:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":78},{"key":"finewallshelf","item":"8c65cf","recipe":"a2f5d2","edid":"ThornswoodFurnitureFineWallShelf","name":"Fine Wall Shelf","base":"c4be5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":114},{"key":"longfinewallshelf","item":"86d799","recipe":"6ab6c3","edid":"ThornswoodFurnitureLongFineWallShelf","name":"Long Fine Wall Shelf","base":"c4be3:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":106},{"key":"finedressershelf","item":"6ac0ec","recipe":"b8c350","edid":"ThornswoodFurnitureFineDresserShelf","name":"Fine Dresser Shelf","base":"c29d9:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":119},{"key":"finedresser","item":"ba5e7c","recipe":"afdabb","edid":"ThornswoodFurnitureFineDresser","name":"Fine Dresser","base":"8c6682:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"c4d4e:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":32},{"key":"finecupboard","item":"d75590","recipe":"67deff","edid":"ThornswoodFurnitureFineCupboard","name":"Fine Cupboard","base":"65d87c:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"c4d4f:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":32},{"key":"finewardrobe","item":"8d556d","recipe":"6f436c","edid":"ThornswoodFurnitureFineWardrobe","name":"Fine Wardrobe","base":"a409dc:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"6b303:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":94},{"key":"finecoatrack","item":"af400b","recipe":"70311b","edid":"ThornswoodFurnitureFineCoatRack","name":"Fine Coat Rack","base":"c6cb5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":78},{"key":"uppershelf","item":"950804","recipe":"738a61","edid":"ThornswoodFurnitureUpperShelf","name":"Upper Shelf","base":"2136e:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":84},{"key":"lowuppershelf","item":"6592dc","recipe":"a48462","edid":"ThornswoodFurnitureLowUpperShelf","name":"Low Upper Shelf","base":"fb41c:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":38},{"key":"uppercupboard","item":"641bc1","recipe":"896632","edid":"ThornswoodFurnitureUpperCupboard","name":"Upper Cupboard","base":"b2b583:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"21364:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":84},{"key":"upperdresser","item":"7510bf","recipe":"604038","edid":"ThornswoodFurnitureUpperDresser","name":"Upper Dresser","base":"64b35c:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"21365:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":38},{"key":"upperwardrobe","item":"b49ec7","recipe":"928bc2","edid":"ThornswoodFurnitureUpperWardrobe","name":"Upper Wardrobe","base":"6734f6:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"21362:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":84},{"key":"orcishshelf","item":"962427","recipe":"c00cae","edid":"ThornswoodFurnitureOrcishShelf","name":"Orcish Shelf","base":"42d44:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":78},{"key":"orcishdresser","item":"8e8076","recipe":"76d7ac","edid":"ThornswoodFurnitureOrcishDresser","name":"Orcish Dresser","base":"abc7b9:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"42dbb:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":31},{"key":"collegebookcase","item":"65bd82","recipe":"ad517d","edid":"ThornswoodFurnitureCollegeBookcase","name":"College Bookcase","base":"d8a219:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"109d86:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":100},{"key":"whiterunwallshelf","item":"7239ab","recipe":"ad4535","edid":"ThornswoodFurnitureWhiterunWallShelf","name":"Whiterun Wall Shelf","base":"33245:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"darkelfshelf","item":"d30841","recipe":"c09df1","edid":"ThornswoodFurnitureDarkElfShelf","name":"Dark Elf Shelf","base":"21740:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"darkelfhalfshelf","item":"b3fd6c","recipe":"be7871","edid":"ThornswoodFurnitureDarkElfHalfShelf","name":"Dark Elf Half Shelf","base":"21741:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"lowdarkelfshelf","item":"6f82f7","recipe":"63769e","edid":"ThornswoodFurnitureLowDarkElfShelf","name":"Low Dark Elf Shelf","base":"21742:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"narrowdarkelfshelf","item":"635dab","recipe":"d7a4bb","edid":"ThornswoodFurnitureNarrowDarkElfShelf","name":"Narrow Dark Elf Shelf","base":"21743:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"dwarvendresser","item":"a5689a","recipe":"badbf8","edid":"ThornswoodFurnitureDwarvenDresser","name":"Dwarven Dresser","base":"cd87b2:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"1eddd:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":37},{"key":"narrowdwarvenshelf","item":"c05a6e","recipe":"75fa9b","edid":"ThornswoodFurnitureNarrowDwarvenShelf","name":"Narrow Dwarven Shelf","base":"1edd8:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"dwarvenshelf","item":"d2cf05","recipe":"7e5cab","edid":"ThornswoodFurnitureDwarvenShelf","name":"Dwarven Shelf","base":"1edd9:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"lowdwarvenshelf","item":"7cb35d","recipe":"9a389d","edid":"ThornswoodFurnitureLowDwarvenShelf","name":"Low Dwarven Shelf","base":"1edda:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":34},{"key":"narrowsoliddwarvenshelf","item":"cc2bf3","recipe":"9cb75c","edid":"ThornswoodFurnitureNarrowSolidDwarvenShelf","name":"Narrow Solid Dwarven Shelf","base":"1edd5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"soliddwarvenshelf","item":"c15c6b","recipe":"82f774","edid":"ThornswoodFurnitureSolidDwarvenShelf","name":"Solid Dwarven Shelf","base":"1edd6:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"lowsoliddwarvenshelf","item":"7e082e","recipe":"897cd5","edid":"ThornswoodFurnitureLowSolidDwarvenShelf","name":"Low Solid Dwarven Shelf","base":"1edd7:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":34},{"key":"largenordicshelf","item":"918556","recipe":"a42a23","edid":"ThornswoodFurnitureLargeNordicShelf","name":"Large Nordic Shelf","base":"37e89:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":96},{"key":"lowlargenordicshelf","item":"7556ae","recipe":"938ccc","edid":"ThornswoodFurnitureLowLargeNordicShelf","name":"Low Large Nordic Shelf","base":"37e8b:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":39},{"key":"nordicshelf","item":"705702","recipe":"6e40a2","edid":"ThornswoodFurnitureNordicShelf","name":"Nordic Shelf","base":"37e8d:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":122},{"key":"lownordicshelf","item":"b90fe8","recipe":"b7be37","edid":"ThornswoodFurnitureLowNordicShelf","name":"Low Nordic Shelf","base":"37e8f:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":64},{"key":"brokennordicshelf1","item":"985e71","recipe":"603dae","edid":"ThornswoodFurnitureBrokenNordicShelf1","name":"Broken Nordic Shelf 1","base":"3f7e4:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"brokennordicshelf2","item":"82ea31","recipe":"d6e10b","edid":"ThornswoodFurnitureBrokenNordicShelf2","name":"Broken Nordic Shelf 2","base":"3f7e6:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":37},{"key":"brokennordicshelf3","item":"adb3d9","recipe":"c38f2e","edid":"ThornswoodFurnitureBrokenNordicShelf3","name":"Broken Nordic Shelf 3","base":"3f7e8:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"brokennordicshelf4","item":"99fdd5","recipe":"7c765e","edid":"ThornswoodFurnitureBrokenNordicShelf4","name":"Broken Nordic Shelf 4","base":"3f7ea:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":54},{"key":"canopiedfinedoublebed","item":"cc75ed","recipe":"a02cb4","edid":"ThornswoodFurnitureCanopiedFineDoubleBed","name":"Canopied Fine Double Bed","base":"c2a0e:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":85},{"key":"finebed","item":"a83e9a","recipe":"72f1f5","edid":"ThornswoodFurnitureFineBed","name":"Fine Bed","base":"6b36b:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":54},{"key":"upperbed","item":"c76a78","recipe":"d72535","edid":"ThornswoodFurnitureUpperBed","name":"Upper Bed","base":"21377:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":46},{"key":"upperdoublebed","item":"775fcf","recipe":"776653","edid":"ThornswoodFurnitureUpperDoubleBed","name":"Upper Double Bed","base":"21376:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":46},{"key":"orcishbed","item":"b91617","recipe":"6ed7c4","edid":"ThornswoodFurnitureOrcishBed","name":"Orcish Bed","base":"42ac8:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"orcishdoublebed","item":"cf2f81","recipe":"9ac8d0","edid":"ThornswoodFurnitureOrcishDoubleBed","name":"Orcish Double Bed","base":"42ac7:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"darkelfbed","item":"88bc85","recipe":"a40a4f","edid":"ThornswoodFurnitureDarkElfBed","name":"Dark Elf Bed","base":"21749:Dragonborn.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":52},{"key":"darkelfdoublebed","item":"a6821a","recipe":"8bd73d","edid":"ThornswoodFurnitureDarkElfDoubleBed","name":"Dark Elf Double Bed","base":"32802:Dragonborn.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":52},{"key":"dwarvenbed","item":"66b57b","recipe":"74f6e2","edid":"ThornswoodFurnitureDwarvenBed","name":"Dwarven Bed","base":"66014:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":29},{"key":"dwarvendoublebed","item":"79235e","recipe":"7c4079","edid":"ThornswoodFurnitureDwarvenDoubleBed","name":"Dwarven Double Bed","base":"66023:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":29},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","category":"Chests and containers","value":67,"weight":20},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","category":"Chests and containers","value":67,"weight":20},{"key":"finechest","item":"cf7fde","recipe":"a1d9fe","edid":"ThornswoodFurnitureFineChest","name":"Fine Chest","base":"d65d42:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"6b30e:Skyrim.esm","value":67,"weight":20},{"key":"upperchest","item":"a76ffd","recipe":"6a0082","edid":"ThornswoodFurnitureUpperChest","name":"Upper Chest","base":"a86339:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"8370:HearthFires.esm","value":67,"weight":20,"mid":24},{"key":"dwarvenchest","item":"99314c","recipe":"8729f8","edid":"ThornswoodFurnitureDwarvenChest","name":"Dwarven Chest","base":"a0514a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"14f0c:Dawnguard.esm","value":67,"weight":20},{"key":"largedwarvenchest","item":"925d7c","recipe":"b7d79f","edid":"ThornswoodFurnitureLargeDwarvenChest","name":"Large Dwarven Chest","base":"6ceaa2:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2aabb:Dragonborn.esm","value":67,"weight":20},{"key":"largedwarvenurn","item":"9cab11","recipe":"9aa340","edid":"ThornswoodFurnitureLargeDwarvenUrn","name":"Large Dwarven Urn","base":"8aea10:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"3278a:Skyrim.esm","value":67,"weight":20,"mid":53},{"key":"soulcairnchest","item":"be8dd7","recipe":"9c94a3","edid":"ThornswoodFurnitureSoulCairnChest","name":"Soul Cairn Chest","base":"c09453:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"15461:Dawnguard.esm","value":67,"weight":20},{"key":"tallsoulcairnchest","item":"8c4d52","recipe":"7fe180","edid":"ThornswoodFurnitureTallSoulCairnChest","name":"Tall Soul Cairn Chest","base":"a77a1f:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1692a:Dawnguard.esm","value":67,"weight":20,"mid":29},{"key":"snowelfchest","item":"8e1b61","recipe":"8749ef","edid":"ThornswoodFurnitureSnowElfChest","name":"Snow Elf Chest","base":"d51a04:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"739b:Dawnguard.esm","value":67,"weight":20,"mid":22},{"key":"smallnordicchest","item":"b41433","recipe":"7d8ee1","edid":"ThornswoodFurnitureSmallNordicChest","name":"Small Nordic Chest","base":"a9b35b:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2aac1:Dragonborn.esm","value":67,"weight":20},{"key":"apocryphapod","item":"81eb6e","recipe":"8d527e","edid":"ThornswoodFurnitureApocryphaPod","name":"Apocrypha Pod","base":"73a89a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2c460:Dragonborn.esm","value":67,"weight":20,"mid":42},{"key":"largeapocryphapod","item":"b6b188","recipe":"c584f7","edid":"ThornswoodFurnitureLargeApocryphaPod","name":"Large Apocrypha Pod","base":"b98927:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2c461:Dragonborn.esm","value":67,"weight":20,"mid":52},{"key":"spidercraftingchest","item":"99963e","recipe":"8f3cb9","edid":"ThornswoodFurnitureSpiderCraftingChest","name":"Spider Crafting Chest","base":"c60f99:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1705c:Dragonborn.esm","value":67,"weight":20,"mid":38},{"key":"strongbox","item":"800424","recipe":"c4fbee","edid":"ThornswoodFurnitureStrongbox","name":"Strongbox","base":"a5ce61:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"9424c:Skyrim.esm","value":67,"weight":20},{"key":"safe","item":"a897b3","recipe":"d35a1e","edid":"ThornswoodFurnitureSafe","name":"Safe","base":"d1b0ed:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"103397:Skyrim.esm","value":67,"weight":20,"mid":33},{"key":"barrel","item":"c8f793","recipe":"687bbe","edid":"ThornswoodFurnitureBarrel","name":"Barrel","base":"8154bf:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1046b1:Skyrim.esm","value":67,"weight":20,"mid":40},{"key":"closedbarrel","item":"91a53d","recipe":"61bb71","edid":"ThornswoodFurnitureClosedBarrel","name":"Closed Barrel","base":"10c0e3:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":40},{"key":"markedbarrel","item":"8e55e9","recipe":"bebd47","edid":"ThornswoodFurnitureMarkedBarrel","name":"Marked Barrel","base":"98302d:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"3abe4:Dragonborn.esm","value":67,"weight":20,"mid":40},{"key":"hallofvalorbarrel","item":"c6e0ea","recipe":"798814","edid":"ThornswoodFurnitureHallOfValorBarrel","name":"Hall of Valor Barrel","base":"ad453e:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"60752:Skyrim.esm","value":67,"weight":20,"mid":40},{"key":"meadbarrel","item":"8e509d","recipe":"7c9d58","edid":"ThornswoodFurnitureMeadBarrel","name":"Mead Barrel","base":"1e3a3:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":22},{"key":"greatmeadbarrel","item":"7e7afc","recipe":"9e6055","edid":"ThornswoodFurnitureGreatMeadBarrel","name":"Great Mead Barrel","base":"6068f:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"rainbarrel","item":"7bd63d","recipe":"876e14","edid":"ThornswoodFurnitureRainBarrel","name":"Rain Barrel","base":"92129:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":192},{"key":"standingbrewerycask","item":"a48471","recipe":"d1596b","edid":"ThornswoodFurnitureStandingBreweryCask","name":"Standing Brewery Cask","base":"7f871:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":49},{"key":"lyingbrewerycask","item":"b10a37","recipe":"ace0cf","edid":"ThornswoodFurnitureLyingBreweryCask","name":"Lying Brewery Cask","base":"a6451:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"openbrewerycask","item":"64d3a7","recipe":"8742ac","edid":"ThornswoodFurnitureOpenBreweryCask","name":"Open Brewery Cask","base":"7f872:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":58},{"key":"dwarvenbarrel","item":"663b2a","recipe":"a27413","edid":"ThornswoodFurnitureDwarvenBarrel","name":"Dwarven Barrel","base":"ace9e:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":44},{"key":"longopencrate","item":"cfdfc7","recipe":"aa5d77","edid":"ThornswoodFurnitureLongOpenCrate","name":"Long Open Crate","base":"dae80:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"opencrate","item":"95d1e3","recipe":"a1b874","edid":"ThornswoodFurnitureOpenCrate","name":"Open Crate","base":"dae82:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"crate","item":"afaa86","recipe":"7131b5","edid":"ThornswoodFurnitureCrate","name":"Crate","base":"7a603:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"eastempirecrate","item":"9674cd","recipe":"6314e7","edid":"ThornswoodFurnitureEastEmpireCrate","name":"East Empire Crate","base":"e8e79:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowcrate","item":"71d6cf","recipe":"d55cf4","edid":"ThornswoodFurnitureLowCrate","name":"Low Crate","base":"7a609:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"squarecrate","item":"84ce08","recipe":"6707c3","edid":"ThornswoodFurnitureSquareCrate","name":"Square Crate","base":"7a617:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"squareeastempirecrate","item":"988ffe","recipe":"b95f2c","edid":"ThornswoodFurnitureSquareEastEmpireCrate","name":"Square East Empire Crate","base":"e8e76:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"plainsquarecrate","item":"a73a06","recipe":"cda667","edid":"ThornswoodFurniturePlainSquareCrate","name":"Plain Square Crate","base":"7a619:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"longcrate","item":"9d6840","recipe":"ad83d4","edid":"ThornswoodFurnitureLongCrate","name":"Long Crate","base":"7a605:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"longeastempirecrate","item":"71df07","recipe":"6e6857","edid":"ThornswoodFurnitureLongEastEmpireCrate","name":"Long East Empire Crate","base":"e8e7f:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowlongcrate","item":"613340","recipe":"78886b","edid":"ThornswoodFurnitureLowLongCrate","name":"Low Long Crate","base":"7a60b:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"widelongcrate","item":"85c9ba","recipe":"7e1183","edid":"ThornswoodFurnitureWideLongCrate","name":"Wide Long Crate","base":"7a60d:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"plainlongcrate","item":"b78037","recipe":"7233d4","edid":"ThornswoodFurniturePlainLongCrate","name":"Plain Long Crate","base":"7a610:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"widelongeastempirecrate","item":"6c97c1","recipe":"d4e7ed","edid":"ThornswoodFurnitureWideLongEastEmpireCrate","name":"Wide Long East Empire Crate","base":"e8e7e:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"longfinecrate","item":"da0536","recipe":"cef921","edid":"ThornswoodFurnitureLongFineCrate","name":"Long Fine Crate","base":"c6cba:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"finecrate","item":"d270c0","recipe":"646b68","edid":"ThornswoodFurnitureFineCrate","name":"Fine Crate","base":"c6cbc:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowlongfinecrate","item":"bd759e","recipe":"77729f","edid":"ThornswoodFurnitureLowLongFineCrate","name":"Low Long Fine Crate","base":"d4ee1:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowfinecrate","item":"76c1a3","recipe":"69cb77","edid":"ThornswoodFurnitureLowFineCrate","name":"Low Fine Crate","base":"d4ee0:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"darkelfcrate","item":"c92ff5","recipe":"c4a51b","edid":"ThornswoodFurnitureDarkElfCrate","name":"Dark Elf Crate","base":"2173e:Dragonborn.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"smalldarkelfcrate","item":"681da0","recipe":"b8e22d","edid":"ThornswoodFurnitureSmallDarkElfCrate","name":"Small Dark Elf Crate","base":"2173f:Dragonborn.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"coffin","item":"9ff68b","recipe":"9fa676","edid":"ThornswoodFurnitureCoffin","name":"Coffin","base":"a0233a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"eb093:Skyrim.esm","value":67,"weight":20,"mid":20},{"key":"opencoffin","item":"67c324","recipe":"6d9cc7","edid":"ThornswoodFurnitureOpenCoffin","name":"Open Coffin","base":"eb094:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"opencoffinwiththelidoff","item":"9b66e3","recipe":"9ec5bd","edid":"ThornswoodFurnitureOpenCoffinWithTheLidOff","name":"Open Coffin with the Lid Off","base":"eb09a:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":20},{"key":"dwarvenburialurn","item":"cb5c7b","recipe":"6fbf4f","edid":"ThornswoodFurnitureDwarvenBurialUrn","name":"Dwarven Burial Urn","base":"bd4bb6:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"f8120:Skyrim.esm","value":67,"weight":20,"mid":20},{"key":"solitudeburialurn","item":"70b297","recipe":"84846f","edid":"ThornswoodFurnitureSolitudeBurialUrn","name":"Solitude Burial Urn","base":"7973d0:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"8617f:Skyrim.esm","value":67,"weight":20,"mid":33},{"key":"whiterunburialurn","item":"77bd2e","recipe":"a08105","edid":"ThornswoodFurnitureWhiterunBurialUrn","name":"Whiterun Burial Urn","base":"94c70b:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"e4258:Skyrim.esm","value":67,"weight":20,"mid":42},{"key":"burialurnonastand","item":"d09ead","recipe":"d4f2cb","edid":"ThornswoodFurnitureBurialUrnOnAStand","name":"Burial Urn on a Stand","base":"d3766d:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"f93dd:Skyrim.esm","value":67,"weight":20,"mid":44},{"key":"largesack","item":"a6d95f","recipe":"843fef","edid":"ThornswoodFurnitureLargeSack","name":"Large Sack","base":"d9cfb5:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"10e886:Skyrim.esm","value":67,"weight":20},{"key":"slumpedlargesack","item":"d07866","recipe":"79c894","edid":"ThornswoodFurnitureSlumpedLargeSack","name":"Slumped Large Sack","base":"ad6303:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"10e887:Skyrim.esm","value":67,"weight":20},{"key":"tallsack","item":"8a1c71","recipe":"a89569","edid":"ThornswoodFurnitureTallSack","name":"Tall Sack","base":"c0550d:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f64:Skyrim.esm","value":67,"weight":20},{"key":"flatsack","item":"bc47f2","recipe":"ac27c8","edid":"ThornswoodFurnitureFlatSack","name":"Flat Sack","base":"9bf4e2:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f68:Skyrim.esm","value":67,"weight":20},{"key":"smallsack","item":"c1910f","recipe":"88a8fb","edid":"ThornswoodFurnitureSmallSack","name":"Small Sack","base":"9b240f:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f66:Skyrim.esm","value":67,"weight":20},{"key":"smallflatsack","item":"c73c19","recipe":"6e1877","edid":"ThornswoodFurnitureSmallFlatSack","name":"Small Flat Sack","base":"8998a4:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f6a:Skyrim.esm","value":67,"weight":20},{"key":"lyinglargesack","item":"c2ee31","recipe":"9058cd","edid":"ThornswoodFurnitureLyingLargeSack","name":"Lying Large Sack","base":"81522c:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"689a:Dawnguard.esm","value":67,"weight":20},{"key":"knapsack","item":"89ae7a","recipe":"bec607","edid":"ThornswoodFurnitureKnapsack","name":"Knapsack","base":"7bba7e:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1722d:Skyrim.esm","value":67,"weight":20,"mid":23},{"key":"satchel","item":"722b36","recipe":"672840","edid":"ThornswoodFurnitureSatchel","name":"Satchel","base":"d42c5a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"af265:Skyrim.esm","value":67,"weight":20},{"key":"handcartcrate","item":"645350","recipe":"6b8a17","edid":"ThornswoodFurnitureHandcartCrate","name":"Handcart Crate","base":"3a121:Dragonborn.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":34},{"key":"glazedcandles","item":"92c9e0","recipe":"ab092d","edid":"ThornswoodFurnitureGlazedCandles","name":"Glazed Candles","base":"c841c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"trayofglazedcandles","item":"7ca4cc","recipe":"b5fb0e","edid":"ThornswoodFurnitureTrayOfGlazedCandles","name":"Tray of Glazed Candles","base":"c842b:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"silverplatter","item":"8d5a85","recipe":"9ebcd4","edid":"ThornswoodFurnitureSilverPlatter","name":"Silver Platter","base":"f5837:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"horntablecandle","item":"bc9147","recipe":"b76761","edid":"ThornswoodFurnitureHornTableCandle","name":"Horn Table Candle","base":"1f24a:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"hornfloorcandle","item":"833b24","recipe":"620e68","edid":"ThornswoodFurnitureHornFloorCandle","name":"Horn Floor Candle","base":"1f249:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":64},{"key":"hornwallcandle","item":"627a2b","recipe":"61e82f","edid":"ThornswoodFurnitureHornWallCandle","name":"Horn Wall Candle","base":"1f248:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rieklingcandle","item":"66b7a2","recipe":"cb4a75","edid":"ThornswoodFurnitureRieklingCandle","name":"Riekling Candle","base":"2b5f9:Dragonborn.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":75},{"key":"linensheet","item":"80b16e","recipe":"c979cb","edid":"ThornswoodFurnitureLinenSheet","name":"Linen Sheet","base":"34cd8:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"foldedlinensheet","item":"d47f25","recipe":"6b8273","edid":"ThornswoodFurnitureFoldedLinenSheet","name":"Folded Linen Sheet","base":"34cd9:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"castlehalltablecloth","item":"d383d2","recipe":"c53288","edid":"ThornswoodFurnitureCastleHallTablecloth","name":"Castle Hall Tablecloth","base":"78001:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":36},{"key":"longtablecloth","item":"7ca6d4","recipe":"ca83f7","edid":"ThornswoodFurnitureLongTablecloth","name":"Long Tablecloth","base":"e29f4:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":44},{"key":"feasttablecloth","item":"8999a7","recipe":"836fd2","edid":"ThornswoodFurnitureFeastTablecloth","name":"Feast Tablecloth","base":"dee13:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":44},{"key":"squaretablecloth","item":"9f5d6c","recipe":"bc63b1","edid":"ThornswoodFurnitureSquareTablecloth","name":"Square Tablecloth","base":"dee3c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":44},{"key":"rolledrug1","item":"6d7d32","recipe":"937a89","edid":"ThornswoodFurnitureRolledRug1","name":"Rolled Rug 1","base":"b787c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug2","item":"b3abb2","recipe":"87383d","edid":"ThornswoodFurnitureRolledRug2","name":"Rolled Rug 2","base":"93d2a:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug3","item":"cf432f","recipe":"ba6b89","edid":"ThornswoodFurnitureRolledRug3","name":"Rolled Rug 3","base":"93d2c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug4","item":"8ec7a0","recipe":"c18f8e","edid":"ThornswoodFurnitureRolledRug4","name":"Rolled Rug 4","base":"93d2e:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug5","item":"6ad7b1","recipe":"b20354","edid":"ThornswoodFurnitureRolledRug5","name":"Rolled Rug 5","base":"93d31:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug6","item":"cf84c2","recipe":"ae3490","edid":"ThornswoodFurnitureRolledRug6","name":"Rolled Rug 6","base":"93d33:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug7","item":"753aaf","recipe":"849fa7","edid":"ThornswoodFurnitureRolledRug7","name":"Rolled Rug 7","base":"93d35:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug8","item":"6d108f","recipe":"8e7fe9","edid":"ThornswoodFurnitureRolledRug8","name":"Rolled Rug 8","base":"93d37:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"smallfirewoodpile","item":"ca60c8","recipe":"60fb29","edid":"ThornswoodFurnitureSmallFirewoodPile","name":"Small Firewood Pile","base":"185b6:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"firewoodpile","item":"d823b3","recipe":"9caf59","edid":"ThornswoodFurnitureFirewoodPile","name":"Firewood Pile","base":"185b5:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":26},{"key":"largefirewoodpile","item":"d0c277","recipe":"b2f551","edid":"ThornswoodFurnitureLargeFirewoodPile","name":"Large Firewood Pile","base":"185b2:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":30},{"key":"firewoodrick","item":"7725fe","recipe":"cf9d5a","edid":"ThornswoodFurnitureFirewoodRick","name":"Firewood Rick","base":"10acc2:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":71},{"key":"mountedantlers","item":"86c4b0","recipe":"9c1904","edid":"ThornswoodFurnitureMountedAntlers","name":"Mounted Antlers","base":"3fa65:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"mounteddoehead","item":"d46426","recipe":"730b88","edid":"ThornswoodFurnitureMountedDoeHead","name":"Mounted Doe Head","base":"3fa2b:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"mountedelkhead","item":"d1ab71","recipe":"6c123f","edid":"ThornswoodFurnitureMountedElkHead","name":"Mounted Elk Head","base":"3f94e:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"mountedslaughterfish","item":"d5a8ea","recipe":"b58660","edid":"ThornswoodFurnitureMountedSlaughterfish","name":"Mounted Slaughterfish","base":"3858f:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"herbdryingrack","item":"af71fb","recipe":"84887f","edid":"ThornswoodFurnitureHerbDryingRack","name":"Herb Drying Rack","base":"b9bea:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":22},{"key":"hangingherbrack","item":"8561ae","recipe":"696ce0","edid":"ThornswoodFurnitureHangingHerbRack","name":"Hanging Herb Rack","base":"dcca1:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":26},{"key":"falmerbasket","item":"d96f45","recipe":"9ecc00","edid":"ThornswoodFurnitureFalmerBasket","name":"Falmer Basket","base":"122e9:Dawnguard.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"tallfalmerbasket","item":"637c05","recipe":"74ea64","edid":"ThornswoodFurnitureTallFalmerBasket","name":"Tall Falmer Basket","base":"122ea:Dawnguard.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":32},{"key":"leatherjournal","item":"8fea02","recipe":"beb0d1","edid":"ThornswoodFurnitureLeatherJournal","name":"Leather Journal","base":"1542e:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"wornjournal","item":"d3d245","recipe":"baab8d","edid":"ThornswoodFurnitureWornJournal","name":"Worn Journal","base":"15438:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"fineroomdivider","item":"62b64d","recipe":"b98558","edid":"ThornswoodFurnitureFineRoomDivider","name":"Fine Room Divider","base":"c84be:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":78},{"key":"mannequinbase","item":"76a639","recipe":"63f7f5","edid":"ThornswoodFurnitureMannequinBase","name":"Mannequin Base","base":"b578:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"candlehearthhallsign","item":"86b0c3","recipe":"99c326","edid":"ThornswoodFurnitureCandlehearthHallSign","name":"Candlehearth Hall Sign","base":"10e3b7:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":-75},{"key":"beartrophy","item":"bc0150","recipe":"a843b2","edid":"ThornswoodFurnitureBearTrophy","name":"Bear Trophy","base":"15bd2:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":89},{"key":"dwarvenspidertrophy","item":"bfa97c","recipe":"a57426","edid":"ThornswoodFurnitureDwarvenSpiderTrophy","name":"Dwarven Spider Trophy","base":"15bd9:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"dwarvenspheretrophy","item":"b08427","recipe":"c282bf","edid":"ThornswoodFurnitureDwarvenSphereTrophy","name":"Dwarven Sphere Trophy","base":"15bd8:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"trolltrophy","item":"69e113","recipe":"c7e49c","edid":"ThornswoodFurnitureTrollTrophy","name":"Troll Trophy","base":"15be3:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"frosttrolltrophy","item":"9bdbbd","recipe":"c5359c","edid":"ThornswoodFurnitureFrostTrollTrophy","name":"Frost Troll Trophy","base":"15be4:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"cowtrophy","item":"7b8bab","recipe":"c4d314","edid":"ThornswoodFurnitureCowTrophy","name":"Cow Trophy","base":"15bd4:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":52},{"key":"deertrophy","item":"75278d","recipe":"a0147c","edid":"ThornswoodFurnitureDeerTrophy","name":"Deer Trophy","base":"15bda:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"goattrophy","item":"c3bcb6","recipe":"60542a","edid":"ThornswoodFurnitureGoatTrophy","name":"Goat Trophy","base":"15bdd:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"dragonskulltrophy","item":"cdc537","recipe":"7bc329","edid":"ThornswoodFurnitureDragonSkullTrophy","name":"Dragon Skull Trophy","base":"15bd5:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":40},{"key":"wolftrophy","item":"d1c4cf","recipe":"822334","edid":"ThornswoodFurnitureWolfTrophy","name":"Wolf Trophy","base":"15be6:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"icewolftrophy","item":"75e9da","recipe":"cf1ab0","edid":"ThornswoodFurnitureIceWolfTrophy","name":"Ice Wolf Trophy","base":"15be5:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":39},{"key":"skeevertrophy","item":"da5b37","recipe":"b0b95b","edid":"ThornswoodFurnitureSkeeverTrophy","name":"Skeever Trophy","base":"15bdf:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"slaughterfishtrophy","item":"cce26a","recipe":"9b320a","edid":"ThornswoodFurnitureSlaughterfishTrophy","name":"Slaughterfish Trophy","base":"15be0:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"raggedflagonsign","item":"a22e31","recipe":"67347f","edid":"ThornswoodFurnitureRaggedFlagonSign","name":"Ragged Flagon Sign","base":"349cb:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":-44},{"key":"jorrvaskrhallrug","item":"d681ad","recipe":"b950a9","edid":"ThornswoodFurnitureJorrvaskrHallRug","name":"Jorrvaskr Hall Rug","base":"79577:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug1","item":"b1bb9e","recipe":"686442","edid":"ThornswoodFurnitureRug1","name":"Rug 1","base":"93d39:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug2","item":"cb30f8","recipe":"d6f319","edid":"ThornswoodFurnitureRug2","name":"Rug 2","base":"93d3b:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug3","item":"86268c","recipe":"a1dbaf","edid":"ThornswoodFurnitureRug3","name":"Rug 3","base":"93d3d:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug4","item":"ae9de7","recipe":"ce5bdc","edid":"ThornswoodFurnitureRug4","name":"Rug 4","base":"93d3f:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug5","item":"718a6c","recipe":"ac04ba","edid":"ThornswoodFurnitureRug5","name":"Rug 5","base":"93d41:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug6","item":"74da45","recipe":"d08bf7","edid":"ThornswoodFurnitureRug6","name":"Rug 6","base":"93d43:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug7","item":"617fa0","recipe":"73b23f","edid":"ThornswoodFurnitureRug7","name":"Rug 7","base":"93d45:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug8","item":"a16a34","recipe":"8b2635","edid":"ThornswoodFurnitureRug8","name":"Rug 8","base":"93d47:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"longrug1","item":"76b8a8","recipe":"9fa905","edid":"ThornswoodFurnitureLongRug1","name":"Long Rug 1","base":"b7e3e:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"longrug2","item":"b1f784","recipe":"a71c4c","edid":"ThornswoodFurnitureLongRug2","name":"Long Rug 2","base":"b7e40:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug9","item":"ac759d","recipe":"bb36a4","edid":"ThornswoodFurnitureRug9","name":"Rug 9","base":"bf9cf:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"smallrug","item":"d2301e","recipe":"a1879a","edid":"ThornswoodFurnitureSmallRug","name":"Small Rug","base":"bf9d1:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"runnerrug","item":"63cc81","recipe":"ad2bf3","edid":"ThornswoodFurnitureRunnerRug","name":"Runner Rug","base":"bf9d3:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"longrunnerrug","item":"af197a","recipe":"bc7241","edid":"ThornswoodFurnitureLongRunnerRug","name":"Long Runner Rug","base":"bf9d5:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug1","item":"6db919","recipe":"c0630c","edid":"ThornswoodFurnitureRoundRug1","name":"Round Rug 1","base":"95498:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug2","item":"7b0633","recipe":"b06d57","edid":"ThornswoodFurnitureRoundRug2","name":"Round Rug 2","base":"954a3:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug3","item":"755db0","recipe":"609b70","edid":"ThornswoodFurnitureRoundRug3","name":"Round Rug 3","base":"954a4:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug4","item":"d57fdb","recipe":"d35287","edid":"ThornswoodFurnitureRoundRug4","name":"Round Rug 4","base":"954a5:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"hiderug1","item":"b203cb","recipe":"883d9f","edid":"ThornswoodFurnitureHideRug1","name":"Hide Rug 1","base":"5c015:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"hiderug2","item":"708ac9","recipe":"70d5b1","edid":"ThornswoodFurnitureHideRug2","name":"Hide Rug 2","base":"5c016:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"hiderug3","item":"a36ac0","recipe":"dac68f","edid":"ThornswoodFurnitureHideRug3","name":"Hide Rug 3","base":"5c017:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"imperialbanner","item":"75235a","recipe":"c58296","edid":"ThornswoodFurnitureImperialBanner","name":"Imperial Banner","base":"60166:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":210},{"key":"stormcloakbanner","item":"b9ea95","recipe":"ba43a8","edid":"ThornswoodFurnitureStormcloakBanner","name":"Stormcloak Banner","base":"60165:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":210},{"key":"thalmorbanner","item":"697d68","recipe":"d1334d","edid":"ThornswoodFurnitureThalmorBanner","name":"Thalmor Banner","base":"fed43:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3},{"key":"smalljorrvaskrbanner","item":"603339","recipe":"d05967","edid":"ThornswoodFurnitureSmallJorrvaskrBanner","name":"Small Jorrvaskr Banner","base":"78020:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":-80},{"key":"jorrvaskrbanner","item":"cc4d4c","recipe":"7e8ed6","edid":"ThornswoodFurnitureJorrvaskrBanner","name":"Jorrvaskr Banner","base":"bbce8:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":152},{"key":"tallcastlecurtain","item":"c8d34a","recipe":"b64cc2","edid":"ThornswoodFurnitureTallCastleCurtain","name":"Tall Castle Curtain","base":"e29f6:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":280},{"key":"plaintallcastlecurtain","item":"a04831","recipe":"63a66c","edid":"ThornswoodFurniturePlainTallCastleCurtain","name":"Plain Tall Castle Curtain","base":"e3ee6:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":280},{"key":"shortcastlecurtain","item":"d4a64b","recipe":"854db4","edid":"ThornswoodFurnitureShortCastleCurtain","name":"Short Castle Curtain","base":"e2a1e:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":464},{"key":"plainshortcastlecurtain","item":"a5e2f3","recipe":"9d8051","edid":"ThornswoodFurniturePlainShortCastleCurtain","name":"Plain Short Castle Curtain","base":"e3ee7:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":464},{"key":"hallofvalordrapery","item":"8335a8","recipe":"70a97c","edid":"ThornswoodFurnitureHallOfValorDrapery","name":"Hall of Valor Drapery","base":"e9d65:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":104},{"key":"hanginghide1","item":"96df43","recipe":"9ab03e","edid":"ThornswoodFurnitureHangingHide1","name":"Hanging Hide 1","base":"5c035:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3},{"key":"hanginghide2","item":"8b4c91","recipe":"8a36d1","edid":"ThornswoodFurnitureHangingHide2","name":"Hanging Hide 2","base":"5c036:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","category":"Bedrolls","road":true,"value":46,"weight":6},{"key":"laidoutbedroll","item":"8fd0ea","recipe":"67e4cd","edid":"ThornswoodFurnitureLaidOutBedroll","name":"Laid-Out Bedroll","base":"b8371:Skyrim.esm","type":"FURN","category":"Bedrolls","value":46,"weight":6},{"key":"haypallet","item":"84a986","recipe":"6bafd5","edid":"ThornswoodFurnitureHayPallet","name":"Hay Pallet","base":"1899d:Skyrim.esm","type":"FURN","category":"Bedrolls","value":46,"weight":6},{"key":"hornchandelier","item":"600296","recipe":"c61de6","edid":"ThornswoodFurnitureHornChandelier","name":"Horn Chandelier","base":"24f20:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":96},{"key":"lowhornchandelier","item":"c78574","recipe":"9c9641","edid":"ThornswoodFurnitureLowHornChandelier","name":"Low Horn Chandelier","base":"5ad5b:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litcandlelantern","item":"d8c535","recipe":"750580","edid":"ThornswoodFurnitureLitCandleLantern","name":"Lit Candle Lantern","base":"2d847:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":20},{"key":"candlelantern","item":"a40ece","recipe":"85d0b4","edid":"ThornswoodFurnitureCandleLantern","name":"Candle Lantern","base":"9151c:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflanternpost","item":"707433","recipe":"64bffe","edid":"ThornswoodFurnitureDarkElfLanternPost","name":"Dark Elf Lantern Post","base":"39129:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":-153},{"key":"darkelfwalllantern","item":"833890","recipe":"a61494","edid":"ThornswoodFurnitureDarkElfWallLantern","name":"Dark Elf Wall Lantern","base":"3912a:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":-71},{"key":"darkelflantern1","item":"80f763","recipe":"d550f8","edid":"ThornswoodFurnitureDarkElfLantern1","name":"Dark Elf Lantern 1","base":"39bb6:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflantern2","item":"d3e71f","recipe":"d90960","edid":"ThornswoodFurnitureDarkElfLantern2","name":"Dark Elf Lantern 2","base":"39bb8:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflantern3","item":"b26fc2","recipe":"7ccfaf","edid":"ThornswoodFurnitureDarkElfLantern3","name":"Dark Elf Lantern 3","base":"39bb9:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflantern4","item":"bec589","recipe":"b45f32","edid":"ThornswoodFurnitureDarkElfLantern4","name":"Dark Elf Lantern 4","base":"39bba:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"ravenrocklanternpost","item":"9f7c83","recipe":"cb24c0","edid":"ThornswoodFurnitureRavenRockLanternPost","name":"Raven Rock Lantern Post","base":"39e51:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":74},{"key":"smalldwarvenbrazier","item":"ba2f83","recipe":"618fbf","edid":"ThornswoodFurnitureSmallDwarvenBrazier","name":"Small Dwarven Brazier","base":"20fdd:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":35},{"key":"dwarvenpedestalbrazier","item":"84c2d1","recipe":"71075b","edid":"ThornswoodFurnitureDwarvenPedestalBrazier","name":"Dwarven Pedestal Brazier","base":"2652c:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":72},{"key":"readingroombrazier","item":"8797d9","recipe":"a7dc79","edid":"ThornswoodFurnitureReadingRoomBrazier","name":"Reading Room Brazier","base":"264fa:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":66},{"key":"dwarvenfirepot","item":"d4987a","recipe":"a886f8","edid":"ThornswoodFurnitureDwarvenFirepot","name":"Dwarven Firepot","base":"2652d:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"readingroomfirepot","item":"9a624d","recipe":"8b7ed9","edid":"ThornswoodFurnitureReadingRoomFirepot","name":"Reading Room Firepot","base":"264f7:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"dwarvenchandelier","item":"d73400","recipe":"c47799","edid":"ThornswoodFurnitureDwarvenChandelier","name":"Dwarven Chandelier","base":"30ad2:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":154},{"key":"baredwarvenchandelier","item":"ce3519","recipe":"a3d95c","edid":"ThornswoodFurnitureBareDwarvenChandelier","name":"Bare Dwarven Chandelier","base":"8d28b:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":156},{"key":"litbaredwarvenchandelier","item":"9ec741","recipe":"9db946","edid":"ThornswoodFurnitureLitBareDwarvenChandelier","name":"Lit Bare Dwarven Chandelier","base":"e769b:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":404},{"key":"flickeringbaredwarvenchandelier","item":"9461f1","recipe":"6694d0","edid":"ThornswoodFurnitureFlickeringBareDwarvenChandelier","name":"Flickering Bare Dwarven Chandelier","base":"e7c30:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":406},{"key":"litdwarvenchandelier","item":"cda60b","recipe":"6e19cb","edid":"ThornswoodFurnitureLitDwarvenChandelier","name":"Lit Dwarven Chandelier","base":"e769a:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"flickeringdwarvenchandelier","item":"85c334","recipe":"6b36aa","edid":"ThornswoodFurnitureFlickeringDwarvenChandelier","name":"Flickering Dwarven Chandelier","base":"e7c2f:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"simpledwarvenchandelier","item":"b26337","recipe":"8f6511","edid":"ThornswoodFurnitureSimpleDwarvenChandelier","name":"Simple Dwarven Chandelier","base":"8d28a:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":155},{"key":"litsimpledwarvenchandelier","item":"a9085d","recipe":"906a08","edid":"ThornswoodFurnitureLitSimpleDwarvenChandelier","name":"Lit Simple Dwarven Chandelier","base":"e72c6:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"flickeringsimpledwarvenchandelier","item":"698460","recipe":"c99626","edid":"ThornswoodFurnitureFlickeringSimpleDwarvenChandelier","name":"Flickering Simple Dwarven Chandelier","base":"e7c31:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"longdwarvenchandelier","item":"67908f","recipe":"d84d1d","edid":"ThornswoodFurnitureLongDwarvenChandelier","name":"Long Dwarven Chandelier","base":"6b36a:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":290},{"key":"litlongdwarvenchandelier","item":"8d0edc","recipe":"6ac5ca","edid":"ThornswoodFurnitureLitLongDwarvenChandelier","name":"Lit Long Dwarven Chandelier","base":"e72c7:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":290},{"key":"flickeringlongdwarvenchandelier","item":"ad3aa1","recipe":"da3ca3","edid":"ThornswoodFurnitureFlickeringLongDwarvenChandelier","name":"Flickering Long Dwarven Chandelier","base":"e7c2e:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":290},{"key":"dwarvenfloorlantern","item":"899e2a","recipe":"8f5da8","edid":"ThornswoodFurnitureDwarvenFloorLantern","name":"Dwarven Floor Lantern","base":"5adea:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":74},{"key":"litdwarvenfloorlantern","item":"d30e3c","recipe":"bc65bc","edid":"ThornswoodFurnitureLitDwarvenFloorLantern","name":"Lit Dwarven Floor Lantern","base":"e72c8:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":94},{"key":"flickeringdwarvenfloorlantern","item":"d389cb","recipe":"7e1f8a","edid":"ThornswoodFurnitureFlickeringDwarvenFloorLantern","name":"Flickering Dwarven Floor Lantern","base":"e7c2d:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":86},{"key":"dwarvenwallsconce","item":"c41c65","recipe":"cacefb","edid":"ThornswoodFurnitureDwarvenWallSconce","name":"Dwarven Wall Sconce","base":"30ad1:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"talldwarvenwallsconce","item":"98c690","recipe":"a5c00a","edid":"ThornswoodFurnitureTallDwarvenWallSconce","name":"Tall Dwarven Wall Sconce","base":"5addd:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"smalldwarvenwallsconce","item":"6672f4","recipe":"8dfa19","edid":"ThornswoodFurnitureSmallDwarvenWallSconce","name":"Small Dwarven Wall Sconce","base":"5adfd:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"smallopendwarvenwallsconce","item":"72dff1","recipe":"d36499","edid":"ThornswoodFurnitureSmallOpenDwarvenWallSconce","name":"Small Open Dwarven Wall Sconce","base":"5ae7c:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"dwarvensconcecover","item":"c97acc","recipe":"d84d20","edid":"ThornswoodFurnitureDwarvenSconceCover","name":"Dwarven Sconce Cover","base":"5ade3:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":100},{"key":"imperialbrazier","item":"ad1cbe","recipe":"7c6951","edid":"ThornswoodFurnitureImperialBrazier","name":"Imperial Brazier","base":"5f227:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litimperialcandelabra","item":"610278","recipe":"637a6b","edid":"ThornswoodFurnitureLitImperialCandelabra","name":"Lit Imperial Candelabra","base":"5f222:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":56},{"key":"talllitimperialcandelabra","item":"a2e8f0","recipe":"8df3fc","edid":"ThornswoodFurnitureTallLitImperialCandelabra","name":"Tall Lit Imperial Candelabra","base":"ce026:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":84},{"key":"imperialcandelabra","item":"9f2ee3","recipe":"60f926","edid":"ThornswoodFurnitureImperialCandelabra","name":"Imperial Candelabra","base":"5f223:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":56},{"key":"bareimperialcandelabra","item":"74746a","recipe":"6080af","edid":"ThornswoodFurnitureBareImperialCandelabra","name":"Bare Imperial Candelabra","base":"5f221:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":52},{"key":"imperialcandle","item":"a298f7","recipe":"c80882","edid":"ThornswoodFurnitureImperialCandle","name":"Imperial Candle","base":"c56c4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litimperialchandelier","item":"ba000b","recipe":"b612eb","edid":"ThornswoodFurnitureLitImperialChandelier","name":"Lit Imperial Chandelier","base":"5f21d:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":138},{"key":"brightimperialchandelier","item":"cb4aa0","recipe":"68bdb0","edid":"ThornswoodFurnitureBrightImperialChandelier","name":"Bright Imperial Chandelier","base":"c4bc2:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":120},{"key":"grandimperialchandelier","item":"6eedcd","recipe":"a1cd98","edid":"ThornswoodFurnitureGrandImperialChandelier","name":"Grand Imperial Chandelier","base":"c4bc1:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":117},{"key":"imperialchandelier","item":"8ce6b8","recipe":"a8153b","edid":"ThornswoodFurnitureImperialChandelier","name":"Imperial Chandelier","base":"5f21e:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":138},{"key":"bareimperialchandelier","item":"9d1260","recipe":"78b2ea","edid":"ThornswoodFurnitureBareImperialChandelier","name":"Bare Imperial Chandelier","base":"5d6e8:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":138},{"key":"wideimperialwallsconce","item":"8dda10","recipe":"71d64d","edid":"ThornswoodFurnitureWideImperialWallSconce","name":"Wide Imperial Wall Sconce","base":"5d6e9:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litwideimperialwallsconce","item":"aefb96","recipe":"9015f8","edid":"ThornswoodFurnitureLitWideImperialWallSconce","name":"Lit Wide Imperial Wall Sconce","base":"5d6ea:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"barewideimperialwallsconce","item":"cefaf7","recipe":"96781d","edid":"ThornswoodFurnitureBareWideImperialWallSconce","name":"Bare Wide Imperial Wall Sconce","base":"5d6e3:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litimperialwallsconce","item":"b05950","recipe":"6a21f0","edid":"ThornswoodFurnitureLitImperialWallSconce","name":"Lit Imperial Wall Sconce","base":"5d6e4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"brightimperialwallsconce","item":"b2aa72","recipe":"c72365","edid":"ThornswoodFurnitureBrightImperialWallSconce","name":"Bright Imperial Wall Sconce","base":"5d6e5:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"imperialwallsconce","item":"83bf3a","recipe":"cfb260","edid":"ThornswoodFurnitureImperialWallSconce","name":"Imperial Wall Sconce","base":"5d6e6:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"bareimperialwallsconce","item":"d97378","recipe":"9d8e04","edid":"ThornswoodFurnitureBareImperialWallSconce","name":"Bare Imperial Wall Sconce","base":"5d6e7:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"hangingmarkarthbrazier","item":"a90d8d","recipe":"93d388","edid":"ThornswoodFurnitureHangingMarkarthBrazier","name":"Hanging Markarth Brazier","base":"100d15:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":59},{"key":"hangingmarkarthwallbrazier","item":"ad7a7d","recipe":"99e381","edid":"ThornswoodFurnitureHangingMarkarthWallBrazier","name":"Hanging Markarth Wall Brazier","base":"100d1e:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":68},{"key":"markarthbrazierbracket","item":"6c11fa","recipe":"794506","edid":"ThornswoodFurnitureMarkarthBrazierBracket","name":"Markarth Brazier Bracket","base":"102ea8:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":129},{"key":"riftenlamppost","item":"9beea3","recipe":"c62906","edid":"ThornswoodFurnitureRiftenLampPost","name":"Riften Lamp Post","base":"1097e7:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":116},{"key":"barenordiccandlesconce","item":"b26988","recipe":"7a0f43","edid":"ThornswoodFurnitureBareNordicCandleSconce","name":"Bare Nordic Candle Sconce","base":"7ea44:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"nordiccandlesconce","item":"a79c82","recipe":"7b195b","edid":"ThornswoodFurnitureNordicCandleSconce","name":"Nordic Candle Sconce","base":"7ea46:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litnordiccandlesconce","item":"77ceaa","recipe":"b32083","edid":"ThornswoodFurnitureLitNordicCandleSconce","name":"Lit Nordic Candle Sconce","base":"7ea40:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"brightnordiccandlesconce","item":"b043b6","recipe":"c73a49","edid":"ThornswoodFurnitureBrightNordicCandleSconce","name":"Bright Nordic Candle Sconce","base":"7ea42:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"nordicfloorlamp","item":"b74a42","recipe":"ae91bc","edid":"ThornswoodFurnitureNordicFloorLamp","name":"Nordic Floor Lamp","base":"368b4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":50},{"key":"tallnordicfloorlamp","item":"bb9b5a","recipe":"902ba4","edid":"ThornswoodFurnitureTallNordicFloorLamp","name":"Tall Nordic Floor Lamp","base":"368c0:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":40},{"key":"litnordicfloorlamp","item":"ae0dab","recipe":"993882","edid":"ThornswoodFurnitureLitNordicFloorLamp","name":"Lit Nordic Floor Lamp","base":"368b2:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":38},{"key":"littallnordicfloorlamp","item":"82afa9","recipe":"cb2f59","edid":"ThornswoodFurnitureLitTallNordicFloorLamp","name":"Lit Tall Nordic Floor Lamp","base":"368be:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":40},{"key":"smallnordicfloorlamp","item":"9cfb35","recipe":"9baa0e","edid":"ThornswoodFurnitureSmallNordicFloorLamp","name":"Small Nordic Floor Lamp","base":"368c4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"plainsmallnordicfloorlamp","item":"bf3700","recipe":"c33146","edid":"ThornswoodFurniturePlainSmallNordicFloorLamp","name":"Plain Small Nordic Floor Lamp","base":"368ba:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litsmallnordicfloorlamp","item":"8cfcbc","recipe":"b0679b","edid":"ThornswoodFurnitureLitSmallNordicFloorLamp","name":"Lit Small Nordic Floor Lamp","base":"368b8:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litplainsmallnordicfloorlamp","item":"d8dd68","recipe":"aa119b","edid":"ThornswoodFurnitureLitPlainSmallNordicFloorLamp","name":"Lit Plain Small Nordic Floor Lamp","base":"368c2:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"nordicceilingbrazier","item":"8c68e8","recipe":"d630a9","edid":"ThornswoodFurnitureNordicCeilingBrazier","name":"Nordic Ceiling Brazier","base":"1b061:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":51},{"key":"largenordicfloorbrazier","item":"9c32ec","recipe":"b37d4b","edid":"ThornswoodFurnitureLargeNordicFloorBrazier","name":"Large Nordic Floor Brazier","base":"19e27:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":53},{"key":"nordicbrazier","item":"96cf1e","recipe":"b61eee","edid":"ThornswoodFurnitureNordicBrazier","name":"Nordic Brazier","base":"183f5:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":47},{"key":"nordicbrazieronabase","item":"bf9d44","recipe":"644f39","edid":"ThornswoodFurnitureNordicBrazierOnABase","name":"Nordic Brazier on a Base","base":"194b9:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":54},{"key":"longnordichangingbrazier","item":"a2ad5a","recipe":"7da707","edid":"ThornswoodFurnitureLongNordicHangingBrazier","name":"Long Nordic Hanging Brazier","base":"1b063:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":524},{"key":"nordichangingbrazier","item":"b04e73","recipe":"735d47","edid":"ThornswoodFurnitureNordicHangingBrazier","name":"Nordic Hanging Brazier","base":"1b065:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":415},{"key":"nordicwallbrazier","item":"91bd7d","recipe":"cc2844","edid":"ThornswoodFurnitureNordicWallBrazier","name":"Nordic Wall Brazier","base":"1b410:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"nordicruinschandelier","item":"93226c","recipe":"7480cf","edid":"ThornswoodFurnitureNordicRuinsChandelier","name":"Nordic Ruins Chandelier","base":"12dbf:Dawnguard.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"silvercandlestick","item":"740123","recipe":"af0593","edid":"ThornswoodFurnitureSilverCandlestick","name":"Silver Candlestick","base":"86017:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":24},{"key":"branchedsilvercandlestick","item":"822307","recipe":"a6ac44","edid":"ThornswoodFurnitureBranchedSilverCandlestick","name":"Branched Silver Candlestick","base":"86016:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":24},{"key":"shortsilvercandlestick","item":"b3857a","recipe":"7d5643","edid":"ThornswoodFurnitureShortSilverCandlestick","name":"Short Silver Candlestick","base":"86015:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"hallofvalorbrazier","item":"9f2b8a","recipe":"8da94a","edid":"ThornswoodFurnitureHallOfValorBrazier","name":"Hall of Valor Brazier","base":"bd064:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":54},{"key":"windhelmbrazier","item":"cc8d7e","recipe":"c6654e","edid":"ThornswoodFurnitureWindhelmBrazier","name":"Windhelm Brazier","base":"93a89:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":50},{"key":"whiterunbrazier","item":"d7719b","recipe":"bfac5a","edid":"ThornswoodFurnitureWhiterunBrazier","name":"Whiterun Brazier","base":"8278d:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":-20},{"key":"whiterunbrazierbowl","item":"737a4b","recipe":"b8852a","edid":"ThornswoodFurnitureWhiterunBrazierBowl","name":"Whiterun Brazier Bowl","base":"8278c:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":20},{"key":"apocryphasconce","item":"77d42d","recipe":"c3996e","edid":"ThornswoodFurnitureApocryphaSconce","name":"Apocrypha Sconce","base":"278a0:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":162},{"key":"oldanvil","item":"70e6d3","recipe":"c62ef7","edid":"ThornswoodFurnitureOldAnvil","name":"Old Anvil","base":"1bcc2:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":30},{"key":"riftencookingspit","item":"718aef","recipe":"7ee125","edid":"ThornswoodFurnitureRiftenCookingSpit","name":"Riften Cooking Spit","base":"10d3db:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":55},{"key":"smallcookingspit","item":"7d34d8","recipe":"969c17","edid":"ThornswoodFurnitureSmallCookingSpit","name":"Small Cooking Spit","base":"1018e3:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":34},{"key":"farmhousecookingspit","item":"7ab9ea","recipe":"c8dac7","edid":"ThornswoodFurnitureFarmhouseCookingSpit","name":"Farmhouse Cooking Spit","base":"10c73a:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":58},{"key":"cookingstand","item":"bfa970","recipe":"70f249","edid":"ThornswoodFurnitureCookingStand","name":"Cooking Stand","base":"108183:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":32},{"key":"cookingstandoverstones","item":"99b121","recipe":"9ade50","edid":"ThornswoodFurnitureCookingStandOverStones","name":"Cooking Stand over Stones","base":"108b4e:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":33},{"key":"roastingspit","item":"78efd6","recipe":"67f19b","edid":"ThornswoodFurnitureRoastingSpit","name":"Roasting Spit","base":"10411b:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":56},{"key":"wallroastingspit","item":"6cb289","recipe":"c18670","edid":"ThornswoodFurnitureWallRoastingSpit","name":"Wall Roasting Spit","base":"10411d:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":99},{"key":"hearthspit","item":"7428d7","recipe":"aed72c","edid":"ThornswoodFurnitureHearthSpit","name":"Hearth Spit","base":"33274:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":34},{"key":"metalcage","item":"88f7d3","recipe":"d06cb5","edid":"ThornswoodFurnitureMetalCage","name":"Metal Cage","base":"aa041:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":28},{"key":"longmetalcage","item":"bf47c9","recipe":"c1338e","edid":"ThornswoodFurnitureLongMetalCage","name":"Long Metal Cage","base":"ce0ae:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":99},{"key":"doublemetalcage","item":"91ed80","recipe":"924abe","edid":"ThornswoodFurnitureDoubleMetalCage","name":"Double Metal Cage","base":"ce0ad:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":99},{"key":"dwarvenbannerbar","item":"bd3a43","recipe":"9c75a9","edid":"ThornswoodFurnitureDwarvenBannerBar","name":"Dwarven Banner Bar","base":"2652e:Dragonborn.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10},{"key":"readingroombannerbar","item":"b74322","recipe":"71a75f","edid":"ThornswoodFurnitureReadingRoomBannerBar","name":"Reading Room Banner Bar","base":"264ee:Dragonborn.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10},{"key":"winterholdbannerpole","item":"ccc928","recipe":"cc9755","edid":"ThornswoodFurnitureWinterholdBannerPole","name":"Winterhold Banner Pole","base":"10967c:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3},{"key":"bannerpost","item":"71ff00","recipe":"8c4ed4","edid":"ThornswoodFurnitureBannerPost","name":"Banner Post","base":"1083d7:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":211},{"key":"bannerrod","item":"7f80ae","recipe":"80f441","edid":"ThornswoodFurnitureBannerRod","name":"Banner Rod","base":"fedee:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":81},{"key":"dwarventrough","item":"b59c5e","recipe":"6382b1","edid":"ThornswoodFurnitureDwarvenTrough","name":"Dwarven Trough","base":"68763:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":30},{"key":"worndwarventrough","item":"a8bb29","recipe":"834a12","edid":"ThornswoodFurnitureWornDwarvenTrough","name":"Worn Dwarven Trough","base":"322b0:Dragonborn.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":30},{"key":"finewashbasin","item":"99d519","recipe":"b2a9d0","edid":"ThornswoodFurnitureFineWashbasin","name":"Fine Washbasin","base":"c4bbe:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":38},{"key":"markarthmetalcage","item":"bf143f","recipe":"8f61f6","edid":"ThornswoodFurnitureMarkarthMetalCage","name":"Markarth Metal Cage","base":"50d03:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3},{"key":"cookingstones","item":"8628a1","recipe":"d880fe","edid":"ThornswoodFurnitureCookingStones","name":"Cooking Stones","base":"1018e2:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"dwarvenpedestal","item":"802652","recipe":"d5a742","edid":"ThornswoodFurnitureDwarvenPedestal","name":"Dwarven Pedestal","base":"68762:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":44},{"key":"longdwarvenpedestal","item":"a78efd","recipe":"a66a48","edid":"ThornswoodFurnitureLongDwarvenPedestal","name":"Long Dwarven Pedestal","base":"68764:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":30},{"key":"worndwarvenpedestal","item":"9eebbf","recipe":"cb7205","edid":"ThornswoodFurnitureWornDwarvenPedestal","name":"Worn Dwarven Pedestal","base":"209c5:Dragonborn.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"longworndwarvenpedestal","item":"d18f48","recipe":"63c2ed","edid":"ThornswoodFurnitureLongWornDwarvenPedestal","name":"Long Worn Dwarven Pedestal","base":"209c4:Dragonborn.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"plainworndwarvenpedestal","item":"6a3a50","recipe":"74bdb8","edid":"ThornswoodFurniturePlainWornDwarvenPedestal","name":"Plain Worn Dwarven Pedestal","base":"209c3:Dragonborn.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"wideglazedpot","item":"640320","recipe":"bd30d4","edid":"ThornswoodFurnitureWideGlazedPot","name":"Wide Glazed Pot","base":"c9f4e:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":29},{"key":"tallglazedpot","item":"bf2ea7","recipe":"7c6bb4","edid":"ThornswoodFurnitureTallGlazedPot","name":"Tall Glazed Pot","base":"c9f51:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":44},{"key":"smallglazedpot","item":"a660d8","recipe":"bffa5a","edid":"ThornswoodFurnitureSmallGlazedPot","name":"Small Glazed Pot","base":"cbf3c:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":24},{"key":"highmoonplanter","item":"9c5962","recipe":"761995","edid":"ThornswoodFurnitureHighmoonPlanter","name":"Highmoon Planter","base":"2fd82:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":38},{"key":"solitudeplanter","item":"639fdc","recipe":"6f8968","edid":"ThornswoodFurnitureSolitudePlanter","name":"Solitude Planter","base":"70d88:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":51},{"key":"largesolitudeplanter","item":"d070cb","recipe":"74105c","edid":"ThornswoodFurnitureLargeSolitudePlanter","name":"Large Solitude Planter","base":"7f3a6:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"templeplanter","item":"c78c6b","recipe":"d2923f","edid":"ThornswoodFurnitureTemplePlanter","name":"Temple Planter","base":"74edd:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"stoneblock1","item":"a59326","recipe":"d80c38","edid":"ThornswoodFurnitureStoneBlock1","name":"Stone Block 1","base":"3e221:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock2","item":"d8985a","recipe":"60a92c","edid":"ThornswoodFurnitureStoneBlock2","name":"Stone Block 2","base":"3e222:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock3","item":"7d3e3a","recipe":"793490","edid":"ThornswoodFurnitureStoneBlock3","name":"Stone Block 3","base":"3e223:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock4","item":"96039b","recipe":"7bb1cc","edid":"ThornswoodFurnitureStoneBlock4","name":"Stone Block 4","base":"3e224:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock5","item":"74c97c","recipe":"8e5805","edid":"ThornswoodFurnitureStoneBlock5","name":"Stone Block 5","base":"3e225:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock6","item":"84c647","recipe":"cbc7bc","edid":"ThornswoodFurnitureStoneBlock6","name":"Stone Block 6","base":"3e226:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"soulcairnblock","item":"a21d11","recipe":"c7d74f","edid":"ThornswoodFurnitureSoulCairnBlock","name":"Soul Cairn Block","base":"183ee:Dawnguard.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":25},{"key":"freestandingstonewall","item":"b83119","recipe":"a1c9c2","edid":"ThornswoodFurnitureFreestandingStoneWall","name":"Freestanding Stone Wall","base":"3e1fb:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":148},{"key":"nightingalebasin","item":"6a91e7","recipe":"a312d6","edid":"ThornswoodFurnitureNightingaleBasin","name":"Nightingale Basin","base":"fff4f:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"nordicbookpedestal","item":"705e38","recipe":"787e13","edid":"ThornswoodFurnitureNordicBookPedestal","name":"Nordic Book Pedestal","base":"52570:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":52},{"key":"lownordicpot","item":"90a8f0","recipe":"616fc3","edid":"ThornswoodFurnitureLowNordicPot","name":"Low Nordic Pot","base":"b1b70:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"widenordicpot","item":"a12d57","recipe":"664fac","edid":"ThornswoodFurnitureWideNordicPot","name":"Wide Nordic Pot","base":"b1b71:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":31},{"key":"tallnordicpot","item":"7baef5","recipe":"94d2fc","edid":"ThornswoodFurnitureTallNordicPot","name":"Tall Nordic Pot","base":"b1b72:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":40},{"key":"nordicpot","item":"b5bad9","recipe":"64ce5d","edid":"ThornswoodFurnitureNordicPot","name":"Nordic Pot","base":"b1b73:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":36},{"key":"smallnordicpot","item":"7369b4","recipe":"cd893f","edid":"ThornswoodFurnitureSmallNordicPot","name":"Small Nordic Pot","base":"b1b75:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":25},{"key":"slimnordicpot","item":"a6b8d3","recipe":"89e9d8","edid":"ThornswoodFurnitureSlimNordicPot","name":"Slim Nordic Pot","base":"b1b74:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":32},{"key":"brokennordicurn","item":"bfdccd","recipe":"cc8679","edid":"ThornswoodFurnitureBrokenNordicUrn","name":"Broken Nordic Urn","base":"b1b7c:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":40},{"key":"brokennordicurnlid","item":"c450f0","recipe":"b43009","edid":"ThornswoodFurnitureBrokenNordicUrnLid","name":"Broken Nordic Urn Lid","base":"b1b7d:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"underforgebasin","item":"940fcf","recipe":"a8b75a","edid":"ThornswoodFurnitureUnderforgeBasin","name":"Underforge Basin","base":"7ba22:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":59},{"key":"sunpedestal","item":"8a6900","recipe":"9a802e","edid":"ThornswoodFurnitureSunPedestal","name":"Sun Pedestal","base":"1aaf1:Dawnguard.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":94},{"key":"crystalpedestal","item":"d7745c","recipe":"d21e63","edid":"ThornswoodFurnitureCrystalPedestal","name":"Crystal Pedestal","base":"2dddf:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":160},{"key":"sarcophagus","item":"737b32","recipe":"99c8c6","edid":"ThornswoodFurnitureSarcophagus","name":"Sarcophagus","base":"34ce1:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":31},{"key":"sarcophaguslid","item":"b0fa60","recipe":"85f28f","edid":"ThornswoodFurnitureSarcophagusLid","name":"Sarcophagus Lid","base":"34ce3:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"standingsarcophagus1","item":"bc1279","recipe":"893cfd","edid":"ThornswoodFurnitureStandingSarcophagus1","name":"Standing Sarcophagus 1","base":"6b111:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":122},{"key":"standingsarcophagus2","item":"a45e76","recipe":"874506","edid":"ThornswoodFurnitureStandingSarcophagus2","name":"Standing Sarcophagus 2","base":"6bdcf:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":120},{"key":"standingsarcophagus3","item":"cb6ee9","recipe":"cfe2b0","edid":"ThornswoodFurnitureStandingSarcophagus3","name":"Standing Sarcophagus 3","base":"6bdd1:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":115},{"key":"hollowstandingsarcophagus","item":"8439da","recipe":"792bcb","edid":"ThornswoodFurnitureHollowStandingSarcophagus","name":"Hollow Standing Sarcophagus","base":"6bdd5:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":115},{"key":"riftenfirepit","item":"d41731","recipe":"c33ae8","edid":"ThornswoodFurnitureRiftenFirePit","name":"Riften Fire Pit","base":"dfb41:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"highmoonfirepit","item":"d2358d","recipe":"baa818","edid":"ThornswoodFurnitureHighmoonFirePit","name":"Highmoon Fire Pit","base":"2fdb2:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"windhelmfirepit","item":"6a53f8","recipe":"c69d91","edid":"ThornswoodFurnitureWindhelmFirePit","name":"Windhelm Fire Pit","base":"c3d36:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"smallwindhelmfirepit","item":"8a0f83","recipe":"a8fe66","edid":"ThornswoodFurnitureSmallWindhelmFirePit","name":"Small Windhelm Fire Pit","base":"c3d37:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"castlefirepit","item":"b686ca","recipe":"b61c7a","edid":"ThornswoodFurnitureCastleFirePit","name":"Castle Fire Pit","base":"dcc1d:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"jorrvaskrfirepit","item":"8e5e3e","recipe":"be3bb4","edid":"ThornswoodFurnitureJorrvaskrFirePit","name":"Jorrvaskr Fire Pit","base":"75d96:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":-26},{"key":"altarofmolagbal","item":"cbe134","recipe":"d55a7e","edid":"ThornswoodFurnitureAltarOfMolagBal","name":"Altar of Molag Bal","base":"ec970:Skyrim.esm","type":"FURN","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":-44},{"key":"gargoyle","item":"71f154","recipe":"c003bc","edid":"ThornswoodFurnitureGargoyle","name":"Gargoyle","base":"13b85:Dawnguard.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30,"mid":53},{"key":"statueofauriel","item":"7dbe94","recipe":"6387ae","edid":"ThornswoodFurnitureStatueOfAuriEl","name":"Statue of Auri-El","base":"169db:Dawnguard.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":432},{"key":"dwarvencenturionbust","item":"c5736a","recipe":"a2c7b9","edid":"ThornswoodFurnitureDwarvenCenturionBust","name":"Dwarven Centurion Bust","base":"264fd:Dragonborn.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30},{"key":"dwarvenspherebust","item":"c19db0","recipe":"84157b","edid":"ThornswoodFurnitureDwarvenSphereBust","name":"Dwarven Sphere Bust","base":"264fb:Dragonborn.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30},{"key":"lowdwarvenspherebust","item":"b2ff7c","recipe":"66ef21","edid":"ThornswoodFurnitureLowDwarvenSphereBust","name":"Low Dwarven Sphere Bust","base":"264fc:Dragonborn.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30},{"key":"statueofmalacath","item":"c228d2","recipe":"6d0754","edid":"ThornswoodFurnitureStatueOfMalacath","name":"Statue of Malacath","base":"10a177:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":119},{"key":"nordicdragonstatue","item":"63d863","recipe":"73553b","edid":"ThornswoodFurnitureNordicDragonStatue","name":"Nordic Dragon Statue","base":"39df9:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":271},{"key":"nordicdragonstatueturnedleft","item":"733029","recipe":"bc4b6e","edid":"ThornswoodFurnitureNordicDragonStatueTurnedLeft","name":"Nordic Dragon Statue Turned Left","base":"39dfb:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":222},{"key":"nordicdragonstatueturnedright","item":"da3400","recipe":"98a09d","edid":"ThornswoodFurnitureNordicDragonStatueTurnedRight","name":"Nordic Dragon Statue Turned Right","base":"39dff:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":222},{"key":"nordicaltar","item":"c2acc7","recipe":"855b12","edid":"ThornswoodFurnitureNordicAltar","name":"Nordic Altar","base":"289da:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60},{"key":"shrineofmolagbal","item":"948a05","recipe":"895df0","edid":"ThornswoodFurnitureShrineOfMolagBal","name":"Shrine of Molag Bal","base":"19d7d:Dawnguard.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":146},{"key":"hallofvalorstatue","item":"608340","recipe":"be3852","edid":"ThornswoodFurnitureHallOfValorStatue","name":"Hall of Valor Statue","base":"9a787:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60},{"key":"statueofdibella","item":"79c430","recipe":"cd2037","edid":"ThornswoodFurnitureStatueOfDibella","name":"Statue of Dibella","base":"8f965:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":121},{"key":"flowerofdibella","item":"cbbd02","recipe":"a6048f","edid":"ThornswoodFurnitureFlowerOfDibella","name":"Flower of Dibella","base":"92de5:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"small","value":78,"weight":15},{"key":"statueofmara","item":"b939a7","recipe":"c47a69","edid":"ThornswoodFurnitureStatueOfMara","name":"Statue of Mara","base":"e3fc7:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":112},{"key":"statueoftalos","item":"9e132f","recipe":"9ead11","edid":"ThornswoodFurnitureStatueOfTalos","name":"Statue of Talos","base":"91712:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":132},{"key":"baseoftalossstatue","item":"8eeb53","recipe":"96e0eb","edid":"ThornswoodFurnitureBaseOfTalossStatue","name":"Base of Talos's Statue","base":"5af27:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":34},{"key":"statueofvaermina","item":"d73550","recipe":"8bb4cc","edid":"ThornswoodFurnitureStatueOfVaermina","name":"Statue of Vaermina","base":"aa93d:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":100},{"key":"windhelmwallstatue","item":"6ab2a9","recipe":"c12e27","edid":"ThornswoodFurnitureWindhelmWallStatue","name":"Windhelm Wall Statue","base":"df12e:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60},{"key":"vampirehallfireplace","item":"6fb764","recipe":"8b451f","edid":"ThornswoodFurnitureVampireHallFireplace","name":"Vampire Hall Fireplace","base":"16083:Dawnguard.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":339},{"key":"hearthlogs","item":"cc23f8","recipe":"b4fcda","edid":"ThornswoodFurnitureHearthLogs","name":"Hearth Logs","base":"35f45:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"unlithearthlogs","item":"8e77a3","recipe":"aa1475","edid":"ThornswoodFurnitureUnlitHearthLogs","name":"Unlit Hearth Logs","base":"35f4d:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"farmwell","item":"7c62ed","recipe":"aada12","edid":"ThornswoodFurnitureFarmWell","name":"Farm Well","base":"ef326:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":95},{"key":"fishdryingrack","item":"99f73c","recipe":"cc86da","edid":"ThornswoodFurnitureFishDryingRack","name":"Fish Drying Rack","base":"1769a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":105},{"key":"widefishdryingrack","item":"a3cddd","recipe":"b76b1b","edid":"ThornswoodFurnitureWideFishDryingRack","name":"Wide Fish Drying Rack","base":"a56fd:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":104},{"key":"handcart","item":"c55d88","recipe":"93f888","edid":"ThornswoodFurnitureHandcart","name":"Handcart","base":"1c0c0:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"tippedhandcart","item":"aa0a8b","recipe":"85d96f","edid":"ThornswoodFurnitureTippedHandcart","name":"Tipped Handcart","base":"1c0c5:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"stonecart","item":"ae4d8b","recipe":"969043","edid":"ThornswoodFurnitureStoneCart","name":"Stone Cart","base":"36692:Dragonborn.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":49},{"key":"haybale","item":"8b2bfb","recipe":"adaa26","edid":"ThornswoodFurnitureHayBale","name":"Hay Bale","base":"5b198:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":44},{"key":"haymound","item":"a4d10f","recipe":"6dd132","edid":"ThornswoodFurnitureHayMound","name":"Hay Mound","base":"19b13:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"flathaymound","item":"909f04","recipe":"8c6c99","edid":"ThornswoodFurnitureFlatHayMound","name":"Flat Hay Mound","base":"3103a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"largehaymound","item":"c8d422","recipe":"7993f0","edid":"ThornswoodFurnitureLargeHayMound","name":"Large Hay Mound","base":"31038:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":20},{"key":"scatteredhay1","item":"c9329e","recipe":"76c5b9","edid":"ThornswoodFurnitureScatteredHay1","name":"Scattered Hay 1","base":"19b15:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay2","item":"b2da98","recipe":"daa27e","edid":"ThornswoodFurnitureScatteredHay2","name":"Scattered Hay 2","base":"19b16:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay3","item":"ac08b3","recipe":"b1a94e","edid":"ThornswoodFurnitureScatteredHay3","name":"Scattered Hay 3","base":"19b17:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay4","item":"b02994","recipe":"c9299b","edid":"ThornswoodFurnitureScatteredHay4","name":"Scattered Hay 4","base":"19b18:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay5","item":"61db55","recipe":"7c85b3","edid":"ThornswoodFurnitureScatteredHay5","name":"Scattered Hay 5","base":"19b19:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay6","item":"97fcea","recipe":"b509c7","edid":"ThornswoodFurnitureScatteredHay6","name":"Scattered Hay 6","base":"19b1a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"imperialfireplace","item":"9c0bb1","recipe":"66f099","edid":"ThornswoodFurnitureImperialFireplace","name":"Imperial Fireplace","base":"59ed6:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":426},{"key":"riftenfireplace","item":"8c0f10","recipe":"bdec8c","edid":"ThornswoodFurnitureRiftenFireplace","name":"Riften Fireplace","base":"bec2c:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":256},{"key":"tallriftenfireplace","item":"d853ac","recipe":"8397c2","edid":"ThornswoodFurnitureTallRiftenFireplace","name":"Tall Riften Fireplace","base":"bf880:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":383},{"key":"solitudefireplacestack","item":"70dd5a","recipe":"6142b6","edid":"ThornswoodFurnitureSolitudeFireplaceStack","name":"Solitude Fireplace Stack","base":"d6d0e:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":34},{"key":"solitudefireplace","item":"c9d40f","recipe":"b9fcfd","edid":"ThornswoodFurnitureSolitudeFireplace","name":"Solitude Fireplace","base":"e0e95:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":128},{"key":"largesolitudefireplace","item":"a856be","recipe":"693e35","edid":"ThornswoodFurnitureLargeSolitudeFireplace","name":"Large Solitude Fireplace","base":"dd47a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":301},{"key":"windhelmfireplace","item":"d151af","recipe":"a1730f","edid":"ThornswoodFurnitureWindhelmFireplace","name":"Windhelm Fireplace","base":"c0c6e:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":360},{"key":"largewindhelmfireplace","item":"a38d5e","recipe":"8c7c7d","edid":"ThornswoodFurnitureLargeWindhelmFireplace","name":"Large Windhelm Fireplace","base":"cb93b:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":466},{"key":"windhelmcastlefireplace","item":"a9c63c","recipe":"7c3fe4","edid":"ThornswoodFurnitureWindhelmCastleFireplace","name":"Windhelm Castle Fireplace","base":"c0f03:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":184},{"key":"homesteadfireplace","item":"741f56","recipe":"606be2","edid":"ThornswoodFurnitureHomesteadFireplace","name":"Homestead Fireplace","base":"317a:HearthFires.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":512},{"key":"markarthmarketstall","item":"999d15","recipe":"bb9300","edid":"ThornswoodFurnitureMarkarthMarketStall","name":"Markarth Market Stall","base":"4739e:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":39},{"key":"solitudemarketstall","item":"6633eb","recipe":"c58d43","edid":"ThornswoodFurnitureSolitudeMarketStall","name":"Solitude Market Stall","base":"64b87:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":39},{"key":"solitudestallawning","item":"75c8ae","recipe":"a4432a","edid":"ThornswoodFurnitureSolitudeStallAwning","name":"Solitude Stall Awning","base":"64be8:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":156},{"key":"greatdwarvenshelfbase","item":"aede30","recipe":"d09e4d","edid":"ThornswoodFurnitureGreatDwarvenShelfBase","name":"Great Dwarven Shelf Base","base":"f6d7a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":-63},{"key":"greatdwarvenshelfmiddle","item":"c26e5a","recipe":"bf4f2b","edid":"ThornswoodFurnitureGreatDwarvenShelfMiddle","name":"Great Dwarven Shelf Middle","base":"f6d79:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":-62},{"key":"greatdwarvenshelftop","item":"b775b8","recipe":"b535fe","edid":"ThornswoodFurnitureGreatDwarvenShelfTop","name":"Great Dwarven Shelf Top","base":"f6d78:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":-36},{"key":"oldarmourworkbench","item":"b2051b","recipe":"715390","edid":"ThornswoodFurnitureOldArmourWorkbench","name":"Old Armour Workbench","base":"1bcc3:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":34},{"key":"wovenfence","item":"b14eef","recipe":"b053fb","edid":"ThornswoodFurnitureWovenFence","name":"Woven Fence","base":"8a6:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":54},{"key":"shortwovenfence","item":"c8a3f1","recipe":"8ffe80","edid":"ThornswoodFurnitureShortWovenFence","name":"Short Woven Fence","base":"8a7:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":52},{"key":"woodworkingbench","item":"d2a00e","recipe":"c22abe","edid":"ThornswoodFurnitureWoodworkingBench","name":"Woodworking Bench","base":"154e2:Thornswood-Content.esp","type":"FURN","category":"Crafting stations","maker":"Woodwright","inputs":[["6f993:Skyrim.esm",60],["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["800e4:Skyrim.esm",10]],"value":840,"weight":60},{"key":"dawnguardbench","item":"6f603c","recipe":"733094","edid":"ThornswoodFurnitureDawnguardBench","name":"Dawnguard Bench","base":"f812:Dawnguard.esm","type":"FURN","category":"Crafting stations","maker":"Woodwright","inputs":[["6f993:Skyrim.esm",50],["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["db5d2:Skyrim.esm",10]],"value":860,"weight":60},{"key":"writingdesk","item":"b63590","recipe":"6c8fbc","edid":"ThornswoodFurnitureWritingDesk","name":"Writing Desk","base":"24001:Thornswood-Content.esp","type":"FURN","category":"Crafting stations","maker":"Woodwright","inputs":[["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",15],["db5d2:Skyrim.esm",10],["5ad9e:Skyrim.esm",5]],"value":905,"weight":60,"mid":28},{"key":"tanningrack","item":"d3507b","recipe":"bd286e","edid":"ThornswoodFurnitureTanningRack","name":"Tanning Rack","base":"727a1:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Liverywright","inputs":[["6f993:Skyrim.esm",40],["db5d2:Skyrim.esm",20],["800e4:Skyrim.esm",20],["5ace4:Skyrim.esm",10]],"value":530,"weight":60,"mid":43},{"key":"loom","item":"b80f20","recipe":"729eb5","edid":"ThornswoodFurnitureLoom","name":"Loom","base":"801:MoreCraftableEquipment.esp","type":"FURN","category":"Crafting stations","maker":"Liverywright","inputs":[["6f993:Skyrim.esm",50],["5ace4:Skyrim.esm",20],["800e4:Skyrim.esm",20],["34cd6:Skyrim.esm",10]],"value":460,"weight":60},{"key":"forge","item":"ba07a0","recipe":"9360e6","edid":"ThornswoodFurnitureForge","name":"Forge","base":"cae0b:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["71cf3:Skyrim.esm",60],["5ace4:Skyrim.esm",40],["5ace5:Skyrim.esm",20],["306c:HearthFires.esm",30],["6f993:Skyrim.esm",20]],"value":1050,"weight":60,"mid":111},{"key":"anvil","item":"b68461","recipe":"988d4d","edid":"ThornswoodFurnitureAnvil","name":"Anvil","base":"1a2ad:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["5ace4:Skyrim.esm",50],["5ace5:Skyrim.esm",25],["5ad93:Skyrim.esm",10]],"value":1250,"weight":60},{"key":"smelter","item":"9e6f78","recipe":"d776c2","edid":"ThornswoodFurnitureSmelter","name":"Smelter","base":"9c6ce:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["71cf3:Skyrim.esm",80],["306c:HearthFires.esm",40],["5ace4:Skyrim.esm",30],["6f993:Skyrim.esm",20]],"value":670,"weight":60,"mid":110},{"key":"grindstone","item":"b9a8ab","recipe":"8bc4f4","edid":"ThornswoodFurnitureGrindstone","name":"Grindstone","base":"6e9c2:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["306c:HearthFires.esm",30],["5ace4:Skyrim.esm",15],["6f993:Skyrim.esm",10]],"decorationOnly":true,"value":305,"weight":60,"mid":47},{"key":"armourworkbench","item":"d08a0f","recipe":"992935","edid":"ThornswoodFurnitureArmourWorkbench","name":"Armour Workbench","base":"d932f:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["db5d2:Skyrim.esm",10]],"decorationOnly":true,"value":810,"weight":60},{"key":"oven","item":"8cbc39","recipe":"6ee2b9","edid":"ThornswoodFurnitureOven","name":"Oven","base":"283f:HearthFires.esm","type":"FURN","category":"Crafting stations","maker":"Hearthcook","inputs":[["306c:HearthFires.esm",60],["3043:HearthFires.esm",30],["5ace4:Skyrim.esm",20],["6f993:Skyrim.esm",20]],"value":660,"weight":60,"mid":39},{"key":"cookpot","item":"6ba586","recipe":"9ee6db","edid":"ThornswoodFurnitureCookpot","name":"Cookpot","base":"1010b3:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Hearthcook","inputs":[["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["6f993:Skyrim.esm",20],["306c:HearthFires.esm",10]],"value":660,"weight":60,"mid":30},{"key":"grainmill","item":"9eea51","recipe":"760a31","edid":"ThornswoodFurnitureGrainMill","name":"Grain Mill","base":"9c6df:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Hearthcook","inputs":[["306c:HearthFires.esm",60],["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",20],["5ace5:Skyrim.esm",10]],"value":840,"weight":60,"mid":94},{"key":"alchemylab","item":"847fc5","recipe":"a6b2e7","edid":"ThornswoodFurnitureAlchemyLab","name":"Alchemy Lab","base":"bad0c:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Physicker","inputs":[["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["5ada1:Skyrim.esm",10],["6f993:Skyrim.esm",20]],"value":1610,"weight":60,"mid":39},{"key":"arcaneenchanter","item":"9b4c10","recipe":"ce399a","edid":"ThornswoodFurnitureArcaneEnchanter","name":"Arcane Enchanter","base":"bad0d:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Wardweaver","inputs":[["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",20],["5ace3:Skyrim.esm",10],["5ad9e:Skyrim.esm",10],["2e4fc:Skyrim.esm",3]],"value":2440,"weight":60,"mid":66},{"key":"staffenchanter","item":"8e6a07","recipe":"938f47","edid":"ThornswoodFurnitureStaffEnchanter","name":"Staff Enchanter","base":"17736:Dragonborn.esm","type":"FURN","category":"Crafting stations","maker":"Bladebinder","inputs":[["306c:HearthFires.esm",30],["5ace4:Skyrim.esm",20],["5ad9e:Skyrim.esm",10],["5ace3:Skyrim.esm",10],["2e4fc:Skyrim.esm",3]],"value":2390,"weight":60,"mid":82},{"key":"charcoalkiln","item":"8cf602","recipe":"a49644","edid":"ThornswoodFurnitureCharcoalKiln","name":"Charcoal Kiln","base":"1547e:Thornswood-Content.esp","type":"FURN","category":"Crafting stations","maker":"Charburner","inputs":[["306c:HearthFires.esm",60],["3043:HearthFires.esm",30],["5ace4:Skyrim.esm",20],["6f993:Skyrim.esm",20]],"value":660,"weight":60,"mid":110}]},
 "merchant-traders.json":{"version":1,"count":60,"byRef":{"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"19819:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a72:Skyrim.esm","world":null,"pos":[-956.6340942382812,40.37268829345703,0]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"19820:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a71:Skyrim.esm","world":null,"pos":[-1780.5196533203125,-213.12753295898438,0]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6bd:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a84:Skyrim.esm","world":null,"pos":[1059.6475830078125,-685.9676513671875,272]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1a6c8:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a7f:Skyrim.esm","world":null,"pos":[776.2649536132812,-141.60394287109375,0.5329856872558594]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa60:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[766.6536865234375,-157.17758178710938,272]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1aa65:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cd:Skyrim.esm","world":null,"pos":[1011.3145751953125,-188.5603485107422,272]},"1aa6b:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ca:Skyrim.esm","world":null,"pos":[561.6044921875,-102.49917602539062,272]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c190:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13812:Skyrim.esm","world":null,"pos":[-1342.5081787109375,-84.75286865234375,-0.000003814697265625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"4e0b3:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd4:Skyrim.esm","world":null,"pos":[126.46509552001953,396.2760009765625,64]}}},
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
@@ -10495,125 +10495,6 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   g.__thornswoodServerFirstTimer = setInterval(guard('serverFirstBases', tell), 1000);
   g.__thornswoodServerFirst = { bases: ids, tell: tell };
   log(ids.length, 'bases wait for the server before the client acts on them');
-})();
-
-/*
-  THE BASES THE DUNGEON PUZZLES BLOCK TURNS (#8106): every base a ring, a
-  pillar or a keyhole of a claw door stands on in the five masters, measured
-  7 Dec 2026 (the reader is in issues/8106.md in Ops), the ones whose own
-  record carries the game's script and the ones only the placed things on
-  them carry it on. Here and not in that block because the list below is
-  published when this block loads, before that one has.
-*/
-const PUZZLE_BASES = [
-  // keyholes
-  '4e2b2:Skyrim.esm', '4dac6:Skyrim.esm', '4dac7:Skyrim.esm', '4dac8:Skyrim.esm', '4dac9:Skyrim.esm',
-  '4daca:Skyrim.esm', '4dacb:Skyrim.esm', '4dacc:Skyrim.esm', '8cdcc:Skyrim.esm', '95576:Skyrim.esm',
-  '38d44:Dragonborn.esm',
-  // rings
-  '4e2ae:Skyrim.esm', '4e2b0:Skyrim.esm', '4e2b1:Skyrim.esm',
-  '50553:Skyrim.esm', '50554:Skyrim.esm', '50555:Skyrim.esm',
-  '5b35b:Skyrim.esm', '5b35c:Skyrim.esm', '5b35d:Skyrim.esm',
-  '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
-  '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
-  // pillars
-  'aa8ce:Skyrim.esm', 'f13ae:Skyrim.esm',
-  // Geirmund's activator lever owns this base, unlike the general levers.
-  'f13ac:Skyrim.esm'
-];
-
-/*
-  The bases this server answers for, published where the client can read them.
-
-  thornswood-front.js re-activates every ACTI it sees, because a handful of
-  vanilla handle and lever scripts never start under SkyMP. The client forwards
-  that second activation as well, so onActivate below ran twice for every press
-  on anything the server already handles: a quarry strike and then "the seam
-  needs 20 more seconds", a blessing removed and re-added.
-
-  The client cannot know which bases those are without being told, so it is
-  told. This goes into the same folder the client already fetches online.json
-  and the manifest from, as runtime form ids, which is exactly what the
-  client's getBaseObject().getFormID() hands back.
-*/
-(function publishServerBases() {
-  var ids = [];
-  var seen = {};
-  function add(desc) {
-    var id = idOf(desc);
-    // 0 means the plugin that owns it is not loaded, which is a different
-    // problem and not one this list should carry. Deduped because two keys
-    // resolving to one record would otherwise be sent twice.
-    if (id && !seen[id]) { seen[id] = true; ids.push(id); }
-  }
-  try {
-    add(STATIONS.saltQuarry);
-    for (var shrine in SHRINES) { add(shrine); }
-    for (var altar in FACTION_ALTARS) { add(altar); }
-    for (var handPlant in HARVESTS) { add(handPlant); }
-    // Every farm crop as well. A crop base missing from this list is pressed
-    // twice for every press: once by the person and once by the client
-    // re-activating it, so the first press brings the crop in and the second
-    // is told the plot is empty a tick later.
-    for (var cropBase in CROPS) { add(cropBase); }
-    // And every base the two generated tables answer for, which is the 181
-    // plants and the 581 seams. This is the same defect as the crops one
-    // above and it is worth saying again in the shape it takes here: the
-    // second press lands inside the cooldown, so a gatherer who picks a
-    // deathbell is told a tick later that it has already been picked, and a
-    // miner who works an iron vein is told the seam needs 20 more seconds.
-    // The yield is right and the sentence on the screen is the wrong one,
-    // which is the hardest kind of fault to be shown a bug report for.
-    for (var plantBase in HARVESTS_BY_BASE) { add(plantBase); }
-    for (var unrankedPlant in GATHER_UNRANKED) { add(unrankedPlant); }
-    for (var veinBase in ORES_BY_BASE) { add(veinBase); }
-    // And the water produce, which is on this list today only because every one
-    // of those fifteen bases is still a row in the plant table above. The next
-    // run of the harvests script takes them out of that table, and this line is
-    // what keeps them on the list once it has: the server answers for them
-    // either way, so the client must not activate them a second time.
-    for (var fishBase in FISH_BY_BASE) { add(fishBase); }
-    // The rings, pillars and keyholes the dungeon puzzles block turns (#8106).
-    // Its block comes after this one, so the list is read where it is kept.
-    for (var pb = 0; pb < PUZZLE_BASES.length; pb++) { add(PUZZLE_BASES[pb]); }
-    /*
-      A BODY IS NOT ON THIS LIST, AND THAT IS THE ANSWER RATHER THAN AN
-      OVERSIGHT.
-
-      This list exists for one defect: thornswood-front.js re-activates things
-      whose vanilla script never starts under SkyMP, the client forwards that
-      second activation, and the server answers the same press twice. Read the
-      client on 20 September: that handler gives up at 'if (type !== 24)
-      return', and 24 is kActivator. An animal's base record is an NPC_, which
-      is form type 43, so the client never re-activates a body and there is no
-      second press to suppress.
-
-      Putting the hunt bases on here anyway would cost something real. The seed
-      is nine animals and the built table will be every animal in the load
-      order, and every id on this list is sent to every client, to stop a
-      re-activation that cannot happen. So the bodies stay off it. If the client
-      ever starts re-activating actors, this is the line that has to change, and
-      the symptom will be the one the plants and the seams already showed: the
-      yield is right and the sentence on the screen says the body has already
-      been worked.
-    */
-
-    var fsb = require('fs');
-    var pathb = require('path');
-    var dataDirB = 'data';
-    try {
-      var cfgB = JSON.parse(fsb.readFileSync('server-settings.json', 'utf8'));
-      if (cfgB && cfgB.dataDir) { dataDirB = String(cfgB.dataDir); }
-    } catch (e) { }
-    // Whole, never in place (#2740): the port may be handing it to a client
-    // that is loading at that moment, a hot reload included.
-    mp.writeFileWhole(pathb.join(dataDirB, 'server-bases.json'),
-                      JSON.stringify({ at: Date.now(), bases: ids }));
-    log('published', ids.length, 'server handled bases for the client');
-  } catch (e) {
-    log('could not publish the server handled bases, the client will keep ' +
-        're-activating them:', e);
-  }
 })();
 
 // ---------------------------------------------------------------------------
@@ -39549,8 +39430,6 @@ module.exports = {
   */
   var TOP_TIER = 5;
   var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
-  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
-  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
   var TOME_CHANCE = { 1: 0, 2: 0, 3: 0.08, 4: 0.13, 5: 0.20 };
   var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
@@ -39560,6 +39439,45 @@ module.exports = {
     4: [['novice', 70], ['master', 30]],
     5: [['novice', 50], ['master', 50]]
   };
+  /*
+    THE DESIGNER'S PILES (#8854). The designer's Bleak Falls Barrow tables
+    (10 Dec 2026) are the template for every dungeon: Patrick, "I actually
+    really like this, and I can use this as a baseline for the others", and
+    on 13 Dec, "It's meant to be a template for all the dungeons". Each of
+    tiers 1 to 4 has three piles: an urn, a chest and the chest at the end.
+    Ordinary containers give modest rewards, an urn holds alchemy
+    ingredients and mostly bone meal, a chest small items from its place's
+    theme (#8104), and the equipment is kept for the end chest: one low
+    quality iron weapon or light armour, medium quality at tier 4. The end
+    chest pays its own tier's end pile; it no longer pays the tier above
+    (#510): the end pile is that.
+    Tier 5 has no table from the designer, and Patrick's answer on 13 Dec
+    was "Use a similar scaling": each number steps up from tier 4 about as
+    tier 4 stepped up from tier 3, the end chest's 100 to 250 gold is the
+    tier 5 span it had before, and its gear is high quality (orcish to
+    glass and ebony).
+    What the tables do not say keeps Patrick's earlier rules: a tome and a
+    burial piece keep their chances by tier, and the end chest holds one of
+    them for certain (#510), which already gives tier 4 more than the
+    designer's 1 in 5 rare piece, so that is not rolled again; a tier 5 end
+    chest rolls the burial piece a second time, as it did.
+  */
+  var PILES = {
+    1: { urn: { gold: [1, 2], items: [1, 2] }, chest: { gold: [2, 5], items: [1, 3] },
+      end: { gold: [5, 10], items: [1, 2], gear: 'low' } },
+    2: { urn: { gold: [2, 3], items: [1, 2] }, chest: { gold: [3, 6], items: [2, 3] },
+      end: { gold: [10, 20], items: [1, 2], gear: 'low' } },
+    3: { urn: { gold: [4, 6], items: [1, 2] }, chest: { gold: [5, 10], items: [3, 5] },
+      end: { gold: [20, 40], items: [2, 3], gear: 'low' } },
+    4: { urn: { gold: [4, 10], items: [1, 3] }, chest: { gold: [10, 20], items: [4, 6] },
+      end: { gold: [50, 100], items: [2, 3], gear: 'medium' } },
+    5: { urn: { gold: [6, 15], items: [2, 3] }, chest: { gold: [20, 40], items: [5, 7] },
+      end: { gold: [100, 250], items: [3, 4], gear: 'high' } }
+  };
+  // The most gold one pile can hold, which the ledger checks a saved pile against.
+  var MOST_GOLD = PILES[TOP_TIER].end.gold[1];
+  // A body: up to 6 gold anywhere (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop).
+  var BODY_MOST_GOLD = PILES[TOP_TIER].urn.gold[1] > 6 ? PILES[TOP_TIER].urn.gold[1] : 6;
   /*
     TIER 1 IS FOR GETTING STARTED (#8103). Patrick settled on 6 Dec 2026
     that a character gets a few tier 1 runs and then moves on, and on 10 Dec
@@ -39620,7 +39538,7 @@ module.exports = {
         if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key)) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
-            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>6 ||
+            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>BODY_MOST_GOLD ||
             !Array.isArray(saved.items)) throw new Error('Invalid body reward reservation');
           continue;
         }
@@ -39628,7 +39546,7 @@ module.exports = {
         if(!saved ||
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
           !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
-          !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
+          !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
     }
@@ -39647,30 +39565,30 @@ module.exports = {
   var NOT_SKIP = new RegExp('knapsack', 'ig');
   var NOT_LOOT = new RegExp('burnt|journal', 'ig');
   /*
-    THE CHEST AT THE END PAYS ONE TIER ABOVE THE PLACE (#510).
-    Decided by Patrick on 12 October 2026: "the 33 boss chests pay one tier
-    higher than the other chests there". Skyrim marks the chest at the end
-    of a place in its name, and only those: measured over the 895
-    containers the dev load order's winning records name, 33 have "boss"
-    in the editor id (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
-    DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest
-    and the rest), every one of them a chest, and no other container does.
-    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 5
-    place has no tier above it (#8102; tier 4 was the top until then), so
-    its boss chest stays a tier 5 pile and
-    rolls the burial piece a second time instead, and every boss chest
-    holds a tome or a burial piece for certain (see roll, below).
-    The rest is still the place's, because the rest is how long that
-    place takes to fill again, not what the chest holds.
+    THE CHEST AT THE END (#510). Skyrim marks the chest at the end of a
+    place in its name, and only those: measured over the 895 containers the
+    dev load order's winning records name, 33 have "boss" in the editor id
+    (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
+    DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest and
+    the rest), every one of them a chest, and no other container does. It
+    pays its tier's end pile (#8854) and waits for its room's boss (#8105).
+    Until the designer's tables it paid the tier above (Patrick, 12 Oct
+    2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
   var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
-  function payTierFor(tier, name) {
-    tier = clampTier(tier);
-    if (!BOSS_WORD.test(String(name || ''))) return tier;
-    return tier < TOP_TIER ? tier + 1 : TOP_TIER;
-  }
-
+  /*
+    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
+    to, which is the room of the person who opens it, save where Skyrim
+    stands a place's chest out in a worldspace: Kilkreath's end chest
+    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
+    through Kilkreath Temple's second door (27eee to 27eef), so it took
+    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
+    chest names its room here, and pays that room's tier and its rest like
+    any chest inside it; another chest of the same base out in the world
+    still pays nothing.
+  */
+  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -40430,38 +40348,80 @@ module.exports = {
     return true;
   }
 
-  function roll(tier, rng, boss, theme) {
+  // What an urn holds: alchemy ingredients, mostly bone meal (the weights).
+  var URN_WEIGHT = {
+    'bone meal': 20, 'salt pile': 2, 'imp stool': 1, 'deathbell': 1, 'nightshade': 1, 'garlic': 1,
+    'lavender': 1, 'blue mountain flower': 1, 'red mountain flower': 1, 'purple mountain flower': 1,
+    'swamp fungal pod': 1, 'glowing mushroom': 1
+  };
+  // The end chest's gear, by quality: low is an iron weapon or light armour,
+  // medium adds steel and leather.
+  var LOW_GEAR = ['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace', 'hunting bow',
+    'hide armor', 'hide helmet', 'hide boots', 'hide bracers', 'fur armor', 'fur boots', 'fur bracers', 'fur helmet'];
+  var MEDIUM_GEAR = LOW_GEAR.concat(['steel sword', 'steel war axe', 'steel dagger', 'steel helmet', 'steel armor',
+    'steel shield', 'leather armor', 'leather helmet']);
+  // High, at tier 5: the better metals, from orcish to glass and ebony.
+  var HIGH_GEAR = ['steel sword', 'steel war axe', 'steel armor', 'orcish sword', 'dwarven sword', 'elven sword',
+    'glass sword', 'ebony sword', 'glass armor', 'ebony armor'];
+  function gearNamed(names) {
+    return names.map(function (name) {
+      for (var i = 0; i < GOODS.length; i++) {
+        if (GOODS[i].kind === 'gear' && GOODS[i].name === name) return GOODS[i];
+      }
+      throw new Error('the end chest gear ' + name + ' is not a dungeon good');
+    });
+  }
+  var END_GEAR = { low: gearNamed(LOW_GEAR), medium: gearNamed(MEDIUM_GEAR), high: gearNamed(HIGH_GEAR) };
+  function urnPile(tier) {
+    return GOODS.filter(function (row) {
+      return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
+    }).map(function (row) {
+      return { desc: row.desc, name: row.name, plural: row.plural, count: row.count, weight: URN_WEIGHT[row.name] };
+    });
+  }
+  function smallPile(tier, theme) {
+    return goodsFor(tier, theme).filter(function (row) { return row.kind !== 'gear'; });
+  }
+  /* Which pile a container pays: the end chest, an urn, or a chest. */
+  function pileKind(name, boss) {
+    if (boss) return 'end';
+    return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
+  }
+  function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
+  function rollPile(tier, kind, rng, theme) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
-    var span = GOLD_SPAN[tier];
-    var gold = span[0] + Math.floor(rng() * (span[1] - span[0] + 1));
+    var table = PILES[tier] && PILES[tier][kind];
+    if (!table) return null;
+    var gold = between(table.gold, rng);
     var items = [];
-    var pool = goodsFor(tier, theme);
-    var draw;
-    for (draw = 0; draw < 2; draw++) {
-      if (rng() < GOODS_CHANCE[tier]) {
-        var good = pickWeighted(pool, rng);
-        if (good) {
-          items.push({
-            desc: good.desc, name: good.name, plural: good.plural,
-            count: good.count, exclusive: false
-          });
-        }
-      }
+    var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
+    var n = between(table.items, rng);
+    for (var k = 0; k < n; k++) {
+      var good = pickWeighted(pool, rng);
+      if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
-    var tome = false, burial = false;
-    var tomeChance = boss && boss.placeTier > 0 && boss.placeTier < 3 ? 0 : TOME_CHANCE[tier];
-    if (rng() < tomeChance) tome = addTome(items, tier, rng);
-    if (rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng);
-    if (boss && boss.secondExclusive && rng() < EXCL_CHANCE[tier]) {
-      burial = addExclusive(items, tier, rng) || burial;
+    if (table.gear) {
+      var gear = END_GEAR[table.gear];
+      var piece = gear[Math.floor(rng() * gear.length)];
+      items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
-    if (boss && !tome && !burial) addExclusive(items, tier, rng);
+    // The tome and the burial piece keep their chances, and an end chest
+    // holds one of them for certain (#510); the designer's tables leave
+    // both out, and the sure one is more than their tier 4 rare chance.
+    var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
+    var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
+    if (kind === 'end' && tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
+    if (kind === 'end' && !tome && !burial) addExclusive(items, tier, rng);
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
-  function article(label) {
+  // A good that is its own plural (bone meal, iron ore, black robes) is
+  // "some", not "a": "You take some bone meal off the body." A tome or a
+  // burial piece is one named thing, so it is never "some".
+  function article(label, plural) {
     if (/^[0-9]/.test(label)) return label;
+    if (plural && plural === label) return 'some ' + label;
     return (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label;
   }
 
@@ -40473,7 +40433,7 @@ module.exports = {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
       else if (it.say) bits.push(it.say);
-      else bits.push(article(it.name));
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
     }
     if (!bits.length) return '';
     var body = bits.length === 1
@@ -40684,8 +40644,13 @@ module.exports = {
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
         actorState.isDisabled || !withinResourceReach(actorId,refrId)) return null;
     } catch(error) {return null;}
+    var reference='';
+    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
+    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    // A chest that stands outside its rooms pays as its room (#8628).
+    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
@@ -40695,9 +40660,6 @@ module.exports = {
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var reference='';
-    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
-    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
     if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
@@ -40737,8 +40699,7 @@ module.exports = {
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
-      : roll(payTierFor(tier, baseName), Math.random,
-        boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
+      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
     // The end chest makes its place's one-of-a-kind item, once (#8114).
     var unique = boss && !cabinReward ? uniqueFor(cell, tier) : null;
     if (unique) {
@@ -40768,8 +40729,7 @@ module.exports = {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
     try {
-      console.log('[dungeon] tier ' + tier + (rolled.tier !== tier ? ' boss chest paid tier ' + rolled.tier + ',' : '') +
-        ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
+      console.log('[dungeon] tier ' + tier + ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
     } catch (e7) { /* logging is not the pay */ }
     return rolled;
   }
@@ -40908,6 +40868,66 @@ module.exports = {
     return { gold: gold, items: mergeItems(items), camp: !!camp };
   }
 
+  /*
+    WHAT A DUNGEON ENEMY CARRIES (#8854). The designer's tables give each
+    enemy in a dungeon "1 thematic, racial or faction item": bone meal from
+    a skeleton, draugr things from a draugr, bandit gold and gear from a
+    bandit (Patrick's answer A on 13 Dec). A skeleton or a draugr is known
+    by its race, a bandit by its base record's editor id, which Skyrim names
+    for bandits (LvlBanditMelee1H, EncBandit01Boss and the rest). Draugr
+    things are what a barrow's piles hold besides gear: bone meal most
+    often, then the burial gems, silver and salts the tier reaches. A
+    bandit carries its tier's urn gold and one thing from a bandit hideout's
+    pile, gear among it. Any other body, and every body outside a room with
+    a tier, keeps rollBody, so no body is ever empty (#6715).
+  */
+  var BONE_MEAL = '34cdd:Skyrim.esm';
+  function enemyKind(raceEdid, baseName) {
+    var race = String(raceEdid || '');
+    if (/skeleton/i.test(race)) return 'skeleton';
+    if (/draugr/i.test(race)) return 'draugr';
+    if (/bandit/i.test(String(baseName || ''))) return 'bandit';
+    return '';
+  }
+  // Bone meal weighs as much as all the rest together, so it is half of what draugr carry.
+  function draugrPile(tier) {
+    var rows = GOODS.filter(function (row) {
+      return row.kind !== 'gear' && row.tier <= tier && row.desc !== BONE_MEAL &&
+        Array.isArray(row.themes) && row.themes.indexOf('barrow') >= 0;
+    });
+    var rest = 0;
+    var out = rows.map(function (row) {
+      rest += row.weight;
+      return { desc: row.desc, name: row.name, plural: row.plural, count: 1, weight: row.weight };
+    });
+    out.unshift({ desc: BONE_MEAL, name: 'bone meal', plural: 'bone meal', count: 1, weight: rest || 1 });
+    return out;
+  }
+  function rollDrop(kind, tier, rng) {
+    tier = clampTier(tier);
+    if (typeof rng !== 'function') rng = Math.random;
+    var gold = 0;
+    var items = [];
+    if (kind === 'skeleton') {
+      pushPick(items, draugrPile(1)[0]);
+    } else if (kind === 'draugr') {
+      pushPick(items, pickWeighted(draugrPile(tier), rng));
+    } else if (kind === 'bandit') {
+      gold = between(PILES[tier].urn.gold, rng);
+      pushPick(items, pickWeighted(goodsFor(tier, 'bandit'), rng));
+    } else {
+      return null;
+    }
+    return { gold: gold, items: mergeItems(items), camp: false };
+  }
+  function kindOf(actorId, baseDesc) {
+    var race = '';
+    try { race = raceEdidOf(actorId); } catch (e) { race = ''; }
+    var baseName = '';
+    try { baseName = edidOf(idOf(baseDesc)); } catch (e2) { baseName = ''; }
+    return enemyKind(race, baseName);
+  }
+
   function bodyLine(rolled) {
     var bits = [];
     if (rolled.gold) bits.push(rolled.gold + ' gold');
@@ -40915,7 +40935,7 @@ module.exports = {
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
-      else bits.push(article(it.name));
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
     }
     if (!bits.length) return '';
     var body = bits.length === 1
@@ -40943,7 +40963,11 @@ module.exports = {
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
-    var rolled = rollBody(camp, Math.random, placement && placement.tier);
+    var deathCell = '';
+    try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
+    var dungeonTier = tierOf(deathCell);
+    var kind = dungeonTier ? kindOf(actorId, baseDesc) : '';
+    var rolled = (kind && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier);
     var next = JSON.parse(JSON.stringify(ledger));
     next.entries[reference] = {
       kind: 'body', at: Date.now(), taken: false,
@@ -41109,7 +41133,6 @@ module.exports = {
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
-    roll: roll,
     rollBody: rollBody,
     onChest: onChest,
     bossesIn: bossesIn,
@@ -41125,7 +41148,6 @@ module.exports = {
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
     runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
-    payTierFor: payTierFor,
     ranksFor: ranksFor,
     goodsFor: goodsFor,
     themeOf: themeOf,
@@ -41134,11 +41156,15 @@ module.exports = {
     tomesFor: tomesFor,
     heldLine: heldLine,
     RETURN_MIN: RETURN_MIN,
-    GOLD_SPAN: GOLD_SPAN,
+    PILES: PILES,
+    CHEST_ROOMS: CHEST_ROOMS,
+    rollPile: rollPile,
+    pileKind: pileKind,
+    rollDrop: rollDrop,
+    enemyKind: enemyKind,
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
-    GOODS_CHANCE: GOODS_CHANCE,
     TOP_TIER: TOP_TIER
   };
 })();
@@ -41421,11 +41447,14 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   function chestLine(tier) {
     var l = loot();
-    var span = l && l.GOLD_SPAN ? l.GOLD_SPAN[tier] : null;
     var rest = l && l.RETURN_MIN ? Number(l.RETURN_MIN[tier]) || 0 : 0;
-    if (!span || !rest) return '';
-    return 'Its chests hold ' + span[0] + ' to ' + span[1] + ' gold, and each fills again ' +
-      rest + ' minutes after it is opened.';
+    if (!rest) return '';
+    var again = ', and each fills again ' + rest + ' minutes after it is opened.';
+    // Every tier pays the designer's piles (#8854).
+    var piles = l && l.PILES ? l.PILES[tier] : null;
+    if (!piles) return '';
+    return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
+      piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
   }
 
   function insideLine(who) {
@@ -41913,20 +41942,19 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   "Trigger03" for a turn, "open" for a gate (default2StateActivator),
   "Open" for a claw door, "FXDoorOpen" for its dust.
 
-  NO PRESS IS ANSWERED TWICE. The front plugin presses an activator again so
-  its own script runs, unless the server answers for its base
-  (server-bases.json, published by the scripted activators block). PUZZLE_BASES
-  (kept in that block, which publishes them before this one loads) are every
-  base a ring, a pillar or a keyhole stands on in the masters, so the game's own script no longer turns a
-  ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
-  levers are furniture, which the front plugin never presses again, and the
-  pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
-  one out on the tundra) wait for the server by their placed references
-  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
-  on the presser's machine as well as here, and fired the room's traps on
-  that one screen whenever its own copy of the pillars was wrong. The server
-  plays the pull itself, so everybody sees the chain or the bar move.
+  NO PRESS IS ANSWERED TWICE. This block answers every press on a piece with
+  false, and the engine sends the game's OnActivate only for a press the
+  gamemode did not refuse, so the piece's own script on the server never
+  turns it as well. The front plugin presses nothing a second time on the
+  presser's machine (#9022; until then it did, unless the server had listed
+  the base for it to skip). The pull chain and pull bar two puzzles use
+  stand all over Skyrim on chains that are no puzzle's. Those two (Kolbjorn
+  Barrow's first puzzle and one out on the tundra) wait for the server by
+  their placed references (PILLAR_PUZZLE_PULLS, #8491): before that the
+  game's own script ran on the presser's machine as well as here, and fired
+  the room's traps on that one screen whenever its own copy of the pillars
+  was wrong. The server plays the pull itself, so everybody sees the chain or
+  the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference
@@ -42063,14 +42091,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var own = {};
     var ownV = fieldsOf(res, 'VMAD');
     if (ownV.length) { own = readVmad(res, ownV[0]); }
-    if (FOLGUNTHUR_SHAFT_CONTROLS.indexOf(refrId) > 0) {
-      var shaftPillar = own.defaultpuzzlepillarpullbarnofurn;
-      var shaftLink = fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
-      if (shaftPillar && shaftLink && globalOf(res, u32(shaftLink, 4)) === FOLGUNTHUR_SHAFT_CONTROLS[0]) {
-        return { kind: 'shaftPillar', props: shaftPillar, link: FOLGUNTHUR_SHAFT_CONTROLS[0], base: base };
-      }
-      return null;
-    }
     var onBase = {};
     var bres = base ? lookup(base) : null;
     if (bres) {
@@ -42137,314 +42157,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     posed[Number(refrId) >>> 0] = true;
   }
 
-  // The placed bridge at Daynas has a raised start pose. Its original
-  // OnLoad initializes that pose in Skyrim, but the multiplayer client
-  // blocks the vanilla script. Load the saved latch before putting it back.
-  var bridgeLatch = 'private.thornswoodFolgunthurBridge';
-  var bridgeRuntime = g.__thornswoodFolgunthurBridge || { initialized: false, moving: false };
-  g.__thornswoodFolgunthurBridge = bridgeRuntime;
-
-  function linkedWith(ref, keyword) {
-    var matches = fieldsOf(ref, 'XLKR').filter(data => data.length >= 8 && globalOf(ref, u32(data, 0)) === keyword);
-    return matches.length === 1 ? globalOf(ref, u32(matches[0], 4)) : 0;
-  }
-
   function placementBase(ref) {
     var name = ref && fieldsOf(ref, 'NAME')[0];
     return name && name.length >= 4 ? globalOf(ref, u32(name, 0)) : 0;
-  }
-
-  function initializeFolgunthurBridge() {
-    if (bridgeRuntime.initialized) { return true; }
-    var pedestal = lookup(FOLGUNTHUR_BRIDGE_KEYHOLE);
-    var bridge = idOf('ab5a4:Skyrim.esm');
-    var initialLink = idOf('e6cd6:Skyrim.esm');
-    var claw = idOf('ab7bb:Skyrim.esm');
-    var vmad = pedestal && fieldsOf(pedestal, 'VMAD')[0];
-    var props = vmad && readVmad(pedestal, vmad).dunfolgunthurdragonkeyholeactivator;
-    if (!props || !claw || props.myclawobject !== claw ||
-        placementBase(pedestal) !== idOf('abaa5:Skyrim.esm') ||
-        !bridge || linkedWith(pedestal, props.mainactivationlink) !== bridge ||
-        placementBase(lookup(bridge)) !== idOf('42ec6:Skyrim.esm') ||
-        !initialLink || linkedWith(pedestal, props.initialactivationlink) !== initialLink ||
-        placementBase(lookup(initialLink)) !== idOf('79986:Skyrim.esm')) {
-      return false;
-    }
-    var savedLatch = mp.get(bridge, bridgeLatch);
-    if (savedLatch != null && typeof savedLatch !== 'boolean') {
-      throw new Error('The saved Folgunthur bridge latch is invalid');
-    }
-    var lowered = savedLatch === true;
-    // SkyMP reapplies the reference's latest named animation on stream-in.
-    // A late client is already lowered by default, so Lower is safe there too.
-    play(bridge, lowered ? 'Lower' : 'StartRaised');
-    Object.assign(bridgeRuntime, { initialized: true, bridge: bridge, initialLink: initialLink,
-      claw: claw, lowered: lowered });
-    return true;
-  }
-
-  function operateFolgunthurBridge(actorId, pedestalId) {
-    if (!withinResourceReach(actorId, pedestalId)) { return; }
-    if (!initializeFolgunthurBridge()) { return; }
-    if (bridgeRuntime.moving || bridgeRuntime.lowered) { return; }
-    if (!hasItem(actorId, bridgeRuntime.claw)) {
-      say(actorId, 'The pedestal takes the Ivory Dragon Claw.');
-      return;
-    }
-    bridgeRuntime.moving = true;
-    try {
-      var form = id => ({ type: 'form', desc: mp.getDescFromId(id) });
-      mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', form(bridgeRuntime.initialLink),
-        [form(actorId), false]);
-      play(pedestalId, 'Trigger01');
-      setTimeout(() => {
-        try {
-          mp.set(bridgeRuntime.bridge, bridgeLatch, true);
-          bridgeRuntime.lowered = true;
-          play(bridgeRuntime.bridge, 'Lower');
-        } catch (error) {
-          // If animation failed after persisting the latch, reapply the
-          // saved state at the next interaction or gamemode load.
-          bridgeRuntime.initialized = false;
-          plog('Folgunthur bridge could not lower:', error);
-        } finally {
-          bridgeRuntime.moving = false;
-        }
-      }, 3000);
-    } catch (error) {
-      bridgeRuntime.moving = false;
-      throw error;
-    }
-  }
-
-  try { initializeFolgunthurBridge(); }
-  catch (error) { plog('Could not restore the Folgunthur bridge:', error); }
-
-  /*
-    Folgunthur's freestanding claw keyholes (#8594). Five of them run the
-    same game script as the bridge pedestal, dunFolgunthurDragonKeyholeActivator,
-    which the server does not run: with the Ivory Dragon Claw in the pack
-    (GetItemCount, so the claw is kept) it plays "Trigger01", waits three
-    seconds and activates its MainActivationLink (LinkCustom02). Neither
-    names an InitialActivationLink. What that link is decides what opens:
-
-    - ab7bd and ab7ec, in the lower halls: a TrapLinker whose
-      defaultActivateActivateLinkedRefOnce activates, once, the TrapLinker
-      linked from it, the activate parent of every pole of a gate. The
-      poles run default2StateActivator, whose "open" lowers them.
-    - ad650, in the pillar room past the entrance: the small secret door
-      ad649, whose NorPortcullisSCRIPT plays "open" once and stays open. The
-      pull bar 85646, its activate parent, opens it too. (Its script also
-      disables a black plane, a STAT the server does not load.)
-    - ad647 and ad653, in that room: the portcullis ad648, and the pillar
-      puzzle's control ad654, whose BFBPuzzle01Control opens its
-      refActOnSuccess01, the portcullis ad64e, when all four pillars stand
-      right. Both portcullises are authored open (isOpen), and so are all
-      four pillars (initialState is solveState). Each also has a chain,
-      85643 and 85644, as activate parent.
-
-    The game stands a default2StateActivator in its start pose in OnLoad,
-    which the client does not run either, so the two portcullises stood in
-    their model's shut pose. The server stands them open for everybody. As
-    every open gate here, they stay open: their chains and keyholes say so
-    and shut nothing. The pillars do not turn, so they stay right.
-
-    The chain behind each keyhole is read off the records and checked
-    first. A gate or door that opens stays open, across restarts too: the
-    latch is saved on the keyhole, and it is put back open at load.
-  */
-  var clawGateLatch = 'private.thornswoodFolgunthurClawGate';
-  var clawGates = g.__thornswoodFolgunthurClawGates || {};
-  g.__thornswoodFolgunthurClawGates = clawGates;
-
-  // A placed thing's scripts, with those on its base first: a script set on
-  // the base runs on every placement, its own properties set on top.
-  function scriptsOf(id) {
-    var res = id && lookup(id);
-    if (!res) { return {}; }
-    var out = {};
-    var base = String(res.record.type) === 'REFR' ? placementBase(res) : 0;
-    var bres = base && lookup(base);
-    var bv = bres && fieldsOf(bres, 'VMAD')[0];
-    var onBase = bv ? readVmad(bres, bv) : {};
-    var ov = fieldsOf(res, 'VMAD')[0];
-    var own = ov ? readVmad(res, ov) : {};
-    Object.keys(onBase).forEach(k => { out[k] = Object.assign({}, onBase[k]); });
-    Object.keys(own).forEach(k => { out[k] = Object.assign(out[k] || {}, own[k]); });
-    return out;
-  }
-
-  function parentsOf(id) {
-    var res = id && lookup(id);
-    return res ? fieldsOf(res, 'XAPR').filter(field => field.length >= 4).map(field => globalOf(res, u32(field, 0))) : [];
-  }
-
-  // A default2StateActivator gate the game places open, and the animation
-  // that stands it so.
-  function authoredOpen(id) {
-    var props = scriptsOf(id).default2stateactivator;
-    return props && props.isopen === true ? String(props.startopenanim || 'opened') : '';
-  }
-
-  function polesOf(linker) {
-    var near = mp.getNeighborsByPosition(mp.get(linker, 'worldOrCellDesc'), mp.get(linker, 'pos')) || [];
-    return near.map(id => Number(id) >>> 0)
-      .filter(id => id < 0xff000000 && !!lookup(id) && parentsOf(id).includes(linker))
-      .sort((a, b) => a - b);
-  }
-
-  function resolveClawGate(keyholeId) {
-    if (clawGates[keyholeId] && clawGates[keyholeId].kind) { return clawGates[keyholeId]; }
-    var keyhole = lookup(keyholeId);
-    var props = scriptsOf(keyholeId).dunfolgunthurdragonkeyholeactivator;
-    var claw = idOf('ab7bb:Skyrim.esm');
-    if (!props || !claw || props.myclawobject !== claw) {
-      throw new Error('keyhole ' + hex(keyholeId) + ' does not ask for the Ivory Dragon Claw');
-    }
-    if (props.initialactivationlink && linkedWith(keyhole, props.initialactivationlink)) {
-      throw new Error('keyhole ' + hex(keyholeId) + ' names an initial link this does not run');
-    }
-    var target = linkedWith(keyhole, props.mainactivationlink);
-    var scripts = target ? scriptsOf(target) : {};
-    var gate = { claw: claw, moving: false };
-    if (scripts.defaultactivateactivatelinkedrefonce) {
-      var plain = fieldsOf(lookup(target), 'XLKR').filter(data => data.length >= 8 && u32(data, 0) === 0);
-      var last = plain.length === 1 ? globalOf(lookup(target), u32(plain[0], 4)) : 0;
-      if (!last || !lookup(last)) { throw new Error('linker ' + hex(target) + ' links on to nothing known'); }
-      var poles = polesOf(last);
-      if (!poles.length) { throw new Error('linker ' + hex(last) + ' has no poles'); }
-      Object.assign(gate, { kind: 'poles', opens: poles });
-    } else if (scripts.norportcullisscript) {
-      Object.assign(gate, { kind: 'door', opens: [target] });
-    } else if (scripts.bfbpuzzle01control) {
-      var control = scripts.bfbpuzzle01control;
-      var success = control.refactonsuccess01;
-      var pillars = (mp.getNeighborsByPosition(mp.get(target, 'worldOrCellDesc'), mp.get(target, 'pos')) || [])
-        .map(id => Number(id) >>> 0).filter(id => {
-          var res = id < 0xff000000 && lookup(id);
-          var link = res && fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
-          return !!link && globalOf(res, u32(link, 4)) === target && !!scriptsOf(id).bfbpuzzle01pillar;
-        });
-      var right = pillars.filter(id => {
-        var p = scriptsOf(id).bfbpuzzle01pillar;
-        return Number(p.initialstate) === Number(p.solvestate);
-      });
-      if (!success || !authoredOpen(success) || pillars.length !== Number(control.pillarcount) || right.length !== pillars.length) {
-        throw new Error('pillar control ' + hex(target) + ' is not a solved puzzle over an open gate');
-      }
-      Object.assign(gate, { kind: 'open', opens: [success] });
-    } else if (target && authoredOpen(target)) {
-      Object.assign(gate, { kind: 'open', opens: [target] });
-    } else {
-      throw new Error('keyhole ' + hex(keyholeId) + ' main link ' + hex(target) + ' is nothing this runs');
-    }
-    var saved = mp.get(keyholeId, clawGateLatch);
-    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved claw gate latch is invalid'); }
-    gate.open = gate.kind === 'open' || saved === true;
-    clawGates[keyholeId] = gate;
-    plog('claw keyhole', hex(keyholeId), 'opens', gate.kind, gate.opens.map(hex).join(' '));
-    return gate;
-  }
-
-  function openWith(gate) {
-    gate.opens.forEach(id => play(id, 'open'));
-  }
-
-  function operateClawGate(actorId, keyholeId) {
-    if (!withinResourceReach(actorId, keyholeId)) { return; }
-    var gate = resolveClawGate(keyholeId);
-    if (gate.moving) { return; }
-    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
-    if (!hasItem(actorId, gate.claw)) {
-      say(actorId, 'The keyhole takes the Ivory Dragon Claw.');
-      return;
-    }
-    gate.moving = true;
-    play(keyholeId, 'Trigger01');
-    setTimeout(() => {
-      try {
-        mp.set(keyholeId, clawGateLatch, true);
-        gate.open = true;
-        openWith(gate);
-        plog('claw keyhole', hex(keyholeId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
-      } catch (error) {
-        plog('claw keyhole', hex(keyholeId), 'could not open:', error);
-      } finally {
-        gate.moving = false;
-      }
-    }, 3000);
-  }
-
-  // The chains and the pull bar in the pillar room work the same gates and
-  // door as the keyholes there: the one whose activate parent they are.
-  function operateEntryPull(actorId, pullId) {
-    if (!withinResourceReach(actorId, pullId)) { return; }
-    var keyhole = FOLGUNTHUR_CLAW_GATES.find(id => {
-      var gate = resolveClawGate(id);
-      return gate.kind !== 'poles' && gate.opens.some(target => parentsOf(target).includes(pullId));
-    });
-    if (!keyhole) { throw new Error('pull ' + hex(pullId) + ' is the parent of nothing a keyhole opens'); }
-    var gate = clawGates[keyhole];
-    play(pullId, 'Pull');
-    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
-    mp.set(keyhole, clawGateLatch, true);
-    gate.open = true;
-    openWith(gate);
-    plog('pull', hex(pullId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
-  }
-
-  // At load, every gate the game places open stands open, and a door or
-  // gate opened before a restart is put back open, for everybody.
-  (FOLGUNTHUR_CLAW_GATES || []).forEach(function (keyholeId) {
-    try {
-      var gate = resolveClawGate(keyholeId);
-      if (gate.kind === 'open') { gate.opens.forEach(id => play(id, authoredOpen(id))); }
-      else if (gate.open) { openWith(gate); }
-    } catch (error) { plog('Could not stand claw keyhole', hex(keyholeId) + ':', error); }
-  });
-
-  // The Catacombs controller in Folgunthur toggles a different set of
-  // portcullises with each press. It has no server Papyrus script.
-  var cataGateRoutes = [[0, 2, 3], [1, 2], [2], [0, 3]];
-  var cataGates = null;
-  var cataRaised = new Set();
-  var cataLeverUp = new Set();
-  var cataLeverMoving = false;
-
-  function pullCataLever(actorId, leverId, index) {
-    if (cataLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
-    if (!cataGates) {
-      var controller = lookup(idOf('ae74e:Skyrim.esm'));
-      var vmad = controller && fieldsOf(controller, 'VMAD')[0];
-      var props = vmad && readVmad(controller, vmad).dunfolgunthurcataleverpuzzle;
-      if (!props || !FOLGUNTHUR_CATA_LEVERS.every((id, i) => props['lever' + (i + 1)] === id)) {
-        throw new Error('Folgunthur gate controller does not match its levers');
-      }
-      var gates = [props.gate1, props.gate2, props.gate3, props.gate4];
-      if (new Set(gates).size !== gates.length || !gates.every(id => id > 0 && lookup(id))) {
-        throw new Error('Folgunthur gate controller does not name four known gates');
-      }
-      cataGates = gates;
-    }
-    for (var offset of cataGateRoutes[index]) {
-      var gate = cataGates[offset];
-      var raised = cataRaised.has(gate);
-      play(gate, raised ? 'close' : 'open');
-      if (raised) { cataRaised.delete(gate); } else { cataRaised.add(gate); }
-    }
-    var up = cataLeverUp.has(leverId);
-    if (up) { cataLeverUp.delete(leverId); } else { cataLeverUp.add(leverId); }
-    // The lever room rejects another press while its current lever moves.
-    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-      { type: 'form', desc: mp.getDescFromId(leverId) },
-      up ? ['FullPull', 'FullPulledDown'] : ['FullPush', 'FullPushedUp']);
-    if (completion && typeof completion.then === 'function') {
-      cataLeverMoving = true;
-      completion.then(() => { cataLeverMoving = false; }, error => {
-        cataLeverMoving = false;
-        plog('Folgunthur lever animation failed:', error);
-      });
-    }
   }
 
   // Either chain can operate the same portcullis in Ysgramor's Tomb.
@@ -42633,157 +42348,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   try { showHarmugstahl(); }
   catch (error) { plog('Could not set the Harmugstahl gates:', error); }
 
-  var shaftPillarMoving = new Set();
-  var shaftLeverMoving = false;
-  var shaftRoom;
-
-  function resolveShaftRoom() {
-    var lever = FOLGUNTHUR_SHAFT_CONTROLS[0];
-    var shaftPillars = FOLGUNTHUR_SHAFT_CONTROLS.slice(1);
-    var record = lookup(lever);
-    var vmad = record && fieldsOf(record, 'VMAD')[0];
-    var props = vmad && readVmad(record, vmad).defaultpillarpuzzlepullbarnofurn;
-    var trapdoor = idOf('85ddc:Skyrim.esm');
-    var target = lookup(trapdoor);
-    var names = target ? fieldsOf(target, 'NAME') : [];
-    var base = names.length && names[0].length >= 4 ? lookup(globalOf(target, u32(names[0], 0))) : null;
-    if (!props || props.pillarcount !== shaftPillars.length || props.refactonsuccess01 !== trapdoor ||
-        props.puzzledooractivator !== trapdoor || !base || String(base.record.type) !== 'DOOR' ||
-        !shaftPillars.every(id => {
-          var p = pieceOf(id);
-          return p && p.kind === 'shaftPillar' && p.props.solvestate >= 1 && p.props.solvestate <= 3;
-        })) {
-      throw new Error('Folgunthur shaft controls do not match their placed room');
-    }
-    return { lever: lever, pillars: shaftPillars, trapdoor: trapdoor, props: props };
-  }
-
-  function playShaftControl(refrId, animation, event, finish) {
-    var completion;
-    try {
-      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-        { type: 'form', desc: mp.getDescFromId(refrId) }, [animation, event]);
-    } catch (error) {
-      finish();
-      throw error;
-    }
-    if (completion && typeof completion.then === 'function') {
-      completion.then(finish, error => {
-        finish();
-        plog('Folgunthur shaft control animation failed:', error);
-      });
-    } else {
-      finish();
-    }
-  }
-
-  function operateShaftControl(actorId, control) {
-    if (!withinResourceReach(actorId, control)) { return; }
-    if (!shaftRoom) { shaftRoom = resolveShaftRoom(); }
-    var room = shaftRoom;
-    if (control === room.lever) {
-      if (shaftLeverMoving || shaftPillarMoving.size) { return; }
-      var solved = room.pillars.every(id => right(id, pieceOf(id)));
-      if (solved) {
-        opened[room.lever] = !opened[room.lever];
-        mp.set(room.trapdoor, 'isOpen', opened[room.lever]);
-      }
-      shaftLeverMoving = true;
-      playShaftControl(control, 'Pull', 'Reset', () => { shaftLeverMoving = false; });
-      if (!solved) {
-        setOffFailures(room.lever, room.props);
-        say(actorId, 'The pillars do not stand right, and the shaft stays shut.');
-      }
-      return;
-    }
-    if (shaftPillarMoving.has(control)) { return; }
-    var piece = pieceOf(control);
-    var from = positionOf(control, piece);
-    at[control] = from === 3 ? 1 : from + 1;
-    if (opened[room.lever] && !right(control, piece)) {
-      mp.set(room.trapdoor, 'isOpen', false);
-      opened[room.lever] = false;
-    }
-    shaftPillarMoving.add(control);
-    playShaftControl(control, 'Trigger0' + from, 'Turned0' + from, () => { shaftPillarMoving.delete(control); });
-  }
-
-  /*
-    The rotating doors beside Folgunthur's shaft (#8594). Two levers, 85d9f
-    and 85da0, are the activate parents of the controller 85da1, whose
-    dunFolgunthurRotatingDoorPuzzle names both doors and both levers. Its
-    OnInit stands Door01 open and Door02 shut ("SnapOpen", "SnapClosed").
-    Each pull turns both doors the other way ("RotateClosed",
-    "RotateOpen") and moves both levers, "FullPush" then "FullPull". Its
-    collision marker is only there while the doors turn, and it starts off,
-    so it is left alone.
-
-    The client runs no game scripts, so the doors stood in their model's
-    own pose and the levers moved nothing. The server does the script's
-    part for everybody, saves which way the doors stand on the controller,
-    and stands them that way again after a restart.
-  */
-  var rotatingLatch = 'private.thornswoodFolgunthurRotating';
-  var rotating = g.__thornswoodFolgunthurRotating || null;
-
-  function resolveRotatingDoors() {
-    var controller = idOf('85da1:Skyrim.esm');
-    var record = controller && lookup(controller);
-    var vmad = record && fieldsOf(record, 'VMAD')[0];
-    var props = vmad && readVmad(record, vmad).dunfolgunthurrotatingdoorpuzzle;
-    var parents = record ? fieldsOf(record, 'XAPR').filter(field => field.length >= 4)
-      .map(field => globalOf(record, u32(field, 0))) : [];
-    if (!props || !props.lever01 || !props.lever02 || !props.door01 || !props.door02 ||
-        [props.lever01, props.lever02].sort().join() !== FOLGUNTHUR_ROTATING_LEVERS.slice().sort().join() ||
-        !FOLGUNTHUR_ROTATING_LEVERS.every(id => parents.includes(id)) ||
-        !lookup(props.door01) || placementBase(lookup(props.door01)) !== placementBase(lookup(props.door02))) {
-      throw new Error('Folgunthur rotating doors do not match their controller');
-    }
-    var saved = mp.get(controller, rotatingLatch);
-    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved rotating door state is invalid'); }
-    rotating = g.__thornswoodFolgunthurRotating = { controller: controller, lever01: props.lever01,
-      lever02: props.lever02, door01: props.door01, door02: props.door02, turned: saved === true, moving: false };
-    return rotating;
-  }
-
-  function standRotatingDoors(r) {
-    play(r.door01, r.turned ? 'SnapClosed' : 'SnapOpen');
-    play(r.door02, r.turned ? 'SnapOpen' : 'SnapClosed');
-  }
-
-  function pullRotatingDoors(actorId, leverId) {
-    if (!withinResourceReach(actorId, leverId)) { return; }
-    var r = rotating || resolveRotatingDoors();
-    if (r.moving) { return; }
-    r.turned = !r.turned;
-    mp.set(r.controller, rotatingLatch, r.turned);
-    play(r.door01, r.turned ? 'RotateClosed' : 'RotateOpen');
-    play(r.door02, r.turned ? 'RotateOpen' : 'RotateClosed');
-    var lever = r.turned ? 'FullPush' : 'FullPull';
-    play(r.lever01, lever);
-    r.moving = true;
-    var completion;
-    try {
-      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-        { type: 'form', desc: mp.getDescFromId(r.lever02) }, [lever, r.turned ? 'FullPushedUp' : 'FullPulledDown']);
-    } catch (error) {
-      r.moving = false;
-      throw error;
-    }
-    if (completion && typeof completion.then === 'function') {
-      completion.then(() => { r.moving = false; }, error => {
-        r.moving = false;
-        plog('Folgunthur rotating door lever failed:', error);
-      });
-    } else {
-      r.moving = false;
-    }
-    plog('rotating doors', r.turned ? 'turned' : 'turned back', 'by', hex(actorId));
-  }
-
-  try { if (FOLGUNTHUR_ROTATING_LEVERS.length) { standRotatingDoors(rotating || resolveRotatingDoors()); } }
-  catch (error) { plog('Could not stand the Folgunthur rotating doors:', error); }
-
   /*
     What a lever opens. A gate is an activator the game's default2StateActivator
     script opens with its "open" animation (Bleak Falls Barrow's portcullis,
@@ -42959,33 +42523,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   */
   function pressed(actorId, refrId) {
     refrId = Number(refrId) >>> 0;
-    var cataLever = FOLGUNTHUR_CATA_LEVERS.indexOf(refrId);
-    if (cataLever >= 0) {
-      pullCataLever(actorId, refrId, cataLever);
-      return true;
-    }
     if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
       pullYsgramorExit(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_SHAFT_CONTROLS.includes(refrId)) {
-      operateShaftControl(actorId, refrId);
-      return true;
-    }
-    if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
-      operateFolgunthurBridge(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_ROTATING_LEVERS.includes(refrId)) {
-      pullRotatingDoors(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_ENTRY_PULLS.includes(refrId)) {
-      operateEntryPull(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_CLAW_GATES.includes(refrId)) {
-      operateClawGate(actorId, refrId);
       return true;
     }
     if (refrId && refrId === GEIRMUND_EXIT_LEVER) {
@@ -43026,186 +42565,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   plog('ready');
 })();
 // ==== end thornswood dungeon puzzles ====
-// ==== thornswood pressure plates ====
-/*
-  A PRESSURE PLATE THAT HOLDS A GATE OPEN (#8589).
-
-  In Serpent's Bluff Redoubt the way on is a small portcullis (d2815) behind
-  the altar, and the round plate on the altar (26460) holds it open. The
-  plate's game script, dunSerpentsBluffPressurePlate, counts what stands in
-  the plate's trigger (GetTriggerObjectCount) and checks once a second: with
-  anything on the plate it plays "Down" on the plate and activates the
-  portcullis, whose NorPortcullisSCRIPT plays "open"; with the plate clear
-  again it plays "Up" and the portcullis plays "close". The portcullis is
-  the plate's activate child (its XAPR).
-
-  This server runs no game scripts (docs/systems/quests.md), and it has no
-  trigger volume to read: the trigger is collision inside the plate's model.
-  So on 9 December nothing could open the gate, and the testers went on only
-  with staff movement.
-
-  The server counts what stands on the plate itself, the same way, once a
-  second, and plays the same four animations for everybody (PlayAnimation on
-  the server, which every client with the room loaded plays, and which a
-  client that loads the room later plays on arrival as the thing's last
-  animation). What stands on it:
-    - an actor (a player, an NPC or a body) whose feet are within
-      ACTOR_REACH of the plate's centre across and up to ABOVE above it;
-    - a thing a player dropped (a form the server made, 0xff000000 and up)
-      within ITEM_REACH across and up to ABOVE above it.
-  Measured on the model on 11 Dec 2026 (List-ModelNodes.py,
-  Traps\PressurePlateMetal\TrapPressurePlateMetal01.nif): the moving plate's
-  bound has a radius of 24 and the frame's 32.9, and this one is placed at
-  scale 0.75, so 18 and 24.7. ITEM_REACH is the frame, and ACTOR_REACH adds
-  an actor's own half width (20) to it. The server places a dropped thing at
-  the feet of the one who dropped it, not where the game's physics later
-  rolls it, so a thing dropped by somebody standing on the plate holds it.
-
-  WHICH PLATES. Read off the records, not assumed: a plate is run when its
-  own script is dunSerpentsBluffPressurePlate, its portcullis property is the
-  gate, the gate's only activate parent is the plate, and the gate's base
-  runs NorPortcullisSCRIPT. Anything else is left alone and the log says why.
-  The wall button in the same room is its own activate parent of another
-  gate, and the three trap plates in the corridor are trap plates; neither
-  is touched here.
-
-  WHAT IS KEPT. Nothing: the gate follows the plate. After a restart the gate
-  stands shut, as the Creation Kit set it, until something stands on the
-  plate again.
-*/
-(function () {
-  'use strict';
-  var g = globalThis;
-
-  function plog() {
-    console.log('[thornswood plates] ' + Array.prototype.slice.call(arguments).join(' '));
-  }
-  function hex(id) { return (Number(id) >>> 0).toString(16); }
-
-  var EVERY_MS = 1000;
-  var ITEM_REACH = 25;
-  var ACTOR_REACH = 45;
-  var BELOW = 10;
-  var ABOVE = 60;
-  // A gate takes about a second to move; it is not asked again before then.
-  var SETTLE_MS = 1500;
-
-  var PLATES = [{ plate: '26460:Skyrim.esm', gate: 'd2815:Skyrim.esm' }];
-
-  var run = g.__thornswoodPlates || { plates: {} };
-  g.__thornswoodPlates = run;
-
-  function play(refrId, animation) {
-    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
-      { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
-  }
-
-  // The plate and its gate as the records have them, or why not.
-  function resolve(spec) {
-    var R = g.__thornswoodPuzzles && g.__thornswoodPuzzles.records;
-    if (!R) { return { why: 'the puzzle block has not loaded its record readers' }; }
-    var plate = mp.getIdFromDesc(spec.plate) >>> 0;
-    var gate = mp.getIdFromDesc(spec.gate) >>> 0;
-    var plateRes = R.lookup(plate), gateRes = R.lookup(gate);
-    if (!plateRes || !gateRes) { return { why: 'no record for the plate or the gate' }; }
-    var vm = R.fieldsOf(plateRes, 'VMAD');
-    var scripts = vm.length ? R.readVmad(plateRes, vm[0]) : {};
-    var own = scripts.dunserpentsbluffpressureplate;
-    if (!own) { return { why: 'the plate does not run dunSerpentsBluffPressurePlate' }; }
-    if ((Number(own.portcullis) >>> 0) !== gate) { return { why: 'the plate names portcullis ' + hex(own.portcullis) }; }
-    var parents = R.fieldsOf(gateRes, 'XAPR');
-    var parentIds = [];
-    parents.forEach(function (data) {
-      for (var p = 0; p + 4 <= data.length; p += 8) { parentIds.push(R.globalOf(gateRes, R.u32(data, p))); }
-    });
-    if (parentIds.length !== 1 || parentIds[0] !== plate) { return { why: 'the gate\'s activate parents are ' + parentIds.map(hex).join(' ') }; }
-    var names = R.fieldsOf(gateRes, 'NAME');
-    var base = names.length && names[0].length >= 4 ? R.globalOf(gateRes, R.u32(names[0], 0)) : 0;
-    var baseRes = base && R.lookup(base);
-    var bvm = baseRes ? R.fieldsOf(baseRes, 'VMAD') : [];
-    var baseScripts = bvm.length ? R.readVmad(baseRes, bvm[0]) : {};
-    if (!baseScripts.norportcullisscript) { return { why: 'the gate\'s base ' + hex(base) + ' does not run NorPortcullisSCRIPT' }; }
-    return { plate: plate, gate: gate };
-  }
-
-  function stateOf(spec) {
-    var s = run.plates[spec.plate];
-    if (!s) {
-      s = run.plates[spec.plate] = { open: false, movedAt: 0 };
-      var r;
-      try { r = resolve(spec); } catch (e) { r = { why: String(e) }; }
-      s.plate = r.plate || 0; s.gate = r.gate || 0;
-      if (r.why) { plog('not running plate', spec.plate + ':', r.why); }
-      else { plog('running plate', hex(s.plate), 'for gate', hex(s.gate)); }
-    }
-    return s;
-  }
-
-  // Somebody is in the plate's room, so it is worth counting.
-  function someoneIn(cellDesc) {
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      try { if (mp.get(online[i], 'worldOrCellDesc') === cellDesc) { return true; } } catch (e) { /* gone */ }
-    }
-    return false;
-  }
-
-  // How many things stand on the plate, as its trigger would count them.
-  function onPlate(s, cellDesc, at) {
-    var near = mp.getNeighborsByPosition(cellDesc, at) || [];
-    var count = 0;
-    for (var i = 0; i < near.length; i++) {
-      var id = Number(near[i]) >>> 0;
-      if (id === s.plate || id === s.gate) { continue; }
-      var actor = false, made = id >= 0xff000000;
-      try { actor = mp.get(id, 'type') === 'MpActor'; } catch (e) { continue; }
-      if (!actor && !made) { continue; }
-      try { if (mp.get(id, 'isDisabled')) { continue; } } catch (e) { /* not a reference */ }
-      var p;
-      try { p = mp.get(id, 'pos'); } catch (e) { continue; }
-      if (!p || mp.get(id, 'worldOrCellDesc') !== cellDesc) { continue; }
-      var dz = p[2] - at[2];
-      if (dz < -BELOW || dz > ABOVE) { continue; }
-      var across = Math.sqrt((p[0] - at[0]) * (p[0] - at[0]) + (p[1] - at[1]) * (p[1] - at[1]));
-      if (across <= (actor ? ACTOR_REACH : ITEM_REACH)) { count++; }
-    }
-    return count;
-  }
-
-  function check(spec, now) {
-    var s = stateOf(spec);
-    if (!s.plate) { return; }
-    if (now - s.movedAt < SETTLE_MS) { return; }
-    var cellDesc = mp.get(s.plate, 'worldOrCellDesc');
-    if (!someoneIn(cellDesc)) { return; }
-    var count = onPlate(s, cellDesc, mp.get(s.plate, 'pos'));
-    if (count > 0 && !s.open) {
-      s.open = true; s.movedAt = now;
-      play(s.plate, 'Down');
-      play(s.gate, 'open');
-      plog('plate', hex(s.plate), 'pressed by', count, '- gate', hex(s.gate), 'opens');
-    } else if (count === 0 && s.open) {
-      s.open = false; s.movedAt = now;
-      play(s.plate, 'Up');
-      play(s.gate, 'close');
-      plog('plate', hex(s.plate), 'clear - gate', hex(s.gate), 'closes');
-    }
-  }
-
-  function tick() {
-    var now = Date.now();
-    for (var i = 0; i < PLATES.length; i++) {
-      try { check(PLATES[i], now); } catch (e) { plog('plate', PLATES[i].plate, 'check failed:', e); }
-    }
-  }
-
-  if (g.__thornswoodPlateTimer) { clearInterval(g.__thornswoodPlateTimer); }
-  g.__thornswoodPlateTimer = setInterval(tick, EVERY_MS);
-  run.tick = tick;
-  plog('ready');
-})();
-// ==== end thornswood pressure plates ====
 // ==== thornswood start poses ====
 /*
   GATES SKYRIM PLACES OPEN STAND OPEN (#8778).
@@ -52026,6 +51385,14 @@ return module.exports;
     return false;
   }
 
+  /*
+    The emote powers (#4577): WAVE_POWER in scripts/mods/Add-ContentRecords.py,
+    by descriptor. Every character holds them. A character with a spell
+    history gets them in the one atomic spell write (character-knowledge.ts
+    commit), every other character from grantKnown below.
+  */
+  var EMOTE_POWERS = ['27000:Thornswood-Content.esp'];
+
   /**
     Everything in somebody's book, back onto their character.
 
@@ -52074,6 +51441,20 @@ return module.exports;
     if (staff.length) {
       clog('spawn:', put, 'of', staff.length, 'staff spells put back on', actorId.toString(16));
     }
+    // And the emote powers (#4577), on every character, so an emote can sit
+    // on a favourites key: the content plugin's own lesser powers, which do
+    // nothing of their own (game/plugins/thornswood-emotes.js plays the
+    // emote when it is cast). The College's sweep above takes off only
+    // spells of a school, never a power.
+    var powers = 0;
+    for (var k = 0; k < EMOTE_POWERS.length; k++) {
+      try {
+        if (spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
+      } catch (e) {
+        clog('could not put emote power', EMOTE_POWERS[k], 'on', actorId.toString(16), e);
+      }
+    }
+    if (powers) { clog('spawn:', powers, 'emote power(s) put on', actorId.toString(16)); }
     // And the second enchantment slot Twin Souls gives (#1389): a session
     // starts from a save with no perks on it.
     if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); }
@@ -53319,7 +52700,7 @@ return module.exports;
   }
 
   g.__thornswoodCharacter = {
-    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, previewState: previewState, writeState: writeState,
+    PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,
     // ReadBookEvent owns AddSpell and consuming the tome after this returns.
     // Saving eligible book/history here must not pre-add that engine spell.
     writeTomeState: function (actorId, s) {
@@ -59796,8 +59177,11 @@ function thornswoodBooks(env) {
       return !Number.isInteger(id) || id <= 0 || id >= 0xff000000 || current.indexOf(id) !== i;
     })) { throw new Error('The full learned spell snapshot cannot be read safely.'); }
     current = current.slice();
+    // The emote powers (#4577) are the server's like the book and the staff
+    // spells: on every character, so the active set always holds them.
+    var emotePowers = g.__thornswoodCharacter.EMOTE_POWERS || [];
     var managed = Object.keys(P.SPELL_IDS).map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(Object.keys(SS.STAFF_SPELLS)).map(function (desc) { return mp.getIdFromDesc(desc); });
+      .concat(Object.keys(SS.STAFF_SPELLS)).concat(emotePowers).map(function (desc) { return mp.getIdFromDesc(desc); });
     var college = g.__thornswoodCollege;
     if (!college || !college.spellKind) { throw new Error('The spell type catalogue is not running.'); }
     var history = replacement.spellHistory.otherSpells;
@@ -59815,7 +59199,7 @@ function thornswoodBooks(env) {
       return false;
     });
     var wanted = replacement.spells.known.map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(replacement.staffSpells);
+      .concat(replacement.staffSpells).concat(emotePowers);
     wanted.forEach(function (desc) {
       var id = mp.getIdFromDesc(desc);
       if (!Number.isInteger(id) || id <= 0) { throw new Error('An eligible spell has no form in this load order.'); }

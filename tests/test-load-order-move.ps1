@@ -270,10 +270,12 @@ try {
     $three = $masters5 + @('_ResourcePack.esl', 'A.esm', 'B.esp', 'Thornswood-Content.esp', 'Thornswood-Last.esp')
     Put (Join-Path $root 'records/load-order.json') (Format-ThornswoodLoadOrderRecord -Slug abc -Revision 3 -Order $three)
     Put (Join-Path $root 'records/collection.json') '{"collection":"abc","revision":4,"plugins":[{"name":"A.esm","master":true},{"name":"B.esp","master":false},{"name":"New.esp","master":false}]}'
-    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"B.esp","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"New.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}')
     Copy-Item -LiteralPath $fixtureRecord -Destination (Join-Path $root 'records\creation-plugins.json')
     $co = Get-ThornswoodContentOrder -Repo $root
     Same 'C8 the content order: Fish.esm after the masters, the revision''s new plugin on the end of the rest' $co.Names ($masters5 + @($fish, '_ResourcePack.esl', 'A.esm', 'B.esp', 'Thornswood-Content.esp', 'New.esp', 'Thornswood-Last.esp'))
+    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"B.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Yes 'C8 a plugin the record names before its revision is published stays out of the content order' ((Get-ThornswoodContentOrder -Repo $root).Names -notcontains 'New.esp')
     Remove-Item -LiteralPath (Join-Path $root 'records\creation-plugins.json')
     $co2 = Get-ThornswoodContentOrder -Repo $root
     Yes 'C9 without the record nothing goes in ahead' ($co2.Names -notcontains $fish -and $co2.Names[5] -eq '_ResourcePack.esl')
