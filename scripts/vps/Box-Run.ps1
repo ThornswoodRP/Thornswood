@@ -36,13 +36,18 @@
   this script's -OnTheBox half. The key logs in as thornswood-deploy and can
   only hand the gate a line (scripts\vps\gate\Gate.ps1).
 
-  A LIVE LINE IS BRAMBLE'S, ON PATRICK'S TAP (#4989). A verb verbs.json
-  marks "build" changes what people play on, so its line goes to the box
-  only when Bramble starts it, on Patrick's tap on its Main card in the
-  Hermes Agents app, which names main's commit and that exact line and is
-  used once. box-run.yml sends a live line on only when Bramble's App
-  started the run. A session works under a person's sign-in, so this
-  refuses a live line before anything starts: ask Bramble for it.
+  A LIVE LINE NEEDS PATRICK'S ANSWER (#4989). A verb verbs.json marks
+  "build" changes what people play on, so its line goes to the box only on
+  Patrick's word. A Claude thread asks him on the report page, on a card
+  naming main's commit and that exact line (22 Dec 2026), and once he has
+  answered yes it runs the line once, naming the card:
+
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Reset-Npcs-Main -Build <main's full commit>' -Answer q-<card>
+
+  Nothing here can read the page, so -Answer is the thread's own statement
+  of which answer it acts on, and box-run.yml keeps it in the run's log.
+  Without it a live line is refused before anything starts. A Bot's own
+  live line is Bramble's, on Patrick's tap on its Main card.
 
   WHAT COMES BACK, AND TO WHOM. A deploy prints paths and a Get-Logs run
   brings back the servers' logs, and a run's log and files are readable by
@@ -61,6 +66,8 @@
 param(
     [string]$Line = '',
     [long]$Run = 0,
+    # For a live line: the id of the report page card Patrick answered yes.
+    [string]$Answer = '',
     [switch]$OnTheBox,
     # Where box-run.yml and the VPS runners are (#4013).
     [string]$GitHubRepo = 'ThornswoodRP/Thornswood-Ops'
@@ -249,7 +256,8 @@ $minutes = 30
 if (-not $Run) {
     $req = Test-ThornswoodGateRequest -Line $Line -Verbs (Read-ThornswoodGateVerbs (Join-Path $Here 'gate\verbs.json'))
     if (-not $req.Ok) { Die $req.Why }
-    if ($req.Build) { Die ($req.Verb + ' changes what people play on, so only Bramble starts it, on Patrick''s tap on its Main card in the Hermes Agents app naming main''s commit and this exact line. The box run refuses a live line anybody else starts, so ask Bramble for it. Nothing was run.') }
+    if ($req.Build -and $Answer -cnotmatch '\Aq-[a-z0-9][a-z0-9-]{2,79}\z') { Die ($req.Verb + ' changes what people play on, so it runs only on Patrick''s answer. Ask him on the report page, on a card naming main''s commit and this exact line, and once he has answered yes run it with -Answer and that card''s id (q-...). Nothing was run.') }
+    if ($Answer -and -not $req.Build) { Die ($req.Verb + ' needs no answer from Patrick, so -Answer does not go with it. Nothing was run.') }
     if ($req.Minutes) { $minutes = $req.Minutes }
     # A key for this run alone. Its public half goes with the run; its
     # private half stays here.
@@ -257,7 +265,9 @@ if (-not $Run) {
     $pub = $k.Public
     $priv = $k.Private
     Say "  asking the gate for: $Line" 'White'
-    try { $s = Start-ThornswoodWorkflow -Repo $GitHubRepo -Workflow $Workflow -Inputs ([ordered]@{ line = $Line; recipient = $pub }) }
+    $inputs = [ordered]@{ line = $Line; recipient = $pub }
+    if ($req.Build) { $inputs.answer = $Answer }
+    try { $s = Start-ThornswoodWorkflow -Repo $GitHubRepo -Workflow $Workflow -Inputs $inputs }
     catch { Die ($_.Exception.Message + ' Nothing was run.') }
     if (-not $s.Run) { Die ("GitHub started $Workflow but named no run, so its answer cannot be read here. It is under " + $s.Url) }
     $Run = $s.Run
