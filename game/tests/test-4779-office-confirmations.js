@@ -33,7 +33,7 @@ function rig() {
   p.office = () => {
     if (!p.menu.isOpen()) p.menu.open();
     p.menu.openTab('staff-door');
-    const pressed = p.sent.filter(l => l !== '/pick refresh' && l !== '/event-v1 ["view"]');
+    const pressed = p.sent.filter(l => l !== '/pick refresh' && l !== '/event-v1 ["view"]' && l !== '/group-v1 ["view"]');
     p.sent.length = 0; pressed.forEach(l => p.sent.push(l));
   };
   p.office();

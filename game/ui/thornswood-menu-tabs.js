@@ -67,7 +67,7 @@
         out.push({ key: 'office', label: 'Office', group:'Office',section:'Office', ready: true });
       }
       if (S.character && !S.character.creating && o.staff) {
-        [['door','Claims','People'],['craft','Progression','People'],['down','Death','Rules'],
+        [['door','Claims','People'],['offices','Hold offices','People'],['craft','Progression','People'],['down','Death','Rules'],
          ['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['staffBoards','Notice boards','World'],['quests','Quests','Rules']].forEach(function (r) {
           if (o[r[0]] || (r[0] === 'door' && o.claimsStaff!==false)) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});

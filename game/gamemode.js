@@ -16103,6 +16103,8 @@ log('gamemode loaded:',
             if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
             var events=globalThis.__thornswoodEvents;
             if(events&&events.refresh)try{events.refresh();}catch(e){note('the events menu could not refresh roles: '+e);}
+            var groups=globalThis.__thornswoodBooks;
+            if(groups&&groups.siteRead)try{var read=load();groups.siteRead(function(pid){return read&&read.ownerFacts[pid]?read.ownerFacts[pid].roles:null;});}catch(e){note('the factions could not tell the site who is in them: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);
@@ -16130,11 +16132,11 @@ log('gamemode loaded:',
   /*
     ASK THE SITE TO DO SOMETHING (#2551): a POST of JSON to the site the door
     names, with the door's key in the X-Thornswood-Key header, the way the
-    list is fetched. The one thing asked today is a Jarl's office change
-    (/api/office). done(why, doc): why is '' when the site answered with JSON,
+    list is fetched. Asked today: a Jarl's office change (/api/office) and
+    who is in a faction (/api/faction, groups.ts). done(why, doc): why is '' when the site answered with JSON,
     and otherwise says what went wrong in words; doc is the site's answer.
-    Never retried: a change that did not go through is the Jarl's to press
-    again, told why.
+    Never retried here: an office that did not go through is the Jarl's to
+    press again, told why.
   */
   g.__thornswoodAskSite = function (route, body, done) {
     var finish = function (why, doc) { if (typeof done === 'function') { try { done(why, doc || null); } catch (e) { note('the site\'s answer to ' + route + ' threw: ' + e); } } };
@@ -35792,11 +35794,14 @@ module.exports = {
       return true;
     }
     var town = HOLD_TOWN[hold];
-    if (!isJarlOf(profileId, hold)) {
+    // Staff name them in any hold (Patrick, R239), as they did on the Discord panel this took the place of.
+    var asStaff = !isJarlOf(profileId, hold) && isStaffHere(profileId);
+    var giver = asStaff ? 'Staff' : 'The Jarl of ' + town;
+    if (!asStaff && !isJarlOf(profileId, hold)) {
       toProfile(profileId, jarlClashOf(profileId).indexOf(hold) !== -1
         ? 'Two Discord accounts hold the Jarl of ' + town + ' role, so neither acts as Jarl until staff fix it. ' +
           'Staff have been told.'
-        : 'Only the Jarl of ' + town + ' gives its offices.');
+        : 'Only the Jarl of ' + town + ' or staff give its offices.');
       return true;
     }
     var take = arg.charAt(0) === '-';
@@ -35813,8 +35818,8 @@ module.exports = {
       pushAll();
       officeRedraw(actorId, pid);
       if (onlineActorOf(pid)) {
-        toProfile(pid, take ? 'The Jarl of ' + town + ' takes the ' + role + ' office back from you.'
-                            : 'The Jarl of ' + town + ' names this character ' + role + '. ' + officeDoes(office, hold));
+        toProfile(pid, take ? giver + (asStaff ? ' take' : ' takes') + ' the ' + role + ' office back from you.'
+                            : giver + (asStaff ? ' name' : ' names') + ' this character ' + role + '. ' + officeDoes(office, hold));
       }
     };
     // The account already holds the role: the office moves to this character, and Discord has nothing to change.
@@ -35824,7 +35829,7 @@ module.exports = {
         return true;
       }
       var had = holdHere(office, hold, pid, who);
-      plog('law: the Jarl of', hold, '(' + jarlName + ', profile ' + profileId + ') names', who, '(profile ' + pid + ')',
+      plog('law:', giver, '(' + jarlName + ', profile ' + profileId + ') names', who, '(profile ' + pid + ')',
            role + ', a role their account holds' + (had ? ', in place of ' + had.name + ' (profile ' + had.pid + ')' : ''));
       toProfile(profileId, who + ' holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '.');
       if (had && had.pid !== pid) { officeRedraw(actorId, had.pid); }
@@ -35836,7 +35841,7 @@ module.exports = {
       toProfile(profileId, 'This server cannot ask the site, so no office changes here.');
       return true;
     }
-    plog('law: the Jarl of', hold, '(' + jarlName + ', profile ' + profileId + ') asks the site to',
+    plog('law:', giver, '(' + jarlName + ', profile ' + profileId + ') asks the site to',
          take ? 'take ' + role + ' from' : 'give ' + role + ' to', who, '(profile ' + pid + ')');
     ask('/api/office', { by: Number(profileId) || 0, byName: jarlName, who: pid, whoName: who,
                          office: office, hold: hold, give: !take }, function (why, doc) {
@@ -35853,7 +35858,7 @@ module.exports = {
       } else {
         holdHere(office, hold, pid, who);
       }
-      plog('law: the Jarl of', hold, '(profile ' + profileId + ')', take ? 'took ' + role + ' from' : 'gave ' + role + ' to',
+      plog('law:', giver, '(profile ' + profileId + ')', take ? 'took ' + role + ' from' : 'gave ' + role + ' to',
            who, '(profile ' + pid + '); the role is set in Discord');
       toProfile(profileId, said);
       var readNow = g['__thornswoodDoorReadNow'];
@@ -36757,6 +36762,16 @@ module.exports = {
     var worldStageApi = g['__thornswoodWorldStage'];
     try { view.world = (permitted('world') && worldStageApi && worldStageApi.staffView) ? worldStageApi.staffView(pid) : null; }
     catch (eWorld) { view.world = null; }
+    // Every hold's offices, for staff, who name them too: who holds each, and everybody in the world once.
+    if (staff) {
+      view.offices = { people: order.map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX),
+        holds: Object.keys(HOLD_TOWN).map(function (h) {
+          return { hold: h, where: HOLD_TOWN[h], offices: Object.keys(OFFICE_GIVEN).map(function (k) {
+            return { office: k, role: officeRole(k, h), holders: officeHolders(k, h, names)
+              .map(function (x) { return { pid: x.pid, name: x.name, was: x.was, chosen: x.chosen }; }).sort(byName) };
+          }) };
+        }) };
+    }
     for (var j = 0; j < o.jarl.length; j++) {
       var hold = o.jarl[j];
       var row = { hold: hold, where: HOLD_TOWN[hold], offices: {} };
@@ -57534,12 +57549,13 @@ function thornswoodBooks(env) {
   var MAX_CHAT = 50;
   var MAX_LINE = 300;
   var MAX_NAME = 60;
-  var PERMS = ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look'];
+  var PERMS = ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look', 'Officer'];
   var MAX_SHORT = 16, MAX_MOTTO = 80;
   var TAKING = ['invite', 'ask', 'closed'];
   var LOOK = { short: '', motto: '', letter: '', sigil: '', colours: ['#d9b25f', '#8a6a34', '#1b1408'] };
   var store = [];
   var ledgers = {};
+  var told = {};
   var leftAt = {};
   var seen = {};
   var seeded = false;
@@ -57771,19 +57787,103 @@ function thornswoodBooks(env) {
         }
       }
     }
+    told = (doc && doc.told) || {};
+    if (!validTold(told)) { throw new Error('Saved book Discord roles cannot be verified'); }
     var left = readJson(leftFile(), null);
     leftAt = (left && typeof left === 'object' && !Array.isArray(left)) ? left : {};
   }
 
   function save() {
-    try { writeJson(booksFile(), { books: store, ledgers: ledgers }); }
+    try { writeJson(booksFile(), { books: store, ledgers: ledgers, told: told }); }
     catch (e) {
       var failure = new Error('The server could not save the book. Nothing changed.');
       failure.bookSaveFailed = true;
       throw failure;
     }
+    tellDiscord();
   }
   function saveLeft() { writeJson(leftFile(), leftAt); }
+
+  /*
+    A FACTION'S PEOPLE HOLD ITS ROLE IN DISCORD. Patrick, 21 Dec 2026: the
+    Leader adds and removes people in the game only, and the bot sets the
+    role. So the book says who is in the faction and Discord follows it: a
+    member holds the faction's role ("Companions"), and one whose role in the
+    book holds Officer its Officer role too ("Companions Officer").
+
+    told is what Discord was last told, { "<Leader role>": { "<profile>":
+    "member" or "officer" } }, kept in books.json. Whatever differs from the
+    book is asked of the site (/api/faction), which sets the roles with the
+    bot's token, one account at a time, and told is written once the site
+    says it is so. Asked after every change of the books, and after every
+    list the door reads from the site, so what the site could not be told
+    while it was down it hears the next time it answers. That list also
+    carries the roles each account holds, so told is put right from it first:
+    somebody who left the Discord and came back is told of again. A role
+    somebody was given before this, who is in no book, is not touched.
+
+    The role is an account's and the book a character's, so two characters of
+    one account in one faction hold it together, and it is taken when the
+    last of them has left.
+  */
+  var RANK = { member: 1, officer: 2 };
+  var asking = false, refused = {};
+  function validTold(all) {
+    return !!all && typeof all === 'object' && !Array.isArray(all) && Object.keys(all).every(function (role) {
+      var row = all[role];
+      return /^[^\n]{1,96} Leader$/.test(role) && !!row && typeof row === 'object' && !Array.isArray(row) &&
+        Object.keys(row).every(function (pid) { return /^[1-9]\d*$/.test(pid) && RANK[row[pid]] > 0; });
+    });
+  }
+  /* Every account whose Discord role is not what the book says. */
+  function untold() {
+    var want = {}, out = [];
+    store.forEach(function (b) {
+      if (b.kind !== 'faction' || !b.leader) { return; }
+      var row = want[b.leader] = {};
+      b.members.forEach(function (m) { row[m.pid] = roleByName(b, m.role).perms.indexOf('Officer') >= 0 ? 'officer' : 'member'; });
+    });
+    Object.keys(Object.assign({}, told, want)).forEach(function (leader) {
+      var is = told[leader] || {}, should = want[leader] || {}, accounts = {};
+      Object.keys(Object.assign({}, is, should)).forEach(function (pid) {
+        var id = rolesOf(Number(pid)).account, a = accounts[id] || (accounts[id] = { pids: [], is: '', should: '' });
+        a.pids.push(pid);
+        if ((RANK[is[pid]] || 0) > (RANK[a.is] || 0)) { a.is = is[pid]; }
+        if ((RANK[should[pid]] || 0) > (RANK[a.should] || 0)) { a.should = should[pid]; }
+      });
+      Object.keys(accounts).forEach(function (id) {
+        var a = accounts[id];
+        if (a.is !== a.should) { out.push({ leader: leader, pids: a.pids, rank: a.should, should: should }); }
+      });
+    });
+    return out;
+  }
+  function nameOfMember(leader, pid) {
+    var book = bookOfLeader(leader), m = book && memberOf(book, pid);
+    return m ? m.name : '';
+  }
+  function tellDiscord() {
+    if (asking || !active || !env.ask) { return; }
+    var next = untold().filter(function (d) { return !refused[d.leader + '/' + d.pids[0]]; })[0];
+    if (!next) { return; }
+    asking = true;
+    env.ask('/api/faction', { leader: next.leader, who: Number(next.pids[0]), whoName: nameOfMember(next.leader, next.pids[0]), rank: next.rank },
+      function (why, doc) {
+        asking = false;
+        if (why || !active) { return; }
+        if (!doc || doc.ok !== true) {
+          // The site said no to this one: the others go on, and it is asked again with the door's next list.
+          refused[next.leader + '/' + next.pids[0]] = true;
+          log('books: the site did not set', next.leader, 'faction role for profile', next.pids[0] + ':', (doc && doc.said) || 'no answer');
+          tellDiscord();
+          return;
+        }
+        var row = told[next.leader] || (told[next.leader] = {});
+        next.pids.forEach(function (pid) { if (next.should[pid]) { row[pid] = next.should[pid]; } else { delete row[pid]; } });
+        if (!Object.keys(row).length) { delete told[next.leader]; }
+        save();
+      });
+  }
 
   loadStore();
 
@@ -57985,7 +58085,8 @@ function thornswoodBooks(env) {
      gives a permission its holder does not hold, the holder's own role
      included. */
   function permsOf(book, pid, plain) {
-    if (isOwner(book, pid, plain)) { return PERMS.slice(); }
+    // Officer is the faction's Officer role in Discord, which a business has none of.
+    if (isOwner(book, pid, plain)) { return PERMS.filter(function (p) { return p !== 'Officer' || book.kind === 'faction'; }); }
     var m = memberOf(book, pid);
     var role = m ? roleByName(book, m.role) : null;
     return role && role.perms ? role.perms.slice() : [];
@@ -58813,6 +58914,26 @@ function thornswoodBooks(env) {
     if (changed) { saveLeft(); }
   }
 
+  /*
+    The door has a new list, so the site answers: what it has not been told
+    goes now. holds(pid) is the names of the Discord roles that character's
+    account holds on that list, or null for one the list leaves out.
+  */
+  function siteRead(holds) {
+    refused = {};
+    Object.keys(told).forEach(function (leader) {
+      var name = leader.slice(0, -' Leader'.length);
+      Object.keys(told[leader]).forEach(function (pid) {
+        var roles = holds && holds(Number(pid));
+        if (!roles) { return; }
+        var is = roles.indexOf(name + ' Officer') >= 0 ? 'officer' : roles.indexOf(name) >= 0 ? 'member' : '';
+        if (is) { told[leader][pid] = is; } else { delete told[leader][pid]; }
+      });
+      if (!Object.keys(told[leader]).length) { delete told[leader]; }
+    });
+    tellDiscord();
+  }
+
   function mutate(action, structured) {
     var unavailable = 'The books are unavailable while their saved state is checked.';
     if (!active) { return structured ? { ok: false, text: unavailable } : unavailable; }
@@ -58846,7 +58967,7 @@ function thornswoodBooks(env) {
   function release(who) {
     var c = { books: 0, members: 0, lines: 0, left: 0 };
     if (!active) { return { counts: c, saved: false }; }
-    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, leftAt: leftAt }));
+    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, told: told, leftAt: leftAt }));
     var keep = [], over = [];
     for (var i = 0; i < store.length; i++) {
       var book = store[i];
@@ -58860,6 +58981,10 @@ function thornswoodBooks(env) {
       keep.push(book);
     }
     store = keep;
+    // Their Discord account goes with them, so there is nobody to take a role from.
+    for (var role in told) {
+      Object.keys(told[role]).forEach(function (pid) { if (who.profile(Number(pid))) { delete told[role][pid]; } });
+    }
     for (var k in leftAt) {
       if (Object.prototype.hasOwnProperty.call(leftAt, k) && who.profile(Number(k))) { delete leftAt[k]; c.left++; }
     }
@@ -58873,6 +58998,7 @@ function thornswoodBooks(env) {
     } catch (e) {
       store = before.store;
       ledgers = before.ledgers;
+      told = before.told;
       leftAt = before.leftAt;
       return { counts: c, saved: false };
     }
@@ -58892,6 +59018,7 @@ function thornswoodBooks(env) {
       return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id};}):[];
     },
     noteTick: noteTick,
+    siteRead: siteRead,
     shutdown: function () { active = false; pending = {}; },
     membershipFacts: function (pid) {
       return active ? store.filter(function (b) {return !!memberOf(b,pid);}).map(function(b){
@@ -58943,6 +59070,7 @@ function thornswoodBooks(env) {
     };
     var api = thornswoodBooks({
       fs: fs, path: path, privDir: privDir, rewardPrices: table('COMMISSION_REWARD_PRICES'),
+      ask: function (route, body, done) { g.__thornswoodAskSite(route, body, done); },
       halls: function (pid) { return g.__thornswoodProperty.ownedBy(pid).map(building); },
       // The hall stands while anybody in the group holds the building.
       hall: function (cell, members) {

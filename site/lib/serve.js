@@ -89,7 +89,7 @@ const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, serverLogTail, sessionRow } = require('./serverlogs');
-const { changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
+const { changeFaction, changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog } = require('./members');
 const chars = require('./characters');
 const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
@@ -3573,6 +3573,19 @@ async function handle(req, res) {
       return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
     }
     return sendJson(res, 200, await changeOffice(o, route === '/dev/api/office' ? 'dev' : 'main'));
+  }
+  /* Who is in a faction, from the game the same way: changeFaction. */
+  if ((route === '/api/faction' || route === '/dev/api/faction') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    const given = req.headers['x-thornswood-key'];
+    if (given === undefined || !sameSecret(String(given), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o = {};
+    try { o = await bodyObject(req, 4096); } catch (e) {
+      return sendJson(res, 400, { ok: false, said: 'The site could not read that request.' });
+    }
+    return sendJson(res, 200, await changeFaction(o, route === '/dev/api/faction' ? 'dev' : 'main'));
   }
 
   /*

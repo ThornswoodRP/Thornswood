@@ -1121,6 +1121,8 @@
             if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
             var events=globalThis.__thornswoodEvents;
             if(events&&events.refresh)try{events.refresh();}catch(e){note('the events menu could not refresh roles: '+e);}
+            var groups=globalThis.__thornswoodBooks;
+            if(groups&&groups.siteRead)try{var read=load();groups.siteRead(function(pid){return read&&read.ownerFacts[pid]?read.ownerFacts[pid].roles:null;});}catch(e){note('the factions could not tell the site who is in them: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);
@@ -1148,11 +1150,11 @@
   /*
     ASK THE SITE TO DO SOMETHING (#2551): a POST of JSON to the site the door
     names, with the door's key in the X-Thornswood-Key header, the way the
-    list is fetched. The one thing asked today is a Jarl's office change
-    (/api/office). done(why, doc): why is '' when the site answered with JSON,
+    list is fetched. Asked today: a Jarl's office change (/api/office) and
+    who is in a faction (/api/faction, groups.ts). done(why, doc): why is '' when the site answered with JSON,
     and otherwise says what went wrong in words; doc is the site's answer.
-    Never retried: a change that did not go through is the Jarl's to press
-    again, told why.
+    Never retried here: an office that did not go through is the Jarl's to
+    press again, told why.
   */
   g.__thornswoodAskSite = function (route, body, done) {
     var finish = function (why, doc) { if (typeof done === 'function') { try { done(why, doc || null); } catch (e) { note('the site\'s answer to ' + route + ' threw: ' + e); } } };

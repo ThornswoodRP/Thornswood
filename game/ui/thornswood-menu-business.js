@@ -14,7 +14,7 @@
 
   // What a role can hold, in the order the server lists it (PERMS in groups.ts), and what each is called here.
   var PERMS = [['Read', 'Read'], ['Speak', 'Speak'], ['Prices', 'Prices'], ['Invite', 'Invite'], ['Roles', 'Roles'], ['Coffer', 'See coffer'],
-               ['Gold', 'Take gold'], ['Storage', 'Storage'], ['Board', 'Board'], ['Events', 'Events'], ['Look', 'Look']];
+               ['Gold', 'Take gold'], ['Storage', 'Storage'], ['Board', 'Board'], ['Events', 'Events'], ['Look', 'Look'], ['Officer', 'Discord Officer']];
   var TAKING = [['invite', 'By invite'], ['ask', 'Anybody may ask'], ['closed', 'Closed']];
 
   function no(text) { S.status = text; S.statusKind = 'no'; K.drawFoot(); }
@@ -147,10 +147,12 @@
       S.elBody.appendChild(add(el('div', 'g-form'), bar(el('span', 'g-dim', f.rename ? 'Rename ' + f.rename : 'New role'),
         G.input(f, 'name', '', 'Name of the role', { width: 200, max: 60, enter: save }), button(f.rename ? 'Rename' : 'Make it', 'main', save), button('Back', '', shutForm))));
     }
-    var heads = ['Role'].concat(PERMS.map(function (p) { return [p[1], 'c']; }), [['', 'r']]);
-    var lines = [['Owner'].concat(PERMS.map(function () { return el('span', 'g-ok', '\u2713'); }), [''])];
+    // The Officer role in Discord is a faction's; a business has none.
+    var perms = PERMS.filter(function (p) { return p[0] !== 'Officer' || row.kind === 'faction'; });
+    var heads = ['Role'].concat(perms.map(function (p) { return [p[1], 'c']; }), [['', 'r']]);
+    var lines = [['Owner'].concat(perms.map(function () { return el('span', 'g-ok', '\u2713'); }), [''])];
     row.roles.forEach(function (r) {
-      lines.push([r.name].concat(PERMS.map(function (p) {
+      lines.push([r.name].concat(perms.map(function (p) {
         var on = r.perms.indexOf(p[0]) >= 0;
         // Shut before a press the server would refuse: a role out of reach, and a permission they do not hold (#4304).
         return G.toggle(r.name + ', ' + p[1], on, function () {

@@ -101,6 +101,11 @@ const expression = C.readText + ';(' + (function (sources) {
   view([bee({ owner: false, grant: ['Read', 'Speak', 'Roles'], roles: [{ name: 'Clerk', perms: ['Read', 'Prices'], locked: true }, { name: 'Member', perms: ['Read'], locked: false }] })]);
   yes('a permission they lack and a role above them are shut', field('Member, Take gold').disabled && !field('Member, Speak').disabled && field('Clerk, Speak').disabled);
 
+  yes('a business has no Discord Officer role', !/Discord Officer/.test(root.textContent));
+  view([bee(), bee({ key: 'book:b', id: 'b', kind: 'faction', name: 'The Night Hand', grant: ALL.concat('Officer') })]);
+  menu.openTab('group-book:b-roles'); field('Clerk, Discord Officer').click();
+  yes('a faction\'s Leader says which role of the book holds it', last() === sent('perms', 'book:b', 'Clerk', ['Read', 'Prices', 'Officer']));
+
   // ---- Prices
   view([bee()]);
   menu.openTab('group-book:a-prices');
@@ -182,6 +187,18 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('staff have the list under Staff, not an Office of their own', !tabs('book:a') && /The Bee/.test(root.querySelector('.g-t').textContent));
   press('Open'); press('People', '.g-chip'); press('Make owner'); agree();
   yes('and hand a business on from it', last() === sent('hand', 'book:a', 42));
+
+  // ---- the hold offices, which staff name too
+  function hold(id, where, guards) { return { hold: id, where: where, offices: [{ office: 'court', role: where + ' Court', holders: [] }, { office: 'steward', role: 'Steward of ' + where, holders: [] },
+    { office: 'guard', role: 'Guard of ' + where, holders: guards }] }; }
+  menu.setOffice({ staff: true, offices: { people: [{ pid: 41, name: 'Ada' }, { pid: 42, name: 'Bjorn' }],
+    holds: [hold('whiterun', 'Whiterun', []), hold('riften', 'Riften', [{ pid: 42, name: 'Bjorn', chosen: true }])] } });
+  menu.openTab('staff-offices');
+  type('Hold', 'riften');
+  yes('staff pick the hold, and its three offices are there', /Riften Court/.test(root.textContent) && /Steward of Riften/.test(root.textContent) && /Bjorn/.test(root.textContent));
+  var steward = all('.card').filter(function (c) { return /^Steward of Riften/.test(c.textContent); })[0];
+  Array.prototype.filter.call(steward.querySelectorAll('button'), function (b) { return b.textContent === 'Name'; })[0].click();
+  yes('and name somebody to one', last() === '/office steward riften 41');
   return results;
 }).toString() + ')(' + JSON.stringify(scripts) + ')';
 C.evaluate(browser, expression, 45000).then(function (rows) {
