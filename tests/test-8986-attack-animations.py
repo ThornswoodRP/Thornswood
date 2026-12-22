@@ -277,8 +277,12 @@ with tempfile.TemporaryDirectory() as tmp:
     r = subprocess.run([sys.executable, BUILDER, '--data', data, '--plugins', plugins_txt, '--out', out_json,
                         '--tables', tables], capture_output=True, text=True)
     yes('A10 the builder ran and exited 0 (%s)' % (r.stdout + r.stderr).strip()[-400:], r.returncode == 0)
-    table = json.load(open(os.path.join(tables, 'ATTACK_TIMINGS.json'))) if r.returncode == 0 else {}
-    built = json.load(open(out_json)) if r.returncode == 0 else {}
+    table, built = {}, {}
+    if r.returncode == 0:
+        with open(os.path.join(tables, 'ATTACK_TIMINGS.json')) as fh:
+            table = json.load(fh)
+        with open(out_json) as fh:
+            built = json.load(fh)
     spider_rows = table.get('actors\\frostbitespider\\frostbitespiderproject.hkx', {})
     yes('A10 a project is keyed by its file under meshes, as a race names it, and a creature\'s event has one row for any hand (%s)'
         % sorted(table), spider_rows.get('attackStart_Bite1') ==
