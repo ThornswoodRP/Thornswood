@@ -1589,8 +1589,8 @@ function thornswoodBooks(env) {
         var held = g.__thornswoodProperty.holderOf(cell);
         return held && members.indexOf(Number(held.by)) >= 0 ? building(cell) : null;
       },
-      // Who the look prompt could name, by the same list and the same names.
       company: companyWork,
+      // Who the look prompt could name, by the same list and the same names.
       near: function (actorId) {
         var list = mp.get(actorId, 'thornswoodNear'), who = (list && list.w) || {};
         return Object.keys(who).map(function (hex) { return { id: hex, pid: Number(who[hex].p) || 0, name: String(who[hex].n || 'somebody') }; });

@@ -122,6 +122,7 @@
     '.g-cols>.wide{flex:1.6}',
     'h4.g-h{margin:0 0 10px;padding:0 0 7px;font:14px Georgia,serif;color:var(--menu-acc,#d9b25f);border-bottom:1px solid rgba(198,170,109,.16)}',
     '.g-t{color:var(--menu-text,#e4d8bd);margin:0}',
+    '.g-t+.g-h{margin-top:20px}',
     '.g-kv,.g-bar,.g-tile,.g-page,p.g-dim{font-size:13px}',
     '.g-t th{font:600 12px "Segoe UI",Tahoma,sans-serif;letter-spacing:.08em;color:var(--menu-dim,#a99c80);padding:0 8px 7px}',
     '.g-t td{font-size:13px;padding:6px 8px;border-bottom:1px solid rgba(198,170,109,.12)}',
