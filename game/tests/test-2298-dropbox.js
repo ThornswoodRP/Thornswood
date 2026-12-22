@@ -159,7 +159,7 @@ function makeBlock() {
   box.mp.writeFileWhole=function(file,body){if(failBoxSave&&file.endsWith('property.json'))throw Error('planted box save failure');return write(file,body);};
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 let W = makeBlock();
@@ -281,13 +281,13 @@ yes('  after which Alice sees nothing of hers left', r.view.rows.length === 0 &&
 
 // ------------------------------------------- a drop off for somebody who was away
 r = box(CAROL, ['open']);
-const swordSlot = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
-yes('D7 Carol\'s pack offers her two swords by name', !!swordSlot && swordSlot.count === 2);
-r = box(CAROL, ['leave', String(swordSlot.slot), '1', 'Dagny']);
+const swordRow = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
+yes('D7 Carol\'s pack offers her two swords by name', !!swordRow && swordRow.count === 2);
+r = box(CAROL, ['leave', String(swordRow.mark), '1', 'Dagny']);
 yes('  she leaves one for Dagny, who is not here', swords(CAROL) === 1 && gold(CAROL) === 80 && /You left Iron Sword in the box for Dagny/.test(r.view.said));
 const left = rowOf(r.view, function (x) { return x.forName === 'Dagny'; });
 yes('  and her view shows it, for Dagny', !!left && left.what === 'Iron Sword' && left.count === 1);
-r = box(CAROL, ['leave', String(swordSlot.slot), '1', '']);
+r = box(CAROL, ['leave', String(swordRow.mark), '1', '']);
 yes('  without a name it is refused', /Say who it is for/.test(r.view.said) && swords(CAROL) === 1);
 r = box(BOB, ['take', String(left.n)]);
 yes('  Bob may not take it', /not yours to take/.test(r.view.said) && swords(BOB) === 0);

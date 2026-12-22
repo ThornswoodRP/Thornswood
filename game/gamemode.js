@@ -1147,6 +1147,32 @@ function migratePackText(engine, text, where, write, bare) {
   var kept = JSON.stringify(packIds(engine, stored, 'out', where, bare));
   if (kept !== JSON.stringify(stored)) { write(kept); }
 }
+/*
+  WHICH STACK A PAGE MEANS (#9826). A stack's place in the pack moves whenever
+  something ahead of it goes, so a page that names a place, or the second of a
+  kind, can name another thing by the time it is pressed. The mark is worked
+  out of everything the stack carries but its count and being worn, which is
+  how the engine tells two stacks apart, so a mark finds that stack wherever
+  it is, or nothing. The drop box, the board's parcels, the stalls, the ships
+  and the carts all name a stack by it.
+*/
+function stackMark(entry) {
+  var said = Object.keys(entry).filter(function (f) { return f !== 'count' && f !== 'worn' && f !== 'wornLeft' && entry[f] !== undefined; })
+    .sort().map(function (f) { return [f, entry[f]]; });
+  return require('crypto').createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 24);
+}
+
+/** Where in the pack the stack with that mark is, holding count or more and not worn; -1 when it is not there. Gold goes by the amount, never as a stack. */
+function stackAt(entries, mark, count) {
+  if (!/^[0-9a-f]{24}$/.test(String(mark))) { return -1; }
+  for (var i = 0; i < entries.length; i++) {
+    var it = entries[i];
+    if (!it || Number(it.baseId) === 0xF || it.worn || it.wornLeft || (Number(it.count) || 0) < count) { continue; }
+    if (stackMark(it) === mark) { return i; }
+  }
+  return -1;
+}
+
 // ==== end thornswood form ids by plugin ====
 
 /**
@@ -31398,7 +31424,7 @@ module.exports = {
       carried += (held.w || 0) * (Number(e.count) || 0);
       if (Number(e.baseId) === GOLD_ID) { packGold += Number(e.count) || 0; continue; }
       if (e.worn || e.wornLeft) { continue; }
-      pack.push({ slot: p, what: itemName(e), count: Number(e.count) || 0, cat: held.cat, w: held.w });
+      pack.push({ mark: stackMark(e), what: itemName(e), count: Number(e.count) || 0, cat: held.cat, w: held.w });
     }
     var letters = (notices[hold] || []).map(function (n, index) { return { n: n, index: index }; }).filter(function (x) {
       return x.n && x.n.letter && !x.n.parcel && !x.n.down && !x.n.taken && Number(x.n.toPid) === Number(profileId);
@@ -31506,19 +31532,18 @@ module.exports = {
     was not there when it came. Only with a name on it, so the steward who
     hands it out knows whose it is. Worn things are not offered.
   */
-  function boxLeave(hold, actorId, profileId, slot, count, forName) {
+  function boxLeave(hold, actorId, profileId, mark, count, forName) {
     var to = String(forName || '').trim().replace(/\s+/g, ' ');
     if (!to) { return 'Say who it is for.'; }
     if (to.length > BOX_FOR_CHARS) { return 'That name is too long.'; }
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return 'Your pack could not be read.'; }
     var entries = (inv && inv.entries) || [];
-    var at = Math.floor(Number(slot));
-    var e = (at >= 0 && at < entries.length) ? entries[at] : null;
-    if (!e || Number(e.baseId) === GOLD_ID) { return 'That is not in your pack.'; }
-    if (e.worn || e.wornLeft) { return 'Take it off first.'; }
     var n = Math.floor(Number(count));
-    if (!(n > 0) || n > (Number(e.count) || 0)) { return 'You do not have that many.'; }
+    if (!(n > 0)) { return 'You do not have that many.'; }
+    if (stackAt(entries, mark, n) < 0) {
+      return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was put in the box.' : 'You do not have that many.';
+    }
     var toPid = 0;
     var social = g.__thornswoodSocial;
     if (social && social.findPerson) {
@@ -31529,10 +31554,9 @@ module.exports = {
     }
     // Into the register only once the pack's take is saved (#4901): landBoxLeft.
     var r = packs.begin(actorId, function (list) {
+      var at = stackAt(list, mark, n);
+      if (at < 0) { return 'Your pack changed. Nothing was put in the box.'; }
       var it = list[at];
-      if (!it || Number(it.baseId) === GOLD_ID || it.worn || it.wornLeft || n > (Number(it.count) || 0)) {
-        return 'Your pack changed. Nothing was put in the box.';
-      }
       var kept = JSON.parse(JSON.stringify(it));
       delete kept.worn; delete kept.wornLeft;
       kept.count = n;
@@ -31859,7 +31883,7 @@ module.exports = {
   /*
     /dropbox open                         what E on the box sends
     /dropbox gold <amount>                Put in
-    /dropbox leave <slot> <count> <name>  Leave it for somebody
+    /dropbox leave <mark> <count> <name>  Leave it for somebody
     /dropbox take <n> [count]             Take out
     /dropbox all <n,n,n>                  Take all shown, the rows the page was showing
     /dropbox records                      an officer's Records
@@ -33775,7 +33799,7 @@ module.exports = {
     if (here) {
       // What Send a parcel offers (#4560): the pack's stacks, not gold and not
       // worn, the way the drop box's Leave it offers them. postParcel checks
-      // the slot and its base again when the parcel arrives.
+      // the stack is still there when the parcel arrives.
       var inv = null;
       try { inv = mp.get(actorId, 'inventory'); }
       catch (e3) { plog('could not read the pack for the board panel of', Number(actorId).toString(16) + ':', e3); }
@@ -33783,8 +33807,7 @@ module.exports = {
       for (var p = 0; p < entries.length; p++) {
         var e = entries[p];
         if (!e || Number(e.baseId) === GOLD_ID || e.worn || e.wornLeft) { continue; }
-        // The item by its plugin, as one word the page hands back (#6245).
-        pack.push({ slot: p, baseId: descWord(e.baseId), what: itemName(e), count: Number(e.count) || 0 });
+        pack.push({ mark: stackMark(e), what: itemName(e), count: Number(e.count) || 0 });
       }
       try {
         var books = g.__thornswoodBooks;
@@ -35805,7 +35828,7 @@ module.exports = {
   function submitBoard(payload, actorId, profileId, toProfile) {
     var kind = payload && payload[0];
     if (!Array.isArray(payload) || (kind !== 'letter' && kind !== 'haul' && kind !== 'parcel') ||
-        payload.length !== (kind === 'letter' ? 6 : kind === 'parcel' ? 10 : 8) ||
+        payload.length !== (kind === 'letter' ? 6 : kind === 'parcel' ? 9 : 8) ||
         typeof payload[1] !== 'string' || !/^[0-9a-f]{32}$/.test(payload[1]) ||
         typeof payload[2] !== 'string' || LEDGER_HOLDS.indexOf(payload[2]) < 0 ||
         payload.slice(4).some(function (field) { return typeof field !== 'string'; }) ||
@@ -35826,7 +35849,7 @@ module.exports = {
     if (kind === 'letter') return postLetter(actorId, profileId, toProfile,
       { to: letterToPid(payload[4]), words: payload[5], hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     if (kind === 'parcel') return postParcel(actorId, profileId, toProfile,
-      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], slot: payload[7], baseId: payload[8], count: payload[9],
+      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], mark: payload[7], count: payload[8],
         hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     // Match the old /haul word boundary, including its whitespace joining.
     var parts = ['/haul', payload[4], payload[5]].concat(payload[6].trim().split(/\s+/));
@@ -35943,12 +35966,8 @@ module.exports = {
                 ' or more. Nothing was taken.');
       return true;
     }
-    var slot = /^\d+$/.test(written.slot) ? Number(written.slot) : -1;
-    // The word the board's view gave the page, back as this load order's id (#6245).
-    var base = idOfWord(written.baseId);
     var count = /^\d+$/.test(written.count) ? Number(written.count) : 0;
-    if (!Number.isSafeInteger(slot) || slot < 0 || !Number.isSafeInteger(base) || !(base > 0) || base === GOLD_ID ||
-        !Number.isSafeInteger(count) || count < 1) {
+    if (!written.mark || !Number.isSafeInteger(count) || count < 1) {
       toProfile(profileId, 'Pick what goes in the parcel from your pack. Nothing was taken.');
       return true;
     }
@@ -35966,10 +35985,9 @@ module.exports = {
     var payFor = goldCut(cost, short);
     // On the board only once the pack's take is saved (#4901): landParcel.
     var r = packs.begin(actorId, boardSubmissionCut(actorId, profileId, written, function (entries) {
+      var slot = stackAt(entries, written.mark, count);
+      if (slot < 0) { return 'Your pack changed. Nothing was taken.'; }
       var it = entries[slot];
-      if (!it || (Number(it.baseId) >>> 0) !== base || it.worn || it.wornLeft || count > (Number(it.count) || 0)) {
-        return 'Your pack changed. Nothing was taken.';
-      }
       var kept = JSON.parse(JSON.stringify(it));
       delete kept.worn; delete kept.wornLeft;
       kept.count = count;
@@ -47521,7 +47539,7 @@ function charterOf(tc, who) {
   { why } for anything it does not know.
 
     /ship close
-    /ship load <hold> <base hex> <nth> <count> <for actor hex>
+    /ship load <hold> <base hex> <mark> <count> <for actor hex>
     /ship sail <hold> <port>
     /ship collect <hold> <line> <count>
     /ship return <hold> <line> <count>
@@ -47544,8 +47562,8 @@ function parse(parts) {
   var key = function (s) { return typeof s === 'string' && KEY_RE.test(s) ? s : ''; };
   if (verb === 'close' || verb === 'staff') { return { verb: verb }; }
   if (verb === 'load') {
-    var l = { verb: 'load', hold: key(p[2]), base: h(p[3]), nth: n(p[4]), count: n(p[5]), forActor: h(p[6]) };
-    if (!l.hold || !whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
+    var l = { verb: 'load', hold: key(p[2]), base: h(p[3]), mark: String(p[4]), count: n(p[5]), forActor: h(p[6]) };
+    if (!l.hold || !whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
     return l;
   }
   if (verb === 'sail') {
@@ -47731,7 +47749,7 @@ function staffView(cargo, reg, draft, crate, names) {
     port      the port key of the crate pressed
     viewer    { actor, profile }, the character at the crate
     charter   charterOf()'s answer for them
-    pack      [{ baseId, nth, count, name }], what they carry, coin left out by the caller
+    pack      [{ baseId, mark, count, name }], what they carry, coin left out by the caller
     people    [{ actor, profile, name }], who a load can be for, the viewer first
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
@@ -47797,7 +47815,7 @@ function dockView(input) {
     holds: holds, incoming: incoming, outbound:outbound,
     charter: { may: input.charter.may, why: input.charter.why },
     pack: input.charter.may ? (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
-      return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
+      return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }) : [],
     people: input.charter.may ? (input.people || []).map(function (p) {
       return { actor: hex(p.actor), name: same(p, me) ? 'Yourself' : p.name };
@@ -47921,16 +47939,15 @@ return module.exports;
     return entry && typeof entry.name === 'string' && entry.name ? entry.name : 'Goods';
   }
 
-  /* What they carry, coin left out: [{ baseId, nth, count, name }]. nth is which stack of that base. */
+  /* What they carry, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
   function packList(actorId) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return []; }
-    var nth = {}, out = [];
+    var out = [];
     ((inv && inv.entries) || []).forEach(function (e) {
       if (!e || !Number.isInteger(e.baseId) || !(e.count > 0)) { return; }
-      var k = nth[e.baseId] = (nth[e.baseId] === undefined ? 0 : nth[e.baseId] + 1);
-      if (TRADE_DOCK.isCoin(e.baseId) || questItemBlocked(e.baseId)) { return; }
-      out.push({ baseId: e.baseId, nth: k, count: e.count, name: itemName(e) });
+      if (TRADE_DOCK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
+      out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
     return out.slice(0, 200);
   }
@@ -48199,13 +48216,11 @@ return module.exports;
   }, 1000);
 
   /* n of that stack out of a pack list, every other field kept: { entries, taken } or the refusal. */
-  function loadCut(base, nthOf, n) {
+  function loadCut(base, mark, n) {
     return function (entries) {
-      var seen = -1, at = -1;
-      for (var i = 0; i < entries.length; i++) {
-        if (entries[i] && entries[i].baseId === base && ++seen === nthOf) { at = i; break; }
-      }
-      if (at < 0 || !(entries[at].count >= n)) { return 'You do not carry that many.'; }
+      var at = stackAt(entries, mark, n);
+      if (at < 0) { return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was taken.' : 'You do not carry that many.'; }
+      if (entries[at].baseId !== base) { return 'That load cannot be read.'; }
       var piece = copy(entries[at]);
       piece.count = n;
       entries[at].count -= n;
@@ -48218,11 +48233,11 @@ return module.exports;
     { why } when nothing was taken, or { line }. Coin and quest items are
     refused before the pack is read.
   */
-  function loadOut(kind, actorId, hold, base, nthOf, n, by, forWho) {
+  function loadOut(kind, actorId, hold, base, mark, n, by, forWho) {
     if (questItemBlocked(base)) { return { why: 'Quest items stay with their assigned work.' }; }
     if (TRADE_DOCK.isCoin(base)) { return { why: 'Coin is not cargo.' }; }
     if (!Object.prototype.hasOwnProperty.call(loadLanders, kind)) { return { why: 'Loading is not running on this server. Nothing was taken.' }; }
-    var r = loadPacks.begin(actorId, loadCut(base, nthOf, n), kind, { hold: hold, by: by, for: forWho });
+    var r = loadPacks.begin(actorId, loadCut(base, mark, n), kind, { hold: hold, by: by, for: forWho });
     if (r.why) { return r; }
     return { line: r.line || 'It goes aboard once your pack is saved, in a moment.' };
   }
@@ -48543,7 +48558,7 @@ return module.exports;
       people(actorId).forEach(function (p) { if (p.actor === w.forActor) { to = { actor: p.actor, profile: p.profile }; } });
       if (!to) { throw new Error('Who it is for has to be here, in the world.'); }
       if (loadsWaiting('ship-load', w.hold) + reg.ships.used(reg.state, w.hold) >= reg.ships.MAX_LINES) { throw new Error('The hold is full.'); }
-      var took = loadOut('ship-load', actorId, w.hold, w.base, w.nth, w.count, partyOf(actorId), to);
+      var took = loadOut('ship-load', actorId, w.hold, w.base, w.mark, w.count, partyOf(actorId), to);
       if (took.why) { throw new Error(took.why); }
       return took.line;
     }
@@ -49213,8 +49228,8 @@ function countsOf(state) {
 
     /stall open <id>                            the lock key at a stall
     /stall claim                                Claim this stall
-    /stall lay <base> <nth> <count> gold <n>    Lay it out, at n gold a piece
-    /stall lay <base> <nth> <count> goods <base> <n>   at n of those a piece
+    /stall lay <base> <mark> <count> gold <n>    Lay it out, at n gold a piece
+    /stall lay <base> <mark> <count> goods <base> <n>   at n of those a piece
     /stall price <line,line,...> gold <n> | goods <base> <n>
     /stall back <line> <count>                  Take back
     /stall buy <line> <count>                   Buy
@@ -49252,8 +49267,8 @@ function parse(parts) {
     return ID_RE.test(String(p[2] || '')) ? { verb: 'open', id: p[2] } : { why: 'Which stall?' };
   }
   if (verb === 'lay') {
-    var l = { verb: 'lay', base: h(p[2]), nth: n(p[3]), count: n(p[4]), price: price(5) };
-    if (!whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count)) { return { why: 'That cannot be read.' }; }
+    var l = { verb: 'lay', base: h(p[2]), mark: String(p[3]), count: n(p[4]), price: price(5) };
+    if (!whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count)) { return { why: 'That cannot be read.' }; }
     if (!priced(l.price)) { return { why: 'Say a price: a number of gold, or a number of something.' }; }
     return l;
   }
@@ -49300,7 +49315,7 @@ function stallView(input) {
     });
   }
   if (mineToo) {
-    v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), nth: x.nth, count: x.count, what: x.name }; });
+    v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), mark: x.mark, count: x.count, what: x.name }; });
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
     v.activity = (r.activity || []).map(function (a) {
@@ -49449,16 +49464,15 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return copy((inv && inv.entries) || []);
   }
 
-  /* What they carry to lay out, coin and worn pieces left out: [{ baseId, nth, count, name }]. nth is which stack of that base. */
+  /* What they carry to lay out, coin and worn pieces left out: [{ baseId, mark, count, name }]. mark names the stack (stackMark). */
   function packList(actorId) {
     var entries = [];
     try { entries = entriesOf(actorId); } catch (e) { return []; }
-    var nth = {}, out = [];
+    var out = [];
     entries.forEach(function (e) {
       if (!e || !Number.isInteger(e.baseId) || !(e.count > 0)) { return; }
-      var k = nth[e.baseId] = (nth[e.baseId] === undefined ? 0 : nth[e.baseId] + 1);
       if (BOOK.isCoin(e.baseId) || e.worn || e.wornLeft || questItemBlocked(e.baseId)) { return; }
-      out.push({ baseId: e.baseId, nth: k, count: e.count, name: itemName(e) });
+      out.push({ baseId: e.baseId, mark: stackMark(e), count: e.count, name: itemName(e) });
     });
     return out.slice(0, 200);
   }
@@ -49484,16 +49498,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     it was not. These cuts are what that one pack write does: each answers
     { entries, taken } or the refusal.
   */
-  function layCut(base, nthOf, n) {
+  function layCut(base, mark, n) {
     return function (entries) {
       if (BOOK.isCoin(base)) { return 'Gold is a price, not goods.'; }
       if (questItemBlocked(base)) { return 'Quest items stay with their assigned work.'; }
-      var seen = -1, i = -1;
-      for (var k = 0; k < entries.length; k++) {
-        if (entries[k] && entries[k].baseId === base && ++seen === nthOf) { i = k; break; }
-      }
-      if (i < 0 || !(entries[i].count >= n)) { return 'You do not carry that many.'; }
-      if (entries[i].worn || entries[i].wornLeft) { return 'Take it off first.'; }
+      var i = stackAt(entries, mark, n);
+      if (i < 0) { return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was taken.' : 'You do not carry that many.'; }
+      if (entries[i].baseId !== base) { return 'That cannot be read.'; }
       var piece = copy(entries[i]);
       piece.count = n;
       entries[i].count -= n;
@@ -50059,11 +50070,11 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     if (!BOOK.keeps(state, id, me)) { throw new Error('This stall is not yours.'); }
     var price = priceFor(w.price);
     // What the pack or the stall would refuse is refused before the pack is touched.
-    var probe = layCut(w.base, w.nth, w.count)(entriesOf(actorId));
+    var probe = layCut(w.base, w.mark, w.count)(entriesOf(actorId));
     if (typeof probe === 'string') { throw new Error(probe); }
     BOOK.lay(copy(state), id, me, probe.taken[0], price);
     // Onto the stall only once the pack is saved without it (#5908): landLay.
-    var b = packs.begin(actorId, layCut(w.base, w.nth, w.count), 'lay', { id: id, hold: stalls[id].hold, me: me, price: price });
+    var b = packs.begin(actorId, layCut(w.base, w.mark, w.count), 'lay', { id: id, hold: stalls[id].hold, me: me, price: price });
     if (b.why) { throw new Error(b.why); }
     return b.line || 'It goes on the stall once your pack is saved, in a moment.';
   }
@@ -50409,7 +50420,7 @@ function hasLoaded(state, id, me) {
   { verb, ... } or { why } for anything it does not know.
 
     /cart close
-    /cart load <cart> <base hex> <nth> <count> <for actor hex>
+    /cart load <cart> <base hex> <mark> <count> <for actor hex>
     /cart drive <cart> <stop>
     /cart pullin <cart>
     /cart collect <cart> <line> <count>
@@ -50430,8 +50441,8 @@ function parse(parts) {
   var key = function (s) { return typeof s === 'string' && KEY_RE.test(s) ? s : ''; };
   if (verb === 'close' || verb === 'staff') { return { verb: verb }; }
   if (verb === 'load') {
-    var l = { verb: 'load', cart: key(p[2]), base: h(p[3]), nth: n(p[4]), count: n(p[5]), forActor: h(p[6]) };
-    if (!l.cart || !whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
+    var l = { verb: 'load', cart: key(p[2]), base: h(p[3]), mark: String(p[4]), count: n(p[5]), forActor: h(p[6]) };
+    if (!l.cart || !whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
     return l;
   }
   if (verb === 'drive') {
@@ -50465,7 +50476,7 @@ function parse(parts) {
     stop      the stop key of the crate pressed
     viewer    { actor, profile }, the character at the crate
     staff     true for staff, who see every line
-    pack      [{ baseId, nth, count, name }], what they carry, coin left out by the caller
+    pack      [{ baseId, mark, count, name }], what they carry, coin left out by the caller
     people    [{ actor, profile, name }], who a load can be for, the viewer first
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
@@ -50523,7 +50534,7 @@ function stopView(input) {
     carts: carts, incoming: incoming,
     driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
-      return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
+      return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }),
     people: (input.people || []).map(function (p) {
       return { actor: hex(p.actor), name: same(p, me) ? 'Yourself' : p.name };
@@ -50897,7 +50908,7 @@ return module.exports;
       H.people(actorId).forEach(function (p) { if (p.actor === w.forActor) { forWho = { actor: p.actor, profile: p.profile }; } });
       if (!forWho) { throw new Error('Who it is for has to be here, in the world.'); }
       if (H.loadsWaiting('cart-load', w.cart) + reg.ships.used(reg.state, w.cart) >= reg.ships.MAX_LINES) { throw new Error('The cart is full.'); }
-      var took = H.loadOut('cart-load', actorId, w.cart, w.base, w.nth, w.count, me, forWho);
+      var took = H.loadOut('cart-load', actorId, w.cart, w.base, w.mark, w.count, me, forWho);
       if (took.why) { throw new Error(took.why); }
       return took.line;
     }
@@ -62406,7 +62417,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/board-submit-v1') {
       if (!needCharacter()) return;
-      // Its length is the kind's (a letter 6, a haul 8, a parcel 10), and
+      // Its length is the kind's (a letter 6, a haul 8, a parcel 9), and
       // submitBoard checks it, so it is read here whatever its length: a
       // count here as well left out the parcel, which no board could send
       // (#9818).

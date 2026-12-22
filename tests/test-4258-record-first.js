@@ -43,6 +43,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const stackMark = require('./fixtures/stack-mark');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -244,7 +245,7 @@ function owed(r, base) {
 */
 const THINGS = [
   { name: 'gold', put: '/dropbox gold 60', base: GOLD, n: 60 },
-  { name: 'a dagger', put: '/dropbox leave 1 1 Alice', base: DAGGER, n: 1 }
+  { name: 'a dagger', put: '/dropbox leave ' + stackMark({ baseId: DAGGER }) + ' 1 Alice', base: DAGGER, n: 1 }
 ];
 function ready(m) {
   const dir = folder(), e = engine();
@@ -369,7 +370,7 @@ THINGS.forEach(function (m) {
   });
   e.savePack(ALICE.a);
   const first = boot(dir, e);
-  command(dir, first, '/dropbox leave 2 2 Alice');
+  command(dir, first, '/dropbox leave ' + stackMark(e.people[ALICE.a].live.inv.entries[2]) + ' 2 Alice');
   e.savePack(ALICE.a);
   yes('the saved deposit debit contains the item and poison plugin descriptors',
       register(dir).debits[0]?.taken[0]?.baseId === PROPERTY_ITEM &&

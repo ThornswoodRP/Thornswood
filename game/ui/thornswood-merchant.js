@@ -44,7 +44,7 @@
     '#' + ID + ' .job .name{display:flex;gap:7px;align-items:center;flex-wrap:wrap;color:var(--bright);font-weight:600}',
     '#' + ID + ' .job .acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}',
     '#' + ID + ' .job .tag{font-weight:400}',
-    '#' + ID + ' .tabs em{font-style:normal;color:var(--faint);margin-left:4px}',
+    '#' + ID + ' .tabs em{font-style:normal;color:var(--dim);margin-left:4px}',
     '#' + ID + ' .src{color:var(--faint);font-size:12px}',
     '#' + ID + ' .cnt{width:64px}', '#' + ID + ' td .row{gap:5px;flex-wrap:nowrap}',
     '#' + ID + ' .purse b{font-weight:600;color:var(--bright);margin:0 14px 0 6px}',

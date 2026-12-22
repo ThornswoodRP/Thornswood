@@ -612,7 +612,7 @@
       if (!to.length || !pack.length) { return heading('Send a parcel') + (to.length ? '<div class="dim">Your pack is empty.</div>' : NO_FRIENDS) + backRow(); }
       return heading('Send a parcel') + '<div class="row"><span class="dim">To</span>' + addressee('p-to', 'Parcel recipient', v['p-to'], to) + '<span class="sp"></span><span class="dim">' +
         coins(feeOf(b, 'parcel')) + ', and the courier\'s pay</span></div><div class="row">' +
-        pick('p-item', 'What goes in the parcel', v['p-item'], pack.map(function (e) { return [e.slot + ':' + e.baseId, e.what + (Number(e.count) > 1 ? ' (' + e.count + ')' : '')]; })) +
+        pick('p-item', 'What goes in the parcel', v['p-item'], pack.map(function (e) { return [e.mark, e.what + (Number(e.count) > 1 ? ' (' + e.count + ')' : '')]; })) +
         box('p-count', 'How many go in the parcel', v['p-count'], { look: 'num', at: ' inputmode="numeric" placeholder="1"' }) + '<span class="dim">Courier\'s pay</span>' +
         box('p-pay', 'Parcel courier pay in gold', v['p-pay'], { look: 'num', at: ' inputmode="numeric" placeholder="' + (Number(b.parcelPayMin) || 15) + '"' }) + '</div>' +
         area('p-letter', 'Parcel letter', v['p-letter'], LETTER_CHARS, 'A letter with it') + reason('parcel') + backRow(doing('parcel', 'Send it', 'main go'));
@@ -871,16 +871,16 @@
       clearBoardFieldError();
       var pto = document.getElementById(ID + '-p-to').value;
       var pwords = document.getElementById(ID + '-p-letter').value;
-      var item = field(ID + '-p-item').split(':');
+      var item = field(ID + '-p-item');
       var pcount = field(ID + '-p-count').replace(/[^0-9]/g, '') || '1';
       var ppay = field(ID + '-p-pay').replace(/[^0-9]/g, '');
       if (!needBoardField('p-to', pto.trim(), 'Pick which friend the parcel is for.', 'parcel-reason') ||
-          !needBoardField('p-item', item.length === 2 ? item[0] : '', 'Pick what goes in the parcel.', 'parcel-reason') ||
+          !needBoardField('p-item', item, 'Pick what goes in the parcel.', 'parcel-reason') ||
           !needBoardField('p-pay', ppay, 'Enter the courier pay in gold.', 'parcel-reason') ||
           !needBoardField('p-letter', pwords.trim(), 'Write a letter to go with it.', 'parcel-reason')) return;
       try { encodeURIComponent(pwords); }
       catch (eParcel) { showBoardReason('parcel-reason', 'That parcel contains invalid text. Nothing was sent; keep your draft.'); return; }
-      sendSubmission('parcel', [pto, pwords, ppay, item[0], item[1], pcount]);
+      sendSubmission('parcel', [pto, pwords, ppay, item, pcount]);
       return;
     }
     if (!n) { return; }

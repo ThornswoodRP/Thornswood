@@ -8,8 +8,8 @@
 
     window.thornswoodStall = { open, close, isOpen, setData }
     page -> plugin  'stall:ready' | 'stall:opened' | 'stall:closed'
-    page -> server  '/stall lay <base> <nth> <count> gold <n>',
-                    '/stall lay <base> <nth> <count> goods <base> <n>',
+    page -> server  '/stall lay <base> <mark> <count> gold <n>',
+                    '/stall lay <base> <mark> <count> goods <base> <n>',
                     '/stall price <line,line,...> gold <n>' or '... goods <base> <n>',
                     '/stall give <name>', '/stall rent <n>', '/stall payrent',
                     '/stall back <line> <count>', '/stall buy <line> <count>',
@@ -63,7 +63,7 @@
     '#' + ID + ' .st{display:inline-flex;align-items:center;gap:6px}',
     '#' + ID + ' .st i{width:9px;height:9px;border-radius:50%;background:var(--ok)}',
     '#' + ID + ' .st.away i{background:var(--bad)}', '#' + ID + ' .st.free i{background:var(--faint)}',
-    '#' + ID + ' .tabs em{font-style:normal;color:var(--faint);margin-left:4px}',
+    '#' + ID + ' .tabs em{font-style:normal;color:var(--dim);margin-left:4px}',
     '#' + ID + ' .lay{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;align-items:center;max-width:620px}',
     '#' + ID + ' td .row{gap:4px;flex-wrap:nowrap}',
     '#' + ID + ' .pick{width:15px;height:15px;accent-color:var(--acc)}'
@@ -144,7 +144,7 @@
     if (tab === 'lay') {
       if (!pack.length) { return '<div class="dim">Nothing in your pack to lay out.</div>'; }
       return '<div class="lay"><span class="dim">Item</span><span><select class="in" id="' + ID + '-slot" aria-label="Item to lay out">' + pack.map(function (x) {
-          return '<option value="' + esc(x.base + ' ' + x.nth) + '">' + esc(x.what) + (x.count > 1 ? ' (' + esc(x.count) + ')' : '') + '</option>';
+          return '<option value="' + esc(x.base + ' ' + x.mark) + '">' + esc(x.what) + (x.count > 1 ? ' (' + esc(x.count) + ')' : '') + '</option>';
         }).join('') + '</select></span>' +
         '<span class="dim">Count</span><span><input class="in num cnt" id="' + ID + '-count" type="number" min="1" value="1" aria-label="Count to lay out"></span>' +
         '<span class="dim">Price each</span><div class="row">' + pricePicker(ID + '-lay', found) + '</div>' +
@@ -230,7 +230,7 @@
       var slot = field(ID + '-slot').split(' ');
       var count = num(field(ID + '-count')) || '1';
       var price = priceWords(ID + '-lay');
-      if (slot.length === 2 && price) { net('/stall lay ' + hex(slot[0]) + ' ' + num(slot[1]) + ' ' + count + ' ' + price); }
+      if (slot.length === 2 && price) { net('/stall lay ' + hex(slot[0]) + ' ' + slot[1] + ' ' + count + ' ' + price); }
       return;
     }
     if (verb === 'prices') {

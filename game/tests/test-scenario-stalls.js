@@ -55,6 +55,7 @@
 
       node game\tests\test-scenario-stalls.js
 */
+const stackMark = require('../../tests/fixtures/stack-mark');
 const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
 const BOOK = require(path.join(__dirname, '..', '..', 'game', 'market-stalls.js'));
@@ -152,18 +153,20 @@ yes('B4 Bob cannot claim it while she keeps it (' + v.said + ')', /Steward/.test
 yes('B4 and is never told who keeps it', JSON.stringify(v).indexOf('Alice') < 0);
 
 // ----------------------------------------------------- C. laying out --
+// The mark of the stack of that base they carry and do not wear (#9826).
+function markOf(who, base) { return stackMark(w.mp().get(who, 'inventory').entries.find(function (e) { return e.baseId === base && !e.worn; }) || { baseId: base }); }
 v = stall(ALICE, 'open ' + HERS);
 const swords = (v.pack || []).filter(function (x) { return x.what === 'Iron Sword'; });
 yes('C1 her panel lists what she carries to lay out: not gold, not the sword she wears (' + JSON.stringify(swords) + ')',
     swords.length === 1 && swords[0].count === 3 && v.pack.every(function (x) { return x.what !== 'Gold'; }));
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SWORD)) + ' 0 2 gold 30');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SWORD)) + ' ' + markOf(ALICE, SWORD) + ' 2 gold 30');
 yes('C2 she lays out 2 swords at 30 gold: they leave her pack and are on the stall (' + v.said + ')',
     count(ALICE, SWORD) === 1 && v.lines.length === 1 && v.lines[0].count === 2 && v.lines[0].words === '30 gold');
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(GOLD)) + ' 0 10 gold 1');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(GOLD)) + ' ' + markOf(ALICE, GOLD) + ' 10 gold 1');
 yes('C3 gold is refused as goods, and nothing moves (' + v.said + ')', /price, not goods/.test(v.said) && count(ALICE, GOLD) === 100);
 v = stall(ALICE, 'find iron ingot');
 yes('C4 Find turns up Iron Ingot for a goods price', (v.found || []).some(function (f) { return f.name === 'Iron Ingot' && f.base === encodeURIComponent(w.descOf(INGOT)); }));
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 3 goods ' + encodeURIComponent(w.descOf(INGOT)) + ' 2');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' ' + markOf(ALICE, SALT) + ' 3 goods ' + encodeURIComponent(w.descOf(INGOT)) + ' 2');
 const salt = lineOf(v, 'Salt Pile');
 yes('C5 she lays out 3 salt at 2 Iron Ingot a piece (' + JSON.stringify(salt) + ')',
     !!salt && salt.count === 3 && salt.words === '2 Iron Ingot' && count(ALICE, SALT) === 2);
@@ -236,7 +239,7 @@ v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
 yes('G2 and it sells (' + v.said + ')', v.said === 'Bought Salt Pile.' && count(BOB, SALT) === 3 && count(BOB, INGOT) === 0 && count(ALICE, INGOT) === 6);
 
 stall(ALICE, 'open ' + HERS);
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 1 gold 5');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' ' + markOf(ALICE, SALT) + ' 1 gold 5');
 yes('G3 she lays out one more salt, at 5 gold (' + v.said + ')', lineOf(v, 'Salt Pile').words === '5 gold' && count(ALICE, SALT) === 1);
 
 // --------------------------------------- H. a steward, staff, letting go --

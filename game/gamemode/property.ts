@@ -4250,7 +4250,7 @@
       carried += (held.w || 0) * (Number(e.count) || 0);
       if (Number(e.baseId) === GOLD_ID) { packGold += Number(e.count) || 0; continue; }
       if (e.worn || e.wornLeft) { continue; }
-      pack.push({ slot: p, what: itemName(e), count: Number(e.count) || 0, cat: held.cat, w: held.w });
+      pack.push({ mark: stackMark(e), what: itemName(e), count: Number(e.count) || 0, cat: held.cat, w: held.w });
     }
     var letters = (notices[hold] || []).map(function (n, index) { return { n: n, index: index }; }).filter(function (x) {
       return x.n && x.n.letter && !x.n.parcel && !x.n.down && !x.n.taken && Number(x.n.toPid) === Number(profileId);
@@ -4358,19 +4358,18 @@
     was not there when it came. Only with a name on it, so the steward who
     hands it out knows whose it is. Worn things are not offered.
   */
-  function boxLeave(hold, actorId, profileId, slot, count, forName) {
+  function boxLeave(hold, actorId, profileId, mark, count, forName) {
     var to = String(forName || '').trim().replace(/\s+/g, ' ');
     if (!to) { return 'Say who it is for.'; }
     if (to.length > BOX_FOR_CHARS) { return 'That name is too long.'; }
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return 'Your pack could not be read.'; }
     var entries = (inv && inv.entries) || [];
-    var at = Math.floor(Number(slot));
-    var e = (at >= 0 && at < entries.length) ? entries[at] : null;
-    if (!e || Number(e.baseId) === GOLD_ID) { return 'That is not in your pack.'; }
-    if (e.worn || e.wornLeft) { return 'Take it off first.'; }
     var n = Math.floor(Number(count));
-    if (!(n > 0) || n > (Number(e.count) || 0)) { return 'You do not have that many.'; }
+    if (!(n > 0)) { return 'You do not have that many.'; }
+    if (stackAt(entries, mark, n) < 0) {
+      return stackAt(entries, mark, 1) < 0 ? 'Your pack changed. Nothing was put in the box.' : 'You do not have that many.';
+    }
     var toPid = 0;
     var social = g.__thornswoodSocial;
     if (social && social.findPerson) {
@@ -4381,10 +4380,9 @@
     }
     // Into the register only once the pack's take is saved (#4901): landBoxLeft.
     var r = packs.begin(actorId, function (list) {
+      var at = stackAt(list, mark, n);
+      if (at < 0) { return 'Your pack changed. Nothing was put in the box.'; }
       var it = list[at];
-      if (!it || Number(it.baseId) === GOLD_ID || it.worn || it.wornLeft || n > (Number(it.count) || 0)) {
-        return 'Your pack changed. Nothing was put in the box.';
-      }
       var kept = JSON.parse(JSON.stringify(it));
       delete kept.worn; delete kept.wornLeft;
       kept.count = n;
@@ -4711,7 +4709,7 @@
   /*
     /dropbox open                         what E on the box sends
     /dropbox gold <amount>                Put in
-    /dropbox leave <slot> <count> <name>  Leave it for somebody
+    /dropbox leave <mark> <count> <name>  Leave it for somebody
     /dropbox take <n> [count]             Take out
     /dropbox all <n,n,n>                  Take all shown, the rows the page was showing
     /dropbox records                      an officer's Records
@@ -6627,7 +6625,7 @@
     if (here) {
       // What Send a parcel offers (#4560): the pack's stacks, not gold and not
       // worn, the way the drop box's Leave it offers them. postParcel checks
-      // the slot and its base again when the parcel arrives.
+      // the stack is still there when the parcel arrives.
       var inv = null;
       try { inv = mp.get(actorId, 'inventory'); }
       catch (e3) { plog('could not read the pack for the board panel of', Number(actorId).toString(16) + ':', e3); }
@@ -6635,8 +6633,7 @@
       for (var p = 0; p < entries.length; p++) {
         var e = entries[p];
         if (!e || Number(e.baseId) === GOLD_ID || e.worn || e.wornLeft) { continue; }
-        // The item by its plugin, as one word the page hands back (#6245).
-        pack.push({ slot: p, baseId: descWord(e.baseId), what: itemName(e), count: Number(e.count) || 0 });
+        pack.push({ mark: stackMark(e), what: itemName(e), count: Number(e.count) || 0 });
       }
       try {
         var books = g.__thornswoodBooks;
@@ -8657,7 +8654,7 @@
   function submitBoard(payload, actorId, profileId, toProfile) {
     var kind = payload && payload[0];
     if (!Array.isArray(payload) || (kind !== 'letter' && kind !== 'haul' && kind !== 'parcel') ||
-        payload.length !== (kind === 'letter' ? 6 : kind === 'parcel' ? 10 : 8) ||
+        payload.length !== (kind === 'letter' ? 6 : kind === 'parcel' ? 9 : 8) ||
         typeof payload[1] !== 'string' || !/^[0-9a-f]{32}$/.test(payload[1]) ||
         typeof payload[2] !== 'string' || LEDGER_HOLDS.indexOf(payload[2]) < 0 ||
         payload.slice(4).some(function (field) { return typeof field !== 'string'; }) ||
@@ -8678,7 +8675,7 @@
     if (kind === 'letter') return postLetter(actorId, profileId, toProfile,
       { to: letterToPid(payload[4]), words: payload[5], hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     if (kind === 'parcel') return postParcel(actorId, profileId, toProfile,
-      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], slot: payload[7], baseId: payload[8], count: payload[9],
+      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], mark: payload[7], count: payload[8],
         hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     // Match the old /haul word boundary, including its whitespace joining.
     var parts = ['/haul', payload[4], payload[5]].concat(payload[6].trim().split(/\s+/));
@@ -8795,12 +8792,8 @@
                 ' or more. Nothing was taken.');
       return true;
     }
-    var slot = /^\d+$/.test(written.slot) ? Number(written.slot) : -1;
-    // The word the board's view gave the page, back as this load order's id (#6245).
-    var base = idOfWord(written.baseId);
     var count = /^\d+$/.test(written.count) ? Number(written.count) : 0;
-    if (!Number.isSafeInteger(slot) || slot < 0 || !Number.isSafeInteger(base) || !(base > 0) || base === GOLD_ID ||
-        !Number.isSafeInteger(count) || count < 1) {
+    if (!written.mark || !Number.isSafeInteger(count) || count < 1) {
       toProfile(profileId, 'Pick what goes in the parcel from your pack. Nothing was taken.');
       return true;
     }
@@ -8818,10 +8811,9 @@
     var payFor = goldCut(cost, short);
     // On the board only once the pack's take is saved (#4901): landParcel.
     var r = packs.begin(actorId, boardSubmissionCut(actorId, profileId, written, function (entries) {
+      var slot = stackAt(entries, written.mark, count);
+      if (slot < 0) { return 'Your pack changed. Nothing was taken.'; }
       var it = entries[slot];
-      if (!it || (Number(it.baseId) >>> 0) !== base || it.worn || it.wornLeft || count > (Number(it.count) || 0)) {
-        return 'Your pack changed. Nothing was taken.';
-      }
       var kept = JSON.parse(JSON.stringify(it));
       delete kept.worn; delete kept.wornLeft;
       kept.count = count;

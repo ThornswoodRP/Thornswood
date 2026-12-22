@@ -1,4 +1,6 @@
 'use strict';
+const stackMark = require('../../tests/fixtures/stack-mark');
+const MARK = '0123456789abcdef01234567';
 const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-2700-trade-ship-dock.js
@@ -89,8 +91,8 @@ try {
   // ================================================================== P
   const code = fs.readFileSync(path.join(REPO, 'game', 'trade-ship-dock.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   yes('P0 the module touches nothing: no require, no world, no timer', !/require\(|\bmp\.|setTimeout|Date\.now/.test(code));
-  yes('P1 a load reads whole', JSON.stringify(D.parse(['/ship', 'load', 'ship-1', '5ace4', '0', '3', 'ff000a01'])) ===
-      JSON.stringify({ verb: 'load', hold: 'ship-1', base: IRON, nth: 0, count: 3, forActor: 0xff000a01 }));
+  yes('P1 a load reads whole', JSON.stringify(D.parse(['/ship', 'load', 'ship-1', '5ace4', MARK, '3', 'ff000a01'])) ===
+      JSON.stringify({ verb: 'load', hold: 'ship-1', base: IRON, mark: MARK, count: 3, forActor: 0xff000a01 }));
   yes('P2 a word it does not know is said, not guessed', !!D.parse(['/ship', 'sink']).why && !!D.parse(['/ship', 'load', 'ship-1', 'x']).why);
   const routes = T.checkRoutes(ROUTES);
   yes('P3 a voyage takes the minutes staff gave its route', JSON.stringify(D.voyage(routes, 'solitude', 'windhelm', 1000)) === JSON.stringify({ at: 1000, arriveAt: 1000 + 90 * 60000 }) &&
@@ -146,7 +148,7 @@ try {
   const A = { actor: 0xff000a01, profile: 5001 }, B = { actor: 0xff000a02, profile: 5002 }, C = { actor: 0xff000a03, profile: 5003 };
   ships.load(reg.state, 'ship-1', { by: A, for: B, receipt: 'p1', entry: { baseId: IRON, count: 3 } });
   ships.load(reg.state, 'ship-1', { by: C, for: C, receipt: 'p2', entry: { baseId: SALT, count: 2 } });
-  const pack = [{ baseId: IRON, nth: 0, count: 9, name: 'Iron Ingot' }, { baseId: GOLD, nth: 0, count: 50, name: 'Gold' }];
+  const pack = [{ baseId: IRON, mark: MARK, count: 9, name: 'Iron Ingot' }, { baseId: GOLD, mark: MARK, count: 50, name: 'Gold' }];
   const dv = D.dockView({ reg: reg, port: 'solitude', viewer: A, charter: { may: true, why: '' }, pack: pack, people: [A, Object.assign({ name: 'Onund' }, B)],
                           nameOf: function () { return 'Onund'; }, now: 0 });
   const h = dv.holds[0];
@@ -271,15 +273,18 @@ try {
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'dock' && w.view(ACT.a).port.key === 'solitude');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
-  w.say(ACT.a, '/ship load ship-1 f%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/ship load ship-1 f%3ASkyrim.esm ' + stackMark({ baseId: 0xf }) + ' 10 ' + ACT.b.toString(16));
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
-  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['ship-1'].lines['1'];
   yes('W4 a load: ten out of the pack and aboard for Onund, through its debit\'s receipt (#5908), on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
       line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt));
   yes('W5 the charter was asked once a load, as mayCharter(who, terms)', calls2.length >= 1 && JSON.stringify(calls2[calls2.length - 1].who) === '{"company":true,"staff":false}');
-  w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm 0 1 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 1 ' + ACT.a.toString(16));
   yes('W6 every field of a stack goes aboard with it', w.disk().cargo.holds['ship-1'].lines['2'].entry.health === 1.2);
+  const salt = count(w.pack(ACT.a), SALT);
+  w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm ' + stackMark({ baseId: 0x34cdf }) + ' 1 ' + ACT.a.toString(16));
+  yes('W6b a stack that has left the pack loads no other of its kind (#9826)', /Your pack changed/.test(w.view(ACT.a).note) && count(w.pack(ACT.a), SALT) === salt);
 
   w.press(ACT.b, CRATE.solitude);
   const bBefore = JSON.stringify(w.pack(ACT.b));
@@ -289,10 +294,10 @@ try {
       w.view(ACT.b).holds[0].lines[0].forName === 'you' && w.view(ACT.b).holds[0].lines[1].forName === 'someone else' &&
       w.view(ACT.b).pack.length === 0 && JSON.stringify(w.pack(ACT.b)) === bBefore);
 
-  for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.a.toString(16)); }
+  for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 1 ' + ACT.a.toString(16)); }
   yes('W9 one hold carries 24 lines', Object.keys(w.disk().cargo.holds['ship-1'].lines).length === 24 && w.view(ACT.a).holds[0].used === 24 && !w.view(ACT.a).holds[0].canLoad);
   const full = count(w.pack(ACT.a), IRON);
-  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 1 ' + ACT.a.toString(16));
   yes('W10 the 25th is refused before the pack is touched', /The hold is full/.test(w.view(ACT.a).note) && count(w.pack(ACT.a), IRON) === full);
 
   w.clock.now = 2000000;
@@ -357,7 +362,7 @@ try {
   const d2 = server('return', text);
   const w2 = start(d2);
   w2.press(ACT.a, CRATE.solitude);
-  w2.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 5 ' + ACT.b.toString(16));
+  w2.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 5 ' + ACT.b.toString(16));
   w2.say(ACT.a, '/ship return ship-1 1 5');
   yes('W26 the loader takes it back at the port it was loaded, through a receipt', count(w2.pack(ACT.a), IRON) === 40 &&
       w2.disk().cargo.holds['ship-1'].outs[0].how === 'returned' && /^credit:/.test(w2.disk().cargo.holds['ship-1'].outs[0].receipt));
@@ -366,7 +371,7 @@ try {
   const d3 = server('no-company', text);
   const w3 = start(d3, { company: false });
   w3.press(ACT.a, CRATE.solitude);
-  w3.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 5 ' + ACT.b.toString(16));
+  w3.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 5 ' + ACT.b.toString(16));
   yes('W27 with no Trading Company rule running nobody loads, the pack untouched', /not running/.test(w3.view(ACT.a).note) && count(w3.pack(ACT.a), IRON) === 40);
 
   // A restart after the ship was due.

@@ -39,6 +39,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const stackMark = require('./fixtures/stack-mark');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -229,7 +230,7 @@ function boot(dir, e) {
   };
   box.__thornswoodMerchantTrade = merchantReservation(e, box.mp);
   box.globalThis = box;
-  inDir(dir, function () { vm.runInNewContext(P, box, { filename: 'gamemode.js property' }); });
+  inDir(dir, function () { vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 function command(dir, W, line) {
@@ -249,7 +250,7 @@ function boardHeld(r) { return (Number((r.funds || {})[HOLD]) || 0) + ((r.dropbo
 const MOVES = [
   { name: 'gold in the drop box', line: '/dropbox gold 60', base: GOLD, n: 60,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === GOLD ? x.count : 0); }, 0); } },
-  { name: 'a dagger left in the drop box', line: '/dropbox leave 1 1 Lydia', base: DAGGER, n: 1,
+  { name: 'a dagger left in the drop box', line: '/dropbox leave ' + stackMark({ baseId: DAGGER }) + ' 1 Lydia', base: DAGGER, n: 1,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === DAGGER ? x.count : 0); }, 0); } },
   { name: 'a notice', line: '/notice Lost cat :: grey, answers to Biscuit', base: GOLD, n: 20, retained: 10,
     held: boardHeld },

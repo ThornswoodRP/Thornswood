@@ -17,6 +17,7 @@
   draws what the server sent. Last, the wiring: the word, the release part,
   the front plugin's line and its table, and the bundle.
 */
+const stackMark = require('./fixtures/stack-mark');
 const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
@@ -107,9 +108,9 @@ const DAY = 86400000;
   yes('B9 a reset character\'s stall ends too, and its goods go to the box for the person, who stays',
       c2.stalls === 1 && c2.pieces === 0 && !s.stalls['whiterun-1'] && s.out.length === was + 1 && BOOK.same(s.out[was].of, A));
   yes('B10 the panel\'s words are read strictly',
-      BOOK.parse(['/stall', 'lay', '12eb7', '0', '2', 'gold', '30']).price.gold === 30 &&
-      BOOK.parse(['/stall', 'lay', '12eb7', '0', '2', 'goods', '5ace4', '2']).price.goods.base === INGOT &&
-      !!BOOK.parse(['/stall', 'lay', '12eb7', '0', '2', 'goods', 'f', '2']).why &&
+      BOOK.parse(['/stall', 'lay', '12eb7', stackMark({ baseId: SWORD }), '2', 'gold', '30']).price.gold === 30 &&
+      BOOK.parse(['/stall', 'lay', '12eb7', stackMark({ baseId: SWORD }), '2', 'goods', '5ace4', '2']).price.goods.base === INGOT &&
+      !!BOOK.parse(['/stall', 'lay', '12eb7', stackMark({ baseId: SWORD }), '2', 'goods', 'f', '2']).why &&
       !!BOOK.parse(['/stall', 'buy', 'x', '1']).why && !!BOOK.parse(['/stall', 'open', '../x']).why);
 }
 
@@ -274,18 +275,20 @@ r = stall(ALICE, ['open', 'whiterun-1']);
 const swordStack = r.view.pack.filter(function (x) { return x.what === 'Iron Sword'; });
 yes('S4 her panel lists what she carries to lay out: not gold, not the sword she wears',
     swordStack.length === 1 && swordStack[0].count === 3 && r.view.pack.every(function (x) { return x.what !== 'Gold'; }));
-r = stall(ALICE, ['lay', w(SWORD), '0', '2', 'gold', '30']);
+r = stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '2', 'gold', '30']);
 yes('S5 she lays out 2 swords at 30 gold: they leave her pack and are on the stall',
     count(ALICE, SWORD) === 1 && r.view.lines.length === 1 && r.view.lines[0].count === 2 && r.view.lines[0].words === '30 gold');
-r = stall(ALICE, ['lay', w(GOLD), '0', '10', 'gold', '1']);
+r = stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD, health: 1.2 }), '1', 'gold', '30']);
+yes('  a stack that has left her pack lays out no other of its kind (#9826)', /Your pack changed/.test(r.view.said) && count(ALICE, SWORD) === 1);
+r = stall(ALICE, ['lay', w(GOLD), stackMark({ baseId: GOLD }), '10', 'gold', '1']);
 yes('  gold is refused as goods, and nothing moves', /price, not goods/.test(r.view.said) && count(ALICE, GOLD) === 100);
-r = stall(ALICE, ['lay', w(SWORD), '0', '9', 'gold', '30']);
+r = stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '9', 'gold', '30']);
 yes('  more than she carries is refused', /do not carry that many/.test(r.view.said) && count(ALICE, SWORD) === 1);
 r = stall(ALICE, ['find', 'iron', 'ingot']);
 yes('S6 Find turns up what a goods price can name, by plugin', r.view.found.some(function (f) { return f.name === 'Iron Ingot' && f.base === w(INGOT); }));
 r = stall(ALICE, ['find', 'gold']);
 yes('  never gold', /Nothing goes by that name/.test(r.view.said) && r.view.found.length === 0);
-r = stall(ALICE, ['lay', w(SALT), '0', '3', 'goods', w(INGOT), '2']);
+r = stall(ALICE, ['lay', w(SALT), stackMark({ baseId: SALT }), '3', 'goods', w(INGOT), '2']);
 const saltLine = r.view.lines.filter(function (l) { return l.what === 'Salt Pile'; })[0];
 yes('S7 she lays out 3 salt at 2 Iron Ingot a piece: a price in goods', !!saltLine && saltLine.count === 3 &&
     saltLine.words === '2 Iron Ingot' && count(ALICE, SALT) === 2);
@@ -392,7 +395,7 @@ yes('  and the box keeps the receipt, so the same piece never goes in twice',
 // ------------------------------------------------ a steward, staff, and letting go
 stall(ALICE, ['open', 'whiterun-1']);
 giveAlice();
-stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '1', 'gold', '5']);
 r = stall(BOB, ['end']);
 yes('S18 Bob cannot end her keeping', /Only this hold's steward, or staff/.test(r.view.said) && !r.view.free);
 stall(STEWARD, ['open', 'whiterun-1']);
@@ -414,7 +417,7 @@ yes('S21 she lets it go, and it is free', r.view.free === true && /You let the s
 
 // ------------------------------------------------ a pack that will not take it
 giveAlice();
-stall(ALICE, ['lay', w(SALT), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SALT), stackMark({ baseId: SALT }), '1', 'gold', '5']);
 const line5 = bookFile().stalls['whiterun-1'].lines[0].n;
 const g0 = { bob: count(BOB, GOLD), alice: count(ALICE, GOLD), salt: count(BOB, SALT) };
 failPack = { id: BOB.a, skip: 0 };
@@ -440,7 +443,7 @@ stall(ALICE, ['letgo']);
 // An offline sale credits the keeper once the character returns.
 giveAlice();
 refs[ALICE.a].inventory.entries.push({baseId: SWORD, count: 1});
-stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '1', 'gold', '5']);
 const offlineLine = bookFile().stalls['whiterun-1'].lines[0].n;
 const oldGold = count(ALICE, GOLD);
 online = online.filter(a => a !== ALICE.a);
@@ -466,7 +469,7 @@ stall(ALICE, ['letgo']);
 // --------------------------------------------------------------- the release
 giveAlice();
 refs[ALICE.a].inventory.entries = [{baseId:SWORD,count:1},{baseId:GOLD,count:100}];
-stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SWORD), stackMark({ baseId: SWORD }), '1', 'gold', '5']);
 const boxBefore = W.__thornswoodProperty.dropbox().whiterun.items.length;
 W = makeWorld({ actor: function (x) { return x === ALICE.a; }, profile: function (x) { return x === ALICE.pid; } });
 yes('S22 when she is deleted her stall ends at the next start, and the sword is in the box with no name on it',

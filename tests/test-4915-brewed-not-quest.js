@@ -75,6 +75,7 @@ function world(pack) {
     pieceName: function () { return 'a thing'; }, categoryOf: function () { return ''; }, g: {},
     // The market stalls read and write the pack through these.
     entriesOf: function () { return w.mp.get().entries; }, writePack: function () { w.writes++; } };
+  w.ctx.stackMark = require('./fixtures/stack-mark');
   vm.createContext(w.ctx);
   return w;
 }

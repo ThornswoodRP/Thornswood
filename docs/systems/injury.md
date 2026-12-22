@@ -148,7 +148,7 @@ how the wound stands, the chance of wound fever while that is still to
 come, and the time left to heal, counting down. A treatment that would do
 nothing says why in a few words. The panel follows the wounds while it is
 open, somebody else's too.
-Somebody else's are tended from the look prompt: Tend their wounds, on
+Somebody else's are tended from the look prompt: Treat, on
 X, opens the same panel for them, within about 4 metres. Torn cloth and
 setting a bone take no item. A bandage, a splint, a poultice or a
 remedy comes out of your pack only when it helps a wound.

@@ -472,8 +472,8 @@ function countsOf(state) {
 
     /stall open <id>                            the lock key at a stall
     /stall claim                                Claim this stall
-    /stall lay <base> <nth> <count> gold <n>    Lay it out, at n gold a piece
-    /stall lay <base> <nth> <count> goods <base> <n>   at n of those a piece
+    /stall lay <base> <mark> <count> gold <n>    Lay it out, at n gold a piece
+    /stall lay <base> <mark> <count> goods <base> <n>   at n of those a piece
     /stall price <line,line,...> gold <n> | goods <base> <n>
     /stall back <line> <count>                  Take back
     /stall buy <line> <count>                   Buy
@@ -511,8 +511,8 @@ function parse(parts) {
     return ID_RE.test(String(p[2] || '')) ? { verb: 'open', id: p[2] } : { why: 'Which stall?' };
   }
   if (verb === 'lay') {
-    var l = { verb: 'lay', base: h(p[2]), nth: n(p[3]), count: n(p[4]), price: price(5) };
-    if (!whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count)) { return { why: 'That cannot be read.' }; }
+    var l = { verb: 'lay', base: h(p[2]), mark: String(p[3]), count: n(p[4]), price: price(5) };
+    if (!whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count)) { return { why: 'That cannot be read.' }; }
     if (!priced(l.price)) { return { why: 'Say a price: a number of gold, or a number of something.' }; }
     return l;
   }
@@ -559,7 +559,7 @@ function stallView(input) {
     });
   }
   if (mineToo) {
-    v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), nth: x.nth, count: x.count, what: x.name }; });
+    v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), mark: x.mark, count: x.count, what: x.name }; });
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
     v.activity = (r.activity || []).map(function (a) {

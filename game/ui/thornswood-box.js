@@ -15,7 +15,7 @@
     window.thornswoodBox = { open, close, isOpen, setData }
     page -> plugin  'box:ready' | 'box:opened' | 'box:closed'
     page -> server  '/dropbox gold <amount> <request>',
-                    '/dropbox leave <slot> <count> <name>',
+                    '/dropbox leave <mark> <count> <name>',
                     '/dropbox take <n> [count]', '/dropbox all <n,n,n>',
                     '/dropbox letter <n>', '/dropbox records' and
                     '/dropbox refresh [records]', through
@@ -142,14 +142,14 @@
     });
   }
 
-  /* Your pack: the gold first. A row is known by its name and which of that name it is, since a slot moves as the pack does. */
+  /* Your pack: the gold first. A row is known by the mark the server gave its stack, since its place moves as the pack does (#9826). */
   function packRows() {
     var d = data || {}, seen = {}, rows = [];
     if (Number(d.packGold) > 0) { rows.push({ key: 'gold', what: 'Gold', count: Number(d.packGold), cat: 'gold', w: 0 }); }
     (d.pack || []).forEach(function (p) {
-      var name = String(p.what);
-      seen['n' + name] = (seen['n' + name] || 0) + 1;
-      rows.push({ key: 'item:' + seen['n' + name] + ':' + name, slot: p.slot, what: name, count: Number(p.count) || 0, cat: p.cat || 'misc', w: p.w });
+      var mark = String(p.mark);
+      seen[mark] = (seen[mark] || 0) + 1;
+      rows.push({ key: 'item:' + mark + ':' + seen[mark], mark: mark, what: String(p.what), count: Number(p.count) || 0, cat: p.cat || 'misc', w: p.w });
     });
     return rows;
   }
@@ -383,7 +383,7 @@
       var who = String((part('for') || {}).value || '').replace(/\s+/g, ' ').trim();
       if (!who) { ask.err = 'Say who it is for.'; draw(); focus('for'); return; }
       if (data.packGold < data.fee) { ask.err = 'You carry ' + data.packGold + ' gold. The fee is ' + data.fee + '.'; draw(); return; }
-      net('/dropbox leave ' + row.slot + ' ' + askCount(row) + ' ' + who);
+      net('/dropbox leave ' + row.mark + ' ' + askCount(row) + ' ' + who);
       ask = null;
       draw();
       return;

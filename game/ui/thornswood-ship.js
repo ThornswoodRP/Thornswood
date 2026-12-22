@@ -254,12 +254,12 @@
     if (!can.length) { return '<div class="err">' + (isCart() ? 'The cart is full.' : 'The hold is full.') + '</div>'; }
     if (!pack.length) { return dim('Nothing in your pack to load.'); }
     return '<div class="row"><select class="in" id="' + ID + '-piece" aria-label="What to load">' +
-      options(pack, function (p) { return p.base + ':' + p.nth; }, function (p) { return p.name + ' (' + p.count + ')'; }) + '</select>' +
+      options(pack, function (p) { return p.base + ':' + p.mark; }, function (p) { return p.name + ' (' + p.count + ')'; }) + '</select>' +
       '<input class="in num cnt" id="' + ID + '-count" type="number" min="1" step="1" value="1" aria-label="Count"><span class="dim">for</span>' +
       '<select class="in" id="' + ID + '-for" aria-label="Who it is for">' + options(people, function (p) { return p.actor; }, function (p) { return p.name; }) + '</select>' +
       (can.length > 1 ? '<span class="dim">on</span><select class="in" id="' + ID + '-vehicle" aria-label="Which one to load">' + options(can, function (h) { return h.id; }, function (h) { return h.id; }) + '</select>' : '') +
       '<button type="button" class="btn main" data-act="load"' + (can.length > 1 ? '' : ' data-hold="' + esc(can[0].id) + '"') + '>Load</button></div>' +
-      table(['In your pack', '>Count'], pack.map(function (p) { return ['pack:' + p.base + ':' + p.nth, esc(p.name), '>' + esc(p.count)]; }), '');
+      table(['In your pack', '>Count'], pack.map(function (p) { return ['pack:' + p.base + ':' + p.mark, esc(p.name), '>' + esc(p.count)]; }), '');
   }
 
   function drawDock() {

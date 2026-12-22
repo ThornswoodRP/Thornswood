@@ -89,7 +89,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
 {
   const box = { open: true, hold: 'whiterun', where: 'Whiterun', packGold: 50,
     rows: [{ n: 1, count: 3, what: 'Bread', mine: true }, { n: 2, count: 4, what: 'Apple', mine: true }],
-    pack: [{ slot: 1, what: 'Leek', count: 2 }, { slot: 2, what: 'Salt', count: 5 }] };
+    pack: [{ mark: 'aa', what: 'Leek', count: 2 }, { mark: 'bb', what: 'Salt', count: 5 }] };
   const p = page('box', 'Box', box);
   const row = key => p.doc.querySelector('[data-row-key="' + key + '"]');
   const press = verb => p.doc.querySelector('[data-do="' + verb + '"]').click();
@@ -101,12 +101,12 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   yes('drop box: a count being typed is kept when the row above it is taken', p.doc.getElementById('ts-box-n') === count && count.value === '3' && p.doc.activeElement === count && row('row:2') === apple);
   press('take');
   yes('drop box: and Take sends it for its own row', p.sent.at(-1) === '/dropbox take 2 3');
-  row('item:1:Salt').click(); press('act');
+  row('item:bb:1').click(); press('act');
   p.type(p.doc.getElementById('ts-box-for'), 'Hulda');
   p.feed(v => { v.pack.shift(); });
   yes('drop box: who it is for is kept when the pack above it changes', p.doc.getElementById('ts-box-for').value === 'Hulda');
   press('leave');
-  yes('drop box: and it leaves the thing that was picked', p.sent.at(-1) === '/dropbox leave 2 5 Hulda');
+  yes('drop box: and it leaves the thing that was picked', p.sent.at(-1) === '/dropbox leave bb 5 Hulda');
   p.feed(v => { v.hold = 'windhelm'; v.where = 'Windhelm'; });
   yes('drop box: another hold\'s box gets new rows', row('row:2') !== apple);
   p.feed(v => { v.steward = true; v.officer = true; v.records = [{ at: 1000, act: 'in', by: 'Carriage and ferry fares', count: 5 }];
@@ -123,7 +123,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
 {
   const stall = { open: true, id: 'whiterun-1', mine: true, place: 'Whiterun', max: 24, found: [],
     lines: [{ n: 1, count: 3, what: 'Bread', words: '2 gold' }, { n: 2, count: 2, what: 'Leek', words: '1 gold' }],
-    pack: [{ base: 'a', nth: 0, what: 'Apple', count: 3 }] };
+    pack: [{ base: 'a', mark: 'aa', what: 'Apple', count: 3 }] };
   const p = page('stall', 'Stall', stall);
   const back = p.doc.getElementById('ts-stall-back-2');
   p.type(back, '1');
