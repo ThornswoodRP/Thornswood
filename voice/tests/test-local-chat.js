@@ -639,7 +639,7 @@ function page() {
   // kind, which is every line while the setting is off.
   const plain = draw.partsFor({ t: 'chat', name: 'Aela', profileId: 101, text: 'Hand over the purse.' });
   yes('a line with no kind is drawn exactly as it always was',
-      same(plain, [{ text: 'Aela: ', color: draw.C_NAME }, { text: 'Hand over the purse.', color: draw.C_TEXT }]));
+      same(plain, [{ text: 'Aela: ', color: draw.C_NAME }, { text: 'Hand over the purse.', color: draw.C_TEXT, tone: 'local' }]));
   const mine = draw.partsFor({ name: 'Me', profileId: 7, text: 'hi' });
   yes('and your own name is still the lighter gold', mine[0].color === '#d8c79a');
   yes('a missing name is still Someone', draw.partsFor({ text: 'x' })[0].text === 'Someone: ');
