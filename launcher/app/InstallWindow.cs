@@ -560,23 +560,32 @@ namespace Thornswood
         {
             titleBar = new Grid { Height = TitleBarHeight, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 1, 0), Background = Brushes.Transparent, ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") };
             WindowDecorationProperties.SetElementRole(titleBar, WindowDecorationsElementRole.TitleBar);
-            btnMinimise = BarButton("\u2013", "Minimise", 1);
+            btnMinimise = BarButton("M 0,5 H 10", "Minimise", 1);
             btnMinimise.Click += delegate { WindowState = WindowState.Minimized; };
-            btnShut = BarButton("\u2715", "Close", 2);
+            btnShut = BarButton("M 0,0 L 10,10 M 10,0 L 0,10", "Close", 2);
             btnShut.Click += delegate { if (btnClose.IsEnabled) NotNowOrClose(); };
             return titleBar;
         }
 
-        /// <summary>As tall as its two signs need at the Windows text size.</summary>
+        /// <summary>Taller at a larger Windows text size, as its two signs are.</summary>
         double TitleBarHeight => Math.Round(Math.Max(30, S(17)));
 
-        Button BarButton(string glyph, string name, int column)
+        // The signs are drawn, not typed: a typed one comes out of whichever font
+        // on the PC has it, each with its own height, and Windows' own was
+        // taller than the strip at 225% text.
+        Button BarButton(string sign, string name, int column)
         {
+            var mark = new Avalonia.Controls.Shapes.Path
+            {
+                Data = StreamGeometry.Parse(sign), StrokeThickness = 1.3, Width = 10, Height = 10, Stretch = Stretch.None, RenderTransform = new ScaleTransform(S(9) / 10, S(9) / 10),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
             var b = new Button
             {
-                Content = glyph, Width = 40, Height = TitleBarHeight, Padding = new Thickness(0), CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(0),
-                FontSize = S(12), HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+                Content = mark, Width = 40, Height = TitleBarHeight, Padding = new Thickness(0), CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             };
+            mark.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, b.GetObservable(ForegroundProperty));
             if (look.TextScale > 1.25) b.Width = 56;
             Paint(b, "bar");
             AutomationProperties.SetName(b, name);
