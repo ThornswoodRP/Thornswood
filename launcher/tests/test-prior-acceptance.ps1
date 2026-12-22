@@ -235,9 +235,10 @@ $play = Get-Content (Join-Path $app 'ShellPlay.cs') -Raw
 $chars = Get-Content (Join-Path $app 'ShellChars.cs') -Raw
 Yes 'window opens before checking terms' ($run.IndexOf('win.Show()') -ge 0 -and $run.IndexOf('win.Show()') -lt $run.IndexOf('CheckTerms()'))
 Yes 'uninstall does not ask' ($run.Contains('if (!askedToUninstall) CheckTerms();'))
+# The window is handed each changed page's day (#4921).
 Yes 'existing and missing records are checked off the window thread' (
     $look.Contains('ThreadPool.QueueUserWorkItem') -and $look.Contains('Acceptance.Settle(') -and
-    $look.Contains('Acceptance.Recheck(') -and $look.Contains('Acceptance.Ask(which, win)'))
+    $look.Contains('Acceptance.Recheck(') -and $look.Contains('Acceptance.Ask(which, days, win)'))
 Yes 'declining leaves Play blocked with a review action' (
     $look.Contains('termsAccepted = accepted;') -and $shell.Contains('btnPlay.IsEnabled = termsAccepted && all') -and
     $shell.Contains('win.BtnReviewTerms.IsVisible = !termsAccepted') -and $look.Contains('BtnReviewTerms.Click'))

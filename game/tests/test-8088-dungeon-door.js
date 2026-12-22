@@ -82,7 +82,7 @@ const REFS = {
   [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] }
 };
 const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17, PAL = 0x18;
-function world() {
+function world(extra) {
   const actors = {
     [ME]: { profileId: 100, cell: WORLD, pos: [130, 0, 0] },
     [FRIEND]: { profileId: 101, cell: BARROW, pos: [10, 0, 0] },
@@ -137,7 +137,8 @@ function world() {
     RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
   };
   const social = {
-    partyOf: function (pid) { return W.party.indexOf(pid) >= 0 ? { members: W.party.slice() } : null; }
+    partyOf: function (pid) { return W.party.indexOf(pid) >= 0 ? { leader: W.party[0], members: W.party.slice() } : null; },
+    actorForProfile: function (pid) { return { 100: ME, 101: FRIEND, 102: STRANGER, 103: OTHER, 104: PAL }[pid] || 0; }
   };
   const box = {
     mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
@@ -150,6 +151,7 @@ function world() {
   box.__thornswoodDungeonLoot = loot;
   box.__thornswoodSocial = social;
   box.__thornswoodProperty = { wayOut: function (d) { return d === DOOR_OUT; } };
+  Object.assign(box, extra || {});
   vm.createContext(box);
   vm.runInContext(block, box);
   W.api = box.__thornswoodDungeonEntry;
@@ -253,22 +255,57 @@ if (block) {
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A26 where each door stands is read from the server once', W.reads === reads);
 
+  // The party's leader decides (#8998): ME (100) leads, FRIEND (101) follows.
+  const toldH = [];
+  const tell = function (pid, line) { toldH.push(pid + ': ' + line); };
+  const lastView = function (who) { const v = W.views(who); return v[v.length - 1].v; };
   W.actors[FRIEND].pos = [140, 0, 0];
+  W.actors[FRIEND].cell = WORLD;
   W.actors[ME].pos = [130, 0, 0];
   W.actors[ME].cell = WORLD;
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  let fv = lastView(FRIEND);
+  yes('H1 a member who presses first cannot pick a tier or go in, and can get ready',
+    fv.canPick === false && fv.canReady === true && fv.canEnter === false && /leader picks the tier/.test(fv.note));
+  const beforeMember = W.calls.length;
+  api.command(['/dungeon', 'enter'], FRIEND, 101, tell);
+  yes('H2 the member\'s Enter goes nowhere and says why',
+    W.calls.length === beforeMember && toldH.length === 1 && toldH.every(function (l) { return /^101: .*leader picks the tier/.test(l); }));
+  api.command(['/dungeon', 'tier', '2'], FRIEND, 101, tell);
+  yes('H3 the member cannot pick a tier', /^101: Your party's leader picks the tier\.$/.test(toldH[toldH.length - 1]));
+  api.pressed(ME, 0xd1, DOOR_IN);
+  let mv = lastView(ME);
+  yes('H4 the leader picks and may go in, and sees nobody ready yet',
+    mv.canPick === true && mv.canEnter === true && mv.canReady === false && mv.partyCount === 1 && mv.readyCount === 0);
+  api.command(['/dungeon', 'ready'], ME, 100, tell);
+  yes('H5 the leader has no Ready of their own', !(W.views(ME).length && lastView(ME).ready));
+  api.command(['/dungeon', 'ready'], FRIEND, 101, tell);
+  api.command(['/dungeon', 'refresh'], ME, 100, tell);
+  mv = lastView(ME);
+  yes('H6 the member\'s Ready shows on the leader\'s panel', mv.readyCount === 1 && mv.partyCount === 1);
+  W.actors[FRIEND].pos = [5000, 0, 0];
+  const beforeLead = W.calls.length;
+  api.command(['/dungeon', 'enter'], ME, 100, tell);
+  yes('H7 a ready member who walked away is left, and the leader goes in alone', W.calls.length === beforeLead + 1 && W.actors[ME].cell === TEMPLE);
+  yes('H8 the member left outside is told where the party went',
+    toldH.some(function (l) { return /^101: Your party's leader took the party into .*Press its door to join them\.$/.test(l); }));
+  W.actors[FRIEND].pos = [140, 0, 0];
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  fv = lastView(FRIEND);
+  yes('H9 with the leader inside, the member is offered the party\'s tier and Enter',
+    fv.canEnter === true && fv.canReady === false && fv.offered.length === 1 && /leader is inside/.test(fv.note));
+  const beforeFollow = W.calls.length;
+  api.command(['/dungeon', 'enter'], FRIEND, 101, tell);
+  yes('H10 and Enter takes them to the party', W.calls.length === beforeFollow + 1 && W.actors[FRIEND].cell === TEMPLE);
+  W.actors[ME].cell = WORLD; W.actors[FRIEND].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   api.pressed(FRIEND, 0xd1, DOOR_IN);
-  api.command(['/dungeon','ready'], ME, 100, function () {});
-  const beforeReady = W.calls.length;
-  api.command(['/dungeon','enter'], ME, 100, function () {});
-  yes('party cannot enter until both nearby members ready', W.calls.length === beforeReady);
-  api.command(['/dungeon','ready'], FRIEND, 101, function () {});
-  W.actors[FRIEND].pos = [5000, 0, 0];
-  api.command(['/dungeon','enter'], ME, 100, function () {});
-  yes('a ready member walking away blocks group entry until back in reach', W.calls.length === beforeReady);
-  W.actors[FRIEND].pos = [140, 0, 0];
-  api.command(['/dungeon','enter'], ME, 100, function () {});
-  yes('every ready member enters by their own previously authorized door', W.calls.length === beforeReady + 2);
+  api.command(['/dungeon', 'ready'], FRIEND, 101, tell);
+  const beforeBoth = W.calls.length;
+  api.command(['/dungeon', 'enter'], ME, 100, tell);
+  yes('H11 the leader\'s Enter takes the ready member at the door in too', W.calls.length === beforeBoth + 2 &&
+    W.actors[ME].cell === TEMPLE && W.actors[FRIEND].cell === TEMPLE && lastView(FRIEND).open === false);
+  yes('H12 every line toldH is clean', toldH.every(clean));
 
   yes('A27 every tier has words for its enemies', [1, 2, 3, 4, 5].every(function (t) { return !!api.ENEMIES[t]; }));
   yes('A28 the words are clean', clean(block.split("'onlinePlayers'").join('')) && [1, 2, 3, 4].every(function (t) { return clean(api.ENEMIES[t]); }));
@@ -373,25 +410,75 @@ if (block) {
   W.actors[PAL].pos = [6060, 0, 0];
   at(FRIEND); at(PAL);
   api.command(['/dungeon', 'ready'], FRIEND, 101, function () { });
+  const two = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { two.push(line); });
+  yes('G8 the leader with only 2 of the party ready at tier 4 is refused, with the count',
+      W.calls.length === 0 && /only 2 of you are/.test(two[0] || ''));
   api.command(['/dungeon', 'ready'], PAL, 104, function () { });
-  api.command(['/dungeon', 'ready'], ME, 100, function () { });
-  const solo = [];
-  api.command(['/dungeon', 'solo'], ME, 100, function (p, line) { solo.push(line); });
-  yes('G8 going in without the party at tier 4 is refused', W.calls.length === 0 && /you are on your own/.test(solo[0] || ''));
   api.command(['/dungeon', 'enter'], ME, 100, function () { });
-  yes('G9 three of the party ready at the door go in together by the door itself',
+  yes('G9 the leader and the two ready at the door go in together by the door itself',
       W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }));
   W.actors[PAL].cell = TEMPLE;
   yes('G10 a party member in another cell is not at the door', api.partyHere(ME, 0xd7) === 2);
 }
 
+// ===================================================================== H. a built dungeon over a place with copies
+// Patrick, 20 Dec 2026: the tier copies rebuilt on the built dungeons, so
+// groups at different tiers are in the same dungeon at once. The director
+// (game/gamemode/dungeons.ts) runs each tier in its own rooms; the door
+// offers every tier, shuts one whose run is cooling down, and Enter goes in
+// by the tier's rooms: the door for the lowest, the copy for the rest.
+{
+  const picks = [];
+  const runs = { 2: { runId: 'r2', status: 'active', cooldownEndsAt: 0 }, 3: { runId: 'r3', status: 'cooldown', cooldownEndsAt: 1 } };
+  const director = {
+    entryState: function (cell) {
+      return cell === MINE.toLowerCase() ? { offered: [1, 2, 3], copies: true, runs: runs, tier: 1, status: 'cooldown', cooldownEndsAt: 1 } : null;
+    },
+    selectEntryTier: function (cell, tier) { picks.push(cell + ' ' + tier); return tier === 3 ? null : { id: 'run' + tier }; }
+  };
+  const W = world({ __thornswoodDungeons: director });
+  const api = W.api;
+  W.actors[FRIEND].cell = MINE3;   // the party member is already inside, so Enter takes ME alone
+  const last = function () { const all = W.views(ME); return all.length ? all[all.length - 1].v : null; };
+  const atDoor = function () { W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0]; W.sets.length = 0; W.calls.length = 0; picks.length = 0; };
+  atDoor();
+  const asked = api.pressed(ME, 0xd6, DOOR_MINE);
+  const v = last() || {};
+  yes('H1 the door asks even while the lowest tier\'s run cools down, and offers every tier at once',
+      asked === 'asked' && (v.offered || []).map(function (c) { return c.tier; }).join() === '1,2,3' && v.tier === 1);
+  yes('H2 a tier whose run is cooling down is shut, and the others are open',
+      v.offered[2].locked === true && !v.offered[1].locked && !v.offered[0].locked);
+  api.command(['/dungeon', 'tier', '2'], ME, 100, function () { });
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  const moved = W.sets.filter(function (x) { return x.id === ME && x.name === 'locationalData'; });
+  yes('H3 Enter at tier 2 asks the director for tier 2\'s run and puts them in the tier 2 copy, not through the door',
+      picks.join() === 'e1:skyrim.esm 2' && moved.length === 1 && moved[0].v.cellOrWorldDesc === MINE2 && W.calls.length === 0);
+  atDoor();
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('H4 Enter at tier 1 asks for tier 1\'s run and takes the door, the place as Skyrim has it',
+      picks.join() === 'e1:skyrim.esm 1' && W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE &&
+      !W.sets.some(function (x) { return x.name === 'locationalData'; }));
+  atDoor();
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'tier', '3'], ME, 100, function () { });
+  const shut = last();
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('H5 the shut tier cannot be entered: no Enter, no run, nobody moved',
+      shut.tier === 3 && shut.canEnter === false && W.calls.length === 0 && !W.sets.some(function (x) { return x.name === 'locationalData'; }) &&
+      /could not be reserved/.test(last().note || ''));
+}
+
 // ===================================================================== B. where onActivate asks
 {
   const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
-  const lock = on ? on.indexOf('was refused a locked door into') : -1;
   const asks = on ? on.indexOf('dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId))') : -1;
   const cameIn = on ? on.indexOf('noteCameIn(casterRefrId') : -1;
-  yes('B1 onActivate asks the dungeon door after the locks', lock > 0 && asks > lock);
+  // A door locked to them is refused by the engine before onActivate (#9062,
+  // MpObjectReference::LockLetsPress), so it asks nothing; onActivate keeps no lock of its own.
+  yes('B1 onActivate asks the dungeon door, and refuses no lock itself (the engine refuses a shut one before it)',
+      asks > 0 && on.indexOf('was refused a locked door into') === -1);
   yes('B2 and before the door they came in by is written', asks > 0 && cameIn > asks);
   yes('B3 a door it asked about is refused there', !!on && /if \(asked\) return false;/.test(on));
   yes('B4 /dungeon reaches the block\'s command', /if \(word === '\/dungeon'\) \{[\s\S]{0,400}dungeonDoor\.command\(parts, actorId, profileId, toProfile\)/.test(gm));
@@ -501,7 +588,6 @@ if (block) {
   yes('E2 it holds the keyboard while the panel is up and lets it go when it closes',
       /what === 'dungeon:opened'\) \{ T\.claimFocus\('dungeon', true\)/.test(front) &&
       /what === 'dungeon:closed'\) \{ T\.claimFocus\('dungeon', false\)/.test(front));
-  yes('E3 and the keyboard cap can close it', /dungeon: 'thornswoodDungeon'/.test(front));
 }
 
 console.log('');

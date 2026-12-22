@@ -196,6 +196,7 @@
       "script": "scripts/release/Read-NexusFile.ps1",
       "reads": [
         "scripts/dev/List-ModelNodes.py",
+        "scripts/dev/List-Records.js",
         "scripts/dev/List-RigBones.py",
         "scripts/dev/bsa.py",
         "scripts/dev/own_plugins.py",
@@ -228,12 +229,14 @@
       ],
       "timeoutMinutes": 20,
       "fixed": ["-NoPause"],
-      "lists": ["Rigs"],
+      "lists": ["Rigs", "Plugins", "Records"],
       "params": {
         "Mod": "^[0-9]{1,9}$",
         "FileId": "^[0-9]{1,12}$",
         "Game": "^[a-z0-9]{1,40}$",
-        "Rigs": "text"
+        "Rigs": "text",
+        "Plugins": "text",
+        "Records": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$"
       }
     }
   }

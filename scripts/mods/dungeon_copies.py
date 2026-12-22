@@ -21,7 +21,13 @@ the masters is a new measurement, not a silent change). Of every room the
 winning record among the five masters is copied: the cell, its placed things
 (REFR), its actors (ACHR) and its navmeshes (NAVM). A placed thing or navmesh
 whose winning record is deleted (seven in these rooms, measured 6 Dec 2026) is
-not in the game, so it is not copied. The plugin's masters are
+not in the game, so it is not copied. Nor is anything the last plugin keeps
+out of the world in the original (Build-LastPlugin.py): an item a person could
+pick up or a body on the floor (#3077), and a hold-only plant or ore whose copy
+would stand outside its hold (#3150). The last plugin switches those off in
+the original, and in this plugin a copy of one would be our own placement,
+which stops it (#9651: every content build stopped on the first one once the
+copies reached main). The plugin's masters are
 those five in their order, which is every master's own order of them, so a
 form id copied from any of them means the same record here and is kept as it
 is. Only a form id that names a room, a placed thing or a navmesh of the same
@@ -47,7 +53,8 @@ room (#8101). Every door's teleport (XTEL) in the masters is read, and the build
 stops when the doors into the place, their rooms or their spots are not the
 table's to the last bit.
 
-WHAT STOPS IT. A placed thing with a subrecord this does not know, a known
+WHAT STOPS IT. A copied placed thing that names a hold-only one left out, a placed thing
+with a subrecord this does not know, a known
 subrecord of a size it does not know, or any other subrecord holding the form
 id of something in the same place (it would be left naming the original), a
 navmesh or an info entry that does not read back to its own length, and a copy
@@ -176,10 +183,18 @@ class Walked(object):
         names = [m.lower() for m in plugin_masters]
         self.cells, self.refs, self.navms, self.nvmi, self.tels = {}, {}, {}, {}, {}
         self.navi = self.navi_fid = None
+        # What the last plugin's rules read (kept_off): the winning item,
+        # plant, vein, prop and location records, keyed as it keys them.
+        self.plugins, self.win = [], {}
+        self.canon = {m.lower(): m for m in plugin_masters}
+        rules = set(last.FLOOR_TYPES) | set(last.CORPSE_TYPES) | {b'FLOR', b'TREE', b'LCTN'} | set(VEIN_TYPES)
         for i, m in enumerate(plugin_masters):
             src = last.Plugin(os.path.join(masters_dir, m), m, i)
             if [x.lower() for x in src.masters] != names[:len(src.masters)]:
                 raise ValueError('%s has masters %r, not the first of %r' % (m, src.masters, plugin_masters))
+            self.plugins.append(src)
+            for e in src.walk(rules):
+                self.win[(e.tag, src.gid(e.fid))] = e
 
             def ours(fid):
                 g = src.gid(fid)
@@ -246,6 +261,101 @@ class Walked(object):
                     seen.add(to[2])
                     todo.append(to[2])
         return sorted(seen)
+
+
+# A vein names its ore in its script, as game/data/ores.json reads it
+# (Build-OreTable.ps1): the object property Ore of MineOreScript, on an
+# activator or furniture record.
+VEIN_TYPES = (b'ACTI', b'FURN')
+VEIN_SCRIPT, ORE_PROPERTY = b'mineorescript', b'ore'
+
+
+def hold_only_bases(last, w, policy):
+    """{base: policy row} of every plant and ore vein of the masters whose
+    produce the policy keeps to one hold (#3150). The last plugin reads these
+    from game/data/harvests.json and ores.json, but those are written by the
+    chain of tables after this plugin is built (scripts/mods/content-tables.json),
+    so the copy step reads the masters the way those tables do (#9704): a
+    plant's produce is its PFIG (Build-HarvestTable.ps1), a vein's is the Ore
+    property of its MineOreScript (Build-OreTable.ps1). The last plugin still
+    checks its rows against the tables when it is built."""
+    want = {}
+    for row in (policy.get('holdOnly') or {}).get('resources', []):
+        if row['kind'] not in ('plant', 'ore'):
+            raise ValueError('the last plugin keeps %s to its hold as a %s; a hold-only resource is a plant or '
+                             'an ore' % (row['name'], row['kind']))
+        want[(row['kind'], last.ref_key(row['produce']))] = row
+    out = {}
+    if not want:
+        return out
+    for (tag, gid), e in w.win.items():
+        if e.flags & DELETED or tag not in (b'FLOR', b'TREE') + VEIN_TYPES:
+            continue
+        src = w.plugins[e.pi]
+        pairs = dict(subrecords(src.data(e)))
+        if tag in (b'FLOR', b'TREE'):
+            if len(pairs.get(b'PFIG', b'')) != 4:
+                continue
+            got = want.get(('plant', src.gid(struct.unpack('<I', pairs[b'PFIG'])[0])))
+        else:
+            if b'VMAD' not in pairs:
+                continue
+            ores = [p['value']['fid'] for s in last.vmad_parse(pairs[b'VMAD'], False)['scripts']
+                    if s['name'].lower() == VEIN_SCRIPT for p in s['props']
+                    if p['name'].lower() == ORE_PROPERTY and p['type'] == 1]
+            got = want.get(('ore', src.gid(ores[0]))) if ores else None
+        if got:
+            out[gid] = got
+    return out
+
+
+def kept_off(last, w, policy):
+    """{placed thing: (floor or hold, why)} of every placed thing in the masters that the last
+    plugin keeps out of the world, by its own rules read from the masters: an
+    item, a carried light, a coin purse or a reviewed body model on the floor
+    (#3077, floor_bases and corpse_bases), and a hold-only plant or ore whose
+    copy stands outside its hold (#3150). A copy's hold is the one the last
+    plugin reads for it: its own location, else its room's (the copy of the
+    room keeps the original's), through the policy's planned parents; the
+    policy's rooms name the originals, not the copies."""
+    floor = last.floor_bases(w.plugins, w.win, w.canon)
+    floor.update(last.corpse_bases(w.plugins, w.win, policy))
+    hold_bases = hold_only_bases(last, w, policy)
+    planned = {last.ref_key(r['location']): last.ref_key(r['parent'])
+               for r in (policy.get('placeHolds') or {}).get('locations', [])}
+    out = {}
+    for fid, (src, e, cell, _) in w.refs.items():
+        if e.tag != b'REFR':
+            continue
+        name = dict(subrecords(src.data(e))).get(b'NAME')
+        if not name:
+            continue
+        base = src.gid(struct.unpack('<I', name)[0])
+        if base in floor:
+            out[fid] = ('floor', 'a %s on the floor' % floor[base])
+        elif base in hold_bases:
+            row = hold_bases[base]
+            hold = last.hold_of(w.plugins, w.win, last.form_field(w.plugins, e, b'XLCN'), planned)
+            if not hold and cell in w.cells:
+                csrc, ce = w.cells[cell]
+                hold = last.hold_of(w.plugins, w.win, last.form_field(w.plugins, ce, b'XLCN'), planned)
+            if hold != row['holdEdid']:
+                out[fid] = ('hold', '%s outside %s' % (row['name'], row['holdEdid']))
+    return out
+
+
+def names_left_out(src, e, off, last):
+    """The placed things left out (off) that e names, by any field that names
+    a placed thing or in its scripts."""
+    got = []
+    for t, b in subrecords(src.data(e)):
+        if t in REF_FIELDS:
+            size, offsets = REF_FIELDS[t]
+            got += [struct.unpack_from('<I', b, at + o)[0] for at in range(0, len(b) - size + 1, size)
+                    for o in offsets]
+        elif t == b'VMAD':
+            got += [o['fid'] for o in last.vmad_objects(last.vmad_parse(b, False))]
+    return sorted({f for f in got if f in off})
 
 
 def copy_ref(src, e, tier, moved, what, last):
@@ -386,17 +496,79 @@ def check_ways_in(place, w, fid_of):
                              % (place['name'], named[f], struct.unpack('<6f', at), way['pos'], way['rot']))
 
 
-def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None):
+def numbered(w, at, step, cellmap, own_index, what, off):
+    """One copy's form ids: {original: copy} for its rooms, then its navmeshes,
+    then its placed things, each in form id order from at, and the navmeshes
+    and placed things it copies, leaving out the placed things in off
+    (kept_off). The copier and the copy map (ref_map) both number by this,
+    so the map names the records the plugin holds."""
+    moved = dict(cellmap)
+    navms = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.navms)
+    refs = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.refs and f not in off)
+    nxt = at + len(cellmap)
+    for f in navms + refs:
+        moved[f] = (own_index << 24) | nxt
+        nxt += 1
+    if nxt - at > step:
+        raise ValueError('%s needs %d ids, more than its %d' % (what, nxt - at, step))
+    return moved, navms, refs
+
+
+def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, policy=None):
+    """What the server needs to run a built dungeon (game/gamemode/dungeons.ts)
+    in a tier's copy (#8100, #8101): for each copy, {original: copy} for the
+    actors and containers it copies, the two kinds of placed thing a built
+    dungeon names (its spawns' native actors and its reward chests). A
+    container is a placed thing whose base is a CONT record in the masters.
+    Returns [(place, tier, {original fid: copy fid})] in the table's order."""
+    table = table or load()
+    copies = plan(table, fid_of, own_index)
+    if not copies:
+        return []
+    w = Walked(last, masters_dir, plugin_masters)
+    if policy is None:
+        with open(last.POLICY, encoding='utf-8') as f:
+            policy = json.load(f)
+    off = kept_off(last, w, policy)
+    conts = set()
+    names = [m.lower() for m in plugin_masters]
+    for i, m in enumerate(plugin_masters):
+        src = last.Plugin(os.path.join(masters_dir, m), m, i)
+        for e in src.walk({b'CONT'}):
+            g = src.gid(e.fid)
+            conts.add((names.index(g[0]) << 24) | g[1])
+    out = []
+    for place, tier, at, step, cellmap in copies:
+        moved, _, refs = numbered(w, at, step, cellmap, own_index, '%s tier %d' % (place['name'], tier), off)
+        keep = {}
+        for f in refs:
+            src, e, _, _ = w.refs[f]
+            if e.tag == b'ACHR':
+                keep[f] = moved[f]
+                continue
+            base = dict(subrecords(src.data(e))).get(b'NAME')
+            if base is not None and len(base) == 4 and struct.unpack_from('<I', base)[0] in conts:
+                keep[f] = moved[f]
+        out.append((place, tier, keep))
+    return out
+
+
+def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None, policy=None):
     """The copies: (cells, navi, places), where cells is a list of (cell record
     tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]) and navi is
     (fid, flags, data) or None. cell_records(fids) gives the winning masters'
     cell records with their names in plain (Add-ContentRecords.py's
-    bethesdas_world_records)."""
+    bethesdas_world_records). policy is the last plugin's, read from its
+    file when not given."""
     table = table or load()
     copies = plan(table, fid_of, own_index)
     if not copies:
         return [], None, []
     w = Walked(last, masters_dir, plugin_masters)
+    if policy is None:
+        with open(last.POLICY, encoding='utf-8') as f:
+            policy = json.load(f)
+    off = kept_off(last, w, policy)
     for place in table['places']:
         if len(place['tiers']) < 2:
             continue
@@ -411,15 +583,20 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     out, nvmi = [], []
     for place, tier, at, step, cellmap in copies:
         what = '%s tier %d' % (place['name'], tier)
-        moved = dict(cellmap)
-        navms = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.navms)
-        refs = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.refs)
-        nxt = at + len(cellmap)
-        for f in navms + refs:
-            moved[f] = (own_index << 24) | nxt
-            nxt += 1
-        if nxt - at > step:
-            raise ValueError('%s needs %d ids, more than its %d' % (what, nxt - at, step))
+        moved, navms, refs = numbered(w, at, step, cellmap, own_index, what, off)
+        for f in refs:
+            src, e, _, _ = w.refs[f]
+            # A copy that names a floor item left out names the original,
+            # which the last plugin switches off: as in the original, it names
+            # something that is not in the world (measured 21 Dec 2026: two
+            # soul gem pedestals and a script in Pinewatch). A hold-only plant
+            # or ore left out of a copy may stand in the original, so a copy
+            # naming one stops it.
+            named = [x for x in names_left_out(src, e, off, last) if off[x][0] == 'hold']
+            if named:
+                raise ValueError('%s %x names %s, which this leaves out of the copy (%s), so its copy would '
+                                 'name the original' % (what, f, ', '.join('%x' % x for x in named),
+                                                        off[named[0]][1]))
         kids = collections.defaultdict(list)
         for f in navms:
             src, e = w.navms[f]

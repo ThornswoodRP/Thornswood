@@ -94,11 +94,12 @@ and the seam is on [Miner](classes/miner.md).
 
 A guard is a person in a guard's office, of one hold. There are no NPC
 guards (Patrick, 11 October, #502). A guard of a hold has the cells of
-that hold's jail, and no other hold's: in their own game every cell
-there is open to them, and at a cell door the lock key locks or unlocks
-that cell for everybody else. A cell a guard has locked opens for that
-hold's guards only; anybody else has to pick the lock. A cell no guard
-has turned is as the game ships it.
+that hold's jail, and no other hold's: at a cell door, or looking at
+one from outside the cell, the lock key locks or unlocks that cell. A
+cell's lock is the same for everybody (#9062): locked, it is locked for
+the hold's guards too until one of them unlocks it, and anybody else has
+to pick the lock, which opens it for everybody. A cell has no latch on
+the inside. A cell no guard has turned is as the game ships it.
 
 Each hold's jail is read from the world: Dragonsreach Dungeon, Castle
 Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath

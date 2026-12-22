@@ -249,8 +249,8 @@ const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute',
 /* The creation room. While you are standing in it the wheel refuses to open:
  * you are picking a face and a trade, not waving. Resolved through
  * getFormFromFile so it does not depend on a load order position. */
-const HALL_LOCAL_ID = 0x19BAD4;
-const HALL_PLUGIN = 'Skyrim Unbound.esp';
+const HALL_LOCAL_ID = 0x2A000;   // the creation cellar, game/data/chargen.json "hall"
+const HALL_PLUGIN = 'Thornswood-Content.esp';
 
 let open = false;
 let hallId = null;
@@ -311,9 +311,8 @@ function log() {
  *
  * So with the wheel up only the page hears a key, and the page closes it on
  * this letter, on CLOSE_KEY's letter and on Escape by sending __close
- * (#1852). The front's two-minute cap asks the same way: CAP_CLOSES names
- * thornswoodEmotes, and close() sends __close so this plugin's open follows
- * (#1918). The branches of the keys handler below that shut an open wheel on
+ * (#1852); the page's close() sends __close the same way, so this plugin's
+ * open follows (#1918). The branches of the keys handler below that shut an open wheel on
  * OPEN_KEY or CLOSE_KEY are reached only while the wheel is drawn without
  * the keyboard. This comment used to say the opposite, that buttonEvent
  * keeps arriving the whole time the wheel is up (#1675).
@@ -504,7 +503,7 @@ function inCreationRoom() {
       const form = sp.Game.getFormFromFile(HALL_LOCAL_ID, HALL_PLUGIN);
       hallId = form ? form.getFormID() : 0;
     }
-    if (!hallId) { return false; }   // Unbound is not loaded, so no room to be in
+    if (!hallId) { return false; }   // the content plugin is not loaded, so no room to be in
     const pc = player();
     const cell = pc ? pc.getParentCell() : null;
     return !!cell && cell.getFormID() === hallId;
@@ -530,8 +529,10 @@ function setOpen(v) {
   log(v ? 'opening the wheel' : 'closing the wheel');
   if (v) {
     if (T.setTyping) { T.setTyping(false); }
+    // The keyboard goes to the wheel once the page says it is drawn
+    // (__shown), so a page with no wheel leaves the keyboard with the game,
+    // where the wheel key still reaches this plugin (#9529).
     pushWheel();
-    if (T.claimFocus) { T.claimFocus('wheel', true); }
   } else {
     js('window.thornswoodHideWheel && window.thornswoodHideWheel()');
     if (T.claimFocus) { T.claimFocus('wheel', false); }
@@ -575,7 +576,26 @@ const queued = [];
 let permit = '';
 let inFlight = null;
 let consumeUntil = 0;
+/*
+  WALKING ENDS AN EMOTE (#9502). A jump or an attack is a move of its own in
+  Skyrim's behaviour graph, so it leaves an idle by itself; walking is not,
+  so a dance, a lute or a kneel the wheel started kept playing while its
+  person walked off, and only N or the wheel's STOP ended it. emoteOn is a
+  wheel emote the graph took that nothing has ended yet: walking with the
+  movement keys, or the stick (the graph's Speed), sends the stop once, the
+  way N does. A jump, an attack, N and STOP end it without a second stop.
+*/
+let emoteOn = false;
+const MOVE_CONTROLS = new Set(['Forward', 'Back', 'Strafe Left', 'Strafe Right']);
+function walkedOff(why) {
+  if (!emoteOn) { return; }
+  emoteOn = false;
+  log('moved (' + why + '), so the emote ends');
+  play(STOP);
+}
 let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
+// The wheel emote being measured (#9548), from watchStart until watchEnd.
+let emoteWatch = null;
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
 function showBard(next) {
   if (bardEvent === next) return;
@@ -583,6 +603,48 @@ function showBard(next) {
   bardPosition = null;
   bardCheckAt = 0;
   bardDirty = true;
+}
+
+/*
+  HOW LONG AN EMOTE PLAYS, MEASURED (#9548). Dance plays its idle once and
+  stops, and the game tells nothing that listens when an idle like it ends.
+  For twenty seconds after a wheel emote starts, every change of the graph
+  variables below is a line in this log with its time from the start, so a
+  session that dances says which of them marks the end. No line is written
+  while nothing changes.
+*/
+const WATCH_MS = 20000;
+const WATCH_BOOLS = ['bAnimationDriven', 'bIsInMT', 'bIsSynced', 'IsAttacking'];
+const WATCH_INTS = ['currentDefaultState', 'iState'];
+function watchRead() {
+  const pc = player();
+  if (!pc) { return null; }
+  const out = {};
+  WATCH_BOOLS.forEach((n) => { try { out[n] = pc.getAnimationVariableBool(n) ? 'yes' : 'no'; } catch (e) { out[n] = 'unknown'; } });
+  WATCH_INTS.forEach((n) => { try { out[n] = String(pc.getAnimationVariableInt(n)); } catch (e) { out[n] = 'unknown'; } });
+  return out;
+}
+function watchStart(event) {
+  const now = watchRead();
+  if (!now) { return null; }
+  log('watching', event + ':', Object.keys(now).map((k) => k + ' ' + now[k]).join(', '));
+  return { event: event, at: Date.now(), last: now };
+}
+function watchTick() {
+  if (!emoteWatch) { return; }
+  const ms = Date.now() - emoteWatch.at;
+  if (ms > WATCH_MS) { watchEnd('twenty seconds'); return; }
+  const now = watchRead();
+  if (!now) { return; }
+  const changed = Object.keys(now).filter((k) => now[k] !== emoteWatch.last[k]);
+  if (!changed.length) { return; }
+  log(emoteWatch.event, ms + 'ms:', changed.map((k) => k + ' ' + emoteWatch.last[k] + ' to ' + now[k]).join(', '));
+  emoteWatch.last = now;
+}
+function watchEnd(why) {
+  if (!emoteWatch) { return; }
+  log('stopped watching', emoteWatch.event, 'after', (Date.now() - emoteWatch.at) + 'ms,', why);
+  emoteWatch = null;
 }
 
 function play(event, name, consumed) {
@@ -622,6 +684,8 @@ function drain() {
       showBard(bardNames.has(inFlight.name) ? inFlight.event : '');
       if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
+      if (inFlight.name && !inFlight.consumed) { emoteOn = true; }
+      emoteWatch = inFlight.name ? watchStart(inFlight.event) : null;
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
@@ -665,6 +729,7 @@ function drain() {
   if (!request.resetDone) {
     try {
       showBard('');
+      watchEnd('stopped');
       sp.Debug.sendAnimationEvent(pc, STOP);
       if (event === STOP) { return; }
       request.resetDone = true;
@@ -729,11 +794,213 @@ try {
       if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
         consumeUntil = 0;
       }
+      // Another idle, a jump or an attack took the measured emote's place (#9548).
+      if (ctx.animationSucceeded && emoteWatch && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName) &&
+          String(ctx.animEventName).toLowerCase() !== emoteWatch.event.toLowerCase()) {
+        watchEnd('the game played ' + ctx.animEventName);
+      }
+      // A jump or an attack left the idle by itself (#9502).
+      if (ctx.animationSucceeded && /^(attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
+        emoteOn = false;
+      }
     }
   });
 } catch (e) {
   log('could not watch emote idles:', e);
 }
+
+/*
+  TALKING WHILE SPEAKING (#9078). While somebody speaks on voice, the people
+  who can see them see their character play a talking idle, and it stops
+  when they stop. Upstream SkyMP's PR 2814 did this on every watcher's
+  machine, playing the idle on the speaker's character there. That cannot
+  work in this engine: skymp5-client's own sendAnimationEvent hook blanks
+  every idle on another person's character (0xff ids) that did not come
+  over the network (setupHooks in sync/animation.ts), so an idle a plugin
+  plays on someone else is dropped before the game sees it. So it is
+  played here, on this person's own character, which is the road every
+  emote on the wheel already takes: the client's AnimationSource carries an
+  idle that played on its own character to the server, and the server to
+  everybody who can see them.
+
+  WHEN. The voice page (game/ui/thornswood-voice.js, publishSpeaking) says
+  'thornswood-talking' 1 while the voice server's own row for this person
+  says talk, which is what lights their mark on everybody else's screen,
+  and their key or lock is down; 0 the moment either ends or staff silence
+  them. Only that says talk; nothing here reads a key.
+
+  NEVER OVER WHAT MATTERS MORE. It starts only from rest: no weapon or
+  spell out, not in a fight, not seated in furniture, not down or bleeding
+  out, not mounted, swimming, sneaking, dead or in a killmove, no control
+  held by the server (cuffs, going down: thornswoodControlsHeld and
+  thornswoodDown), not walking, no emote queued here, and no idle, offset
+  or bleedout animation holding the character. That last one is read off
+  this character's own accepted animations in the hook below: an Idle,
+  Offset or Bleedout event that played holds the character (an emote, the
+  bound pose, a downed body, a meal) until an event that ends one plays
+  (standing up, Offset stop, Bleedout stop, any exit such as getting out of
+  a chair or up off a knee, walking off). Turning on the
+  spot does not end one. Anything else that plays over the talking idle
+  (a draw, an attack, a seat, an emote) simply replaces it, and then it is
+  not stopped at the end, so what replaced it stays.
+
+  ONCE, NOT ON A TIMER. The idle is asked for once per stretch of talking
+  at rest. If the graph turns it down it is not asked again until
+  something else plays on the character or the talking ends and starts
+  again. If walking ended it, it is asked again once they stand still,
+  which is a new stretch at rest. When the talking ends and the talking
+  idle is still what plays, Stop (IdleForceDefaultState, the wheel's own
+  stand-up) ends it, and that too goes to everybody.
+*/
+const TALK = 'IdleDialogueExpressiveStart';
+const TALK_LOW = TALK.toLowerCase();
+/* The events that end an idle, offset or bleedout pose on this character. */
+const TALK_ENDS = {
+  idleforcedefaultstate: true,
+  idlestop: true,
+  idlestopinstant: true,
+  offsetstop: true,
+  bleedoutstop: true,
+  movestart: true
+};
+/* The events the game sends this character's graph while it turns on the
+   spot or blends a step, the same ones skymp5-client does not send on
+   (ignoredAnims in sync/animation.ts, less moveStart and moveStop, which
+   are read below). None of them changes what pose plays. */
+const TALK_NOISE = {
+  turnstop: true,
+  turnleft: true,
+  turnright: true,
+  cycliccrossblend: true,
+  cyclicfreeze: true
+};
+/* What starts a pose that holds the character. */
+const TALK_HOLDS = /^(idle|offset|bleedout)/i;
+/* How long an asked idle waits for the hook to say whether it played. The
+   hook answers in the same frame's native call; this is only the end of
+   the wait when no answer comes, and it is treated as turned down. */
+const TALK_ANSWER_MS = 2000;
+
+let talkWanted = false;     // the voice page says this person is speaking
+let talkAsked = 0;          // when the idle was sent, 0 for not waiting on an answer
+let talkPlaying = false;    // the talking idle is what plays on this character now
+let talkRefused = false;    // turned down, not asked again until something changes
+let talkHeldBy = '';        // the pose holding the character, '' at rest
+let talkMoving = false;     // walking: moveStart played and moveStop has not
+
+function talkNoteAnimation(name, succeeded) {
+  const low = String(name || '').toLowerCase();
+  if (!low) { return; }
+  if (low === TALK_LOW) {
+    if (talkAsked) { talkAsked = 0; if (!succeeded) { talkRefused = true; log('talking: the game turned down', TALK); } }
+    if (succeeded) { talkPlaying = true; }
+    return;
+  }
+  if (!succeeded || TALK_NOISE[low]) { return; }
+  if (low === 'movestop') { talkMoving = false; return; }
+  talkPlaying = false;
+  talkRefused = false;
+  if (low === 'movestart') { talkMoving = true; }
+  if (TALK_ENDS[low] || /exit/.test(low)) { talkHeldBy = ''; return; }
+  if (TALK_HOLDS.test(low)) { talkHeldBy = String(name); }
+}
+
+try {
+  sp.hooks.sendAnimationEvent.add({
+    enter: () => { },
+    leave: (ctx) => {
+      try {
+        if (ctx.selfId !== 0x14) { return; }
+        talkNoteAnimation(ctx.animEventName, !!ctx.animationSucceeded);
+      } catch (e) { /* inside the game's own animation call: a throw here would reach skymp5-client's hook; nothing to undo */ }
+    }
+  }, 0x14, 0x14);
+} catch (e) {
+  log('could not watch this character\'s animations for talking:', e);
+}
+
+/* Each read of the character is its own try: an engine call that throws is
+   read as the safe answer, which is not at rest. */
+function talkAsks(pc, fn) {
+  try { return !!fn(pc); } catch (e) { return true; }
+}
+
+/* The name of the first thing that keeps the talking idle off, or '' when
+   this character is at rest and nothing matters more. */
+function talkBlockedBy(pc) {
+  if (!pc) { return 'no character'; }
+  if (!T.ready || gameIsBusy() || inCreationRoom()) { return 'not in the world'; }
+  if (queued.length || inFlight || consumeUntil) { return 'an emote'; }
+  if (talkHeldBy) { return talkHeldBy; }
+  if (talkMoving) { return 'walking'; }
+  // The graph's own Speed too, the same moving that ends a wheel emote
+  // (#9502), so a stick or an autorun counts before any move event is seen.
+  if (talkAsks(pc, (a) => a.getAnimationVariableFloat('Speed') > 1)) { return 'walking'; }
+  let down = false, held = null;
+  try { down = sp.storage.thornswoodDown === true; } catch (e) { down = false; }
+  if (down) { return 'down'; }
+  try { held = sp.storage.thornswoodControlsHeld; } catch (e) { held = null; }
+  if (held && typeof held === 'object') {
+    for (const k in held) {
+      if (Object.prototype.hasOwnProperty.call(held, k) && held[k]) { return 'a held control'; }
+    }
+  }
+  if (talkAsks(pc, (a) => a.isDead())) { return 'dead'; }
+  if (talkAsks(pc, (a) => a.isWeaponDrawn())) { return 'weapon out'; }
+  if (talkAsks(pc, (a) => a.isInCombat())) { return 'in a fight'; }
+  if (talkAsks(pc, (a) => a.getSitState() !== 0)) { return 'seated'; }
+  if (talkAsks(pc, (a) => a.isBleedingOut())) { return 'bleeding out'; }
+  if (talkAsks(pc, (a) => a.isInKillMove())) { return 'a killmove'; }
+  if (talkAsks(pc, (a) => a.isOnMount())) { return 'mounted'; }
+  if (talkAsks(pc, (a) => a.isSwimming())) { return 'swimming'; }
+  if (talkAsks(pc, (a) => a.isSneaking())) { return 'sneaking'; }
+  return '';
+}
+
+let talkBlockSaid = '';
+function talkStep(now) {
+  if (talkAsked) {
+    if (now - talkAsked < TALK_ANSWER_MS) { return; }
+    talkAsked = 0;
+    talkRefused = true;
+    log('talking: no answer from the game for', TALK);
+  }
+  if (!talkWanted) {
+    if (!talkPlaying) { return; }
+    const pc = player();
+    if (!pc) { talkPlaying = false; return; }
+    talkPlaying = false;
+    sp.Debug.sendAnimationEvent(pc, STOP);
+    log('talking: stopped');
+    return;
+  }
+  if (talkPlaying || talkRefused) { return; }
+  const pc = player();
+  const why = talkBlockedBy(pc);
+  if (why) {
+    if (why !== talkBlockSaid) { talkBlockSaid = why; log('talking: not over', why); }
+    return;
+  }
+  talkBlockSaid = '';
+  talkAsked = now;
+  sp.Debug.sendAnimationEvent(pc, TALK);
+}
+
+function talkSaid(on) {
+  on = !!on;
+  if (on === talkWanted) { return; }
+  talkWanted = on;
+  talkRefused = false;
+  talkBlockSaid = '';
+}
+
+sp.on('loadGame', guard('talking load', () => {
+  talkAsked = 0;
+  talkPlaying = false;
+  talkRefused = false;
+  talkHeldBy = '';
+  talkMoving = false;
+}));
 
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
@@ -753,7 +1020,15 @@ sp.on('update', guard('hold', () => {
     const pc = player();
     if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
   }
+  if (emoteOn && canPlayAnimation()) {
+    // The graph's own Speed, the same "moving" the front plugin reads, so a
+    // stick or an autorun walks off too, not only the keys below.
+    const pc = player();
+    if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
+  }
   drain();
+  watchTick();
+  talkStep(Date.now());
   if (bardEvent && Date.now() >= bardCheckAt) {
     bardCheckAt = Date.now() + 250;
     const pc = player();
@@ -772,11 +1047,13 @@ sp.on('update', guard('hold', () => {
 
 sp.on('browserMessage', guard('browserMessage', (event) => {
   const a = event.arguments;
+  if (a && a[0] === 'thornswood-talking') { talkSaid(a[1] === '1'); return; }
   if (!a || a[0] !== 'thornswood-emote') { return; }
   const what = a[1];
   if (typeof what !== 'string') { return; }
 
   if (what === '__ready') { log('overlay is up'); return; }
+  if (what === '__shown') { if (open && T.claimFocus) { T.claimFocus('wheel', true); } return; }
   if (what === '__close') { log('the page asked to close'); setOpen(false); return; }
   if (what === '__back') { setOpen(false); return; }
   if (!open) { return; }
@@ -855,6 +1132,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
 // With the wheel open the page sends __stand, so a letter typed into the
 // search is not also a stand-up. With the wheel shut this key is the way.
 function standUp() {
+  emoteOn = false;
   play(STOP);
   /*
    * The same key also takes off a stuck weapon-drawn pin, because the two
@@ -873,6 +1151,13 @@ function standUp() {
    */
   // drain clears the pin and sheaths inside an update, where natives can run.
 }
+
+// The movement keys, whatever they are bound to, by the game's own control names.
+sp.on('buttonEvent', guard('walk', (e) => {
+  if (!emoteOn || !e.isDown || e.isUp || !MOVE_CONTROLS.has(String(e.userEventName || ''))) { return; }
+  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput() || open) { return; }
+  walkedOff(e.userEventName);
+}));
 
 sp.on('buttonEvent', guard('stopKey', (e) => {
   if (e.device === 0 && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&
