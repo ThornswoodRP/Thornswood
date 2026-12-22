@@ -150,6 +150,36 @@ function game(opts) {
   yes('and leaves the file alone', !!g.files[RUN] && !g.files[OUT]);
 }
 
+// A weather step (#9497): forces the weather it names with the game's own
+// ForceActive and passes once the game says it is on; without a form it
+// reads the one on. Each writes a weather line; a form not in the load order
+// fails, naming it.
+{
+  function skyGame(steps, has) {
+    const g = game({ steps: steps });
+    const sky = { on: 0x81a, forced: [] };
+    const weather = function (id) { return { getFormID: function () { return id; }, forceActive: function (o) { sky.forced.push([id, o]); sky.on = id; } }; };
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return has[id.toString(16) + ':' + file] ? weather(id) : null; };
+    g.box.skyrimPlatform.Weather = { from: function (f) { return f; }, getCurrentWeather: function () { return weather(sky.on); } };
+    const cell = { getFormID: function () { return 0x3c; } };
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cell; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }
+    };
+    for (let i = 0; i < 8; i++) { g.frame(16); }
+    return { g: g, sky: sky, st: g.lines().filter(function (l) { return l.t === 'step'; }), w: g.lines().filter(function (l) { return l.t === 'weather'; }) };
+  }
+  const rain = skyGame([{ do: 'weather', form: 'c8220:Skyrim.esm', label: 'rain' }, { do: 'weather', label: 'after' }, { do: 'end' }], { 'c8220:Skyrim.esm': true });
+  yes('a weather step forces the weather it names, once, with ForceActive(true)', rain.sky.forced.length === 1 && rain.sky.forced[0][0] === 0xc8220 && rain.sky.forced[0][1] === true);
+  yes('  passes once the game has it on, naming it', !!rain.st[0] && rain.st[0].ok && /rain: forced c8220:Skyrim\.esm, on after/.test(rain.st[0].note));
+  yes('  a weather step with no form reads the one on and passes', !!rain.st[1] && rain.st[1].ok && /after: the weather on is c8220/.test(rain.st[1].note));
+  yes('  each writes a weather line', rain.w.length === 2 && rain.w[0].forced === 'c8220:Skyrim.esm' && rain.w[0].on === 'c8220' && rain.w[1].on === 'c8220' && !('forced' in rain.w[1]));
+  const none = skyGame([{ do: 'weather', form: 'c8220:Nope.esp' }, { do: 'end' }], {});
+  yes('a weather not in the load order fails the step and names it', !!none.st[0] && none.st[0].ok === false && /not "c8220:Nope\.esp"/.test(none.st[0].note) && none.sky.forced.length === 0);
+}
+
 // Inventory input receipts contain only the scripted key and bounded state.
 {
   const g = game({ steps: [
