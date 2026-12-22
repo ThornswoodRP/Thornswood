@@ -654,45 +654,34 @@ if (ALREADY_CUT) {
   // What this file takes away: the output of every reference in it, unless a
   // row that stays in the open book makes it too. The same reading as
   // Build-MerchantRoleTables.py's, which refuses a public recipe that asks
-  // for one.
+  // for one. The new rows count in it as they are sorted: each is open until
+  // a rule takes it, and what a taken one makes is gone for the others. The
+  // fishing plugin brought the temper of its Ancient Nord Dagger and the
+  // recipe that forges a Nord Hero Dagger out of that one together, and the
+  // recipe, read before the temper was in the file, stayed in the book (#9902).
   const everyRow = Object.assign({}, recipes.refused || {}, openRows, ownedRows);
-  // A row put back is still marked cut in the table this reads (the recipe
-  // build wrote it from the file before), so it counts as made openly while
-  // the rules below leave it in the book. One the rules cut again stops
-  // counting, and the others are read again without it, until none changes.
+  const taken = {};
   const madeOpenly = {};
   const gone = {};
-  const putBackOpen = {};
-  // A row put back that the rules cut again is not in the file yet (it goes
-  // in with the new rows below), but what it makes is gone all the same.
-  const cutAgain = {};
-  Object.keys(putBack).forEach(function (id) {
-    const row = ownedRows[id];
-    if (row && row.fires === true && !row.roll) { putBackOpen[id] = true; }
-  });
   function reckon() {
     Object.keys(madeOpenly).forEach(function (k) { delete madeOpenly[k]; });
     Object.keys(gone).forEach(function (k) { delete gone[k]; });
     Object.keys(ownedRows).forEach(function (id) {
       const row = ownedRows[id];
-      if (putBackOpen[id]) { madeOpenly[row.out] = true; return; }
-      if (!inFile[id] && keptIds.has(id) && row.fires === true && row.book !== 'cut' && !row.roll) { madeOpenly[row.out] = true; }
+      // A row put back is still marked cut in the table this reads (the
+      // recipe build wrote it from the file before).
+      if (!inFile[id] && !taken[id] && row.fires === true && (putBack[id] || row.book !== 'cut') && !row.roll) { madeOpenly[row.out] = true; }
     });
     Object.keys(openRows).forEach(function (id) {
       const row = openRows[id];
-      if (!inFile[id] && keptIds.has(id) && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
+      if (!inFile[id] && !taken[id] && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
     });
-    outCuts.forEach(function (item) {
-      const row = everyRow[item.id];
-      const out = row ? row.out : item.id;
-      if (!madeOpenly[out]) { gone[out] = true; }
-    });
-    Object.keys(cutAgain).forEach(function (id) {
-      const out = ownedRows[id].out;
+    outCuts.map(function (item) { return item.id; }).concat(Object.keys(taken)).forEach(function (id) {
+      const row = everyRow[id];
+      const out = row ? row.out : id;
       if (!madeOpenly[out]) { gone[out] = true; }
     });
   }
-  reckon();
   function cutInput(row) {
     const inputs = row.inputItems || [];
     for (let i = 0; i < inputs.length; i++) {
@@ -744,21 +733,24 @@ if (ALREADY_CUT) {
     }
     return null;
   }
+  // A row taken can leave another without its input, so they are read again
+  // until none is taken. A row taken is never given back, so this ends.
   for (let changed = true; changed;) {
     changed = false;
-    Object.keys(putBackOpen).forEach(function (id) {
-      if (sortNew(id, ownedRows[id], true)) {
-        delete putBackOpen[id];
-        cutAgain[id] = true;
+    reckon();
+    fresh.forEach(function (id) {
+      if (taken[id]) { return; }
+      const isOwned = Object.prototype.hasOwnProperty.call(ownedRows, id);
+      const said = sortNew(id, isOwned ? ownedRows[id] : openRows[id], isOwned);
+      if (said) {
+        taken[id] = said;
         changed = true;
       }
     });
-    if (changed) { reckon(); }
   }
   fresh.forEach(function (id) {
-    const isOwned = Object.prototype.hasOwnProperty.call(ownedRows, id);
-    const row = isOwned ? ownedRows[id] : openRows[id];
-    const said = sortNew(id, row, isOwned);
+    const row = everyRow[id];
+    const said = taken[id];
     if (said) {
       outCuts.push(itemOf(id, row, said[0], said[1]));
       newCut++;
