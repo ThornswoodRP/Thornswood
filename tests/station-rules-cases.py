@@ -20,10 +20,12 @@ since #8980. This holds both new rules over a made-up navmesh:
       moved
   W5  a bench whose wanted offset is on the road and further from the forge
       than the search reaches is looked for round that offset, as
-      Whiterun's, 668 units out, has to be (#9902)
+      Whiterun's, then 668 units out, had to be (#9902)
   W6  what is solid is read as far out as the search can put a bench
   W7  a bench whose only clear ground is by the forge, past the wanted
       offset's reach, stands there, as Falkreath's has to (#9902)
+  W8  a spot clear only at a turn between the quarter turns is found, as
+      Whiterun's nearest was not (#9902)
   L1  indoors a lab with navmesh behind its back is refused: its back is
       not against a wall
   L2  the same lab with the navmesh stopping behind it is clear
@@ -134,6 +136,12 @@ got = wb.spot(site, forge, 0.0, {'offset': [-380, 80], 'turn': 0})
 yes('W7 a bench with clear ground only on the forge\'s other side stands there, by the forge',
     got[0] is not None and math.hypot(got[0][0] + 380, got[0][1] - 80) > wb.SEARCH
     and math.hypot(*got[0]) <= wb.SEARCH, repr(got[:2]))
+
+# Whiterun's nearest clear spot is clear at 255 degrees and at no quarter turn.
+wants = {'offset': [-668, -23], 'turn': 315}
+yes('W8 the search tries the wanted turn and every 15 degrees round from the forge\'s',
+    {c[4] for c in wb.candidates(wants)} == set(range(0, 360, 15))
+    and 37 in {c[4] for c in wb.candidates({'offset': [0, 0], 'turn': 37})})
 
 # --------------------------------------------------------------- the lab --
 lab = st.KINDS['lab']

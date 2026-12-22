@@ -142,6 +142,7 @@ MARGIN = 30.0
 # What a turn away from the angle SITES wants costs, in units of distance, when
 # the search looks for the nearest clear spot (the station builder's measure).
 TURN_COST = 60.0
+TURN_STEP = 15
 CLEAR_BELOW, CLEAR_ABOVE = 6.0, 140.0
 BIG_STATIC = 250.0 * 250.0
 VOLUME = 600.0
@@ -157,13 +158,12 @@ LARGE = {'STAT', 'SCOL', 'MSTT', 'TREE'}
 # each was chosen is in game\data\woodworking-benches.json under "why".
 SITES = {
     'whiterun': {
-        'where': 'Whiterun', 'forge': 'c430a:Skyrim.esm', 'cell': '1a26f:Skyrim.esm', 'offset': (-668, -23), 'turn': 315,
+        'where': 'Whiterun', 'forge': 'c430a:Skyrim.esm', 'cell': '1a26f:Skyrim.esm', 'offset': (-680, -600), 'turn': 255,
         'why': 'Warmaiden\'s forge, not the Skyforge. The smithing yard round it is cut up by the tanning rack, the '
-               'armour bench, the grindstone, the smelter and JK\'s Skyrim\'s railings, and searched every 20 units '
-               'in four turns no clear spot within 640 units is on the forge\'s own floor. This one is north of '
-               'Warmaiden\'s shop, by its wall, on the forge\'s floor, facing north. It is the same spot as before '
-               '#2553, measured now from where Skyrim stands the forge: until then the forge stood where the other '
-               'server\'s plugin had moved and turned it.'},
+               'armour bench, the grindstone, the smelter and JK\'s Skyrim\'s railings: searched every 10 units and '
+               '15 degrees on 22 December 2026, no spot within 800 units of the forge is on its own floor, off the '
+               'street and clear of all of them. This is the nearest one that is, 906 units out across the street '
+               'from the smithy. The bench stood on the street itself, 668 units out, until then (#9501).'},
     'solitude': {
         'where': 'Solitude', 'forge': '4e3e9:Skyrim.esm', 'cell': '37edf:Skyrim.esm', 'offset': (20, -200), 'turn': 0,
         'why': 'Beirand\'s forge. Behind the smith, in the open yard between the smelter, '
@@ -613,12 +613,14 @@ def candidates(s):
     """Every offset and turn a site's bench may be moved to: (how far from the
        spot SITES wants, how far from the forge, x, y, turn), a turn the site
        does not want costing as much as TURN_COST units of the first. The
-       turns are the forge's own quarter turns and the wanted turn's."""
+       turns are the wanted one and every TURN_STEP degrees from the
+       forge's own: quarter turns alone missed Whiterun's nearest clear
+       spot and took one 1,234 units from its forge (#9902)."""
     wx, wy = s['offset']
     grid = range(-SEARCH, SEARCH + 1, STEP)
     disc = [(x, y) for x in grid for y in grid if math.hypot(x, y) <= SEARCH]
     offsets = set(disc) | {(wx + x, wy + y) for x, y in disc}
-    turns = {(first + q) % 360 for first in (0, s['turn']) for q in (0, 90, 180, 270)}
+    turns = {s['turn'] % 360} | set(range(0, 360, TURN_STEP))
     out = []
     for dx, dy in offsets:
         far = math.hypot(dx, dy)

@@ -206,7 +206,7 @@ The server stands the benches, once, when it starts, beside a fixed forge read o
 
 | Town | Forge | Bench from the forge | Nearest solid thing |
 | --- | --- | --- | --- |
-| Whiterun | Warmaiden's, `c430a:Skyrim.esm` (not the Skyforge) | 668 units, north of Warmaiden's shop by its wall, on the forge's floor | a decorative shield, 30 units |
+| Whiterun | Warmaiden's, `c430a:Skyrim.esm` (not the Skyforge) | 906 units, across the street from the smithy | 32 units away |
 | Solitude | Beirand's, `4e3e9:Skyrim.esm` | 201 units, behind the smith in the open yard | the smelter, 34 units |
 | Windhelm | the blacksmith yard by the gate, `f7798:Skyrim.esm` | 260 units, behind the smith | the grindstone, 53 units |
 | Markarth | Ghorza's, `514d8:Skyrim.esm` | 743 units, on the walk a step below the forge | a fern, 34 units |
@@ -216,7 +216,7 @@ The server stands the benches, once, when it starts, beside a fixed forge read o
 | Morthal | JK's Skyrim's anvil, `24588:JKs Skyrim.esp` (Morthal has no forge of Skyrim's own) | 418 units, to the smith's left | a fire pit, 53 units |
 | Riverwood | Alvor's, `d6987:Skyrim.esm` | 400 units, to the smith's left, nowhere near the kiln | a lean spot on the wall, 44 units |
 
-Three sites moved on 16 Oct (#2553). Until then the other server's records in Thornswood-Content.esp moved and turned Whiterun's and Riften's forges and shrank and moved Windhelm's tanning rack. With those records gone, Skyrim's own forges and rack stand where Skyrim puts them: Whiterun's bench keeps its spot, measured from the forge where it now stands; Riften's forge stands on the old spot, so the bench is beside it; Windhelm's rack is back beside the old spot, so the bench is behind the smith.
+Three sites moved on 16 Oct (#2553). Until then the other server's records in Thornswood-Content.esp moved and turned Whiterun's and Riften's forges and shrank and moved Windhelm's tanning rack. With those records gone, Skyrim's own forges and rack stand where Skyrim puts them: Whiterun's bench kept its spot, measured from the forge where it now stands; Riften's forge stands on the old spot, so the bench is beside it; Windhelm's rack is back beside the old spot, so the bench is behind the smith.
 
 No bench, and why, measured over the same load order:
 
@@ -227,7 +227,7 @@ No bench, and why, measured over the same load order:
 
 Never at the charcoal kiln (#2337): the harness refuses any bench within 1,000 units of one.
 
-Never on a road or street (#9501, 22 Dec 2026): no part of a bench or the place its woodworker stands lies on a triangle the navmesh marks as a preferred path, the roads and streets Bethesda sets so people walk them, the same rule the stations keep (#8980). Dawnstar's bench stood on the boards people walk past Rustleif's forge. A town's offset and turn in SITES are where its bench is wanted; when that spot breaks a rule, the bench stands at the clear spot nearest it, a turn costing as much as 60 units, within 640 units of the forge or of the spot it wants, and the table records the offset it wanted and why it moved. Measured 22 Dec 2026, Whiterun's, Riften's and Falkreath's benches move this way, so their rows above say where they were wanted; `game/data/woodworking-benches.json` says where they stand.
+Never on a road or street (#9501, 22 Dec 2026): no part of a bench or the place its woodworker stands lies on a triangle the navmesh marks as a preferred path, the roads and streets Bethesda sets so people walk them, the same rule the stations keep (#8980). Dawnstar's bench stood on the boards people walk past Rustleif's forge. A town's offset and turn in SITES are where its bench is wanted; when that spot breaks a rule, the bench stands at the clear spot nearest it, tried every 15 degrees, a turn costing as much as 60 units, within 640 units of the forge or of the spot it wants, and the table records the offset it wanted and why it moved. Measured 22 Dec 2026, Whiterun's old spot was on the main street and nothing within 800 units of its forge is clear, so its bench is wanted across the street now. Riften's and Falkreath's benches move by the search, so their rows above say where they were wanted; `game/data/woodworking-benches.json` says where they stand.
 
 To move one: `python scripts/dev/Build-WoodworkingBenches.py --search <town>` lists the clear spots the build picks from, nearest the forge first. Change the town's offset or turn in SITES, run the builder without `--search`, and run the harness.
 
