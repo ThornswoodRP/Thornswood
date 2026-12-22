@@ -102155,7 +102155,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     White Ridge Barrow. Bethesda set three and four ruby geodes there, and
     every one stood shut, because ruby is White Ridge Sanctum's. The content
     plugin makes a garnet and a diamond geode of each ruby geode's shape
-    (scripts/mods/Add-ContentRecords.py), and Thornswood-Last.esp gives each
+    (scripts/mods/content_records/gem_geodes.py), and Thornswood-Last.esp gives each
     of those placed geodes the geode of the gem whose place it stands in
     (scripts/mods/Build-LastPlugin.py, step 10b), so the rock, the spot and
     the model are Bethesda's own.
@@ -102176,16 +102176,21 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     }
   };
   /*
-    THE FLAWLESS ROLL (#4674). Done when: "a master Miner can mine garnets
-    and diamonds from their own geodes, with flawless as the rarer roll."
-    A swing at the garnet or the diamond place gives the flawless gem one
-    time in five, the master's 20% chance of one more at a common seam, and
-    the plain gem the other four. It is still one gem and one of the work's
-    draws. Only these two roll it: the world hands out flawless garnets and
-    flawless diamonds in its dungeon goods, and nothing made them; it hands
-    out no flawless ruby, sapphire, emerald or amethyst.
+    THE FLAWLESS ROLL (#4674, #9760). Done when: "a master Miner can mine
+    garnets and diamonds from their own geodes, with flawless as the rarer
+    roll." A swing at a gem's place gives the flawless gem one time in five,
+    the master's 20% chance of one more at a common seam, and the plain gem
+    the other four. It is still one gem and one of the work's draws. Every
+    gem of the six rolls it: the world hands out flawless garnets and
+    diamonds in its dungeon goods, and the open jewellery recipes ask for a
+    flawless amethyst, emerald, ruby or sapphire (#9133, #9760), and nothing
+    else makes any of them.
   */
   var FLAWLESS = {
+    'Amethyst': '6851e:Skyrim.esm',
+    'Emerald': '68520:Skyrim.esm',
+    'Ruby': '68522:Skyrim.esm',
+    'Sapphire': '68523:Skyrim.esm',
     'Garnet': '68521:Skyrim.esm',
     'Diamond': '6851f:Skyrim.esm'
   };
