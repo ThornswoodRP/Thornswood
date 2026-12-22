@@ -9,8 +9,8 @@
 // day; other wells and boiled water still work.
 //
 // #4790: where water came from is the bottle's own record. The water bucket
-// fills River Water (the content plugin's), a well fills Glacier Water, and a
-// boil turns every River Water carried into Glacier Water in one write of the
+// fills River Water (the content plugin's), a well fills Clean Water, and a
+// boil turns every River Water carried into Clean Water in one write of the
 // pack. A drink is judged by the bottle drunk, so a river bottle handed on is
 // still river water, and the giver's next clean bottle is still clean.
 //
@@ -48,10 +48,10 @@ const WELLS = table('WELLS');
 yes('the needs block is in the gamemode', !!needsBlock);
 yes('the well table is in the gamemode, read out of the load order', !!WELLS && Array.isArray(WELLS.items) && WELLS.items.length > 0);
 
-const EMPTY = 0xf2012, FULL = 0x13f598, RIVER = 0x5018040;
+const EMPTY = 0xf2012, FULL = 0x5018042, RIVER = 0x5018040;
 const COOK = 'a5cb3:Skyrim.esm', WELL_ACT = '18030:Thornswood-Content.esp';
 function idOf(d) {
-  return d === 'f2012:Skyrim.esm' ? EMPTY : d === '13f598:WindhelmSSE.esp' ? FULL : d === '18040:Thornswood-Content.esp' ? RIVER : 0;
+  return d === 'f2012:Skyrim.esm' ? EMPTY : d === '18042:Thornswood-Content.esp' ? FULL : d === '18040:Thornswood-Content.esp' ? RIVER : 0;
 }
 
 function rig() {
@@ -118,7 +118,7 @@ if (ready) {
   yes('activating anything that is not listed fills nothing', N.activatedWater(A, 'ref:Test.esm', 'other:Test.esm', '') === '');
   yes('a well with no empty bottle fills nothing', /empty bottle/.test(N.activatedWater(A, 'w1:Test.esm', WELL_ACT, '')));
   r.addItem(A, 'f2012:Skyrim.esm', 10);
-  yes('a well with an empty bottle fills it with Glacier Water, clean', /clean/.test(N.activatedWater(A, 'w1:Test.esm', WELL_ACT, '')) &&
+  yes('a well with an empty bottle fills it with Clean Water, clean', /clean/.test(N.activatedWater(A, 'w1:Test.esm', WELL_ACT, '')) &&
     r.count(A, EMPTY) === 9 && r.count(A, FULL) === 1 && r.count(A, RIVER) === 0);
   yes('the same well again is on cooldown and says for how long',
     /drawn from this well today/.test(N.activatedWater(A, 'w1:Test.esm', WELL_ACT, '')) &&
@@ -151,7 +151,7 @@ if (ready) {
   // #4790: a river bottle handed on is still river water, and the giver's
   // next clean bottle is still clean.
   const D = 10; r.seed(D);
-  r.addItem(C, '13f598:WindhelmSSE.esp', 1);
+  r.addItem(C, '18042:Thornswood-Content.esp', 1);
   N.activatedWater(C, 'b1:Test.esm', RIVER_ACT, '');   // a third River Water
   // C hands one River Water to D: the record goes with the bottle.
   r.takeItemById(C, RIVER, 1); r.addItem(D, '18040:Thornswood-Content.esp', 1);
@@ -177,7 +177,7 @@ if (ready) {
   r.clock.now += 61 * 1000;
   const fullBefore = r.count(C, FULL);
   r.fire(C, 90);
-  yes('a minute at the fire turns every River Water carried into Glacier Water (#4790)',
+  yes('a minute at the fire turns every River Water carried into Clean Water (#4790)',
     r.count(C, RIVER) === 0 && r.count(C, FULL) === fullBefore + 2);
   r.fouled.length = 0;
   before = r.thirst(C);
@@ -197,8 +197,8 @@ if (ready) {
     r.fouled.length === 0 && r.count(C, RIVER) === 1);
   r.takeItemById(C, RIVER, 1);
 
-  // A bottle the server never saw filled is Glacier Water, and safe.
-  r.addItem(A, '13f598:WindhelmSSE.esp', 2);
+  // A bottle the server never saw filled is Clean Water, and safe.
+  r.addItem(A, '18042:Thornswood-Content.esp', 2);
   r.fouled.length = 0;
   N.consumed(A, FULL); N.consumed(A, FULL);
   yes('a bottle the server never saw filled is safe', r.fouled.length === 0);

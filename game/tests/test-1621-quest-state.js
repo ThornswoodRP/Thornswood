@@ -646,6 +646,8 @@ unread({v:1,open:{},cool:null}, 'a null cooldown map');
 }
 
 // ------------------------------------------------------- the pages -------
+// swing marks the pick in the air with pickUp (#9512): the real one runs beside it.
+const PICKUP=(function(){const a=gm.indexOf('function pickUp(actorId, ms) {');return a<0?'':gm.slice(a,gm.indexOf('\n',a)+1);})();
 {
   const timers=[],writes=[];
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
@@ -653,7 +655,7 @@ unread({v:1,open:{},cool:null}, 'a null cooldown map');
   const ctx={mp:{set:(...args)=>writes.push(args)},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},
     clearTimeout(){},guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(PICKUP,ctx);vm.runInContext(gm.slice(start,finish),ctx);
   let alive=true;ctx.swing(36,'mine',null,{alive:()=>alive});alive=false;
   const count=writes.length;timers.forEach(t=>t.fn());
   yes('the real swing cleanup cannot write after its owner is revoked',writes.length===count);
@@ -843,7 +845,7 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(PICKUP,ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   ctx.swing(90,'old',null,{alive:()=>{ctx.swing(90,'new',null,{});return true;}});
   timers[0].fn();
   yes('a cleanup validation callback cannot erase a newer swing',writes.at(-1)[2].anim==='new');
@@ -913,7 +915,7 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(PICKUP,ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   publish=true;ctx.swingEnd(95,1);
   const before=writes.length;
   timers.filter(t=>t.ms===1500).forEach(t=>t.fn());

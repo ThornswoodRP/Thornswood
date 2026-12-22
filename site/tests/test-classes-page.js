@@ -389,7 +389,8 @@ yes('and the page says they are Platewright work, not anybody\'s',
 
 // No profession: nothing that is somebody's work gets made (#1037).
 const newcomer = P.fresh();
-const sample = rows.filter(function (r) { return !r.race && !r.nobody; });
+// A class's own row (#4675) is gated by the class, with its own sentence.
+const sample = rows.filter(function (r) { return !r.race && !r.nobody && !r.cls; });
 const refusedAll = sample.every(function (r) {
   return gates(newcomer).craftAnswer(1, r).refusal === NO_PROFESSION;
 });

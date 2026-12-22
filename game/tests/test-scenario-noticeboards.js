@@ -179,8 +179,12 @@ yes('E4 Hroki, Steward of Windhelm, sets it to 30 at the door, and what is owed 
 
 // ---------------------------------------------------------- F. restart --
 const keep = JSON.stringify(w.readPrivate('property.json'));
-function placedCount() { return w.did.filter(function (d) { return d[2] === 'placed'; }).length; }
+// The board's and the box's own bases: a restart stands up other things of
+// its own (a dungeon den's stray, #8109), which are not the board's.
+const boardBases = new Set(w.did.filter(function (d) { return d[2] === 'placed' && (d[1] === b.ref || d[1] === b.boxRef); }).map(function (d) { return d[3]; }));
+function placedCount() { return w.did.filter(function (d) { return d[2] === 'placed' && boardBases.has(d[3]); }).length; }
 const placedBefore = placedCount();
+yes('F1 the board and its box were put down before the restart (' + [...boardBases].join(', ') + ')', boardBases.size === 2 && placedBefore >= 2);
 const r = w.restart();
 if (r) { attachScenarioReservation(w); }
 yes('F1 the server restarts and the gamemode loads again', r.loaded);
@@ -190,7 +194,7 @@ const after = w.readPrivate('property.json');
 yes('F1 the notice and the job are as they were', JSON.stringify(after.notices) === JSON.stringify(JSON.parse(keep).notices));
 yes('F1 the rent is as it was', JSON.stringify(after.claims[HOUSE].rent) === JSON.stringify(JSON.parse(keep).claims[HOUSE].rent));
 yes('F1 Hroki is still the steward', w.box().__thornswoodProperty.isStewardOf(2000, 'windhelm'));
-yes('F1 the board and the box still stand, and nothing was put down again (' + (placedCount() - placedBefore) + ' placed)',
+yes('F1 the board and the box still stand, and neither was put down again (' + (placedCount() - placedBefore) + ' placed)',
     P().boards().windhelm.ref === b.ref && P().boards().windhelm.boxRef === b.boxRef && placedCount() === placedBefore);
 
 // ------------------------------------------------------------- Z. clean --

@@ -296,6 +296,11 @@ pays one tier higher. A few burial goods are found
 only this way. A dead body can be searched too, and anything good on
 it is rare.
 
+[Pets](systems/pets.md). No NPC followers. A few tier 4 and tier 5
+dungeons have a stray in a den, tamed with the food it eats. A character
+keeps one pet, which follows them, keeps out of fights, and leaves and
+comes back with them.
+
 [Notice boards](systems/noticeboards.md). One board a hold. 20 gold for a
 notice, 30 for a job. A letter costs the board fee plus 15 for the
 courier, paid by the sender. The newest ten show.

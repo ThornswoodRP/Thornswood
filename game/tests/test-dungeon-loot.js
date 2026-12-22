@@ -123,6 +123,7 @@ function rig(random, seed, extraKeep, themes) {
     records[idOf(desc)] = edidRecord(edid);
   };
   api.ledger = function () { return JSON.parse(JSON.stringify(saved)); };
+  api.store = function (id) { return store[id] || {}; };
   return api;
 }
 
@@ -533,6 +534,36 @@ if (block) {
   wolfRig.putBody(0x22, 'wolf:Skyrim.esm', dead);
   yes('a hunter carcass is not paid by the body table', wolfRig.onBody(1, 0x22) === null);
   yes('a hunter carcass hands nothing', wolfRig.given.length === 0);
+}
+
+// A used trap comes back when its room has rested (#8918): the first stage
+// destruction takes a reference to is answered with the room's rest, the
+// chests' and enemies' rest, as the reference's reloot time in seconds.
+if (block) {
+  const api = rig();
+  function setOff(id, cell, oldStage) {
+    api.putActor(id, cell);
+    return api.onDestructionStage(id, oldStage);
+  }
+  const back = id => api.store(id).relootTime;
+  yes('a pool set off in a tier 1 room comes back after 30 minutes',
+    setOff(0x9b0ed, '371de:Skyrim.esm', 0) === true && back(0x9b0ed) === 30 * 60);
+  yes('one in a tier 4 room after 90 minutes',
+    setOff(0x501, '142f0:Dragonborn.esm', 0) === true && back(0x501) === 90 * 60);
+  yes('one in a room with no tier rests as tier 1 does',
+    setOff(0x502, '165a7:Skyrim.esm', 0) === true && back(0x502) === 30 * 60);
+  yes('the room is read with its case ignored, as the chests read it',
+    setOff(0x503, '142F0:Dragonborn.esm', 0) === true && back(0x503) === 90 * 60);
+  api.putActor(0x504, '142f0:Dragonborn.esm');
+  yes('a later stage is not timed again (the engine asks for the reloot once)',
+    api.onDestructionStage(0x504, 2) === false && back(0x504) === undefined);
+  yes('every tier rests as its chests do',
+    [1, 2, 3, 4, 5].every(t => api.RETURN_MIN[t] > 0) && api.trapRestSeconds('') === api.RETURN_MIN[1] * 60);
+  const after = src.slice(b);
+  yes('the gamemode answers OnDestructionStageChanged through guard() and never refuses it',
+    /mp\['onPapyrusEvent:OnDestructionStageChanged'\] = guard\('onPapyrusEvent:OnDestructionStageChanged', function \(refrId, oldStage\) \{[\s\S]*?onDestructionStage\(refrId, oldStage\);\s*return true;\s*\}\);/.test(after));
+  const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'dungeon-loot.md'), 'utf8').replace(/\s+/g, ' ');
+  yes('the loot page says when a used trap comes back', /## Traps/.test(page) && /comes back when its room has rested/.test(page));
 }
 
 // The burial set is dungeon only (Patrick, 26 October 2026, #4676): its four

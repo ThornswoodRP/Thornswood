@@ -61,7 +61,7 @@ const SP = {
   flames: '12fcd:Skyrim.esm', sparks: '2dd2a:Skyrim.esm', frostbite: '2b96b:Skyrim.esm',
   firebolt: '12fd0:Skyrim.esm', firestorm: '7a82b:Skyrim.esm', zombie: '7e8e1:Skyrim.esm'
 };
-const MOD_SPELL = '1f00:Apocalypse - Magic of Skyrim.esp';   // a stand-in record for a mod's spell
+const MOD_SPELL = '1f00:Odin - Skyrim Magic Overhaul.esp';   // a stand-in record for a mod's spell
 const PERK = 'f2ca7:Skyrim.esm';                           // DestructionNovice00, the half cost perk
 const REANIMATE_FX = '7e8e0:Skyrim.esm';                    // an effect of the Reanimate archetype
 Object.keys(SP).forEach(function (k) { if (k !== 'zombie') { w.record(SP[k], 'SPEL'); } });
@@ -80,7 +80,7 @@ function tome(desc, spell) {
 const T = {
   firebolt: tome('a26fd:Skyrim.esm', SP.firebolt), sparks: tome('9cd53:Skyrim.esm', SP.sparks),
   frostbite: tome('9cd52:Skyrim.esm', SP.frostbite), flames: tome('9cd51:Skyrim.esm', SP.flames),
-  mod: tome('1f01:Apocalypse - Magic of Skyrim.esp', MOD_SPELL)
+  mod: tome('1f01:Odin - Skyrim Magic Overhaul.esp', MOD_SPELL)
 };
 
 const ARCANAEUM = '13810:Skyrim.esm', HALL = [0, 0, 0];

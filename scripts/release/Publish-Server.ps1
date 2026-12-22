@@ -548,6 +548,20 @@ if ($distWhy) {
 }
 if ($FromStore) { Say ('{0,-22} {1}' -f 'server build', ('from the store on the box, the build records\server-build.json names (engine ' + $recShort + ')')) 'DarkGray' }
 else { Say ('{0,-22} {1}' -f 'built server', $Dist) 'DarkGray' }
+# And the build may be packed at all: its settings fit the channel (#1114,
+# #1222) and every server file is the recorded build (#1214). The export makes
+# the same check before it packs, and it is made here too, before the gamemode
+# artifact is built, copied into the build and stamped (#9635): until then a
+# build the export was going to refuse paid all of that, and a second
+# PowerShell for the export, to be told no by the export's first lines.
+# -SkipBuild packs nothing and is held where its zip is read below.
+if (-not $FromStore -and -not $SkipBuild) {
+    . $settingsLib
+    . (Join-Path $Here 'RecordShape.ps1')
+    . (Join-Path $Here 'PayloadBuild.ps1')
+    try { $null = Assert-ThornswoodPayloadBuild -Dist $Dist -Record $Record -Channel $Channel }
+    catch { Die $_.Exception.Message }
+}
 
 # ------------------------------------------------------------- gamemode ------
 # The gamemode is edited in game\ and packaged from dist\server. Those are two

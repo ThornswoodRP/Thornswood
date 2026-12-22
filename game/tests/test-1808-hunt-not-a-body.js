@@ -3,7 +3,8 @@
 // #1808. game/data/hunts.json carried bodies a hunter never stands over: the
 // guardian spirits, the Companions' wolf spirits, the Spectral Warhound, spell
 // actors (Fire Storm, Odin's Flaming Thrall and familiars, Arvak, a summoned
-// frost troll, YokuWeapons' Jar Bomb), a mod's hidden actors (Odin's Buried
+// frost troll, and until it left the collection (#9569) YokuWeapons' Jar
+// Bomb), a mod's hidden actors (Odin's Buried
 // Storage, FishingInSkyrim's net) and DLC2EncNetchTest, a test netch whose
 // death item is the mammoth's. The table's own rule is a race carrying
 // ActorTypeAnimal, and every one of those has such a race.
@@ -39,7 +40,6 @@ const GONE = {
   "9ce28:Skyrim.esm": "Flaming Thrall",
   "877eb:Skyrim.esm": "Fire Storm",
   "1b829f:Odin - Skyrim Magic Overhaul.esp": "Buried Storage",
-  "863:YokuWeapons.esp": "Jar Bomb",
   "f9060:Skyrim.esm": "Spectral Warhound",
   "58303:Skyrim.esm": "Kodlak's Wolf Spirit",
   "d64:FishingInSkyrim.esp": "FishingInSkyrim's net"
@@ -49,9 +49,11 @@ for (const k of Object.keys(GONE)) {
   yes("hunts.json has no row for " + GONE[k] + " (" + k + ") and lists it under skipped with a reason",
     !hunts.hunts[k] && !hunts.detail[k] && !!sk && sk.why.length > 20);
 }
-yes("hunts.json keeps the arena's animal gladiators, a bear, a wolf and a sabre cat with their own parts",
-  ["c12a", "c12b", "c12c"].every(function (b) { return !!hunts.hunts[b + ":Solitude Arena.esp"]; }) &&
-  hunts.hunts["c12a:Solitude Arena.esp"].gives.some(function (g) { return g.name === "Bear Pelt"; }));
+// The arena's animal gladiators were checked here until Solitude Arena left
+// the collection (#9569); Skyrim's own bear stands for a real animal kept.
+yes("hunts.json keeps a real animal, Skyrim's bear, with its own parts",
+  !!hunts.hunts["23a8a:Skyrim.esm"] &&
+  hunts.hunts["23a8a:Skyrim.esm"].gives.some(function (g) { return g.name === "Bear Pelt"; }));
 yes("no row gives a mammoth's parts but a mammoth's",
   Object.keys(hunts.hunts).every(function (k) {
     const r = hunts.hunts[k];

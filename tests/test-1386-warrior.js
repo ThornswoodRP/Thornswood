@@ -1489,9 +1489,12 @@ for (const field of ['life','runtime']) {
   yes('the front has a Plant block beside the maneuver rows', !!fromView && a >= 0 && b > a && c > b);
   if (fromView && a >= 0 && b > a && c > b) {
     const clock = { t: 1000000 };
-    const hooks = [], updates = [], said = [];
+    // The fork's hook scripts (#9057): the script's own clock is the same pretend one.
+    const hook = require('./hook-scripts').newHook({ Date: { now: function () { return clock.t; } } });
+    const updates = [], said = [];
     const sp = {
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
     const api = new Function('sp', 'guard', 'say', 'log', 'Date', 'maneuversToPage',
@@ -1500,12 +1503,12 @@ for (const field of ['life','runtime']) {
       sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); }, function (t) { said.push(String(t)); },
       { now: function () { return clock.t; } }, function () { });
     yes('Plant hooks staggerStart on your own character and nobody else\'s',
-      hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14 && hooks[0].pattern === 'staggerStart');
+      hook.adds.length === 1 && hook.adds[0].first === 0x14 && hook.adds[0].last === 0x14 && hook.adds[0].pattern === 'staggerStart');
+    yes('...as a hook script, run on the game thread where the event is', typeof hook.adds[0].what === 'string');
     const stagger = function () {
-      const ctx = { animEventName: 'staggerStart', selfId: 0x14 };
-      hooks[0].h.enter(ctx);
+      const out = hook.send(0x14, 'staggerStart', true);
       updates.forEach(function (f) { f(); });
-      return ctx.animEventName;
+      return out;
     };
     const view = function (on) {
       const row = { key: 'plant', name: 'Plant', stamina: 20, cooldown: 60, ready: !on, seconds: 8 };
@@ -1531,6 +1534,9 @@ for (const field of ['life','runtime']) {
     view(true);
     api.fromView(JSON.stringify({ v: 1, panel: { maneuvers: [{ key: 'rush', name: 'Rush', stamina: 15, cooldown: 30, ready: true }] } }));
     yes('a view with no Plant row in it ends Plant', stagger() === 'staggerStart');
+    view(true);
+    yes('another character\'s stagger is never this file\'s', hook.send(0x15, 'staggerStart', true) === 'staggerStart');
+    yes('the hook script never threw', hook.errors.length === 0);
   }
 }
 

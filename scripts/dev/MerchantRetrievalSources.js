@@ -19,7 +19,7 @@ const measured=doc=>{
 };
 function validateRetrievalSources(doc,population,content,roster) {
  const fail=()=>{throw new Error('Invalid retrieval source evidence');};
- if(!doc||hash(measured(doc))!=='a1d1d7821ca446fd9295ff9747608550e4826ec351b761335dda86df8c94281a'||
+ if(!doc||hash(measured(doc))!=='8ae0239a672181046b598d413b7ac455fa91759151ab890babf3309f03b7ca99'||
    !population||loadOrderSha256(population)!==doc.loadOrderSha256||
    !Buffer.isBuffer(content)||crypto.createHash('sha256').update(content).digest('hex')!==doc.contentSha256||
    !roster||!Array.isArray(roster.merchants))fail();

@@ -69,7 +69,7 @@ const CABBAGE = '64b3f:Skyrim.esm';
 const CHEESE = '64b34:Skyrim.esm';     // Eidar Cheese Wheel, prepared
 const APPLE = '64b2e:Skyrim.esm';      // Red Apple, ingredient
 const SKOOMA = '57a7a:Skyrim.esm';
-const GOODBERRY = '2844d3:Triumvirate - Mage Archetypes.esp';
+const POTION = '3eadd:Skyrim.esm';     // Potion of Minor Healing
 
 function rig() {
   const needs = {}, bars = {}, down = {}, dead = {}, writes = [];
@@ -212,7 +212,7 @@ if (ok) {
   }
 
   // ---------------------------------------------------------- 6. potions --
-  yes('6 Goodberry is still a potion, the first one whole', r.N.effectScale(77, idOf(GOODBERRY)) === 1);
+  yes('6 a healing potion is still a potion, the first one whole', r.N.effectScale(77, idOf(POTION)) === 1);
   yes('6 a brewed potion lands whole', r.N.effectScale(78, 0xff000123) === 1);
 }
 

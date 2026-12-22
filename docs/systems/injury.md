@@ -25,6 +25,12 @@ that the wait was far too long (#7705). It is a staff setting now, from 1
 to 30 minutes, set on the Office tab of the Esc menu with no release; a change is
 for the next person to go down (#6409).
 
+While you are down, anybody beside you can open your pack and take from
+it, without sneaking: look at you and press the Rob key, which reads Open
+their pack (Patrick, 20 Dec 2026, #9546). They take what you carry and do
+not wear, under the same take limit as a body. Once you are up, the pack
+shuts.
+
 If the world did it (a draugr, a fall, a fire with no killer), and
 nobody stabilizes you, you wake in the temple with the breaks and
 diseases you had.

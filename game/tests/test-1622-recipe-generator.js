@@ -122,7 +122,10 @@ items.forEach(function (it) {
   else { wrong.push(""); }
 });
 wrong.forEach(function (w) { if (w) { console.log("      " + w); } });
-yes("every cut owned row in recipes.json carries book cut, as the build writes it (" + cutOwned + ")", cutOwned > 3000);
+// The cut file's own count, not a floor: what it cuts moves with every pick
+// (#9603 put recipes back, #9569 took mods out).
+yes("every cut owned row in recipes.json carries book cut, as the build writes it (" + cutOwned + ")",
+  cutOwned > 0 && cutOwned + cutRefused === (cutDoc.counts || {}).cut);
 yes("every cut row nobody owned is refused, as the build writes it (" + cutRefused + ")", cutRefused > 200);
 const rollRows = items.filter(function (it) { return ROLL[it.disposition]; }).length;
 yes("every embassy and thalmor row carries its roll (" + rolled + ")",
@@ -140,7 +143,7 @@ try { BLOCK = recSrc ? new Function("return " + recSrc.slice("var RECIPES_BY_ID 
 yes("the RECIPES_BY_ID block reads", !!BLOCK && Object.keys(BLOCK).length > 1500);
 const cutFiring = Object.keys(recipes.recipes).filter(function (k) { return recipes.recipes[k].book === "cut" && recipes.recipes[k].fires; });
 yes("every cut row the server is asked about is a row nobody makes in the block, with the build's sentence (" + cutFiring.length + ")",
-  !!BLOCK && cutFiring.length > 1000 && cutFiring.every(function (k) { return BLOCK[k] && BLOCK[k].nobody === CUT_SENTENCE && !BLOCK[k].half; }));
+  !!BLOCK && cutFiring.length > 0 && cutFiring.every(function (k) { return BLOCK[k] && BLOCK[k].nobody === CUT_SENTENCE && !BLOCK[k].half; }));
 yes("every rolled row carries its roll in the block",
   !!BLOCK && Object.keys(recipes.recipes).filter(function (k) { return recipes.recipes[k].roll; })
     .every(function (k) { return BLOCK[k] && BLOCK[k].roll === recipes.recipes[k].roll; }));

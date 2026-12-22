@@ -5,7 +5,7 @@ const roster=require('../../game/data/merchant-roster.json'),population=require(
 const copy=value=>JSON.parse(JSON.stringify(value));
 const before=JSON.stringify([roster,population]),doc=createAlphaMerchantLedger(roster,population);
 assert.equal(JSON.stringify([roster,population]),before);
-assert.equal(Object.keys(doc.entries).length,249);assert.equal(Object.values(doc.entries).filter(Boolean).length,60);
+assert.equal(Object.keys(doc.entries).length,roster.history.length);assert.equal(Object.values(doc.entries).filter(Boolean).length,60);
 assert.equal(Object.values(doc.entries).filter(Boolean).reduce((sum,row)=>sum+row.purse,0),15000);
 assert.equal(doc.version,2,'the generated ledger is the one-shape version from #2870');
 assert.equal(doc.sha256,crypto.createHash('sha256').update(JSON.stringify([2,doc.entries])).digest('hex'));

@@ -118,6 +118,9 @@ const ENGINE_METHODS = [
   'setNpcDifficultyTier', 'updateNpcMovement', 'stopNpcMovement', 'getNavmeshRecords', 'getNpcAIState',
   'getActorRuntimeIdentity', 'getActorLearnedSpells', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
+  // ThornswoodRP/skymp#341 (Thornswood #8886): kept placements the server makes
+  // although Thornswood-Last.esp switches their record off.
+  'setServerMadeNpcPlacements',
   // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
   'setNamesKnownOnly', 'setKnownNames',
   // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
@@ -372,6 +375,7 @@ function world(opts) {
 
   /* The placed cast and the runtime identities, as WorldState keeps them. */
   let npcExcluded = new Set();
+  let npcServerMade = new Set();
   let runtimeIds = new Map(), nextRuntime = 1;
   function runtimeIdentity(id) { if (!runtimeIds.has(id)) { runtimeIds.set(id, nextRuntime++); } return runtimeIds.get(id); }
   let placedActorIds = null;
@@ -877,9 +881,27 @@ function world(opts) {
       ids.forEach(function (id) {
         const r = records.get(id >>> 0);
         if (!r || r.type !== 'ACHR') { throw new Error('An NPC exclusion must name an ACHR record'); }
+        if (npcServerMade.has(id >>> 0)) { throw new Error('A server-made NPC placement cannot be excluded'); }
       });
       npcExcluded = new Set(ids.map(function (id) { return id >>> 0; }));
       npcExcluded.forEach(function (id) { const row = store.get(id); if (row) { row.serverControlled = true; row.isDisabled = true; } });
+    },
+    // WorldState::SetServerMadeNpcPlacements (#8886): the whole list is checked
+    // before it replaces the last one; each id names a placed NPC from the
+    // plugins, not the human's own reference and not excluded. A stand-in holds
+    // only the records its harness declared, while the real server holds every
+    // plugin's, so an id it was never given is a placement outside this world
+    // and is taken; a declared record that is not a placed NPC is refused.
+    setServerMadeNpcPlacements: function (ids) {
+      if (!Array.isArray(ids)) { throw new Error('Server-made NPC placements must be an array'); }
+      if (ids.length > 20000) { throw new Error('Too many server-made NPC placements'); }
+      ids.forEach(function (id) {
+        if (!Number.isInteger(id) || id <= 0 || id >= 0xff000000 || id === 0x14) { throw new Error('A server-made NPC placement must name a placed NPC'); }
+        const r = records.get(id >>> 0);
+        if (r && r.type !== 'ACHR') { throw new Error('A server-made NPC placement must name a placed NPC'); }
+        if (npcExcluded.has(id >>> 0)) { throw new Error('An excluded NPC placement cannot be server-made'); }
+      });
+      npcServerMade = new Set(ids.map(function (id) { return id >>> 0; }));
     },
     setNpcServerControlled: function (id, on) {
       if (typeof on !== 'boolean') { throw new Error('controlled must be boolean'); }

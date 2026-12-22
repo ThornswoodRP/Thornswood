@@ -36,7 +36,7 @@ const proofFields = ['owner', 'half', 'rank', 'out', 'makes', 'bench', 'inputIte
 // Settled class-Novice slots. Recipe/output authority stays in the catalogue.
 const beginnerClasses = new Map([
   ['1a67c:Skyrim.esm', 'miner'], ['19dd0:Skyrim.esm', 'fisher'],
-  ['1939ba:aaaGraniteHill.esp', 'hunter'], ['198a0:Skyrim.esm', 'farmer'],
+  ['19819:Skyrim.esm', 'hunter'], ['198a0:Skyrim.esm', 'farmer'],
   ['1aa61:Skyrim.esm', 'gatherer']
 ]);
 

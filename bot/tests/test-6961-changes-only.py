@@ -133,6 +133,19 @@ class Channel(object):
         self.id = next(IDS)
         self.position = self.id
         self.channels = []
+        # A forum's posts, for the index every run keeps (#7535, #9736).
+        self.threads = []
+        self.available_tags = []
+
+    def archived_threads(self, limit=None):
+        async def none():
+            return
+            yield
+        return none()
+
+    async def create_thread(self, **kw):
+        self.guild.calls.append(('create_thread', self.name, kw))
+        raise AssertionError('the stand-in server already has every index post')
 
     @property
     def type(self):
@@ -242,7 +255,53 @@ def live_server():
         for s in specs:
             if s.get('make', True) and s['kind'] != 'voice':
                 named(g, B._place_name(B.place_key(catname, s)), catname).topic = B.topic_text(g, s)
+    # Every index post as the last run left it, so a run with nothing to do
+    # finds it right (#9736: a run of the plan's changes keeps it).
+    for catname, specs in B.PLAN:
+        for s in specs:
+            if s.get('index') and s.get('make', True):
+                forum = named(g, B._place_name(B.place_key(catname, s)), catname)
+                forum.threads.append(IndexPost(forum, s['index']))
     return g, state
+
+
+class Said(object):
+    def __init__(self, post, author_id, content):
+        self.post = post
+        self.author = types.SimpleNamespace(id=author_id)
+        self.content = content
+
+    async def edit(self, **kw):
+        self.post.forum.guild.calls.append(('index.edit', self.post.name, kw))
+        self.content = kw.get('content', self.content)
+
+
+class IndexPost(object):
+    """A forum's index post as a run left it: the bot's, pinned, its words
+       law_index_text of a forum with no other post (#7535)."""
+    def __init__(self, forum, title):
+        self.forum = forum
+        self.id = next(IDS)
+        self.name = title
+        self.owner_id = forum.guild.me.id
+        self.applied_tags = []
+        self.archived = False
+        self.flags = types.SimpleNamespace(pinned=True)
+        self.msgs = [Said(self, self.owner_id, c) for c in B.law_index_text(title, [], [], skip=self.id)]
+
+    def history(self, limit=None, oldest_first=True):
+        msgs = list(self.msgs)
+
+        async def gen():
+            for m in msgs:
+                yield m
+        return gen()
+
+    async def edit(self, **kw):
+        self.forum.guild.calls.append(('index.post.edit', self.name, kw))
+
+    async def send(self, content):
+        self.forum.guild.calls.append(('index.send', self.name, content))
 
 
 def named(g, name, cat):

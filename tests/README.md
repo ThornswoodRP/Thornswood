@@ -219,7 +219,6 @@ $env:THORNSWOOD_DATA = 'C:\Thornswood\Game\Data'
 $env:THORNSWOOD_PLUGINS = 'C:\Thornswood\Profile\Default\plugins.txt'
 $env:TS_DATA = $env:THORNSWOOD_DATA
 $env:TS_PLUGINS = $env:THORNSWOOD_PLUGINS
-$env:GAME_DATA = $env:THORNSWOOD_DATA
 $env:THORNSWOOD_GAME_DATA = $env:THORNSWOOD_DATA
 $env:SKYRIM_ESM = 'C:\Thornswood\Game\Data\Skyrim.esm'
 $env:THORNSWOOD_GAME = 'C:\Thornswood\Game'
@@ -244,7 +243,6 @@ node tests/test-2679-furniture.js
 node tests/test-3077-floor-items.js
 node tests/test-5191-content-from-sources.js
 node tests/test-arrivals.js
-node tests/test-bard-instruments.js
 node tests/test-third-party.js
 pwsh -NoProfile -File launcher/tests/test-client-by-hash.ps1
 pwsh -NoProfile -File launcher/tests/test-covered-bodies.ps1
@@ -262,9 +260,8 @@ pwsh -NoProfile -File tests/test-ship-lists.ps1
 pwsh -NoProfile -File tests/test-ship-rules.ps1
 ```
 
-- `test-2258-house-parts-hidden.js` also needs HearthFires.esm,
-  `test-5191-content-from-sources.js` Gourmet.esp and
-  `test-bard-instruments.js` PlayFluteLuteDrum.esp in that Data folder.
+- `test-2258-house-parts-hidden.js` also needs HearthFires.esm and
+  `test-5191-content-from-sources.js` Gourmet.esp in that Data folder.
 - `test-steam-updates.ps1` and `test-chargen-gone.ps1` also read Skyrim's own
   Steam copy, and `test-npc-settings.ps1` the built server's
   `scam_native.node`; without them those parts still say SKIP.

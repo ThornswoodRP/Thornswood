@@ -6204,7 +6204,7 @@
       }
     },
     {
-      "id": "q-riften-tailor-novice-pack",
+      "id": "q-riften-tailor-novice-goods",
       "name": "Fur-lined Boots and Leather Cape",
       "text": "The Tailor in the Rift needs a pair of Fur-lined Boots and a Leather Cape for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -6216,8 +6216,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "31efc3:Riften Expansion.esp",
-        "base": "1d0769:Riften Expansion.esp",
+        "reference": "4e0b3:Skyrim.esm",
+        "base": "136c5:Skyrim.esm",
         "role": "Tailor",
         "hold": "the Rift",
         "bookHold": "riften"
@@ -6347,7 +6347,7 @@
       }
     },
     {
-      "id": "q-riften-tailor-expert-pack",
+      "id": "q-riften-tailor-expert-goods",
       "name": "Brown and Black Fur Cloaks",
       "text": "The Tailor in the Rift needs two brown Fur Cloaks and two black Fur Cloaks for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -6359,8 +6359,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "31efc3:Riften Expansion.esp",
-        "base": "1d0769:Riften Expansion.esp",
+        "reference": "4e0b3:Skyrim.esm",
+        "base": "136c5:Skyrim.esm",
         "role": "Tailor",
         "hold": "the Rift",
         "bookHold": "riften"
@@ -6472,7 +6472,7 @@
       }
     },
     {
-      "id": "q-riften-tailor-master-pack",
+      "id": "q-riften-tailor-master-goods",
       "name": "Snowy Sabre and Vale Sabre Fur Cloaks",
       "text": "The Tailor in the Rift needs three snowy sabre Fur Cloaks and three vale sabre Fur Cloaks for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -6484,8 +6484,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "31efc3:Riften Expansion.esp",
-        "base": "1d0769:Riften Expansion.esp",
+        "reference": "4e0b3:Skyrim.esm",
+        "base": "136c5:Skyrim.esm",
         "role": "Tailor",
         "hold": "the Rift",
         "bookHold": "riften"
@@ -14020,7 +14020,7 @@
       }
     },
     {
-      "id": "q-morthal-smith-novice-pack",
+      "id": "q-morthal-smith-novice-goods",
       "name": "Stormcloak Helmet and Stormcloak Officer Armor",
       "text": "The Smith in Hjaalmarch needs a Stormcloak Helmet and a suit of Stormcloak Officer Armor for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14032,8 +14032,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "e24:JKs Skyrim.esp",
-        "base": "2453c:JKs Skyrim.esp",
+        "reference": "1aa65:Skyrim.esm",
+        "base": "135e8:Skyrim.esm",
         "role": "Smith",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -14180,7 +14180,7 @@
       }
     },
     {
-      "id": "q-morthal-smith-advanced-pack",
+      "id": "q-morthal-smith-advanced-goods",
       "name": "Orcish Warhammer and Stormcloak Officer Bracers",
       "text": "The Smith in Hjaalmarch needs two Orcish Warhammers and a pair of Stormcloak Officer Bracers for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14192,8 +14192,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "e24:JKs Skyrim.esp",
-        "base": "2453c:JKs Skyrim.esp",
+        "reference": "1aa65:Skyrim.esm",
+        "base": "135e8:Skyrim.esm",
         "role": "Smith",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -14345,7 +14345,7 @@
       }
     },
     {
-      "id": "q-morthal-smith-expert-pack",
+      "id": "q-morthal-smith-expert-goods",
       "name": "Stormcloak Officer Helmet and Stormcloak Helmet",
       "text": "The Smith in Hjaalmarch needs two Stormcloak Officer Helmets and two Stormcloak Helmets for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14357,8 +14357,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "e24:JKs Skyrim.esp",
-        "base": "2453c:JKs Skyrim.esp",
+        "reference": "1aa65:Skyrim.esm",
+        "base": "135e8:Skyrim.esm",
         "role": "Smith",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -14504,7 +14504,7 @@
       }
     },
     {
-      "id": "q-morthal-smith-master-pack",
+      "id": "q-morthal-smith-master-goods",
       "name": "Ebony War Axe and Steel Warhammer",
       "text": "The Smith in Hjaalmarch needs two Ebony War Axes and two Steel Warhammers for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14516,8 +14516,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "e24:JKs Skyrim.esp",
-        "base": "2453c:JKs Skyrim.esp",
+        "reference": "1aa65:Skyrim.esm",
+        "base": "135e8:Skyrim.esm",
         "role": "Smith",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -14643,7 +14643,7 @@
       }
     },
     {
-      "id": "q-morthal-carpenter-novice-pack",
+      "id": "q-morthal-carpenter-novice-goods",
       "name": "Crude Fishing Pole and Iron Ingot",
       "text": "The Carpenter in Hjaalmarch needs a Crude Fishing Pole and an Iron Ingot for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14655,8 +14655,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "b818d:Arena - Markarth Side.esp",
-        "base": "52308:Arena - Markarth Side.esp",
+        "reference": "1aa60:Skyrim.esm",
+        "base": "138b6:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -14751,7 +14751,7 @@
       }
     },
     {
-      "id": "q-morthal-carpenter-advanced-charcoal-pack",
+      "id": "q-morthal-carpenter-advanced-charcoal-goods",
       "name": "Charcoal and Crossbow",
       "text": "The Carpenter in Hjaalmarch needs two pieces of Charcoal and a Crossbow for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14762,8 +14762,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "b818d:Arena - Markarth Side.esp",
-        "base": "52308:Arena - Markarth Side.esp",
+        "reference": "1aa60:Skyrim.esm",
+        "base": "138b6:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -14847,7 +14847,7 @@
       }
     },
     {
-      "id": "q-morthal-carpenter-expert-pack",
+      "id": "q-morthal-carpenter-expert-goods",
       "name": "Falmer Arrow and Nordic Bow",
       "text": "The Carpenter in Hjaalmarch needs ninety-six Falmer Arrows and two Nordic Bows for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14859,8 +14859,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "b818d:Arena - Markarth Side.esp",
-        "base": "52308:Arena - Markarth Side.esp",
+        "reference": "1aa60:Skyrim.esm",
+        "base": "138b6:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -14972,7 +14972,7 @@
       }
     },
     {
-      "id": "q-morthal-carpenter-master-pack",
+      "id": "q-morthal-carpenter-master-goods",
       "name": "Coke and Tool Handle",
       "text": "The Carpenter in Hjaalmarch needs two pieces of Coke and two Tool Handles for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -14983,8 +14983,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "b818d:Arena - Markarth Side.esp",
-        "base": "52308:Arena - Markarth Side.esp",
+        "reference": "1aa60:Skyrim.esm",
+        "base": "138b6:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -15041,7 +15041,7 @@
       }
     },
     {
-      "id": "q-morthal-tailor-novice-pack",
+      "id": "q-morthal-tailor-novice-goods",
       "name": "Fur-Trimmed Cloak and Archmage's Hood",
       "text": "The Tailor in Hjaalmarch needs a Fur-Trimmed Cloak and an Archmage's Hood for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -15053,8 +15053,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "13c008:Arena - Markarth Side.esp",
-        "base": "13c004:Arena - Markarth Side.esp",
+        "reference": "1aa6b:Skyrim.esm",
+        "base": "135f2:Skyrim.esm",
         "role": "Tailor",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -15163,7 +15163,7 @@
       }
     },
     {
-      "id": "q-morthal-tailor-advanced-pack",
+      "id": "q-morthal-tailor-advanced-goods",
       "name": "Wedding Wreath and Fur-Trimmed Cloak",
       "text": "The Tailor in Hjaalmarch needs two Wedding Wreaths and a Fur-Trimmed Cloak for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -15175,8 +15175,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "13c008:Arena - Markarth Side.esp",
-        "base": "13c004:Arena - Markarth Side.esp",
+        "reference": "1aa6b:Skyrim.esm",
+        "base": "135f2:Skyrim.esm",
         "role": "Tailor",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -15296,7 +15296,7 @@
       }
     },
     {
-      "id": "q-morthal-tailor-expert-pack",
+      "id": "q-morthal-tailor-expert-goods",
       "name": "Snowy Sabre Fur Cloak and Fur-Trimmed Cloak",
       "text": "The Tailor in Hjaalmarch needs two snowy sabre Fur Cloaks and two Fur-Trimmed Cloaks for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -15308,8 +15308,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "13c008:Arena - Markarth Side.esp",
-        "base": "13c004:Arena - Markarth Side.esp",
+        "reference": "1aa6b:Skyrim.esm",
+        "base": "135f2:Skyrim.esm",
         "role": "Tailor",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -15429,7 +15429,7 @@
       }
     },
     {
-      "id": "q-morthal-tailor-master-pack",
+      "id": "q-morthal-tailor-master-goods",
       "name": "Black and Snowy Sabre Fur Cloaks",
       "text": "The Tailor in Hjaalmarch needs three black Fur Cloaks and three snowy sabre Fur Cloaks for marsh-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -15441,8 +15441,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "13c008:Arena - Markarth Side.esp",
-        "base": "13c004:Arena - Markarth Side.esp",
+        "reference": "1aa6b:Skyrim.esm",
+        "base": "135f2:Skyrim.esm",
         "role": "Tailor",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -17666,7 +17666,7 @@
       }
     },
     {
-      "id": "q-dawnstar-carpenter-novice-pack",
+      "id": "q-dawnstar-carpenter-novice-goods",
       "name": "Fish Trap and Iron Ingot",
       "text": "The Carpenter in the Pale needs a Fish Trap and an Iron Ingot for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -17678,8 +17678,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "33a2:JKs Skyrim.esp",
-        "base": "342f:JKs Skyrim.esp",
+        "reference": "1a6bd:Skyrim.esm",
+        "base": "1361b:Skyrim.esm",
         "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -17775,7 +17775,7 @@
       }
     },
     {
-      "id": "q-dawnstar-carpenter-advanced-pack",
+      "id": "q-dawnstar-carpenter-advanced-goods",
       "name": "Orichalcum Ingot and Fish Trap",
       "text": "The Carpenter in the Pale needs two Orichalcum Ingots and a Fish Trap for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -17787,8 +17787,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "33a2:JKs Skyrim.esp",
-        "base": "342f:JKs Skyrim.esp",
+        "reference": "1a6bd:Skyrim.esm",
+        "base": "1361b:Skyrim.esm",
         "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -17884,7 +17884,7 @@
       }
     },
     {
-      "id": "q-dawnstar-carpenter-expert-pack",
+      "id": "q-dawnstar-carpenter-expert-goods",
       "name": "Fine Fishing Pole and Fish Trap",
       "text": "The Carpenter in the Pale needs two Fine Fishing Poles and two Fish Traps for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -17896,8 +17896,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "33a2:JKs Skyrim.esp",
-        "base": "342f:JKs Skyrim.esp",
+        "reference": "1a6bd:Skyrim.esm",
+        "base": "1361b:Skyrim.esm",
         "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -18028,7 +18028,7 @@
       }
     },
     {
-      "id": "q-dawnstar-carpenter-master-pack",
+      "id": "q-dawnstar-carpenter-master-goods",
       "name": "Master Fishing Pole and Crude Fishing Pole",
       "text": "The Carpenter in the Pale needs two Master Fishing Poles and two Crude Fishing Poles for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -18040,8 +18040,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "33a2:JKs Skyrim.esp",
-        "base": "342f:JKs Skyrim.esp",
+        "reference": "1a6bd:Skyrim.esm",
+        "base": "1361b:Skyrim.esm",
         "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -19329,7 +19329,7 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-novice-pack",
+      "id": "q-dawnstar-cook-novice-goods",
       "name": "Gourd Soup and Carrot Soup",
       "text": "The Cook in the Pale needs a bowl of Gourd Soup and a bowl of Carrot Soup for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -19341,8 +19341,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "3a22:JKs Skyrim.esp",
-        "base": "3a21:JKs Skyrim.esp",
+        "reference": "1a6c8:Skyrim.esm",
+        "base": "13621:Skyrim.esm",
         "role": "Cook",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -19488,7 +19488,7 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-advanced-pack",
+      "id": "q-dawnstar-cook-advanced-goods",
       "name": "Snowberry Dumpling and Snowberry Crostata",
       "text": "The Cook in the Pale needs two Snowberry Dumplings and a Snowberry Crostata for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -19500,8 +19500,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "3a22:JKs Skyrim.esp",
-        "base": "3a21:JKs Skyrim.esp",
+        "reference": "1a6c8:Skyrim.esm",
+        "base": "13621:Skyrim.esm",
         "role": "Cook",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -19660,7 +19660,7 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-expert-pack",
+      "id": "q-dawnstar-cook-expert-goods",
       "name": "Vegetable Soup and Snowberry Crostata",
       "text": "The Cook in the Pale needs two bowls of Vegetable Soup and two Snowberry Crostatas for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -19672,8 +19672,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "3a22:JKs Skyrim.esp",
-        "base": "3a21:JKs Skyrim.esp",
+        "reference": "1a6c8:Skyrim.esm",
+        "base": "13621:Skyrim.esm",
         "role": "Cook",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -19842,7 +19842,7 @@
       }
     },
     {
-      "id": "q-dawnstar-cook-master-pack",
+      "id": "q-dawnstar-cook-master-goods",
       "name": "Mammoth Steak and Snowberry Crostata",
       "text": "The Cook in the Pale needs two Mammoth Steaks and two Snowberry Crostatas for northern coast supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -19854,8 +19854,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "3a22:JKs Skyrim.esp",
-        "base": "3a21:JKs Skyrim.esp",
+        "reference": "1a6c8:Skyrim.esm",
+        "base": "13621:Skyrim.esm",
         "role": "Cook",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -20848,7 +20848,7 @@
       }
     },
     {
-      "id": "q-winterhold-carpenter-novice-pack",
+      "id": "q-winterhold-carpenter-novice-goods",
       "name": "Splint and Poor Charcoal",
       "text": "The Carpenter in Winterhold needs a Splint and a piece of Poor Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -20860,8 +20860,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
-        "base": "7da1:Populated Cities Towns Villages Legendary.esp",
+        "reference": "1c190:Skyrim.esm",
+        "base": "1c180:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
@@ -20930,7 +20930,7 @@
       }
     },
     {
-      "id": "q-winterhold-carpenter-advanced-charcoal-pack",
+      "id": "q-winterhold-carpenter-advanced-charcoal-goods",
       "name": "Nordic Bow and Charcoal",
       "text": "The Carpenter in Winterhold needs two Nordic Bows and a piece of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -20942,8 +20942,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
-        "base": "7da1:Populated Cities Towns Villages Legendary.esp",
+        "reference": "1c190:Skyrim.esm",
+        "base": "1c180:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
@@ -21021,7 +21021,7 @@
       }
     },
     {
-      "id": "q-winterhold-carpenter-expert-pack",
+      "id": "q-winterhold-carpenter-expert-goods",
       "name": "Elven Bow and Nordic Bow",
       "text": "The Carpenter in Winterhold needs two Elven Bows and two Nordic Bows for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -21033,8 +21033,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
-        "base": "7da1:Populated Cities Towns Villages Legendary.esp",
+        "reference": "1c190:Skyrim.esm",
+        "base": "1c180:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
@@ -21148,7 +21148,7 @@
       }
     },
     {
-      "id": "q-winterhold-carpenter-master-charcoal-pack",
+      "id": "q-winterhold-carpenter-master-charcoal-goods",
       "name": "Coke and Charcoal",
       "text": "The Carpenter in Winterhold needs two pieces of Coke and two pieces of Charcoal for winter supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -21159,8 +21159,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
-        "base": "7da1:Populated Cities Towns Villages Legendary.esp",
+        "reference": "1c190:Skyrim.esm",
+        "base": "1c180:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
@@ -24173,7 +24173,7 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-advanced-pack",
+      "id": "q-falkreath-tailor-advanced-goods",
       "name": "Silver Ingot and Fur-Trimmed Cloak",
       "text": "The Tailor in Falkreath needs two Silver Ingots and a Fur-Trimmed Cloak for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -24185,8 +24185,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "1939ba:aaaGraniteHill.esp",
-        "base": "18e8b6:aaaGraniteHill.esp",
+        "reference": "19819:Skyrim.esm",
+        "base": "1364f:Skyrim.esm",
         "role": "Tailor",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -24286,7 +24286,7 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-expert-pack",
+      "id": "q-falkreath-tailor-expert-goods",
       "name": "Black Fur Cloak and Fur-Trimmed Cloak",
       "text": "The Tailor in Falkreath needs two black Fur Cloaks and two Fur-Trimmed Cloaks for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -24298,8 +24298,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "1939ba:aaaGraniteHill.esp",
-        "base": "18e8b6:aaaGraniteHill.esp",
+        "reference": "19819:Skyrim.esm",
+        "base": "1364f:Skyrim.esm",
         "role": "Tailor",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -24419,7 +24419,7 @@
       }
     },
     {
-      "id": "q-falkreath-tailor-master-pack",
+      "id": "q-falkreath-tailor-master-goods",
       "name": "Brown and Snowy Sabre Fur Cloaks",
       "text": "The Tailor in Falkreath needs three brown Fur Cloaks and three snowy sabre Fur Cloaks for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -24430,8 +24430,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "1939ba:aaaGraniteHill.esp",
-        "base": "18e8b6:aaaGraniteHill.esp",
+        "reference": "19819:Skyrim.esm",
+        "base": "1364f:Skyrim.esm",
         "role": "Tailor",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -24543,7 +24543,7 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-novice-pack",
+      "id": "q-falkreath-enchanter-novice-goods",
       "name": "Fur Boots and Fur Helmet",
       "text": "The Enchanter in Falkreath needs a pair of Fur Boots and a Fur Helmet for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -24555,8 +24555,8 @@
         "rank": "novice"
       },
       "merchant": {
-        "reference": "72c89:North Keep.esp",
-        "base": "59028:North Keep.esp",
+        "reference": "19820:Skyrim.esm",
+        "base": "1364d:Skyrim.esm",
         "role": "Enchanter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -24725,7 +24725,7 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-advanced-pack",
+      "id": "q-falkreath-enchanter-advanced-goods",
       "name": "Scaled Boots and Fur-lined Boots",
       "text": "The Enchanter in Falkreath needs two pairs of Scaled Boots and a pair of Fur-lined Boots for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -24737,8 +24737,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "72c89:North Keep.esp",
-        "base": "59028:North Keep.esp",
+        "reference": "19820:Skyrim.esm",
+        "base": "1364d:Skyrim.esm",
         "role": "Enchanter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -24904,7 +24904,7 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-expert-pack",
+      "id": "q-falkreath-enchanter-expert-goods",
       "name": "Vale Sabre Fur Cloak and Stormcloak Officer Helmet",
       "text": "The Enchanter in Falkreath needs two vale sabre Fur Cloaks and two Stormcloak Officer Helmets for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -24916,8 +24916,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "72c89:North Keep.esp",
-        "base": "59028:North Keep.esp",
+        "reference": "19820:Skyrim.esm",
+        "base": "1364d:Skyrim.esm",
         "role": "Enchanter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -25055,7 +25055,7 @@
       }
     },
     {
-      "id": "q-falkreath-enchanter-master-pack",
+      "id": "q-falkreath-enchanter-master-goods",
       "name": "Nordic Carved Armor and Stormcloak Officer Armor",
       "text": "The Enchanter in Falkreath needs two suits of Nordic Carved Armor and two suits of Stormcloak Officer Armor for forest-road supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
@@ -25067,8 +25067,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "72c89:North Keep.esp",
-        "base": "59028:North Keep.esp",
+        "reference": "19820:Skyrim.esm",
+        "base": "1364d:Skyrim.esm",
         "role": "Enchanter",
         "hold": "Falkreath",
         "bookHold": "falkreath"
@@ -29821,8 +29821,8 @@
         "rank": "advanced"
       },
       "merchant": {
-        "reference": "b818d:Arena - Markarth Side.esp",
-        "base": "52308:Arena - Markarth Side.esp",
+        "reference": "1aa60:Skyrim.esm",
+        "base": "138b6:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Hjaalmarch",
         "bookHold": "morthal"
@@ -29930,8 +29930,8 @@
         "rank": "expert"
       },
       "merchant": {
-        "reference": "33a2:JKs Skyrim.esp",
-        "base": "342f:JKs Skyrim.esp",
+        "reference": "1a6bd:Skyrim.esm",
+        "base": "1361b:Skyrim.esm",
         "role": "Carpenter",
         "hold": "the Pale",
         "bookHold": "dawnstar"
@@ -30171,8 +30171,8 @@
         "rank": "master"
       },
       "merchant": {
-        "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
-        "base": "7da1:Populated Cities Towns Villages Legendary.esp",
+        "reference": "1c190:Skyrim.esm",
+        "base": "1c180:Skyrim.esm",
         "role": "Carpenter",
         "hold": "Winterhold",
         "bookHold": "winterhold"
