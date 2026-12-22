@@ -7724,12 +7724,26 @@ function isGame(baseDesc) {
   handed over a press, as many as the owner's yield for their rank. Nothing
   about what is in the list is written down here, so a plugin update that
   changes the fish changes what is caught.
+
+  THE SPIDER EGG SACS ARE THE HUNTER'S (#4649, Patrick's answer A on the
+  page, 22 December 2026). Recipes ask for Spider Egg, and no animal's death
+  item holds one: read on the box that day, a frostbite spider gives only its
+  venom and a treasure list. The eggs are in two containers spiders' lairs are
+  full of, TreasSpiderEggSac01 (3fa7d) and TreasSpiderWebSac (2066a, the web
+  sac with a meal in it), one Spider Egg each. A container in the world holds
+  nothing the world put there (dungeon-loot.md), so the sacs gave nothing.
+  Now a sac is the hunter's like a rack: one item, produce rather than a list,
+  at novice (the egg is 5 gold, a novice's price in the hunt table), on the
+  hanging game's wait. press is the word the press says when somebody stands
+  too far off.
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
   '17b9e1:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'catch', list: '19647b:WindhelmSSE.esp' },
   '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
-  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' }
+  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
+  '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
+  '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' }
 };
 
 /*
@@ -9071,7 +9085,7 @@ function game(actorId, refrId, baseDesc) {
   const hung = rack.row;
   const who = rack.owner;
   const tuning = who.tuning();
-  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this rack.';
+  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this ' + (hung.press || 'rack') + '.';
   const stock=globalThis.__thornswoodResourceStock;
   if(!stock) return 'This rack is unavailable for now.';
 
@@ -9483,14 +9497,15 @@ function milk(actorId, refrId, baseDesc) {
            without a second set of thresholds standing beside it to disagree,
            and is the same convention ORES_BY_BASE uses. rank above is what the
            refusal says out loud and the pair is what decides it.
-    gives  what the death item list holds for certain, each with the item
-           record, its name, and the count the list carries. The seed follows
-           no sublist at all: DeathItemDeerNew points at LItemAntlersLarge50
-           and DeathItemGoat at BYOHLItemHornGoat50, and a list with a chance
-           of giving nothing in it is a chance and not a yield. The built table
-           follows a sublist only while that sublist's LVLD is zero, which is
-           the same rule read properly, and it is what keeps the coin purse
-           list every one of these bodies also carries out of the table.
+    gives  what the death item list gives, each with the item record, its
+           name, and the count the list carries. A sublist that may give
+           nothing is followed only when everything in it is part of a body
+           (BODY_PART_KEYWORDS in Build-HuntTable.ps1), which keeps the coin
+           purse list every one of these bodies also carries out of the table
+           and keeps the antlers in LItemAntlersLarge50 and the goat's horn in
+           BYOHLItemHornGoat50 (#4649). A thing not every body has carries
+           chance, in hundredths, and carcass.ts rolls it when its step is
+           worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
 
@@ -10685,7 +10700,7 @@ function createCarcassWork(env) {
     const gives = (body && body.gives) || [];
     const rows = STEPS.map(function (step) {
       const parts = step === 'dress' ? [] : gives.filter(function (g) { return stepOf(g.item) === step; })
-        .map(function (g) { return g.name; });
+        .map(function (g) { return typeof g.chance === 'number' ? g.name + ' (sometimes)' : g.name; });
       const taken = step === 'dress' ? done.dressed : done.steps.indexOf(step) >= 0;
       let can = !busy && !taken && (step === 'dress' || (done.dressed && parts.length > 0));
       if (check && check.refusal) can = false;
@@ -10831,9 +10846,12 @@ function createCarcassWork(env) {
   function take(actorId, refrId, step, check, stock) {
     if (!stock) return 'This carcass is unavailable for now.';
     const goods = [], took = [];
-    let unloadable = false;
+    let unloadable = false, missed = false;
     (check.body.gives || []).forEach(function (g) {
       if (stepOf(g.item) !== step) return;
+      // a part not every body has (hunts.json chance, #4649): the antlers
+      // off half the elk, the boar's meat now and then
+      if (typeof g.chance === 'number' && env.randInt(1, 100) > g.chance) { missed = true; return; }
       const n = env.randInt(check.pair[0], check.pair[1]);
       if (n <= 0) return;
       if (!env.idOf(g.item)) { unloadable = true; return; }
@@ -10841,6 +10859,13 @@ function createCarcassWork(env) {
       took.push(n + ' ' + g.name);
     });
     if (unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
+    if (!goods.length && missed) {
+      // this body has none of it: the step is spent all the same, so it is
+      // not worked again until the roll comes up
+      const spent = stock.part(refrId, step, function () { return true; });
+      if (!spent.ok) return 'Someone has already done that on this ' + check.body.name + '.';
+      return 'You find nothing worth taking off the ' + check.body.name + '.';
+    }
     if (!goods.length) return 'There is nothing to ' + LABEL[step].toLowerCase() + ' on this ' + check.body.name + '.';
     const result = stock.part(refrId, step, function () { return env.give(actorId, goods); });
     if (!result.ok) return 'Someone has already done that on this ' + check.body.name + '.';
@@ -10961,6 +10986,8 @@ const FISHING_TUNING = {
   prepareMs: 15000,
   playMs: 60000
 };
+// The staff Fishing page (server-menu.ts) sets these for the next cast.
+globalThis.__thornswoodFishingTuning = FISHING_TUNING;
 
 /*
   The fourteen catches. id and edid are the plugin's, and both are checked
@@ -15160,7 +15187,10 @@ log('gamemode loaded:',
     try {
       var req = https.request({
         host: u.hostname, port: u.port || 443, path: u.pathname, method: 'POST', timeout: 5000,
-        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
+        // The key in the header lets the site turn a request away before it
+        // reads the body (#5498); the body's key is for a site from before.
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
+                   'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         resp.resume();
         if (resp.statusCode !== 200 && !pushSaid) {
@@ -15626,7 +15656,10 @@ log('gamemode loaded:',
     try {
       var req = https.request({
         host: u.hostname, port: u.port || 443, path: u.pathname, method: 'POST', timeout: 10000,
-        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
+        // The key in the header lets the site turn a request away before it
+        // reads the body (#5498); the body's key is for a site from before.
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
+                   'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         resp.resume();
         if (resp.statusCode === 200) { pushSaid = ''; } else { said('it answered ' + resp.statusCode); }
@@ -17368,7 +17401,10 @@ log('gamemode loaded:',
     try {
       var req = https.request({
         host: u.hostname, port: u.port || 443, path: u.pathname, method: 'POST', timeout: 10000,
-        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
+        // The key in the header lets the site turn a request away before it
+        // reads the body (#5498); the body's key is for a site from before.
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
+                   'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         resp.resume();
         if (resp.statusCode === 200) { done(true, ''); } else { done(false, 'it answered ' + resp.statusCode); }
@@ -41491,7 +41527,8 @@ module.exports = {
     ingredients, which tier 1 keeps plenty of because only Gatherers pick
     plants and only Hunters loot animals. A row with themes is only in those
     piles. 'general' is the mixed pile every chest drew from before, for a
-    place Skyrim gives no type and no enemies tell; bodies draw from it too.
+    place Skyrim gives no type and no enemies tell; a person's body draws from
+    it too, and any other body from its own kind's list (#8604).
     Each room's theme comes from the population catalogue
     (Build-NpcPopulation.py, dungeon_themes), read from its location's type
     in the masters, and a tier copy takes its original's.
@@ -42666,6 +42703,13 @@ module.exports = {
     and no item takes one common supply (the tier 1 list: a lockpick, salt,
     bone meal, a strip of leather, bread and the like). The odds of anything
     better are as they were.
+
+    WHAT IT CARRIES FITS WHAT IT WAS (#8604). A draugr on the Dev test of
+    9 Dec gave a cheese wedge, because every body drew from the one mixed
+    pile, food included. Now a kind of body that is not a person draws each
+    of its rolls from its own list (BODY_GOODS below), at the same odds. A
+    person, a giant and a riekling keep the mixed pile, food and all: they
+    eat, and they keep what they find.
   */
   var BODY_CAMP = { gold: 0.80, goldN: 6, minor: 0.65, decent: 0.08, good: 0.015, rare: 0.002 };
   var BODY_WILD = { gold: 0.20, goldN: 4, minor: 0.12, decent: 0.02, good: 0.005, rare: 0.0005 };
@@ -42717,22 +42761,59 @@ module.exports = {
       (row.habitat === 'bandit-camp' || row.habitat === 'giant-camp'));
   }
 
-  function supplyExact(tier) {
+  /*
+    What each kind of body can carry (enemyKind says which kind it is).
+    theme is the place theme whose goods and gear belong to it, also names
+    supplies every pile holds that suit it, books says it can hold a tome
+    and burial a piece of the burial set. No row is food, and a test holds
+    that. A kind that is not here draws from the mixed pile.
+  */
+  var BONE_MEAL = '34cdd:Skyrim.esm';
+  var SOUL_GEMS = ['2e4e2:Skyrim.esm', '2e4e4:Skyrim.esm', '2e4e6:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'];
+  var SALTS = ['3ad5e:Skyrim.esm', '3ad5f:Skyrim.esm', '3ad60:Skyrim.esm'];
+  // Imp stool, deathbell, nightshade.
+  var WITCH_HERBS = ['4da23:Skyrim.esm', '516c8:Skyrim.esm', '2f44c:Skyrim.esm'];
+  var BODY_GOODS = {
+    skeleton: { theme: 'barrow', also: [BONE_MEAL], books: true, burial: true },
+    draugr: { theme: 'barrow', also: [BONE_MEAL], books: true, burial: true },
+    falmer: { theme: 'falmer', also: [] },
+    machine: { theme: 'dwemer', also: SOUL_GEMS },
+    vampire: { theme: 'vampire', also: ['2e4e2:Skyrim.esm', '516c8:Skyrim.esm', '2f44c:Skyrim.esm'], books: true },
+    hagraven: { theme: '', also: [BONE_MEAL].concat(WITCH_HERBS, SOUL_GEMS, SALTS), books: true },
+    // Imp stool, swamp fungal pod, glowing mushroom, snowberries and the three mountain flowers.
+    spriggan: { theme: '', also: ['4da23:Skyrim.esm', '7e8b7:Skyrim.esm', '7ee01:Skyrim.esm', '1b3bd:Skyrim.esm',
+      '77e1d:Skyrim.esm', '77e1e:Skyrim.esm', '77e1c:Skyrim.esm'] },
+    spirit: { theme: '', also: SOUL_GEMS.concat(SALTS) },
+    // Bone meal and leather strips.
+    beast: { theme: '', also: [BONE_MEAL, '800e4:Skyrim.esm'] }
+  };
+  function bodyGoods(kind) {
+    return Object.prototype.hasOwnProperty.call(BODY_GOODS, kind || '') ? BODY_GOODS[kind] : null;
+  }
+  function fitsBody(row, fit) {
+    return fit.also.indexOf(row.desc) >= 0 ||
+      !!fit.theme && Array.isArray(row.themes) && row.themes.indexOf(fit.theme) >= 0;
+  }
+
+  function supplyExact(tier, kind) {
+    var fit = bodyGoods(kind);
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear' || !inTheme(GOODS[i], 'general')) continue;
+      if (GOODS[i].kind === 'gear' || !(fit ? fitsBody(GOODS[i], fit) : inTheme(GOODS[i], 'general'))) continue;
       if (GOODS[i].tier === tier) out.push(GOODS[i]);
     }
     return out;
   }
 
-  function gearOrNovice(includeTomes) {
+  function gearOrNovice(includeTomes, kind) {
+    var fit = bodyGoods(kind);
     var out = [];
     var i;
     for (i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 && inTheme(GOODS[i], 'general')) out.push(GOODS[i]);
+      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 &&
+        (fit ? fitsBody(GOODS[i], fit) : inTheme(GOODS[i], 'general'))) out.push(GOODS[i]);
     }
-    var books = includeTomes ? TOMES.novice || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? TOMES.novice || [] : [];
     for (i = 0; i < books.length; i++) {
       out.push({
         desc: books[i].desc, name: books[i].name, plural: books[i].name,
@@ -42742,9 +42823,10 @@ module.exports = {
     return out;
   }
 
-  function rarePile(includeTomes) {
+  function rarePile(includeTomes, kind) {
+    var fit = bodyGoods(kind);
     var out = [];
-    var books = includeTomes ? TOMES.master || [] : [];
+    var books = includeTomes && (!fit || fit.books) ? TOMES.master || [] : [];
     var i;
     for (i = 0; i < books.length; i++) {
       out.push({
@@ -42752,6 +42834,7 @@ module.exports = {
         count: 1, weight: 1, rank: 'master'
       });
     }
+    if (fit && !fit.burial) return out;
     for (i = 0; i < EXCLUSIVE.length; i++) {
       out.push({
         desc: EXCLUSIVE[i].desc, name: EXCLUSIVE[i].name, plural: EXCLUSIVE[i].name,
@@ -42769,19 +42852,19 @@ module.exports = {
     });
   }
 
-  function rollBody(camp, rng, tier) {
+  function rollBody(camp, rng, tier, kind) {
     if (typeof rng !== 'function') rng = Math.random;
     var odds = camp ? BODY_CAMP : BODY_WILD;
     var gold = 0;
     var items = [];
     if (rng() < odds.gold) gold = 1 + Math.floor(rng() * odds.goldN);
     if (gold > 6) gold = 6;
-    if (rng() < odds.minor) pushPick(items, pickWeighted(supplyExact(1), rng));
-    if (rng() < odds.decent) pushPick(items, pickWeighted(supplyExact(2), rng));
+    if (rng() < odds.minor) pushPick(items, pickWeighted(supplyExact(1, kind), rng));
+    if (rng() < odds.decent) pushPick(items, pickWeighted(supplyExact(2, kind), rng));
     var includeTomes = !tier || tier >= 3;
-    if (rng() < odds.good) pushPick(items, pickWeighted(gearOrNovice(includeTomes), rng));
-    if (rng() < odds.rare) pushPick(items, pickWeighted(rarePile(includeTomes), rng));
-    if (!gold && !items.length) pushPick(items, pickWeighted(supplyExact(1), rng));
+    if (rng() < odds.good) pushPick(items, pickWeighted(gearOrNovice(includeTomes, kind), rng));
+    if (rng() < odds.rare) pushPick(items, pickWeighted(rarePile(includeTomes, kind), rng));
+    if (!gold && !items.length) pushPick(items, pickWeighted(supplyExact(1, kind), rng));
     return { gold: gold, items: mergeItems(items), camp: !!camp };
   }
 
@@ -42795,16 +42878,33 @@ module.exports = {
     things are what a barrow's piles hold besides gear: bone meal most
     often, then the burial gems, silver and salts the tier reaches. A
     bandit carries its tier's urn gold and one thing from a bandit hideout's
-    pile, gear among it. Any other body, and every body outside a room with
-    a tier, keeps rollBody, so no body is ever empty (#6715).
+    pile, gear among it. The other kinds in BODY_GOODS each carry one thing
+    of their own list that the tier reaches (#8604): the designer's tables
+    are the template for every place, and Patrick's answer on bodies was
+    "one item that fits the enemy". Any other body, and every body outside a
+    room with a tier, keeps rollBody, so no body is ever empty (#6715).
   */
-  var BONE_MEAL = '34cdd:Skyrim.esm';
+  // The kinds known by race, first match first: a falmer vampire is a falmer.
+  var KIND_BY_RACE = [
+    [/skele|boneman/i, 'skeleton'],
+    [/draugr|dragonpriest/i, 'draugr'],
+    [/falmer/i, 'falmer'],
+    [/dwarven|forgemaster/i, 'machine'],
+    [/vampire/i, 'vampire'],
+    [/spriggan/i, 'spriggan'],
+    [/hagraven/i, 'hagraven'],
+    [/atronach|wisp|witchlight|wraith|ashspawn|ashguardian|gargoyle|lurker|seeker|dremora|daedra|magicanomaly|soulcairn/i, 'spirit']
+  ];
+  // Who keeps the mixed pile: the peoples of Tamriel, giants and rieklings.
+  var PEOPLE = /^(dlc1)?(nord|imperial|breton|redguard|highelf|woodelf|darkelf|snowelf|orc|khajiit|argonian|elder)race|^da13afflicted|^default|riekling|giant(race|outside)/i;
   function enemyKind(raceEdid, baseName) {
     var race = String(raceEdid || '');
-    if (/skeleton/i.test(race)) return 'skeleton';
-    if (/draugr/i.test(race)) return 'draugr';
+    for (var i = 0; i < KIND_BY_RACE.length; i++) {
+      if (KIND_BY_RACE[i][0].test(race)) return KIND_BY_RACE[i][1];
+    }
     if (/bandit/i.test(String(baseName || ''))) return 'bandit';
-    return '';
+    // A race nobody listed is a creature, never somebody with bread in a pocket.
+    return race && !PEOPLE.test(race) ? 'beast' : '';
   }
   // Bone meal weighs as much as all the rest together, so it is half of what draugr carry.
   function draugrPile(tier) {
@@ -42833,7 +42933,13 @@ module.exports = {
       gold = between(PILES[tier].urn.gold, rng);
       pushPick(items, pickWeighted(goodsFor(tier, 'bandit'), rng));
     } else {
-      return null;
+      var fit = bodyGoods(kind);
+      if (!fit) return null;
+      pushPick(items, pickWeighted(GOODS.filter(function (row) {
+        return row.kind !== 'gear' && row.tier <= tier && fitsBody(row, fit);
+      }).map(function (row) {
+        return { desc: row.desc, name: row.name, plural: row.plural, count: 1, weight: row.weight };
+      }), rng));
     }
     return { gold: gold, items: mergeItems(items), camp: false };
   }
@@ -42883,8 +42989,8 @@ module.exports = {
     var deathCell = '';
     try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
     var dungeonTier = tierOf(deathCell);
-    var kind = dungeonTier ? kindOf(actorId, baseDesc) : '';
-    var rolled = (kind && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier);
+    var kind = kindOf(actorId, baseDesc);
+    var rolled = (dungeonTier && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier, kind);
     var next = JSON.parse(JSON.stringify(ledger));
     next.entries[reference] = {
       kind: 'body', at: Date.now(), taken: false,
@@ -43076,6 +43182,7 @@ module.exports = {
     pileKind: pileKind,
     rollDrop: rollDrop,
     enemyKind: enemyKind,
+    BODY_GOODS: BODY_GOODS,
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
@@ -90513,9 +90620,11 @@ module.exports = {
     exhaustion   Rest: rest lost each hour, the rest a piece of work costs
                  by rank and by class or profession, and what each place
                  gives back. Laid over NEEDS in the needs block.
-    fishing      the package's fishing settings (catch rates, the catch
-                 limit, renewal), which come with the fishing part of the
-                 port. Shown, not yet usable.
+    fishing      the package's fishing settings: what a spot holds and when
+                 it is full again, the rare fish, the double catch and the
+                 wait for a bite (fishing.ts, FISHING_TUNING), and the waters
+                 of the traps and the fishing quests. The gold a chest or a
+                 skill gives is not on it, because it is new gold.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
                  damage (with the package's damage over time fix). Admin
@@ -90550,7 +90659,7 @@ module.exports = {
     { key: 'gameplay', label: 'XP', permission: 'panel.gameplay', ready: true },
     { key: 'exhaustion', label: 'Rest', permission: 'panel.exhaustion', ready: true },
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
-      needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
+      needs: 'The server has no fishing rules to set.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
       needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
@@ -90561,6 +90670,8 @@ module.exports = {
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
               '0.5 twice it. A save counts from the next piece of work; nobody\'s count is changed.',
+    fishing: 'Fishing spots, and the waters traps and fishing quests use. A save counts from the next cast; what a spot ' +
+             'has left this hour stays as it is.',
     exhaustion: 'How tiring the world is. A save counts from the next swing and the next minute of rest. Set a class or ' +
                 'profession to 0 to make its work free.'
   };
@@ -90790,14 +90901,29 @@ module.exports = {
     });
   }
   function fishingFields() {
+    var rows=[], spot=g.__thornswoodFishingTuning;
+    function value(key,label,group,unit,object,field,min,max,per) {
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:1,integer:true,
+        def:object[field]/per,set:function(v){object[field]=v*per;}});
+    }
+    if(spot){
+      value('spot.catches','Catches a spot holds','Fishing spots','catches',spot,'catches',1,100,1);
+      value('spot.renew','A spot is full again after','Fishing spots','minutes',spot,'renewMs',1,1440,60000);
+      value('bite.min','Shortest wait for a bite','Fishing spots','seconds',spot,'biteMinMs',1,120,1000);
+      value('bite.max','Longest wait for a bite','Fishing spots','seconds',spot,'biteMaxMs',1,120,1000);
+      value('rare.chance','A rare fish','Chances','in 100',spot,'rareChance',0,100,1);
+      value('rare.perk','A rare fish, with Secrets of the Deep','Chances','in 100',spot,'rarePerkChance',0,100,1);
+      value('rare.fine','More for a Fine pole','Chances','in 100',spot.poleRare,2,0,100,1);
+      value('rare.master','More for a Master pole','Chances','in 100',spot.poleRare,3,0,100,1);
+      value('double','A second fish, with Bountiful Catch','Chances','in 100',spot,'doubleChance',0,100,1);
+    }
     var tuning=g.__thornswoodFishingRules;
-    if(!tuning)return [];
-    var rows=[];
+    if(!tuning)return rows;
     ['novice','advanced','expert','master'].forEach(function(rank,index){
-      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
+      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Trap and quest water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
         def:tuning.cooldownMs[rank]/1000,set:function(v){tuning.cooldownMs[rank]=v*1000;}});
       ['min','max'].forEach(function(bound,side){
-        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Catch per cast',unit:'items',min:0,max:100,step:1,integer:true,
+        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Trap and quest water catch',unit:'items',min:0,max:100,step:1,integer:true,
           def:tuning.yieldByStep[index][side],set:function(v){tuning.yieldByStep[index][side]=v;}});
       });
     });
@@ -90919,6 +91045,7 @@ module.exports = {
     }
     if(scope==='fishing'){
       var valueOf=function(key){var f=fieldOf(scope,key);return own(value,key)?value[key]:f.def;};
+      if(fieldOf(scope,'bite.min')&&valueOf('bite.min')>valueOf('bite.max'))return 'The shortest wait for a bite cannot be longer than the longest.';
       for(var rank of ['novice','advanced','expert','master']){
         if(!fieldOf(scope,'yield.'+rank+'.min'))continue;
         if(valueOf('yield.'+rank+'.min')>valueOf('yield.'+rank+'.max'))return RANK_WORDS[rank]+' minimum catch cannot exceed maximum.';
@@ -92700,6 +92827,22 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   function isFormId(n) {
     return Number.isSafeInteger(n) && n > 0xff000000 && n <= 0xffffffff;
   }
+  // A trader's own copy, asked of the world. The guild's history names every
+  // trader it ever had, and one it no longer places is switched off in the
+  // plugins, so the engine never makes them and says so in its own words
+  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
+  // have no copy to let go: only prepareState and commitState write one, onto
+  // an active trader in the world, and a trader who comes back is given the
+  // ledger's by prepareState before anybody trades with them (#9884). Any
+  // other refusal is thrown on, and stops the part.
+  function worldCopy(id) {
+    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
+    try {return {inWorld:true,copy:api.get(id,property)};}
+    catch(error) {
+      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
+      throw error;
+    }
+  }
   function release(who) {
     return mutate(()=>{
       const counts={merchants:0,supply:0,commissions:0,trades:0,copies:0};
@@ -92772,7 +92915,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       // for the next start and finds the copy again.
       for(const [id,identity] of catalogue) {
         assertOwner();
-        if(!names(api.get(id,property))) continue;
+        const held=worldCopy(id);
+        if(!held.inWorld || !names(held.copy)) continue;
         const state=ledger.entries[identity.reference];
         if(names(state)) throw new Error('Merchant state still names a released character');
         api.set(id,property,state===null ? null : copyOut(JSON.parse(JSON.stringify(state))));
@@ -99024,8 +99168,8 @@ function questItemBlocked(baseId) {
     joined again. The server had saved that place and loaded the character
     into it, under the floor, and it fell out of the world.
 
-    A flight that ends in its owner's game comes down where that game puts
-    the character. A flight that ends with the game gone (a quit, joining
+    A flight that ends in its owner's game comes down where the body fits
+    (ownerScript below). A flight that ends with the game gone (a quit, joining
     again, a server restart) has nobody to come down, so the place it reached
     is not one the character stands at. The last place the character stood
     is where the flight took off: saved with the character when flight
@@ -99294,18 +99438,82 @@ function questItemBlocked(baseId) {
     // Still fail the reload visibly and retain the old authority timer.
     if (failures.length) { throw failures[0]; }
   }
+  /*
+    WHERE A FLIGHT ENDS (#9533). The game's collision switch looks at nothing
+    when it goes back on: a body inside a wall when flight ends is shut inside
+    it. On Main on 17 Dec a tester in god mode, which is flight, was stuck in
+    a dungeon's wall that way. So the owner's game finds where the body fits
+    first, moves it there, and only then switches collisions on.
+
+    The places it asks about are where the body is, straight down from there,
+    and where the flight has been, nearest first. sp.checkDungeonGeometry says
+    whether a body has ground, headroom and space at a place. A house seen from
+    outdoors is a hollow shell with ground and room inside and no way out, so
+    outdoors a place close by with nothing far above it comes before one under
+    a roof. Flight stays on until it has answered. A flight with no such place in reach, high in open
+    air, ends where it is, and the character falls as the game has it.
+  */
   function ownerScript() {
     return [
       '(function(){',
-      'var sp=ctx.sp,v=ctx.value||{};if(!sp){return;}',
+      'var sp=ctx.sp,v=ctx.value||{},st=ctx.state;if(!sp){return;}',
       'var store=sp.storage;if(!store){sp.printConsole("staff tools: native mode storage unavailable");return;}',
       'var allowed=v.run==='+JSON.stringify(RUN)+'&&Number(v.until)>Date.now();',
-      'var signature=String(v.seq)+"|"+allowed;if(ctx.state.thornswoodToolAttempt===signature){return;}ctx.state.thornswoodToolAttempt=signature;',
+      'var fly=allowed&&v.fly===true,god=allowed&&v.godmode===true,flying=store.thornswoodStaffFlight===true;',
+      'var signature=String(v.seq)+"|"+allowed,fresh=st.thornswoodToolAttempt!==signature;st.thornswoodToolAttempt=signature;',
+      'var STEP=64,REACH=4000,DROP=128,BATCH=6,NEAR=8,BODY=128,SKY=1024;',
+      'function far(a,b){return Math.sqrt((a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2]));}',
+      'function here(){',
+      ' var me=sp.Game.getPlayer(),at=me.getWorldSpace()||me.getParentCell();',
+      ' return at?{place:at.getFormID(),outdoors:!!me.getWorldSpace(),pos:[me.getPositionX(),me.getPositionY(),me.getPositionZ()]}:null;',
+      '}',
+      'function flight(on){sp.Debug.toggleCollisions();store.thornswoodStaffFlight=on;store.thornswoodStaffTrail=null;st.thornswoodLanding=null;}',
+      'function remember(){',
+      ' var h=here();if(!h){return;}',
+      ' var t=store.thornswoodStaffTrail;if(!t||t.place!==h.place){t=store.thornswoodStaffTrail={place:h.place,points:[],last:null};}',
+      ' if(t.last&&far(t.last,h.pos)<STEP){return;}t.last=h.pos;',
+      ' var known=false;t.points=t.points.filter(function(p){var d=far(p,h.pos);if(d<STEP){known=true;}return d<=REACH;});',
+      ' if(!known){t.points.push(h.pos);}',
+      '}',
+      'function places(h){',
+      ' var t=store.thornswoodStaffTrail,out=[h.pos];',
+      ' for(var d=DROP;d<=REACH;d+=DROP){out.push([h.pos[0],h.pos[1],h.pos[2]-d]);}',
+      ' if(t&&t.place===h.place){out=out.concat(t.points.filter(function(p){return far(p,h.pos)<=REACH;}));}',
+      ' out.sort(function(a,b){return far(a,h.pos)-far(b,h.pos);});',
+      ' var open=h.outdoors?out.filter(function(p){return far(p,h.pos)<=SKY;}):[];',
+      ' return open.map(function(p){return {pos:p,radius:32,height:SKY};}).concat(out.map(function(p){return {pos:p,radius:32,height:BODY};}));',
+      '}',
+      'function land(){',
+      ' if(sp.Ui.isMenuOpen("Loading Menu")){return;}',
+      ' var h=here(),job=st.thornswoodLanding;if(!h){return;}',
+      ' if(!job||job.place!==h.place){job=st.thornswoodLanding={place:h.place,places:places(h),next:0,busy:false,spot:null,moved:false,why:""};}',
+      ' if(job.why){sp.printConsole("staff tools: flight ends where it is: "+job.why);flight(false);return;}',
+      ' if(job.busy){return;}',
+      ' if(job.spot){',
+      '  if(job.moved||far(job.spot,h.pos)<=NEAR){flight(false);return;}',
+      '  job.busy=true;',
+      '  sp.Game.getPlayer().setPosition(job.spot[0],job.spot[1],job.spot[2]).then(function(){job.busy=false;job.moved=true;},function(e){job.busy=false;job.why=String(e);});',
+      '  return;',
+      ' }',
+      ' var ask=job.places.slice(job.next,job.next+BATCH);',
+      ' if(!ask.length){job.why="no ground with room for the body within reach";return;}',
+      ' var answer;',
+      ' try{answer=sp.checkDungeonGeometry(h.place,ask);}',
+      // The engine takes one question at a time, and a dungeon may be asking its own.
+      ' catch(e){if(/already queued/.test(String(e))){return;}job.why=String(e);return;}',
+      ' job.busy=true;',
+      ' answer.then(function(said){',
+      '  job.busy=false;',
+      '  for(var i=0;i<ask.length;i++){if(said[i]&&said[i].status==="valid"){job.spot=[ask[i].pos[0],ask[i].pos[1],said[i].groundZ];return;}}',
+      '  if(said[0]&&said[0].status==="unloaded"&&job.next===0){if(st.thornswoodLanding===job){st.thornswoodLanding=null;}return;}',
+      '  job.next+=ask.length;',
+      ' },function(e){job.busy=false;job.why=String(e);});',
+      '}',
       'try {',
-      ' var fly=allowed&&v.fly===true,god=allowed&&v.godmode===true;',
-      ' if((store.thornswoodStaffFlight===true)!==fly){sp.Debug.toggleCollisions();store.thornswoodStaffFlight=fly;}',
-      ' if(store.thornswoodStaffGod!==god){sp.Debug.setGodMode(god);store.thornswoodStaffGod=god;}',
-      '}catch(e){sp.printConsole("staff tools: could not apply native mode: "+e);}',
+      ' if(fresh&&store.thornswoodStaffGod!==god){sp.Debug.setGodMode(god);store.thornswoodStaffGod=god;}',
+      ' if(fly){st.thornswoodLanding=null;if(!flying&&fresh){flight(true);}if(store.thornswoodStaffFlight===true){remember();}}',
+      ' else if(flying){try{land();}catch(e){sp.printConsole("staff tools: flight ends where it is: "+e);flight(false);}}',
+      '}catch(e){if(fresh){sp.printConsole("staff tools: could not apply native mode: "+e);}}',
       '})();'
     ].join('\n');
   }
