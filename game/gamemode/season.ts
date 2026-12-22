@@ -22,8 +22,9 @@
   10 from clear onto snow. Clear does not go under 10. If it would, the
   rest comes off rain. A mild climate moves 5 from snow onto clear, and
   snow may land on 0. Winterhold, the Pale, and the high mountains are
-  the snowy climates. The high mountains are height above 6,000 units,
-  the same cut the temperature page uses for height. Whiterun, the Rift
+  the snowy climates. The high mountains are the squares of the map
+  whose land is mostly above 6,000 units, the same cut the temperature
+  page uses for height (#8984, below). Whiterun, the Rift
   and Falkreath are the mild climates. Every other climate uses the
   table as it is written.
 
@@ -84,6 +85,7 @@
     RiftHoldLocation: true,
     FalkreathHoldLocation: true
   };
+  var WEATHER_HOLDS = {WhiterunHoldLocation:'Whiterun',HaafingarHoldLocation:'Haafingar',RiftHoldLocation:'The Rift',ReachHoldLocation:'The Reach',EastmarchHoldLocation:'Eastmarch',FalkreathHoldLocation:'Falkreath',HjaalmarchHoldLocation:'Hjaalmarch',PaleHoldLocation:'The Pale',WinterholdHoldLocation:'Winterhold',DLC2SolstheimLocation:'Solstheim'};
   var HIGH = 6000;
   var SOLSTHEIM = '800:dragonborn.esm';
   // The climate of a worldspace with coordinates of its own (#4319): no
@@ -183,7 +185,7 @@
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {} };
+    return { epoch: now, rolls: {}, weatherRevision: 0 };
   }
 
   function loadState() {
@@ -206,9 +208,9 @@
       var id = 0;
       try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
-      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until };
+      rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls };
+    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0 };
   }
 
   function saveState() {
@@ -218,10 +220,11 @@
         if (!Object.prototype.hasOwnProperty.call(state.rolls, k)) { continue; }
         if (k === '__proto__') { continue; }
         var row = state.rolls[k];
-        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until };
+        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls }), seasonRead);
-    } catch (e) { slog('could not write the season file:', e); }
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0 }), seasonRead);
+      return true;
+    } catch (e) { slog('could not write the season file:', e);return false; }
   }
 
   if (!g.__thornswoodSeasonState) { g.__thornswoodSeasonState = loadState(); }
@@ -357,6 +360,33 @@
     return skyPools;
   }
 
+  function weatherView(now) {
+    return {revision:state.weatherRevision||0,rows:Object.keys(WEATHER_HOLDS).map(function(climate){
+      var row=state.rolls[climate];if(!row||row.until<=now)row=null;
+      return {climate:climate,name:WEATHER_HOLDS[climate],kind:row?row.kind:'',until:row?row.until:0,forced:!!(row&&row.forced)};
+    })};
+  }
+  function staffWeather(revision,climate,kind,minutes) {
+    var previousRevision=state.weatherRevision||0;
+    if(revision!==previousRevision||revision>=Number.MAX_SAFE_INTEGER||!Object.prototype.hasOwnProperty.call(WEATHER_HOLDS,climate))return false;
+    var prior=state.rolls[climate];
+    if(kind==='normal'){
+      if(!prior||prior.forced!==true)return false;
+      delete state.rolls[climate];
+    }else{
+      if(!['clear','cloudy','rain','snow'].includes(kind)||!Number.isInteger(minutes)||minutes<1||minutes>1440)return false;
+      var pool=pools()[kind].filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
+      if(!pool.length)return false;
+      var rec=pool[Math.floor(unit()*pool.length)],id=Number(idOf(rec.desc));
+      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,until:Date.now()+minutes*60000,forced:true};
+    }
+    state.weatherRevision=previousRevision+1;
+    if(!saveState()){
+      if(prior)state.rolls[climate]=prior;else delete state.rolls[climate];state.weatherRevision=previousRevision;return false;
+    }
+    return true;
+  }
+
   function ensureRoll(climate, now) {
     climate = String(climate || 'open');
     now = now || Date.now();
@@ -375,7 +405,6 @@
       kind: kind,
       desc: rec.desc,
       id: id || 0,
-      hex: id ? Number(id).toString(16) : '',
       until: now + minutes * 60000,
       minutes: minutes
     };
@@ -397,7 +426,47 @@
     return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
   }
 
-  function climateOf(actorId, n) {
+  /*
+    ONE CLIMATE FOR EACH SQUARE OF THE MAP (#8984). Patrick, 20 Dec 2026,
+    A on q-8984-climate-edges. Until then the climate was the person's own
+    height, above HIGH for the high mountains, and otherwise the hold
+    capital nearest the very point they stood on, both read again on every
+    needs tick. On 16 Dec somebody walking a slope near Riften at 6,132 to
+    6,283 units had the Rift's sky, the mountains' and the Rift's again
+    forced on them in three seconds, and the line halfway between two
+    capitals did the same.
+
+    Now a square of the map, an exterior cell of 4,096 units a side, has
+    one climate. It is the high mountains when most of its land is above
+    HIGH: the CLIMATE_CELLS table, which scripts/dev/Build-ClimateCells.py
+    reads out of the plugins' land, names those squares for Tamriel and for
+    Solstheim. Any other square of Tamriel is the climate of the capital
+    nearest the square's middle, and any other square of Solstheim is
+    Solstheim's own. The walled cities lie in Tamriel's coordinates and read
+    Tamriel's squares. So the climate changes only where somebody walks into
+    a square of another climate, whatever their height or their step.
+  */
+  var CLIMATE_CELLS = table('CLIMATE_CELLS');
+  var TAMRIEL = '3c:Skyrim.esm';
+  var SQUARE = 4096;
+  var mountain = {};
+  Object.keys(CLIMATE_CELLS).forEach(function (w) {
+    var set = mountain[w.toLowerCase()] = {};
+    (CLIMATE_CELLS[w] || []).forEach(function (sq) { set[sq] = true; });
+  });
+
+  function squareClimate(world, pos) {
+    var p = (pos && typeof pos.length === 'number') ? { x: Number(pos[0]), y: Number(pos[1]) } : pos;
+    if (!p || !isFinite(p.x) || !isFinite(p.y)) { return null; }
+    var sx = Math.floor(p.x / SQUARE), sy = Math.floor(p.y / SQUARE);
+    var squares = mountain[world.toLowerCase()] || {};
+    if (squares[sx + ',' + sy]) { return 'mountains'; }
+    if (world.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
+    if (typeof nearestCapital !== 'function') { return null; }
+    return nearestCapital({ x: (sx + 0.5) * SQUARE, y: (sy + 0.5) * SQUARE });
+  }
+
+  function climateOf(actorId) {
     var cell = '';
     var pos = null;
     try {
@@ -406,20 +475,21 @@
     } catch (e) { cell = ''; }
     // Its own numbers mean nothing on the mainland's map, height included.
     if (ownSky(cell)) { return OWN_SKY; }
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
-    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return squareClimate(SOLSTHEIM, pos) || 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
         ? WORLDSPACES.has(cell) : false;
     } catch (e2) { outdoors = false; }
     var hold = null;
-    if (!outdoors) {
-      try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
-    }
-    if (!hold && pos) {
-      var p = (pos && typeof pos.length === 'number') ? { x: pos[0], y: pos[1] } : pos;
-      try { if (typeof nearestCapital === 'function') { hold = nearestCapital(p); } } catch (e4) { hold = hold; }
+    if (outdoors) {
+      hold = squareClimate(TAMRIEL, pos);
+    } else {
+      // A room: the hold that claims it, else the capital nearest its numbers.
+      if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); }
+      if (!hold && pos && typeof nearestCapital === 'function') {
+        hold = nearestCapital(typeof pos.length === 'number' ? { x: pos[0], y: pos[1] } : pos);
+      }
     }
     return hold || 'open';
   }
@@ -436,6 +506,13 @@
       // The owner state survives a native load in the same client. A freshly
       // decoded property must apply again even when its sky hasn't changed.
       '    if (st.thornswoodSkyId === id && st.thornswoodSkyPayload === v) { return; }',
+      // A new value with the sky already applied is a new climate under the
+      // same sky (#8984): nothing to force, the sky on screen is that one.
+      // Only the same value decoded afresh, which a native load does, forces
+      // it again.
+      '    var was = st.thornswoodSkyPayload;',
+      '    if (st.thornswoodSkyId === id && was && typeof was === "object" &&',
+      '        (was.climate !== v.climate || was.at !== v.at)) { st.thornswoodSkyPayload = v; return; }',
       // Cache the payload only after the native operation completes. Loading
       // can temporarily make the native weather form unavailable.
       '    if (!id) {',
@@ -468,40 +545,122 @@
     });
   } catch (e) { }
 
-  /* The sky by its desc, which the owner's script finds in its own load order (#6245). */
-  function pushSky(actorId, desc) {
+  /*
+    THE SKY STAYS FORCED THROUGH A DOOR (#6487).
+
+    The property carries the climate whose roll it is, as well as the sky.
+    Until #6487 a report from indoors wrote an empty sky, and the owner's
+    script let go of the forced weather (Weather.releaseOverride), so the
+    game went back to picking its own weather while somebody was inside, and
+    at a login the character came in under whatever sky was stored when they
+    left. Coming back out, or into the world, the shared sky was forced again
+    only once the next /place line reached the server, so the sky, and the
+    light it gives, jumped a moment after every door and every login.
+
+    Now indoors keeps the roll of the climate somebody walked in from, the
+    climate written beside the last sky they had outdoors, and follows that
+    climate's new rolls while they are inside. The door out is then the same
+    sky as the room was. A worldspace with a sky of its own (#4319) is the
+    one place the forced weather is let go, and the next place it is forced
+    again is a different climate, which is meant to look different.
+  */
+  /*
+    EVERY SKY CHANGE IS A LINE IN THE SERVER LOG (#8984). On 13 Dec 2026 a
+    tester saw the weather change "like 5 times in the span of a few
+    seconds" near Windstad Manor, and nothing could say why: the client's
+    log kept on the box began three minutes later, and the server wrote
+    nothing when it forced a new sky on somebody. Now each change says who,
+    the climate and sky it was and is, and where they stood, by the cell and
+    the point the climate was read from, so the next report of a jumping
+    sky is read off the log instead of guessed at.
+  */
+  function skyLine(actorId, was, key) {
+    var cell = '';
+    var pos = null;
+    try {
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { cell = ''; }
+    var at = (pos && typeof pos.length === 'number')
+      ? Math.round(pos[0]) + ',' + Math.round(pos[1]) + ',' + Math.round(pos[2]) : 'unknown';
+    function said(k) {
+      var bar = k.indexOf('|');
+      return k.slice(0, bar) + ' (' + (k.slice(bar + 1) || 'no sky forced') + ')';
+    }
+    slog('sky for 0x' + Number(actorId).toString(16) + ': ' + (was ? said(was) : 'none') +
+         ' -> ' + said(key) + ' in ' + (cell || 'unknown') + ' at ' + at);
+  }
+
+  function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
-    if (pushed[actorId] === desc) { return; }
+    climate = String(climate || '');
+    var key = climate + '|' + desc;
+    if (pushed[actorId] === key) { return; }
+    var was = pushed[actorId];
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
-    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, at: Date.now() }); }
+    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
     catch (e) {
       slog('could not publish shared sky to actor 0x' + Number(actorId).toString(16) +
            ' for sky ' + (desc || 'none') + ':', (e && e.message) || e);
       return;
     }
-    pushed[actorId] = desc;
+    pushed[actorId] = key;
+    skyLine(actorId, was, key);
+  }
+
+  /*
+    The climate an indoor sky follows: the one written with the last sky
+    somebody had outdoors, or, for somebody who has not been outdoors on this
+    server, the hold the room is in. A room no hold claims, with no climate
+    before it, changes nothing: its coordinates are the room's own, not a
+    place on the map, so they name no climate.
+  */
+  function indoorClimate(actorId) {
+    var was = null;
+    try { was = mp.get(actorId, SKY_PROPERTY); } catch (e) { was = null; }
+    if (was && typeof was === 'object' && was.climate) { return String(was.climate); }
+    var cell = '';
+    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e2) { cell = ''; }
+    if (ownSky(cell)) { return OWN_SKY; }
+    var hold = null;
+    try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
+    return hold || '';
+  }
+
+  function pushClimate(actorId, climate) {
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '', climate);
+      return null;
+    }
+    var roll = ensureRoll(climate, Date.now());
+    pushSky(actorId, roll && roll.id ? roll.desc : '', climate);
+    return roll;
   }
 
   function skyAdjust(actorId, n) {
     n = n || {};
     var indoors = n.place === 'indoors' || !!n.roof;
     if (indoors) {
-      pushSky(actorId, 0);
+      // The meter reads no sky under a roof. The owner's game keeps the
+      // forced one, so the door out is the sky the room was (#6487).
+      var inside = indoorClimate(actorId);
+      if (inside) { pushClimate(actorId, inside); }
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
-    var climate = climateOf(actorId, n);
+    var climate = climateOf(actorId);
     if (climate === OWN_SKY) {
-      // No forced sky: the game's own weather for that worldspace, which
-      // the client reports and the meter reads like any other (#4319).
-      pushSky(actorId, '');
+      pushClimate(actorId, climate);
       return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
     }
-    var roll = ensureRoll(climate, Date.now());
+    var roll = pushClimate(actorId, climate);
     var place = n.place || '';
     var sky = n.sky || '';
-    if (roll && roll.hex) {
-      sky = String(roll.hex).toLowerCase();
+    if (roll && roll.id) {
+      // By plugin, as the needs record keeps it (#9874).
+      sky = roll.desc;
       // Ground snow stays the snow place. A clear sky is not that place,
       // and a snow roll does not turn bare ground into it. Falling snow
       // is still the weather record, read by exposure, not this place.
@@ -514,12 +673,28 @@
         }
       }
     }
-    pushSky(actorId, roll && roll.id ? roll.desc : '');
     return {
       sky: sky, place: place, id: roll ? roll.id : 0,
       kind: roll ? roll.kind : '', climate: climate,
       until: roll ? roll.until : 0
     };
+  }
+
+  /*
+    THE SKY A CHARACTER LOGS IN UNDER (#6487). The engine's last word before
+    it hands a character that already exists to its owner's game (spawn.ts in
+    the fork asks g.__thornswoodSpawn.loading, set at the end of this block)
+    so the sky the owner's game loads with is today's roll for where the
+    character stands, not the one stored when they logged out. Where they
+    stand is the place their meters last settled at.
+  */
+  function loading(actorId) {
+    var n = null;
+    try {
+      var needs = g.__thornswoodNeeds;
+      if (needs && typeof needs.read === 'function') { n = needs.read(actorId); }
+    } catch (e) { n = null; }
+    skyAdjust(actorId, n || {});
   }
 
   g.__thornswoodSeason = {
@@ -539,13 +714,20 @@
     climateOf: climateOf,
     // Whether the season reaches where this actor or container stands:
     // false in a worldspace with coordinates of its own (#4319).
-    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
+    seasonHere: function (id) { return climateOf(id) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
     high: HIGH,
     skyAdjust: skyAdjust,
-    setEpoch: function (ms) { state.epoch = Number(ms) || Date.now(); saveState(); },
+    loading: loading,
+    setEpoch: function (ms) {
+      var before=state.epoch;state.epoch=Number(ms)||Date.now();
+      if(!saveState()){state.epoch=before;return false;}return true;
+    },
+    skyView:function(){return Object.keys(state.rolls).map(function(k){var r=state.rolls[k];return {climate:k,kind:r.kind,desc:r.desc,until:r.until};});},
+    staffWeather:staffWeather,
+    staffWeatherView:function(){return weatherView(Date.now());},
     epoch: function () { return state.epoch; },
     resetRolls: function () { state.rolls = {}; saveState(); },
     // When the season at t gives way to the next one. Time before the first
@@ -553,6 +735,26 @@
     turnsAt: function (t) {
       var idx = t < state.epoch ? 0 : seasonIndex(t);
       return state.epoch + (idx + 1) * WEEK;
+    }
+  };
+  /*
+    The spawn hook is this block's since #8085 took durability's pre-#1651
+    record pass out. A session that ended in staff flight is first set down
+    where the flight took off (#8935, the staff tools block), so the sky
+    below is written for where the character will stand. A failure in either
+    is logged with the actor and the login goes on: under the place and the
+    sky stored at logout.
+  */
+  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
+  g.__thornswoodSpawn.loading = function (actorId) {
+    try {
+      var staffTools = g.__thornswoodStaffTools;
+      if (staffTools && typeof staffTools.loading === 'function') { staffTools.loading(actorId); }
+    } catch (e1) {
+      slog('staff tools could not set', Number(actorId).toString(16), 'down where its flight took off:', e1);
+    }
+    try { loading(actorId); } catch (e) {
+      slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
   };
   slog('season is', seasonName(Date.now()));

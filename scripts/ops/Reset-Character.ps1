@@ -276,6 +276,9 @@ if ($ThornswoodNotHeld.Count) {
 # Held from here until it is started again, or this gives up and leaves it
 # to the watchdog: every way out below takes the hold away.
 Write-Host (Set-ThornswoodHold -Target $Task -Why 'throwing away a character' -By $HoldBy)
+# Every save written first (#9056), so what is thrown away is the character
+# as it last was, and nothing of the world is half written.
+foreach ($l in @(Request-ThornswoodSavedStop $held $Root)) { Write-Host $l }
 Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
 foreach ($p in $held) { Write-Host ('stopped pid ' + $p.Id + ', on UDP ' + $port) }
 $still = @(Stop-ThornswoodProcessHeld $held)

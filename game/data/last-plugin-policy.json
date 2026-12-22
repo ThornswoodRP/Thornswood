@@ -2,14 +2,46 @@
  "version": 3,
  "issue": 2468,
  "readBy": "scripts/mods/Build-LastPlugin.py, and scripts/dev/Build-DoorTable.py for gatesUnlocked",
- "why": "What Thornswood-Last.esp leaves alone, the mod quests it stops as well, and the places it gives a hold. Patrick, 12 Oct 2026: every vanilla quest can be cut. His answers the same evening to the eight decisions on issue 2468 were 'all recommended': the barter, carriage, follower, courier and start-up quests are stopped with the rest, the creature voices and the authored corpses stay, and the sixteen mod quests with gate, door or arrival talk are stopped too.",
+ "why": "What Thornswood-Last.esp leaves alone, the mod quests it stops as well, and the places it gives a hold. Patrick, 12 Oct 2026: the barter, carriage, follower, courier and start-up quests are stopped with the other vanilla quests, creature voices stay, and sixteen mod quests with gate, door or arrival talk are stopped too (issue 2468).",
  "corpses": {
-  "action": "keep",
-  "why": "The 1,361 authored corpses (startsDead) are cut from the living population, but they never flashed: the client's world cleaner leaves a dead placed actor where it lies, so they stand as scenery. Patrick, 12 Oct 2026: keep them as scenery (decision 7 on issue 2468)."
+  "action": "remove-all",
+  "why": "Remove every pre-placed dead actor and every placed prop using a reviewed body model, including Geirmund (#8610, #8646). Keep quest access through separate objects. Combat deaths and harvestable resources are handled independently.",
+  "models": [
+   "Clutter/Bodies/DraugrBodyLaying01.nif",
+   "Clutter/BurntCorpses/corpse01.nif",
+   "Clutter/BurntCorpses/corpse02.nif",
+   "Clutter/BurntCorpses/corpse03.nif",
+   "Clutter/BurntCorpses/corpse04.nif",
+   "Clutter/BurntCorpses/corpse05.nif",
+   "Clutter/DeadMammoth/DeadMammoth.nif",
+   "Clutter/DeadSoldiers/DesecratedImperial.nif",
+   "Clutter/DeadSoldiers/DesecratedStormCloak.nif",
+   "Clutter/Festus/festusdead.nif",
+   "Clutter/Hagraven/HagravenDeadElk01.nif",
+   "Clutter/Hagraven/HagravenDeadGoat01.nif",
+   "Clutter/Hagraven/HagravenDeadSkeever01.nif",
+   "Clutter/Hagraven/HagravenDeadSpriggan01.nif",
+   "Clutter/Hagraven/HagravenDeadSpriggan02.nif",
+   "Clutter/NightMother/NMBody01.nif",
+   "Clutter/Ruins/RuinsDeadDraugr01.nif",
+   "Clutter/Ruins/RuinsDeadDraugr02.nif",
+   "Clutter/Ruins/RuinsDeadDraugr03.nif",
+   "Clutter/Ruins/RuinsDeadDraugr04.nif",
+   "Clutter/Ruins/RuinsDeadDraugr05.nif",
+   "Clutter/Ruins/RuinsDeadDraugr06.nif",
+   "Clutter/Ruins/RuinsDeadDraugrSit.nif",
+   "Clutter/Ruins/RuinsDeadDraugrWrapped01.nif",
+   "Clutter/Ruins/RuinsDeadDraugrWrapped02.nif",
+   "Effects/FXSpiderWebKitDinnerHuman.nif",
+   "Effects/FXSpiderWebKitDinnerHumanGnd.nif",
+   "Effects/FXSpiderWebKitSkeeverDinner.nif",
+   "Effects/FXSpiderWebKitSkeeverDinnerStaticTemp.nif",
+   "Effects/GallusFXBody01.nif"
+  ]
  },
  "questsKept": [],
  "questEditorIdPrefixesKept": {
-  "CreatureDialogue": "creature voices: the growls, barks and calls of the animals and creatures Thornswood keeps (Patrick, 12 Oct 2026, decision 6 on issue 2468)"
+  "CreatureDialogue": "Creature growls, barks and calls stay. The werewolf voice record keeps its audio but drops Dawnguard's perk milestones."
  },
  "modQuestsStopped": [
   {"quest": "48bbc2:aaaGraniteHill.esp", "edid": "aaaGraniteHillDungeonQuest"},
@@ -63,7 +95,9 @@
   {"plugin": "Hothtrooper44_ArmorCompilation.esp",
    "why": "Immersive Armors. Patrick, 17 Oct 2026 (issue 2454): it is used as-is through the collection and nothing built from it is redistributed. So no record of it is copied here, none carried (Patrick, 22 Oct 2026, report page q-613-ia-recipes: he never allowed the floor items to be carried either). A cell it wins is copied from the plugin below it when it changes nothing there (issue 3077). A floor item it places, and a floor item or cut actor standing in a cell or world it wins, is held off by the server instead (HELD_BY_SERVER in game/gamemode.js), and its re-costed recipes are set in each person's game (RECIPES_SET_IN_GAME, issue 613). The one exception is perkRecipesCopied.",
    "perkRecipesCopied": true,
-   "perkRecipesCopiedWhy": "Patrick, 31 Oct 2026, A on report page q-4826-ia-perk-recipes (issue 4826): each of its recipes that tests one of Skyrim's perks is copied into Thornswood-Last.esp with only those tests taken out, because nobody holds a vanilla perk and the crafting menu hid those rows from everybody. The copy is made on each machine from that machine's own copy of the plugin (last-plugin.recipe, issue 2791), so none of its bytes are handed on. Its counts and bench stay its own in the copy and are still set in each person's game (RECIPES_SET_IN_GAME, RECIPES_MOVED_IN_GAME)."}
+   "perkRecipesCopiedWhy": "Patrick, 31 Oct 2026, A on report page q-4826-ia-perk-recipes (issue 4826): each of its recipes that tests one of Skyrim's perks is copied into Thornswood-Last.esp with only those tests taken out, because nobody holds a vanilla perk and the crafting menu hid those rows from everybody. The copy is made on each machine from that machine's own copy of the plugin (last-plugin.recipe, issue 2791), so none of its bytes are handed on. Its counts and bench stay its own in the copy and are still set in each person's game (RECIPES_SET_IN_GAME, RECIPES_MOVED_IN_GAME)."},
+  {"plugin": "Bowgasm.esp",
+   "why": "Bowgasm SE. Its Nexus page, pasted by Patrick from the report page on 20 Dec 2026 (issue 9569), says \"You must get permission from me before you are allowed to modify my files\" and asks to be asked before any fork or other version of them. The collection uses it as-is, so no record of it is copied here, none carried. Its bows are made at the Bowyer's bench by records of Thornswood's own, and its recipes are moved and re-costed in each person's game (RECIPES_MOVED_IN_GAME, RECIPES_SET_IN_GAME), as Immersive Armors' are."}
  ],
  "armourMaterials": {
   "issue": 4650,

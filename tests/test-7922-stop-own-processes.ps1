@@ -116,8 +116,14 @@ $kept = @(
 foreach ($l in $kept) { Yes ('a stop through a held Process, a mark or a stand-in is let be: ' + $l) (@(Find-NumberStops $l).Count -eq 0) }
 
 # ---- 2. every PowerShell harness ---------------------------------------------
+# The folders left out are looked for only below the checkout (#9794): a
+# checkout that is itself a worktree in the repository's worktrees folder has
+# "worktrees" in every full path, and matching the full path found nothing.
 $harnesses = @(Get-ChildItem -LiteralPath $Repo -Recurse -File -Filter 'test-*.ps1' -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName.Substring($Repo.Length).Replace('\', '/') -match '^/([^/]+/)?tests/test-[^/]+\.ps1$' -and $_.FullName -notmatch '[\\/](worktrees|node_modules|temp)[\\/]' })
+    Where-Object {
+        $below = $_.FullName.Substring($Repo.Length).Replace('\', '/')
+        $below -match '^/([^/]+/)?tests/test-[^/]+\.ps1$' -and $below -notmatch '/(worktrees|node_modules|temp)/'
+    })
 Yes ('the harnesses are found (' + $harnesses.Count + ')') ($harnesses.Count -gt 100)
 foreach ($h in $harnesses) {
     $rel = $h.FullName.Substring($Repo.Length + 1).Replace('\', '/')

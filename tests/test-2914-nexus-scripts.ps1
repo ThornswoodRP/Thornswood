@@ -115,6 +115,17 @@ function Put([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
 }
 function Q([string]$s) { return '"' + (($s -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"' }
+# A plugin with a TES4 header carrying $flags (0x1 master, 0x200 light),
+# which New-NexusRevision reads an added plugin's master bit from (#6609).
+function Plugin([string]$path, [uint32]$flags) {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
+    $b = New-Object byte[] 64
+    [Text.Encoding]::ASCII.GetBytes('TES4').CopyTo($b, 0)
+    [BitConverter]::GetBytes([uint32]40).CopyTo($b, 4)
+    [BitConverter]::GetBytes($flags).CopyTo($b, 8)
+    for ($i = 24; $i -lt 64; $i++) { $b[$i] = [byte](($i * 7) % 256) }
+    [IO.File]::WriteAllBytes($path, $b)
+}
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 Yes 'node is on PATH, for the stand-in Nexus' ($null -ne $node)
@@ -863,6 +874,14 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-C
 YesR '-Remove -WhatIf builds the revision without the mod, with the same files, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'A Hashed Mod, removed: file 2222' -and $r.Out -match 'the same 5 files and folders as revision 2' -and @(Writes @(Since $n0)).Count -eq 0) $r
 Yes '#4191 and it reads the file name on Nexus of the file it takes out, as a moved file''s is read' (@((Since $n0) | Where-Object { $_.method -eq 'GET' -and $_.path -eq '/v1/games/skyrimspecialedition/mods/1111/files/2222.json' }).Count -eq 1)
 YesR '#4191 and says the masters come from the record' ($r.Code -eq 0 -and $r.Out -match 'the plugins'' masters, by the record: 1 plugin') $r
+# #9569: a Dev collection's revision is the records' less dev.offset
+# (#7193), and the record that follows it gives the masters and the plugins
+# installed off the list as the main collection's does. (The run then stops
+# on the page, which this planted page gives no Dev name.)
+$devRecord = Join-Path $T 'collection-record-dev.json'
+Put $devRecord '{"version":1,"collection":"main00","game":"skyrimspecialedition","revision":14,"dev":{"collection":"7essxf","offset":12},"mods":[],"plugins":[{"name":"a.esp","master":false,"light":false,"masters":["Skyrim.esm"],"after":[]},{"name":"Off.esp","enabled":false,"master":false,"light":false,"masters":["Skyrim.esm"],"after":[]}]}'
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-CollectionRecord', $devRecord, '-WhatIf')
+YesR '#9569 a record that follows the Dev collection by its offset gives the masters and the plugins off the list' ($r.Out -match 'the plugins'' masters, by the record: 2 plugins' -and $r.Out -match 'installed off the list, by the record: Off\.esp') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '192001', '-WhatIf')
 YesR '-Remove of a mod with patches is refused, saying so' ($r.Code -eq 1 -and $r.Out -match 'Thornswood Content carries patches') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', 'x', '-WhatIf')
@@ -948,8 +967,8 @@ Copy-Item -LiteralPath $built -Destination $draft3
 Control @{ addRevision = @{ n = 3; id = 900003; status = 'draft'; archive = $draft3 } }
 $mk = Join-Path $T 'addmods'
 foreach ($k in 'plain', 'fomod\fomod') { New-Item -ItemType Directory -Force -Path (Join-Path $mk $k) | Out-Null }
-Put (Join-Path $mk ('plain\' + $hair)) 'TES4'; Put (Join-Path $mk 'plain\KS_Hairdo''s_Lite_NoNPCs.bsa') 'BSA'
-Put (Join-Path $mk ('fomod\' + $hair)) 'TES4'; Put (Join-Path $mk 'fomod\fomod\ModuleConfig.xml') '<config/>'
+Plugin (Join-Path $mk ('plain\' + $hair)) 0; Put (Join-Path $mk 'plain\KS_Hairdo''s_Lite_NoNPCs.bsa') 'BSA'
+Plugin (Join-Path $mk ('fomod\' + $hair)) 0; Put (Join-Path $mk 'fomod\fomod\ModuleConfig.xml') '<config/>'
 $hairArc = Join-Path $T 'KS Hairdos Lite SE NoNPCs-1932-1-3.7z'
 foreach ($k in 'plain', 'fomod') {
     $to = if ($k -eq 'plain') { $hairArc } else { Join-Path $T ($k + '.7z') }
@@ -1013,7 +1032,7 @@ Put (Join-Path $fx 'fomod\ModuleConfig.xml') @'
   </installSteps>
 </config>
 '@
-Put (Join-Path $fx 'core\Eyes.esp') 'TES4'; Put (Join-Path $fx 'dg\EyesDG.esp') 'TES4'; Put (Join-Path $fx 'serana\EyesSerana.esp') 'TES4'
+Plugin (Join-Path $fx 'core\Eyes.esp') 0; Plugin (Join-Path $fx 'dg\EyesDG.esp') 0; Plugin (Join-Path $fx 'serana\EyesSerana.esp') 0
 $eyesArc = Join-Path $T 'eyes.7z'
 Push-Location $fx; & $sz a -t7z -y $eyesArc '*' | Out-Null; Pop-Location
 $dgChoice = '{"type":"fomod","options":[{"name":"Options","groups":[{"name":"Add-ons","choices":[{"name":"Dawnguard","idx":0}]}]}]}'
@@ -1045,6 +1064,28 @@ $h = Get-Content -Raw -LiteralPath $addJson
 Put $addJson ($h.TrimEnd().TrimEnd(']').TrimEnd('}') + ',"choices":' + $dgChoice + '}]')
 $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
 YesR 'choices for an archive with no FOMOD installer are refused' ($r.Code -eq 1 -and $r.Out -match 'has no FOMOD installer to give them to') $r
+# Issue #6609: an added plugin's master bit is its own header's, not its
+# name's. An .esp with 0x1 loads as a master, so it goes in among the
+# masters, ahead of a plain .esp the same mod adds first, and a rule that it
+# load after that plain .esp is the cycle nexus-collection.js refuses.
+$mm = Join-Path $T 'mastermod'
+Plugin (Join-Path $mm 'Plain.esp') 0; Plugin (Join-Path $mm 'Flagged.esp') 0x1
+$mmArc = Join-Path $T 'mastermod.7z'
+Push-Location $mm; & $sz a -t7z -y $mmArc '*' | Out-Null; Pop-Location
+function AddFlagged([string]$flaggedAfter) {
+    Put $addJson ('[{"modId":1932,"fileId":8662,"archive":' + (ConvertTo-Json $mmArc) + ',"plugins":[{"name":"Plain.esp","after":["Dragonborn.esm"]},{"name":"Flagged.esp","after":[' + (ConvertTo-Json $flaggedAfter) + ']}]}]')
+    Control @{ serve = @{ '8662' = @{ path = $mmArc; name = (Split-Path -Leaf $mmArc) } } }
+}
+AddFlagged 'Dragonborn.esm'
+$r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
+YesR '#6609 an added .esp whose header sets the master flag is drafted' ($r.Code -eq 0 -and $r.Out -match 'which makes revision 4 a draft') $r
+$x4m = Join-Path $T 'unpacked4m'
+& $sz x -y ('-o' + $x4m) $built4 | Out-Null
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const n=b.plugins.map(p=>p.name);process.exitCode=n.indexOf('Flagged.esp')>=0&&n.indexOf('Flagged.esp')<n.indexOf('Plain.esp')?0:1" (Join-Path $x4m 'collection.json')
+Yes '#6609  it goes in among the masters, ahead of the plain .esp the same mod adds first' ($LASTEXITCODE -eq 0)
+AddFlagged 'Plain.esp'
+$r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
+YesR '#6609  and a rule that it load after a plugin that is not a master is refused as a cycle' ($r.Code -eq 1 -and $r.Out -match 'Flagged\.esp loads as a master and Plain\.esp does not') $r
 # Issue #5531: Vortex records a FOMOD mod's answers as every step of the
 # script, hidden ones too, every group, and what is selected in each, and
 # counts the collection's mod as installed only when the entry's choices are
@@ -1105,7 +1146,7 @@ Put (Join-Path $fx2 'fomod\ModuleConfig.xml') @'
   </installSteps>
 </config>
 '@
-Put (Join-Path $fx2 'core\Eyes.esp') 'TES4'; Put (Join-Path $fx2 'full\EyesFull.esp') 'TES4'; Put (Join-Path $fx2 'human\EyesHuman.esp') 'TES4'; Put (Join-Path $fx2 'dg\EyesDG.esp') 'TES4'; Put (Join-Path $fx2 'wolf\EyesWolf.esp') 'TES4'
+Plugin (Join-Path $fx2 'core\Eyes.esp') 0; Plugin (Join-Path $fx2 'full\EyesFull.esp') 0; Plugin (Join-Path $fx2 'human\EyesHuman.esp') 0; Plugin (Join-Path $fx2 'dg\EyesDG.esp') 0; Plugin (Join-Path $fx2 'wolf\EyesWolf.esp') 0
 $eyes2Arc = Join-Path $T 'eyes2.7z'
 Push-Location $fx2; & $sz a -t7z -y $eyes2Arc '*' | Out-Null; Pop-Location
 $given = '{"type":"fomod","options":[{"name":"Options","groups":[{"name":"Choose Version","choices":[{"name":"Complete","idx":0}]}]},{"name":"Complete","groups":[{"name":"Choose Version","choices":[{"name":"Complete - Full","idx":0}]}]},{"name":"Add-Ons","groups":[{"name":"Dawnguard Eyes","choices":[{"name":"Dawnguard","idx":0}]}]}]}'
@@ -1155,6 +1196,35 @@ YesR '  and every plugin in the archive, where it sits' ($r.Out -match 'core[\\/
 Yes '  and keeps nothing of the archive' (-not @(Get-ChildItem -LiteralPath (Join-Path $T 'scratch') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'nexus-file-1932' }).Count)
 $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '12x')
 YesR '  a file id that is not a number is refused' ($r.Code -eq 1 -and $r.Out -match '-FileId 12x is not a file id') $r
+# Issue #6993: -Ini reads one INI the file puts in Data and prints its
+# sha256 and each section, key and value, and no other line of it.
+$im = Join-Path $T 'inimod'
+Put (Join-Path $im 'MCM\Config\TestHUD\settings.ini') "; author's note`r`n[General]`r`nbRecentLoot = 1`r`nfRecentLootScale=0.8`r`n"
+Plugin (Join-Path $im 'TestHUD.esp') 0
+$iniArc = Join-Path $T 'inimod.7z'
+Push-Location $im; & $sz a -t7z -y $iniArc '*' | Out-Null; Pop-Location
+Control @{ serve = @{ '8662' = @{ path = $iniArc; name = (Split-Path -Leaf $iniArc) } } }
+$iniSha = (Get-FileHash -LiteralPath (Join-Path $im 'MCM\Config\TestHUD\settings.ini') -Algorithm SHA256).Hash.ToLowerInvariant()
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'Data/MCM/Config/TestHUD/settings.ini')
+YesR '#6993 -Ini prints the INI''s sha256 and each section, key and value' ($r.Code -eq 0 -and $r.Out.Contains($iniSha) -and $r.Out -match '\[General\]' -and $r.Out -match 'bRecentLoot = 1' -and $r.Out -match 'fRecentLootScale = 0\.8') $r
+Yes '#6993   and none of its comment lines' (-not $r.Out.Contains('author''s note'))
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'MCM/Config/Other/settings.ini')
+YesR '#6993   an INI the file does not put in Data is refused, naming it' ($r.Code -eq 1 -and $r.Out -match 'puts no MCM\\Config\\Other\\settings\.ini in Data') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'MCM/../x.ini')
+YesR '#6993   a path with .. is refused before anything is read' ($r.Code -eq 1 -and $r.Out -match 'is not a path in Data to an \.ini file') $r
+Control @{ serve = @{ '8662' = @{ path = $eyesArc; name = (Split-Path -Leaf $eyesArc) } } }
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'x.ini')
+YesR '#6993   and on a FOMOD file -Ini is refused, since its Data hangs on the answers' ($r.Code -eq 1 -and $r.Out -match 'has a FOMOD installer') $r
+# -Plugins and -Records (#9215): the records of plugins of the archive, read
+# with List-Records.js from a folder of their own, with no masters on the
+# runner, and the folder's path never printed.
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', 'core/Eyes.esp', '-Records', 'Eyes*')
+YesR '  -Plugins and -Records read the records of a plugin of the archive with List-Records.js, saying the masters are not there' ($r.Code -eq 0 -and $r.Out -match 'Records, by editor id' -and $r.Out -match 'read 1 plugin\(s\), Eyes\.esp to Eyes\.esp' -and $r.Out -match 'not in <archive>: Skyrim\.esm' -and $r.Out -match '== Eyes\*: 0 record\(s\)' -and $r.Out -notmatch 'nexus-file-1932') $r
+Yes '  and keeps nothing of the archive or the copy it read' (-not @(Get-ChildItem -LiteralPath (Join-Path $T 'scratch') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'nexus-file-1932' }).Count)
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', 'core/Eyes.esp')
+YesR '  -Plugins with no -Records is refused' ($r.Code -eq 1 -and $r.Out -match '-Records names no editor id pattern') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '../Eyes.esp', '-Records', 'Eyes*')
+YesR '  a plugin path that leaves the archive is refused' ($r.Code -eq 1 -and $r.Out -match 'is not a plugin of the archive') $r
 AddFile $hairArc $hair
 Perm @{ 1111 = 'allowed'; 47618 = 'not stated'; 192001 = 'ours'; 192762 = 'ours' }
 $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
@@ -1183,14 +1253,6 @@ YesR 'starting from revision 2 once 3 is published is refused' ($r.Code -eq 1 -a
 $fl = Join-Path $T 'light'
 $fishMod = Join-Path $fl 'mod\00 Core'
 New-Item -ItemType Directory -Force -Path $fishMod | Out-Null
-function Plugin([string]$path, [uint32]$flags) {
-    $b = New-Object byte[] 64
-    [Text.Encoding]::ASCII.GetBytes('TES4').CopyTo($b, 0)
-    [BitConverter]::GetBytes([uint32]40).CopyTo($b, 4)
-    [BitConverter]::GetBytes($flags).CopyTo($b, 8)
-    for ($i = 24; $i -lt 64; $i++) { $b[$i] = [byte](($i * 7) % 256) }
-    [IO.File]::WriteAllBytes($path, $b)
-}
 Plugin (Join-Path $fishMod 'FishingInSkyrim.esp') 0x1
 Plugin (Join-Path $fishMod 'Fish-Light.esp') 0x201
 $fishArc = Join-Path $fl 'Fishing In Skyrim-47618-1-0.7z'

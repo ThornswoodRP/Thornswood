@@ -140,6 +140,7 @@ const mp = {
     if (key === 'profileId') { return r.pid; }
     if (key === 'appearance') { return { name: r.name }; }
     if (key === 'worldOrCellDesc') { return r.cell; }
+    if (key === 'locationalData') { return { cellOrWorldDesc: r.cell, pos: r.pos, rot: r.angle }; }
     if (key === 'pos') { return r.pos; }
     if (key === 'angle') { return r.angle; }
     if (key === 'inventory') { return { entries: [] }; }
@@ -312,14 +313,14 @@ function join(pid, name) {
     const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/', ['thornswood', tokenFor(pid)]);
     const me = { pid: pid, ws: ws, welcome: false, last: null, lastText: '' };
     sockets.push(ws);
-    const late = setTimeout(() => reject(new Error('no welcome for ' + pid + ' in twenty seconds')), 20000);
+    ws.addEventListener('close', (ev) => reject(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
     ws.onopen = () => { ws.send(JSON.stringify({ t: 'join', profileId: pid, name: name })); };
     ws.onmessage = (ev) => {
       const text = String(ev.data);
       if (text.startsWith('{"t":"peers"')) { return; }
       let m = null;
       try { m = JSON.parse(text); } catch (e) { return; }
-      if (m.t === 'welcome') { me.welcome = true; clearTimeout(late); resolve(me); return; }
+      if (m.t === 'welcome') { me.welcome = true; resolve(me); return; }
       /* The whole view first, then only what moved (issue #482), kept the
          way every client keeps it, so what is checked below is what a
          client would hold. */
@@ -330,7 +331,7 @@ function join(pid, name) {
         me.last.at = m.at;
       }
     };
-    ws.onerror = () => { clearTimeout(late); reject(new Error('socket for ' + pid + ' failed')); };
+    ws.onerror = () => { reject(new Error('socket for ' + pid + ' failed')); };
   });
 }
 

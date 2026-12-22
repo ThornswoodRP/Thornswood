@@ -117,6 +117,18 @@
 
       pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Limited'
 
+  A HOTFIX (-Hotfix <commit>, #9810). The live build plus one fix already on
+  main, a commit hotfix.yml makes (scripts\release\HotfixCommit.ps1). It is
+  on no branch, so before anything of it runs it is worked out again here
+  from main's own commits and held to that, file for file: every line in it
+  is one main has or had, and a commit with anything else in it is refused.
+  So it is built as main is, by the administrator's run, in a worktree of its
+  own with main's own scripts as the runner, and kept under
+  <Cache>\hotfix-<server>. The deploy agent puts it on a draft of its own
+  (ContentBuild.cs), which only hotfix.yml takes.
+
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Hotfix <commit>'
+
   WITHOUT THE LAST PLUGIN BEFORE IT IS MADE (#5191). Patrick's B on
   q-5191-last-plugin-loop (15 Nov 2026): the steps of the chain before
   Build-LastPlugin.py never read Thornswood-Last.esp, which is made from
@@ -166,17 +178,24 @@ param(
     # Build main as the limited account, kept apart, and say whether every
     # file is the administrator's build of the same key: how the limited run
     # is measured on the box before the queue waits on it.
-    [switch]$Limited
+    [switch]$Limited,
+
+    # A hotfix, by its commit: the live build plus a fix main has, held to
+    # main's own commits before it is built, and kept apart from main's
+    # builds (A HOTFIX, above).
+    [ValidatePattern('^([0-9a-f]{40})?$')]
+    [string]$Hotfix = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'ContentPaths.ps1')
+. (Join-Path $Here '..\release\HotfixCommit.ps1')
 if (-not $Runner) { $Runner = Join-Path $Here 'Run-OnBox.ps1' }
 $repo = (Resolve-Path -LiteralPath (Join-Path $Here '..\..')).ProviderPath
 # The gate's checkout of main, whose scripts run; $repo is what is built,
-# the queued merge's own checkout with -Queued.
+# the queued merge's own checkout with -Queued and the hotfix's with -Hotfix.
 $mainRepo = $repo
 $Plugin = 'game/content/Thornswood-Content.esp'
 
@@ -200,6 +219,25 @@ function Get-Sha256([string]$Path) {
     try { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($s)).ToLowerInvariant() } finally { $s.Dispose() }
 }
 
+# Lays $Sha out in a worktree of this checkout, for a build of a commit that
+# is not main's. Returns its folder.
+function New-BuildTree([string]$Sha, [string]$Kind) {
+    $null = Invoke-BuildGit @('worktree', 'prune')
+    $tree = Join-Path $mainRepo ("worktrees\$Kind-" + $Sha.Substring(0, 12))
+    if (Test-Path -LiteralPath $tree) { $null = Invoke-BuildGit @('worktree', 'remove', '--force', $tree); if (Test-Path -LiteralPath $tree) { Remove-Item -LiteralPath $tree -Recurse -Force } }
+    $w = Invoke-BuildGit @('worktree', 'add', '--quiet', '--detach', $tree, $Sha)
+    if ($w.Code -ne 0) { throw ("git could not lay out $Sha in $tree" + ': ' + (@($w.Out | Select-Object -Last 2) -join ' ')) }
+    return (Resolve-Path -LiteralPath $tree).ProviderPath
+}
+
+if ($Hotfix -and ($Stations -or $Queued -or $Limited)) { Stop-Build '-Hotfix builds the live build plus a fix, as main is built, so it goes with none of -Stations, -Queued and -Limited. Nothing was built.' }
+if ($Hotfix) {
+    $why = Receive-HotfixCommit -Commit $Hotfix -RepoDir $repo
+    if ($why) { Stop-Build "$Hotfix is not the live build plus fixes main has: $why. Nothing was built." }
+    $of = Read-HotfixCommit -Commit $Hotfix -RepoDir $repo
+    $repo = New-BuildTree $Hotfix 'hotfix'
+    Write-Host ("the hotfix $Hotfix on $($of.Live), with main's " + ($of.Fixes -join ', ') + ", held to main's own commits and laid out in $repo")
+}
 if ($Queued -and $Stations) { Stop-Build '-Queued builds a merge the queue holds, and -Stations measures over main''s builds; they do not go together. Nothing was built.' }
 if ($Queued) {
     # Only the head of one of the merge queue's branches, as GitHub has it
@@ -211,17 +249,13 @@ if ($Queued) {
     $f = Invoke-BuildGit @('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', ('+' + $queueRef[0] + ':refs/remotes/origin/queued'))
     $got = (Invoke-BuildGit @('rev-parse', '--verify', 'refs/remotes/origin/queued^{commit}')).Out -join ''
     if ($f.Code -ne 0 -or $got -cne $Queued) { Stop-Build ("git could not fetch $($queueRef[0]) as $Queued (it fetched '$got'): " + (@($f.Out | Select-Object -Last 2) -join ' ') + ' Nothing was built.') }
-    $null = Invoke-BuildGit @('worktree', 'prune')
-    $tree = Join-Path $mainRepo ('worktrees\queue-' + $Queued.Substring(0, 12))
-    if (Test-Path -LiteralPath $tree) { $null = Invoke-BuildGit @('worktree', 'remove', '--force', $tree); if (Test-Path -LiteralPath $tree) { Remove-Item -LiteralPath $tree -Recurse -Force } }
-    $w = Invoke-BuildGit @('worktree', 'add', '--quiet', '--detach', $tree, $Queued)
-    if ($w.Code -ne 0) { Stop-Build ("git could not lay out $Queued in $tree" + ': ' + (@($w.Out | Select-Object -Last 2) -join ' ') + ' Nothing was built.') }
-    $repo = (Resolve-Path -LiteralPath $tree).ProviderPath
+    $repo = New-BuildTree $Queued 'queue'
     $Limited = $true
     Write-Host ("the merge queue's $($queueRef[0]), at $Queued, laid out in $repo; its tools run as the box's limited account")
 }
 $commit = (Invoke-BuildGit @('rev-parse', '--verify', 'HEAD^{commit}')).Out -join ''
 if ($Queued -and $commit -cne $Queued) { Stop-Build "the queued merge's checkout is at $commit, not $Queued. Nothing was built." }
+if ($Hotfix -and $commit -cne $Hotfix) { Stop-Build "the hotfix's checkout is at $commit, not $Hotfix. Nothing was built." }
 if ($commit -cnotmatch '^[0-9a-f]{40}$') { Stop-Build 'this checkout has no commit to build. Nothing was built.' }
 $dirty = Invoke-BuildGit @('status', '--porcelain', '--untracked-files=no')
 if ($dirty.Code -ne 0 -or $dirty.Out.Count) { Stop-Build ('this checkout has uncommitted changes, so its commit is not what would be built: ' + ($dirty.Out | Select-Object -First 3) -join ' ') }
@@ -233,10 +267,10 @@ try { $k = Get-ThornswoodContentKey -Repo $repo -Commit $commit -Server $Server 
 $key = $k.Key
 Write-Host ("inputs: $($k.Files) files at $commit, against the $Server server's plugins; key $key")
 
-# A queued merge's builds and the limited measurement's are kept apart from
-# main's: neither is ever taken for a release.
-$home_ = Join-Path $Cache $(if ($Queued) { 'queue-' + $Server } elseif ($Limited) { 'limited-' + $Server } else { $Server })
-if ($Queued -or $Limited) { $Keep = [Math]::Min($Keep, 4) }
+# A queued merge's builds, the limited measurement's and a hotfix's are kept
+# apart from main's: none is ever taken for a merge's release.
+$home_ = Join-Path $Cache $(if ($Queued) { 'queue-' + $Server } elseif ($Hotfix) { 'hotfix-' + $Server } elseif ($Limited) { 'limited-' + $Server } else { $Server })
+if ($Queued -or $Limited -or $Hotfix) { $Keep = [Math]::Min($Keep, 4) }
 New-Item -ItemType Directory -Force -Path $home_ | Out-Null
 $done = Join-Path $home_ $key
 
@@ -403,6 +437,7 @@ if ($built) {
         commit = $commit
         queued = [bool]$Queued
         limited = [bool]$Limited
+        hotfix = [bool]$Hotfix
         built  = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         files  = $files
     }

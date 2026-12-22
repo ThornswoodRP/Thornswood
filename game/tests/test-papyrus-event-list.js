@@ -66,9 +66,20 @@ yes('the client half: the blocker is on, the names it lets through, its exemptio
     Array.isArray(C.exemptPrefixes) && Array.isArray(C.exemptNames) &&
     C.exemptPrefixCase === 'kept' && C.exemptNameCase === 'ignored');
 yes('the server half: the names it sends, what it attaches to, and what it can load',
-    Array.isArray(S.sends) && S.sends.length > 0 && S.attachesTo === 'references' &&
+    Array.isArray(S.sends) && S.sends.length > 0 && Array.isArray(S.attachesTo) && S.attachesTo.indexOf('references') >= 0 &&
+    !!S.objectSends && typeof S.objectSends === 'object' && !!S.forwards && Array.isArray(S.forwards.to) &&
+    Array.isArray(S.forwards.except) &&
     Array.isArray(LO.builtIn) && LO.builtIn.length > 0 && Array.isArray(LO.dataScripts) && Array.isArray(LO.archives) &&
     typeof LO.foldersSetting === 'boolean' && Array.isArray(LO.scriptFolders));
+// Fork #282 (issues #8191, #8192): quests, their aliases and magic effects get
+// scripts too, each with the events it is sent by name, and a reference's or
+// actor's events pass on to aliases and effects.
+yes('every kind other than references the server attaches to has the events it is sent by name',
+    (S.attachesTo || []).filter(function (k) { return k !== 'references'; })
+      .every(function (k) { return Array.isArray((S.objectSends || {})[k]) && S.objectSends[k].length > 0; }) &&
+    Object.keys(S.objectSends || {}).every(function (k) { return (S.attachesTo || []).indexOf(k) >= 0; }));
+yes('events are passed on only to kinds the server attaches to',
+    ((S.forwards || {}).to || []).every(function (k) { return (S.attachesTo || []).indexOf(k) >= 0 && k !== 'references'; }));
 yes('every code fingerprint is a sha256',
     [C.blockerFingerprint, C.serviceFingerprint, S.storageFingerprint, S.attachFingerprint]
       .every(function (h) { return /^[0-9a-f]{64}$/.test(String(h)); }));
@@ -96,6 +107,28 @@ yes('a deploy or installer script writes a "scriptFolders" setting exactly when 
     (folderWriters.length === 0) === ((LO.scriptFolders || []).length === 0));
 yes('the record names script folders only when the fork reads the setting',
     (LO.scriptFolders || []).length === 0 || LO.foldersSetting === true);
+
+// The deploy agent names the setting by a C# constant (#8189); its build
+// output is no writer.
+(function () {
+  const mini = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-writers-'));
+  try {
+    const put = function (rel, text) {
+      fs.mkdirSync(path.dirname(path.join(mini, rel)), { recursive: true });
+      fs.writeFileSync(path.join(mini, rel), text);
+    };
+    put('tools/DeployAgent/ServerScripts.cs', '    // const string Old = "scriptFolders";\n    public const string Setting = "scriptFolders";\n');
+    put('tools/DeployAgent/BotPass.cs', '        settings["archives"] = newAr;\n');
+    put('tools/DeployAgent/bin/Debug/x.json', '{ "scriptFolders": ["game-scripts"] }\n');
+    put('scripts/deploy/Old.ps1', '$s.archives = @("Skyrim - Misc.bsa")\n');
+    const f = L.archivesWriters(mini, 'scriptFolders');
+    yes('the agent\'s constant counts as a "scriptFolders" writer, its comment and its build output do not (' + f.join(', ') + ')',
+        f.length === 1 && f[0] === 'tools/DeployAgent/ServerScripts.cs:2');
+    const a = L.archivesWriters(mini);
+    yes('a PowerShell "archives" write still counts, and the agent copying dev\'s for its bot pass does not (' + a.join(', ') + ')',
+        a.length === 1 && a[0] === 'scripts/deploy/Old.ps1:1');
+  } finally { fs.rmSync(mini, { recursive: true, force: true }); }
+})();
 
 const pluginDir = path.join(REPO, 'game', 'plugins');
 const switching = fs.existsSync(pluginDir) ? fs.readdirSync(pluginDir).filter(function (f) {

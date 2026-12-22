@@ -144,7 +144,7 @@ try {
       bv.waiting.length === 1 && bv.waiting[0].from === 'Ana' && bv.waiting[0].to === 'Bjorn' &&
       bv.waiting[0].terms === 'Ana guards Bjorn\'s cart to Riften.\nBjorn pays 50 gold at the gate.');
   yes('C2 and Ana sees it waiting for him', w.view(A).sent.length === 1 && w.view(A).waiting.length === 0);
-  yes('C2 Bjorn is told, on K', w.told.some(function (t) { return t.pid === 102 && /Ana has written you a contract/.test(t.m) && /on K/.test(t.m); }));
+  yes('C2 Bjorn is told, and where it is', w.told.some(function (t) { return t.pid === 102 && /Ana has written you a contract/.test(t.m) && /Contracts in the Esc menu/.test(t.m); }));
   yes('C2 K is drawn again for both of them', w.drawn.indexOf(A) >= 0 && w.drawn.indexOf(B) >= 0);
   yes('C2 the near list can tell Bjorn that Ana wrote him one, and not the other way',
       w.api.waitingFrom(102, 101) === true && w.api.waitingFrom(101, 102) === false && w.api.waitingFrom(103, 101) === false);
@@ -201,7 +201,7 @@ try {
   // C9: at most OFFERS_EACH waiting from one writer.
   for (let i = 0; i < w.api.OFFERS_EACH; i++) { w.say(A, '/contract offer ' + B + ' :: Deal ' + i + '.'); }
   r = w.say(A, '/contract offer ' + B + ' :: One too many.');
-  yes('C9 one writer has at most ' + w.api.OFFERS_EACH + ' waiting', /Take one back on K/.test(r) &&
+  yes('C9 one writer has at most ' + w.api.OFFERS_EACH + ' waiting', /Take one back on Contracts in the Esc menu/.test(r) &&
       w.file().offers.length === w.api.OFFERS_EACH);
 
   // C10: a restart reads it all back.
@@ -258,11 +258,11 @@ try {
   yes('K4 the staff list is drawn only when the server sent it', /Array\.isArray\(contractsView\(\)\.all\)/.test(K));
   yes('K5 a K typed into the terms is the box\'s, not the panel\'s',
       /e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA' \|\|\s*e\.target\.tagName === 'SELECT'\) && e\.key !== 'Escape'\) return;/.test(K));
-  yes('K6 the look prompt offers Write a contract on K, or Read their contract with ct',
-      /keyRow\(CONTRACT_NAME, row\.ct \? 'Read their contract' : 'Write a contract', !!row\.ct\)/.test(F) &&
-      /let CONTRACT_KEY = SKILLS_KEY;/.test(F) && /CONTRACT_KEY = SKILLS_KEY;/.test(F));
-  yes('K7 K on a person opens K\'s Contracts on them, after Take on and Dye their hair',
-      /if \(e\.code === HAIR_DYE_KEY && hairDyePress\(\)\) \{ return; \}\s*\/\/[^\n]*\n\s*if \(e\.code === CONTRACT_KEY && contractPress\(\)\) \{ return; \}/.test(F) &&
+  yes('K6 the look prompt offers Write a contract on a key of its own, or Read their contract with ct',
+      /keyRow\('Contract', row\.ct \? 'Read their contract' : LOOK_LABELS\.Contract, !!row\.ct\)/.test(F) &&
+      /const LOOK_ACTIONS = \{[^}]*\bContract:2085\b/.test(F) && /Contract: 'Write a contract'/.test(F));
+  yes('K7 the contract key on a person opens Contracts on them',
+      /lookMatches\('Contract',e\) && contractPress\(\)/.test(F) &&
       /window\.thornswoodSkills\.contractWith\(/.test(F) && /contractWith: function \(who\)/.test(K));
   const page = read('docs/systems/contracts.md');
   const said = (BLOCK.match(/'[^'\n]*'/g) || []).filter(function (s) { return s !== "'/contract'"; }).join(' ');
