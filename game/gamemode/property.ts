@@ -1218,9 +1218,10 @@
         faction's Leader role, as the faction's book is (staff-spells.ts);
         when another account's character takes up the Leader role and opens
         the door, the holding moves to it, as the book does;
-      - everybody whose account is in the faction passes its locked doors,
-        and each of them going in keeps it, as the holder going in keeps a
-        house (factionMember: the door's __thornswoodFactionsOf);
+      - everybody whose account is in the faction turns its lock with the
+        lock key, both ways, as its holder does (mayPass and mayLock), and
+        each of them going in keeps it, as the holder going in keeps a house
+        (factionMember: the door's __thornswoodFactionsOf);
       - it is nobody's one property of their own (ownClaimOf);
       - no person claims a room of a faction's Legend for themselves. Until it
         is cleared nobody does; once cleared and held by nobody (the clear was
@@ -1273,7 +1274,7 @@
       if (!b || done.indexOf(b) >= 0) { continue; }
       if (Object.prototype.hasOwnProperty.call(claims, b)) { was[b] = claims[b]; }
       claims[b] = { by: Number(pid), name: factionName(faction), faction: faction, at: now, touched: now,
-                    locked: false, upkeep: { until: now + UPKEEP_WEEK_MS } };
+                    upkeep: { until: now + UPKEEP_WEEK_MS } };
       done.push(b);
     }
     if (!done.length) { return 0; }
@@ -2671,12 +2672,15 @@
     guards of the jail road (#5969). A guard passes through a held building
     on the road to the jail and so unlocks it, for everyone, the way any
     unlocking is (#9062); a guard never shuts somebody's house. The holder,
-    a key, the deed and a master key lock as they unlock.
+    a key, the deed, a master key and the people of a faction's base lock as
+    they unlock.
   */
   function mayLock(actorId, profileId, building) {
     var held = holderOf(building);
     if (!held) { return false; }
     if (profileId && held.by === profileId) { return true; }
+    // A faction's base is locked by its people as by its holder (#8110).
+    if (held.faction && factionMember(profileId, held.faction)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     if (holdsMasterKey(actorId, building)) { return true; }

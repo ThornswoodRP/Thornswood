@@ -233,6 +233,15 @@ if (ENTRY) {
   const SPOT = [-80000, 90000, -10000];
   function at(dx) { return [SPOT[0] + dx, SPOT[1], SPOT[2]]; }
   w.ref(RUINS_DOOR, { base: DOOR_BASE, cell: ROAD, pos: at(0) });
+  // Every other door of Volkihar Ruins, as the server holds them: locking a
+  // building turns its ways in and latches its ways out (#9099), so a door
+  // missing from this world would be a lock that did not turn.
+  const BY_DOOR = JSON.parse(read('game/gamemode-tables/BUILDING_BY_DOOR.json'));
+  Object.keys(BY_DOOR).forEach(d => {
+    if (BY_DOOR[d] === '285a:Dawnguard.esm' && d !== '2922:Dawnguard.esm') {
+      w.ref(w.idOf(d), { base: DOOR_BASE, cell: '285a:Dawnguard.esm', pos: [0, 0, 0] });
+    }
+  });
   w.ref(CAIRN_DOOR, { base: DOOR_BASE, cell: ROAD, pos: at(200) });
   const HOME_DOOR = w.idOf('11aeda:WindhelmSSE.esp');
   w.ref(HOME_DOOR, { base: DOOR_BASE, cell: ROAD, pos: at(300) });
@@ -252,7 +261,7 @@ if (ENTRY) {
     const RUINS_B = '285a:Dawnguard.esm';
     function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
     function onDisk(b) { const r = w.readPrivate('property.json'); return r && r.claims ? r.claims[b] : null; }
-    function shutFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf('2922:Dawnguard.esm') >= 0; }
+    function locked(ref) { return w.prop(ref, 'isLocked') === true; }
     yes('C1 the door reads each account\'s factions from the site\'s answer',
       JSON.stringify(G.__thornswoodFactionsOf(1001)) === '["Dawnguard"]' && JSON.stringify(G.__thornswoodFactionsOf(1002)) === '[]' &&
       JSON.stringify(G.__thornswoodFactionsOf(1003)) === '["Volkihar Clan"]');
@@ -278,20 +287,28 @@ if (ENTRY) {
       (w.prop(ISRAN, 'thornswoodDoorLine') || {}).x === 'claim');
     w.activate(RUINS_DOOR, ISRAN);
     w.say(ISRAN, '/lock');
-    yes('C5 he locks it', onDisk(RUINS_B).locked === true);
-    w.activate(RUINS_DOOR, CELANN);
-    yes('C5 the Dawnguard pass its locked door, and a stranger and the Volkihar do not',
-      !shutFor(CELANN) && shutFor(STRANGER) && shutFor(HARKON) && P.mayPass(CELANN, 1001, RUINS_B) && !P.mayPass(STRANGER, 1002, RUINS_B));
-    yes('C5 a stranger is refused at the door', !w.activate(RUINS_DOOR, STRANGER).allowed);
-    // A member going in keeps it.
+    yes('C5 he locks it, and the server keeps its lock, for everyone',
+      locked(RUINS_DOOR) && !Object.hasOwn(onDisk(RUINS_B), 'locked'));
+    yes('C5 a stranger is refused at the locked door', !w.activate(RUINS_DOOR, STRANGER).allowed);
+    yes('C5 the Dawnguard turn its lock, and a stranger and the Volkihar do not',
+      P.mayPass(CELANN, 1001, RUINS_B) && P.mayLock(CELANN, 1001, RUINS_B) &&
+      !P.mayPass(STRANGER, 1002, RUINS_B) && !P.mayPass(HARKON, 1003, RUINS_B) && !P.mayLock(HARKON, 1003, RUINS_B));
+    // A member unlocks it with the lock key and going in keeps it.
     P.claims()[RUINS_B].touched = w.now() - 2 * 3600000;
+    w.say(CELANN, '/doorlook ' + RUINS_DOOR.toString(16));
+    w.say(CELANN, '/unlock');
+    yes('C6 a Dawnguard member unlocks it with the lock key (' + last(CELANN) + ')', !locked(RUINS_DOOR));
     w.activate(RUINS_DOOR, CELANN);
     yes('C6 a member going in keeps it, as the holder going in keeps a house', w.now() - P.claims()[RUINS_B].touched < 60000);
+    w.say(CELANN, '/lock');
+    yes('C6 and locks it again behind them', locked(RUINS_DOOR));
     // The Leader role moves to Durak's account.
     w.writePrivate('allowed.json', allowed(1004));
     w.run(31000);
+    w.say(DURAK, '/doorlook ' + RUINS_DOOR.toString(16));
+    w.say(DURAK, '/unlock');
     w.activate(RUINS_DOOR, DURAK);
-    yes('C7 the new Leader opening its door takes the holding over', onDisk(RUINS_B).by === 1004 && onDisk(RUINS_B).faction === 'Dawnguard');
+    yes('C7 the new Leader unlocks it and opening its door takes the holding over', onDisk(RUINS_B).by === 1004 && onDisk(RUINS_B).faction === 'Dawnguard');
     const before = JSON.stringify(onDisk(RUINS_B));
     const r = w.restart();
     yes('C8 a restart keeps the faction\'s base as it was', r.loaded && JSON.stringify(onDisk(RUINS_B)) === before &&

@@ -2945,17 +2945,28 @@ async def _forum_threads(forum):
     return list(seen.values())
 
 
-async def write_index(forum, title):
+async def write_index(forum, title, write=None):
     """The forum's index post (#7535): found by its title among the bot's
        own posts, made when missing, its messages rewritten to
-       law_index_text and the post pinned to the top. Said under -Check,
-       left alone without -Posts, like the read only posts."""
+       law_index_text and the post pinned to the top. write is whether this
+       run writes it: a run of the plan's changes always does (#9736), and
+       a whole run or a run of named channels only under -Posts, like their
+       read only posts (write None). Under -Check a run that would write it
+       reads the forum and says whether it would change, and changes
+       nothing.
+
+       Until #9736 every run wrote it only under -Posts. Apply-Discord.ps1
+       takes -Posts only with -Whole, and the gate never runs -Whole, so
+       no run the gate starts could make or keep the index. The index is
+       the forum's live posts, which no record holds, so a run cannot
+       tell it changed without reading it; it edits only the messages
+       that differ, so a run where nothing changed asks Discord nothing
+       but the list."""
     if forum is None:
         return
-    if CHECK:
-        say('would write' if POSTS else 'left alone', '#%s: its index post' % forum.name)
-        return
-    if not POSTS:
+    if write is None:
+        write = POSTS
+    if not write:
         say('left alone', '#%s: its index post. -Posts rewrites it.' % forum.name)
         return
     me = forum.guild.me.id
@@ -2968,6 +2979,18 @@ async def write_index(forum, title):
             title, tags,
             [(t.id, [x.name for x in (t.applied_tags or [])]) for t in threads],
             skip=mine.id if mine is not None else None)
+        if CHECK:
+            if mine is None:
+                differs = True
+            else:
+                doing = 'the index post could not be read'
+                words = [m async for m in mine.history(limit=None, oldest_first=True)
+                         if m.author.id == me]
+                differs = ([(w.content or '') for w in words] != chunks
+                           or getattr(mine, 'archived', False)
+                           or not getattr(getattr(mine, 'flags', None), 'pinned', False))
+            say('would write' if differs else 'same', '#%s: its index post' % forum.name)
+            return
         if mine is None:
             doing = 'the index post could not be made'
             made = await forum.create_thread(name=title, content=chunks[0],
@@ -3002,7 +3025,7 @@ async def write_index(forum, title):
             await mine.edit(pinned=True)
             changed = True
     except discord.HTTPException as e:
-        failed.append('#%s: %s (%s); the index is as it was until the next -Posts'
+        failed.append('#%s: %s (%s); the index is as it was until the next run that writes it'
                       % (forum.name, doing, refused(e)))
         return
     say('wrote' if changed else 'same', '#%s: its index post' % forum.name)
@@ -5242,9 +5265,9 @@ async def apply_changes(guild):
         if s_old.get('notices') != s_new['notices']:
             await apply_notice_channels(guild)
     # An index lists the live posts of its forum, which no record holds, so
-    # it is looked at on every run and written under -Posts (#7535).
+    # it is looked at and kept on every run (#7535, #9736).
     for ch, title in planned_indexes(guild):
-        await write_index(ch, title)
+        await write_index(ch, title, write=True)
     kept_by_hand = hand_edits(guild, old, new, dict((r.name, r) for r in guild.roles))
     if kept_by_hand:
         print('\n  Left as they were set by hand (the plan did not change these, and has')

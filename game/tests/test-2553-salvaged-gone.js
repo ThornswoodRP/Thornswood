@@ -267,10 +267,28 @@ for(let i=0;i<5;i++){
       ref.subs.map(r=>r.tag).join(',')==='EDID,NAME,DATA'&&!(ref.flags&0x800));
   }
 }
-const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid));
+// The dungeon tier copies (#8100) copy each room a tier offers with what
+// stands in it, into the rooms game/data/dungeon-tiers.json names; the
+// creation cellar (#9614) copies the Frozen Hearth's cellar into its cell,
+// its placements in game/data/creation-cellar.json's own range. Both are
+// held by their own harnesses; here they are declared rooms, not stations.
+const inCell = (r, cells) => r.groups.some(g => (g[1] === 8 || g[1] === 9) && cells.has(g[0]));
+const tierCells = new Set();
+for (const place of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/dungeon-tiers.json'), 'utf8')).places)) {
+  for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { tierCells.add(localFid(c)); } }
+}
+const cellar = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/creation-cellar.json'), 'utf8'));
+const cellarFrom = localFid(cellar.refs), cellarTo = localFid(cellar.refsEnd), cellarCell = new Set([localFid(cellar.cell)]);
+// Its nine doors, one to each hold (game/data/chargen.json hallDoors).
+const hallDoors = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/chargen.json'), 'utf8')).hallDoors || {})
+  .map(d => localFid(d.ref)));
+const roomIds = new Set(allRefs.filter(r => inCell(r, tierCells) ||
+  (((r.fid >= cellarFrom && r.fid <= cellarTo) || hallDoors.has(r.fid)) && inCell(r, cellarCell))).map(r => r.fid));
+const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
-const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds]);
-yes('3 every placement is exactly a declared station, ferry fixture or dedicated quest source',
+const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds]);
+yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or in a copied room (' +
+    roomIds.size + ' in ' + tierCells.size + ' dungeon tier rooms and the creation cellar)',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);
 yes('3 the placements in the plugin are exactly the station table\'s ' + sites.length,
