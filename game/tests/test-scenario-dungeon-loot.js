@@ -260,7 +260,7 @@ w.dice(0.99);
 w.die(OUT_DRAUGR, BOB, null);
 w.dice(null);
 m = w.heard(BOB).length;
-w.activate(OUT_DRAUGR, BOB);
+search(OUT_DRAUGR, BOB);
 yes('E6 a draugr outside a dungeon whose every roll missed carries bone meal, not the mixed pile\'s food (#8604) (' + w.heardSince(BOB, m).join(' | ') + ')',
     /^You take .*bone meal off the body\.$/.test(w.heardSince(BOB, m).join(' | ')));
 
