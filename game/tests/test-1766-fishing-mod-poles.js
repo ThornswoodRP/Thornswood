@@ -52,8 +52,11 @@ OURS.concat(["1549f:Thornswood-Content.esp"]).forEach(function (id) {
 const PLUGIN = /:ccBGSSSE001-Fish\.esm$/;
 const rodsOpen = Object.keys(recipes.recipes).filter(function (id) {
   const r = recipes.recipes[id];
-  return PLUGIN.test(id) && r.type === "WEAP" && r.book !== "cut";
+  return PLUGIN.test(id) && /\brod\b/i.test(r.name) && r.book !== "cut";
 });
+const rodsCut = cutDoc.items.filter(function (i) { return PLUGIN.test(i.id) && /The fishing plugin's rod/.test(i.why); });
+yes("the fishing plugin's four rods are cut by that name (" + rodsCut.map(function (i) { return i.name; }).join(", ") + ")",
+  rodsCut.length === 4 && rodsCut.every(function (i) { return /\brod\b/i.test(i.name); }));
 yes("no rod of the fishing plugin is in the open book (" + rodsOpen.join(", ") + ")", rodsOpen.length === 0);
 const sources = JSON.parse(read("game/data/item-sources.json")).items;
 const back = cutDoc.items.filter(function (i) {

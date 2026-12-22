@@ -591,6 +591,20 @@ function itemOf(id, row, disposition, why) {
   };
 }
 
+// WHAT A CUT ROW SAYS OF ITSELF IS THE RECIPE TABLE'S (#9902). Its name, its
+// owner and its rank are written out again from the table each time; only what
+// was decided about it, the mark and the reason, is this file's own. The file
+// used to keep the words of the day the row was cut, and a rank is a place
+// among the rows of the same work, so every plugin added since moved some:
+// 147 of 2,842 rows named another rank than the table when the fishing plugin
+// came in, and 41 another owner or name.
+if (ALREADY_CUT) {
+  outCuts.forEach(function (item, i) {
+    const row = (recipes.recipes || {})[item.id];
+    if (row) { outCuts[i] = itemOf(item.id, row, item.disposition, item.why); }
+  });
+}
+
 // EVERY ROW IS DECIDED ONCE (#4087). cut-kept.json is every row of the table
 // the rules or a later decision left out of the cut file: in the open book, or
 // on a lock that is not a cut. A row in neither is new, a recipe a plugin
