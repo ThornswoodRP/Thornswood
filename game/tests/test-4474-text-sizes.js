@@ -127,7 +127,9 @@ const step = (n) => ";document.querySelectorAll('#ts-creation .side button')[" +
 {
   const view = WHO(Date.now()), m = require('../../tests/fixtures/esc-pages')();
   m.show('identity', {});
-  m.tabs().forEach((t) => { OPEN['thornswood-menu.js ' + t] = show(view) + "thornswoodMenu.open();thornswoodMenu.openTab('" + t + "')"; });
+  const halves = 'var v=' + JSON.stringify({ party: view.party, members: view.members, journal: view.journal, events: view.events }) +
+    ';thornswoodParty.setData(v.party);thornswoodParty.setMembers(v.members);thornswoodJournal.setData({friends:v.party.friends});thornswoodJournal.setJournals(v.journal);thornswoodMenu.setEvents(v.events);';
+  m.tabs().forEach((t) => { OPEN['thornswood-menu.js ' + t] = show(view) + halves + "thornswoodMenu.open();thornswoodMenu.openTab('" + t + "')"; });
 }
 const UNDER = {
   'thornswood-creation.js': ['thornswood-skills.js'].concat(MENU),

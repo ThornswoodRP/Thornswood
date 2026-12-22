@@ -403,8 +403,8 @@ attempt('the panels', function () {
   // Boards is on the Esc menu for staff alone (U24).
   const boards = { list: [{ hold: 'whiterun', where: 'Whiterun' }, { hold: 'riften', where: 'Riften' }] };
   const m = require('../../tests/fixtures/esc-pages')();
-  m.win.thornswoodJournal.setData({ boards: boards });
   m.show('identity', {});
+  m.win.thornswoodJournal.setData({ boards: boards });
   yes('U5 nobody but staff has the page', m.tabs().indexOf('boards') < 0);
   m.menu.setOffice({ staff: true });
   m.open('boards');

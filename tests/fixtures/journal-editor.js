@@ -31,9 +31,9 @@ module.exports = function journalEditor(options) {
   p.foot = function () { return p.all('[data-jfoot]').map(function (f) { return f.textContent; }).join(''); };
   p.feed = function () {
     const view = options.view(), all = options.journals ? options.journals() : view;
-    p.win.thornswoodJournal.setJournals(all);
+    feedPanel(Object.assign(require('./esc-character')(clock), { journal: null }));
     p.win.thornswoodJournal.setData(view);
-    feedPanel(require('./esc-character')(clock));
+    p.win.thornswoodJournal.setJournals(all);
   };
   p.type = function (title, text) {
     const box = p.titleBox(), paper = p.paper();

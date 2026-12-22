@@ -59,7 +59,14 @@ module.exports = function escPages(more) {
   const menuRoot = reader(function () { return doc.getElementById('ts-menu'); });
   const m = {
     page: page, win: win, doc: doc, menu: menu, K: K, S: K.state, lines: page.sent, told: page.told,
-    feed: function (panel) { win.thornswoodSkills.setData(null, { panel: panel }); },
+    /* The K view, and beside it the social view, the members' places and the journals where it carries them. */
+    feed: function (panel) {
+      if (panel.party) { win.thornswoodParty.setData(panel.party); win.thornswoodJournal.setData({ friends: panel.party.friends }); }
+      win.thornswoodSkills.setData(null, { panel: panel });
+      if (panel.members) { win.thornswoodParty.setMembers(panel.members); }
+      if (panel.journal) { win.thornswoodJournal.setJournals(panel.journal); }
+      if (panel.events) { menu.setEvents(panel.events); }
+    },
     open: function (tab) { if (!K.state.shown) { menu.open(); } menu.openTab(tab); return m; },
     show: function (tab, changes) {
       m.feed(Object.assign(require('./esc-character')(win.__now()), changes || {}));
