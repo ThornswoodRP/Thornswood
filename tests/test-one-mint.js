@@ -1049,6 +1049,7 @@ function goldDescriptors(text) {
     'crop.produce': 'a crop, CROPS',
     'CROPS[d].produce': 'starting seeds, CROPS',
     'hit.desc': 'the testers\' /give, out of the index built from these same tables',
+    'row.desc': 'a gift the Council said yes to (staff-gifts.ts), the item /give found out of that same index when it was asked for',
     'GOLD_DESC': 'scene finish gold, the same named GOLD_DESC row the checked dungeon reward uses',
     'open.itemDesc': 'puts back the retrieval good the place row already handed over; not a coin',
     'place.item': 'the unbound scene container good on the place row; not a coin',

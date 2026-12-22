@@ -22,6 +22,7 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [The world and the company](#the-world-and-the-company)
 - [Test progression](#test-progression)
 - [Guild work](#guild-work)
+- [Watching, and the staff pages](#watching-and-the-staff-pages)
 - [Crafting](#crafting)
 - [Somebody down](#somebody-down)
 - [Keeping order](#keeping-order)
@@ -218,13 +219,22 @@ Staff. Typed in chat.
 | `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
 | `/event-v1` | Staff approve, start, change and cancel [events](../systems/events.md), put on their own, and give the reward to who came, from the Events page. Sent by the panel, never typed. |
 
+## Watching, and the staff pages
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/spectate #<character number>` | Watches a character from their own view, with your microphone and chat shut until you press Stop spectating or close the menu. Also a button on Staff, People, Online |
+| `/staffpage` | How the pages under Staff, People, and World, Notice boards, ask the server for what they show and make their changes. Sent by those pages, never typed |
+
 ## Crafting
 
 Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office tab of the Esc menu (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | Behind Staff, People, Progression and Give back on the Esc menu (#3167): raises one of somebody's ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Over the limit (1,000 gold, which the Council changes on Give back) a gift waits for a yes from the Council. Sent by the pages' buttons, never typed |
 
 ## Somebody down
 

@@ -101,14 +101,16 @@
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
                     'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
-                    'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
-                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
+                    'thornswood-menu-staff-claims.js', 'thornswood-menu-staff-rents.js', 'thornswood-menu-staff-progression.js',
+                    'thornswood-menu-staff-give.js', 'thornswood-menu-staff-record.js',
                     'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
-                    'thornswood-menu-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
-                    'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
-                    'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-staff-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-staff-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-contracts.js', 'thornswood-menu-staff-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
                     'thornswood-menu-character.js', 'thornswood-menu-start.js', 'thornswood-menu-class.js',
                     'thornswood-menu-tree.js', 'thornswood-menu-spells.js', 'thornswood-menu-alchemy.js',
                     'thornswood-menu-masters.js', 'thornswood-menu-dye.js', 'thornswood-menu-claims.js',
@@ -3804,6 +3806,7 @@
     two are separate answers in thornswood-chat.js (TWO ANSWERS, over send).
   */
   function tellServer(line) {
+    if (globalThis.__thornswoodObservationStage) { toServer.length=0; return; }
     if (line) { toServer.push(line); }
     if (toServer.length > 20) { toServer.splice(0, toServer.length - 20); }
     if (!T.ready) { return; }
@@ -5847,6 +5850,7 @@
   sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
 
   sp.on('update', guard('place', () => {
+    if (globalThis.__thornswoodObservationStage) { placeSaid=''; return; }
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
     // Fast only when a fire is close enough to be about to burn somebody.

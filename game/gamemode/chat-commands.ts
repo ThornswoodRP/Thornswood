@@ -146,6 +146,10 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // settings. Sent by the menu, never typed. See the server
                // menu block, after the staff down block.
                '/menustaff',
+               // The people pages under Staff on the Esc menu: open one, and
+               // the changes made on them. Sent by the menu, never typed. See
+               // the staff pages block, after the staff gifts block.
+               '/staffpage',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's

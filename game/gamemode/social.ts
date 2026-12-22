@@ -1771,6 +1771,8 @@
           var staffApi=g.__thornswoodStaff, restraint=g.__thornswoodStaffState || {};
           var hurt=g.__thornswoodHurt, injury=hurt&&hurt.read?hurt.read(id):null;
           var idle=g.__thornswoodIdle, idleRow=idle&&idle.state&&idle.state.by[pid];
+          var watch=g.__thornswoodObservation, detached=!!(watch&&watch.detachedReady()), hidden=g.__thornswoodStaffTools;
+          var watchable=!!(watch&&watch.ready()&&(detached||mp.get(actorId,'worldOrCellDesc')===mp.get(id,'worldOrCellDesc'))&&!(hidden&&hidden.isInvisible(id)));
           var started=null;
           try {started=mp.get(id,'thornswoodChargen');}catch(e){/* older save lacks creation timestamp */}
           var roleNames=info&&info.roles||[], tags=[];
@@ -1789,7 +1791,7 @@
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
           return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
             tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
-            down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced};
+            down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced, spectate:watchable};
         }).filter(function (row) {return row.p>0;});
         staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});
       }

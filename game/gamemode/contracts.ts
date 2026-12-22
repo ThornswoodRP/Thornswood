@@ -345,8 +345,14 @@
     return false;
   }
 
+  /* Every contract, waiting or signed, newest first: Staff, People, Contracts. */
+  function staffRows() {
+    return book.offers.concat(book.signed).map(function (c) { return Object.assign(row(c, 0, 0), { fromPid: Number(c.from), toPid: Number(c.to) }); })
+      .sort(function (a, b) { return (b.signedAt || b.at) - (a.signedAt || a.at); });
+  }
+
   g.__thornswoodContracts = {
-    command: command, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,
+    command: command, staffRows: staffRows, viewFor: viewFor, pageFor: pageFor, waitingFrom: waitingFrom,
     TERMS_CHARS: TERMS_CHARS, OFFERS_EACH: OFFERS_EACH, ledgerPath: ledgerPath, storeRead: storeRead
   };
   clog('ready:', book.signed.length, 'signed,', book.offers.length, 'waiting');
