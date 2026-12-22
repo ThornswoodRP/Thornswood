@@ -193,10 +193,10 @@ namespace Thornswood.Tests
                 Settle(w);
                 Task<string> done = Done(w);
                 var close = (Button)Field(w, "btnClose");
-                if (done.IsCompleted || log.IsEffectivelyVisible || log.Text != next || !((StackPanel)Field(w, "followUp")).Children.OfType<TextBlock>().Any(x => x.Text == "1. Press Play."))
+                if (done.IsCompleted || log.IsEffectivelyVisible || log.Text != next || !((StackPanel)Field(w, "followUp")).GetVisualDescendants().OfType<TextBlock>().Any(x => x.Text == "1. Play"))
                     throw new InvalidOperationException("the next steps did not stay on screen");
-                if (!Acts(close) || !Equals(close.Content, "Close") || !ReferenceEquals(Focused(w), close))
-                    throw new InvalidOperationException("Close did not take focus");
+                if (!Acts(close) || !Equals(close.Content, "Open Thornswood") || !ReferenceEquals(Focused(w), close))
+                    throw new InvalidOperationException("Open Thornswood did not take focus");
                 Press(w, PhysicalKey.Enter);
                 if (!done.IsCompletedSuccessfully || done.Result != root)
                     throw new InvalidOperationException("Enter did not return the installed folder");

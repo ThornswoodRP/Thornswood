@@ -22,6 +22,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
+- [One of a kind](#one-of-a-kind)
 - [Mines](#mines)
 - [Bodies](#bodies)
 - [Puzzles](#puzzles)
@@ -208,8 +209,9 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 ## Spell tomes
 
 Dungeon chests and enemies can drop spell tomes from Tier 3 onward.
-The drop pool includes novice and master tomes. Apprentice, adept and
-expert tomes come from other sources.
+The drop pool includes novice and master tomes, Odin's as well as the
+base game's (issue 9612). Apprentice, adept and expert tomes come from
+other sources.
 
 A person who is not a mage can learn from a tome only after a master
 has apprenticed them, and then only a novice spell, and only two, in
@@ -246,6 +248,26 @@ The Ancient Nord burial set is dungeon only: no bench makes any of it
 recipe, and its helmet, armour, boots and gauntlets, which Skyrim makes
 at the Skyforge, are in the cut file
 ([Cut items](cut-items.md)).
+
+## One of a kind
+
+A few items are made once in the world and never again. Each belongs to
+one place at one tier, and the end chest of that place at that tier puts
+it in the pile of whoever opens it first, with a line saying there is
+only one. The record keeps who that was, when, and in which room. A later
+clear of the same tier pays the end chest's ordinary pile only, and a
+restart does not change that. After that the item is like anything else
+in a pack: it can be traded, sold or kept. If the character who holds it
+is deleted it goes with them, and it is not made again.
+
+- Wuuthrad, at Ysgramor's Tomb, tier 5
+
+Nothing else in the world holds it, and no bench makes it. Decided by
+Patrick on 6 December 2026 (#8114).
+
+The Golden Claw is not one of a kind. Patrick made it a Merchant's Guild
+warrior quest on 10 December 2026: one claw per character, and others can
+buy one so they can do Bleak Falls Barrow as well.
 
 ## Mines
 

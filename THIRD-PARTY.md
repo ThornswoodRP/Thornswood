@@ -1010,11 +1010,11 @@ collection and Vortex's staging folder on the shipping machine:
   (docs\COLLECTION-REVISION-2.md), so nothing in the collection reads this
   file now.
 - `SKSE\Plugins\OpenAnimationReplacer.ini`: the settings file Open Animation
-  Replacer (mod 92109, in the collection) writes, holding the values Thornswood
-  wants. It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
+  Replacer (mod 92109) writes, holding the values Thornswood
+  wanted. Patrick took the mod out of the collection on 20 Dec 2026 (#9569). It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
   Nexus file 798222, in revision 5) hold only `OpenAnimationReplacer.dll` and
-  its `.pdb`. The two values Thornswood needs the launcher writes into it on
-  every Play (`launcher\app\Enforce.cs`).
+  its `.pdb`. Until the mod left, the launcher wrote the two values Thornswood
+  needed into it on every Play.
 - The four face files: the face meshes and face tints the Creation Kit exports
   for two people Fishing In Skyrim Special Edition (mod 47618, in the
   collection) adds, Rybek Kupiecski (`FishingVendorPolish`, 00025905) and

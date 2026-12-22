@@ -105,10 +105,11 @@ const guard = SHELL.slice(SHELL.lastIndexOf('if (updateBar != null', noteAt), no
 yes('the note stays off while an update or the collection card owns the bar',
     guard.indexOf('!collectionBarUp') >= 0 && guard.indexOf('!updatePending') >= 0);
 
-// Play's own gate is unchanged but for the old update feed's hold, which
-// went with the feed (#5608): the note is not in it.
-const gate = /btnPlay\.IsEnabled = termsAccepted && all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;/;
-yes('Play is enabled by exactly the same test as before', gate.test(SHELL));
+// Play's own gate: the note is not in it. held is what a refusal of the
+// server's own asks for (ServerAway, AskedOfYou), and the old update feed's
+// hold went with the feed (#5608).
+const gate = /btnPlay\.IsEnabled = termsAccepted && all && !held && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;/;
+yes('Play is enabled by its own holds, and the note is not one of them', gate.test(SHELL));
 
 // ---- the bar's button --------------------------------------------------------
 yes('the bar\'s button opens the collection for the note but not over an update',
