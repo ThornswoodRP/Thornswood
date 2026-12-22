@@ -186,15 +186,30 @@ If the stop was a rebase rather than a merge, the last step is `git rebase --con
 
 Wait until the check named `Build check result` is green on the commit you are merging. It passes only when `Tree checks`, `Bot harnesses` and `Launcher builds` passed, and every `Gate harnesses (n of N)` and `Gate harnesses on Linux (n of N)` check passed or was skipped because the pick said the change gave it nothing to check. `Launcher builds` is never skipped for that: a change it cannot see runs it on Linux, where it passes and says why (#5292) (on a pull request the gate's names end in ", what the change reaches" when they ran only that). Main also requires `Test tasks in the pull request`, which holds the test tasks in the body to the bot's rules; when it is red, fix the body, and the edit runs it again. It also requires `Release note`, which holds the body's `Release note:` line to its rules, on the pull request and again in the merge queue, because that line becomes the Release's notes and the news post in Discord; when it is red, fix that line the same way. If a published note turns out wrong, Patrick edits the Release's notes on GitHub, and the bot brings any news post from the last seven days to the edited notes within about ten minutes (#7040). Pending means it is still running. A red check means the branch is not ready. Fix it on the same branch and push again.
 
-Wait for the checks without asking GitHub over and over: every ask comes out of the hourly allowance of the account gh is signed in as, and a cloud thread's account is Patrick's (#7682). `gh event listen` waits until a check suite of the pull request ends and sends one event; then read the checks once, and if some are still pending, listen again.
+Wait for the checks without asking GitHub over and over: every ask comes out of the hourly allowance of the account gh is signed in as, and a cloud thread's account is Patrick's (#7682). `gh event listen` (gh 2.105.0 or later) sends one event when a check suite of the pull request ends. It reports nothing from before it says `Listening for events.`, so the checks are read right after that line, and the wait stops there when nothing is pending; otherwise it reads them again after the event, and listens again while some are pending.
 
 ```powershell
 $pr = gh pr view --json url --jq .url
-gh event listen --resource $pr --event com.github.pull_request.check_suite.status.changed.v1 --timeout 60m
-gh pr checks
+do {
+    $listen = Start-Job {
+        gh event listen --resource $using:pr --event com.github.pull_request.check_suite.status.changed.v1 --timeout 60m 2>&1
+        "gh event listen ended: $LASTEXITCODE"
+    }
+    $ended = $null
+    Receive-Job $listen -Wait | ForEach-Object {
+        $line = "$_"
+        $line
+        if ($line -like 'Listening for events*') { gh pr checks; if ($LASTEXITCODE -ne 8) { Stop-Job $listen } }
+        if ($line -like 'gh event listen ended: *') { $ended = [int]$line.Split(' ')[-1] }
+    }
+    Remove-Job $listen
+    gh pr checks
+} while ($LASTEXITCODE -eq 8 -and $ended -in 0, 8)
 git switch main
 git pull
 ```
+
+`gh pr checks` ends 8 while a check is pending, and `gh event listen` ends 8 when its hour runs out with no event. When `gh event listen` says `Event subscriptions are not enabled for this account` (403), the account has no Event Streams (#7682): the block stops after one read, and you read `gh pr checks` once when you come back to the pull request, never on a loop.
 
 Auto-merge is on for the repository (#5182, Patrick's A on 31 Oct), and since 2 Nov every pull request goes on it by itself after its first build (`.github/workflows/auto-merge.yml`; Patrick: "every PR goes on auto-merge when it opens"). Open it as a draft while you are not confident in the change, and mark it ready when you are: the moment `Build check result` is green, GitHub puts it in the merge queue (#5296), and main's ruleset refuses a merge past red for everybody. The queue runs the build and the test task check again on its merge of your pull request onto the newest main, with the whole gate, and squash-merges it when they pass; main's own build then finds that run and builds nothing again. A pull request that fails there leaves the queue: fix it on the same branch and push, and the workflow puts it back on auto-merge after that push's build. One the queue let go because it was cleared, rolled back or timed out goes back on by itself after the next push to main. GitHub deletes the branch after the merge. A merge gets no line in #staff-updates, and neither does the release that carries it. A pull request you do not understand stays a draft.
 

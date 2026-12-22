@@ -15,8 +15,8 @@
 
   This fails while any doc, guide or script tells somebody to wait with
   either. The wait the guide gives is gh event listen on the pull request's
-  check suite event, which sends one event when a check suite completes,
-  and gh pr checks read once after it.
+  check suite event, with the checks read after the listener attached (that
+  order is held by tests/test-7682-event-wait-order.ps1).
 
   Workflows under .github/workflows are left out: a job there reads with
   its own run's token, not Patrick's.
@@ -63,11 +63,12 @@ for (const f of walk(ROOT, [])) {
 yes('no doc, guide or script tells anybody to wait with gh run watch or gh pr checks --watch (' + found.length + ')' +
   (found.length ? ': ' + found.slice(0, 5).join(' | ') : ''), found.length === 0);
 
-// 3. The guide's wait for a pull request is the event, then one read.
+// 3. The guide's wait for a pull request is the check suite event. The order
+//    (read after the listener attached) is held by running the block itself,
+//    in tests/test-7682-event-wait-order.ps1.
 const guide = fs.readFileSync(path.join(ROOT, 'docs', 'guide', 'make-a-change.md'), 'utf8');
-yes('make-a-change.md waits on the check suite event, then reads the checks once',
-  /gh event listen --resource \S+ --event com\.github\.pull_request\.check_suite\.status\.changed\.v1/.test(guide) &&
-  /\ngh pr checks\s*\n/.test(guide));
+yes('make-a-change.md waits on the check suite event',
+  /gh event listen --resource \S+ --event com\.github\.pull_request\.check_suite\.status\.changed\.v1/.test(guide));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
