@@ -390,6 +390,31 @@ function main() {
         }
         // A global's value.
         else if (s === 'FLTV' && t === 'GLOB' && d.length >= 4) { console.log('  FLTV ' + Number(d.readFloatLE(0).toFixed(4))); }
+        // A magic effect's archetype, the actor value it acts on and the perk
+        // it gives while it lasts, and its description (#9672: Odin's lock
+        // spells open a lock through such a perk).
+        else if (s === 'DATA' && t === 'MGEF' && d.length >= 140) {
+          console.log('  DATA archetype ' + d.readUInt32LE(64) + ', actor value ' + d.readInt32LE(68) +
+            ', perk ' + named(gid(pl, d.readUInt32LE(136))));
+        }
+        else if (s === 'DNAM' && t === 'MGEF') {
+          console.log('  DNAM ' + (pl.localized && d.length === 4 ? 'string ' + d.readUInt32LE(0) : zstr(d)));
+        }
+        // A perk entry's entry point, and a condition: the function by its
+        // number (GetLockLevel is 65), how it compares and with what
+        // (#9672: which locks a perk's Activate entry opens).
+        else if (s === 'EPFT' && d.length >= 1) { console.log('  EPFT ' + d[0]); }
+        else if (s === 'PRKE' && d.length >= 3) { console.log('  PRKE type ' + d[0] + ', rank ' + d[1] + ', priority ' + d[2]); }
+        else if (s === 'DATA' && t === 'PERK' && d.length === 3) { console.log('  DATA entry point ' + d[0] + ', function ' + d[1] + ', conditions ' + d[2]); }
+        else if (s === 'PRKC' && d.length >= 1) { console.log('  PRKC tab ' + d.readInt8(0)); }
+        else if (s === 'CTDA' && d.length >= 28) {
+          const OPS = ['==', '!=', '>', '>=', '<', '<='];
+          const global = (d[0] & 0x04) !== 0;
+          console.log('  CTDA function ' + d.readUInt16LE(8) + ' ' + (OPS[d[0] >> 5] || '?') + ' ' +
+            (global ? named(gid(pl, d.readUInt32LE(4))) : Number(d.readFloatLE(4).toFixed(4))) +
+            ', params ' + d.readUInt32LE(12).toString(16) + ' ' + d.readUInt32LE(16).toString(16) +
+            ', run on ' + d.readUInt32LE(20) + ((d[0] & 0x01) ? ', OR' : ''));
+        }
       }
       if (kw.length) { console.log('  KWDA ' + kw.join('; ')); }
       console.log('  subrecords ' + fields.map(([s, d]) => s + ':' + d.length).join(' '));
