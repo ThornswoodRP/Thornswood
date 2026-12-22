@@ -88,13 +88,17 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tw-4802-"));
 try {
   const data = path.join(tmp, "Data");
   fs.mkdirSync(data);
-  // ok: two ores and two veins, as test-1787 has them. broken: a third vein
-  // whose ore, 7ff, is in no plugin, which the builder checks and fails.
+  // ok: three ores and three veins, as test-1787 has them (RANK_BY_ORE names
+  // heart stone and the Dwemer wreckage's plate, so a build without either
+  // stops). broken: a fourth vein whose ore, 7ff, is in no plugin, which the
+  // builder checks and fails.
   function skyrim(broken) {
-    const veins = [vein(0x900, "MineOreIron01", 0x800), vein(0x901, "MineOreHeartStone01", 0x801)];
-    if (broken) { veins.push(vein(0x902, "MineOreNowhere01", 0x7ff)); }
+    const veins = [vein(0x900, "MineOreIron01", 0x800), vein(0x901, "MineOreHeartStone01", 0x801),
+      vein(0x902, "ThornswoodActivatorDwemerWreckage", 0x802)];
+    if (broken) { veins.push(vein(0x903, "MineOreNowhere01", 0x7ff)); }
     fs.writeFileSync(path.join(data, "Skyrim.esm"), Buffer.concat([header(),
-      grup("MISC", [misc(0x800, "OreIron", "Iron Ore", 2), misc(0x801, "DLC2HeartStone", "Heart Stone", 100)]),
+      grup("MISC", [misc(0x800, "OreIron", "Iron Ore", 2), misc(0x801, "DLC2HeartStone", "Heart Stone", 100),
+        misc(0x802, "DwarvenPlateMetalLarge", "Large Dwemer Plate Metal", 15)]),
       grup("ACTI", veins)]));
   }
   ["Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"].forEach(function (m) {

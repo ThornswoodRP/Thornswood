@@ -11,8 +11,10 @@
 //
 // The rebuild itself (4 October): the poles and the trap moved into the block,
 // the kits (#1384) and the treatments (#1383) are owned at the halves and ranks
-// their pages give, and the thirteen college book staves sit at their spell's
-// rank, Patrick's answer B on #1622, with heart stone on master.
+// their pages give, and the college book staves sit at their spell's rank,
+// Patrick's answer B on #1622, with heart stone on master. Thirteen until
+// Odin's spells went into the book (his page, 20 December 2026), eighty
+// since: every staff whose spell is in the book.
 //
 // The build itself reads the game's plugins and is not run here. Read only.
 const REPO_DIR = require("path").join(__dirname, "..", "..");
@@ -120,7 +122,10 @@ items.forEach(function (it) {
   else { wrong.push(""); }
 });
 wrong.forEach(function (w) { if (w) { console.log("      " + w); } });
-yes("every cut owned row in recipes.json carries book cut, as the build writes it (" + cutOwned + ")", cutOwned > 3000);
+// The cut file's own count, not a floor: what it cuts moves with every pick
+// (#9603 put recipes back, #9569 took mods out).
+yes("every cut owned row in recipes.json carries book cut, as the build writes it (" + cutOwned + ")",
+  cutOwned > 0 && cutOwned + cutRefused === (cutDoc.counts || {}).cut);
 yes("every cut row nobody owned is refused, as the build writes it (" + cutRefused + ")", cutRefused > 200);
 const rollRows = items.filter(function (it) { return ROLL[it.disposition]; }).length;
 yes("every embassy and thalmor row carries its roll (" + rolled + ")",
@@ -138,7 +143,7 @@ try { BLOCK = recSrc ? new Function("return " + recSrc.slice("var RECIPES_BY_ID 
 yes("the RECIPES_BY_ID block reads", !!BLOCK && Object.keys(BLOCK).length > 1500);
 const cutFiring = Object.keys(recipes.recipes).filter(function (k) { return recipes.recipes[k].book === "cut" && recipes.recipes[k].fires; });
 yes("every cut row the server is asked about is a row nobody makes in the block, with the build's sentence (" + cutFiring.length + ")",
-  !!BLOCK && cutFiring.length > 1000 && cutFiring.every(function (k) { return BLOCK[k] && BLOCK[k].nobody === CUT_SENTENCE && !BLOCK[k].half; }));
+  !!BLOCK && cutFiring.length > 0 && cutFiring.every(function (k) { return BLOCK[k] && BLOCK[k].nobody === CUT_SENTENCE && !BLOCK[k].half; }));
 yes("every rolled row carries its roll in the block",
   !!BLOCK && Object.keys(recipes.recipes).filter(function (k) { return recipes.recipes[k].roll; })
     .every(function (k) { return BLOCK[k] && BLOCK[k].roll === recipes.recipes[k].roll; }));
@@ -153,11 +158,13 @@ const NAMED = JSON.parse(read("records/recipe-owners.json"));
 const OWNER = NAMED.owner || {};
 const RANK = NAMED.rank || {};
 // Every smelt row a half owns, and the tanning rows that make leather, that
-// the cut file did not cut.
+// the cut file did not cut. Not the dwarven oil the Smith draws at the smelter
+// (#4675): it is stock off scrap and not an ingot, and test-4675-bone-meal-oil.js
+// holds it.
 const keptHere = Object.keys(recipes.recipes).filter(function (k) {
   const r = recipes.recipes[k];
   if (r.book === "cut") { return false; }
-  if (r.benchName === "CraftingSmelter") { return true; }
+  if (r.benchName === "CraftingSmelter") { return r.editorId !== "ThornswoodRecipeDwarvenOil"; }
   return r.benchName === "CraftingTanningRack" && (r.name === "Leather" || r.name === "Leather Strips");
 });
 yes("recipes.json keeps 13 of them: one smelt row per ingot and two leather rows (" + keptHere.length + ")", keptHere.length === 13);
@@ -283,7 +290,7 @@ const staves = Object.keys(recipes.recipes).filter(function (k) {
   return r.owner === "Enchanter" && r.half === "Bladebinder";
 });
 const kept = staves.filter(function (k) { return recipes.recipes[k].book !== "cut"; });
-yes("the Bladebinder keeps thirteen staves out of 161 (" + kept.length + " of " + staves.length + ")", kept.length === 13 && staves.length === 161);
+yes("the Bladebinder keeps eighty staves out of 161 (" + kept.length + " of " + staves.length + ")", kept.length === 80 && staves.length === 161);
 const spellOf = function (k) {
   const n = (recipes.recipes[k].needs || []).filter(function (x) { return x.function === 264; })[0];
   return n ? n.ofDesc : null;
@@ -294,18 +301,21 @@ const offRank = kept.filter(function (k) {
     !BLOCK || !BLOCK[k] || BLOCK[k].rank !== b.rank || !STAFF || !STAFF[sp] || STAFF[sp].rank !== b.rank;
 });
 offRank.forEach(function (k) { console.log("      not at its spell's rank: " + recipes.recipes[k].name); });
-yes("each of the thirteen is named in RECIPE_RANK at its spell's rank in the college book, and recipes.json, the block and STAFF_SPELLS agree",
-  kept.length === 13 && offRank.length === 0);
+yes("each of the eighty is named in RECIPE_RANK at its spell's rank in the college book, and recipes.json, the block and STAFF_SPELLS agree",
+  kept.length === 80 && offRank.length === 0);
 const byRank = { novice: 0, advanced: 0, expert: 0, master: 0 };
 kept.forEach(function (k) { byRank[recipes.recipes[k].rank]++; });
-yes("so the book's staves sit novice 3, advanced 6, expert 4 (" + JSON.stringify(byRank) + ")",
-  byRank.novice === 3 && byRank.advanced === 6 && byRank.expert === 4 && byRank.master === 0);
-const namedStaves = Object.keys(RANK).filter(function (e) { return /^DLC2RecipeStaff/.test(e); });
-yes("RECIPE_RANK names no staff the Bladebinder page cuts", namedStaves.length === 13 &&
+yes("so the book's staves sit novice 8, advanced 43, expert 29 (" + JSON.stringify(byRank) + ")",
+  byRank.novice === 8 && byRank.advanced === 43 && byRank.expert === 29 && byRank.master === 0);
+const namedStaves = Object.keys(RANK).filter(function (e) {
+  const r = rowOf(e);
+  return r && r.row.owner === "Enchanter" && r.row.half === "Bladebinder";
+});
+yes("RECIPE_RANK names no staff the Bladebinder page cuts", namedStaves.length === 80 &&
   namedStaves.every(function (e) { const r = rowOf(e); return r && r.row.book !== "cut"; }));
 const cutStaves = staves.filter(function (k) { return recipes.recipes[k].book === "cut"; });
-yes("the 148 cut staves stay where their stone puts them, master by input cost",
-  cutStaves.length === 148 && cutStaves.every(function (k) {
+yes("the 81 cut staves stay where their stone puts them, master by input cost",
+  cutStaves.length === 81 && cutStaves.every(function (k) {
     const r = recipes.recipes[k];
     return r.rank === "master" && r.rankFrom === "what its inputs cost a producer";
   }));

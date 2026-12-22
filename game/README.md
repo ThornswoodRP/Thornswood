@@ -117,8 +117,10 @@ holds the two to each other. The gamemode's own tables from that build go to
 | Table | Written by |
 |---|---|
 | `data.json` | by hand |
+| `dungeon-tiers.json` | by hand (the ways in measured from the masters, which the content build checks) |
 | `items.json` | by hand |
 | `chargen.json` | by hand |
+| `creation-cellar.json` | by hand |
 | `cooked-dishes.json` | by hand |
 | `food-groups.json` | by hand |
 | `furniture.json` | by hand |
@@ -131,6 +133,8 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `merchant-ranked-quests.json` | by hand |
 | `merchant-roster.json` | by hand |
 | `merchant-scarce-fishing.json` | by hand |
+| `mod-settings.json` | by hand |
+| `pets.json` | by hand |
 | `property-word.json` | by hand |
 | `quest-content.json` | by hand |
 | `stations.json` | by hand |
@@ -140,10 +144,12 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `cut-items.json` | `scripts\dev\Write-CutItems.js` |
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
+| `dwemer-wreckage.json` | `scripts\dev\Measure-DwemerWreckage.js --data <Data> --plugins <plugins.txt> --out game\data\dwemer-wreckage.json` |
 | `mine-buildings.json` | `scripts\dev\Measure-MineBuildings.py --out game\data\mine-buildings.json` |
 | `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `station-sites.json` | `scripts\dev\Build-StationSites.py` |
+| `village-drivers.json` | Authored carriage stop locations, NPC bases and fresh placement IDs for the nineteen village coach drivers, measured against the collection road markers. `scripts\mods\Add-ContentRecords.py` places them; `scripts\dev\Build-NpcPopulation.py` includes them in the population. |
 
 ## On your machine
 

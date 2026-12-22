@@ -224,7 +224,7 @@ function boot() {
   const box = {
     console: { log: function () { logged.push([].slice.call(arguments).join(' ')); } },
     require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     BENCH_BY_BASE: { [FORGE_BASE]: '88105:Skyrim.esm' },
     idOf: idOf, takeItem: takeItem, addItem: addItem,
     unfitToMake: function () { return ''; },
@@ -264,7 +264,8 @@ function to(pid, line) { told.push({ a: pid, line: line }); }
 function atDoor(p) { inDir(function () { W.touched(p.a, DOOR); }); }
 function claim(p) { atDoor(p); return inDir(function () { return W.claim(p.a, p.pid, to); }); }
 function lock(p, on) { atDoor(p); const s = told.length; inDir(function () { W.setLock(p.a, p.pid, to, on); }); return linesTo(p, s).join(' '); }
-function shut(p) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(DOOR) !== -1; }); }
+// Shut to this person: locked on the server (#9062) and theirs not to unlock.
+function shut(p) { return inDir(function () { return W.lockedNow(DOOR) && !W.mayPass(p.a, p.pid, HOUSE); }); }
 function cut(p) {
   const s = told.length;
   inDir(function () { W.cutKey(p.a, p.pid, to, ['/key', FORGE_REF.toString(16), 'master']); });
@@ -302,14 +303,18 @@ function pressedMold(p, no) {
   atDoor(CAROL);
   yes('D3 the line at the door offers her the lock', refs[CAROL.a].thornswoodDoorLine.x === 'unlock');
   const said = lock(CAROL, false);
-  yes('D3 and it turns it: "' + said + '"', claimed().locked === false && /You unlock Honeyside/.test(said));
+  yes('D3 and it turns it: "' + said + '"', inDir(function () { return W.buildingLocked(HOUSE); }) === false && /You unlock Honeyside/.test(said));
   lock(CAROL, true);
-  yes('D3 both ways', claimed().locked === true);
-  yes('D4 an ordinary key still only opens: it does not turn the lock', (function () {
+  yes('D3 both ways', inDir(function () { return W.buildingLocked(HOUSE); }) === true);
+  // #9062: the lock is the server's, one for everybody, so a key opens the
+  // door by unlocking it, for everybody, and locks it again behind.
+  yes('D4 an ordinary key unlocks it, for everybody, and locks it again', (function () {
     give(EVE, KEY_DESC, 1, 'Key to Honeyside');
-    const s = lock(EVE, false);
+    const off = lock(EVE, false);
+    const opened = inDir(function () { return W.buildingLocked(HOUSE); }) === false && /You unlock Honeyside/.test(off);
+    const on = lock(EVE, true);
     drop(EVE, 'Key to Honeyside');
-    return claimed().locked === true && /holder's to turn/.test(s);
+    return opened && inDir(function () { return W.buildingLocked(HOUSE); }) === true && /You lock Honeyside/.test(on);
   })());
   yes('D5 a master key with a number that is not the claim\'s opens nothing', (function () {
     give(EVE, MASTER_DESC, 1, label(7));
@@ -322,7 +327,7 @@ function pressedMold(p, no) {
       inDir(function () { return beds.verdict(CAROL.a, CAROL.pid, HOUSE_BED).kind; }) === 'inn' &&
       inDir(function () { return beds.verdict(EVE.a, EVE.pid, HOUSE_BED).kind; }) === '');
   yes('D7 the lock line names it among what opens the door',
-      /Only a key to it, its master key or its deed opens it/.test(lock(HULDA, true) + told.map(function (t) { return t.line; }).join(' ')));
+      /whoever carries its key, master key or deed, unlocks it with the lock key/.test(lock(HULDA, true) + told.map(function (t) { return t.line; }).join(' ')));
 }
 
 // --------------------------------------- cut again at a forge, the new one replaces the old
@@ -384,7 +389,7 @@ function pressedMold(p, no) {
       masters(EVE).indexOf(label(3)) !== -1 && claimed().master.no === 3 && claimed().master.for === EVE.pid);
   lock(EVE, true);
   yes('T3 Hulda, locked out of her old house, cannot turn its lock with her old master key either',
-      shut(HULDA) === true && /holder's to turn/.test(lock(HULDA, false)) && claimed().locked === true);
+      shut(HULDA) === true && /Its lock is turned by its holder/.test(lock(HULDA, false)) && inDir(function () { return W.buildingLocked(HOUSE); }) === true);
 }
 
 // --------------------------------------------------- a lapse ends it as well

@@ -33,10 +33,18 @@
               somebody else holds it within 512 units in the same cell, and a
               bench (FURN) within 256. A second activation of what you hold
               open closes it and fires no event (ProcessActivateSecond).
-              A press on a door the client has locked is never sent at all
-              (activationService.ts, measured in the gamemode's own note on
-              THE SECOND HALF OF A LOCK), so honest() skips it; a client whose
-              lock script did not run sends it anyway.
+              A press on a locked reference is never sent by an honest
+              client (activationService.ts), and the engine refuses one that
+              arrives anyway before onActivate (#9062): the lock is the
+              server's, isLocked, one for everybody. The lock is asked
+              before onActivate is raised (MpObjectReference::LockLetsPress),
+              so a refused press reaches no gamemode. A latched way out (lockLatch, a door
+              that teleports) goes through and stays locked. A door made
+              with teleport: { door, cell, pos } is one half of a load door
+              and shares its lock with the half named (LockHolder): locking
+              either locks both. pick() is the
+              lockpicking game won: the lock opens for everybody and
+              onLockOpened says who and how (LockOpenedEvent).
     put/take  MpObjectReference PutItem/TakeItem: the engine refuses (throws,
               no event) unless the actor holds the container open; then
               onPutItem/onTakeItem, and only when allowed do the items move
@@ -79,7 +87,9 @@
   Lines from a person's game (the front plugin, the K panel, the chat) reach
   the gamemode the way they reach the real one: posted to the voice service,
   which the gamemode polls (GET /commands), and what it says goes back to the
-  voice service (POST /say). say() and heard() are those two. Whatever else
+  voice service (POST /say). say() and heard() are those two; a private notice
+  to one person (POST /say-targeted) is heard the same way and answered as the
+  relay answers it. Whatever else
   the gamemode posts the voice service (the text mutes, the staff silences)
   is kept in w.toVoice.
 
@@ -108,6 +118,9 @@ const ENGINE_METHODS = [
   'setNpcDifficultyTier', 'updateNpcMovement', 'stopNpcMovement', 'getNavmeshRecords', 'getNpcAIState',
   'getActorRuntimeIdentity', 'getActorLearnedSpells', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
+  // ThornswoodRP/skymp#341 (Thornswood #8886): kept placements the server makes
+  // although Thornswood-Last.esp switches their record off.
+  'setServerMadeNpcPlacements',
   // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
   'setNamesKnownOnly', 'setKnownNames',
   // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
@@ -116,7 +129,12 @@ const ENGINE_METHODS = [
   'setInventoriesTogether',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
-  'getPrometheusMetrics'
+  'getPrometheusMetrics',
+  // ThornswoodRP/skymp, the Server Mechanics package's natives (cpp/addon/MechanicsApi.cpp,
+  // CraftingEditorApi.cpp): the Esc menu's damage and recipe tabs, and the dungeons.
+  'getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
+  'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
+  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
 ];
 /* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom.
    #6628 paired native API: ThornswoodRP/skymp#175, 17ca822f8747b75c384f26266aa3ebb3f9f92d9a:
@@ -128,7 +146,11 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
-  'templateChain', 'lastAnimEvent', 'respawnPercentages'];
+  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds',
+  // #9062: IsLockedBinding and LockLatchBinding, booleans
+  // (NapiHelper::ExtractBoolean), kept in the reference's change form, so
+  // over a restart. A latch takes only on a door that teleports.
+  'isLocked', 'lockLatch'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -242,7 +264,7 @@ function world(opts) {
     missing: {},     // names asked of the server object that the engine does not have, with counts
     threw: [],       // what a timer threw
     did: [],         // [time, actor, kind, what, value]
-    said: [],        // POST /say bodies
+    said: [],        // POST /say bodies, and the /say-targeted lines a connection took
     toVoice: [],     // every other POST to the voice service: { path, body, at }, e.g. /textmute and /silenced
     notified: [],    // Debug.Notification texts
     log: [],         // the gamemode's console
@@ -353,6 +375,7 @@ function world(opts) {
 
   /* The placed cast and the runtime identities, as WorldState keeps them. */
   let npcExcluded = new Set();
+  let npcServerMade = new Set();
   let runtimeIds = new Map(), nextRuntime = 1;
   function runtimeIdentity(id) { if (!runtimeIds.has(id)) { runtimeIds.set(id, nextRuntime++); } return runtimeIds.get(id); }
   let placedActorIds = null;
@@ -416,6 +439,27 @@ function world(opts) {
           throw new Error('Inventory snapshot cannot be represented exactly');
         }
       });
+    });
+    return json;
+  }
+  /* Inventory::FromGamemodeJson (fork, #5819): the pack mp.set(id,
+     'inventory', ...) and setInventoriesTogether take. A number its native
+     field cannot hold is refused, never wrapped (a count of 4294967296 was
+     written as 0), and every entry names an item and holds from 1 to
+     4294967295 of it. A whole number written as 4.0 is the number 4. */
+  function gamemodePack(value) {
+    const json = JSON.parse(JSON.stringify(value === undefined ? null : value));
+    if (!json || typeof json !== 'object' || Array.isArray(json) || !Array.isArray(json.entries)) { throw new Error('entries is not a list'); }
+    json.entries.forEach(function (e) {
+      if (!e || typeof e !== 'object' || Array.isArray(e)) { throw new Error('an inventory entry is not an object'); }
+      Object.keys(ENTRY_INTS).forEach(function (k) {
+        if (!(k in e) || (e[k] === null && k !== 'baseId' && k !== 'count')) { return; }
+        if (!Number.isInteger(e[k]) || e[k] < 0 || e[k] > ENTRY_INTS[k]) { throw new Error(k + ' is ' + JSON.stringify(e[k]) + ', which is not a whole number from 0 to ' + ENTRY_INTS[k]); }
+      });
+      ENTRY_FLOATS.forEach(function (k) {
+        if (k in e && e[k] !== null && (typeof e[k] !== 'number' || !(Math.abs(e[k]) <= 3.4028234663852886e38))) { throw new Error(k + ' is ' + JSON.stringify(e[k]) + ', which is not a number in a float\'s range'); }
+      });
+      if (!e.baseId || !e.count) { throw new Error('Inventory entry ' + e.baseId + ' x ' + e.count + ': an entry must name an item and hold from 1 to 4294967295 of it'); }
     });
     return json;
   }
@@ -656,10 +700,14 @@ function world(opts) {
         // persisted custom flag. Reloading an actor cannot inherit the grant.
         case 'isGodMode': return row.godModeRuntime === runtimeIdentity(id) && row.isGodMode === true;
         case 'isOpen': return !!row.isOpen;
+        case 'isLocked': return !!row.isLocked;
+        case 'lockLatch': return !!row.lockLatch && !!row.teleport;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
         case 'eatItemScale': return eatScaleFor && eatScaleFor.actor === id ? eatScaleFor.scale : 1;
         case 'type': return row.type === 'NPC_' ? 'MpActor' : 'MpObjectReference';
+        // ValueAddsBinding (#8416): what was written, {} for none.
+        case 'valueAdds': return copy(row.valueAdds || {});
         case 'neighbors': case 'actorNeighbors': return online.filter(function (a) { return a !== id && near(a, id, 8192); });
         default: return copy(row[k]);
       }
@@ -676,12 +724,31 @@ function world(opts) {
         return;
       }
       switch (k) {
+        case 'isLocked':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          row[k] = v;
+          // The two halves of a load door are one lock (LockHolder).
+          if (row.teleport && row.teleport.door && store.has(row.teleport.door >>> 0)) {
+            store.get(row.teleport.door >>> 0).isLocked = v;
+          }
+          return;
+        case 'lockLatch':
+          if (typeof v !== 'boolean') { throw new Error('newValue must be boolean'); }
+          if (v && !row.teleport) { return; }
+          row[k] = v;
+          return;
         case 'isGodMode':
           // SetGodMode and NapiHelper::ExtractBoolean refuse malformed input
           // and enabling protection on the dead, rather than coercing either.
           if (typeof v !== 'boolean') { throw new Error('isGodMode must be boolean'); }
           if (v && row.isDead) { throw new Error('Cannot protect a dead actor'); }
           row.isGodMode = v; row.godModeRuntime = v ? runtimeIdentity(id) : 0;
+          return;
+        case 'inventory':
+          // InventoryBinding::Set: an object is read whole by
+          // Inventory::FromGamemodeJson before the pack is touched; anything
+          // else empties the pack.
+          row.inventory = v !== null && typeof v === 'object' ? gamemodePack(v) : { entries: [] };
           return;
         case 'locationalData': row.worldOrCellDesc = v.cellOrWorldDesc; row.pos = copy(v.pos); row.angle = copy(v.rot); return;
         case 'craftWork':
@@ -700,6 +767,23 @@ function world(opts) {
           if (!eatScaleFor || eatScaleFor.actor !== id) { fault('eatItemScale set on ' + id.toString(16) + ' outside its own onEatItem'); return; }
           if (typeof v !== 'number') { throw new Error('eatItemScale'); }
           eatScaleFor.scale = isNaN(v) || v < 0 ? 0 : (v > 1 ? 1 : v);   // EatItemEvent::SetEffectScale
+          return;
+        }
+        case 'valueAdds': {
+          // ValueAddsBinding::Set (#8416): an object of value names to
+          // finite numbers, written whole; a name the engine does not have
+          // (ActorCombatValues::FromName) or a number that is not finite is
+          // refused with a throw and nothing is taken; a 0 is left out.
+          if (!v || typeof v !== 'object' || Array.isArray(v)) { throw new Error('valueAdds must be an object'); }
+          const out = {};
+          const refused = [];
+          for (const name of Object.keys(v)) {
+            const n = v[name];
+            if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) || /^none$/i.test(name) || typeof n !== 'number' || !isFinite(n)) { refused.push(name); continue; }
+            if (n !== 0) { out[name] = n; }
+          }
+          if (refused.length) { throw new Error('valueAdds: not a value the engine has, or not a finite number: ' + refused.join(', ')); }
+          row.valueAdds = out;
           return;
         }
         case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
@@ -797,9 +881,27 @@ function world(opts) {
       ids.forEach(function (id) {
         const r = records.get(id >>> 0);
         if (!r || r.type !== 'ACHR') { throw new Error('An NPC exclusion must name an ACHR record'); }
+        if (npcServerMade.has(id >>> 0)) { throw new Error('A server-made NPC placement cannot be excluded'); }
       });
       npcExcluded = new Set(ids.map(function (id) { return id >>> 0; }));
       npcExcluded.forEach(function (id) { const row = store.get(id); if (row) { row.serverControlled = true; row.isDisabled = true; } });
+    },
+    // WorldState::SetServerMadeNpcPlacements (#8886): the whole list is checked
+    // before it replaces the last one; each id names a placed NPC from the
+    // plugins, not the human's own reference and not excluded. A stand-in holds
+    // only the records its harness declared, while the real server holds every
+    // plugin's, so an id it was never given is a placement outside this world
+    // and is taken; a declared record that is not a placed NPC is refused.
+    setServerMadeNpcPlacements: function (ids) {
+      if (!Array.isArray(ids)) { throw new Error('Server-made NPC placements must be an array'); }
+      if (ids.length > 20000) { throw new Error('Too many server-made NPC placements'); }
+      ids.forEach(function (id) {
+        if (!Number.isInteger(id) || id <= 0 || id >= 0xff000000 || id === 0x14) { throw new Error('A server-made NPC placement must name a placed NPC'); }
+        const r = records.get(id >>> 0);
+        if (r && r.type !== 'ACHR') { throw new Error('A server-made NPC placement must name a placed NPC'); }
+        if (npcExcluded.has(id >>> 0)) { throw new Error('An excluded NPC placement cannot be server-made'); }
+      });
+      npcServerMade = new Set(ids.map(function (id) { return id >>> 0; }));
     },
     setNpcServerControlled: function (id, on) {
       if (typeof on !== 'boolean') { throw new Error('controlled must be boolean'); }
@@ -894,18 +996,7 @@ function world(opts) {
       [a, b].forEach(function (id) {
         if (!store.get(id)) { throw new Error('setInventoriesTogether - form ' + id + ' is not an object reference'); }
       });
-      [packA, packB].forEach(function (pack) {
-        const json = JSON.parse(JSON.stringify(pack === undefined ? null : pack));
-        if (!json || typeof json !== 'object' || !Array.isArray(json.entries)) { throw new Error('Invalid inventory snapshot'); }
-        json.entries.forEach(function (e) {
-          if (!e || typeof e !== 'object') { throw new Error('Inventory entries must be objects'); }
-          ['baseId', 'count'].forEach(function (f) {
-            if (!Number.isInteger(e[f]) || e[f] < 1 || e[f] > 4294967295) {
-              throw new Error('setInventoriesTogether - an entry with no base id or no count, or a number outside its native range');
-            }
-          });
-        });
-      });
+      [packA, packB].forEach(gamemodePack);
       impl.set(a, 'inventory', packA);
       impl.set(b, 'inventory', packB);
       return true;
@@ -1012,6 +1103,13 @@ function world(opts) {
     },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
+    // The package's natives over a load order with no records: empty catalogs, and sets that keep nothing.
+    getSpellDamageCatalog: function () { return []; },
+    setSpellDamageOverrides: function () { return undefined; },
+    getEquipmentBaseCatalog: function () { return []; },
+    setEquipmentBaseOverrides: function () { return undefined; },
+    getCraftingEditorCatalog: function () { return JSON.stringify({ rows: [], choices: [] }); },
+    setCraftingEditorOverrides: function () { return undefined; },
     findFormsByPropertyValue: function (k, v) {
       const out = [];
       for (const [id, row] of store) { if (JSON.stringify(row[k]) === JSON.stringify(v)) { out.push(id); } }
@@ -1125,6 +1223,36 @@ function world(opts) {
   }
 
   // ---------------------------------------------- the voice service --
+  /*
+    POST /say-targeted, as voice-server.js answers it (#8797): the line goes
+    to the chat of every connection of that profile, here someone in the
+    world, and is heard; accepted once written, no_matching_connection when
+    the profile has none. A notice ({ stream, seq }) at or below the newest
+    seq accepted for that profile and stream is answered accepted and not
+    written again.
+  */
+  const noticesTold = new Map();
+  function targeted(body) {
+    let b;
+    try { b = JSON.parse(body); } catch (e) { return 'unconfirmed'; }
+    const pid = Number(b.profileId);
+    const n = b.notice && typeof b.notice.stream === 'string' && Number.isSafeInteger(b.notice.seq) ? b.notice : null;
+    const key = n ? pid + '\n' + n.stream : '';
+    if (n && noticesTold.has(key) && noticesTold.get(key) >= n.seq) { return 'accepted'; }
+    const connected = online.some(function (a) { const row = store.get(a >>> 0); return !!row && row.profileId === pid; });
+    if (!connected) { return 'no_matching_connection'; }
+    w.said.push({ profileId: pid, text: String(b.text) });
+    if (n) { noticesTold.set(key, n.seq); }
+    return 'accepted';
+  }
+  function answer(cb, result) {
+    if (typeof cb !== 'function') { return; }
+    const h = {};
+    const res = { statusCode: 200, headers: {}, on: function (ev, fn) { h[ev] = fn; return res; }, setEncoding: function () { }, resume: function () { } };
+    cb(res);
+    if (h.data) { h.data(JSON.stringify({ result: result })); }
+    if (h.end) { h.end(); }
+  }
   function fakeHttp() {
     function request(o, cb) {
       if (typeof o === 'string') { o = new URL(o); }
@@ -1133,6 +1261,7 @@ function world(opts) {
         end: function (body) {
           const where = String((o && o.path) || (o && o.pathname) || '');
           if (where === '/say' && body) { try { w.said.push(JSON.parse(body)); } catch (e) { } }
+          else if (where === '/say-targeted' && body) { answer(cb, targeted(body)); }
           else if (body && String((o && o.method) || '').toUpperCase() === 'POST') {
             try { w.toVoice.push({ path: where, body: JSON.parse(body), at: clock }); } catch (e) { }
           }
@@ -1299,7 +1428,8 @@ function world(opts) {
   /* The server stopped and started: a new process, the change forms through JSON. */
   w.restart = function () {
     store = new Map(JSON.parse(JSON.stringify(Array.from(store.entries()))));
-    for (const row of store.values()) { row.isOpen = false; }
+    // valueAdds is kept in the server's memory only (#8416).
+    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
     const was = online.slice();
     online = [];
     boot();
@@ -1407,7 +1537,7 @@ function world(opts) {
   w.relayCommand = function (command) { waiting.push(copy(command)); w.run(2000); };
   w.heard = function (actorId) {
     const pid = store.get(actorId >>> 0).profileId;
-    return w.said.filter(function (s) { return s.profileId === pid; }).map(function (s) { return s.text; });
+    return w.said.filter(function (s) { return s.profileId === pid && s.channel !== 'loot'; }).map(function (s) { return s.text; });
   };
   w.heardSince = function (actorId, n) { return w.heard(actorId).slice(n); };
 
@@ -1426,6 +1556,12 @@ function world(opts) {
       if (type === 'CONT') { row.isOpen = false; }
       saw(actorId, 'closed', ref, null);
       return { allowed: true, opened: false, closed: true };
+    }
+    // The engine's lock first (#9062, LockLetsPress): refused unless a
+    // latched way out, before onActivate hears of the press.
+    if (row.isLocked && !(type === 'DOOR' && row.lockLatch && row.teleport)) {
+      saw(actorId, 'activate', ref, 'refused: locked');
+      return { allowed: false, opened: false, closed: false, locked: true };
     }
     const allowed = fire('onActivate', [ref, actorId]);
     let opened = false;
@@ -1448,20 +1584,63 @@ function world(opts) {
     return { allowed: allowed, opened: opened, closed: false };
   };
   /*
-    The same press from an honest client: a door its lock script locked is
-    never sent. The script locks what the server's lock list (thornswoodLocks,
-    { shut: [descriptors], open: [descriptors] }) names as shut.
+    The same press from an honest client: a locked reference is never sent
+    (activationService.ts); its game runs the lockpicking game instead. A
+    latched way out is sent.
   */
   w.honestActivate = function (ref, actorId) {
-    const locks = (store.get(actorId >>> 0) || {}).thornswoodLocks;
-    // The lists keep each door by its plugin (#6245).
-    if (locks && Array.isArray(locks.shut) && locks.shut.indexOf(w.descOf(ref >>> 0)) >= 0) {
-      saw(actorId >>> 0, 'activate', ref >>> 0, 'not sent: locked on the client');
+    const row = store.get(ref >>> 0);
+    if (row && row.isLocked && !(row.lockLatch && row.teleport)) {
+      saw(actorId >>> 0, 'activate', ref >>> 0, 'not sent: locked');
       return { allowed: false, opened: false, notSent: true };
     }
     return w.activate(ref, actorId);
   };
+  /*
+    The lockpicking game won at a locked reference (#9062): the client's
+    OpenLock, which the engine takes from somebody at it with a lockpick
+    (MpObjectReference::OpenLock). The lock opens for everybody, and
+    onLockOpened says who and how. Answers whether it opened.
+  */
+  w.pick = function (ref, actorId) {
+    ref = ref >>> 0; actorId = actorId >>> 0;
+    const row = store.get(ref);
+    if (!row || !row.isLocked) { return false; }
+    row.isLocked = false;
+    if (row.teleport && row.teleport.door && store.has(row.teleport.door >>> 0)) {
+      store.get(row.teleport.door >>> 0).isLocked = false;
+    }
+    saw(actorId, 'pick', ref, null);
+    fire('onLockOpened', [ref, actorId, 'lockpick']);
+    return true;
+  };
   w.holds = function (ref) { return occupant.get(ref >>> 0) || 0; };
+  /*
+    The creation cellar and its nine hold doors, as game/data/chargen.json
+    places them in Thornswood-Content.esp (Patrick, 20 Dec 2026). Declares
+    each door's records and reference, before boot, and answers
+    { desc, pos, doors, open(actorId, town) }: open stands the character 100
+    units inside the cellar from that hold's door and presses it.
+  */
+  w.creationCellar = function () {
+    const chargen = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'chargen.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const hall = chargen.hall, doors = {};
+    Object.keys(chargen.hallDoors).forEach(function (town) {
+      const d = chargen.hallDoors[town];
+      w.record(d.base, 'DOOR');
+      w.record(d.ref, 'REFR');
+      doors[town] = w.ref(w.idOf(d.ref), { base: d.base, cell: hall.desc, pos: d.pos.slice(), angle: [0, 0, d.yaw] });
+    });
+    return {
+      desc: hall.desc, pos: hall.pos.slice(), doors: doors,
+      open: function (actorId, town) {
+        const d = chargen.hallDoors[town];
+        const dx = hall.pos[0] - d.pos[0], dy = hall.pos[1] - d.pos[1], len = Math.hypot(dx, dy) || 1;
+        w.row(actorId).pos = [d.pos[0] + dx / len * 100, d.pos[1] + dy / len * 100, d.pos[2]];
+        return w.activate(doors[town], actorId);
+      }
+    };
+  };
 
   /*
     Moves count of a stack from one pack to another, the way RemoveItems does:

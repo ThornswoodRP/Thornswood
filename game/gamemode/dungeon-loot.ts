@@ -93,7 +93,7 @@
             !Array.isArray(saved.runs) || saved.runs.length>TIER1_RUNS ||
             !saved.runs.every(function (r) {
               return r && typeof r.place==='string' && r.place.length>0 && r.place.length<=80 &&
-                Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
+                (r.managed===undefined||typeof r.managed==='string'&&r.managed.length>0&&r.managed.length<=80) && Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
                 Array.isArray(r.chests) && r.chests.length<=500 && r.chests.every(function (c) {
                   return typeof c==='string' && /^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(c);
                 });
@@ -335,6 +335,36 @@
   };
 
   /*
+    THE PLACES WITH A PICK OF TIERS (#8100, #8101). Patrick, 6 Dec 2026: a
+    dungeon offers a pick of tiers at its door, one copy of each tier per
+    dungeon. game/data/dungeon-tiers.json names those places, their rooms and
+    the copy of every room for each tier past the lowest
+    (scripts/mods/dungeon_copies.py writes the copies into
+    Thornswood-Content.esp). Their rooms pay by that table, not by CELLS: the
+    place as Skyrim has it is its lowest tier, and each copy is its own tier.
+    The population catalogue gives their enemies the same tiers
+    (Build-NpcPopulation.py, dungeon_tier_rooms), and the door panel reads the
+    places from here (dungeon-entry.ts), so the three cannot say different
+    things. On a server the file is not beside the gamemode; STAFF_DATA
+    carries it (#2873).
+  */
+  var TIER_PLACES = (function () {
+    var fs = require('fs'), path = require('path');
+    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
+    return doc.places || [];
+  })();
+  var TIER_ROOMS = {};
+  TIER_PLACES.forEach(function (place) {
+    place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var cells = place.copies[t].cells;
+      Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
+    });
+  });
+
+  /*
     NO POTION IN THE PILE (#3470). Patrick, 26 Oct 2026, A on the report
     page: a bottle the alchemy lab brews is a new form, never one of
     Skyrim's potion records, so a potion here was one nobody could make.
@@ -342,29 +372,43 @@
     and that a Gatherer or a Hunter gathers (scripts\dev\Check-Makers.js
     holds every row to a maker), at the same tier and weight.
   */
+  /*
+    THEMED BY PLACE (#8104). Patrick, 6 Dec 2026: loot is themed by the
+    place, burial goods in a barrow, hunter gear in a den, never a random
+    steel sword beside fur boots in a draugr tomb. A row with no themes is in
+    every pile: the common supplies, the soul gems, and the food and
+    ingredients, which tier 1 keeps plenty of because only Gatherers pick
+    plants and only Hunters loot animals. A row with themes is only in those
+    piles. 'general' is the mixed pile every chest drew from before, for a
+    place Skyrim gives no type and no enemies tell; bodies draw from it too.
+    Each room's theme comes from the population catalogue
+    (Build-NpcPopulation.py, dungeon_themes), read from its location's type
+    in the masters, and a tier copy takes its original's.
+  */
+  var THEMES = ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn', 'den', 'sewer'];
   var GOODS = [
     { desc: 'a:Skyrim.esm', name: 'lockpick', plural: 'lockpicks', count: 2, weight: 16, tier: 1 },
     { desc: '34cdf:Skyrim.esm', name: 'salt pile', plural: 'salt piles', count: 2, weight: 12, tier: 1 },
     { desc: '34cdd:Skyrim.esm', name: 'bone meal', plural: 'bone meal', count: 2, weight: 12, tier: 1 },
-    { desc: '5ace4:Skyrim.esm', name: 'iron ingot', plural: 'iron ingots', count: 1, weight: 10, tier: 1 },
+    { desc: '5ace4:Skyrim.esm', name: 'iron ingot', plural: 'iron ingots', count: 1, weight: 10, tier: 1, themes: ['general', 'bandit', 'mine', 'dwemer'] },
     { desc: '800e4:Skyrim.esm', name: 'leather strip', plural: 'leather strips', count: 3, weight: 8, tier: 1 },
     { desc: '2e4e2:Skyrim.esm', name: 'petty soul gem', plural: 'petty soul gems', count: 1, weight: 8, tier: 1 },
     { desc: '4da23:Skyrim.esm', name: 'imp stool', plural: 'imp stools', count: 2, weight: 10, tier: 1 },
     { desc: '516c8:Skyrim.esm', name: 'deathbell', plural: 'deathbells', count: 2, weight: 6, tier: 1 },
     { desc: '2f44c:Skyrim.esm', name: 'nightshade', plural: 'nightshade', count: 2, weight: 6, tier: 2 },
-    { desc: '5ace5:Skyrim.esm', name: 'steel ingot', plural: 'steel ingots', count: 1, weight: 8, tier: 2 },
-    { desc: '63b45:Skyrim.esm', name: 'garnet', plural: 'garnets', count: 1, weight: 5, tier: 2 },
+    { desc: '5ace5:Skyrim.esm', name: 'steel ingot', plural: 'steel ingots', count: 1, weight: 8, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '63b45:Skyrim.esm', name: 'garnet', plural: 'garnets', count: 1, weight: 5, tier: 2, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4e4:Skyrim.esm', name: 'lesser soul gem', plural: 'lesser soul gems', count: 1, weight: 6, tier: 2 },
     { desc: '7e8b7:Skyrim.esm', name: 'swamp fungal pod', plural: 'swamp fungal pods', count: 2, weight: 6, tier: 2 },
-    { desc: '5ace3:Skyrim.esm', name: 'silver ingot', plural: 'silver ingots', count: 1, weight: 4, tier: 2 },
-    { desc: '5ad93:Skyrim.esm', name: 'corundum ingot', plural: 'corundum ingots', count: 1, weight: 5, tier: 3 },
-    { desc: '63b46:Skyrim.esm', name: 'amethyst', plural: 'amethysts', count: 1, weight: 4, tier: 3 },
+    { desc: '5ace3:Skyrim.esm', name: 'silver ingot', plural: 'silver ingots', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'barrow', 'vampire'] },
+    { desc: '5ad93:Skyrim.esm', name: 'corundum ingot', plural: 'corundum ingots', count: 1, weight: 5, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '63b46:Skyrim.esm', name: 'amethyst', plural: 'amethysts', count: 1, weight: 4, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4e6:Skyrim.esm', name: 'common soul gem', plural: 'common soul gems', count: 1, weight: 4, tier: 3 },
-    { desc: '5ad9e:Skyrim.esm', name: 'gold ingot', plural: 'gold ingots', count: 1, weight: 3, tier: 3 },
-    { desc: '5ad99:Skyrim.esm', name: 'orichalcum ingot', plural: 'orichalcum ingots', count: 1, weight: 4, tier: 4 },
-    { desc: '5ad9d:Skyrim.esm', name: 'ebony ingot', plural: 'ebony ingots', count: 1, weight: 3, tier: 4 },
+    { desc: '5ad9e:Skyrim.esm', name: 'gold ingot', plural: 'gold ingots', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer', 'barrow', 'vampire'] },
+    { desc: '5ad99:Skyrim.esm', name: 'orichalcum ingot', plural: 'orichalcum ingots', count: 1, weight: 4, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '5ad9d:Skyrim.esm', name: 'ebony ingot', plural: 'ebony ingots', count: 1, weight: 3, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer'] },
     { desc: '2e4f4:Skyrim.esm', name: 'greater soul gem', plural: 'greater soul gems', count: 1, weight: 3, tier: 4 },
-    { desc: '68521:Skyrim.esm', name: 'flawless garnet', plural: 'flawless garnets', count: 1, weight: 2, tier: 4 },
+    { desc: '68521:Skyrim.esm', name: 'flawless garnet', plural: 'flawless garnets', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4fc:Skyrim.esm', name: 'grand soul gem', plural: 'grand soul gems', count: 1, weight: 2, tier: 4 },
     { desc: '77e1d:Skyrim.esm', name: 'red mountain flower', plural: 'red mountain flowers', count: 3, weight: 6, tier: 2 },
     { desc: '77e1d:Skyrim.esm', name: 'red mountain flower', plural: 'red mountain flowers', count: 2, weight: 8, tier: 1 },
@@ -386,55 +430,112 @@
     { desc: '64b3e:Skyrim.esm', name: 'grilled leeks', plural: 'grilled leeks', count: 1, weight: 4, tier: 2 },
     { desc: '64b3a:Skyrim.esm', name: 'baked potatoes', plural: 'baked potatoes', count: 1, weight: 4, tier: 2 },
     { desc: '64b30:Skyrim.esm', name: 'boiled creme treat', plural: 'boiled creme treats', count: 1, weight: 4, tier: 2 },
-    { desc: '71cf3:Skyrim.esm', name: 'iron ore', plural: 'iron ore', count: 2, weight: 8, tier: 1 },
-    { desc: '5acdf:Skyrim.esm', name: 'silver ore', plural: 'silver ore', count: 1, weight: 4, tier: 2 },
-    { desc: '5acde:Skyrim.esm', name: 'gold ore', plural: 'gold ore', count: 1, weight: 3, tier: 3 },
-    { desc: '5acdb:Skyrim.esm', name: 'corundum ore', plural: 'corundum ore', count: 1, weight: 4, tier: 2 },
-    { desc: '5acdc:Skyrim.esm', name: 'ebony ore', plural: 'ebony ore', count: 1, weight: 2, tier: 4 },
-    { desc: '63b42:Skyrim.esm', name: 'ruby', plural: 'rubies', count: 1, weight: 3, tier: 3 },
-    { desc: '63b44:Skyrim.esm', name: 'sapphire', plural: 'sapphires', count: 1, weight: 3, tier: 3 },
-    { desc: '63b43:Skyrim.esm', name: 'emerald', plural: 'emeralds', count: 1, weight: 3, tier: 3 },
-    { desc: '63b47:Skyrim.esm', name: 'diamond', plural: 'diamonds', count: 1, weight: 2, tier: 4 },
-    { desc: '6851f:Skyrim.esm', name: 'flawless diamond', plural: 'flawless diamonds', count: 1, weight: 1, tier: 4 },
-    { desc: '3ad5e:Skyrim.esm', name: 'fire salts', plural: 'fire salts', count: 1, weight: 4, tier: 2 },
-    { desc: '3ad5f:Skyrim.esm', name: 'frost salts', plural: 'frost salts', count: 1, weight: 4, tier: 2 },
-    { desc: '3ad60:Skyrim.esm', name: 'void salts', plural: 'void salts', count: 1, weight: 3, tier: 3 },
+    { desc: '71cf3:Skyrim.esm', name: 'iron ore', plural: 'iron ore', count: 2, weight: 8, tier: 1, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdf:Skyrim.esm', name: 'silver ore', plural: 'silver ore', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acde:Skyrim.esm', name: 'gold ore', plural: 'gold ore', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdb:Skyrim.esm', name: 'corundum ore', plural: 'corundum ore', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdc:Skyrim.esm', name: 'ebony ore', plural: 'ebony ore', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '63b42:Skyrim.esm', name: 'ruby', plural: 'rubies', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b44:Skyrim.esm', name: 'sapphire', plural: 'sapphires', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b43:Skyrim.esm', name: 'emerald', plural: 'emeralds', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b47:Skyrim.esm', name: 'diamond', plural: 'diamonds', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '6851f:Skyrim.esm', name: 'flawless diamond', plural: 'flawless diamonds', count: 1, weight: 1, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '3ad5e:Skyrim.esm', name: 'fire salts', plural: 'fire salts', count: 1, weight: 4, tier: 2, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
+    { desc: '3ad5f:Skyrim.esm', name: 'frost salts', plural: 'frost salts', count: 1, weight: 4, tier: 2, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
+    { desc: '3ad60:Skyrim.esm', name: 'void salts', plural: 'void salts', count: 1, weight: 3, tier: 3, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
     { desc: '34d22:Skyrim.esm', name: 'garlic', plural: 'garlic', count: 2, weight: 6, tier: 1 },
     { desc: '45c28:Skyrim.esm', name: 'lavender', plural: 'lavender', count: 2, weight: 6, tier: 1 },
     { desc: '77e1c:Skyrim.esm', name: 'blue mountain flower', plural: 'blue mountain flowers', count: 2, weight: 5, tier: 1 },
     { desc: '4b0ba:Skyrim.esm', name: 'wheat', plural: 'wheat', count: 2, weight: 6, tier: 1 },
     { desc: '669a5:Skyrim.esm', name: 'leek', plural: 'leeks', count: 2, weight: 6, tier: 1 },
-    { desc: '12eb7:Skyrim.esm', name: 'iron sword', plural: 'iron swords', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13790:Skyrim.esm', name: 'iron war axe', plural: 'iron war axes', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1397e:Skyrim.esm', name: 'iron dagger', plural: 'iron daggers', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1359d:Skyrim.esm', name: 'iron greatsword', plural: 'iron greatswords', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13982:Skyrim.esm', name: 'iron mace', plural: 'iron maces', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e4d:Skyrim.esm', name: 'iron helmet', plural: 'iron helmets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e49:Skyrim.esm', name: 'iron armor', plural: 'iron armor', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e4b:Skyrim.esm', name: 'iron boots', plural: 'iron boots', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e46:Skyrim.esm', name: 'iron gauntlets', plural: 'iron gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12eb6:Skyrim.esm', name: 'iron shield', plural: 'iron shields', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13985:Skyrim.esm', name: 'hunting bow', plural: 'hunting bows', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '3b562:Skyrim.esm', name: 'long bow', plural: 'long bows', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1397d:Skyrim.esm', name: 'iron arrow', plural: 'iron arrows', count: 8, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13911:Skyrim.esm', name: 'hide armor', plural: 'hide armor', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13913:Skyrim.esm', name: 'hide helmet', plural: 'hide helmets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13989:Skyrim.esm', name: 'steel sword', plural: 'steel swords', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13983:Skyrim.esm', name: 'steel war axe', plural: 'steel war axes', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13986:Skyrim.esm', name: 'steel dagger', plural: 'steel daggers', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13954:Skyrim.esm', name: 'steel helmet', plural: 'steel helmets', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13952:Skyrim.esm', name: 'steel armor', plural: 'steel armor', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13955:Skyrim.esm', name: 'steel shield', plural: 'steel shields', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '1397f:Skyrim.esm', name: 'steel arrow', plural: 'steel arrows', count: 8, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '3619e:Skyrim.esm', name: 'leather armor', plural: 'leather armor', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13922:Skyrim.esm', name: 'leather helmet', plural: 'leather helmets', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13991:Skyrim.esm', name: 'orcish sword', plural: 'orcish swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '13999:Skyrim.esm', name: 'dwarven sword', plural: 'dwarven swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '139a1:Skyrim.esm', name: 'elven sword', plural: 'elven swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '139b1:Skyrim.esm', name: 'ebony sword', plural: 'ebony swords', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '139a9:Skyrim.esm', name: 'glass sword', plural: 'glass swords', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '13961:Skyrim.esm', name: 'ebony armor', plural: 'ebony armor', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '13939:Skyrim.esm', name: 'glass armor', plural: 'glass armor', count: 1, weight: 1, tier: 4, kind: 'gear' }
+    { desc: '12eb7:Skyrim.esm', name: 'iron sword', plural: 'iron swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13790:Skyrim.esm', name: 'iron war axe', plural: 'iron war axes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '1397e:Skyrim.esm', name: 'iron dagger', plural: 'iron daggers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine', 'sewer'] },
+    { desc: '1359d:Skyrim.esm', name: 'iron greatsword', plural: 'iron greatswords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13982:Skyrim.esm', name: 'iron mace', plural: 'iron maces', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e4d:Skyrim.esm', name: 'iron helmet', plural: 'iron helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e49:Skyrim.esm', name: 'iron armor', plural: 'iron armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e4b:Skyrim.esm', name: 'iron boots', plural: 'iron boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e46:Skyrim.esm', name: 'iron gauntlets', plural: 'iron gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12eb6:Skyrim.esm', name: 'iron shield', plural: 'iron shields', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13985:Skyrim.esm', name: 'hunting bow', plural: 'hunting bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '3b562:Skyrim.esm', name: 'long bow', plural: 'long bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '1397d:Skyrim.esm', name: 'iron arrow', plural: 'iron arrows', count: 8, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13911:Skyrim.esm', name: 'hide armor', plural: 'hide armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13913:Skyrim.esm', name: 'hide helmet', plural: 'hide helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13989:Skyrim.esm', name: 'steel sword', plural: 'steel swords', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13983:Skyrim.esm', name: 'steel war axe', plural: 'steel war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13986:Skyrim.esm', name: 'steel dagger', plural: 'steel daggers', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13954:Skyrim.esm', name: 'steel helmet', plural: 'steel helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13952:Skyrim.esm', name: 'steel armor', plural: 'steel armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13955:Skyrim.esm', name: 'steel shield', plural: 'steel shields', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '1397f:Skyrim.esm', name: 'steel arrow', plural: 'steel arrows', count: 8, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '3619e:Skyrim.esm', name: 'leather armor', plural: 'leather armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit', 'den', 'sewer'] },
+    { desc: '13922:Skyrim.esm', name: 'leather helmet', plural: 'leather helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit', 'den', 'sewer'] },
+    { desc: '13991:Skyrim.esm', name: 'orcish sword', plural: 'orcish swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13999:Skyrim.esm', name: 'dwarven sword', plural: 'dwarven swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit', 'dwemer'] },
+    { desc: '139a1:Skyrim.esm', name: 'elven sword', plural: 'elven swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '139b1:Skyrim.esm', name: 'ebony sword', plural: 'ebony swords', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '139a9:Skyrim.esm', name: 'glass sword', plural: 'glass swords', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13961:Skyrim.esm', name: 'ebony armor', plural: 'ebony armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13939:Skyrim.esm', name: 'glass armor', plural: 'glass armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    // Every theme has goods and gear of its own (#8104), only in the piles its rows name.
+    { desc: '3b97c:Skyrim.esm', name: 'silver ring', plural: 'silver rings', count: 1, weight: 3, tier: 1, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '9171b:Skyrim.esm', name: 'silver necklace', plural: 'silver necklaces', count: 1, weight: 3, tier: 1, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '1cf2b:Skyrim.esm', name: 'gold ring', plural: 'gold rings', count: 1, weight: 3, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877d5:Skyrim.esm', name: 'gold necklace', plural: 'gold necklaces', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877ab:Skyrim.esm', name: 'silver garnet ring', plural: 'silver garnet rings', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877a7:Skyrim.esm', name: 'silver amethyst ring', plural: 'silver amethyst rings', count: 1, weight: 2, tier: 3, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '87833:Skyrim.esm', name: 'silver emerald necklace', plural: 'silver emerald necklaces', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877dc:Skyrim.esm', name: 'gold ruby necklace', plural: 'gold ruby necklaces', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877c9:Skyrim.esm', name: 'gold diamond ring', plural: 'gold diamond rings', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '1cdb1:Dragonborn.esm', name: 'nordic sword', plural: 'nordic swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cdb2:Dragonborn.esm', name: 'nordic war axe', plural: 'nordic war axes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '26232:Dragonborn.esm', name: 'nordic bow', plural: 'nordic bows', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cd99:Dragonborn.esm', name: 'nordic carved helmet', plural: 'nordic carved helmets', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow'] },
+    { desc: '3ad57:Skyrim.esm', name: 'chaurus chitin', plural: 'chaurus chitin', count: 1, weight: 4, tier: 1, themes: ['falmer'] },
+    { desc: '2e6d1:Skyrim.esm', name: 'falmer sword', plural: 'falmer swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '38340:Skyrim.esm', name: 'falmer bow', plural: 'falmer bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '38341:Skyrim.esm', name: 'falmer arrow', plural: 'falmer arrows', count: 8, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cd:Skyrim.esm', name: 'falmer boots', plural: 'falmer boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cf:Skyrim.esm', name: 'falmer gauntlets', plural: 'falmer gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '302cd:Skyrim.esm', name: 'falmer war axe', plural: 'falmer war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: '4c3cb:Skyrim.esm', name: 'falmer helmet', plural: 'falmer helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cb:Skyrim.esm', name: 'falmer armor', plural: 'falmer armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: '5c06c:Skyrim.esm', name: 'falmer shield', plural: 'falmer shields', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: 'db8a2:Skyrim.esm', name: 'dwarven metal ingot', plural: 'dwarven metal ingots', count: 1, weight: 6, tier: 1, themes: ['dwemer', 'falmer'] },
+    { desc: '13996:Skyrim.esm', name: 'dwarven dagger', plural: 'dwarven daggers', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13993:Skyrim.esm', name: 'dwarven war axe', plural: 'dwarven war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13995:Skyrim.esm', name: 'dwarven bow', plural: 'dwarven bows', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '139bc:Skyrim.esm', name: 'dwarven arrow', plural: 'dwarven arrows', count: 8, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13998:Skyrim.esm', name: 'dwarven mace', plural: 'dwarven maces', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394f:Skyrim.esm', name: 'dwarven helmet', plural: 'dwarven helmets', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394c:Skyrim.esm', name: 'dwarven boots', plural: 'dwarven boots', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394e:Skyrim.esm', name: 'dwarven gauntlets', plural: 'dwarven gauntlets', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13950:Skyrim.esm', name: 'dwarven shield', plural: 'dwarven shields', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394d:Skyrim.esm', name: 'dwarven armor', plural: 'dwarven armor', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '106661:Skyrim.esm', name: 'black robes', plural: 'black robes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['vampire', 'warlock'] },
+    { desc: '107108:Skyrim.esm', name: 'hooded black robes', plural: 'hooded black robes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['vampire', 'warlock'] },
+    { desc: '19adf:Dawnguard.esm', name: 'vampire robes', plural: 'vampire robes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['vampire'] },
+    { desc: '10d2b4:Skyrim.esm', name: 'novice robes', plural: 'novice robes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['warlock'] },
+    { desc: '10cee3:Skyrim.esm', name: 'adept robes', plural: 'adept robes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['warlock'] },
+    { desc: '10d662:Skyrim.esm', name: 'expert robes', plural: 'expert robes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['warlock'] },
+    { desc: '10d664:Skyrim.esm', name: 'master robes', plural: 'master robes', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['warlock'] },
+    { desc: 'cade9:Skyrim.esm', name: 'forsworn sword', plural: 'forsworn swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'cc829:Skyrim.esm', name: 'forsworn axe', plural: 'forsworn axes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d4e:Skyrim.esm', name: 'forsworn boots', plural: 'forsworn boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d55:Skyrim.esm', name: 'forsworn gauntlets', plural: 'forsworn gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d52:Skyrim.esm', name: 'forsworn headdress', plural: 'forsworn headdresses', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d50:Skyrim.esm', name: 'forsworn armor', plural: 'forsworn armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['forsworn'] },
+    { desc: '13910:Skyrim.esm', name: 'hide boots', plural: 'hide boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '13912:Skyrim.esm', name: 'hide bracers', plural: 'hide bracers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '13914:Skyrim.esm', name: 'hide shield', plural: 'hide shields', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f393:Skyrim.esm', name: 'fur armor', plural: 'fur armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: 'a6d7f:Skyrim.esm', name: 'fur boots', plural: 'fur boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f39b:Skyrim.esm', name: 'fur bracers', plural: 'fur bracers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f39e:Skyrim.esm', name: 'fur helmet', plural: 'fur helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '1399d:Skyrim.esm', name: 'elven bow', plural: 'elven bows', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['den'] }
   ];
 
   var TOMES = {
@@ -555,6 +656,7 @@
 
   function tierOf(desc) {
     var key = String(desc || '').toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(TIER_ROOMS, key)) return TIER_ROOMS[key];
     return CELLS[key] || 0;
   }
 
@@ -578,12 +680,32 @@
     return list[list.length - 1];
   }
 
-  function goodsFor(tier) {
+  function inTheme(row, theme) {
+    return !row.themes || row.themes.indexOf(theme || 'general') >= 0;
+  }
+
+  function goodsFor(tier, theme) {
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].tier <= tier) out.push(GOODS[i]);
+      if (GOODS[i].tier <= tier && inTheme(GOODS[i], theme)) out.push(GOODS[i]);
     }
     return out;
+  }
+
+  /* A room's loot theme: the catalogue's, a copy's original's, or 'general'. */
+  var COPY_OF = {};
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var cells = place.copies[t].cells;
+      Object.keys(cells).forEach(function (c) { COPY_OF[String(cells[c]).toLowerCase()] = String(c).toLowerCase(); });
+    });
+  });
+  function themeOf(cell) {
+    var data = populationData();
+    var themes = (data && data.themes) || {};
+    var key = String(cell || '').toLowerCase();
+    var theme = themes[key] || themes[COPY_OF[key] || ''] || 'general';
+    return THEMES.indexOf(theme) >= 0 ? theme : 'general';
   }
 
   function exclusiveFor(tier) {
@@ -656,13 +778,13 @@
     return true;
   }
 
-  function roll(tier, rng, boss) {
+  function roll(tier, rng, boss, theme) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var span = GOLD_SPAN[tier];
     var gold = span[0] + Math.floor(rng() * (span[1] - span[0] + 1));
     var items = [];
-    var pool = goodsFor(tier);
+    var pool = goodsFor(tier, theme);
     var draw;
     for (draw = 0; draw < 2; draw++) {
       if (rng() < GOODS_CHANCE[tier]) {
@@ -765,10 +887,10 @@
     this chest already paid the character on it, 'new' when one may start,
     'spent' when the character has used them all.
   */
-  function runFor(actorId, place, now, chest) {
+  function runFor(actorId, place, now, chest, managedId) {
     var runs = runsOf(actorId), rest = RETURN_MIN[1] * 60000;
     for (var i = 0; i < runs.length; i++) {
-      if (runs[i].place === place && now - runs[i].last < rest) {
+      if ((managedId ? runs[i].managed === managedId : runs[i].place === place && !runs[i].managed && now-runs[i].last<rest)) {
         var had = !!chest && runs[i].chests.indexOf(chest) >= 0;
         return { kind: had ? 'had' : 'same', at: i, runs: runs };
       }
@@ -777,12 +899,29 @@
   }
   /* The record a paid run leaves, put into next.entries with what paid. */
   function keepRun(next, actorId, place, run, now, chest) {
-    var runs = run.runs.map(function (r) { return { place: r.place, at: r.at, last: r.last, chests: r.chests.slice() }; });
+    var runs = run.runs.map(function (r) { return Object.assign({},r,{chests:r.chests.slice()}); });
     if (run.kind !== 'same') { runs.push({ place: place, at: now, last: now, chests: [] }); }
     var kept = runs[run.kind === 'same' ? run.at : runs.length - 1];
     kept.last = now;
     if (chest && kept.chests.indexOf(chest) < 0) kept.chests.push(chest);
     next.entries[runsKey(actorId)] = { kind: 'runs', actor: Number(actorId) >>> 0, runs: runs };
+  }
+  function canEnterManaged(actor,cell,runId) {
+    if(!active||!ledger||!actor)return false;
+    var runs=runsOf(actor);
+    return runs.some(r=>runId&&r.managed===runId)||runs.length<TIER1_RUNS;
+  }
+  function reserveManaged(actors,cell,runId){
+    if(!active||!ledger||typeof runId!=='string'||!runId||runId.length>80||!actors.length||!actors.every(actor=>canEnterManaged(actor,cell,runId)))return false;
+    var next=JSON.parse(JSON.stringify(ledger)),now=Date.now(),place=placeKey(cell), changed=false;
+    Array.from(new Set(actors)).forEach(function(actor){
+      var runs=runsOf(actor);
+      if(runs.some(r=>r.managed===runId))return;
+      next.entries[runsKey(actor)]={kind:'runs',actor:Number(actor)>>>0,runs:runs.concat([{place:place,at:now,last:now,chests:[],managed:runId}])};
+      changed=true;
+    });
+    if(!changed)return true;
+    try{storage.save(next);ledger=next;return true;}catch(error){console.log('[dungeon] managed reservation failed: '+error);return false;}
   }
   var SPENT_LINE = 'You have used your three tier 1 runs, so tier 1 pays you nothing now. Tier 2 places are next.';
   var HAD_LINE = 'This chest already paid you on this run.';
@@ -798,6 +937,49 @@
     }
     var left = TIER1_RUNS - run.runs.length;
     return 'You have ' + left + ' of ' + TIER1_RUNS + ' tier 1 runs left. A run starts at the first chest that pays you here.';
+  }
+
+  /*
+    THE END CHEST WAITS FOR THE BOSS (#8105). Patrick, 6 Dec 2026, tier 2:
+    "chest will not open without defeating the medium-level boss", so nobody
+    runs past everything for the loot; how they beat the place is theirs.
+    The end chest is the boss chest (BOSS_WORD), and its boss is any actor
+    the catalogue marks as the boss of the chest's own room (flag 4 of a
+    keep row, from Skyrim's Boss location ref type): in every place with a
+    pick of tiers the boss and its chest share a room (measured over the
+    masters on 7 Dec), and a tier copy carries its original's marks. A boss
+    the world does not hold now (switched off) is no guard. One the server
+    cannot read is taken as standing, so a fault keeps the chest shut rather
+    than open. The boss comes back on its own return, and its chest refills
+    on its own rest, so each run beats it again.
+  */
+  var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
+  var bossRooms = null;
+  function bossesIn(cell) {
+    if (!bossRooms) {
+      bossRooms = {};
+      var keep = populationKeep();
+      for (var i = 0; i < keep.length; i++) {
+        var row = keep[i];
+        if (!row || !row[0] || !((Number(row[11]) || 0) & 4)) continue;
+        var room = String(row[2] || '').toLowerCase();
+        (bossRooms[room] = bossRooms[room] || []).push(String(row[0]));
+      }
+    }
+    return bossRooms[String(cell || '').toLowerCase()] || [];
+  }
+  function bossStanding(cell) {
+    var bosses = bossesIn(cell);
+    for (var i = 0; i < bosses.length; i++) {
+      var id = 0, state = null;
+      try { id = idOf(bosses[i]); } catch (e) { id = 0; }
+      if (!id) continue;
+      try { state = mp.getNpcAIState(id); } catch (e2) { state = null; }
+      if (!state) return true;
+      if (state.isDisabled) continue;
+      if (!state.isDead) return true;
+    }
+    return false;
   }
 
   /*
@@ -817,7 +999,9 @@
     } catch(error) {return null;}
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
-    var tier = tierOf(cell);
+    var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
+    if(managed && managed.status==='cooldown')return null;
+    var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
@@ -852,15 +1036,22 @@
       return null;
     }
     var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, now, reference) : null;
+    var run = runPlace ? runFor(actorId, runPlace, now, reference, managed && managed.runId) : null;
+    if (managed&&managed.runId&&tier===1&&run&&run.kind==='new')return null;
     if (run && (run.kind === 'spent' || run.kind === 'had')) {
       try { say(actorId, run.kind === 'had' ? HAD_LINE : SPENT_LINE); } catch (eSpent) { /* nothing was paid either way */ }
       return null;
     }
     var boss = BOSS_WORD.test(baseName);
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    if (boss && tier >= 2 && bossStanding(cell)) {
+      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+      return null;
+    }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
-      : roll(payTierFor(tier, baseName), Math.random, boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null);
+      : roll(payTierFor(tier, baseName), Math.random,
+        boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     if (run) keepRun(next, actorId, runPlace, run, now, reference);
@@ -902,7 +1093,7 @@
   var BODY_WILD = { gold: 0.20, goldN: 4, minor: 0.12, decent: 0.02, good: 0.005, rare: 0.0005 };
   var places = null;
 
-  function populationKeep() {
+  function populationData() {
     var data = null;
     try {
       if (typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA && NPC_POPULATION_DATA.keep) {
@@ -912,6 +1103,10 @@
     if (!data && typeof globalThis !== 'undefined' && globalThis.NPC_POPULATION_DATA) {
       data = globalThis.NPC_POPULATION_DATA;
     }
+    return data;
+  }
+  function populationKeep() {
+    var data = populationData();
     return (data && data.keep) || [];
   }
 
@@ -947,7 +1142,7 @@
   function supplyExact(tier) {
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear') continue;
+      if (GOODS[i].kind === 'gear' || !inTheme(GOODS[i], 'general')) continue;
       if (GOODS[i].tier === tier) out.push(GOODS[i]);
     }
     return out;
@@ -957,7 +1152,7 @@
     var out = [];
     var i;
     for (i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2) out.push(GOODS[i]);
+      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 && inTheme(GOODS[i], 'general')) out.push(GOODS[i]);
     }
     var books = includeTomes ? TOMES.novice || [] : [];
     for (i = 0; i < books.length; i++) {
@@ -1103,9 +1298,11 @@
     var bodyCell = '';
     try { bodyCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (eCell) { bodyCell = ''; }
     var bodyNow = Date.now();
-    var bodyPlace = tierOf(bodyCell) === 1 ? placeKey(bodyCell) : '';
-    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, bodyNow) : null;
-    if (bodyRun && bodyRun.kind === 'spent') return SPENT_LINE;
+    var director = g.__thornswoodDungeons, managed = director && director.entryState && director.entryState(bodyCell);
+    var tier = managed && managed.runId ? managed.tier : tierOf(bodyCell);
+    var bodyPlace = tier === 1 ? placeKey(bodyCell) : '';
+    var bodyRun = bodyPlace ? runFor(actorId, bodyPlace, bodyNow, null, managed && managed.runId) : null;
+    if (bodyRun && (bodyRun.kind === 'spent' || managed && managed.runId && bodyRun.kind === 'new')) return SPENT_LINE;
     var next = JSON.parse(JSON.stringify(ledger));
     var reward = next.entries[reference];
     if (bodyRun && bodyRun.kind === 'same') keepRun(next, actorId, bodyPlace, bodyRun, bodyNow, '');
@@ -1128,6 +1325,42 @@
     // as well put it in their chat twice (#5477).
     var line = empty ? 'There is nothing on this body.' : bodyLine(rolled);
     return line || null;
+  }
+
+  /*
+    A USED TRAP COMES BACK WHEN ITS PLACE HAS RESTED (#8918). An oil pool a
+    lamp set alight burns down and is put out, and a hanging lamp an arrow
+    dropped is gone: destruction keeps them that way on the server and in
+    every save (#8582). Skyrim brings them back when the cell resets, and
+    the scripts' OnReset mends them; this server has no cell reset, so the
+    first group through Bleak Falls Barrow used its traps up for everybody
+    after, for good.
+
+    The engine comes back with a reloot (fork, MpObjectReference DoReloot):
+    a reference given a reloot time is mended, shown again where a stage
+    disabled it, and sent OnReset when that time has passed since it was
+    first set off, and the time is saved with it, so a restart keeps it.
+    This answers the first stage of anything destruction takes (the
+    reference's OnDestructionStageChanged from 0) with its room's rest, the
+    same rest its chests and enemies keep: 30, 45, 60, 90 or 120 minutes by
+    tier. A room with no tier rests as tier 1 does.
+  */
+  function trapRestSeconds(cell) {
+    var tier = tierOf(cell);
+    return RETURN_MIN[tier ? clampTier(tier) : 1] * 60;
+  }
+  function onDestructionStage(refrId, oldStage) {
+    if (!refrId || Number(oldStage) !== 0) return false;
+    var cell = '';
+    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
+    var seconds = trapRestSeconds(cell);
+    try {
+      mp.set(refrId, 'relootTime', seconds);
+    } catch (e2) {
+      console.log('[dungeon] ' + (Number(refrId) >>> 0).toString(16) + ' set off, but its rest could not be set: ' + e2);
+      return false;
+    }
+    return true;
   }
 
   /*
@@ -1173,15 +1406,22 @@
     roll: roll,
     rollBody: rollBody,
     onChest: onChest,
+    bossesIn: bossesIn,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    onDestructionStage: onDestructionStage,
+    trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,
-    runsLine: runsLine,
+    TIER_PLACES: TIER_PLACES,
+    runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
+    runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
     payTierFor: payTierFor,
     ranksFor: ranksFor,
     goodsFor: goodsFor,
+    themeOf: themeOf,
+    THEMES: THEMES,
     exclusiveFor: exclusiveFor,
     tomesFor: tomesFor,
     heldLine: heldLine,
@@ -1195,4 +1435,13 @@
   };
 })();
 // ==== end thornswood dungeon loot ====
+
+/* A trap set off comes back when its room has rested (#8918). The handler
+   answers and never refuses: Papyrus OnDestructionStageChanged goes on to the
+   reference's own script either way. */
+mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestructionStageChanged', function (refrId, oldStage) {
+  var loot = globalThis.__thornswoodDungeonLoot;
+  if (loot && typeof loot.onDestructionStage === 'function') loot.onDestructionStage(refrId, oldStage);
+  return true;
+});
 

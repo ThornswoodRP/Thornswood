@@ -108,9 +108,10 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Starting tools, mining, chopping, charcoal | `TOOLS` and tool wear; salt (`mineSalt`); the swing animation; ore deposits (`DEPOSIT_SIZE`); `mineOre`; chopping blocks (`chopWood`). The kiln is a bench since #2337, answered by nothing here. |
 | Character creation (chargen) | See "Character creation" below. |
 | Event handlers | `mp.onDying`, `mp.onDeath`, `mp.onRespawn`. `ensureProperties()` and `startChargenTimer()` run at load here. |
-| Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press; `publishServerBases`. |
+| Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` and `huntGate` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press; `publishServerBases`. |
+| The carcass panel | `game\gamemode\carcass.ts` (#9215): a Hunter's E on an animal body opens a panel of Hunterborn's four steps, Field dress, Skin, Harvest and Butcher. Each step takes a few seconds by the animal's size and the Hunter's rank and is taken once a life on the shared resource stock (`stock.dress`, `stock.part`). `/carcass` lines from `game\ui\thornswood-carcass.js`; the view goes out as `thornswoodCarcassView` with its updateOwner script. `game\tests\test-9215-carcass.js`. |
 | Crafting | `RECIPES_BY_ID`, `isRecipe`, `professionName`. |
-| Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT`. |
+| Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `BUILDING_CODE`, `WAY_OUT`. |
 | Benches | `BENCH_BY_BASE`, `raceOf`, `raceGate`, `BENCH_ACCESS`, `benchGate`, `craftAnswer`, `madeFromNothing`, `recipelessCraft`. |
 | `mp.onCraft` | How long a craft takes at the bench (`CRAFT_WORK_MS`, `craftSize`, `mp.onCraftWork`, which the engine asks first and holds the craft for, #3161), key recipe, the handler, and the "gamemode loaded" line. |
 | Voice feed | Positions to the voice service; the `online.json` writer. |
@@ -119,16 +120,24 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Server manifest | `data\manifest.json`, `publish`. |
 | Progression | The rulebook: `RANKS`, `SPELL_IDS`, `TUNING`, state, rules, the spell book, `TABLE`, `canDo`, and `mp.onSpellCast`. |
 | Farming | Plots, rank and time, the land, claims in `private\farm-claims.json`, pressing, commands `/plant`, `/claim`, `/plot`. |
-| Property | See "Property, offices and rent". |
+| Property | See "Property, offices and rent". `mp.onLockOpened` (the engine says who opened a lock, and how: a lockpick or its key, #9062) brings a pick to the holder's word. |
 | Spoils | Nothing the world placed is handed over: a container starts empty (`forbiddenBaseContainer` in the server settings, #3078) and nothing lies on the floor (Thornswood-Last.esp, #3077); where gold comes from (`purse`). |
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |
-| Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
+| Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, `mp.onPickUpItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
+| Accepted loot | `mp.onLootTaken` receives the exact container and item after the native move commits, for owner feedback and dungeon accounting. |
 | Robbery alert | The server calls `mp.onRobberyCompleted` after moving the items. The victim gets a private alert. |
 | Needs | See "Needs". |
+| Server menu | `game\gamemode\server-menu.ts`: the Esc menu's settings tabs (the Server Mechanics package's admin panels, 14 Dec 2026). Roles: admin is level 2, staff (the Gamemaster tier) level 3, anybody else nothing; an unknown permission is refused. XP multiplies how fast each class and profession ranks (`TUNING.xp`, dividing the work a rank needs), and the work per rank and study are `TUNING.workPerRank` and `TUNING.study`; Rest is `NEEDS.drain.rest`, `NEEDS.work`, `NEEDS.workBy` (by class or profession), `NEEDS.recover` and `NEEDS.bard`. Staff change them with `/menustaff` lines from the menu, checked against the session and revision they were drawn from, kept in `private\gameplay-settings.json` and laid over the tables at every load; a file that does not read is kept as it is and saving stops until it is fixed. Each save goes in the staff log. The view goes out as `thornswoodMenu` with its updateOwner script. `game\tests\test-mechanics-admin-esc-menu.js`. |
+| Character base rules | Admin Rules page for engine-supported base values. Global and winning race descriptor overrides are kept in the realm-local private settings, with a revision and an audited save. The native engine applies the complete map atomically, restores the previous map if the durable save fails and reports the effective owner base for the existing relative skill effects. Without native and owner refresh support, the page is unavailable. Carry weight and movement speed are gated on additional native and owner-client support. |
+| Fares and fees | Staff Rules authorization gates the Economy editor's real current realm fare settings and all five per-hold board fees. Board fee shares are captured in the durable posting debit, and the court portion is credited to the hold's drop box in the same settlement as the notice and any held reward. The remaining fee is removed. Older pending debits retain their former ledger rule. Edits compare the displayed values, save in the respective existing registers and are audited. |
+| Staff trade log | `game/gamemode/server-menu.ts` and `staff.ts`: the Trade log page calls the realm-keyed site ledger with bounded time, category, flags and name/item/number query. The game rechecks trade permission and the actor runtime identity before publishing results in the private owner menu; the site independently checks the linked character's current role and realm. `game/tests/test-mechanics-admin-esc-menu.js`. |
+| Skill tree rules | The Rules / Skill tree editor writes the existing progression tables through `server-menu.ts`: per-point modifiers, future point grants, skill cap, future unlock costs and paid-change pricing. Held unlocks and the historical creation grant remain on the character; pausing purchases cannot enable unsupported native capabilities. These realm settings use the existing `private/gameplay-settings.json` revision and audit. |
+| Server menu, the engine's tabs | `game\gamemode\server-menu-engine.ts`: the Esc menu's Recipes, Weapon damage and Spell damage tabs, admins only, the package's craftingEditorSystem, equipmentBalanceSystem and spellDamageSystem over the fork's natives (`mp.getSpellDamageCatalog`, `setSpellDamageOverrides`, `getEquipmentBaseCatalog`, `setEquipmentBaseOverrides`, `getCraftingEditorCatalog`, `setCraftingEditorOverrides`). The page talks to it with the package's `ownerPanel*` custom packets, which the engine hands to `mp.onCustomPacket` (other blocks add a type to `__thornswoodCustomPackets`); clients ask `equipmentBalanceSync` and `craftingEditorSync` and are sent the snapshots, everybody again after each save. Kept in `private\spell-damage.json`, `private\equipment-balance.json` and `private\crafting-editor.json`; the engine changes first and is put back when the file cannot be written; a file that does not read, or names a record the load order lacks, is kept and the tab saves nothing. Each save goes in the staff log. Without the natives each tab keeps the menu's own words. `game\tests\test-mechanics-engine-panels.js`. |
 | Social | Friends, parties, mutes, journals, the panel, `thornswoodNear`. |
 | Trade | Two people, two offers, both confirm: `begin`, `gold`, `confirm`, `swap`. |
-| Mod settings | Issue #488, added 28 September. The 176 GLOB records of five classic mod menus (`MOD_GLOBALS`), kept per profile in `private\mod-settings.json` from the plugin's `/modset` lines and put back at login through `thornswoodModSettings` and its updateOwner script. `game\tests\test-mod-settings.js`. |
+| Mod settings | Issues #488 and #9209. The 78 GLOB records of four classic mod menus (`MOD_GLOBALS`), set for everybody from the staff table `game\data\mod-settings.json` (carried as STAFF_DATA) through `thornswoodModSettings` and its updateOwner script. Nobody opens a mod settings menu; a `/modset` line from an older front plugin is refused, and `private\mod-settings.json` is no longer read or written. `game\tests\test-mod-settings.js`. |
+| Built dungeons | `game\gamemode\dungeons.ts`: the Server Mechanics package's dungeons (14 Dec 2026). Anybody makes a dungeon where they stand (five each), adds enemy points and picks the chests that pay, walks it once so each point and chest is checked, and turns it on; admins run anybody's, the themes, the loot tiers, many at once, the draft of the dungeon places and the close of a failed run; staff go to one. Somebody coming in starts a run: the chests are emptied and marked, the server places the pool's creatures two a tick with the dungeon's tier, the world's own enemies near a point are switched off, and a section nobody is near goes to sleep. The last kill rolls the run's grant once from a seed, puts it in the chests, opens them and starts the cooldown. Over a place of `game\data\dungeon-tiers.json` each tier is a run of its own, the higher ones in that tier's copy, its spots and chests mapped through the `DUNGEON_COPY_REFS` table that `scripts\dev\Build-DungeonCopyRefs.py` writes (20 Dec 2026, #8100). `mp.onActivate` keeps a reward chest shut until then, and the spoils block pays no pile in it. `/dungeons` lines from `game\ui\thornswood-dungeons.js`; the panel goes out as `thornswoodDungeons` and the zone title as `thornswoodDungeonZone`, each with its updateOwner script. Kept whole in `private\dungeons.json`; a file that does not read is kept as it is and the block stays off until it is fixed. `game\tests\test-mechanics-dungeons.js`. |
 
 Three handlers are set in blocks the rows above do not name:
 `mp.onUpdateEquipmentAttempt` in the college block (`game\gamemode\college.ts`),
@@ -153,18 +162,20 @@ Settings come from `server-settings.json` in the server's own folder, the
 working directory (`gamemode.js:logPath`). The gamemode reads `dataDir`
 (`gamemode.js:dataDir`), `privDir` (`gamemode.js:privDir`), `thornswoodVoicePort`
 (`gamemode.js:voicePort`), `thornswoodChargen` (`gamemode.js:s.thornswoodChargen === false`),
-`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`), `thornswoodTradeShips`
-(`gamemode.js:settings.thornswoodTradeShips === true`, off unless it is true: the trade ships of
-issue #511, whose register is still read and counted while off; on, a port's crate opens the dock and staff
-keep the ports and routes from the Office page of K, issue #2700; at a docked hold anybody may take what is aboard,
-written on the manifest as taken by their character and shown to staff, a hold at sea opens for nobody, and what nobody
-collects goes into that port's hold drop box under the recipient's name once the staff list's `uncollectedDays` have
-passed since it landed, 7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line, issue #511),
-`thornswoodTradeCarts`
-(`gamemode.js:settings.thornswoodTradeCarts === false`, on unless it is false: the trade carts of issue #3158,
-a cart stop's crate opens the stop and staff keep the stops and roads from the Office page of K) and `loadOrder`
+`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`) and `loadOrder`
 (`gamemode.js:Array.isArray(doc.loadOrder)`). `Deploy-Gamemode.ps1` writes that file on every deploy
 (`scripts\deploy\Deploy-Gamemode.ps1:-NotePropertyName dataDir -NotePropertyValue 'data'`).
+
+The trade ships (issue #511) and the trade carts (issue #3158) are on wherever the
+gamemode runs, with no setting to switch them (issue #5558); the load says
+`[ships] ready, on:` and `[carts] ready, on:` with their counts. A port's crate opens the
+dock and staff keep the ports and routes from the Office tab of the Esc menu (issue #2700); who may
+load or sail is the Trading Company's charter. At a docked hold anybody may take what is
+aboard, written on the manifest as taken by their character and shown to staff; a hold at
+sea opens for nobody; and what nobody collects goes into that port's hold drop box under
+the recipient's name once the staff list's `uncollectedDays` have passed since it landed,
+7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line. A cart
+stop's crate opens the stop and staff keep the stops and roads from the same page.
 
 ## Character creation
 
@@ -267,7 +278,7 @@ The rules are in progression and the three blocks after the character block.
 The register is `private\property.json` (`gamemode.js:registerPath`;
 `save`). A claim is made at the door (`touched`, `claim`)
 and carried by the deed (`giveDeed`). Locks and keys follow
-(`lockScript`, `mold`, `cutKey`). The offices are Discord roles the
+(`setLock`, the one lock the server keeps for everybody, #9062; `mold`, `cutKey`). The offices are Discord roles the
 door reads from the site (`__thornswoodOffices`, read through `officeOf`,
 #2551): a Jarl gives their hold's Court, Steward and Guard on the Office
 page (`officeCmd`, which asks the site to set the role), and only a
@@ -336,7 +347,7 @@ In the server's folder, `C:\Thornswood-Server` live and
 | Folder | What the gamemode keeps there | Served to anybody? |
 |---|---|---|
 | `data` | `online.json`, `manifest.json`, `server-bases.json`, `thornswood-log.json`, `restart.json` | Yes: the resources port (3000 live, 7788 dev) hands out anything under it over plain HTTP (`gamemode.js:The resources server hands out anything under data over plain HTTP`) |
-| `private` | `characters.json`, `allowed.json`, `door.json`, `door.log`, `property.json`, `farm-claims.json`, `mod-settings.json` (the first six moved from `data` on 25 September, issue #541, because they carry profile ids), and the books, `books.json` and `last-left.json` (moved from `data` on 16 October, issue #2582, for the same reason); the gamemode never reads, moves or removes a copy in `data`, because the alpha carries no data over a change (issue #3094); and the other registers naming characters, `law.json`, `beds.json`, `embassy.json`, `take-limit.json` and `dungeon-rewards-ledger.json`; and `deleted-characters.json`, a list of deleted characters that `Delete-Person.ps1` writes and the game server takes at its next start, into `deleted-characters.taken.json`, its own, which it marks as it lets go and deletes once every part is done; the server never writes `deleted-characters.json`, so a request merged in while it runs is taken at the start after (issues #2351 and #4920); `Reset-Character.ps1`, `Wipe-Saves.ps1` and `New-Character.ps1` write it too, naming the characters they throw away by form id and never a profile (issues #2668 and #2673); and `trade-cargo.json`, the trade ships' register of ports, routes and what each hold carries, naming characters by form id and profile and never by name (issue #511); and `trade-carts.json`, the trade carts' register of the same shape, with who drives each cart on the road (issue #3158) | No |
+| `private` | `characters.json`, `allowed.json`, `door.json`, `door.log`, `property.json`, `farm-claims.json`, `mod-settings.json` (the first six moved from `data` on 25 September, issue #541, because they carry profile ids), and the books, `books.json` and `last-left.json` (moved from `data` on 16 October, issue #2582, for the same reason); the gamemode never reads, moves or removes a copy in `data`, because the alpha carries no data over a change (issue #3094); and the other registers naming characters, `law.json`, `beds.json`, `embassy.json`, `take-limit.json` and `dungeon-rewards-ledger.json`; and `deleted-characters.json`, a list of deleted characters that `Delete-Person.ps1` writes and the game server takes at its next start, into `deleted-characters.taken.json`, its own, which it marks as it lets go and deletes once every part is done; the server never writes `deleted-characters.json`, so a request merged in while it runs is taken at the start after (issues #2351 and #4920); `Reset-Character.ps1`, `Wipe-Saves.ps1` and `New-Character.ps1` write it too, naming the characters they throw away by form id and never a profile (issues #2668 and #2673); and `trade-cargo.json`, the trade ships' register of ports, routes and what each hold carries, naming characters by form id and profile and never by name (issue #511); and `trade-carts.json`, the trade carts' register of the same shape, with who drives each cart on the road (issue #3158); and `gameplay-settings.json`, the Esc menu's XP and Rest settings, naming the staff member who last saved them (the Server Mechanics package, 14 Dec 2026); and `dungeons.json`, the built dungeons, their runs and the themes and loot tiers, naming each builder by profile and name, with `dungeon-run-backup-<hash>.json` for a failed run an admin closed (the Server Mechanics package, 14 Dec 2026) | No |
 | `world` | Not the gamemode's: SkyMP's changeform database, every reference the server has written to (`scripts\ops\Wipe-Saves.ps1:the changeform database. Every reference the server has ever written to`; `scripts\release\Where.ps1 ChangeForms` names its folder in the server build) | No |
 | the folder itself | `thornswood.log`, rolled at 4 MB with five kept (`gamemode.js:LOG_MAX_BYTES`) | No |
 
@@ -378,7 +389,8 @@ left (#7490).
 
 Never hand edit these. Each script writes its json in `game\data` and then
 its table's file in `game\gamemode-tables`, or, for `STATIONS`, `ITEMS`,
-`CHARGEN` and `STAFF_DATA`, its own line in `game\gamemode.js`. The tables
+`CHARGEN`, its own line in `game\gamemode.js`, and for `STAFF_DATA` its own
+block there, one line for each file it carries. The tables
 the content builders write are listed in `scripts\mods\content-tables.json`.
 Run the Build-Recipe step
 after the ore, harvest, hunt and race tables, and Build-Bench after it,
@@ -393,14 +405,16 @@ because each reads the one before.
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
 | `RACES` | `Build-RaceTable.js` | `races.json` | `Build-RaceTable.js:install` |
-| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const LINE` |
+| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
 | `ORES_BY_BASE` | `Build-OreTable.ps1` | `ores.json` | `Build-OreTable.ps1:Write-GamemodeTable 'ORES_BY_BASE'` |
 | `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE` | `Build-HarvestTable.ps1` | `harvests.json` | `Build-HarvestTable.ps1:Write-GamemodeTable 'HARVESTS_BY_BASE'`, one file for each of the four |
 | `HUNTS_BY_BASE` | `Build-HuntTable.ps1` | `hunts.json` | `Build-HuntTable.ps1:Write-GamemodeTable 'HUNTS_BY_BASE'` |
 | `RECIPES_BY_ID` | `Build-RecipeTable.ps1`, which also reads `game/data/cut-items.json` for what leaves the open book | `recipes.json` | `Build-RecipeTable.ps1:Write-GamemodeTable 'RECIPES_BY_ID'` |
 | `STAFF_SPELLS` (staff spells block) | `Build-RecipeTable.ps1`, with each spell's school and rank | none | `Build-RecipeTable.ps1:Write-GamemodeTable 'STAFF_SPELLS'` |
-| `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT` | `Build-DoorTable.py` | `doors.json` | `Build-DoorTable.py:changed = gamemode_tables.write(name` |
+| `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT`, `BUILDING_CODE` (the code on a newer site's key, #8931) | `Build-DoorTable.py` | `doors.json` | `Build-DoorTable.py:changed = gamemode_tables.write(name` |
 | `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
+| `CLIMATE_CELLS` | `Build-ClimateCells.py`: for Tamriel and Solstheim, the squares of the map whose land is mostly above the gamemode's HIGH, the high mountains' climate; every other square is its nearest capital's (#8984) | `climate-cells.json` | `Build-ClimateCells.py:gamemode_tables.write('CLIMATE_CELLS'` |
+| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |
 | `DATA` | `Build-WakeTable.js`, `data.json` as written with `worldspaces.json` and `own-worlds.json` after it (`DataTable.js`) | `data.json`, `worldspaces.json`, `own-worlds.json` | `Build-WakeTable.js:TABLES.write('DATA'` |

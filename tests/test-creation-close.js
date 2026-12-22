@@ -139,7 +139,7 @@ function el() {
 
 function panelRig(creatingNow) {
   const clock = makeClock();
-  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow } };
+  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow, pending: [] } };
   w.elClose = el(); w.elClose.className = 'tsbtn ghost';
   w.elCloseLabel = el(); w.elCloseLabel.textContent = 'Close';
   w.elCloseKey = el();
@@ -150,11 +150,13 @@ function panelRig(creatingNow) {
   w.elSettings = el();
   const api = { close: function () { w.closed++; } };
   const prelude =
-    "var section = 'review', status = '', statusKind = '', footKey = '';\n" +
+    "var section = 'review', status = '', statusKind = '', footKey = '', pending = mine.pending;\n" +
     // SkillsKey's name, which the Close button's key cap shows (#1919).
     "var keyName = 'K';\n" +
     'function creating() { return !!mine.creating; }\n' +
     'function canConfirm() { return false; }\n' +
+    // No cellar door opened: Confirm would read Go to the doors.
+    'function softHome() { return null; }\n' +
     "function hint() { return ''; }\n";
   // P.quit carries closeWord and closeButton with the numbers they share.
   const body = prelude +
@@ -177,6 +179,15 @@ function panelRig(creatingNow) {
 
 let panelQuits = [];   // every 'quit' the panel sent, for the front below
 if (P.drawFoot && P.closeByHand && P.onclick) {
+  {
+    const w = panelRig(true);
+    w.mine.pending.push({ section: 'class' });
+    w.press(); w.press();
+    yes('pending choices prevent closing before the server answers', w.quits() === 0 && w.label() === 'Close Skyrim');
+    w.mine.pending.length = 0;
+    w.press(); w.press();
+    yes('after the server answers the normal two-press close works', w.quits() === 1);
+  }
   // While creating: the button says what it does, and K is not on it.
   {
     const w = panelRig(true);
@@ -554,8 +565,6 @@ yes('the shipped Thornswood.ini carries CloseGameKey = 68', !!iniM && Number(ini
   const modList = modsAt >= 0 ? front.slice(modsAt, front.indexOf('];', modsAt)) : '';
   const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
   while ((m = rxMods.exec(modList)) !== null) { rows++; take(Number(m[2]), 'Settings ' + m[1]); }
-  // The mod settings menu, a key by name: F4.
-  if (/iniValue\(menu, 'ToggleKey'\) \|\| 'F4'/.test(front)) { take(62, 'Settings menu'); }
   // skymp5-client, compiled in: F1 names, F2 the overlay, F6 focus.
   [59, 60, 64].forEach(function (c) { take(c, 'skymp5-client'); });
   // Skyrim's controlmap.txt in play: Quicksave F5, Quickload F9, CameraPath
@@ -584,7 +593,7 @@ yes('the social keys still wait out the RaceSex Menu',
 // API callers and the focus timeout must obey the same creation boundary.
 {
   const method = page.slice(page.indexOf('    close: function () {'), page.indexOf('    toggle: function () {'));
-  const w = { root: { className: '' }, active: true, told: [],
+  const w = { escHost: false, root: { className: '' }, active: true, told: [],
     quitArmed: 0, candidate: null, dyeTarget: null, contractWith: null, endArmed: null, guideAt: '', officeResets: 0 };
   w.creating = () => w.active;
   // close() also puts down an Office action waiting on its second press (#6802).
@@ -596,20 +605,10 @@ yes('the social keys still wait out the RaceSex Menu',
   vm.runInNewContext('api.close();', w);
   yes('K9 completion permits the normal close and focus release', w.root.className === 'gone' && w.told.join() === 'closed');
 
-  const start = front.indexOf('    for (const who in claimedAt) {');
-  const end = front.indexOf('    checkServer(now);', start);
-  const cap = front.slice(start, end);
-  function capped(creatingNow, who) {
-    const calls = [];
-    const state = { claimedAt: { [who]: 1 }, claims: { [who]: true }, now: 130001,
-      skillsCreating: creatingNow, CAP_CLOSES: { skills: 'thornswoodSkills', party: 'thornswoodParty' },
-      choiceUp: () => false, log: () => {}, T: { js: () => calls.push('close'), claimFocus: () => calls.push('release') } };
-    vm.runInNewContext(cap, state);
-    return calls.join();
-  }
-  yes('K10 creation survives the two-minute focus timeout', capped(true, 'skills') === '');
-  yes('K10 ordinary skills panels still time out', capped(false, 'skills') === 'close,release');
-  yes('K10 the creation exception does not retain unrelated panels', capped(true, 'party') === 'close,release');
+  // Nothing takes a claim back on a clock (#9529), so creation, like every
+  // panel, keeps the keyboard until it is finished.
+  yes('K10 no claim is taken back on a clock, so creation keeps the keyboard until it is done',
+      front.indexOf('claimedAt') < 0 && front.indexOf('held the keyboard for two minutes, closing it') < 0);
 }
 
 console.log('');

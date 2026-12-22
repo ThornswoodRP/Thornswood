@@ -4,6 +4,35 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
 
 Press Enter to open the game's chat box. Type `/help` or `/commands` to see the tools available to your role. [In-game commands](../systems/commands.md) lists all commands and their server handlers. The staff commands use `game/gamemode/staff.ts` and the queued router in `game/gamemode/teleport.ts`.
 
+## Contents
+
+- [Who may run them](#who-may-run-them)
+- [Find your commands](#find-your-commands)
+- [Repair equipment for testing](#repair-equipment-for-testing)
+- [Set needs for testing](#set-needs-for-testing)
+- [For yourself](#for-yourself)
+- [Restore vitals for testing](#restore-vitals-for-testing)
+- [At somebody else](#at-somebody-else)
+- [Inspect a character](#inspect-a-character)
+- [Claims](#claims)
+- [Spawned creatures](#spawned-creatures)
+- [Scene tools](#scene-tools)
+- [Buildings, stalls and carts](#buildings-stalls-and-carts)
+- [Built dungeons](#built-dungeons)
+- [The world and the company](#the-world-and-the-company)
+- [Test progression](#test-progression)
+- [Guild work](#guild-work)
+- [Crafting](#crafting)
+- [Somebody down](#somebody-down)
+- [Keeping order](#keeping-order)
+- [Rename a character](#rename-a-character)
+- [Bans, PKs and notes](#bans-pks-and-notes)
+- [Wounds for a scene](#wounds-for-a-scene)
+- [The embassy and remnant rolls](#the-embassy-and-remnant-rolls)
+- [From the site's Live page](#from-the-sites-live-page)
+- [Restarts](#restarts)
+- [In Discord](#in-discord)
+
 ## Who may run them
 
 | Tier | Who | Runs |
@@ -18,7 +47,7 @@ A staff command also needs the chat to have proved who you are. When it has not,
 
 A person, wherever these say `<person>`, is their name, a unique start of their name, the form ID the crosshair gives, or the character number displayed as `#123456789`. The leading `#` selects only that character. Commands that already work offline, such as a ban, a note or `/unsilence`, can use a known offline character's number. `/unpk #123456789 <reason>` selects the exact permanent-death record.
 
-Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server, which the bot says in the staff channel.
+Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server. The bot says the Main server's lines in the staff channel; the Dev server's stay in its log, since Dev sends Discord only crashes and real problems (Patrick, 13 Dec 2026).
 
 ## Find your commands
 
@@ -53,10 +82,11 @@ The other needs first account for their elapsed time. The selected value is then
 | --- | --- |
 | `/setneeds` | Set your own hunger, thirst, rest or temperature. Admins may name another character. |
 | `/repairgear` | Repair your carried gear. Admins may name another character. |
+| `/resetprogression class\|profession\|tree <person>` | Admin | Restore a free choice or return spent tree points; keep placed points. |
 | `/rankup class`, `/rankup profession [school]` | Advance your current class, or the chosen half or school of your profession, by one rank. Admins may add `for <person>`. See [Test progression](#test-progression) |
 | `/setclass <class>`, `/setprofession <profession> <half or school,school>` | Replace your gathering class or your profession at Novice. Admins may add `for <person>` |
 | `/tp` | Lists the towns you can name |
-| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater` |
+| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its door, on the spot the game puts somebody walking out of it (#8306) |
 | `/give <item> [count]` | Puts it in your pack. Any named item in the load order, gold included, or a form id: `/give iron ore 5`, `/give 12eb7:Skyrim.esm`. Up to 100,000 |
 | `/spawn <creature> [count] [keep]` | Puts it a few steps in front of you, several spread round you. Any named actor, or a form id: `/spawn troll`, `/spawn skeleton 3`, `/spawn 23aba`. Up to 40. It is temporary unless the line ends in `keep`: when it dies its body lies the usual time and then it is gone, and a restart takes it too. `/spawn troll keep` stays (#2623) |
 | `/where` | Your cell, position and facing, for a bug report or a new place. Refused to anybody who is not a tester (#1633) |
@@ -110,7 +140,7 @@ Staff, on a proven connection with a join pass (#7471).
 | `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up on K. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
 
 A profile number reaches somebody who is not in the world. At a door, Evict
-on the Office page of K still ends the claim on that building, as before.
+on the Office tab of the Esc menu still ends the claim on that building, as before.
 
 ## Spawned creatures
 
@@ -148,14 +178,25 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 
 | Command | What it does |
 | --- | --- |
-| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office page of K send them |
+| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office tab of the Esc menu send them |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
-| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office page of K opens them (#3158) |
-| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. Ports and routes on the Office page of K opens them (#2700, #4686) |
+| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
+| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office tab of the Esc menu opens them (#2700, #4686, #4885) |
+
+## Built dungeons
+
+Anybody builds their own dungeons on the dungeon panel, which typed `/dungeons` opens (the Server Mechanics package, 14 Dec 2026). Staff may also go straight to one, and admins see and change everybody's. The panel sends these lines rather than anybody typing them; [docs/systems/commands.md](../systems/commands.md) names each button.
+
+| Command | What it does |
+| --- | --- |
+| `/dungeons teleport <id>` | Staff: goes to a dungeon's first enemy point. Go there on the panel sends it |
+| `/dungeons recover <id> <revision> yes` | Admins: backs up a failed run whole in the server's private folder, closes it with no reward and turns the dungeon off, with everybody out of it. Back up and close the failed run on the panel sends it |
+| `/dungeons bulk <search> <setting>=<value> ...`, `/dungeons scan` | Admins: sets the tier, multipliers, loot tiers or on and off for every dungeon the search finds, for their next run; drafts every interior the dungeon loot gives a tier. Set them and Draft the dungeon places on the panel send them |
+| `/dungeons themesave`, `/dungeons themedelete`, `/dungeons tiersave` | Admins: the themes (which creatures a dungeon draws from) and the loot tiers (what its chests and barrels roll). The Themes and Loot tiers parts of the panel send them |
 
 ## The world and the company
 
-Two cards on the Office page of K are staff's: the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The cards send these lines rather than anybody typing them.
+Two cards on the Office tab of the Esc menu are staff's: the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The cards send these lines rather than anybody typing them.
 
 | Command | What it does |
 | --- | --- |
@@ -173,6 +214,8 @@ Staff. Typed in chat.
 | Command | What it does |
 | --- | --- |
 | `/book reward <good>`, `/book reward <good> <gold>`, `/book reward <good> start` | Reads, sets or puts back on its starting price what a good pays each in guild commissions (#6180). Name the good as the panel does, or by its record: `/book reward fur boots 12`, `/book reward 86983:Skyrim.esm 9`. Work already taken keeps the pay it was taken at. A hold's submitted price list still sets only what its traders buy and sell |
+| `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
+| `/event-v1` | Staff manage approved events, review signups, close registration and award exact catalogue items from the Events panel. Sent by the panel, never typed. |
 
 ## Crafting
 
@@ -180,7 +223,17 @@ Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office page of K (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office tab of the Esc menu (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+
+## Somebody down
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office tab of the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
+| `/menustaff view`, `save`, `reset` | The XP and Needs tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
+| `/staffworld <tab> <action>` | Opens the authorized Staff World panels. The season and announcement controls send their confirmed actions to the current realm. |
 
 ## Keeping order
 
@@ -253,9 +306,23 @@ Admins only.
 | `/embassy remove <person>` | Off the roll |
 | `/remnant`, `/remnant add <person>`, `/remnant remove <person>` | The Thalmor remnant roll, once an application is accepted |
 
+## From the site's Live page
+
+Staff can do some of these without being in the game, on the Live page of the staff hub at https://thornswood.net/hub: pick somebody in the world with Act in their row, pick what to do, and send it. The game server does it within a few seconds with the same code as the command, tells the person the same words, writes the same line in the staff log, and the page shows whether it was done or why not.
+
+| On the page | The same as | Who |
+| --- | --- | --- |
+| Warn, Kick, Silence, Lift a silence, Message | `/warn`, `/kick`, `/silence`, `/unsilence`, and a private line | Staff |
+| Give | `/give <person> <item> [count]`: an item by the names `/give` knows or a form id, 1 to 100000 | Staff |
+| Teleport | `/tp <person> <place or person>`: a town, a stop or a building by the names `/tp` knows, such as `whiterun`, `bannered` or `hall of valor`, or another person in the world | Staff |
+| Freeze, Unfreeze | `/freeze` and `/unfreeze` | Staff |
+| Heal | `/heal for <person>`: full health, magicka and stamina, up from down, wounds and diseases cleared | Admins |
+
+The game server checks each one again: the rank the site read from Discord and the rank its own list gives your Discord account must both allow it, the person must still be in the world (an unfreeze also reaches somebody who has left), and a character on your own account is refused. When a name matches several things, the page shows the same "Which one" answer the command gives.
+
 ## Restarts
 
-Not from the chat: `/restart` and `/shutdown` answer that restarts are not run from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
+The Council can request a Dev restart from Staff, World, Restart when the box capability is current. The box receives a reason and countdown, and confirms the actual restart and health check in its receipt. `/restart` and `/shutdown` remain unavailable from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
 
 ## In Discord
 

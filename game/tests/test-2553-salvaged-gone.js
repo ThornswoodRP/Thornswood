@@ -226,8 +226,16 @@ yes('2 every record the register says is remade is there, the same type (' + rem
     remade.every(r => here.has(localFid(r.formId)) && here.get(localFid(r.formId)).tag === r.type));
 const bethesdas = reg.records.filter(r => r.disposition === "Bethesda's");
 yes('2 every cell and world the register keeps is there and holds a placement (' + bethesdas.length + ')',
-    bethesdas.every(r => here.has(localFid(r.formId)) && plugin.records.some(x => x.tag === 'REFR' &&
+    bethesdas.every(r => here.has(localFid(r.formId)) && plugin.records.some(x => (x.tag === 'REFR' || x.tag === 'ACHR') &&
       x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 1 || g[1] === 6 || g[1] === 8 || g[1] === 9)))));
+yes('2 every kept cell and world is the recorded winning master record',
+    bethesdas.every(r => r.bethesdaSha256 && here.has(localFid(r.formId)) && bodyHash(here.get(localFid(r.formId))) === r.bethesdaSha256));
+const villageDrivers = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/village-drivers.json'), 'utf8')).drivers;
+const villageCells = bethesdas.filter(r => /authored village coach driver/.test(r.why));
+yes('2 each newly held village cell contains the authored coach placement with its own id',
+    villageCells.every(r => villageDrivers.some(d => d.cell === r.formId && plugin.records.some(x =>
+      x.tag === 'ACHR' && x.fid === localFid(d.ref) && x.subs.some(s => s.tag === 'NAME' && s.body.readUInt32LE(0) === localFid(d.base)) &&
+      x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 8 || g[1] === 9))))));
 
 // ------------------------------- 3. the placements are Thornswood's own --
 // Every placement is one game/data/station-sites.json measures (written by
@@ -241,10 +249,46 @@ const sites = Object.keys(table.sites).map(k => table.sites[k]).filter(s => s.st
 const allRefs = plugin.records.filter(r => r.tag === 'REFR');
 const questSites = Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/quest-content.json'), 'utf8')).sites);
 const questIds = new Set(questSites.map(s => localFid(s.ref)));
-const refs = allRefs.filter(r => !questIds.has(r.fid));
+// Ferry cabins are authored fixtures with their own non-overlapping record
+// range and exact parent. No arbitrary new reference is accepted.
+const ferryIds = new Set();
+for(let i=0;i<5;i++){
+  const cell=0x05029000+i;
+  const record=plugin.records.find(r=>r.tag==='CELL'&&r.fid===cell);
+  yes('3 ferry passenger cell '+i+' exists as a new interior',!!record&&record.subs.some(r=>r.tag==='DATA'&&(r.body.readUInt16LE(0)&1)));
+  for(let j=0;j<24;j++){
+    const fid=0x05029100+i*0x20+j;
+    ferryIds.add(fid);
+    const ref=allRefs.find(r=>r.fid===fid);
+    const base=j<12?0x985a2:j<22?0x98594:0x88237;
+    yes('3 ferry fixture '+i+'/'+j+' has its exact cell and solid/light base',
+      !!ref&&ref.groups.some(g=>g[0]===cell&&g[1]===9)&&
+      ref.subs.some(r=>r.tag==='NAME'&&r.body.readUInt32LE(0)===base)&&
+      ref.subs.map(r=>r.tag).join(',')==='EDID,NAME,DATA'&&!(ref.flags&0x800));
+  }
+}
+// The dungeon tier copies (#8100) copy each room a tier offers with what
+// stands in it, into the rooms game/data/dungeon-tiers.json names; the
+// creation cellar (#9614) copies the Frozen Hearth's cellar into its cell,
+// its placements in game/data/creation-cellar.json's own range. Both are
+// held by their own harnesses; here they are declared rooms, not stations.
+const inCell = (r, cells) => r.groups.some(g => (g[1] === 8 || g[1] === 9) && cells.has(g[0]));
+const tierCells = new Set();
+for (const place of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/dungeon-tiers.json'), 'utf8')).places)) {
+  for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { tierCells.add(localFid(c)); } }
+}
+const cellar = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/creation-cellar.json'), 'utf8'));
+const cellarFrom = localFid(cellar.refs), cellarTo = localFid(cellar.refsEnd), cellarCell = new Set([localFid(cellar.cell)]);
+// Its nine doors, one to each hold (game/data/chargen.json hallDoors).
+const hallDoors = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/chargen.json'), 'utf8')).hallDoors || {})
+  .map(d => localFid(d.ref)));
+const roomIds = new Set(allRefs.filter(r => inCell(r, tierCells) ||
+  (((r.fid >= cellarFrom && r.fid <= cellarTo) || hallDoors.has(r.fid)) && inCell(r, cellarCell))).map(r => r.fid));
+const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
-const declaredIds = new Set([...bySite.keys(), ...questIds]);
-yes('3 every placement is exactly a declared station or dedicated quest source',
+const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds]);
+yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or in a copied room (' +
+    roomIds.size + ' in ' + tierCells.size + ' dungeon tier rooms and the creation cellar)',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);
 yes('3 the placements in the plugin are exactly the station table\'s ' + sites.length,

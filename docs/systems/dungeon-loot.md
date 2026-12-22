@@ -16,20 +16,23 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 ## Contents
 
 - [The door asks first](#the-door-asks-first)
+- [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
+- [How many go in](#how-many-go-in)
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
 - [Mines](#mines)
 - [Bodies](#bodies)
 - [Puzzles](#puzzles)
+- [Traps](#traps)
 - [Where this is](#where-this-is)
 
 ## The door asks first
 
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
-names the place and says it is active. It shows the tier, out of four,
+names the place and says it is active. It shows the tier, out of five,
 and what that tier means: how much tougher its enemies are, and how much
 gold its chests hold and how soon they fill again. It says how many other
 people are inside now, and how many of them are in your party. Nobody is
@@ -45,6 +48,38 @@ the same thing. The enemies there have that tier too:
 | 2 | a quarter more | a tenth more |
 | 3 | half again | a fifth more |
 | 4 | twice | about a third more |
+| 5 | two and a half times | half again |
+
+## A pick of tiers
+
+Some places offer more than one tier (#8100, #8101). Patrick settled on
+6 December 2026 that the tier is picked at the door, with one copy of each
+tier per dungeon that is live on the server only while somebody is in it.
+The places, the tiers each offers and its doors in are in
+`game/data/dungeon-tiers.json`. The first ten Patrick approved offer
+tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
+also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
+Ysgramor's Tomb are tier 5 only.
+
+At one of their doors the panel shows a button for each tier the place
+offers, the lowest first and picked. The picked tier's enemies and chests
+lines are shown, and who is inside that tier. Enter goes in at the picked
+tier. The lowest tier is the place as Skyrim has it, and Enter goes in
+through the door. A higher tier is a copy of all the place's rooms in
+Thornswood-Content.esp, with everything that stands in them, its enemies at
+that tier. Enter puts you in that tier's copy of the room the door opens
+into, at the spot the door puts people in the original. In a party, only
+the leader picks the tier; the others see it and press Ready, and the
+leader's Enter takes every ready member at the door in with them. Nobody
+else in the party goes in alone: once the leader is inside, a member at the
+door is offered the party's tier and Enter takes them to it (#8998). A built
+dungeon over the same rooms runs each tier it offers on its own too, the
+lowest in the place's rooms and each higher one in that tier's copy, with its
+enemy points and reward chests moved into the copy, so groups at different
+tiers are in at once (Patrick, 20 December 2026). A tier whose run is resting
+shows locked until it is ready. The way out of a copy leads to the place's own door
+outside. The chests in a copy pay at the copy's tier, and the copy rests on
+its own.
 
 A place is every room with a tier joined to it by doors. A door between
 two rooms of one place never asks, and neither does the way out. A
@@ -70,6 +105,17 @@ The door panel of a tier 1 place says how many runs you have left,
 whether your run there is still going, or that they are used. You can
 still go in. The runs are kept with the chests' record, so a restart does
 not give one back, and a deleted character's runs go with them.
+
+## How many go in
+
+Each tier says how many it is meant for. Tier 3 is best with 2 to 4
+people. Tier 4 needs 3 or more people from your party going in together,
+and the panel says how many of you stand at the door. The leader's Enter
+takes in the members at the door who are ready, so on tier 4 it is refused,
+and says how many are going in, when fewer than 3 would go in together;
+somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
+December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
+recommends, and anybody may go in (Patrick, 7 December, #8107).
 
 ## What opens
 
@@ -106,6 +152,17 @@ makes a second exclusive roll. Every boss chest awards a dungeon exclusive
 if its rolls produce neither a tome nor an exclusive. A boss chest uses the
 dungeon's own rest timer, just like every other chest there.
 
+From tier 2 up, the boss chest is the end chest, and it stays shut
+until the boss of its room is beaten. Whoever opens it is told so, and
+it pays nothing and starts no rest until the boss is down. How the boss
+is beaten is up to them: by a fight, by stealth or by a trap. The boss
+comes back on its own return time, and once the chest has refilled it
+waits for the boss again. The boss is the actor Skyrim marks as the
+place's boss, and the population cap never cuts it. A boss the world
+does not hold, such as one a quest would have switched on, does not
+guard its chest. Tier 1 is for scavenging, so its end chest opens for
+whoever reaches it. Decided by Patrick on 6 December 2026 (#8105).
+
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,
 ingredients, soul gems, and ordinary weapons and armour. Lower tiers
@@ -113,6 +170,31 @@ are mostly the common supplies and iron or hide. Higher tiers keep
 those and add steel, silver, better gems, more of the healing
 ingredients, and, at the top, ebony, glass, and a grand soul gem. The
 richer goods are the rarer ones.
+
+The pile is themed by the place. Every chest keeps the common supplies,
+the soul gems, and the food and ingredients, so tier 1 still pays plenty
+of both. What else it holds is the place's own:
+
+- A draugr crypt or a dragon priest's lair: silver and gold rings and
+  necklaces, gems, burial salts, and Nordic weapons and carved armour
+  higher up. No ore and no ordinary weapons or armour.
+- A Falmer hive: Falmer weapons and armour, chaurus chitin, dwarven metal.
+- A dwarven ruin: dwarven weapons, armour and metal, ore, gems.
+- A vampire's lair: rings, necklaces, black and vampire robes.
+- A warlock's lair: novice up to master robes, salts, gems.
+- A Forsworn camp or a hagraven's nest: Forsworn weapons and armour, hide,
+  bows.
+- An animal den, a werewolf's lair or a spriggan grove: hide and fur armour,
+  bows and arrows.
+- A bandit camp or a fort: ordinary weapons and armour, ore, ingots, gems.
+- A mine: ore, ingots, gems and iron.
+- A sewer: daggers and leather.
+- Anywhere else: the mixed pile, everything ordinary.
+
+The type is Skyrim's own word for the place, read from its location when
+the population catalogue is built; a room with none takes the type of the
+enemies kept in it, and a tier copy takes its original's. Bodies draw
+from the mixed pile. Decided by Patrick on 6 December 2026 (#8104).
 
 No potion is in the pile. A bottle the alchemy lab brews is a new form,
 never one of Skyrim's potion records, so a potion found here was one
@@ -229,13 +311,21 @@ claw door ever opened for anybody.
   press, for everybody in the room, and for anybody who comes in later.
 - The pillar puzzle's lever opens its gate when every pillar stands the
   way the room's carvings show. Pulled while any is wrong, it opens
-  nothing. Skyrim fires darts at a wrong pull; the darts are not run.
+  nothing and sets off the traps the room ties to it, as Skyrim does: in
+  Bleak Falls Barrow, the four dart traps in the walls (#8493).
 - A claw door's keyhole needs the claw that fits it in the presser's
   pack, and opens the door when the three rings show the claw's
-  carving.
+  carving. Tried with the claw and the rings wrong, it sets off the
+  traps the room ties to it, if it has any. Without the claw it only
+  says so.
 - An open gate or door stays open, and its rings and pillars stop
   turning. After a server restart every puzzle is shut again, as Skyrim
   set it.
+
+The server sets a trap off for everybody in the room, the way the
+game's own lever script does. What the trap then does is the trap's own
+game script, so the darts and flames fly once the game's scripts run on
+the server (#8193) and the engine has every call those scripts make.
 
 Where each piece starts, where it is right, which rings a keyhole asks
 and which claw it wants are read from the game's own records, so every
@@ -287,6 +377,25 @@ gate of twelve poles behind them sinks and the invisible wall in front of
 it goes, for everybody. Skyrim keeps that puzzle on a marker the server
 does not load, so before this nothing could take the wall away. Solved, it
 stays solved, across restarts too.
+
+## Traps
+
+A trap that is used up comes back when its room has rested (#8918). An oil
+pool burns down and goes out, and a hanging oil lamp an arrow brings down is
+gone. The server keeps them that way for everybody (#8582), so without this
+the first group through Bleak Falls Barrow would use its traps up for
+everybody after them, for good.
+
+The rest starts when the trap is set off, and it is the same rest the room's
+chests and enemies keep: 30 minutes in tier 1, 45 in tier 2, 60 in tier 3,
+90 in tier 4 and 120 in tier 5. A room with no tier rests as tier 1 does.
+When the rest has passed, the pool or the lamp is whole again where Skyrim
+placed it, everybody near sees it come back, and its game script is told it
+was reset, as Skyrim tells it when a room resets. A restart does not shorten
+or lengthen the rest: the time it comes back is saved with it.
+
+Anything else the game breaks the same way comes back by the same rest, such
+as a web somebody cut.
 
 ## Where this is
 
