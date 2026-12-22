@@ -459,6 +459,11 @@ link, and the old line goes.
   Fishing): the gamemode's one staff test decides it, and the site needs no
   separate Gamemaster list. Escape twice still opens Skyrim's own menu. 15
   Dec 2026, Patrick's answer in the Claude Code session.
+- **The skill tree is as drawn: Body, Combat, Magic, Stealth and Unlocks,
+  and every skill takes 5 points like Body.** Only staff reset a tree.
+  Patrick's answers on the UI redesign page, 16 Dec 2026 (the tree as
+  drawn) and 18 Dec 2026 (5 points a skill, staff reset),
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
 - **A new character is guided by both a short guide on the K panel and a
   short NPC quest in the start town.** 22 Oct 2026,
   [#3166](https://github.com/EvilPatrick06/Thornswood/issues/3166#issuecomment-6335272144).
@@ -880,7 +885,8 @@ issue where the card did.
 
 - **A hotfix gets a path of its own in the new releases:** the live build plus
   the one fix, with Patrick's approval, and nothing else goes along
-  (q-hotfix-path). 21 Dec 2026,
+  (q-hotfix-path). Dev does not run it: the box tries it on a copy of the
+  live server (q-9810-hotfix-dev). 21 Dec 2026,
   [#9810](https://github.com/ThornswoodRP/Thornswood/issues/9810).
 - **The version comes from the build** (the date and the run), so there are no
   number pull requests (q-p07-build-version). 31 Oct 2026,
@@ -1328,6 +1334,12 @@ issue where the card did.
 - **One business and one faction to a character, and nobody outside a group is
   shown that it exists.** 21 Dec 2026,
   [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **Staff can hold one character in the Misty Grove or Pelagius' Mind for a
+  set time instead of a ban. The time runs on the real clock, like /ban;
+  dying and /stuck leave them there, staff can end it early, and then they go
+  back to where they were taken from.**
+  (q-9767-realm-sentence) 21 Dec 2026,
+  [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
 
 ## Kept, after being asked
 

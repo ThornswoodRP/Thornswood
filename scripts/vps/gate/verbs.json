@@ -47,6 +47,8 @@
     "Deploy-DevGamemode": {
       "script": "scripts/deploy/Deploy-DevGamemode.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "records/creation-plugins.json",
         "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
@@ -87,6 +89,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
@@ -729,6 +732,8 @@
     "Publish-Server": {
       "script": "scripts/release/Publish-ServerOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -767,6 +772,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
@@ -831,6 +837,8 @@
     "Deploy-Server": {
       "script": "scripts/deploy/Deploy-Server.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "records/creation-plugins.json",
         "records/skyrim-files.json",
         "scripts/deploy/Artifact.ps1",
@@ -867,6 +875,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
@@ -924,6 +933,8 @@
     "Publish-Server-Main": {
       "script": "scripts/release/Publish-ServerOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -962,6 +973,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
@@ -1150,6 +1162,8 @@
     "Build-Content": {
       "script": "scripts/mods/Build-ContentOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/CollectionPlugins.ps1",
         "scripts/deploy/CollectionStore.ps1",
@@ -1184,6 +1198,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
@@ -1193,6 +1208,7 @@
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
+        "scripts/release/HotfixCommit.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1223,12 +1239,15 @@
         "Server": "^(dev|main)$",
         "Stations": "switch",
         "Queued": "^[0-9a-f]{40}$",
-        "Limited": "switch"
+        "Limited": "switch",
+        "Hotfix": "^[0-9a-f]{40}$"
       }
     },
     "List-GameData": {
       "script": "scripts/mods/List-GameDataOnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/dev/Audit-PapyrusEvents.py",
@@ -1249,6 +1268,7 @@
         "scripts/dev/List-ToolRecords.py",
         "scripts/dev/Measure-DwemerWreckage.js",
         "scripts/dev/Measure-NewSeams.js",
+        "scripts/dev/attack_timings.py",
         "scripts/dev/bsa.py",
         "scripts/dev/claim_sites.py",
         "scripts/dev/claimable_doors.py",
@@ -1266,6 +1286,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/release/Get-ContentBuild.ps1",
@@ -1283,6 +1304,7 @@
       "params": {
         "Lister": "^(ArmourMaterials|AttackAnimations|CellFlags|CellRefs|DwemerWreckage|KillMoveIdles|ModelNodes|ModelTriggers|NewSeams|Records|ScriptCalls|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
+        "Beside": "^[A-Za-z0-9_*]{1,64},[0-9]{1,5}$",
         "Cell": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl](,[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl]){0,3}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Edids": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$",
@@ -1293,6 +1315,8 @@
     "Ship-Dev": {
       "script": "scripts/release/Ship-OnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "launcher/app/Signature.cs",
         "launcher/app/Updater.cs",
         "launcher/app/VortexProfileState.cs",
@@ -1330,6 +1354,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
@@ -1357,6 +1382,7 @@
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
         "scripts/release/HashStamps.ps1",
+        "scripts/release/HotfixCommit.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1418,6 +1444,8 @@
     "Ship-Main": {
       "script": "scripts/release/Ship-OnBox.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
         "launcher/app/Signature.cs",
         "launcher/app/Updater.cs",
         "launcher/app/VortexProfileState.cs",
@@ -1455,6 +1483,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
@@ -1482,6 +1511,7 @@
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
         "scripts/release/HashStamps.ps1",
+        "scripts/release/HotfixCommit.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1586,6 +1616,7 @@
         "scripts/bot/bot.js",
         "scripts/bot/character.js",
         "scripts/deploy/Mongo.ps1",
+        "scripts/deploy/ServerFolderTurn.ps1",
         "scripts/deploy/ServerOrder.ps1",
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/deploy/Test-WorldByPlugin.js",

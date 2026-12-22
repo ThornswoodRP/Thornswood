@@ -236,7 +236,8 @@ function Run {
     Yes 'merge-release.yml''s quiet note is a note, titled with it' (([string]$mNote.Invoke($null, @("Various bug fixes and improvements`n", [Nullable[DateTimeOffset]]$at)).title) -eq 'Various bug fixes and improvements')
     Yes '  and so is a Release from before 9 Nov that said nothing people would notice' (([string]$mNote.Invoke($null, @("Nothing people would notice: every change in this release says none.`n", [Nullable[DateTimeOffset]]$at)).title) -eq 'Various bug fixes and improvements')
     Yes '  and an empty body' (([string]$mNote.Invoke($null, @("  `r`n ", [Nullable[DateTimeOffset]]$at)).title) -eq 'Various bug fixes and improvements' -and ([string]$mNote.Invoke($null, @($null, $null)).title) -eq 'Various bug fixes and improvements')
-    $mr = Get-Content -LiteralPath (Join-Path $Here '.github/workflows/merge-release.yml') -Raw
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $mr = Get-MergeReleaseText
     Yes '  and that is the line merge-release.yml writes' ($mr -match "QUIET_NOTE: 'Various bug fixes and improvements'")
     Yes '  and merge-release.yml titles a Release with notes "Release <tag>"' ($mr -match '--title "Release \$\(\$env:TAG\)"')
 
@@ -315,6 +316,25 @@ function Run {
         $items = @($mRead.Invoke($null, @($false)))
         Yes '  and a main launcher shows nothing' ($items.Count -eq 0)
         Yes '  without asking for the Releases' (@($srv.Asked() | Where-Object { $_ -match '/releases' }).Count -eq 1)
+
+        # A hotfix (#9810): the build Main ran plus one fix, beside main's own.
+        Fresh
+        $hot = '[' + ((@(
+            (Rel 'build-1.3.28' 'Release build-1.3.28' 'A later build'),
+            (Rel 'build-1.3.27' 'Hotfix build-1.3.27 on build-1.3.20' "The wolf is back`n- It howls"),
+            (Rel 'build-1.3.26' 'Release build-1.3.26' 'Clearer install guide'),
+            (Rel 'build-1.3.20' 'Release build-1.3.20' 'Ten doors'),
+            (Rel 'build-1.3.19' 'Release build-1.3.19' 'Nine doors')
+        )) -join ',') + ']'
+        $srv.Answer("$base/releases", '200 OK', $hot)
+        $srv.Answer("$base/deployments?environment=Dev", '200 OK', ('[' + (Dep 921 '{"release":"build-1.3.28"}') + ']'))
+        $srv.Answer("$base/deployments/921/statuses", '200 OK', (State 'success'))
+        $srv.Answer("$base/deployments?environment=Main", '200 OK', ('[' + (Dep 820 '{"release":"build-1.3.27"}') + ']'))
+        $srv.Answer("$base/deployments/820/statuses", '200 OK', (State 'success'))
+        $items = @($mRead.Invoke($null, @($false)))
+        Yes ('a main launcher on a hotfix shows its note, then the build it stands on and before, none numbered between: ' + (Titles $items)) ((Titles $items) -eq 'The wolf is back|Ten doors|Nine doors')
+        $items = @($mRead.Invoke($null, @($true)))
+        Yes ('  and a dev launcher marks DEV what that build of Main does not have: ' + (Titles $items)) ((Titles $items) -eq 'A later build*|Clearer install guide*|Ten doors|Nine doors')
 
         # ---- 4. failures throw, so FillNews keeps what it had --------------------------
         Fresh

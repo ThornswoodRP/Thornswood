@@ -204,7 +204,7 @@ The words this guide uses. The long alphabetical list, with file names, is [docs
 | Note | The release post: a title, then one line starting with `- ` for each thing a person will notice |
 | VPS | The remote machine that runs the site, the bot, voice, and both game servers |
 | Gamemode | The rules the game server runs: written as the TypeScript parts in `game\gamemode`, built into `game\gamemode.js` |
-| Hotfix | A live release of one fix, built from the commit that is already live |
+| Hotfix | A live release of the build Main runs plus one fix from main, and nothing else |
 | Vortex | The mod manager. The Thornswood profile deploys the collection |
 | Pandora | Pandora Behaviour Engine+. It builds the behavior files before a Ship |
 | Creation Kit | Bethesda's tool for plugin records. A release does not ship the kit itself |
