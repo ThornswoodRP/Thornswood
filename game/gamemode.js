@@ -35658,9 +35658,10 @@ module.exports = {
   /*
     A LOCK OPENED (#9062). The engine's onLockOpened (fork LockOpenedEvent)
     says the server opened a lock, for everybody: (the door or container,
-    who opened it, 'key' or 'lockpick'). It reports and cannot refuse: the
-    lock is open already, and a lock is refused in the engine, which opens it
-    only for somebody at it with its key or a lockpick.
+    who opened it, 'key', 'lockpick' or 'spell'). It reports and cannot
+    refuse: the lock is open already, and a lock is refused in the engine,
+    which opens it only for somebody at it with its key, a lockpick, or a
+    spell whose perk opens it (#9672: Odin's Ondusi's Opening and Unhinging).
   */
   mp.onLockOpened = guard('onLockOpened', function (refrId, actorId, how) {
     picked(refrId, actorId, how);
@@ -35668,13 +35669,15 @@ module.exports = {
   });
 
   /*
-    A pick of a building's lock, for word to its holder (#2680): a lockpick
-    at a way in of a held building, not a cell, by somebody with no way
-    through it. Answers which of WORD_SAID it came to, or why it did not
+    A pick of a building's lock, for word to its holder (#2680): a lockpick,
+    or a spell that opens a lock (Patrick, 20 December 2026, B on
+    q-odin-locks: the server counts the spell as a pick, so the holder gets
+    word), at a way in of a held building, not a cell, by somebody with no
+    way through it. Answers which of WORD_SAID it came to, or why it did not
     count.
   */
   function picked(refrId, actorId, how) {
-    if (String(how) !== 'lockpick') { return 'not a pick'; }
+    if (String(how) !== 'lockpick' && String(how) !== 'spell') { return 'not a pick'; }
     var now = Date.now();
     var R = wordRules();
     var profileId = 0;
