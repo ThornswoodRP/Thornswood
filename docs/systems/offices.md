@@ -184,6 +184,8 @@ court and its guards is sent them, apart from staff.
   box after any rent, and stays owed until it is paid.
 - **A proclamation** goes on the hold's board in the court's name, free, until
   it is taken down, for 7 days or for 30. The court's page says who wrote it.
+- **The hall board.** The Jarl or the Steward can also stand a board in the
+  hall for the court's own notes, as a faction does in its hall.
 
 ## Ambassador
 

@@ -33,6 +33,7 @@
        and lands in the coffer. Not paid, it stays owed.
     G  Fares set by the Steward, and put back.
     H  A proclamation on the hold's board, up for 7 days, and one taken down.
+       The court's own notes, and its board in the hall.
     I  A restart: seats, ranks, taxes, gold and what is owed are as they were,
        and the coffer is not filled twice. The shift ended.
     J  Somebody outside is sent no court, and staff are sent all of them.
@@ -300,6 +301,12 @@ send(IRI, 'takedown', KEY, r.posts[1].at);
 yes('H4 the Housecarl takes the first down (' + LAST + ')', row(JARL).posts.length === 1 && row(JARL).posts[0].title === 'Tax');
 send(PRO, 'pin', KEY, 'Watch', 'Two at the gate tonight.', false);
 yes('H5 the court has its own notes too, which the guards do not read', row(JARL).notes.length === 1);
+w.moveTo(PRO, CITY, [9060, 0, 0]);
+yes('H6 its board in the hall goes up only in the hall (' + send(PRO, 'hang', KEY) + ')', LAST === 'Stand in the hall, where the board should be.');
+w.moveTo(PRO, HALL, [60, 0, 0]);
+yes('H6 and stands there (' + send(PRO, 'hang', KEY) + ')', LAST === 'The board is here now.' && row(PRO).hallBoard.up);
+yes('H7 a guard does not take it down (' + send(HRO, 'unhang', KEY) + ')', LAST === 'Your role may not take that down.' && row(PRO).hallBoard.up);
+yes('H8 a court has no logo picture to send (' + send(JARL, 'logo', KEY) + ')', LAST === 'Your role may not change the name and look.' && !row(JARL).logo);
 
 // ---------------------------------------------------------- I. restart --
 send(HRO, 'shift', KEY, true);

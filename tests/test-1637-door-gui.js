@@ -455,12 +455,12 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
     function (k) { lapsedCalls.push(k); if (clock.t - fclaims[k].at > 14 * DAY) { delete fclaims[k]; return true; } return false; },
     function () { return { claimLapseDays: 14, claimRadius: 1200 }; }, FakeDate, {}) : null;
   yes('P4 the farming block answers the farm a person holds, with whole days left',
-      !!farmOf && JSON.stringify(farmOf(404)) === JSON.stringify({ days: 9, reach: 1200 }));
+      !!farmOf && JSON.stringify(farmOf(404)) === JSON.stringify({ days: 9, reach: 1200, hold: '' }));
   yes('P5 and nothing for a lapsed farm, nobody, or no profile',
       !!farmOf && farmOf(505) === null && farmOf(606) === null && farmOf(0) === null);
 
   // And the page draws them.
-  const parts = ['function propertyRows() {', 'function drawProperty() {', 'function rentLine(rent) {',
+  const parts = ['function propertyRows() {', 'function drawProperty() {', 'function rentLine(rent) {', 'function taxLine(tax) {',
                  'function drawGuests(card, r) {', 'function upkeepHours(h) {', 'function drawUpkeep(card, r) {',
                  'function el(tag, cls, text) {', 'function drawGiveUp(card, line, what) {']
     .map(function (f) { return liftFrom(skills, f, '  '); });

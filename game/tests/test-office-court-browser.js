@@ -20,7 +20,7 @@ const expression = C.readText + ';(' + (function (sources) {
   /* The court as its Jarl sees it. */
   function court(over) {
     return Object.assign({ key: KEY, kind: 'hold', name: 'Whiterun Court', town: 'Dragonsreach', hold: 'whiterun', where: 'Whiterun',
-      look: { letter: 'W', sigil: '', colours: ['#c9a35a', '#7a5a22', '#1b1408'] }, role: 'Jarl', read: true, speak: true, canEvents: true,
+      look: { letter: 'W', sigil: '', colours: ['#c9a35a', '#7a5a22', '#1b1408'] }, role: 'Jarl', hall: 'Dragonsreach', hallBoard: { up: false, here: true }, read: true, speak: true, canEvents: true,
       names: true, ranks: ['Captain', 'Guard', 'Recruit'], onGuard: false, people: [{ pid: 41 }, { pid: 42 }, { pid: 43 }],
       offer: [{ pid: 41, name: 'Ada' }, { pid: 42, name: 'Bjorn' }, { pid: 43, name: 'Hroth <x>' }, { pid: 44, name: 'Hroth <x>' }],
       seats: [{ seat: 'jarl', label: 'Jarl', held: [person(41, 'Ada')] }, { seat: 'steward', label: 'Steward', give: true, held: [person(42, 'Bjorn')] },
@@ -141,6 +141,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('nothing is posted empty', lines.length === before);
   all('.g-pin')[1].querySelector('button').click(); agree();
   yes('Take down sends which', last() === sent('takedown', 1000));
+  press('Put the hall board here'); yes('Put the hall board here sends it', last() === sent('hang'));
   yes('the court\'s own notes are below, with Pin a note', /Two at the gate/.test(words()) && !!named('Pin a note'));
   yes('words are text, never page', !root.querySelector('.g-pin div b'));
   view([guard]);
