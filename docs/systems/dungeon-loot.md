@@ -19,6 +19,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [How many go in](#how-many-go-in)
+- [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
@@ -117,6 +118,27 @@ and says how many are going in, when fewer than 3 would go in together;
 somebody at the door who is not in your party does not count. This holds at every door into a tier 4 place. Decided by Patrick on 6
 December 2026. Tier 3 has no hard minimum: 2 to 4 is what it
 recommends, and anybody may go in (Patrick, 7 December, #8107).
+
+## How a place is found
+
+A place with a pick of tiers is heard of before it is found (#8113).
+Every Merchant's Guild trader's panel says what talk in the shop is of
+that day: one such place in the trader's own hold, or, in a hold with
+none, one of the two nearest its guild town (Raven Rock's traders, over
+the sea, tell of two on the mainland). Which one turns over each day, and
+the traders of one hold do not all tell the same thing. The chest that
+starts a tier 1 run holds a torn page of an expedition report naming a
+place that goes down to tier 3 or deeper, the nearest first, a different
+one each run.
+
+Each says where the place is: which way from its hold's guild town and
+roughly how far ("a short way west of Solitude", "north-east of
+Falkreath", "far to the west of Whiterun"), worked out from the place's
+door outside. Each also says which tiers its door offers, or how deep its
+halls go. Every tier stays offered at the door to everybody: a clue only
+points (Patrick, 7 December 2026). Decided by Patrick on 6 December 2026:
+places are found through the world, and the rumours are the guild
+traders'.
 
 ## What opens
 
