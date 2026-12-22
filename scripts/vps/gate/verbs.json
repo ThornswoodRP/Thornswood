@@ -1587,6 +1587,7 @@
         "scripts/bot/bot.js",
         "scripts/bot/character.js",
         "scripts/deploy/Mongo.ps1",
+        "scripts/deploy/ServerFolderTurn.ps1",
         "scripts/deploy/ServerOrder.ps1",
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/deploy/Test-WorldByPlugin.js",
