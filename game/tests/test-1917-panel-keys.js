@@ -89,7 +89,7 @@ yes('the pages index.html loads are read too, the character choice among them ('
 // The Esc menu is one page in many files, read whole under its frame's name.
 const escMenu = require('../../tests/fixtures/esc-menu');
 const PAGES = OVERLAYS.concat(IN_INDEX).filter(function (f) { return f === 'thornswood-menu.js' || escMenu.files.indexOf(f) < 0; });
-const THEMED = ['thornswood-help.js', 'thornswood-settings.js'];
+const THEMED = ['thornswood-hallboard.js', 'thornswood-help.js', 'thornswood-settings.js'];
 function pageText(file) {
   return file === 'thornswood-menu.js' ? escMenu.source() : THEMED.indexOf(file) >= 0 ? escMenu.themed(file) : read('game', 'ui', file);
 }

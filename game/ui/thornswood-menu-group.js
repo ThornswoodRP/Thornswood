@@ -97,7 +97,7 @@
   // Every rule is inside the menu's own root.
   K.css([
     '.g-head{display:flex;align-items:center;gap:14px;margin:0 0 14px;flex-wrap:wrap}',
-    '.g-head .t{font:calc(var(--size) + 5px) var(--head);color:var(--bright)}',
+    '.g-head .t{font:max(12px,calc(var(--size) + 5px)) var(--head);color:var(--bright)}',
     '.g-head .s{font-size:max(12px,calc(var(--size) - 1px));color:var(--dim)}',
     '.g-sp{flex:1}',
     '.g-logo{width:64px;height:64px;flex:none;border-radius:var(--round);display:grid;place-items:center;font:26px var(--head);overflow:hidden}',
@@ -123,7 +123,7 @@
     '.g-cols{display:flex;gap:20px;align-items:flex-start}',
     '.g-cols>*{flex:1;min-width:0}',
     '.g-cols>.wide{flex:1.6}',
-    'h4.g-h{margin:0 0 10px;padding:0 0 7px;font:calc(var(--size) + 1px) var(--head);color:var(--acc);border-bottom:1px solid var(--line2)}',
+    'h4.g-h{margin:0 0 10px;padding:0 0 7px;font:max(12px,calc(var(--size) + 1px)) var(--head);color:var(--acc);border-bottom:1px solid var(--line2)}',
     '.g-t{color:var(--text);margin:0}',
     '.g-t+.g-h{margin-top:20px}',
     '.g-kv,.g-bar,.g-tile,.g-page,p.g-dim{font-size:var(--size)}',
@@ -138,7 +138,7 @@
     '.g-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}',
     '.g-tile{border:1px solid var(--line2);background:var(--panel);border-radius:var(--round);padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-height:42px}',
     '.g-tile b{font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}',
-    '.g-tile .big{font:calc(var(--size) + 9px) var(--head);color:var(--bright)}',
+    '.g-tile .big{font:max(12px,calc(var(--size) + 9px)) var(--head);color:var(--bright)}',
     '.g-kv{display:grid;grid-template-columns:110px 1fr;gap:9px 12px;align-items:center}',
     '.g-kv>b{font-weight:400;color:var(--dim)}',
     '.g-pins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;padding:12px 6px}',
