@@ -59,7 +59,8 @@ function createCarcassWork(env) {
     bears, bull elk, horses, sabre cats and chaurus 3; cows 4; cave and snow
     bears, horkers and trolls 5; mammoths 7. The rest are placed beside the
     animal nearest their size: the spiders by their three sizes, the netch,
-    the ash hopper, the huskies with the dogs and the white stag with the elk.
+    the ash hopper, the huskies with the dogs, the boar with the deer and the
+    white stag with the elk.
   */
   const SIZE_BY_RACE = {
     ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
@@ -68,7 +69,7 @@ function createCarcassWork(env) {
     DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2, EE_GoatAnimalRace01: 2,
     DogRace: 2, DogCompanionRace: 2, DLC1HuskyBareRace: 2, DLC1HuskyArmoredRace: 2,
     DLC1HuskyBareCompanionRace: 2, DLC1HuskyArmoredCompanionRace: 2, FrostbiteSpiderRaceLarge: 2,
-    DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2,
+    DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2, DLC2BoarRace: 2,
     BearBrownRace: 3, ElkRace: 3, WhiteStagRace: 3, HorseRace: 3, CartHorseRace: 3, SabreCatRace: 3,
     SabreCatSnowyRace: 3, DLC1SabreCatGlowRace: 3, ChaurusRace: 3, ChaurusReaperRace: 3,
     DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3, ZWJ_Polymorph68_GiantMudcrabRace: 3,
