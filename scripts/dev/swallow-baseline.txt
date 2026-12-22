@@ -379,7 +379,7 @@ game\gamemode\voice-feed.ts 7
 game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
-game\plugins\thornswood-emotes.js 6
+game\plugins\thornswood-emotes.js 5
 game\plugins\thornswood-front.js 177
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3

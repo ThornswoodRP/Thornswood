@@ -252,8 +252,8 @@ refused and never read: the wipe of 29 Nov 2026 gave both servers a fresh
 ledger, so none is left (#7488). Dropping terms cannot downgrade a record.
 Cooldown keys bind the character and need a nonempty item label.
 Without an explicit history manifest, the current active roster remains the
-manifest. The sixty-merchant roster keeps all 249 historical identities while
-retiring 189 extras. Writer ownership and pending-intent checks remain.
+manifest. The sixty-merchant roster keeps all 257 historical identities while
+retiring 197 extras. Writer ownership and pending-intent checks remain.
 The roster marker is the alpha one, `{version:1,worldMode:'alpha'}`, and no
 other is read. Empty retained entries follow ordinary one-time first-use
 initialization; it neither resets a saved
@@ -295,10 +295,10 @@ including native lookups, returns and the durable initialization boundary.
 Cancelling that caller alone leaves the shared services available to others;
 an uncertain durable write retains the existing writer revocation rule.
 
-`game/data/merchant-roster.json` records the 60 role bindings and all 249
+`game/data/merchant-roster.json` records the 60 role bindings and all 257
 historical identities. The production generator checks every binding before
 changing any source row, then emits exactly 60 traders, descriptive titles,
-history, counts and location tables. The matching last plugin disables the 189
+history, counts and location tables. The matching last plugin disables the 197
 extra traders at the record. Matching client/server content must ship
 together with strict client admission; a gamemode-only change and
 server exclusions cannot suppress native client copies deterministically.

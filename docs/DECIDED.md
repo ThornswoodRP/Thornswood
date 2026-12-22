@@ -128,6 +128,10 @@ link, and the old line goes.
 - **No fine or sentence system;** guards and Jarls roleplay fines and jail
   time, and coin changes hands by trade. 22 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6335277275).
+- **Nothing in the game moves a cuffed person into a cell; one who will not
+  walk in is a matter for the guards, in roleplay.**
+  (dec_UUihJhAcPYssDHOfMyUjpg) 21 Dec 2026,
+  [#9747](https://github.com/ThornswoodRP/Thornswood/issues/9747#issuecomment-7923825905).
 - **Only people the Trading Company has taken on may charter a ship's hold**
   by default (a staff setting). 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
@@ -178,6 +182,12 @@ link, and the old line goes.
 - **Records whose author does not allow us to hand them out are rebuilt as
   our own**, so places keep their look. 22 Oct 2026,
   [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6335266988).
+- **Thornswood-Last.esp goes out only as a recipe;** each machine builds
+  the plugin from the plugins it already has, so no other author's records
+  are handed out by us, and the rebuild above has nothing left to cover
+  there. 26 Oct 2026,
+  [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6429350941)
+  (#3721).
 - **Every file we ship from Nexus has its author and terms recorded;** any
   with no permission is rebuilt as ours. 22 Oct 2026,
   [#2793](https://github.com/EvilPatrick06/Thornswood/issues/2793#issuecomment-6335267215).
@@ -1035,6 +1045,10 @@ issue where the card did.
   package from GitHub through Velopack, game files included; no second copy
   of the launcher is made for dev (q-dev-build-no-feed, answer B). 11 Nov
   2026, [#5608](https://github.com/ThornswoodRP/Thornswood/issues/5608).
+- **The launcher stack study's WinUI 3 and Electron rows are measured on One,
+  by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
+  21 Dec 2026,
+  [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
 
 ### The site, the bot and voice
 
@@ -1111,6 +1125,13 @@ issue where the card did.
   Patrick changes the setting, and Ops merges resume only at heads whose
   checks are all green.** (dec_ueRLq25Lkc1yXeV5RH35nw) 29 Nov 2026,
   [#7584](https://github.com/ThornswoodRP/Thornswood/issues/7584#issuecomment-7261194985).
+- **Cloud threads wait on events instead of polling GitHub, and their reads
+  stay on Patrick's account, since the cloud proxy sends his token on every
+  request to api.github.com.** (dec_rNHtz1ReDDuIDqJBFhmWmQ) 21 Dec 2026,
+  [#9775](https://github.com/ThornswoodRP/Thornswood/issues/9775#issuecomment-7932547234).
+- **Patrick's GitHub account has Event Streams, so cloud threads wait for a
+  pull request's checks with gh event listen.** (dec_L2ERfq14Im_mIKTBS_gEmg)
+  21 Dec 2026, [#9780](https://github.com/ThornswoodRP/Thornswood/issues/9780#issuecomment-7934015356).
 
 ### Runners
 

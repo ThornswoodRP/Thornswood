@@ -12,7 +12,7 @@ vm.runInContext(source.slice(source.indexOf('// NPC POPULATION DATA BEGIN'),sour
 const currentPopulation=copy(context.data),population=copy(currentPopulation);
 delete population.merchantRoster;delete population.merchantHistory;delete population.merchantRoles;
 const sourceRows=read('npc-population').npcs.filter(row=>row.role==='trader');
-const catalog={version:1,count:249,byRef:{}};
+const catalog={version:1,count:roster.history.length,byRef:{}};
 for(const row of sourceRows) {
  if(!population.keep.some(kept=>kept[0]===row.ref))population.keep.push([row.ref,row.base,row.world||row.cell,row.pos,row.leash,row.returnMinutes,row.role,row.habitat,row.tier,row.cap||null,row.populationBucket||null,0,row.species]);
  catalog.byRef[row.ref]={name:row.name,hold:row.hold,bookHold:roster.merchants.find(m=>m.hold===row.hold)?.bookHold || 'whiterun',locationName:row.locationName,cell:row.cell,world:row.world,pos:row.pos};
@@ -27,7 +27,7 @@ function prepare(f) {return prepareMerchantRoleStage(f.population,f.catalog,f.st
 const f=fixture(),before=JSON.stringify([f.population,f.catalog,f.stage]),result=prepare(f);
 assert.equal(JSON.stringify([f.population,f.catalog,f.stage]),before,'stage must not mutate its source');
 assert.equal(result.population.keep.length,population.keep.length);
-assert.equal(result.population.keep.filter(row=>row[6]==='trader').length,249,'roles do not retire anyone');
+assert.equal(result.population.keep.filter(row=>row[6]==='trader').length,roster.history.length,'roles do not retire anyone');
 assert.equal(Object.keys(result.population.merchantRoles).length,60);
 assert.equal(result.population.merchantRoster,undefined,'role admission is not retirement admission');
 for(const merchant of roster.merchants) {
@@ -63,8 +63,8 @@ for(const id of [0,15,-1,0xff000001,NaN,1.5,undefined]) {
 {const f=fixture(),resolve=f.resolve;let once=false;f.resolve=desc=>{
   if(!once){once=true;f.stage.tables.Smith.buy.length=0;f.catalog.byRef={};f.population.keep.length=0;}
   return resolve(desc);
-};const detached=prepare(f);assert.equal(Object.keys(detached.catalog.byRef).length,249);assert.ok(detached.roleTables.Smith.buy.length>0);}
-console.log('PASS staged sixty merchant roles preserve all249 NPCs and validate source and native identities');
+};const detached=prepare(f);assert.equal(Object.keys(detached.catalog.byRef).length,roster.history.length);assert.ok(detached.roleTables.Smith.buy.length>0);}
+console.log('PASS staged sixty merchant roles preserve all '+roster.history.length+' NPCs and validate source and native identities');
 
 // Use the generated bundle and its production installer, not a second wiring.
 const {createRequire}=require('node:module');

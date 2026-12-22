@@ -8,7 +8,7 @@ function createAlphaMerchantLedger(roster,population) {
   const holds={whiterun:'Whiterun',solitude:'Haafingar',riften:'the Rift',markarth:'the Reach',windhelm:'Eastmarch',
     morthal:'Hjaalmarch',dawnstar:'the Pale',winterhold:'Winterhold',falkreath:'Falkreath',ravenrock:'Solstheim'};
   if(!roster || roster.version!==1 || roster.worldMode!=='existing' || !Array.isArray(roster.history) ||
-      roster.history.length!==249 || !Array.isArray(roster.merchants) || roster.merchants.length!==60 ||
+      !Array.isArray(roster.merchants) || roster.merchants.length!==60 ||
       !population || !Array.isArray(population.npcs))fail();
   const source=new Map(),history=new Map(),selected=new Map(),coverage=new Set();
   for(const row of population.npcs) {
@@ -19,7 +19,9 @@ function createAlphaMerchantLedger(roster,population) {
     const row=source.get(pair[0]);if(!row || row.role!=='trader' || row.base!==pair[1])fail();
     history.set(pair[0],pair[1]);
   }
-  if(population.npcs.filter(row=>row.role==='trader').length!==249)fail();
+  // The guild's every identity: the load order's traders and the townspeople the
+  // roster names, whom the roster made traders (#9569).
+  if(population.npcs.filter(row=>row.role==='trader').length!==roster.history.length)fail();
   for(const row of roster.merchants) {
     if(!row || !roles.includes(row.role) || !Object.prototype.hasOwnProperty.call(holds,row.bookHold) ||
         holds[row.bookHold]!==row.hold || !history.has(row.reference) || history.get(row.reference)!==row.base || selected.has(row.reference) ||
