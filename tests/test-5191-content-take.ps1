@@ -31,6 +31,11 @@
        and in a workflow the script never downloads a build itself (#6359);
     3f. it takes only a build whose run's commit this checkout holds, asking
        GitHub in a shallow checkout, and stops when none is (#7799);
+    3g. in a workflow -Find names the build from -Builds, the variable
+       CONTENT_DEV_NEWEST, asking GitHub nothing: the newest whose commit
+       git says the checkout holds, stopping on an empty or unreadable
+       value and in a shallow checkout, and every caller hands it the
+       variable over a whole history (#8283);
     7. every workflow lays the build with .github/actions/lay-content, which
        has GitHub's download step take it, and none downloads it itself;
     6. the merge release runs the content checks over the build it took, in
@@ -361,6 +366,40 @@ exit 1
     '{}' | Set-Content -LiteralPath $cmp
     $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
     Check '3f a comparison GitHub does not answer stops, naming both commits' ($r.Code -eq 1 -and $r.Text -match "GitHub did not compare commit $later with this checkout's $head")
+
+    # 3g. Named, not listed (#8283): -Find takes -Builds, the list
+    # CONTENT_DEV_NEWEST holds, and asks GitHub nothing. The stand-in gh is
+    # still first on the path and writes down any call.
+    Remove-Item -LiteralPath $ghSaid -Force -ErrorAction SilentlyContinue
+    function Named([object[]]$Entries) { return (ConvertTo-Json -InputObject @($Entries | ForEach-Object { [ordered]@{ artifact = $_[0]; run = $_[1]; commit = $_[2] } }) -Compress -Depth 3) }
+    $builds = Named @(@(31, 310, $later), @(30, 300, $parent), @(29, 290, $parent))
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Builds', $builds, '-Output', $out)
+    $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out) } else { @() }
+    Check '3g -Find -Builds passes over a named build of a commit this checkout does not hold, and names the newest it holds' (
+        $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 30 of run 300' -and $said -ccontains 'artifact=30' -and $said -ccontains 'run=300' -and
+        $r.Text -match ('Passed over artifact 31 of run 310: its commit ' + $later.Substring(0, 10) + ' is not in the history of this checkout''s ' + $head.Substring(0, 10)))
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Builds', (Named @(@(32, 320, $head), @(31, 310, $later))), '-Output', '')
+    Check '3g the newest named build, of the checkout''s own commit, is taken' ($r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 32 of run 320' -and $r.Text -notmatch 'Passed over')
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Builds', (Named @(@(31, 310, $later), @(28, 280, ('f' * 40)))), '-Output', $out)
+    Check '3g a commit git does not know is not held, and with none held it stops and says to merge main in' (
+        $r.Code -eq 1 -and $r.Text -match 'every content-dev build CONTENT_DEV_NEWEST names is of a commit this checkout''s \w{10} does not hold \(2 passed over for that\).*merge main into the branch' -and
+        $r.Text -match 'Passed over artifact 28 of run 280: its commit ffffffffff is not in the history')
+    $asked = if (Test-Path -LiteralPath $ghSaid) { @(Get-Content -LiteralPath $ghSaid) } else { @() }
+    Check '3g and none of it asks GitHub anything' ($asked.Count -eq 0)
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Builds', '', '-Output', '')
+    Check '3g an empty variable stops and says no release has named a build' ($r.Code -eq 1 -and $r.Text -match 'CONTENT_DEV_NEWEST names no build yet')
+    foreach ($v in @('{"artifact":7,"run":70}', '[]', 'not json')) {
+        $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Builds', $v, '-Output', '')
+        Check "3g a value that is no list of builds stops: $v" ($r.Code -eq 1 -and $r.Text -match '-Builds is not a list of builds')
+    }
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Builds', '[{"artifact":7,"run":70}]', '-Output', '')
+    Check '3g an entry with no commit stops' ($r.Code -eq 1 -and $r.Text -match 'holds an entry that is not an artifact, a run and a commit')
+    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-Builds', $builds, '-Output', '')
+    Check '3g in a shallow checkout it stops and says to check out the whole history, asking GitHub nothing' (
+        $r.Code -eq 1 -and $r.Text -match 'this checkout is shallow.*fetch-depth: 0' -and -not (Test-Path -LiteralPath $ghSaid))
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Builds', $builds, '-ArtifactsFile', $arts, '-Output', '')
+    Check '3g -Builds and a test''s -ArtifactsFile do not go together' ($r.Code -eq 1 -and $r.Text -match '-Find takes -Builds, or for a test -ArtifactsFile, not both')
     $env:PATH = $wasPath
     Remove-Item Env:TS_5191_GH_SAID, Env:TS_5191_GH_COMPARE -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $shallow -Recurse -Force -ErrorAction SilentlyContinue
@@ -463,7 +502,7 @@ exit 1
     }
     # Checkout options may follow persist-credentials. They are still part of
     # checkout, not an intervening step that could read stale content tables.
-    $laysNewest = '(?s)actions: read.*?persist-credentials: false\n(?:[ \t]*\n|        [^\n]*\n|      #[^\n]*\n)*      - name: Lay the newest content build\n        uses: \./\.github/actions/lay-content\s*\n'
+    $laysNewest = '(?s)actions: read.*?persist-credentials: false\n(?:[ \t]*\n|        [^\n]*\n|      #[^\n]*\n)*      - name: Lay the newest content build\n(?:        id: [a-z]+\n)?        uses: \./\.github/actions/lay-content\s*\n'
     foreach ($w in @(@('nightly.yml', 'harnesses'), @('harnesses.yml', 'harnesses'), @('gate-map.yml', 'prepare'), @('load-test.yml', 'load'))) {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$($w[0])")) -replace "`r`n", "`n")
         $at = $b.IndexOf("`n  $($w[1]):"); $body = $b.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
@@ -484,6 +523,13 @@ exit 1
         Check "6 gate-map.yml: $j lays prepare's build before it runs the gate, with no token" ($at -ge 0 -and $body -match '(?m)^    needs: prepare$' -and
             $body -match '(?s)persist-credentials: false\n.*?name: content-laid.*?Get-ContentBuild\.ps1 -Newest -ArtifactDir .*?Run-Gate\.ps1 ' -and $body -notmatch 'github\.token|GH_TOKEN|actions: read|lay-content')
     }
+    # Over an older build (#8873): prepare names, from main's map, the
+    # content checks that build cannot judge, and each trace share runs them
+    # for their reads without judging them.
+    Check '6 gate-map.yml: prepare names the content checks its build cannot judge, from main''s map, and hands them on' (
+        $gm -match '(?s)  prepare:.*?outputs:.*?stale: \$\{\{ steps\.stale\.outputs\.stale \}\}.*?- name: Lay the newest content build\n        id: content\n.*?id: stale\n.*?CONTENT_SAME: \$\{\{ steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.content\.outputs\.commit \}\}\s+GATE_MAP_TOKEN: \$\{\{ github\.token \}\}.*?Run-Gate\.ps1 -Stale\s')
+    $at = $gm.IndexOf("`n  trace:"); $body = $gm.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
+    Check '6 gate-map.yml: each trace share of main''s own runs runs them and does not judge them' ($body -match 'UNJUDGED: \$\{\{ github\.event_name != ''pull_request'' && needs\.prepare\.outputs\.stale \|\| '''' \}\}' -and $body -match 'Run-Gate\.ps1 -Shard \$env:SHARE -Of \$env:OF -Unjudged "\$env:UNJUDGED" ')
     # 7. No job downloads the build itself (#6359): every lay in a workflow
     # is the action's, which names the build, has GitHub's download step take
     # it, and lays that folder.
@@ -497,6 +543,23 @@ exit 1
     $act = ([IO.File]::ReadAllText((Join-Path $root '.github/actions/lay-content/action.yml')) -replace "`r`n", "`n")
     Check '7 the action names the newest build, downloads it with actions/download-artifact by its id and run, and lays that folder' (
         $act -match '(?s)using: composite.*?id: find.*?Get-ContentBuild\.ps1 -Newest -Find .*?uses: actions/download-artifact@[0-9a-f]{40} # v\S+\s+with:\s+artifact-ids: \$\{\{ steps\.find\.outputs\.artifact \}\}\s+run-id: \$\{\{ steps\.find\.outputs\.run \}\}\s+github-token: \$\{\{ inputs\.github-token \}\}.*?id: lay.*?Get-ContentBuild\.ps1 -Newest -Server \$env:LAY_SERVER -ArtifactDir \$from -Keep .*?Get-ContentBuild\.ps1 -Newest -Server \$env:LAY_SERVER -ArtifactDir \$from\s')
+    Check '3g the action hands -Find the builds it is given, and its find step holds no token' (
+        $act -match '(?s)  builds:\n    description: [^\n]*CONTENT_DEV_NEWEST[^\n]*\n    required: true\n' -and
+        $act -match '(?s)id: find\n      shell: pwsh\n(?:      #[^\n]*\n)*      env:\n        LAY_SERVER: \$\{\{ inputs\.server \}\}\n        LAY_BUILDS: \$\{\{ inputs\.builds \}\}\n      run: \|\n        \./scripts/release/Get-ContentBuild\.ps1 -Newest -Find -Server \$env:LAY_SERVER -Builds \$env:LAY_BUILDS\n')
+    # Every job that lays it hands it the variable, over a whole history.
+    $callers = @()
+    foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $root '.github/workflows') -Filter '*.yml' -File)) {
+        $b = ([IO.File]::ReadAllText($f.FullName) -replace "`r`n", "`n")
+        foreach ($m in [regex]::Matches($b, '\n  ([a-z][a-z0-9-]*):\n')) {
+            $body = $b.Substring($m.Index + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z][a-z0-9-]*:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
+            if ($body -notmatch 'uses: \./\.github/actions/lay-content') { continue }
+            $callers += "$($f.Name) $($m.Groups[1].Value)"
+            Check "3g $($f.Name) $($m.Groups[1].Value) hands lay-content CONTENT_DEV_NEWEST, over a whole history" (
+                $body -match '(?s)uses: \./\.github/actions/lay-content\n        with:\n(?:          [^\n]+\n)*?          builds: \$\{\{ vars\.CONTENT_DEV_NEWEST \}\}\n' -and
+                $body -match '(?s)uses: actions/checkout@[0-9a-f]{40}[^\n]*\n        with:\n(?:          [^\n]+\n)*?          fetch-depth: 0\n.*?uses: \./\.github/actions/lay-content')
+        }
+    }
+    Check "3g lay-content has its callers ($($callers.Count))" ($callers.Count -ge 8)
     $pin = [regex]::Match(([IO.File]::ReadAllText((Join-Path $root '.github/workflows/build.yml'))), 'actions/download-artifact@([0-9a-f]{40})').Groups[1].Value
     Check '7 the action pins download-artifact where the workflows do' ($pin -and $act -match "actions/download-artifact@$pin ")
     Check '5 one release at a time on the release job, not the whole workflow, so a run a Deployment''s status starts holds no merge back (#6008)' (

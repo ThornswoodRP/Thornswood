@@ -193,8 +193,15 @@ if (pageLit && classesLit && profLit && treeLit && schoolsM) {
     (PAGE.tree.rows || []).forEach(function (row) {
       (row.subs || []).forEach(function (s) { offered.push(row.key + '.' + s.key); });
     });
+    /*
+      The panel's own rows are Body's. Combat, Magic and Stealth (#9823) are
+      drawn from the server's treeBranches and keep no copy here, so Body is
+      what the two lists must agree on, and the panel must draw the rest from
+      the server.
+    */
     const server = [];
     Object.keys(TREE).forEach(function (branch) {
+      if (TREE[branch].branch !== 'Body') { return; }
       Object.keys(TREE[branch].skills || {}).forEach(function (s) { server.push(branch + '.' + s); });
     });
 
@@ -204,8 +211,14 @@ if (pageLit && classesLit && profLit && treeLit && schoolsM) {
         (extra.length ? ' (' + extra.join(', ') + ')' : ''), extra.length === 0);
     yes('and every skill the server has is offered' +
         (missing.length ? ' (' + missing.join(', ') + ')' : ''), missing.length === 0);
-    yes('fifteen skills across three branches, which is what the panel says',
-        server.length === 15 && Object.keys(TREE).length === 3);
+    yes('Body is fifteen skills across three groups, which is what the panel says',
+        server.length === 15 &&
+        Object.keys(TREE).filter(function (b) { return TREE[b].branch === 'Body'; }).length === 3);
+    const others = Object.keys(TREE).filter(function (b) { return TREE[b].branch !== 'Body'; });
+    yes('every other group names a tab the panel has, and the panel draws them from the server (#9823)',
+        others.length > 0 &&
+        others.every(function (b) { return ['Combat', 'Magic', 'Stealth'].indexOf(TREE[b].branch) >= 0; }) &&
+        /function serverBranchRows\(/.test(page) && /mine\.treeBranches/.test(page));
   }
 
   // ------------------------------------- and a refusal is a refusal, not a swap
