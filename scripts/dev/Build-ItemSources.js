@@ -391,6 +391,17 @@ function main() {
     note(fish, c.name, c.kind);
     add(fish, { kind: 'gathered', by: 'fisher', rank: '', table: 'game/gamemode.js FISHING_CATCHES, off the line at a fishing spot' });
   });
+  // A rack worked by hand (RACKS_BY_HAND in game/gamemode.js, #3141) that
+  // names its one item: the spider egg sacs, a Hunter's (#4649). A row that
+  // hands one item of a leveled list names no item here, and is left to the
+  // list.
+  const racks = literalAfter('var RACKS_BY_HAND = ');
+  Object.keys(racks).sort().forEach(function (ref) {
+    const r = racks[ref];
+    if (!r.produce) { return; }
+    note(r.produce, r.name);
+    add(r.produce, { kind: 'gathered', by: r.owner, rank: r.rank || '', table: 'game/gamemode.js RACKS_BY_HAND, the ' + r.from, records: 1 });
+  });
   Object.keys(ores.ores || {}).sort().forEach(function (ref) {
     const o = ores.ores[ref];
     note(o.ore, o.name);
