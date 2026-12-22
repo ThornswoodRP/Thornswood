@@ -182,8 +182,14 @@ launcher sends and plays them when the roster says so (#7887,
 anybody then. On a socket that writes slower than the microphone makes
 packets, the launcher keeps at most 200 ms of them waiting, and every
 message goes ahead of them (VoiceOutbox, `tests\test-7887-voice-outbox.js`).
-Turning it on for a server is its own step, so every service
-is left without it until then. `voice\tests\test-4665-voice-forward.js`
+Turning it on is its own step, Dev voice only until it is measured there
+(#7886): the gate's `Set-DevVoiceSite` with `Forward on` registers Dev
+voice's task again with it on (`Install-Voice.ps1 -Forward on`, which
+refuses any folder but `C:\Thornswood-Voice-Dev`), and `Forward off` takes it
+off. A later install that does not pass it keeps what runs, read off
+`/health`, as it keeps the chat range (#9819,
+`tests\test-9819-dev-voice-forward.ps1`). Main voice is left without it.
+`voice\tests\test-4665-voice-forward.js`
 covers the service.
 `THORNSWOOD_VOICE_AUTH`, which once let unproven joins in, is not read any
 more. `/health`
