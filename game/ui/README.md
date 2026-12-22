@@ -27,15 +27,17 @@ overlays into that one page:
 - the panel E on a door into a dungeon with a tier opens, Enter or Turn back (`thornswood-dungeon.js`, #8088),
 - built dungeons: the panel `/dungeons` opens, where anybody makes a dungeon, and the title shown on coming into one (`thornswood-dungeons.js`, the Server Mechanics package),
 - the carcass panel a Hunter's E on an animal body opens, Field dress, Skin, Harvest and Butcher (`thornswood-carcass.js`, #9215),
+- fishing: E on a set of fishing supplies casts a line, then the catch game and what came of it (`thornswood-fishing.js`, the Server Mechanics package),
 - the panel E on a stray in a dungeon den, or on your own pet, opens: Tame, Stay here, Follow me, Let it go (`thornswood-pet.js`, #8109),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
-- the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
+- Help, a tab of the Esc menu, with the profession guides and Report a problem, and the shrine's window (`thornswood-help.js`),
+- the colours, letters and shared controls every panel draws with, and the four themes (`thornswood-theme.js`),
 - the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives. It is one file for each page, listed under [The Esc menu's files](#the-esc-menus-files),
-- Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
+- Settings, a tab of the Esc menu: keys, panel keys, the look, chat, voice, the screen and the connection, all changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
 
 ### The Esc menu's files

@@ -1086,7 +1086,7 @@
     var s = soc.stateOf(actorId);
 
     if (!verb || verb === 'list') {
-      if (!s.journals.length) { return 'No journals yet. J opens them, and New journal starts one.'; }
+      if (!s.journals.length) { return 'No journals yet. New journal, on Journal in the Esc menu, starts one.'; }
       var names = [];
       for (var i = 0; i < s.journals.length; i++) {
         names.push(s.journals[i].title + ' (' + s.journals[i].pages.length + ')');
@@ -1190,7 +1190,7 @@
       if (there) {
         try {
           say(there, soc.nameOfPerson(actorId) + ' shared ' +
-              (pid2 === '-' ? 'a journal' : 'a page') + ' with you. Press J.');
+              (pid2 === '-' ? 'a journal' : 'a page') + ' with you. It is on Journal in the Esc menu.');
         } catch (e) { }
       }
       // The name they are on now, then the one the list kept (#1695).
@@ -1205,18 +1205,13 @@
     WHERE THE HELP IS, and the commands people still type (#1633). The answer
     to /help and /commands, and the end of the answer to a word nobody has.
 
-    The help panel's key is HelpKey in Thornswood.ini, 65 by default, which is
-    F7; the server cannot see a rebind, so it names the default and says where
-    it moves. tests/test-1633-help-panel.js holds the F7 here to the ini, the
-    in-game Settings panel and the plugin. The commands are PLAYER_WORDS, the one list,
+    The help is the Help tab of the Esc menu. The commands are PLAYER_WORDS, the one list,
     and nothing else. A tester or dev is told their own as well, and nobody
     else is: naming /tp to somebody it then refuses was the first thing a new
     person learned about this server.
   */
   function helpLine(profileId) {
-    return 'Help is a panel: F7 opens it, unless you moved it on Settings in ' +
-           'the game, and so does Help on the K, P or J panel. Typed in the ' +
-           'chat: ' + PLAYER_WORDS.join(', ') + '.' +
+    return 'Help is in the Esc menu: press Escape, then Help. Typed in the chat: ' + PLAYER_WORDS.join(', ') + '.' +
            (isPlaytester(profileId)
              ? ' You are ' + roleOf(profileId) + ': /tp <place> moves you and /tp on ' +
                'its own lists the places, /give and /spawn make things, and /where ' +
@@ -1445,7 +1440,7 @@
       The world hooks replaced the words that drove the needs block, as they
       were always meant to (#1631): eating and drinking is the item (the
       engine's mp.onEatItem, #3136), the meters are the four bars and the
-      Body page on K, and the bard is somebody the needs block sees playing
+      Body page in the Esc menu, and the bard is somebody the needs block sees playing
       on the emote wheel.
 
       /rest    sent by the plugin when somebody sits or lies down, and
@@ -1692,6 +1687,30 @@
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
       var trapSaid = trapsApi.command(parts, actorId);
       if (trapSaid) { toProfile(profileId, trapSaid); }
+      return true;
+    }
+
+    /*
+      Fishing (fishing.ts): /fishing is the catch game's page and the rod's
+      plugin, never typed. /fishingspot places, takes away and lists the spots,
+      for staff.
+    */
+    if (word === '/fishing') {
+      var fishingApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFishing;
+      if (!fishingApi) { toProfile(profileId, 'Fishing is not running on this server.'); return true; }
+      if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+      var fishingSaid = fishingApi.command(parts, actorId);
+      if (fishingSaid) { toProfile(profileId, fishingSaid); }
+      return true;
+    }
+    if (word === '/fishingspot') {
+      var spotsG = typeof globalThis !== 'undefined' ? globalThis : this, spotRoles = spotsG.__thornswoodCommandRoles;
+      var spotStaff = spotsG.__thornswoodStaffPermissions ? spotsG.__thornswoodStaffPermissions.allows(profileId, 'world', 'staff')
+        : !!(spotRoles && spotRoles.staff && spotRoles.staff(profileId));
+      if (!spotStaff) { toProfile(profileId, 'Fishing spots are placed by staff.'); return true; }
+      if (!spotsG.__thornswoodFishingSpots) { toProfile(profileId, 'Fishing is not running on this server.'); return true; }
+      if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+      spotsG.__thornswoodFishingSpots.command(parts, actorId).forEach(function (line) { toProfile(profileId, line); });
       return true;
     }
 
@@ -1948,7 +1967,7 @@
       */
       if (word === '/captions') {
         var capM = /^(share|see) (on|off)$/.exec(rest);
-        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
         var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
         toProfile(profileId, capM[1] === 'share'
           ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
@@ -2187,7 +2206,7 @@
       THE NEEDS BARS AS TEXT (#2267). Typed, by somebody who hid the bars on
       Settings in the game, or anybody else: Patrick's exception to
       "buttons, not commands" on 11 Oct, because it is another view of the
-      bars and the Body page on K rather than something done in the world.
+      bars and the Body page in the Esc menu rather than something done in the world.
       /need is the same. It reads and says; it changes nothing. See textView
       in the needs block.
     */
@@ -2806,9 +2825,8 @@
       THE HELP IS A PANEL (#1633). Patrick, 4 October: no chat commands for
       anything people do. It was a menu and six topics typed into the chat,
       each written as commands; it is the help panel now,
-      game/ui/thornswood-help.js, on its own key (HelpKey in Thornswood.ini,
-      F7 unless it was moved on Settings in the game) and on Help on
-      the K, P and J panels, which opens without the chat and names every key
+      game/ui/thornswood-help.js, the Help tab of the Esc menu,
+      which opens without the chat and names every key
       as that machine has it bound. Nothing tells anybody to type /help.
 
       Somebody who types it anyway, out of habit, is told where the panel is

@@ -109,6 +109,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Character creation (chargen) | See "Character creation" below. |
 | Event handlers | `mp.onDying`, `mp.onDeath`, `mp.onRespawn`. `ensureProperties()` and `startChargenTimer()` run at load here. |
 | Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` and `huntGate` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press. |
+| Fishing | `game\gamemode\fishing.ts` (the Server Mechanics package's fishing, 21 Dec 2026): E on a set of fishing supplies casts a line, a bite comes, and the page plays a short catch game. The page sends what was held at each step and the server plays the same steps again (`fishingReplay`), so nothing the page says about the result is read. A spot holds five catches an hour, the season's share of them, in `thornswoodFishingNode` on the reference. The spots are the supplies of `ccBGSSSE001-Fish.esm` (`FISHING_SPOT_BASES`) and the ones staff place with `/fishingspot`, kept in `private\fishing-spots.json`; without that plugin the block answers no press and the eight fishing skills (`fisher_1` to `fisher_8`, unlocks in `progression.ts`) are not for sale. `/fishing` lines from `game\ui\thornswood-fishing.js`; the view goes out as `thornswoodFishingView`, and `thornswood-front.js` stands the rod. The fish traps and the two quest waters stay in Scripted activators. `game\tests\test-package-fishing.js`. |
 | The carcass panel | `game\gamemode\carcass.ts` (#9215): a Hunter's E on an animal body opens a panel of Hunterborn's four steps, Field dress, Skin, Harvest and Butcher. Each step takes a few seconds by the animal's size and the Hunter's rank and is taken once a life on the shared resource stock (`stock.dress`, `stock.part`). `/carcass` lines from `game\ui\thornswood-carcass.js`; the view goes out as `thornswoodCarcassView` with its updateOwner script. `game\tests\test-9215-carcass.js`. |
 | Crafting | `RECIPES_BY_ID`, `isRecipe`, `professionName`. |
 | Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `BUILDING_CODE`, `WAY_OUT`. |
@@ -186,7 +187,7 @@ stages kept in the actor property `thornswoodChargen` (`gamemode.js:CHARGEN_PROP
 1. `appearance`, set by `beginAppearance` (`gamemode.js:beginAppearance`) in the hall
    (`HALL`, `sendToHall`), while the face is made.
 2. `choosing`, set by `beginChoosing` (`gamemode.js:beginChoosing`): the choice is made
-   on K in the character panel.
+   on the character panel.
 3. `done`, set by `arriveAt` (`gamemode.js:arriveAt`), which moves the person to
    the start spot of the town they picked (`CHARGEN.towns` as `PASSAGES`, the
    `start` of each town; #2622), and welcomes them: "Welcome to (hold), Safe
@@ -251,7 +252,7 @@ and otherwise which profession halves may, from which rank. `craftAnswer`
 The rules are in progression and the three blocks after the character block.
 
 - **A mage's spells.** Spell points are `spells.points` (two to start, one per
-  rank of a school, two at Master). `pickSpell` (K panel, `/pick spell`) and
+  rank of a school, two at Master). `pickSpell` (Esc menu, `/pick spell`) and
   `learnFromTome` (reading a tome) ask the same three things: a point, the
   rank in the spell's school, and a spell of that school one rank down.
   Somebody a Master mage taught (`teach`) needs both points (earned from College
@@ -262,7 +263,7 @@ The rules are in progression and the three blocks after the character block.
   answering false keeps the tome and takes the spell back.
 - **Staff spells** (`thornswood staff spells`, #1128). What a staff binds is
   unlocked into `staffSpells` (spell descs), and `craftAnswer` refuses a staff
-  whose spell is not there. An Enchanter unlocks on K with staff spell points
+  whose spell is not there. An Enchanter unlocks in the Esc menu with staff spell points
   (`staffPoints`: two to start, one per Bladebinder rank, two at Master),
   their Bladebinder rank capping the spell's rank and a staff spell of the
   rank below needed (`pickStaffSpell`, `/pick staffspell <desc or name>`), no

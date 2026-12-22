@@ -144,7 +144,7 @@ namespace Thornswood.Tests
             w.FindControl<Control>("UpdateBar").IsVisible = w.FindControl<Control>("DowngradeBar").IsVisible = false;
             w.FindControl<Control>("FirstRunCard").IsVisible = false;
             w.FindControl<Control>("QuickKeysCard").IsVisible = true;
-            foreach (var (key, what) in new[] { ("G", "Emote wheel"), ("H", "Trade"), ("P", "Friends and party"), ("Y", "Add a friend"), ("J", "Journals"), ("K", "Character") })
+            foreach (var (key, what) in new[] { ("Esc", "The menu"), ("G", "Emote wheel"), ("H", "Trade"), ("P", "Invite to your party"), ("Y", "Add a friend") })
                 shell.GetMethod("AddKey", Static).Invoke(null, new object[] { key, what });
             w.FindControl<Control>("GalleryCard").IsVisible = true;
             w.FindControl<TextBlock>("GalleryTitle").Text = "Lanterns over Whiterun";

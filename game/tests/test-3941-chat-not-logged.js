@@ -70,7 +70,7 @@ const MAIN = MAIN_BODY + '\n  }));\n';
 }
 
 function rig() {
-  const w = { logs: [], handlers: [], touched: {} };
+  const w = { logs: [], handlers: [], touched: {}, switches: [], marksOn: true };
   function blank(name) {
     const f = function () { return undefined; };
     return new Proxy(f, {
@@ -90,6 +90,7 @@ function rig() {
       destroyText: function () { }
     },
     guard: function (name, fn) { return fn; },
+    setNumber: function (name) { w.switches.push(name); return w.marksOn ? 1 : 0; },   // Settings, Voice
     log: function () { w.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
     say: function () { w.logs.push(Array.prototype.slice.call(arguments).join(' ')); }
   };
@@ -141,6 +142,9 @@ const HEAD = 'head:' + JSON.stringify({ who: 'ff000816', text: SAID, profile: 43
   yes('C1 who is speaking puts a mark over each of them',
       !!w.marks.ff000816 && w.marks.ff000816.mode === 'yell' && !!w.marks.ff000901);
   yes('C2 and is not logged', w.logs.length === 0);
+  w.marksOn = false;
+  w.send('marks:' + JSON.stringify([{ a: 'ff000816', m: 'yell' }]));
+  yes('C3 with the marks turned off on Settings nobody has one', w.switches.indexOf('VoiceMarks') >= 0 && Object.keys(w.marks).every(function (k) { return !w.marks[k]; }));
 
   w.send('head:not json at all ' + SAID);
   w.send('marks:{not a list');

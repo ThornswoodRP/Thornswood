@@ -2638,7 +2638,7 @@
     own game, or the clothes being worth so little on a mild day that the
     difference is under a degree.
 
-    The first is answered by the Body page on K (it was /needs until #1631)
+    The first is answered by the Body page in the Esc menu (it was /needs until #1631)
     saying where the warmth is heading. This answers the other three: every
     worn thing the server can see, whether the table knows it, and what it
     is worth. A piece the server has no record of
@@ -3121,7 +3121,7 @@
     find it all". #1631 took /needs out on 4 Oct under "buttons, not
     commands", and on 11 Oct Patrick put it back as an exception to that
     rule: for somebody who hid the bars and wants a quick text version of
-    them. It is another view of what the bars and the Body page on K already
+    them. It is another view of what the bars and the Body page in the Esc menu already
     show, so it says the same things the bars say, with the same words: the
     three meters as a per cent with their band, Temp as its word and number,
     where the warmth is heading, and where they are resting. The working out
@@ -3164,7 +3164,7 @@
     var rest = v.resting ? ' You are resting, ' + (REST_SAID[v.resting] || v.resting) + '.' : '';
     return 'Hunger ' + v.food + '% (' + v.foodBand + '), Thirst ' + v.drink + '% (' + v.drinkBand +
            '), Rest ' + v.rest + '% (' + v.restBand + '), Temp ' + tempWord(v.temp) + ' ' + v.temp +
-           heading + '.' + rest + ' The Body page on K says what sets each one.';
+           heading + '.' + rest + ' Needs in the Esc menu says what sets each one.';
   }
 
   /*
@@ -4094,7 +4094,7 @@
   }
 
   /*
-    What logging out now would do, in words, for the Body page on K (#2246).
+    What logging out now would do, in words, for the Body page in the Esc menu (#2246).
     Worked out from the same NEEDS.away row that settle and arrived read at
     the arrival, so a change of numbers changes the page with it.
   */

@@ -545,11 +545,12 @@ for (const at of Object.keys(WRITERS)) {
     /var list = owing\[keys\[k\]\];/.test(payOwed) && /packs\.begin\(to, giveCut\(rows\), 'owed'/.test(payOwed) &&
     /if \(!landed\) \{ return ''; \}/.test(landOwed) && /return !paid\[r\.id\];/.test(landOwed));
   const putOne = lift('  function putOne(entries, itemDesc) {', '\n  }\n') || '';
-  const pickFn = lift('    function pick(actorId, refHex, cmd, editor, history) {', '\n    }\n') || '';
+  const pickFn = lift('    function pick(actorId, refHex, cmd, editor, history, withContents, anywhere) {', '\n    }\n') || '';
   yes('furniture\'s putOne adds one item and refuses gold, and pick hands it to packFirst after taking the piece off the register',
     /baseId === 0xF\) \{ return null; \}/.test(putOne) && (putOne.match(/\+ 1|\.push\(/g) || []).length === 2 &&
     /count: 1 \}\);/.test(putOne) && /taken: \[\]/.test(putOne) &&
-    pickFn.indexOf('delete pieces[k];') > 0 && pickFn.indexOf('delete pieces[k];') < pickFn.indexOf("packs.begin(actorId, function (entries) { return api.putOne(entries, row.itemDesc)") &&
+    pickFn.indexOf('delete pieces[k];') > 0 && pickFn.indexOf('delete pieces[k];') < pickFn.indexOf('packs.begin(actorId, function (entries) {') &&
+    /var put = api\.putOne\(entries, row\.itemDesc\);/.test(pickFn) &&
     (code.match(/api\.putOne\(/g) || []).length === 2 && /function loadLayout[\s\S]*?packs\.begin\(actorId[\s\S]*?api\.putOne\(entries,rows\[plan\.remove\[i\]\.key\]\.itemDesc\)/.test(code));
   const hand = lift('  function handParcel(', '\n  }\n') || '';
   const handLand = lift('  function landParcelHand(row, landed) {', '\n  }\n') || '';
@@ -614,8 +615,9 @@ for (const at of Object.keys(WRITERS)) {
   // of the carcass panel at a time, each step one write (carcassPart, #9215).
   // A warrior who destroys a Dwemer machine takes its plates as scrap, in one
   // write (warriorSpoilsFor, #8415).
-  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies',
-      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/fish,outer/game,outer/warriorSpoilsFor');
+  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies, and one hand-over of a Fisher\'s catch',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/game,outer/warriorSpoilsFor' &&
+      (code.match(/\bgive: addItemsAtomic\b/g) || []).length === 1);
   const reward=bodyOf('dungeon loot/give') || '';
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
@@ -938,8 +940,27 @@ function goldDescriptors(text) {
           return !!setTable[k] && setTable[k].inputs.some(function (s) { return s[0] === i[0] && s[1] === i[1] && s[2] === 0; });
         });
       }));
-  const noSet = noDungeon && cut(noDungeon, 'var RECIPES_SET_IN_GAME = ', ';\n');
+  const noFishing = noDungeon && cut(noDungeon,'// FISHING BEGIN','// FISHING END');
+  const noSet = noFishing && cut(noFishing, 'var RECIPES_SET_IN_GAME = ', ';\n');
   const outside = noSet && cut(noSet, 'var RECIPES_MOVED_IN_GAME = ', ';\n');
+  /*
+    AND A FISHER'S CATCH. Patrick took the Server Mechanics package's fishing
+    in place of ours on 21 Dec 2026 (q-ui-fishing C), with its treasure chest
+    of 5 to 15 gold; B on that card was the same without any gold from
+    fishing. So the fishing block names gold once, in the chest's row, and
+    these are all the amounts it may hand over. A spot gives five catches an
+    hour whoever fishes it.
+  */
+  const fishing=lift('// FISHING BEGIN','// FISHING END') || '';
+  yes('the fishing block names gold once, in the treasure chest: 5 to 15',
+      goldDescriptors(fishing).gold.length===1 &&
+      /\{ item: 'f:Skyrim\.esm', name: 'gold', min: 5, max: 15 \}/.test(fishing));
+  yes('its two skills give 3 to 8 on one catch in five and 5 for a perfect one, and a spot five catches an hour',
+      /goldChance: 20,/.test(fishing) && /goldMin: 3,/.test(fishing) && /goldMax: 8,/.test(fishing) &&
+      /perfectGold: 5,/.test(fishing) && /catches: 5,/.test(fishing) && /renewMs: 3600000,/.test(fishing));
+  yes('and a catch hands gold over in one place, inside the count its spot has left',
+      (fishing.match(/item: FISHING_CHEST\[0\]\.item/g) || []).length===1 &&
+      (fishing.match(/env\.give\(/g) || []).length===1);
   const dungeon=lift('// ==== thornswood dungeon loot ====','// ==== end thornswood dungeon loot ====');
   const dungeonGold=goldDescriptors(dungeon || '');
   yes('the checked dungeon reward names exactly one gold descriptor as GOLD_DESC',

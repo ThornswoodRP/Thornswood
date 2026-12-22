@@ -35,7 +35,7 @@ so a Wardweaver starts at 2: +10 magic resistance.
 You earn staff spell points as every Enchanter does: 2 when the
 profession is picked, one more with each Bladebinder rank, and 2 at
 Master Bladebinder. Bladebinder is your sister half at novice, so those
-2 unlock novice staff spells on K, with no tome, and you make the three
+2 unlock novice staff spells in the Esc menu, with no tome, and you make the three
 novice staves, Flames, Frostbite and Sparks, if you have the heart
 stone. Past novice in Bladebinder, a Master Bladebinder has to take you
 on. That is an apprenticeship inside the profession, not one of the two
