@@ -30,6 +30,9 @@ since #8980. This holds both new rules over a made-up navmesh:
       not against a wall
   L2  the same lab with the navmesh stopping behind it is clear
   L3  out of doors the wall rule asks nothing
+  L4  a lab is tried every 15 degrees, so a room built at any angle to its
+      anchor has a wall to give it, and every other kind in eight turns (#9902)
+  L5  a cobweb is not in the way (#9902)
 """
 import importlib.util
 import math
@@ -163,6 +166,24 @@ got, why = lab_spot(50.0, False).check(0.0, 0.0, 0.0, ob)
 yes('L2 indoors a lab with the navmesh stopping behind its back is clear', got is not None, why)
 got, why = lab_spot(400.0, True).check(0.0, 0.0, 0.0, ob)
 yes('L3 out of doors the wall rule asks nothing', got is not None, why)
+yes('L4 a lab is tried every 15 degrees indoors, and in eight turns outdoors as every other kind is',
+    st.turns_of(lab, True) == tuple(range(0, 360, 15)) and st.turns_of(lab, False) == st.TURNS
+    and all(st.turns_of(k, True) == st.TURNS for n, k in st.KINDS.items() if n != 'lab'))
+
+
+class RoomWorld(FakeWorld):
+    """A room with a crate and a cobweb hung in its corner."""
+    BOX = (-20.0, -20.0, 0.0, 20.0, 20.0, 40.0)
+    bases = {'crate': ('STAT', 'CrateSmall01', BOX, None, 'Skyrim.esm', 'Clutter' + chr(92) + 'CrateSmall01.nif'),
+             'web': ('MSTT', 'FXcobwebDangle01', BOX, None, 'Skyrim.esm', 'Effects' + chr(92) + 'FXCobwebDangle01.nif')}
+
+
+def placed(base):
+    return {'space': ('cell', 'C'), 'flags': 0, 'pos': [0.0, 0.0, 0.0], 'rot': [0.0, 0.0, 0.0], 'scale': 1.0, 'base': base}
+
+
+got = st.things_round(RoomWorld(), {'r1': placed('crate'), 'r2': placed('web')}, ('cell', 'C'), 0.0, 0.0, 500.0, set())
+yes('L5 a crate is in the way and a cobweb is not', [t['edid'] for t in got] == ['CrateSmall01'], repr(got))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

@@ -241,8 +241,9 @@ yes('2 each newly held village cell contains the authored coach placement with i
 // Every placement is one game/data/station-sites.json measures (written by
 // scripts/dev/Build-StationSites.py), at its point and turn, in its cell.
 // The kiln, the lab, the hive, the salt quarry, the well and water buckets (#1382), the study desk (#1387),
+// the soul gem bench (#4673), the Forsworn's hagraven altar (#8583),
 // and Skyrim's own cooking pot in an inn with none (#6893, master 0's CraftingCookingPotSm).
-const STATIONS = new Set([0x05042E69, 0x0501547E, 0x05DBF8B3, 0x05DDE4EF, 0x05018030, 0x05018031, 0x05018032, 0x001010B3]);
+const STATIONS = new Set([0x05042E69, 0x0501547E, 0x05DBF8B3, 0x05DDE4EF, 0x05018030, 0x05018031, 0x05018032, 0x05030001, 0x05018033, 0x001010B3]);
 const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'station-sites.json'), 'utf8'));
 // A station the server stands (#6893, standBy server) is in a cell the plugin cannot place into: not in the plugin.
 const sites = Object.keys(table.sites).map(k => table.sites[k]).filter(s => s.standBy !== 'server');
@@ -293,7 +294,7 @@ yes('3 every placement is exactly a declared station, ferry fixture, dedicated q
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);
 yes('3 the placements in the plugin are exactly the station table\'s ' + sites.length,
     sites.length > 0 && refs.length === sites.length && refs.every(r => bySite.has(r.fid)));
-yes('3 each is of the kiln, the salt quarry, the hive, the lab or the well bucket, switched on, the table\'s base',
+yes('3 each is one of Thornswood\'s stations or Skyrim\'s cooking pot, switched on, the table\'s base',
     refs.every(r => {
       const n = r.subs.find(s => s.tag === 'NAME');
       const s = bySite.get(r.fid);
