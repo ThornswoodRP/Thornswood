@@ -21,24 +21,7 @@ function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
 }
 const gm = read('game', 'gamemode.js');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 const journalSrc = read('game', 'ui', 'thornswood-journal.js');
 const front = read('game', 'plugins', 'thornswood-front.js');
 
@@ -73,16 +56,16 @@ function list(name) {
 
   // The help is a panel since #1633: its People topic, as a fresh install reads it.
   const people = helpTopic('people');
-  yes('A3: the help panel\'s People names J for journals and Office for groups, and no /book line',
-      !!people && /J opens your journals/.test(people) && /Office/.test(people) && /New group/.test(people) && !/\/book/.test(people) && !/\/journal/.test(people));
+  yes('A3: the help panel\'s People names no /book or /journal line',
+      !!people && !/\/book/.test(people) && !/\/journal/.test(people));
 
   const jc = slice(gm, '  function journalCommand(soc, actorId, profileId, parts, text) {', '\n  }\n');
   let empty = '';
   try {
     empty = new Function('return ' + jc.trim())()({ stateOf: function () { return { journals: [] }; } }, 1, 1, ['/journal']);
   } catch (e) { empty = 'threw ' + e.message; }
-  yes('A4: the answer with no journals points at J, not at a line to type',
-      /^No journals yet\. J opens them/.test(empty) && !/\//.test(empty));
+  yes('A4: the answer with no journals points at its page, not at a line to type',
+      /^No journals yet\. New journal, on Journal in the Esc menu/.test(empty) && !/\//.test(empty));
 
   const told = [];
   const lit = /'([^'\n]*)'/g;
@@ -103,9 +86,9 @@ function list(name) {
   const naming = Object.keys(pages).filter(function (p) { return /\/journal\b|\/book\b/.test(pages[p]); });
   yes('A6: the pages and the site\'s help name neither' + (naming.length ? ' (' + naming.join(', ') + ')' : ''),
       naming.length === 0);
-  yes('A7: factions.md says somebody near you is invited on People, and the P prompt names the group',
+  yes('A7: factions.md says somebody near you is invited on People, and the prompt names the group',
       /Invite somebody near you/.test(pages['docs/systems/factions.md']) &&
-      /P\s+prompt, which names the group/.test(pages['docs/systems/factions.md']));
+      /their screen as a prompt, which names the group/.test(pages['docs/systems/factions.md']));
 }
 
 // -------------------------------------------- B. the books block, as J uses it

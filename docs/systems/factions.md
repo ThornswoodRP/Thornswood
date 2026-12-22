@@ -155,7 +155,7 @@ on the row.
 
 Invite somebody near you lists the people standing by, and asks the one you
 pick. The offer stands for 45 seconds and can be taken back. It comes up on
-their P prompt, which names the group, with Accept and Refuse. Until they
+their screen as a prompt, which names the group, with Accept and Refuse. Until they
 accept, they are not told anything else about it. When anybody may ask,
 every member can bring somebody in.
 

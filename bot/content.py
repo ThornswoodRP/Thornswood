@@ -528,7 +528,7 @@ ECONOMY = """
 
 **Your choices.** Take one gathering class and one profession, then a
 sub-profession. They are independent: a Miner who is a Smith can gather
-ore; a Smith who is a Hunter needs somebody else's ore. Press K for your
+ore; a Smith who is a Hunter needs somebody else's ore. Press Escape for your
 choices, progress and recipe book. Gathering supplies materials;
 professions turn them into goods. Trade for what you cannot gather or
 make.
@@ -628,6 +628,7 @@ CHANGES = {
     'ECONOMY': [
         ('2026-11-17', 'The progression and economy guide is restored from the documented game rules, with a maintained copy and change history.', '3d28ca99767a'),
         ('2026-11-17', 'The guide explains NPC quest rewards, the Merchant\'s Guild, starting purses and stock, and the prices each hold takes from submitted business and faction ledgers.', 'e8d0b9aa4390'),
+        ('2026-12-21', 'Your choices, progress and recipe book are in the Esc menu now: press Escape, not K.', 'bd0477a44ca9'),
     ],
     'DEVRULES': [
         ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', 'a0a7157c0e1f'),
@@ -688,6 +689,7 @@ CHANGES = {
         ('2026-12-15', "Step 6 now says Thornswood's animation, body and outfit files are built once by the team, so your computer builds nothing: once you are signed in with Discord, Play fetches them from https://thornswood.net before the game starts.", 'a42eda470953'),
         ('2026-12-20', 'Crash Logger\'s old symbol file, which Nexus has archived, leaves the collection on the way to Crash Logger\'s newest version, bringing it to 119 files from 112 mods.', '775550cfa58f'),
         ('2026-12-20', 'A new character now wakes in the creation cellar, with nine doors, one for each hold. Where you start is the door you open: press Go to the doors on the Review page, open the door of the hold you want, and Begin.', 'e9b8066e6d2b'),
+        ('2026-12-21', 'Your rank, recipe book and skill tree are in the Esc menu now: press Escape, not K.', '970df273c7f8'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),

@@ -1,30 +1,22 @@
-// test-1919-p-k-close.js
+// test-1919-menu-key-close.js
 //
-// P closes the P panel and K closes the K panel, heard by the page (#1919).
+// A panel's own key closes it as well as opens it, heard by the page (#1919).
 //
-// Both panels said their own key closes them: the P panel's footer reads
-// "Escape or P closes this", and the K panel's Close button carries a K. The
-// front's P and K branches toggle the panels on a buttonEvent, and while a
-// panel holds the keyboard the fork hands the game no key down (#898), so no
-// buttonEvent comes and the key did nothing. J on the journal (#530) and G on
-// the emote wheel (#1852) were the same fault. Now each page hears its key and
-// closes itself, which tells the front, which lets the keyboard go.
+// While a panel holds the keyboard the fork hands the game no key down
+// (#898), so the front hears nothing and the press that opened the panel did
+// nothing when it came again: P on Party, K on the character panel, J on the
+// journal (#530) and G on the emote wheel (#1852). The page hears its keys
+// itself. Every panel is a tab of the Esc menu now, and any tab can have a
+// key, two of them, with Shift, Ctrl or Alt (Settings, Panel keys).
 //
-// What runs: the real bridge and the real page, together, in a stand-in
-// document that dispatches a key the way a browser does, and the front read
-// for the line that tells each page which key is its own.
+// What runs: the real bridge, the real menu and the real Settings together, in
+// a stand-in document that dispatches a key the way a browser does.
 //
-//   A. The P panel: P closes it, either case, and Escape still does. A
-//      repeat, P with Ctrl or Alt, another letter, and P coming up leave it
-//      up. Rebound, the bound key closes it and the footer names it; a key
-//      the front has no name for leaves Escape alone.
-//   B. The K panel: the same, and K typed into the Office page's rent box is
-//      the box's. The Close button's key cap names the bound key.
-//   C. The front tells each page its key when the page says it is ready,
-//      as the Controls page binds it.
+//   A. The key of the tab on the screen closes the menu, and tells the front.
+//      A repeat, the key with something held that is not part of it, another
+//      letter, the key coming up and the key typed into a box do not.
+//   B. Another tab's key goes to that tab. The second key and a rebind work.
 //
-// PARTY=<file>, SKILLS=<file> or FRONT=<file> runs another copy, for instance
-// the one before this fix.
 // Read only.
 'use strict';
 const fs = require('fs');
@@ -36,9 +28,8 @@ function read(p) {
   return fs.readFileSync(path.isAbsolute(p) ? p : path.join(ROOT, p), 'utf8').split(CR).join('');
 }
 const bridgeSrc = read(path.join('game', 'ui', 'thornswood-bridge.js'));
-const partySrc = read(process.env.PARTY || path.join('game', 'ui', 'thornswood-party.js'));
-const skillsSrc = read(process.env.SKILLS || path.join('game', 'ui', 'thornswood-skills.js'));
-const front = read(process.env.FRONT || path.join('game', 'plugins', 'thornswood-front.js'));
+const menuSrc = require('../../tests/fixtures/esc-menu.js').source();
+const settingsSrc = read(path.join('game', 'ui', 'thornswood-settings.js'));
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -283,121 +274,61 @@ function makePage() {
   return pg;
 }
 
-function load(file, src) {
-  const p = makePage();
-  p.run('thornswood-bridge.js', bridgeSrc);
-  p.run(file, src);
-  p.loading = file;
-  return p;
-}
 function told(p, what) { return p.told.indexOf('thornswood-front ' + what) >= 0; }
 function down(p, k, more, target) { return p.fire(target || p.doc.body, 'keydown', k, more); }
 
-// ========================================================== A. the P panel
-attempt('A', function () {
-  const p = load('thornswood-party.js', partySrc);
-  const P = p.win.thornswoodParty;
-  P.setData({ friends: [], party: null });
-  function foot() { const f = p.doc.getElementById('ts-party-foot'); return f ? f.textContent : ''; }
-  P.open();
-  yes('A0 the P panel opens', P.isOpen() && told(p, 'party:opened'));
-  yes('A0 and its footer says Escape or P closes it', foot() === 'Escape or P closes this.');
-  up(p, 'p');
-  yes('A1 P coming up, all the page hears of the tap that opened it, leaves it up', P.isOpen());
-  down(p, 'p', { repeat: true });
-  yes('A2 a repeat of P leaves it up', P.isOpen());
-  down(p, 'p', { ctrlKey: true });
-  down(p, 'p', { altKey: true });
-  yes('A2 P with Ctrl or Alt leaves it up', P.isOpen());
-  down(p, 'k');
-  yes('A2 another letter leaves it up', P.isOpen());
-  const ev = down(p, 'p');
-  yes('A3 P closes it, with the bridge in the page', !P.isOpen() && ev.defaultPrevented);
-  yes('A3 and tells the front, which lets the keyboard go', told(p, 'party:closed'));
-  P.open();
-  down(p, 'P');
-  yes('A3 P with Shift closes it too', !P.isOpen());
-  P.open();
-  down(p, 'Escape');
-  yes('A4 Escape still closes it', !P.isOpen());
-  down(p, 'p');
-  yes('A4 with it shut, P is not the page\'s to open it', !P.isOpen());
+const JOURNAL = { menuTabs: { identity: [37, 0], settings: [36, 1024 + 25] } };   // K; J and Shift+P
+attempt('the menu', function () {
+  const p = makePage();
+  p.run('thornswood-bridge.js', bridgeSrc);
+  p.run('the Esc menu', menuSrc);
+  p.run('thornswood-settings.js', settingsSrc);
+  const menu = p.win.thornswoodMenu;
+  menu.setCharacter({ creating: false, identity: { name: 'Ada', profile: 41 } });
+  p.win.thornswoodSettings.setState(JOURNAL);
+  const tabs = menu.availableTabs().map(function (t) { return t.key; });
+  yes('A0 the menu has both tabs', tabs.indexOf('identity') >= 0 && tabs.indexOf('settings') >= 0);
+  function openOn(tab) { p.told.length = 0; menu.openTab(tab); }
 
-  P.setKey('O');
-  P.open();
-  yes('A5 rebound to O, the footer names O', foot() === 'Escape or O closes this.');
-  down(p, 'p');
-  yes('A5 P no longer closes it', P.isOpen());
-  down(p, 'o');
-  yes('A5 and O does', !P.isOpen());
-  P.setKey('#57');
-  P.open();
-  yes('A6 a key the front has no name for: the footer names Escape only', foot() === 'Escape closes this.');
-  down(p, '#');
-  down(p, 'o');
-  yes('A6 and no letter closes it', P.isOpen());
-  down(p, 'Escape');
-  yes('A6 Escape does', !P.isOpen());
-});
-function up(p, k) { return p.fire(p.doc.body, 'keyup', k); }
-
-// ========================================================== B. the K panel
-attempt('B', function () {
-  const p = load('thornswood-skills.js', skillsSrc);
-  const K = p.win.thornswoodSkills;
-  const cap = p.doc.body.querySelector('.key');
-  K.open();
-  yes('B0 the K panel opens', K.isOpen() && told(p, 'skills:opened'));
-  yes('B0 and its Close button carries the key it is told, K until then', !!cap && cap.textContent === 'K' &&
-      /var keyName = 'K';/.test(skillsSrc));
-  up(p, 'k');
-  yes('B1 K coming up, all the page hears of the tap that opened it, leaves it up', K.isOpen());
+  openOn('identity');
+  yes('A1 it opens on the tab and tells the front', menu.isOpen() && told(p, 'menu:opened'));
+  p.fire(p.doc.body, 'keyup', 'k');
+  yes('A1 K coming up, all the page hears of the tap that opened it, leaves it up', menu.isOpen());
   down(p, 'k', { repeat: true });
   down(p, 'k', { ctrlKey: true });
+  down(p, 'k', { altKey: true });
+  down(p, 'k', { shiftKey: true });
   down(p, 'p');
-  yes('B2 a repeat, K with Ctrl, and another letter leave it up', K.isOpen());
-  const rent = p.doc.body.appendChild(p.doc.createElement('input'));
-  rent.focus();
-  down(p, 'k', null, rent);
-  yes('B3 K typed into the rent box is the box\'s', K.isOpen());
-  down(p, 'Escape', null, rent);
-  yes('B3 and Escape there still closes it', !K.isOpen());
+  yes('A2 a repeat, K with Ctrl, Alt or Shift, and another letter leave it up', menu.isOpen());
+  const box = p.doc.body.appendChild(p.doc.createElement('input'));
+  box.focus();
+  down(p, 'k', null, box);
+  yes('A3 K typed into a box is the box\'s', menu.isOpen());
   p.doc.body.focus();
-  K.open();
   const ev = down(p, 'k');
-  yes('B4 K closes it, with the bridge in the page', !K.isOpen() && ev.defaultPrevented);
-  yes('B4 and tells the front, which lets the keyboard go', told(p, 'skills:closed'));
-  K.open();
-  down(p, 'K');
-  yes('B4 K with Shift closes it too', !K.isOpen());
-
-  K.setKey('Q');
-  K.open();
-  yes('B5 rebound to Q, the Close button carries a Q', !!cap && cap.textContent === 'Q');
+  yes('A4 K closes it, with the bridge in the page', !menu.isOpen() && ev.defaultPrevented);
+  yes('A4 and tells the front, which lets the keyboard go', told(p, 'menu:closed'));
   down(p, 'k');
-  yes('B5 K no longer closes it', K.isOpen());
-  down(p, 'q');
-  yes('B5 and Q does', !K.isOpen());
-  K.setKey('#57');
-  K.open();
-  yes('B6 a key the front has no name for: the Close button shows no key', !!cap && cap.style.display === 'none');
-  down(p, 'q');
-  yes('B6 and no letter closes it', K.isOpen());
-});
+  yes('A4 with it shut, K is not the page\'s to open it', !menu.isOpen());
 
-// =========================================================== C. the front
-attempt('C', function () {
-  yes('C1 on party:ready the front hands the P panel PartyKey\'s name',
-      /if \(what === 'party:ready'\) \{\s*T\.js\('try\{window\.thornswoodParty&&window\.thornswoodParty\.setKey&&window\.thornswoodParty\.setKey\(' \+\s*JSON\.stringify\(PARTY_NAME\)/.test(front));
-  yes('C2 on skills:ready the front hands the K panel SkillsKey\'s name',
-      /if \(what === 'skills:ready'\) \{[\s\S]{0,400}?window\.thornswoodSkills\.setKey\(' \+\s*JSON\.stringify\(keyName\(SKILLS_KEY\)\)/.test(front));
-  yes('C3 PartyKey is P and SkillsKey is K unless rebound',
-      /(?:const|let) PARTY_KEY\s+= iniNumber\(ini, 'PartyKey', 25\);/.test(front) &&
-      /(?:const|let) SKILLS_KEY = iniNumber\(ini, 'SkillsKey', 37\);/.test(front));
-  const kn = /\n  function keyName\(code\) \{[\s\S]*?\n  \}\n/.exec(front);
-  const keyName = kn ? new Function(kn[0] + '\nreturn keyName;')() : null;
-  yes('C4 and the front calls 25 P and 37 K, the letters the pages compare',
-      !!keyName && keyName(25) === 'P' && keyName(37) === 'K');
+  openOn('identity');
+  down(p, 'j');
+  yes('B1 another tab\'s key goes to that tab, and the menu stays up',
+      menu.isOpen() && !told(p, 'menu:closed') && p.win.thornswoodSettings.isOpen());
+  down(p, 'P', { shiftKey: true });
+  yes('B2 and that tab\'s second key closes it there, Shift and all', !menu.isOpen());
+  openOn('identity');
+  p.win.thornswoodSettings.setState({ menuTabs: { identity: [16, 0], settings: [0, 0] } });
+  down(p, 'k');
+  yes('B3 rebound to Q, K no longer closes it', menu.isOpen());
+  down(p, 'q');
+  yes('B3 and Q does', !menu.isOpen());
+  openOn('identity');
+  p.win.thornswoodSettings.setState({ menuTabs: { identity: [0, 0], settings: [0, 0] } });
+  down(p, 'q');
+  yes('B4 with no key on it no letter closes it', menu.isOpen());
+  down(p, 'Escape');
+  yes('B4 and Escape does', !menu.isOpen());
 });
 
 console.log('');

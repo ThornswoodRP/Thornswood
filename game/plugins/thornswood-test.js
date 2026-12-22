@@ -27,10 +27,10 @@
 // The steps (tests\real-client\README.md has the long form):
 //   {"do":"wait","for":"menu","menu":"Main Menu","open":true}
 //   {"do":"wait","for":"world"}            in a cell, no loading screen
-//   {"do":"wait","for":"message","match":["thornswood-front","journal:opened"]}
+//   {"do":"wait","for":"message","match":["thornswood-front","menu:opened"]}
 //   {"do":"page","js":"<an expression>"}   true, a number or a word passes
-//   {"do":"shot","name":"journal-open"}
-//   {"do":"key","code":36}                 a DirectInput scan code (J is 36)
+//   {"do":"shot","name":"menu-open"}
+//   {"do":"key","code":36}                 a DirectInput scan code (Escape is 1)
 //   {"do":"face","what":"seat"}            closest free ordinary local seat
 //   {"do":"wait","for":"furniture","enter":true}
 //   {"do":"wait","for":"seated","ms":60000}

@@ -5438,7 +5438,7 @@ function beginChoosing(actorId, state, why) {
       'of the hold you want to start in.'
     : 'You have been given plain clothes. The starting panel did not open by ' +
       'itself. Open the door of the hold you want to start in. Your class and ' +
-      'profession can be chosen on K, here or later in the world.');
+      'profession can be chosen when you press Escape, here or later in the world.');
   log('chargen', actorId.toString(16), '-> choosing (' + why + ')' +
       (opened ? ', panel opened' : ', panel NOT opened'));
 }
@@ -5543,7 +5543,7 @@ function arriveAt(actorId, townKey) {
   if (steps && steps.begin) {
     try {
       if (steps.begin(actorId, entry.key)) {
-        say(actorId, 'Your first steps in ' + entry.town + ' are on the panel behind K.');
+        say(actorId, 'Your first steps in ' + entry.town + ' are on First steps in the Esc menu.');
       }
     } catch (e) {
       log('chargen', actorId.toString(16), 'the first steps could not begin:', e);
@@ -11121,7 +11121,7 @@ function isRecipe(recipeDesc) {
   craftAnswer allows at least one of its rows, and what nobody owns there is
   made by whoever that is.
 */
-const NO_PROFESSION_AT_A_BENCH = 'You have not chosen a profession yet, so there is nothing you can make here. Press K and choose one.';
+const NO_PROFESSION_AT_A_BENCH = 'You have not chosen a profession yet, so there is nothing you can make here. Press Escape and choose one under Profession.';
 
 /**
  * What the rulebook calls a profession, or the word itself when the rules do
@@ -20130,7 +20130,7 @@ log('gamemode loaded:',
     if (!checked.ok) { return checked; }
     var s = captureKnowledge(state);
     if ((s.taught || []).length || Object.keys(s.masters || {}).length || (s.apprentices || []).length) {
-      return no('end the current teaching relationships on K before changing profession');
+      return no('end the current teaching relationships, on Masters in the Esc menu, before changing profession');
     }
     if (s.prof === prof && s.half === checked.state.half &&
         JSON.stringify((s.schools || []).slice().sort()) === JSON.stringify(checked.state.schools.slice().sort())) {
@@ -20747,7 +20747,7 @@ log('gamemode loaded:',
     */
     if (s.prof !== 'mage') {
       return no('read the tome of ' + spell.name + ' to learn it, because somebody a Master mage taught ' +
-                'learns spells from their tomes and only a Mage picks them on K');
+                'learns spells from their tomes and only a Mage picks them in the Esc menu');
     }
     if (mine.indexOf(spell.school) === -1) {
       return no(spell.school + ' is not one of your schools');
@@ -20984,7 +20984,7 @@ log('gamemode loaded:',
     stands is the college block's to say, not a rule: this is handed the
     time and answers from the state alone.
 
-    Nothing here is typed. The College page on K sends it (Patrick, 4 Oct:
+    Nothing here is typed. The College page in the Esc menu sends it (Patrick, 4 Oct:
     no commands for things people do).
   */
   function semesterOpens(state) {
@@ -21190,7 +21190,7 @@ log('gamemode loaded:',
     var s = clone(state);
     if (!staffTaught(s)) {
       return no(isEnchanter(s)
-        ? 'an Enchanter unlocks staff spells on K, with no tome'
+        ? 'an Enchanter unlocks staff spells in the Esc menu, with no tome'
         : 'staff spells are an Enchanter\'s, or taught by a Master Enchanter');
     }
     if (knowsStaff(s, spell.desc)) { return no('you have already unlocked ' + spell.name + ' for staves'); }
@@ -32231,7 +32231,7 @@ module.exports = {
 
   /*
     THE NEWEST TEN, NUMBERED BY WHERE THEY REALLY ARE. What a board shows, on
-    its own panel and under Boards on J (#1627).
+    its own panel and under Boards in the Esc menu (#1627).
 
     The typed reader this replaced had two faults in one loop. It showed the
     OLDEST ten, so the eleventh paid posting in a hold was invisible for ever
@@ -33633,7 +33633,7 @@ module.exports = {
     An office's notice is the office's word, not somebody's purchase: no fee
     is taken, nothing goes onto any hold's ledger and nothing is held there,
     so funds and heldOn are as they were. It is otherwise a notice like a
-    person's, on the wall and under Boards on J, with the same 60 and 600
+    person's, on the wall and under Boards in the Esc menu, with the same 60 and 600
     limits. It is put up by nobody: by is 0, which is no profile, so no
     person sees it as their own and only that hold's Guard or Jarl takes it
     down, the same as any post on their board (#502, #2551). name is the
@@ -33741,7 +33741,7 @@ module.exports = {
       says where the boards are.
     */
     if (!arg) {
-      toProfile(profileId, 'Click a notice board to read it. Every town\'s board is on J, under Boards.');
+      toProfile(profileId, 'Click a notice board to read it. Every town\'s board is on Boards in the Esc menu.');
       return true;
     }
     if (!Object.prototype.hasOwnProperty.call(boards, arg)) {
@@ -33970,7 +33970,7 @@ module.exports = {
 
   /*
     What somebody is carrying off the boards, anywhere in Skyrim: Your jobs,
-    on the board panel and under Boards on J (#1627). It was /jobs, typed.
+    on the board panel and under Boards in the Esc menu (#1627). It was /jobs, typed.
     A job is handed back only at the board it came from (dropJob), so the
     panel puts Put it back on the rows of the board you stand at, and J,
     which is read only, has none.
@@ -50340,7 +50340,7 @@ return module.exports;
     return out;
   }
 
-  /* The College page on K (#1387): what a semester hands this character and when the next one opens. */
+  /* The College page in the Esc menu (#1387): what a semester hands this character and when the next one opens. */
   function collegeView(s) {
     var co = g.__thornswoodCollege;
     return (co && co.view) ? co.view(s) : null;
@@ -51158,8 +51158,8 @@ return module.exports;
     farm: 'Only a farmer can bring a crop in. Ask one.'
   };
 
-  var NO_CLASS = 'You have not chosen a class yet. Press K and choose one.';
-  var NO_PROFESSION = 'You have not chosen a profession yet. Press K and choose one.';
+  var NO_CLASS = 'You have not chosen a class yet. Press Escape and choose one under Class.';
+  var NO_PROFESSION = 'You have not chosen a profession yet. Press Escape and choose one under Profession.';
 
   /** null when this person may do that verb, otherwise the sentence to say. */
   function gate(actorId, verb) {
@@ -51201,7 +51201,7 @@ return module.exports;
         rank + ' ' + nameOf(raised.key) + '.';
     if (raised.points > 0) {
       line += ' ' + raised.points + ' skill point' + (raised.points === 1 ? '' : 's') +
-              ' to spend, on K.';
+              ' to spend, on Skill tree in the Esc menu.';
     }
     if (raised.spellPoints > 0) {
       line += ' ' + raised.spellPoints + ' more spell point' +
@@ -51209,7 +51209,7 @@ return module.exports;
     }
     if (raised.staffPoints > 0) {
       line += ' ' + raised.staffPoints + ' more staff spell point' +
-              (raised.staffPoints === 1 ? '' : 's') + ' to unlock staff spells with, on K.';
+              (raised.staffPoints === 1 ? '' : 's') + ' to unlock staff spells with, on Staff spells in the Esc menu.';
     }
     return line;
   }
@@ -51654,7 +51654,7 @@ return module.exports;
       var used = (s.taught || []).length + (s.untaught || []).length;
       out.push(used + ' of your ' + P.TABLE.limits.secondaries + ' outside trades used in this life.');
     }
-    out.push('K lists all of it under Masters and apprentices, each with End.');
+    out.push('Masters in the Esc menu lists all of it, each with End.');
     return out.join(' ');
   }
 
@@ -51746,17 +51746,17 @@ return module.exports;
     clog(masterId.toString(16), 'took', actorId.toString(16), 'on in', half, '(' + r.kind + ')');
     if (r.kind === 'sister') {
       return { learner: who.name + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
-                        'and the ranks you earn stay yours if it ends. Either of you can end it on K.',
-               master: name + ' is your apprentice in ' + nameOf(half) + '. K lists them, with End.' };
+                        'and the ranks you earn stay yours if it ends. Either of you can end it on Masters in the Esc menu.',
+               master: name + ' is your apprentice in ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     var school = P.TABLE.schools.indexOf(half) !== -1;
     return { learner: who.name + ' taught you novice ' + nameOf(half) + '. ' +
                       (school ? 'You can learn ' + P.TABLE.limits.outsiderSpells + ' novice spells of it, each from its tome ' +
                                 'with a spell point a semester at the College hands you'
-                              : 'It is in your recipe book on K') +
+                              : 'It is on Recipes in the Esc menu') +
                       ', and it never climbs past novice. It is one of your two outside trades. Either of you ' +
-                      'can end it on K.',
-             master: 'You taught ' + name + ' novice ' + nameOf(half) + '. K lists them, with End.' };
+                      'can end it on Masters in the Esc menu.',
+             master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
   }
 
   /** The Master ends it. Returns the line for the Master. */
@@ -51770,7 +51770,7 @@ return module.exports;
       if (half) { words = words.slice(0, -1); }
     }
     var want = words.join(' ').trim().toLowerCase();
-    if (!want) { return 'End whose? K lists the people you took on, each with End.'; }
+    if (!want) { return 'End whose? Masters in the Esc menu lists the people you took on, each with End.'; }
     var asId = parseInt(want, 16);
     var exact = [], part = [];
     for (var i = 0; i < rows.length; i++) {
@@ -51788,7 +51788,7 @@ return module.exports;
     if (hit.length > 1) {
       var named = [];
       for (var k = 0; k < hit.length; k++) { named.push(nameOf(hit[k].half)); }
-      return hit[0].name + ' is with you in ' + named.join(' and ') + '. Each has its own End on K.';
+      return hit[0].name + ' is with you in ' + named.join(' and ') + '. Each has its own End on Masters in the Esc menu.';
     }
     var end = hit[0];
     var ended = null;
@@ -52142,8 +52142,8 @@ return module.exports;
         try { pushed = !!(chargen && chargen.remindLater && chargen.remindLater(actorId)); }
         catch (e) { pushed = false; }
         toProfile(profileId, pushed
-          ? 'Closed. Press K when you want it back; nothing has been chosen.'
-          : 'Closed. Press K to open it again.');
+          ? 'Closed. Press Escape when you want it back; nothing has been chosen.'
+          : 'Closed. Press Escape to open it again.');
         return true;
       }
       /*
@@ -53120,7 +53120,7 @@ return module.exports;
     spellbreaker:      { name: 'Spellbreaker', skill: 'ward', share: 0.2,
                          say: '20% of the magicka in a spell that hits you is added to yours.' },
     fontofmagic:       { name: 'Font of Magic', skill: 'efficiency', every: DAY, seconds: 15, costOff: 100,
-                         say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on the K panel to start it.' },
+                         say: 'Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.' },
     tireless:          { name: 'Tireless', skill: 'endurance',
                          say: 'A sprint, a power attack and a shield bash cost half stamina.' },
     secondwind:        { name: 'Second Wind', skill: 'vigor', every: 5 * MINUTE,
@@ -55295,7 +55295,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     var fresh = !!staffDesc && !!P.knowsStaff && !P.knowsStaff(s, staffDesc);
     var outsider = fresh && !!P.staffTaught && P.staffTaught(s);
     var enchNote = (fresh && P.isEnchanter && P.isEnchanter(s))
-      ? ' Staves need no tome for an Enchanter: press K and unlock ' + spell.name + ' under Staff spells.'
+      ? ' Staves need no tome for an Enchanter: unlock ' + spell.name + ' on Staff spells in the Esc menu.'
       : '';
 
     // Already in their book: nothing to spend, and the engine keeps a tome
@@ -57502,7 +57502,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
     var P = g.__thornswoodProgression;
     if (P && P.isEnchanter && P.isEnchanter(state)) {
       return made + ' binds ' + name + ', and you have not unlocked it for staves yet. ' +
-             'Press K and unlock it under Staff spells: it takes a staff spell point, ' +
+             'Unlock it on Staff spells in the Esc menu: it takes a staff spell point, ' +
              rk.charAt(0).toUpperCase() + rk.slice(1) +
              ' rank as a Bladebinder, and a staff spell of the rank below. No tome is needed.';
     }
@@ -61218,7 +61218,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var s = soc.stateOf(actorId);
 
     if (!verb || verb === 'list') {
-      if (!s.journals.length) { return 'No journals yet. J opens them, and New journal starts one.'; }
+      if (!s.journals.length) { return 'No journals yet. New journal, on Journal in the Esc menu, starts one.'; }
       var names = [];
       for (var i = 0; i < s.journals.length; i++) {
         names.push(s.journals[i].title + ' (' + s.journals[i].pages.length + ')');
@@ -61322,7 +61322,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (there) {
         try {
           say(there, soc.nameOfPerson(actorId) + ' shared ' +
-              (pid2 === '-' ? 'a journal' : 'a page') + ' with you. Press J.');
+              (pid2 === '-' ? 'a journal' : 'a page') + ' with you. It is on Journal in the Esc menu.');
         } catch (e) { }
       }
       // The name they are on now, then the one the list kept (#1695).
@@ -61337,18 +61337,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     WHERE THE HELP IS, and the commands people still type (#1633). The answer
     to /help and /commands, and the end of the answer to a word nobody has.
 
-    The help panel's key is HelpKey in Thornswood.ini, 65 by default, which is
-    F7; the server cannot see a rebind, so it names the default and says where
-    it moves. tests/test-1633-help-panel.js holds the F7 here to the ini, the
-    in-game Settings panel and the plugin. The commands are PLAYER_WORDS, the one list,
+    The help is the Help tab of the Esc menu. The commands are PLAYER_WORDS, the one list,
     and nothing else. A tester or dev is told their own as well, and nobody
     else is: naming /tp to somebody it then refuses was the first thing a new
     person learned about this server.
   */
   function helpLine(profileId) {
-    return 'Help is a panel: F7 opens it, unless you moved it on Settings in ' +
-           'the game, and so does Help on the K, P or J panel. Typed in the ' +
-           'chat: ' + PLAYER_WORDS.join(', ') + '.' +
+    return 'Help is in the Esc menu: press Escape, then Help. Typed in the chat: ' + PLAYER_WORDS.join(', ') + '.' +
            (isPlaytester(profileId)
              ? ' You are ' + roleOf(profileId) + ': /tp <place> moves you and /tp on ' +
                'its own lists the places, /give and /spawn make things, and /where ' +
@@ -61581,7 +61576,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       The world hooks replaced the words that drove the needs block, as they
       were always meant to (#1631): eating and drinking is the item (the
       engine's mp.onEatItem, #3136), the meters are the four bars and the
-      Body page on K, and the bard is somebody the needs block sees playing
+      Body page in the Esc menu, and the bard is somebody the needs block sees playing
       on the emote wheel.
 
       /rest    sent by the plugin when somebody sits or lies down, and
@@ -62084,7 +62079,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       */
       if (word === '/captions') {
         var capM = /^(share|see) (on|off)$/.exec(rest);
-        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
         var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
         toProfile(profileId, capM[1] === 'share'
           ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
@@ -62323,7 +62318,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       THE NEEDS BARS AS TEXT (#2267). Typed, by somebody who hid the bars on
       Settings in the game, or anybody else: Patrick's exception to
       "buttons, not commands" on 11 Oct, because it is another view of the
-      bars and the Body page on K rather than something done in the world.
+      bars and the Body page in the Esc menu rather than something done in the world.
       /need is the same. It reads and says; it changes nothing. See textView
       in the needs block.
     */
@@ -62942,9 +62937,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       THE HELP IS A PANEL (#1633). Patrick, 4 October: no chat commands for
       anything people do. It was a menu and six topics typed into the chat,
       each written as commands; it is the help panel now,
-      game/ui/thornswood-help.js, on its own key (HelpKey in Thornswood.ini,
-      F7 unless it was moved on Settings in the game) and on Help on
-      the K, P and J panels, which opens without the chat and names every key
+      game/ui/thornswood-help.js, the Help tab of the Esc menu,
+      which opens without the chat and names every key
       as that machine has it bound. Nothing tells anybody to type /help.
 
       Somebody who types it anyway, out of habit, is told where the panel is
@@ -71807,7 +71801,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     own game, or the clothes being worth so little on a mild day that the
     difference is under a degree.
 
-    The first is answered by the Body page on K (it was /needs until #1631)
+    The first is answered by the Body page in the Esc menu (it was /needs until #1631)
     saying where the warmth is heading. This answers the other three: every
     worn thing the server can see, whether the table knows it, and what it
     is worth. A piece the server has no record of
@@ -72290,7 +72284,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     find it all". #1631 took /needs out on 4 Oct under "buttons, not
     commands", and on 11 Oct Patrick put it back as an exception to that
     rule: for somebody who hid the bars and wants a quick text version of
-    them. It is another view of what the bars and the Body page on K already
+    them. It is another view of what the bars and the Body page in the Esc menu already
     show, so it says the same things the bars say, with the same words: the
     three meters as a per cent with their band, Temp as its word and number,
     where the warmth is heading, and where they are resting. The working out
@@ -72333,7 +72327,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var rest = v.resting ? ' You are resting, ' + (REST_SAID[v.resting] || v.resting) + '.' : '';
     return 'Hunger ' + v.food + '% (' + v.foodBand + '), Thirst ' + v.drink + '% (' + v.drinkBand +
            '), Rest ' + v.rest + '% (' + v.restBand + '), Temp ' + tempWord(v.temp) + ' ' + v.temp +
-           heading + '.' + rest + ' The Body page on K says what sets each one.';
+           heading + '.' + rest + ' Needs in the Esc menu says what sets each one.';
   }
 
   /*
@@ -73261,7 +73255,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
-    What logging out now would do, in words, for the Body page on K (#2246).
+    What logging out now would do, in words, for the Body page in the Esc menu (#2246).
     Worked out from the same NEEDS.away row that settle and arrived read at
     the arrival, so a change of numbers changes the page with it.
   */
@@ -74419,7 +74413,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   then the boil, which turns whatever River Water is still carried into
   Clean Water. Neither eats the other.
 
-  USING ONE. Your own hair from the Hair dye page on K, anywhere. Somebody
+  USING ONE. Your own hair from the Hair dye page in the Esc menu, anywhere. Somebody
   else's from that page with them in front of you (the look prompt's K), or
   from Dye hair beside them under Near you on P: an offer, the trade's and the
   party's, with Accept and Refuse on their prompt. Nothing is taken and
@@ -75030,7 +75024,7 @@ module.exports = {
       try { soc.push(them); soc.push(actorId); } catch (e3) { }
       return 'Asked ' + name + '. They have ' + Math.round(soc.SOCIAL.offerFor / 1000) + ' seconds.';
     }
-    return 'Hair dye is the Hair dye page on K.';
+    return 'Hair dye is on Hair dye in the Esc menu.';
   }
 
   /*
@@ -80093,7 +80087,7 @@ module.exports = {
   function offer(a) {
     var soc = social();
     var want = String(a.parts[2] || '').trim();
-    if (!want || want === '::') { return 'Look at the person the contract is with, then press K.'; }
+    if (!want || want === '::') { return 'Look at the person the contract is with, then press the key beside Write a contract.'; }
     var terms = termsOf(a.text);
     if (!terms) { return 'Write the terms of the contract. Nothing was sent.'; }
     if (terms.length > TERMS_CHARS) {
@@ -80110,7 +80104,7 @@ module.exports = {
     }
     var waiting = book.offers.filter(function (c) { return Number(c.from) === Number(a.profileId); }).length;
     if (waiting >= OFFERS_EACH) {
-      return 'You have ' + waiting + ' contracts waiting to be signed. Take one back on K before you write another.';
+      return 'You have ' + waiting + ' contracts waiting to be signed. Take one back on Contracts in the Esc menu before you write another.';
     }
     var c = {
       n: book.next++,
@@ -80122,7 +80116,7 @@ module.exports = {
     book.offers.push(c);
     save();
     clog(c.fromName, '(profile ' + c.from + ') wrote contract', c.n, 'with', c.toName, '(profile ' + c.to + ')');
-    a.toProfile(theirPid, c.fromName + ' has written you a contract and signed it. Read it under Contracts on K, ' +
+    a.toProfile(theirPid, c.fromName + ' has written you a contract and signed it. Read it on Contracts in the Esc menu, ' +
                 'and sign or refuse it there.');
     redraw(them);
     return 'You signed the contract and gave it to ' + c.toName + '. It is kept once they sign it too.';
@@ -80153,8 +80147,8 @@ module.exports = {
     book.signed.push(c);
     save();
     clog(c.toName, 'signed contract', c.n, 'from', c.fromName);
-    a.toProfile(c.from, c.toName + ' signed your contract. Both of you can read it under Contracts on K.');
-    return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on K.';
+    a.toProfile(c.from, c.toName + ' signed your contract. Both of you can read it on Contracts in the Esc menu.');
+    return 'You signed the contract with ' + c.fromName + '. It is kept, and both of you can read it on Contracts in the Esc menu.';
   }
 
   function mark(a) {
@@ -80178,7 +80172,7 @@ module.exports = {
     var soc = social();
     if (!soc || !soc.findPerson || !soc.profileOf || !soc.nameOfPerson) { return 'That is not running on this server.'; }
     var verb = String(a.parts[1] || '');
-    var said = 'Contracts are written and signed under Contracts on K.';
+    var said = 'Contracts are written and signed on Contracts in the Esc menu.';
     if (verb === 'offer') { said = offer(a); }
     else if (verb === 'mark') { said = mark(a); }
     else if (verb === 'sign' || verb === 'refuse' || verb === 'withdraw') { said = answer(a, verb); }
@@ -96686,7 +96680,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};

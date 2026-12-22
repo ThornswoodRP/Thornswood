@@ -193,7 +193,7 @@
     var P = g.__thornswoodProgression;
     if (P && P.isEnchanter && P.isEnchanter(state)) {
       return made + ' binds ' + name + ', and you have not unlocked it for staves yet. ' +
-             'Press K and unlock it under Staff spells: it takes a staff spell point, ' +
+             'Unlock it on Staff spells in the Esc menu: it takes a staff spell point, ' +
              rk.charAt(0).toUpperCase() + rk.slice(1) +
              ' rank as a Bladebinder, and a staff spell of the rank below. No tome is needed.';
     }

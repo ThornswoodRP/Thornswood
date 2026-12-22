@@ -13,7 +13,7 @@ mining, so below that rank you buy it from a Master Miner. See
 ## The spell the menu asks for
 
 A staff recipe that names a spell appears only once that spell is on
-you. Unlocking it on K puts that spell on you. A spell with the same
+you. Unlocking it in the Esc menu puts that spell on you. A spell with the same
 name from a different source does not satisfy the recipe.
 
 ## Staff spells

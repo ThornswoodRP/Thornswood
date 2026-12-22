@@ -342,7 +342,7 @@ const bj = w.states[A_BJORN];
 yes('R4 Raise makes him an Advanced Platewright, with the skill point a rank gives and the count at 0',
     bj.ranks.platewright === 'advanced' && bj.points === 1 && bj.work.platewright === 0);
 yes('R4 he is told the way work tells him (' + to(got, BJORN) + ')',
-    to(got, BJORN).indexOf('Staff raised your rank. You are now an Advanced Platewright. 1 skill point to spend, on K. ' +
+    to(got, BJORN).indexOf('Staff raised your rank. You are now an Advanced Platewright. 1 skill point to spend, on Skill tree in the Esc menu. ' +
                            'Advanced Platewright work opens ') === 0 && / more recipes to you: /.test(to(got, BJORN)));
 yes('R4 and the staff member is told (' + to(got, STAFFER) + ')',
     to(got, STAFFER) === 'Bjorn Iron-Hand is now Advanced in Platewright. It is in the staff log.');
@@ -488,7 +488,7 @@ yes('P3 somebody who left cannot be picked', /not in the world now/.test(to(got,
     menu.setOffice({ staff: true });
     menu.open();
     const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
-    const nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5].children[0];
+    const nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5];
     const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
     const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
     const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };

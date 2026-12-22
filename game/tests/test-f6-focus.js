@@ -72,7 +72,7 @@ function between(start, end) {
 // questions, interrupted, applyFocus, and whatever holds an F6 focus.
 const arbiter = between('  const claims = {};', '  /*\n    NO CLOCK ON A CLAIM');
 // The top of the key handler, which is what buttonEvent reaches first.
-const keys = between('    // Reachable only while focus is down', '    /*\n      The skills panel.');
+const keys = between('    // Reachable only while focus is down', '    if (typeof menuTabKeyPress');
 const hideLine = /^      const hide = ([^;]+);/m.exec(src);
 
 yes('the focus arbiter is in the plugin', arbiter !== null);

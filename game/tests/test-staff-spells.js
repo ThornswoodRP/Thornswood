@@ -288,8 +288,8 @@ function chat(srv, actor) {
       !srv.S.knows(after, FLAMES) && after.spells.known.indexOf('Flames') !== -1 &&
       srv.P.spellPoints(after) === 1);
   const ch = chat(srv, ENCH);
-  yes('  and one chat line says what was learned and that staves are unlocked on K (' + ((ch[0] || {}).text || '') + ')',
-      ch.length === 1 && /The tome teaches you Flames/.test(ch[0].text) && /press K and unlock Flames under Staff spells/.test(ch[0].text));
+  yes('  and one chat line says what was learned and that staves are unlocked in the menu (' + ((ch[0] || {}).text || '') + ')',
+      ch.length === 1 && /The tome teaches you Flames/.test(ch[0].text) && /unlock Flames on Staff spells in the Esc menu/.test(ch[0].text));
 
   srv.said.length = 0;
   srv.read(ENCH, FLAMES_TOME);
@@ -367,8 +367,8 @@ function chat(srv, actor) {
 
   const no = srv.craft(ENCH, thunderRow);
   yes('a staff whose spell they could not learn is refused', !!no.refusal);
-  yes('  and the refusal names the spell and says to unlock it on K, with no tome (#1128)',
-      !!no.refusal && no.refusal.indexOf('Thunderbolt') !== -1 && /Press K and unlock it under Staff spells/.test(no.refusal) &&
+  yes('  and the refusal names the spell and says where to unlock it, with no tome (#1128)',
+      !!no.refusal && no.refusal.indexOf('Thunderbolt') !== -1 && /Unlock it on Staff spells in the Esc menu/.test(no.refusal) &&
       /No tome is needed/.test(no.refusal));
   yes('  with no em dash and no word player',
       !!no.refusal && no.refusal.indexOf('\u2014') === -1 && !/player/i.test(no.refusal));

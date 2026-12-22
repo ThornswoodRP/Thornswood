@@ -24,10 +24,10 @@
 //   B. With each panel up: a key reaches every key listener the page added,
 //      and a letter typed into one of its boxes is not refused.
 //   C. What each panel does with them: Escape closes the help, maneuver,
-//      board, ride, repair, treat, merchant, journal and party panels, F7
-//      closes the help, the maneuver key closes the maneuvers and a digit
+//      board, ride, repair, treat, merchant, journal and party panels, no
+//      letter or F7 does, the maneuver key closes the maneuvers and a digit
 //      starts one, Escape on a trade walks away, Enter answers the away
-//      prompt, J closes the journal.
+//      prompt.
 //   D. With no panel up, a key aimed at the chat box stops at the bridge and
 //      its letter is refused, and while somebody is typing it goes through.
 //
@@ -89,7 +89,10 @@ yes('the pages index.html loads are read too, the character choice among them ('
 // The Esc menu is one page in many files, read whole under its frame's name.
 const escMenu = require('../../tests/fixtures/esc-menu');
 const PAGES = OVERLAYS.concat(IN_INDEX).filter(function (f) { return f === 'thornswood-menu.js' || escMenu.files.indexOf(f) < 0; });
-function pageText(file) { return file === 'thornswood-menu.js' ? escMenu.source() : read('game', 'ui', file); }
+const THEMED = ['thornswood-help.js', 'thornswood-settings.js'];
+function pageText(file) {
+  return file === 'thornswood-menu.js' ? escMenu.source() : THEMED.indexOf(file) >= 0 ? escMenu.themed(file) : read('game', 'ui', file);
+}
 // A box made by createElement, or by a page's own el() helper over it.
 const BOX = /<input|<textarea|createElement\('(input|textarea)'\)|\bel\('(input|textarea)'/;
 
@@ -267,14 +270,13 @@ escCloses('thornswood-merchant.js', 'merchant', function (p) {
 escCloses('thornswood-journal.js', 'journal', function (p) {
   OPEN['thornswood-journal.js'].open(p);
   p.key('j', p.doc.body);
-  yes('C2 J closes the journal', !p.win.thornswoodJournal.isOpen());
+  yes('C2 J has no key of its own any more, and leaves the journal up', p.win.thornswoodJournal.isOpen());
 });
 escCloses('thornswood-help.js', 'help', function (p) {
   p.win.thornswoodHelp.open();
   p.key('k', p.doc.body);
-  yes('C2 another key leaves the help up', p.win.thornswoodHelp.isOpen());
   p.key('F7', p.doc.body);
-  yes('C2 F7, the help key, closes it', !p.win.thornswoodHelp.isOpen());
+  yes('C2 another key leaves the help up, F7 among them', p.win.thornswoodHelp.isOpen());
 });
 escCloses('thornswood-maneuvers.js', 'maneuver', function (p) {
   const m = p.win.thornswoodManeuvers;

@@ -85,6 +85,7 @@ const scalePath = path.join(UI, 'thornswood-scale.js');
 // nothing read from disk goes over the DevTools socket, CodeQL alert 334).
 const sources = {
   bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')),
+  theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')),
   scale: fs.existsSync(scalePath) ? C.fileUrl(scalePath) : '',
   panels: {}
 };
@@ -94,7 +95,7 @@ for (const f of Object.keys(PANELS)) { sources.panels[f] = C.fileUrl(path.join(U
    frame of its own, measured once drawn. */
 function expression() {
   return C.readText + ';\n(' + (async function (AT, PANELS, SIZES) {
-    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', panels: {} };
+    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme), scale: AT.scale ? readText(AT.scale) : '', panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame(w, h) {
       return new Promise(function (ok) {
@@ -120,6 +121,7 @@ function expression() {
             win.skyrimPlatform = { sendMessage: function () {} };
             win.THORNSWOOD = { textSize: text };
             win.eval(S.bridge);
+            win.eval(S.theme);
             if (S.scale) { win.eval(S.scale); }
             win.eval(S.panels[files[i]]);
             win.eval(PANELS[files[i]]);
@@ -186,12 +188,12 @@ async function main() {
   const settings = read(path.join(UI, 'thornswood-settings.js'));
   const front = read(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
   yes('E the Settings panel offers the text sizes and asks the front to set TextSize',
-      /data-text="/.test(settings) && /tell\('set TextSize ' \+/.test(settings) && /state\.textChoices/.test(settings));
+      /chips\('TextSize', state\.textChoices\.map\(/.test(settings) && /tell\('set ' \+ what\)/.test(settings));
   yes('E the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
       /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
       /TEXT_SIZE_CHOICES\.indexOf\(v\) >= 0 \? v : 100/.test(front));
   yes('E the front writes TextSize from the panel, 100 taking its line out',
-      /name === 'TextSize'/.test(front) && /value = v === 100 \? null : String\(v\);/.test(front));
+      /name === 'TextSize'/.test(front) && /changes = \[\[name, v === 100 \? null : String\(v\)\]\];/.test(front));
   yes('E the front hands the page textSize and has every panel fitted again',
       /c\.textSize=' \+ TEXT_SIZE/.test(front) && /window\.thornswoodScale\.settings\(\)/.test(front) &&
       (front.match(/textSize: TEXT_SIZE/g) || []).length === 3);

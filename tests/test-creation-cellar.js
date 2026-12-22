@@ -187,29 +187,22 @@ ok('the page has no Starting Location tab: the doors are the only way to choose'
 // ---------------------------------------------------------- the front --
 const commands = [];
 const client = vm.createContext({
-  ESC: 1, SKILLS_KEY: 37, JOURNAL_MENU: 'Journal Menu',
-  skillsHallWalking: false, claims: {}, hallDoorEscapeAt: 0,
-  journalOpen: false, journalShuts: 0,
-  Date: { now: () => 1000 },
-  tellServer: (command) => commands.push(command),
-  sp: { Ui: { isMenuOpen: () => client.journalOpen } },
-  shutJournal: () => { client.journalShuts++; }
+  ESC: 1, skillsHallWalking: false, claims: {},
+  tellServer: (command) => commands.push(command)
 });
 const returnKey = front.match(/^  function returnFromHallWalk\([^\n]*\{[\s\S]*?^  }/m);
-ok('the game handles the keys that take a walk back to the panel', !!returnKey);
+ok('the game handles the key that takes a walk back to the panel', !!returnKey);
 vm.runInContext(returnKey[0], client);
-ok('not walking, K is the panel\'s as always', client.returnFromHallWalk({ code: 37 }) === false);
+ok('not walking, Escape is the menu\'s as always', client.returnFromHallWalk({ code: 1 }) === false);
 client.skillsHallWalking = true;
 client.claims.chat = true;
-ok('chat keeps its keys', client.returnFromHallWalk({ code: 37 }) === false);
+ok('chat keeps its keys', client.returnFromHallWalk({ code: 1 }) === false);
 client.claims.chat = false;
 ok('E stays the game\'s, so a door can be opened', client.returnFromHallWalk({ code: 18 }) === false);
-ok('K and Escape take the walk back to the panel',
-  client.returnFromHallWalk({ code: 37 }) === true && client.returnFromHallWalk({ code: 1 }) === true && client.hallDoorEscapeAt === 1000);
-client.journalOpen = true;
-ok('a game menu already open is shut at once',
-  client.returnFromHallWalk({ code: 1 }) === true && client.journalShuts === 1 && client.hallDoorEscapeAt === 0);
-ok('each sends the return to the server', JSON.stringify(commands) === JSON.stringify(Array(3).fill('/pick halldoor return')));
+ok('Escape takes the walk back to the panel, and that is what the server is asked',
+  client.returnFromHallWalk({ code: 1 }) === true && JSON.stringify(commands) === JSON.stringify(['/pick halldoor return']));
+ok('Skyrim\'s own menu is kept shut under it: the client holds Escape back the whole time a character is made',
+  /keepEscKey\(\(\(escMenuIn && escMenuHas\) \|\| skillsCreating\) && /.test(front));
 ok('the walk\'s notification says to open the door of the hold', /Open the door of the hold you want to start in\./.test(front));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

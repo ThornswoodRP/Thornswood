@@ -19,7 +19,7 @@
 
   THE CONTRACT with thornswood-front.js:
     window.thornswoodJournal = {
- open, close, toggle, isOpen, setData, setKey }
+ open, close, toggle, isOpen, setData }
     page -> plugin  'journal:ready' | 'journal:opened' | 'journal:closed'
 
   Most actions use /journal; exact page saves use /journal-write-v1 with a
@@ -44,9 +44,6 @@
   function jd() { return journalData || data; }
   var shown = false, escHost = null;
   var root = null;
-  // JournalKey's name as bound, from the front (setKey); J on a fresh
-  // install. The Settings panel moves it with the game running (#3126).
-  var keyName = 'J';
   var openBook = '';     // which journal is being read
   var openPage = '';     // which page inside it
   var editing = false;
@@ -134,65 +131,65 @@
   var CSS = [
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
+    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
     '#' + ID + '.on{display:grid;place-items:center}',
     '#' + ID + ' .panel{width:1040px;max-width:calc(100vw - 48px);height:660px;',
     '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
+    '  background:rgba(11,10,8,.94);border:1px solid var(--edge,rgba(198,170,109,.42));',
+    '  outline:1px solid var(--line,rgba(198,170,109,.14));outline-offset:4px;',
     '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
     '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
+    '  color:var(--bright,#f6e9c8);border-bottom:1px solid var(--line,rgba(198,170,109,.22))}',
     '#' + ID + ' .cols{display:grid;grid-template-columns:280px 1fr;overflow:hidden}',
-    '#' + ID + ' .side{overflow:auto;border-right:1px solid rgba(198,170,109,.22);padding:16px 14px;',
+    '#' + ID + ' .side{overflow:auto;border-right:1px solid var(--line,rgba(198,170,109,.22));padding:16px 14px;',
     '  font-size:15px}',
     '#' + ID + ' .main{overflow:auto;padding:18px 24px;font-size:17px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);display:flex;gap:10px;',
-    '  align-items:center;font-size:13.5px;font-style:italic;color:rgba(217,207,180,.7)}',
+    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line,rgba(198,170,109,.22));display:flex;gap:10px;',
+    '  align-items:center;font-size:13.5px;font-style:italic;color:var(--dim,rgba(217,207,180,.7))}',
     '#' + ID + ' h3{margin:14px 0 7px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
+    '  color:var(--acc,rgba(198,170,109,.85));font-weight:normal;border-bottom:1px solid var(--line,rgba(198,170,109,.22))}',
     '#' + ID + ' h3:first-child{margin-top:0}',
     // The K panel's button at 11px rather than its 13px. Uppercase and spaced
     // is wider than the old buttons were, and at 12px Save no longer fit on
     // the line with the page's title and went onto one of its own, pushing
     // the text box down (measured in Edge at 1920 by 1080, 24 September).
     '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
+    '  border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.25));color:var(--acc,#e9d19b);',
     '  padding:6px 12px;font-size:14px;line-height:18px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#' + ID + ' button.go{background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b);color:var(--acc-ink,#1b1205)}',
     // A journal in the list and a page tab are names rather than actions, so
     // they read as the K panel's cards and choices do, not as its buttons.
     '#' + ID + ' .item{display:block;width:100%;text-align:left;margin-bottom:6px;',
-    '  padding:9px 12px;border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);',
-    '  color:#f6e9c8;font-size:15px;letter-spacing:.02em;text-transform:none;white-space:normal}',
-    '#' + ID + ' .item.sel{border-color:rgba(198,170,109,.55);background:rgba(120,94,44,.24);',
-    '  box-shadow:inset 3px 0 0 0 #c6aa6d}',
+    '  padding:9px 12px;border:1px solid var(--line,rgba(198,170,109,.30));background:var(--panel,rgba(0,0,0,.20));',
+    '  color:var(--bright,#f6e9c8);font-size:15px;letter-spacing:.02em;text-transform:none;white-space:normal}',
+    '#' + ID + ' .item.sel{border-color:var(--edge,rgba(198,170,109,.55));background:var(--accsoft,rgba(120,94,44,.24));',
+    '  box-shadow:inset 3px 0 0 0 var(--acc,#c6aa6d)}',
     '#' + ID + ' .item.go{text-align:center;font-size:12px;letter-spacing:.14em;text-transform:uppercase;',
-    '  background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .item .c{float:right;color:rgba(217,207,180,.7);font-size:12px;font-style:italic}',
-    '#' + ID + ' button[data-page]{font-size:13.5px;letter-spacing:.02em;text-transform:none;color:#d9cfb4;',
-    '  border-color:rgba(198,170,109,.30);background:rgba(0,0,0,.20)}',
-    '#' + ID + ' button[data-page].go{border-color:#e9d19b;background:rgba(201,162,75,.20);color:#f6e9c8}',
-    '#' + ID + ' input,#' + ID + ' textarea,#' + ID + ' select{font-family:inherit;font-size:16px;color:#f6e9c8;',
-    '  background:rgba(0,0,0,.35);border:1px solid rgba(198,170,109,.30);padding:8px 10px;width:100%}',
-    '#' + ID + ' input:focus,#' + ID + ' textarea:focus,#' + ID + ' select:focus{border-color:rgba(198,170,109,.55)}',
+    '  background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b);color:var(--acc-ink,#1b1205)}',
+    '#' + ID + ' .item .c{float:right;color:var(--dim,rgba(217,207,180,.7));font-size:12px;font-style:italic}',
+    '#' + ID + ' button[data-page]{font-size:13.5px;letter-spacing:.02em;text-transform:none;color:var(--text,#d9cfb4);',
+    '  border-color:var(--line,rgba(198,170,109,.30));background:var(--panel,rgba(0,0,0,.20))}',
+    '#' + ID + ' button[data-page].go{border-color:var(--acc,#e9d19b);background:var(--accsoft,rgba(201,162,75,.20));color:var(--bright,#f6e9c8)}',
+    '#' + ID + ' input,#' + ID + ' textarea,#' + ID + ' select{font-family:inherit;font-size:16px;color:var(--bright,#f6e9c8);',
+    '  background:var(--field,rgba(0,0,0,.35));border:1px solid var(--line,rgba(198,170,109,.30));padding:8px 10px;width:100%}',
+    '#' + ID + ' input:focus,#' + ID + ' textarea:focus,#' + ID + ' select:focus{border-color:var(--edge,rgba(198,170,109,.55))}',
     // the list the select drops down is drawn on its own, so it gets a solid
     // colour rather than a see-through one
-    '#' + ID + ' option{background:#1b1205;color:#d9cfb4}',
+    '#' + ID + ' option{background:var(--field,#1b1205);color:var(--text,#d9cfb4)}',
     '#' + ID + ' textarea{min-height:300px;resize:vertical;line-height:1.55;font-size:15px}',
     '#' + ID + ' .bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}',
     '#' + ID + ' .bar .grow{flex:1}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:8px 2px;line-height:1.55}',
-    '#' + ID + ' .read{white-space:pre-wrap;line-height:1.65;font-size:17px;color:#d9cfb4}',
-    '#' + ID + ' .from{color:rgba(217,207,180,.7);font-style:italic;font-size:12.5px;margin-bottom:10px}',
-    '#' + ID + ' .main b{font-weight:normal;font-size:16.5px;color:#f6e9c8}',
+    '#' + ID + ' .none{color:var(--dim,rgba(217,207,180,.7));font-style:italic;padding:8px 2px;line-height:1.55}',
+    '#' + ID + ' .read{white-space:pre-wrap;line-height:1.65;font-size:17px;color:var(--text,#d9cfb4)}',
+    '#' + ID + ' .from{color:var(--dim,rgba(217,207,180,.7));font-style:italic;font-size:12.5px;margin-bottom:10px}',
+    '#' + ID + ' .main b{font-weight:normal;font-size:16.5px;color:var(--bright,#f6e9c8)}',
     // The K panel's scrollbars, the same rules scoped to this panel, so the
     // journal has them whether or not the K panel's page loaded first.
     '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
+    '#' + ID + ' ::-webkit-scrollbar-track{background:var(--panel,rgba(0,0,0,.25))}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb{background:var(--line,rgba(198,170,109,.35));border:2px solid transparent;',
     '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:var(--edge,rgba(233,209,155,.55));background-clip:padding-box}',
     '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
   ].join('\n');
 
@@ -241,7 +238,7 @@
     root.innerHTML =
       '<div class="panel">' +
       '<h2>Journals</h2>' +
-      '<div id="' + ID + '-leave-choice" hidden role="group" aria-labelledby="' + ID + '-leave-title" style="padding:12px 18px;border:1px solid #c6aa6d;margin:8px 0">' +
+      '<div id="' + ID + '-leave-choice" hidden role="group" aria-labelledby="' + ID + '-leave-title" style="padding:12px 18px;border:1px solid var(--acc,#c6aa6d);margin:8px 0">' +
       '<p id="' + ID + '-leave-title">Discard unsaved page changes before leaving this page?</p>' +
       '<button type="button" id="' + ID + '-keep">Keep editing</button>' +
       '<button type="button" id="' + ID + '-discard">Discard and continue</button></div>' +
@@ -313,11 +310,6 @@
         if (ev.repeat) return;
         if (destructiveArm) { resetDestructive(); return; }
         if (pendingLeave) cancelLeave(true); else close();
-        return;
-      }
-      if (keyName && String(ev.key || '').toUpperCase() === keyName.toUpperCase() &&
-          !ev.ctrlKey && !ev.altKey && !ev.metaKey && !typing(ev.target)) {
-        ev.preventDefault(); close();
       }
     });
     return root;
@@ -486,7 +478,7 @@
         html += '<button class="item' + (readingShared === j ? ' sel' : '') +
                 '" data-shared="' + j + '">' + esc(shared[j].title) +
                 '<span class="c">' + shared[j].pages.length + '</span>' +
-                '<div style="color:rgba(217,207,180,.7);font-size:12px;font-style:italic">from ' + esc(shared[j].from) + '</div></button>';
+                '<div style="color:var(--dim,rgba(217,207,180,.7));font-size:12px;font-style:italic">from ' + esc(shared[j].from) + '</div></button>';
       }
     }
     if (escHost && escSection !== 'journal') html = '';
@@ -724,7 +716,7 @@
       '<button data-do="dropbook">Throw away</button>' +
       '</div>' +
       '<div class="bar">' +
-      '<span style="color:rgba(198,170,109,.85);font-size:13px;letter-spacing:.18em;text-transform:uppercase">Share with</span>' +
+      '<span style="color:var(--acc,rgba(198,170,109,.85));font-size:13px;letter-spacing:.18em;text-transform:uppercase">Share with</span>' +
       pick +
       '<button data-do="sharebook">Whole journal</button>' +
       '<button data-do="unsharebook">Stop sharing</button>' +
@@ -806,7 +798,7 @@
   function drawJournalFoot() {
     var foot = root && root.querySelector('#' + ID + '-foot');
     if (foot) foot.textContent = (draftSourceMissing() ? 'This page is no longer available. Your unsaved text is kept here for copying. ' : '') + leaveNotice + (pageDraft ? 'Unsaved changes. ' : '') +
-      'Escape' + (keyName ? ' or ' + keyName : '') + ' closes this. Sharing needs them to be a friend.';
+      'Escape closes this. Sharing needs them to be a friend.';
   }
 
   function accessSelect(id){return '<select id="'+ID+'-'+id+'" aria-label="Share access"><option value="read">Read</option><option value="edit">Read and write</option><option value="share">Read, write and share</option><option value="write">Write only</option></select>';}
@@ -982,15 +974,6 @@
     scaleFor: scaleFor,
     fit: fit,
     /*
-      JournalKey's name, as the front has it bound, so the key that opened
-      this closes it wherever it is. A key the front has no name for (#57,
-      say) is not one this page can hear, so only Escape closes it then; the
-      same as the P panel's setKey (#1919).
-    */
-    setKey: function (name) {
-      var n = String(name == null ? '' : name);
-      keyName = n.charAt(0) === '#' ? '' : n;
-      if (shown) { draw(); }
     },
     setData: function (d) {
       took(function () { data = d || null; });
