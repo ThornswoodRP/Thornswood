@@ -22,6 +22,11 @@
       asks that Python first, so the harnesses that run bot.py
       (tests\test-staff-commands.js and the others that use bot-python.js)
       find the bot's libraries.
+    - typescript 7.0.2 in gamemode-tsc under RUNNER_TEMP, its bin\tsc named
+      in THORNSWOOD_TSC, for scripts\dev\Check-GamemodeTypes.js and
+      tests\test-5346-gamemode-types.js, which type check the gamemode's
+      parts (#5346). The check refuses any other version, so this pin and
+      its own move together.
     - every NuGet package the harnesses' .NET builds use, in NuGet's folder,
       by scripts\dev\Restore-HarnessPackages.ps1 (#9014), so no harness
       downloads one inside its 300 s clock. Run with the .NET SDK on PATH
@@ -33,7 +38,7 @@
 
   Run before the harnesses, with pwsh and a Python 3.12 on PATH (setup-python),
   by .github\actions\harness-tools and nothing else.
-  Fails, saying which, when any of the three does not work.
+  Fails, saying which, when any of the four does not work.
 #>
 [CmdletBinding()]
 param()
@@ -47,6 +52,17 @@ $cache = Join-Path $env:RUNNER_TEMP 'herald-lint'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($env:GITHUB_ENV) { "THORNSWOOD_ESLINT_CACHE=$cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
 Write-Host ('eslint is in ' + $cache + ' (THORNSWOOD_ESLINT_CACHE)')
+
+# The pinned TypeScript compiler for the gamemode's type check (#5346).
+$tsc = Join-Path $env:RUNNER_TEMP 'gamemode-tsc'
+& npm install --prefix $tsc --no-save --no-audit --no-fund --silent typescript@7.0.2
+$tscBin = Join-Path (Join-Path (Join-Path (Join-Path $tsc 'node_modules') 'typescript') 'bin') 'tsc'
+if (-not (Test-Path -LiteralPath $tscBin)) {
+    Write-Host '::error::could not install typescript 7.0.2 into gamemode-tsc, so the gamemode type check has no compiler'
+    exit 1
+}
+if ($env:GITHUB_ENV) { "THORNSWOOD_TSC=$tscBin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+Write-Host ('typescript 7.0.2 is in ' + $tsc + ' (THORNSWOOD_TSC)')
 
 $venv = Join-Path $env:RUNNER_TEMP 'harness-bot-venv'
 & python -m venv $venv

@@ -286,10 +286,15 @@ WHAT IT PUTS IN THE PLUGIN
       takes every actor the server does not own out of each game, so a
       summon flashed and went and nobody else saw it. The server makes it
       instead (game/gamemode/summons.ts). Every winning magic effect whose
-      archetype is SummonCreature (18) is copied with its archetype set to
-      Script (1), every other field as it was, its creature (the
-      associated item) included: a Script effect with no script does
-      nothing in anybody's game, and the server reads the creature off it.
+      archetype is SummonCreature (18) and that names its creature (the
+      associated item) is copied with its archetype set to Script (1),
+      every other field as it was, its creature included: a Script effect
+      with no script does nothing in anybody's game, and the server reads
+      the creature off it. A SummonCreature effect that names no creature
+      summons nothing by its archetype, and is left as it is (#9871):
+      Dawnguard's werewolf howl that calls ice wolves is one, its wolves
+      placed by its script (HowlWerewolfSummonWolvesSCRIPT), not by the
+      effect.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -2522,13 +2527,17 @@ def drop_starting_spells(pairs, source, removed):
 
 def summon_effects(plugins, win):
     """Every winning magic effect that summons a creature in the caster's own
-    game (#9538), sorted by its id: [entry]."""
+    game (#9538), sorted by its id: [entry]. That is a SummonCreature effect
+    that names its creature. One that names none makes nothing by its
+    archetype (#9871: Dawnguard's werewolf howl, whose script places its
+    wolves), so it is not one."""
     out = []
     for (tag, g), e in sorted(win.items(), key=lambda kv: (kv[0][0], kv[0][1])):
         if tag != b'MGEF' or e.flags & DELETED:
             continue
         data = dict(subrecords(plugins[e.pi].data(e))).get(b'DATA', b'')
-        if len(data) >= MGEF_ARCHETYPE + 4 and struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0] == SUMMON_CREATURE:
+        if len(data) >= MGEF_ARCHETYPE + 4 and struct.unpack_from('<I', data, MGEF_ARCHETYPE)[0] == SUMMON_CREATURE \
+                and struct.unpack_from('<I', data, MGEF_ASSOCIATED)[0]:
             out.append(e)
     return out
 

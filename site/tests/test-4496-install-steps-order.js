@@ -93,25 +93,24 @@ yes('B6 What you need still says any build', /on any build/.test(join.split('\n#
 // reads and writes the site's config.json. The alpha and open wordings each
 // have their own Discord step, and every step after it is shared.
 const dl = read('site/lib/downloads.js');
-const code = dl.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
-const h3 = (code.match(/<h3>[^<]*<\/h3>/g) || []).map(function (s) { return s.slice(4, -5); });
+const code = dl.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+// Each step('its line', ...) in the order they are written; the first one's
+// line is one of two, by the switch.
+const h3 = (code.match(/\bstep\((?:open \? '[^']*' : )?'[^']*'/g) || []).map(function (s) { return s.slice(s.lastIndexOf("'", s.length - 2) + 1, -1); });
 const at = h3.findIndex(function (t) { return /Take the installer/.test(t); });
 const rest = at < 0 ? [] : h3.slice(at + 1);
 yes('C1 after Take the installer come Downgrade, the collection, Connect Discord, Play (got ' +
     rest.map(function (t) { return kind(t) || t; }).join(', ') + ')',
     same(rest.map(kind), ORDER));
 const WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
-const counts = (code.match(/then (\w+) steps<\/h2>/g) || []).map(function (s) { return s.split(' ')[1]; });
+const head = (/'<h2>' \+ \(open \? '([^']*)' : '([^']*)'\) \+ '<\/h2>/.exec(code) || []).slice(1);
+const counts = head.map(function (h) { return (/then (\w+) steps$/.exec(h) || [])[1]; });
 yes('C2 both headings, alpha and open, count the steps after the Discord one (say ' +
     (counts.join(' and ') || 'none') + ', there are ' + (rest.length + 1) + ')',
     counts.length === 2 && counts.every(function (c) { return WORDS.indexOf(c) === rest.length + 1; }));
-const ledeAt = code.lastIndexOf("'", code.indexOf('<p class="lede">You need'));
-const lede = ledeAt < 0 ? '' : code.slice(ledeAt, code.indexOf('</p>', ledeAt) + 5);
-const ledeText = (lede.match(/'((?:[^'\\]|\\.)*)'/g) || []).map(function (s) { return s.slice(1, -1); })
-  .join('').replace(/<[^>]*>/g, '');
-yes('C3 it says any build of Skyrim Special Edition, not that it must be on 1.6.1170 (says "' +
-    ledeText.replace(/\s+/g, ' ').slice(0, 90) + '...")',
-    /on any build/.test(ledeText) && !/on build 1\.6\.1170/.test(ledeText));
+yes('C3 Downgrade is for a Skyrim on another build, so any build will do, and it names the server\'s',
+    rest.some(function (t) { return /^Downgrade, if your Skyrim is on another build$/.test(t); }) &&
+    /Server build 1\.6\.1170/.test(code) && !/on build 1\.6\.1170/.test(code));
 
 // ---------------------------------------------------------- D. help.md --
 const help = read('site/data/help.md');
