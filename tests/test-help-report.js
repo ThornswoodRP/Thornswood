@@ -44,6 +44,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
+const botPython = require('./bot-python');
 
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const SITE = path.join(REPO_DIR, 'site', 'server.js');
@@ -92,7 +93,12 @@ const WORLD = {
   0xff000014: { profileId: 14, name: 'Lydia Stormblade', cell: 'Whiterun', pos: [0, 0, 0] }
 };
 const STAFF = { 12: true, 13: true };
+const prayerViews = new Map();
+let shrineInReach = true;
+const properties = {};
 const fakeMp = {
+  makeProperty(name, options) { properties[name] = options; },
+  set(id, property, value) { if (property === 'thornswoodShrinePrayer') prayerViews.set(id, value); },
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
     const a = WORLD[id];
@@ -109,10 +115,15 @@ const fakeMp = {
 const g = {};
 function loadBlock() {
   if (!block) return null;
-  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-    block + '\nreturn globalThis.__thornswoodAskStaff;');
-  return run(fakeMp, require, g, { log() { } }, URL, Buffer);
+  const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
+  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach', 'bless', 'setInterval',
+    characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;');
+  return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach,
+    () => { shrineBlessings++; return 'You take the blessing of Kyne.'; },
+    (visitSweep) => { leaveShrineVisit = visitSweep; });
 }
+let shrineBlessings = 0;
+let leaveShrineVisit;
 const ask = loadBlock();
 yes('the block hands handle() its ask', !!(ask && typeof ask.ask === 'function'));
 
@@ -197,11 +208,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       const parts = String(text).trim().split(/\s+/);
       const word = parts[0].toLowerCase();
       const fn = new Function('word', 'parts', 'profileId', 'actorId', 'toProfile',
-        'needCharacter', 'g', 'isDev',
+        'needCharacter', 'g', 'isDev', 'cmd',
         'return (function () {\n' + branch + '\n    return "fell through";\n  })();');
       const out = fn(word, parts, profileId, actorId, toProfile,
         function () { if (actorId) return true; toProfile(profileId, 'no character'); return false; },
-        withBlock === false ? {} : g, function (pid) { return !!STAFF[pid]; });
+        withBlock === false ? {} : g, function (pid) { return !!STAFF[pid]; }, {proven:true,reportChat:[]});
       return { toProfile, out };
     }
 
@@ -255,14 +266,14 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
           r.toProfile.to(12).length === 0 && r.toProfile.to(13).length === 1);
 
       // Same person again inside the hour.
-      r = handleLine('/report Brynjolf took my shield too', 11, 0xff000011);
-      yes('the same report about the same person inside an hour is refused',
+      r = handleLine('/report #12 took my shield too', 11, 0xff000011);
+      yes('a name and the same character number share the report cooldown',
           r.toProfile.said.length === 1 && /You reported them/.test(r.toProfile.said[0].text));
 
       // Asked wrong, and about yourself.
       r = handleLine('/report', 11, 0xff000011);
       yes('/report on its own says how to use it',
-          r.toProfile.said.length === 1 && /\/report Lydia shoved me/.test(r.toProfile.said[0].text));
+          r.toProfile.said.length === 1 && /\/report #123456789 shoved me/.test(r.toProfile.said[0].text));
       r = handleLine('/report Lydia Stormblade', 11, 0xff000011);
       yes('/report with a name and no reason asks for the reason',
           r.toProfile.said.length === 1 && /Say what Lydia Stormblade did/.test(r.toProfile.said[0].text));
@@ -309,6 +320,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       // Every reply the block can give, in plain words.
       yes('every line said in this run follows the words rules (' + EVERY.length + ' lines)',
           EVERY.length > 20 && EVERY.every(fair));
+
+      r = handleLine('/report #123456789 pushed me by the bridge', 11, 0xff000011);
+      await settle(r.toProfile, 3);
+      yes('an offline number reaches staff by its displayed number',
+          r.toProfile.to(13).some(line => line.includes('reported #123456789: pushed me by the bridge')));
     }
 
     // ------------------------------------------------------- 2. the site --
@@ -324,6 +340,9 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     const rep = rows.find((x) => x.kind === 'report' && x.about === 'Lydia Stormblade');
     yes('the report landed in the inbox, naming who it is about',
         rep && rep.title === 'shoved me off the bridge' && rep.aboutProfileId === 14);
+    const numberReport = rows.find(x => x.kind === 'report' && x.about === '#123456789');
+    yes('the site preserves both the displayed number and the exact offline target',
+        numberReport?.aboutProfileId === 123456789 && numberReport.title === 'pushed me by the bridge');
 
     let r2 = await request(port, 'POST', '/api/report/game', {}, { kind: 'help', profileId: 5 });
     yes('the game route refuses a post with no key', r2.status === 401);
@@ -364,7 +383,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     // --------------------------------------------------------- 3. the bot --
     // The Python the bot itself runs on, not whichever is first on PATH
     // (#2437): on One that is 3.9, which bot\_pyguard.py refuses.
-    const py = require('./bot-python').find();
+    const py = botPython.find();
     if (!py.cmd) {
       console.log('SKIP  no Python here loads the bot, so the staff channel line is not checked here ' +
                   '(bot\\tests\\test-reports.py covers it): ' + py.why);
@@ -382,7 +401,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       ].join('\n'));
       const said = spawnSync(py.cmd, py.args.concat([probe]), { encoding: 'utf8',
         env: Object.assign({}, process.env, { BOT_DIR: BOT, INBOX: path.join(dir, 'data', 'for-bot', 'inbox.json'),
-                                              PYTHONDONTWRITEBYTECODE: '1' }) });
+                                              THORNSWOOD_BOT_DATA: botPython.dataFolder(), PYTHONDONTWRITEBYTECODE: '1' }) });
+      if (said.status !== 0) throw new Error(String(said.stderr || said.error || 'the bot probe failed').trim());
       let lines = [];
       try { lines = JSON.parse(String(said.stdout).trim().split('\n').pop()); } catch (e) { lines = []; }
       yes('the bot reads every one of those rows into a staff channel line', lines.length === inbox().length);
@@ -394,6 +414,153 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
           lines.some((l) => /Tester reported Brynjolf on the site/.test(l) && l.indexOf('<@' + ADMIN_ID + '>') >= 0));
       yes('and every staff line follows the words rules', lines.every(fair));
     }
+    const actor = 0xff000014;
+    const toProfile = collector();
+    const prayerFile = path.join(dir, 'data', 'for-bot', 'prayers.json');
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    let draft = prayerViews.get(actor);
+    yes('a shrine offers a prayer only to the character who touched it', !!draft && prayerViews.size === 1);
+    {
+      // The client's script runs every frame; each write is drawn once (#4785).
+      const own = properties.thornswoodShrinePrayer;
+      const script = own ? new Function('ctx', own.updateOwner) : null;
+      const st = {};
+      let drawn = 0;
+      const frame = function () {
+        script({ value: prayerViews.get(actor), state: st, sp: { browser: { executeJavaScript: function () { drawn++; } } } });
+      };
+      if (script) { for (let i = 0; i < 120; i++) { frame(); } }
+      yes('the shrine\'s panel is drawn once for its write, not once a frame (' + drawn + ' in 120 frames)', drawn === 1);
+      const firstId = draft.id;
+      ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+      if (script) { for (let i = 0; i < 120; i++) { frame(); } }
+      yes('and the next write is drawn once more', drawn === 2);
+      draft = prayerViews.get(actor);
+      yes('reopening the shrine preserves its visit', draft.id === firstId);
+    }
+    ask.submitPrayer(actor, 14, 'different', 'Guide my steps.', toProfile);
+    yes('a mismatched draft does not write a prayer', !fs.existsSync(prayerFile) &&
+      toProfile.to(14).some((line) => line.includes('Come back to the shrine')));
+    shrineInReach = false;
+    ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    yes('walking away from a shrine prevents a submission', !fs.existsSync(prayerFile));
+    shrineInReach = true;
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    draft = prayerViews.get(actor);
+    ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('a prayer in flight excludes the blessing', shrineBlessings === 0);
+    for (let i = 0; i < 50 && prayerViews.get(actor).result !== 'sent'; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const prayers = JSON.parse(fs.readFileSync(prayerFile, 'utf8'));
+    yes('a valid prayer is saved in the private Dev outbox',
+      prayers.length === 1 && prayers[0].deity === 'Kyne' && prayers[0].said === 'Guide my steps.' &&
+      prayers[0].dev === true && prayerViews.get(actor).result === 'sent');
+    yes('the regular staff report inbox never contains the prayer',
+      !inbox().some((row) => row.id === draft.id || row.title === 'Guide my steps.'));
+    const retry = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': KEY },
+      { id: draft.id, deity: 'Kyne', profileId: 14, name: 'Lydia Stormblade', said: 'Guide my steps.' });
+    yes('repeating a saved request is safe and keeps one record',
+      retry.status === 200 && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('reopening a settled visit still excludes the blessing', shrineBlessings === 0);
+    shrineInReach = false;
+    leaveShrineVisit();
+    shrineInReach = true;
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    const newVisit = prayerViews.get(actor);
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('a stale prayer ticket cannot claim a blessing on a new visit', shrineBlessings === 0);
+    ask.takeShrineBlessing(actor, 14, newVisit.id, toProfile);
+    ask.takeShrineBlessing(actor, 14, newVisit.id, toProfile);
+    ask.submitPrayer(actor, 14, newVisit.id, 'A second prayer.', toProfile);
+    yes('the new visit grants the blessing only once and sends no prayer', shrineBlessings === 1 &&
+      prayerViews.get(actor).choice === 'blessing' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    {
+      // A faction's semester at its shrine (#8583): offered to its members
+      // only, beside the blessing and the prayer, once a visit.
+      const member = {};
+      const studied = [];
+      g.__thornswoodProgression = { TRADITIONS: { daedric: { name: 'the Daedric Cults' } } };
+      g.__thornswoodCollege = {
+        traditionsOf: (id) => (member[id] || []).slice(),
+        traditionStudy: (id, key, where) => { studied.push([id, key, where]); return 'A semester with the Daedric Cults, ' + where + ': 2 spell points.'; }
+      };
+      ask.offerPrayer(actor, 23, 'Azura', 'azura:Test.esp', 'daedric');
+      yes('a Daedric shrine offers no semester to somebody outside the Daedric Cults',
+        prayerViews.get(actor).study === '' && ask.atFactionPlace(actor, 'daedric') === false);
+      ask.studyAtShrine(actor, 14, prayerViews.get(actor).id, toProfile);
+      yes('and a study line from them takes no semester', studied.length === 0 &&
+        toProfile.to(14).some((line) => line.includes('Nobody studies at this shrine')));
+      member[actor] = ['daedric'];
+      ask.offerPrayer(actor, 23, 'Azura', 'azura:Test.esp', 'daedric');
+      const visit = prayerViews.get(actor);
+      yes('a member is offered the Daedric Cults\' semester at it', visit.study === 'the Daedric Cults' && visit.studied === false);
+      yes('and stands at their faction\'s place there, which is no other faction\'s',
+        ask.atFactionPlace(actor, 'daedric') === true && ask.atFactionPlace(actor, 'volkihar') === false);
+      ask.studyAtShrine(actor, 14, visit.id, toProfile);
+      ask.studyAtShrine(actor, 14, visit.id, toProfile);
+      yes('Study takes the semester once a visit, named by the shrine', studied.length === 1 &&
+        studied[0][1] === 'daedric' && studied[0][2] === 'at the shrine of Azura' &&
+        prayerViews.get(actor).studied === true && /A semester with the Daedric Cults/.test(prayerViews.get(actor).studyLine));
+      shrineInReach = false;
+      yes('walking away leaves the place', ask.atFactionPlace(actor, 'daedric') === false);
+      shrineInReach = true;
+      ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp', '');
+      yes('a shrine of the Nine offers no faction semester', prayerViews.get(actor).study === '' &&
+        ask.atFactionPlace(actor, 'daedric') === false);
+      const acts = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode', 'scripted-activators.ts'), 'utf8');
+      const daedric = (acts.match(/who: '(\w+)'[^\n]*tradition: 'daedric'/g) || []).map((m) => /who: '(\w+)'/.exec(m)[1]).sort();
+      yes('the four Daedric shrines the server answers are the Daedric Cults\' places, and no shrine of the Nine (' + daedric.join(', ') + ')',
+        daedric.join(',') === 'Azura,Boethiah,Mephala,Nocturnal' &&
+        /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc, SHRINES\[baseDesc\]\.tradition \|\| ''\)/.test(acts));
+      const helpUi = fs.readFileSync(path.join(__dirname, '..', 'game', 'ui', 'thornswood-help.js'), 'utf8');
+      const front = fs.readFileSync(path.join(__dirname, '..', 'game', 'plugins', 'thornswood-front.js'), 'utf8');
+      const route = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode', 'teleport.ts'), 'utf8');
+      yes('Study on the shrine panel reaches studyAtShrine: the page, the front plugin and the command',
+        /tell\('study ' \+ prayerView\.id\)/.test(helpUi) &&
+        /tellServer\('\/shrine-study ' \+ what\.slice\('help:study '\.length\)\)/.test(front) &&
+        /word === '\/shrine-study'\) \{\s*prayers\.studyAtShrine\(actorId, profileId, parts\[1\], toProfile\)/.test(route));
+
+      // A faction's altar (#8583): the Volkihar Clan's Blood Chalice. Its
+      // window holds Study alone, for members only, and no blessing or prayer.
+      g.__thornswoodProgression.TRADITIONS.volkihar = { name: 'the Volkihar Clan' };
+      studied.length = 0;
+      const shown = prayerViews.get(actor);
+      const no = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      yes('an altar refuses somebody outside its faction with a line and opens no window (' + no + ')',
+        no === 'No: only members of the Volkihar Clan study here.' && prayerViews.get(actor) === shown &&
+        ask.atFactionPlace(actor, 'volkihar') === false);
+      member[actor] = ['volkihar'];
+      const yesLine = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      const altar = prayerViews.get(actor);
+      yes('a member gets the altar\'s window: Study, headed with its name, marked an altar',
+        yesLine === '' && altar.altar === true && altar.deity === 'The Blood Chalice' &&
+        altar.study === 'the Volkihar Clan' && ask.atFactionPlace(actor, 'volkihar') === true);
+      const blessedBefore = shrineBlessings;
+      ask.takeShrineBlessing(actor, 14, altar.id, toProfile);
+      ask.submitPrayer(actor, 14, altar.id, 'To the blood.', toProfile);
+      yes('an altar gives no blessing and sends no prayer', shrineBlessings === blessedBefore &&
+        prayerViews.get(actor).choice === '' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      yes('Study at the altar takes the clan\'s semester once, named by the altar (' + (studied[0] || []).join(' | ') + ')',
+        studied.length === 1 && studied[0][1] === 'volkihar' && studied[0][2] === 'at the Blood Chalice' &&
+        prayerViews.get(actor).studied === true);
+      // The client presses it once (#9022), so no list of bases tells it so.
+      yes('the Blood Chalice in Volkihar Keep is the Volkihar Clan\'s altar, its press answered by offerAltar',
+        /'1419f:Dawnguard\.esm': \{ title: 'The Blood Chalice', tradition: 'volkihar' \}/.test(acts) &&
+        /altars\.offerAltar\(casterRefrId, refrId, altar\.title, baseDesc, altar\.tradition\)/.test(acts));
+      yes('the panel draws an altar as its name and the Study row, with no blessing or prayer',
+        /prayerView\.altar \? prayerView\.deity : 'Shrine of ' \+ prayerView\.deity/.test(helpUi) &&
+        /if \(prayerView && prayerView\.altar\) \{[^}]*body\.innerHTML = '';[^}]*\} else \{\s*drawPrayerChoice\(body, foot\);/.test(helpUi));
+      delete g.__thornswoodProgression;
+      delete g.__thornswoodCollege;
+    }
+    const denied = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': 'wrong' }, {});
+    yes('the prayer endpoint requires the game server key', denied.status === 401);
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);
   } finally {

@@ -10,7 +10,8 @@
 // collection to Vortex. Each place that gives the install steps (join.md's
 // collection step, help.md's first install, the Downloads page's collection
 // step) now says all three, before the adult-content stop, in words that do
-// not depend on where things sit on the screen.
+// not depend on where things sit on the screen. The Downloads page's steps
+// are a line each since #9206: it links Vortex and the join page.
 //
 // The button is the one the launcher's own comment names (Checks.cs, the
 // nxm link Nexus's "Add to Vortex" hands Windows, #5200). The download page
@@ -46,31 +47,18 @@ function section(text, heading) {
 const join = read('site/data/site/join.md') || '';
 const help = read('site/data/help.md') || '';
 const dl = read('site/lib/downloads.js') || '';
-// The Downloads page's collection step is string literals in downloads.js:
-// from its heading to the next step, the literals joined, comments left out.
-function dlStep() {
-  const at = dl.indexOf('<h3>Install the collection in Vortex</h3>');
-  if (at < 0) return '';
-  const rest = dl.slice(dl.lastIndexOf('\n', at) + 1);
-  const end = rest.indexOf('<div class="step">', rest.indexOf('<h3>') + 1);
-  const body = (end < 0 ? rest : rest.slice(0, end)).split('\n')
-    .filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
-  return (body.match(/'((?:[^'\\]|\\.)*)'/g) || [])
-    .map(function (s) { return s.slice(1, -1); }).join('').replace(/<[^>]*>/g, ' ').replace(/&rsquo;/g, '\'').replace(/\s+/g, ' ');
-}
-// The same step with its markup kept, to see the link's address.
-function dlRaw() {
-  const at = dl.indexOf('<h3>Install the collection in Vortex</h3>');
-  const rest = at < 0 ? '' : dl.slice(at);
-  const end = rest.indexOf('<div class="step">', 1);
-  return (end < 0 ? rest : rest.slice(0, end)).split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
-}
+// The Downloads page is short on purpose (#9206): its step is a line and its
+// buttons, and "The long version" under the steps is the join page, whose
+// step is held in full below. Read as downloads.js writes it, comments out.
+const code = dl.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+const at = code.indexOf("step('Install the collection in Vortex'");
+const next = at < 0 ? -1 : code.indexOf('out += step(', at);
+const dlStep = at < 0 ? '' : code.slice(at, next < 0 ? undefined : next);
 // The link itself, as markdown or as an href, to exactly that address.
 const LINK = /(?:\]\(|href=")https:\/\/www\.nexusmods\.com\/site\/mods\/1(?:\)|")/;
 const steps = [
   ['join.md, 4. Install the collection in Vortex', section(join, '## 4. Install the collection in Vortex'), section(join, '## 4. Install the collection in Vortex')],
-  ['help.md, Installing it the first time', section(help, '## Installing it the first time'), section(help, '## Installing it the first time')],
-  ['the Downloads page, Install the collection in Vortex', dlStep(), dlRaw()]
+  ['help.md, Installing it the first time', section(help, '## Installing it the first time'), section(help, '## Installing it the first time')]
 ];
 
 steps.forEach(function (s) {
@@ -86,8 +74,10 @@ steps.forEach(function (s) {
   yes(where + ': says it before the adult-content stop', setup >= 0 && setup < t.search(/turn on adult content/i));
   yes(where + ': gives no screen position for any of it', !/(top|bottom|left|right)[- ](?:corner|of the|side|hand)/i.test(t.slice(setup, setup + 400)));
 });
-yes('the Downloads page no longer says Vortex takes it from there', !/Vortex takes it from there/.test(dlRaw()));
-yes('the check sees the old wording', /Vortex takes it from there/.test("'Opens on Nexus. Vortex takes it from there.'"));
+yes('the Downloads page has the step', dlStep.length > 0);
+yes('  with a button to Vortex\'s own page on Nexus Mods', /button\('https:\/\/www\.nexusmods\.com\/site\/mods\/1', 'Vortex'\)/.test(dlStep));
+yes('  and under the steps, the way to the join page, which says the rest', /button\('\/join', 'The long version'\)/.test(code.slice(next)));
+yes('  and never that Vortex takes it from there', !/Vortex takes it from there/.test(code));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

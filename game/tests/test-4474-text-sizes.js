@@ -40,9 +40,11 @@ const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
 const C = require(path.join(ROOT, 'tests', 'chrome-audio.js'));
 
 let pass = 0, fail = 0, skip = 0;
-// One line a check: a reason from the page (an error's stack, say) is put on
-// the check's own line, so PASS and FAIL lines stay one each.
-const oneLine = (s) => String(s).replace(/[\r\n]+/g, ' ');
+// One line per check: what the page under test said (an error's stack, say)
+// cannot start a line of its own. A line break is taken out, not turned into
+// a space: a replace of "\n" with nothing is what CodeQL counts as making a
+// value safe to log (js/log-injection), and a stack's lines start with spaces.
+const oneLine = (s) => String(s).replace(/\r/g, '').replace(/\n/g, '');
 function yes(what, cond, why) {
   what = oneLine(what); why = why ? oneLine(why) : why;
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -92,7 +94,7 @@ for (const f of SCRIPTS) {
 /* How each panel is opened, as the front opens it, with rows to draw. */
 const OPEN = {
   'thornswood-party.js': "thornswoodParty.setData({ me: 1000, offer: { kind: 'party', name: 'Ingrid' }, party: [{ name: 'Aldric', me: true, on: true, leader: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: false }], together: 1, bonus: 10, friends: [{ p: 1001, name: 'Sera', on: true, party: true }, { p: 1002, name: 'Bjorn', on: true, textOff: true, nameOff: true }, { p: 1003, name: 'Hilde', on: false, muted: true }] }); thornswoodParty.open()",
-  'thornswood-party.js strip': "window.thornswoodVoice = { who: function () { return { 1000: { name: 'Aldric', pos: [0, 0, 0], angleZ: 0, cell: 7 }, 1001: { name: 'Sera', pos: [0, 700, 0], cell: 7 }, 1002: { name: 'Bjorn', pos: [70000, 0, 0], cell: 8 } }; } }; thornswoodParty.setData({ me: 1000, party: [{ name: 'Aldric', me: true, on: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: true }], friends: [] }); thornswoodParty.setWhere([{ n: 'Sera' }, { n: 'Bjorn' }])",
+  'thornswood-party.js strip': "window.thornswoodVoice = { who: function () { return { 1000: { name: 'Aldric', pos: [0, 0, 0], angleZ: 0, cell: 7 }, 1001: { name: 'Sera', pos: [0, 700, 0], cell: 7 }, 1002: { name: 'Bjorn', pos: [70000, 0, 0], cell: 8 } }; } }; thornswoodParty.setData({ me: 1000, party: [{ name: 'Aldric', me: true, on: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: true }], friends: [] }); thornswoodParty.setWhere([{ n: 'Sera', id: 1001 }, { n: 'Bjorn', id: 1002 }])",
   'thornswood-board.js': "thornswoodBoard.setData({ board: { hold: 'whiterun', x: 1, y: 2, z: 3, where: 'Whiterun', here: true, wall: [], jobs: [], dests: [{ hold: 'riften', where: 'Riften' }] } }); thornswoodBoard.open()",
   'thornswood-trade.js': "thornswoodTrade.setData({ open: true, offerVersion: 'a'.repeat(48), them: 'Ingrid', pack: [{ n: 'Iron Sword', c: 3 }], mine: [{ n: 'Iron Dagger', c: 1 }], myGold: 40, iAgreed: false, theirs: [{ n: 'Salt Pile', c: 5 }], theirGold: 25, theyAgreed: true })",
   'thornswood-box.js': "thornswoodBox.setData({ open: true, hold: 'whiterun', where: 'Whiterun', rows: [], pack: [{ slot: 1, what: 'Leek', count: 2 }], packGold: 5 })",
@@ -110,13 +112,25 @@ const OPEN = {
   'thornswood-furniture.js': 'thornswoodFurniture.setData({ open: true, rows: [] })',
   'thornswood-ship.js': "thornswoodShip.setData({ open: true, mode: 'dock', port: { key: 'solitude', name: 'Solitude docks' }, holds: [], incoming: [], charter: { may: true, why: '' }, pack: [], people: [] })",
   'thornswood-stall.js': "thornswoodStall.setData({ open: true, id: 'whiterun-6b0b6', place: 'Whiterun', free: false, mine: true, keeperHere: true, officer: false, lines: [], max: 24, said: '', pack: [{ base: '13982', nth: 0, count: 2, what: 'Iron Sword' }], found: [{ base: '13983', name: 'Leek' }], lapseDays: 14 })",
+  // The door into a dungeon (#8088): the server's view, with open, opens it.
+  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
+  // The fishing panel: a catch, with its two buttons.
+  'thornswood-fishing.js': "thornswoodFishing.setData({ open: true, stage: 'result', token: 'a', caught: true, text: 'Salmon \u00b7 9 lb \u00b7 +15 XP' })",
+  // The carcass panel (#9215): a step under way, its bar half full.
+  'thornswood-carcass.js': "thornswoodCarcass.setData({ open: true, name: 'Sabre Cat', note: 'You field dress the Sabre Cat.', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: true, empty: false, can: false }, { step: 'skin', label: 'Skin', parts: ['Sabre Cat Pelt'], done: false, empty: false, can: false, busy: true, ms: 2000, of: 4000 }, { step: 'harvest', label: 'Harvest', parts: ['Sabre Cat Tooth', 'Eye of Sabre Cat'], done: false, empty: false, can: false }, { step: 'butcher', label: 'Butcher', parts: [], done: false, empty: true, can: false }] })",
+  // A stray in its den (#8109).
+  'thornswood-pet.js': "thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here. It watches you, wary but not hostile.'], meets: [{ ok: true, text: 'You found it in tier 4 of Bleak Falls Barrow.' }, { ok: false, text: 'You carry 1 of the 3 pieces it wants.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true, off: true }] })",
   'thornswood-afk.js': 'thornswoodAfk.ask(60)'
 };
-const sources = { bridge: read(path.join(UI, 'thornswood-bridge.js')), panels: {} };
-for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = read(path.join(UI, f)); }
+// Where each script is, for the page to read itself (tests/chrome-audio.js:
+// nothing read from disk goes over the DevTools socket, CodeQL alert 334).
+const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), panels: {} };
+for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 function expression() {
-  return '(' + (async function (S, OPEN) {
+  return C.readText + ';\n(' + (async function (AT, OPEN) {
+    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme), panels: {} };
+    Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame() {
       return new Promise(function (ok) {
         var f = document.createElement('iframe');
@@ -147,6 +161,7 @@ function expression() {
         win.skyrimPlatform = { sendMessage: function () {} };
         win.THORNSWOOD = {};
         win.eval(S.bridge);
+        win.eval(S.theme);
         win.eval(S.panels[keys[k].split(' ')[0]]);
         win.eval(OPEN[keys[k]]);
         await tick(win);
@@ -232,7 +247,10 @@ async function main() {
   const stripWords = strip ? strip.words.map((w) => w.text).join(' | ') : '';
   yes('D the party strip says "same room" beside the distance for somebody in your room (' + stripWords + ')',
       /10 m, same room/.test(stripWords));
-  yes('D and not for somebody somewhere else', /1(\.0)? km/.test(stripWords) && !/km, same room/.test(stripWords));
+  // Bjorn stands in another place (#9542): his coordinates are not comparable
+  // with Aldric's, so the strip names him as elsewhere and gives no distance.
+  yes('D and not for somebody in another place, who is elsewhere with no distance',
+      /Bjorn \| elsewhere/.test(stripWords) && !/km/.test(stripWords));
   done();
 }
 

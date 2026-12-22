@@ -17,9 +17,11 @@
       join it into the script they run on the box. SiteRestart.ps1 reads it
       and sends the part that stops a process and waits for it to exit, in
       front of the site restart Set-Turnstile.ps1, Rotate-ServerPassword.ps1
-      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart;
+      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart.
+      Restart-Server.ps1 reads it and puts it in front of a game server's
+      restart (#9056);
     - dot-sourced by Reset-Character.ps1, on this machine with -UseLocal, and
-      by Read-ServerHolders.ps1, on the box;
+      by Read-ServerHolders.ps1 and Reset-ClaimRegisters.ps1 on the box;
     - a copy: Install-ThornswoodServer.ps1 carries a copy of what is below
       this header, since every file Publish-Server.ps1 sends is a call in
       records\remote-commands.json, and test-2928-stop-and-move.ps1 holds the
@@ -116,6 +118,64 @@ function Stop-ThornswoodProcessHeld($Held) {
     if ($why.ContainsKey($p.Id)) { $line += '; ending it said: ' + $why[$p.Id] }
     $line
   }
+}
+
+# A game server asked to stop writes every save before it ends (#9056). The
+# world keeps its changes in memory and writes them behind the tick, so a
+# server ended by its task or by Kill loses what was queued or half written
+# at that moment (a MongoDB batch is one ordered write with no transaction,
+# and keeps its first half). The engine stops on its own once stop.json in
+# its data folder names its process (skymp5-server/ts/serverStop.ts): no more
+# ticks, every accepted save written, then it ends, 0 when written and 1 when
+# not (server.log says why). Of the processes Get-ThornswoodProcessHeld
+# opened, the ones holding the server's UDP port are the server (the cmd.exe
+# and the log writer the task also runs end once it does): each is asked in
+# turn and waited for, and one that has not ended after
+# $ThornswoodSavedStopSeconds is left to Stop-ThornswoodProcessHeld and said.
+# Says one line for each. The port and the data folder are the server's own,
+# as server-settings.json in $Root names them (7777 and data when it names
+# none, as skymp5-server/ts/settings.ts reads it).
+$ThornswoodSavedStopSeconds = 40
+# The game server in $Root: Port, the processes holding it (Pids) and its
+# data folder (Data), or Why not.
+function Get-ThornswoodServerPlaces([string]$Root) {
+  $port = 7777
+  $d = 'data'
+  try {
+    $s = [IO.File]::ReadAllText((Join-Path $Root 'server-settings.json')) | ConvertFrom-Json
+    if ($s.port) { $port = [int]$s.port }
+    if ($s.dataDir) { $d = [string]$s.dataDir }
+  } catch {
+    return [pscustomobject]@{ Why = ('COULD NOT READ ' + (Join-Path $Root 'server-settings.json') + ' for the port and the data folder (' + $_.Exception.Message + ')') }
+  }
+  try { $pids = @(Get-NetUDPEndpoint -EA Stop | Where-Object { $_.LocalPort -eq $port } | ForEach-Object { [int]$_.OwningProcess }) }
+  catch { return [pscustomobject]@{ Why = ('COULD NOT LIST the UDP ports to find the server on ' + $port + ' (' + $_.Exception.Message + ')') } }
+  [pscustomobject]@{ Why = ''; Port = $port; Pids = $pids; Data = [IO.Path]::Combine($Root, $d) }
+}
+function Request-ThornswoodSavedStop($Held, [string]$Root) {
+  $at = Get-ThornswoodServerPlaces $Root
+  if ($at.Why) { $at.Why + ', so the server was not asked to write its saves before it stops'; return }
+  $servers = @($Held | Where-Object { $_ -and $at.Pids -contains $_.Id })
+  if (-not $servers.Count) { return }
+  $file = Join-Path $at.Data 'stop.json'
+  foreach ($p in $servers) {
+    if ($p.HasExited) { continue }
+    try { [IO.File]::WriteAllText($file, '{"pid":' + $p.Id + '}') }
+    catch {
+      'COULD NOT ASK pid ' + $p.Id + ' to write its saves and stop (' + $file + ': ' + $_.Exception.Message + '); it is ended without them'
+      continue
+    }
+    $asked = Get-Date
+    if (-not $p.WaitForExit($ThornswoodSavedStopSeconds * 1000)) {
+      'SAVES NOT WRITTEN: pid ' + $p.Id + ' had not stopped ' + $ThornswoodSavedStopSeconds + ' seconds after it was asked to write its saves and stop; it is ended without them'
+      continue
+    }
+    $took = [int]((Get-Date) - $asked).TotalMilliseconds
+    if ($p.ExitCode -eq 0) { 'pid ' + $p.Id + ' wrote every save and stopped, ' + $took + ' ms after it was asked' }
+    else { 'SAVES NOT ALL WRITTEN: pid ' + $p.Id + ' stopped with ' + $p.ExitCode + ' ' + $took + ' ms after it was asked; its server.log says why' }
+  }
+  try { if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force -EA Stop } }
+  catch { 'COULD NOT REMOVE ' + $file + ' (' + $_.Exception.Message + '); it names the process that was asked, so no later one stops on it' }
 }
 
 # The C# the looks and the folder rename below use, compiled once, when this
@@ -218,96 +278,6 @@ public static class ThornswoodOpeners {
     return all;
   }
 }
-public static class ThornswoodHandles {
-  [StructLayout(LayoutKind.Sequential)] struct ENTRY { public IntPtr Object; public IntPtr Pid; public IntPtr Handle; public uint Access; public ushort Creator; public ushort Type; public uint Attr; public uint Reserved; }
-  [DllImport("ntdll.dll")] static extern int NtQuerySystemInformation(int cls, IntPtr buf, int len, out int ret);
-  [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
-  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  [DllImport("kernel32.dll", SetLastError = true)] static extern bool DuplicateHandle(IntPtr sp, IntPtr sh, IntPtr tp, out IntPtr th, uint access, bool inherit, uint opt);
-  [DllImport("kernel32.dll")] static extern uint GetFileType(IntPtr h);
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetFinalPathNameByHandle(IntPtr h, StringBuilder sb, uint len, uint flags);
-  static string found;
-  public static string Under(string path) {
-    found = null;
-    Thread t = new Thread(delegate() { found = Look(path); });
-    t.IsBackground = true;
-    t.Start();
-    if (!t.Join(20000)) return "the handle list did not finish in 20 seconds";
-    return found;
-  }
-  static string Look(string path) {
-    string under = path.TrimEnd('\\');
-    int len = 1 << 22, ret, st;
-    IntPtr buf;
-    while (true) {
-      buf = Marshal.AllocHGlobal(len);
-      st = NtQuerySystemInformation(64, buf, len, out ret);
-      if (st == 0) break;
-      Marshal.FreeHGlobal(buf);
-      if (len >= (1 << 30)) return "the handles could not be listed (0x" + st.ToString("X8") + ")";
-      len *= 2;
-    }
-    Dictionary<int, IntPtr> procs = new Dictionary<int, IntPtr>();
-    Dictionary<int, List<string>> held = new Dictionary<int, List<string>>();
-    List<int> unopened = new List<int>();
-    try {
-      long count = Marshal.ReadIntPtr(buf).ToInt64();
-      int size = Marshal.SizeOf(typeof(ENTRY));
-      long first = buf.ToInt64() + IntPtr.Size * 2;
-      IntPtr me = GetCurrentProcess();
-      for (long i = 0; i < count; i++) {
-        ENTRY e = (ENTRY)Marshal.PtrToStructure(new IntPtr(first + i * size), typeof(ENTRY));
-        int pid = (int)e.Pid.ToInt64();
-        if (pid <= 4) continue;
-        // The masks a synchronous pipe is opened with: reading its path can wait for ever.
-        if (e.Access == 0x0012019F || e.Access == 0x00120189 || e.Access == 0x00100000 || e.Access == 0x0016019F) continue;
-        IntPtr p;
-        if (!procs.TryGetValue(pid, out p)) {
-          p = OpenProcess(0x40, false, pid);
-          procs[pid] = p;
-          if (p == IntPtr.Zero) unopened.Add(pid);
-        }
-        if (p == IntPtr.Zero) continue;
-        IntPtr d;
-        if (!DuplicateHandle(p, e.Handle, me, out d, 0, false, 2)) continue;
-        try {
-          if (GetFileType(d) != 1) continue;
-          StringBuilder sb = new StringBuilder(1024);
-          uint n = GetFinalPathNameByHandle(d, sb, 1024, 0);
-          if (n == 0 || n >= 1024) continue;
-          string at = sb.ToString();
-          if (at.StartsWith(@"\\?\")) at = at.Substring(4);
-          if (!at.Equals(under, StringComparison.OrdinalIgnoreCase) && !at.StartsWith(under + @"\", StringComparison.OrdinalIgnoreCase)) continue;
-          if (!held.ContainsKey(pid)) held[pid] = new List<string>();
-          held[pid].Add(at + " (access 0x" + e.Access.ToString("X") + ")");
-        } finally { CloseHandle(d); }
-      }
-    } finally {
-      foreach (IntPtr p in procs.Values) if (p != IntPtr.Zero) CloseHandle(p);
-      Marshal.FreeHGlobal(buf);
-    }
-    List<string> said = new List<string>();
-    foreach (KeyValuePair<int, List<string>> h in held) {
-      List<string> paths = h.Value;
-      string more = paths.Count > 6 ? " and " + (paths.Count - 6) + " more" : "";
-      if (paths.Count > 6) paths = paths.GetRange(0, 6);
-      said.Add("pid " + h.Key + " " + Name(h.Key) + ": " + string.Join(", ", paths.ToArray()) + more);
-    }
-    string text = said.Count > 0 ? string.Join("; ", said.ToArray()) : "none in any process it could look into";
-    if (unopened.Count > 0) {
-      // As an administrator these are the protected few; run as anybody
-      // else it is nearly every process, and the count says so.
-      List<string> names = new List<string>();
-      for (int i = 0; i < unopened.Count && i < 12; i++) names.Add(unopened[i] + " " + Name(unopened[i]));
-      text += "; could not look into " + (unopened.Count > 12 ? unopened.Count + " processes, among them " : "") + string.Join(", ", names.ToArray());
-    }
-    return text;
-  }
-  static string Name(int pid) {
-    try { return System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch { return "(exited)"; }
-  }
-}
 public static class ThornswoodRename {
   [StructLayout(LayoutKind.Sequential)] struct IOSB { public IntPtr Status; public IntPtr Info; }
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr template);
@@ -345,7 +315,7 @@ public static class ThornswoodRename {
 '@
 function Use-ThornswoodTypes {
   if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { return 'Windows has these lists and this is not Windows' }
-  if (('ThornswoodOpeners' -as [type]) -and ('ThornswoodHandles' -as [type]) -and ('ThornswoodRename' -as [type])) { return '' }
+  if (('ThornswoodOpeners' -as [type]) -and ('ThornswoodRename' -as [type])) { return '' }
   try { Add-Type -TypeDefinition $ThornswoodTypesCs; return '' } catch { return 'the C# it needs would not compile: ' + $_.Exception.Message }
 }
 $ThornswoodTypesWhy = Use-ThornswoodTypes
@@ -364,21 +334,26 @@ $ThornswoodTypesWhy = Use-ThornswoodTypes
 #      look into. With it, every process running at that instant: name,
 #      parent and start time, so an id named anywhere below is still named
 #      once it has gone.
-#   2. Every handle on the box under the path (Get-ThornswoodPathHandles):
-#      files and folders inside it, which the first does not see.
-#   3. The command line of each process named, while it still runs.
-#   4. Which processes have each file under it open, asked of Windows the
-#      same way as 1, file by file (Get-ThornswoodFileHolders), last because
-#      it walks the whole tree. This was the Restart Manager until #3274,
-#      which asks Windows the same thing through one session lock shared by
-#      the whole box: with two builds on the box that lock was not had in
-#      time (its session would not start: 121), and it took the 41 s above.
+#   2. The command line of each process named, while it still runs.
+#   3. Which processes have each file and folder under it open, asked of
+#      Windows the same way as 1, path by path (Get-ThornswoodFileHolders),
+#      last because it walks the whole tree. This was the Restart Manager
+#      until #3274, which asks Windows the same thing through one session
+#      lock shared by the whole box: with two builds on the box that lock
+#      was not had in time (its session would not start: 121), and it took
+#      the 41 s above.
+# Until #6900 a list of every handle on the box came between 1 and 2, each
+# handle copied into this process and its path read. Reading the path of a
+# handle opened without overlapped I/O waits until its own process's call on
+# it returns, and a folder waiting for changes never does (measured on a
+# hosted runner on 30 Nov: reading such a handle's path had not returned
+# after 20 s). Windows's own list for each path never reads another
+# process's handle.
 function Get-ThornswoodPathHolders([string]$Path) {
   $snap = Get-ThornswoodPathOpeners $Path
-  $handles = Get-ThornswoodPathHandles $Path
-  $said = 'open itself in: ' + $snap.Said + '; handles: ' + $handles
+  $said = 'open itself in: ' + $snap.Said
   $ids = @()
-  foreach ($m in [regex]::Matches($snap.Said + ' ' + $handles, '(?:pid |into |, |among them )(\d+) (?!processes)')) { $ids += [int]$m.Groups[1].Value }
+  foreach ($m in [regex]::Matches($snap.Said, 'pid (\d+) ')) { $ids += [int]$m.Groups[1].Value }
   $now = Get-Date
   $recent = @()
   foreach ($k in @($snap.Procs.Keys)) {
@@ -406,7 +381,7 @@ function Get-ThornswoodPathHolders([string]$Path) {
   if ($ids.Count) { $said += '; who they are: ' + (@($named | Where-Object { $ids -contains $_ } | ForEach-Object { $who[$_] }) -join '; ') }
   $new = @($named | Where-Object { $recent -contains $_ } | ForEach-Object { $who[$_] })
   $said += '; started in the 2 minutes before: ' + $(if ($new.Count) { $new -join '; ' } else { 'nothing' }) + $noLines
-  return $said + '; files under it open in: ' + (Get-ThornswoodFileHolders $Path $snap.Procs)
+  return $said + '; files and folders under it open in: ' + (Get-ThornswoodFileHolders $Path $snap.Procs)
 }
 
 # How one process from Get-ThornswoodPathOpeners's snapshot reads: its name,
@@ -445,18 +420,20 @@ function Get-ThornswoodPathOpeners([string]$Path) {
   return @{ Said = ($words -join ', '); Procs = $procs }
 }
 
-# Which processes have a file at or under $Path open right now, as "pid
-# name (n files, the first <path>)" groups, from Windows's own list for each
-# file (ThornswoodOpeners, Get-ThornswoodPathOpeners), with the files it
-# could not ask about counted. Names come from $Procs, that function's
-# snapshot. This process's own look at each file is left out.
+# Which processes have a file or folder at or under $Path open right now,
+# a current directory among them, as "pid name (n path(s), the first
+# <path>)" groups, from Windows's own list for each path (ThornswoodOpeners,
+# Get-ThornswoodPathOpeners), with the paths it could not ask about counted.
+# Names come from $Procs, that function's snapshot. This process's own look
+# at each path is left out. Folders are asked too since #6900, when this
+# took the place of a list of every handle on the box.
 function Get-ThornswoodFileHolders([string]$Path, $Procs) {
   if ($ThornswoodTypesWhy) { return 'not asked: ' + $ThornswoodTypesWhy }
   if (-not $Procs) { $Procs = @{} }
   $files = @($Path)
   if (Test-Path -LiteralPath $Path -PathType Container) {
-    $files = @(Get-ChildItem -LiteralPath $Path -Recurse -File -Force -EA SilentlyContinue | ForEach-Object { $_.FullName })
-    if (-not $files.Count) { return 'none: the folder holds no files' }
+    $files = @(Get-ChildItem -LiteralPath $Path -Recurse -Force -EA SilentlyContinue | ForEach-Object { $_.FullName })
+    if (-not $files.Count) { return 'none: the folder is empty' }
   }
   try { $found = [ThornswoodOpeners]::OfFiles([string[]]$files) }
   catch { return 'not asked: ' + $_.Exception.Message }
@@ -465,29 +442,11 @@ function Get-ThornswoodFileHolders([string]$Path, $Procs) {
     $id = [int]$r[0]
     if ($id -eq $PID) { continue }
     $name = if ($Procs.ContainsKey($id)) { $Procs[$id].Name } else { '(not running when the refusal was looked at)' }
-    $groups += ('pid ' + $id + ' ' + $name + ' (' + $r[1] + ' file(s), the first ' + $r[2] + ')')
+    $groups += ('pid ' + $id + ' ' + $name + ' (' + $r[1] + ' path(s), the first ' + $r[2] + ')')
   }
-  $said = if ($groups.Count) { $groups -join '; ' } else { 'no process but this one, asking, in ' + $files.Count + ' file(s)' }
-  if ([ThornswoodOpeners]::Unasked) { $said += '; ' + [ThornswoodOpeners]::Unasked + ' file(s) could not be asked about, the first ' + [ThornswoodOpeners]::FirstUnasked }
+  $said = if ($groups.Count) { $groups -join '; ' } else { 'no process but this one, asking, in ' + $files.Count + ' path(s)' }
+  if ([ThornswoodOpeners]::Unasked) { $said += '; ' + [ThornswoodOpeners]::Unasked + ' path(s) could not be asked about, the first ' + [ThornswoodOpeners]::FirstUnasked }
   return $said
-}
-
-# Every handle on the box that names $Path or a path under it, this
-# process's own among them, as "pid name: path (access 0x...)" groups, then
-# the processes it could not look into
-# (protected ones, Windows Defender among them, which even an administrator
-# cannot open). Read only: each handle is copied into this process, its path
-# read, and the copy closed. A handle whose path cannot be read without
-# waiting (a pipe with a read pending) is passed over by its access mask, and
-# the whole look is given 20 seconds and says so if it ran out.
-function Get-ThornswoodPathHandles([string]$Path) {
-  if ($ThornswoodTypesWhy) { return 'the handles could not be listed: ' + $ThornswoodTypesWhy }
-  # Without the debug privilege an administrator cannot open the services'
-  # processes; a run without it says so beside what it found.
-  $noDebug = ''
-  try { [System.Diagnostics.Process]::EnterDebugMode() } catch { $noDebug = '; without the debug privilege (' + $_.Exception.Message + ')' }
-  try { return [ThornswoodHandles]::Under([IO.Path]::GetFullPath($Path)) + $noDebug }
-  catch { return 'the handles could not be listed: ' + $_.Exception.Message }
 }
 
 # Moves a file or a folder on one volume, once, making the folder it goes

@@ -101,11 +101,11 @@ function standingWith(open, roleIds) {
               dev: ['Owner', 'Dev'], jarl: ['Jarl'] }
   };
   // standing() reads bans through bansNow() since #2186.
-  const make = new Function('cfg', 'jsonFile', 'BANS', 'memberOf', 'roleNames', 'bansNow', 'BANS_BROKEN_WHY',
+  const make = new Function('cfg', 'jsonFile', 'BANS', 'memberOf', 'roleNames', 'bansNow', 'BANS_BROKEN_WHY', 'supporterRoles',
                             stSrc + '\nreturn standing;');
   const standing = make(cfg, () => ({}), 'bans.json',
     async () => ({ ok: true, body: { roles: roleIds, user: { username: 'ann' } } }),
-    async () => ROLE_IDS, () => ({ table: {}, broken: '' }), '');
+    async () => ROLE_IDS, () => ({ table: {}, broken: '' }), '', () => []);
   return standing('123');
 }
 
@@ -164,21 +164,23 @@ function standingWith(open, roleIds) {
 
   const home = modes('site/public/home.html');
   yes('home, off: the notice says alpha and Apply',
-      /<b>Alpha, eighteen and over\.<\/b>/.test(home.off) && !/<b>Open, eighteen and over\.<\/b>/.test(home.off));
+      />Alpha, eighteen and over\. /.test(home.off) && !/>Open, eighteen and over\. /.test(home.off));
   yes('home, on: the notice says open and Join the Discord',
-      /<b>Open, eighteen and over\.<\/b>/.test(home.on) && !/<b>Alpha, eighteen and over\.<\/b>/.test(home.on));
+      />Open, eighteen and over\. /.test(home.on) && !/>Alpha, eighteen and over\. /.test(home.on));
   yes('home, on: the closing button is Join the Discord, not Apply',
       />Join the Discord<\/a>/.test(home.on) && !/rel="noopener">Apply in the Discord<\/a>\n/.test(home.on));
   yes('home: no mode marker left in either', !/<!-- \/?(?:alpha|open) -->/.test(home.off + home.on));
   yes('the site serves home.html through the switch',
       /let html = forMode\(fs\.readFileSync\(path\.join\(PUBLIC, 'home\.html'\), 'utf8'\), cfg\.open\);/.test(src));
   yes('and every written page', /return forMode\(fs\.readFileSync\(file, 'utf8'\), cfg\.open\);/.test(src));
-  // Their script moved out of home.html into home.js in #1479 (no inline
-  // script under the content security policy), and the Downloads page into
-  // the site in #4330 (site/lib/downloads.js).
-  yes('the downloads page and the status line follow /api/public open',
-      ((home.raw + '\n' + read('site/public/home.js') + '\n' + read('site/lib/downloads.js'))
-        .match(/d\.open === true/g) || []).length >= 5);
+  // The Downloads page (site/lib/downloads.js, #4330) is drawn from the one
+  // switch, and nothing in the page's own script says alpha or open by itself.
+  const dlSrc = read('site/lib/downloads.js');
+  const downloadsPage = new Function('open', 'const escAttr = String;\n' + dlSrc.slice(dlSrc.indexOf('function downloadsBody('), dlSrc.indexOf('\n}\n', dlSrc.indexOf('function downloadsBody(')) + 3) + '\nreturn downloadsBody({ open: open, files: [], invite: \'https://discord.gg/x\' });');
+  yes('the downloads page follows the one switch',
+      /Apply in Discord, then five steps/.test(downloadsPage(false)) && !/Join the Discord, then/.test(downloadsPage(false)) &&
+      /Join the Discord, then five steps/.test(downloadsPage(true)) && !/Apply in Discord/.test(downloadsPage(true)) &&
+      !/alpha|Apply/.test(read('site/public/home.js')));
 
   // ---------------------------------------- what somebody not in is told --
   cfgBox.open = false;
@@ -193,7 +195,9 @@ function standingWith(open, roleIds) {
   yes('the sign in page reads on from "That account is in the Discord, but"', /^it /.test(openInner));
   yes('the launcher door and the join pass both use it',
       (src.match(/why:'role', message:\n\s+notAcceptedYet\(\),/g) || []).length === 1 &&
-      (src.match(/why: 'role', message:\n\s+notAcceptedYet\(\) \}\);/g) || []).length === 1);
+      // The join pass's checks are launcherLetIn's since #4571, which
+      // /api/play/locked asks too: one refusal for both.
+      (src.match(/why: 'role', message:\n\s+notAcceptedYet\(\) \}\] \};/g) || []).length === 1);
   yes('no refusal still says "no role that lets it in" on the play routes',
       !/\/api\/play\/(?:join|pass)[\s\S]{0,4000}no role that lets it in yet/.test(
         between(src, "if (p === '/api/play/join'", "if ((p === '/api/play/start'")) &&

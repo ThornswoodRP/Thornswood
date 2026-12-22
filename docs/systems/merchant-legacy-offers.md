@@ -15,7 +15,7 @@ personal rests nor target lives and returns.
 | White River Watch wolf | Whiterun Tailor | `1a684:Skyrim.esm` |
 | Lost Knife sabre cat | Eastmarch Tailor | `1b124:Skyrim.esm` |
 | Halted Stream bandits | Whiterun Smith | `1a67c:Skyrim.esm` |
-| Pinepeak bear | Rift Tailor | `31efc3:Riften Expansion.esp` |
+| Pinepeak bear | Rift Tailor | `4e0b3:Skyrim.esm` |
 | Bleak Falls draugr | Falkreath Smith | `3a19f:Skyrim.esm` |
 | Bleakwind giants | Whiterun Smith | `1a67c:Skyrim.esm` |
 
@@ -46,6 +46,6 @@ All seven retrievals are bound too, each to one hold's trade: the satchel
 to Whiterun's Woodworker, the ledger to its Enchanter, the signet to its
 Smith, the case to its Tailor, the dispatch to its Cook and the seal to its
 Alchemist, and the locket to Falkreath's Tailor
-([Merchant retrieval work](merchant-retrieval-work.md)). The 241 parcel
+([Merchant retrieval work](merchant-retrieval-work.md)). The 242 parcel
 commissions and four expanded combat offers retain their immutable
 appointed references and terms.

@@ -40,13 +40,17 @@ Whose work: mine
 
 <!-- Closes #N when it finishes an issue nobody would notice. A fix people would notice
 says Refs #N and carries its test task, which moves the issue to Merged on merge.
-That issue stays open until a main Ship puts the fix on the main server, and that
-Ship closes it with this test task; never close it at the merge, or testers are
-sent to look for a fix main lacks. Main if any playtester can check it with the
+That issue stays open until a main release puts the fix on the main server, which
+closes it with this test task; never close it at the merge, or testers are
+sent to look for a fix main lacks. Every open issue named with Refs says which
+it is: its test task, or one of these two lines:
+No test task for #N: nobody would notice this fix.
+More to come on #N: <what is left after this pull request> Main if any playtester can check it with the
 normal game (even if a dev command would be quicker); plain words, no numbers,
 links, code or "dev":
 Test task for #N: <title, at most 45 characters>
 Server: Main
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 1. Plain steps.
 What should happen: what the tester sees.
 Dev only if it needs staff or dev commands, the dev server, logs, the box or a
@@ -54,6 +58,7 @@ setup testers cannot make; developer terms, posted for staff as soon as a build
 carries it, and it stays while the fix is on main:
 Test task for #N: <title, at most 45 characters>
 Server: Dev
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 Build: <the dev release or commit it needs>
 1. Steps with the files, commands and log lines.
 What should happen: what each prints or shows.
@@ -77,12 +82,12 @@ docs/guide/the-board.md, "Test tasks and known issues". -->
 ### Which parts it touches, and what runs after the merge
 
 <!-- Tick every part this pull request changes. Each line is one row of the table
-in docs/guide/after-a-merge.md, "After a pull request is merged", and the command for it is
-in that table, the one copy of them. They all run in the same sitting. -->
+in docs/guide/after-a-merge.md, "After a pull request is merged", which says what puts it
+out and the few steps still done by hand. -->
 
 - [ ] The launcher (`launcher\app`), the game plugins (`game\plugins`) or anything else in a pack
 - [ ] The gamemode on the dev server
-- [ ] The gamemode on the live server (`game\gamemode.js`) or the content plugin (`game\content\Thornswood-Content.esp`), whose server command goes before the Ship
+- [ ] The gamemode on the live server (`game\gamemode.js`) or the content plugin (`game\content\Thornswood-Content.esp`)
 - [ ] The live server build, or the live settings
 - [ ] The site's app or `site\public`
 - [ ] The public pages (`site\data\site\*.md`)

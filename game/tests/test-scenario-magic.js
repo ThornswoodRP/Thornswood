@@ -6,7 +6,7 @@
 
   #5198. Magic and the College, end to end: the WHOLE of game/gamemode.js
   over the stand-in server (tests/stand-in-server.js), every step a message
-  the engine sends in the order it sends them. The spell book on K sends its
+  the engine sends in the order it sends them. The menu's spell book sends its
   /pick line; a tome is read as the engine reads a book (onReadBook, then the
   engine teaches the spell and spends the tome unless the server said no);
   a semester is E at a study desk (onActivate); a reanimate spell on a body
@@ -18,7 +18,7 @@
   Destruction. Aldis has no magic at all. They stand in the Arcanaeum, by
   its study desk.
 
-    A  The three gates on K: Mira picks Flames, and the point is spent and
+    A  The three gates in the menu: Mira picks Flames, and the point is spent and
        the spell is on her character. Firebolt, Advanced, is above her
        rank; Fire Storm, Master, too. Nothing is spent by a refusal.
     B  A tome: Firebolt's is refused, the line names the gate, and the tome
@@ -61,7 +61,7 @@ const SP = {
   flames: '12fcd:Skyrim.esm', sparks: '2dd2a:Skyrim.esm', frostbite: '2b96b:Skyrim.esm',
   firebolt: '12fd0:Skyrim.esm', firestorm: '7a82b:Skyrim.esm', zombie: '7e8e1:Skyrim.esm'
 };
-const MOD_SPELL = '1f00:Apocalypse - Magic of Skyrim.esp';   // a stand-in record for a mod's spell
+const MOD_SPELL = '1f00:Odin - Skyrim Magic Overhaul.esp';   // a stand-in record for a mod's spell
 const PERK = 'f2ca7:Skyrim.esm';                           // DestructionNovice00, the half cost perk
 const REANIMATE_FX = '7e8e0:Skyrim.esm';                    // an effect of the Reanimate archetype
 Object.keys(SP).forEach(function (k) { if (k !== 'zombie') { w.record(SP[k], 'SPEL'); } });
@@ -80,7 +80,7 @@ function tome(desc, spell) {
 const T = {
   firebolt: tome('a26fd:Skyrim.esm', SP.firebolt), sparks: tome('9cd53:Skyrim.esm', SP.sparks),
   frostbite: tome('9cd52:Skyrim.esm', SP.frostbite), flames: tome('9cd51:Skyrim.esm', SP.flames),
-  mod: tome('1f01:Apocalypse - Magic of Skyrim.esp', MOD_SPELL)
+  mod: tome('1f01:Odin - Skyrim Magic Overhaul.esp', MOD_SPELL)
 };
 
 const ARCANAEUM = '13810:Skyrim.esm', HALL = [0, 0, 0];
@@ -116,8 +116,8 @@ function known(a) { return (ch(a).spells && ch(a).spells.known) || []; }
 function holds(a, spell) { return w.spellsOf(a).indexOf(w.idOf(spell)) !== -1; }
 function read(a, book) { const m = w.heard(a).length; const r = w.readBook(a, book); r.line = w.heardSince(a, m).join(' | '); return r; }
 
-// ------------------------------------------------------- A. the gates on K --
-yes('A1 Mira picks Flames on K (' + say(MIRA, '/pick spell Flames') + ')',
+// ------------------------------------------------------- A. the gates in the menu --
+yes('A1 Mira picks Flames in the menu (' + say(MIRA, '/pick spell Flames') + ')',
     known(MIRA).indexOf('Flames') !== -1 && points(MIRA) === 1 && holds(MIRA, SP.flames));
 yes('A2 Firebolt, Advanced, is above her rank, and nothing is spent (' + say(MIRA, '/pick spell Firebolt') + ')',
     known(MIRA).indexOf('Firebolt') === -1 && points(MIRA) === 1 && !holds(MIRA, SP.firebolt) && /above your rank/.test(last(MIRA)));
@@ -169,11 +169,17 @@ w.activate(STRAY_DESK, ALDIS);
 yes('D3 Aldis, with no magic, is told so (' + w.heardSince(ALDIS, heardAt).join(' | ') + ')',
     /magic is not yours yet/.test(w.heardSince(ALDIS, heardAt).join(' ')) && !ch(ALDIS).studied);
 w.moveTo(MIRA, STREET, [20040, -8000, -3500]);
-w.run(24 * 60 * 60 * 1000);
+const nextSemester = studied + 24 * 60 * 60 * 1000;
+yes('D4 the progression clock opens the semester at exactly 24 hours',
+    !P.study(ch(MIRA), nextSemester - 1).ok && P.study(ch(MIRA), nextSemester).ok);
+// Model a character whose previous semester was yesterday. Running a whole
+// day of every other gameplay timer does not test the college's deadline.
+w.row(MIRA).thornswoodCharacter.studied = w.now() - 24 * 60 * 60 * 1000;
+const previousSemester = ch(MIRA).studied;
 heardAt = w.heard(MIRA).length;
 w.activate(STRAY_DESK, MIRA);
 yes('D4 a desk outside the four halls is no semester, though hers is open (' + w.heardSince(MIRA, heardAt).join(' | ') + ')',
-    points(MIRA) === 2 && ch(MIRA).studied === studied && /not in one of the College's halls/.test(w.heardSince(MIRA, heardAt).join(' ')));
+    points(MIRA) === 2 && ch(MIRA).studied === previousSemester && /not in one of the College's halls/.test(w.heardSince(MIRA, heardAt).join(' ')));
 w.moveTo(MIRA, ARCANAEUM, at(0));
 w.moveTo(ALDIS, ARCANAEUM, at(2));
 

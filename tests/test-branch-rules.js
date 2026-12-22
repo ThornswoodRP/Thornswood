@@ -98,7 +98,13 @@ yml.forEach(function (l) {
 // #5310, #5360: "gate-linux" is the gate's shares that run on Linux, and
 // "checks" the tree checks that need no Windows; neither builds (#5386).
 // #5958, #7117: "bot" runs the bot harnesses in a venv and builds nothing.
-const NOT_BUILDS = ['tested', 'pick', 'gate', 'gate-linux', 'report', 'checks', 'bot'];
+// #6537: "landed" reads the privacy page's day from main's history on a
+// main build only, and builds nothing.
+// #5961: "map" keeps the merge queue's gate map from the shares' traces, and
+// builds nothing.
+// #9702: "homes" traces the harnesses a change adds to tests/ and says which
+// folder each belongs in, and builds nothing.
+const NOT_BUILDS = ['tested', 'pick', 'gate', 'gate-linux', 'report', 'checks', 'bot', 'landed', 'map', 'homes'];
 const main = jobs.filter(function (j) { return NOT_BUILDS.indexOf(j.id) < 0; });
 yes('build.yml has exactly one build job beside its gate and checks (found ' + main.length + ': ' + main.map(function (j) { return j.id; }).join(', ') + ')', main.length === 1);
 // The required check of a pull request needs every job of build-pr.yml

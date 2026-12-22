@@ -1,17 +1,17 @@
 // test-5269-stun-named.js
 //
-//     node tests\test-5269-stun-named.js
+//     node tests/test-5269-stun-named.js
 //
-// #5269. Every voice client asks a STUN server for its own public address
-// before it connects to anybody: the voice service hands one out
-// (voice/voice-server.js), and the game's voice page and the launcher start
-// from the same one. That server is Google's, so Google sees each person's
-// address each time voice connects them, and the privacy page did not say so.
+// #5269. The launcher's voice client asks a STUN server for its own public
+// address before it connects to anybody: the voice service hands one out
+// (voice/voice-server.js), and the launcher starts from the same one. That
+// server is Google's, so Google sees each person's address each time voice
+// connects them, and the privacy page did not say so.
 //
-// This reads the STUN hosts out of the three places that name one and holds
-// the privacy page to naming each, with the operator's own privacy policy
-// when the host is Google's. A host added to the code later and not to the
-// page fails it. Reads files only.
+// This reads the STUN hosts out of the voice service, the launcher and the
+// game's pages and plugins, and holds the privacy page to naming each, with
+// the operator's own privacy policy when the host is Google's. A host added
+// to that code later and not to the page fails it. Reads files only.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -24,7 +24,6 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const SOURCES = ['voice/voice-server.js', 'game/ui/thornswood-voice.js', 'launcher/app/VoiceSession.cs'];
 // The hosts of every stun: url in a text.
 function stunHosts(text) {
   const out = [];
@@ -42,10 +41,19 @@ function named(page, host) {
 }
 
 const hosts = [];
-for (const f of SOURCES) {
-  const h = stunHosts(read(f));
-  yes(f + ' names a STUN server (' + h.join(', ') + ')', h.length > 0);
-  h.forEach((x) => { if (hosts.indexOf(x) < 0) hosts.push(x); });
+const from = {};
+for (const folder of ['voice', 'launcher/app', 'game/ui', 'game/plugins']) {
+  for (const n of fs.readdirSync(path.join(ROOT, folder)).sort()) {
+    if (!/\.(js|cs)$/.test(n)) continue;
+    for (const h of stunHosts(read(folder + '/' + n))) {
+      (from[folder + '/' + n] = from[folder + '/' + n] || []).push(h);
+      if (hosts.indexOf(h) < 0) hosts.push(h);
+    }
+  }
+}
+// The two that name one today, so a scan that stops finding them says so.
+for (const f of ['voice/voice-server.js', 'launcher/app/VoiceSession.cs']) {
+  yes(f + ' names a STUN server (' + (from[f] || []).join(', ') + ')', !!from[f]);
 }
 const page = read('site/data/site/privacy.md');
 for (const h of hosts) {

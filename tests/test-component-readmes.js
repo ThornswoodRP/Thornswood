@@ -296,10 +296,14 @@ SIX.forEach(function (d) {
       asksInstall && t.indexOf('`Where.ps1 Install`') >= 0 &&
       t.indexOf('`Game' + BS + 'Data' + BS + 'Platform' + BS + 'Plugins`') >= 0);
   const serverPart = go.indexOf('if (-not $SkipServer)');
-  yes('plugins: Go.ps1 still copies the voice service to the VPS unless it is given -SkipServer, ' +
-      'which is why the README says to pass it',
-      serverPart >= 0 && go.indexOf("'.." + BS + ".." + BS + "voice" + BS + "voice-server.js'", serverPart) > serverPart &&
-      t.indexOf('Go.ps1 -SkipServer') >= 0 && (readme['ts-ui'] || '').indexOf('Go.ps1 -SkipServer') >= 0);
+  // Go.ps1 only reads the server since #4621: voice reaches the box through
+  // Install-Voice.ps1 alone, so the READMEs no longer warn that it copies it.
+  yes('plugins: Go.ps1 still has its server read behind -SkipServer, and copies no voice service, ' +
+      'as the READMEs say',
+      serverPart >= 0 && go.indexOf('voice-server.js\'', serverPart) < 0 &&
+      t.indexOf('Go.ps1 -SkipServer') >= 0 && (readme['ts-ui'] || '').indexOf('Go.ps1 -SkipServer') >= 0 &&
+      t.replace(/\s+/g, ' ').indexOf('changes nothing there') >= 0 &&
+      (readme['ts-ui'] || '').replace(/\s+/g, ' ').indexOf('changes nothing there') >= 0);
   yes('plugins: Keep and Ship-Rules still tell ours by the thornswood- name the README gives',
       keep.indexOf('StartsWith("thornswood-"') >= 0 && rules.indexOf("'thornswood-*.js'") >= 0 &&
       t.indexOf('`thornswood-*.js`') >= 0);
@@ -347,20 +351,20 @@ SIX.forEach(function (d) {
   // run time, and voice is the launcher's own code, so there is no voice page
   // and no WebView2 or NLayer file under launcher\lib.
   yes('launcher: holds the art and the key template, and no ui.xaml or voice page (' + held.join(', ') + ')',
-      held.indexOf('launcher-header.webp') >= 0 && held.indexOf('Thornswood.ini') >= 0 &&
+      held.indexOf('launcher-banner.webp') >= 0 && held.indexOf('Thornswood.ini') >= 0 &&
       held.indexOf('ui.xaml') < 0 && held.indexOf('voice-host.html') < 0 && !exists('launcher/lib'));
   yes('launcher: the source folder holds the compiled window and the application',
       exists('launcher/app/Shell.cs') && exists('launcher/app/MainWindow.axaml') &&
       exists('launcher/app/MainWindow.axaml.cs') && exists('launcher/app/App.axaml'));
   // Since #498's switch the project file says what goes in, and Build-Launcher.ps1 builds it.
   const appProj = read('launcher/app/Thornswood.csproj') || '';
-  yes('launcher: Thornswood.csproj embeds the moving header strip by name, and Build-Launcher.ps1 builds that project',
-      /<EmbeddedResource Include="\.\.\\launcher-header\.webp"><LogicalName>launcher-header\.webp<\/LogicalName>/.test(appProj) &&
+  yes('launcher: Thornswood.csproj embeds the moving backdrop by name, and Build-Launcher.ps1 builds that project',
+      /<EmbeddedResource Include="\.\.\\launcher-banner\.webp"><LogicalName>launcher-banner\.webp<\/LogicalName>/.test(appProj) &&
       bl.indexOf("Join-Path $Src 'Thornswood.csproj'") >= 0);
-  yes('launcher: Art.cs loads it by that name', art.indexOf('"launcher-header.webp"') >= 0);
+  yes('launcher: Art.cs loads it by that name', art.indexOf('"launcher-banner.webp"') >= 0);
   yes('launcher: the README says where the source and the window are',
       t.indexOf('`launcher' + BS + 'app`') >= 0 && t.indexOf('MainWindow.axaml') >= 0 &&
-      t.indexOf('App.axaml') >= 0 && t.indexOf('launcher-header.webp') >= 0);
+      t.indexOf('App.axaml') >= 0 && t.indexOf('launcher-banner.webp') >= 0);
   yes('launcher: the README says how it is built, with dotnet publish and Native AOT, not MSBuild',
       /dotnet publish/.test(t) && /Native AOT/.test(t) && !/\bMSBuild\b/.test(t));
 }
@@ -514,16 +518,15 @@ SIX.forEach(function (d) {
       /Setup-ShipMachine\.ps1 -Channel dev -Root <folder>/.test(para) && /Update-ShipRoot\.ps1/.test(para));
   // Which entry that is, measured rather than taken from the paragraph. The
   // label above is only worth checking while this is the control that does it.
-  yes('that entry is in the dropdown the paragraph sends a reader to, under the server button',
-      /<Popup x:Name="ServerPickPopup"[^>]*[\s\S]*?#BtnServerPick\b/.test(ui) &&
-      ui.indexOf('x:Name="BtnServerPick"') < ui.indexOf('x:Name="BtnServerDev"') &&
-      /Play page/.test(para) && /dropdown/.test(para));
+  yes('that entry is in the one Realm list described by the paragraph',
+      /<StackPanel x:Name="ServerRows"[^>]*>[\s\S]*?x:Name="BtnServerMain"[\s\S]*?x:Name="BtnServerDev"/.test(ui) &&
+      /Play page/.test(para) && /Realm list/.test(para));
   // Since #5608 (Patrick's answer B) it switches the one install's channel;
   // it no longer copies a second launcher beside it.
   yes('and pressing it is what switches to the dev channel (Shell.cs, SwitchToDev)',
       /btnServerDev\s*=\s*win\.BtnServerDev\b/.test(shell) &&
       /btnServerDev\.Click\s*\+=[\s\S]{0,160}?SwitchToDev\(\)/.test(shell) &&
-      /static void SwitchToDev\(\)[\s\S]*?SwitchChannel\("dev"\)/.test(shell));
+      /static async void SwitchToDev\(\)[\s\S]*?SwitchChannel\("dev"\)/.test(shell));
 
   const ship = read('scripts/release/Ship.ps1') || '';
   yes('Ship.ps1 refuses the dev channel without the dev build, as the paragraph says',

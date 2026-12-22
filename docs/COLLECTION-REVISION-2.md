@@ -233,9 +233,9 @@ pointing its Data and plugin-list parameters at the corresponding own folder.
 Keep 48 full plugins, Content at position 31 and Estate at position 22.
 The collection revision in the release feed must be 2.
 
-Check: tests\test-collection-revision-2.ps1 validates the order against local
-settings and both server manifests; a final release requires matching live
-manifests rather than treating an old server as finished.
+Check: tests\test-collection-revision-2.ps1 -Live compares this revision's
+order against the current local settings and both server manifests. The
+default test checks this historical checklist and the clean-install fixtures.
 
 ## 11. Publish and validate Dev first
 
@@ -322,9 +322,9 @@ the new body recipe does not claim to rebuild those outfits.
 | Children's clothes (`clothes\childrenclothes\`, `_byoh\clothes\childrenclothesvariants\`) | 10 | Styles of Skyrim Mashups - Children Clothes Variations and Mesh Fixes (154063), Vanilla Mesh Fixes Standalone | **Held** historically; excluded from revision 2, so the collection's original children's meshes show |
 | A noble end table (`furniture\noble\nobleendtable04.nif`) | 1 | Assorted Mesh Fixes (32117) | **Held**: revision 2 adds the mod |
 | The message board Thornswood-Content.esp used to place (`missiveboardcotnd.nif`, in a folder named with the other server's prefix, dev packs only) | 1 | No mod at this path; kept from the other server's records | Out since #2298: the plugin's board is Thornswood's own mesh, `thornswood\noticeboard01.nif`, and the held line came out on 16 October (#400) |
-| Travel clothes built in BodySlide | 120 | Built on some other machine from Common Clothes and Armors 3BA BodySlide (83980), for a body and preset nothing records | **Ours for now (#1259)**: still ships until Thornswood builds the outfits itself from the collection's BodySlide projects |
-| Bosmer armour built in BodySlide (`armor\bosmerarmormaty743\`) | 18 | `.tri` morphs built from Immersive Armours SSE CBBE 3BA BodySlide (22382, in the collection) | **Leave (#2454)**: Patrick, 17 Oct: Immersive Armors is used as-is through the collection and nothing built from it is redistributed (`permission-held.txt`); the next release takes the morphs off installs |
-| More Craftable Equipment's executioner built in BodySlide (`MCE\clothes\executioner\f\`) | 2 | Built from its CBBE BodySlide file (44666) | **Ours for now (#1259)**, as above |
+| Travel clothes built in BodySlide | 120 | Built on some other machine from Common Clothes and Armors 3BA BodySlide (83980), for a body and preset nothing records | **Built and shipped (#4571)**: since 14 Dec 2026 the machine that ships builds them, with every outfit of the collection's BodySlide projects (`records\generated-outfits.txt`), and every release names them, sent from thornswood.net to launchers it lets in |
+| Bosmer armour built in BodySlide (`armor\bosmerarmormaty743\`) | 18 | `.tri` morphs built from Immersive Armours SSE CBBE 3BA BodySlide (22382, in the collection) | **Leave (#2454)**: Patrick, 17 Oct: Immersive Armors is used as-is through the collection and nothing built from it is redistributed (`permission-held.txt`); the next release takes the morphs off installs. The hold came off on 14 Dec 2026 (#4571), when the authors said yes: the build makes these nifs, every release names them and thornswood.net sends them to launchers it lets in, and the morphs still never ship |
+| More Craftable Equipment's executioner built in BodySlide (`MCE\clothes\executioner\f\`) | 2 | Built from its CBBE BodySlide file (44666) | **Built and shipped (#4571)**, as above |
 | Capital Windhelm's and Crossed Daggers' outfits, refitted (`surarmorcustommeshes\`, `clothes\saviik\`) | 15 | A refit of Capital Windhelm Expansion (42990) and The City of Crossed Daggers (168629) outfits that is not on Nexus | Out now; their own meshes, from the collection, show instead |
 | Vanilla outfits refitted by nobody traced (`clothes\farmclothes03\`, `monk\`, `sheogorath\`, `dlc02\clothes\`), women's tails | 12 | Not found on Nexus | Out now |
 | Leftovers nothing loads: `MCE\Clothing\`, `0CCE\`, `armor\dragon priests\`, `pulcharmsolis\`, `Armor_Replacer\` (3 files), `surwhiterunmeshes\` | 59 | Mage Clothing Expansion (128173), Common Clothing Expansion (134088), Armory of the Dragon Cult (94244), Armors of the Velothi (62752), NordwarUA's compilation (61423), Capital Whiterun Expansion (37982): none of their plugins is on the server, so nothing uses these | Out now. Adding any of them would add a plugin and move the load order |
@@ -336,6 +336,6 @@ the new body recipe does not claim to rebuild those outfits.
 | Settings written on one machine: SkyUI's `config.shipped.txt` (the launcher's copy of SkyUI's own), the ImGui window files, Community Shaders' settings and ImGuiVRHelper's (neither mod is in the collection) | 6 | Written on the machine that built the pack | Out now |
 <!-- loose:end -->
 
-Check: the table still totals 424 files and its retained outfit rows match
-scripts\release\built-until-1259.txt. Changes to the order or ownership
+Check: the table still totals 424 files, and its built and shipped rows are
+outfits records\generated-outfits.txt lists. Changes to the order or ownership
 rules require corresponding tests in the same PR.

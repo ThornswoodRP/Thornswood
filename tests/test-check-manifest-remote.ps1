@@ -14,8 +14,19 @@ $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
 $Shell = (Get-Process -Id $PID).Path
 $script:pass = 0; $script:fail = 0
+# A FAIL line carries what Check-Manifest.ps1 printed and its exit code, indented
+# under it. On the gate's Windows share two runs of 30 Nov 2026 failed
+# different checks (the light ones, then the UNREADABLE one) that pass on
+# every other run and on Linux, and the line said nothing of why.
+$script:lastRun = $null
 function Yes([string]$what, [bool]$cond) {
-    if ($cond) { $script:pass++; Write-Host "PASS  $what" } else { $script:fail++; Write-Host "FAIL  $what" }
+    if ($cond) { $script:pass++; Write-Host "PASS  $what" } else {
+        $script:fail++; Write-Host "FAIL  $what"
+        if ($script:lastRun) {
+            Write-Host ('      exit ' + $script:lastRun.Code + ', and it printed:')
+            foreach ($l in ($script:lastRun.Out -split "\r?\n" | Where-Object { $_.Trim() })) { Write-Host ('      ' + $l) }
+        }
+    }
 }
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-manifest-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $Fake = Join-Path $T 'repo'; $Drive = Join-Path $T 'vpsC'; $Client = Join-Path $T 'client'; $Log = Join-Path $T 'remote.log'
@@ -40,7 +51,8 @@ function Reset { if (Test-Path -LiteralPath $Drive) { Remove-Item -LiteralPath $
 function Run([string[]]$a) {
     $ErrorActionPreference = 'Continue'
     $out = & $Shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $Fake 'scripts\mods\Check-Manifest.ps1') @a -Client $Client -NoPause 2>&1 | Out-String
-    return @{ Code = $LASTEXITCODE; Out = $out }
+    $script:lastRun = @{ Code = $LASTEXITCODE; Out = $out }
+    return $script:lastRun
 }
 
 try {
@@ -114,9 +126,9 @@ function Invoke-ThornswoodRemote {
     # What to do next, for each result (#4803). Each one says the step, not
     # only the finding, and Fix is said as what Fix does: it copies back a
     # collection plugin Vortex has deployed or staged, takes Thornswood's own
-    # from the latest release, and puts the server's order into the list.
+    # from the release the launcher is on (#7048), and puts the server's order into the list.
     $deployed = 'copies back a collection plugin Vortex has deployed or staged'
-    $ours = 'takes Thornswood''s own plugins from the latest release'
+    $ours = 'takes Thornswood''s own plugins from the release the launcher is on'
     Reset
     Server 'Thornswood-Server' @()
     Server 'Thornswood-Server-Dev' @()
@@ -128,7 +140,7 @@ function Invoke-ThornswoodRemote {
     Reset
     Server 'Thornswood-Server' (@($order) + @('C.esp'))
     $r = Run @()
-    Yes 'next: a plugin the server wants that you lack says Fix takes ours from the latest release and copies back what Vortex has' ($r.Out -match 'Press Fix' -and $r.Out -match $ours -and $r.Out -match $deployed)
+    Yes 'next: a plugin the server wants that you lack says Fix takes ours from the release the launcher is on and copies back what Vortex has' ($r.Out -match 'Press Fix' -and $r.Out -match $ours -and $r.Out -match $deployed)
     Yes 'next:   and one Vortex has no copy of: Vortex, with the Thornswood profile active, Deploy' ($r.Out -match 'with the Thornswood profile active' -and $r.Out -match 'press Deploy')
     Server 'Thornswood-Server-Dev' (@($order) + @('C.esp'))
     $r = Run @('-Dev')

@@ -2,11 +2,11 @@
 /*
   test-3167-staff-crafting.js
 
-  #3167, staff crafting tools (Patrick, 22 Oct: in game, on the K panel's
-  Office page, not commands). What it holds to:
+  #3167, staff crafting tools (Patrick, 22 Oct: in game, on a page, not
+  commands). What it holds to:
     - The card is staff's: /craftstaff is a staff word, so somebody who is not
       staff is told "That one is not yours to run." and staff need the proven
-      chat, and the Office page carries the card for staff and nobody else.
+      chat.
     - Ranks: the card lists every class, half and school the person picked
       has standing in, with the work toward the next rank. Raise is one step
       through the rulebook's own rankUp, so its ceilings hold (a sister half
@@ -14,7 +14,7 @@
       hands, the count starts again at 0, the person is told the way work
       tells them, and it is in the staff log.
     - A recipe: the card explicitly covers owned recipes and kept smelts
-      only (#4867), including a real UI search through the queued server check.
+      only (#4867).
       It says what the craft gate says for that person,
       whether their game was handed the row as hidden, when that list is
       older than the gate's answer, and when the game's own recipe asks for
@@ -25,16 +25,16 @@
       into the person's pack, with the reason in the staff log.
     - Nobody raises their own rank or gives themselves anything.
     - A hot reload keeps who each staff member picked.
-    - The K panel draws the card and every button sends the line the server
-      reads, Raise and Give back asking twice.
+
+  The pages themselves (Staff, People, Progression and Give back) are pressed
+  in test-staff-people-browser.js, over test-staff-people-pages.js's server.
 
   The real chat command block, staff block, rulebook (the progression block)
   and staff crafting block run over a pretend world, as in
   test-staff-commands.js; the character block's state is a stand-in over that
   world, and its names and raise lines are the real block's, run whole
   beside the recipe table, so a raise says what the new rank opened (#3149). The real recipe list writer
-  (handRecipesHidden) runs over a stand-in craft gate. The real K panel runs
-  in a stand-in document, as in test-1638-office.js. Read only.
+  (handRecipesHidden) runs over a stand-in craft gate. Read only.
 */
 const fs = require('fs');
 const path = require('path');
@@ -44,7 +44,6 @@ const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const src = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(ROOT, 'game', 'gamemode.js')));
-const ui = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -81,13 +80,11 @@ try { TABLE = require('../../tests/gamemode-tables.js').inGamemode(src, 'RECIPES
 const keptAt = src.indexOf('const KEPT_SMELT = {');
 const keptEnd = src.indexOf('\n};', keptAt);
 const KEPT_SMELTS = vm.runInNewContext(src.slice(keptAt, keptEnd + 3) + '\nKEPT_SMELT;');
-const officeMatch = /^  function officeView\(actorId, profileId\) \{[\s\S]*?^  \}/m.exec(src);
-const OFFICE_VIEW = officeMatch && officeMatch[0];
 [['the chat command block', COMMANDS], ['the staff block', STAFF], ['the staff crafting block', CRAFT],
  ['the progression block', RULES], ['placeActors', PLACE_ACTORS], ['the recipe list writer', HIDDEN],
- ['the character block', CHARACTER], ['the recipe table', TABLE], ['the Office page\'s view', OFFICE_VIEW]]
+ ['the character block', CHARACTER], ['the recipe table', TABLE]]
   .forEach(function (x) { yes(x[0] + ' is in gamemode.js', !!x[1]); });
-if (!COMMANDS || !STAFF || !CRAFT || !RULES || !PLACE_ACTORS || !HIDDEN || !CHARACTER || !TABLE || !OFFICE_VIEW) {
+if (!COMMANDS || !STAFF || !CRAFT || !RULES || !PLACE_ACTORS || !HIDDEN || !CHARACTER || !TABLE) {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = 1;
 } else {
@@ -105,24 +102,6 @@ yes('W2 it is in the staff block\'s WORDS_STAFF, so the staff gate is asked firs
 const cmdAt = STAFF.indexOf("if (word === '/craftstaff') {");
 yes('W3 and the staff block hands it on only after the staff and proof checks',
     cmdAt > STAFF.indexOf('tell(pid, REFUSED);') && cmdAt > STAFF.indexOf('var why = unproven(cmd, pid);'));
-const craftCalls = [];
-let officeStaff = true;
-let officeCraft = function (pid) { craftCalls.push(pid); return { rank: 'novice' }; };
-const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
-  officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
-  jarlClashOf: () => [], stewardHoldsOf: () => ['whiterun'], officesToHold: () => [],
-  isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
-  LEDGER_HOLDS: [], g: { __thornswoodStaffCraft: { staffView: (pid) => officeCraft(pid) } }
-});
-yes('W4 the Office page calls the crafting view with the staff profile',
-    office(100, 23).craft.rank === 'novice' && craftCalls.join(',') === '23');
-officeStaff = false;
-yes('W4 a steward who is not staff has no crafting card',
-    office(100, 23).craft === null && craftCalls.join(',') === '23');
-officeStaff = true;
-officeCraft = () => { throw new Error('crafting view unavailable'); };
-yes('W4 the Office page remains available if the crafting view fails', office(100, 23).craft === null);
-
 /* -------------------------------------------------------- a pretend world */
 const KNOWN = { '71cf3:Skyrim.esm': 0x71cf3, 'f:Skyrim.esm': 0xf };
 const STAFFER = 1001, BJORN = 2002, SERA = 4004, OTHER = 5005, NOBODY = 3003;
@@ -273,10 +252,12 @@ function load(w) {
     if (P.canWork(s, half, row.rank || 'novice')) { return { refusal: null }; }
     return { refusal: row.name + ' is ' + row.half + ' work at ' + row.rank + '.' };
   };
+  // A gift under the Council's limit goes straight through: test-staff-people-pages.js holds the limit itself.
+  box.__thornswoodStaffGifts = { hold: function () { return ''; } };
   vm.runInContext(HIDDEN, box, { filename: 'gamemode.js (recipe list)' });
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STAFF + '\n' + CRAFT, box, { filename: 'gamemode.js (commands, staff, staff crafting)' });
+'\n' + require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\n' + CRAFT, box, { filename: 'gamemode.js (commands, staff, staff crafting)' });
   w.box = box;
   w.P = P;
   w.tick = w.timers.filter(function (t) { return t.ms === 1500; })[0];
@@ -340,7 +321,7 @@ const bj = w.states[A_BJORN];
 yes('R4 Raise makes him an Advanced Platewright, with the skill point a rank gives and the count at 0',
     bj.ranks.platewright === 'advanced' && bj.points === 1 && bj.work.platewright === 0);
 yes('R4 he is told the way work tells him (' + to(got, BJORN) + ')',
-    to(got, BJORN).indexOf('Staff raised your rank. You are now an Advanced Platewright. 1 skill point to spend, on K. ' +
+    to(got, BJORN).indexOf('Staff raised your rank. You are now an Advanced Platewright. 1 skill point to spend, on Skill tree in the Esc menu. ' +
                            'Advanced Platewright work opens ') === 0 && / more recipes to you: /.test(to(got, BJORN)));
 yes('R4 and the staff member is told (' + to(got, STAFFER) + ')',
     to(got, STAFFER) === 'Bjorn Iron-Hand is now Advanced in Platewright. It is in the staff log.');
@@ -419,7 +400,7 @@ got = run(w, STAFFER, '/craftstaff give ' + SERA + ' 2 iron ore | lost in the cr
 yes('B4 an item, a count and a reason give it back into her pack',
     w.given.length === 1 && w.given[0].actorId === A_SERA && w.given[0].desc === '71cf3:Skyrim.esm' && w.given[0].count === 2);
 yes('B4 she is told, and the staff member is told what she carries now (' + to(got, STAFFER) + ')',
-    to(got, SERA) === 'Staff gave you back 2 Iron Ore.' &&
+    to(got, SERA) === 'Staff gave you back 2 Iron Ore. Reason: lost in the crash at 4 PM' &&
     to(got, STAFFER) === 'Gave Sera back 2 Iron Ore. They carry 3 now. It is in the staff log.');
 rec = w.records[w.records.length - 1] || {};
 yes('B5 it is in the staff log with the reason', rec.did === 'craftgive' && rec.who === SERA &&
@@ -438,139 +419,10 @@ w.online = w.online.filter(function (a) { return a !== A_BJORN; });
 got = run(w, OTHER, '/craftstaff pick ' + BJORN);
 yes('P3 somebody who left cannot be picked', /not in the world now/.test(to(got, OTHER)) && view(w, OTHER).them === null);
 
-/* -------------------------------------------------------- the K panel's card */
-{
-  const lines = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    const attrs = {};
-    n.setAttribute = function (name, value) { attrs[name] = String(value); };
-    n.getAttribute = function (name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (x) { n._text = String(x); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function () { } },
-                thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  const api = win.thornswoodSkills;
-  yes('U0 the K panel runs in a stand-in document', ran && !!api);
-  if (api) {
-    const root = docu.body.children[0];
-    const nav = root._q['.nav'], body = root._q['.body'], status = root._q['.status'];
-    const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
-    const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
-    const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };
-    const goOffice = function () {
-      const r = nav.children.filter(function (x) { return /navrow/.test(x.className) && x.children[0].textContent === 'Office'; })[0];
-      if (r) { r.onclick(); }
-      return r;
-    };
-    const show = function (craft) {
-      api.setData(null, { panel: { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
-                                   officePage: { staff: true, craft: craft } } });
-    };
-    api.open();
-    // The card drawn from the server's own view of a fresh world.
-    const w2 = load(world());
-    pass10(w2, STAFFER);
-    w2.states[A_BJORN] = w2.P.pickProfession(w2.P.fresh(), 'smith', 'platewright').state;
-    w2.box.__thornswoodCharacter.writeState(A_BJORN, w2.states[A_BJORN]);
-    show(view(w2, STAFFER));
-    goOffice();
-    yes('U1 staff see the crafting card with everybody to pick', /Crafting/.test(body.textContent) &&
-        buttons(/^Pick$/).length === 5);
-    lines.length = 0;
-    const row = all(body).filter(function (x) { return /guest/.test(x.className) && /Bjorn Iron-Hand/.test(x.textContent); })[0];
-    const pick = row ? row.children.filter(function (c) { return c.className === 'stop'; })[0] : null;
-    if (pick) { pick.onclick({}); }
-    yes('U2 Pick beside Bjorn sends his profile (' + lines.join(' | ') + ')', lines.join() === '/craftstaff pick ' + BJORN);
-    run(w2, STAFFER, '/craftstaff pick ' + BJORN);
-    run(w2, STAFFER, '/craftstaff recipe ' + BJORN + ' plate');
-    show(view(w2, STAFFER));
-    yes('U3 the card names him, his ranks, the sister half\'s reason and the recipes checked',
-        /Crafting: Bjorn Iron-Hand/.test(body.textContent) && /Platewright/.test(body.textContent) &&
-        /needs a Master of it/.test(body.textContent) && /Steel Plate Armor/.test(body.textContent) &&
-        /is Platewright work at advanced/.test(body.textContent));
-    yes('U3 the real card and search field name the owned-recipe scope before searching',
-        /Owned recipes and kept smelts/.test(body.textContent) &&
-        /Unowned recipes are outside this check/.test(body.textContent) &&
-        inputs()[0].placeholder === 'owned recipe output');
-    lines.length = 0;
-    inputs()[0].value = 'silver ruby ring';
-    buttons(/^Check$/)[0].onclick({});
-    const scopedLine = lines[0];
-    const scopedAnswer = run(w2, STAFFER, scopedLine);
-    show(view(w2, STAFFER));
-    yes('U3 actual UI search reaches the queued server check with the same target and words',
-        scopedLine === '/craftstaff recipe ' + BJORN + ' silver ruby ring' &&
-        /Unowned recipes are outside this check/.test(to(scopedAnswer, STAFFER)));
-    yes('U3 the returned card truthfully limits a missing match to its owned coverage',
-        /no owned recipe or kept smelt making silver ruby ring/.test(body.textContent) &&
-        /Unowned recipes are outside this check/.test(body.textContent));
-    run(w2, STAFFER, '/craftstaff recipe ' + BJORN + ' plate');
-    show(view(w2, STAFFER));
-    lines.length = 0;
-    const raise = buttons(/^Raise to Advanced$/);
-    if (raise.length) { raise[0].onclick({}); }
-    yes('U4 Raise asks first', lines.length === 0 && raise.length === 1 &&
-        raise[0].textContent === 'Press again to make Bjorn Iron-Hand Advanced in Platewright');
-    if (raise.length) { raise[0].onclick({}); }
-    yes('U4 and the second press sends the raise (' + lines.join(' | ') + ')', lines.join() === '/craftstaff raise ' + BJORN + ' platewright');
-    lines.length = 0;
-    const ins = inputs();
-    const check = buttons(/^Check$/)[0];
-    ins[0].value = 'iron plate';
-    if (check) { check.onclick({}); }
-    yes('U5 Check sends what was typed (' + lines.join(' | ') + ')', lines.join() === '/craftstaff recipe ' + BJORN + ' iron plate');
-    lines.length = 0;
-    const give = buttons(/^Give back$/)[0];
-    ins[1].value = 'iron ore'; ins[2].value = '2'; ins[3].value = '';
-    if (give) { give.onclick({}); give.onclick({}); }
-    yes('U6 Give back with no reason sends nothing and says why (' + status.textContent + ')',
-        lines.length === 0 && /Say why/.test(status.textContent));
-    ins[3].value = 'lost in the crash';
-    if (give) { give.onclick({}); }
-    yes('U6 a refused empty reason needs two fresh presses after correction',
-        lines.length === 0 && /Press again/.test(give.textContent));
-    if (give) { give.onclick({}); }
-    yes('U6 with a reason it sends the item, the count and the reason (' + lines.join(' | ') + ')',
-        lines.join() === '/craftstaff give ' + BJORN + ' 2 iron ore | lost in the crash');
-    run(w2, STAFFER, '/craftstaff pick ' + STAFFER);
-    show(view(w2, STAFFER));
-    yes('U7 on yourself the card checks only: no Raise and no Give back',
-        buttons(/^Raise to/).length === 0 && buttons(/^Give back$/).length === 0 && buttons(/^Check$/).length === 1);
-    show(null);
-    goOffice();
-    yes('U8 a page with no crafting card draws none', !/Crafting/.test(body.textContent));
-  }
-}
-
 /* ----------------------------------------------------------------- words */
 const said = [];
 CRAFT.replace(/'([^'\\]|\\.)*'/g, function (q) { said.push(q); return q; });
-const card = ui.slice(ui.indexOf('function officeCraft('), ui.indexOf("/* The trade ships' staff panel"));
+const card = ['progression', 'give'].map(function (n) { return fs.readFileSync(path.join(__dirname, '..', 'ui', 'thornswood-menu-staff-' + n + '.js'), 'utf8'); }).join('\n');
 card.replace(/'([^'\\]|\\.)*'/g, function (q) { said.push(q); return q; });
 yes('X1 nothing the card or the server says uses an em dash or the word for somebody playing (' + said.length + ' strings)',
     said.length > 50 && [CRAFT, card].every(function (t) { return t.indexOf(String.fromCharCode(0x2014)) === -1; }) &&

@@ -31,6 +31,12 @@ sealed class FakeGitHub : HttpMessageHandler
     /// <summary>The answer to a run or approvals read, when not 200 (an App without Actions: read).</summary>
     public HttpStatusCode? RunsAnswer { get; set; }
     public Func<HttpRequestMessage, HttpResponseMessage>? Other { get; set; }
+    /// <summary>Each Deployment the agent asked GitHub to make (#8475), as
+    /// asked, and what making one answers when not 201.</summary>
+    public readonly List<JsonObject> Made = new();
+    public HttpStatusCode MakeAnswer { get; set; } = HttpStatusCode.Created;
+    /// <summary>The commit a ref given to a made Deployment names.</summary>
+    public const string TagCommit = "fedcba9876543210fedcba9876543210fedcba98";
     /// <summary>Awaited before a list of an environment's Deployments is
     /// answered, with that environment: a test holds one environment's pass
     /// here to stand for an apply that takes a long time.</summary>
@@ -156,6 +162,20 @@ sealed class FakeGitHub : HttpMessageHandler
                 return Runs.TryGetValue(rid, out var run) ? Json(HttpStatusCode.OK, run.ToJsonString()) : Json(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}");
             }
             const string dp = "/repos/O/R/deployments/";
+            if (r.Method == HttpMethod.Post && p == "/repos/O/R/deployments")
+            {
+                if (MakeAnswer != HttpStatusCode.Created) return Json(MakeAnswer, "{\"message\":\"Resource not accessible by integration\"}");
+                var asked = JsonNode.Parse(body)!.AsObject();
+                Made.Add(asked);
+                var mid = nextId++;
+                var made = new JsonObject
+                {
+                    ["id"] = mid, ["sha"] = TagCommit, ["task"] = asked["task"]!.DeepClone(), ["environment"] = asked["environment"]!.DeepClone(),
+                    ["payload"] = asked["payload"]!.DeepClone(), ["creator"] = new JsonObject { ["login"] = "box-admin[bot]" },
+                };
+                Deps.Insert(0, made);
+                return Json(HttpStatusCode.Created, made.ToJsonString());
+            }
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
                 var env = q["environment"];
@@ -447,7 +467,16 @@ sealed class FakeServer : IDisposable
 sealed class FakeControl(FakeServer s) : IServerControl
 {
     public int Stops, Starts;
+    /// <summary>Each saved stop asked (Thornswood #9056): the pid, the stop
+    /// file named, and how many ends (Stop) came before it.</summary>
+    public readonly List<(int Pid, string File, int StopsBefore)> SavedStops = new();
     public List<int> UdpHolders(int port) => s.Running ? [4242] : [];
+    public string AskSavedStop(int pid, string stopFile, TimeSpan within)
+    {
+        SavedStops.Add((pid, stopFile, Stops));
+        s.Running = false;
+        return $"pid {pid} wrote every save and stopped";
+    }
     public List<string> Stop(string task, IReadOnlyList<int> pids, TimeSpan within) { Stops++; s.Running = false; return []; }
     public void Start(string task) { Starts++; s.Start(); }
     public bool TcpAnswers(int port) => s.Running;
@@ -488,9 +517,9 @@ public sealed partial class AgentTests : IDisposable
     static byte[] B(string s) => Encoding.UTF8.GetBytes(s);
 
     /// <summary>A Release's files: the part files, manifest.json and its stand-in catalog.</summary>
-    static Dictionary<string, byte[]> ReleaseFiles(string tag, string commit, string version, Dictionary<string, Dictionary<string, byte[]>> parts)
+    static Dictionary<string, byte[]> ReleaseFiles(string tag, string commit, string version, Dictionary<string, Dictionary<string, byte[]>> parts, HotfixOn? hotfix = null)
     {
-        var m = new Manifest { Schema = 1, Repo = "O/R", Commit = commit, Tag = tag, Version = version };
+        var m = new Manifest { Schema = 1, Repo = "O/R", Commit = commit, Tag = tag, Version = version, Hotfix = hotfix };
         var outFiles = new Dictionary<string, byte[]>();
         foreach (var (part, files) in parts)
         {
@@ -557,6 +586,7 @@ public sealed partial class AgentTests : IDisposable
         env.LogBase = "http://box.test:7788/";
         env.LoadSeconds = 10;
         env.TurnSeconds = 10;
+        GiveScripts(s, env);
         var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["dev"] = env } };
         env.Watch = Temp();
         env.StartSeconds = 2;
@@ -587,6 +617,7 @@ public sealed partial class AgentTests : IDisposable
         env.TurnSeconds = 10;
         env.Watch = Temp();
         env.StartSeconds = 2;
+        GiveScripts(s, env);
         var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["main"] = env } };
         Directory.CreateDirectory(Path.Combine(env.Store, News.Folder));
         var server = new Server(env, http) { Tick = TimeSpan.FromMilliseconds(5), Control = new FakeControl(s), Wait = (t, _) => { lock (waits) waits.Add(t); return Task.CompletedTask; } };
@@ -665,6 +696,7 @@ public sealed partial class AgentTests : IDisposable
         var outc = await a.DeployTag("main", "build-1", default);
         Assert.Equal("failure", outc.State);
         Assert.Contains("only a Deployment Patrick approved", outc.Summary);
+        Assert.Empty(gh.Made);
         var (b, gh2, s2, _) = MakeMain(port: 7787);
         GamemodeRelease(gh2, "build-1", "// new gamemode\n");
         var id = Promoted(gh2, "build-1", 56);
@@ -799,6 +831,29 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("server-", string.Join(",", gh.Downloaded));
     }
 
+    /// <summary>Thornswood #9056: the running server is asked to write every
+    /// save and stop (stop.json in its data folder, naming its pid) before
+    /// anything ends it, and the file is gone once it has.</summary>
+    [Fact]
+    public async Task ASwapAsksTheServerToWriteItsSavesBeforeItIsEnded()
+    {
+        var (a, gh, s, server, _) = Make();
+        var (oldFiles, oldRec) = Build(ForkA);
+        Install(s, oldFiles, oldRec);
+        var (newFiles, newRec) = Build(ForkB);
+        PinRelease(gh, "build-7", "// gamemode for B\n", newFiles, newRec);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-7\"}");
+        await a.Pass("dev", default);
+        Assert.Equal("success", (string)gh.Last(id)!["state"]!);
+        var ctl = (FakeControl)server.Control;
+        var asked = Assert.Single(ctl.SavedStops);
+        Assert.Equal(4242, asked.Pid);
+        Assert.Equal(Path.Join(server.DataDir(), "stop.json"), asked.File);
+        Assert.Equal(0, asked.StopsBefore);
+        Assert.Contains("pid 4242 wrote every save and stopped", s.Read(Path.Join("data", $"deploy-{id}.log")));
+        Assert.False(File.Exists(Path.Join(server.DataDir(), "stop.json")));
+    }
+
     // ---- a restart is said before it happens (#5784) -------------------------
 
     /// <summary>restart-&lt;env&gt;.json as the bot reads it.</summary>
@@ -874,6 +929,40 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "in_progress,failure");
         Assert.Equal(RestartNotice.Back, (string?)Notice(cfg, "dev")["state"]);
         Assert.InRange(Assert.Single(waits).TotalSeconds, 55, 60);
+    }
+
+    [Fact]
+    public async Task StaffRestartConsumesOnceAndConfirmsTheSameBuild()
+    {
+        var (_, _, s, server, _) = Make();
+        var folder = Path.Combine(s.Root,"private"); Directory.CreateDirectory(folder);
+        var request = Path.Combine(folder,"staff-restart-request.json");
+        var receipt = Path.Combine(folder,"staff-restart-receipt.json");
+        string body = JsonSerializer.Serialize(new { id = new string('a',32), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), realm = "dev", seconds = 60, by = 7, why = "Maintenance" });
+        File.WriteAllText(request, body);
+        await server.StaffRestart(said.Add, CancellationToken.None);
+        Assert.False(File.Exists(request));
+        using (var r = JsonDocument.Parse(File.ReadAllText(receipt))) Assert.Equal("complete",r.RootElement.GetProperty("state").GetString());
+        var control = (FakeControl)server.Control;
+        Assert.Equal(1,control.Stops); Assert.Equal(1,control.Starts); Assert.True(s.Running);
+        File.WriteAllText(request,body);
+        await server.StaffRestart(said.Add,CancellationToken.None);
+        Assert.Equal(1,control.Stops); Assert.False(File.Exists(request));
+        File.WriteAllText(request,JsonSerializer.Serialize(new { id = new string('b',32), at = DateTimeOffset.UtcNow.AddMinutes(-5).ToUnixTimeMilliseconds(), realm = "dev", seconds = 60, by = 7, why = "Expired" }));
+        await server.StaffRestart(said.Add,CancellationToken.None);
+        using (var r = JsonDocument.Parse(File.ReadAllText(receipt))) Assert.Equal("refused",r.RootElement.GetProperty("state").GetString());
+        Assert.Equal(1,control.Stops);
+    }
+
+    [Fact]
+    public async Task StaffRestartNeverProcessesAMainRequest()
+    {
+        var (_, _, s, _) = MakeMain();
+        var folder = Path.Combine(s.Root,"private"); Directory.CreateDirectory(folder);
+        var request = Path.Combine(folder,"staff-restart-request.json"); File.WriteAllText(request,"{}");
+        await made!.StaffRestart(said.Add,CancellationToken.None);
+        Assert.True(File.Exists(request)); Assert.True(s.Running);
+        Assert.Equal(0,((FakeControl)made.Control).Stops);
     }
 
     [Fact]
@@ -1330,7 +1419,8 @@ public sealed partial class AgentTests : IDisposable
         Assert.NotEqual(oldTree, newTree);
         Assert.Contains($"with tables tree {newTree[..12]}", (string)gh.Last(id)!["description"]!);
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
-        Assert.Contains($"gamemode tables are git tree {newTree}", log);
+        Assert.DoesNotContain($"gamemode tables are git tree {newTree}", log);
+        Assert.Contains($"gamemode tables are git tree {newTree}", s.Read(Path.Combine("private", $"deploy-{id}.server.log")));
         var prevs = Directory.GetDirectories(s.Root, ".prev-*");
         Assert.Single(prevs);
         Assert.Equal("{\n\"a\":1\n}\n", File.ReadAllText(Path.Combine(prevs[0], Tables.Dir, "DATA.json")));
@@ -1357,6 +1447,96 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal(oldTree, Tables.Tree(Path.Combine(s.Root, Tables.Dir)));
         Assert.Empty(Directory.GetDirectories(s.Root, ".agent-stage-*"));
     }
+
+    // ---- a deploy by tag says itself on GitHub (#8475) --------------------------
+
+    [Fact]
+    public async Task ADeployByTagMakesItsDeploymentAndSaysHowItWent()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-30", "// rolled back\n");
+        Assert.Equal("success", (await a.DeployTag("dev", "build-30", default)).State);
+        Assert.Equal("// rolled back\n", s.Read("gamemode.js"));
+        var asked = Assert.Single(gh.Made);
+        Assert.Equal(("build-30", "deploy", "Dev", false, false, false, 0),
+            ((string)asked["ref"]!, (string)asked["task"]!, (string)asked["environment"]!, (bool)asked["auto_merge"]!,
+             (bool)asked["production_environment"]!, (bool)asked["transient_environment"]!, asked["required_contexts"]!.AsArray().Count));
+        Assert.Equal("{\"by\":\"tag\",\"release\":\"build-30\"}", asked["payload"]!.ToJsonString());
+        var id = (long)gh.Deps[0]["id"]!;
+        Assert.Equal(new[] { "in_progress", "success" }, gh.States(id));
+        var last = gh.Last(id)!;
+        Assert.True((bool)last["auto_inactive"]!);
+        Assert.EndsWith(".log", (string)last["log_url"]!);
+        Assert.Equal("build-30", Agent.PayloadRelease(JsonDocument.Parse(gh.Deps[0]["payload"]!.ToJsonString()).RootElement));
+    }
+
+    [Fact]
+    public async Task ADeployByTagThatFailsSaysSoOnItsDeployment()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-31", "BROKEN gamemode\n");
+        Assert.Equal("failure", (await a.DeployTag("dev", "build-31", default)).State);
+        Assert.Equal(new[] { "in_progress", "failure" }, gh.States((long)gh.Deps[0]["id"]!));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    [Fact]
+    public async Task NothingGoesInByTagWhenGitHubMakesNoDeployment()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-32", "// never in\n");
+        gh.MakeAnswer = HttpStatusCode.Forbidden;
+        var outc = await a.DeployTag("dev", "build-32", default);
+        Assert.Equal("error", outc.State);
+        Assert.Contains("GitHub made no Deployment of build-32 to Dev", outc.Summary);
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.DoesNotContain(gh.Downloaded, n => n == "gamemode.js");
+    }
+
+    [Theory]
+    [InlineData("nowhere", "build-33", "does not look after nowhere")]
+    [InlineData("dev", "v1.0", "is not a build-<...> Release tag")]
+    public async Task ADeployByTagItWouldRefuseMakesNoDeployment(string env, string tag, string want)
+    {
+        var (a, gh, _, _, _) = Make();
+        var outc = await a.DeployTag(env, tag, default);
+        Assert.Equal("failure", outc.State);
+        Assert.Contains(want, outc.Summary);
+        Assert.Empty(gh.Made);
+    }
+
+    [Fact]
+    public async Task TheServiceLeavesADeploymentByTagToTheVerbAnsweringIt()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-34", "// merged\n");
+        GamemodeRelease(gh, "build-35", "// by tag\n");
+        var older = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-34\"}");
+        // The gate's verb has made its Deployment and not yet said in_progress.
+        var byTag = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-35\",\"by\":\"tag\"}");
+        await a.Pass("dev", default);
+        Assert.Empty(gh.States(byTag));
+        Assert.Empty(gh.States(older));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        // A merge's Deployment after it is applied, and the two before it it stands for are marked so.
+        GamemodeRelease(gh, "build-36", "// merged after\n");
+        var newer = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-36\"}");
+        await a.Pass("dev", default);
+        Assert.Equal("success", (string)gh.Last(newer)!["state"]!);
+        Assert.Equal(new[] { "inactive" }, gh.States(byTag));
+        Assert.Equal(new[] { "inactive" }, gh.States(older));
+        Assert.Equal("// merged after\n", s.Read("gamemode.js"));
+    }
+
+    [Theory]
+    [InlineData("{\"release\":\"build-1\",\"by\":\"tag\"}", true)]
+    [InlineData("\"{\\\"release\\\":\\\"build-1\\\",\\\"by\\\":\\\"tag\\\"}\"", true)]
+    [InlineData("{\"release\":\"build-1\"}", false)]
+    [InlineData("{\"release\":\"build-1\",\"by\":\"merge\"}", false)]
+    [InlineData("\"not json\"", false)]
+    [InlineData("null", false)]
+    public void ADeploymentByTagIsToldByItsPayload(string payload, bool want) =>
+        Assert.Equal(want, Agent.PayloadByTag(JsonDocument.Parse(payload).RootElement));
 
     [Fact]
     public async Task AReleaseFromBeforeTheTablesLeavesTheFolderAlone()
@@ -1484,10 +1664,56 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "failure", last: true);
         Assert.Contains("previous gamemode is back", (string)last["description"]!);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        // The served log holds the agent's own lines and says where the
+        // server's are; the server's lines, address and all, are kept in the
+        // private folder, which nothing serves (#5268).
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
         Assert.DoesNotContain("10.1.2.3", log);
-        Assert.Contains("<address>", log);
+        Assert.DoesNotContain("SyntaxError", log);
+        Assert.DoesNotContain(FakeServer.EngineSays, log);
+        Assert.Contains($"server.log while the new gamemode loaded: 1 line, kept on the box in the server's private folder as deploy-{id}.server.log, not here (Get-Logs brings it)", log);
+        Assert.Contains("server.log since the new gamemode went in, last lines: 2 lines, kept on the box", log);
+        Assert.Contains("server.log while the old gamemode loaded again: 2 lines, kept on the box", log);
+        var kept = s.Read(Path.Combine("private", $"deploy-{id}.server.log"));
+        Assert.Contains("--- server.log while the new gamemode loaded ---\r\n  " + FakeServer.EngineSays + "\r\n", kept);
+        Assert.Contains("--- server.log since the new gamemode went in, last lines ---\r\n  SyntaxError: Unexpected token at 10.1.2.3:7787\r\n", kept);
+        Assert.Contains("--- server.log while the old gamemode loaded again ---", kept);
+        Assert.False(File.Exists(Path.Combine(s.Root, "data", $"deploy-{id}.server.log")), "the server's lines went into the served folder");
         Assert.False(File.Exists(Path.Combine(s.Root, "data", "thornswood-deploy.json")), "a record was written for a deploy that did not take");
+    }
+
+    /// <summary>The private folder keeps the newest ten deploys' quotes, as
+    /// the data folder keeps the newest ten logs, and leaves every other file
+    /// in it alone (#5268).</summary>
+    [Fact]
+    public void TheServersLinesAreKeptForTheNewestTenDeploys()
+    {
+        var root = Directory.CreateTempSubdirectory("tw-quotes-").FullName;
+        using var http = new HttpClient();
+        var srv = new Server(new EnvConfig { Root = root }, http);
+        var at = Path.Combine(root, "private");
+        Directory.CreateDirectory(at);
+        File.WriteAllText(Path.Combine(at, "door.log"), "the door\r\n");
+        File.WriteAllText(Path.Combine(at, "deploy-x.log"), "not a quote\r\n");
+        for (var i = 0; i < 12; i++)
+        {
+            Assert.Equal("", Records.PublishQuotes(srv, $"7{i:00}", [$"line {i}"]));
+            File.SetLastWriteTimeUtc(Path.Combine(at, $"deploy-7{i:00}.server.log"), DateTime.UtcNow.AddMinutes(i - 20));
+        }
+        var left = Directory.GetFiles(at).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["deploy-702.server.log", "deploy-703.server.log", "deploy-704.server.log", "deploy-705.server.log", "deploy-706.server.log",
+            "deploy-707.server.log", "deploy-708.server.log", "deploy-709.server.log", "deploy-710.server.log", "deploy-711.server.log",
+            "deploy-x.log", "door.log"], left);
+        Assert.Equal("line 11\r\n", File.ReadAllText(Path.Combine(at, "deploy-711.server.log")));
+        // Nothing quoted writes nothing.
+        Assert.Equal("", Records.PublishQuotes(srv, "800", []));
+        Assert.False(File.Exists(Path.Combine(at, "deploy-800.server.log")));
+        // An id that would make a path, not a file name, keeps nothing and says so.
+        var outside = Path.Combine(root, "outside");
+        Assert.NotEqual("", Records.PublishQuotes(srv, "1/../../outside", ["line"]));
+        Assert.NotEqual("", Records.PublishQuotes(srv, outside, ["line"]));
+        Assert.DoesNotContain(Directory.GetFiles(root, "*.server.log", SearchOption.AllDirectories), f => Path.GetDirectoryName(f) != at);
+        Directory.Delete(root, true);
     }
 
     // The cause of AFailedHealthCheckPutsTheOldOneBack failing now and then on
@@ -1942,8 +2168,8 @@ public sealed partial class AgentTests : IDisposable
 
     [Theory]
     [InlineData(false, "{\"repositories\":[\"R\"],\"permissions\":{\"contents\":\"read\",\"deployments\":\"write\"}}")]
-    [InlineData(true, "{\"repositories\":[\"R\"],\"permissions\":{\"contents\":\"read\"}}")]
-    public async Task AppTokensAskForOnlyWhatTheAgentNeeds(bool releasesOnly, string want)
+    [InlineData(true, "{\"repositories\":[\"R\"],\"permissions\":{\"actions\":\"read\",\"contents\":\"read\",\"deployments\":\"write\"}}")]
+    public async Task AppTokensAskForOnlyWhatTheAgentNeeds(bool approvals, string want)
     {
         using var key = RSA.Create(2048);
         var state = Temp();
@@ -1970,7 +2196,8 @@ public sealed partial class AgentTests : IDisposable
             }
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
-        var src = new AppTokens(FakeGitHub.Api, "O/R", state, new HttpClient(handler), permissions: releasesOnly ? AppTokens.ReleasesOnly : null);
+        using var http = new HttpClient(handler);
+        var src = new AppTokens(FakeGitHub.Api, "O/R", state, http, permissions: approvals ? AppTokens.WithApprovals : null);
         Assert.Equal("tok", await src.TokenAsync(default));
         Assert.Equal("tok", await src.TokenAsync(default));
         Assert.Empty(problems);
@@ -2027,7 +2254,7 @@ public sealed partial class AgentTests : IDisposable
         ["Bot-Pass.js"] = B("// the pass"), ["bot.js"] = B("// the bot"), ["character.js"] = B("// the character"),
     };
 
-    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null)
+    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null, HotfixOn? hotfix = null)
     {
         var parts = new Dictionary<string, Dictionary<string, byte[]>>
         {
@@ -2035,7 +2262,7 @@ public sealed partial class AgentTests : IDisposable
         };
         if (tables != null) parts["gamemode"][Tables.Zip] = TablesZip(tables);
         if (withBot) parts["bot"] = bot ?? BotPart;
-        gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts));
+        gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts, hotfix));
     }
 
     /// <summary>A dev folder the way the box has one: an engine, settings
@@ -2068,6 +2295,7 @@ public sealed partial class AgentTests : IDisposable
         File.WriteAllText(Path.Combine(s.Root, "data", "scripts", "ActiveMagicEffect.pex"), "pex");
         File.WriteAllText(Path.Combine(s.Root, "data", "manifest.json"), "{}");
         File.WriteAllText(Path.Combine(s.Root, "data", "thornswood-deploy.json"), "{}");
+        GiveScripts(s, env);
         Directory.CreateDirectory(Path.Combine(s.Root, "private"));
         File.WriteAllText(Path.Combine(s.Root, "private", "door.json"), "{\"passKey\":\"SECRET-DOOR\"}");
         File.WriteAllText(Path.Combine(s.Root, "private", "property.json"), "{\"claims\":{}}");
@@ -2092,6 +2320,129 @@ public sealed partial class AgentTests : IDisposable
         return null;
     }
 
+    // ---- a hotfix, tried on a copy of the live server (#9810) --------------------
+
+    /// <summary>An agent looking after dev, with its bot pass, and the live
+    /// server, which runs build-1.</summary>
+    (Agent a, FakeGitHub gh, FakeServer dev, FakeServer live, BotPass bp) MakeBoth(Func<BotPass, string?> work)
+    {
+        var (a0, gh, dev, _, cfg) = MakeWithPassAndConfig(work);
+        var live = new FakeServer(7777);
+        owned.Add(live);
+        var e = Config.DefaultMain();
+        e.Root = live.Root;
+        e.Turn = Temp();
+        e.Store = Temp();
+        e.TurnSeconds = 10;
+        e.Watch = Temp();
+        File.WriteAllText(Path.Join(live.Root, "scam_native.node"), "the live engine");
+        File.WriteAllText(Path.Join(live.Root, "server-settings.json"), """
+            {"port":7777,"dataDir":"data","name":"Thornswood Live","password":"live-secret","loadOrder":["Skyrim.esm"],
+             "discordAuth":{"botToken":"LIVE-TOKEN"},"masterKey":"LIVE-KEY","thornswoodRequirePass":true,"offlineMode":false}
+            """);
+        File.WriteAllText(Path.Join(live.Root, "data", "Skyrim.esm"), "the live plugin");
+        GiveScripts(live, e);
+        cfg.Environments["main"] = e;
+        var http = new HttpClient(gh);
+        owned.Add(http);
+        var servers = new Dictionary<string, Server> { ["dev"] = new(cfg.Environments["dev"], http), ["main"] = new(e, http) };
+        BotPass? pass = null;
+        var tasks = new FakeTasks(() => work(pass!));
+        var a = new Agent(cfg, new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http), new FakeVerifier(), servers, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Tasks = tasks };
+        a.MakeBotPass = env => pass = new BotPass(env, tasks) { Tick = TimeSpan.FromMilliseconds(20), InUse = () => (new(), new()) };
+        var ran = gh.AddDeployment("Main", Commit, "{\"release\":\"build-1\",\"run\":1}");
+        gh.StatusesById[ran] = new() { new JsonObject { ["state"] = "success", ["description"] = "x" } };
+        return (a, gh, dev, live, new BotPass(cfg.Environments["dev"], tasks));
+    }
+
+    static HotfixOn On(string of) => new() { Of = of, Fixes = ["5555555555555555555555555555555555555555"] };
+
+    [Fact]
+    public async Task AHotfixIsTriedOnACopyOfTheLiveServerWhichIsNotTouched()
+    {
+        JsonObject? seen = null;
+        string? engine = null, gamemode = null;
+        var (a, gh, dev, live, bp) = MakeBoth(bp =>
+        {
+            seen = JsonNode.Parse(File.ReadAllText(Path.Join(bp.ServerDir, "server-settings.json")))!.AsObject();
+            engine = File.ReadAllText(Path.Join(bp.ServerDir, "scam_native.node"));
+            gamemode = File.ReadAllText(Path.Join(bp.ServerDir, "gamemode.js"));
+            return WriteResult(bp, true);
+        });
+        Assert.True(a.TriesHotfixes);
+        var before = live.Read("gamemode.js");
+        var devBefore = dev.Read("gamemode.js");
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,success");
+        Assert.Contains("on a copy of main: bot pass: 7 of 7 passed", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("the live engine", engine);
+        Assert.Equal("// the hotfix\n", gamemode);
+        Assert.Contains("Thornswood Live", (string)seen!["name"]!);
+        Assert.DoesNotContain("LIVE-", seen.ToJsonString());
+        Assert.DoesNotContain("live-secret", seen.ToJsonString());
+        Assert.Equal(before, live.Read("gamemode.js"));
+        Assert.Equal(devBefore, dev.Read("gamemode.js"));
+        Assert.Empty(Directory.GetFiles(Path.Join(live.Root, "data"), "deploy-*.log"));
+        // Answered once.
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,success");
+    }
+
+    [Fact]
+    public async Task AHotfixTheBotPassFailsIsAFailure()
+    {
+        var (a, gh, dev, live, _) = MakeBoth(bp => WriteResult(bp, false, "new"));
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var older = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-2\"}");
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,failure");
+        HasStates(gh, dev, older, "inactive");
+        Assert.Contains("the bot pass failed at new", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("// old gamemode\r\n", live.Read("gamemode.js"));
+    }
+
+    [Theory]
+    [InlineData("", "does not say it is a hotfix")]
+    [InlineData("build-0", "a hotfix on build-0, and main runs build-1")]
+    public async Task OnlyAHotfixOnWhatMainRunsIsTried(string of, string why)
+    {
+        var ran = false;
+        var (a, gh, dev, _, _) = MakeBoth(bp => { ran = true; return WriteResult(bp, true); });
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: of == "" ? null : On(of));
+        var id = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        await a.PassHotfix(default);
+        HasStates(gh, dev, id, "in_progress,failure");
+        Assert.Contains(why, (string)gh.Last(id)!["description"]!);
+        Assert.False(ran);
+    }
+
+    [Fact]
+    public void AnAgentWithNoLiveServerOrNoBotPassTriesNoHotfix()
+    {
+        Assert.False(Make().agent.TriesHotfixes);
+        Assert.False(MakeMain().agent.TriesHotfixes);
+        Assert.False(MakeWithPass(_ => null).a.TriesHotfixes);
+    }
+
+    [Theory]
+    [InlineData("success", "in_progress,success")]
+    [InlineData("failure", "in_progress,failure")]
+    public async Task MainTakesAnApprovedHotfixOnlyOnceItPassedOnTheCopy(string tried, string want)
+    {
+        var (a, gh, s, _) = MakeMain();
+        BotRelease(gh, "build-3", "// the hotfix\n", hotfix: On("build-1"));
+        var id = Promoted(gh, "build-3", 55, devRan: false);
+        var t = gh.AddDeployment("Hotfix", Commit, "{\"release\":\"build-3\"}");
+        gh.StatusesById[t] = new() { new JsonObject { ["state"] = tried, ["description"] = "x" } };
+        await a.Pass("main", default);
+        Assert.Equal(want, string.Join(",", gh.States(id)));
+        if (tried == "success") Assert.Contains(said, l => l.Contains("build-3, a hotfix, passed on a copy of the live server"));
+        else Assert.Contains("dev has not run build-3", (string)gh.Last(id)!["description"]!);
+    }
+
     [Fact]
     public async Task ADeploymentWaitsOnTheBotPassAndGoesInWhenItPasses()
     {
@@ -2099,7 +2450,7 @@ public sealed partial class AgentTests : IDisposable
         string? copyTree = null;
         var (a, gh, s, bp) = MakeWithPass(bp =>
         {
-            seen = JsonNode.Parse(File.ReadAllText(Path.Combine(bp.ServerDir, "server-settings.json")))!.AsObject();
+            seen = JsonNode.Parse(File.ReadAllText(Path.Join(bp.ServerDir, "server-settings.json")))!.AsObject();
             copyTree = string.Join("\n", Directory.GetFiles(bp.RunDir, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(bp.RunDir, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
             return WriteResult(bp, true);
         });
@@ -2111,11 +2462,13 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("bot pass: 7 of 7 passed", s.Read(Path.Combine("data", $"deploy-{id}.log")));
 
         // The copy: the new gamemode and the engine, the bot, dev's data
-        // without its game files, of dev's private folder only the merchant
-        // ledger and its mark, no world.
+        // without its game files (its game scripts kept, #8189), of dev's
+        // private folder only the merchant ledger and its mark, no world.
         Assert.NotNull(copyTree);
         Assert.Equal(string.Join("\n", new[] {
             "bot/Bot-Pass.js", "bot/bot.js", "bot/character.js", "pass.txt",
+            "server/data/game-scripts/nirnrootactivatorscript.pex", "server/data/game-scripts/thornswood-scripts.json",
+            "server/data/game-scripts/traplever.pex",
             "server/data/scripts/ActiveMagicEffect.pex", "server/dist_back/skymp5-server.js",
             "server/gamemode.js", "server/private/merchant-ledger.initialized", "server/private/merchant-ledger.json",
             "server/scam_native.node", "server/server-settings.json", "server/thornswood-build.json",
@@ -2206,9 +2559,10 @@ public sealed partial class AgentTests : IDisposable
     }
 
     /// <summary>A pass that runs out says where it got to: what Task
-    /// Scheduler says of it, the pass's own last lines (bot-pass.log, which
-    /// Bot-Pass.js writes as each step starts) and the copy's server's, all
-    /// redacted. Deployment 7480554210 said only that it ran out.</summary>
+    /// Scheduler says of it and the pass's own last lines (bot-pass.log, which
+    /// Bot-Pass.js writes as each step starts), redacted, and where the copy's
+    /// server's last lines are kept, which only the gate reads (#5268).
+    /// Deployment 7480554210 said only that it ran out.</summary>
     [Fact]
     public async Task APassThatRunsOutSaysWhereItGot()
     {
@@ -2226,10 +2580,12 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("Task Scheduler at the limit: Running", log);
         Assert.Contains(", this run", log);
         Assert.Contains("  2026-11-01T23:11:41.000Z  the server started; it has 600 s to say gamemode.js loaded", log);
-        Assert.Contains("  [thornswood] loading plugins", log);
-        Assert.Contains("listening on <address>", log);
+        Assert.DoesNotContain("[thornswood] loading plugins", log);
+        Assert.DoesNotContain("listening on", log);
         Assert.DoesNotContain("10.0.0.5", log);
+        Assert.Contains($"the copy's server said, last 40 lines (bot-pass-server.log): 2 lines, kept on the box in the server's private folder as deploy-{id}.server.log", log);
         Assert.True(log.IndexOf("bot-pass.log") < log.IndexOf("bot-pass-server.log"), "the pass's own lines come first");
+        Assert.Contains("  [thornswood] loading plugins\r\n  listening on 10.0.0.5:7901", s.Read(Path.Combine("private", $"deploy-{id}.server.log")));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
     }
 

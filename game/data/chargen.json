@@ -19,6 +19,18 @@
    1
   ]
  ],
+ "hall": {"desc":"2a000:Thornswood-Content.esp","pos":[1568,-224,0],"rot":[0,0,180]},
+ "hallDoors": {
+  "whiterun": {"base":"2a010:Thornswood-Content.esp","ref":"2a020:Thornswood-Content.esp","pos":[2080,-614,0],"yaw":180},
+  "riften": {"base":"2a011:Thornswood-Content.esp","ref":"2a021:Thornswood-Content.esp","pos":[2336,-614,0],"yaw":180},
+  "solitude": {"base":"2a012:Thornswood-Content.esp","ref":"2a022:Thornswood-Content.esp","pos":[1568,-614,0],"yaw":180},
+  "windhelm": {"base":"2a013:Thornswood-Content.esp","ref":"2a023:Thornswood-Content.esp","pos":[2726,-224,0],"yaw":90},
+  "markarth": {"base":"2a014:Thornswood-Content.esp","ref":"2a024:Thornswood-Content.esp","pos":[1056,-614,0],"yaw":180},
+  "falkreath": {"base":"2a015:Thornswood-Content.esp","ref":"2a025:Thornswood-Content.esp","pos":[1312,-614,0],"yaw":180},
+  "morthal": {"base":"2a016:Thornswood-Content.esp","ref":"2a026:Thornswood-Content.esp","pos":[1824,-614,0],"yaw":180},
+  "dawnstar": {"base":"2a017:Thornswood-Content.esp","ref":"2a027:Thornswood-Content.esp","pos":[2336,166,0],"yaw":0},
+  "winterhold": {"base":"2a018:Thornswood-Content.esp","ref":"2a028:Thornswood-Content.esp","pos":[667,-224,0],"yaw":270}
+ },
  "towns": {
   "e80030:Thornswood-Content.esp": {
    "key": "whiterun",
@@ -72,17 +84,17 @@
     ]
    },
    "start": {
-    "cell": "RiftenPlankside03",
+    "cell": "cell bcf1, outside Riften's main gate",
     "desc": "3c:Skyrim.esm",
     "pos": [
-     166478.2,
-     -95072.9,
-     10735.1
+     172220,
+     -100514,
+     11136
     ],
     "rot": [
      0,
      0,
-     89.2
+     180
     ]
    }
   },

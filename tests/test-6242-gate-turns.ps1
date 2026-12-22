@@ -17,7 +17,12 @@
        order they were asked, each ending 0;
     3. a caller that goes away while it waits has nothing run for it, and
        gate.log says so;
-    4. once the line is through, a ping says nothing runs.
+    4. once the line is through, a ping says nothing runs;
+    5. the read lane takes its callers in turn too: while a read holds it,
+       a ping and a verb that changes the box (every line comes to the read
+       lane first) each say they wait their turn, and for what, and both
+       are answered once the read ends, instead of being refused after
+       Gate.ps1's 20 seconds (13 Dec 2026).
 
   Windows only: the broker's pipes carry an access list of Windows
   accounts. Elsewhere it says SKIP and passes. It uses the gate's real pipe
@@ -38,6 +43,7 @@ function Yes([string]$what, [bool]$cond) {
 }
 
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 if (-not $OnWindows) { Write-Host 'NOT RUN  a verb''s turns through the gate broker happen only on Windows: its pipes carry an access list of Windows accounts'; exit 0 }
 
 $pwsh = (Get-Process -Id $PID).Path
@@ -59,11 +65,19 @@ function Wait-Until([scriptblock]$test, [int]$seconds = 60) {
 }
 # A step the rest stands on: when it fails, the run stops and says why.
 function Must([string]$what, [bool]$cond) { Yes $what $cond; if (-not $cond) { throw ('stopped at: ' + $what) } }
-function Read-Text([string]$path) { if (Test-Path -LiteralPath $path) { return [IO.File]::ReadAllText($path) } else { return '' } }
+# A caller's thread appends to its output file a line at a time, and the
+# broker writes gate.log, while this reads them. File.ReadAllText will not
+# share a file with a writer, so it is opened here letting others write (#7910).
+function Read-Text([string]$path) {
+    if (-not (Test-Path -LiteralPath $path)) { return '' }
+    $fs = [IO.FileStream]::new($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+    try { return ([IO.StreamReader]::new($fs)).ReadToEnd() } finally { $fs.Dispose() }
+}
 
 # One caller through Gate.ps1, as sshd's forced command starts it, in the
 # background: each line it prints goes to <name>.out as it comes, its
-# process id to <name>.pid and its exit code to <name>.code.
+# mark (its number and when it began, tests\OwnProcesses.ps1) to <name>.mark
+# and its exit code to <name>.code.
 $callerBlock = {
     param($pwsh, $gate, $line, $out)
     $si = New-Object Diagnostics.ProcessStartInfo($pwsh)
@@ -73,7 +87,7 @@ $callerBlock = {
     $si.RedirectStandardOutput = $true
     $si.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($si)
-    [IO.File]::WriteAllText($out + '.pid', [string]$p.Id)
+    [IO.File]::WriteAllText($out + '.mark', ('{0}@{1}' -f $p.Id, $p.StartTime.ToUniversalTime().Ticks))
     $err = $p.StandardError.ReadToEndAsync()
     while ($null -ne ($l = $p.StandardOutput.ReadLine())) { [IO.File]::AppendAllText($out, $l + "`n") }
     $p.WaitForExit()
@@ -96,6 +110,15 @@ function Ping {
 
 try {
     foreach ($d in $root, $seen, $work) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    # ---- reading a file while a caller's thread writes it --------------------
+    $busy = Join-Path $scratch 'busy'
+    $held = [IO.FileStream]::new($busy, [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+    try {
+        $held.Write([byte[]](0x6f, 0x6e, 0x65, 0x0a), 0, 4); $held.Flush()
+        $readBusy = $null
+        try { $readBusy = Read-Text $busy } catch { $readBusy = $_.Exception.Message }
+        Must 'a caller''s output is read while its thread holds the file open to append' ($readBusy -ceq "one`n")
+    } finally { $held.Dispose() }
     $seenFwd = $seen.Replace('\', '/')
     # ---- the scratch main: verbs.json and two stand-in verbs ----------------
     # Hold runs until its <name>.go appears, as a content build holds the
@@ -105,6 +128,7 @@ try {
         verbs = [ordered]@{
             Hold = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
             Note = [ordered]@{ script = 'scripts/t/Note.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
+            Peek = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); onlyReads = $true; params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
         }
     }
     New-Item -ItemType Directory -Path (Join-Path $work 'scripts\vps\gate'), (Join-Path $work 'scripts\t') -Force | Out-Null
@@ -147,10 +171,12 @@ try {
 
     # ---- 2. two verbs asked while it runs ------------------------------------
     [void](Start-Caller 'b' 'Note -Name b')
-    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn' } 40
+    # Every line comes to the read lane first, and it takes its callers in
+    # turn too, so a caller can say it waits there before it waits here.
+    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn: the gate runs' } 40
     Must 'the next caller is in line' $bWaits
     [void](Start-Caller 'c' 'Note -Name c')
-    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn' } 40
+    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn: the gate runs' } 40
     Yes 'a verb asked while it runs says it waits its turn, and for what' ($bWaits -and (Out-Of 'b') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
     Yes '  and the next says one more waits before it' ($cWaits -and (Out-Of 'c') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [^)]+\), and 1 more wait before this one$')
     Yes '  and neither runs while it does' ((@(Order) -join ',') -eq 'a started')
@@ -159,10 +185,9 @@ try {
 
     # ---- 3. a caller that goes away while it waits ---------------------------
     [void](Start-Caller 'd' 'Note -Name d')
-    $dWaits = Wait-Until { (Out-Of 'd') -match 'and 2 more wait before this one' } 40
+    $dWaits = Wait-Until { (Out-Of 'd') -match 'waits its turn: the gate runs [^\n]*, and 2 more wait before this one' } 40
     Must 'a third waits behind two' $dWaits
-    $dPid = [int](Read-Text (Join-Path $scratch 'd.pid'))
-    Stop-Process -Id $dPid -Force
+    Stop-MarkedProcess (Read-Text (Join-Path $scratch 'd.mark'))
     [void](Wait-Until { $null -ne (Code-Of 'd') } 30)
 
     # ---- the hold ends: the line runs in turn --------------------------------
@@ -173,10 +198,30 @@ try {
     foreach ($n in 'a', 'b', 'c') { Yes "  $n ends 0 and printed its run" ((Code-Of $n) -eq 0 -and (Out-Of $n) -match "(?m)^\| ran $n$" -and (Out-Of $n) -match '(?m)^@END 0$') }
     Yes '  and a caller that waited is told its turn came before its run starts' ((Out-Of 'b') -match '(?s)waits its turn.*\| its turn has come.*\| gate run ')
     Yes 'gate.log says nothing was run for the caller that went away' ((Read-Text $log) -match 'GONE a caller went away while it waited its turn; nothing was run for it')
+    Yes 'gate.log says how long each git step and each verb took (#8859)' ((Read-Text $log) -match '(?m)^\S+ STEP git fetch --quiet --depth 1 --no-tags origin \S+ ended 0 after \d+ ms\r?$' -and (Read-Text $log) -match '(?m)^\S+ STEP pwsh .*Hold\.ps1 -Name a ended 0 after \d+ ms\r?$')
 
     # ---- 4. nothing runs -----------------------------------------------------
     $p = Ping
     Yes 'once the line is through, a ping says nothing runs and nobody waits' ($p.Code -eq 0 -and ($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now$' -and ($p.Out -join "`n") -notmatch 'wait their turn')
+
+    # ---- 5. a read holds the read lane ---------------------------------------
+    [void](Start-Caller 'r' 'Peek -Name r')
+    Must 'a read that holds the read lane runs' (Wait-Until { (Order) -contains 'r started' } 60)
+    [void](Start-Caller 'p' 'ping')
+    $pWaits = Wait-Until { (Out-Of 'p') -match 'waits its turn: the read lane runs' } 40
+    Yes 'a ping asked while it runs says it waits its turn, and for what' ($pWaits -and (Out-Of 'p') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
+    [void](Start-Caller 'e' 'Note -Name e')
+    $eWaits = Wait-Until { (Out-Of 'e') -match 'waits its turn: the read lane runs' } 40
+    Yes '  and so does a verb that changes the box, one more waiting before it' ($eWaits -and (Out-Of 'e') -match '(?m)^\| waits its turn: the read lane runs Peek -Name r \(run [^)]+\), and 1 more wait before this one$')
+    # Past Gate.ps1's 20 seconds to connect: before 13 Dec both were refused here.
+    Start-Sleep -Seconds 22
+    Yes '  and neither is refused while it waits' ($null -eq (Code-Of 'p') -and $null -eq (Code-Of 'e') -and (Out-Of 'p') -notmatch '@REFUSED' -and (Out-Of 'e') -notmatch '@REFUSED')
+    [IO.File]::WriteAllText((Join-Path $seen 'r.go'), 'go')
+    $readThrough = Wait-Until { $null -ne (Code-Of 'r') -and $null -ne (Code-Of 'p') -and $null -ne (Code-Of 'e') } 90
+    Yes 'once the read ends, the ping and the verb are answered in turn' $readThrough
+    Yes '  the read ends 0' ((Code-Of 'r') -eq 0 -and (Out-Of 'r') -match '(?m)^\| ran r$')
+    Yes '  the ping says the gate is ready, after its turn came' ((Code-Of 'p') -eq 0 -and (Out-Of 'p') -match '(?s)\| its turn has come.*\| GATE READY')
+    Yes '  and the verb runs on the other lane and ends 0' ((Code-Of 'e') -eq 0 -and (Out-Of 'e') -match '(?m)^\| ran e$' -and ((@(Order) -join ',') -match 'r started,e started$'))
 }
 catch { Yes ('the run itself: ' + $_.Exception.Message) $false }
 finally {
@@ -184,7 +229,10 @@ finally {
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
     if ($script:fail) { foreach ($r in Get-ChildItem -LiteralPath (Join-Path $root 'runs') -Directory -ErrorAction SilentlyContinue) { Write-Host ('--- run ' + $r.Name); Get-Content -LiteralPath (Join-Path $r.FullName 'output.txt') -ErrorAction SilentlyContinue | Write-Host } }
     if ($script:fail -and (Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }
-    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd') { Write-Host "--- $n"; Write-Host (Out-Of $n) } }
+    # Each caller's exit code with what it printed. One that printed no @END
+    # and ended -1 was ended from outside, by Stop-Process or a kill (#7922):
+    # Gate.ps1 always says how it ended unless its process is ended.
+    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

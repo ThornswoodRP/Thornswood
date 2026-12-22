@@ -205,6 +205,7 @@ const refused = (r) => r.status === 403 && r.j.why === 'cross-site' && fair(r.j.
       ['POST', '/api/gallery/submit?name=forged.png', 'forged'],
       ['POST', '/api/gallery/approve', { name: 'kept.txt' }],
       ['DELETE', '/api/gallery/approved', { name: 'kept.txt' }],
+      ['POST', '/api/support/launcher', {consent:true, subject:'forged', details:'forged'}],
       ['POST', '/api/report', { kind: 'report', title: 'forged', about: 'Bjorn' }],
       ['POST', '/api/logout', undefined]
     ];
@@ -289,7 +290,7 @@ const refused = (r) => r.status === 403 && r.j.why === 'cross-site' && fair(r.j.
     yes('the game server\'s keyed /helpme still lands (' + r.status + ')', r.status === 200 && r.j.ok === true);
     r = await request(port, 'POST', '/api/play/who', json, {});
     yes('the launcher\'s ticket door still answers its own 401 link, not cross-site', r.status === 401 && r.j.why === 'link');
-    r = await request(port, 'POST', '/api/ticket', json, { key: KEY, title: 'a ticket from the bot', by: 'Bjorn' });
+    r = await request(port, 'POST', '/api/ticket', Object.assign({ 'x-thornswood-key': KEY }, json), { key: KEY, title: 'a ticket from the bot', by: 'Bjorn' });
     yes('the bot\'s ticket still lands', r.status === 200 && r.j.ok === true);
     r = await request(port, 'POST', '/api/report', Object.assign({ 'x-forwarded-for': '10.13.67.1' }, json), { kind: 'bug', title: 'from a script' });
     yes('a problem sent with no cookie and no page named still lands', r.status === 200 && r.j.ok === true);

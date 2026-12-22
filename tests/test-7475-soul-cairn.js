@@ -127,7 +127,7 @@ function rig() {
       function () { return false; }, function () { return 0; }, function () { return { made: 0 }; },
       Clock);
   };
-  w.staff = w.load(STAFF_SRC, '__thornswoodStaff');
+  w.staff = w.load(require('./fixtures/character-number-source')(src) + '\n' + STAFF_SRC, '__thornswoodStaff');
   w.cairn = w.load(CAIRN_SRC, '__thornswoodSoulCairn');
   w.to = (pid) => w.said.filter((s) => s.pid === pid).map((s) => s.text);
   w.moves = (id) => w.sets.filter((s) => s.id === id && s.key === 'locationalData');
@@ -271,29 +271,43 @@ yes('and is taken there the first tick it is in the world', w.moves(CARA).length
 
 // ---- 7. who asks the block, read in the source -------------------------------
 console.log('\nwho asks:');
+// Everything that moves people asks where somebody is bound (banish.ts, #9812),
+// which answers for the dead for good before anything else.
+{
+  const BANISH_SRC = block('// ==== thornswood banish ====', '// ==== end thornswood banish ====');
+  const b = rig();
+  b.world[BJORN] = { pid: 2002, name: 'Bjorn', desc: TAMRIEL, pos: [1, 2, 3], rot: [0, 0, 0] };
+  b.door([2002]);
+  const banish = b.load(BANISH_SRC, '__thornswoodBanish');
+  const bound = b.g.__thornswoodBoundTo(2002);
+  yes('a dead one is bound to the Soul Cairn, at its arrival', !!bound && bound.arrival === b.cairn.ARRIVAL &&
+      bound.inIt(CAIRN_WORLD) && !bound.inIt(TAMRIEL) && bound.wake().via === 'soul-cairn' && b.g.__thornswoodBoundTo(4004) === null);
+  yes('and refused a move out of it with the same line', banish.refuseMove(2002, TAMRIEL) === b.cairn.REFUSED &&
+      banish.refuseMove(2002, CAIRN_WORLD) === '' && banish.refuseMove(4004, TAMRIEL) === '');
+}
 const part = (name) => fs.readFileSync(path.join(ROOT, 'game', 'gamemode', name), 'utf8').split(String.fromCharCode(13)).join('');
 const order = JSON.parse(part('order.json')).parts;
 yes('the block is a part of the gamemode, after the staff block', order.indexOf('soul-cairn.ts') === order.indexOf('staff.ts') + 1);
 const ev = part('event-handlers.ts');
 yes('a death wakes the dead for good at the arrival',
-    /const arrival = \(cairn && cairn\.holds\(pid\)\) \? cairn\.wake\(\) : resolveArrival\(site\);/.test(ev));
+    /const bound = boundTo \? boundTo\(pid\) : null;\s*const arrival = bound \? bound\.wake\(\) : resolveArrival\(site\);/.test(ev));
 const cc = part('character-creation.ts');
 yes('and so does a death that happened while away',
-    /const back = \(cairn && cairn\.holds\(pidBack\)\) \? cairn\.wake\(\) : resolveArrival\(where\);/.test(cc));
+    /const bound = boundTo \? boundTo\(pidBack\) : null;\s*const back = bound \? bound\.wake\(\) : resolveArrival\(where\);/.test(cc));
 const st = part('stuck.ts');
 yes('/stuck keeps the dead in the Soul Cairn: back a few steps only inside it, else the arrival',
-    /if \(bound && back && !cairn\.inIt\(back\.desc\)\) \{ back = null; \}/.test(st) &&
-    /if \(bound && !back\) \{\s*dest = \{ desc: cairn\.ARRIVAL\.desc/.test(st));
+    /var bound = g\.__thornswoodBoundTo \? g\.__thornswoodBoundTo\(pid\) : null;\s*if \(bound && back && !bound\.inIt\(back\.desc\)\) \{ back = null; \}/.test(st) &&
+    /if \(bound && !back\) \{\s*dest = \{ desc: bound\.arrival\.desc/.test(st));
 const tp = part('teleport.ts');
-const tpAt = tp.indexOf("cairnTp.refuseMove(profileId, where.desc)");
+const tpAt = tp.indexOf("banishTp.refuseMove(profileId, where.desc)");
 yes('/tp to a place asks before it moves', tpAt > 0 && tp.indexOf("mp.set(actorId, 'locationalData'", tpAt) > tpAt);
 yes('and /tp knows the Soul Cairn, at the arrival', /out\['soul cairn'\] = \{ desc: cairn\.ARRIVAL\.desc/.test(tp));
 const tt = part('staff-teleport.ts');
-yes('/tpto asks before it moves', tt.indexOf('cairn.refuseMove(pid,to.desc)') > 0 &&
-    tt.indexOf("mp.set(actor,'locationalData'") > tt.indexOf('cairn.refuseMove(pid,to.desc)'));
+yes('/tpto asks before it moves', tt.indexOf('banish.refuseMove(pid,to.desc)') > 0 &&
+    tt.indexOf("mp.set(actor,'locationalData'") > tt.indexOf('banish.refuseMove(pid,to.desc)'));
 const sf = part('staff.ts');
 const mvAt = sf.indexOf('function moveStaffPerson(');
-const askAt = sf.indexOf('cairn.refuseMove(movedPid, dest.desc)', mvAt);
+const askAt = sf.indexOf('banish.refuseMove(movedPid, dest.desc)', mvAt);
 yes('every staff move of a person (/tp <person>, /bring, /goto) asks before it moves',
     askAt > mvAt && sf.indexOf("mp.set(mover, 'locationalData'", mvAt) > askAt);
 yes('the staff block no longer ends a dead character\'s session', sf.indexOf('function endPk(') < 0 && sf.indexOf('endPk(') < 0);

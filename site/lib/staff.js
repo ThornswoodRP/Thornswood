@@ -216,6 +216,7 @@ function banUntilText(until) {
 /* What a banned account is told at Play: until when and why for a staff ban
    (the file), the plain sentence for the Banned role. */
 function accountBanned(st) {
+  if (st && st.bansBroken) return "The ban list cannot be read. Try again once staff repair it.";
   return 'That Discord account is banned from Thornswood' +
     (st && st.byFile ? ' ' + banUntilText(st.until) + (st.reason ? ': ' + st.reason : '') : '') + '.';
 }
@@ -349,6 +350,13 @@ async function undoPk(pid, by, byId, why, from) {
 */
 function findDead(o) {
   const table = jsonFile(PK, {}) || {};
+  if (Object.prototype.hasOwnProperty.call(o, 'characterProfileId')) {
+    const exact = o.characterProfileId;
+    if (!Number.isSafeInteger(exact) || exact < 1) return { message: 'Use a character number like #123456789.' };
+    return pkActive(table[String(exact)])
+      ? { pid: exact }
+      : { message: 'Character #' + exact + ' is not dead for good.' };
+  }
   const dead = Object.keys(table).filter((k) => pkActive(table[k])).map(Number).filter((n) => n > 0);
   const linked = jsonFile(LINKED, {});
   const nameOf = (n) => String((table[String(n)] || {}).name || '') || ('profile ' + n);

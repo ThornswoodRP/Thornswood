@@ -147,10 +147,10 @@ try {
         $sInst.Contains("`$oldRoller = Join-Path `$Root 'roll-log.ps1'") -and $sInst.Contains('if (Test-Path -LiteralPath $oldRoller) { Remove-Item -LiteralPath $oldRoller -Force'))
     # On the box, when this install registers its own task: not on the way
     # back, which puts the task before it back as it was.
-    $vNew = $vInst.IndexOf('RemoveStrayTasks' + "`n" + '            # A root that had the old roller')
-    if ($vNew -lt 0) { $vNew = $vInst.Replace("`r`n", "`n").IndexOf('RemoveStrayTasks' + "`n" + '            # A root that had the old roller') }
+    $vText = $vInst.Replace("`r`n", "`n")
+    $vNew = $vText -match '(?ms)^function StartIt \{.*?^        if \(`\$Rolling\) \{.*?^        \} else \{.*?Register-ScheduledTask.*?\bRemoveStrayTasks\b.*?^            `\$oldRoller = Join-Path.*?^        \}'
     Yes 'and so does voice''s, once its own task is registered' (
-        $vNew -gt 0 -and $vInst.Contains("```$oldRoller = Join-Path '`$Root' 'roll-log.ps1'") -and
+        $vNew -and $vInst.Contains("```$oldRoller = Join-Path '`$Root' 'roll-log.ps1'") -and
         $vInst.Contains('if (Test-Path -LiteralPath `$oldRoller) { Remove-Item -LiteralPath `$oldRoller -Force;'))
 
     # ======================================================= the game server task
@@ -222,7 +222,8 @@ try {
             $p = RunCmd $line $vr
             $vrolled = @(Get-ChildItem -LiteralPath $vr -Filter 'voice.log.*' | Where-Object { $_.Name -match '^voice\.log\.\d+$' })
             Yes 'a voice.log past 4 MB is rolled before voice starts' ($vrolled.Count -eq 1 -and $vrolled[0].Length -eq (4MB + 7))
-            Yes 'each line voice writes is stamped, so it can be aged (#2166)' ((Get $vlog) -match '(?m)^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] stand-in voice up on 7999 auth on')
+            # The writer's UTC receipt time since #6833 (#4948), "[2026-11-01T08:25:00.000Z]".
+            Yes 'each line voice writes is stamped with its UTC time, so it can be aged (#2166, #6833)' ((Get $vlog) -match '(?m)^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\] stand-in voice up on 7999 auth on')
             # Auth is on, written into the line since #1303 took -Auth away.
             Yes 'voice is still writing to voice.log afterwards, with its settings' ((Count (Get $vlog) 'stand-in voice up on 7999 auth on') -eq 1)
             Yes 'the command line still names the log, which is how the installer finds its own process' ($line -like ('*' + $vlog + '*'))

@@ -2,7 +2,8 @@
 
 Thornswood is a roleplay server for Skyrim Special Edition, built on
 [SkyMP](https://github.com/skyrim-multiplayer/skymp), the multiplayer for
-Skyrim. Fifty years after the civil war, a High King rules over the Jarls.
+Skyrim. It is 4E 205. The Civil War and the Dragon Crisis have ended, and the
+Jarls are choosing a successor to High King Eirik Ravensgard.
 It has its own launcher, website, Discord bot and voice, all of them here.
 
 It is in alpha and open by application. To join, apply in the
@@ -65,8 +66,8 @@ change it.
 ## Before changing anything
 
 - [Developer-Guide.md](Developer-Guide.md): how to get the code onto your
-  computer, open a pull request, ship a dev or main release, deploy the site
-  and the gamemode, and post the news. Read it before your first change.
+  computer, open a pull request, how a merge reaches dev and then main, and
+  what each part is. Read it before your first change.
 - [docs](docs): the update feed, the gamemode, the game's systems and a glossary.
   [engine/README.md](engine/README.md): building the SkyMP fork.
 - [launcher/app/ARCHITECTURE.md](launcher/app/ARCHITECTURE.md): how the launcher

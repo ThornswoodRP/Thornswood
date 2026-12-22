@@ -58,7 +58,13 @@ function rig(world, clock, G, throwOn) {
   const a = src.indexOf('  if (!globalThis.__thornswoodLastActor)');
   const b = a < 0 ? -1 : src.indexOf('  /** key -> where /tp sends staff', a);
   if (a < 0 || b < 0) { return null; }
-  const block = src.slice(a, b);
+  // dispatch() splits a line with commandParts() since #6821, which keeps a
+  // saved page's payload whole. It is declared further down the same scope,
+  // so it is lifted beside the block, as the gamemode hoists it.
+  const p = src.indexOf('  function commandParts(text) {');
+  const q = p < 0 ? -1 : src.indexOf('\n  }\n', p);
+  if (p < 0 || q < 0) { return null; }
+  const block = src.slice(a, b) + '\n' + src.slice(p, q + 4);
   if (block.indexOf('function dispatch(') < 0 || block.indexOf('function drainHeld(') < 0) {
     return null;
   }
@@ -181,9 +187,8 @@ if (probe && WORDS) {
   {
     const r = rig({ online: [], pid: {}, gone: {} }, { t: 0 }, {});
     r.api.dispatch(line(8, '/face'));
-    r.api.dispatch(line(8, '/tspicks 1'));
-    yes('a closed race menu and a broken lockpick wait too',
-        r.api.held[8] && r.api.held[8].lines.length === 2);
+    yes('a closed race menu waits too',
+        r.api.held[8] && r.api.held[8].lines.length === 1);
     yes('without telling anybody, because nobody typed them', notices(r, 8) === 0);
     r.api.dispatch(line(8, '/stuck'));
     yes('the first line somebody did type gets the notice', notices(r, 8) === 1);

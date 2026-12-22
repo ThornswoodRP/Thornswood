@@ -716,7 +716,7 @@ try:
     # behind Member (membersread), which denies @everyone the channel.
     yes('  and out of each of the %d ticket channels, behind Member, even with the '
         'running set on its role' % len(tickets),
-        len(tickets) == 5 and not any(before_bot[t] for t in tickets))
+        len(tickets) == 4 and not any(before_bot[t] for t in tickets))
 
     said = run(g, True)
     yes('-Check writes nothing to any channel',

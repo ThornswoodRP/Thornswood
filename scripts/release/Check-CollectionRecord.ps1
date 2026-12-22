@@ -26,8 +26,7 @@
     - the servers: a plugin they load that the record takes out is named
       under dropped with why, and no full plugin they load moves to another
       index, which would point every form it stored at another plugin
-      (#2320), unless Patrick's decision to wipe both worlds is written
-      under wipe;
+      (#2320). An index change requires a migration that preserves existing characters;
     - the record and records\collection-plugins.json name the same revision.
   It says too, without failing, which plugins the change adds and takes out,
   and which of those the Last plugin's recipe reads, so its rebuild on the
@@ -100,7 +99,7 @@ if ($Base) {
             # A FOMOD file's answers go with it, as Vortex writes them in its
             # entry, so a file the base already has keeps them (#4603).
             mods        = @(@($b.mods) | ForEach-Object {
-                    $e = [pscustomobject][ordered]@{ name = $_.name; source = [pscustomobject]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId } }
+                    $e = [pscustomobject][ordered]@{ name = $_.name; source = [pscustomobject]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId }; plugins = @($_.plugins) }
                     if ($_.PSObject.Properties['choices'] -and $_.choices) { $e | Add-Member -NotePropertyName choices -NotePropertyValue $_.choices }
                     $e })
             pluginRules = [pscustomobject]@{ plugins = @(@($b.plugins) | Where-Object { @($_.after).Count } | ForEach-Object { [pscustomobject]@{ name = ([string]$_.name).ToLowerInvariant(); after = @(@($_.after) | ForEach-Object { ([string]$_).ToLowerInvariant() }) } }) }

@@ -9,7 +9,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { galleryPage, loginBackoffBump, loginKey, loginNote,
-  loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal,
+  loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal, devProblemStatus,
   reportTaken, requestAddr, senderKeys, trimInbox, turnstileOn, turnstilePasses };
 
 const net    = require('net');
@@ -33,8 +33,12 @@ function publicJson(file, fallback) {
   publicJsonCache.set(file, {key, value});
   return value;
 }
-function galleryPage(offset, limit) {
-  const raw = publicJson(GALLERY, []), shots = Array.isArray(raw) ? raw : [];
+function galleryPage(offset, limit, order) {
+  const raw = publicJson(GALLERY, []), shots = Array.isArray(raw) ? raw.slice() : [];
+  if (order === 'newest' || order === 'oldest') {
+    const direction = order === 'newest' ? -1 : 1;
+    shots.sort((a, b) => direction * ((Number(a.at) || raw.indexOf(a) + 1) - (Number(b.at) || raw.indexOf(b) + 1)));
+  }
   return {gallery:shots.slice(offset, offset + limit), total:shots.length,
     next:offset + limit < shots.length ? offset + limit : null};
 }
@@ -245,6 +249,29 @@ function reportRefusal(key, now, whose) {
       ', or open a ticket in the Discord if it cannot wait.' };
   }
   return null;
+}
+
+// Dev problems have their own allowance. The inbox holds only accepted
+// entries, so a failed write costs no place and a lost reply can be retried.
+function devProblemStatus(rows, profile, title, now) {
+  const HOUR = 60 * 60 * 1000;
+  const cutoff = now - HOUR;
+  const day = (Array.isArray(rows) ? rows : []).filter(row => row && row.server === 'dev' &&
+    row.kind === 'problem' && row.profileId === profile && row.at > now - 24 * HOUR);
+  const hour = day.filter(row => row.at > cutoff);
+  const words = title.toLowerCase();
+  if (hour.some(row => String(row.title).toLowerCase() === words)) return { saved: true };
+  const limit = 15;
+  const inHour = hour.length >= limit;
+  if (!inHour && day.length < REPORT_DAY) return {};
+  const stamps = (inHour ? hour : day).map(row => row.at).sort((a, b) => a - b);
+  const allowed = inHour ? limit : REPORT_DAY;
+  const reset = stamps[stamps.length - allowed] + (inHour ? HOUR : 24 * HOUR);
+  return {
+    wait: Math.max(1, Math.ceil((reset - now) / 1000)),
+    error: inHour ? 'That profile sent fifteen problem reports in the last hour.'
+      : 'That profile sent twenty problem reports in the last day.'
+  };
 }
 
 function reportTaken(key, now) {

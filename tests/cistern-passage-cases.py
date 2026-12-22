@@ -172,7 +172,7 @@ class StationGuardTests(unittest.TestCase):
         nodes=[]
         for node in main.body:
             if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id in
-                    ('door_fields','door_edits','passage','floor_off') for t in node.targets): nodes.append(node)
+                    ('door_fields','door_edits','passage','floor_off','ore_swaps','sacks','wreckage') for t in node.targets): nodes.append(node)
             elif (isinstance(node,ast.Expr) and isinstance(node.value,ast.Call) and
                   isinstance(node.value.func,ast.Attribute) and isinstance(node.value.func.value,ast.Name) and
                   node.value.func.value.id=='door_edits'): nodes.append(node)
@@ -191,25 +191,56 @@ class StationGuardTests(unittest.TestCase):
         namespace={'wb':SimpleNamespace(Plugin=Plugin),'os':os,
                    'own_plugins':SimpleNamespace(plugin_path=lambda data,name:name),
                    'args':SimpleNamespace(data='synthetic'),'OURS_AFTER':['Thornswood-Last.esp'],
+                   'seam_ids':{0x1004},
                    'DELETED':0x20,'DISABLED':0x800}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[wrapper],type_ignores=[])),
                      '<actual-station-guard>','exec'),namespace)
         passage={'enabled':['2d2dd:Skyrim.esm','2d2fa:Skyrim.esm'],
                  'disabled':['16c1d:Skyrim.esm','16d1e:Skyrim.esm','c730a:Skyrim.esm']}
         manifest={'gatesUnlocked':['1b1f1:Skyrim.esm','42284:Skyrim.esm','42286:Skyrim.esm'],
-                  'cisternPassage':passage,'floorItems':{'off':2},'unrecognizedCategory':['999:Skyrim.esm']}
+                  'cisternPassage':passage,'floorItems':{'off':2},'unrecognizedCategory':['999:Skyrim.esm'],
+                  'onePlace':{'swapped':[{'ref':'1003:Skyrim.esm'}]}}
         rows=[(int(ref.split(':')[0],16),0) for ref in manifest['gatesUnlocked']+passage['enabled']]
         rows += [(int(ref.split(':')[0],16),0x800) for ref in passage['disabled']]
-        rows += [(0x1001,0x800),(0x1002,0x800)]
+        rows += [(0x1001,0x800),(0x1002,0x800),(0x1003,0),(0x01001004,0)]
         def run(doc,records):
             current[:]=records
             with contextlib.redirect_stdout(io.StringIO()): return namespace['check'](doc)
         self.assertEqual(run(manifest,rows),0)
+        satchels=dict(manifest,questSatchels=['301:Skyrim.esm','302:Skyrim.esm'],
+                      harmugstahlChestLight={'ref':'810:Thornswood-Last.esp'})
+        with_live=rows+[(0x301,0),(0x302,0),(0x01000810,0)]
+        self.assertEqual(run(satchels,with_live),0)
+        gate=dict(satchels,ysgramorGateOff='ab10b:Skyrim.esm')
+        self.assertEqual(run(gate,with_live+[(0xab10b,0x800)]),0)
+        self.assertNotEqual(run(gate,with_live),0)
+        self.assertNotEqual(run(gate,with_live+[(0xab10b,0)]),0)
+        # Harmugstahl's collision box stays live, now with an enable parent (#8609).
+        box=dict(satchels,harmugstahlCollision={'ref':'d45e7:Skyrim.esm','enableParent':'8c3f1:Skyrim.esm'})
+        self.assertEqual(run(box,with_live+[(0xd45e7,0)]),0)
+        self.assertNotEqual(run(box,with_live),0)
+        self.assertNotEqual(run(satchels,with_live+[(0xd45e7,0)]),0)
+        self.assertNotEqual(run(satchels,with_live+[(0x301,0)]),0)
+        self.assertNotEqual(run(satchels,with_live[:-1]),0)
+        self.assertNotEqual(run(satchels,with_live[:-1]+[(0x02000810,0)]),0)
+        self.assertNotEqual(run(satchels,with_live[:-1]+[(0x01000810,0x800)]),0)
         self.assertNotEqual(run(manifest,rows+[(0x999,0)]),0)
         self.assertNotEqual(run(manifest,rows+[(0x999,0x800)]),0)
         self.assertNotEqual(run(manifest,rows[1:]),0)
+        self.assertNotEqual(run(manifest,rows[:-1]),0)
+        self.assertNotEqual(run(manifest,[row for row in rows if row[0]!=0x1003]),0)
         deleted=[(fid,flag|0x20) if fid==0x2d2dd else (fid,flag) for fid,flag in rows]
         self.assertNotEqual(run(manifest,deleted),0)
+        # A scenery sack keeps its placement with its container as its base
+        # (#9500); a Dwemer wreckage piece is the last plugin's own (#8415).
+        opened=dict(manifest,scenerySacks={'opened':[{'ref':'fe1:Skyrim.esm'}]},
+                    dwemerWreckage={'wreckage':[{'ref':'e00:Thornswood-Last.esp','cell':'1523d:Skyrim.esm'}]})
+        with_new=rows+[(0xfe1,0),(0x01000e00,0)]
+        self.assertEqual(run(opened,with_new),0)
+        self.assertNotEqual(run(manifest,with_new),0)
+        self.assertNotEqual(run(opened,rows+[(0xfe1,0)]),0)
+        self.assertNotEqual(run(opened,rows+[(0x01000e00,0)]),0)
+        self.assertNotEqual(run(opened,with_new+[(0x01000e01,0)]),0)
         old=copy.deepcopy(manifest);del old['cisternPassage']
         ids={int(x.split(':')[0],16) for refs in passage.values() for x in refs}
         self.assertEqual(run(old,[row for row in rows if row[0] not in ids]),0)

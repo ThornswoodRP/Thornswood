@@ -91,6 +91,7 @@
     "New-NexusRevision": {
       "script": "scripts/release/New-NexusRevision.ps1",
       "reads": [
+        "scripts/mods/PluginRuleLoops.ps1",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
@@ -194,15 +195,24 @@
     "Read-NexusFile": {
       "script": "scripts/release/Read-NexusFile.ps1",
       "reads": [
+        "scripts/mods/content-ids.json",
+        "scripts/mods/content_records/",
+        "scripts/dev/List-ModelNodes.py",
+        "scripts/dev/List-Records.js",
+        "scripts/dev/List-RigBones.py",
         "scripts/dev/bsa.py",
         "scripts/dev/own_plugins.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
+        "scripts/mods/CreationPlugins.ps1",
         "scripts/mods/PluginRuleLoops.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
+        "scripts/mods/content_ids.py",
+        "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/CollectionRecord.ps1",
@@ -222,10 +232,15 @@
       ],
       "timeoutMinutes": 20,
       "fixed": ["-NoPause"],
+      "lists": ["Rigs", "Plugins", "Records"],
       "params": {
         "Mod": "^[0-9]{1,9}$",
         "FileId": "^[0-9]{1,12}$",
-        "Game": "^[a-z0-9]{1,40}$"
+        "Game": "^[a-z0-9]{1,40}$",
+        "Ini": "^[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}(/[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}){0,7}\\.ini$",
+        "Rigs": "text",
+        "Plugins": "text",
+        "Records": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$"
       }
     }
   }

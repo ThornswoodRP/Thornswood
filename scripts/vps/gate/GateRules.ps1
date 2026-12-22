@@ -71,13 +71,18 @@ function Read-ThornswoodGateVerbs([string]$Path = '') {
 #            only when main is at exactly that commit once it has fetched
 #            it, so a live run is held to the build Patrick gave his word
 #            for, and -Build never reaches the script. '' for any other verb.
+#   Commit   for any other verb, the full commit of main the line names with
+#            -Commit, or ''. The broker holds the run to that commit as it does
+#            a live verb's -Build, so a box-step card's yes covers the
+#            commit it named and no later merge (#5620); -Commit never reaches
+#            the script either. A live verb names its build with -Build.
 #   Lane     'read' for ping and for a verb verbs.json marks onlyReads, which
 #            changes nothing on the box: the broker's read lane runs it
 #            beside whatever else runs (#6231). 'change' for every other
 #            verb, which the broker runs one at a time.
 function Test-ThornswoodGateRequest {
     param([string]$Line, $Verbs)
-    $r = [pscustomobject]@{ Ok = $false; Why = ''; Verb = ''; Script = ''; Args = @(); Out = ''; Minutes = 0; Build = ''; Lane = 'change' }
+    $r = [pscustomobject]@{ Ok = $false; Why = ''; Verb = ''; Script = ''; Args = @(); Out = ''; Minutes = 0; Build = ''; Commit = ''; Lane = 'change' }
     try { $words = Split-ThornswoodGateLine $Line }
     catch { $r.Why = $_.Exception.Message; return $r }
     if ($words.Count -eq 0) { $r.Why = 'the line is empty: it names no verb. Nothing was run.'; return $r }
@@ -112,10 +117,18 @@ function Test-ThornswoodGateRequest {
             $i += 2
             continue
         }
+        # The commit any other verb is held to (#5620): the gate's own too.
+        if (-not $held -and $p -ceq 'Commit') {
+            if ($r.Commit) { $r.Why = '-Commit is given twice. Nothing was run.'; return $r }
+            if ($i + 1 -ge $words.Count -or $words[$i + 1] -cnotmatch '^[0-9a-f]{40}$') { $r.Why = ('-Commit takes the full 40 character commit of main that ' + $name + ' is to run from. Nothing was run.'); return $r }
+            $r.Commit = $words[$i + 1]
+            $i += 2
+            continue
+        }
         # Case sensitive here too, so -putback is not a second way to say -PutBack.
         $ruleName = @($rules.Keys | Where-Object { $_ -ceq $p })
         if (-not $ruleName.Count) {
-            $r.Why = ($name + ' through the gate takes ' + ((@(@($rules.Keys) + @($(if ($held) { 'Build' })) | Where-Object { $_ } | Sort-Object) | ForEach-Object { '-' + $_ }) -join ', ') + ', and not -' + $p + '. Nothing was run.')
+            $r.Why = ($name + ' through the gate takes ' + ((@(@($rules.Keys) + @($(if ($held) { 'Build' } else { 'Commit' })) | Where-Object { $_ } | Sort-Object) | ForEach-Object { '-' + $_ }) -join ', ') + ', and not -' + $p + '. Nothing was run.')
             return $r
         }
         if ($seen.ContainsKey($p)) { $r.Why = ('-' + $p + ' is given twice. Nothing was run.'); return $r }
@@ -149,6 +162,14 @@ function Test-ThornswoodGateRequest {
     return $r
 }
 
+# The commit of main a request is held to: a live verb's -Build, any other
+# verb's -Commit (#5620), or '' when its line names none.
+function Get-ThornswoodGateNamedCommit($Request) {
+    if ($Request.Build) { return [string]$Request.Build }
+    if ($Request.PSObject.Properties['Commit'] -and $Request.Commit) { return [string]$Request.Commit }
+    return ''
+}
+
 # The words as one Windows command line. No word from a line may hold a
 # double quote or a backslash (Split-ThornswoodGateLine and the patterns
 # already refuse them); the broker's own paths hold backslashes but never end
@@ -160,6 +181,21 @@ function Join-ThornswoodGateArgs([string[]]$Words) {
         if ($w.Contains('"')) { throw ('a word for the command line holds a double quote: ' + $w) }
         if ($w.Contains('\') -and ($w -notmatch '^[A-Za-z]:\\' -or $w.EndsWith('\'))) { throw ('a word for the command line holds a backslash and is not a folder path of the broker''s own: ' + $w) }
         if ($w -eq '' -or $w.Contains(' ')) { $out += ('"' + $w + '"') } else { $out += $w }
+    }
+    return ($out -join ' ')
+}
+
+# A child the broker ran, as its gate.log STEP line names it (#8859): the
+# program without its folder or .exe, then its words, leaving out git's -C
+# and the folder after it, and with every path cut to its last part, so the
+# line says which step it was without the box's folders.
+function Get-ThornswoodGateStepName([string]$File, [string[]]$Words) {
+    $leaf = { param([string]$w) if ($w -match '^(?:[A-Za-z]:[\\/]|file:|/)') { return (($w.TrimEnd('\', '/') -split '[\\/]')[-1]) } else { return $w } }
+    $name = [IO.Path]::GetFileNameWithoutExtension((& $leaf $File))
+    $out = @($name)
+    for ($i = 0; $i -lt $Words.Count; $i++) {
+        if ($Words[$i] -ceq '-C') { $i++; continue }
+        $out += (& $leaf $Words[$i])
     }
     return ($out -join ' ')
 }

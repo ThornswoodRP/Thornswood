@@ -121,7 +121,8 @@ function boot(w, prior) {
   box.__testRig = r;
   vm.runInContext(RELEASE, box, { filename: 'release-of-deleted-characters.ts' });
   vm.runInContext(JOIN, box, { filename: 'join-pass.ts' });
-  vm.runInContext(STAFF, box, { filename: 'staff.ts' });
+  const parseNumber = require('./fixtures/character-number-source')(fs.readFileSync(path.join(SOURCE, 'small-helpers.ts'), 'utf8'));
+  vm.runInContext(parseNumber + '\n' + STAFF, box, { filename: 'staff.ts' });
   box.__thornswoodPassSeen.passes[PID] = { x: w.now + 3600000 };
   r.box = box;
   r.command = line => {
@@ -401,7 +402,8 @@ try {
     assert.equal(w.moves.length, 0);
   });
   function releaseRequest(w, extra) {
-    const done = Object.fromEntries(['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'merchants'].map(k => [k, w.now]));
+    // Every part but this one done, from the gamemode's own list of parts (#9567).
+    const done = Object.fromEntries(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'game', 'gamemode', 'release-of-deleted-characters.ts'), 'utf8').match(/var PARTS = (\[[^\]]*\])/)[1].replace(/'/g, '"')).filter(k => k !== 'restraints').map(k => [k, w.now]));
     fs.writeFileSync(path.join(w.dir, 'deleted-characters.json'), JSON.stringify({ profiles: [], actors: [], done, ...extra }));
   }
   test('ordinary actor reset keeps profile controls, while person deletion clears only its target', () => {

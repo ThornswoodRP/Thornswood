@@ -10,13 +10,15 @@ const cell='1691d:Skyrim.esm',pos=[134265.1,35842.3,-12397.5];
 const b=w.person(0xff00686b,{profileId:1000,name:'Other character',cell,pos,inventory:{entries:[{baseId:15,count:500}]}});
 const doc=()=>w.readPrivate('property.json'),rows=()=>doc().notices.windhelm||[];
 const tuple=actor=>[1000,w.mp().getDescFromId(actor),w.mp().getActorRuntimeIdentity(actor)];
-const packet=(owner,body='Current owner')=>'/board-submit-v1 '+JSON.stringify(['letter','f'.repeat(32),'windhelm',owner,'Lydia',body]);
+const packet=(owner,body='Current owner')=>'/board-submit-v1 '+JSON.stringify(['letter','f'.repeat(32),'windhelm',owner,'1002',body]);
 function enqueue(line){const run=w.run;w.run=()=>{};try{w.say(a,line);}finally{w.run=run;}}
-function press(body){const p=page();p.fill('letter',{to:'Lydia',letter:body});p.press('letter');return p.sent[0];}
+function press(body){const p=page();p.fill('letter',{to:'1002',letter:body});p.press('letter');return p.sent[0];}
 function select(actor){w.leave(a);w.leave(b);w.arrive(actor);}
 try{
  yes('whole queued gamemode loads',w.boot());if(w.loaded()){
   attachScenarioReservation(w);w.arrive(a);w.run(30000);
+  // A letter is for a friend, picked by profile (#4834).
+  {const soc=w.box().__thornswoodSocial,s=soc.stateOf(a);s.friends[1002]={name:'Lydia "Red" Stone',since:1};soc.write(a,s);}
   const line=press('Queued on A'),payload=JSON.parse(line.slice('/board-submit-v1 '.length)),ownerA=tuple(a);
   yes('actual UI captures its complete native owner tuple in the private wire',payload.length===6&&JSON.stringify(payload[3])===JSON.stringify(ownerA));
   const beforeA=w.count(a,15),beforeB=w.count(b,15),count=rows().length;enqueue(line);select(b);w.run(4000);

@@ -133,7 +133,7 @@ function methodsOf(raw, into) {
   A delegate handed to ThreadPool or the dispatcher does run, and stays.
 */
 function withoutHandlers(code) {
-  const body = '(?:new\\s+[\\w.<>]+\\s*\\(\\s*)?(?:delegate\\s*(?:\\([^()]*\\))?|\\([^()]*\\)\\s*=>|\\w+\\s*=>)\\s*\\{';
+  const body = '(?:new\\s+[\\w.<>]+\\s*\\(\\s*)?(?:async\\s+)?(?:delegate\\s*(?:\\([^()]*\\))?|\\([^()]*\\)\\s*=>|\\w+\\s*=>)\\s*\\{';
   const re = new RegExp('(\\+=\\s*|\\bOnceOnScreen\\s*\\(\\s*|\\.\\s*AddHandler\\s*\\([^,()]*,\\s*)' + body, 'g');
   let out = code, m;
   while ((m = re.exec(out)) !== null) {
@@ -261,12 +261,14 @@ if (!shell.Run || !shell.Wire || !shell.DoUninstall) {
 yes('Run still reads -uninstall off the command line into askedToUninstall',
     /"-uninstall"/.test(shell.Run.raw) && /askedToUninstall\s*=\s*true/.test(shell.Run.code));
 
-const branch = /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.Run.code);
-yes('Run turns off into OpenForUninstall and returns, rather than going on to start up', !!branch);
+const branch = shell.RunLauncher &&
+  /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.RunLauncher.code);
 yes('OpenForUninstall exists in the Shell partial class', !!shell.OpenForUninstall);
 
 // ---- what a launcher opened to uninstall can reach ---------------------------
 const un = walk(shell, true);
+yes('Run reaches RunLauncher, which turns off into OpenForUninstall and returns',
+    !!branch && un.seen.has('RunLauncher') && un.seen.has('OpenForUninstall'));
 
 // Named by what they do, because the list is the argument.
 const MUST_NOT = [
@@ -284,7 +286,7 @@ const MUST_NOT = [
   ['AskOwnGame', 'the offer to make the own game folder'],
   ['MusicDecide', 'the theme playing'],
   ['Register.Ensure', 'the Installed apps entry written again on the way out'],
-  ['Discord.SendPendingLogs', 'the last session\'s logs sent'],
+  ['Discord.CapturePendingLogs', 'the last session\'s logs captured'],
   ['AutoJoin.Ensure', 'the client settings file written'],
   ['Hold.Take', 'the game files held'],
   ['Keep.Seed', 'this build\'s files kept'],
@@ -324,8 +326,14 @@ yes('the buttons are still wired, so Uninstall does something', un.calls.has('Wi
 yes('the Settings page still draws its folder rows', un.calls.has('BuildPathRows'));
 yes('it lands on the Settings page', un.calls.has('ShowSettingsPage'));
 yes('and no other page, which would draw that page\'s work', !un.calls.has('ShowPage'));
-yes('ShowPage draws nothing for the Settings page, which is why landing there is cheap',
-    shell.ShowPage && !/\bPageSettings\b/.test(shell.ShowPage.code));
+// Since #6586 (19 Nov) ShowPage fills the Settings page's microphone and
+// output lists as it lands there. Those read Windows' device lists and start
+// nothing: no voice, no update check, no server test. So landing there is
+// still cheap as long as that is all its Settings branch does.
+const settingsBranch = shell.ShowPage &&
+  /else if \(i == PageSettings\)\s*\{([^}]*)\}/.exec(shell.ShowPage.code);
+yes('ShowPage only fills the device lists for the Settings page, which is why landing there is cheap',
+    !!settingsBranch && settingsBranch[1].replace(/\s+/g, '') === 'BuildMicrophoneSettings();BuildOutputSettings();');
 yes('it says in the log why it opened, which is the line a person reads back', un.calls.has('Log') &&
     !!shell.OpenForUninstall && /Log\s*\(\s*"[^"]*uninstall/i.test(shell.OpenForUninstall.raw));
 
@@ -374,7 +382,7 @@ yes('the uninstall is scrolled into view, not focused', /btnUninstall\s*\.\s*Bri
 const play = walk(shell, false);
 const MUST = ['CheckUpdatesBackground', 'StartPing', 'RunScan', 'HealClientBackground',
               'RefreshDiscord', 'CheckVoice', 'Register.Ensure', 'Voice.Start',
-              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.SendPendingLogs', 'SteamUpdates.Report'];
+              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.CapturePendingLogs', 'SteamUpdates.Report'];
 for (const name of MUST) yes('a normal start still reaches ' + name, play.calls.has(name));
 yes('a normal start still plays the theme', play.calls.has('MenuMusic.Start'));
 yes('a normal start still opens on Play', /\bShowPage\s*\(\s*PagePlay\s*\)/.test(play.text));
@@ -384,9 +392,14 @@ yes('a normal start never goes through OpenForUninstall', !play.calls.has('OpenF
 const du = shell.DoUninstall.code;
 yes('DoUninstall asks nothing about keeping characters: they are kept with the Discord account (#5938)', !/chkKeepSaves/i.test(du));
 yes('DoUninstall still asks whether to keep the game files (ChkDeleteMods)', /chkDeleteMods\s*\.\s*IsChecked/.test(du));
-yes('and confirms twice before anything goes', (du.match(/\bAsk\s*\.\s*(?:YesNo|Tell|OkCancel)\s*\(/g) || []).length >= 3 &&
-    (du.match(/\bAsk\s*\.\s*YesNo\s*\(/g) || []).length >= 2);
-yes('DoUninstall hands over to Uninstall.Begin and Uninstall.Finish', /Uninstall\s*\.\s*Begin\s*\(/.test(du) && /Uninstall\s*\.\s*Finish\s*\(/.test(du));
+yes('and asks once with an explicit uninstall choice before removing files',
+    (du.match(/\bAsk\s*\.\s*YesNoAsync\s*\(/g) || []).length === 1 &&
+    du.indexOf('Ask.YesNoAsync(') < du.indexOf('Uninstall.Begin('));
+// The delete and the handover after it run in RemoveAndQuit, as a wait that
+// holds the window (#5599, test-5599-uninstall-holds.js).
+yes('DoUninstall hands over to Uninstall.Begin, then RemoveAndQuit to Uninstall.Finish',
+    /Uninstall\s*\.\s*Begin\s*\(/.test(du) && /\bRemoveAndQuit\s*\(/.test(du) &&
+    !!shell.RemoveAndQuit && /Uninstall\s*\.\s*Finish\s*\(/.test(shell.RemoveAndQuit.code));
 yes('the game files tick is bound from the real window, by name',
     shell.Bind && /chkDeleteMods\s*=\s*win\s*\.\s*ChkDeleteMods\s*;/.test(shell.Bind.raw));
 yes('the Uninstall button still runs DoUninstall on the main build',

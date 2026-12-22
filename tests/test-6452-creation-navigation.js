@@ -10,7 +10,7 @@ function lift(name) {
   return src.slice(start, src.indexOf('\n  }\n', start) + 5);
 }
 const c = {
-  section: 'profession', sections: ['profession', 'class', 'tree', 'guides', 'home', 'review'],
+  section: 'profession', sections: ['profession', 'class', 'tree', 'guides', 'review'],
   picked: {}, later: {}, mine: { towns: [{ key: 'whiterun', name: 'Whiterun' }] }, cr: true,
   creating() { return c.cr; }, haveProf() { return false; }, haveClass() { return false; }, haveHome() { return false; },
   rowOf(sec, key) { return ({ warrior: { name: 'Warrior', pick: 1 }, mage: { name: 'Mage', pick: 2 }, hunter: { name: 'Hunter' } })[key]; },
@@ -39,14 +39,11 @@ c.picked.class = { row: 'hunter' }; assert.equal(c.canCreationNext(), true);
 c.picked.class = null; c.later.class = true;
 c.creationStep(1); assert.equal(c.section, 'tree'); assert.equal(c.elNext.disabled, false);
 c.creationStep(1); assert.equal(c.section, 'guides'); assert.equal(c.elNext.disabled, false);
-c.creationStep(1); assert.equal(c.section, 'home'); assert.equal(c.elNext.disabled, true);
-c.creationStep(1); assert.equal(c.section, 'home', 'location cannot be skipped');
-c.later.home = true; assert.equal(c.canCreationNext(), false, 'a location cannot be deferred');
-c.picked.home = { row: 'not-a-town' }; assert.equal(c.canCreationNext(), false);
-c.picked.home = { row: 'whiterun' }; c.creationStep(1);
+// Where to start is a door of the creation cellar (Patrick, 20 Dec 2026), not a tab.
+c.creationStep(1);
 assert.equal(c.section, 'review'); assert.equal(c.elNext.style.display, 'none', 'Review offers final Confirm instead of Next');
 c.creationStep(1); assert.equal(c.section, 'review', 'Next never wraps or finishes creation');
-for (const sec of ['home', 'guides', 'tree', 'class', 'profession']) { c.creationStep(-1); assert.equal(c.section, sec); }
+for (const sec of ['guides', 'tree', 'class', 'profession']) { c.creationStep(-1); assert.equal(c.section, sec); }
 c.creationStep(-1); assert.equal(c.section, 'profession');
 c.sections.splice(1, 0, 'spells'); c.creationStep(1);
 assert.equal(c.section, 'spells', 'conditional sidebar tabs are also visited');
@@ -54,7 +51,13 @@ assert.equal(c.elNext.disabled, false, 'spell book does not require marking anyt
 c.cr = false; c.drawCreationNav();
 assert.equal(c.elBack.style.display, 'none'); assert.equal(c.elNext.style.display, 'none');
 c.creationStep(1); assert.equal(c.section, 'spells', 'navigation is creation-only');
-assert.match(src, /home:\s*\{\s*title:\s*'Starting Location'/);
+assert.doesNotMatch(src, /title:\s*'Starting Location'/, 'no Starting Location tab: the doors choose');
+assert.match(src, /review:\s*\{\s*title:\s*'Review',\s*lead: 'Your story begins in 4E 205[^']*Civil War and the Dragon Crisis have recently ended\. Each door of this cellar leads to a hold/);
+// softHome is the door's hold, as the server says it, and nothing else.
+c.cr = true; assert.equal(c.softHome(), null, 'no door opened, no home');
+c.mine = { towns: [{ key: 'whiterun', name: 'Whiterun', hold: 'Whiterun Hold' }], hallDoors: { town: 'whiterun', choice: 1 } };
+assert.deepEqual(JSON.parse(JSON.stringify(c.softHome())), { key: 'whiterun', t: 'Whiterun', hold: 'Whiterun Hold', c: 'chosen' });
+c.mine.hallDoors.town = 'not-a-town'; assert.equal(c.softHome(), null, 'a hold the server did not send is no home');
 assert.match(src, /data-act="back"[\s\S]*data-act="next"[\s\S]*data-act="close"/, 'navigation sits beside Close Skyrim');
 assert.match(src, /<button[^>]*data-act="next"/, 'Next uses native disabled button semantics');
 assert.match(src, /elBack\.onclick = function \(\) \{ creationStep\(-1\); \};/);

@@ -189,11 +189,12 @@ namespace Thornswood
         public static int PruneReports(string dir, DateTime now)
         {
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return 0;
-            DateTime cutoff = now.AddDays(-Days);
+            // UTC on both sides, as PruneLog is (#5596, #4954).
+            DateTime cutoff = now.ToUniversalTime().AddDays(-Days);
             int gone = 0;
             foreach (string zip in Directory.GetFiles(dir, "thornswood-*.zip"))
             {
-                if (File.GetLastWriteTime(zip) >= cutoff) continue;
+                if (File.GetLastWriteTimeUtc(zip) >= cutoff) continue;
                 File.Delete(zip);
                 gone++;
             }

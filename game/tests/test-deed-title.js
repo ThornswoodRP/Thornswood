@@ -15,9 +15,12 @@
 // is the point: the server does not need to tell those apart.
 //
 // WHY THE DOOR IS SAFE TO HANG IT ON, and this is measured rather than chosen:
-// a LOCKED door is never announced to the server at all, on purpose, so that
-// Skyrim's own lockpicking keeps working. So every press that reaches this code
-// is a door that was already open to whoever pressed it.
+// an honest game never sends a press on a LOCKED door, on purpose, so that
+// Skyrim's own lockpicking keeps working (activationService.ts). Since #9062
+// the lock is the server's, and a forged press on a locked door is refused
+// by the engine before onActivate hears of it: whoever sent it does not get
+// in, and the door they did not open moves no title. Whoever carries the
+// deed unlocks it with the lock key (it is theirs to turn), then opens it.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -40,6 +43,18 @@ const b = a < 0 ? -1 : src.indexOf(END, a);
 const block = (a >= 0 && b >= 0) ? src.slice(a, b + END.length) : null;
 
 yes('the deed title rule is in the gamemode', block !== null);
+
+// The upkeep a claim carries into the next hands (#4564, #7553) is read with
+// the shipped upkeepUntil and the week it counts from, so the block runs
+// whole and this rig does not keep its own copy of the rule.
+const UW = src.match(/\n\s*var UPKEEP_WEEK_MS = ([^;\n]+);/);
+const U0 = src.indexOf('\n  function upkeepUntil(c) {');
+const U1 = U0 < 0 ? -1 : src.indexOf('\n  }\n', U0);
+const upkeepUntil = (UW && U0 >= 0 && U1 >= 0)
+  ? new Function('return (function () { var UPKEEP_WEEK_MS = ' + UW[1] + ';' +
+      src.slice(U0, U1 + 4) + ' return upkeepUntil; })();')()
+  : null;
+yes('the upkeep reader the block uses is in the gamemode', typeof upkeepUntil === 'function');
 
 const HOUSE = 'breezehome';
 
@@ -85,8 +100,7 @@ function press(opts) {
     // Word to the holder whose deed was presented (#2680): recorded, not sent here.
     function (kind, b, holder, actor, by) { words.push({ kind: kind, b: b, holder: holder, by: by }); return 'kept'; },
     { kept: 'kept for them' },
-    // The weekly upkeep the building keeps in the next hands (#4564): the property block's own rule.
-    function (c) { return (c && c.upkeep && c.upkeep.until) || ((c && c.at) || 0) + 7 * 86400000; });
+    upkeepUntil);
 
   return { claim: claims[HOUSE], said: said, logs: logs, issued: issued, words: words };
 }
@@ -137,11 +151,27 @@ if (block !== null) {
   }
 
   // S2: THE LOCK SURVIVES THE TRANSFER. A house that was locked stays locked,
-  //     or taking a deed would fling every door in it open.
+  //     or taking a deed would fling every door in it open. Since #9062 the
+  //     lock is the server's, on the doors themselves, so the transfer must
+  //     not turn it: the block is given no way to (it would throw), and
+  //     names none.
   {
     const r = press({ mine: BOB, hasDeed: true, held: alicesHouse });
-    yes('S2 a locked house is still locked after it changes hands',
-        r.claim.locked === true);
+    yes('S2 a locked house is still locked after it changes hands: the transfer turns no lock',
+        r.claim.by === BOB && !/lockBuilding|turnLock|claimEnded|isLocked/.test(block));
+  }
+
+  // S2u (#4564): a place in disrepair is still in disrepair in the next
+  //     hands. The upkeep it was kept up until goes with it, and one never
+  //     kept up counts its week from when it was claimed.
+  {
+    const kept = Object.assign({}, alicesHouse, { upkeep: { until: 5000 } });
+    const r = press({ mine: BOB, hasDeed: true, held: kept });
+    yes('S2u the upkeep goes with the house to its new holder',
+        r.claim.upkeep && r.claim.upkeep.until === 5000);
+    const never = press({ mine: BOB, hasDeed: true, held: alicesHouse });
+    yes('S2u and a house never kept up counts its week from its claim',
+        never.claim.upkeep && never.claim.upkeep.until === 1 + 7 * 86400000);
   }
 
   // S3: AND THE GROUND GOES WITH THE HOUSE. A home and its farm are one claim,

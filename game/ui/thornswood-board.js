@@ -63,6 +63,8 @@
   var pending = null;
   var said = '';
   var opened = {};
+  var boardFilter = '', boardSection = '', proclamationDays = 0, boardRotation = 0;
+  var SILHOUETTE = '<svg viewBox="0 0 92 92" aria-hidden="true"><path fill="#765b30" fill-opacity=".65" d="M46 17c-10 0-16 8-16 18 0 8 3 14 7 17l-1 7c-11 3-20 10-22 33h64c-2-23-11-30-22-33l-1-7c4-3 7-9 7-17 0-10-6-18-16-18z"/></svg>';
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'board:' + what); }
@@ -154,7 +156,109 @@
     '  background-clip:padding-box;border-radius:6px}',
     '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
     '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
-  ].join('\n');
+  ].concat([
+    "#ts-board .paper{position:relative;break-inside:avoid;display:block;margin:0 0 20px;padding:20px 15px 13px;color:#2d2416;font-family:Georgia,\"Palatino Linotype\",serif;font-size:13.5px;line-height:1.45;cursor:pointer; background:radial-gradient(ellipse at 80% 90%,rgba(120,80,30,.18),transparent 55%),radial-gradient(ellipse at 15% 20%,rgba(140,100,40,.12),transparent 50%),linear-gradient(180deg,#dccfae,#d2c39f); box-shadow:0 2px 3px rgba(0,0,0,.55),0 10px 18px rgba(0,0,0,.35); clip-path:polygon(0 1%,8% 0,22% 1%,40% 0,61% 1%,79% 0,100% 1%,99% 22%,100% 48%,99% 74%,100% 99%,83% 100%,64% 99%,43% 100%,21% 99%,1% 100%,0 76%,1% 51%,0 27%)}",
+    "#ts-board .paper:hover, #ts-board .paper:focus-visible{outline:none;filter:brightness(1.07)}",
+    "#ts-board .paper::before{content:\"\";position:absolute;top:7px;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#8b8a86,#2b2a28 70%);box-shadow:0 1px 1px rgba(0,0,0,.6)}",
+    "#ts-board .paper b{display:block;font-size:15px;font-weight:700;margin-bottom:4px;color:#24190d}",
+    "#ts-board .paper .by{display:block;margin-top:8px;font-style:italic;font-size:12.5px;color:#5b4a30}",
+    "#ts-board .paper .pay{display:block;margin-top:6px;font-weight:700;color:#4a3210}",
+    "#ts-board .paper.job{background:radial-gradient(ellipse at 70% 80%,rgba(120,80,30,.15),transparent 55%),linear-gradient(180deg,#d8cba8,#cdbd97)}",
+    "#ts-board .paper.notice{font-size:13px}",
+    "#ts-board .paper.wanted{background:radial-gradient(ellipse at 50% 60%,rgba(110,70,25,.22),transparent 65%),linear-gradient(180deg,#cdbb90,#c1ad80);text-align:center}",
+    "#ts-board .paper.wanted b{font-size:21px;letter-spacing:.16em;color:#3b1d10;margin-bottom:6px}",
+    "#ts-board .paper.wanted svg{display:block;margin:4px auto 8px;width:92px;height:92px}",
+    "#ts-board .paper.law{background:linear-gradient(180deg,#e0d6bd,#d6caab);border-top:3px double #5a3a1a}",
+    "#ts-board .paper.law .seal{display:block;width:30px;height:30px;margin:8px auto 0;border-radius:50%;background:radial-gradient(circle at 40% 35%,#9a3428,#5e1a12);box-shadow:0 1px 2px rgba(0,0,0,.5)}",
+    "#ts-board .paper.haul{background:linear-gradient(180deg,#d4c7a6,#c9b994)}",
+    "#ts-board .paper.prices table{font-size:12.5px}",
+    "#ts-board .paper.prices td{border:0;padding:1px 0}",
+    "#ts-board .paper.prices td+td{text-align:right}",
+    "#ts-board .paper.taken::after{content:\"TAKEN\";position:absolute;right:8px;bottom:8px;transform:rotate(-10deg);font:700 12px Georgia,serif;letter-spacing:.2em;color:rgba(120,30,20,.6);border:1.5px solid rgba(120,30,20,.5);padding:0 5px;border-radius:2px}",
+    "#ts-board .paper.mine .by::after{content:\" (you)\"}",
+    "#ts-board .paper .num{display:none;font:12px \"Segoe UI\",sans-serif;color:#6d5a3a}",
+    "#ts-board .paper.old{filter:sepia(.5) brightness(.82) contrast(.9)}",
+    "#ts-board .paper .age{display:block;font:12px \"Segoe UI\",sans-serif;color:#6d5a3a;margin-top:4px}",
+    "#ts-board .paper{background:#e1d5b9 url(thornswood-board-notice.webp) center/100% 100%;clip-path:none;color:#2e251a;margin:0 0 19px;padding:22px 15px 15px;font-size:14.5px;line-height:1.36;border:0;border-radius:1px 2px 1px 1px;box-shadow:2px 3px 3px #0008,4px 7px 12px #0006;transition:filter .12s}",
+    "#ts-board .paper::before{top:7px;left:50%;width:7px;height:7px;background:radial-gradient(circle at 32% 25%,#8d8878 5%,#524b40 38%,#302921 80%);box-shadow:1px 2px 2px #362d1b9c;border:1px solid #42372a}",
+    "#ts-board .paper b{font-size:16px;line-height:1.25;color:#2a2118;margin-bottom:7px}",
+    "#ts-board .paper .by{font-size:12.7px;color:#594532;margin-top:9px}",
+    "#ts-board .paper .pay{font-size:15px;color:#483317}",
+    "#ts-board .paper .age, #ts-board .paper .num{color:#61503b}",
+    "#ts-board .paper.notice{background-image:url(thornswood-board-notice.webp);font-size:14px;border-radius:1px 5px 2px 1px;clip-path:polygon(0 0,100% 0,100% 97%,92% 98%,80% 97%,63% 99%,43% 98%,22% 100%,0 98%);padding-bottom:18px}",
+    "#ts-board .paper.job{background-image:url(thornswood-board-job.webp);border-bottom:1px solid #796443;box-shadow:2px 3px 4px #0009,4px 8px 9px #0004}",
+    "#ts-board .paper.job b{border-bottom:1px solid #735a3980;padding-bottom:5px}",
+    "#ts-board .paper.job .pay{display:block;border-top:1px solid #75593660;padding-top:6px}",
+    "#ts-board .paper.wanted{background-image:url(thornswood-board-wanted.webp);text-align:center;padding:23px 17px 16px;border:1px solid #75553b;box-shadow:2px 4px 4px #0009,4px 8px 14px #0007,inset 0 0 0 4px #b78e55,inset 0 0 0 5px #694c34,inset 0 0 15px #75503277}",
+    "#ts-board .paper.wanted b{font-size:25px;letter-spacing:.12em;color:#472b1f;border-bottom:3px double #704e35;padding-bottom:7px;margin-bottom:7px}",
+    "#ts-board .paper.wanted svg{display:block;width:84px;height:84px;margin:2px auto 4px;opacity:.9;border-bottom:1px solid #75553b66}",
+    "#ts-board .paper.wanted i{display:inline-block;font-style:italic;font-weight:600;margin:5px 0;color:#3f2d1b}",
+    "#ts-board .paper.wanted .pay{border-top:3px double #704e35;margin-top:9px;padding-top:7px;font-size:17px}",
+    "#ts-board .paper.wanted .by{font-size:12px}",
+    "#ts-board .paper.law{background-image:url(thornswood-board-vellum.webp);border:1px solid #b49a64;box-shadow:2px 4px 3px #0009,4px 8px 12px #0005,inset 0 0 0 3px #e6d4a6,inset 0 0 0 4px #9f825466;padding:22px 18px 13px}",
+    "#ts-board .paper.law b{font-variant:small-caps;color:#46341e;text-align:center;border-bottom:3px double #8d754c;padding-bottom:7px}",
+    "#ts-board .paper.law .seal{width:27px;height:27px;margin:10px auto 0;border-radius:45% 52% 46% 49%;background:radial-gradient(circle at 37% 28%,#a44b38,#833c2b 60%,#512419);border:1px solid #59251b;box-shadow:1px 2px 3px #55311888,inset 0 0 0 3px #974735,inset 0 0 0 4px #5b2a207e}",
+    "#ts-board .paper.law .seal::after{content:'\u00c3\u00a2\u00c5\u201c\u00c2\u00a6';display:block;font:18px Georgia,serif;color:#58251c;text-align:center;line-height:25px;text-shadow:0 1px 0 #b45a47}",
+    "#ts-board .paper.haul{background-image:url(thornswood-board-ledger.webp);border-left:3px solid #7b6551; padding-left:14px}",
+    "#ts-board .paper.haul b{border-bottom:1px solid #8b785d;padding-bottom:6px}",
+    "#ts-board .paper.haul .pay{font-variant:small-caps}",
+    "#ts-board .paper.prices{background-image:repeating-linear-gradient(0deg,#72604b18 0px,#72604b18 1px,transparent 1px,transparent 23px),url(thornswood-board-vellum.webp);padding-bottom:14px}",
+    "#ts-board .paper.prices b{font-variant:small-caps;letter-spacing:.025em;border-bottom:2px solid #8b785d;padding-bottom:6px}",
+    "#ts-board .paper.prices table{font-size:13px;width:100%}",
+    "#ts-board .paper.prices td{padding:3px 0;border-bottom:1px solid #9c89673d}",
+    "#ts-board .paper.old{filter:brightness(.89) saturate(.65)}",
+    "#ts-board .paper.taken{padding-bottom:32px}",
+    "#ts-board .paper.taken::after{bottom:7px;right:10px;transform:rotate(-7deg);color:#78382e;border:1.4px solid #78382e8e;background:none;font-size:12px}",
+    "#ts-board .paper:hover, #ts-board .paper:focus-visible{outline:2px solid #f5dca7;outline-offset:3px;filter:brightness(1.055)}",
+    "#ts-board .paper{margin-bottom:24px;isolation:isolate;overflow:visible;border:0; border-radius:2px 4px 7px 1px / 2px 7px 3px 4px;box-shadow:none;filter:drop-shadow(2px 4px 3px #100a06a8) drop-shadow(2px 7px 7px #140b0755);background:transparent!important;clip-path:none!important;}",
+    "#ts-board .paper::after{z-index:2}",
+    "#ts-board .paper .surface{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(165deg,#fff5d82d 0%,transparent 13%,transparent 42%,#8b633a1c 43%,#fff2d64d 44%,transparent 49%,transparent 75%,#6f4c2929 76%,#ffefcd30 77%,transparent 80%), url(thornswood-board-notice.webp);background-size:100% 100%;border-radius:2px 5px 2px 2px;clip-path:polygon(0 3%,9% 1%,25% 2%,42% 0,60% 1%,77% .5%,96% 2%,99% 6%,98% 25%,100% 46%,98% 66%,100% 90%,97% 98%,82% 97%,62% 99%,43% 98%,24% 100%,3% 97%,0 89%,1% 72%,0 49%,1% 25%);box-shadow:inset 0 0 10px #66472444}",
+    "#ts-board .paper.notice:nth-of-type(odd) .surface{clip-path:polygon(2% 1%,18% 0,37% 2%,60% 0,78% 1%,99% 0,98% 17%,100% 37%,99% 58%,100% 82%,97% 96%,86% 97%,69% 99%,50% 97%,28% 100%,1% 99%,0 81%,2% 65%,0 26%)}",
+    "#ts-board .paper.job .surface{background-image:linear-gradient(168deg,#fff2d345,transparent 15%,transparent 47%,#77512b24 48%,#ffedc13d 49%,transparent 54%,transparent 90%,#5b361b38),url(thornswood-board-job.webp);clip-path:polygon(1% 1%,20% 0,38% 1%,57% 0,79% 1%,99% 0,100% 16%,98% 43%,100% 65%,99% 98%,88% 99%,72% 98%,52% 100%,27% 99%,0 97%,1% 75%,0 51%,2% 27%)}",
+    "#ts-board .paper.law .surface{background-image:linear-gradient(174deg,#fff9e140,transparent 32%,#7e59321a 33%,#fff2ce29 34%,transparent 39%,transparent 87%,#815a301e),url(thornswood-board-vellum.webp);clip-path:polygon(1% 0,28% 1%,56% 0,82% 1%,99% 0,100% 23%,99% 58%,100% 86%,98% 99%,74% 98%,47% 100%,18% 99%,1% 98%,0 80%,1% 45%,0 21%);box-shadow:inset 0 0 0 4px #ddc89c,inset 0 0 0 5px #9f8254aa,inset 0 0 13px #86664355}",
+    "#ts-board .paper.wanted .surface{background-image:linear-gradient(163deg,#fff2c62e,transparent 18%,transparent 41%,#78523124 42%,#ffebc160 43%,transparent 49%,transparent 81%,#82552b3d 82%,#fbe3b035 83%,transparent 89%),url(thornswood-board-wanted.webp);clip-path:polygon(1% 1%,21% 0,42% 1%,63% 0,80% 1%,99% 0,100% 15%,99% 34%,100% 56%,99% 80%,98% 98%,84% 99%,67% 98%,46% 100%,23% 99%,1% 98%,0 81%,1% 61%,0 38%,1% 19%);box-shadow:inset 0 0 0 4px #d4a965,inset 0 0 0 5px #795435,inset 0 0 12px #86603980}",
+    "#ts-board .paper.haul .surface{background-image:linear-gradient(155deg,transparent 45%,#624c3226 46%,#e4d6bd55 47%,transparent 51%),url(thornswood-board-ledger.webp);box-shadow:inset 5px 0 #877157a0,inset 0 0 14px #755f4540}",
+    "#ts-board .paper.prices .surface{background-image:repeating-linear-gradient(0deg,#72604b18 0px,#72604b18 1px,transparent 1px,transparent 23px),url(thornswood-board-vellum.webp);clip-path:polygon(1% 0,25% 1%,50% 0,77% 1%,100% 0,99% 24%,100% 50%,99% 73%,100% 98%,77% 99%,51% 98%,25% 100%,0 99%,1% 72%,0 48%,1% 23%)}",
+    "#ts-board .paper:hover, #ts-board .paper:focus-visible{filter:drop-shadow(2px 4px 3px #100a06a8) brightness(1.065)}",
+    "#ts-board .paper.old{filter:drop-shadow(2px 4px 3px #100a06a8) brightness(.9) saturate(.7)}",
+    "#ts-board .paper.law .seal::after{content:'\\2726'}",
+    "#ts-board .paper.law, #ts-board .paper.wanted, #ts-board .paper.job, #ts-board .paper.haul{box-shadow:none;border:0}",
+    "#ts-board .panel{width:1360px;height:890px;max-width:calc(100vw - 70px);max-height:calc(100vh - 70px);background:#302216 url(thornswood-board-wood.webp) center/cover;border:1px solid #775d3d;outline:0;box-shadow:0 25px 80px #000a;grid-template-columns:minmax(0,1fr) 215px;grid-template-rows:auto minmax(0,1fr)}",
+    "#ts-board h2{grid-column:1;background:#302216ad;padding:17px 22px;font-variant:small-caps;letter-spacing:.05em;align-items:center;color:#f6e9c8}",
+    "#ts-board h2 .sub{font:12px Georgia,serif;color:#dfd1b1}",
+    "#ts-board .body{grid-column:1;grid-row:2;background:#20140845;padding:20px 26px}",
+    "#ts-board .foot{grid-column:2;grid-row:1/3;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:18px 12px;background:#171916f0;border:0;gap:9px}",
+    "#ts-board .foot .make{margin-right:0}",
+    "#ts-board .foot .action-status{order:10;flex:none}",
+    "#ts-board .foot button{font:14px/1.4 \"Segoe UI\",sans-serif;letter-spacing:0;text-transform:none;white-space:normal;text-align:left;padding:10px 13px}",
+    "#ts-board .foot button.go{background-color:#c6aa6d;background-image:linear-gradient(#d4bb85,#aa8a52);color:#20180d;border-radius:3px}",
+    "#ts-board .foot .shut{order:8}",
+    "#ts-board .board-search{margin-left:auto;max-width:245px;font:13px \"Segoe UI\",sans-serif;padding:7px 10px;letter-spacing:0}",
+    "#ts-board .paper-wall{column-width:226px;column-gap:26px;padding:6px 4px 12px;max-width:100%;overflow:hidden}",
+    "#ts-board .paper{position:relative;display:inline-block;box-sizing:border-box;width:100%;break-inside:avoid;color:#2e251a;overflow-wrap:anywhere;transform:rotate(-.8deg)}",
+    "#ts-board .paper:nth-child(3n){transform:rotate(1deg)}",
+    "#ts-board .paper:nth-child(3n+1){transform:rotate(-1.4deg)}",
+    "#ts-board .paper .surface{pointer-events:none}",
+    "#ts-board .paper h4{font:bold 17px/1.2 Georgia,serif;margin:0 0 7px;color:#2a2118}",
+    "#ts-board .paper .copy{white-space:pre-wrap;margin:0;font-size:15px}",
+    "#ts-board .paper .by{font:italic 13px/1.4 Georgia,serif;color:#574531;margin:9px 0 0}",
+    "#ts-board .paper .pay{font:bold 15px/1.4 Georgia,serif;border-top:1px solid #795e3866;margin:8px 0 4px;padding-top:5px;color:#483317}",
+    "#ts-board .paper.job h4,#ts-board .paper.haul h4{border-bottom:1px solid #735a3980;padding-bottom:6px}",
+    "#ts-board .paper.wanted h4{font:bold 25px Georgia,serif;letter-spacing:.12em;border-bottom:3px double #704e35;padding-bottom:6px;color:#472b1f}",
+    "#ts-board .paper.wanted .description{display:block;font-weight:700;font-style:italic;margin-bottom:4px}",
+    "#ts-board .paper.wanted .pay{border-top:3px double #704e35}",
+    "#ts-board .paper.law h4,#ts-board .paper.prices h4{font-variant:small-caps;text-align:center;border-bottom:3px double #86633a;padding-bottom:6px}",
+    "#ts-board .paper .taken-mark{display:table;margin:2px 0 0 auto;transform:rotate(-7deg);color:#78382e;border:1px solid #78382e8e;padding:1px 4px;letter-spacing:.13em;font:bold 12px Georgia,serif}",
+    "#ts-board .paper .tools{margin-top:8px;gap:5px;justify-content:flex-start}",
+    "#ts-board .paper button{color:#4c321e;border:1px solid #77573c;background:#efe2be55;letter-spacing:0;text-transform:none;white-space:normal;font:12px/1.3 Georgia,serif;padding:4px 8px}",
+    "#ts-board .paper button.go{color:#302313;background:#b9945b66;border-color:#8b6945}",
+    "#ts-board .paper button:focus-visible,#ts-board .paper button:hover{background:#5c442c;color:#f6e9c8}",
+    "#ts-board .paper .copy.preview{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}",
+    "#ts-board .paper[hidden]{display:none}",
+    "#ts-board .panel-section{padding:14px 20px;background:#100d09da;border:1px solid #816747;margin-top:15px}",
+    "#ts-board .panel-section[hidden]{display:none}",
+    "@media(max-width:840px){#ts-board .panel{grid-template-columns:minmax(0,1fr) 155px;max-width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#ts-board .body{padding:12px}#ts-board h2{font-size:19px;flex-wrap:wrap}#ts-board .foot{padding:12px 7px}}"
+  ]).join('\n');
 
   function build() {
     if (root) { return; }
@@ -168,7 +272,10 @@
     root.innerHTML =
       '<div class="panel"><h2>Notice board</h2><div class="body"></div>' +
       '<div class="foot"><span class="action-status" id="' + ID + '-action-status" role="status" aria-live="polite"></span>' +
-      '<button class="go make" data-do="compose">Make a post</button>' +
+      '<button class="go make" data-do="compose">Pin a note</button>' +
+      '<button data-section="jobs">My jobs</button><button data-section="letter">Write a letter</button><button data-section="parcel">Send a parcel</button>' +
+      '<button data-section="haul">Send a haul</button><button data-section="prices">Leave a price list</button>' +
+      '<button data-section="fees">Board fees</button><button data-section="move">Move the board</button>' +
       '<button class="shut" data-do="close">Close</button></div></div>';
     document.body.appendChild(root);
     root.addEventListener('input', resetTakedown);
@@ -389,8 +496,8 @@
       var r = wall[i];
       // Match the complete published text, not merely a newer same-title row.
       // An older accepted post must not erase what is being written now.
-      if (r.mine && !r.letter && !r.haul && r.title === pending.title && r.text === pending.body &&
-          !!r.job === (pending.kind !== 'notice') && !!r.wanted === (pending.kind === 'wanted') &&
+      if ((r.mine || (r.office && pending.kind === 'proclamation')) && !r.letter && !r.haul && r.title === pending.title && r.text === pending.body &&
+          !!r.job === (pending.kind === 'job' || pending.kind === 'wanted') && !!r.wanted === (pending.kind === 'wanted') &&
           (!r.job || Number(r.reward) === pending.reward) &&
           Number(r.n) > pending.top) { return true; }
     }
@@ -417,8 +524,12 @@
       if (make) { make.style.display = 'none'; }
       return;
     }
-    title.innerHTML = esc(b.where || 'Notice board') +
-      ' <span class="sub">' + esc(String(b.paid || 0)) + ' gold paid in</span>';
+    var titleText = esc((b.where || 'Notice board') + (/Hold$/i.test(b.where || '') ? '' : ' Hold')) +
+      ' <span class="sub">One board per hold</span><input class="board-search" aria-label="Find on every paper" placeholder="Find on every paper">';
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(title, titleText, b.hold);
+    else title.innerHTML = titleText;
+    var search = title.querySelector('.board-search');
+    if (search) { search.value = boardFilter; search.oninput = function () { boardFilter = this.value; filterPapers(); }; }
     if (isUp(b)) {
       pending = null;
       said = '';
@@ -426,13 +537,19 @@
       draft = { kind: draft.kind, title: '', body: '', reward: '' };
     }
     if (make) { make.style.display = composing ? 'none' : ''; }
+    var pricesButton = root.querySelector('[data-section="prices"]');
+    if (pricesButton) pricesButton.style.display = (b.submit || []).length ? '' : 'none';
+    var feeButton = root.querySelector('[data-section="fees"]');
+    if (feeButton) feeButton.style.display = b.steward ? '' : 'none';
+    var moveButton = root.querySelector('[data-section="move"]');
+    if (moveButton) moveButton.style.display = b.steward || b.staff ? '' : 'none';
     if (composing) { drawForm(body); return; }
     formDrawn = false;
     drawList(b, body);
   }
 
   function drawList(b, body) {
-    var out = '<h3>On the board</h3>';
+    var out = '<div class="paper-wall">';
     var wall = b.wall || [];
     if (!wall.length) { out += '<div class="none">Nothing on it.</div>'; }
     for (var i = 0; i < wall.length; i++) {
@@ -449,46 +566,50 @@
       if (plain(row) && row.job && !row.wanted && row.mine && row.taken) {
         tools += '<button class="go" data-do="paid" data-n="' + esc(row.n) + '">Pay the reward</button>';
       }
-      if (plain(row) && row.wanted && row.taken && !row.held && b.bountyGuard) {
-        tools += '<button class="go" data-do="paid" data-n="' + esc(row.n) + '">Confirm the bounty</button>';
+      if (plain(row) && row.wanted && row.taken && !row.held && !row.mine && (b.bountyGuard || (row.writtenBounty && (b.steward || b.staff)))) {
+        tools += '<button class="go" data-do="paid" data-n="' + esc(row.n) + '">' + (row.writtenBounty ? 'Settled' : 'Confirm the bounty') + '</button>';
       }
-      if (row.wanted ? b.guard
-          : ((row.mine && !(row.job && row.taken)) || (row.haul && b.steward) || b.guard)) {
+      if (row.wanted ? (b.guard || b.steward || b.staff)
+          : ((row.mine && !(row.job && row.taken)) || b.steward || b.staff || b.guard)) {
         tools += '<button data-do="unpin" data-n="' + esc(row.n) + '">Take down</button>';
       }
       if (row.held) {
         tools += '<button data-do="drop" data-n="' + esc(row.n) + '">' +
           (row.haul ? 'Hand it back' : 'Put it back') + '</button>';
       }
-      var who = row.taken ? ', taken by ' + esc(row.taken) : '';
-      if (!plain(row)) {
-        var kind = row.parcel ? 'Parcel' : row.letter ? 'Letter' : 'Haul';
-        if (row.job && !row.taken && !row.mine) {
-          tools = '<button class="go" data-do="take" data-n="' + esc(row.n) + '">Take</button>' + tools;
-        }
-        out += '<div class="row"><span class="nm"><b>' + esc(row.n) + '.</b> ' + kind +
-          ', ' + esc(row.name) + who + '<br>' + esc(row.text) + '</span><span class="tools">' + tools +
-          '</span></div>';
-        continue;
-      }
       var key = 'w' + row.n;
       var isOpen = !!opened[key];
-      var meta = (row.wanted ? 'Wanted, ' + esc(String(Number(row.reward) || 0)) + ' gold bounty'
-        : row.job ? 'Job, ' + esc(String(Number(row.reward) || 0)) + ' gold reward' : 'Notice') +
-        ', ' + esc(row.name) + (row.at ? ', ' + esc(when(row.at)) : '') + who;
-      out += '<div class="row"><span class="nm open" data-do="open" data-key="' + key + '"><b>' + esc(row.n) +
-        '.</b> ' + esc(row.title) + '<br><span class="meta">' + meta + '</span></span><span class="tools">' +
-        '<button data-do="open" data-key="' + key + '">' + (isOpen ? 'Hide' : 'Read') + '</button>' + tools +
-        '</span>';
-      if (isOpen) {
-        out += '<div class="read">' + esc(row.text) + '</div>';
-        // Opening a job shows Take (Patrick, 15 Oct, #2554).
-        if (row.job && !row.taken && !row.mine) {
-          out += '<div class="acts"><button class="go" data-do="take" data-n="' + esc(row.n) + '">Take</button></div>';
-        }
+      var kind = row.wanted ? 'wanted' : row.office ? 'law' : row.prices ? 'prices' : row.haul ? 'haul' : row.job ? 'job' : 'notice';
+      var heading = row.wanted ? 'Wanted' : row.title || (row.parcel ? 'Parcel, ' + row.name : row.letter ? 'Letter, ' + row.name : row.haul ? 'Haul' : 'Notice');
+      var text = String(row.text || '');
+      var old = row.at > 0 && Date.now() - row.at > 14 * 86400000;
+      var taken = row.taken ? (b.guard || b.steward || b.staff ? 'Taken by ' + row.taken : 'Taken') : '';
+      if (row.job && !row.taken && !row.mine && (!row.haul || b.company)) {
+        tools = '<button class="go" data-do="take" data-n="' + esc(row.n) + '">' + (row.haul ? 'Accept' : 'Take') + '</button>' + tools;
       }
-      out += '</div>';
+      out += '<article class="paper ' + kind + (old ? ' old' : '') + '" data-search-paper="' + esc([heading, row.title, row.name, text, taken].join(' ')) + '">' +
+        '<span class="surface" aria-hidden="true"></span><h4>' + esc(heading) + '</h4>';
+      if (row.wanted) out += SILHOUETTE + '<span class="description">' + esc(row.title) + '</span>';
+      out += '<p class="copy' + (isOpen ? '' : ' preview') + '">' + esc(text) + '</p>';
+      if (row.reward > 0) out += '<div class="pay">' + esc(String(row.reward)) + ' gold' + (row.wanted ? ' bounty' : '') + '</div>';
+      out += '<div class="by">' + esc(row.name) + (row.at ? ', ' + esc(when(row.at)) : '') + (row.mine ? ' (you)' : '') + '</div>';
+      if (row.office) out += '<div class="age">' + (row.expiresAt ? '<span data-expires="' + esc(row.expiresAt) + '"></span>' : 'Until taken down') + '</div><span class="seal" aria-hidden="true">&#10022;</span>';
+      if (old) out += '<div class="age">Over 14 days up</div>';
+      if (taken) out += '<span class="taken-mark">' + esc(taken) + '</span>';
+      if (text) tools = '<button data-do="open" data-key="' + key + '">' + (isOpen ? 'Hide' : 'Read') + '</button>' + tools;
+      if (tools) out += '<div class="tools">' + tools + '</div>';
+      out += '</article>';
     }
+    (b.pricePapers || []).forEach(function (list) {
+      var prices = Array.isArray(list.prices) ? list.prices : [];
+      var searchable = [list.name].concat(prices.map(function (item) { return item.name; })).join(' ');
+      out += '<article class="paper prices" data-search-paper="' + esc(searchable) + '"><span class="surface" aria-hidden="true"></span><h4>' + esc(list.name) + '</h4><table><tbody>';
+      prices.forEach(function (item) {
+        out += '<tr><td>' + esc(item.name) + '</td><td>' + esc(item.buy == null ? '' : item.buy) + (item.sell == null ? '' : ' / ' + esc(item.sell)) + '</td></tr>';
+      });
+      out += '</tbody></table><div class="by">' + (list.at ? esc(when(list.at)) : '') + '</div></article>';
+    });
+    out += '</div>';
     var older = Number(b.older) || 0;
     if (older > 0) {
       out += '<div class="note">' + esc(String(older)) + (older === 1 ? ' older one is' : ' older ones are') +
@@ -500,7 +621,7 @@
       is on the rows of this board and the others say where theirs is.
     */
     var jobs = b.jobs || [];
-    out += '<h3>Your jobs</h3>';
+    out += '<section class="panel-section" data-board-section="jobs"><h3>Your jobs</h3>';
     if (!jobs.length) { out += '<div class="none">You have taken none.</div>'; }
     for (var j = 0; j < jobs.length; j++) {
       var mine = jobs[j];
@@ -528,31 +649,42 @@
     }
     /*
       A LETTER (#1595, docs/systems/noticeboards.md): who it is for and the
-      words, up to 300 characters. The name and words use separate URI tokens;
-      quotes and spaces remain part of the same recipient name. The name is
-      held to 60, the same as a post's title.
+      words, up to 300 characters. Who it is for is one character, picked
+      from your friends, the server's letterTo (#4834): the pick sends that
+      character's profile id, so two people with the same name are never
+      confused, and only that character can be handed it.
     */
-    out += '<h3>Write a letter</h3>';
-    out += '<div class="line"><input id="' + ID + '-to" aria-label="Letter recipient" maxlength="60" placeholder="who it is for"></div>';
-    out += '<div class="line"><input id="' + ID + '-letter" aria-label="Letter text" maxlength="300" placeholder="the letter">' +
-      '<button class="go" data-do="letter">Post the letter</button></div>';
-    out += '<div class="said" id="' + ID + '-letter-reason" role="status" aria-live="polite" style="display:none"></div>';
-    out += '<div class="note">35 gold: 20 for the board, and 15 held for whoever carries it, paid to them ' +
-      'when they hand it over. Up to 300 characters. Only the person it is for reads it. ' +
-      'Taken down before then, the 15 comes back to you.</div>';
+    out += '</section>';
+    var letterTo = Array.isArray(b.letterTo) ? b.letterTo : [];
+    out += '<section class="panel-section" data-board-section="letter"><h3>Write a letter</h3>';
+    if (!letterTo.length) {
+      out += '<div class="none">' + esc(NO_FRIENDS) + '</div>';
+    } else {
+      out += '<div class="line">' + pickAddressee('to', 'Letter recipient', letterTo) + '</div>';
+      out += '<div class="line"><input id="' + ID + '-letter" aria-label="Letter text" maxlength="300" placeholder="the letter">' +
+        '<button class="go" data-do="letter">Post the letter</button></div>';
+      out += '<div class="said" id="' + ID + '-letter-reason" role="status" aria-live="polite" style="display:none"></div>';
+      var letterFee=b.fees&&Number.isInteger(b.fees.letter)?b.fees.letter:20;
+      out += '<div class="note">'+(letterFee+15)+' gold: '+letterFee+' for the board, and 15 held for whoever carries it, paid to them ' +
+        'when they hand it to the friend you picked, and to nobody else. Up to 300 characters. Only that friend reads it. ' +
+        'Taken down before then, the 15 comes back to you.</div>';
+    }
     /*
       A PARCEL (#4560, docs/systems/noticeboards.md): a letter with one
       stack from your pack in it, and a courier pay you name, at least the
       server's parcelPayMin. The pack list is the server's; it checks the
       stack, the count and the pay again when the parcel arrives.
     */
+    out += '</section>';
     var pack = b.pack || [];
     var payMin = Number(b.parcelPayMin) || 15;
-    out += '<h3>Send a parcel</h3>';
-    if (!pack.length) {
+    out += '<section class="panel-section" data-board-section="parcel"><h3>Send a parcel</h3>';
+    if (!letterTo.length) {
+      out += '<div class="none">' + esc(NO_FRIENDS) + '</div>';
+    } else if (!pack.length) {
       out += '<div class="none">Nothing in your pack that can go in a parcel.</div>';
     } else {
-      out += '<div class="line"><input id="' + ID + '-p-to" aria-label="Parcel recipient" maxlength="60" placeholder="who it is for"></div>';
+      out += '<div class="line">' + pickAddressee('p-to', 'Parcel recipient', letterTo) + '</div>';
       out += '<div class="line"><select id="' + ID + '-p-item" aria-label="What goes in the parcel">';
       for (var q = 0; q < pack.length; q++) {
         out += '<option value="' + esc(pack[q].slot + ':' + pack[q].baseId) + '">' + esc(pack[q].what) +
@@ -563,9 +695,10 @@
       out += '<div class="line"><input class="pay" id="' + ID + '-p-pay" aria-label="Parcel courier pay in gold" placeholder="pay">' +
         '<button class="go" data-do="parcel">Send the parcel</button></div>';
       out += '<div class="said" id="' + ID + '-parcel-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">20 gold for the board, and a courier pay you name, ' + esc(String(payMin)) +
+      var parcelFee=b.fees&&Number.isInteger(b.fees.parcel)?b.fees.parcel:20;
+      out += '<div class="note">'+parcelFee+' gold for the board, and a courier pay you name, ' + esc(String(payMin)) +
         ' or more, held for whoever carries it. What you pick leaves your pack with the gold and goes into ' +
-        'the pack of the person it is for when the courier hands it over. Only they read the letter. ' +
+        'the pack of the friend you picked when the courier hands it to them, and to nobody else. Only they read the letter. ' +
         'Taken down before then, the pay comes back to you and what was in it waits in this hold\'s drop box for you.</div>';
     }
     /*
@@ -573,6 +706,7 @@
       town it goes to. The towns are every board but this one, from the
       server.
     */
+    out += '</section><section class="panel-section" data-board-section="haul">';
     var dests = b.dests || [];
     if (dests.length) {
       out += '<h3>Send a haul</h3>';
@@ -585,10 +719,11 @@
       out += '<div class="line"><input id="' + ID + '-haul" aria-label="Haul cargo" placeholder="what it carries">' +
         '<button class="go" data-do="haul">Send a haul</button></div>';
       out += '<div class="said" id="' + ID + '-haul-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">30 gold for the board, and the pay, both held with this hold. ' +
+      var haulFee=b.fees&&Number.isInteger(b.fees.haul)?b.fees.haul:30;
+      out += '<div class="note">'+haulFee+' gold for the board, and the pay, both held with this hold. ' +
         'At the town it goes to, you or a steward confirm it on that board, and the hauler is paid. ' +
         'The company keeps a tenth of the pay, and nothing under 10. Handed back or taken down ' +
-        'before then, the pay comes back to you and the 30 stays.</div>';
+        'before then, the pay comes back to you and the '+haulFee+' stays.</div>';
     }
     var come = b.arrivals || [];
     if (come.length) {
@@ -602,7 +737,7 @@
           '" data-n="' + esc(h.n) + '">Confirm</button></span></div>';
       }
     }
-    out += '<h3>Leave a price list</h3>';
+    out += '</section><section class="panel-section" data-board-section="prices"><h3>Leave a price list</h3>';
     var lists = b.submit || [];
     if (!lists.length) { out += '<div class="none">No list you can leave.</div>'; }
     for (var s = 0; s < lists.length; s++) {
@@ -610,7 +745,24 @@
         '</span><span class="tools"><button class="go" data-do="submit" data-id="' +
         esc(lists[s].id) + '">Leave the list</button></span></div>';
     }
+    out += '</section>';
+    if (b.steward) {
+      out += '<section class="panel-section" data-board-section="fees"><h3>Board fees</h3>';
+      ['notice','job','letter','parcel','haul'].forEach(function (type) {
+        var fee = b.fees && b.fees[type];
+        out += '<div class="line"><label for="' + ID + '-fee-' + type + '">' + (type==='job'?'Job and wanted poster':type.charAt(0).toUpperCase()+type.slice(1)) + '</label>' +
+          '<input class="pay" id="' + ID + '-fee-' + type + '" aria-label="' + esc(type) + ' board fee" value="' + esc(fee == null ? '' : fee) + '" inputmode="numeric"><button data-do="setfee" data-type="' + type + '">Set</button></div>';
+      });
+      out += '</section>';
+    }
+    if (b.steward || b.staff) {
+      out += '<section class="panel-section" data-board-section="move"><h3>Move the board</h3><p>Stand where the board belongs. Q or E turns it, Shift turns by one degree.</p>' +
+        '<div class="line"><button data-do="rotate" data-angle="-15">Q</button><output id="' + ID + '-angle">' + boardRotation + '°</output><button data-do="rotate" data-angle="15">E</button></div>' +
+        (b.staff ? '<label>Reason<input id="' + ID + '-move-reason" aria-label="Reason for moving the board" maxlength="200"></label>' : '') +
+        '<button data-do="moveboard" class="go">Place board here</button></section>';
+    }
     put(body, out);
+    filterPapers(); showBoardSection(); updateExpiries();
     var payBox = document.getElementById(ID + '-pay');
     var destBox = document.getElementById(ID + '-dest');
     var haulBox = document.getElementById(ID + '-haul');
@@ -622,17 +774,64 @@
     if (haulBox) haulBox.value = submissionDrafts.haul.values.haul;
     var toBox = document.getElementById(ID + '-to');
     var letterBox = document.getElementById(ID + '-letter');
-    if (toBox) toBox.value = submissionDrafts.letter.values.to;
+    if (toBox) {
+      toBox.value = submissionDrafts.letter.values.to;
+      // A friend no longer on the list leaves the pick empty, and the draft says so.
+      if (toBox.selectedIndex < 0) toBox.selectedIndex = 0;
+      submissionDrafts.letter.values.to = String(toBox.value || '');
+    }
     if (letterBox) letterBox.value = submissionDrafts.letter.values.letter;
     Object.keys(submissionDrafts.parcel.values).forEach(function (id) {
       var box = document.getElementById(ID + '-' + id);
       if (!box) return;
       if (id !== 'p-item' || submissionDrafts.parcel.values[id]) box.value = submissionDrafts.parcel.values[id];
       // An item no longer in the pack leaves the first one picked, and the draft says so.
-      if (id === 'p-item' && box.selectedIndex < 0 && box.options.length) box.selectedIndex = 0;
+      if ((id === 'p-item' || id === 'p-to') && box.selectedIndex < 0 && box.options.length) box.selectedIndex = 0;
       submissionDrafts.parcel.values[id] = String(box.value || '');
     });
     wire(body);
+  }
+
+  function filterPapers() {
+    if (!root) return;
+    var query = boardFilter.toLowerCase().trim();
+    Array.prototype.forEach.call(root.querySelectorAll('[data-search-paper]'), function (paper) {
+      paper.hidden = paper.getAttribute('data-search-paper').toLowerCase().indexOf(query) < 0;
+    });
+  }
+  function showBoardSection() {
+    Array.prototype.forEach.call(root.querySelectorAll('[data-board-section]'), function (section) {
+      section.hidden = section.getAttribute('data-board-section') !== boardSection;
+    });
+  }
+  function updateExpiries() {
+    if (!root || !shown) return;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-expires]'), function (label) {
+      var seconds = Math.max(0, Math.ceil((Number(label.getAttribute('data-expires')) - Date.now()) / 1000));
+      label.textContent = Math.floor(seconds / 86400) + ' d ' + Math.floor(seconds / 3600) % 24 + ' h ' +
+        Math.floor(seconds / 60) % 60 + ' min ' + seconds % 60 + ' s left';
+    });
+  }
+  if(typeof setInterval==='function')setInterval(updateExpiries, 1000);
+  var NO_FRIENDS = 'A letter or a parcel goes to one of your friends, and you have none yet. ' +
+    'Add somebody as a friend from the look prompt, and they can be written to here.';
+
+  /*
+    The pick of who a letter or a parcel is for (#4834): the server's
+    letterTo, your friends by name, each sending its profile id. Two friends
+    with the same name show their profile, the way the Office tab does.
+  */
+  function pickAddressee(id, label, list) {
+    var out = '<select id="' + ID + '-' + id + '" aria-label="' + esc(label) + '">' +
+      '<option value="">who it is for</option>';
+    for (var i = 0; i < list.length; i++) {
+      var pid = Number(list[i] && list[i].pid) || 0;
+      if (!(pid > 0)) continue;
+      var name = String((list[i] && list[i].name) || 'somebody');
+      var twin = list.some(function (o, j) { return j !== i && String((o && o.name) || '') === name; });
+      out += '<option value="' + esc(String(pid)) + '">' + esc(name + (twin ? ', profile ' + pid : '')) + '</option>';
+    }
+    return out + '</select>';
   }
 
   // In place, so what is being typed and its focus outlast the update (#4475).
@@ -648,16 +847,16 @@
 
   /* What a post costs, said under the form for the kind picked. */
   function costLine() {
+    var fees = data && data.board && data.board.fees || { notice: 20, job: 30 };
     if (draft.kind === 'wanted') {
-      return 'A wanted poster is 30 gold for the board, and the bounty. The bounty is held until a guard of this ' +
-        'hold confirms it was earned, and then it goes to whoever took it. Only a guard or the Jarl takes a ' +
-        'wanted poster down, and then the bounty comes back to you. The 30 stays with the hold.';
+      return 'A wanted poster is ' + fees.job + ' gold for the board. Its written bounty is settled in play.';
     }
+    if (draft.kind === 'proclamation') return 'A proclamation is posted by your court with no fee.';
     return draft.kind === 'job'
-      ? 'A job is 30 gold for the board, and the reward. The reward is held until you say the job is done, ' +
+      ? 'A job is ' + fees.job + ' gold for the board, and the reward. The reward is held until you say the job is done, ' +
         'with Pay the reward on it, and then it goes to whoever took it. Taken down before anybody takes ' +
-        'it, the reward comes back to you. The 30 stays with the hold.'
-      : 'A notice is 20 gold. The gold stays with the hold.';
+        'it, the reward comes back to you. The fee stays with the hold.'
+      : 'A notice is ' + fees.notice + ' gold. The gold stays with the hold.';
   }
 
   /*
@@ -672,7 +871,9 @@
       '<h3>Make a post</h3>' +
       '<div class="line"><button data-do="kind" data-kind="notice" id="' + ID + '-k-notice">Notice</button>' +
       '<button data-do="kind" data-kind="job" id="' + ID + '-k-job">Job</button>' +
-      '<button data-do="kind" data-kind="wanted" id="' + ID + '-k-wanted">Wanted</button></div>' +
+      '<button data-do="kind" data-kind="wanted" id="' + ID + '-k-wanted">Wanted</button>' +
+      (data.board.court ? '<button data-do="kind" data-kind="proclamation" id="' + ID + '-k-proclamation">Proclamation</button>' : '') + '</div>' +
+      '<div class="line" id="' + ID + '-durationline"><select id="' + ID + '-duration" aria-label="Proclamation duration"><option value="0">Until taken down</option><option value="7">7 days</option><option value="30">30 days</option></select></div>' +
       '<div class="line"><input id="' + ID + '-title" aria-label="Post title" maxlength="' + TITLE_CHARS + '" placeholder="the title"></div>' +
       '<div class="line"><textarea id="' + ID + '-text" aria-label="Post text" maxlength="' + BODY_CHARS +
       '" placeholder="what it says"></textarea></div>' +
@@ -691,6 +892,8 @@
       el.value = draft[boxes[i][1]];
       el.addEventListener('input', keep(boxes[i][1]));
     }
+    var duration = document.getElementById(ID + '-duration');
+    if (duration) { duration.value = String(proclamationDays); duration.onchange = function () { proclamationDays = Number(this.value); }; }
     wire(body);
     showKind();
   }
@@ -705,7 +908,12 @@
     var n = document.getElementById(ID + '-k-notice');
     var j = document.getElementById(ID + '-k-job');
     var w = document.getElementById(ID + '-k-wanted');
-    if (n) { n.className = (isJob || isWanted) ? '' : 'go'; }
+    var isProclamation = draft.kind === 'proclamation';
+    if (n) { n.className = (isJob || isWanted || isProclamation) ? '' : 'go'; }
+    var p = document.getElementById(ID + '-k-proclamation');
+    if (p) p.className = isProclamation ? 'go' : '';
+    var duration = document.getElementById(ID + '-durationline');
+    if (duration) duration.style.display = isProclamation ? '' : 'none';
     if (j) { j.className = isJob ? 'go' : ''; }
     if (w) { w.className = isWanted ? 'go' : ''; }
     var line = document.getElementById(ID + '-rewardline');
@@ -746,6 +954,7 @@
       rewardValue = Number(reward);
     }
     var line = '/board-post-v1 ' + JSON.stringify([draft.kind, rewardValue, title, text, b.hold]);
+    if (draft.kind === 'proclamation') line = '/board-post-v1 ' + JSON.stringify([draft.kind, 0, title, text, b.hold, proclamationDays]);
     pending = {hold:b.hold,title:title,body:text,kind:draft.kind,reward:rewardValue,top:topN(b)};
     say('Putting it up. If it cannot go up, the chat says why.');
     net(line);
@@ -759,11 +968,26 @@
     if (verb === 'back') { composing = false; pending = null; said = ''; draw(); return; }
     if (verb === 'kind') {
       var picked = this.getAttribute('data-kind');
-      draft.kind = picked === 'job' || picked === 'wanted' ? picked : 'notice';
+      draft.kind = picked === 'job' || picked === 'wanted' || picked === 'proclamation' ? picked : 'notice';
       showKind();
       return;
     }
     if (verb === 'send') { send(); return; }
+    var currentBoard = data && data.board;
+    if (verb === 'setfee' && currentBoard && currentBoard.steward) {
+      var type = this.getAttribute('data-type');
+      var fee = field(ID + '-fee-' + type);
+      if (/^\d+$/.test(fee)) net('/board fees ' + currentBoard.hold + ' ' + type + ' ' + fee);
+      return;
+    }
+    if (verb === 'rotate') { rotateBoard(Number(this.getAttribute('data-angle'))); return; }
+    if (verb === 'moveboard' && currentBoard && (currentBoard.steward || currentBoard.staff)) {
+      var reason = field(ID + '-move-reason');
+      if (currentBoard.staff && !reason) { actionStatus('Give a reason to move the board.'); return; }
+      net('/board move ' + currentBoard.hold + ' ' + boardRotation + ' ' + reason);
+      close();
+      return;
+    }
     if (verb === 'open') {
       var key = this.getAttribute('data-key');
       if (key) { opened[key] = !opened[key]; draw(); }
@@ -774,9 +998,9 @@
       clearBoardFieldError();
       var to = document.getElementById(ID + '-to').value;
       var words = document.getElementById(ID + '-letter').value;
-      if (!needBoardField('to', to.trim(), 'Say who the letter is for.', 'letter-reason') ||
+      if (!needBoardField('to', to.trim(), 'Pick which friend the letter is for.', 'letter-reason') ||
           !needBoardField('letter', words.trim(), 'Write what the letter says.', 'letter-reason')) return;
-      try { encodeURIComponent(to); encodeURIComponent(words); }
+      try { encodeURIComponent(words); }
       catch (eLetter) { showBoardReason('letter-reason', 'That letter contains invalid text. Nothing was sent; keep your draft.'); return; }
       sendSubmission('letter', [to, words]);
       return;
@@ -801,11 +1025,11 @@
       var item = field(ID + '-p-item').split(':');
       var pcount = field(ID + '-p-count').replace(/[^0-9]/g, '') || '1';
       var ppay = field(ID + '-p-pay').replace(/[^0-9]/g, '');
-      if (!needBoardField('p-to', pto.trim(), 'Say who the parcel is for.', 'parcel-reason') ||
+      if (!needBoardField('p-to', pto.trim(), 'Pick which friend the parcel is for.', 'parcel-reason') ||
           !needBoardField('p-item', item.length === 2 ? item[0] : '', 'Pick what goes in the parcel.', 'parcel-reason') ||
           !needBoardField('p-letter', pwords.trim(), 'Write a letter to go with it.', 'parcel-reason') ||
           !needBoardField('p-pay', ppay, 'Enter the courier pay in gold.', 'parcel-reason')) return;
-      try { encodeURIComponent(pto); encodeURIComponent(pwords); }
+      try { encodeURIComponent(pwords); }
       catch (eParcel) { showBoardReason('parcel-reason', 'That parcel contains invalid text. Nothing was sent; keep your draft.'); return; }
       sendSubmission('parcel', [pto, pwords, ppay, item[0], item[1], pcount]);
       return;
@@ -859,7 +1083,7 @@
       var row = wall[i];
       if (String(row.n) !== n) continue;
       if (!Number.isSafeInteger(row.n) || row.n <= 0 || !Number.isSafeInteger(row.at) || row.at < 0 ||
-          !((row.mine && !(row.job && row.taken)) || (row.haul && b.steward) || b.guard)) return null;
+          !(row.wanted ? (b.steward || b.staff || b.guard) : ((row.mine && !(row.job && row.taken)) || b.steward || b.staff || b.guard))) return null;
       return { me: data.me, hold: b.hold, here: b.here, guard: !!b.guard, steward: !!b.steward, row: row,
         line: '/board-unpin-v1 ' + JSON.stringify([b.hold, row.n, row.at]),
         words: (row.letter ? 'letter #' + row.n : row.haul ? 'haul #' + row.n : '"' + row.title + '"') + ' from ' + (b.where || b.hold) };
@@ -895,8 +1119,16 @@
     tell('closed');
   }
 
+  function rotateBoard(delta) {
+    boardRotation = ((boardRotation + delta) % 360 + 360) % 360;
+    var dial = document.getElementById(ID + '-angle');
+    if (dial) dial.textContent = boardRotation + '°';
+  }
   document.addEventListener('keydown', function (ev) {
     if (!shown) { return; }
+    if (boardSection === 'move' && !composing && !/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName || '') && /^[qe]$/i.test(ev.key)) {
+      ev.preventDefault(); rotateBoard((ev.key.toLowerCase() === 'q' ? -1 : 1) * (ev.shiftKey ? 1 : 15)); return;
+    }
     if (ev.key === 'Escape') {
       ev.preventDefault(); if (ev.repeat) return;
       if (takedownArm) resetTakedown(); else close();
@@ -912,6 +1144,15 @@
     var make = root.querySelector('.make');
     var shut = root.querySelector('.shut');
     if (make) { make.onclick = onDo; }
+    Array.prototype.forEach.call(foot.querySelectorAll('[data-section]'), function (button) {
+      button.onclick = function () {
+        composing = false;
+        boardSection = this.getAttribute('data-section');
+        draw();
+        var section = root.querySelector('[data-board-section="' + boardSection + '"]');
+        if (section) section.scrollIntoView({block:'nearest'});
+      };
+    });
     if (shut) { shut.onclick = function () { close(); }; }
   }
 

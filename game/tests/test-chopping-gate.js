@@ -79,7 +79,7 @@ const chopB = chopA < 0 ? -1 : src.indexOf('\n}\n', src.indexOf('function chopWo
 const chopping = (chopA >= 0 && chopB >= 0) ? src.slice(chopA, chopB + 3) : null;
 const handler = cut("mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});\n');
 const loot = cut('function loot(actorId, refrId, baseDesc) {', '\n}\n');
-const benchGate = cut('function benchGate(actorId, baseDesc) {', '\n}\n');
+const benchGate = cut('function benchGate(actorId, baseDesc, withoutStations = false) {', '\n}\n');
 const halfGate = cut('function halfGate(actorId, half, rank, refusal) {', '\n}\n');
 const gateHalf = cut('  function gateHalf(actorId, half, rank, refusal) {', '\n  }\n');
 const allowM = /^const ALLOW = \{ thornswoodAllow: true \};$/m.exec(src);
@@ -191,12 +191,13 @@ function server() {
     'mp', 'guard', 'globalThis', 'log', 'notify', 'say', 'Date',
     'STATIONS', 'ITEMS', 'BENCH_BY_BASE', 'BENCH_ACCESS', 'NO_PROFESSION',
     'stateOf', 'P', 'toolGate', 'addItem', 'creditWork', 'wearTool',
-    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'bless',
+    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'FACTION_ALTARS', 'bless',
     'isCrop', 'farmActivate', 'isFish', 'fish', 'isGame', 'game',
     'isPlant', 'harvest', 'putBack', 'isVein', 'mineOre',
     'isCarcass', 'HUNTS_BY_BASE', 'classGate', 'swingEnd'
   ];
-  const body = 'function economyGathered() { }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
+  // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
+  const body = 'function isStationRow() { return false; }\nfunction stationSmith() { return null; }\n' + 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + 'function idOf() { return 0; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
     loot + '\n' + chopping + '\n' +
     'globalThis.__thornswoodCharacter = { gateHalf: gateHalf };\n' +
     handler + '\n' +
@@ -230,7 +231,7 @@ function server() {
     function () { return null; },
     branch('kindIsContainer', false),
     branch('mineSalt', 'SALT'), branch('burnCharcoal', 'KILN'),
-    {}, branch('bless', 'SHRINE'),
+    {}, {}, branch('bless', 'SHRINE'),
     branch('isCrop', false), branch('farmActivate', 'CROP'),
     branch('isFish', false), branch('fish', 'FISH'),
     branch('isGame', false), branch('game', 'GAME'),
@@ -401,5 +402,41 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
 }
 
 console.log('');
+
+{
+  const front = fs.readFileSync(path.join(REPO_DIR, 'game/plugins/thornswood-front.js'), 'utf8');
+  const start = front.indexOf('  let hasWoodChopImpact = false;');
+  const end = front.indexOf('    WHAT THE GAME SAYS IS IN EACH HAND', start);
+  const watch = front.slice(start, front.lastIndexOf('  /*', end));
+  function replay(native) {
+    const commands = [];
+    let impact, send;
+    const sp = {
+      on(event, fn) {
+        if (!native || event !== 'woodChopImpact') throw new Error('Event unavailable');
+        impact = fn;
+      },
+      hooks: {sendAnimationEvent: {add({enter}) { send = name => enter({animEventName:name}); }}}
+    };
+    require('node:vm').runInNewContext(watch, {sp, tellServer: command => commands.push(command), say() {}});
+    return {commands, send, impact};
+  }
+  yes('G8 the axe watcher is in the client', start >= 0 && end > start);
+  const local = replay(true);
+  local.send('IdleWoodChopStart');
+  local.send('WoodChoppingSwing');
+  local.send('SoundPlay.NPCHumanWoodChop');
+  yes('G8 requests for animation do not count when the native source is present', local.commands.length === 0);
+  local.impact();
+  local.impact();
+  yes('G8 two native axe impacts each report one swing', local.commands.join(' ') === '/chopped /chopped');
+  const old = replay(false);
+  old.send('IdleWoodChopStart');
+  old.send('SomeOtherWeaponImpact');
+  old.send('SoundPlay.NPCHumanWoodPlace');
+  old.send('SoundPlay . NPCHumanWoodChop');
+  yes('G8 an older client only uses the exact axe annotation when available', old.commands.join(' ') === '/chopped');
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

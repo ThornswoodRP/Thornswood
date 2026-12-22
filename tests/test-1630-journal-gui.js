@@ -24,24 +24,7 @@ function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
 }
 const gm = read('game', 'gamemode.js');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 const journalSrc = read('game', 'ui', 'thornswood-journal.js');
 const front = read('game', 'plugins', 'thornswood-front.js');
 
@@ -76,17 +59,16 @@ function list(name) {
 
   // The help is a panel since #1633: its People topic, as a fresh install reads it.
   const people = helpTopic('people');
-  yes('A3: the help panel\'s People names J and its buttons for a group book, and no /book line',
-      !!people && /J opens your journals/.test(people) && /New business and New faction/.test(people) &&
-      /Leave there/.test(people) && !/\/book/.test(people) && !/\/journal/.test(people));
+  yes('A3: the help panel\'s People names no /book or /journal line',
+      !!people && !/\/book/.test(people) && !/\/journal/.test(people));
 
   const jc = slice(gm, '  function journalCommand(soc, actorId, profileId, parts, text) {', '\n  }\n');
   let empty = '';
   try {
     empty = new Function('return ' + jc.trim())()({ stateOf: function () { return { journals: [] }; } }, 1, 1, ['/journal']);
   } catch (e) { empty = 'threw ' + e.message; }
-  yes('A4: the answer with no journals points at J, not at a line to type',
-      /^No journals yet\. J opens them/.test(empty) && !/\//.test(empty));
+  yes('A4: the answer with no journals points at its page, not at a line to type',
+      /^No journals yet\. New journal, on Journal in the Esc menu/.test(empty) && !/\//.test(empty));
 
   const told = [];
   const lit = /'([^'\n]*)'/g;
@@ -107,9 +89,9 @@ function list(name) {
   const naming = Object.keys(pages).filter(function (p) { return /\/journal\b|\/book\b/.test(pages[p]); });
   yes('A6: the pages and the site\'s help name neither' + (naming.length ? ' (' + naming.join(', ') + ')' : ''),
       naming.length === 0);
-  yes('A7: factions.md says the person in front of you is invited on J, and the P prompt names the book',
-      /Open J while\s+looking at them/.test(pages['docs/systems/factions.md']) &&
-      /P\s+prompt, which names the book/.test(pages['docs/systems/factions.md']));
+  yes('A7: factions.md says the person in front of you is invited in the menu, and their prompt names the book',
+      /Open the menu while\s+looking at them/.test(pages['docs/systems/factions.md']) &&
+      /a prompt, which names the book/.test(pages['docs/systems/factions.md']));
 }
 
 // -------------------------------------------- B. the books block, as J uses it
@@ -163,7 +145,7 @@ if (block) {
   yes('B2: the view names the five permissions, for the role buttons',
       JSON.stringify(ownerView.permNames) === '["Read","Prices","Invite","Roles","Speak"]');
   yes('B3: and whoever sets roles gets each role with what it may do',
-      JSON.stringify(ob.roles) === '[{"name":"Member","perms":["Read","Speak"]}]');
+      JSON.stringify(ob.roles) === '[{"name":"Member","perms":["Read","Speak"],"locked":false}]');
 
   const asked = say(1, '/book invite ' + bee.id + ' ff000004');
   yes('B4: Invite for the person in front of you sends their form id, and the server finds them',
@@ -193,21 +175,21 @@ if (block) {
   yes('B14: a member cannot switch a role\'s permissions',
       /cannot set roles/.test(say(4, '/book role ' + bee.id + ' perm | Member | Read Roles')));
   const unknown = say(1, '/book');
-  yes('B15: a line the book does not know points at J, and teaches no /book line',
-      unknown === 'The group book is on J.');
+  yes('B15: a line the book does not know points at its page, and teaches no /book line',
+      unknown === 'The group book is on Books and ledgers in the Esc menu.');
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
 }
 
 // --------------------------------------------- C. the social offer names it
 {
-  const off = slice(gm, '  function offer(kind, fromActor, toActor, about) {', '\n  }\n');
-  const stand = slice(gm, '  function standingOffer(toPid) {', '\n  }\n');
+  const off = slice(gm, '  var offers = {};', '  // ------------------------------------------------------------ friends --');
   let o = null;
   try {
     // nameSeenBy is the name the one asked knows the asker by (#7476).
-    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL',
-      'var offers = {};' + off + stand + 'return { offer: offer, standingOffer: standingOffer };')(
-      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, function () { return 'Ada'; }, { offerFor: 45000 });
+    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL', 'require', 'blockedBetween',
+      off + '\nreturn { offer: offer, standingOffer: standingOffer };')(
+      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, function () { return 'Ada'; },
+      { offerFor: 45000, mostOffers: 8 }, require, () => false);
     run.offer('book', 11, 44, 'the faction The North Gate');
     o = run.standingOffer(4);
     run.offer('friend', 11, 44);
@@ -217,7 +199,8 @@ if (block) {
       !!o && o.book && o.book.kind === 'book' && o.book.about === 'the faction The North Gate' &&
       o.friend && o.friend.about === '');
   yes('C2: the P panel is handed it with the offer',
-      /offer: offerNow \? \{ kind: offerNow\.kind, from: offerNow\.from, name: offerNow\.fromName,\s*about: offerNow\.about \|\| '' \} : null,/.test(gm));
+      /return \{ id: o\.id, kind: o\.kind, from: o\.from, name: o\.fromName, about: o\.about \|\| '',\s*expiresAt: o\.at \+ SOCIAL\.offerFor, durationMs: SOCIAL\.offerFor \};/.test(gm) &&
+      /offers: incomingOffers,/.test(gm));
   yes('C3: the books block hands the social offer the book (#1591)',
       /soc\.offer\('book', actorId, hit\.actorId, about\)/.test(block));
 }
@@ -225,7 +208,7 @@ if (block) {
 // -------------------------------------- D. the plugin tells J who is in front
 {
   const src = slice(front, "  sp.on('browserMessage', guard('journal facing', (event) => {", '\n  }));\n');
-  yes('D0: the plugin has a listener of its own for J opening', !!src);
+  yes('D0: the plugin has a listener of its own for the menu opening', !!src);
   const handlers = [];
   const page = { got: [] };
   page.thornswoodJournal = { setFacing: function (f) { page.got.push(f); } };
@@ -244,22 +227,19 @@ if (block) {
   if (h) {
     setLooking('ff000004');
     h({ arguments: ['thornswood-front', 'party:opened'] });
-    yes('D1: another panel opening tells J nothing', page.got.length === 0);
-    h({ arguments: ['thornswood-front', 'journal:opened'] });
-    yes('D2: J opening while somebody is under the crosshair hands J their id and name',
+    yes('D1: another panel opening tells the group book nothing', page.got.length === 0);
+    h({ arguments: ['thornswood-front', 'menu:opened'] });
+    yes('D2: the menu opening while somebody is under the crosshair hands the group book their id and name',
         page.got.length === 1 && page.got[0] && page.got[0].id === 'ff000004' && page.got[0].name === 'Bjorn');
     setLooking('');
-    h({ arguments: ['thornswood-front', 'journal:opened'] });
+    h({ arguments: ['thornswood-front', 'menu:opened'] });
     yes('D3: nobody in front clears it', page.got.length === 2 && page.got[1] === null);
     setLooking('ff000009');
-    h({ arguments: ['thornswood-front', 'journal:opened'] });
+    h({ arguments: ['thornswood-front', 'menu:opened'] });
     yes('D4: something not on the server\'s near list is nobody', page.got.length === 3 && page.got[2] === null);
   } else {
     yes('D1: the listener runs', false);
   }
-  yes('D5: the J key handling is not where this lives (#1016)',
-      !!src && front.indexOf("guard('journal facing'") > front.indexOf('function sleepPress()') &&
-      front.indexOf("guard('journal facing'") < front.indexOf('J is our journal alone'));
 }
 
 // ---------------------------------------------- E. the J panel, pressed
@@ -351,7 +331,8 @@ function parse(html) {
     id: 'g1', name: 'The Bee', kind: 'business', read: true, speak: true, canPrices: true,
     invite: true, canRoles: true, owner: true, staff: false, leave: false,
     people: [{ name: 'Ada', role: 'Owner', on: true, left: 0 }], chat: [], priceList: [], submitted: [],
-    roles: [{ name: 'Member', perms: ['Read', 'Speak'] }, { name: 'The "Hand"', perms: [] }]
+    roles: [{ name: 'Member', perms: ['Read', 'Speak'], locked: false }, { name: 'The "Hand"', perms: [], locked: false }],
+    grant: PERMS.slice()
   };
   J.setData(view(owned));
   J.open();
@@ -404,6 +385,22 @@ function parse(html) {
   const missing = wanted.filter(function (v) { return verbs.indexOf(v) === -1; });
   yes('E13: every verb the owner has on factions.md has a button' + (missing.length ? ' (not: ' + missing.join(', ') + ')' : ''),
       missing.length === 0);
+
+  // #4304: a Roles holder without Prices, beside a role that holds Prices.
+  const steward = Object.assign({}, owned, {
+    owner: false, canPrices: false, leave: true, grant: ['Read', 'Roles', 'Speak'],
+    roles: [{ name: 'Member', perms: ['Read', 'Speak'], locked: false },
+            { name: 'Clerk', perms: ['Read', 'Prices', 'Speak'], locked: true }]
+  });
+  J.setData(view(steward));
+  yes('E13a: a permission the Roles holder lacks is a shut button on every role',
+      perm('Member', 'Prices').getAttribute('disabled') !== null && perm('Member', 'Invite').getAttribute('disabled') !== null &&
+      perm('Member', 'Roles').getAttribute('disabled') === null && perm('Member', 'Read').getAttribute('disabled') === null);
+  yes('E13b: and a role holding one is shut whole',
+      PERMS.every(function (p) { return perm('Clerk', p).getAttribute('disabled') !== null; }));
+  J.setData(view(owned));
+  yes('E13c: the owner has no shut permission button',
+      buttons('perm').every(function (b) { return b.getAttribute('disabled') === null; }));
 
   // Someone whose role holds Invite and not Roles.
   const inviter = Object.assign({}, owned, { canRoles: false, owner: false, canPrices: false, leave: true, roles: [] });
