@@ -311,16 +311,16 @@ function plugin() {
 
   pl.page('thornswood-voice-muted', '123 456');
   yes('the plugin writes the list where the launcher reads push to talk',
-      pl.files[GAME] === '123 456' && pl.files[PROFILE] === '123 456');
+      pl.files[GAME] === '123 456\n' && pl.files[PROFILE] === '123 456\n');
 
   pl.page('thornswood-voice-muted', '');
-  yes('and writes an empty list over it on an unmute', pl.files[GAME] === '');
+  yes('and writes an empty list over it on an unmute', pl.files[GAME] === '\n');
 
   pl.page('thornswood-voice-muted', '12;del 3"\n');
-  yes('only digits and single spaces reach the file', pl.files[GAME] === '12 3');
+  yes('only digits and single spaces reach the file', pl.files[GAME] === '12 3\n');
 
   pl.page('thornswood-voice', 'mode | yell');
-  yes('its ordinary log lines are not taken for a mute list', pl.files[GAME] === '12 3');
+  yes('its ordinary log lines are not taken for a mute list', pl.files[GAME] === '12 3\n');
 
   /*
     A list left behind by another character is replaced by this session's
@@ -330,7 +330,7 @@ function plugin() {
   fresh.files[GAME] = '999';
   fresh.page('thornswood-voice-muted', '');
   yes('the first list of a session is always written, even an empty one',
-      fresh.files[GAME] === '');
+      fresh.files[GAME] === '\n');
 }
 
 // ------------------------------------------------------ the launcher side
