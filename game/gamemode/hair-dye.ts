@@ -31,7 +31,7 @@
   then the boil, which turns whatever River Water is still carried into
   Clean Water. Neither eats the other.
 
-  USING ONE. Your own hair from the Hair dye page on K, anywhere. Somebody
+  USING ONE. Your own hair from the Hair dye page in the Esc menu, anywhere. Somebody
   else's from that page with them in front of you (the look prompt's K), or
   from Dye hair beside them under Near you on P: an offer, the trade's and the
   party's, with Accept and Refuse on their prompt. Nothing is taken and
@@ -642,7 +642,7 @@ module.exports = {
       try { soc.push(them); soc.push(actorId); } catch (e3) { }
       return 'Asked ' + name + '. They have ' + Math.round(soc.SOCIAL.offerFor / 1000) + ' seconds.';
     }
-    return 'Hair dye is the Hair dye page on K.';
+    return 'Hair dye is on Hair dye in the Esc menu.';
   }
 
   /*

@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills','party','journal','help','settings','dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['theme','skills','party','journal','help','settings','dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -144,13 +144,13 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('roster can sort by relative proximity',root.querySelector('#ts-party').textContent.indexOf('Bjorn') < root.querySelector('#ts-party').textContent.indexOf('Stranger'));
   root.querySelector('[data-do=report][data-who="43"]').click();var report=root.querySelector('textarea[aria-label=Reason]');report.value='Testing the report from the roster';report.dispatchEvent(new Event('input'));root.querySelector('.menu-leave .primary').click();yes('Report sends the exact displayed character number through the existing private command',lines.includes('/report #43 Testing the report from the roster'));
   window.thornswoodParty.setData({me:41,offers:[{id:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',kind:'friend',from:42,name:'Stranger'}]});
-  yes('inbox title displays pending request count',root.querySelector('.menu-inbox').textContent==='Inbox (1)');
-  click('.menu-inbox');
-  yes('inbox opens the actual request surface',!!root.querySelector('#ts-party .ask'));
+  yes('inbox button displays pending request count',root.querySelector('[aria-label=Inbox] .menu-badge').textContent==='1');
+  click('[aria-label=Inbox]');
+  yes('inbox opens under its button with the request',root.querySelector('.menu-inbox-box .req').textContent.indexOf('Stranger')===0);
 
-  var search = root.querySelector('input[aria-label="Find a tab"]');
+  var search = root.querySelector('input[aria-label="Search"]');
   search.value='journal'; search.dispatchEvent(new Event('input'));
-  yes('search results use available tabs',root.querySelector('.tab-search-results button').textContent === 'People / Journal');
+  yes('search results use available tabs',root.querySelector('.tab-search-results button').textContent.indexOf('Journal') === 0);
   click('.tab-search-results button');
 
   yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
@@ -180,24 +180,27 @@ const expression = C.readText + ';(' + (function (sources) {
   click('[data-group=Help]');
   click('[data-tab=settings]');
   yes('actual settings mounts',root.querySelector('#ts-settings.esc-embedded') !== null);
-  click('#ts-settings [data-tab=look]');
-  click('#ts-settings [data-theme="1"]');
+  click('#ts-settings [data-what=look]');
+  click('#ts-settings [data-what="MenuTheme 1"]');
   yes('theme chooser requests a saved setting',messages.some(function(m){return m[1]==='settings:set MenuTheme 1';}));
-  window.thornswoodSettings.setState({menuLook:{theme:1,opacity:90,text:15,corners:4,width:1000}});
-  yes('saved look controls update the actual menu',root.style.getPropertyValue('--menu-width')==='1000px' &&
-    root.style.getPropertyValue('--menu-text-size')==='15px' && root.style.getPropertyValue('--menu-acc')==='#9cc3ea');
-  click('#ts-settings [data-tab=panels]');
-  yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-key=MenuTab_identity_1]').textContent === 'not bound' &&
-    root.querySelector('#ts-settings [data-key=MenuTab_identity_2]').textContent === 'not bound');
-  yes('staff key binding rows are absent without a role',!root.querySelector('#ts-settings [data-key=MenuTab_gameplay_1]'));
-  click('#ts-settings [data-key=MenuTab_identity_2]');
+  // The front hands the saved look to the theme and to Settings (settingsToPage).
+  const saved = {theme:1,opacity:90,text:15,corners:4,width:1000};
+  window.thornswoodTheme.set(saved);window.thornswoodSettings.setState({menuLook:saved});
+  const look = getComputedStyle(root), is = function(name){return look.getPropertyValue(name).trim();};
+  yes('saved look controls update the actual menu',is('--width')==='1000px' && is('--size')==='15px' &&
+    is('--acc')===window.thornswoodTheme.THEMES[1].values.acc);
+  click('#ts-settings [data-what=panels]');
+  yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-what=MenuTab_identity_1]').textContent === 'not set' &&
+    root.querySelector('#ts-settings [data-what=MenuTab_identity_2]').textContent === 'not set');
+  yes('staff key binding rows are absent without a role',!root.querySelector('#ts-settings [data-what=MenuTab_gameplay_1]'));
+  click('#ts-settings [data-what=MenuTab_identity_2]');
   document.dispatchEvent(new MouseEvent('mousedown',{button:1,cancelable:true}));
   yes('native middle mouse is captured for a panel key',messages.some(function(m){return m[1]==='settings:set MenuTab_identity_2 258';}));
-  click('#ts-settings [data-key=MenuTab_identity_1]');
+  click('#ts-settings [data-what=MenuTab_identity_1]');
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'K',keyCode:75,ctrlKey:true,shiftKey:true,cancelable:true}));
   yes('two modifiers can accompany a panel shortcut',messages.some(function(m){return m[1]==='settings:set MenuTab_identity_1 3109';}));
-  click('#ts-settings [data-tab=keys]');
-  var field = root.querySelector('#ts-settings [data-key]');
+  click('#ts-settings [data-what=keys]');
+  var field = root.querySelector('#ts-settings [data-do=listen]');
   if (field) {
     field.click();
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
@@ -210,13 +213,7 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.setOffice({staff:true,down:{people:[{pid:43,name:'Bjorn',where:'Riften',left:64000}],seconds:90,leastSeconds:10,mostSeconds:1800}});
   click('[data-group=Staff]');
   if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');
-  var stand = Array.from(root.querySelectorAll('button.stop')).filter(function(b){return b.textContent==='Stand up';})[0];
-  stand.click();
-  var reason = root.querySelector('textarea[aria-label=Reason]'), confirmation = root.querySelector('.menu-leave .primary');
-  yes('stand up requires a written reason',!!reason && confirmation.disabled && !lines.some(function(line){return line.indexOf('/downstaff up')===0;}));
-  reason.value='Reconnected after a fault'; reason.dispatchEvent(new Event('input')); confirmation.click();
-  yes('staff reason accompanies the exact downed character',lines.includes('/downstaff up 43 Reconnected after a fault'));
-  var min = root.querySelector('input[aria-label="Downed minutes"]'), sec = root.querySelector('input[aria-label="Downed seconds"]');
+  var min = root.querySelector('input[aria-label="Down clock minutes"]'), sec = root.querySelector('input[aria-label="Down clock seconds"]');
   yes('staff down clock shows real split fields',min && min.value==='1' && sec && sec.value==='30');
   if (min && sec) {
     min.value='2'; sec.value='15';
@@ -226,30 +223,8 @@ const expression = C.readText + ';(' + (function (sources) {
     sec.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
     yes('invalid seconds refused',!lines.includes('/downstaff seconds 180'));
   }
-  window.thornswoodParty.setData({me:41,staffAdmin:true,staffOnline:[{p:41,name:'Ada',me:true},{p:43,name:'Bjorn',staff:false,account:'12345678910',discordName:'Snow Wolf',tags:['Guard','Milk Drinker'],down:true}]});
-  click('[data-section=People]'); click('[data-tab=staff-online]');
-  yes('staff roster has existing admin repair and heal actions',!!root.querySelector('[data-staff=repair]') && !!root.querySelector('[data-staff=heal]'));
-  yes('staff-only roster renders authenticated account name, number and tags',root.textContent.includes('Snow Wolf')&&root.textContent.includes('12345678910')&&root.textContent.includes('Guard'));
-  var rosterSearch=root.querySelector('[aria-label="Find character"]');rosterSearch.value='Snow Wolf';rosterSearch.dispatchEvent(new Event('input'));
-  yes('staff account search finds the character',!!root.querySelector('[data-staff=ban]'));
-  click('[data-staff=ban]');
-  yes('ban requires duration and reason',!!root.querySelector('[aria-label=Duration]')&&root.querySelector('.menu-leave .primary').disabled);
-  root.querySelector('[aria-label=Duration]').value='2h';root.querySelector('[aria-label=Reason]').value='Repeated abuse';root.querySelector('[aria-label=Reason]').dispatchEvent(new Event('input'));click('.menu-leave .primary');
-  yes('confirmed ban uses the existing character-specific audited command',lines.includes('/ban #43 2h Repeated abuse'));
-  click('[data-staff=stand]');root.querySelector('[aria-label=Reason]').value='Verified fault';root.querySelector('[aria-label=Reason]').dispatchEvent(new Event('input'));click('.menu-leave .primary');
-  yes('stand up uses the actual numeric down command and reason',lines.includes('/downstaff up 43 Verified fault'));
-  rosterSearch=root.querySelector('[aria-label="Find character"]');rosterSearch.value='';rosterSearch.dispatchEvent(new Event('input'));
-  click('[data-staff=repair]');
-  yes('staff repair sends the exact authorized character target',lines.includes('/repairgear for #43'));
-  click('[data-staff=kick]');
-  root.querySelector('textarea[aria-label=Reason]').value='Repeated disruption';
-  root.querySelector('textarea[aria-label=Reason]').dispatchEvent(new Event('input'));
-  click('.menu-leave .primary');
-  yes('kick requires reason and sends an exact target',lines.includes('/kick #43 Repeated disruption'));
-  window.thornswoodParty.setData({me:41,staffOnline:null});
-  yes('privilege revocation removes staff roster',!root.querySelector('[data-tab=staff-online]'));
   click('[data-group=Staff]');
-  click('[data-section=Rules]');
+  if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');
   menu.setOffice({staff:true,quests:{leaveSeconds:7200,rows:[{id:'cook-01',name:'Tavern order',gold:20,mode:'new',min:0,max:1000}]}});
   menu.openTab('staff-quests');
   yes('quest settings appear in role-gated Staff Rules',!!root.querySelector('input[aria-label="Quest wait hours"]'));

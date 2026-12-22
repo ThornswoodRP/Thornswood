@@ -10,9 +10,9 @@
   ini files, and holds that:
 
     1. with no Thornswood.ini, it names no key;
-    2. the template (launcher\Thornswood.ini) reads G, H, P, Y, J, K and V,
+    2. the template (launcher\Thornswood.ini) reads Esc, G, H, P, Y and V,
        in the order the launcher shows them;
-    3. with none of the seven keys in the file, each is the template's, so the
+    3. with none of the keys in the file, each is the default, so the
        defaults in Keys.cs and the template agree;
     4. a rebound key reads as it is bound: a letter, a mouse button, and a
        code it has no name for; the key's name is read in any case;
@@ -93,7 +93,7 @@ namespace Thornswood
         {
             dir = args[0];
             string template = File.ReadAllText(args[1]);
-            const string want = "emotewheel=G,tradewith=H,party=P,friendkey=Y,journal=J,skills=K,ptt=V";
+            const string want = "menu=Esc,emotewheel=G,tradewith=H,party=P,friendkey=Y,ptt=V";
 
             // 1. no file
             Game(null);
@@ -103,34 +103,35 @@ namespace Thornswood
             Game(template);
             string t = Shown();
             Console.WriteLine("      " + t);
-            Yes("2. the template reads G, H, P, Y, J, K and V, in the launcher's order", t == want);
+            Yes("2. the template reads Esc, G, H, P, Y and V, in the launcher's order", t == want);
             Yes("   each names the key it was read from", string.Join(",", Keys.All().Select(b => b.Key)) ==
-                "WheelKey,TradeWithKey,PartyKey,FriendKey,JournalKey,SkillsKey,PushToTalk");
+                ",WheelKey,LookActionTrade,LookActionInvite,LookActionFriend,PushToTalk");
 
-            // 3. none of the seven in the file
+            // 3. none of the five in the file
             string none = string.Join("\n", template.Split('\n').Where(l =>
-                !new[] { "WheelKey", "TradeWithKey", "PartyKey", "FriendKey", "JournalKey", "SkillsKey", "PushToTalk" }
+                !new[] { "WheelKey", "PushToTalk" }
                     .Any(k => l.TrimStart().StartsWith(k + " ") || l.TrimStart().StartsWith(k + "="))));
             Game(none);
-            Yes("3. with none of the seven keys in the file, each is the template's", Shown() == want);
+            Yes("3. with none of the keys in the file, each is the default", Shown() == want);
 
             // 4. rebound
             Game(template.Replace("WheelKey = 34", "WheelKey = 47").Replace("PushToTalk = 47", "PushToTalk = 256")
-                         .Replace("FriendKey = 21", "FriendKey = 999").Replace("PartyKey = 25", "partykey=48"));
+                 + "\nLookActionFriend = 999\nlookactioninvite=48\nLookActionTrade = 1059\n");
             string r = Shown();
             Console.WriteLine("      " + r);
             Yes("4. a rebound key reads as bound: the wheel on V, push to talk on the left mouse button", r.Contains("emotewheel=V") && r.Contains("ptt=Left mouse"));
             Yes("   a code it has no name for reads as its number", r.Contains("friendkey=code 999"));
             Yes("   and the key's name is read in any case, with no spaces round =", r.Contains("party=B"));
+            Yes("   and one with Shift held says so", r.Contains("tradewith=Shift+H"));
 
             // 5. comments
-            Game("; WheelKey = 16\n# JournalKey = 16\nWheelKey = 18\n");
+            Game("; WheelKey = 16\n# LookActionTrade = 16\nWheelKey = 18\n");
             string c = Shown();
-            Yes("5. commented lines are not read, and the line after one is", c.Contains("emotewheel=E") && c.Contains("journal=J"));
+            Yes("5. commented lines are not read, and the line after one is", c.Contains("emotewheel=E") && c.Contains("tradewith=H"));
 
             // 6. lines it cannot read
             int noted = Swallow.Noted;
-            Game("WheelKey = G\nTradeWithKey =\n");
+            Game("WheelKey = G\nLookActionTrade =\n");
             string u = Shown();
             Console.WriteLine("      " + u);
             Yes("6. a value that is not a number, or none, gives the template's key", u.Contains("emotewheel=G") && u.Contains("tradewith=H"));

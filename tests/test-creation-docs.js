@@ -177,9 +177,9 @@ yes('Help says the door you open is where you start, and the class and professio
 const first = slice(help, '## Your first character', '\n## ');
 yes('Help still has a section on the first character', first !== null);
 const f1 = first || '';
-yes('it says the panel on K opens by itself once the face is made',
+yes('it says the panel opens by itself once the face is made',
     choosing !== null && /\brace menu\b/i.test(f1) && /\bpanel\b/i.test(f1) &&
-    /\bK\b/.test(f1) && /\b(by itself|on its own)\b/i.test(f1));
+    /\b(by itself|on its own)\b/i.test(f1));
 yes('it says only the town has to be chosen before leaving the hall',
     homeMustBe && /\btown\b/i.test(f1) && /\b(can wait|later)\b/i.test(f1));
 yes('it no longer promises the tools of every trade',

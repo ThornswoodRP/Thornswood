@@ -1171,15 +1171,17 @@ sp.on('browserMessage', guard('browserMessage', (event) => {
 }));
 
 sp.on('buttonEvent', guard('keys', (e) => {
-  if (e.device !== 0 || !e.isDown || e.isUp || e.isRepeating || e.isHeld) { return; }
+  // A key or a mouse button, and a key's second one (Settings, Keys) read as the first.
+  if ((e.device !== 0 && e.device !== 1) || !e.isDown || e.isUp || e.isRepeating || e.isHeld) { return; }
+  const code = T.mainKey ? T.mainKey(e.code) : e.code;
   if (!T.ready) { return; }
   // While somebody is typing, every key belongs to the chat box.
   if (T.isTyping && T.isTyping()) { return; }
   if (anotherPanelHasInput()) { return; }
-  if (e.code === CHAT_KEY && !open) { return; }
+  if (code === CHAT_KEY && !open) { return; }
   if (!open && gameIsBusy()) { return; }
 
-  if (e.code === OPEN_KEY) {
+  if (code === OPEN_KEY) {
     // Open here means drawn without the keyboard: see the note over LETTERS.
     if (open) { setOpen(false); return; }
     if (gameIsBusy()) { return; }
@@ -1196,7 +1198,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
   // page holds the keyboard and hears 1 to 8 itself (it sends __slot), and
   // the game hears none of them.
   if (!open) { return; }
-  if (e.code === CLOSE_KEY) { setOpen(false); return; }
+  if (code === CLOSE_KEY) { setOpen(false); return; }
 }));
 
 // A way out of an idle that has no natural end. Works whether or not the wheel
@@ -1232,8 +1234,8 @@ sp.on('buttonEvent', guard('walk', (e) => {
 }));
 
 sp.on('buttonEvent', guard('stopKey', (e) => {
-  if (e.device === 0 && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&
-      e.code === STOP_KEY && !open) { standUp(); }
+  if ((e.device === 0 || e.device === 1) && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&
+      (T.mainKey ? T.mainKey(e.code) : e.code) === STOP_KEY && !open) { standUp(); }
 }));
 
 log('plugin loaded,', EMOTES.length, 'emotes,', SLOT_COUNT, 'quick slots -',

@@ -11,8 +11,8 @@
 */
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
-  .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
+const scripts = ['theme', 'skills', 'party', 'journal', 'help', 'settings', 'dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+  .concat(require('../../tests/fixtures/esc-menu').paths.slice(1)).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 
@@ -67,6 +67,10 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   press('Spectate'); yes('Spectate', sent('/spectate #1876'));
   press('Freeze'); because('stuck'); yes('Freeze carries a reason', sent('/freeze #1876 stuck'));
   choose('Silence for', '1h'); press('Silence'); because('shouting'); yes('Silence carries its length and a reason', sent('/silence #1876 1h shouting'));
+  press('Repair their gear'); yes('Repair their gear', sent('/repairgear for #1876'));
+  press('Heal'); yes('Heal', sent('/heal for #1876'));
+  press('Kick'); yes('Kick waits for a reason', root.querySelector('.menu-leave .primary').disabled); because('would not stop'); yes('and carries it', sent('/kick #1876 would not stop'));
+  press('Ban'); root.querySelector('.menu-leave [aria-label=Duration]').value = '2h'; because('said it again'); yes('Ban carries its length and a reason', sent('/ban #1876 2h said it again'));
   press('Message'); because('come here'); yes('Message goes to them', same(lastAsk(), {do: 'message', pid: 1876, text: 'come here'}));
   press('Pack'); answer(); yes('their pack is shown', same(lastAsk('open').pick, {pid: 1876, look: 'pack'}) && text().indexOf('Hunting Bow') >= 0);
   press('Inspect'); answer(); yes('and how they are', text().indexOf('Blightbrewer, Advanced') >= 0);
