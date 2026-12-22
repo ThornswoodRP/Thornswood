@@ -16,7 +16,8 @@ are the server's. The vanilla quests themselves, and the gate, door and
 arrival talk in them, are stopped from starting in each person's game by
 `Thornswood-Last.esp` (#2468), except the creature voices; so are the
 collection's own mod quests with that kind of talk
-(`game/data/last-plugin-policy.json`).
+(`game/data/last-plugin-policy.json`), and every other mod quest with a
+spoken line, found in the mods' records on each content build (#9995).
 
 A trader of that hold's [Merchant's Guild](merchants-guild.md) gives
 them. Staff do not. A supply quest comes from any trader who buys the

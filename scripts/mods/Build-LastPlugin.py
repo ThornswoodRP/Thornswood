@@ -99,7 +99,7 @@ WHAT IT PUTS IN THE PLUGIN
      way: the collection's mods' own gate, door and arrival talk (Patrick,
      12 October, decision 8 on #2468). A quest with such talk that the policy
      neither stops nor keeps stops the build, so a new one is decided, not
-     missed.
+     missed. The mods' other talk is stopped by 14.
 
   4. The places on Tamriel's ground that Skyrim and the collection's mods put
      in no hold get one (Patrick, 17 October 2026, decision 2 = B on #2551),
@@ -315,6 +315,24 @@ WHAT IT PUTS IN THE PLUGIN
       outdoors its world's zone's) that is not public is copied with that
       one flag set. Breaking a lock in front of somebody is still a crime
       in the game's own eyes: that is asked of the door, not the cell.
+
+  14. Nobody the game plays says a line (#9995; Patrick, 22 Dec 2026: "can
+      we remove the voicelines from the NPCs entirely so they don't
+      speak"). Skyrim takes every spoken line from a topic, and a topic
+      whose quest is not running gives none: no voice, no moving mouth, no
+      subtitle (SkyrimSE.exe 1.6.1170, Address Library id 25544). Skyrim's
+      own quests are stopped by 2, so what still spoke was the mods' own:
+      the carriage and ferry drivers' (CFTO.esp) and 63 more, read on 22
+      Dec 2026. Every mod quest that could start (it starts with the game,
+      or on a Story Manager event) and owns a line with words is stopped the
+      way 2 stops one. That is read from the records on every build, so a
+      mod added later is as quiet. A line with words is one whose subtitle
+      has a letter in it: growls, barks and grunts are written as a blank,
+      so the creature voices 2 keeps still sound. A worded topic in one of
+      those kept quests (a dragon's greeting, 77355:Skyrim.esm in the
+      CreatureDialogueDragon quest) is copied with only its quest changed,
+      to one that never runs (SILENT_QUEST), so the quest's roars stay. A
+      topic there with both kinds of line stops the build, to be decided.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -586,6 +604,10 @@ FORM_VERSION = 44
 NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
                          0x0000000F, 0, 0, 0, -1)
 
+# A vanilla quest step 2 stops, DialogueGeneric: a topic moved to it can say
+# nothing (#9995).
+SILENT_QUEST = ('skyrim.esm', 0x013EB3)
+
 # The order Skyrim writes its top groups in.
 # Skyrim's HasPerk condition function (#4826), and the subrecords that
 # follow a condition and belong to it: its string parameters.
@@ -593,7 +615,7 @@ HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
 GROUP_ORDER = [b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'NPC_', b'ALCH', b'COBJ',
-               b'CELL', b'WRLD', b'QUST', b'MESG', b'LCTN']
+               b'CELL', b'WRLD', b'DIAL', b'QUST', b'MESG', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -688,7 +710,8 @@ class Plugin(object):
         A placed reference's ctx is (world fid or None, cell fid, child group
         type 8 or 9, block group, sub-block group); a CELL's is (world fid or
         None, block group, sub-block group, is a world's persistent cell). A
-        group is (type, label bytes). All in this file's own numbering."""
+        group is (type, label bytes). A spoken line's (INFO) is its topic's
+        fid, or None. All in this file's own numbering."""
         b, out, stack = self.buf, [], []
         p, n = self.header_end, len(self.buf)
         while p + 24 <= n:
@@ -703,7 +726,9 @@ class Plugin(object):
             if tag in want:
                 flags, fid = struct.unpack_from('<II', b, p + 8)
                 ctx = None
-                if tag in (b'ACHR', b'REFR', b'CELL'):
+                if tag == b'INFO':
+                    ctx = next((struct.unpack('<I', lb)[0] for (_, gt, lb) in stack if gt == 7), None)
+                elif tag in (b'ACHR', b'REFR', b'CELL'):
                     world = cell = child = block = sub = None
                     for (_, gt, lb) in stack:
                         if gt == 1:
@@ -1091,6 +1116,16 @@ FIELDS = {
                   b'CIS1', b'CIS2', b'QOBJ', b'QSTA', b'SCHR', b'SCTX', b'SCDA'},
         'strings': {b'FULL', b'NNAM'},
         'dlstrings': {b'CNAM'},
+        'drop': set(),
+    },
+    # A topic (#9995), as xEdit defines it: its branch and its quest are form
+    # ids; its priority, kind, subtype name and count of lines are its own
+    # bytes. Its lines are records of their own and are not copied.
+    b'DIAL': {
+        'fid': {b'BNAM', b'QNAM'},
+        'array': set(),
+        'plain': {b'EDID', b'PNAM', b'DATA', b'SNAM', b'TIFC'},
+        'strings': {b'FULL'},
         'drop': set(),
     },
     # A summoning effect (#9538). Its DATA holds form ids at these offsets:
@@ -2785,6 +2820,95 @@ def made_public(pairs):
     return pairs[:at] + [(b'DATA', struct.pack('<H', CELL_PUBLIC))] + pairs[at:]
 
 
+def has_words(raw):
+    """Whether a line's subtitle has a letter in it (#9995). A growl's or a
+    grunt's is a blank."""
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        text = raw.decode('cp1252', 'replace')
+    return any(c.isalpha() for c in text)
+
+
+def line_speaks(plugins, talk, e, strings):
+    """Whether the spoken line e (an INFO) has words, its own or those of
+    the line it shares its response with (DNAM)."""
+    seen = set()
+    while e is not None and not e.flags & DELETED and (e.pi, e.fid) not in seen:
+        seen.add((e.pi, e.fid))
+        src = plugins[e.pi]
+        pairs = subrecords(src.data(e))
+        for t, b in pairs:
+            if t != b'NAM1':
+                continue
+            if src.localised:
+                sid = struct.unpack('<I', b)[0]
+                text = strings(src, 'ilstrings').get(sid) if sid else b''
+                if text is None:
+                    raise SystemExit('STOP. %s INFO 0x%08X names string %d, which %s does not have. '
+                                     'Nothing was written.' % (src.name, e.fid, sid, src.name))
+            else:
+                text = b.rstrip(b'\x00')
+            if has_words(text):
+                return True
+        shared = dict(pairs).get(b'DNAM')
+        e = talk.get((b'INFO', src.gid(struct.unpack('<I', shared)[0]))) if shared and any(shared) else None
+    return False
+
+
+def can_start(plugins, e):
+    """Whether the game or a Story Manager event can start the quest e."""
+    if e.flags & DELETED:
+        return False
+    pairs = subrecords(plugins[e.pi].data(e))
+    if any(pairs[i + 1:i + 2] == [(b'CTDA', NEVER_TRUE)] for i, (t, _) in enumerate(pairs) if t == b'NEXT'):
+        event = False
+    else:
+        event = any(t == b'ENAM' for t, _ in pairs)
+    flags = dict(pairs).get(b'DNAM', b'\0\0')
+    return event or bool(struct.unpack_from('<H', flags, 0)[0] & START_GAME_ENABLED)
+
+
+def spoken_topics(plugins, win, strings, quests):
+    """{quest: {topic: (its winning record, has lines with words, has lines
+    without)}} for every topic of quests that has a line (#9995)."""
+    talk = winners(plugins, {b'DIAL', b'INFO'})
+    owners = {}
+    for (tag, g), e in talk.items():
+        if tag == b'DIAL' and not e.flags & DELETED:
+            owner = form_field(plugins, e, b'QNAM')
+            if owner in quests:
+                owners[g] = owner
+    kinds = collections.defaultdict(set)
+    for (tag, g), e in talk.items():
+        if tag != b'INFO' or e.flags & DELETED or not e.ctx:
+            continue
+        topic = plugins[e.pi].gid(e.ctx)
+        if topic in owners:
+            kinds[topic].add(line_speaks(plugins, talk, e, strings))
+    out = collections.defaultdict(dict)
+    for topic, found in kinds.items():
+        out[owners[topic]][topic] = (talk[(b'DIAL', topic)], True in found, False in found)
+    return out
+
+
+def speaking_quests(plugins, win, strings):
+    """{quest: its topics, as spoken_topics gives them} for every quest that
+    can start and owns a line with words (#9995)."""
+    running = {g for (tag, g), e in win.items() if tag == b'QUST' and can_start(plugins, e)}
+    return {q: topics for q, topics in spoken_topics(plugins, win, strings, running).items()
+            if any(words for _, words, _ in topics.values())}
+
+
+def silent_topic(plugins, e, rn, strings):
+    """The topic e with only its quest changed, to SILENT_QUEST (#9995)."""
+    src = plugins[e.pi]
+    what = '%s DIAL 0x%08X' % (src.name, e.fid)
+    pairs = [(t, struct.pack('<I', rn.gid(SILENT_QUEST)) if t == b'QNAM' else b)
+             for t, b in copy_record(src, e, rn, strings, what)]
+    return rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e
+
+
 def scenery_sack_bases(plugins, win):
     """{static: container} for SCENERY_SACKS (#9500), each read from its
     winning record. A static or container no plugin carries any more, one
@@ -3151,6 +3275,28 @@ def build(data_dir, tables_dir=None):
                              % (q['quest'], q['edid'], edid))
         mod_stopped.append({'quest': desc_of(gid, canon), 'edid': edid})
         qentries.append(e)
+    # 14. Every other quest with a line somebody could say (#9995).
+    talk_stopped, silent_topics = [], []
+    stopped_already = {plugins[e.pi].gid(e.fid) for e in qentries}
+    if SILENT_QUEST not in stopped_already:
+        raise SystemExit('STOP. %s is not a quest this stops, so a topic moved to it could still speak. '
+                         'Nothing was written.' % desc_of(SILENT_QUEST, canon))
+    for gid, topics in sorted(speaking_quests(plugins, win, strings).items()):
+        if gid in stopped_already:
+            continue
+        if gid[0] not in VANILLA:
+            e = win[(b'QUST', gid)]
+            talk_stopped.append({'quest': desc_of(gid, canon), 'edid': edid_of(plugins, e),
+                                 'wonBy': plugins[e.pi].name})
+            qentries.append(e)
+            continue
+        for topic, (e, words, wordless) in sorted(topics.items()):
+            if words and wordless:
+                raise SystemExit('STOP. the topic %s of the kept quest %s has lines with words and lines without. '
+                                 'Decide it on #9995. Nothing was written.'
+                                 % (desc_of(topic, canon), desc_of(gid, canon)))
+            if words:
+                silent_topics.append((e, desc_of(topic, canon), desc_of(gid, canon)))
     # Determine which quests survive before deciding which bodies can be removed.
     stopped_here = {plugins[e.pi].gid(e.fid) for e in qentries}
 
@@ -3826,7 +3972,7 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs] + summons
+                  [e for e, _, _ in hold_locs] + summons + [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -3857,6 +4003,7 @@ def build(data_dir, tables_dir=None):
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
                'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons],
+               'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
@@ -4155,7 +4302,8 @@ def build(data_dir, tables_dir=None):
         'masters': masters,
         'counts': {'actorsOff': len(refs['disabled']), 'cells': len(made['cell']),
                    'worlds': len(made['wrld']), 'questsStopped': len(quests_cut),
-                   'modQuestsStopped': len(mod_stopped),
+                   'modQuestsStopped': len(mod_stopped), 'talkQuestsStopped': len(talk_stopped),
+                   'topicsSilenced': len(silent_topics),
                    'questsKept': len(quests_kept), 'gatesUnlocked': len(gates),
                    'placeLocations': len(made['lctn']), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
@@ -4191,7 +4339,12 @@ def build(data_dir, tables_dir=None):
             'displaysOff': [desc_of(key, canon) for key, _, _ in elysium_off],
             'menus': [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS],
         },
-        'quests': {'stopped': quests_cut, 'kept': quests_kept, 'modStopped': mod_stopped},
+        # talkStopped are the mods' quests stopped because somebody in them
+        # speaks (#9995), and silentTopics the topics with words taken out of
+        # the kept quests.
+        'quests': {'stopped': quests_cut, 'kept': quests_kept, 'modStopped': mod_stopped,
+                   'talkStopped': talk_stopped},
+        'silentTopics': [{'topic': topic, 'quest': quest} for _, topic, quest in silent_topics],
         # The mod quests whose script properties are set here (#3101), each
         # with the plugin whose record it is a copy of.
         'questScriptProperties': qprop_rows,
@@ -4380,7 +4533,7 @@ def make_recipe(plugin, made, plugins):
                       (b'ACTI', made.get('acti', [])), (b'FURN', made.get('furn', [])),
                       (b'SPEL', made.get('spel', [])), (b'CONT', made.get('cont', [])),
                       (b'MGEF', made.get('mgef', [])),
-                      (b'MESG', made.get('mesg', [])), (b'NPC_', made.get('npc_', [])),
+                      (b'MESG', made.get('mesg', [])), (b'DIAL', made.get('dial', [])), (b'NPC_', made.get('npc_', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', []))):
@@ -4947,7 +5100,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ARMO'] = g(b'ARMO', 0, b''.join(r(b'ARMO', f, i, d)
                                               for i, f, d, e in sorted(made['armo'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'NPC_', b'MESG'):
+    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'NPC_', b'DIAL', b'MESG'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -5320,8 +5473,8 @@ def verify(data_dir, plugin_bytes, manifest):
     off = set(manifest['refs']['disabled']) | set(manifest['refs']['deleted']) | \
         set(manifest['refs']['alreadyOff']) | set(manifest['refs']['corpseKept']) | \
         set(manifest['refs'].get('heldByServer', []))
-    retired_quests = {ref_key(q['quest']) for kind in ('stopped', 'modStopped')
-                      for q in manifest['quests'][kind]}
+    retired_quests = {ref_key(q['quest']) for kind in ('stopped', 'modStopped', 'talkStopped')
+                      for q in manifest['quests'].get(kind, [])}
     protected = protected_authored_corpses(source_plugins, source_win, catalogue, policy, retired_quests)
     already_off = {ref_key(desc) for name in ('alreadyOff', 'deleted') for desc in manifest['refs'][name]}
     if {ref_key(desc) for desc in manifest['refs']['corpseKept']} != protected - already_off:
@@ -5330,7 +5483,7 @@ def verify(data_dir, plugin_bytes, manifest):
         if not row['keep'] and row['ref'] != '14:Skyrim.esm' and row['ref'] not in off:
             fails.append('cut actor %s is in no list' % row['ref'])
     kept = {q['quest'] for q in manifest['quests']['kept']}
-    mods = {q['quest'] for q in manifest['quests']['modStopped']}
+    mods = {q['quest'] for kind in ('modStopped', 'talkStopped') for q in manifest['quests'].get(kind, [])}
     for (tag, gid), e in win.items():
         if tag != b'QUST':
             continue
@@ -5465,6 +5618,16 @@ def verify(data_dir, plugin_bytes, manifest):
     for g, e in private_cells(plugins, win):
         if desc_of(g, canon) not in left_shut:
             fails.append('a visitor to the cell %s is still a trespasser' % desc_of(g, canon))
+    # Nobody the game plays has a line left to say (#9995).
+    tables = {}
+
+    def line_strings(src, kind):
+        if (src.name, kind) not in tables:
+            tables[(src.name, kind)] = string_table(data_dir, src.name, kind)
+        return tables[(src.name, kind)]
+
+    for g in sorted(speaking_quests(plugins, win, line_strings)):
+        fails.append('somebody in the quest %s can still speak' % desc_of(g, canon))
     # Every new seam (#7477) is this plugin's own, standing in its cell, on
     # the vein of its ore.
     for row in (manifest.get('newSeams') or {}).get('seams') or []:
@@ -5526,6 +5689,8 @@ def main():
         print('  ok    %d cut actors are off and nothing can switch them on; %d vanilla quests '
               'cannot start; %d kept by the policy; %d mod quests cannot start'
               % (c['actorsOff'], c['questsStopped'], c['questsKept'], c['modQuestsStopped']))
+        print('  ok    %d more mod quests cannot start and %d topics are silent, so nobody speaks (#9995)'
+              % (c.get('talkQuestsStopped', 0), c.get('topicsSilenced', 0)))
         print('  ok    %d locations and %d rooms are in the hold the policy gives them'
               % (c.get('placeLocations', 0), c.get('placeRooms', 0)))
         print('  ok    %d smith recipes ask the counts recost.json gives' % c.get('recipesRecosted', 0))
@@ -5560,6 +5725,11 @@ def main():
              len(manifest['refs']['corpseKept'])))
     print('  %d vanilla quests stopped, %d kept, %d mod quests stopped'
           % (c['questsStopped'], c['questsKept'], c['modQuestsStopped']))
+    print('  %d more mod quests stopped because somebody in them speaks (#9995):' % c['talkQuestsStopped'])
+    for row in manifest['quests']['talkStopped']:
+        print('    %s (%s, from %s)' % (row['quest'], row['edid'], row['wonBy']))
+    for row in manifest['silentTopics']:
+        print('  the topic %s of the kept quest %s is silent' % (row['topic'], row['quest']))
     for row in manifest['placeHolds']['locations']:
         print('  %s (%s): parent %s -> %s, in %s' % (row['place'], row['edid'], row['parentWas'] or 'none',
                                                     row['parent'], row['hold']))
