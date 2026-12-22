@@ -78,6 +78,7 @@ function world(disk) {
       Date: class extends Date { static now() { return w.clock; } },
       __thornswoodCommandRoles: { staff: (id) => w.staff.has(id), playtester: (id) => id < 90 },
       __thornswoodOwnRoleFacts: (id) => ({ roles: id === GM ? ['Gamemaster'] : id === LORE ? ['Loremaster'] : ['Helper'] }),
+      __thornswoodDungeonLoot: { GOLD_DESC: 'f:Skyrim.esm' },
       __thornswoodIsCouncil: (id) => id === COUNCIL,
       __thornswoodBookRoles: () => ({ business: false }),
       __thornswoodBooks: { books: () => [{ name: 'Grey Pine Company', owner: HOST, kind: 'business' }] },

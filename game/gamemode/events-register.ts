@@ -20,7 +20,7 @@
   var settings = mp.getServerSettings() || {};
   var file = path.join(settings.privDir || 'private', 'events.json');
   var RECEIPT = 'thornswoodEventRewards', VIEW = 'thornswoodEventsView';
-  var GOLD = 'f:Skyrim.esm', MOST_PLACES = 80, MOST_GOLD = 100000, COUNCIL_GOLD = 1000, DAY = 86400000;
+  var GOLD = g.__thornswoodDungeonLoot.GOLD_DESC, MOST_PLACES = 80, MOST_GOLD = 100000, COUNCIL_GOLD = 1000, DAY = 86400000;
   var STATES = ['paying', 'pending', 'open', 'done', 'cancelled'];
   var store = { version: 2, events: [], payments: [] }, error = '', stamp = Date.now();
   var viewers = Object.create(null);

@@ -26,7 +26,7 @@
 //   C. LIVE: readKeys takes every key out of the new text with the template's
 //      defaults, a second key is read as its first, the panels are handed the
 //      new names, and the emote and voice plugins read their keys again.
-//   D. WHERE IT OPENS: a tab of the Esc menu, and Settings on the panels.
+//   D. WHERE IT OPENS: a tab of the Esc menu, and Settings on the P panel.
 //   E. THE LAUNCHER: no Controls page, no field of view, chat or needs bars,
 //      and nothing in it writes a key.
 //
@@ -585,7 +585,7 @@ attempt('B', function () {
   yes('B11 another tab\'s key names the tab', panels.set('MenuTab_identity_2', 3109).taken.tab === 'office-members');
   panels.js.length = 0;
   const pressed = panels.api.tabPress({ code: 258 });
-  yes('B11 and the key opens that tab', pressed === true && /openTab\("identity"\)/.test(panels.js.join()));
+  yes('B11 and the key opens that tab', pressed === true && /thornswoodMenu\.inFront\(null,"identity"\)/.test(panels.js.join()));
   yes('B11 held down it does not, nor does a key that is nobody\'s', !panels.api.tabPress({ code: 258, isHeld: true }) && !panels.api.tabPress({ code: 37 }));
   panels.set('MenuTab_identity_1', 0);
   yes('B11 cleared, only that one goes', !/MenuTab_identity/.test(panels.file) && /MenuTab_office_members_1/.test(panels.file));

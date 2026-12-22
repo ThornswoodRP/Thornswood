@@ -277,7 +277,7 @@
     question('Close Skyrim?', [['Your picks', 'kept for next time']], 'Close Skyrim', function () {
       shutBox(); closing = true; tell('quit'); draw();
       // The game is still here: its own refusal is in the log, and the button comes back.
-      setTimeout(function () { closing = false; if (root) draw(); }, QUIT_MS);
+      setTimeout(function () { closing = false; tell('quit did not take, the game is still here'); draw(); }, QUIT_MS);
     }, 'bad');
   }
 
