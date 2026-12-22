@@ -186,8 +186,12 @@ If the stop was a rebase rather than a merge, the last step is `git rebase --con
 
 Wait until the check named `Build check result` is green on the commit you are merging. It passes only when `Tree checks`, `Bot harnesses` and `Launcher builds` passed, and every `Gate harnesses (n of N)` and `Gate harnesses on Linux (n of N)` check passed or was skipped because the pick said the change gave it nothing to check. `Launcher builds` is never skipped for that: a change it cannot see runs it on Linux, where it passes and says why (#5292) (on a pull request the gate's names end in ", what the change reaches" when they ran only that). Main also requires `Test tasks in the pull request`, which holds the test tasks in the body to the bot's rules; when it is red, fix the body, and the edit runs it again. It also requires `Release note`, which holds the body's `Release note:` line to its rules, on the pull request and again in the merge queue, because that line becomes the Release's notes and the news post in Discord; when it is red, fix that line the same way. If a published note turns out wrong, Patrick edits the Release's notes on GitHub, and the bot brings any news post from the last seven days to the edited notes within about ten minutes (#7040). Pending means it is still running. A red check means the branch is not ready. Fix it on the same branch and push again.
 
+Wait for the checks without asking GitHub over and over: every ask comes out of the hourly allowance of the account gh is signed in as, and a cloud thread's account is Patrick's (#7682). `gh event listen` waits until a check suite of the pull request ends and sends one event; then read the checks once, and if some are still pending, listen again.
+
 ```powershell
-gh pr checks --watch
+$pr = gh pr view --json url --jq .url
+gh event listen --resource $pr --event com.github.pull_request.check_suite.status.changed.v1 --timeout 60m
+gh pr checks
 git switch main
 git pull
 ```
