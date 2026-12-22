@@ -747,7 +747,10 @@ yes('and a recorded one that is no longer missing is named for taking out of the
       rec('DIAL', 0x01000812, [edid('StartsTopic'), sub('QNAM', u32le(0x01000800))]),
       grup(0x01000812, [rec('INFO', 0x01000813, [vmad([], infoTail('TIF_Starts'))])], 7),
     ]),
-    grup('SCEN', [rec('SCEN', 0x01000820, [edid('StoppedScene'), vmad([], scenTail('SF_Stopped')), sub('PNAM', u32le(0x01000801))])]),
+    grup('SCEN', [rec('SCEN', 0x01000820, [edid('StoppedScene'), vmad([], scenTail('SF_Stopped')),
+      // An action that hands out a package names it in a PNAM too, before the scene's quest.
+      sub('ANAM', u16le(1)), sub('PNAM', u32le(0x01000840)), sub('ANAM', Buffer.alloc(0)),
+      sub('PNAM', u32le(0x01000801))])]),
     grup('PERK', [rec('PERK', 0x01000830, [edid('FreePerk'), vmad([], perkTail('PRKF_Free'))])]),
   ]));
   fs.writeFileSync(path.join(CRIME, 'Thornswood-Last.esp'), plugin(['Skyrim.esm', 'Story.esp'], [
@@ -780,6 +783,8 @@ yes('and a recorded one that is no longer missing is named for taking out of the
       at(T, 'TIF_Stopped').canFire.length === 0 && at(T, 'SF_Stopped').canFire.length === 0 &&
       same(at(T, 'TIF_Starts').canFire, ['a dialogue line of StartsQuest, which starts with the game']) &&
       at(T, 'TIF_Starts').server.length === 0);
+  yes('a scene\'s quest is not taken for the package one of its actions hands out',
+      same(at(T, 'SF_Stopped').quests.map(function (q) { return q.edid; }), ['StoppedQuest']));
   yes('a perk\'s piece, which no quest owns, counts as able to run', same(at(T, 'PRKF_Free').canFire, ['a perk no quest owns']));
   yes('a piece no record carries says so', at(T, 'TIF_Nowhere').canFire.length === 0 &&
       at(T, 'TIF_Nowhere').why === 'no record in the load order carries it');

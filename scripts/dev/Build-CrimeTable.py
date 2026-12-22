@@ -297,6 +297,19 @@ def grouped(pl, tops):
         p += size
 
 
+def outside_actions(pairs):
+    """A scene's subrecords without those of its actions. An action opens with
+    an ANAM that holds its kind and ends with an empty one, and one that hands
+    out a package names it in a PNAM, the tag that outside them is the scene's
+    quest."""
+    inside = False
+    for t, b in pairs:
+        if t == b'ANAM':
+            inside = len(b) > 0
+        elif not inside:
+            yield t, b
+
+
 def read_fragments(data, order, wanted):
     """For each script name in wanted (lower case) that a record carries as a
     fragment: what it is a fragment of, the plugins that carry it, and the
@@ -314,6 +327,8 @@ def read_fragments(data, order, wanted):
                 continue
             d = d.lower()
             pairs = list(dt.subrecords(pl.data(q, rs, flags)))
+            if tag == b'SCEN':
+                pairs = list(outside_actions(pairs))
             form = lambda sub: next((pl.desc(struct.unpack_from('<I', b, 0)[0])
                                      for t, b in pairs if t == sub and len(b) >= 4), None)
             if tag == b'DIAL':
