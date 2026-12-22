@@ -283,6 +283,10 @@ public sealed class Server(EnvConfig env, HttpClient http)
     public IServerControl Control { get; set; } = new WindowsServerControl();
     /// <summary>How long a stopped process may take to exit (StopAndMove.ps1).</summary>
     public TimeSpan ExitWithin { get; set; } = TimeSpan.FromSeconds(30);
+    /// <summary>How long the server has to write every save and stop once
+    /// asked (Thornswood #9056): longer than the 25 seconds the engine gives
+    /// its own drain (serverStop.ts), as StopAndMove.ps1 waits.</summary>
+    public TimeSpan SavedStopWithin { get; set; } = TimeSpan.FromSeconds(40);
 
     /// <summary>The record of the build the server folder runs (its
     /// server-build.json, which every server deploy leaves beside the files),
@@ -530,6 +534,95 @@ public sealed class Server(EnvConfig env, HttpClient http)
         }
     }
 
+    /// <summary>Consume an explicit Council request from the realm's private folder. The
+    /// receipt is written before the interruption, and a consumed request is never retried.</summary>
+    public async Task StaffRestart(Action<string> log, CancellationToken ct)
+    {
+        if (Which != "dev" || env.Task == "") return;
+        var st = Settings();
+        var priv = st.TryGetProperty("privDir", out var pv) ? pv.GetString() ?? "private" : "private";
+        var folder = Path.IsPathRooted(priv) ? priv : Path.Combine(Root, priv);
+        if (!Directory.Exists(folder)) return;
+        var requestPath = Path.Combine(folder, "staff-restart-request.json");
+        var receiptPath = Path.Combine(folder, "staff-restart-receipt.json");
+        Files.WriteWhole(Path.Combine(folder, "staff-restart-capability.json"), JsonSerializer.SerializeToUtf8Bytes(new { version = 1, at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }));
+        if (!File.Exists(requestPath))
+        {
+            if (File.Exists(receiptPath))
+            {
+                using var previous = JsonDocument.Parse(File.ReadAllText(receiptPath));
+                var row = previous.RootElement;
+                if (row.GetProperty("state").GetString() is "countdown" or "restarting")
+                {
+                    Files.WriteWhole(receiptPath, JsonSerializer.SerializeToUtf8Bytes(new
+                    {
+                        id = row.GetProperty("id").GetString(), state = "error", message = "The box was interrupted before confirming this restart.",
+                        downAt = 0L, at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                    }));
+                }
+            }
+            return;
+        }
+        using var json = JsonDocument.Parse(File.ReadAllText(requestPath));
+        var request = json.RootElement;
+        var id = request.GetProperty("id").GetString() ?? "";
+        var why = request.GetProperty("why").GetString() ?? "";
+        var at = request.GetProperty("at").GetInt64();
+        var seconds = request.GetProperty("seconds").GetInt32();
+        var by = request.GetProperty("by").GetInt64();
+        if (!Regex.IsMatch(id, "^[a-f0-9]{32}$") || request.GetProperty("realm").GetString() != "dev" || by <= 0 || why.Length is < 1 or > 100 || why.Any(char.IsControl) || seconds is < 60 or > 1800)
+            throw new InvalidDataException("Invalid staff restart request");
+        if (File.Exists(receiptPath))
+        {
+            using var prior = JsonDocument.Parse(File.ReadAllText(receiptPath));
+            if (prior.RootElement.GetProperty("id").GetString() == id) { File.Delete(requestPath); return; }
+        }
+        if (Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - at) > 120000)
+        {
+            Receipt("refused", "The request expired before the box could accept it."); File.Delete(requestPath); return;
+        }
+        var port = st.TryGetProperty("port", out var p) ? p.GetInt32() : 0;
+        if (port <= 0 || port == env.LivePort || port != (env.RequirePort == 0 ? 7787 : env.RequirePort))
+        {
+            Receipt("refused", "The request did not identify the configured Dev server."); File.Delete(requestPath); return;
+        }
+        using var turn = Turn.Take(env.Turn, "staff restart " + id, TimeSpan.FromSeconds(env.TurnSeconds), log);
+        var stands = RestartNotice.Read(env.Store, Which);
+        if (stands is { State: RestartNotice.Coming } && stands.DownUtc > Now().ToUniversalTime().AddMinutes(-1))
+        {
+            Receipt("refused", "Another restart is already announced."); File.Delete(requestPath); return;
+        }
+        var refusal = await Refusal(log, ct);
+        if (refusal != "") { Receipt("refused", refusal); File.Delete(requestPath); return; }
+        var gamemode = Path.Combine(Root, "gamemode.js");
+        var blob = Files.GamemodeBlob(gamemode);
+        var tree = Tables.Reads(gamemode) ? Tables.Tree(Path.Combine(Root, Tables.Dir)) : "";
+        var downAt = Now().ToUniversalTime().AddSeconds(seconds);
+        Receipt("countdown", "Restart accepted by the box.", downAt);
+        File.Delete(requestPath);
+        var noticeId = "staff-" + id;
+        string unsaid;
+        try { unsaid = await Announce(noticeId, downAt, why, log, ct); }
+        catch (OperationCanceledException) { Receipt("refused", "The box cancelled the countdown."); throw; }
+        if (unsaid != "") { Receipt("refused", unsaid); return; }
+        Receipt("restarting", "Restart in progress.", downAt);
+        Hold.Set(env.Watch, env.Task, "Council requested Dev restart", "staff " + by, 10, log);
+        try
+        {
+            var failed = StopServer(port, log);
+            if (failed == "") failed = await StartAndCheck(port, port == 7777 ? 3000 : port + 1, blob, tree, log, (_, _) => { }, CancellationToken.None);
+            RestartNotice.Write(env.Store, Which, noticeId, failed == "" ? RestartNotice.Back : RestartNotice.Down, downAt, why, log);
+            Receipt(failed == "" ? "complete" : "error", failed == "" ? "The server restarted and its health check passed." : "Server restart failed: " + failed);
+        }
+        finally { Hold.Clear(env.Watch, env.Task, log); }
+
+        void Receipt(string state, string message, DateTime? down = null) => Files.WriteWhole(receiptPath, JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            id, state, message, downAt = down.HasValue ? new DateTimeOffset(down.Value).ToUnixTimeMilliseconds() : 0L,
+            at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        }));
+    }
+
     /// <summary>Waits out the lead a restart is announced with. A test makes it instant.</summary>
     public Func<TimeSpan, CancellationToken, Task> Wait { get; set; } = (t, c) => Task.Delay(t, c);
 
@@ -581,6 +674,13 @@ public sealed class Server(EnvConfig env, HttpClient http)
         try { pids = Control.UdpHolders(port); }
         catch (ControlException e) { return $"the UDP ports could not be listed to find what holds {port} ({e.Message})"; }
         log($"stopping whatever holds UDP {port}" + (pids.Count > 0 ? $": pid {string.Join(", ", pids)}" : ", which nothing does"));
+        // Asked first to write every save and stop (Thornswood #9056): ended
+        // by its task alone, the server lost what it had queued or half
+        // written. Only what is still running after that is ended.
+        var stopFile = Path.Join(DataDir(), "stop.json");
+        foreach (var pid in pids) log(Control.AskSavedStop(pid, stopFile, SavedStopWithin));
+        try { if (File.Exists(stopFile)) File.Delete(stopFile); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"COULD NOT REMOVE {stopFile} ({e.Message}); it names the process that was asked, so no later one stops on it"); }
         var left = Control.Stop(env.Task, pids, ExitWithin);
         foreach (var l in left) log(l);
         if (left.Count > 0) return "what the stop ended has not all exited, so its files may still be open";

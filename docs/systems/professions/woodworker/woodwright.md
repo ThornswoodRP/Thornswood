@@ -48,6 +48,15 @@ Chopping a block is the work in the world, the axe in the pack, 50
 uses. One successful chop is one piece of work on this half. The
 emote is not a chop.
 
+## The sawmill
+
+Patrick, 20 Dec 2026 (#9519): a sawmill turns logs into firewood. Press
+the log pile at a lumber mill and the saw cuts one log into 8 firewood.
+The mill is the tool, so no axe is asked for and none wears. Who may
+work it is the chopping block's rule: a Woodwright, and a Charburner at
+novice. One mill saws one log at a time, 8 seconds a log, whoever
+pressed it. One log is one piece of work on this half.
+
 Every recipe, by rank and with its id: [woodworker-woodwright](../../lists/woodworker-woodwright.md).
 
 ## Where this is

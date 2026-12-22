@@ -16,7 +16,10 @@ leaves.
 
 Every character is handed 40 gold, once, the first time they are in
 the world. That is enough for a meal and a bed on the first evening.
-It is not a wage, and it is not paid again on a later login.
+It is not a wage, and it is not paid again on a later login. An
+account is paid for as many characters as it has character slots, and
+a forgotten character still counts, so forgetting one and making the
+next does not pay again.
 
 The record is the base game's gold, form `0xF`.
 
@@ -58,9 +61,9 @@ Gold pays, when the system that asks for it exists:
 | The first purse | 40, once | The new character |
 | A guild trader's purse | 250, once | That trader, when they are first stood up |
 | A scene quest | The amount on that quest | The person who finished it. Created. Not the trader's purse |
-| A letter | 15, from the sender, plus a board fee of 20 | The 15 to the courier on delivery. The fee to the hold's ledger |
-| A notice | 20 | The hold's ledger |
-| A job, including a haul's posting fee | 30 | The hold's ledger |
+| A letter | 15, from the sender, plus a board fee of 20 | The 15 to the courier on delivery. The fee is split between the court drop box and gold removed from circulation |
+| A notice | 20 | Court drop box and gold removed from circulation |
+| A job, including a haul's posting fee | 30 | Court drop box and gold removed from circulation |
 | A job's reward | Whatever was posted | The hold's ledger, then out to whoever took it on Pay the reward, or back to the poster when it comes down |
 | A haul's pay | Whatever was posted | The hold's ledger, then out to the hauler minus the company's tenth |
 | Rent | Whatever the steward set, every 7 real days | The steward, or the hold's drop box, as gold |

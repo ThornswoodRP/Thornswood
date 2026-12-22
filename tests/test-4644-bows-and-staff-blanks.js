@@ -10,7 +10,8 @@
 // the bows are its tempers, which are cut. Thornswood-Content.esp now has the
 // Woodwright make all five at the woodworking bench.
 //
-//   B  scripts/mods/Add-ContentRecords.py writes the five recipes: Skyrim's
+//   B  scripts/mods/Add-ContentRecords.py writes the five recipes, from its
+//      topic scripts/mods/content_records/bows_and_staff_blanks.py: Skyrim's
 //      own records out, at the woodworking bench, one at a time, no
 //      condition hiding them, from firewood and leather strips (and an iron
 //      ingot for a staff's cap), each under a form id of the plugin's own.
@@ -63,7 +64,7 @@ const READ = [
   'import importlib.util, json, sys',
   "spec = importlib.util.spec_from_file_location('content', sys.argv[1])",
   'c = importlib.util.module_from_spec(spec); spec.loader.exec_module(c)',
-  'records = c.thornswood_records(c.clam01(), []) + c.seasonal_records()',
+  'records = c.thornswood_records(c.clam01(), []) + c.seasonal_records() + c.topic_records()',
   'names = set(json.loads(sys.argv[2]))',
   'mine = {}',
   'for r in records:',

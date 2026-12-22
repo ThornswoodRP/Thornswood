@@ -325,35 +325,14 @@ function rollNow(log, now, o) {
   process starts them, so between its start and the program's nothing else
   has those files open, and a file changed now is never written back over.
 
-  The game server (a server-settings.json in the folder it runs). Its list is
-  private\deleted-characters.json (the privDir server-settings.json names),
-  the list the gamemode's release block reads at its start (#2351):
-
-      { "profiles": [ 5001 ], "actors": [ 4278192641 ], "done": { ... } }
-
-  Its actors are runtime form ids, 0xff000000 | the local hex of a change
-  form's formDesc (#2870); a list with an actor outside that range is not a
-  list and is left as it is.
-
-  Here is its part "saves": every change form of theirs in the engine's own
-  folder (<databaseName, world>\changeForms, the files the engine loads at its
-  start), their card (characters.json), their mod menu choices
-  (mod-settings.json), their take counts (take-limit.json) and when they last
-  left (last-left.json). The gamemode's blocks let go of the registers as they
-  load, after this (game\gamemode.js, the release block). A part done is marked
-  with the time in the taken list, deleted-characters.taken.json, which only
-  this and the gamemode write (thornswoodTakeReleaseList, #4920); the one that
-  finds every part done deletes it. deleted-characters.json itself, the
-  requests, is only ever taken, never written.
-  RELEASE_PARTS is the gamemode's PARTS, and tests\test-2758-start-deletions.js
-  holds the two to the same list.
-
-  An unfinished save (.pending-batch in changeForms) that holds one of their
-  characters waits for the next start: the engine replays it as it starts,
-  before anything could take it out, and writing it again without their
-  character would mean writing the engine's own journal. Everything else of
-  theirs goes now and the part waits, and the line says so. A batch that is
-  not theirs is the engine's to replay and changes nothing here.
+  The game server is not here any more (#9567, Patrick, 20 Dec 2026: a delete
+  changes everything at once, not after a restart). Its list,
+  private\deleted-characters.json, is let go by the gamemode in the running
+  world, on the turn after it lands and at a start, the part "saves"
+  included (game\gamemode.js, the release block), and the engine leaves a
+  deleted character's record holding only its form id and the deletion mark.
+  Until then this deleted the record files before the engine started, and
+  took the site's queue of characters deleted at the character choice.
 
   Voice (deletion-requests.json in the folder it runs):
 
@@ -369,106 +348,15 @@ function rollNow(log, now, o) {
   leaves the request where it is, for the next start, and is said. Each line
   here says counts and never a name, a Discord id, a profile id or a form id.
 */
-// -- the release list, taken (#4920), begin --
-/*
-  THE LIST IS TAKEN, NEVER WRITTEN OVER (#4920). private\deleted-characters.json
-  is the requests: Delete-Person.ps1 and Release-List.ps1 merge a new one in
-  whenever they run, while the game server runs too. A server that wrote back
-  the copy it had read, or deleted the file once that copy was done, put
-  back or threw away a request merged in since, and nobody was told.
-
-  So the server never writes that file. It takes it, with a rename, the one
-  step no other write can come between: deleted-characters.json becomes
-  deleted-characters.taking.json, which goes into deleted-characters.taken.json,
-  the server's own, and is deleted. Only the server writes .taken (server-log.js
-  before the engine starts, then the gamemode as it loads, never at once), and
-  its marks and its deleting are there. A request merged in after the take
-  lands in a new deleted-characters.json and is taken at the next start; one
-  merged in before it is in what was taken.
-
-  Taking it in: every id of both, and a part done only where it is done on
-  both, so a part that ran for the ids already taken runs again for the new
-  ones (running again for an id already let go finds nothing). A .taking left
-  by a stop between the rename and the merge goes in first, and a new list is
-  never renamed onto it.
-
-  Answers { list, file, left }: list is what is taken (null for none) and
-  file is .taken; left, when set, is a request file that could not be taken
-  and is left where it is, for a person: { bad, file } for one that is not a
-  list (bad is what it held, null when it would not parse), or { error, file }.
-  A .taken that is not a list answers { bad, file } or { error, file } and no
-  list, so nothing is let go. Server-Log.js carries this same text, and
-  tests\test-4920-taken-list.js holds the two the same.
-*/
-function thornswoodTakeReleaseList(fs, path, priv, valid) {
-  var LIST = path.join(priv, 'deleted-characters.json');
-  var TAKING = path.join(priv, 'deleted-characters.taking.json');
-  var TAKEN = path.join(priv, 'deleted-characters.taken.json');
-  function why(e) { return (e && (e.code || e.message)) || String(e); }
-  function load(p) {
-    var text;
-    try { text = fs.readFileSync(p, 'utf8'); }
-    catch (e) {
-      if (e && e.code === 'ENOENT') { return { none: true }; }
-      return { error: why(e), file: p };
-    }
-    var v = null;
-    try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { v = null; }
-    var wipes = v && v.freezeWipeIds;
-    var wipesOk = v && (v.clearFreezes === undefined || typeof v.clearFreezes === 'boolean') &&
-      (wipes === undefined || (Array.isArray(wipes) && wipes.every(function (id) { return typeof id === 'string' && /^[0-9a-f]{32}$/.test(id); }) && new Set(wipes).size === wipes.length)) &&
-      (v.clearFreezes === true ? Array.isArray(wipes) && wipes.length > 0 : !wipes || wipes.length === 0);
-    return valid(v) && wipesOk ? { list: v } : { bad: v, file: p };
-  }
-  function ids(a, b) {
-    var seen = {}, out = [];
-    (a || []).concat(b || []).forEach(function (n) { if (!seen[n]) { seen[n] = true; out.push(n); } });
-    return out.sort(function (x, y) { return x - y; });
-  }
-  var left = null;
-  var taking = load(TAKING);
-  if (taking.none) {
-    var asked = load(LIST);
-    if (asked.list) {
-      try { fs.renameSync(LIST, TAKING); taking = load(TAKING); }
-      catch (e) { if (!(e && e.code === 'ENOENT')) { left = { error: why(e), file: LIST }; } }
-    } else if (!asked.none) { left = asked; }
-  }
-  if (!taking.none && !taking.list) { left = taking; taking = { none: true }; }
-  var taken = load(TAKEN);
-  if (!taken.none && !taken.list) { return taken; }
-  if (!taking.list) { return { list: taken.list || null, file: TAKEN, left: left }; }
-  var was = taken.list || { profiles: [], actors: [], done: taking.list.done || {} };
-  var a = was.done || {}, b = taking.list.done || {}, done = {};
-  Object.keys(a).forEach(function (k) {
-    if (Object.prototype.hasOwnProperty.call(b, k)) { done[k] = Math.max(a[k], b[k]); }
-  });
-  var list = { profiles: ids(was.profiles, taking.list.profiles), actors: ids(was.actors, taking.list.actors), done: done };
-  function pendingWipes(v) { return v.clearFreezes === true && !(v.done && v.done.restraints) ? v.freezeWipeIds : []; }
-  var wipes = ids(pendingWipes(was), pendingWipes(taking.list)).sort();
-  if (wipes.length) { list.clearFreezes = true; list.freezeWipeIds = wipes; }
-  try {
-    fs.writeFileSync(TAKEN + '.tmp', JSON.stringify(list));
-    fs.renameSync(TAKEN + '.tmp', TAKEN);
-  } catch (e) {
-    return { error: why(e), file: TAKEN };
-  }
-  try { fs.unlinkSync(TAKING); }
-  catch (e) { left = { error: why(e), file: TAKING }; }
-  return { list: list, file: TAKEN, left: left };
-}
-// -- the release list, taken (#4920), end --
 /*
   A WORLD IN MONGODB (#6237). A server whose server-settings.json says
   databaseDriver "mongodb" keeps its change forms in the changeForms
   collection of databaseName, signed in to with databaseUriFile (the
-  server's own connection file, which its task may read). Two things here
-  reach it, through the box's mongosh (Install-Mongo.ps1 lets the server's
+  server's own connection file, which its task may read). One thing here
+  reaches it, through the box's mongosh (Install-Mongo.ps1 lets the server's
   task run it):
-    forget   the part "saves" below: every form whose profileId is one of
-             the list's, taken out of the database before the engine starts,
-             with the engine's own write concern (journaled).
-    people   --people <ids>: the formDesc of every such form, one FORM| line
+    people   --people <ids>: the formDesc of every form whose profileId is one
+             of the ids, one FORM| line
              each and PEOPLE|<n>, for Delete-Person.ps1 to count and to name
              the characters' form ids in the release list, without a copy of
              the world anywhere. It runs this file beside the server, so the
@@ -494,11 +382,6 @@ const WORLD_PEOPLE_JS = [
   "    let n = 0;",
   "    coll.find(theirs, { _id: 0, formDesc: 1 }).sort({ formDesc: 1 }).forEach((d) => { print('FORM|' + d.formDesc); n++; });",
   "    print('PEOPLE|' + n);",
-  "  } else if (plan.op === 'forget') {",
-  "    const r = coll.deleteMany(theirs, { writeConcern: { w: 1, j: true } });",
-  "    const left = coll.countDocuments(theirs);",
-  "    if (left) fail(left + ' of their forms are still there');",
-  "    print('FORGOT|' + r.deletedCount);",
   "  } else fail('the plan names no step this knows: ' + plan.op);",
   "} catch (e) { fail(String(e && e.message ? e.message : e)); }"
 ].join('\n');
@@ -530,21 +413,16 @@ function worldPeople(settings, op, profiles) {
   }
 }
 
-const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
-
 function startDeletions(dir, now) {
   const out = [];
   const say = (m) => out.push('deletions: ' + m);
   const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   // undefined for a file that is not there, null for one that will not
-  // parse or be read (said), the value otherwise, its text kept for writeJson.
-  const texts = new Map();
+  // parse or be read (said), the value otherwise.
   function readJson(p) {
     let t;
     try { t = fs.readFileSync(p, 'utf8'); }
     catch (e) { if (e.code === 'ENOENT') return undefined; say(path.basename(p) + ' could not be read (' + e.code + ')'); return null; }
-    texts.set(p, t);
     try { return JSON.parse(t.replace(/^\uFEFF/, '')); }
     catch (e) { say(path.basename(p) + ' will not parse'); return null; }
   }
@@ -557,119 +435,10 @@ function startDeletions(dir, now) {
       return false;
     }
   }
-  // A JSON file back the shape it came in: indented if it was, its last line ending kept.
-  function writeJson(p, v) {
-    const was = texts.get(p) || '';
-    const indent = /^[\[{]\s*\r?\n/.test(was) ? 2 : 0;
-    return writeFile(p, JSON.stringify(v, null, indent || undefined) + (/\n$/.test(was) ? '\n' : ''));
-  }
   const ids = (a) => Array.isArray(a) && a.every((n) => Number.isSafeInteger(n) && n > 0);
-  // One shape for a character's form id (#2870); game\form-id.js is the
-  // original and tests\test-2870-form-id-shape.js keeps this copy the same.
-  function isFormId(n) {
-    return Number.isSafeInteger(n) && n > 0xff000000 && n <= 0xffffffff;
-  }
   const counts = {};
   const count = (k, n) => { if (n) counts[k] = (counts[k] || 0) + n; };
   const said = () => Object.keys(counts).map((k) => k + ' ' + counts[k]).join(', ') || 'nothing of theirs';
-
-  // ---- the game server
-  const settings = readJson(path.join(dir, 'server-settings.json'));
-  if (isObj(settings)) {
-    const priv = path.join(dir, settings.privDir ? String(settings.privDir) : 'private');
-    const validList = (l) => isObj(l) && ids(l.profiles) && (l.actors === undefined || (Array.isArray(l.actors) && l.actors.every(isFormId))) &&
-      (l.done === undefined || (isObj(l.done) && Object.keys(l.done).every((k) => Number.isSafeInteger(l.done[k]) && l.done[k] > 0)));
-    // Taken, never written over (thornswoodTakeReleaseList, above, #4920).
-    const got = thornswoodTakeReleaseList(fs, path, priv, validList);
-    if (got.left) {
-      say(path.basename(got.left.file) + (got.left.error
-        ? ' could not be taken (' + got.left.error + '), so the requests in it wait for the next start'
-        : ' is not a list of deleted characters, so ' + (got.list ? 'the requests in it were not taken,' : 'nothing was removed') + ' and it is left as it is'));
-    }
-    const listFile = got.file;
-    const list = got.error || got.bad !== undefined ? null : (got.list || undefined);
-    if (got.error) {
-      say(path.basename(listFile) + ' could not be read or written (' + got.error + '), so nothing was removed');
-    } else if (list === null) {
-      say(path.basename(listFile) + ' is not a list of deleted characters, so nothing was removed and it is left as it is');
-    } else if (list !== undefined && !(isObj(list.done) && has(list.done, 'saves'))) {
-      const P = new Set(list.profiles);
-      const mine = (v) => P.has(Number(v));
-      let whole = true;
-      if (settings.databaseDriver === 'mongodb') {
-        // The engine is not started yet, so nothing writes their forms back.
-        const r = worldPeople(settings, 'forget', list.profiles);
-        const got = r.lines ? r.lines.filter((l) => /^FORGOT\|\d+$/.test(l)) : [];
-        if (got.length) count('characters', Number(got[0].split('|')[1]));
-        else { say('their characters in ' + settings.databaseName + ' were not taken out: ' + (r.error || 'mongosh said nothing')); whole = false; }
-      } else if (settings.databaseDriver && settings.databaseDriver !== 'file') {
-        say('the saves are in ' + settings.databaseDriver + ', not in files, so their characters were not removed and the part waits');
-        whole = false;
-      } else {
-        const forms = path.join(dir, settings.databaseName ? String(settings.databaseName) : 'world', 'changeForms');
-        const batchFile = path.join(forms, '.pending-batch');
-        if (fs.existsSync(batchFile)) {
-          let theirs = true;
-          try {
-            const j = JSON.parse(fs.readFileSync(batchFile, 'utf8'));
-            theirs = !Array.isArray(j.batch) || j.batch.some((e) => {
-              try { return mine(JSON.parse(e.json).profileId); } catch (e2) { return true; }
-            });
-          } catch (e) { theirs = true; }
-          if (theirs) {
-            say('an unfinished save in ' + path.relative(dir, forms) + ' holds one of their characters, or could not be read; the server replays it as it starts, so their characters go at the next start');
-            whole = false;
-          }
-        }
-        let names = [];
-        try { names = fs.readdirSync(forms); }
-        catch (e) { if (e.code !== 'ENOENT') { say(path.relative(dir, forms) + ' could not be listed (' + e.code + ')'); whole = false; } }
-        for (const n of names) {
-          if (!/\.json$/i.test(n) || n[0] === '.') continue;
-          const p = path.join(forms, n);
-          let o;
-          try { o = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')); }
-          catch (e) { count('change forms that would not parse, so were not read', 1); continue; }
-          if (!isObj(o) || !(Number(o.profileId) > 0) || !mine(o.profileId)) continue;
-          try { fs.unlinkSync(p); count('characters', 1); }
-          catch (e) { say('a change form could not be deleted (' + e.code + ')'); whole = false; }
-        }
-      }
-      // Each file keyed by profile, in its own shape.
-      const keyed = [
-        ['characters.json', 'cards', (v) => isObj(v.who) ? [v.who, (k) => mine(k)] : null],
-        ['mod-settings.json', 'mod menu choices', (v) => isObj(v.who) ? [v.who, (k) => mine(k)] : null],
-        ['take-limit.json', 'take counts', (v) => isObj(v.counts) ? [v.counts, (k) => mine(k.split('|')[0])] : null],
-        ['last-left.json', 'last-left times', (v) => [v, (k) => mine(k)]]
-      ];
-      for (const [f, label, pick] of keyed) {
-        const p = path.join(priv, f);
-        const v = readJson(p);
-        if (v === undefined) continue;
-        if (!isObj(v)) { if (v !== null) say(f + ' is not the shape it should be'); whole = false; continue; }
-        const at = pick(v);
-        if (!at) continue;
-        let n = 0;
-        for (const k of Object.keys(at[0])) if (at[1](k)) { delete at[0][k]; n++; }
-        if (!n) continue;
-        if (writeJson(p, v)) count(label, n);
-        else whole = false;
-      }
-      if (whole) {
-        const done = Object.assign({}, isObj(list.done) ? list.done : {}, { saves: now });
-        if (RELEASE_PARTS.every((k) => has(done, k))) {
-          try { fs.unlinkSync(listFile); say('saves: ' + said() + '; every part is done, and the list is gone'); }
-          catch (e) { say('saves: ' + said() + '; the list could not be deleted (' + e.code + ')'); }
-        } else if (writeFile(listFile, JSON.stringify(Object.assign({}, list, { profiles: list.profiles, actors: list.actors || [], done })))) {
-          say('saves: ' + said() + '; the gamemode lets go of the registers as it loads');
-        } else {
-          say('saves: ' + said() + '; the list could not be marked, so this part runs again at the next start');
-        }
-      } else {
-        say('saves: ' + said() + '; the part waits for the next start');
-      }
-    }
-  }
 
   // ---- voice
   const voiceFile = path.join(dir, 'deletion-requests.json');
@@ -800,7 +569,7 @@ function ageAside(dir, now, days) {
   return out;
 }
 
-function run(o) {
+async function run(o) {
   const log = o.log;
   const state = { fd: null, bytes: 0, day: 0, rollAfter: 0, lost: 0, lostSince: 0, lostWhy: '' };
   const pending = [];
@@ -990,7 +759,7 @@ if (require.main === module) {
   const code = cli();
   if (code !== undefined) process.exitCode = code;
 } else {
-  module.exports = { WORLD_PEOPLE_JS, worldPeople, KEEP_DAYS, ALSO_DAYS, MAX_BYTES, rolledFiles, trimFile, sweep, rollFile, rollAtStart, rollNow, lineTime, parseArgs, ageAlso, startDeletions, RELEASE_PARTS, ASIDE_DAYS, ageAside };
+  module.exports = { WORLD_PEOPLE_JS, worldPeople, KEEP_DAYS, ALSO_DAYS, MAX_BYTES, rolledFiles, trimFile, sweep, rollFile, rollAtStart, rollNow, lineTime, parseArgs, ageAlso, startDeletions, ASIDE_DAYS, ageAside };
 }
 
 // Run as a program. A function, so a stop is a return and not node's exit
@@ -1016,6 +785,6 @@ function cli() {
     for (const l of rollNow(o.log, Date.now(), o)) console.log(l);
     return 0;
   }
-  run(o);
+  run(o).catch((e) => { process.stderr.write('[server-log] could not start wrapper: ' + (e.code || e.message) + '\\n'); process.exitCode = 1; });
   return undefined;
 }
