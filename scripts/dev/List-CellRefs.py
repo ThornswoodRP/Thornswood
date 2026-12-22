@@ -48,6 +48,12 @@ memory: off from the start, waiting on a parent, or kept by the server.
 names: --near 138ce:Skyrim.esm,0,0,9999 lists all of Morthal's inn. A
 locked reference prints "lock" (its level and key) and an owned one
 "owner" (#9508), so the chests a tester found shut can be named.
+What works a reference is printed too (#9928), so a way through a dungeon
+can be followed from the records: "activatedBy", the references whose
+activation activates it, each with its delay in seconds; "links", the
+references it is linked to, each with its keyword or null; and "scripts",
+the scripts put on this placement with the values given there. The scripts
+of its base are the Records lister's.
 A plugin whose name has spaces is written with _ for each on the deploy
 gate's line, which splits on spaces (#9547): --near
 23cd0:Populated_Cities_Towns_Villages_Legendary.esp,0,0,9999 is the cellar
@@ -203,10 +209,55 @@ def main():
     return 0
 
 
+def placed_scripts(pl, b):
+    """[(script, [(property, value)])] of a placed reference's VMAD, which has
+    no fragments after its scripts. An object's value is its key; the rest
+    are the values themselves. A property type or an end that is not the
+    game's layout stops the lister, so a misread is never printed."""
+    version, form, count = struct.unpack_from('<hhH', b, 0)
+    at = [6]
+
+    def take(fmt):
+        out = struct.unpack_from('<' + fmt, b, at[0])
+        at[0] += struct.calcsize('<' + fmt)
+        return out if len(out) > 1 else out[0]
+
+    def text():
+        n = take('H')
+        at[0] += n
+        return b[at[0] - n:at[0]].decode('latin-1')
+
+    def thing():
+        fid = take('HhI')[2] if form == 2 else take('IhH')[0]
+        return pl.key(fid) if fid else None
+
+    kinds = {1: thing, 2: text, 3: lambda: take('i'), 4: lambda: round(take('f'), 4), 5: lambda: bool(take('B'))}
+    scripts = []
+    for _ in range(count):
+        name = text()
+        if version >= 4:
+            take('B')
+        values = []
+        for _ in range(take('H')):
+            prop, kind = text(), take('B')
+            if version >= 4:
+                take('B')
+            if kind % 10 not in kinds or kind > 15:
+                raise ValueError('%s has a property of type %d on a placed reference' % (name, kind))
+            read = kinds[kind % 10]
+            values.append((prop, [read() for _ in range(take('I'))] if kind > 10 else read()))
+        scripts.append((name, values))
+    if at[0] != len(b):
+        raise ValueError('a placed reference\'s scripts read to %d of %d bytes' % (at[0], len(b)))
+    return scripts
+
+
 def ref_record(pl, p, size, flags):
-    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock) and
-    XOWN (owner) of one REFR or ACHR."""
+    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock),
+    XOWN (owner), XAPR (what activates it), XLKR (links) and VMAD (scripts)
+    of one REFR or ACHR."""
     base, pos, scale, parent, opposite, lock, owner = None, None, 1.0, None, False, None, None
+    activated_by, links, vmad = [], [], None
     for t, b in wb.subs(pl.body(p, size, flags)):
         if t == b'NAME':
             base = pl.key(struct.unpack_from('<I', b)[0])
@@ -223,8 +274,17 @@ def ref_record(pl, p, size, flags):
             lock = dict(level=b[0], key=pl.key(key) if key else None)
         elif t == b'XOWN' and len(b) >= 4:
             owner = pl.key(struct.unpack_from('<I', b)[0])
+        elif t == b'XAPR' and len(b) >= 8:
+            activated_by.append((pl.key(struct.unpack_from('<I', b)[0]), round(struct.unpack_from('<f', b, 4)[0], 3)))
+        elif t == b'XLKR' and len(b) >= 4:
+            # A keyword then the reference, or the reference alone.
+            ids = struct.unpack_from('<%dI' % (len(b) // 4), b)
+            links.append((pl.key(ids[0]) if len(ids) > 1 and ids[0] else None, pl.key(ids[min(1, len(ids) - 1)])))
+        elif t == b'VMAD':
+            vmad = b
     return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite,
-                lock=lock, owner=owner, by=pl.name)
+                lock=lock, owner=owner, activated_by=activated_by, links=links,
+                scripts=lambda: placed_scripts(pl, vmad) if vmad else [], by=pl.name)
 
 
 def walk_refs(plugins, keep):
@@ -273,6 +333,18 @@ def describe(world, k, r):
                        'key': world.desc(r['lock']['key']) if r['lock']['key'] else None}
     if r.get('owner'):
         out['owner'] = world.desc(r['owner'])
+    # What works it (#9928).
+    if r.get('activated_by'):
+        out['activatedBy'] = [{'ref': world.desc(k), 'after': delay} for k, delay in r['activated_by']]
+    if r.get('links'):
+        out['links'] = [{'keyword': world.desc(kw) if kw else None, 'ref': world.desc(k)} for kw, k in r['links']]
+    # Read here and not for every reference of the load order, when only a few
+    # are printed.
+    scripts = r['scripts']() if r.get('scripts') else []
+    if scripts:
+        def said(v):
+            return [said(x) for x in v] if isinstance(v, list) else world.desc(v) if isinstance(v, tuple) else v
+        out['scripts'] = {name: {prop: said(v) for prop, v in values} for name, values in scripts}
     return out
 
 

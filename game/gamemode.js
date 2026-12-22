@@ -7724,12 +7724,26 @@ function isGame(baseDesc) {
   handed over a press, as many as the owner's yield for their rank. Nothing
   about what is in the list is written down here, so a plugin update that
   changes the fish changes what is caught.
+
+  THE SPIDER EGG SACS ARE THE HUNTER'S (#4649, Patrick's answer A on the
+  page, 22 December 2026). Recipes ask for Spider Egg, and no animal's death
+  item holds one: read on the box that day, a frostbite spider gives only its
+  venom and a treasure list. The eggs are in two containers spiders' lairs are
+  full of, TreasSpiderEggSac01 (3fa7d) and TreasSpiderWebSac (2066a, the web
+  sac with a meal in it), one Spider Egg each. A container in the world holds
+  nothing the world put there (dungeon-loot.md), so the sacs gave nothing.
+  Now a sac is the hunter's like a rack: one item, produce rather than a list,
+  at novice (the egg is 5 gold, a novice's price in the hunt table), on the
+  hanging game's wait. press is the word the press says when somebody stands
+  too far off.
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
   '17b9e1:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'catch', list: '19647b:WindhelmSSE.esp' },
   '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
-  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' }
+  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
+  '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
+  '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' }
 };
 
 /*
@@ -9071,7 +9085,7 @@ function game(actorId, refrId, baseDesc) {
   const hung = rack.row;
   const who = rack.owner;
   const tuning = who.tuning();
-  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this rack.';
+  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this ' + (hung.press || 'rack') + '.';
   const stock=globalThis.__thornswoodResourceStock;
   if(!stock) return 'This rack is unavailable for now.';
 
@@ -97177,8 +97191,8 @@ function questItemBlocked(baseId) {
     joined again. The server had saved that place and loaded the character
     into it, under the floor, and it fell out of the world.
 
-    A flight that ends in its owner's game comes down where that game puts
-    the character. A flight that ends with the game gone (a quit, joining
+    A flight that ends in its owner's game comes down where the body fits
+    (ownerScript below). A flight that ends with the game gone (a quit, joining
     again, a server restart) has nobody to come down, so the place it reached
     is not one the character stands at. The last place the character stood
     is where the flight took off: saved with the character when flight
@@ -97447,18 +97461,82 @@ function questItemBlocked(baseId) {
     // Still fail the reload visibly and retain the old authority timer.
     if (failures.length) { throw failures[0]; }
   }
+  /*
+    WHERE A FLIGHT ENDS (#9533). The game's collision switch looks at nothing
+    when it goes back on: a body inside a wall when flight ends is shut inside
+    it. On Main on 17 Dec a tester in god mode, which is flight, was stuck in
+    a dungeon's wall that way. So the owner's game finds where the body fits
+    first, moves it there, and only then switches collisions on.
+
+    The places it asks about are where the body is, straight down from there,
+    and where the flight has been, nearest first. sp.checkDungeonGeometry says
+    whether a body has ground, headroom and space at a place. A house seen from
+    outdoors is a hollow shell with ground and room inside and no way out, so
+    outdoors a place close by with nothing far above it comes before one under
+    a roof. Flight stays on until it has answered. A flight with no such place in reach, high in open
+    air, ends where it is, and the character falls as the game has it.
+  */
   function ownerScript() {
     return [
       '(function(){',
-      'var sp=ctx.sp,v=ctx.value||{};if(!sp){return;}',
+      'var sp=ctx.sp,v=ctx.value||{},st=ctx.state;if(!sp){return;}',
       'var store=sp.storage;if(!store){sp.printConsole("staff tools: native mode storage unavailable");return;}',
       'var allowed=v.run==='+JSON.stringify(RUN)+'&&Number(v.until)>Date.now();',
-      'var signature=String(v.seq)+"|"+allowed;if(ctx.state.thornswoodToolAttempt===signature){return;}ctx.state.thornswoodToolAttempt=signature;',
+      'var fly=allowed&&v.fly===true,god=allowed&&v.godmode===true,flying=store.thornswoodStaffFlight===true;',
+      'var signature=String(v.seq)+"|"+allowed,fresh=st.thornswoodToolAttempt!==signature;st.thornswoodToolAttempt=signature;',
+      'var STEP=64,REACH=4000,DROP=128,BATCH=6,NEAR=8,BODY=128,SKY=1024;',
+      'function far(a,b){return Math.sqrt((a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2]));}',
+      'function here(){',
+      ' var me=sp.Game.getPlayer(),at=me.getWorldSpace()||me.getParentCell();',
+      ' return at?{place:at.getFormID(),outdoors:!!me.getWorldSpace(),pos:[me.getPositionX(),me.getPositionY(),me.getPositionZ()]}:null;',
+      '}',
+      'function flight(on){sp.Debug.toggleCollisions();store.thornswoodStaffFlight=on;store.thornswoodStaffTrail=null;st.thornswoodLanding=null;}',
+      'function remember(){',
+      ' var h=here();if(!h){return;}',
+      ' var t=store.thornswoodStaffTrail;if(!t||t.place!==h.place){t=store.thornswoodStaffTrail={place:h.place,points:[],last:null};}',
+      ' if(t.last&&far(t.last,h.pos)<STEP){return;}t.last=h.pos;',
+      ' var known=false;t.points=t.points.filter(function(p){var d=far(p,h.pos);if(d<STEP){known=true;}return d<=REACH;});',
+      ' if(!known){t.points.push(h.pos);}',
+      '}',
+      'function places(h){',
+      ' var t=store.thornswoodStaffTrail,out=[h.pos];',
+      ' for(var d=DROP;d<=REACH;d+=DROP){out.push([h.pos[0],h.pos[1],h.pos[2]-d]);}',
+      ' if(t&&t.place===h.place){out=out.concat(t.points.filter(function(p){return far(p,h.pos)<=REACH;}));}',
+      ' out.sort(function(a,b){return far(a,h.pos)-far(b,h.pos);});',
+      ' var open=h.outdoors?out.filter(function(p){return far(p,h.pos)<=SKY;}):[];',
+      ' return open.map(function(p){return {pos:p,radius:32,height:SKY};}).concat(out.map(function(p){return {pos:p,radius:32,height:BODY};}));',
+      '}',
+      'function land(){',
+      ' if(sp.Ui.isMenuOpen("Loading Menu")){return;}',
+      ' var h=here(),job=st.thornswoodLanding;if(!h){return;}',
+      ' if(!job||job.place!==h.place){job=st.thornswoodLanding={place:h.place,places:places(h),next:0,busy:false,spot:null,moved:false,why:""};}',
+      ' if(job.why){sp.printConsole("staff tools: flight ends where it is: "+job.why);flight(false);return;}',
+      ' if(job.busy){return;}',
+      ' if(job.spot){',
+      '  if(job.moved||far(job.spot,h.pos)<=NEAR){flight(false);return;}',
+      '  job.busy=true;',
+      '  sp.Game.getPlayer().setPosition(job.spot[0],job.spot[1],job.spot[2]).then(function(){job.busy=false;job.moved=true;},function(e){job.busy=false;job.why=String(e);});',
+      '  return;',
+      ' }',
+      ' var ask=job.places.slice(job.next,job.next+BATCH);',
+      ' if(!ask.length){job.why="no ground with room for the body within reach";return;}',
+      ' var answer;',
+      ' try{answer=sp.checkDungeonGeometry(h.place,ask);}',
+      // The engine takes one question at a time, and a dungeon may be asking its own.
+      ' catch(e){if(/already queued/.test(String(e))){return;}job.why=String(e);return;}',
+      ' job.busy=true;',
+      ' answer.then(function(said){',
+      '  job.busy=false;',
+      '  for(var i=0;i<ask.length;i++){if(said[i]&&said[i].status==="valid"){job.spot=[ask[i].pos[0],ask[i].pos[1],said[i].groundZ];return;}}',
+      '  if(said[0]&&said[0].status==="unloaded"&&job.next===0){if(st.thornswoodLanding===job){st.thornswoodLanding=null;}return;}',
+      '  job.next+=ask.length;',
+      ' },function(e){job.busy=false;job.why=String(e);});',
+      '}',
       'try {',
-      ' var fly=allowed&&v.fly===true,god=allowed&&v.godmode===true;',
-      ' if((store.thornswoodStaffFlight===true)!==fly){sp.Debug.toggleCollisions();store.thornswoodStaffFlight=fly;}',
-      ' if(store.thornswoodStaffGod!==god){sp.Debug.setGodMode(god);store.thornswoodStaffGod=god;}',
-      '}catch(e){sp.printConsole("staff tools: could not apply native mode: "+e);}',
+      ' if(fresh&&store.thornswoodStaffGod!==god){sp.Debug.setGodMode(god);store.thornswoodStaffGod=god;}',
+      ' if(fly){st.thornswoodLanding=null;if(!flying&&fresh){flight(true);}if(store.thornswoodStaffFlight===true){remember();}}',
+      ' else if(flying){try{land();}catch(e){sp.printConsole("staff tools: flight ends where it is: "+e);flight(false);}}',
+      '}catch(e){if(fresh){sp.printConsole("staff tools: could not apply native mode: "+e);}}',
       '})();'
     ].join('\n');
   }
