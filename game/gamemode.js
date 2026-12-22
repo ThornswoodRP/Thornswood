@@ -21821,7 +21821,7 @@ log('gamemode loaded:',
       var id = 0;
       try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
-      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until, forced: row.forced === true };
+      rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
     return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0 };
   }
@@ -21991,7 +21991,7 @@ log('gamemode loaded:',
       var pool=pools()[kind].filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
       if(!pool.length)return false;
       var rec=pool[Math.floor(unit()*pool.length)],id=Number(idOf(rec.desc));
-      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,hex:id.toString(16),until:Date.now()+minutes*60000,forced:true};
+      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,until:Date.now()+minutes*60000,forced:true};
     }
     state.weatherRevision=previousRevision+1;
     if(!saveState()){
@@ -22018,7 +22018,6 @@ log('gamemode loaded:',
       kind: kind,
       desc: rec.desc,
       id: id || 0,
-      hex: id ? Number(id).toString(16) : '',
       until: now + minutes * 60000,
       minutes: minutes
     };
@@ -22272,8 +22271,9 @@ log('gamemode loaded:',
     var roll = pushClimate(actorId, climate);
     var place = n.place || '';
     var sky = n.sky || '';
-    if (roll && roll.hex) {
-      sky = String(roll.hex).toLowerCase();
+    if (roll && roll.id) {
+      // By plugin, as the needs record keeps it (#9874).
+      sky = roll.desc;
       // Ground snow stays the snow place. A clear sky is not that place,
       // and a snow roll does not turn bare ground into it. Falling snow
       // is still the weather record, read by exposure, not this place.
@@ -70146,7 +70146,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         The symptom was the meter looking exactly like it did before any of it
         was written, which is the most expensive kind of bug there is.
       */
-      sky: String(v.sky || ''),
+      // The weather by its plugin (#9874), "817:Cathedral Weathers.esp". A bare
+      // number is no weather: it says nothing without the load order it was
+      // read under, and the next /place or tick names the sky again.
+      sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -71114,8 +71117,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   var skyIndex = null;
 
-  function weatherRow(hexId) {
-    if (!hexId) { return null; }
+  function weatherRow(desc) {
+    if (!desc) { return null; }
     if (!skyIndex) {
       skyIndex = {};
       var table = null;
@@ -71129,12 +71132,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           if (!Object.prototype.hasOwnProperty.call(table, d)) { continue; }
           var id = 0;
           try { id = idOf(d); } catch (e) { id = 0; }
-          if (id) { skyIndex[id.toString(16)] = table[d]; n++; }
+          if (id) { skyIndex[descOfForm(id).toLowerCase()] = table[d]; n++; }
         }
       }
       nlog('weather: ' + n + ' resolved in this load order');
     }
-    return skyIndex[String(hexId).toLowerCase()] || null;
+    return skyIndex[String(desc).toLowerCase()] || null;
   }
 
   /*
@@ -72537,7 +72540,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       to the whole time they were standing somewhere else.
     */
     var n = settle(actorId);
-    var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
+    // The client's id is this load order's; what is kept is the weather's
+    // plugin and its number in it (#9874).
+    var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
     var isNight = String(night) === '1';
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
