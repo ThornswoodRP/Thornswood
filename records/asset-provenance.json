@@ -707,7 +707,7 @@
     },
     {
       "path": "game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json",
-      "sha256": "47526b7a08114c0753d544c1810879a4584885151e0700f2fcf85f84039ca723",
+      "sha256": "cf4b1779e4437a8a7540bd982ca64c56eb0801d708c24a6af0ba54cc5d620f49",
       "what": "Thornswood's config for the collection's crafting menu, Constructible Object Custom Keyword System (#3133): three headers by item type, weapons, armour and arrows and bolts, each with its material groups inside, made of keyword names and Thornswood's own label keys. Named for Thornswood-Content.esp, so the menu reads it after the collection's own configs and it moves weapons, armour and arrows out of the one shared WEAPONS & ARMOR header. Hash as git stores it, with LF line endings.",
       "published": "Every pack and the installer (Data\\SKSE\\Plugins\\CraftingCategories)",
       "source": "Written for Thornswood on 26 Oct 2026. The keyword names are the records' own: Skyrim's and its add-ons', and the ones Immersive Armors and More Craftable Equipment add to the load order, read from the collection's revision 4 plugins; the layout follows the mod's own schema. On 13 Dec 2026 (#8441, Refs #4650) six more material keywords the load order's own armour already carries were named in the groups their materials belong to, read from the whole load order with List-ArmourMaterials.py. On 21 Dec 2026 (#9255) a Furniture header was added with a group for each category of game/data/furniture.json, by Thornswood's own keywords",
@@ -720,10 +720,10 @@
     },
     {
       "path": "game/ours/Data/Interface/Translations/Thornswood-Content_ENGLISH.txt",
-      "sha256": "0b5c333e235e89831202b49dc7aae2a25034cb1a6607d899ac6292a4035336fd",
+      "sha256": "ea5e78ebb74ed9c0c6c4650f1dcaf3adb325a8220127cb0fad95d65a6d1cf7b3",
       "what": "The English names of the crafting menu's headers and material groups that Thornswood-Content.json defines (#3133), one tab separated line per label key, in the UTF-16 with a byte order mark that Skyrim reads a translation file in. The game reads it because it is named for Thornswood-Content.esp.",
       "published": "Every pack and the installer (Data\\Interface\\Translations)",
-      "source": "Written for Thornswood on 26 Oct 2026. The names of the Furniture header and its groups were added on 21 Dec 2026 (#9255)",
+      "source": "Written for Thornswood on 26 Oct 2026. The names of the Furniture header and its groups were added on 21 Dec 2026 (#9255), and the plain metal and leather groups sort first since 22 Dec 2026 (#8446)",
       "creator": "Thornswood",
       "licence": "Thornswood's own",
       "attribution": "None asked",
