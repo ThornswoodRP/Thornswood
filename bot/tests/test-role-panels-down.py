@@ -125,9 +125,16 @@ async def main():
 
 asyncio.run(main())
 
+
+def makes_buttons(path):
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    return any(w in text for w in ('thornswood:office:', 'thornswood:faction:'))
+
+
 makes = [os.path.basename(p) for p in glob.glob(os.path.join(HERE, '*.py'))
          if os.path.basename(p) != 'bot_panels_down.py'
-         and any(w in open(p, encoding='utf-8').read() for w in ('thornswood:office:', 'thornswood:faction:'))]
+         and makes_buttons(p)]
 yes('T5 no part of the bot makes those buttons again' + (': ' + ', '.join(makes) if makes else ''), not makes)
 
 print('')
