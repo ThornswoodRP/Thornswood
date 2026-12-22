@@ -213,6 +213,8 @@ try:
     yes('T4 a turned, moved node places the box (%s)' % json.dumps(turned),
         near(turned.get('center'), [100, 0, 7]) and near(turned.get('halfExtents'), [40, 30, 7])
         and turned.get('turned') is True)
+    yes('T4 it is turned the way the node is, a quarter to the left (#9933: %s)' % turned.get('turn'),
+        turned.get('turn') == [[0, -1, 0], [1, 0, 0], [0, 0, 1]])
     wall = (by.get('traps\\wall.nif') or [{}])[0]
     planes = wall.get('planes') or []
     yes('T5 a convex phantom gives its bounds and planes (%s)' % json.dumps(wall),

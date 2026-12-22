@@ -135,9 +135,13 @@ def av_object(b, at, strings):
     o += 4
     t = struct.unpack_from('<3f', b, o)
     o += 12
-    m = struct.unpack_from('<9f', b, o)                 # m11 m21 m31 m12 ... (nif.xml Matrix33)
+    # The turn's rows one after the other, as the game applies it to a point
+    # standing up beside it. nif.xml calls the second float m21, which reads as
+    # a column; taken so, a skeleton's hands sat 40 units behind its back
+    # (#9933).
+    m = struct.unpack_from('<9f', b, o)
     o += 36
-    rot = ((m[0], m[3], m[6]), (m[1], m[4], m[7]), (m[2], m[5], m[8]))
+    rot = (m[0:3], m[3:6], m[6:9])
     s = struct.unpack_from('<f', b, o)[0]
     o += 4 + 4                                          # scale, collision
     name = strings[name_i] if 0 <= name_i < len(strings) else ''
