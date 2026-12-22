@@ -198,8 +198,8 @@ foreach ($f in $files) {
 foreach ($k in @($found.Keys | Sort-Object)) { Write-Host ("      {0}: {1}" -f $k, $found[$k]) }
 # The ones that exist today, named rather than counted.
 foreach ($want in @(
-        @{ File = 'build-pr.yml'; Jobs = 'gate,gate-linux' },
-        @{ File = 'build.yml'; Jobs = 'gate,gate-linux' },
+        @{ File = 'build-pr.yml'; Jobs = 'gate,gate-linux,homes' },
+        @{ File = 'build.yml'; Jobs = 'gate,gate-linux,homes' },
         @{ File = 'gate-map.yml'; Jobs = 'trace,linux' },
         @{ File = 'harnesses.yml'; Jobs = 'harnesses' },
         @{ File = 'merge-release.yml'; Jobs = 'checks,checks-linux' },
