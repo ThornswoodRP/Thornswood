@@ -22,6 +22,8 @@
   packTick after the move, as the server's tick does.
 */
 
+const COURT_GOLD = require('./court-gold');
+
 function receipts(mp) {
   const live = new Map();
   const ids = new Map();
@@ -104,6 +106,8 @@ function pieces(prop) {
   return [
     cut(prop, '  // -- pack first (#4901), begin --', '  // -- pack first (#4901), end --'),
     cut(prop, '  function goldCut(', '\n  }\n'),
+    // The court's share of a board fee, and what its history calls it (#9846).
+    cut(prop, '  var HOLD_TOWN = {', '};'), cut(prop, '  function boardFeeWhat(', '\n  }\n'), COURT_GOLD.pieces(prop),
     LANDINGS.map(function (n) { return cut(prop, '  function ' + n + '(', '\n  }\n'); }).join('\n'),
     OWING.map(function (n) { return cut(prop, '  function ' + n + '(', '\n  }\n'); }).join('\n'),
     'var debits = [];',

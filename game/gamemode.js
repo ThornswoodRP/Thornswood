@@ -60387,7 +60387,7 @@ function thornswoodCourts(env) {
     }).reverse();
   }
   function courtName(hold) { return town(hold) + ' Court'; }
-  function proclaim(hold, args, who) {
+  function post(hold, args, who) {
     var pid = who.pid;
     if (!isOfficer(hold, pid)) { return 'Only the court sets proclamations.'; }
     if (env.silenced(pid)) { return 'You are silenced.'; }
@@ -60488,7 +60488,7 @@ function thornswoodCourts(env) {
       if (verb === 'shift') { return shift(hold, args[0] === true, who.pid); }
       if (verb === 'taxes') { return setTaxes(hold, args[0], who.pid); }
       if (verb === 'fares') { return setFares(hold, args[0], who.pid); }
-      if (verb === 'proclaim') { return proclaim(hold, args, who); }
+      if (verb === 'proclaim') { return post(hold, args, who); }
       if (verb === 'takedown') { return takeDown(hold, args[0], who.pid); }
       return undefined;
     }

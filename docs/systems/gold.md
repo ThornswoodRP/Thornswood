@@ -70,8 +70,8 @@ Gold pays, when the system that asks for it exists:
 | Guild work | Each good's count times its reward price | The person who turned it in. Created. Not the trader's purse |
 | A dungeon chest | What its place's tier pays | The person who opened it. Created |
 | A body | A little, and most give none | The person who looted it. Created |
-| A carriage | 10 to a stop in the same hold, 20 to another hold, unless the hold sets its own | A third to each of the two courts' coffers. The rest leaves the world |
-| A ferry | 10, Solstheim's own ferry included, unless the hold sets its own | The same |
+| A carriage | 10 to a stop in the same hold, 20 to another hold | A third to each of the two courts' coffers. The rest leaves the world. A hold may set its own fares |
+| A ferry | 10, Solstheim's own ferry included | The same |
 | The crossing to Solstheim, the Northern Maiden between Windhelm and Raven Rock | 40 | The same |
 | A hold's sales tax | A share of a stall sale, or of what a guild trader pays, that the Jarl sets | The court's coffer. It comes out of what the seller is handed |
 | A hold's weekly tax | What the Jarl sets, for a claimed building or a farm plot | The hold's drop box takes it, and it goes on to the court's coffer |

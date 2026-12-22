@@ -106,7 +106,6 @@ const seeding = (function () {
   const b = prop.indexOf('  /** The hold whose board somebody is standing at', a);
   return (a < 0 || b < 0) ? null : prop.slice(a, b);
 })();
-const holdTowns = slice(prop, '  var HOLD_TOWN = {', '};');
 yes('the fees, the ten ledgers with deposit, and the board seeding are in the property block',
     !!fees && !!ledger && ledger.indexOf('function deposit(') > 0 && !!seeding && !!HAUL_HOW);
 const chargenLine = gm.split('\n').find(function (l) { return l.indexOf('const CHARGEN = ') === 0; });
@@ -233,9 +232,8 @@ function boot(reg, w, opts) {
     'var haulShort = {};',
     'var boardReads = {};',
     HAUL_HOW,
-    holdTowns, fees,
+    fees,
     'var dropbox = loadPart("dropbox", {}); var BOX_LOG_KEEP = 100;', fn('dropboxOf'), fn('boxLog'),
-    COURT_GOLD.pieces(prop).replace('var courtBook = {', 'var courtBook = reg.courtBook ? JSON.parse(JSON.stringify(reg.courtBook)) : {'),
     ledger,
     seeding,
     'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
