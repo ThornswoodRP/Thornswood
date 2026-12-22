@@ -10,11 +10,15 @@ masters delete is left out, every editor id names its tier, and anything the
 copier does not know stops the build. Then the content builder's writer puts
 the copies in the plugin and they read back as built. Read only.
 """
+import builtins
 import importlib.util
+import json
+import os
 from pathlib import Path
 import struct
 import sys
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts/mods'))
@@ -22,6 +26,9 @@ import dungeon_copies as DC  # noqa: E402
 SPEC = importlib.util.spec_from_file_location('content', ROOT/'scripts/mods/Add-ContentRecords.py')
 CONTENT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CONTENT)
+LAST_SPEC = importlib.util.spec_from_file_location('last', ROOT/'scripts/mods/Build-LastPlugin.py')
+LAST = importlib.util.module_from_spec(LAST_SPEC)
+LAST_SPEC.loader.exec_module(LAST)
 
 MASTERS = list(CONTENT.PLUGIN_MASTERS)
 
@@ -67,6 +74,7 @@ def nvmi(navm, door, cell_fid):
 class Entry(object):
     def __init__(self, tag, fid, data, ctx=None, flags=0):
         self.tag, self.fid, self.data, self.ctx, self.flags = tag, fid, data, ctx, flags
+        self.pi = 0  # every record here is Skyrim.esm's, the first plugin
 
 
 ROOMS = (0x100, 0x101)
@@ -99,7 +107,7 @@ FILES = {
 class FakePlugin(object):
     def __init__(self, path, name, index):
         self.name = name
-        self.masters = MASTERS[:MASTERS.index(name)]
+        self.masters = MASTERS[:MASTERS.index(name)] if name in MASTERS else list(MASTERS)
         self.entries = FILES[name]
 
     def gid(self, fid):
@@ -113,9 +121,21 @@ class FakePlugin(object):
 
 
 # The last plugin's rules (#3077, #3150), as stand-ins over these masters: a
-# MISC is an item on the floor, base 0x66 is a plant kept to TestHold, and
-# location 0x70 is in TestHold.
-GARLIC = ('skyrim.esm', 0x66)
+# MISC is an item on the floor, and location 0x70 is in TestHold. Which plants
+# and veins are hold-only is read from the masters (#9704): POLICY keeps the
+# produce 0x67 (garlic, grown by the plant 0x66) and the ore 0x69 (mined from
+# the vein 0x68) to TestHold.
+POLICY = {'holdOnly': {'resources': [
+    {'produce': ('skyrim.esm', 0x67), 'name': 'Garlic', 'kind': 'plant', 'holdEdid': 'TestHold'},
+    {'produce': ('skyrim.esm', 0x69), 'name': 'Malachite Ore', 'kind': 'ore', 'holdEdid': 'TestHold'}]}}
+
+
+def vein(ore):
+    """A VMAD with MineOreScript naming its Ore, as Skyrim's veins carry it."""
+    def wstr(b):
+        return struct.pack('<H', len(b)) + b
+    return (struct.pack('<hhH', 5, 2, 1) + wstr(b'MineOreScript') + struct.pack('<BH', 0, 1)
+            + wstr(b'Ore') + struct.pack('<BB', 1, 1) + struct.pack('<HhI', 0, -1, ore))
 
 
 class FakeLast(object):
@@ -131,9 +151,7 @@ class FakeLast(object):
     def corpse_bases(plugins, win, policy):
         return {}
 
-    @staticmethod
-    def hold_only_rows(policy):
-        return {GARLIC: {'name': 'Garlic', 'holdEdid': 'TestHold'}}, []
+    vmad_parse = staticmethod(LAST.vmad_parse)
 
     @staticmethod
     def ref_key(desc):
@@ -168,7 +186,7 @@ def cell_records(fids):
 
 
 def build(t=None):
-    return DC.build(FakeLast, 'masters', MASTERS, 5, fid_of, cell_records, t or table(), {})
+    return DC.build(FakeLast, 'masters', MASTERS, 5, fid_of, cell_records, t or table(), POLICY)
 
 
 def fields(data):
@@ -308,10 +326,15 @@ class TheLastPluginsRules(unittest.TestCase):
         Entry(b'REFR', 0x206, sub(b'NAME', struct.pack('<I', 0x60)), (None, 0x100, 9, None, None)),
         Entry(b'REFR', 0x207, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'XLKR', struct.pack('<II', 0, 0x206)),
               (None, 0x100, 9, None, None)),
+        # The garlic plant and the malachite vein, as the masters have them.
+        Entry(b'FLOR', 0x66, sub(b'EDID', b'TreeFloraGarlic\x00') + sub(b'PFIG', struct.pack('<I', 0x67))),
+        Entry(b'ACTI', 0x68, sub(b'EDID', b'MineOreMalachite\x00') + sub(b'VMAD', vein(0x69))),
         # Garlic in room B, out of its hold, and one in it by its own location.
         Entry(b'REFR', 0x208, sub(b'NAME', struct.pack('<I', 0x66)), (None, 0x101, 9, None, None)),
         Entry(b'REFR', 0x209, sub(b'NAME', struct.pack('<I', 0x66)) + sub(b'XLCN', struct.pack('<I', 0x70)),
               (None, 0x101, 9, None, None)),
+        # A malachite seam in room B, out of its hold.
+        Entry(b'REFR', 0x20B, sub(b'NAME', struct.pack('<I', 0x68)), (None, 0x101, 9, None, None)),
     ]
 
     def setUp(self):
@@ -333,6 +356,27 @@ class TheLastPluginsRules(unittest.TestCase):
         self.assertEqual(self.bases().count(0x66), 1)
         garlic = [d for d in self.copied().values() if struct.unpack('<I', dict(fields(d))[b'NAME'])[0] == 0x66]
         self.assertIn(b'XLCN', dict(fields(garlic[0])))
+
+    def test_a_hold_only_vein_out_of_its_hold_is_not_copied(self):
+        self.assertNotIn(0x68, self.bases())
+
+    def test_it_reads_no_table_the_chain_writes_after_the_plugin(self):
+        # #9704: the copy step runs while the plugin is built, before every
+        # step of scripts/mods/content-tables.json, so it may open none of
+        # what they write (game/data/harvests.json and ores.json stopped
+        # every content build).
+        chain = json.loads((ROOT/'scripts/mods/content-tables.json').read_text(encoding='utf-8'))
+        written = {str((ROOT/w).resolve()) for step in chain['steps'] for w in step.get('writes', [])}
+        opened = []
+        real = builtins.open
+
+        def watched(path, *a, **k):
+            if isinstance(path, (str, os.PathLike)) and str(Path(path).resolve()) in written:
+                opened.append(str(path))
+            return real(path, *a, **k)
+        with mock.patch('builtins.open', watched):
+            build()
+        self.assertEqual(opened, [])
 
     def test_a_link_to_an_item_left_out_names_the_original_the_last_plugin_switches_off(self):
         linked = [d for d in self.copied().values() if b'XLKR' in dict(fields(d))]
@@ -391,6 +435,54 @@ class TheWriter(unittest.TestCase):
         text = (CONTENT.DESCRIPTION_LEAD + ', '.join(own[:-1]) + ', and ' + own[-1] + '.'
                 + CONTENT.DESCRIPTION_BETHESDA + '; '.join(theirs) + '.')
         self.assertLessEqual(len(text) + 1, CONTENT.DESCRIPTION_MOST)
+
+
+REFS = importlib.util.spec_from_file_location('copyrefs', ROOT/'scripts/dev/Build-DungeonCopyRefs.py')
+COPY_REFS = importlib.util.module_from_spec(REFS)
+REFS.loader.exec_module(COPY_REFS)
+CHEST = Entry(b'REFR', 0x206, sub(b'NAME', struct.pack('<I', 0x45)), (None, 0x101, 9, None, None))
+
+
+class TheCopyMap(unittest.TestCase):
+    """Where each copy has the actors and chests a built dungeon names (Patrick, 20 Dec 2026:
+    the copies rebuilt on the built dungeons): dungeon_copies.ref_map numbers them as the
+    copier does, and Build-DungeonCopyRefs.py checks each against the plugin."""
+
+    def setUp(self):
+        FILES['Skyrim.esm'].append(CHEST)
+        FILES['Skyrim.esm'].append(Entry(b'CONT', 0x45, sub(b'EDID', b'TestChest\x00')))
+        cells, _, _ = build()
+        FILES[CONTENT.PLUGIN] = [Entry(tag, fid, data) for _, kids in cells for fid, tag, _, data, _ in kids]
+
+    def tearDown(self):
+        FILES['Skyrim.esm'][:] = [e for e in FILES['Skyrim.esm'] if e is not CHEST and e.fid != 0x45]
+        FILES.pop(CONTENT.PLUGIN, None)
+
+    def test_the_actors_and_containers_are_numbered_as_the_copier_numbers_them(self):
+        got = [(t, m) for _, t, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table(), {})]
+        # rooms 0, 1; the navmesh 2; the placed things 0x200, 0x201, 0x202, 0x205, 0x206 from 3
+        self.assertEqual(got, [(2, {0x205: 0x5200006, 0x206: 0x5200007}), (3, {0x205: 0x5204006, 0x206: 0x5204007})])
+
+    def test_a_door_or_a_plain_thing_is_left_out(self):
+        for _, _, m in DC.ref_map(FakeLast, 'masters', MASTERS, 5, fid_of, table(), {}):
+            self.assertFalse(set(m) & {0x200, 0x201, 0x202})
+
+    def test_the_table_names_each_by_its_descriptor(self):
+        got = COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table(), {})
+        self.assertEqual(got, {'205:skyrim.esm': {'2': '200006:Thornswood-Content.esp', '3': '204006:Thornswood-Content.esp'},
+                               '206:skyrim.esm': {'2': '200007:Thornswood-Content.esp', '3': '204007:Thornswood-Content.esp'}})
+
+    def test_a_plugin_that_does_not_hold_the_copy_stops_it(self):
+        FILES[CONTENT.PLUGIN] = [e for e in FILES[CONTENT.PLUGIN] if e.fid != 0x5204007]
+        with self.assertRaisesRegex(ValueError, 'tier 3: 204007:Thornswood-Content.esp should be the copy of 206:Skyrim.esm'):
+            COPY_REFS.build(FakeLast, CONTENT, 'masters', MASTERS, CONTENT.PLUGIN, table(), {})
+
+    def test_it_is_a_step_of_the_content_chain(self):
+        import json
+        chain = json.loads((ROOT/'scripts/mods/content-tables.json').read_text(encoding='utf-8'))
+        step = [s for s in chain['steps'] if s['tool'] == 'scripts/dev/Build-DungeonCopyRefs.py']
+        self.assertEqual([s['writes'] for s in step], [['game/gamemode-tables/DUNGEON_COPY_REFS.json']])
+        self.assertIn("table('DUNGEON_COPY_REFS')", (ROOT/'game/gamemode/dungeons.ts').read_text(encoding='utf-8'))
 
 
 def population():

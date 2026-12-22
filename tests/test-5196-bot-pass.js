@@ -22,8 +22,11 @@
 // gamemode collects the relay's commands from it as gamemode.js does
 // (GET /commands?ack=1, POST /commands/ack) and answers over it (POST /say):
 // it takes a join pass signed with the key in the copy's private/door.json
-// for this server, ends creation on "/pick town whiterun" (thornswoodChargen
-// at stage done over the game connection, the welcome over the relay), and
+// for this server; puts a new character in the creation cellar and, on E
+// at the Whiterun door there from beside it, marks Whiterun in its creation
+// record (doorTown, #9614); ends creation on "/pick town whiterun" only once
+// that door was opened (thornswoodChargen at stage done over the game
+// connection, the welcome over the relay), and
 // answers "/needs" with the needs line. Then the stables: E on their door
 // writes the line at the door (Claim while nobody holds them) and sends the
 // bot through it; /claim puts the claim in the copy's private/property.json
@@ -110,6 +113,13 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-5196p-'));
 process.on('exit', () => { fs.rmSync(TMP, { recursive: true, force: true }); });
 
 const SPAWN = [133857, -61130, 14662];
+// The creation cellar and its Whiterun door, as game/data/chargen.json has
+// them and the copy's gamemode.js carries them (CHARGEN), with
+// Thornswood-Content.esp at full index 6 of the stand-in's load order.
+const CHARGEN_DATA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'data', 'chargen.json'), 'utf8'));
+const CELLAR = 0x06000000 + parseInt(CHARGEN_DATA.hall.desc.split(':')[0], 16);
+const CELLAR_DOOR = 0x06000000 + parseInt(CHARGEN_DATA.hallDoors.whiterun.ref.split(':')[0], 16);
+const CELLAR_DOOR_AT = CHARGEN_DATA.hallDoors.whiterun.pos;
 const WHITERUN = [20000, -5000, -2000];
 
 // A server folder: settings, a gamemode, an empty world, a run folder of its
@@ -117,7 +127,8 @@ const WHITERUN = [20000, -5000, -2000];
 async function folder(name, settings) {
   const root = path.join(TMP, name, 'server');
   fs.mkdirSync(path.join(root, 'world', 'changeForms'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'gamemode.js'), '// the gamemode under test ' + name + '\n');
+  fs.writeFileSync(path.join(root, 'gamemode.js'), '// the gamemode under test ' + name + '\n' +
+    'const CHARGEN = ' + JSON.stringify({ hall: CHARGEN_DATA.hall, hallDoors: CHARGEN_DATA.hallDoors }) + ';\n');
   // The tables beside the gamemode (#5191) that name the stables' doors.
   fs.mkdirSync(path.join(root, 'gamemode-tables'));
   fs.writeFileSync(path.join(root, 'gamemode-tables', 'BUILDING_BY_DOOR.json'), JSON.stringify(
@@ -193,9 +204,20 @@ function standIn(root, break_, shipsLocked) {
   // The engine's own locks, kept in the world's change forms over a restart
   // (#9062): the stables' pair of doors is one lock, and the cell its own,
   // as the game ships it until a guard turns it.
+  // Like the engine, the running server holds what it turned and writes it
+  // only once it is asked to stop (stop.json, #9056, serverStop.ts): a
+  // server ended by its process being killed loses it, as the real one
+  // lost the cell's lock on 22 Dec.
   const locksFile = path.join(root, 'world', 'locks.json');
-  function locks() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
-  function setLock(k, on) { const l = locks(); l[k] = on; fs.mkdirSync(path.dirname(locksFile), { recursive: true }); fs.writeFileSync(locksFile, JSON.stringify(l)); }
+  let unwritten = {};
+  function written() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
+  function locks() { return Object.assign(written(), unwritten); }
+  function setLock(k, on) { unwritten[k] = on; }
+  function writeLocks() {
+    fs.mkdirSync(path.dirname(locksFile), { recursive: true });
+    fs.writeFileSync(locksFile, JSON.stringify(Object.assign(written(), unwritten)));
+    unwritten = {};
+  }
   function stablesLocked() { return locks().stables === true; }
   function cellLocked() { const l = locks(); return Object.prototype.hasOwnProperty.call(l, 'cell') ? l.cell === true : defaultCellLocked; }
   // The voice port, as the gamemode reads it: from server-settings.json once
@@ -234,6 +256,11 @@ function standIn(root, break_, shipsLocked) {
     if (parts[0] === '/pick' && parts[1] === 'town') {
       if (break_ === 'no home' || !cur || cur.stage() !== 'choosing' || parts[2] !== 'whiterun') {
         await ask(vport(), 'POST', '/say', { profileId: pid, text: 'No: there is no town called ' + parts[2] + '.' });
+        return;
+      }
+      // character.ts: the town only for the cellar door opened (#9614).
+      if (cur.doorTown() !== 'whiterun') {
+        await ask(vport(), 'POST', '/say', { profileId: pid, text: 'No: open the door of the hold you want to start in first.' });
         return;
       }
       cur.arrive();
@@ -289,8 +316,11 @@ function standIn(root, break_, shipsLocked) {
     if (parts[0] === '/lock') {
       const c = held();
       if (!c || !cur || !cur.atDoor()) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Open the door of the building you mean first.' }); return; }
-      // property.ts lockBuilding: the engine locks the pair and tells the game.
-      if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(0x16729, true); cur.lockNews(0x1a81e, true); }
+      // property.ts lockBuilding: the engine locks the pair and tells each
+      // half's listeners, the games that have that door's cell
+      // (MpObjectReference::SendLockProperty, SendMessageToActorListeners):
+      // a game outside hears of the outside door only.
+      if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(cur.inStables() ? 0x16729 : 0x1a81e, true); }
       await ask(vport(), 'POST', '/say', { profileId: pid, text: 'You lock Whiterun Stables. Whiterun Stables is locked for everyone now.' });
       cur.line();
       return;
@@ -325,10 +355,34 @@ function standIn(root, break_, shipsLocked) {
     child0 = child;
     if (state.runs === 2 && break_ === 'forgets') { fs.rmSync(register, { force: true }); }
     if (state.runs === 2 && break_ === 'jail forgets') { fs.rmSync(lawFile, { force: true }); }
-    if (state.runs === 2 && break_ === 'cell forgets') { const l = locks(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
-    if (state.runs === 2 && break_ === 'lock forgets') { const l = locks(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
-    const poller = setInterval(() => { poll(); }, 50);
-    child.kill = () => { clearInterval(poller); setTimeout(() => { state.up = false; child.emit('exit', null, 'SIGTERM'); }, 5); };
+    if (state.runs === 2 && break_ === 'cell forgets') { const l = written(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    if (state.runs === 2 && break_ === 'lock forgets') { const l = written(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    child.pid = 50000 + state.runs;
+    const stopFile = path.join(root, 'data', 'stop.json');
+    let ended = false;
+    const end = (code, signal) => { if (ended) { return; } ended = true; clearInterval(poller); state.up = false; child.emit('exit', code, signal); };
+    // serverStop.ts: stop.json naming this process ends it between two ticks,
+    // 0 once every save is written, 1 when they could not all be.
+    const asked = () => {
+      let pid = null;
+      try { pid = JSON.parse(fs.readFileSync(stopFile, 'utf8')).pid; } catch (e) { return; }
+      if (pid !== child.pid || break_ === 'stop ignored') { return; }
+      state.stopsAsked = (state.stopsAsked || 0) + 1;
+      fs.rmSync(stopFile, { force: true });
+      child.stdout.emit('data', '[thornswood] stopping (stop.json asked): no more ticks, writing every save first\n');
+      if (break_ === 'saves unwritten') {
+        unwritten = {};
+        child.stderr.emit('data', '[thornswood] stop: the saves could not all be written after 3 ms: the disk is full; the process ends\n');
+        setTimeout(() => end(1, null), 5);
+        return;
+      }
+      writeLocks();
+      child.stdout.emit('data', '[thornswood] stop: every save written in 3 ms (WritesCompleted, durable true); the process ends\n');
+      setTimeout(() => end(0, null), 5);
+    };
+    const poller = setInterval(() => { asked(); if (!ended) { poll(); } }, 50);
+    // Ending the process: what was not written yet is gone.
+    child.kill = () => { unwritten = {}; setTimeout(() => end(null, 'SIGTERM'), 5); };
     setTimeout(() => {
       child.stdout.emit('data', 'Using data dir \'data\'\n');
       if (break_ === 'no load') { child.stdout.emit('data', '[thornswood] gamemode did not load; the error is above\n'); return; }
@@ -348,6 +402,10 @@ function standIn(root, break_, shipsLocked) {
       // gamemode.js's chargen stage: 'appearance' from creation, 'choosing'
       // once a face lands in it.
       let stage = '';
+      // The cellar door this character opened (character-creation.ts
+      // activateInHall, doorTown), and where it stands in the cellar.
+      let doorTown = '';
+      let cellarAt = null;
       const settings = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'utf8'));
       if (!state.up) { out.push({ type: 'connectionFailed' }); }
       else if (password !== settings.password) { out.push({ type: 'connectionDenied', error: 'Invalid password' }); }
@@ -388,6 +446,9 @@ function standIn(root, break_, shipsLocked) {
         // 1568, 223, -1.
         nearCell: () => !!jailAt && Math.hypot(jailAt[0] - 1568, jailAt[1] - 223, jailAt[2] + 1) <= 400,
         lookAt: (refrId) => { door = refrId; },
+        // Whether the engine last sent it into the stables, through their
+        // outside door, rather than out of them.
+        inStables: () => door === 0x1a81e,
         cellLine,
         // The engine's isLocked to the game (SendLockProperty).
         lockNews: (refrId, on) => out.push({ type: 'message', message: { t: 7, idx: 77, refrId, propName: 'isLocked', dataDump: on ? 'true' : 'false' } }),
@@ -395,6 +456,7 @@ function standIn(root, break_, shipsLocked) {
         push: (m) => out.push({ type: 'message', message: m }),
         line,
         stage: () => stage,
+        doorTown: () => doorTown,
         arrive() {
           stage = 'done';
           at = WHITERUN.slice();
@@ -455,7 +517,11 @@ function standIn(root, break_, shipsLocked) {
                 child0.stdout.emit('data', '[thornswood] chargen ff000801 profile 5 already has a character and is carrying nothing, not in the hall, no face, so creation is skipped for them\n');
               }
               const custom = stage ? [{ propName: 'thornswoodChargen', propValueJsonDump: JSON.stringify({ stage, at: 1 }) }] : [];
-              actor = { t: 33, idx: 4, isMe: true, transform: { pos: SPAWN.slice(), rot: [0, 0, 0], worldOrCell: 0x3c },
+              // A new character starts in the creation cellar (#9614),
+              // unless this run breaks that.
+              cellarAt = CHARGEN_DATA.hall.pos.slice();
+              const startCell = break_ === 'not in cellar' ? 0x3c : CELLAR;
+              actor = { t: 33, idx: 4, isMe: true, transform: { pos: break_ === 'not in cellar' ? SPAWN.slice() : cellarAt.slice(), rot: [0, 0, 0], worldOrCell: startCell },
                         props: Object.assign(break_ === 'not new' ? {} : { isRaceMenuOpen: true },
                           { inventory: { entries: [{ baseId: 0x12eb7, count: 1, worn: true }, { baseId: 0xf, count: 40 }] } }),
                         customPropsJsonDumps: custom };
@@ -466,6 +532,22 @@ function standIn(root, break_, shipsLocked) {
           // The engine takes one face per race menu, stores it and closes
           // the menu itself; the gamemode moves creation on when the face
           // lands in it. No race menu message is sent either way.
+          // A step in the cellar, as the engine takes it.
+          if (m.t === 2 && actor && m.idx === actor.idx && m.data && m.data.worldOrCell === CELLAR && Array.isArray(m.data.pos)) {
+            cellarAt = m.data.pos.slice();
+            return;
+          }
+          // E on the Whiterun door in the cellar, from within 240 of it,
+          // while choosing: the creation record names Whiterun.
+          if (m.t === 6 && actor && m.data && m.data.caster === 0x14 && m.data.target === CELLAR_DOOR) {
+            if (break_ !== 'no door' && stage === 'choosing' && cellarAt &&
+                Math.hypot(cellarAt[0] - CELLAR_DOOR_AT[0], cellarAt[1] - CELLAR_DOOR_AT[1], cellarAt[2] - CELLAR_DOOR_AT[2]) <= 240) {
+              doorTown = 'whiterun';
+              out.push({ type: 'message', message: { t: 7, idx: actor.idx, refrId: 0xff000801, propName: 'thornswoodChargen',
+                                                    dataDump: JSON.stringify({ stage, at: 2, doorTown, doorChoice: 1 }) } });
+            }
+            return;
+          }
           // E on a stables door: the line at it, then through it.
           if (m.t === 6 && actor && m.data && m.data.caster === 0x14 && (m.data.target === 0x1a81e || m.data.target === 0x16729)) {
             if (state.firstPress < 0) { state.firstPress = sent.length; }
@@ -576,6 +658,11 @@ function standIn(root, break_, shipsLocked) {
 
 // The voice files the bot part carries, as merge-release.yml puts them in.
 const VOICE = path.join(ROOT, 'voice');
+// The voice service's start is a process coming up, as slow as the runner
+// is busy: a gate share's 4 cores at 100% once took it past the 4 s step
+// clock these cases use for what they break (the queue run of 22 Dec,
+// 06:50 UTC). Its wait ends at its listening line; this only bounds a hang.
+const VOICE_MS = 60000;
 const NO_VOICE = path.join(TMP, 'a bot part with no voice');
 fs.mkdirSync(NO_VOICE);
 
@@ -583,7 +670,7 @@ async function run(name, break_, settings) {
   const root = await folder(name, settings);
   const s = standIn(root, break_);
   const said = [];
-  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: (l) => said.push(l),
+  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: (l) => said.push(l),
                                  voiceFrom: break_ === 'no voice' ? NO_VOICE : VOICE });
   const one = { name, r, s, said, root, voiceDir: path.join(path.dirname(root), 'voice') };
   ran.push(one);
@@ -605,6 +692,11 @@ function failedAt(r, step) {
   // ------------------------------------------------------------------ whole
   const good = await run('good');
   yes('a good server passes the whole pass', good.r.ok === true);
+  // Both runs asked to stop by stop.json naming their own process (#9056):
+  // the restart's, and the pass's end. A run whose process was killed would
+  // have lost the cell lock turned just before, and kept would fail.
+  yes('  and both of its server runs were asked to stop by stop.json, as the box asks, not ended (' + (good.s.state.stopsAsked || 0) + ')',
+    good.s.state.stopsAsked === 2);
   yes('every step is a line: loads, login, relay, new, face, home, needs, claim, keys, stations, merchants, jail, saved, restart, loads back, kept',
     good.r.lines.map((l) => l.step).join(',') === 'loads,login,relay,new,face,home,needs,claim,keys,stations,merchants,jail,saved,restart,loads back,kept');
   yes('  and the merchants line says what the trader said', /Trading with Cook in Falkreath\. Purse 250\./.test((good.r.lines.find((l) => l.step === 'merchants') || {}).detail || ''));
@@ -688,6 +780,12 @@ function failedAt(r, step) {
   const nohome = await run('nohome', 'no home');
   yes('the home pick does not end creation: FAIL on home, with what came back over the relay',
     failedAt(nohome.r, 'home') && /Over the relay it was told: No: there is no town/.test(nohome.r.lines.find((l) => !l.ok).detail));
+  const nodoor = await run('nodoor', 'no door');
+  yes('the cellar door does not mark the home: FAIL on home, saying what it waited for',
+    failedAt(nodoor.r, 'home') && /the whiterun door marking that hold in the creation record/.test(nodoor.r.lines.find((l) => !l.ok).detail));
+  const outside = await run('outside', 'not in cellar');
+  yes('a new character not started in the creation cellar: FAIL on home, naming where it stood',
+    failedAt(outside.r, 'home') && /not in the creation cellar/.test(outside.r.lines.find((l) => !l.ok).detail));
   const noneeds = await run('noneeds', 'no needs');
   yes('/needs is not answered with the needs: FAIL on needs, with what came back',
     failedAt(noneeds.r, 'needs') && /That is not running on this server/.test(noneeds.r.lines.find((l) => !l.ok).detail));
@@ -752,7 +850,13 @@ function failedAt(r, step) {
   yes('no master key with the deed: FAIL on keys, with what the pack holds',
     failedAt(nomaster.r, 'keys') && /no master key came with the deed: its pack holds \["Deed to Whiterun Stables, Whiterun"\]/.test(nomaster.r.lines.find((l) => !l.ok).detail));
   const unlocked = await run('unlocked', 'lock unsaved');
-  yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' outside door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  const unwritten = await run('unwritten', 'saves unwritten');
+  yes('a server that cannot write its saves when asked to stop: FAIL on restart, with its exit code and what it said',
+    failedAt(unwritten.r, 'restart') && /ended with \{"code":1,"signal":null\}, not 0 with every save written: .*the saves could not all be written after 3 ms: the disk is full/.test(unwritten.r.lines.find((l) => !l.ok).detail));
+  const ignored = await run('ignored', 'stop ignored');
+  yes('a server that does not stop when asked: FAIL on restart, saying it was ended and what it held was lost',
+    failedAt(ignored.r, 'restart') && /did not end within 4 s of being asked to stop by .*stop\.json, so it was ended, and the saves it held were lost/.test(ignored.r.lines.find((l) => !l.ok).detail));
   const lockforgets = await run('lockforgets', 'lock forgets');
   yes('the lock gone after the restart: FAIL on kept, saying the door opened',
     failedAt(lockforgets.r, 'kept') && /the stables' door opened, or the engine said it is unlocked, so its lock was lost/.test(lockforgets.r.lines.find((l) => !l.ok).detail));
@@ -785,7 +889,7 @@ function failedAt(r, step) {
     const root = await folder('noledger');
     fs.rmSync(path.join(root, 'private', 'merchant-ledger.initialized'));
     const s = standIn(root, null);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a copy with no merchant ledger mark: FAIL on merchants, naming the file and who copies it, before any door is pressed',
       failedAt(r, 'merchants') && /no merchant-ledger\.initialized in its private folder, so the NPC runtime does not start; the deploy agent copies them/.test(r.lines.find((l) => !l.ok).detail) &&
       !s.sent.some((m) => m.t === 20 && m.worldOrCell === 0x3a184));
@@ -831,7 +935,7 @@ function failedAt(r, step) {
     // unlocked across the restart.
     const root = await folder('shippedlocked');
     const s = standIn(root, null, true);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a cell door the plugins place locked passes too, leaving it unlocked across restart',
       r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/unlock,/lock,/unlock,/joinpass,/doorlook,/deeds' &&
       botPass.cellOn(root, {}) === false &&

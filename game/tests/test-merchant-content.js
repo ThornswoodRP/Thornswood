@@ -82,6 +82,19 @@ for(let i=0;i<5;i++) {
   expected.add(id);
  }
 }
+// The dungeon tier copies (#8100) and the creation cellar (#9614) are copied
+// rooms, held by their own harnesses: each placement in a copied tier room,
+// and the cellar's own range and its nine hall doors in the cellar.
+{
+ const inCell=(r,cells)=>r.groups.some(g=>(g[1]===8||g[1]===9)&&cells.has(g[0]));
+ const tierCells=new Set();
+ for(const place of JSON.parse(fs.readFileSync(path.join(root,'game/data/dungeon-tiers.json'),'utf8')).places)
+  for(const copy of Object.values(place.copies||{}))for(const c of Object.values(copy.cells||{}))tierCells.add(fid(c));
+ const cellar=JSON.parse(fs.readFileSync(path.join(root,'game/data/creation-cellar.json'),'utf8'));
+ const doors=new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root,'game/data/chargen.json'),'utf8')).hallDoors||{}).map(d=>fid(d.ref)));
+ const cellarCell=new Set([fid(cellar.cell)]),from=fid(cellar.refs),to=fid(cellar.refsEnd);
+ for(const [id,r] of records) if(r.tag==='REFR'&&(inCell(r,tierCells)||(((id>=from&&id<=to)||doors.has(id))&&inCell(r,cellarCell))))expected.add(id);
+}
 assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=>id)),expected);
 // Content can precede its runtime release. The newly placed FLOR markers
 // must not become ordinary unbounded fishing while that controller is absent.

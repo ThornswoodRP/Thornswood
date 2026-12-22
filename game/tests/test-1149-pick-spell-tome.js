@@ -112,8 +112,7 @@ const ctx = {
   notify: function () { },
   say: function (id, m) { said.push({ id: id, text: m }); },
   log: function () { },
-  giveTool: function () { return null; },
-  INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+  giveTool: function () { return null; }
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
