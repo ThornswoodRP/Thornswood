@@ -27,7 +27,7 @@
       skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
       if (Array.isArray(S.character.health)) add('health','Health','You','Body','health','');
       if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
-      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); add('inbox','Inbox','People','People','party','inbox'); }
+      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); }
       add('events','Events','People','People','events','');
       if(S.character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
       if(S.events&&S.events.staff)add('staff-events','Events','Staff','World','staff-events','');
@@ -39,7 +39,6 @@
         if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
       }
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
-      if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
       if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');

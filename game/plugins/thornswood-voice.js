@@ -89,6 +89,8 @@ function iniNumber(text, key, fallback) {
 const STATUS_FILE = 'voice-status.txt';
 const PTT_FILE    = 'voice-ptt.txt';
 const MUTED_FILE  = 'voice-muted.txt';
+const SETTINGS_FILE = 'voice-settings.txt';
+const MICS_FILE   = 'voice-mics.txt';
 
 /*
   Where those files are. Data/Platform inside the game folder first,
@@ -150,8 +152,8 @@ function readChannelInBackground(name, done) {
   const next = function () {
     if (i >= CHANNEL_DIRS.length) { done(''); return; }
     sp.readFileInBackground(CHANNEL_DIRS[i++] + name, function (raw) {
-      const text = typeof raw === 'string' ? raw.trim() : '';
-      if (text) { done(text); } else { next(); }
+      const text = typeof raw === 'string' ? raw : '';
+      if (text.trim()) { done(text); } else { next(); }
     });
   };
   next();
@@ -179,11 +181,13 @@ function refreshChannel(name) {
   } catch (e) { c.out = false; throw e; }
 }
 
-/* The last thing read from a channel file, empty until a read has come back. */
-function channelText(name) {
+/* The last thing read from a channel file, empty until a read has come back,
+   and the same with the spaces at its ends, which a microphone's name may have. */
+function channelRaw(name) {
   const c = channelCache[name];
   return c ? c.text : '';
 }
+function channelText(name) { return channelRaw(name).trim(); }
 
 let fsm = null;
 try { fsm = require('fs'); fsm.writeFileSync(LOG_FILE, ''); } catch (e) { fsm = null; }
@@ -213,6 +217,77 @@ try {
   log('could not read the client settings:', e);
 }
 
+// --------------------------------------------------------- the Voice page ----
+/*
+  WHAT SETTINGS, VOICE CHOOSES. Push to talk off (VoicePush = 0) opens the
+  microphone when the game starts, and the lock key shuts and opens it.
+  VoiceStarts is how far a voice carries at the start: 0 whisper, 1 local,
+  2 yell. Both are this plugin's.
+
+  How loud the others are and the noise filter are the launcher's voice, which
+  plays and listens. They go to it in voice-settings.txt, one name=value to a
+  line, at the start and on every change. A microphone picked in the game goes
+  the same way, and only then: the launcher keeps which one it is, with the
+  picker on its own Settings, so the game never says one it was not asked for.
+  pick= is a number that is new with every pick. The launcher takes the
+  microphone when it changes: a pick there in between would otherwise leave
+  this file saying the same thing before and after picking the first one again.
+
+  voice-mics.txt is its answer: takes=, the settings it follows; microphone=,
+  the one in use, empty for Windows' own; then one name to a line. Settings
+  draws a row only for what is on the takes line.
+*/
+const voiceSet = { push: true, starts: 1, volume: 80, noise: 1 };
+let pickedMicrophone = null;    // the name picked in the game, or null for none
+let pickedAt = 0;               // when, so picking the same one again reads as a new pick
+function readVoiceSettings(text) {
+  const get = function (name, low, high, def) { const v = iniNumber(text, name, def); return v >= low && v <= high ? v : def; };
+  voiceSet.push = get('VoicePush', 0, 1, 1) === 1;
+  voiceSet.starts = get('VoiceStarts', 0, 2, 1);
+  voiceSet.volume = get('VoiceVolume', 0, 100, 80);
+  voiceSet.noise = get('VoiceNoise', 0, 1, 1);
+}
+function writeVoiceSettings() {
+  writeChannel(SETTINGS_FILE, 'volume=' + voiceSet.volume + '\nnoise=' + voiceSet.noise + '\n' +
+    (pickedMicrophone === null ? '' : 'microphone=' + pickedMicrophone + '\npick=' + pickedAt + '\n'));
+}
+function voiceSettingsChanged(text) {
+  const was = JSON.stringify(voiceSet), pushed = voiceSet.push;
+  readVoiceSettings(text);
+  if (JSON.stringify(voiceSet) === was) { return; }
+  writeVoiceSettings();
+  if (voiceSet.push !== pushed) { voiceLocked = !voiceSet.push; if (ready) { sendTalking(); } }
+}
+
+let micsSeen = '', micsAskedAt = 0;
+let mics = { takes: [], microphone: '', names: [] };
+function readMics(text) {
+  const out = { takes: [], microphone: '', names: [] };
+  text.split('\n').forEach(function (raw) {
+    const line = raw.replace(/\r$/, '');
+    if (line.indexOf('takes=') === 0) { out.takes = line.slice(6).split(',').map(function (t) { return t.trim(); }).filter(Boolean); return; }
+    if (line.indexOf('microphone=') === 0) { out.microphone = line.slice(11); return; }
+    if (line) { out.names.push(line); }
+  });
+  return out;
+}
+(function () {
+  const T = (globalThis.Thornswood = globalThis.Thornswood || {});
+  T.voiceDevices = function () { return mics; };
+  T.pickMicrophone = function (name) { pickedMicrophone = String(name || ''); pickedAt = Date.now(); writeVoiceSettings(); };
+})();
+// Read while the menu or Settings has the keyboard, which is when somebody can be looking at it.
+sp.on('update', guard('microphones', () => {
+  const T = globalThis.Thornswood, now = Date.now();
+  if (!ready || !T.hasFocus || !(T.hasFocus('menu') || T.hasFocus('settings'))) { return; }
+  if (now - micsAskedAt >= 1000) { micsAskedAt = now; refreshChannel(MICS_FILE); }
+  const text = channelRaw(MICS_FILE);
+  if (text === micsSeen) { return; }
+  micsSeen = text;
+  mics = readMics(text);
+  if (T.voiceDevicesChanged) { T.voiceDevicesChanged(); }
+}));
+
 // ------------------------------------------------------------------- keys ----
 // A scan code, the same numbering the Settings panel in the game writes
 // (#3126). 47 is V, but the number is whatever it was rebound to.
@@ -240,6 +315,7 @@ try {
   PTT_KEY = grab('PushToTalk', PTT_KEY);
   MODE_KEY = grab('VoiceModeKey', MODE_KEY);
   LOCK_KEY = grab('VoiceLockKey', LOCK_KEY);
+  readVoiceSettings(ini);
 } catch (e) {
   log('could not read Thornswood.ini, using the default keys');
 }
@@ -257,6 +333,7 @@ try {
     PTT_KEY = grab('PushToTalk', 47);
     MODE_KEY = grab('VoiceModeKey', 48);
     LOCK_KEY = grab('VoiceLockKey', 24);
+    voiceSettingsChanged(text);
     log('keys read again: ptt', PTT_KEY, 'mode key', MODE_KEY, 'lock key', LOCK_KEY);
   });
 })();
@@ -317,6 +394,8 @@ sp.on('update', guard('tick', () => {
     if (!T || !T.ready) return;
     ready = true;
     configure();
+    writeVoiceSettings();
+    if (voiceLocked) { sendTalking(); }
     log('configured');
     return;
   }
@@ -361,13 +440,13 @@ sp.on('update', guard('tick', () => {
   the only delay push to talk picks up is the launcher noticing, which it does
   as soon as Windows says the file changed (it looked every 100ms until #977).
 */
-let myMode = 'local';
+const MODE_ORDER = ['whisper', 'local', 'yell'];
+let myMode = MODE_ORDER[voiceSet.starts];
 let pttHeld = false;
 // The lock. Talking is the key held OR the lock on, so letting go of V while
 // it is locked leaves the microphone open, and the lock key is what shuts it.
-let voiceLocked = false;
+let voiceLocked = !voiceSet.push;
 function talkingNow() { return pttHeld || voiceLocked; }
-const MODE_ORDER = ['whisper', 'local', 'yell'];
 let lastPttWritten = '';
 
 function writePtt(on) {
@@ -430,15 +509,18 @@ function once(what, line) {
 }
 
 sp.on('buttonEvent', guard('keys', (e) => {
-  if (e.code === PTT_KEY || e.code === MODE_KEY) {
-    once('arrived-' + e.code,
-         'key ' + e.code + ' reached the plugin' +
-         (e.code === PTT_KEY ? ' (push to talk)' : ' (voice mode)'));
+  // A key's second one (Settings, Keys) is read as the first.
+  const front = globalThis.Thornswood;
+  const code = front && front.mainKey ? front.mainKey(e.code) : e.code;
+  if (code === PTT_KEY || code === MODE_KEY) {
+    once('arrived-' + code,
+         'key ' + code + ' reached the plugin' +
+         (code === PTT_KEY ? ' (push to talk)' : ' (voice mode)'));
   }
 
   if (!ready) {
-    if (e.code === PTT_KEY || e.code === MODE_KEY) {
-      once('early-' + e.code, 'key ' + e.code + ' arrived before voice was ready');
+    if (code === PTT_KEY || code === MODE_KEY) {
+      once('early-' + code, 'key ' + code + ' arrived before voice was ready');
     }
     return;
   }
@@ -451,8 +533,8 @@ sp.on('buttonEvent', guard('keys', (e) => {
   // opened and the flag is still up on the tick a press arrives.
   const T = globalThis.Thornswood;
   if (T && T.isTyping && T.isTyping() && !e.isUp) {
-    if (e.code === PTT_KEY || e.code === MODE_KEY) {
-      once('typing-' + e.code, 'key ' + e.code + ' ignored, the chat box has the keyboard');
+    if (code === PTT_KEY || code === MODE_KEY) {
+      once('typing-' + code, 'key ' + code + ' ignored, the chat box has the keyboard');
     }
     return;
   }
@@ -464,18 +546,18 @@ sp.on('buttonEvent', guard('keys', (e) => {
   // for the world, so they stand down in a menu. Push to talk does not: V
   // held over the map is somebody talking. The front names the menu
   // (Thornswood.keyboardMenu), so it is the same list its own keys go by.
-  if ((e.code === LOCK_KEY || e.code === MODE_KEY) && e.isDown && !e.isUp) {
+  if ((code === LOCK_KEY || code === MODE_KEY) && e.isDown && !e.isUp) {
     let menu = '';
     try { menu = (T && typeof T.keyboardMenu === 'function') ? String(T.keyboardMenu() || '') : ''; } catch (err) { menu = ''; }
     if (menu) {
-      once('menu-' + e.code, 'key ' + e.code + ' ignored while ' + menu + ' is open');
+      once('menu-' + code, 'key ' + code + ' ignored while ' + menu + ' is open');
       return;
     }
   }
 
   // Whisper, local, yell. On the way down only: a key that cycled on press and
   // again on release would land back where it started.
-  if (e.code === MODE_KEY) {
+  if (code === MODE_KEY) {
     if (e.isDown && !e.isUp) {
       // Written first. The page telling the launcher was the part that never
       // arrived, which is why every mode change since the audio moved has gone
@@ -496,7 +578,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
   // The lock, on the way down only, for the same reason as the mode key. Said
   // in the corner of the screen both ways, because a microphone left open by
   // mistake is everybody nearby hearing the room.
-  if (e.code === LOCK_KEY) {
+  if (code === LOCK_KEY) {
     if (e.isDown && !e.isUp) {
       voiceLocked = !voiceLocked;
       sendTalking();
@@ -510,7 +592,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
     return;
   }
 
-  if (e.code !== PTT_KEY) { return; }
+  if (code !== PTT_KEY) { return; }
 
   if (e.isDown && !e.isUp) {
     pttHeld = true;

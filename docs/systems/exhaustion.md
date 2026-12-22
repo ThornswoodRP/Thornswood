@@ -117,7 +117,7 @@ Rest 100. In their own bed, 83, 42 and 100. Logging out on their feet,
 25, 17 and 38. Before 12 Oct every one of these but the two beds came
 back at 0, 0 and 0.
 
-The Body page on K says, under Rest, what logging out where you are
+The Body page in the Esc menu says, under Rest, what logging out where you are
 now would do.
 
 ## A stimulant

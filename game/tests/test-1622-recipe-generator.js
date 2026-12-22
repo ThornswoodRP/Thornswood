@@ -287,7 +287,8 @@ let STAFF = null;
 try { STAFF = spellSrc ? new Function("return " + spellSrc.slice("var STAFF_SPELLS = ".length).replace(/;$/, ""))() : null; } catch (e) { STAFF = null; }
 const staves = Object.keys(recipes.recipes).filter(function (k) {
   const r = recipes.recipes[k];
-  return r.owner === "Enchanter" && r.half === "Bladebinder";
+  // Not the staff enchanter, a crafting station the Bladebinder makes for a home (#9255).
+  return r.owner === "Enchanter" && r.half === "Bladebinder" && !/^ThornswoodRecipeFurniture/.test(r.editorId);
 });
 const kept = staves.filter(function (k) { return recipes.recipes[k].book !== "cut"; });
 yes("the Bladebinder keeps eighty staves out of 161 (" + kept.length + " of " + staves.length + ")", kept.length === 80 && staves.length === 161);

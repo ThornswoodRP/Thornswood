@@ -6,7 +6,7 @@ const makePage=require('../../tests/fixtures/panel-page');
 const root=path.join(__dirname,'../..'),uiRoot=process.env.UI_ROOT||path.join(root,'game/ui');
 let pass=0,fail=0;const seen=new Set();
 function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);ok?pass++:fail++;}
-function page(name){const p=makePage();p.doc.createElementNS=(_,tag)=>p.doc.createElement(tag);p.run('bridge',fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8'));p.run(name,fs.readFileSync(path.join(uiRoot,'thornswood-'+name+'.js'),'utf8'));return p;}
+function page(name){const p=makePage();p.doc.createElementNS=(_,tag)=>p.doc.createElement(tag);p.run('bridge',fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8'));p.run('theme',fs.readFileSync(path.join(uiRoot,'thornswood-theme.js'),'utf8'));p.run(name,fs.readFileSync(path.join(uiRoot,'thornswood-'+name+'.js'),'utf8'));return p;}
 function fields(p){return p.doc.querySelectorAll('input,textarea').filter(n=>!['range','checkbox','hidden'].includes(n.getAttribute('type')));}
 function named(p,n){
   if((n.getAttribute('aria-label')||'').trim())return true;
@@ -37,7 +37,7 @@ function audit(p,label,minimum){
   const p=page('emotes');p.win.thornswoodSetWheel([{name:'Wave'}],[]);audit(p,'emote search',1);
 }
 {
-  const p=page('help');p.win.thornswoodHelp.open('help');audit(p,'help report',1);
+  const p=page('help');p.win.thornswoodHelp.open('report');audit(p,'help report',1);p.doc.querySelector('[data-kind="person"]').onclick();audit(p,'help report about a person',2);
 }
 {
   const p=page('journal'),api=p.win.thornswoodJournal;
