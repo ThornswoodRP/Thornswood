@@ -172,6 +172,25 @@ try {
     TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
 
+    # ------------------------------------------------ 3a. a hotfix's (#9810)
+    $mainTag = $tag; $tag = "content-hotfix-dev-$key"
+    $assets = Plant $built
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Output', $out)
+    Check '3a a hotfix''s draft is nothing to a merge''s release' ($r.Out -contains 'MISSING' -and (Get-Content -LiteralPath $out -Tail 2) -contains 'found=no')
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-AssetDir', $assets, '-Take', '-Hotfix', '-Output', '')
+    Check '3a -Hotfix takes it' ($r.Code -eq 0 -and $r.Text -match "TOOK $key FROM $head")
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $tag = $mainTag
+    $assets = Plant $built
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Hotfix', '-Output', '')
+    Check '3a and main''s draft of the same inputs, since a fix that changes none of them has the live build''s' ($r.Code -eq 0 -and $r.Out -contains "FOUND $tag")
+    '[]' | Set-Content -LiteralPath $rels
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Ask', '-Hotfix', '-DeploymentFile', $dep, '-Output', '')
+    $d = Get-Content -LiteralPath $dep -Raw | ConvertFrom-Json
+    Check '3a with neither, -Ask -Hotfix says in the Deployment that the commit is a hotfix''s' ($r.Code -eq 0 -and $d.environment -ceq 'Content' -and $d.payload.commit -ceq $head -and $d.payload.hotfix -eq $true -and $d.payload.content -ceq $key)
+    $assets = Plant $built
+
     # ----------------------------------------------------- 3b. -Newest
     # Whatever its key: a pull request's checkout has inputs of its own.
     # An older build can carry what this checkout's chain no longer writes
@@ -433,11 +452,12 @@ exit 1
     # ---------------------------------------------- 5. the merge release
     # A Windows checkout holds the workflows CRLF; each job is cut out at its
     # next \n  name:\n line, so they are read LF (#6351).
-    $wf = ([IO.File]::ReadAllText((Join-Path $root '.github\workflows\merge-release.yml')) -replace "`r`n", "`n")
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $wf = Get-MergeReleaseText
     $job = $wf.Substring($wf.IndexOf("`n  release:"))
     Check '5 it starts again on deployment_status' ($wf -match '(?m)^  deployment_status:')
-    Check '5 a content job asks for the build, on main only, on a push or a Content Deployment''s success, never a queued merge''s (#6879)' (
-        $wf -match "(?s)  content:.*?if: \$\{\{ github\.ref == 'refs/heads/main' && \(github\.event_name != 'deployment_status' \|\| \(github\.event\.deployment\.environment == 'Content' && github\.event\.deployment_status\.state == 'success' && !github\.event\.deployment\.payload\.queued\)\) \}\}" -and
+    Check '5 a content job asks for the build, on main only, on a push or a Content Deployment''s success, never a queued merge''s (#6879) or a hotfix''s (#9810)' (
+        $wf -match "(?s)  content:.*?if: \$\{\{ github\.ref == 'refs/heads/main' && \(github\.event_name != 'deployment_status' \|\| \(github\.event\.deployment\.environment == 'Content' && github\.event\.deployment_status\.state == 'success' && !github\.event\.deployment\.payload\.queued && !github\.event\.deployment\.payload\.hotfix\)\) \}\}" -and
         $wf -match 'Get-ContentBuild\.ps1 -Server dev -Ask')
     Check '5 the release waits on it and runs only when the build is found' ($job -match 'needs: \[content, ' -and $job -match "if: \$\{\{ !cancelled\(\) && needs\.content\.outputs\.found == 'yes' && ")
     $takeAt = $job.IndexOf('Get-ContentBuild.ps1 -Server dev -Take')
@@ -459,7 +479,8 @@ exit 1
     $after = $wf.Substring($wf.IndexOf("`n  checks-pick:"))
     Check '5 every job after it checks out that merge, and the release names it, never the run''s own commit' (
         ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.merge \}\}')).Count -eq 4 -and
-        $job -match 'RELEASE_SHA: \$\{\{ needs\.content\.outputs\.merge \}\}' -and $job -notmatch '\$env:GITHUB_SHA' -and $job -match '--target \$env:RELEASE_SHA')
+        $job -match 'RELEASE_SHA: \$\{\{ needs\.content\.outputs\.merge \}\}' -and $job -notmatch '\$env:GITHUB_SHA' -and
+        $job.Contains('-f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and $job -match 'gh release create \$env:TAG --draft --prerelease --verify-tag ')
     # CodeQL takes a checkout whose ref reads a step, job or output named for a
     # head, ref, branch, sha or commit as a pull request's head (#8380).
     $named = @([regex]::Matches($wf, 'ref: \$\{\{\s*([^}]+?)\s*\}\}') | ForEach-Object { $_.Groups[1].Value } |

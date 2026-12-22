@@ -31,18 +31,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `git pull` exactly what shipped. Corrected 24 Sep: this bullet
   used to say a main Ship committed and pushed the source after the release,
   which stopped being true on 22 Sep (f917dd8).
-- The one live release that does not come off main is a hotfix, decided by
+- The one live release that is not a build of main is a hotfix, decided by
   Patrick on 24 Sep for a tester who could not get in while a day of dev work
   sat on main: "the only thing that should be going to main now is the fix
-  for him". A branch named `hotfix/...` starts from the commit the live
-  release was built from and carries only the fix. The fix also goes to main
-  through its own pull request, or the next main release loses it. A hotfix
-  goes out on Patrick's word, the same as any live release, once the fix's
-  Build check result is green, and its branch is deleted once it is live.
-  1.1.93 was the first, sent with Ship. Launchers stopped reading what Ship
-  writes with #5608, so there is no way to send one today; the path through
-  GitHub's releases is #9810 (Patrick, 21 Dec: build it, rather than drop
-  hotfixes).
+  for him". It is the build Main runs plus the fix and nothing else
+  (Patrick, 21 Dec, #9810). The fix is merged to main first, through its own
+  pull request, and any developer may then start `hotfix.yml` for it, which
+  makes no branch. It goes out on Patrick's word, the same as any live
+  release: his approval of its promotion
+  ([A hotfix](release-to-main.md#a-hotfix)).
 - Nobody pushes to main any more, Patrick included. Everything goes through a
   pull request. This replaces the 18 Sep decision that his own work went
   straight to main. GitHub refuses a push to main from everybody, the admin
@@ -236,8 +233,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
     mark: the nightly reads the label only.
   - At the start of a session, and before anything is shipped, look at what
     is open: `gh pr list --state open` and `git ls-remote --heads origin`.
-    Everything there other than main, the current `hotfix/` branch and work
-    somebody is doing today gets one of two things: fixed and merged, or,
+    Everything there other than main and work somebody is doing today gets one of two things: fixed and merged, or,
     when it is old or no longer wanted, its pull request closed with a line
     saying why and its branch deleted. Somebody else's branch is theirs to
     decide on: ask them, and put it on the board if they cannot be asked.

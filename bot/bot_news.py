@@ -25,7 +25,7 @@ from bot_task_text import strip_footer
 from bot_notices import _github_time
 from bot_pings import UPDATES_PING_ROLE, ping_role
 from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
-from bot_main_news import release_range
+from bot_main_news import hotfix_of, release_range
 
 
 # A release's news is posted when it is deployed, not when somebody remembers
@@ -430,7 +430,8 @@ def release_about(tag, get=None):
        its build changes touched, 'live': [(number, note, areas)] of its Main
        Server changes that have a note}. The pull requests are the merges
        since the published build Release before it, as
-       Collect-ReleaseNotes.ps1 reads them. None for a tag that is not a
+       Collect-ReleaseNotes.ps1 reads them. A hotfix is no build before
+       another (bot_main_news.hotfix_of). None for a tag that is not a
        build-1.3.<n>. Raises when GitHub does not answer, or when the
        release note rules cannot be asked (pr_release_notes)."""
     get = get or _github_get
@@ -442,7 +443,7 @@ def release_about(tag, get=None):
     before = -1
     for rel in get(repo + '/releases?per_page=100') or []:
         t = TAG_NUMBER.match(str(rel.get('tag_name') or ''))
-        if t and not rel.get('draft') and before < int(t.group(1)) < n:
+        if t and not rel.get('draft') and not hotfix_of(rel) and before < int(t.group(1)) < n:
             before = int(t.group(1))
     if before < 0:
         return {'areas': [], 'live': []}
