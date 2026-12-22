@@ -933,9 +933,8 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     show(srv.view(ADMIN));
     const staffGroup = panel.children[1].children.find(function(x){return x._text==='Staff';});
     if (staffGroup) staffGroup.onclick();
-    const claims = navRows().find(function(x){return x._text==='Claims';});
-    if (claims) claims.onclick();
-    yes('H18 staff with no office use Staff Claims',!!staffGroup && !!claims && navNames().indexOf('Office')===-1);
+    // Claims is the one tab staff have here, and a group with one tab draws no row under it.
+    yes('H18 staff with no office use Staff Claims',!!staffGroup && navRows().length===0 && navNames().indexOf('Office')===-1);
     yes('H18 and at a Whiterun door the card says they act as staff, with Evict and the rent',
         /It answers to Whiterun\. You act as staff here: what you press goes in the staff log with your name\./.test(body.textContent) &&
         buttons('Evict').length === 1 && buttons('Set rent').length === 1);
