@@ -153,6 +153,11 @@ def record(rec):
             json.dump(rec, f)
 
 
+def recorded():
+    with open(S.SEE_ALL_POST, encoding='utf-8') as f:
+        return json.load(f)
+
+
 core = inspect.getsource(sys.modules['bot_core'])
 ready = inspect.getsource(sys.modules['bot_ready'])
 yes('B1 the bot registers no see-all button and posts no panel',
@@ -180,7 +185,7 @@ record({'77': 5, '88': 12})
 panel2 = Message(5, ME, ['thornswood:see-all'])
 run(S.take_down_see_all_panel(guild_with(Channel('staff-announcements', [panel2]))))
 yes('B2 another server\'s record is kept',
-    panel2.deleted and json.load(open(S.SEE_ALL_POST)) == {'88': 12})
+    panel2.deleted and recorded() == {'88': 12})
 
 record({'77': 7})
 run(S.take_down_see_all_panel(guild_with(Channel('staff-announcements'))))
