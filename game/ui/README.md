@@ -14,9 +14,10 @@ overlays into that one page:
 - the emote wheel (`thornswood-emotes.js`),
 - voice (`thornswood-voice.js`),
 - profession guides (generated as `thornswood-profession-guides.js`),
-- the character panel and character creation behind K (`thornswood-skills.js`),
-- the party menu behind P (`thornswood-party.js`),
-- journals behind J (`thornswood-journal.js`),
+- what a character is, for the pages that show it (`thornswood-skills.js`),
+- character creation, full screen, from the first time in until Confirm (`thornswood-creation.js`),
+- who is on, the party, friends and requests, for the Esc menu's People pages (`thornswood-party.js`),
+- journals and group books, for the Esc menu's Journal and Office pages (`thornswood-journal.js`),
 - the notice board (`thornswood-board.js`),
 - the trade panel (`thornswood-trade.js`),
 - the guild trader and merchant panel (`thornswood-merchant.js`),
@@ -50,10 +51,22 @@ and section each stands in. Each page between them is a file of its own:
 
 | File | Page |
 | --- | --- |
+| `thornswood-menu-start.js` | You, First steps |
 | `thornswood-menu-character.js` | You, Character, with the live portrait |
 | `thornswood-menu-purse.js` | You, Purse |
 | `thornswood-menu-records.js` | You, Records, and staff's Record |
-| `thornswood-menu-health.js` | Health |
+| `thornswood-menu-class.js` | You, Class and profession |
+| `thornswood-menu-tree.js` | You, Skill tree |
+| `thornswood-menu-spells.js` | You, Spells and recipes |
+| `thornswood-menu-alchemy.js` | You, Alchemy journal |
+| `thornswood-menu-masters.js` | You, Masters and apprentices |
+| `thornswood-menu-health.js` | You, Needs and Health |
+| `thornswood-menu-dye.js` | You, Hair dye |
+| `thornswood-menu-claims.js` | You, Claims |
+| `thornswood-menu-online.js` | People, Online |
+| `thornswood-menu-party.js` | People, Party |
+| `thornswood-menu-friends.js` | People, Friends |
+| `thornswood-menu-journal.js` | People, Journal: the pages, their tools, sharing and the map pin |
 | `thornswood-menu-quests.js` | People, Quests, the destination map, the compass mark, and staff's quest settings |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-office.js` | Office: the offices this character holds |
@@ -120,13 +133,11 @@ the focused control is gone, focus goes to the dialog. `subject` names what
 the controls are for (a trade, a trader's session, a journal page, a hold's
 box); when it changes the markup goes in whole, so nothing typed for the last
 one shows for this one. A panel that decides what a field holds (the trade's
-gold after a send) sets that field's value itself after the patch. The K
-panel builds its pages itself and rebuilds the open one only when what that
-page is drawn from moves: the Contracts page, which has fields to type in,
-is keyed on its own part of the view (`PAGE_READS` in
-`thornswood-skills.js`). The Esc menu does the same for its tabs: the
-Office tab is drawn again only when the office part of the view moves, and
-a settings tab keeps what was typed in it until it is saved. The character section rows and
+gold after a send) sets that field's value itself after the patch. The Esc menu
+draws the open page again only when what that page is drawn from moves,
+which each page file says itself (`drawnFrom`): the Office tab only when the
+office part of the view moves, and a settings tab keeps what was typed in it
+until it is saved. The character section rows and
 maneuvers use native buttons so Enter and Space activate the same actions as
 clicking. Repeated keydown does not trigger another action. The away prompt
 keeps its separate alert-dialog and focus-restoration behavior.

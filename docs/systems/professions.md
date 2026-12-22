@@ -85,7 +85,7 @@ Under 15 rest, crafting is refused. The class verbs still happen, and
 they still cost the rest.
 
 Work done while somebody from your party is with you (the same
-building or cave, or outdoors near enough to be in your Near you
+building or cave, or outdoors near enough to be under your Near me
 list) banks 15% of a piece. At a whole piece it pays one extra. That is every
 seventh piece. Listed on a party and standing somewhere else pays
 nothing. See [People beside you](people.md).

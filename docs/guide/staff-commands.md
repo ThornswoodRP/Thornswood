@@ -215,7 +215,7 @@ Staff. Typed in chat.
 | --- | --- |
 | `/book reward <good>`, `/book reward <good> <gold>`, `/book reward <good> start` | Reads, sets or puts back on its starting price what a good pays each in guild commissions (#6180). Name the good as the panel does, or by its record: `/book reward fur boots 12`, `/book reward 86983:Skyrim.esm 9`. Work already taken keeps the pay it was taken at. A hold's submitted price list still sets only what its traders buy and sell |
 | `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
-| `/event-v1` | Staff manage approved events, review signups, close registration and award exact catalogue items from the Events panel. Sent by the panel, never typed. |
+| `/event-v1` | Staff approve, start, change and cancel [events](../systems/events.md), put on their own, and give the reward to who came, from the Events page. Sent by the panel, never typed. |
 
 ## Crafting
 

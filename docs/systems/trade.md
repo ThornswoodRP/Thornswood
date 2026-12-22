@@ -8,7 +8,7 @@ not a haul and it is not the Merchant's Guild. Those are
 
 ## How it starts
 
-Look at them and press H, or press Trade beside them under Near you
+Look at them and press H, or press Trade beside them on the Online page
 in the Esc menu. A prompt appears on their screen with Accept and
 Refuse, the same prompt a friend request uses. Nobody types a command
 to offer or to answer. The offer stands for 45 seconds.
