@@ -186,6 +186,8 @@
     if (sent && sent.of === paperOf && sent.title === title && sent.text === text) return true;
     sent = {of: paperOf, title: title, text: text};
     if (!net('/journal-write-v1 ' + JSON.stringify([at[0], at[1], title, text]))) { sent = null; trouble = 'Not saved'; foot(); return false; }
+    // A pin rubbed out of the words goes from the page too.
+    if (pin && text.indexOf(PIN) < 0 && books('mine').some(function (b) { return b.key === at[0]; })) net('/journal unpin ' + at[0] + ' ' + at[1]);
     trouble = ''; foot();
     return true;
   }

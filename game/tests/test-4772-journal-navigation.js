@@ -79,4 +79,10 @@ for(const [name,go]of moves){
  yes('and what was written is saved before it',p.sent.indexOf(WRITE)===0);
  p.state.journals[0].pages.push({id:'p9',title:'New page',text:''});p.feed();yes('the new page opens',p.title()==='New page');
 }
+{
+ const p=rig(),page=p.state.journals[0].pages[1];page.text='Here \uE150';page.pin={cell:'3c:Skyrim.esm',pos:[1,2,3],name:'Falkreath'};p.feed();p.go('Two');
+ yes('a page with a map pin shows the place',/Falkreath/.test(p.text()));
+ p.type(page.title,'Here and nothing else');p.save();
+ yes('a pin rubbed out of the words goes from the page too, after them',p.sent.slice(-2).join('\n')==='/journal-write-v1 '+JSON.stringify(['j1','p2',page.title,'Here and nothing else'])+'\n/journal unpin j1 p2');
+}
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

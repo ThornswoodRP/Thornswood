@@ -1458,7 +1458,7 @@
     // starts in the place in line this game holds for the character it was.
     // Ended by the server (#1157): the slots, with the server's sentence over
     // them, and no place in line.
-    // Change character on K (#3128): the slots and nothing over them, with
+    // Change character (#3128): the slots and nothing over them, with
     // the character they just left lit and named, since a character made in
     // this game has no name in the list the launcher wrote at its pick.
     if (menuAgain) {
@@ -2275,8 +2275,8 @@
     picks a slot, makes a new character and deletes one. His answer on the
     report page, 22 Oct: any time out of combat, after a 10 s wait in place.
 
-    THE WAY OUT IS THE ONE THE IDLE CHECK TAKES. Change character on the K
-    panel says 'skills:switch'. The character has to be out of combat, and
+    THE WAY OUT IS THE ONE THE IDLE CHECK TAKES. Change character on the
+    Esc menu's Character page says 'menu:switch'. The character has to be out of combat, and
     then stand where it is for SWITCH_WAIT_MS, a line a second saying how long
     is left. Moving more than SWITCH_MOVE_UNITS, getting into combat, losing
     health, dying or leaving the world stops it and says why; the button
@@ -2295,7 +2295,7 @@
     not a way out of a fight.
 
     In update only: quitToMainMenu and the reads of the character are
-    Papyrus, and the K panel's message arrives on tick.
+    Papyrus, and the menu's message arrives on tick.
   */
   const SWITCH_WAIT_MS = 10000;
   const SWITCH_MOVE_UNITS = 32;
@@ -6936,11 +6936,10 @@
     Take the person under the crosshair on as an apprentice (#1634). Only
     while the prompt offers it, which is the server's near list naming the
     halves this Master could take them on in. Nothing is sent from here:
-    the K panel opens on Masters and apprentices with that person and a
+    the Esc menu opens on Masters and apprentices with that person and a
     Take on for each half, and its button sends the line, so the choice of
     half is made before the offer goes. The server asks every rule again
-    when it arrives. Answers whether it was used, so K falls through to
-    opening or closing the panel when it was not.
+    when it arrives. Answers whether it was used.
   */
   function apprenticePress() {
     if (!lookingAt) { return false; }
@@ -6959,7 +6958,7 @@
   /*
     Offer to dye the hair of the person under the crosshair (#2675). Only
     while the prompt offers it: the server's near list saying you carry a
-    dye. Nothing is sent from here: the K panel opens on Hair dye with that
+    dye. Nothing is sent from here: the Esc menu opens on Hair dye with that
     person, and its Offer to dye sends the line once the dye is chosen. The
     server checks it all again. Answers whether it was used.
   */
@@ -10141,6 +10140,8 @@
     if (what === 'menu:settings') { settingsToPage(''); return; }
     if (what === 'menu:opened' || what === 'menu:map opened') { T.claimFocus('menu', true); return; }
     if (what === 'menu:closed' || what === 'menu:map closed') { T.claimFocus('menu', false); return; }
+    // Change character (#3128); the wait itself runs in update.
+    if (what === 'menu:switch') { switchAsked = true; return; }
     if (what === 'menu:whisper') { wantTyping(true, '/w '); return; }
     if (what === 'menu:escape') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
   }));
@@ -11783,8 +11784,6 @@
     if (what.indexOf('skills:quit ') === 0) { log('skills:', what.slice(7)); return; }
 
     if (what === 'skills:opened') { T.claimFocus('skills', true); return; }
-    // Change character (#3128); the wait itself runs in update.
-    if (what === 'skills:switch') { switchAsked = true; return; }
     if (what === 'skills:closed') { T.claimFocus('skills', false); return; }
     if (what === 'skills:ready' || what === 'skills:refresh') {
       if (what === 'skills:ready') {

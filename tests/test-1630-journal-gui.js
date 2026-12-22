@@ -335,7 +335,7 @@ function parse(html) {
     grant: PERMS.slice()
   };
   J.setData(view(owned));
-  J.open();
+  J.attachEsc(doc.body, 'books');
   const g = root.querySelector('#ts-journal-side').querySelectorAll('button[data-group]')[0];
   if (g) { g.onclick.call(g); }
   yes('E0a: containment accepts the current group button, rejects the detached prior button and an outside node',

@@ -91,10 +91,10 @@
     var name = el('div');
     name.appendChild(el('div', 'big', id.name || 'Character'));
     name.appendChild(el('div', 'dim', facts.filter(Boolean).join(' \u00b7 ')));
-    var picture = pictureBox();
+    var picture = pictureBox(), change = K.press('Change character', function () { K.whenLeave(function () { K.close(''); tell('switch'); }); });
     K.show(K.beside(
       {fixed: 260, parts: picture},
-      [name,
+      [K.line(name, null, change),
         K.tiles([
           tile('Faction', belongs(id, 'faction')), tile('Business', belongs(id, 'business')), tile('Office', (id.offices || []).join(', ')),
           roles ? tile('Discord roles', roles.roles && roles.roles.length ? K.box('tags', roles.roles.map(role)) : '') : null,
@@ -193,7 +193,7 @@
         S.front = ok ? {id: String(who.id), name: String(who.name || 'Somebody'), halves: Array.isArray(who.halves) ? who.halves : []} : null;
         K.each('inFront', S.front, tab || '');
         if (tab) window.thornswoodMenu.openTab(tab);
-        else K.refresh(false);
+        K.refresh(false);
       },
       setPortrait: function (who, on) {
         if (Number(who) !== wanted || !S.shown || S.tab !== 'identity' || live === !!on) return;
