@@ -1516,7 +1516,7 @@
                     <tw:CapsText Text="Audio" Theme="{StaticResource Eyebrow}" Margin="0"/>
                     <StackPanel Spacing="5">
                       <TextBlock Text="Microphone" Theme="{StaticResource Small}"/>
-                      <ComboBox x:Name="BoxMicrophone" Theme="{StaticResource SelectField}" AutomationProperties.Name="Voice microphone" AutomationProperties.HelpText="Changes take effect after you restart the launcher." HorizontalAlignment="Stretch"/>
+                      <ComboBox x:Name="BoxMicrophone" Theme="{StaticResource SelectField}" AutomationProperties.Name="Voice microphone" HorizontalAlignment="Stretch"/>
                     </StackPanel>
                     <StackPanel Spacing="5">
                       <TextBlock Text="Output" Theme="{StaticResource Small}"/>
@@ -1524,7 +1524,7 @@
                     </StackPanel>
                     <WrapPanel>
                       <Button x:Name="BtnRefreshMicrophones" Theme="{StaticResource GhostSmall}" Content="Refresh devices" Margin="0,0,10,0"/>
-                      <TextBlock x:Name="TxtMicrophoneNote" Theme="{StaticResource Small}" Text="In use after a restart" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" IsVisible="False"/>
+                      <TextBlock x:Name="TxtOutputNote" Theme="{StaticResource Small}" Text="In use after a restart" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" IsVisible="False"/>
                     </WrapPanel>
                   </StackPanel>
                 </Border>
