@@ -69,6 +69,12 @@ $keepEnv = @{}
 foreach ($n in 'RUNNER_ENVIRONMENT', 'RUNNER_TEMP', 'GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_OUTPUT', 'STUB_RECORD', 'STUB_CODE', 'STUB_MAP', 'STUB_TOKEN', 'GATE_MAP_TOKEN', 'GATE_PLAN', 'RUNNER_NAME', 'COMPUTERNAME', 'CONTENT_SAME', 'CONTENT_COMMIT') {
     $keepEnv[$n] = [Environment]::GetEnvironmentVariable($n)
 }
+# The content build's two names come from the job that runs this harness:
+# gate-map.yml hands a pull request's trace shares the CONTENT_SAME and
+# CONTENT_COMMIT its prepare laid, and with CONTENT_SAME=yes every -Pick case
+# below that sets neither picked nothing (PR #9853's trace, 22 Dec 2026). Each
+# case sets them itself, so none comes from the job.
+$env:CONTENT_SAME = $null; $env:CONTENT_COMMIT = $null
 $here = Get-Location
 try {
     # ---- the scratch repository, with stand-ins for the lister and the runner
