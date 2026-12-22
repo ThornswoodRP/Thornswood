@@ -473,10 +473,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     yes('6 /sessions?find= starts the page search with it, and a session id is searched',
         /var f = new URLSearchParams\(location\.search\)\.get\('find'\);\s*if \(f\) SFIND\.q = String\(f\)\.slice\(0, 80\);/.test(hub) &&
         /var hay = \[\s*s\.session, /.test(hub));
-    yes('6 and opens the one person it leaves', /\(mq \|\| \(SFIND\.q && people\.length === 1\) \? ' open' : ''\)/.test(hub));
+    yes('6 and its Logs button opens that session by its id', /data-logs="' \+ esc\(s\.session\) \+ '"/.test(hub) &&
+        /openLogs\(b\.dataset\.logs, b\.dataset\.w\)/.test(hub));
     yes('6 the inbox calls it a problem', /n\.kind === 'ticket' \|\| n\.kind === 'problem'\) \? n\.kind : 'bug'/.test(hub));
     yes('6 and shows the problem\'s id, which its issue names (#5505)',
-        /\(n\.kind === 'problem' \? '  &middot;  report ' \+ esc\(n\.id\) : ''\)/.test(hub));
+        /\(n\.kind === 'problem' \? ' · report ' \+ esc\(n\.id\) : ''\)/.test(hub));
     yes('6 "Buttons, not commands" carries the exception, with its date', /Report a problem/.test(rules) && /21 Oct/.test(rules) && /#3155/.test(rules));
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);
