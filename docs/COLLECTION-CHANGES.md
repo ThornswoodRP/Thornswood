@@ -197,7 +197,17 @@ in the gate, reads only the repository:
 - each mod's page reading (`collection-permissions.json`);
 - the servers: a plugin they load that the record takes out is under
   `dropped`, and each remaining full plugin keeps its index;
-- the record and `records/collection-plugins.json` name the same revision.
+- the record and `records/collection-plugins.json` name the same revision;
+- the publish itself: the change the merge asks of Nexus, run by the
+  publisher's own `nexus-collection.js` on the published revision's
+  `collection.json`, which `records/collection-published.json` keeps. What
+  the publish would stop on (a new plugin with no load-after rule or one
+  that misses the end of the list, a rule to a plugin the revision does not
+  install, a mod carried as two files taken out by its number) stops the
+  pull request. What only the mods' own archives say (their md5, their
+  installers' files) is still checked by the merge. A
+  `collection-published.json` of another revision than the record's is a
+  NO; with none, the check says so and does not run the change.
 
 It also says, without failing, which plugins the change adds and takes out,
 and which of them the Last plugin's recipe reads.
@@ -248,7 +258,9 @@ number), and a dev launcher holds an install to Dev's and opens Dev's page.
 
 The records follow the new revision in a pull request of their own:
 `collection-plugins.json`, `collection-dropped.json` (from the record's
-`dropped`), `collection-permissions.json`, the Last plugin's recipe, and the
+`dropped`), `collection-permissions.json`, `collection-published.json`
+(the published revision's own `collection.json`, which the check of the
+next change runs on), the Last plugin's recipe, and the
 record's `revision`, in 7essxf's numbers. The run's `collection-record`
 artifact holds what they are made from. The Last plugin is built again on the box, which has the
 base game files. Then a dev release names the new revision.

@@ -1,0 +1,199 @@
+<#
+  test-9906-published-swaps.ps1
+
+      pwsh -NoProfile -File tests\test-9906-published-swaps.ps1
+
+  #9906: a pull request that changes records\collection.json runs the
+  publisher's change on the published revision, with no Nexus key.
+
+  WHY. On 22 Dec 2026 three publishes of one merged collection change
+  stopped after their merge, one at a time, each found only by the real run
+  on main: a new plugin with no load-after rule, plugins installed off the
+  Dev collection's list that its draft did not know, and a mod carried as two
+  files taken out by its number. The publisher's swaps (nexus-collection.js)
+  need the published revision's collection.json, which only the Nexus key in
+  the main-only desk environment could download. records\collection-published.json
+  keeps it, written by Publish-CollectionRecord.ps1 with the records that
+  follow a publish, and Check-CollectionRecord.ps1 runs the publisher's own
+  applySwaps and applyPage on it.
+
+  It checks, on a planted repository, the check run as a child process:
+    P0  an unchanged record on its published revision: YES, no change
+    P1  a new plugin with no load-after rule: NO in the publisher's words;
+        one whose rule misses the end of the list: NO in the publisher's
+        words; one that names the end: YES, and the publisher adds it
+    P2  on the Dev collection, a new plugin loading after a plugin the
+        revision installs off its list: YES; the kept file named by the Dev
+        collection's own revision number: NO
+    P3  a mod carried as two files taken out whole: NO in the publisher's
+        words; one of its two files taken out: YES
+    P4  a kept file of another revision than the record: NO
+    P5  no kept file: YES, saying the change was not run on it
+    W   Publish-CollectionRecord.ps1 writes the kept file with the records
+        that follow a publish, from the published draft's own collection.json
+
+  Builds everything under its own temp folder and removes it.
+#>
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$Repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $Repo 'scripts/release/CollectionRecord.ps1')
+
+$script:pass = 0
+$script:fail = 0
+function Yes([string]$what, [bool]$cond, [string]$detail = '') {
+    if ($cond) { $script:pass++; Write-Host "PASS  $what" }
+    else { $script:fail++; Write-Host "FAIL  $what$(if ($detail) { ': ' + $detail })" }
+}
+$shell = (Get-Process -Id $PID).Path
+$utf8 = New-Object Text.UTF8Encoding($false)
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-9906-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+
+function M($modId, $fileId, $name, [string[]]$plugins) { [pscustomobject][ordered]@{ modId = $modId; fileId = $fileId; name = $name; plugins = @($plugins) } }
+function P($name, [bool]$master, [string[]]$after, [bool]$enabled = $true) {
+    $p = [pscustomobject][ordered]@{ name = $name }
+    if (-not $enabled) { $p | Add-Member -NotePropertyName enabled -NotePropertyValue $false }
+    $p | Add-Member -NotePropertyName master -NotePropertyValue $master
+    $p | Add-Member -NotePropertyName light -NotePropertyValue ($name -match '\.esl$')
+    $p | Add-Member -NotePropertyName masters -NotePropertyValue @('Skyrim.esm')
+    $p | Add-Member -NotePropertyName after -NotePropertyValue @($after)
+    $p
+}
+
+# The record of the published revision. Gamma installs U.esp off the list,
+# as revision 6 installs RaceMenuMorphsCBBE.esp, and the servers load it
+# (test-5189's C2b shape). Epsilon is one mod carried as two files with no
+# plugin, as Engine Fixes' preloader and its main file are (#7524).
+function New-Record([switch]$Dev) {
+    $r = [pscustomobject][ordered]@{
+        version = 1; issue = 5189; what = 'a planted record'; collection = '7essxf'; game = 'skyrimspecialedition'; revision = $(if ($Dev) { 18 } else { 6 })
+        mods    = @(
+            (M 100 1000 'Alpha' @('A.esm', 'L.esl')),
+            (M 200 2000 'Beta' @('B.esp')),
+            (M 300 3000 'Gamma' @('C.esp', 'U.esp')),
+            (M 500 5000 'Epsilon Preloader' @()),
+            (M 500 5001 'Epsilon' @()),
+            (M 192001 829844 'Thornswood Content' @('Thornswood-Content.esp'))
+        )
+        plugins = @(
+            (P 'A.esm' $true @()),
+            (P 'L.esl' $true @('A.esm')),
+            (P 'B.esp' $false @('A.esm')),
+            (P 'C.esp' $false @('U.esp', 'B.esp')),
+            (P 'Thornswood-Content.esp' $false @('C.esp')),
+            (P 'U.esp' $false @('B.esp') $false)
+        )
+        dropped = @()
+    }
+    if ($Dev) { $r | Add-Member -NotePropertyName dev -NotePropertyValue ([pscustomobject][ordered]@{ collection = 'tyfwjk'; offset = 12 }) }
+    $r
+}
+
+# records\collection-published.json for a record: its collection.json as
+# Vortex writes it (each entry's source and the files it installs, the
+# plugins on the list, their rules in lower case), and the record's mods.
+function New-Kept($R) {
+    $dev = (Get-CollectionKeys $R) -contains 'dev'
+    $mods = @(@($R.mods) | ForEach-Object {
+            $hashes = @(@(@($_.plugins) | ForEach-Object { [ordered]@{ path = [string]$_; md5 = ('0' * 32) } }) + @([ordered]@{ path = ('readme-' + $_.fileId + '.txt'); md5 = ('1' * 32) }))
+            [ordered]@{ name = $_.name; version = '1.0'; optional = $false; domainName = 'skyrimspecialedition'
+                source = [ordered]@{ type = 'nexus'; modId = $_.modId; fileId = $_.fileId; md5 = ('2' * 32); fileSize = 10; logicalFilename = $_.name; updatePolicy = 'exact'; tag = ('t' + $_.fileId).PadRight(10, 'x').Substring(0, 10) }
+                hashes = $hashes; author = 'a'; details = [ordered]@{ category = 'c'; type = '' }; phase = 0 } })
+    $listed = @(@($R.plugins) | Where-Object { $_.enabled -ne $false } | ForEach-Object { [ordered]@{ name = $_.name; enabled = $true } })
+    $rules = @(@($R.plugins) | Where-Object { @($_.after).Count } | ForEach-Object { [ordered]@{ name = ([string]$_.name).ToLowerInvariant(); after = @(@($_.after) | ForEach-Object { ([string]$_).ToLowerInvariant() }) } })
+    [ordered]@{
+        version = 1; what = 'a planted published revision'
+        collection = [string]$R.collection; revision = [int]$R.revision
+        nexus = $(if ($dev) { 'tyfwjk' } else { '7essxf' }); nexusRevision = $(if ($dev) { [int]$R.revision - 12 } else { [int]$R.revision })
+        mods = @(@($R.mods) | ForEach-Object { [ordered]@{ modId = $_.modId; fileId = $_.fileId; plugins = @($_.plugins) } })
+        published = [ordered]@{
+            info = [ordered]@{ name = 'Thornswood'; domainName = 'skyrimspecialedition'; summary = 's'; description = 'd'; installInstructions = '' }
+            mods = $mods; modRules = @(); plugins = $listed; pluginRules = [ordered]@{ plugins = $rules; groups = @() }
+        }
+    }
+}
+
+function New-Fixture([string]$name, [scriptblock]$change, [switch]$NoKept, [switch]$Dev) {
+    $root = Join-Path $tmp $name
+    New-Item -ItemType Directory -Force -Path (Join-Path $root 'records'), (Join-Path $root 'game/data') | Out-Null
+    $r = New-Record -Dev:$Dev
+    $kept = New-Kept (New-Record -Dev:$Dev)
+    $perm = [ordered]@{ version = 1; builtBy = 'planted'; collection = '7essxf'; revision = $r.revision
+        mods = @(@(100, 'Alpha', @(1000), @('A.esm', 'L.esl')), @(200, 'Beta', @(2000), @('B.esp')), @(300, 'Gamma', @(3000), @('C.esp', 'U.esp')), @(400, 'Delta', @(4000), @('N.esp')),
+            @(500, 'Epsilon', @(5000, 5001), @()), @(192001, 'Thornswood Content', @(829844), @('Thornswood-Content.esp'))) | ForEach-Object {
+            [ordered]@{ modId = $_[0]; name = $_[1]; author = 'x'; files = @(@($_[2]) | ForEach-Object { @{ fileId = $_ } }); plugins = @($_[3])
+                page = ('https://www.nexusmods.com/skyrimspecialedition/mods/' + $_[0] + '?tab=description'); ours = $true; reading = $null } } }
+    $page = [ordered]@{ version = 1; issue = 4537; what = 'a planted page'; collection = '7essxf'; revision = $r.revision; name = 'Thornswood'
+        dev = [ordered]@{ name = 'Thornswood Dev'; summary = 'The dev mod list.' }; summary = 'The mod list.'; description = "## The mod list`n`nA planted page."; installInstructions = ''; notSaid = @() }
+    $plugins = [ordered]@{ version = 1; builtBy = 'planted'; collection = '7essxf'; revision = $r.revision; plugins = @(
+            @($script:CollectionGameOwn + @('A.esm', 'L.esl', 'B.esp', 'U.esp', 'C.esp')) | ForEach-Object { [ordered]@{ name = $_; size = 1; sha256 = ('0' * 64) } }) }
+    $last = [ordered]@{ version = 1; loadOrder = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm', '_ResourcePack.esl', 'A.esm', 'L.esl', 'B.esp', 'U.esp', 'C.esp', 'Thornswood-Content.esp') }
+    $ctx = [pscustomobject]@{ Record = $r; Kept = $kept }
+    if ($change) { & $change $ctx }
+    $ctx.Record.mods = @(@($ctx.Record.mods) | Sort-Object { [long]$_.modId }, { [long]$_.fileId })
+    [IO.File]::WriteAllText((Join-Path $root 'records/collection.json'), (ConvertTo-CollectionRecordText $ctx.Record), $utf8)
+    [IO.File]::WriteAllText((Join-Path $root 'records/collection-permissions.json'), ($perm | ConvertTo-Json -Depth 8), $utf8)
+    [IO.File]::WriteAllText((Join-Path $root 'records/collection-plugins.json'), ($plugins | ConvertTo-Json -Depth 6), $utf8)
+    [IO.File]::WriteAllText((Join-Path $root 'records/collection-page.json'), ($page | ConvertTo-Json -Depth 6), $utf8)
+    [IO.File]::WriteAllText((Join-Path $root 'game/data/last-plugin.json'), ($last | ConvertTo-Json -Depth 4), $utf8)
+    if (-not $NoKept) { [IO.File]::WriteAllText((Join-Path $root 'records/collection-published.json'), ($ctx.Kept | ConvertTo-Json -Depth 12), $utf8) }
+    return $root
+}
+function Invoke-Check([string]$root) {
+    $o = @(& $shell -NoProfile -File (Join-Path $Repo 'scripts/release/Check-CollectionRecord.ps1') -Root $root -Record (Join-Path $root 'records/collection.json') 2>&1 | ForEach-Object { "$_" })
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = ($o -join "`n") }
+}
+# A new mod, Delta, with one plugin and the rule given.
+function Add-Delta($c, [string[]]$after) {
+    $c.Record.mods = @($c.Record.mods) + @(M 400 4000 'Delta' @('N.esp'))
+    # On the list, above the plugins switched off, which go last.
+    $on = @(@($c.Record.plugins) | Where-Object { $_.enabled -ne $false })
+    $off = @(@($c.Record.plugins) | Where-Object { $_.enabled -eq $false })
+    $c.Record.plugins = @($on) + @(P 'N.esp' $false $after) + @($off)
+}
+
+try {
+    $r = Invoke-Check (New-Fixture 'p0' $null)
+    Yes 'P0 an unchanged record on its published revision: YES' ($r.Code -eq 0 -and $r.Out -match 'YES') $r.Out
+    Yes 'P0b and it says the publisher has no change to make on it' ($r.Out -match 'published revision 6 of 7essxf: no change') $r.Out
+
+    # 1. A new plugin with no load-after rule (Bowgasm.esp, #9787).
+    $r = Invoke-Check (New-Fixture 'p1-none' { param($c) Add-Delta $c @() })
+    Yes 'P1 a new plugin with no load-after rule: NO, as the publisher says it' ($r.Code -eq 1 -and $r.Out -match 'N\.esp says nothing to load after, so Vortex and LOOT would place it where they liked') $r.Out
+    $r = Invoke-Check (New-Fixture 'p1-tail' { param($c) Add-Delta $c @('C.esp') })
+    Yes 'P1b a new plugin whose rule misses the end of the list: NO, as the publisher says it' ($r.Code -eq 1 -and $r.Out -match 'N\.esp must name the tail Thornswood-Content\.esp in its load-after rules') $r.Out
+    $r = Invoke-Check (New-Fixture 'p1-good' { param($c) Add-Delta $c @('Thornswood-Content.esp') })
+    Yes 'P1c a new plugin that loads after the end of the list: YES, and the publisher adds it' ($r.Code -eq 0 -and $r.Out -match 'Delta, added') $r.Out
+
+    # 2. On the Dev collection the draft knew no plugin installed off the
+    # list (CommonClothes.esp after RaceMenuMorphsCBBE.esp). The kept file
+    # names the records' revision, and the swaps carry the record's context.
+    $r = Invoke-Check (New-Fixture 'p2-dev' { param($c) Add-Delta $c @('U.esp', 'Thornswood-Content.esp') } -Dev)
+    Yes 'P2 on Dev, a new plugin loading after one the revision installs off its list: YES, and the publisher adds it' ($r.Code -eq 0 -and $r.Out -match 'Delta, added' -and $r.Out -match 'revision 6 of tyfwjk') $r.Out
+    $r = Invoke-Check (New-Fixture 'p2-numbered' { param($c) Add-Delta $c @('U.esp', 'Thornswood-Content.esp'); $c.Kept.revision = 6 } -Dev)
+    Yes 'P2b a kept file named by the Dev collection''s own revision number: NO' ($r.Code -eq 1 -and $r.Out -match 'collection-published\.json is revision 6 of 7essxf, and the record follows revision 18') $r.Out
+
+    # 3. A mod carried as two files, taken out whole, goes by its number,
+    # and the publisher takes out one entry for a number.
+    $r = Invoke-Check (New-Fixture 'p3-whole' { param($c) $c.Record.mods = @(@($c.Record.mods) | Where-Object { $_.modId -ne 500 }) })
+    Yes 'P3 a mod carried as two files taken out whole: NO, as the publisher says it' ($r.Code -eq 1 -and $r.Out -match 'The revision has 2 entries for Nexus mod 500, so there is no one entry to take out') $r.Out
+    $r = Invoke-Check (New-Fixture 'p3-one' { param($c) $c.Record.mods = @(@($c.Record.mods) | Where-Object { $_.fileId -ne 5000 }) })
+    Yes 'P3b one of its two files taken out: YES, and the publisher takes that entry out' ($r.Code -eq 0 -and $r.Out -match 'Epsilon Preloader, removed') $r.Out
+
+    $r = Invoke-Check (New-Fixture 'p4' { param($c) $c.Kept.revision = 5 })
+    Yes 'P4 a kept file of another revision than the record: NO' ($r.Code -eq 1 -and $r.Out -match 'collection-published\.json is revision 5 of 7essxf, and the record follows revision 6') $r.Out
+
+    $r = Invoke-Check (New-Fixture 'p5' $null -NoKept)
+    Yes 'P5 no kept file: YES, saying the change was not run on the published revision' ($r.Code -eq 0 -and $r.Out -match 'records/collection-published\.json is not here') $r.Out
+
+    $pub = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/Publish-CollectionRecord.ps1'))
+    Yes 'W Publish-CollectionRecord.ps1 writes collection-published.json with the records that follow a publish' ($pub -match "Join-Path \`$Out 'collection-published\.json'")
+}
+finally {
+    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host ''
+Write-Host "$script:pass passed, $script:fail failed"
+if ($script:fail) { exit 1 }

@@ -43,6 +43,8 @@
   (load-order.json), the dropped plugins for
   records\collection-dropped.json (dropped.json), the draft's own
   collection.json for collection-permissions.js update (nexus-collection.json),
+  the same collection.json kept for records\collection-published.json, which
+  the next change's pull request runs on (collection-published.json, #9906),
   last-rebuild.txt, the Last plugin's sources whose bytes the new revision
   changes, and the revision's Wabbajack modlist for
   records\collection-modlist.wabbajack (collection-modlist.wabbajack: names,
@@ -369,6 +371,16 @@ try {
     $da = Receive-NexusRevisionArchive $nx $want.game $draft $na
     & $sz x -y ('-o' + (Join-Path $na 'x')) $da.Path 'collection.json' | Out-Null
     Copy-Item -LiteralPath (Join-Path $na 'x/collection.json') -Destination (Join-Path $Out 'nexus-collection.json')
+    # records\collection-published.json (#9906): the same collection.json,
+    # as Nexus hands it out, under the records' and Nexus's numbers for it
+    # and the record's mods, so a pull request runs its change on it with no
+    # key (PublishedRevision.ps1 says its shape).
+    $keptHead = [ordered]@{ version = 1; what = 'The collection.json of the revision the records follow, as Nexus hands it out, which Check-CollectionRecord.ps1 runs the change of a pull request on (#9906). Publish-CollectionRecord.ps1 writes it.'
+        collection = [string]$want.collection; revision = $draftRec; nexus = $nx; nexusRevision = $draft
+        mods = @(@($got.mods) | ForEach-Object { [ordered]@{ modId = [long]$_.modId; fileId = [long]$_.fileId; plugins = [string[]]@($_.plugins) } }) }
+    $hj = ($keptHead | ConvertTo-Json -Depth 6).TrimEnd()
+    $raw = [IO.File]::ReadAllText((Join-Path $na 'x/collection.json')) -replace ('^' + [char]0xFEFF), ''
+    [IO.File]::WriteAllText((Join-Path $Out 'collection-published.json'), ($hj.Substring(0, $hj.LastIndexOf('}')).TrimEnd() + ",`n  `"published`": " + $raw.Trim() + "`n}`n"), $utf8)
 } catch { Say ('  the published revision''s collection.json could not be kept for collection-permissions.js update: ' + $_.Exception.Message) 'Yellow' }
 # The Last plugin's sources whose bytes the new revision changes.
 $bytes = @{}
