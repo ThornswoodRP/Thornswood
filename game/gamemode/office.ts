@@ -15,7 +15,7 @@
       kind(key)           its channel in the chat box
       can(key, pid, perm, plain)
                           'Read', 'Speak', 'Coffer', 'Gold', 'Storage', 'Board',
-                          'Events'.
+                          'Events', 'Look'.
                           Staff may do anything unless plain; 'Gold' and
                           'Storage' never go by a staff role
       picks(key, pid)     whether they choose the coffer's chest
@@ -27,6 +27,7 @@
                           waiting, opens }: its lines of the history, tiles of
                           [label, gold], the gold still to go into a chest, and
                           who opens it
+      hall(key)           the building its board may stand in, or ''
       row(key, pid, actorId, plain, off)
                           what the provider adds to the view; off is whose words
                           this person turned off
@@ -38,8 +39,18 @@
   puts in by hand is in it. What is kept is which chest it is, the history,
   and what went in and out each day.
 
+  THE BOARD IN THE HALL is one the server stands in the group's hall, where a
+  member who may pin notes puts it, and anybody who presses it reads the notes
+  marked for the hall. It comes down when the hall is no longer theirs.
+
+  THE LOGO PICTURE goes in through the bot in Discord, where staff approve or
+  refuse it. The site keeps the press of Send a picture until the bot has the
+  picture (site/lib/logos.js), and the door's list says what became of it.
+
   private/office.json: { version, groups: { <key>: { coffer, history, days,
-  notes, chat } } }.
+  notes, chat, board, logo } } }. board is { ref, cell }, or null. logo is
+  { picture, ask, state }: ask is the site's number for the press that is
+  waiting, state 'asked', 'sent' (staff have it), 'refused' or ''.
 */
 function thornswoodOffice(env) {
   var fs = env.fs, path = env.path, mp = env.mp;
@@ -48,9 +59,11 @@ function thornswoodOffice(env) {
   var DAY = 86400000;
   var MAX_HISTORY = 60, MAX_NOTES = 30, MAX_TITLE = 60, MAX_TEXT = 400, MAX_CHAT = 50, MAX_LINE = 300;
   var STACK = 4294967295;
+  var PICTURE = /^data:image\/webp;base64,[A-Za-z0-9+/]{16,40000}={0,2}$/;
   var providers = Object.create(null);
   var groups = Object.create(null);
   var byChest = Object.create(null);   // the coffer's chest, by its plugin form: the key
+  var byBoard = Object.create(null);   // the board in the hall, by its reference: the key
   var forced = Object.create(null);    // coffers whose lock was picked and not turned since
   var error = '';
 
@@ -75,6 +88,9 @@ function thornswoodOffice(env) {
         return n && text(n.id, 40) && whole(n.at, 8.64e15) && whole(n.pid, 2147483647) && typeof n.name === 'string' &&
           text(n.title, MAX_TITLE) && text(n.text, MAX_TEXT) && typeof n.hall === 'boolean';
       }) &&
+      (row.board === null || (!!row.board && whole(row.board.ref, STACK) && row.board.ref > 0 && text(row.board.cell, 200))) &&
+      !!row.logo && (row.logo.picture === '' || PICTURE.test(row.logo.picture)) && /^[0-9a-f]{0,40}$/.test(row.logo.ask) &&
+        ['', 'asked', 'sent', 'refused'].indexOf(row.logo.state) >= 0 &&
       Array.isArray(row.chat) && row.chat.length <= MAX_CHAT && row.chat.every(function (c) {
         return c && whole(c.at, 8.64e15) && whole(c.pid, 2147483647) && typeof c.name === 'string' && text(c.text, MAX_LINE);
       });
@@ -94,14 +110,15 @@ function thornswoodOffice(env) {
           if (byChest[groups[key].coffer.desc]) { throw new Error('two groups have the coffer ' + groups[key].coffer.desc); }
           byChest[groups[key].coffer.desc] = key;
         }
+        if (groups[key].board) { byBoard[groups[key].board.ref] = key; }
       }
     } catch (e2) {
-      groups = Object.create(null); byChest = Object.create(null);
+      groups = Object.create(null); byChest = Object.create(null); byBoard = Object.create(null);
       error = 'The office register cannot be read. Tell staff with /helpme.';
       env.log('office: ' + e2);
     }
   })();
-  function blank() { return { coffer: null, history: [], days: {}, notes: [], chat: [] }; }
+  function blank() { return { coffer: null, history: [], days: {}, notes: [], chat: [], board: null, logo: { picture: '', ask: '', state: '' } }; }
   function rowOf(key) { return groups[key] || blank(); }
   /* One change, saved before it counts: change gets a copy, and nothing moves when the write fails. */
   function edit(key, change) {
@@ -130,7 +147,10 @@ function thornswoodOffice(env) {
   /* A register is in. A group it no longer has, disbanded as the server went down or let go before this block ran, is let go here. */
   function provide(kind, api) {
     providers[kind] = api;
-    Object.keys(groups).forEach(function (key) { if (key.split(':')[0] === kind && !api.exists(key)) { forget(key, { pid: 0, name: '' }); } });
+    Object.keys(groups).forEach(function (key) {
+      if (key.split(':')[0] !== kind) { return; }
+      if (api.exists(key)) { keepBoard(key); } else { forget(key, { pid: 0, name: '' }); }
+    });
   }
   function providerOf(key) {
     var kind = String(key || '').split(':')[0];
@@ -300,11 +320,49 @@ function thornswoodOffice(env) {
     if (hit.pid !== pid && !can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
     return edit(key, function (row) { row.notes = row.notes.filter(function (n) { return n.id !== args[0]; }); });
   }
-  /* The notes anybody may read off the board in the group's hall. */
-  function hallNotes(key) {
-    return rowOf(key).notes.filter(function (n) { return n.hall; }).map(function (n) {
+  /* The board stands where this person stands, in the group's hall. */
+  function hang(key, actorId, pid) {
+    if (!can(key, pid, 'Board')) { return 'Your role may not pin notes.'; }
+    var hall = providerOf(key).hall(key), old = rowOf(key).board;
+    if (!hall) { return 'Pick the hall on Overview first.'; }
+    if (String(mp.get(actorId, 'worldOrCellDesc') || '') !== hall) { return 'Stand in the hall, where the board should be.'; }
+    var ref = env.property().hangBoard(old ? old.ref : 0, actorId);
+    if (!ref) { return 'The board could not be put here.'; }
+    var no = edit(key, function (row) { row.board = { ref: ref, cell: hall }; });
+    if (no) {
+      if (!old || old.ref !== ref) { env.property().dropBoard(ref); }
+      return no;
+    }
+    if (old) { delete byBoard[old.ref]; }
+    byBoard[ref] = key;
+    return 'The board is here now.';
+  }
+  function unhang(key, pid) {
+    if (!can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
+    return rowOf(key).board ? dropBoard(key) : 'There is no board in the hall.';
+  }
+  function dropBoard(key) {
+    var ref = rowOf(key).board.ref, no = edit(key, function (row) { row.board = null; });
+    if (no) { return no; }
+    delete byBoard[ref];
+    env.property().dropBoard(ref);
+    return '';
+  }
+  /* The board stays up while its building is the group's hall. */
+  function keepBoard(key) {
+    var board = rowOf(key).board, p = board && providerOf(key);
+    if (p && p.hall(key) !== board.cell) { dropBoard(key); }
+  }
+  /* A building's claim ended or changed hands. */
+  function hallMoved(cell) {
+    Object.keys(groups).forEach(function (key) { if (groups[key].board && groups[key].board.cell === cell) { keepBoard(key); } });
+  }
+  /* What anybody who presses this board reads, or null when it is no group's board. It does not say whose it is. */
+  function boardAt(refrId) {
+    var key = byBoard[Number(refrId) >>> 0];
+    return key ? rowOf(key).notes.filter(function (n) { return n.hall; }).map(function (n) {
       return { title: n.title, text: n.text, name: n.name, at: n.at };
-    });
+    }).reverse() : null;
   }
   function say(key, args, actorId, pid) {
     if (!can(key, pid, 'Speak')) { return 'Your role may not speak here.'; }
@@ -319,12 +377,64 @@ function thornswoodOffice(env) {
     return no;
   }
 
+  // -------------------------------------------------- the logo's picture --
+  function sendLogo(key, actorId, pid) {
+    if (!can(key, pid, 'Look')) { return 'Your role may not change the name and look.'; }
+    env.ask('/api/logo', { do: 'ask', key: key, name: nameOf(key), who: pid }, function (why, doc) {
+      var said = why ? 'That did not go through: ' + why + '.' : String(doc.said || '');
+      if (!why && doc.ok && providerOf(key)) {
+        said = edit(key, function (row) { row.logo.ask = String(doc.id); row.logo.state = 'asked'; }) || said;
+        refresh(key);
+      }
+      env.answer(actorId, pid, said);
+    });
+    return '';
+  }
+  function dropLogo(key, pid) {
+    if (!can(key, pid, 'Look')) { return 'Your role may not change the name and look.'; }
+    var ask = rowOf(key).logo.ask;
+    var no = edit(key, function (row) { row.logo = blank().logo; });
+    if (!no && ask) { env.ask('/api/logo', { do: 'done', id: ask }); }
+    return no;
+  }
+  /* What the door's list says became of the pictures: [{ id, key, state }]. One nobody waits for any more is let go. */
+  function logosRead(list) {
+    (Array.isArray(list) ? list : []).forEach(function (l) {
+      var key = String(l.key);
+      if (!providerOf(key) || rowOf(key).logo.ask !== l.id) { env.ask('/api/logo', { do: 'done', id: l.id }); return; }
+      if (l.state === 'yes') {
+        env.ask('/api/logo', { do: 'take', id: l.id }, function (why, doc) {
+          if (!why && doc.ok && PICTURE.test(doc.picture)) { decided(key, l.id, doc.picture); }
+        });
+      } else if (l.state === 'no') { decided(key, l.id, ''); }
+      else if (rowOf(key).logo.state !== l.state) {
+        if (!edit(key, function (row) { row.logo.state = l.state; })) { refresh(key); }
+      }
+    });
+  }
+  function decided(key, id, picture) {
+    if (rowOf(key).logo.ask !== id) { return; }
+    var no = edit(key, function (row) { row.logo = { picture: picture || row.logo.picture, ask: '', state: picture ? '' : 'refused' }; });
+    if (no) { return; }
+    env.ask('/api/logo', { do: 'done', id: id });
+    refresh(key);
+  }
+  /* The pictures of the groups this character is in, by key. */
+  function logosOf(actorId) {
+    var out = {}, pid = env.pidOf(actorId);
+    for (var kind in providers) {
+      providers[kind].keys(pid, actorId).forEach(function (key) { var p = rowOf(key).logo.picture; if (p) { out[key] = p; } });
+    }
+    return out;
+  }
+
   // ------------------------------------------------------------ the view --
   function viewOf(key, actorId, pid, asStaff) {
     var p = providerOf(key), row = rowOf(key), coffer = row.coffer;
     var plain = !asStaff, off = env.off(actorId);
     var v = Object.assign({ key: key, kind: p.kind(key), name: p.name(key) }, p.row(key, pid, actorId, plain, off));
     if (asStaff) { v.staff = true; }
+    if (p.can(key, pid, 'Look', plain)) { v.logo = { state: row.logo.state, has: !!row.logo.picture }; }
     if (!p.can(key, pid, 'Read', plain)) { return v; }
     v.pinner = p.can(key, pid, 'Board', plain);
     v.notes = row.notes.map(function (n) {
@@ -332,6 +442,10 @@ function thornswoodOffice(env) {
     }).reverse();
     if (!v.chat) {
       v.chat = row.chat.filter(function (c) { return !off[c.pid]; }).map(function (c) { return { at: c.at, name: c.name, text: c.text }; });
+    }
+    if (v.pinner) {
+      var hall = p.hall(key);
+      v.hallBoard = { up: !!row.board && env.property().boardUp(row.board.ref, row.board.cell), here: !!hall && String(mp.get(actorId, 'worldOrCellDesc') || '') === hall };
     }
     v.coffer = null;
     var sees = p.can(key, pid, 'Coffer', plain), here = atChest(actorId, coffer), takes = p.can(key, pid, 'Gold');
@@ -373,6 +487,7 @@ function thornswoodOffice(env) {
   }
   /* Everybody in the group who is in the world, and whoever is looking at it as staff. */
   function refresh(key) {
+    (key ? [key] : Object.keys(groups)).forEach(keepBoard);
     env.online().forEach(function (o) {
       if (!key || inGroup(key, o.pid) || env.watching(o.actor)) { env.show(o.actor); }
     });
@@ -400,14 +515,20 @@ function thornswoodOffice(env) {
     else if (verb === 'payin' || verb === 'takeout' || verb === 'payout') { said = cofferMove(verb, key, rest, actorId, pid); }
     else if (verb === 'pin') { said = pin(key, rest, actorId, pid); }
     else if (verb === 'unpin') { said = unpin(key, rest, pid); }
+    else if (verb === 'hang') { said = hang(key, actorId, pid); }
+    else if (verb === 'unhang') { said = unhang(key, pid); }
+    else if (verb === 'logo') { said = sendLogo(key, actorId, pid); }
+    else if (verb === 'logooff') { said = dropLogo(key, pid); }
     else if (verb === 'say' && !p.say) { said = say(key, rest, actorId, pid); }
     else { said = p.command ? p.command(verb, key, rest, { actorId: actorId, pid: pid }) : undefined; }
     if (said === undefined) { return 'That is not something a group does.'; }
+    var board = rowOf(key).board;
+    if ((verb === 'pin' || verb === 'unpin') && !said && board) { env.pinned(board.ref, board.cell, boardAt(board.ref)); }
     refresh(key);
     return said;
   }
 
-  /* A group that is over: its notes go, and its chest is let go with what is in it. */
+  /* A group that is over: its notes, its board and its picture go, and its chest is let go with what is in it. */
   function forget(key, owner) {
     if (!groups[key]) { return ''; }
     if (error) { return error; }
@@ -415,8 +536,10 @@ function thornswoodOffice(env) {
     delete doc.groups[key];
     var no = write(doc);
     if (no) { return no; }
-    var coffer = groups[key].coffer;
+    var coffer = groups[key].coffer, board = groups[key].board, ask = groups[key].logo.ask;
     delete groups[key];
+    if (ask) { env.ask('/api/logo', { do: 'done', id: ask }); }
+    if (board) { delete byBoard[board.ref]; env.property().dropBoard(board.ref); }
     if (coffer) { delete byChest[coffer.desc]; delete forced[coffer.desc]; env.property().cofferLeft(coffer.desc, owner); }
     return '';
   }
@@ -449,16 +572,16 @@ function thornswoodOffice(env) {
   return {
     provide: provide, nameOf: nameOf, command: command, view: view, refresh: refresh, forget: forget, release: release,
     cofferAt: cofferAt, can: can, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
-    hallNotes: hallNotes, chestOf: chestOf
+    boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };
 }
 /* OFFICE-END */
 
 (function () {
   var g = globalThis;
-  var VIEW = 'thornswoodOfficeView';
+  var VIEW = 'thornswoodOfficeView', LOGOS = 'thornswoodLogos';
   var fs = require('fs'), path = require('path');
-  var stamp = Date.now(), sent = Object.create(null), watchers = Object.create(null);
+  var stamp = Date.now(), sent = Object.create(null), watchers = Object.create(null), pictures = Object.create(null);
   var answers = Object.create(null);   // what this person's last press was told, for the foot of the menu
   function pidOf(actorId) { return Number(mp.get(actorId, 'profileId')) || 0; }
   function online() {
@@ -469,6 +592,9 @@ function thornswoodOffice(env) {
   function show(actorId, asked) {
     if (asked) { watchers[actorId] = pidOf(actorId); }
     try {
+      // By themselves, since a view goes out at every change and a picture hardly ever changes.
+      var logos = api.logosOf(actorId), drawn = pidOf(actorId) + JSON.stringify(logos);
+      if (pictures[actorId] !== drawn) { mp.set(actorId, LOGOS, { at: ++stamp, logos: logos }); pictures[actorId] = drawn; }
       var v = api.view(actorId);
       if (answers[actorId]) { v.said = answers[actorId]; }
       var sig = JSON.stringify(v);
@@ -487,6 +613,17 @@ function thornswoodOffice(env) {
     property: function () { return g.__thornswoodProperty; },
     tell: function (pid, line) { if (g.__thornswoodToProfile) { g.__thornswoodToProfile(pid, line); } },
     ledger: function (how, actorId, baseId, n, chest) { if (g.__thornswoodLedger) { g.__thornswoodLedger.gold(how, actorId, baseId, n, chest); } },
+    /* The notes in a hall changed: whoever is in there and read them has the new ones, if the board is still open. */
+    pinned: function (ref, cell, notes) {
+      for (var a in readers) {
+        if (readers[a] !== ref) { continue; }
+        if (String(mp.get(Number(a), 'worldOrCellDesc') || '') === cell) { mp.set(Number(a), READ, { at: ++readAt, notes: notes, live: true }); }
+        else { delete readers[a]; }
+      }
+    },
+    ask: function (route, body, done) { g.__thornswoodAskSite(route, body, done); },
+    /* What a press is told once the site has answered. */
+    answer: answer,
     silenced: function (pid) { var st = g.__thornswoodStaff; return !!(st && st.silencedFor && st.silencedFor(pid)); },
     off: function (actorId) { var record = g.__thornswoodSocial.read(actorId); return (record && record.textOff) || {}; },
     spread: function (key, p, actorId, pid, line) {
@@ -499,24 +636,46 @@ function thornswoodOffice(env) {
     mp.makeProperty(VIEW, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '', updateOwner:
       '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.thornswoodOfficeAt===d.at)return;st.thornswoodOfficeAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setGroups("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Office view delivery failed: "+e);}})();' });
   } catch (e) { log('office: view property: ' + e); }
+  try {
+    mp.makeProperty(LOGOS, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '', updateOwner:
+      '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.thornswoodLogosAt===d.at)return;st.thornswoodLogosAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setLogos("+JSON.stringify(d.logos)+")");}catch(e){ctx.sp.printConsole("Logo delivery failed: "+e);}})();' });
+  } catch (e) { log('office: logos property: ' + e); }
+  var READ = 'thornswoodHallBoard', readAt = Date.now();
+  var readers = Object.create(null);   // whoever pressed a hall's board and is still in the hall: its reference
+  try {
+    mp.makeProperty(READ, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '', updateOwner:
+      '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.thornswoodHallBoardAt===d.at)return;st.thornswoodHallBoardAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodHallBoard)window.thornswoodHallBoard.setData("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Hall board delivery failed: "+e);}})();' });
+  } catch (e) { log('office: hall board property: ' + e); }
   if (g.__thornswoodOfficeTimer) { clearInterval(g.__thornswoodOfficeTimer); }
   /* Who came in, who left, whose role changed in Discord and what the chest holds have no event of their own here. */
   g.__thornswoodOfficeTimer = setInterval(function () {
     var here = Object.create(null);
     online().forEach(function (o) { here[o.actor] = o.pid; show(o.actor); });
-    [sent, watchers, answers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
+    [sent, watchers, answers, readers, pictures].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
   }, 5000);
-  function answer(actorId, text) {
-    answers[actorId] = { n: ++stamp, text: text };
+  function answer(actorId, pid, said) {
+    if (pidOf(actorId) !== pid) { return; }
+    answers[actorId] = { n: ++stamp, text: said };
     show(actorId);
+    if (said && g.__thornswoodToProfile) { g.__thornswoodToProfile(pid, said); }
   }
   g.__thornswoodOffice = Object.assign({}, api, {
-    /* What a press is told later, once Discord has answered. */
+    /* What a press is told later, once Discord has answered: answer(actorId, pid, text). */
     answer: answer,
+    /* E on a board in a hall: its notes to whoever pressed it. False when it is no group's board. */
+    readBoard: function (refrId, actorId) {
+      var notes = api.boardAt(refrId);
+      if (!notes) { return false; }
+      readers[actorId] = Number(refrId);
+      mp.set(actorId, READ, { at: ++readAt, notes: notes });
+      return true;
+    },
     /* A press on the pages. Its answer goes to the pages as well as the chat box, which is behind the menu. */
     command: function (actorId, pid, line) {
+      answers[actorId] = { n: ++stamp, text: '' };
       var said = api.command(actorId, pid, line);
-      answer(actorId, said);
+      if (said) { answers[actorId] = { n: ++stamp, text: said }; }
+      show(actorId);
       return said;
     }
   });

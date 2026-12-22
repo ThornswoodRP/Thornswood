@@ -1277,6 +1277,9 @@ issue where the card did.
   Steward and Guards are named in the game only, by the Jarl or by staff. The
   bot sets the Discord roles, and the buttons for both in Discord are gone.**
   21 Dec 2026, [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **A group's logo is a letter or a sigil picked in the game, or a picture sent
+  to the bot in Discord with `/logo`, where staff approve or refuse it.**
+  21 Dec 2026, [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
 - **One business and one faction to a character, and nobody outside a group is
   shown that it exists.** 21 Dec 2026,
   [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).

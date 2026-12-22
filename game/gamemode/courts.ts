@@ -109,6 +109,7 @@ function thornswoodCourts(env) {
   function can(hold, pid, perm, plain) {
     // The gold and the chest are the Jarl's and the Steward's, and no staff role reaches them.
     if (perm === 'Gold' || perm === 'Storage') { return W().isStewardOf(pid, hold); }
+    if (perm === 'Look') { return false; }
     if (!plain && env.staff(pid)) { return true; }
     return perm === 'Read' || perm === 'Speak' ? belongs(hold, pid) : isOfficer(hold, pid);
   }
@@ -159,8 +160,7 @@ function thornswoodCourts(env) {
     W().officeCmd(['/office', verb, hold, (take ? '-' : '') + pid], who.actorId, who.pid, function (to, line) {
       if (to !== who.pid) { env.tell(to, line); return; }
       if (now_) { said = line; return; }
-      env.tell(to, line);
-      env.answer(who.actorId, line);
+      env.answer(who.actorId, to, line);
     }, null, function (ok) {
       if (ok && done) { done(); }
       env.refresh('court:' + hold);
@@ -413,6 +413,7 @@ function thornswoodCourts(env) {
       var hold = holdOf(key), jarl = W().hallOf(hold) ? null : holders('jarl', hold, here())[0];
       return jarl ? { pid: jarl.pid, name: jarl.name } : { pid: 0, name: '' };
     },
+    hall: function (key) { return W().hallCellOf(holdOf(key)); },
     chest: function (key, actorId) { return W().courtChestFor(actorId, holdOf(key)); },
     income: function (key) {
       var m = W().courtMoney(holdOf(key));
@@ -427,7 +428,7 @@ function thornswoodCourts(env) {
     staffKeys: function (pid) { return env.staff(pid) ? Object.keys(W().HOLD_TOWN).map(function (h) { return 'court:' + h; }) : []; },
     row: function (key, pid, actorId, plain) {
       var hold = holdOf(key), w = W(), online = here(), hall = w.hallOf(hold);
-      var v = { kind: 'hold', town: hall || town(hold), hold: hold, where: town(hold), error: error,
+      var v = { kind: 'hold', town: hall || town(hold), hall: hall, hold: hold, where: town(hold), error: error,
         look: { letter: town(hold).charAt(0), sigil: '', colours: ['#c9a35a', '#7a5a22', '#1b1408'] },
         role: rolesIn(hold, pid), read: can(hold, pid, 'Read', plain), speak: can(hold, pid, 'Speak', plain),
         canEvents: can(hold, pid, 'Events', plain) };

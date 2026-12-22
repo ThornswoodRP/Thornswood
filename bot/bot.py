@@ -193,6 +193,7 @@ import bot_pings  # noqa: E402,F401
 import bot_see_all  # noqa: E402,F401
 import bot_offices  # noqa: E402,F401
 import bot_panels_down  # noqa: E402,F401
+import bot_logos  # noqa: E402,F401
 import bot_test_filters  # noqa: E402,F401
 import bot_testing  # noqa: E402,F401
 import bot_github  # noqa: E402,F401

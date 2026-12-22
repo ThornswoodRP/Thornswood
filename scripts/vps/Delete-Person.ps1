@@ -772,6 +772,14 @@ for (const person of people) {
       }
       if (keep.length !== inbox.value.length) { inbox.value = keep; dirty(inbox); }
     }
+    const logos = json(path.join(D, 'logos.json'), s.writer);
+    if (want(logos, 'array')) {
+      const keep = logos.value.filter((x) => !(isObj(x) && String(x.account || '') === id));
+      if (keep.length !== logos.value.length) {
+        removed(T + ': logo pictures waiting', logos.value.length - keep.length);
+        logos.value = keep; dirty(logos);
+      }
+    }
     const pending = json(path.join(D, 'gallery-pending.json'), s.writer);
     if (want(pending, 'array')) {
       const keep = [];

@@ -1554,6 +1554,7 @@
       if (held.deed) { claims[building].deed = held.deed; }
       if (keepRent) { claims[building].rent = keepRent; }
       save();
+      hallMoved(building);
       pushAll();
       /*
         A NEW HOLDER, A NEW MASTER KEY (#2254). The claim above is a new
@@ -2176,7 +2177,10 @@
     if (!lockBuilding(building, false)) {
       plog('the doors of', nameOf(building), 'could not all be unlocked as its claim ended');
     }
+    hallMoved(building);
   }
+  /* The building may be a group's hall, whose board stands there while it is (office.ts). */
+  function hallMoved(building) { if (g.__thornswoodOffice) { g.__thornswoodOffice.hallMoved(building); } }
 
   /*
     Everything in this person's pack of one base with one exact name.
@@ -7034,6 +7038,28 @@
     return true;
   }
 
+  /*
+    THE BOARD IN A GROUP'S HALL (office.ts), the same board with no box. It
+    stands where this person stands, facing them. ref is the one it has, moved
+    when it still stands. Answers the reference, or 0.
+  */
+  function hangBoard(ref, actorId) {
+    try {
+      var id = refStands(ref, BOARD_BASE_DESC, '') ? ref : 0, base = id ? 0 : placedBase(BOARD_BASE_DESC);
+      if (!id && !base) { plog('boards: the message board record is not in the load order'); return 0; }
+      var pos = mp.get(actorId, 'pos'), look = Number((mp.get(actorId, 'angle') || [])[2]) || 0;
+      if (!id) { id = mp.place(base) >>> 0; }
+      refCall('SetAngle', id, [0, 0, (((look + 180) % 360) + 360) % 360]);
+      moveOnto(id, actorId, pos);
+      return id;
+    } catch (e) { plog('boards: could not stand a hall\'s board:', e); return 0; }
+  }
+  function boardUp(ref, cell) { return refStands(ref, BOARD_BASE_DESC, cell); }
+  function dropBoard(ref) {
+    if (!refStands(ref, BOARD_BASE_DESC, '')) { return; }
+    try { refCall('Delete', ref, []); } catch (e) { plog('boards: could not take down a hall\'s board', Number(ref).toString(16) + ':', e); }
+  }
+
   /* Every board and box stood where it should be, once, when the server starts. */
   function standBoards() {
     for (var hold in boards) {
@@ -10669,11 +10695,11 @@
     return best && best.at;
   }
 
-  /* What the hall of this hold is called, or '' for the one hold with none. */
-  function hallOf(hold) {
-    var hall = Object.keys(PALACE_BUILDING).filter(function (b) { return PALACE_BUILDING[b] === hold && BUILDING_NAME[b]; })[0];
-    return hall ? BUILDING_NAME[hall] : '';
+  /* The Jarl's hall of this hold, and what it is called: '' for the one hold with none. */
+  function hallCellOf(hold) {
+    return Object.keys(PALACE_BUILDING).filter(function (b) { return PALACE_BUILDING[b] === hold && BUILDING_NAME[b]; })[0] || '';
   }
+  function hallOf(hold) { return BUILDING_NAME[hallCellOf(hold)] || ''; }
 
   /*
     The nearest chest that may be a court's coffer: one chest a hold, one of
@@ -11417,7 +11443,7 @@
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.
-    officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf,
+    officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
     courtChestFor: courtChestFor, courtPour: courtPour, courtMoney: courtMoney, courtTax: courtTax, courtTaxDone: courtTaxDone,
     countTaxes: countTaxes, taxStarts: taxStarts, taxesOf: taxesOf, taxOn: taxOn,
     standsAt: standsAt, chestFor: chestFor, cofferTaken: cofferTaken, cofferLeft: cofferLeft,
@@ -11429,6 +11455,7 @@
     boardRuleRows:boardRuleRows, setBoardRule:setBoardRule,
     jobsOf:jobsOf, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
+    hangBoard: hangBoard, boardUp: boardUp, dropBoard: dropBoard,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
     boxOffset: boxOffset, boardAngle: boardAngle,
     standBench: standBench, standBenches: standBenches,

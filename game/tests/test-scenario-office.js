@@ -2,7 +2,7 @@
 /*
   test-scenario-office.js
 
-  Scenario: systems/factions.md, "The coffer" and "The board"
+  Scenario: systems/factions.md
 
   What every group on the Office pages shares (game/gamemode/office.ts), end
   to end: the WHOLE of game/gamemode.js over the stand-in server
@@ -27,6 +27,11 @@
        is missing and not who took it.
     E  The board: a note by a role that may, on the hall's board unless it says
        not; taken down by its writer or a role that may.
+    K  The board in the hall: put up only in the hall, by a role that may pin;
+       somebody in no group presses it and reads the notes marked for the hall
+       and nothing about whose they are; a note pinned while they read reaches
+       them; it moves without a second one; it stands after a restart; and it
+       comes down by its button, with the building, and with the group.
     F  Who sees what: somebody in no group is sent no group; a member whose
        role may not see the coffer is sent no balance and no history.
     G  A restart: everything is as it was.
@@ -47,11 +52,12 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
+const HALL = '115c21:WindhelmSSE.esp', START = Date.UTC(2026, 9, 26);
 const w = standIn.world({ name: 'office', settings: { thornswoodDevs: [1009] }, files: { 'private/allowed.json': {
   profiles: [1000, 1001, 1002, 1003, 1009],
   accounts: { 1000: 'acct-ysolda', 1001: 'acct-kodlak', 1002: 'acct-vilkas', 1003: 'acct-aela', 1009: 'acct-sam' },
   businessOwnerProfiles: [1000], factionLeaderProfiles: { 'Companions Leader': [1001] }, staffRoleProfiles: [1009]
-} } });
+}, 'private/property.json': { claims: { [HALL]: { by: 1000, name: 'Ysolda', at: START - 86400000, touched: START - 86400000, locked: false } } } } });
 const CITY = '1a26f:Skyrim.esm', GOLD = 0xf, HONEY = w.idOf('10394d:Skyrim.esm');
 const CHEST_BASE = '1a6f3:Skyrim.esm';
 function at(dx, dy) { return [20000 + dx, -8000 + (dy || 0), -3500]; }
@@ -177,9 +183,41 @@ yes('E2 the Clerk pins two, one for members only', send(AELA, 'pin', KEY, 'Hives
 yes('E3 a note needs a title and a text (' + send(AELA, 'pin', KEY, ' ', 'x', true) + ')', LAST === 'A note needs a title and a text.');
 let notes = row(VILKAS).notes || [];
 yes('E4 every member reads both, the newest first', notes.map(function (n) { return n.title; }).join() === 'Wages,Hives' && notes[0].name === 'Aela');
-yes('E5 the board in the hall has the one', JSON.stringify(w.box().__thornswoodOffice.hallNotes(KEY).map(function (n) { return n.title; })) === '["Hives"]');
 yes('E6 a member whose role may not pin does not take one down (' + send(VILKAS, 'unpin', KEY, notes[0].id) + ')', LAST === 'Your role may not take that down.');
 yes('E7 the Clerk does', send(AELA, 'unpin', KEY, notes[0].id) === '' && (row(VILKAS).notes || []).length === 1);
+
+// ----------------------------------------------- K. the board in the hall --
+w.record('593b:Thornswood-Content.esp', 'ACTI');
+function shown(a) { return w.prop(a, 'thornswoodHallBoard') || {}; }
+function board() { return w.readPrivate('office.json').groups[KEY].board; }
+function stands(ref) { return !!w.row(ref); }
+const LOOK = { name: 'The Bee', short: '', motto: '', letter: 'B', sigil: 'leaf', colours: ['#d9b25f', '#8a6a34', '#1b1408'], taking: 'invite', hall: HALL };
+yes('K1 with no hall picked there is nowhere for it (' + send(AELA, 'hang', KEY) + ')', LAST === 'Pick the hall on Overview first.');
+yes('K2 the owner picks the hall (' + send(YSOLDA, 'look', KEY, LOOK) + ')', LAST === 'Saved.');
+yes('K3 it goes up only in the hall (' + send(AELA, 'hang', KEY) + ')', LAST === 'Stand in the hall, where the board should be.' && !row(AELA).hallBoard.here);
+[AELA, VILKAS, KODLAK].forEach(function (a) { w.moveTo(a, HALL, [100, 0, 0]); });
+yes('K4 not by a role that may not pin (' + send(VILKAS, 'hang', KEY) + ')', LAST === 'Your role may not pin notes.' && !row(VILKAS).hallBoard);
+yes('K5 the Clerk puts it up where she stands (' + send(AELA, 'hang', KEY) + ')', LAST === 'The board is here now.' && row(AELA).hallBoard.up && row(AELA).hallBoard.here);
+const REF = board().ref;
+yes('K6 it stands there (' + JSON.stringify([w.prop(REF, 'worldOrCellDesc'), w.prop(REF, 'pos')]) + ')', w.prop(REF, 'worldOrCellDesc') === HALL && w.prop(REF, 'pos')[0] === 100);
+w.activate(REF, KODLAK);
+yes('K7 anybody who presses it reads the note marked for the hall (' + JSON.stringify(shown(KODLAK)) + ')',
+    (shown(KODLAK).notes || []).map(function (n) { return n.title + ' ' + n.name; }).join() === 'Hives Aela');
+yes('K8 and nothing about whose board it is', !/Bee|book:/.test(JSON.stringify(shown(KODLAK))));
+send(AELA, 'pin', KEY, 'Mead', 'Sold here.', true);
+yes('K9 a note pinned while they read reaches them', shown(KODLAK).live === true && shown(KODLAK).notes.map(function (n) { return n.title; }).join() === 'Mead,Hives');
+const seen = shown(KODLAK).at;
+w.moveTo(KODLAK, CITY, at(60, 60));
+send(AELA, 'unpin', KEY, row(AELA).notes[0].id);
+yes('K10 and none once they have left', shown(KODLAK).at === seen);
+w.moveTo(AELA, HALL, [400, 0, 0]);
+send(AELA, 'hang', KEY);
+yes('K11 put up again it moves, and there is one', board().ref === REF && w.prop(REF, 'pos')[0] === 400);
+yes('K12 a role that may not pin does not take it down (' + send(VILKAS, 'unhang', KEY) + ')', LAST === 'Your role may not take that down.' && stands(REF));
+yes('K13 the Clerk does', send(AELA, 'unhang', KEY) === '' && board() === null && !stands(REF) && !row(AELA).hallBoard.up);
+send(AELA, 'hang', KEY);
+[AELA, VILKAS].forEach(function (a) { w.moveTo(a, CITY, at(120)); });
+w.moveTo(AELA, CITY, at(0, 90));
 
 // ------------------------------------------------------- F. who sees what --
 const vr = row(VILKAS);
@@ -197,6 +235,9 @@ yes('G1 the server restarts', w.restart().loaded);
 ALL.forEach(w.arrive);
 w.run(30000);
 yes('G2 the coffer, its history and the board are as they were', JSON.stringify(w.readPrivate('office.json')) === kept && JSON.stringify(row(YSOLDA).coffer) === before);
+
+w.activate(board().ref, KODLAK);
+yes('K14 the board stands and is read after the restart', stands(board().ref) && shown(KODLAK).notes.length === 1);
 
 // ------------------------------------------------------------- J. events --
 function event(a) { w.say(a, '/event-v1 ' + JSON.stringify(Array.prototype.slice.call(arguments, 1))); return (LAST = w.heard(a).slice(-1)[0]); }
@@ -227,9 +268,21 @@ yes('H2 gold that moved is said to have moved (' + LAST + ')', LAST === 'The gol
 w.mp().writeFileWhole = whole;
 
 // ---------------------------------------------------------- I. disbanding --
+const last = board().ref;
 yes('I1 Ysolda disbands it (' + send(YSOLDA, 'disband', KEY) + ')', /^Disbanded The Bee/.test(LAST) && !w.readPrivate('office.json').groups[KEY]);
 yes('I2 the gold is still in the chest, which is her storage again, locked', gold(CHEST) === 51 && locked() &&
     (w.box().__thornswoodProperty.storageHolder(CHEST_DESC) || {}).by === 1000);
+
+yes('I3 its board in the hall came down with it', !stands(last));
+send(YSOLDA, 'found', 'business', 'The Wasp');
+KEY = 'book:' + w.readPrivate('books.json').books[0].id;
+send(YSOLDA, 'look', KEY, Object.assign({}, LOOK, { name: 'The Wasp' }));
+w.moveTo(YSOLDA, HALL, [0, 0, 0]);
+send(YSOLDA, 'hang', KEY);
+const wasp = board().ref;
+yes('K15 a board is up in another group\'s hall', stands(wasp));
+w.say(YSOLDA, '/giveup property ' + HALL);
+yes('K16 the building is given up, and the board comes down', !stands(wasp) && board() === null);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

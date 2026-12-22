@@ -8,7 +8,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { changeFaction, changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog };
+module.exports = { accountOfProfile, changeFaction, changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog };
 
 const { cfg } = require('./config');
 const { jsonFile } = require('./store');

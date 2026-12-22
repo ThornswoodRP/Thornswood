@@ -4,8 +4,6 @@
 
   Scenario: systems/offices.md
 
-  Scenario: systems/offices.md, "A court on the Office pages"
-
   Whiterun's court end to end: the WHOLE of game/gamemode.js over the stand-in
   server (tests/stand-in-server.js), every step a message the engine sends. A
   button on the pages is a /group-v1 line, and the pages are what the server

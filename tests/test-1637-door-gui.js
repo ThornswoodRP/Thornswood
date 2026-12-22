@@ -450,10 +450,10 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   const fclaims = { '404': { by: 404, at: clock.t - 5 * DAY, cell: TUNDRA, x: 0, y: 0 },
                     '505': { by: 505, at: clock.t - 20 * DAY, cell: TUNDRA, x: 0, y: 0 } };
   const lapsedCalls = [];
-  const farmOf = fo ? new Function('claims', 'P', 'lapsed', 'tuning', 'Date', fo + '\nreturn farmOf;')(
+  const farmOf = fo ? new Function('claims', 'P', 'lapsed', 'tuning', 'Date', 'g', fo + '\nreturn farmOf;')(
     fclaims, { has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); } },
     function (k) { lapsedCalls.push(k); if (clock.t - fclaims[k].at > 14 * DAY) { delete fclaims[k]; return true; } return false; },
-    function () { return { claimLapseDays: 14, claimRadius: 1200 }; }, FakeDate) : null;
+    function () { return { claimLapseDays: 14, claimRadius: 1200 }; }, FakeDate, {}) : null;
   yes('P4 the farming block answers the farm a person holds, with whole days left',
       !!farmOf && JSON.stringify(farmOf(404)) === JSON.stringify({ days: 9, reach: 1200 }));
   yes('P5 and nothing for a lapsed farm, nobody, or no profile',

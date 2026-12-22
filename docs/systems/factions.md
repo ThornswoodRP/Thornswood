@@ -87,6 +87,13 @@ buildings the owner holds, and who is taken in: by invite, anybody may ask,
 or closed. A role with Look sets all of it. Rename and Disband are the
 owner's; Disband asks first.
 
+A picture can stand in for the letter or the sigil. Send a picture says to
+send it in the Thornswood Discord with `/logo`, from the account the
+character is on. The bot cuts it to a square and puts it in #staff-updates,
+where staff press Approve or Refuse, and the page says which it is at. An
+approved one shows within five minutes, to the group only. Remove takes it
+off, and the letter or the sigil is back.
+
 ## Roles
 
 The owner makes the roles and says what each may do, on a table: a row for
@@ -182,6 +189,13 @@ Board. A note can also be on the board in the hall, where anybody can read
 it; that tick is on to begin with. Whoever pinned a note takes it down, and
 so does anybody with Board.
 
+A member with Board puts the hall's board up from the same page: they stand
+in the hall, where it should be, and press Put the hall board here. Pressed
+again elsewhere in the hall it moves, and Take the hall board down is beside
+it. E on it opens the notes marked for the hall, for anybody. It does not
+say whose board it is; only the notes do. It comes down when the group picks
+another hall, loses the building or is disbanded.
+
 ## Events
 
 A role with Events puts on an event for the group, for everybody or for the
@@ -230,7 +244,8 @@ group itself is the books block (`game/gamemode/groups.ts`), kept in
 `private\books.json` with what Discord was last told of each faction. The
 coffer, the board and the pages every kind of group shares are the office
 block (`game/gamemode/office.ts`), kept in `private\office.json`; a coffer's
-balance is read off the chest and kept nowhere. The pages are
+balance is read off the chest and kept nowhere. What E on a hall's board
+opens is `game/ui/thornswood-hallboard.js`. The pages are
 `game/ui/thornswood-menu-group.js` and `thornswood-menu-business.js`, and
 each button sends one `/group-v1` line, which nobody types and no help
 names (#1630).

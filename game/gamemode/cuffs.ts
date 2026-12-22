@@ -986,7 +986,11 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
   // Gold out of a group's coffer, by a member whose role may not take it (the office block).
   var officeTake = globalThis.__thornswoodOffice;
   var officeNo = officeTake ? officeTake.refuseTake(sourceRefrId, actorId, baseId) : '';
-  if (officeNo) { say(actorId, officeNo); return false; }
+  if (officeNo) {
+    try { say(actorId, officeNo); }
+    catch (error) { console.error('[thornswood] Could not send the coffer take notice:', error); }
+    return false;
+  }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
       'from', auditSource(sourceRefrId), 'in', auditCell(actorId));
   // Gold into the gold and trade log (#6270), which keeps it by account.

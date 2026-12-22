@@ -26,8 +26,8 @@
     function now(name, was) { return value(f, name, was); }
     function set(name, v, was) { if (v === was) delete f.v[name]; else f.v[name] = v; G.redraw(); }
     var colours = [0, 1, 2].map(function (i) { return now('c' + i, look.colours[i]); });
-    var seen = { name: now('name', row.name), kind: row.kind,
-      look: { letter: now('letter', look.letter), sigil: now('sigil', look.sigil), colours: colours, picture: look.picture } };
+    var seen = { key: row.key, name: now('name', row.name), kind: row.kind,
+      look: { letter: now('letter', look.letter), sigil: now('sigil', look.sigil), colours: colours } };
     var preview = el('div', 'g-form');
     function drawPreview() {
       preview.textContent = '';
@@ -60,6 +60,12 @@
       });
       facts.push(['', grid]);
     }
+    var logo = row.logo || {}, said = { asked: 'Send it with /logo in Discord', sent: 'Staff have it', refused: 'Staff refused it' }[logo.state];
+    var picture = bar(button(logo.has || logo.state ? 'Send another' : 'Send a picture', 'small', function () { G.send('logo', row); }),
+      logo.has || logo.state === 'asked' || logo.state === 'sent' ? button('Remove', 'small bad', function () { G.send('logooff', row); }) : null,
+      said ? el('span', logo.state === 'refused' ? 'g-bad' : 'g-dim', said) : null);
+    picture.style.margin = '0';
+    facts.push(['Picture', picture]);
     var swatches = el('div', 'g-bar'); swatches.style.margin = '0';
     ['Colour one', 'Colour two', 'Colour of the mark'].forEach(function (label, i) {
       var c = document.createElement('input');
@@ -86,6 +92,7 @@
         sigil: now('sigil', look.sigil), colours: colours, hall: now('hall', row.hallCell || ''), taking: now('taking', row.taking) });
       f.v = {};
     });
+    if (row.frozen) S.elBody.appendChild(el('p', 'g-bad', 'Frozen, the owner no longer holds Business Owner in Discord.'));
     add(left, G.heading('Name and look'), G.kv(facts), bar(save, el('span', 'g-sp'), row.owner ? button('Disband', 'bad', function () {
       K.confirmChoice('Disband ' + row.name, 'Everybody in it is let go. The coffer\'s chest keeps what is in it.', function () { G.send('disband', row); });
     }) : null));

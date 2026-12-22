@@ -5,7 +5,7 @@
 // staff's own page. The server's half is test-scenario-office.js.
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills', 'party', 'journal', 'help', 'settings'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['skills', 'party', 'journal', 'help', 'settings', 'hallboard'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -76,7 +76,29 @@ const expression = C.readText + ';(' + (function (sources) {
   var before = lines.length; agree();
   yes('Disband asks first, then sends', lines.length === before + 1 && last() === sent('disband', 'book:a'));
 
+  // ---- the logo's picture
+  var PIC = 'data:image/webp;base64,UklGRg==', pics = function () { return root.querySelectorAll('.g-logo img').length; };
+  view([bee({ logo: { state: '', has: false } })]); menu.openTab('group-book:a-overview');
+  yes('with no picture there is one button, and the letter is the logo', !!named('Send a picture') && !named('Send another') && !named('Remove') && pics() === 0);
+  press('Send a picture');
+  yes('it asks the server', last() === sent('logo', 'book:a'));
+  view([bee({ logo: { state: 'asked', has: false } })]);
+  yes('then it says where the picture goes', /Send it with \/logo in Discord/.test(root.textContent) && !!named('Remove'));
+  view([bee({ logo: { state: 'sent', has: false } })]);
+  yes('and that staff have it', /Staff have it/.test(root.textContent));
+  view([bee({ logo: { state: 'refused', has: false } })]);
+  yes('or refused it, and it can be sent again', /Staff refused it/.test(root.textContent) && !!named('Send another') && !named('Remove'));
+  view([bee({ logo: { state: '', has: true } })]);
+  type('Motto', 'Kept'); menu.setLogos({ 'book:a': PIC });
+  yes('an approved picture is the logo everywhere on the page, and nothing typed is lost', pics() === 2 && field('Motto').value === 'Kept' && root.querySelector('.g-logo img').src === PIC);
+  press('Remove');
+  yes('Remove takes it off', last() === sent('logooff', 'book:a'));
+  menu.setLogos({});
+  yes('and the letter is back', pics() === 0);
+  type('Motto', bee().look.motto);
+
   // ---- People
+  view([bee(), guild], { business: true });
   menu.openTab('group-book:a-people');
   press('Invite somebody near you'); press('Sera <x>');
   yes('Invite sends the person near by their id', last() === sent('invite', 'book:a', 'ff000004'));
@@ -140,7 +162,10 @@ const expression = C.readText + ';(' + (function (sources) {
   view([bee({ atBoard: true })]); press('Submit at a hold\'s box');
   yes('at one it is', last() === sent('submit', 'book:a'));
   view([bee({ frozen: true, atBoard: true })]);
-  yes('frozen by staff, the prices are only read', !named('Save') && !named('Add a line') && !root.querySelector('.g-t input') && /frozen by staff/.test(root.textContent));
+  yes('while it is frozen the prices are only read, and the page says why', !named('Save') && !named('Add a line') && !root.querySelector('.g-t input') && /frozen, the owner no longer holds Business Owner/.test(root.textContent));
+  menu.openTab('group-book:a-overview');
+  yes('and so does Overview, where the owner lands', /Frozen, the owner no longer holds Business Owner/.test(root.textContent));
+  menu.openTab('group-book:a-prices');
 
   // ---- Coffer
   view([bee()]);
@@ -165,6 +190,29 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('Pin it sends the note and the tick', last() === sent('pin', 'book:a', 'Dues', 'Fifty a week', false));
   press('Take down'); agree();
   yes('Take down asks first', last() === sent('unpin', 'book:a', 'n1'));
+  view([bee({ hallBoard: { up: false, here: false } })]);
+  yes('the hall board goes up only from inside the hall', named('Put the hall board here').disabled && !named('Take the hall board down'));
+  view([bee({ hallBoard: { up: false, here: true } })]); press('Put the hall board here');
+  yes('and from there it is one press', last() === sent('hang', 'book:a'));
+  view([bee({ hallBoard: { up: true, here: true } })]); press('Move the hall board here');
+  yes('one that is up is moved', last() === sent('hang', 'book:a'));
+  press('Take the hall board down'); agree();
+  yes('or taken down, asked first', last() === sent('unhang', 'book:a'));
+  view([bee({ hall: '', hallBoard: { up: false, here: false } })]);
+  yes('with no hall there is no button for it', !named('Put the hall board here'));
+  view([bee()]);
+  // The board itself, as anybody reads it.
+  var hall = window.thornswoodHallBoard, told = [];
+  window.skyrimPlatform.sendMessage = function (who, what) { told.push(what); };
+  hall.setData({ at: 1, live: true, notes: [] });
+  yes('notes that changed never open the board', !hall.isOpen());
+  hall.setData({ at: 2, notes: [{ title: 'Hives <b>', text: '<img src=x>', name: 'Aela', at: now }] });
+  var face = document.getElementById('ts-hallboard');
+  yes('E on it opens it, and its words are text', hall.isOpen() && /Hives <b>/.test(face.textContent) && !face.querySelector('img') && told.join() === 'hallboard:opened');
+  hall.setData({ at: 3, live: true, notes: [] });
+  yes('a note taken down goes while it is read', /Nothing is pinned/.test(face.textContent));
+  hall.close();
+  yes('and closing it gives the keyboard back', told[1] === 'hallboard:closed');
 
   // ---- Events
   menu.setEvents({ profile: 41, rows: [{ id: 'e1', revision: 3, title: 'Tasting', when: now + 5 * H, place: 'Bee', state: 'open', count: 6, group: 'book:a', only: true },

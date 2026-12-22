@@ -31,6 +31,7 @@
   var ORDER = ['overview', 'people', 'seats', 'guards', 'roles', 'prices', 'hauls', 'ships', 'coffer', 'taxes', 'board', 'events', 'chat'];
   var tabs = [];
   var forms = {};
+  var logos = {};   // the pictures of the groups this character is in, by key
   var drawn = '', focus = null, scrolled = null, saidAt = 0;
 
   // ------------------------------------------------------------- the data --
@@ -266,9 +267,9 @@
     if (size) { d.style.width = d.style.height = size + 'px'; d.style.fontSize = Math.round(size * .43) + 'px'; }
     d.style.background = 'linear-gradient(135deg,' + c[0] + ',' + c[1] + ')';
     d.style.color = c[2];
-    if (look.picture) {
+    if (logos[row.key]) {
       var img = document.createElement('img');
-      img.alt = ''; img.src = look.picture;
+      img.alt = ''; img.src = logos[row.key];
       d.appendChild(img);
     } else if (K.own(SIGILS, look.sigil)) {
       var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
@@ -284,7 +285,7 @@
     var what = [cap(row.kind), row.town];
     if (row.people && row.people.length) what.push(row.people.length + (row.people.length === 1 ? ' person' : ' people'));
     if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
-    if (row.frozen) what.push('frozen by staff');
+    if (row.frozen) what.push('frozen, the owner no longer holds Business Owner in Discord');
     add(text, el('div', 't', row.name), el('div', 's', what.filter(Boolean).join(' \u00b7 ')));
     add(d, logo(row, 44), text, el('span', 'g-sp'));
     for (var i = 1; i < arguments.length; i++) add(d, arguments[i]);
@@ -358,7 +359,12 @@
   /* above draws what a kind of group has over its notes: a court's proclamations. */
   function drawBoard(row, above) {
     var f = form(row, 'pin');
-    head(row, row.pinner ? button('Pin a note', f.open ? '' : 'main', function () { f.open = !f.open; redraw(); }) : null);
+    var board = row.hallBoard || {};
+    head(row, board.up ? button('Take the hall board down', '', function () {
+      K.confirmChoice('Take the hall board down', row.hall, function () { send('unhang', row); });
+    }) : null,
+    row.pinner && row.hall ? button(board.up ? 'Move the hall board here' : 'Put the hall board here', '', function () { send('hang', row); }, !board.here) : null,
+    row.pinner ? button('Pin a note', f.open ? '' : 'main', function () { f.open = !f.open; redraw(); }) : null);
     if (row.pinner && f.open) {
       var card = el('div', 'g-form'), hall = f.hall !== false;
       var go = function () {
@@ -463,7 +469,7 @@
   function dataOf(row, name) {
     var tab = row && tabNamed(row, name);
     if (!tab) return null;
-    return tab.data ? tab.data(row) : Object.assign({}, row, { chat: null });
+    return [logos[row.key], tab.data ? tab.data(row) : Object.assign({}, row, { chat: null })];
   }
   function drawRow(row, name) {
     var tab = row && tabNamed(row, name);
@@ -516,7 +522,8 @@
           if (S.shown) { S.status = String(said.text || ''); S.statusKind = ''; }
         }
         K.refresh(false);
-      }
+      },
+      setLogos: function (v) { logos = v || {}; K.refresh(false); }
     }
   });
 })();
