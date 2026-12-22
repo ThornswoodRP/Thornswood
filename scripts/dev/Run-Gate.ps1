@@ -107,7 +107,8 @@
   checkout's content inputs are not that build's (CONTENT_SAME=no, from
   -Newest), the pick leaves out the content checks that read an input
   changed since the build's commit (CONTENT_COMMIT) beside the build
-  (Affected-Harnesses.js stale): until the box builds those inputs they hold
+  (Affected-Harnesses.js stale), but for an input that only the tables each
+  share builds again itself are made of (Get-ThornswoodStaleInputs): until the box builds those inputs they hold
   new sources to old tables and say nothing of the change. It names each,
   and the run is not the whole gate. The merge release runs every content
   check over the merge's own build before anything carries it, so none is
@@ -293,7 +294,6 @@ function Get-ContentList([switch]$Stale) {
     $out = Join-Path $tmp 'content-picked.txt'
     [IO.File]::WriteAllLines($gateFile, [string[]]$gate)
     [IO.File]::WriteAllLines($writesFile, [string[]]@($writes | Select-Object -Unique))
-    [IO.File]::WriteAllLines($inputsFile, [string[]]@($c.Paths))
     $mapFile = '-'; $commit = '-'
     $maps = Find-Map
     $map = $(if ($maps) { Read-Map $maps } else { $null })
@@ -318,6 +318,9 @@ function Get-ContentList([switch]$Stale) {
             }
         } finally { $ErrorActionPreference = $was }
         if ($LASTEXITCODE -ne 0) { throw ('the build''s commit ' + $built + ' could not be fetched: ' + ($f -join ' ')) }
+        # Not every input: the shares build some tables again themselves, and
+        # a source only those read leaves nothing stale (ContentPaths.ps1).
+        [IO.File]::WriteAllLines($inputsFile, (Get-ThornswoodStaleInputs $Repo 'scripts/mods/Add-ContentRecords.py' $built))
         & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
     } else {
         & node $Affected checks $mapFile '-' $commit $gateFile $writesFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
