@@ -288,7 +288,7 @@
   }
 
   function row(c, me, number) {
-    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at };
+    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
     if (c.signedAt) {
       r.signedAt = c.signedAt;
       if (me) {
@@ -317,11 +317,12 @@
     function ownRow(c) { return row(c,me,(Number(c.from)===me?c.fromNumber:c.toNumber)); }
     var v = {
       chars: TERMS_CHARS,
+      next: (Number(book.numbers[me]) || 0) + 1,
       waiting: book.offers.filter(function (c) { return Number(c.to) === me; }).map(ownRow),
       sent: book.offers.filter(function (c) { return Number(c.from) === me; }).map(ownRow),
       signed: book.signed.filter(mine).map(ownRow)
     };
-    var any = v.waiting.length || v.sent.length || v.signed.length;
+    var any = v.waiting.length || v.sent.length || v.signed.length || v.next > 1;
     if (isStaff(me)) {
       v.all = book.signed.filter(function(c){return !mine(c);}).map(function(c){return row(c,0,0);});
       any = any || v.all.length;

@@ -127,6 +127,8 @@ const ENGINE_METHODS = [
   'sheatheNpcWeapon',
   // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
   'setInventoriesTogether',
+  // ThornswoodRP/skymp, the realm's game clock (Thornswood #9083, #9741).
+  'getRealmClock', 'setRealmClock',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics',
@@ -136,6 +138,35 @@ const ENGINE_METHODS = [
   'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
   'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
 ];
+/*
+  The realm's game clock, as the engine keeps and answers it (GameClock.h
+  RealmClock, ScampServer.cpp GetRealmClock and SetRealmClock): the anchor set
+  last, all zeros at rate 1 until one is. get() answers with the time now and
+  the game's time at that moment, never the anchor, so realMs is not 0 on a
+  clock nobody set (#9741). now is the world's clock, ms since 1970.
+*/
+const MAX_ANCHOR_MS = 100000000000000;
+function realmClock(now) {
+  let anchor = { realMs: 0, gameMs: 0, rate: 1 };
+  return {
+    get: function () {
+      const real = now();
+      const game = anchor.realMs === 0 ? real : anchor.gameMs + Math.max(0, real - anchor.realMs) * anchor.rate;
+      return { realMs: real, gameMs: game, rate: anchor.rate };
+    },
+    set: function (realMs, gameMs, rate) {
+      if (arguments.length !== 3 || typeof realMs !== 'number' || typeof gameMs !== 'number' || typeof rate !== 'number') {
+        throw new Error('Realm clock requires real/game milliseconds and a rate');
+      }
+      const whole = Number.isInteger(realMs) && Number.isInteger(gameMs) && Number.isInteger(rate);
+      if (!whole || realMs < 0 || realMs > MAX_ANCHOR_MS || gameMs < 0 || gameMs > MAX_ANCHOR_MS || rate < 1 || rate > 60) {
+        throw new Error('Invalid realm clock numbers');
+      }
+      if (realMs === 0 && (gameMs !== 0 || rate !== 1)) { throw new Error('Invalid realm clock settings'); }
+      anchor = { realMs: realMs, gameMs: gameMs, rate: rate };
+    }
+  };
+}
 /* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom.
    #6628 paired native API: ThornswoodRP/skymp#175, 17ca822f8747b75c384f26266aa3ebb3f9f92d9a:
    cpp/addon/property_bindings/IsGodModeBinding.cpp (strict boolean),
@@ -256,6 +287,7 @@ function world(opts) {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
     static now() { return clock; }
   }
+  const gameClock = realmClock(function () { return clock; });
 
   const w = {
     dir: dir, SRC: SRC,
@@ -840,6 +872,8 @@ function world(opts) {
     lookupEspmRecordById: function (id) { return lookupRecord(id >>> 0); },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
     writeFileWhole: function (f, text) { fs.writeFileSync(f, text); },
+    getRealmClock: gameClock.get,
+    setRealmClock: gameClock.set,
     /*
       The placed cast (WorldState PrepareNpcLoad, LoadNpcBatch, GetLoadedNpcIds):
       every ACHR record a harness declared, by id, made into an actor the first
@@ -2002,4 +2036,4 @@ function checks() {
   return c;
 }
 
-module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
+module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };

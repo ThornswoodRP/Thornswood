@@ -24,7 +24,7 @@
 //   B. With each panel up: a key reaches every key listener the page added,
 //      and a letter typed into one of its boxes is not refused.
 //   C. What each panel does with them: Escape closes the help, maneuver,
-//      board, ride, repair, treat, merchant, journal and party panels, no
+//      board, ride, repair, treat, merchant and party panels, no
 //      letter or F7 does, the maneuver key closes the maneuvers and a digit
 //      starts one, Escape on a trade walks away, Enter answers the away
 //      prompt.
@@ -141,10 +141,17 @@ const OPEN = {
   // A stray in its den or your own pet (#8109): the server's view, with open, opens it.
   'thornswood-pet.js': { name: 'thornswoodPet', open(p) { p.win.thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here.'], meets: [{ ok: true, text: 'You have no pet yet.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true }] }); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
-  'thornswood-journal.js': { name: 'thornswoodJournal', open(p) { p.win.thornswoodJournal.open(); } },
+  // The group book and staff's boards, which the Esc menu draws in its own page.
+  'thornswood-journal.js': { name: 'thornswoodJournal', open(p) {
+    p.win.thornswoodJournal.setData({ group: { show: true, canBusiness: true, books: [] } });
+    p.win.thornswoodJournal.attachEsc(p.doc.body.appendChild(p.doc.createElement('div')), 'books');
+  } },
+  // Character creation: up while the server says somebody is still making a character.
+  'thornswood-creation.js': { name: 'thornswoodCreation',
+    before(p) { p.run('thornswood-skills.js', read('game', 'ui', 'thornswood-skills.js')); p.run('thornswood-menu.js', escMenu.source()); },
+    open(p) { p.win.thornswoodSkills.setData(null, { panel: require('../../tests/fixtures/esc-character').creating(Date.now()) }); p.win.thornswoodCreation.open(); } },
   'thornswood-trade.js': { name: 'thornswoodTrade', open(p) { p.win.thornswoodTrade.open(); } },
   'thornswood-party.js': { name: 'thornswoodParty', open(p) { p.win.thornswoodParty.open(); } },
-  'thornswood-skills.js': { name: 'thornswoodSkills', open(p) { p.win.thornswoodSkills.open(); } },
   // The character choice (#9558): up from the moment it loads, with the
   // launcher's list in the page. Its bin puts up the box for the name.
   'thornswood-select.js': { name: 'thornswoodSelect', upAtLoad: true,
@@ -263,11 +270,6 @@ escCloses('thornswood-ship.js', 'ship', function (p) {
 });
 escCloses('thornswood-merchant.js', 'merchant', function (p) {
   yes('C1 and tells the server the trader is left', p.sent.indexOf('/merchant close') >= 0);
-});
-escCloses('thornswood-journal.js', 'journal', function (p) {
-  OPEN['thornswood-journal.js'].open(p);
-  p.key('j', p.doc.body);
-  yes('C2 J has no key of its own any more, and leaves the journal up', p.win.thornswoodJournal.isOpen());
 });
 escCloses('thornswood-help.js', 'help', function (p) {
   p.win.thornswoodHelp.open();

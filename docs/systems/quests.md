@@ -177,8 +177,10 @@ That holds for the kill quests in the game's files too.
 "Test it on me" runs the quest on the staff member, saved or not. Nothing
 is taken, a wait passes at once, and nothing is paid.
 
-What somebody holds is in their Quests tab, with the step they are on,
-and marked on the map and the compass when the quest and the step say so.
+What somebody holds is on their Quests page, with the step they are on,
+and can be marked on the map and the compass when the quest and the step
+say so. A mark goes on to the next step's place. A finished one is listed
+there for thirty days, the newest twenty.
 
 The quests are in `staff-quests.json` in the server's private folder. A
 file that cannot be read offers none of them and is never written over.

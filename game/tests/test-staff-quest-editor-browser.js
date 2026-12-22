@@ -7,13 +7,13 @@
 // test-staff-quests-page.js.
 'use strict';
 const C = require('../../tests/chrome-audio');
-const scripts = require('../../tests/fixtures/esc-menu').paths.map(C.fileUrl);
+const scripts = [require('path').join(__dirname, '..', 'ui', 'thornswood-skills.js')].concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
 const expression = C.readText + ';(' + (async function (sources) {
-  var results = [], lines = [];
+  var results = [], lines = [], told = [];
   function yes(test, ok) { results.push([test, !!ok]); }
-  window.skyrimPlatform = {sendMessage: function () {}};
+  window.skyrimPlatform = {sendMessage: function (to, words) { told.push(words); }};
   window.thornswoodNet = {say: function (line) { lines.push(line); }};
   sources.forEach(function (url) { (0, eval)(readText(url)); });
   var menu = window.thornswoodMenu, root;
@@ -168,6 +168,25 @@ const expression = C.readText + ';(' + (async function (sources) {
   yes('its copy is a new quest to write', named('Name').value === 'Wolves on the road' && !button('Delete'));
   menu.setStaffQuests({profile: 41, allowed: false});
   yes('losing the permission takes the page away at once', !menu.availableTabs().some(function (t) { return t.key === 'staff-quests'; }) && !named('Name'));
+
+  // ------------------------------------- one of them on the Quests page of who holds it --
+  var held = {id: 'w-3', title: 'Poultices', kind: 'bring', source: 'Guild', from: 'Alchemist, Whiterun', active: true, step: 1, progress: 'Step 1 of 2: Go to Redoran\'s Retreat.',
+    gold: 40, items: [{name: 'Potion of Minor Healing', count: 2}], waitUntil: 0, position: [1, 2, 3], cell: 'aa:Skyrim.esm', canLeave: true};
+  function holding(row) { menu.setCharacter(Object.assign(clone(me), {activeQuests: {board: [], guild: row ? [row] : [], finished: []}})); }
+  function marks() { return told.filter(function (w) { return w.indexOf('menu:quest-marker ') === 0; }).map(function (w) { return JSON.parse(w.slice(18)); }); }
+  holding(clone(held)); menu.openTab('quests');
+  yes('its page says the step under way, who gave it and the whole reward', ['Step 1 of 2: Go to Redoran\'s Retreat.', 'Alchemist, Whiterun', '40, 2 Potion of Minor Healing'].every(function (w) { return root.textContent.indexOf(w) >= 0; }));
+  button('Compass').click();
+  var put = marks().pop();
+  yes('its place is marked', put.compass && put.on && put.pos[0] === 1);
+  menu.setQuestMarks([{title: put.title, cell: put.cell, pos: put.pos, quest: put.quest, map: false, compass: true}]);
+  told = []; holding(clone(held));
+  yes('the mark stays through the same step', marks().length === 0);
+  holding(Object.assign(clone(held), {step: 2, progress: 'Step 2 of 2: Wait an hour.', position: [9, 2, 3]}));
+  yes('and goes on to where the next step is', JSON.stringify(marks().map(function (m) { return [m.on, m.pos[0], m.compass]; })) === '[[false,1,true],[true,9,true]]');
+  menu.setQuestMarks([]);
+  holding(Object.assign(clone(held), {noMap: true, noCompass: true}));
+  yes('a quest staff keep unmarked has neither button', !button('Map') && !button('Compass') && !!button('Hand it back'));
   return JSON.stringify(results);
 }).toString() + ')(' + JSON.stringify(scripts) + ')';
 C.evaluate(browser, expression, 120000).then(function (raw) {

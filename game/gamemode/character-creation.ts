@@ -434,6 +434,24 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/*
+  What is marked on the panel and not confirmed, so somebody who closes the
+  game in the cellar finds it there next time (Patrick, 17 Dec 2026: "Keep the
+  choices for next time"). The skill points need nothing here: each is the
+  server's the moment it is placed.
+*/
+function savePicks(actorId, picks) {
+  const state = chargenOf(actorId);
+  if (!state || state.stage !== 'choosing') return false;
+  state.picks = picks;
+  setChargen(actorId, state);
+  return true;
+}
+function picksOf(actorId) {
+  const state = chargenOf(actorId);
+  return (state && state.stage === 'choosing' && state.picks) || undefined;
+}
+
 /** The hold of the door this person last opened in the cellar, or ''. */
 function doorTownOf(actorId) {
   const state = chargenOf(actorId);
@@ -780,6 +798,7 @@ function arriveAt(actorId, townKey) {
   delete state.doorWalkSession;
   delete state.doorTown;
   delete state.doorChoice;
+  delete state.picks;
   state.destination = entry.key;
   state.at = Date.now();
   setChargen(actorId, state);
@@ -954,6 +973,8 @@ globalThis.__thornswoodChargen = {
   towns: townsForPanel,
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
+  savePicks: savePicks,
+  picksOf: picksOf,
   setHallDoorWalk: setHallDoorWalk,
   activateInHall: activateInHall,
   doorTownOf: doorTownOf,

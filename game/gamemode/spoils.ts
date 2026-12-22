@@ -320,6 +320,7 @@
       }
     }
     if (!found) { entries.push({ baseId: goldId, count: PURSE }); }
+    if (g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Starting purse', ''); }
     try {
       mp.set(actorId, 'inventory', { entries: entries });
     } catch (e) {

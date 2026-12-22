@@ -168,7 +168,7 @@
         if (!own(STAFF_SPELLS, sp)) { continue; }
         var rk = rankOf(sp);
         if (!rk || !own(order, rk)) { continue; }
-        rows.push([sp, spellName(sp), rk]);
+        rows.push([sp, spellName(sp), rk, STAFF_SPELLS[sp].school]);
       }
       rows.sort(function (a, b) {
         if (order[a[2]] !== order[b[2]]) { return order[a[2]] - order[b[2]]; }
@@ -1775,7 +1775,7 @@ function thornswoodBooks(env) {
     decline: function (pid) { if (active) { decline(pid); } },
     view: view,
     journalOffices: function(pid) {
-      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id};}):[];
+      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id,kind:b.kind};}):[];
     },
     noteTick: noteTick,
     shutdown: function () { active = false; pending = {}; },

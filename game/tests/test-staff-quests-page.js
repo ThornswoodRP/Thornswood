@@ -44,7 +44,7 @@ const box = { Buffer, JSON, Object, Array, Number, Math, Error, String, Date, Ma
   },
   __thornswoodStaffPermissions: { allows: (pid, key, tier) => { const has = (grants[pid] || {})[key]; return !!has && (tier !== 'admin' || has === 'admin'); }, council: pid => pid === 101 },
   __thornswoodStaff: { authorizeTool: (_c, pid) => !proven ? 'Not proven.' : Object.keys(grants[pid] || {}).length ? '' : 'That is for staff.', tell: (...a) => told.push(a), nameOf: a => 'Staff ' + a,
-    record: (...a) => records.push(a), goToPlace: (...a) => went.push(a) },
+    record: (...a) => records.push(a), goToSpot: (...a) => went.push(a) },
   __thornswoodCommandTools: { register() {} },
   __thornswoodMapLocation: () => null,
   __thornswoodResolveItem: name => { const t = THINGS.filter(x => x.name === name)[0]; return t ? { baseId: ids[t.desc], name: t.name } : { error: 'No item by that name.' }; },

@@ -1032,7 +1032,9 @@
     if (typeof text !== 'string' || text.length > maximum || text.indexOf(word + ' ') !== 0) return null;
     var value;
     try { value = JSON.parse(text.slice(word.length + 1)); } catch (e) { return null; }
-    if (!Array.isArray(value) || value.length !== fields) return null;
+    // fields 0: any length, for a word whose handler checks the length of
+    // each kind it takes (submitBoard, #9818).
+    if (!Array.isArray(value) || (fields && value.length !== fields)) return null;
     return value;
   }
   function journalCommand(soc, actorId, profileId, parts, text) {
@@ -1108,6 +1110,7 @@
       return '';
     }
 
+    if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
     if(verb==='delegate') {
       if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
       return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
@@ -1121,6 +1124,7 @@
       if (!book) { return 'No such journal.'; }
 
       if (verb === 'unshare') {
+        if (parts.length === 5) { return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, parts[4]); }
         if (pid2 === '-') { book.shared = {}; }
         else {
           for (var p = 0; p < book.pages.length; p++) {
@@ -1280,8 +1284,8 @@
         var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
         toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
       }
-      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===4&&/^\d+$/.test(parts[3])){
-        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2]],actorId,profileId,toProfile);
+      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===5&&/^\d+$/.test(parts[3])){
+        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2],parts[4]],actorId,profileId,toProfile);
       }
       var characterApi=g.__thornswoodCharacter;
       if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
@@ -1301,8 +1305,8 @@
       if (!journalPayload || !journalPayload.every(function (x) { return typeof x === 'string'; }) ||
           !/^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[0]) ||
           !(journalPayload[1] === '' || /^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[1])) ||
-          journalPayload[2].length > 60 || journalPayload[3].length > 4000) {
-        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still in J.');
+          journalPayload[2].length > 60) {
+        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still on the page.');
         return;
       }
       if (!journals || !journals.writePageExact) {
@@ -1317,7 +1321,11 @@
 
     if (word === '/board-submit-v1') {
       if (!needCharacter()) return;
-      var submitPayload = savedTextPayload(cmd.text, word, 8200, 6) || savedTextPayload(cmd.text, word, 8200, 7);
+      // Its length is the kind's (a letter 6, a haul 7, a parcel 10), and
+      // submitBoard checks it, so it is read here whatever its length: a
+      // count here as well left out the parcel, which no board could send
+      // (#9818).
+      var submitPayload = savedTextPayload(cmd.text, word, 8200, 0);
       var submitProperty = g.__thornswoodProperty;
       if (!submitPayload || !submitProperty || !submitProperty.submitBoard) {
         toProfile(profileId, 'That board submission is invalid or unavailable. Keep your draft.'); return;

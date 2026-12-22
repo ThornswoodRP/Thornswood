@@ -90,7 +90,7 @@ less of the same things.
   `HAIR_DYES` markers. After changing either file, run
   `node scripts/dev/Build-HairDyeGamemode.js`;
   `game/tests/test-2675-hair-dye-wiring.js` fails until the two match.
-- The Hair dye page: `game/ui/thornswood-skills.js`. Dye hair under Near
+- The Hair dye page: `game/ui/thornswood-menu-dye.js`. Dye hair on the Online
   you and the offer's words: `game/ui/thornswood-party.js`. The look prompt's
   "Offer hair dye": `game/plugins/thornswood-front.js`.
 - The redraw on your own screen: the engine fork's client calls the game's

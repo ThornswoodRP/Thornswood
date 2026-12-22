@@ -301,6 +301,30 @@ function halfOf(rows) {
            race: rows.filter(function (r) { return !!r.race; }).length };
 }
 
+/*
+  The recipe book (the Esc menu's Spells and recipes): every recipe of the book by
+  half, novice first, each one row:
+    [ name, rank as 0 to 3, what it takes, what else it waits for, race ]
+  What else is 0 for nothing, the desc of the spell a staff binds, or 1 for a
+  condition Skyrim's own menu asks. The race is left off where none is asked.
+*/
+function recipeBook(book) {
+  const out = {};
+  for (const r of book) {
+    const takes = (r.inputItems || []).map(function (i) { return i.name + (i.count > 1 ? ' x' + i.count : ''); }).join(', ');
+    const spell = (r.needs || []).filter(function (n) { return n.ofType === 'SPEL' && n.ofDesc; })[0];
+    const row = [r.name, Math.max(0, RANKS.indexOf(r.rank)), takes, spell ? spell.ofDesc : r.canBeMadeOnDayOne === true ? 0 : 1];
+    if (r.race) { row.push(r.race); }
+    (out[r.half.toLowerCase()] = out[r.half.toLowerCase()] || []).push(row);
+  }
+  for (const half of Object.keys(out)) {
+    const seen = {};
+    out[half] = out[half].filter(function (row) { const k = JSON.stringify(row); return seen[k] ? false : (seen[k] = true); })
+      .sort(function (a, b) { return a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0); });
+  }
+  return out;
+}
+
 function guides() {
   const gm = SOURCE.build(GAMEMODE);
   const recipes = readJson('game', 'data', 'recipes.json');
@@ -312,7 +336,7 @@ function guides() {
   const book = Object.keys(recipes.recipes).map(function (k) { return recipes.recipes[k]; })
     .filter(function (r) { return r.book !== 'cut' && !r.roll && r.half; });
 
-  const out = { ladder: ladderOf(gm), professions: {} };
+  const out = { ladder: ladderOf(gm), professions: {}, recipes: recipeBook(book) };
   for (const key of PROFESSIONS) {
     const name = key.charAt(0).toUpperCase() + key.slice(1);
     const p = recipes.professions[name];
@@ -336,7 +360,7 @@ function guides() {
 /** The guides file, LF, one line of facts. */
 function text() {
   return '/* Built by scripts/dev/Build-ProfessionGuides.js out of game/data, game/gamemode-tables and game/gamemode. Do not hand edit.\n' +
-    '   The K panel\'s Profession guides (#3165), read by game/ui/thornswood-skills.js when it draws a page (#6193). */\n' +
+    '   The Profession guides (#3165), read by game/ui/thornswood-skills.js, and the recipe book, by thornswood-menu-spells.js. */\n' +
     PREFIX + JSON.stringify(guides()) + ';\n';
 }
 

@@ -26,7 +26,7 @@
 //   C. LIVE: readKeys takes every key out of the new text with the template's
 //      defaults, a second key is read as its first, the panels are handed the
 //      new names, and the emote and voice plugins read their keys again.
-//   D. WHERE IT OPENS: a tab of the Esc menu, and Settings on the panels.
+//   D. WHERE IT OPENS: a tab of the Esc menu, and Settings on the P panel.
 //   E. THE LAUNCHER: no Controls page, no field of view, chat or needs bars,
 //      and nothing in it writes a key.
 //
@@ -44,8 +44,6 @@ const front = read('game', 'plugins', 'thornswood-front.js');
 const emotes = read('game', 'plugins', 'thornswood-emotes.js');
 const voice = read('game', 'plugins', 'thornswood-voice.js');
 const party = read('game', 'ui', 'thornswood-party.js');
-const journal = read('game', 'ui', 'thornswood-journal.js');
-const skills = read('game', 'ui', 'thornswood-skills.js');
 const template = read('launcher', 'Thornswood.ini');
 const xaml = read('launcher', 'app', 'MainWindow.axaml');
 const shellCs = read('launcher', 'app', 'Shell.cs');
@@ -448,6 +446,7 @@ function writerRig(fileText, mapped, fovApplied = true) {
     'let wantedFov = 0, NEEDS_BARS = true, TEXT_SIZE = 100, CHAT_FADE = 10, pingNow = null;\n' +
     'let escMenuIn = true, escMenuHas = true, manualFocusSince = 0;\n' +
     'function anyClaim() { return false; } function busyMenuOpenNow() { return ""; }\n' +
+    'function personInFront() { return null; }\n' + liftFrom(front, 'function openOn(who, tab) {', '  ') +
     names.read + names.name + names.table + looks.bindings + block + '\n' +
     'function applySettings(text) { ini = text; record(text); return fovApplied; }\n' +
     'return { set: setSetting, many: setNumbers, reset: resetSettings, state: settingsState,' +
@@ -586,7 +585,7 @@ attempt('B', function () {
   yes('B11 another tab\'s key names the tab', panels.set('MenuTab_identity_2', 3109).taken.tab === 'office-members');
   panels.js.length = 0;
   const pressed = panels.api.tabPress({ code: 258 });
-  yes('B11 and the key opens that tab', pressed === true && /openTab\("identity"\)/.test(panels.js.join()));
+  yes('B11 and the key opens that tab', pressed === true && /thornswoodMenu\.inFront\(null,"identity"\)/.test(panels.js.join()));
   yes('B11 held down it does not, nor does a key that is nobody\'s', !panels.api.tabPress({ code: 258, isHeld: true }) && !panels.api.tabPress({ code: 37 }));
   panels.set('MenuTab_identity_1', 0);
   yes('B11 cleared, only that one goes', !/MenuTab_identity/.test(panels.file) && /MenuTab_office_members_1/.test(panels.file));
@@ -617,7 +616,7 @@ attempt('C', function () {
   const pieces = [liftFrom(front, 'function chatFadeOf(text) {', '  '),
                   liftFrom(front, 'function textSizeOf(text) {', '  '),
                   // A one line function, so not liftFrom, which reads to the next closing brace.
-                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
+                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0], (/function partyMarkersOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
   yes('C1 readKeys is in the front', !!rk && pieces.every(Boolean));
   if (!rk) { return; }
   const vars = [];
@@ -718,24 +717,10 @@ attempt('C', function () {
 attempt('D', function () {
   const menuTabs = read('game', 'ui', 'thornswood-menu-tabs.js');
   yes('D1 Settings and Help are tabs of the Esc menu', /'settings'/.test(menuTabs) && /'help'/.test(menuTabs));
-  const opened = [];
-  const fakeSettings = { open() { opened.push('open'); } };
-  const j = load(journal, { thornswoodSettings: fakeSettings });
-  j.win.thornswoodJournal.open();
-  const jb = j.root.querySelector('#ts-journal-settings');
-  yes('D2 the journal has Settings beside Help', !!jb && jb.textContent === 'Settings');
-  if (jb) { jb.onclick.call(jb); }
-  yes('D2 and it opens Settings and puts the journal down', opened.length === 1 && !j.win.thornswoodJournal.isOpen());
-
   yes('D3 the party panel has Settings beside Help, and it opens Settings and puts the panel down',
       /'<button id="' \+ ID \+ '-help">Help<\/button>' \+\n\s*'<button id="' \+ ID \+ '-settings">Settings<\/button>'/.test(party) &&
       /root\.querySelector\('#' \+ ID \+ '-settings'\)\.onclick = settings;/.test(party) &&
       /function settings\(\) \{\n\s*try \{ if \(window\.thornswoodSettings\) \{ window\.thornswoodSettings\.open\(\); \} \} catch \(e\) \{ \}\n\s*close\(\);/.test(party));
-  yes('D4 the character panel has Settings beside Help, hidden while creating like Help',
-      /data-act="help">Help<\/button>' \+\n\s*'<button type="button" class="tsbtn ghost" data-act="settings">Settings<\/button>'/.test(skills) &&
-      /elSettings\.style\.display = cr \? 'none' : '';/.test(skills));
-  yes('D4 and it opens Settings and puts the panel down',
-      /window\.thornswoodSettings\.open\(\);[\s\S]{0,120}api\.close\(\);/.test(between(skills, 'elSettings.onclick = function () {', '};') || ''));
 });
 
 // ============================================================ E. the launcher

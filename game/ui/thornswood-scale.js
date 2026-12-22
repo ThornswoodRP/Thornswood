@@ -51,7 +51,7 @@
   // The Settings panel's choices, in percent; anything else is 100.
   var TEXT_CHOICES = [100, 115, 130, 150];
   // The roots whose own fit() scales them, by scaleFor below.
-  var SELF_FIT = ['ts-skills', 'ts-journal'];
+  var SELF_FIT = ['ts-journal'];
 
   function screen(w, h) {
     var s = Math.min(w / BASE_W, h / BASE_H);
@@ -104,10 +104,6 @@
     if (!document.body) { return; }
     var kids = document.body.children;
     for (var i = 0; i < kids.length; i++) { fitRoot(kids[i]); }
-    // The two panels that fit themselves ask scaleFor, so they hear it too.
-    // Each fit() keeps its own throws.
-    if (window.thornswoodSkills && window.thornswoodSkills.fit) { window.thornswoodSkills.fit(); }
-    if (window.thornswoodJournal && window.thornswoodJournal.fit) { window.thornswoodJournal.fit(); }
   }
 
   function watch() {

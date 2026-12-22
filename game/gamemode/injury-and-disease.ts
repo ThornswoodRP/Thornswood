@@ -622,6 +622,36 @@
   }
 
   /*
+    YOU, HEALTH IN THE ESC MENU: every wound with what was done for it and the
+    fever chance it still rolls, and every illness that shows, with what it
+    costs and when it clears by itself (until; 0 waits for a cure).
+  */
+  var WOUND_WORDS = { cut: 'Cut', bite: 'Bite', burn: 'Burn', 'break': 'Break' };
+  function page(rec, actorId) {
+    var now = Date.now(), N = g.__thornswoodNeeds;
+    var wounds = rec.wounds.map(function (w) {
+      var done = [w.closed && 'closed', w.poultice && 'poultice', w.bandage && 'bandaged', w.cloth && w.bleed && 'cloth on it', w.set ? 'set' : w.splint && 'splinted'].filter(Boolean);
+      var fever = w.k === 'break' || w.rolled || w.closed ? 0 : w.poultice ? HURT.fever.poultice : w.bandage ? HURT.fever.bandage : HURT.fever.open;
+      return { where: w.k === 'burn' ? 'Body' : w.limb === 'leg' ? 'Leg' : 'Arm', what: WOUND_WORDS[w.k] + (w.bleed ? ', bleeding' : ''),
+               treated: done.join(', '), risk: Math.round(100 * chanceFor(actorId, fever, rec)) };
+    });
+    ['arm', 'leg'].forEach(function (limb) {
+      if (rec.crooked[limb]) { wounds.push({ where: limb === 'leg' ? 'Leg' : 'Arm', what: 'Healed crooked', treated: '', risk: 0 }); }
+    });
+    if (rec.agreed.hand) { wounds.push({ where: 'Hand', what: 'Missing', treated: 'healed', risk: 0 }); }
+    if (rec.agreed.eye) { wounds.push({ where: 'Eye', what: 'Missing', treated: 'healed', risk: 0 }); }
+    var ills = rec.ills.filter(function (ill) { return stageOf(ill, now) !== 'caught'; }).map(function (ill) {
+      var d = DISEASE[ill.k], bad = stageOf(ill, now) === 'bad', gives = {};
+      Object.keys(d.meters).forEach(function (meter) {
+        var costs = N && N.bandCosts ? N.bandCosts(meter, bad ? 'bad' : 'weary') : {};
+        Object.keys(costs).forEach(function (av) { gives[av] = (gives[av] || 0) + costs[av]; });
+      });
+      return { name: WORDS[ill.k], bad: bad, gives: gives, until: d.lasts ? ill.at + ((d.from === 'caught' ? 0 : CAUGHT_MIN) + d.lasts) * MIN : 0 };
+    });
+    return { wounds: wounds, ills: ills };
+  }
+
+  /*
     ONE LINE FOR ONE KIND (#6616). Every wound is a line, so three bites in a
     fight with skeevers were three "Open bite" lines down the edge of the
     screen, and a tester read them as the same line drawn again and again.
@@ -2632,7 +2662,7 @@
     brewed: brewed, guarded: guarded, unguarded: unguarded, limbsOf: limbsOf,
     CHILL_AFTER_MIN: CHILL_AFTER_MIN,
     read: read, write: write, step: step, tick: tick, bleedTick: bleedTick, bleedRate: bleedRate,
-    stageOf: stageOf, lines: lines, chanceFor: chanceFor,
+    stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,

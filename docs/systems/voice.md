@@ -70,29 +70,28 @@ A staff silence is a different tool, further down.
 
 | Switch | What you stop | How |
 | --- | --- | --- |
-| Voice | Hearing them, and seeing the speaking mark | Look at them and press L, or Mute beside them in the Esc menu |
-| Text | Their lines in the box, and the words above their head | Text beside them in the Esc menu |
-| Name | Their name above their head | Name beside them in the Esc menu |
+| Voice | Hearing them, and seeing the speaking mark | Look at them and press L, or Mute beside them on the Online page |
+| Text | Their lines in the box, and the words above their head | Hide text beside them on the Online page |
+| Name | Their name above their head | Hide name beside them on the Online page |
 
-P has the three beside each friend, beside each person under Near
-you, who is everybody close enough to look at, and beside each
-person under Muted and hidden. That last list is everybody you have
-switched off, friend or not, online or not, and pressing the switch
-again there turns it back on. Nobody types a command for any of it.
+People, Online in the Esc menu has the three beside everybody who is on,
+the last two under the three dots. Muted on that page is everybody you
+have switched off, friend or not, online or not, and pressing the switch
+again there turns it back on. Block is there too: neither of you hears or reads the
+other, and requests between you stop. Nobody types a command for any of it.
 
 Turning off their voice does not turn off their text. Turning off
 their name does not turn off either. The party map marker and the
 arrow on the strip stay when the name is hidden, so you can still
 find someone in your party. That is on [Party](party.md).
 
-The look-at prompt offers only the voice switch, on L. The party rows in the Esc menu
-have no switches; a party member's three are beside them under Friends or
-Near you.
+The look-at prompt offers only the voice switch, on L. The Party page has
+no switches; a party member's three are beside them on the Online page.
 
 ## Every name
 
-Hide every name, in the Esc menu, hides every name above a head, for you. Show
-names puts them back. A name you hid one person at a time
+Names over other people, under Settings, turns every name above a head off
+and on, for you. A name you hid one person at a time
 stays hidden after you turn this off. The party map marker and the
 arrow on the strip stay, the same as hiding one name. It is saved on
 the character.

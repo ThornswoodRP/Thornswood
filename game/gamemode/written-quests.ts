@@ -37,7 +37,7 @@
   var g = globalThis;
   var PROPERTY = 'thornswoodWrittenQuests', RECORD_BYTES = 16384;
   var COUNCIL_OVER = 1000;
-  var NAME = 60, TEXT = 600, STEPS = 12, REWARDS = 8;
+  var NAME = 60, TEXT = 600, STEPS = 12, REWARDS = 8, KEPT = 20, KEPT_MS = 30 * 86400000;
   // How close counts: to a place outdoors, and to a body for a party's kill.
   var REACH = 2048, PARTY_NEAR = 4096, KILL_NEAR = 8192;
 
@@ -215,17 +215,19 @@
   /*
     WHO HOLDS WHAT, AND WHAT HAPPENS TO IT.
 
-    record = { v: 1, open: { id: { q, step, have, until } }, cool: { id: ms }, left: { id: ms } }
+    record = { v: 1, open: { id: { q, step, have, until } }, cool: { id: ms }, left: { id: ms },
+               done: { id: { name, from, gold, at } } }
     q is the quest as it was taken; have counts a kill step's kills; until is
-    when a wait step ends.
+    when a wait step ends. done is what the Quests page lists as finished: the
+    newest twenty, for thirty days.
   */
   function createWrittenQuests(deps) {
     var book = deps.book, active = true, tests = {}, kept = {};
 
     function read(actor) {
       var raw = deps.load(actor);
-      if (raw === undefined || raw === null) { return { v: 1, open: {}, cool: {}, left: {}, raw: null }; }
-      if (!plain(raw) || raw.v !== 1 || !plain(raw.open) || !plain(raw.cool) || !plain(raw.left)) {
+      if (raw === undefined || raw === null) { return { v: 1, open: {}, cool: {}, left: {}, done: {}, raw: null }; }
+      if (!plain(raw) || raw.v !== 1 || !plain(raw.open) || !plain(raw.cool) || !plain(raw.left) || !plain(raw.done)) {
         deps.log('the written quests on', actor, 'are not a quest record, so nothing is written over them');
         return null;
       }
@@ -240,13 +242,19 @@
       if (!kept[actor] || kept[actor].who !== who) { kept[actor] = { who: who, rec: read(actor) }; }
       return kept[actor].rec;
     }
+    // What was finished in the last thirty days, the newest first.
+    function recent(rec) {
+      return Object.keys(rec.done).filter(function (id) { return rec.done[id].at > deps.now() - KEPT_MS; })
+        .sort(function (a, b) { return rec.done[b].at - rec.done[a].at; });
+    }
     function write(actor, rec, changes, admission) {
-      var next = { v: 1, open: rec.open, cool: {}, left: {} }, now = deps.now();
+      var next = { v: 1, open: rec.open, cool: {}, left: {}, done: {} }, now = deps.now();
       Object.keys(rec.cool).forEach(function (id) {
         if (rec.cool[id] <= now) { return; }
         next.cool[id] = rec.cool[id];
         if (rec.left[id] === rec.cool[id]) { next.left[id] = rec.left[id]; }
       });
+      recent(rec).slice(0, KEPT).forEach(function (id) { next.done[id] = rec.done[id]; });
       if (Buffer.byteLength(JSON.stringify(next), 'utf8') > RECORD_BYTES) { return { ok: false, why: 'open-limit' }; }
       var done = deps.commit(actor, rec.raw, next, changes || [], admission);
       delete kept[actor];
@@ -303,6 +311,7 @@
         delete rec.open[job.id];
         if (open.q.hours) { rec.cool[job.id] = deps.now() + open.q.hours * 3600000; }
         delete rec.left[job.id];
+        rec.done[job.id] = { name: open.q.name, from: open.q.giverName, gold: pays.gold, at: deps.now() };
       } else { rec.open[job.id] = open; }
       var wrote = write(actor, rec, changes, admission);
       if (!wrote.ok) { return wrote; }
@@ -474,7 +483,7 @@
       if (!active || !rec) { return []; }
       var rows = jobs(actor).map(function (job) {
         var q = job.open.q, s = stepOf(job), at = q.map || q.compass ? target(actor, job) : null, pays = job.test ? q : reward(job.id, job.open);
-        return { id: job.id, title: (job.test ? 'Test: ' : '') + q.name, kind: kindOf(q), source: 'Guild', active: true, check: q.text,
+        return { id: job.id, title: (job.test ? 'Test: ' : '') + q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: true, step: job.open.step + 1, check: q.text,
           progress: 'Step ' + (job.open.step + 1) + ' of ' + q.steps.length + ': ' + now(job.open), gold: pays.gold,
           items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName,
           waitUntil: s.do === 'wait' ? job.open.until : 0, token: '', position: at && at.position, cell: at && at.cell, map: at && at.map,
@@ -483,10 +492,17 @@
       Object.keys(rec.cool).forEach(function (id) {
         var q = book.get(id);
         if (!q || rec.cool[id] <= deps.now() || own(rec.open, id)) { return; }
-        rows.push({ id: id, title: q.name, kind: kindOf(q), source: 'Guild', active: false, check: q.text, progress: '', gold: q.gold,
+        rows.push({ id: id, title: q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: false, check: q.text, progress: '', gold: q.gold,
           items: q.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName, waitUntil: rec.cool[id], token: '', canLeave: false });
       });
       return rows;
+    }
+    function finishedView(actor) {
+      var rec = held(actor);
+      return active && rec ? recent(rec).map(function (id) {
+        var d = rec.done[id];
+        return { source: 'Guild', kind: 'Guild work', title: d.name, from: d.from, paid: d.gold, at: d.at, keptTo: d.at + KEPT_MS };
+      }) : [];
     }
     /* Runs a quest on the staff member who is writing it, saved or not: nothing is taken and nothing is paid. */
     function test(actor, quest) {
@@ -497,7 +513,7 @@
       return '';
     }
 
-    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, press: press, used: used, killed: killed,
+    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, finishedView: finishedView, press: press, used: used, killed: killed,
       tick: tick, test: test, testing: function (actor) { return jobOf(actor, 'test'); }, shutdown: function () { active = false; } };
   }
 

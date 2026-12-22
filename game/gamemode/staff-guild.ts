@@ -244,7 +244,7 @@
     }
     if (verb === 'goto') {
       var to = trader(ask), id = to ? idOfTrader(ask) : 0;
-      if (id) { staff.goToPlace(cmd, pid, actor, { desc: mp.get(id, 'worldOrCellDesc'), pos: mp.get(id, 'pos'), rot: [0, 0, 0] }, 'the ' + label(ask)); }
+      if (id) { staff.goToSpot(cmd, pid, actor, { desc: mp.get(id, 'worldOrCellDesc'), pos: mp.get(id, 'pos'), rot: [0, 0, 0] }, 'the ' + label(ask)); }
       return true;
     }
     page.show(actor);

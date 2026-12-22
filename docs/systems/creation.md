@@ -156,7 +156,7 @@ made before them is shown nothing.
 
 ## Changing character in the game
 
-Change character, at the foot of the Esc menu, goes back to the same
+Change character, on the Esc menu's Character page, goes back to the same
 choice without closing the game (#3128). Patrick settled it on 22 October
 2026: any time out of combat, after ten seconds in place. A line a second
 counts down; moving, a fight, getting hurt or dying stops it, and so does

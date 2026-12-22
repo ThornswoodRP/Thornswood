@@ -153,6 +153,12 @@ quests.tick(12); now += 59 * 60000; quests.tick(12);
 yes('a wait is its whole time', !!form(12).rec.open[long]);
 now += 60000; quests.tick(12);
 yes('and pays items', form(12).pack[POTION] === 2 && !form(12).rec.open[long]);
+yes('the Quests page lists it as finished', (() => { const d = quests.finishedView(12)[0]; return d.title === book.get(long).name && d.from === book.get(long).giverName && d.at === now && d.keptTo === now + 30 * 24 * HOUR; })());
+{
+  const then = now; now += 31 * 24 * HOUR;
+  yes('for thirty days', quests.finishedView(12).length === 0);
+  now = then;
+}
 
 // ---------------------------------------------------------------- leaving --
 leave = 1800;

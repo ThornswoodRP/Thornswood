@@ -12,9 +12,10 @@ function makePage() {
   function Node(tag) {
     const n = {
       nodeType: 1, tagName: String(tag || 'div').toUpperCase(), attrs: {}, children: [], kids: [],
-      parentNode: null, style: {}, textContent: '', value: '', disabled: false, onclick: null,
+      parentNode: null, style: { setProperty(k, v) { this[k] = String(v); } }, textContent: '', value: '', disabled: false, onclick: null,
       isContentEditable: false, _id: '', _class: '', _html: '', _ls: [],
       appendChild(c) {
+        if (c.nodeType === 11) { c.childNodes.forEach(function (k) { n.appendChild(k); }); return c; }
         if (c.parentNode) { c.parentNode.removeChild(c); }
         c.parentNode = this; this.children.push(c); return c;
       },
@@ -24,6 +25,10 @@ function makePage() {
         if (i >= 0) { list.splice(i, 1); c.parentNode = null; }
         return c;
       },
+      remove() { if (this.parentNode) { this.parentNode.removeChild(this); } },
+      dispatchEvent(ev) { pg.fire(this, ev.type, ''); return true; },
+      after(c) { this.parentNode.insertBefore(c, this.nextSibling); },
+      replaceWith(c) { this.parentNode.insertBefore(c, this); this.remove(); },
       insertBefore(c, ref) {
         if (!ref) { return this.appendChild(c); }
         if (c === ref) { return c; }
@@ -106,6 +111,12 @@ function makePage() {
       get() { return this.nodeType === 1 ? null : String(this._text || ''); },
       set(v) { if (this.nodeType !== 1) { this._text = String(v); } }
     });
+    // A text node's words, and what makes an element one to write in.
+    Object.defineProperty(n, 'data', { get() { return this.nodeValue; }, set(v) { this.nodeValue = v; } });
+    Object.defineProperty(n, 'contentEditable', {
+      get() { return this.attrs.contenteditable || 'inherit'; },
+      set(v) { this.attrs.contenteditable = String(v); this.isContentEditable = String(v) === 'true'; }
+    });
     Object.defineProperty(n, 'innerHTML', {
       // What is in the node now, as a browser reads it back, so a node
       // changed in place (thornswoodDialog.patch) reads as it now is.
@@ -132,7 +143,8 @@ function makePage() {
     return '<' + tag + attrs + '>' + (VOID.indexOf(tag) >= 0 ? '' : k.innerHTML + '</' + tag + '>');
   }
   function matcher(sel) {
-    const last = String(sel).trim().split(/\s+/).pop();
+    const parts = String(sel).trim().split(/\s+/), last = parts.pop();
+    const inside = parts.length ? matcher(parts.join(' ')) : null;
     const m = /^([a-z0-9]*)(?:#([\w-]+))?((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/i.exec(last);
     if (!m) { return function () { return false; }; }
     const classes = m[3] ? m[3].split('.').filter(Boolean) : [];
@@ -144,6 +156,7 @@ function makePage() {
       if (classes.some(function (c) { return have.indexOf(c) < 0; })) { return false; }
       if (m[4] && !el.hasAttribute(m[4])) { return false; }
       if (m[4] && m[5] !== undefined && el.getAttribute(m[4]) !== m[5]) { return false; }
+      for (let up = el.parentNode; inside && !inside(up); up = up.parentNode) { if (!up.parentNode) { return false; } }
       return true;
     };
   }
@@ -214,6 +227,8 @@ function makePage() {
   doc.readyState = 'complete';
   doc.activeElement = doc.body;
   doc.createElement = function (t) { return Node(t); };
+  doc.createElementNS = function (ns, t) { return Node(t); };
+  doc.createDocumentFragment = function () { const n = Node('#fragment'); n.nodeType = 11; return n; };
   doc.createTextNode = function (t) { const n = Node('#text'); n.nodeType = 3; n.textContent = String(t); return n; };
   // The node with that id that is in the document, as a browser has it: a
   // detached copy made with the same id (a parsed model, a removed row) is not.
@@ -272,6 +287,9 @@ function makePage() {
         l.heard++;
         l.fn.call(node, ev);
       }
+      // The handler a page set as a property, when the event bubbles or is on its own node. A click's is
+      // left to click(), which the harnesses that fire one call or stand in for.
+      if (type !== 'click' && !capture && !ev.now && node.nodeType === 1 && typeof node['on' + type] === 'function') { ev.currentTarget = node; node['on' + type](ev); }
     }
     for (let i = pathUp.length - 1; i >= 1 && !ev.stopped; i--) { run(pathUp[i], true, false); }
     if (!ev.stopped) { run(pathUp[0], false, true); }

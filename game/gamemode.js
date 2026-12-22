@@ -5156,6 +5156,24 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/*
+  What is marked on the panel and not confirmed, so somebody who closes the
+  game in the cellar finds it there next time (Patrick, 17 Dec 2026: "Keep the
+  choices for next time"). The skill points need nothing here: each is the
+  server's the moment it is placed.
+*/
+function savePicks(actorId, picks) {
+  const state = chargenOf(actorId);
+  if (!state || state.stage !== 'choosing') return false;
+  state.picks = picks;
+  setChargen(actorId, state);
+  return true;
+}
+function picksOf(actorId) {
+  const state = chargenOf(actorId);
+  return (state && state.stage === 'choosing' && state.picks) || undefined;
+}
+
 /** The hold of the door this person last opened in the cellar, or ''. */
 function doorTownOf(actorId) {
   const state = chargenOf(actorId);
@@ -5502,6 +5520,7 @@ function arriveAt(actorId, townKey) {
   delete state.doorWalkSession;
   delete state.doorTown;
   delete state.doorChoice;
+  delete state.picks;
   state.destination = entry.key;
   state.at = Date.now();
   setChargen(actorId, state);
@@ -5676,6 +5695,8 @@ globalThis.__thornswoodChargen = {
   towns: townsForPanel,
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
+  savePicks: savePicks,
+  picksOf: picksOf,
   setHallDoorWalk: setHallDoorWalk,
   activateInHall: activateInHall,
   doorTownOf: doorTownOf,
@@ -16554,6 +16575,11 @@ log('gamemode loaded:',
   function trade(kind, a, b, aGave, bGave) {
     if (['trade', 'sale'].indexOf(kind) < 0) { return null; }
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
+    var purse = g.__thornswoodPurse;
+    if (purse) {
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b));
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a));
+    }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
                     backGold: gb, backThings: thingsOf(bGave && bGave.items),
@@ -16587,6 +16613,12 @@ log('gamemode loaded:',
       : owner ? 'the body of ' + (owner.name || 'somebody')
       : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
     var row;
+    // The engine asks before it moves gold, and tells of a pickup after.
+    var purse = g.__thornswoodPurse;
+    if (purse && me) {
+      if (how === 'pickup') { purse.done(actorId, 'Picked up', ''); }
+      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
+    }
     if (how === 'take') {
       var stashed = !owner && me && state.putBy[src] === me.pid;
       row = add({ kind: 'take', from: owner, to: me, gold: n, things: [], source: source,
@@ -16718,6 +16750,84 @@ log('gamemode loaded:',
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', FLAG_GOLD, 'gold or more is flagged');
 })();
 // ==== end thornswood ledger ====
+// ==== thornswood purse ====
+/*
+  WHERE SOMEBODY'S GOLD CAME FROM AND WENT, for the Purse page on You: the last
+  KEPT changes, each with what it was, who with and the gold after it.
+
+  THE AMOUNT IS READ, NEVER TOLD. Gold moves in many places (a chest, a trade,
+  a merchant, a stall, a fare, a job's pay), and some of them can still be
+  refused after they ask. So none of them says how much. The one that is about
+  to move gold says why (about), the one that has moved it says so after
+  (done), and the amount is the pack now less the pack as last seen here. A
+  change nobody named is a row of its own that says Other. The rows always add
+  up to the purse.
+
+    about(actorId, what, with)   before gold moves: the next change is this
+    done(actorId, what, with)    after it moved: the change just made was this
+    check(actorId)               everything so far written down
+    view(actorId)                the rows, newest first
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var PROPERTY = 'thornswoodPurseHistory', GOLD = 0xf, KEPT = 30;
+  try { mp.makeProperty(PROPERTY, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { /* made by the last load */ }
+
+  // Why the next change will be, by actor. On globalThis, so a hot reload in the middle of a trade keeps it.
+  var why = g.__thornswoodPurseWhy || (g.__thornswoodPurseWhy = new Map());
+
+  /* What each take and payment that goes through packFirst is called, by its kind. */
+  var KINDS = {
+    'box-gold': 'Drop box', 'box-left': 'Drop box', fare: 'Fare', post: 'Notice board', letter: 'Letter', haul: 'Haul',
+    parcel: 'Parcel', 'parcel-hand': 'Parcel', owed: 'Paid to you', upkeep: 'Upkeep',
+    buy: 'Stall', back: 'Stall', lay: 'Stall', rent: 'Stall rent', piece: 'Furniture', pickup: 'Furniture', layout: 'Furniture'
+  };
+
+  function goldOf(actorId) {
+    var pack = mp.get(actorId, 'inventory');
+    return ((pack && pack.entries) || []).reduce(function (n, row) { return row && row.baseId === GOLD ? n + (Number(row.count) || 0) : n; }, 0);
+  }
+  function bookOf(actorId) {
+    var kept = mp.get(actorId, PROPERTY);
+    return kept && Array.isArray(kept.rows) && Number.isSafeInteger(kept.gold) ? kept : null;
+  }
+  function settle(actorId, reason) {
+    if (!(Number(mp.get(actorId, 'profileId')) > 0)) return null;
+    var gold = goldOf(actorId), book = bookOf(actorId);
+    if (book && book.gold === gold) return book;
+    // The first look at a character: what they carry already came from before this was kept.
+    var rows = book ? book.rows : [];
+    if (book || reason) {
+      var row = { at: Date.now(), what: reason ? reason.what : 'Other', gold: gold - (book ? book.gold : 0), after: gold };
+      if (reason && reason['with']) row['with'] = reason['with'];
+      if (row.gold) rows = [row].concat(rows).slice(0, KEPT);
+    }
+    book = { gold: gold, rows: rows };
+    mp.set(actorId, PROPERTY, book);
+    return book;
+  }
+  /* A purse page that cannot be written never stops the gold it is about. */
+  function guarded(run) {
+    return function (actorId, what, who) {
+      try { return run(actorId, String(what || ''), String(who || '')); }
+      catch (e) { console.log('[thornswood purse] could not write down a change of gold for ' + Number(actorId).toString(16) + ': ' + String((e && e.message) || e)); return null; }
+    };
+  }
+  function check(actorId) {
+    var reason = why.get(actorId);
+    why.delete(actorId);
+    return settle(actorId, reason);
+  }
+  g.__thornswoodPurse = {
+    about: guarded(function (actorId, what, who) { check(actorId); why.set(actorId, { what: KINDS[what] || what, 'with': who }); }),
+    done: guarded(function (actorId, what, who) { why.delete(actorId); settle(actorId, { what: KINDS[what] || what, 'with': who }); }),
+    check: guarded(check),
+    view: guarded(function (actorId) { var book = check(actorId); return book ? book.rows : []; })
+  };
+})();
+// ==== end thornswood purse ====
 // ==== thornswood keeping times ====
 /*
   HOW LONG THE GAME SERVER'S OWN RECORDS OF PEOPLE ARE KEPT (#2353).
@@ -18958,25 +19068,118 @@ log('gamemode loaded:',
   };
 
   var TREE = {
-    health:  { name: 'Health',  skills: {
+    health:  { name: 'Health', branch: 'Body', skills: {
       vitality:   { name: 'Vitality',   perk: 'cheatdeath' },
       fortitude:  { name: 'Fortitude',  perk: 'trollsblood' },
       might:      { name: 'Might',      perk: 'devastatingblow' },
       resilience: { name: 'Resilience', perk: 'unshakeable' },
       toughness:  { name: 'Toughness',  perk: 'purifiedblood' } } },
-    magicka: { name: 'Magicka', skills: {
+    magicka: { name: 'Magicka', branch: 'Body', skills: {
       capacity:   { name: 'Capacity',   perk: 'archmagesvessel' },
       clarity:    { name: 'Clarity',    perk: 'leylineattunement' },
       potency:    { name: 'Potency',    perk: 'overcharge' },
       ward:       { name: 'Ward',       perk: 'spellbreaker' },
       efficiency: { name: 'Efficiency', perk: 'fontofmagic' } } },
-    stamina: { name: 'Stamina', skills: {
+    stamina: { name: 'Stamina', branch: 'Body', skills: {
       endurance:  { name: 'Endurance',  perk: 'tireless' },
       vigor:      { name: 'Vigor',      perk: 'secondwind' },
       agility:    { name: 'Agility',    perk: 'windwalker' },
       burden:     { name: 'Burden',     perk: 'packmule' },
-      precision:  { name: 'Precision',  perk: 'lethalaim' } } }
+      precision:  { name: 'Precision',  perk: 'lethalaim' } } },
+    /*
+      COMBAT, MAGIC AND STEALTH (#9823). Patrick approved the tree as drawn on
+      16 Dec (the UI redesign's round four, "The skill tree as drawn": Yes),
+      and on 18 Dec that these branches take 5 points a skill like Body. The
+      drawing is the table: each skill's name, its perk and what a point in it
+      gives are the drawing's, word for word, in docs/systems/skill-tree.md.
+
+      Each skill here can say what it needs before a point goes in:
+        unlock   one of UNLOCKS below, bought first ("Unlock: Pick locks")
+        school   a school this character holds (schoolsOf), the drawing's
+                 "Hold the school"
+        waits    why no point can go in yet: what a point gives needs a part
+                 of the game that is not built, and the words say which. A
+                 skill that waits is drawn and takes no point, the way an
+                 unlock that is not available yet is.
+      What a point gives is TUNING.perPoint, under the engine's own name for
+      the value, so the server's hits (valueAdds, #8416) and the client both
+      read it. A perk is the drawing's; perkIn: false marks one that is not in
+      the game yet. perks() leaves those out, so nothing counts them held.
+    */
+    weapons: { name: 'Weapons', branch: 'Combat', skills: {
+      onehanded:   { name: 'One-handed',   perk: 'riposte',   perkIn: false },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
+      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
+                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+    defence: { name: 'Defence', branch: 'Combat', skills: {
+      block:       { name: 'Block',        perk: 'shieldwall', perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut', perkIn: false } } },
+    brawling: { name: 'Brawling', branch: 'Combat', skills: {
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
+      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
+                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+    schools: { name: 'Schools', branch: 'Magic', skills: {
+      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
+                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
+                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+    thieving: { name: 'Thieving', branch: 'Stealth', skills: {
+      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      backstab:    { name: 'Backstab',     perk: 'assassin',  perkIn: false, unlock: 'sneak',
+                     waits: 'A point in Backstab is sneak attack damage, and the server does not count that yet' } } }
   };
+
+  /*
+    The drawing's words for every skill (#9823): what a point gives and what
+    the perk does, as the approved drawing says them, so the menu draws what
+    the server has and nothing of its own. Body's are the page's, from
+    docs/systems/skill-tree.md.
+  */
+  var TREE_WORDS = {
+    vitality:    ['+10 health', 'Cheat Death', 'Once a day, a killing blow leaves you at 1 health'],
+    fortitude:   ['+10% health recovery', 'Troll\'s Blood', 'In a fight, health returns at 2 a second'],
+    might:       ['+0.05 melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
+    resilience:  ['+10 armour', 'Unshakeable', 'Nothing staggers you while you block'],
+    toughness:   ['+10 poison and disease resistance', 'Purified Blood', 'Disease does not take; poison deals 25%'],
+    capacity:    ['+10 magicka', 'Archmage\'s Vessel', 'Under a tenth, magicka returns to half, once a day'],
+    clarity:     ['+10% magicka recovery', 'Leyline Attunement', 'Magicka returns while you cast, at half'],
+    potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
+    ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
+    efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
+    agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
+    burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
+    precision:   ['+2 critical chance', 'Lethal Aim', 'An arrow ignores half the armour it hits'],
+    onehanded:   ['+5% one-handed damage', 'Riposte', 'A hit straight after a block deals 30% more'],
+    twohanded:   ['+5% two-handed damage', 'Cleave', 'A power attack hits everyone in front of you'],
+    archery:     ['+5% bow and crossbow damage', 'Deadeye', 'A fully drawn arrow deals 25% more'],
+    dualwield:   ['+5% attack speed with two weapons', 'Flurry', 'Every fourth swing costs no stamina'],
+    block:       ['+5% damage blocked', 'Shield Wall', 'Blocking stops arrows and bolts entirely'],
+    lightarmour: ['+5% armour from light pieces', 'Fleet Foot', 'All light pieces: no speed lost to weight'],
+    heavyarmour: ['+5% armour from heavy pieces', 'Juggernaut', 'All heavy pieces: 10% less damage taken'],
+    unarmed:     ['+3 fist damage', 'Iron Fist', 'A power punch staggers'],
+    mounted:     ['+5% damage from the saddle', 'Charge', 'A hit at a gallop knocks people down'],
+    destruction: ['+5% destruction power', 'Overload', 'A fire, frost or shock spell can stagger'],
+    restoration: ['+5% healing', 'Mender', 'Healing another heals you for a quarter'],
+    alteration:  ['+5% alteration length', 'Stoneskin', 'Armour spells add 20 more'],
+    conjuration: ['+5% summon length', 'Binder', 'A second summon at once'],
+    illusion:    ['+5% illusion power', 'Quiet Casting', 'Your spells make no sound'],
+    sneak:       ['+5% harder to notice', 'Light Step', 'Crouched, your steps make no sound'],
+    lockpicking: ['Picks break 10% less', 'Locksmith', 'Expert locks open like Advanced ones'],
+    pickpocket:  ['+5% chance', 'Light Fingers', 'Take a worn ring or necklace'],
+    backstab:    ['+10% sneak attack damage', 'Assassin', 'A sneak attack with a dagger deals triple']
+  };
+
+  // The drawing's tabs, in its order. Unlocks is the fifth and is UNLOCKS.
+  var TREE_BRANCHES = ['Body', 'Combat', 'Magic', 'Stealth'];
 
   /*
     Numbers the rulebook gives, and one it does not.
@@ -19452,7 +19655,35 @@ log('gamemode loaded:',
       vigor:      { staminaRateMult: 10 },
       agility:    { speedMult: 2 },
       burden:     { carryWeight: 15 },
-      precision:  { critChance: 2 }
+      precision:  { critChance: 2 },
+      /*
+        COMBAT, MAGIC AND STEALTH (#9823), by the engine's own names
+        (libespm ActorValue.h), which valueAdds and the client both take.
+        Each is the value the game's own Fortify enchantments and potions
+        raise, and the two hidden perks every person holds turn into what the
+        drawing says (PerkEntryPoints in the engine fork, #8432): a weapon
+        skill's Mod multiplies a blow with it by 1 + value / 100, BlockMod
+        what a block stops, LightArmorMod and HeavyArmorMod the rating of
+        those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
+        adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
+        LockpickingMod and PickPocketMod are worked out on your own machine by
+        the game, where the client sets them. Dual wield, Mounted,
+        Alteration, Conjuration and Backstab have no value the game sets, so
+        they are not here and take no point yet (waits, in TREE).
+      */
+      onehanded:   { OneHandedMod: 5 },
+      twohanded:   { TwoHandedMod: 5 },
+      archery:     { MarksmanMod: 5 },
+      block:       { BlockMod: 5 },
+      lightarmour: { LightArmorMod: 5 },
+      heavyarmour: { HeavyArmorMod: 5 },
+      unarmed:     { UnarmedDamage: 3 },
+      destruction: { DestructionPowerMod: 5 },
+      restoration: { RestorationPowerMod: 5 },
+      illusion:    { IllusionPowerMod: 5 },
+      sneak:       { SneakMod: 5 },
+      lockpicking: { LockpickingMod: 10 },
+      pickpocket:  { PickPocketMod: 5 }
     },
 
     /*
@@ -20062,9 +20293,10 @@ log('gamemode loaded:',
     var count = state && state.choiceChanges && state.choiceChanges[kind];
     return Number.isSafeInteger(count) && count >= 0 ? count : 0;
   }
-  function changeCost(state, kind) {
+  /** What a change costs now, or the one after ahead more of them. */
+  function changeCost(state, kind, ahead) {
     var free = kind === 'class' ? TUNING.treeFreeClassChanges : TUNING.treeFreeProfessionChanges;
-    var paid = changeCount(state,kind) - free;
+    var paid = changeCount(state,kind) + (ahead || 0) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
   function changeChoice(state, kind, key, half) {
@@ -20549,6 +20781,68 @@ log('gamemode loaded:',
     point being moved: placed points are in tree, they count against the cap
     like any other, and there is no door here that takes one back out.
   */
+  /*
+    WHY A POINT CANNOT GO IN THIS SKILL, or '' when it can (#9823). A skill
+    that waits for a part of the game takes none; one that needs an unlock
+    takes none until it is bought; a school takes none from somebody who does
+    not hold it. Points already in a skill stay, and still count.
+  */
+  function skillShut(state, skill) {
+    var k = treeSkill(skill);
+    if (!k) { return 'no such sub-skill'; }
+    if (k.waits) { return k.waits; }
+    if (k.unlock && !(state && state.unlocks && own(state.unlocks, k.unlock) && state.unlocks[k.unlock])) {
+      return k.name + ' needs ' + UNLOCKS[k.unlock].name + ' first, on the Unlocks tab';
+    }
+    if (k.school && schoolsOf(state).indexOf(k.school) < 0) {
+      return k.name + ' is for somebody who holds the ' + k.name + ' school';
+    }
+    return '';
+  }
+
+  /*
+    THE TREE AS THE MENU DRAWS IT (#9823): every branch in the drawing's
+    order, its groups and skills, what a point gives and what the perk does in
+    the drawing's words, and for this character the points in each, the part
+    of them placed by a pick, and whether a point can go in and why not. The
+    menu draws this and keeps no table of its own, so a skill added here is
+    on the page with nothing changed there.
+
+      [{ name: 'Combat', groups: [{ key: 'weapons', name: 'Weapons',
+         skills: [{ key: 'onehanded', name: 'One-handed', points: 2,
+                    placed: 0, cap: 5, perPoint: '+5% one-handed damage',
+                    gives: { OneHandedMod: 5 },
+                    perk: { key: 'riposte', name: 'Riposte', does: '...',
+                            inGame: false, held: false },
+                    open: true, why: '' }] }] }]
+  */
+  function treeBranches(state) {
+    var s = state || fresh();
+    return TREE_BRANCHES.map(function (branch) {
+      var groups = [];
+      for (var gk in TREE) {
+        if (!own(TREE, gk) || TREE[gk].branch !== branch) { continue; }
+        var skills = [];
+        for (var key in TREE[gk].skills) {
+          if (!own(TREE[gk].skills, key)) { continue; }
+          var k = TREE[gk].skills[key], words = own(TREE_WORDS, key) ? TREE_WORDS[key] : ['', '', ''];
+          var points = (s.tree && own(s.tree, key) && Number(s.tree[key])) || 0;
+          var why = skillShut(s, key);
+          skills.push({ key: key, name: k.name, points: points, placed: placedIn(s, key),
+            cap: LIMITS.skillCap, perPoint: words[0],
+            gives: own(TUNING.perPoint, key) ? TUNING.perPoint[key] : {},
+            perk: { key: k.perk, name: words[1], does: words[2], inGame: k.perkIn !== false,
+                    held: k.perkIn !== false && points >= LIMITS.skillCap },
+            needs: k.unlock ? { unlock: k.unlock, name: UNLOCKS[k.unlock].name }
+                 : k.school ? { school: k.school } : null,
+            open: !why && points < LIMITS.skillCap, why: why });
+        }
+        groups.push({ key: gk, name: TREE[gk].name, skills: skills });
+      }
+      return { name: branch, groups: groups };
+    });
+  }
+
   function spendPoint(state, skill, amount) {
     var s = clone(state);
     var found = treeSkill(skill);
@@ -20556,6 +20850,8 @@ log('gamemode loaded:',
     if (amount !== undefined && amount !== null && Number(amount) !== 1) {
       return no('a point goes in one at a time, and a point already placed cannot be moved');
     }
+    var shut = skillShut(s, skill);
+    if (shut) { return no(shut); }
     if (s.points <= 0) { return no('no points to spend'); }
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
@@ -20791,7 +21087,8 @@ log('gamemode loaded:',
     if (spell.rank === 'master' && !holdsTome) {
       return no('a master spell needs its tome in the pack, master rank in that school, and a spell point');
     }
-    return addToBook(s, spell);
+    // Everybody in the world has a home; only somebody still being made has none.
+    return addToBook(s, spell, s.home ? 'a point' : 'start');
   }
 
   /**
@@ -20799,7 +21096,7 @@ log('gamemode loaded:',
     point it costs: pickSpell and learnFromTome both end here, so a tome costs
     exactly what the panel does and counts as the same hours in its school.
   */
-  function addToBook(s, spell) {
+  function addToBook(s, spell, from) {
     if (!s.spells) { s.spells = { points: 0, known: [] }; }
     if (!s.spells.known) { s.spells.known = []; }
     // A stored point is spent, a mage's or a semester's (#1387), and the
@@ -20808,6 +21105,9 @@ log('gamemode loaded:',
     // school, so a semester's point only ever buys a Novice spell of it.
     if ((Number(s.spells.points) || 0) > 0) { s.spells.points -= 1; }
     s.spells.known.push(spell.name);
+    // Where it came from, for the spell book page.
+    if (!s.spellFrom) { s.spellFrom = {}; }
+    s.spellFrom[spell.name] = from;
 
     /*
       A SPELL LEARNED IS HOURS IN ITS SCHOOL, and it is half of what keeps a
@@ -20956,7 +21256,7 @@ log('gamemode loaded:',
       r.missing = missing;
       return r;
     }
-    return addToBook(s, spell);
+    return addToBook(s, spell, 'a tome');
   }
 
   var OFF_BOOK = 'it is not in the College\'s book, and only the book\'s spells are granted here';
@@ -21236,6 +21536,7 @@ log('gamemode loaded:',
     }
     for (var attr in TREE) {
       for (var k in TREE[attr].skills) {
+        if (TREE[attr].skills[k].perkIn === false) { continue; }
         if ((s.tree && own(s.tree, k) && s.tree[k]) >= LIMITS.skillCap) { out.push(TREE[attr].skills[k].perk); }
       }
     }
@@ -21270,6 +21571,7 @@ log('gamemode loaded:',
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
+    treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
@@ -22066,7 +22368,16 @@ log('gamemode loaded:',
       it turns;
     - the server's clock: the zone the box keeps (Mountain time,
       scripts/vps/vps-harden.ps1's $BoxTimeZone, the clock staff give times
-      in), as its offset from UTC in minutes and its short name.
+      in), as its offset from UTC in minutes and its short name;
+    - which clock the game hour is on (#9741): 'utc' while the realm's game
+      clock is the real one in UTC, 'staff' once staff set an hour or a rate
+      on the staff panel (staff-world.ts), '' when the engine cannot say.
+      The engine answers with the time now as realMs, the game's time at that
+      moment as gameMs, and the rate (ScampServer::GetRealmClock). It never
+      hands back the anchor staff set, so the clock is the plain one exactly
+      when the two times are the same and the rate is 1. The front shows the game hour from the game itself and
+      this word after it, so the game's hour next to the server clock and
+      yours no longer reads as a third clock that disagrees.
 
   The date itself is the game's calendar, which the engine's TimeService
   writes from today's date in UTC, the year 4E 205 in 2026. The front reads
@@ -22075,9 +22386,10 @@ log('gamemode loaded:',
 
   One property, seen by its owner only. The pass below sets it on everybody
   online whose value is not the one wanted now: once each time somebody
-  comes on, then only when a season turns or the clock goes on or off
-  summer time. What each character was last given is kept here, so the pass asks
-  the engine nothing. A property is kept on the character, so whoever joins
+  comes on, then only when a season turns, the clock goes on or off summer
+  time, or staff change the game clock. What each character was last given
+  is kept here, so the pass asks the engine nothing about anybody, only its
+  game clock, once a pass. A property is kept on the character, so whoever joins
   has the last value at once, and a value that went out of date while they
   were away is put right within one pass.
 */
@@ -22108,10 +22420,22 @@ log('gamemode loaded:',
     return { off: -d.getTimezoneOffset(), tz: name };
   }
 
+  /* Which clock the game hour is on: 'utc', 'staff' or ''. */
+  function gameClockAt() {
+    try {
+      if (typeof mp.getRealmClock !== 'function') { return 'utc'; }
+      var c = mp.getRealmClock();
+      if (!c || typeof c.realMs !== 'number' || typeof c.gameMs !== 'number' || typeof c.rate !== 'number') { return ''; }
+      return c.gameMs === c.realMs && c.rate === 1 ? 'utc' : 'staff';
+    } catch (e) {
+      return '';
+    }
+  }
+
   /* What everybody should hold at now. */
   function calendarAt(now) {
     var z = zoneAt(now);
-    var v = { season: '', next: '', turns: 0, off: z.off, tz: z.tz };
+    var v = { season: '', next: '', turns: 0, off: z.off, tz: z.tz, clock: gameClockAt() };
     var S = g.__thornswoodSeason;
     if (S && S.seasonAt && S.turnsAt) {
       v.season = S.seasonAt(now);
@@ -22122,7 +22446,7 @@ log('gamemode loaded:',
   }
 
   function signature(v) {
-    return [v.season, v.next, v.turns, v.off, v.tz].join('|');
+    return [v.season, v.next, v.turns, v.off, v.tz, v.clock].join('|');
   }
 
   /*
@@ -22139,11 +22463,12 @@ log('gamemode loaded:',
       '    if (!v || typeof v !== "object") { return; }',
       '    var st = ctx.state;',
       '    if (!st) { return; }',
-      '    var sig = [v.season, v.next, v.turns, v.off, v.tz].join("|");',
+      '    var sig = [v.season, v.next, v.turns, v.off, v.tz, v.clock].join("|");',
       '    if (st.thornswoodCalendar === sig) { return; }',
       '    if (typeof globalThis === "undefined" || typeof globalThis.thornswoodCalendar !== "function") { return; }',
       '    globalThis.thornswoodCalendar({ season: String(v.season || ""), next: String(v.next || ""),',
-      '      turns: Number(v.turns) || 0, off: Number(v.off), tz: String(v.tz || "") });',
+      '      turns: Number(v.turns) || 0, off: Number(v.off), tz: String(v.tz || ""),',
+      '      clock: String(v.clock || "") });',
       '    st.thornswoodCalendar = sig;',
       '  } catch (e) { }',
       '})();'
@@ -24157,7 +24482,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       var x = Number(c.x), y = Number(c.y);
       if (!cell || !isFinite(x) || !isFinite(y)) { continue; }
       out[String(by)] = { by: by, name: String(c.name || 'somebody'), at: at,
-                          cell: cell, x: x, y: y };
+                          cell: cell, x: x, y: y, sown: Array.isArray(c.sown) ? c.sown.map(String) : [] };
       kept++;
     }
     flog('read', kept, 'farm claims from', claimsPath());
@@ -24400,10 +24725,15 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     line the refresh silently found nothing and the claim lapsed under somebody
     who had worked it every day.
   */
-  function touchClaim(ground, profileId) {
+  function touchClaim(ground, profileId, sownId) {
     var c = claimCovering(ground);
     if (!c || c.by !== profileId) { return; }
     c.at = Date.now();
+    // The plots sown on a farm of their own, for the Claims page (farmOf).
+    if (sownId && c === claims[String(profileId)]) {
+      var sown = descOfForm(sownId);
+      c.sown = stillSown(c).filter(function (d) { return d !== sown; }).concat(sown);
+    }
     saveClaims();
   }
 
@@ -24580,7 +24910,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         }
         return 'Sowing did not complete. Check your pack and this plot.';
       }
-      if(grant.current())touchClaim(ground,mine);
+      if(grant.current())touchClaim(ground,mine,refrId);
       showLook(refrId);
       return 'You sow the '+crop.name+'. It will be ready in '+minutes(Math.ceil(ms/60000))+'.';
     }
@@ -24597,7 +24927,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
              ' is back in your pack.';
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, refrId);
     var mins = Math.ceil(ms / 60000);
     flog(actorId.toString(16), 'sowed', crop.name, 'at', refrId.toString(16),
          'for', mins, 'minutes');
@@ -24872,7 +25202,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       return;
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, found.refrId);
     var mins = Math.ceil(ms / 60000);
     toProfile(profileId, 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.');
     flog(actorId.toString(16), 'sowed', crop.name, 'at', found.refrId.toString(16),
@@ -25263,7 +25593,19 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return null; }
     var lapse = tuning().claimLapseDays;
     var left = lapse > 0 ? lapse * 86400000 - (Date.now() - claims[key].at) : 0;
-    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius };
+    var c = claims[key];
+    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius,
+             lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, cell: c.cell, pos: [c.x, c.y, 0], sown: stillSown(c).length };
+  }
+
+  /* The plots of a farm that still have its holder's crop in the ground. */
+  function stillSown(c) {
+    return (c.sown || []).filter(function (desc) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(desc)) >>> 0; } catch (e) { return false; }
+      var plot = id ? readPlot(id) : null;
+      return !!plot && plot.by === c.by;
+    });
   }
 
   /*
@@ -28283,6 +28625,19 @@ module.exports = {
     them apart. It sits where the builder used to write it into the name
     itself, so the labels of keys already cut are what they were.
   */
+  /* A building for the Claims page: what it is called, its town, and its way in from the road, for the map. */
+  function pageRow(building) {
+    var name = nameOf(building), hold = holdOfBuilding(building);
+    if (Object.prototype.hasOwnProperty.call(BUILDING_CODE, building)) { name += ', site ' + BUILDING_CODE[building]; }
+    if (Object.prototype.hasOwnProperty.call(LABEL_NO, building)) { name += ', no. ' + LABEL_NO[building]; }
+    return { name: name, where: HOLD_TOWN[hold] || '', at: spotOf(building, [0, 0, 0], name) };
+  }
+  /* A place as the map marks it, outdoors, or null when the server knows no way in to it. */
+  function spotOf(cell, pos, title) {
+    var map = g.__thornswoodMapLocation ? g.__thornswoodMapLocation(cell, pos) : null;
+    return map && !map.interior ? { title: title, cell: map.world, pos: map.pos, map: map } : null;
+  }
+
   /** The building as a key, a mold and a deed name it: unique, see above. */
   function placeOf(building) {
     var hold = holdOfBuilding(building);
@@ -33129,6 +33484,7 @@ module.exports = {
         return { why: 'The server could not write that down. Nothing was taken.' };
       }
       if (!stillActive()) { return { line: '' }; }
+      if (globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actorId, kind, data && data.from); }
       try {
         mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
           sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
@@ -33333,6 +33689,15 @@ module.exports = {
     return row.data.lines.filter(Boolean).join(' ');
   }
 
+  /* The gold somebody is owed and does not have yet, for their Purse page. */
+  function owedGold(pid) {
+    var list = Object.prototype.hasOwnProperty.call(owing, String(pid)) ? owing[String(pid)] : [];
+    return list.reduce(function (out, row) {
+      row.entries.forEach(function (e) { if (Number(e.baseId) === GOLD_ID) { out.push({ gold: e.count, from: '' }); } });
+      return out;
+    }, []);
+  }
+
   /* Everything owed to somebody in the world, into their pack, one take at a time. */
   function payOwed() {
     if (!packs.ready()) { return; }
@@ -33385,6 +33750,7 @@ module.exports = {
     if (!owe(profileOf(actorId), { baseId: GOLD_ID, count: amount }, '')) { return -1; }
     funds[hold] = (Number(funds[hold]) || 0) - amount;
     n.pay = 0;
+    n.paid = amount;
     return amount;
   }
 
@@ -33980,7 +34346,7 @@ module.exports = {
         if (active || waitUntil>Date.now()) {
           // A job's title, reward and body (#2554); a letter and a haul keep their one line.
           var plain = !n.letter && !n.haul;
-          out.push({ hold: hold, where: (boards[hold] && boards[hold].where) || hold, n: i + 1,
+          out.push({ hold: hold, where: (boards[hold] && boards[hold].where) || hold, n: i + 1, at: n.at,
                      name: n.name || 'somebody',
                      title: plain ? String(n.title || '') : '',
                      reward: plain ? (Math.floor(Number(n.pay)) || 0) : 0,
@@ -33995,10 +34361,30 @@ module.exports = {
     return out;
   }
 
-  /** Hand one back, so it does not sit dead on the board. */
+  /* The board work this person was paid for in the last thirty days, for the Quests page. */
+  function finishedOf(profileId) {
+    var KEPT_MS = 30 * 86400000, out = [];
+    for (var hold in notices) {
+      if (!Object.prototype.hasOwnProperty.call(notices, hold)) { continue; }
+      notices[hold].forEach(function (n) {
+        var at = Number(n.done || n.delivered) || 0;
+        if (!n.job || Number(n.taken) !== Number(profileId) || !(at > Date.now() - KEPT_MS)) { return; }
+        out.push({ source: 'Board', kind: n.wanted ? 'Bounty' : (n.haul ? 'Haul' : (n.parcel ? 'Parcel' : (n.letter ? 'Letter' : 'Job'))),
+                   title: n.letter ? sealed(n) : (n.haul ? haulText(n) : String(n.title || n.text || '')),
+                   from: n.name || 'somebody', paid: Number(n.paid) || 0, at: at, keptTo: at + KEPT_MS });
+      });
+    }
+    return out;
+  }
+
+  /*
+    Hand one back, so it does not sit dead on the board. From the board panel
+    it is the one on the board you stand at; from Quests in the Esc menu it is
+    named by its board and when it went up, from anywhere.
+  */
   function dropJob(parts, actorId, profileId, toProfile) {
-    var hold = boardHere(actorId);
-    if(parts[2] && parts[2]!==hold){toProfile(profileId,'Stand at the board you took it from.');return true;}
+    var named = String((parts && parts[2]) || '');
+    var hold = named ? (Object.prototype.hasOwnProperty.call(notices, named) ? named : '') : boardHere(actorId);
     if (!hold) {
       toProfile(profileId, 'Stand at the board you took it from.');
       return true;
@@ -34010,7 +34396,7 @@ module.exports = {
       return true;
     }
     var n = list[at];
-    if (!n.job || n.taken !== profileId || n.down) {
+    if (!n.job || n.taken !== profileId || n.down || (named && Number(parts[3]) !== Number(n.at))) {
       toProfile(profileId, 'That is not one of yours.');
       return true;
     }
@@ -34595,6 +34981,7 @@ module.exports = {
     n.down = n.delivered;
     n.downBy = d.courier;
     n.pay = 0;
+    n.paid = pay;
     if (pay > 0) {
       n.owed = pay;
       n.owedTo = d.courier;
@@ -36040,7 +36427,9 @@ module.exports = {
     return storageHeldBy(profileId).map(function (d) {
       var c = storage[d];
       var left = days > 0 ? days * 86400000 - (Date.now() - c.touched) : 0;
-      return { s: d, name: c.label, days: Math.max(0, Math.ceil(left / 86400000)) };
+      return { s: d, name: c.label, days: Math.max(0, Math.ceil(left / 86400000)), since: c.at,
+               lapses: days > 0 ? c.touched + days * 86400000 : 0, where: HOLD_TOWN[holdOfBuilding(c.cell)] || '',
+               at: spotOf(c.cell, [0, 0, 0], c.label) };
     });
   }
 
@@ -36948,7 +37337,7 @@ module.exports = {
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
-    holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
+    holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed, pageRow: pageRow, spotOf: spotOf,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
     liveMold: liveMold,
     // The master key (#2254). See MASTER KEYS in locks and keys.
@@ -37023,7 +37412,7 @@ module.exports = {
     // A notice in an office's name, with no fee (#513). See the world stage block.
     officePost: officePost,
     boardRuleRows:boardRuleRows, setBoardRule:setBoardRule,
-    jobsOf:jobsOf, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
+    jobsOf:jobsOf, finishedOf:finishedOf, owedGold:owedGold, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,
     boxOffset: boxOffset, boardAngle: boardAngle,
@@ -39044,6 +39433,7 @@ module.exports = {
       }
     }
     if (!found) { entries.push({ baseId: goldId, count: PURSE }); }
+    if (g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Starting purse', ''); }
     try {
       mp.set(actorId, 'inventory', { entries: entries });
     } catch (e) {
@@ -46452,6 +46842,7 @@ return module.exports;
         return { why: 'The server could not write that down. Nothing was taken.' };
       }
       if (!stillActive()) { return { line: '' }; }
+      if (globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actorId, kind, data && data.from); }
       try {
         mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
           sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
@@ -48040,6 +48431,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         return { why: 'The server could not write that down. Nothing was taken.' };
       }
       if (!stillActive()) { return { line: '' }; }
+      if (globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actorId, kind, data && data.from); }
       try {
         mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
           sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
@@ -48613,7 +49005,10 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     ownerClaims:function(actorId,pid){
       return Object.keys(stalls).map(function(id){
         var k=BOOK.keeperOf(state,id), row=state.stalls[id],st=stalls[id];
-        return k&&k.actor===actorId&&k.profile===pid?{id:id,hold:st.hold,name:st.place,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due}:null;
+        if(!k||k.actor!==actorId||k.profile!==pid)return null;
+        var W=g.__thornswoodProperty;
+        return {id:id,hold:st.hold,name:st.place,where:W&&W.HOLD_TOWN&&W.HOLD_TOWN[st.hold]||'',since:row.since,lapses:row.last+BOOK.LAPSE_DAYS*86400000,
+          at:W&&W.spotOf?W.spotOf(st.world,st.pos,st.place):null,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due};
       }).filter(Boolean);
     },
     claimsView: function(pid) {
@@ -49989,6 +50384,7 @@ return module.exports;
     // name (#1603). See guestsOf in the beds, in the property block.
     var B = g.__thornswoodBeds;
     var rows = [], seen = {};
+    var lapse = W.lapseDays ? W.lapseDays() * 86400000 : 0;
     try {
       /*
         AND THE RENT OWED ON EACH (#1637): what you hold is on this page and
@@ -50018,7 +50414,7 @@ return module.exports;
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
-        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent,
+        rows.push({ ...W.pageRow(b), mine: true, since: held.at, lapses: lapse ? held.touched + lapse : 0, locked: W.buildingLocked(b), rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
@@ -50031,14 +50427,17 @@ return module.exports;
       var F = g.__thornswoodFarming;
       var farm = (F && F.farmOf) ? F.farmOf(profileId) : null;
       if (farm) {
-        rows.push({ name: 'Your farm', mine: true, farm: true,
-                    days: farm.days, reach: farm.reach });
+        var S = g.__thornswoodSocial;
+        rows.push({ name: 'Your farm', mine: true, farm: true, lapses: farm.lapses,
+                    where: S && S.placeWords ? S.placeWords(farm.cell, farm.pos) : '',
+                    crops: farm.sown ? farm.sown + (farm.sown === 1 ? ' plot sown' : ' plots sown') : 'nothing sown',
+                    at: W.spotOf(farm.cell, farm.pos, 'Your farm') });
       }
       // And the storage you claimed (#7471): a chest of your own somewhere, with the
       // days it has left and its form for Give it up. See STORAGE in the property block.
       var stores = W.storageOf ? W.storageOf(profileId) : [];
       for (var si = 0; si < stores.length; si++) {
-        rows.push({ name: stores[si].name, mine: true, storage: true, s: stores[si].s, days: stores[si].days });
+        rows.push(Object.assign({ mine: true, storage: true }, stores[si]));
       }
       // A master key somebody handed you, while it still works (#2254): it
       // opens the door and turns the lock, so its row says both.
@@ -50048,7 +50447,7 @@ return module.exports;
         if (seen[mb]) { continue; }
         seen[mb] = true;
         var mh = W.holderOf(mb);
-        rows.push({ name: W.placeOf(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
+        rows.push({ ...W.pageRow(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
                     keyed: true, master: true, by: mh ? mh.name : null, b: mb });
       }
       // Then the places somebody let you into. A key to a building you already
@@ -50067,7 +50466,7 @@ return module.exports;
           if (label !== W.keyLabel(b2) || seen[b2]) { continue; }
           seen[b2] = true;
           var h2 = W.holderOf(b2);
-          rows.push({ name: W.placeOf(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
+          rows.push({ ...W.pageRow(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
                       keyed: true, by: h2 ? h2.name : null, b: b2 });
           break;
         }
@@ -50080,7 +50479,7 @@ return module.exports;
         if (seen[ob] || rows.length >= PROPERTY_PAGE_MAX) { continue; }
         seen[ob] = true;
         var oh = W.holderOf(ob);
-        rows.push({ name: W.placeOf(ob), mine: false, owes: before[ob], by: oh ? oh.name : null, b: ob });
+        rows.push({ ...W.pageRow(ob), mine: false, owes: before[ob], by: oh ? oh.name : null, b: ob });
       }
     } catch (e) {
       clog('the property page threw, so it is left off:', e);
@@ -50371,9 +50770,15 @@ return module.exports;
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
+      /*
+        The whole tree as the menu draws it (#9823): every branch, group and
+        skill with the drawing's words, this character's points, and whether a
+        point can go in and why not. See treeBranches in progression.
+      */
+      treeBranches: P.treeBranches ? P.treeBranches(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
-        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
-        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class'),then:P.changeCost(s,'class',1)},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession'),then:P.changeCost(s,'profession',1)}
       } : undefined,
       perks: P.perks(s),
       /*
@@ -50412,6 +50817,7 @@ return module.exports;
       // name and spellPoints as a number; both names are the client's.
       spells: spellMap(s),
       spellPoints: P.spellPoints(s),
+      spellFrom: s.spellFrom || {},
       // The College page: absent for somebody magic is not open to.
       college: collegeView(s),
       // Rank and progress per key. See workView.
@@ -50425,7 +50831,8 @@ return module.exports;
       // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
-      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
+      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined,
+      picks: creating ? chargen?.picksOf?.(actorId) : undefined
     };
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
@@ -50634,6 +51041,8 @@ return module.exports;
   function recordValue(actorId) {
     var raw=mp.get(actorId,RECORD_PROPERTY)||{},out={};
     RECORD_KEYS.forEach(function(k){var n=Number(raw[k]);out[k]=Number.isSafeInteger(n)&&n>=0?n:0;});
+    // Metres on foot, and when they were last on.
+    ['walked','seen'].forEach(function(k){var n=Number(raw[k]);out[k]=Number.isSafeInteger(n)&&n>0?n:0;});
     out.lastDeath=typeof raw.lastDeath==='string'?raw.lastDeath.slice(0,100):'';
     out.holds={};
     RECORD_HOLDS.forEach(function(k){var n=Number(raw.holds&&raw.holds[k]);if(Number.isSafeInteger(n)&&n>0)out.holds[k]=n;});
@@ -50652,15 +51061,33 @@ return module.exports;
     try {var economy=g.__thornswoodEconomy;var key=economy&&economy.holdOf&&economy.holdOf(actorId);return RECORD_HOLDS.indexOf(key)>=0?key:'elsewhere';}
     catch(e){return 'elsewhere';}
   }
+  /*
+    WALKED: how far somebody went on foot, from where they stand at each look.
+    A step counts inside one cell and up to what the fastest runner covers, so
+    a door, a carriage and a gallop are none of it; a horse at a walk is.
+  */
+  var UNITS_A_METRE=70, RUN_MOST=0.65;   // units a millisecond
+  function walk(actorId,session,step){
+    var cell=String(mp.get(actorId,'worldOrCellDesc')||''),pos=mp.get(actorId,'pos'),was=session.stood;
+    session.stood={cell:cell,pos:pos};
+    if(!was||was.cell!==cell||!Array.isArray(pos)||!Array.isArray(was.pos)||!(step>0))return;
+    var far=Math.hypot(pos[0]-was.pos[0],pos[1]-was.pos[1]);
+    if(far/step<=RUN_MOST)session.walked=(session.walked||0)+far/UNITS_A_METRE;
+  }
+  /* When a character was last on, or 0 when that was before it was kept. */
+  function lastOn(actorId){return recordValue(actorId).seen;}
   function flushHolds(actorId,session){
     if(playedIdentity(actorId)!==session.identity||!session.holds||!Object.keys(session.holds).length)return;
-    var doc=recordValue(actorId);
+    var doc=recordValue(actorId),metres=Math.floor(session.walked||0);
+    doc.walked+=metres;session.walked=(session.walked||0)-metres;
+    doc.seen=session.at;
     Object.keys(session.holds).forEach(function(k){doc.holds[k]=Math.min(Number.MAX_SAFE_INTEGER,(doc.holds[k]||0)+session.holds[k]);});
     mp.set(actorId,RECORD_PROPERTY,doc);session.holds={};
   }
   function recordsFor(actorId){
     var doc=recordValue(actorId),session=playedSessions.get(actorId);
     if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
+    if(session&&session.identity===playedIdentity(actorId))doc.walked+=Math.floor(session.walked||0);
     var committed=mp.get(actorId,COMMITTED_ACTIVITY_PROPERTY)||{};
     ACTIVITY_KEYS.forEach(function(k){var n=committed[k];if(Number.isSafeInteger(n)&&n>=0)doc[k]=n;});
     var stalls=g.__thornswoodStalls;
@@ -50712,10 +51139,14 @@ return module.exports;
         var hold=holdHere(actorId);
         if (step > 0 && step <= 5000) {
           previous.carry += step;
+          walk(actorId, previous, step);
           if(previous.hold===hold){previous.holds=previous.holds||{};previous.holds[hold]=(previous.holds[hold]||0)+step;}
         }
         previous.hold=hold;
-        if (previous.carry >= 30000) flushPlayed(actorId, previous);
+        if (previous.carry >= 30000) {
+          flushPlayed(actorId, previous);
+          if (g.__thornswoodPurse) g.__thornswoodPurse.check(actorId);
+        }
       } catch (e) { clog('could not checkpoint character play time', actorId, e); }
     }
   }
@@ -50823,7 +51254,8 @@ return module.exports;
       try { var facts=g.__thornswoodOwnRoleFacts; if(facts)view.identity.discord=facts(pid); }catch(eRoles){clog('could not read role facts',eRoles);}
       var quests=g.__thornswoodQuests,property=g.__thornswoodProperty;
       try {
-        if(pid>0)view.activeQuests={board:property&&property.jobsOf?property.jobsOf(pid,true):[],guild:quests&&quests.activeView?quests.activeView(actorId):[]};
+        if(pid>0)view.activeQuests={board:property&&property.jobsOf?property.jobsOf(pid,true):[],guild:quests&&quests.activeView?quests.activeView(actorId):[],
+          finished:(property&&property.finishedOf?property.finishedOf(pid):[]).concat(quests&&quests.finishedView?quests.finishedView(actorId):[]).sort(function(a,b){return b.at-a.at;})};
       } catch(eQuests) { clog('could not read the quests for the panel:',eQuests); }
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
@@ -50895,15 +51327,20 @@ return module.exports;
         view.identity.gold = gold;
         try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs;view.records=recordsFor(actorId); }catch(eTime){clog('could not read character time',eTime);}
         var tradeApi=g.__thornswoodTrade;
-        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[]};
+        var purse=g.__thornswoodPurse,events=g.__thornswoodEvents,houses=g.__thornswoodProperty,whose=view.identity.profile;
+        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[],moves:purse?purse.view(actorId):[],
+          owed:(events&&events.owed?events.owed(whose):[]).concat(houses&&houses.owedGold?houses.owedGold(whose):[])};
       }
       var N = g.__thornswoodNeeds;
-      if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
+      if (view && !view.creating && N && N.page) { view.body = N.page(actorId); }
       var H = g.__thornswoodHurt;
       if (view && !view.creating && H && H.read && H.lines) {
         var health = H.read(actorId);
         if (health) view.health = H.lines(health, Date.now());
+        if (health && view.body && H.page) view.body.hurt = H.page(health, actorId);
       }
+      // The clock every date on the panel is read against. Creation has no dates.
+      if (view && !view.creating) { view.now = Date.now(); }
       s.panel = view;
       s.sent = sentNow();
     } else {
@@ -51468,7 +51905,7 @@ return module.exports;
       var outside = (s.taught || []).indexOf(half) !== -1;
       stands[half] = outside || !!masterFor(actorId, s, half);
       by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: String(rec.name || 'somebody'), half: half,
-                kind: outside ? 'outside' : 'sister', stands: stands[half] });
+                kind: outside ? 'outside' : 'sister', stands: stands[half], since: Number(rec.at) || 0 });
     }
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
     var waits = (sister && P.rankOf(s, sister) !== 'master' && !stands[sister])
@@ -51846,6 +52283,23 @@ return module.exports;
     return { basics: basics, gold: gold, classes: classes, professions: professions };
   }
 
+  /* The marks as the panel sends them, down to the ones the rulebook knows, or null. */
+  function marksOf(text) {
+    var got = null;
+    if (text.length > 600) { return null; }
+    try { got = JSON.parse(text); } catch (e) { return null; }
+    if (!got || typeof got !== 'object') { return null; }
+    var prof = Object.prototype.hasOwnProperty.call(P.TABLE.professions, got.profession) ? got.profession : '';
+    var may = prof ? (prof === 'mage' ? P.TABLE.schools : P.halvesOf(prof)) : [];
+    var subs = (Array.isArray(got.subs) ? got.subs : []).filter(function (k, i, all) { return may.indexOf(k) >= 0 && all.indexOf(k) === i; });
+    return {
+      profession: prof, subs: subs.slice(0, prof === 'mage' ? 2 : 1),
+      'class': Object.prototype.hasOwnProperty.call(P.TABLE.classes, got['class']) ? got['class'] : '',
+      spells: (prof === 'mage' && Array.isArray(got.spells) ? got.spells : []).filter(function (n) { return typeof n === 'string' && !!P.spellAt(n); }).slice(0, 2),
+      later: (Array.isArray(got.later) ? got.later : []).filter(function (k, i, all) { return ['profession', 'class', 'spells'].indexOf(k) >= 0 && all.indexOf(k) === i; })
+    };
+  }
+
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
       THE FARMING WORDS, handed straight on.
@@ -51949,6 +52403,12 @@ return module.exports;
         if (creating && (action === 'walk' || action === 'return') && chargen.setHallDoorWalk(actorId, action === 'walk')) {
           writeState(actorId, s, true);
         }
+        return true;
+      }
+      if (what === 'marks') {
+        // The panel's marks while creating, kept for next time. The panel has them already, so nothing is sent.
+        var marks = creating ? marksOf(parts.slice(2).join(' ')) : null;
+        if (marks) { chargen.savePicks(actorId, marks); }
         return true;
       }
       if (what === 'refresh') {
@@ -52465,7 +52925,7 @@ return module.exports;
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity, lastOn:lastOn,
     beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
@@ -52694,7 +53154,17 @@ return module.exports;
     if (cook) {
       steps.push({ key: 'back', name: 'Back to the Cook', done: false, text: 'Go back to the Cook at ' + at + ' and tell them.' });
     }
-    return { town: townName, steps: steps };
+    return { town: townName, steps: steps, cook: cook ? cookSpot(cook) : null };
+  }
+
+  /* Where the Cook is standing, for the mark on the map, or null when the server cannot say. */
+  function cookSpot(cook) {
+    try {
+      var at = mp.get(Number(mp.getIdFromDesc(cook.ref)) >>> 0, 'locationalData');
+      if (!at || !Array.isArray(at.pos)) { return null; }
+      return { cell: String(at.cellOrWorldDesc), position: at.pos,
+               map: g.__thornswoodMapLocation ? g.__thornswoodMapLocation(String(at.cellOrWorldDesc), at.pos) : null };
+    } catch (e) { return null; }
   }
 
   /* The arrival, once: the record begins here and nowhere else. */
@@ -55425,6 +55895,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
                    : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
       ' The next semester opens in ' + L.semesterHours + ' hours.';
     clog(hex(actorId), 'studied in', where, '+' + r.gained);
+    taken(r.state, where, r.gained);
     return r;
   }
 
@@ -55468,6 +55939,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     var left = P.spellPoints(r.state);
     var got = r.gained + (r.gained === 1 ? ' spell point' : ' spell points');
     r.state.note = null;
+    taken(r.state, t.name, r.gained);
     C.writeState(actorId, r.state);
     clog(hex(actorId), 'studied with', t.name, where, '+' + r.gained);
     return 'A semester with ' + t.name + ', ' + where + ': ' + got +
@@ -55475,6 +55947,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       '. ' + (left ? 'You have ' + left + ' to spend.'
                    : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
       ' The next semester opens in ' + L.semesterHours + ' hours.';
+  }
+
+  /* The last semesters somebody took, newest first, on the character. */
+  var SEMESTERS_KEPT = 10;
+  function taken(s, where, gained) {
+    s.semesters = [{ at: s.studied, where: where, gain: gained }].concat(s.semesters || []).slice(0, SEMESTERS_KEPT);
   }
 
   /** What the College page on K draws, or null for somebody magic is not open to. */
@@ -55488,7 +55966,9 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       school: mage ? null : schools[0],
       opens: P.semesterOpens(s),
       hours: L.semesterHours,
-      halls: HALL_LIST.slice()
+      halls: HALL_LIST.slice(),
+      schools: schools,
+      taken: s.semesters || []
     };
   }
 
@@ -56592,9 +57072,9 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
     A known effect is named when the mixtures list names it, which is every
     effect a brew here can make. The names of the rest are in Skyrim's
     strings files, which the server does not load, and no brew here makes
-    them, so they are counted and not named. effects: null is an ingredient
-    whose record this server cannot find (a plugin taken out of the load
-    order): what was eaten stays, and the page says the rest is not known.
+    them, so they say that. of: 0 is an ingredient whose record this server
+    cannot find (a plugin taken out of the load order): what was eaten stays,
+    with nothing beside it.
   */
   function page(actorId) {
     var id = Number(actorId) || 0;
@@ -56605,16 +57085,13 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
       if (!own(rec.eaten, desc)) { continue; }
       var slots = effectsOf(idOfDesc(desc));
       var mask = Number(rec.known[desc]) || 0;
-      var row = { name: nameOf(desc), effects: null, other: 0, known: 0, of: 0 };
+      // slots: each of its effects in the order it carries them, by name, or null while it is not known.
+      var row = { name: nameOf(desc), slots: [], of: 0 };
       if (slots) {
-        row.effects = [];
         row.of = Math.min(slots.length, SLOTS);
         for (var s = 0; s < row.of; s++) {
-          if (!(mask & (1 << s))) { continue; }
-          row.known++;
-          var md = descOf(slots[s]);
-          if (md && typeof MIXTURES !== 'undefined' && own(MIXTURES, md)) { row.effects.push(MIXTURES[md].name); }
-          else { row.other++; }
+          var md = (mask & (1 << s)) ? descOf(slots[s]) : null;
+          row.slots.push(md === null ? null : (typeof MIXTURES !== 'undefined' && own(MIXTURES, md) ? MIXTURES[md].name : 'No mix uses it'));
         }
       }
       eaten.push(row);
@@ -57330,7 +57807,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
         if (!own(STAFF_SPELLS, sp)) { continue; }
         var rk = rankOf(sp);
         if (!rk || !own(order, rk)) { continue; }
-        rows.push([sp, spellName(sp), rk]);
+        rows.push([sp, spellName(sp), rk, STAFF_SPELLS[sp].school]);
       }
       rows.sort(function (a, b) {
         if (order[a[2]] !== order[b[2]]) { return order[a[2]] - order[b[2]]; }
@@ -58937,7 +59414,7 @@ function thornswoodBooks(env) {
     decline: function (pid) { if (active) { decline(pid); } },
     view: view,
     journalOffices: function(pid) {
-      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id};}):[];
+      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id,kind:b.kind};}):[];
     },
     noteTick: noteTick,
     shutdown: function () { active = false; pending = {}; },
@@ -60399,7 +60876,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (typeof text !== 'string' || text.length > maximum || text.indexOf(word + ' ') !== 0) return null;
     var value;
     try { value = JSON.parse(text.slice(word.length + 1)); } catch (e) { return null; }
-    if (!Array.isArray(value) || value.length !== fields) return null;
+    // fields 0: any length, for a word whose handler checks the length of
+    // each kind it takes (submitBoard, #9818).
+    if (!Array.isArray(value) || (fields && value.length !== fields)) return null;
     return value;
   }
   function journalCommand(soc, actorId, profileId, parts, text) {
@@ -60475,6 +60954,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       return '';
     }
 
+    if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
     if(verb==='delegate') {
       if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
       return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
@@ -60488,6 +60968,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!book) { return 'No such journal.'; }
 
       if (verb === 'unshare') {
+        if (parts.length === 5) { return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, parts[4]); }
         if (pid2 === '-') { book.shared = {}; }
         else {
           for (var p = 0; p < book.pages.length; p++) {
@@ -60647,8 +61128,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
         toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
       }
-      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===4&&/^\d+$/.test(parts[3])){
-        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2]],actorId,profileId,toProfile);
+      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===5&&/^\d+$/.test(parts[3])){
+        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2],parts[4]],actorId,profileId,toProfile);
       }
       var characterApi=g.__thornswoodCharacter;
       if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
@@ -60668,8 +61149,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!journalPayload || !journalPayload.every(function (x) { return typeof x === 'string'; }) ||
           !/^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[0]) ||
           !(journalPayload[1] === '' || /^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[1])) ||
-          journalPayload[2].length > 60 || journalPayload[3].length > 4000) {
-        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still in J.');
+          journalPayload[2].length > 60) {
+        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still on the page.');
         return;
       }
       if (!journals || !journals.writePageExact) {
@@ -60684,7 +61165,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/board-submit-v1') {
       if (!needCharacter()) return;
-      var submitPayload = savedTextPayload(cmd.text, word, 8200, 6) || savedTextPayload(cmd.text, word, 8200, 7);
+      // Its length is the kind's (a letter 6, a haul 7, a parcel 10), and
+      // submitBoard checks it, so it is read here whatever its length: a
+      // count here as well left out the parcel, which no board could send
+      // (#9818).
+      var submitPayload = savedTextPayload(cmd.text, word, 8200, 0);
       var submitProperty = g.__thornswoodProperty;
       if (!submitPayload || !submitProperty || !submitProperty.submitBoard) {
         toProfile(profileId, 'That board submission is invalid or unavailable. Keep your draft.'); return;
@@ -68030,6 +68515,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         return { why: 'The server could not write that down. Nothing was taken.' };
       }
       if (!stillActive()) { return { line: '' }; }
+      if (globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actorId, kind, data && data.from); }
       try {
         mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
           sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
@@ -71444,6 +71930,58 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
+    YOU, BODY IN THE ESC MENU: each need with its word, what it costs right now
+    and what fills it, and what else is on them. The costs and the fills are
+    read off the tables the meters use, so the page cannot say another number.
+  */
+  var BAND_WORDS = {
+    food: { fine: 'Fed', weary: 'Hungry', bad: 'Starving', spent: 'Famished' },
+    drink: { fine: 'Quenched', weary: 'Thirsty', bad: 'Parched', spent: 'Dry' },
+    rest: { fine: 'Rested', weary: 'Tired', bad: 'Exhausted', spent: 'Spent' }
+  };
+  var COLD_WORDS = { fine: 'Comfortable', weary: 'Chilly', bad: 'Cold', spent: 'Freezing' };
+  var HOT_WORDS = { fine: 'Comfortable', weary: 'Warm', bad: 'Hot', spent: 'Burning' };
+  function fills() {
+    var F = NEEDS.foodGroup, W = NEEDS.waterSource, R = NEEDS.recover, M = NEEDS.mealHelp, D = NEEDS.drinkWarm, H = g.__thornswoodHurt;
+    var sick = (H && H.EXPOSED) || {};
+    function chance(kind, why, words) { return why && sick[kind] && sick[kind][why] ? ', ' + Math.round(sick[kind][why] * 100) + '% ' + words : ''; }
+    function water(row) { return '+' + row.thirst + chance('fouled', row.fouled, 'fouled'); }
+    function hour(n) { return '+' + n + ' an hour'; }
+    return {
+      food: [['Cooked meal', '+' + F.cooked.food], ['Soup', '+' + F.soup.food + ', thirst +' + F.soup.drink], ['Feast', '+' + F.feast.food],
+        ['Bread, cheese, ingredients', '+' + F.prepared.food], ['Raw', '+' + F.raw.food + chance('food', F.raw.sick, 'food sickness')]],
+      drink: [['A well, melted ice, boiled water', water(W.well)], ['A river', water(W.river)], ['Standing water', water(W.standing)], ['The sea', water(W.sea)],
+        ['Ale', '+' + NEEDS.ale.drink + ', rest ' + NEEDS.ale.rest], ['A potion', '+' + NEEDS.potion.def]],
+      rest: [['Your own bed', hour(R.bed)], ['A bed you are allowed in', hour(R.inn)], ['An inn or temple bed', hour(R.common)],
+        ['A seat by a fire', hour(R.campfire)], ['A bard playing nearby', hour(NEEDS.bard)]],
+      temp: [['A fire at your feet', '+' + NEEDS.fire.at], ['A hot meal', '+' + M.warm + ' for ' + M.minutes + ' min'], ['Tea', '+' + D.tea + ' for ' + D.teaMinutes + ' min'],
+        ['Ale', '+' + D.ale + ' for ' + D.aleMinutes + ' min'], ['Running or working', '+' + NEEDS.activity.run]]
+    };
+  }
+  function page(actorId) {
+    var n = settle(actorId), now = Date.now(), t = tempBand(n.temp), full = fills(), on = [], needs = {};
+    ['food', 'drink', 'rest'].forEach(function (k) {
+      var band = bandOf(n[k]);
+      needs[k] = { value: n[k], word: BAND_WORDS[k][band], band: band, costs: SURVIVAL_PAUSED ? {} : COST[k][band], fills: full[k] };
+    });
+    needs.temp = { value: n.temp, word: (t.cold ? COLD_WORDS : HOT_WORDS)[t.name], band: t.name, costs: TEMP_COST[t.cold ? 'cold' : 'hot'][t.name], fills: full.temp };
+    function lasts(name, until, gives, does) { if (Number(until) > now) { on.push({ name: name, until: Number(until), gives: gives, does: does || '' }); } }
+    lasts('Ale', n.aleHelpUntil, { attackDamageMult: NEEDS.ale.help });
+    lasts(n.mealHelp === 'warm' ? 'Warm meal' : 'Good meal', n.mealHelp === 'guard' ? 0 : n.mealHelpUntil,
+      n.mealHelp === 'stamina' ? { staminaRateMult: NEEDS.mealHelp.stamina * helpStrength(n) } : {},
+      n.mealHelp === 'warm' ? 'Warmer by ' + NEEDS.mealHelp.warm * helpStrength(n) : '');
+    lasts('Burnt meal', n.burntUntil, { staminaRateMult: NEEDS.cookQuality.burnt.stamina });
+    lasts('Hangover', n.hangoverUntil, NEEDS.ale.hangover);
+    lasts('Withdrawal', n.withdrawalUntil, NEEDS.drug.withdrawal.cost);
+    lasts('Stimulant', n.drugUntil, {}, 'Rest does not drain');
+    lasts('Tea', n.teaUntil, {}, 'Rest drains at half');
+    var wet = wetness(n);
+    if (wet) { on.push({ name: 'Wet', does: 'Clothes keep less heat', until: wetNow(n) ? 0 : n.wetFrom + NEEDS.wetMinutes * 60000 }); }
+    if (stormy(n)) { on.push({ name: 'Storm', gives: { speedMult: -NEEDS.weather.storm } }); }
+    return { survivalPaused: SURVIVAL_PAUSED, needs: needs, on: on };
+  }
+
+  /*
     THE FOUR BARS AS ONE LINE OF TEXT (#2267), the answer to /needs and
     /need.
 
@@ -73535,7 +74073,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
-    awayWords: awayWords
+    awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }
   };
 
   if (SURVIVAL_PAUSED) {
@@ -74247,7 +74785,7 @@ module.exports = {
     var dyes = carried(actorId);
     var st = Object.prototype.hasOwnProperty.call(steeps, actorId) ? steeps[actorId] : null;
     var steeping = st && byId(st.dye) ? { name: byId(st.dye).name,
-      left: Math.max(0, Math.ceil((st.from + LIST.steepSeconds * 1000 - Date.now()) / 1000)) } : null;
+      until: st.from + LIST.steepSeconds * 1000 } : null;
     if (!dyes.length && !steeping) { return null; }
     var colours=colourView(actorId);
     dyes=dyes.map(function(d){
@@ -74890,6 +75428,36 @@ module.exports = {
       out.push(WORDS[rec.ills[k].k] + (stage === 'bad' ? ', bad' : ''));
     }
     return once(out);
+  }
+
+  /*
+    YOU, HEALTH IN THE ESC MENU: every wound with what was done for it and the
+    fever chance it still rolls, and every illness that shows, with what it
+    costs and when it clears by itself (until; 0 waits for a cure).
+  */
+  var WOUND_WORDS = { cut: 'Cut', bite: 'Bite', burn: 'Burn', 'break': 'Break' };
+  function page(rec, actorId) {
+    var now = Date.now(), N = g.__thornswoodNeeds;
+    var wounds = rec.wounds.map(function (w) {
+      var done = [w.closed && 'closed', w.poultice && 'poultice', w.bandage && 'bandaged', w.cloth && w.bleed && 'cloth on it', w.set ? 'set' : w.splint && 'splinted'].filter(Boolean);
+      var fever = w.k === 'break' || w.rolled || w.closed ? 0 : w.poultice ? HURT.fever.poultice : w.bandage ? HURT.fever.bandage : HURT.fever.open;
+      return { where: w.k === 'burn' ? 'Body' : w.limb === 'leg' ? 'Leg' : 'Arm', what: WOUND_WORDS[w.k] + (w.bleed ? ', bleeding' : ''),
+               treated: done.join(', '), risk: Math.round(100 * chanceFor(actorId, fever, rec)) };
+    });
+    ['arm', 'leg'].forEach(function (limb) {
+      if (rec.crooked[limb]) { wounds.push({ where: limb === 'leg' ? 'Leg' : 'Arm', what: 'Healed crooked', treated: '', risk: 0 }); }
+    });
+    if (rec.agreed.hand) { wounds.push({ where: 'Hand', what: 'Missing', treated: 'healed', risk: 0 }); }
+    if (rec.agreed.eye) { wounds.push({ where: 'Eye', what: 'Missing', treated: 'healed', risk: 0 }); }
+    var ills = rec.ills.filter(function (ill) { return stageOf(ill, now) !== 'caught'; }).map(function (ill) {
+      var d = DISEASE[ill.k], bad = stageOf(ill, now) === 'bad', gives = {};
+      Object.keys(d.meters).forEach(function (meter) {
+        var costs = N && N.bandCosts ? N.bandCosts(meter, bad ? 'bad' : 'weary') : {};
+        Object.keys(costs).forEach(function (av) { gives[av] = (gives[av] || 0) + costs[av]; });
+      });
+      return { name: WORDS[ill.k], bad: bad, gives: gives, until: d.lasts ? ill.at + ((d.from === 'caught' ? 0 : CAUGHT_MIN) + d.lasts) * MIN : 0 };
+    });
+    return { wounds: wounds, ills: ills };
   }
 
   /*
@@ -76903,7 +77471,7 @@ module.exports = {
     brewed: brewed, guarded: guarded, unguarded: unguarded, limbsOf: limbsOf,
     CHILL_AFTER_MIN: CHILL_AFTER_MIN,
     read: read, write: write, step: step, tick: tick, bleedTick: bleedTick, bleedRate: bleedRate,
-    stageOf: stageOf, lines: lines, chanceFor: chanceFor,
+    stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
@@ -77455,9 +78023,18 @@ module.exports = {
       // The plugin reads this. updateOwner bodies are compiled with new
       // Function in the client's own global; see the note over nearScript.
       '    try { globalThis.thornswoodPartyAt = v.m || []; } catch (e) { }',
+      // And the Party page and the party on the screen: each one's place and health.
+      '    ctx.sp.browser.executeJavaScript("window.thornswoodParty&&window.thornswoodParty.setMembers(" + JSON.stringify(v.w || {}) + ")");',
       '  } catch (e) { }',
       '})();'
     ].join('\n');
+  }
+
+  /* Where a party member is, in words, and their health in percent, for the Party page. */
+  function placeOfMember(row) {
+    var p = null;
+    try { p = mp.get(parseInt(row.a, 16), 'percentages'); } catch (e) { p = null; }
+    return { w: placeWords(row.c, row.p), h: p && isFinite(p.health) ? Math.round(100 * Math.max(0, Math.min(1, p.health))) : null };
   }
 
   function partyTick() {
@@ -77487,15 +78064,17 @@ module.exports = {
       var who = all[j];
       var mine = profileOf(who);
       var p = partyOf(mine);
-      var list = [];
+      var list = [], about = {};
       var viewer = read(who) || fresh();
       if (p && p.members.length > 1) {
         for (var k = 0; k < p.members.length; k++) {
           var pid = p.members[k];
-          if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          if (row.invisible) { continue; }    // staff on /invisible: no marker that gives them away
+          if (row.invisible && pid !== mine) { continue; }    // staff on /invisible: no marker that gives them away
+          if (!row.w) { row.w = placeOfMember(row); }
+          about[pid] = row.w;
+          if (pid === mine) { continue; }     // your own arrow is not a marker
           list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
@@ -77508,10 +78087,10 @@ module.exports = {
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
-      }).join('|');
+      }).join('|') + JSON.stringify(about);
       if (partyWas[who] === sig) { continue; }
       partyWas[who] = sig;
-      try { mp.set(who, PARTY_PROPERTY, { m: list, at: Date.now() }); } catch (e) { }
+      try { mp.set(who, PARTY_PROPERTY, { m: list, w: about, at: Date.now() }); } catch (e) { }
     }
 
     var here = {};
@@ -78143,6 +78722,21 @@ module.exports = {
       } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
+  /*
+    A place in words, for the party's list and a journal's pin: the building
+    indoors, the town within its walls and fields, the hold beyond them.
+  */
+  var HOLDS_AT_LARGE = { WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
+    EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold', HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold' };
+  var TOWN_REACH = 14000;
+  function placeWords(cell, pos) {
+    if (!cell) { return ''; }
+    if (!WORLDSPACES.has(cell)) { return g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
+    if (ownWorldOf(cell)) { return cell.toLowerCase() === '800:dragonborn.esm' ? 'Solstheim' : g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
+    if (!Array.isArray(pos)) { return ''; }
+    var hold = nearestCapital({ x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }), town = DATA.capitals[hold];
+    return dist2(town.pos[0], town.pos[1], pos[0], pos[1]) < TOWN_REACH * TOWN_REACH ? town.town : HOLDS_AT_LARGE[hold];
+  }
   function together(a, b) {
     var x = whereIs(a), y = whereIs(b);
     if (!x.cell || x.cell !== y.cell) { return false; }
@@ -78218,8 +78812,18 @@ module.exports = {
     if (!state && create) state = journalSaves[actorId] = {profile:profile,runtime:runtime,uncertain:false,result:null};
     return state;
   }
+  /*
+    HOW A PAGE KEEPS ITS LOOK. Bold, a heading, an ink and the rest are marks
+    in the text itself, single characters from Unicode's private range that
+    nobody can type (thornswood-menu-journal.js has the list). A page without
+    one is the plain text it always was. The limit is on what is read, so the
+    marks do not count against it; there can be as many of them as letters.
+  */
+  function lettersOf(text) { return text.replace(/[\uE000-\uF8FF]/g, '').length; }
+  function pageTooLong(text) { return lettersOf(text) > SOCIAL.pageChars || text.length > 2 * SOCIAL.pageChars; }
+
   function writePageExact(actorId, journalId, pageId, title, text) {
-    if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || text.length > SOCIAL.pageChars) {
+    if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || pageTooLong(text)) {
       return 'That page is too long or invalid. Nothing was saved.';
     }
     var shared=/^shared_([0-9]+)_(.+)$/.exec(journalId);
@@ -78245,8 +78849,8 @@ module.exports = {
       from a hand typed line, and it is told how long it is.
     */
     var body = String(text || '');
-    if (body.length > SOCIAL.pageChars) {
-      return 'That page is too long: ' + body.length + ' characters, and a page holds ' +
+    if (pageTooLong(body)) {
+      return 'That page is too long: ' + lettersOf(body) + ' characters, and a page holds ' +
              SOCIAL.pageChars + '. Nothing was saved.';
     }
     var page = null;
@@ -78364,9 +78968,22 @@ module.exports = {
     if(a==='edit'||b==='edit'||(a==='read'&&b==='write')||(a==='write'&&b==='read'))return 'edit';
     return a||b;
   }
+  // What a journal can be shared with as a whole: the businesses, factions and
+  // courts somebody is in. Who is in one is asked each time, so a member who
+  // leaves reads nothing more (R153).
   function journalOffices(pid) {
-    var api=g.__thornswoodBooks;
-    try {return api&&api.journalOffices?api.journalOffices(pid):[];}catch(e){return [];}
+    var api=g.__thornswoodBooks,property=g.__thornswoodProperty,out=[];
+    try {if(api&&api.journalOffices)out=api.journalOffices(pid);}catch(e){slog('could not read the books for journals',e);}
+    try {
+      var sits=property&&property.officeOf?property.officeOf(pid):null;
+      if(sits)(sits.courtOf||[]).forEach(function(hold){out=out.concat([{id:'court-'+hold,name:((property.HOLD_TOWN||{})[hold]||hold)+' Court',kind:'court'}]);});
+    } catch(e){slog('could not read the courts for journals',e);}
+    return out;
+  }
+  function officesNow(pid) {
+    var here={};
+    online().forEach(function(id){journalOffices(profileOf(id)).forEach(function(o){here[o.id]=(here[o.id]||0)+1;});});
+    return journalOffices(pid).map(function(o){return Object.assign({},o,{now:here[o.id]||0});});
   }
   function accessFrom(flags,pid,offices) {
     var mode=journalAccess(flags&&flags[pid]);
@@ -78388,23 +79005,19 @@ module.exports = {
     var page=book.pages.filter(function(p){return p.id===pageId;})[0]||null;
     if(pageId&&!page)return 'No such shared page.';
     var mode=journalSharedAccess(book,page,mine);
+    // Write only: your own entries stay yours to correct, and the others are not for you.
+    if(mode==='write'&&page&&page.by!==mine)return 'You can only write entries of your own there.';
     if(['write','edit','share'].indexOf(mode)<0)return 'You have no permission to write there.';
     var same=receipt.result;
     if(same&&same.status==='uncertain'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return 'The earlier shared save is uncertain. Check with its owner before repeating it.';
     if(same&&same.status==='saved'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return '';
-    if(typeof text!=='string'||typeof title!=='string'||title.length>60||text.length>SOCIAL.pageChars)return 'That entry is invalid or too long.';
-    if(page&&mode==='write'){
-      var joined=String(page.text||'')+(page.text?'\n':'')+text;
-      if(joined.length>SOCIAL.pageChars)return 'The entry would exceed the page limit.';
-      page.text=joined;
-    } else {
-      if(!page){
-        if(book.pages.length>=SOCIAL.mostPages)return 'The shared journal is full.';
-        page={id:'p'+Date.now().toString(36)+book.pages.length,shared:{}};
-        book.pages.push(page);
-      }
-      page.title=title||'Entry';page.text=text;
+    if(typeof text!=='string'||typeof title!=='string'||title.length>60||pageTooLong(text))return 'That entry is invalid or too long.';
+    if(!page){
+      if(book.pages.length>=SOCIAL.mostPages)return 'The shared journal is full.';
+      page={id:'p'+Date.now().toString(36)+book.pages.length,shared:{},by:mine};
+      book.pages.push(page);
     }
+    page.title=title||'Entry';page.text=text;
     page.at=Date.now();
     if(!write(owner,s)) { receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};receipt.seq=saveSeqNow();return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.'; }
     if(receipt){receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'saved'};receipt.seq=saveSeqNow();}
@@ -78430,6 +79043,27 @@ module.exports = {
     if(!flags){flags={};if(page)page.shared=flags;else book.shared=flags;}
     flags[target]=access;
     if(!write(owner,s))return 'The share could not be saved.';
+    push(owner);
+    return '';
+  }
+
+  /* One person's or one office's share taken away, of the journal or of one page. */
+  function takeShare(actorId,journalId,pageId,who) {
+    var s=stateOf(actorId),book=findJournal(s,journalId);
+    var held=book&&(pageId?book.pages.find(function(p){return p.id===pageId;}):book);
+    if(!held)return 'No such journal.';
+    if(held.shared)delete held.shared[who];
+    return write(actorId,s)?'':'The share could not be taken away.';
+  }
+  /* Somebody it is shared with puts it down: their own shares end, never an office's. */
+  function leaveJournal(actorId,ownerPid,journalId) {
+    var owner=actorForProfile(ownerPid),mine=profileOf(actorId);
+    if(!owner||owner===actorId)return 'The journal owner is not here.';
+    var s=stateOf(owner),book=findJournal(s,journalId);
+    if(!book)return 'No such journal.';
+    if(book.shared)delete book.shared[mine];
+    book.pages.forEach(function(p){if(p.shared)delete p.shared[mine];});
+    if(!write(owner,s))return 'The journal could not be left.';
     push(owner);
     return '';
   }
@@ -78471,6 +79105,7 @@ module.exports = {
     if(!pin||typeof pin.cell!=='string'||!Array.isArray(pin.pos)||pin.pos.length!==3||!pin.pos.every(Number.isFinite))return null;
     var value={cell:pin.cell,pos:pin.pos.slice()};
     if(g.__thornswoodMapLocation)value.map=g.__thornswoodMapLocation(pin.cell,pin.pos);
+    value.name=placeWords(pin.cell,pin.pos);
     return value;
   }
   function sharedWithMe(actorId) {
@@ -78484,21 +79119,17 @@ module.exports = {
       var who = nameOfPerson(all[i]);
       for (var j = 0; j < theirs.journals.length; j++) {
         var book = theirs.journals[j];
-        var pages = [];
+        var pages = [], others = 0;
         var whole = accessFrom(book.shared,mine,offices);
         for (var p = 0; p < book.pages.length; p++) {
           var page = book.pages[p];
           var access=journalSharedAccess(book,page,mine,offices);
-          if(access) {
-            var row={id:page.id,title:access==='write'?'Write an entry':page.title};
-            if(access!=='write')row.at=page.at;
-            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=shownJournalPin(page.pin);}
-            if(access!=='read')row.access=access;
-            pages.push(row);
-          }
+          if(access==='write'&&page.by!==mine) others++;
+          else if(access) pages.push({id:page.id,title:page.title,at:page.at,text:page.text,pin:page.pin?shownJournalPin(page.pin):null,access:access});
         }
         if (pages.length || whole) {
-          out.push({ from: who, title: book.title, whole:!!whole, access:whole||'read',
+          out.push({ from: who, title: book.title, whole:!!whole, access:whole||'read', others:others,
+            mayLeave:!!(accessFrom(book.shared,mine,[])||book.pages.some(function(p){return accessFrom(p.shared,mine,[]);})),
             owner:profileOf(all[i]),id:book.id,pages:pages });
         }
       }
@@ -78572,7 +79203,7 @@ module.exports = {
     return {
       journals: s.journals.map(function(book){return Object.assign({},book,{pages:book.pages.map(function(page){return page.pin?Object.assign({},page,{pin:shownJournalPin(page.pin)}):page;})});}),
       myLocation:whereIs(actorId),
-      offices: journalOffices(profileOf(actorId)),
+      offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
@@ -78580,6 +79211,17 @@ module.exports = {
   }
 
   // -------------------------------------------------------- the panel view --
+
+  /* When somebody who is away was last in the world, read once each time they leave. */
+  var seenLast = {};
+  function lastSeen(pid) {
+    if (Object.prototype.hasOwnProperty.call(seenLast, pid)) { return seenLast[pid]; }
+    var api = g.__thornswoodCharacter, at = 0;
+    try {
+      (api && api.lastOn && mp.getActorsByProfileId(pid) || []).forEach(function (id) { at = Math.max(at, Number(api.lastOn(id)) || 0); });
+    } catch (e) { slog('when profile', pid, 'was last on could not be read:', e); }
+    return (seenLast[pid] = at);
+  }
 
   function view(actorId) {
     var s = stateOf(actorId);
@@ -78589,6 +79231,7 @@ module.exports = {
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
 
+    Object.keys(here).forEach(function (n) { delete seenLast[n]; });
     var visible = memo('visibleOnline', function () {
       var tools = g.__thornswoodStaffTools;
       return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
@@ -78653,6 +79296,7 @@ module.exports = {
         // The name they are online under, then the one kept (#1695).
         name: here[n] || (s.friends[pid] && s.friends[pid].name) || 'somebody',
         on: !!here[n],
+        seen: here[n] ? 0 : lastSeen(n),
         muted: !!s.muted[pid],
         textOff: !!(s.textOff && s.textOff[n]),
         nameOff: !!(s.namesAll || (s.namesOff && s.namesOff[n])),
@@ -78757,7 +79401,7 @@ module.exports = {
       staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
       together: partyNear(actorId),
-      bonus: Math.round(SOCIAL.partyBonus * 100),
+      bonus: Math.round(SOCIAL.partyBonus * 100), partyMost: SOCIAL.mostParty,
       namesAll: !!s.namesAll,
       // P's Voice as words switches (#7845); the chat connection reads them.
       captions: { share: !!s.captionShare, see: s.captionSee !== false },
@@ -79045,7 +79689,7 @@ module.exports = {
 
   g.__thornswoodSocial = {
     SOCIAL: SOCIAL,
-    stateOf: stateOf, read: read, write: write, fresh: fresh,
+    stateOf: stateOf, read: read, write: write, fresh: fresh, placeWords: placeWords,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
     STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,
@@ -79061,7 +79705,7 @@ module.exports = {
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
     newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
-    share: share, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
+    share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY
   };
@@ -79361,7 +80005,7 @@ module.exports = {
   }
 
   function row(c, me, number) {
-    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at };
+    var r = { n: c.n, from: c.fromName, to: c.toName, terms: c.terms, at: c.at, wrote: !!me && Number(c.from) === me };
     if (c.signedAt) {
       r.signedAt = c.signedAt;
       if (me) {
@@ -79390,11 +80034,12 @@ module.exports = {
     function ownRow(c) { return row(c,me,(Number(c.from)===me?c.fromNumber:c.toNumber)); }
     var v = {
       chars: TERMS_CHARS,
+      next: (Number(book.numbers[me]) || 0) + 1,
       waiting: book.offers.filter(function (c) { return Number(c.to) === me; }).map(ownRow),
       sent: book.offers.filter(function (c) { return Number(c.from) === me; }).map(ownRow),
       signed: book.signed.filter(mine).map(ownRow)
     };
-    var any = v.waiting.length || v.sent.length || v.signed.length;
+    var any = v.waiting.length || v.sent.length || v.signed.length || v.next > 1;
     if (isStaff(me)) {
       v.all = book.signed.filter(function(c){return !mine(c);}).map(function(c){return row(c,0,0);});
       any = any || v.all.length;
@@ -83476,15 +84121,15 @@ module.exports = {
     var dungeons=g.__thornswoodDungeons;
     if(!dest&&key.startsWith('dungeon:')&&dungeons&&dungeons.staffPopulationDestination)dest=dungeons.staffPopulationDestination(key.slice(8));
     if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
-    return goToPlace(cmd,pid,actorId,dest,key);
+    return goToSpot(cmd,pid,actorId,dest,key);
   }
-  // A staff page's Go to: the staff member themselves, to a place it named.
-  function goToPlace(cmd,pid,actorId,dest,destName) {
-    var refusal=authorizeTool(cmd,pid,actorId,'staff'),policy=g.__thornswoodStaffPermissions;
-    if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
-    if(!canMoveSelf(pid,actorId))return false;
-    var me=nameOf(actorId);
-    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,destName,pid,me,'to');
+  /* A spot a staff page names, like where an event is. The same rules as /to. */
+  function goToSpot(cmd, pid, actorId, dest, label) {
+    var refusal = authorizeTool(cmd, pid, actorId, 'staff'), policy = g.__thornswoodStaffPermissions;
+    if (refusal || (policy && !policy.allows(pid, 'movement', 'staff'))) { tell(pid, refusal || REFUSED); return false; }
+    if (!canMoveSelf(pid, actorId)) return false;
+    var me = nameOf(actorId);
+    return sendStaffPerson({ actorId: actorId, pid: pid, name: me }, dest, label, pid, me, 'to');
   }
 
   function toCommand(cmd, words, pid, actorId, look) {
@@ -84219,7 +84864,7 @@ module.exports = {
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToPlace: goToPlace, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
@@ -84854,6 +85499,7 @@ module.exports = {
     for (var j = 0; j < entries.length; j++) { if (entries[j] && (Number(entries[j].count) || 0) > 0) { keep.push(entries[j]); } }
     var mark = { id: id, took: took, at: Date.now() };
     var newMarks = marks.concat([mark]).slice(-MARKS_KEPT);
+    if (took > 0 && g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Taken back', 'Staff'); }
     try {
       if (took > 0) { mp.set(actorId, 'inventory', { entries: keep }); }
       mp.set(actorId, TAKEN_PROPERTY, { asks: newMarks });
@@ -85121,7 +85767,7 @@ module.exports = {
     var world=g.__thornswoodStaffWorld,announcementCap=!!(world&&world.announcementCapability&&world.announcementCapability());
     var copyDone=state.copyDone||policy&&policy.lastCopy&&policy.lastCopy()||null;
     var deletedHanding = (state.deleted || []).slice();
-    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing, deletedCharacters: deletedHanding },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{}),  function (why, doc) {
+    ask('/api/live', Object.assign({ at: Date.now(), people: people(Date.now()), done: handing, deletedCharacters: deletedHanding },policy&&policy.siteActive()?{rolePolicy:policy.snapshot()}:{},copyDone?{policyCopyDone:copyDone}:{},announcementCap?{announcementCapability:true,announcementReceipts:world.remoteReceipts(state.announcementIds||[])}:{},g.__thornswoodEvents?{eventReminders:g.__thornswoodEvents.reminders()}:{}),  function (why, doc) {
       state.asking = false;
       if (why) {
         if (why !== state.said) { llog('the site was not asked:', why, '; the answers are kept for the next turn'); state.said = why; }
@@ -95325,7 +95971,20 @@ function questItemBlocked(baseId) {
 })();
 // ==== end thornswood staff world controls ====
 /* Durable, server-local roleplay events. Only the approved public event fields
-   leave the register; signup identities and reward decisions are private to staff. */
+   leave the register; who signed up and what each is owed are private to staff.
+
+   WHERE THE GOLD COMES FROM (Patrick, 21 Dec 2026). A group's event is paid by
+   its host: the gold for every place leaves the host's own pack when the event
+   is sent in, is held on this register, and what is not given goes back. Only
+   an event of staff's own makes new gold, and one that gives over 1,000 each
+   waits for the Council like a quest reward of that size.
+
+   HOW IT IS PAID ONCE. Every movement of gold or goods has an id. The pack and
+   the id (in the character's RECEIPT property) are written in one change by
+   quest-transactions.js, and the register forgets the movement only once that
+   pack is saved. So whichever of the two a stopped server kept, the next look
+   finds the id or does not, and never pays twice or takes without holding.
+   Somebody away keeps what they are owed until they are next on. */
 // ==== thornswood events register ====
 (function () {
   'use strict';
@@ -95333,29 +95992,58 @@ function questItemBlocked(baseId) {
   var settings = mp.getServerSettings() || {};
   var file = path.join(settings.privDir || 'private', 'events.json');
   var RECEIPT = 'thornswoodEventRewards', VIEW = 'thornswoodEventsView';
-  var store = { version: 1, events: [] }, error = '', stamp = Date.now();
+  var GOLD = g.__thornswoodDungeonLoot.GOLD_DESC, MOST_PLACES = 80, MOST_GOLD = 100000, COUNCIL_GOLD = 1000, DAY = 86400000;
+  var STATES = ['paying', 'pending', 'open', 'done', 'cancelled'];
+  var store = { version: 2, events: [], payments: [] }, error = '', stamp = Date.now();
   var viewers = Object.create(null);
   function copy(value) { return JSON.parse(JSON.stringify(value)); }
-  function own(row, key) { return Object.prototype.hasOwnProperty.call(row, key); }
   function pidOf(actor) { return Number(mp.get(actor, 'profileId')); }
   function validPid(pid) { return Number.isInteger(pid) && pid > 0 && pid <= 2147483647; }
   function str(value, max) { return typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value); }
+  function whole(value, least, most) { return Number.isSafeInteger(value) && value >= least && value <= most; }
   function validId(value) { return typeof value === 'string' && /^e[0-9a-f]{24}$/.test(value); }
+  function newId() { return 'e' + crypto.randomBytes(12).toString('hex'); }
   function validDate(value) { return Number.isSafeInteger(value) && value > 0; }
-  function validReward(row) {
-    return row === null || row && str(row.desc, 160) && str(row.name, 160) && Number.isInteger(row.count) && row.count > 0 && row.count <= 1000 && (row.by===0||validPid(row.by)) && ['pending', 'paid'].includes(row.state);
-  }
+  function validItem(row) { return row === null || !!row && str(row.desc, 160) && str(row.name, 160) && whole(row.count, 1, 1000); }
+  function validSpot(row) { return row === null || !!row && str(row.cell, 160) && Array.isArray(row.pos) && row.pos.length === 3 && row.pos.every(Number.isFinite); }
+  function validMember(m) { return !!m && validPid(m.pid) && str(m.name, 120) && typeof m.came === 'boolean' && whole(m.place, 0, MOST_PLACES); }
   function validEvent(row) {
-    return row && validId(row.id) && validPid(row.owner) && str(row.host, 120) && str(row.title, 70) && str(row.place, 100) && str(row.details, 340) && validDate(row.when) &&
-      Number.isSafeInteger(row.revision) && row.revision >= 0 && ['pending', 'open', 'closed', 'cancelled'].includes(row.state) && Array.isArray(row.members) && row.members.length <= 80 &&
-      row.members.every(function (m) { return m && validPid(m.pid) && str(m.name, 120) && validReward(m.reward); }) && new Set(row.members.map(function (m) {return m.pid;})).size === row.members.length;
+    return !!row && validId(row.id) && validPid(row.owner) && str(row.host, 120) && str(row.title, 70) && str(row.place, 100) && str(row.details, 340) &&
+      validDate(row.when) && validDate(row.until) && row.until > row.when && whole(row.revision, 0, Number.MAX_SAFE_INTEGER) && STATES.includes(row.state) &&
+      typeof row.staff === 'boolean' && whole(row.gold, 0, MOST_GOLD) && whole(row.places, 1, MOST_PLACES) && validItem(row.item) && validSpot(row.spot) &&
+      Array.isArray(row.members) && row.members.length <= MOST_PLACES && row.members.every(validMember) &&
+      new Set(row.members.map(function (m) { return m.pid; })).size === row.members.length;
+  }
+  function validPayment(row) {
+    return !!row && validId(row.id) && validPid(row.pid) && str(row.title, 70) && whole(row.gold, 0, MOST_GOLD * MOST_PLACES) && validItem(row.item) &&
+      (row.gold > 0 || row.item !== null) && ['reward', 'back'].includes(row.kind);
+  }
+  /*
+    ONE TIME, FOR THE RELEASE AFTER 21 DEC 2026: the first register held one
+    item for each person and no gold. Deleted in the release after that one.
+    A reward it had promised and not finished keeps the event's id, which is
+    the id the character's own receipt carries when it did land.
+  */
+  function fromFirst(data) {
+    var next = { version: 2, events: [], payments: [] };
+    data.events.forEach(function (e) {
+      next.events.push({ id: e.id, owner: e.owner, host: e.host, title: e.title, place: e.place, details: e.details, when: e.when, until: e.when + 3 * 3600000,
+        revision: e.revision, state: e.state === 'closed' ? 'done' : e.state, staff: false, gold: 0, places: MOST_PLACES, item: null, spot: null,
+        members: e.members.map(function (m) { return { pid: m.pid, name: m.name, came: !!m.reward, place: 0 }; }) });
+      e.members.forEach(function (m) {
+        if (m.reward && m.reward.state === 'pending') next.payments.push({ id: e.id, pid: m.pid, title: e.title, gold: 0, item: { desc: m.reward.desc, name: m.reward.name, count: m.reward.count }, kind: 'reward' });
+      });
+    });
+    return next;
   }
   function load() {
     try {
-      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-      if (!data || data.version !== 1 || !Array.isArray(data.events) || !data.events.every(validEvent) || new Set(data.events.map(function (e) {return e.id;})).size !== data.events.length) throw Error('Invalid event register');
-      store = data;
-    } catch (e) { if (e.code !== 'ENOENT') {error = 'The event register cannot be read.'; log('events: ' + e);} }
+      var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')), first = !!data && data.version === 1 && Array.isArray(data.events);
+      if (first) data = fromFirst(data);
+      if (!data || data.version !== 2 || !Array.isArray(data.events) || !data.events.every(validEvent) || !Array.isArray(data.payments) || !data.payments.every(validPayment) ||
+          new Set(data.events.map(function (e) { return e.id; })).size !== data.events.length) throw Error('Invalid event register');
+      if (first) save(data); else store = data;
+    } catch (e) { if (e.code !== 'ENOENT') { error = 'The event register cannot be read.'; log('events: ' + e); } }
   }
   function save(next) {
     if (error) return false;
@@ -95370,132 +96058,286 @@ function questItemBlocked(baseId) {
     return true;
   }
   function isStaff(pid) { return g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','staff'):!!(g.__thornswoodCommandRoles && g.__thornswoodCommandRoles.staff(pid)); }
-  function canHost(pid) {
-    if (isStaff(pid)) return true;
-    var roles = g.__thornswoodBookRoles && g.__thornswoodBookRoles(pid);
-    if (!roles) return false;
-    if (roles.leads && roles.leads.length) return true;
-    var books = g.__thornswoodBooks;
-    return !!(roles.business && books && books.books && books.books().some(function (b) { return b.kind === 'business' && b.account === roles.account; }));
+  function isCouncil(pid) { return typeof g.__thornswoodIsCouncil === 'function' && g.__thornswoodIsCouncil(pid); }
+  // Patrick, U11: a group's event is approved by a Gamemaster or a Loremaster; the Council may too.
+  function mayApprove(pid, e) {
+    if (!isStaff(pid)) return false;
+    if (isCouncil(pid)) return true;
+    if (e.staff) return false;
+    var facts = typeof g.__thornswoodOwnRoleFacts === 'function' ? g.__thornswoodOwnRoleFacts(pid) : null;
+    return !!facts && facts.roles.some(function (name) { return /^(?:Gamemaster|Loremaster)$/i.test(name); });
+  }
+  // The groups somebody may put an event on for: their own business or faction, and the court they hold.
+  function hostsOf(pid) {
+    var names = [], books = g.__thornswoodBooks, roles = g.__thornswoodBookRoles && g.__thornswoodBookRoles(pid), property = g.__thornswoodProperty;
+    if (roles && books && books.books) books.books().forEach(function (b) {
+      if (b.name && (Number(b.owner) === pid || b.kind === 'business' && roles.business && b.account === roles.account)) names.push(String(b.name));
+    });
+    var office = property && property.officeOf ? property.officeOf(pid) : null;
+    if (office) (office.jarlOf || []).concat(office.stewardOf || []).forEach(function (hold) { names.push(((property.HOLD_TOWN || {})[hold] || hold) + ' Court'); });
+    return names.map(function (n) { return n.trim().slice(0, 120); }).filter(function (n, i, all) { return n && all.indexOf(n) === i; });
   }
   function actorName(actor) { return String(g.__thornswoodStaff.nameOf(actor) || 'Somebody').trim().slice(0,120) || 'Somebody'; }
   function me(actor, pid, cmd) {
     var staff = g.__thornswoodStaff, roles = g.__thornswoodCommandRoles;
     return staff && (g.__thornswoodPassTrusts?g.__thornswoodPassTrusts(pid):roles&&roles.playtester(pid)) && !staff.unproven(cmd,pid) && validPid(pid) && pidOf(actor) === pid && (mp.get(0,'onlinePlayers') || []).indexOf(actor) >= 0;
   }
+  function trusted(pid) {
+    var roles = g.__thornswoodCommandRoles;
+    return !!(g.__thornswoodPassTrusts ? g.__thornswoodPassTrusts(pid) : roles && roles.playtester(pid));
+  }
+  function isPast(e) { return e.state === 'done' || e.state === 'cancelled'; }
   function makeView(pid) {
-    var roles=g.__thornswoodCommandRoles;
-    var allowed=!!(g.__thornswoodPassTrusts?g.__thornswoodPassTrusts(pid):roles&&roles.playtester(pid));
-    var staff=allowed&&isStaff(pid),host=allowed&&canHost(pid);
-    var visible=store.events.filter(function(e){return allowed&&(e.state==='open'||staff||e.owner===pid||e.members.some(function(m){return m.pid===pid;}));});
-    var active=visible.filter(function(e){return e.state==='open'||e.state==='pending';});
-    var previous=visible.filter(function(e){return e.state==='closed'||e.state==='cancelled';});
-    return { at: ++stamp, profile:pid, staff: staff, canHost: host, error: error, rows:active.concat(previous.slice(-30)).slice(0,100).map(function (e) {
-      var member = e.members.find(function(m){return m.pid===pid;});
-      var row = {id:e.id,revision:e.revision,title:e.title,place:e.place,details:e.details,when:e.when,host:e.host,state:e.state,mine:e.owner===pid,joined:!!member,count:e.members.length};
-      if (member && member.reward) row.myReward = member.reward.state === 'paid' ? member.reward.name + ' × ' + member.reward.count : 'Awaiting reward';
-      if (staff) row.members = e.members.map(function(m){return {pid:m.pid,name:m.name,reward:m.reward&&{name:m.reward.name,count:m.reward.count,state:m.reward.state}};});
+    var allowed = trusted(pid), staff = allowed && isStaff(pid), hosts = allowed ? hostsOf(pid) : [];
+    var visible = store.events.filter(function (e) {
+      return allowed && (e.state === 'open' || staff || e.owner === pid || e.members.some(function (m) { return m.pid === pid; }));
+    });
+    var coming = visible.filter(function (e) { return !isPast(e); }).sort(function (a, b) { return a.when - b.when; });
+    var past = visible.filter(isPast).sort(function (a, b) { return b.when - a.when; });
+    return { at: ++stamp, profile: pid, now: Date.now(), staff: staff, hosts: hosts, error: error, rows: coming.concat(past).slice(0, 100).map(function (e) {
+      var me = e.members.find(function (m) { return m.pid === pid; });
+      var row = { id: e.id, revision: e.revision, title: e.title, place: e.place, details: e.details, when: e.when, until: e.until, host: e.host, state: e.state,
+        gold: e.gold, places: e.places, item: e.item && { name: e.item.name, count: e.item.count }, staff: e.staff, mine: e.owner === pid, joined: !!me, count: e.members.length,
+        spot: e.spot && { cell: e.spot.cell, pos: e.spot.pos, map: g.__thornswoodMapLocation ? g.__thornswoodMapLocation(e.spot.cell, e.spot.pos) : null } };
+      if (me && e.state === 'done') { row.came = me.came; row.finished = me.place; }
+      if (staff) {
+        row.members = e.members.map(function (m) { return { pid: m.pid, name: m.name, came: m.came, place: m.place }; });
+        row.item = e.item; row.mayApprove = e.state === 'pending' && mayApprove(pid, e);
+      }
       return row;
     }) };
   }
-  function show(actor,pid) {
-    try { mp.set(actor,VIEW,makeView(pid)); } catch (e) { log('events: could not send view: ' + e); }
+  function show(actor, pid, items) {
+    try { var view = makeView(pid); if (items) view.items = items; mp.set(actor, VIEW, view); } catch (e) { log('events: could not send view: ' + e); }
   }
+  function online() { return mp.get(0, 'onlinePlayers') || []; }
   function refresh() {
-    var active=Object.create(null);
-    (mp.get(0,'onlinePlayers') || []).forEach(function (actor) {
-      var pid=pidOf(actor);
-      if (viewers[actor]===pid) {active[actor]=pid;show(actor,pid);}
+    var active = Object.create(null);
+    online().forEach(function (actor) {
+      var pid = pidOf(actor);
+      if (viewers[actor] === pid) { active[actor] = pid; show(actor, pid); }
     });
-    viewers=active;
+    viewers = active;
   }
-  function tell(pid,text) { if (g.__thornswoodToProfile) g.__thornswoodToProfile(pid,text); }
-  function audit(verb,pid,actor,e,who,name,detail) {
-    g.__thornswoodStaff.record('event',pid,actorName(actor),who||0,name||'',verb + ': ' + e.title,0,Object.assign({event:e.id,revision:e.revision},detail||{}));
+  function tell(pid, text) { if (text && g.__thornswoodToProfile) g.__thornswoodToProfile(pid, text); }
+  function audit(verb, pid, actor, e, who, name, detail) {
+    g.__thornswoodStaff.record('event', pid, actorName(actor), who || 0, name || '', verb + ': ' + e.title, 0, Object.assign({ event: e.id, revision: e.revision }, detail || {}));
   }
-  var transfers = MERCHANT_TRADING.createQuestTransactions({mp:mp,property:RECEIPT,log:log,withInventoryMutation:function(actor,change){
+  var transfers = MERCHANT_TRADING.createQuestTransactions({ mp: mp, property: RECEIPT, log: log, withInventoryMutation: function (actor, change) {
     var merchant = g.__thornswoodMerchantTrade;
-    return merchant ? merchant.withQuestInventoryMutation(actor,change) : {ok:false,why:'unavailable'};
-  }});
+    return merchant ? merchant.withQuestInventoryMutation(actor, change) : { ok: false, why: 'unavailable' };
+  } });
+
+  /* The ids a character's pack has been changed for, or null when the record cannot be read. */
+  function receiptsOf(actor) {
+    var prior = mp.get(actor, RECEIPT);
+    if (prior == null) return [];
+    return Array.isArray(prior) && prior.every(validId) && new Set(prior).size === prior.length ? prior : null;
+  }
+  function packSaved(actor) { return mp.getSavedInventoryReceipt(actor) === mp.getInventoryReceipt(actor); }
+  /* One change of a pack with its id. Ids the register no longer waits on are dropped with it. */
+  function move(actor, pid, id, changes) {
+    var had = receiptsOf(actor), prior = mp.get(actor, RECEIPT);
+    if (!had) return { ok: false, why: 'record' };
+    var waits = had.filter(function (x) {
+      return store.payments.some(function (p) { return p.pid === pid && p.id === x; }) || store.events.some(function (e) { return e.id === x && e.state === 'paying'; });
+    });
+    var why = store.payments.concat(store.events).find(function (row) { return row.id === id; });
+    if (g.__thornswoodPurse) g.__thornswoodPurse.about(actor, 'Event', why && why.title);
+    return transfers.commit(actor, prior == null ? null : prior, waits.concat([id]), changes, function () { return pidOf(actor) === pid && online().indexOf(actor) >= 0; });
+  }
+  function goldOf(actor) {
+    var pack = mp.get(actor, 'inventory'), gold = mp.getIdFromDesc(GOLD);
+    return ((pack && pack.entries) || []).reduce(function (n, row) { return row.baseId === gold ? n + (Number(row.count) || 0) : n; }, 0);
+  }
+  function eventOf(data, id) { return data.events.find(function (row) { return row.id === id; }); }
+  function words(p) {
+    return [p.gold ? p.gold + ' gold' : '', p.item ? (p.item.count > 1 ? p.item.count + ' ' : '') + p.item.name : ''].filter(Boolean).join(' and ');
+  }
+
+  /*
+    What is said about an event before it starts: the day before, and ten
+    minutes before. Each has an id of its own for the hour it is about, so the
+    world's announcements and the site's Discord queue take it once however
+    often it is handed over, and an event that is moved is said again.
+  */
+  var CALLS = [[DAY, 'Tomorrow at this time: '], [600000, 'In ten minutes: ']], CALL_WINDOW = 600000;
+  function reminders() {
+    var now = Date.now(), due = [];
+    store.events.forEach(function (e) {
+      if (e.state === 'open') CALLS.forEach(function (call) {
+        var at = e.when - call[0];
+        if (now < at || now >= at + CALL_WINDOW || now >= e.when) return;
+        due.push({ id: crypto.createHash('sha256').update(e.id + ' ' + e.when + ' ' + call[0]).digest('hex').slice(0, 32), by: e.owner, name: e.host.slice(0, 80),
+          text: call[1] + e.title + ', ' + e.place + '.', when: at, banner: true });
+      });
+    });
+    return due;
+  }
+  function announce() {
+    var world = g.__thornswoodStaffWorld, due = reminders();
+    if (due.length && world && world.receiveRemote) world.receiveRemote(due);
+  }
+
+  /* What waits on somebody's pack, for everybody who is on: the host's gold in, and what is owed out. */
+  function settle() {
+    if (error || !store.payments.length && !store.events.some(function (e) { return e.state === 'paying' || e.state === 'open' && Date.now() >= e.until && !e.gold && !e.item; })) return;
+    var here = Object.create(null), next = copy(store), said = [], changed = false;
+    online().forEach(function (actor) { here[pidOf(actor)] = actor; });
+    next.events.forEach(function (e) {
+      if (e.state === 'open' && Date.now() >= e.until && !e.gold && !e.item) { e.state = 'done'; e.revision++; e.members.forEach(function (m) { m.came = true; }); changed = true; return; }
+      var actor = e.state === 'paying' ? here[e.owner] : 0, had = actor ? receiptsOf(actor) : null;
+      if (!had || !packSaved(actor)) return;
+      changed = true;
+      if (had.includes(e.id)) { e.state = 'pending'; e.revision++; said.push([e.owner, 'Your event is with staff for approval. ' + e.gold * e.places + ' gold is held for it.']); }
+      else e.state = 'lost';
+    });
+    next.events = next.events.filter(function (e) { return e.state !== 'lost'; });
+    next.payments = next.payments.filter(function (p) {
+      var actor = here[p.pid], had = actor ? receiptsOf(actor) : null;
+      if (!had || !packSaved(actor)) return true;
+      if (had.includes(p.id)) {
+        changed = true;
+        said.push([p.pid, p.kind === 'back' ? words(p) + ' came back to you from ' + p.title + '.' : 'You have ' + words(p) + ' from ' + p.title + '.']);
+        return false;
+      }
+      var goods = [];
+      if (p.gold) goods.push({ item: GOLD, count: p.gold });
+      if (p.item) goods.push({ item: p.item.desc, count: p.item.count });
+      move(actor, p.pid, p.id, goods);
+      return true;
+    });
+    if (!changed || !save(next)) return;
+    said.forEach(function (row) { tell(row[0], row[1]); });
+    refresh();
+  }
+
   function rewardItem(query) {
     var look = g.__thornswoodLookups;
     if (!look || !look.searchThings) return null;
-    var hit = look.searchThings(query).find(function (r) {return r.desc === query;});
+    var hit = look.searchThings(query).find(function (r) { return r.desc === query; });
     if (!hit) return null;
     var base = mp.getIdFromDesc(hit.desc), record = mp.lookupEspmRecordById(base);
-    // Explicit reward grants use authored item records, avoiding a new gold source.
-    if (!base || base === 15 || !record || !record.record || !['ALCH','AMMO','ARMO','BOOK','INGR','KEYM','LIGH','MISC','SCRL','SLGM','WEAP'].includes(String(record.record.type))) return null;
+    // Gold is its own field, with its own rule about who pays it.
+    if (!base || base === 15 || !record || !record.record || !['ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'LIGH', 'MISC', 'SCRL', 'SLGM', 'WEAP'].includes(String(record.record.type))) return null;
     return hit;
   }
-  function reward(actor,pid,cmd,e,member,query,count) {
-    if (!member || (e.state !== 'closed' && e.state !== 'open') || e.when>Date.now()) return 'That signup cannot receive a reward.';
-    if (member.reward && member.reward.state === 'paid') return 'This event reward was already given.';
-    if(pid===member.pid)return 'Another staff member must give your reward.';
-    var found=g.__thornswoodStaff.find('#'+member.pid);
-    var target=found&&found.actorId;
-    if (!target || pidOf(target)!==member.pid) return 'The signed-up character must be online to receive their item.';
-    if (!member.reward) {
-      var item = rewardItem(query);
-      if (!item || !Number.isInteger(count) || count<1 || count>1000) return 'Choose an exact item and a whole count from 1 to 1000.';
-      member.reward={desc:item.desc,name:item.name,count:count,by:pid,state:'pending'};
-      e.revision++;
-      var draft=copy(store); draft.events[draft.events.findIndex(function(x){return x.id===e.id;})]=e;
-      if (!save(draft)) return error;
+  /* What somebody typed for an event, checked. A string is why it cannot be used. */
+  function read(form, actor, pid, staffs) {
+    if (!form || typeof form !== 'object' || Array.isArray(form)) return 'That event cannot be read.';
+    if (!str(form.title, 70)) return 'Give the event a name.';
+    if (!str(form.place, 100)) return 'Say where it is.';
+    if (!str(form.details, 340)) return 'Say what happens there.';
+    if (!validDate(form.when) || form.when <= Date.now() || form.when > Date.now() + 366 * DAY) return 'Choose a time that is still to come.';
+    if (!validDate(form.until) || form.until <= form.when || form.until > form.when + DAY) return 'Choose an end after the start, within a day of it.';
+    if (!whole(form.gold, 0, MOST_GOLD)) return 'Choose whole gold, up to ' + MOST_GOLD + ' each.';
+    if (!whole(form.places, 1, MOST_PLACES)) return 'Choose from 1 to ' + MOST_PLACES + ' places.';
+    var item = null, spot = null;
+    if (form.item && staffs) {
+      var hit = rewardItem(String(form.item.desc || ''));
+      if (!hit || !whole(form.item.count, 1, 1000)) return 'Choose an item and a whole count from 1 to 1000.';
+      item = { desc: hit.desc, name: String(hit.name).slice(0, 160), count: form.item.count };
     }
-    var row=member.reward, prior=mp.get(target,RECEIPT);
-    if (prior != null && (!Array.isArray(prior) || prior.some(function(id){return !validId(id);}) || new Set(prior).size!==prior.length)) return 'The character reward history cannot be verified.';
-    var previous=prior || [];
-    if (mp.getSavedInventoryReceipt(target)!==mp.getInventoryReceipt(target)) return 'The character pack is still saving. Try again.';
-    if (!previous.includes(e.id)) {
-      if (previous.length >= 480) return 'The character reward history is full. Contact staff.';
-      var result=transfers.commit(target,prior==null?null:prior,previous.concat([e.id]),[{item:row.desc,count:row.count}],function(){return me(actor,pid,cmd)&&isStaff(pid)&&pidOf(target)===member.pid;});
-      if (!result.ok) return 'The reward could not be confirmed. Try again when the pack has saved.';
-      // A successful live change must get its save receipt before the register
-      // acknowledges it. On retry, the hidden per-character receipt is authoritative.
-      if (mp.getSavedInventoryReceipt(target)!==mp.getInventoryReceipt(target)) return 'The reward is saving. Press again after the pack is saved.';
+    if (form.here === true) {
+      var pos = mp.get(actor, 'pos'), cell = String(mp.get(actor, 'worldOrCellDesc') || '');
+      spot = { cell: cell, pos: pos };
+      if (!validSpot(spot)) return 'The server cannot tell where you stand.';
     }
-    row.state='paid'; e.revision++;
-    var next=copy(store);next.events[next.events.findIndex(function(x){return x.id===e.id;})]=e;
-    if (!save(next)) return error;
-    audit('reward',pid,actor,e,member.pid,member.name,{item:row.desc,count:row.count,approvedBy:row.by});
-    tell(member.pid,'Staff awarded your event reward: '+row.name+' × '+row.count+'.');
-    return 'The event reward has been recorded.';
+    return { title: form.title, place: form.place, details: form.details, when: form.when, until: form.until, gold: form.gold, places: form.places, item: item, spot: spot };
   }
-  function command(actor,pid,cmd) {
-    if (!me(actor,pid,cmd)) return;
-    viewers[actor]=pid;
-    var line=String(cmd.text||'');
-    if (line.length>4000 || line.indexOf('/event-v1 ')!==0) return;
+  function create(actor, pid, form, next) {
+    var own = !!form && form.staff === true && isStaff(pid), hosts = hostsOf(pid);
+    if (!own && !hosts.includes(form && form.host)) return 'Only a group you lead can put on an event.';
+    var made = read(form, actor, pid, own);
+    if (typeof made === 'string') return made;
+    if (next.events.filter(function (row) { return row.owner === pid && !isPast(row); }).length >= 10) return 'You have ten events coming already.';
+    var stake = own ? 0 : made.gold * made.places;
+    if (stake > goldOf(actor)) return 'That needs ' + stake + ' gold in your pack: ' + made.gold + ' for each of ' + made.places + ' places.';
+    var e = Object.assign({ id: newId(), owner: pid, host: own ? 'Staff' : form.host, revision: 0, staff: own, members: [],
+      state: stake ? 'paying' : own && made.gold <= COUNCIL_GOLD ? 'open' : 'pending' }, made);
+    next.events = next.events.filter(function (row) { return !isPast(row) || row.until > Date.now() - 90 * DAY; }).concat([e]);
+    if (!save(next)) return error;
+    if (own) audit('create', pid, actor, e);
+    if (!stake) return e.state === 'open' ? 'The event is up.' : own ? 'Over ' + COUNCIL_GOLD + ' gold each waits for the Council.' : 'Your event is with staff for approval.';
+    // From here settle() reads the pack: the event goes to staff once the gold is out of it and saved.
+    var paid = move(actor, pid, e.id, [{ item: GOLD, count: -stake }]);
+    if (paid.ok || paid.uncertain) return '';
+    var without = copy(store); without.events = without.events.filter(function (row) { return row.id !== e.id; });
+    return save(without) ? 'Your pack is busy, so no gold was taken. Send it in again.' : error;
+  }
+  function pay(next, pid, e, gold, item, kind) { next.payments.push({ id: newId(), pid: pid, title: e.title, gold: gold, item: item, kind: kind }); }
+  /* Staff say who came. Each is owed the reward, and the host what is left. */
+  function give(next, e, pid, came) {
+    if (!Array.isArray(came) || came.some(function (row) { return !Array.isArray(row) || !e.members.some(function (m) { return m.pid === row[0]; }) || !whole(row[1], 0, MOST_PLACES); }) ||
+        new Set(came.map(function (row) { return row[0]; })).size !== came.length) return 'Choose who came from the sign-ups.';
+    if ((e.gold || e.item) && came.some(function (row) { return row[0] === pid; })) return 'Another staff member must give your reward.';
+    came.forEach(function (row) {
+      var m = e.members.find(function (one) { return one.pid === row[0]; });
+      m.came = true; m.place = row[1];
+      if (e.gold || e.item) pay(next, m.pid, e, e.gold, e.item, 'reward');
+    });
+    giveBack(next, e, came.length);
+    e.state = 'done';
+    return '';
+  }
+  /* What is still on its way to somebody, for their Purse page. */
+  function owed(pid) { return store.payments.filter(function (p) { return p.pid === pid && p.gold; }).map(function (p) { return { gold: p.gold, from: p.title }; }); }
+  function giveBack(next, e, given) {
+    var left = e.staff ? 0 : e.gold * (e.places - given);
+    if (left > 0) pay(next, e.owner, e, left, null, 'back');
+  }
+  function command(actor, pid, cmd) {
+    if (!me(actor, pid, cmd)) return;
+    viewers[actor] = pid;
+    var line = String(cmd.text || '');
+    if (line.length > 4000 || line.indexOf('/event-v1 ') !== 0) return;
     var payload;
-    try { payload=JSON.parse(line.slice(10)); }catch(e){return;}
-    if (!Array.isArray(payload) || typeof payload[0]!=='string') return;
-    var verb=payload[0], staff=isStaff(pid), next=copy(store), e=null, answer='';
-    if (verb==='view') {viewers[actor]=pid;show(actor,pid);return;}
-    if (error) {tell(pid,error);show(actor,pid);return;}
-    if (verb==='create') {
-      var title=payload[1],place=payload[2],details=payload[3],when=payload[4];
-      if (!canHost(pid)||!str(title,70)||!str(place,100)||!str(details,340)||!validDate(when)||when<=Date.now()||when>Date.now()+366*86400000) return tell(pid,'Choose a valid future event, name, meeting place and details.');
-      if(next.events.some(function(row){return row.owner===pid&&row.title===title&&row.place===place&&row.details===details&&row.when===when&&['open','pending'].includes(row.state);}))return tell(pid,'That event has already been submitted.');
-      if (next.events.filter(function(row){return row.owner===pid&&['pending','open'].includes(row.state);}).length>=10 || next.events.length>=5000) return tell(pid,'The event register has no room for another event.');
-      e={id:'e'+crypto.randomBytes(12).toString('hex'),owner:pid,host:actorName(actor),title:title,place:place,details:details,when:when,revision:0,state:staff?'open':'pending',members:[]};
-      next.events.push(e); answer=staff?'Event published.':'Event sent for staff approval.';
-    } else {
-      e=next.events.find(function(row){return row.id===payload[1];});
-      if (!e || !Number.isSafeInteger(payload[2]) || e.revision!==payload[2]) {tell(pid,'The event has changed. Refresh and try again.');show(actor,pid);return;}
-      var member=e.members.find(function(m){return m.pid===pid;});
-      if (verb==='signup' && e.state==='open' && e.when>Date.now() && !member && e.members.length<80) {e.members.push({pid:pid,name:actorName(actor),reward:null});answer='You signed up.';}
-      else if (verb==='withdraw' && e.state==='open' && member && !member.reward) {e.members=e.members.filter(function(m){return m.pid!==pid;});answer='You withdrew from the event.';}
-      else if (verb==='approve' && staff && e.state==='pending' && e.when>Date.now()) {e.state='open';answer='Event approved and published.';}
-      else if (verb==='cancel' && (staff || (e.owner===pid&&canHost(pid))) && ['pending','open'].includes(e.state) && !e.members.some(function(m){return !!m.reward;})) {e.state='cancelled';answer='Event cancelled.';}
-      else if (verb==='close' && staff && e.state==='open') {e.state='closed';answer='Event closed.';}
-      else if (verb==='items' && staff) { var look=g.__thornswoodLookups;var v=makeView(pid);v.items=look&&look.searchThings?look.searchThings(String(payload[3]||'').slice(0,80)).filter(function(row){return !!rewardItem(row.desc);}):[];mp.set(actor,VIEW,v);return; }
-      else if (verb==='reward' && staff) {answer=reward(actor,pid,cmd,e,e.members.find(function(m){return m.pid===payload[3];}),payload[4],payload[5]);tell(pid,answer);refresh();return;}
-      else {tell(pid,'That event action is unavailable.');show(actor,pid);return;}
-      e.revision++;
+    try { payload = JSON.parse(line.slice(10)); } catch (e) { return; }
+    if (!Array.isArray(payload) || typeof payload[0] !== 'string') return;
+    var verb = payload[0], staff = isStaff(pid), next = copy(store), e = null, answer = '';
+    if (verb === 'view') { show(actor, pid); return; }
+    if (error) { tell(pid, error); show(actor, pid); return; }
+    if (verb === 'items' && staff) {
+      var look = g.__thornswoodLookups;
+      show(actor, pid, look && look.searchThings ? look.searchThings(String(payload[1] || '').slice(0, 80)).filter(function (row) { return !!rewardItem(row.desc); }).slice(0, 20) : []);
+      return;
     }
-    if (!save(next)) answer=error;
-    else if (staff && !['signup','withdraw'].includes(verb)) audit(verb,pid,actor,e);
-    tell(pid,answer);refresh();
+    if (verb === 'create') { answer = create(actor, pid, payload[1], next); tell(pid, answer); refresh(); settle(); return; }
+    e = eventOf(next, payload[1]);
+    if (verb === 'goto' && staff && e && e.spot) { g.__thornswoodStaff.goToSpot(cmd, pid, actor, { desc: e.spot.cell, pos: e.spot.pos, rot: [0, 0, 0] }, e.place); return; }
+    if (!e || !Number.isSafeInteger(payload[2]) || e.revision !== payload[2]) { tell(pid, 'The event has changed. Look again and press once more.'); show(actor, pid); return; }
+    var member = e.members.find(function (m) { return m.pid === pid; }), now = Date.now(), waits = e.state === 'pending' || e.state === 'open';
+    if (verb === 'signup' && e.state === 'open' && e.until > now && !member) {
+      if (e.members.length >= e.places) answer = 'Every place is taken.';
+      else { e.members.push({ pid: pid, name: actorName(actor), came: false, place: 0 }); answer = 'You are going to ' + e.title + '.'; }
+    }
+    else if (verb === 'withdraw' && e.state === 'open' && member) { e.members = e.members.filter(function (m) { return m.pid !== pid; }); answer = 'You are not going to ' + e.title + '.'; }
+    else if (verb === 'approve' && e.state === 'pending' && e.until > now && mayApprove(pid, e)) { e.state = 'open'; answer = 'Approved.'; tell(e.owner, e.title + ' is approved.'); }
+    else if (verb === 'start' && staff && e.state === 'open' && e.when > now) { e.until = now + (e.until - e.when); e.when = now; answer = 'Started.'; }
+    else if (verb === 'edit' && waits && (staff || e.owner === pid && e.state === 'pending')) {
+      var made = read(payload[3], actor, pid, staff), running = e.when <= now;
+      if (running && payload[3]) made = read(Object.assign({}, payload[3], { when: now + 1000 }), actor, pid, staff);
+      if (typeof made === 'string') { tell(pid, made); show(actor, pid); return; }
+      if (running) made.when = e.when;
+      // The host's gold is held already, so what each gets and how many places stay as they were paid for.
+      if (!e.staff) { made.gold = e.gold; made.places = e.places; }
+      if (made.places < e.members.length) made.places = e.members.length;
+      if (!staff) made.item = e.item;
+      if (!made.spot && made.place === e.place) made.spot = e.spot;
+      if (e.staff && made.gold > COUNCIL_GOLD && made.gold > e.gold) e.state = 'pending';
+      Object.assign(e, made); answer = 'Saved.';
+    }
+    else if (verb === 'cancel' && waits && (staff || e.owner === pid)) { giveBack(next, e, 0); e.state = 'cancelled'; answer = 'Cancelled.'; }
+    else if (verb === 'reward' && staff && e.state === 'open' && e.when <= now) {
+      var why = give(next, e, pid, payload[3]);
+      if (why) { tell(pid, why); show(actor, pid); return; }
+      answer = 'Done. Anybody away gets theirs when they are next on.';
+    }
+    else { tell(pid, 'That cannot be done with this event now.'); show(actor, pid); return; }
+    e.revision++;
+    if (!save(next)) answer = error;
+    else if (staff && !['signup', 'withdraw'].includes(verb)) audit(verb, pid, actor, e, 0, '', verb === 'reward' ? { gold: e.gold, item: e.item && e.item.desc, came: payload[3].map(function (row) { return row[0]; }) } : {});
+    tell(pid, answer); refresh(); settle();
   }
   try { mp.makeProperty(RECEIPT,{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''}); }catch(e){log('events: hidden reward property: '+e);}
   try { mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:
@@ -95504,18 +96346,20 @@ function questItemBlocked(baseId) {
   load();
   if (typeof g.__thornswoodRelease==='function') g.__thornswoodRelease('events',function(who){
     if(error)return {saved:false,counts:{}};
-    var next=copy(store),counts={events:0,signups:0,attributions:0};
+    var next=copy(store),counts={events:0,signups:0,payments:0};
     next.events=next.events.filter(function(e){
       if(who.profile(e.owner)){counts.events++;return false;}
       var before=e.members.length;e.members=e.members.filter(function(m){return !who.profile(m.pid);});
       counts.signups+=before-e.members.length;
       if(before!==e.members.length)e.revision++;
-      e.members.forEach(function(m){if(m.reward&&who.profile(m.reward.by)){m.reward.by=0;counts.attributions++;e.revision++;}});
       return true;
     });
+    next.payments=next.payments.filter(function(p){if(!who.profile(p.pid))return true;counts.payments++;return false;});
     return {saved:JSON.stringify(next)===JSON.stringify(store)||save(next),counts:counts};
   });
-  g.__thornswoodEvents={command:command,view:makeView,refresh:refresh,shutdown:function(){transfers.shutdown();}};
+  // Somebody comes on at any moment, and a pack is saved some seconds after it changes.
+  var timer=setInterval(function(){try{announce();settle();}catch(e){log('events: could not settle: '+e);}},5000);
+  g.__thornswoodEvents={command:command,view:makeView,refresh:refresh,settle:settle,reminders:reminders,owed:owed,shutdown:function(){clearInterval(timer);transfers.shutdown();}};
 })();
 // ==== end thornswood events register ====
 // NPC SERVER STARTUP BEGIN
@@ -95964,6 +96808,29 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       rules=next;
       return {ok:true};
     }
+    /*
+      WHO GAVE EACH WORK AND WHEN IT WAS LAST PAID, for the Quests page: one row
+      a work, { from, at, gold }, on the same record. A finished one is shown for
+      thirty days and let go at the next one handed in.
+    */
+    var KEPT_MS=30*24*HOUR;
+    function given(b,id,ref) {
+      var name='';
+      try { name=String(deps.traderName && deps.traderName(ref) || ''); } catch(e) { name=''; }
+      var log=b.log=b.log||{};
+      log[id]=Object.assign({},log[id],{from:name});
+    }
+    function handedIn(b,id,gold) {
+      var log=b.log=b.log||{}, now=deps.now();
+      Object.keys(log).forEach(function(k){if(!own(b.open,k) && !(log[k].at>now-KEPT_MS))delete log[k];});
+      log[id]={from:log[id]&&log[id].from||'',at:now,gold:gold};
+    }
+    function finishedView(actor) {
+      var held=questsOf(actor), log=held&&held.log||{}, since=deps.now()-KEPT_MS;
+      return Object.keys(log).filter(function(id){return own(byId,id) && log[id].at>since;}).map(function(id){
+        return {source:'Guild',kind:'Guild work',title:byId[id].name,from:log[id].from,paid:log[id].gold,at:log[id].at,keptTo:log[id].at+KEPT_MS};
+      }).concat(deps.written?deps.written().finishedView(actor):[]);
+    }
     function leaveWait(b,id) {
       var until=deps.now()+rules.leaveSeconds*1000;
       if(rules.leaveSeconds>0 && Number.isSafeInteger(until)) {
@@ -96104,6 +96971,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         if(raw.leftUntil[id]===out.cool[id])out.leftUntil[id]=out.cool[id];
       });
       out.before = JSON.parse(JSON.stringify({open: out.open, cool: out.cool, lessons:out.lessons,leftUntil:out.leftUntil}));
+      if(raw.log && typeof raw.log==='object' && !Array.isArray(raw.log)) {
+        out.log=JSON.parse(JSON.stringify(raw.log));
+        out.before.log=JSON.parse(JSON.stringify(raw.log));
+      }
       if(own(raw,'sceneBudget')) {
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
@@ -96182,7 +97053,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
-        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw','log'].forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -96192,6 +97063,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         // Only the captured callback-free session check follows that read.
         if(eligible)admission=function(){return admitted(original) && eligible() && admitted(finalSession);};
         if(!admitted(admission))return false;
+        if (changes && changes.length && globalThis.__thornswoodPurse) globalThis.__thornswoodPurse.about(actor, 'Guild work', '');
         var kept=deps.commit(actor, b.expected, next, changes || [],admission,abandoned).ok === true;
         if(kept&&deps.held)deps.held(actor,next.open);
         return kept;
@@ -96281,6 +97153,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!gate.ok) return gate;
       var eligible=function(){return traderFor(row,opts && opts.traderRef) &&
         (row.kind!=='lesson' || lessonAvailable(actor,id,b,true)) && qualify(actor,row,b,true).ok;};
+      given(b,id,opts && opts.traderRef);
       if (row.kind==='kill') {
         if(!kills)return {ok:false,why:'unbound'};
         if(typeof deps.traderRole==='function') {
@@ -96618,6 +97491,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         if(!changes)return {ok:false,why:'goods-short'};
         changes.push({item:GOLD_DESC,count:row.gold});
         delete b.open[id];
+        handedIn(b,id,row.gold);
         const eligible=function(){return traderFor(row,traderRef) && qualify(actor,row,b,true).ok;};
         return keep(actor,b,changes,eligible) ? {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
       }
@@ -96633,6 +97507,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         };
         delete b.open[id];
         b.lessons[id]=true;
+        handedIn(b,id,row.gold);
         return keep(actor,b,[{item:GOLD_DESC,count:row.gold}],eligible) ?
           {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
       }
@@ -96681,6 +97556,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       delete b.open[id];
       b.cool[id] = deps.now() + (row.expanded ? open.terms.hours : row.hours) * HOUR;
       delete b.leftUntil[id];
+      handedIn(b,id,row.scarce ? 0 : reward);
       var eligible=retrieval ? function(){return traderFor(row,traderRef,true) && descOf(traderRef)===retrieval.destination && qualify(actor,row,b,true).ok;} : (id==='mammoth'||id==='orchard') ? function(){return traderFor(row,traderRef,true) && qualify(actor,row,b,true).ok;} : undefined;
       if (!keep(actor, b, changes,eligible)) return { ok: false, why: 'unwritten' };
       return { ok: true, gold: row.scarce ? 0 : reward };
@@ -96813,7 +97689,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
         var marker=markerFor(actor,row,open,source,retrieval);
         var drawn=open?Number(open.drawn)||0:0;
-        return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,check:row.check||'',
+        return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,from:held.log&&held.log[id]&&held.log[id].from||'',check:row.check||'',
           progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
           gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
@@ -96971,7 +97847,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     }
     return {
       staffSettings:staffSettings,changeSettings:changeSettings,catalogue:catalogue,isOff:isOff,isJobOff:isJobOff,
-      markAt:function(actor,at){return nearestMark(actor,[at]);},activeView:activeView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
+      markAt:function(actor,at){return nearestMark(actor,[at]);},activeView:activeView,finishedView:finishedView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
@@ -96986,7 +97862,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     reads as nothing open and nothing waiting.
   */
   var QUEST_PROPERTY = 'thornswoodQuests';
-  var NONE_WRITTEN = {has:function(){return false;},activeView:function(){return [];},describe:function(){return [];}};
+  var NONE_WRITTEN = {has:function(){return false;},activeView:function(){return [];},finishedView:function(){return [];},describe:function(){return [];}};
   if (typeof mp !== 'undefined' && mp && typeof addItem === 'function') {
     try {
       try {
@@ -97264,6 +98140,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
             return (loc && loc.cellOrWorldDesc) || '';
           } catch (e) { return ''; }
         },
+        traderName: function (ref) {
+          var merchants=globalThis.__thornswoodMerchantTrade;
+          return merchants && merchants.questName ? merchants.questName(ref) : '';
+        },
         traderHold: function (ref) {
           var merchants=globalThis.__thornswoodMerchantTrade;
           return merchants ? merchants.questHold(ref) : '';
@@ -97346,7 +98226,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   var g = globalThis;
   var PROPERTY = 'thornswoodWrittenQuests', RECORD_BYTES = 16384;
   var COUNCIL_OVER = 1000;
-  var NAME = 60, TEXT = 600, STEPS = 12, REWARDS = 8;
+  var NAME = 60, TEXT = 600, STEPS = 12, REWARDS = 8, KEPT = 20, KEPT_MS = 30 * 86400000;
   // How close counts: to a place outdoors, and to a body for a party's kill.
   var REACH = 2048, PARTY_NEAR = 4096, KILL_NEAR = 8192;
 
@@ -97524,17 +98404,19 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   /*
     WHO HOLDS WHAT, AND WHAT HAPPENS TO IT.
 
-    record = { v: 1, open: { id: { q, step, have, until } }, cool: { id: ms }, left: { id: ms } }
+    record = { v: 1, open: { id: { q, step, have, until } }, cool: { id: ms }, left: { id: ms },
+               done: { id: { name, from, gold, at } } }
     q is the quest as it was taken; have counts a kill step's kills; until is
-    when a wait step ends.
+    when a wait step ends. done is what the Quests page lists as finished: the
+    newest twenty, for thirty days.
   */
   function createWrittenQuests(deps) {
     var book = deps.book, active = true, tests = {}, kept = {};
 
     function read(actor) {
       var raw = deps.load(actor);
-      if (raw === undefined || raw === null) { return { v: 1, open: {}, cool: {}, left: {}, raw: null }; }
-      if (!plain(raw) || raw.v !== 1 || !plain(raw.open) || !plain(raw.cool) || !plain(raw.left)) {
+      if (raw === undefined || raw === null) { return { v: 1, open: {}, cool: {}, left: {}, done: {}, raw: null }; }
+      if (!plain(raw) || raw.v !== 1 || !plain(raw.open) || !plain(raw.cool) || !plain(raw.left) || !plain(raw.done)) {
         deps.log('the written quests on', actor, 'are not a quest record, so nothing is written over them');
         return null;
       }
@@ -97549,13 +98431,19 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!kept[actor] || kept[actor].who !== who) { kept[actor] = { who: who, rec: read(actor) }; }
       return kept[actor].rec;
     }
+    // What was finished in the last thirty days, the newest first.
+    function recent(rec) {
+      return Object.keys(rec.done).filter(function (id) { return rec.done[id].at > deps.now() - KEPT_MS; })
+        .sort(function (a, b) { return rec.done[b].at - rec.done[a].at; });
+    }
     function write(actor, rec, changes, admission) {
-      var next = { v: 1, open: rec.open, cool: {}, left: {} }, now = deps.now();
+      var next = { v: 1, open: rec.open, cool: {}, left: {}, done: {} }, now = deps.now();
       Object.keys(rec.cool).forEach(function (id) {
         if (rec.cool[id] <= now) { return; }
         next.cool[id] = rec.cool[id];
         if (rec.left[id] === rec.cool[id]) { next.left[id] = rec.left[id]; }
       });
+      recent(rec).slice(0, KEPT).forEach(function (id) { next.done[id] = rec.done[id]; });
       if (Buffer.byteLength(JSON.stringify(next), 'utf8') > RECORD_BYTES) { return { ok: false, why: 'open-limit' }; }
       var done = deps.commit(actor, rec.raw, next, changes || [], admission);
       delete kept[actor];
@@ -97612,6 +98500,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         delete rec.open[job.id];
         if (open.q.hours) { rec.cool[job.id] = deps.now() + open.q.hours * 3600000; }
         delete rec.left[job.id];
+        rec.done[job.id] = { name: open.q.name, from: open.q.giverName, gold: pays.gold, at: deps.now() };
       } else { rec.open[job.id] = open; }
       var wrote = write(actor, rec, changes, admission);
       if (!wrote.ok) { return wrote; }
@@ -97783,7 +98672,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!active || !rec) { return []; }
       var rows = jobs(actor).map(function (job) {
         var q = job.open.q, s = stepOf(job), at = q.map || q.compass ? target(actor, job) : null, pays = job.test ? q : reward(job.id, job.open);
-        return { id: job.id, title: (job.test ? 'Test: ' : '') + q.name, kind: kindOf(q), source: 'Guild', active: true, check: q.text,
+        return { id: job.id, title: (job.test ? 'Test: ' : '') + q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: true, step: job.open.step + 1, check: q.text,
           progress: 'Step ' + (job.open.step + 1) + ' of ' + q.steps.length + ': ' + now(job.open), gold: pays.gold,
           items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName,
           waitUntil: s.do === 'wait' ? job.open.until : 0, token: '', position: at && at.position, cell: at && at.cell, map: at && at.map,
@@ -97792,10 +98681,17 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       Object.keys(rec.cool).forEach(function (id) {
         var q = book.get(id);
         if (!q || rec.cool[id] <= deps.now() || own(rec.open, id)) { return; }
-        rows.push({ id: id, title: q.name, kind: kindOf(q), source: 'Guild', active: false, check: q.text, progress: '', gold: q.gold,
+        rows.push({ id: id, title: q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: false, check: q.text, progress: '', gold: q.gold,
           items: q.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName, waitUntil: rec.cool[id], token: '', canLeave: false });
       });
       return rows;
+    }
+    function finishedView(actor) {
+      var rec = held(actor);
+      return active && rec ? recent(rec).map(function (id) {
+        var d = rec.done[id];
+        return { source: 'Guild', kind: 'Guild work', title: d.name, from: d.from, paid: d.gold, at: d.at, keptTo: d.at + KEPT_MS };
+      }) : [];
     }
     /* Runs a quest on the staff member who is writing it, saved or not: nothing is taken and nothing is paid. */
     function test(actor, quest) {
@@ -97806,7 +98702,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return '';
     }
 
-    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, press: press, used: used, killed: killed,
+    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, finishedView: finishedView, press: press, used: used, killed: killed,
       tick: tick, test: test, testing: function (actor) { return jobOf(actor, 'test'); }, shutdown: function () { active = false; } };
   }
 
@@ -98267,7 +99163,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     }
     if (verb === 'goto') {
       var to = trader(ask), id = to ? idOfTrader(ask) : 0;
-      if (id) { staff.goToPlace(cmd, pid, actor, { desc: mp.get(id, 'worldOrCellDesc'), pos: mp.get(id, 'pos'), rot: [0, 0, 0] }, 'the ' + label(ask)); }
+      if (id) { staff.goToSpot(cmd, pid, actor, { desc: mp.get(id, 'worldOrCellDesc'), pos: mp.get(id, 'pos'), rot: [0, 0, 0] }, 'the ' + label(ask)); }
       return true;
     }
     page.show(actor);

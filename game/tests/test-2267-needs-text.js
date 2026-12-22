@@ -6,7 +6,7 @@
 // /needs is for people who choose to hide their needs bars (the launcher's
 // Settings, "Show the needs bars on screen", and Settings in the game since
 // #3126) and want a quick text version of
-// them. It is another view of something with a button already, the Body page
+// them. It is another view of something with a button already, Needs in the Esc menu
 // on K, so it is his exception to "buttons, not chat commands", like the
 // commands that rule already lists, and docs/GAME-SYSTEMS.md "Buttons, not
 // commands" says so.
@@ -154,7 +154,7 @@ function typed(N, word, actorId) {
   yes('B3 the Temp part says the HUD\'s word and number and where it is heading: "' +
       (/Temp [^.]*\./.exec(warming) || [''])[0] + '"', /Temp Fine \d+, cooling toward 48\./.test(warming));
 
-  // Resting: the line says where, in the Body page's words.
+  // Resting: the line says where, in Needs in the Esc menu's words.
   N.resting(A, 'campfire');
   yes('B4 resting, it says where: by a fire', /You are resting, sitting by a fire\./.test(typed(N, '/needs', A)[0] || ''));
   N.resting(A, '');
@@ -193,13 +193,6 @@ function typed(N, word, actorId) {
   let same = !!hudWord && !!myWord;
   for (let t = 0; same && t <= 100; t++) { same = hudWord(t) === myWord(t); }
   yes('C1 Temp is said with the HUD\'s own word at every reading from 0 to 100', same);
-  const rest = /var REST_SAID = (\{[\s\S]*?\});/.exec(needsBlock);
-  const skills = read('game', 'ui', 'thornswood-skills.js');
-  const page = /var REST_WORDS = (\{[\s\S]*?\});/.exec(skills);
-  let a = null, b = null;
-  try { a = new Function('return ' + rest[1])(); b = new Function('return ' + page[1])(); } catch (e) { a = b = null; }
-  yes('C2 where somebody rests is said in the Body page\'s words, kind for kind',
-      !!a && !!b && JSON.stringify(a) === JSON.stringify(b));
 }
 
 // ======================================== D. where people are told

@@ -54,6 +54,7 @@ const arbiter = cut('  const claims = {};', '  // ------------------------------
 const menuBlock = cut('  // >>> esc menu: begin >>>', '\n  function commandKeyPressed() {');
 const command = cut('  function commandKeyPressed() {', '\n  }\n', true);
 const tabs = cut('  let menuAvailableTabs = [];', '\n    return true;\n  }\n', true);
+const inFront = cut('  function personInFront() {', '\n  }\n', true) + cut('  function openOn(who, tab) {', '\n  }\n', true);
 const offered = cut('  const SETTINGS_OFFERED = ', '  })();\n', true);
 const keys = cut("  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n', true);
 const decls = (src.match(/^  (?:const|let) (?:[A-Z]+_)*KEY\b[^;\n]*;|^  const ESC = \d+;/gm) || []).join('\n');
@@ -75,6 +76,7 @@ function rig(opts) {
   (opts.menus || []).forEach(function (m) { w.open[m] = true; });
   function tell(what) { w.tasks.push(['browserMessage', { arguments: ['thornswood-front', what] }]); }
   const sp = {
+    Game: { getPlayer: function () { return null; } },
     on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
     Ui: { isMenuOpen: function (n) { return !!w.open[n]; } },
     Utility: { isInMenuMode: function () { return Object.keys(w.open).some(function (n) { return n !== CURSOR; }); } },
@@ -98,6 +100,7 @@ function rig(opts) {
   const page = {
     thornswoodMenu: {
       open: function () { if (!w.panel) { w.panel = 'where they left it'; tell('menu:opened'); } },
+      inFront: function (who, key) { page.thornswoodMenu.openTab(key); },
       openTab: function (key) { if (!w.panel) { tell('menu:opened'); } w.panel = key; }
     },
     thornswoodSkills: { open: function () { w.panel = 'creation'; } },
@@ -116,7 +119,7 @@ function rig(opts) {
      'repair', 'master', 'lock', 'treatSelf', 'preserve'].map(function (n) { return 'function ' + n + 'Press() { return false; }'; }).join(' ') +
     '\nfunction maneuverKeyPressed() { }\n' +
     'function wantTyping(on, fill) { w.typed.push([on, fill]); }\n' +
-    looks.bindings + offered + arbiter + '\n' + tabs + menuBlock + '\n' + command + looks.press + keys +
+    looks.bindings + offered + arbiter + '\n' + inFront + tabs + menuBlock + '\n' + command + looks.press + keys +
     'return { claims: claims, applyFocus: applyFocus, ini: function (text) { ini = text; } };')(
     sp, T, { now: function () { return w.t; } }, guard, function (t) { w.said.push(String(t)); }, w);
   function fire(ev, data) { (handlers[ev] || []).forEach(function (fn) { fn(data); }); }
