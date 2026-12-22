@@ -175,8 +175,79 @@ function professionOfHalf(half) {
   return '';
 }
 
+/*
+  A CRAFTING STATION IS MADE WITH A SMITH THERE (#9255).
+
+  Patrick, 18 December 2026: the stations for a home are all made at the forge
+  by a Master of the trade that works at them, and a Smith has to be present.
+  The maker counts if they are a Smith themselves. Which recipes are stations
+  is the catalog's (game/data/furniture.json, the category whose "smith" is
+  true), and so is how near the Smith stands (limits.smithReach). Any Smith
+  will do, of either half and any rank, who is on their feet.
+
+  It is asked beside craftAnswer and never inside it: craftAnswer also decides
+  which recipes the menu lists (handRecipesHidden), and that list is written
+  when a character changes, not when a Smith walks up.
+*/
+var stationItems = null;
+function stationDoc() {
+  if (stationItems) { return stationItems; }
+  const doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['furniture.json'];
+  const out = { reach: 0, items: {} };
+  if (doc) {
+    out.reach = Number((doc.limits || {}).smithReach) || 0;
+    (doc.pieces || []).forEach(function (p) {
+      const cat = (doc.categories || {})[p.category];
+      if (cat && cat.smith) { out.items[p.item + ':Thornswood-Content.esp'] = true; }
+    });
+  }
+  stationItems = out;
+  return out;
+}
+
+/** Whether a recipe row makes a crafting station. */
+function isStationRow(row) {
+  return !!(row && Object.prototype.hasOwnProperty.call(stationDoc().items, String(row.out || '')));
+}
+
+/** null when a Smith is there or the row needs none, otherwise the sentence to say. */
+function stationSmith(actorId, row) {
+  if (!isStationRow(row)) { return null; }
+  const C = globalThis.__thornswoodCharacter;
+  const H = globalThis.__thornswoodHurt;
+  const isSmith = function (id) { const s = C.stateOf(id); return !!s && s.prof === 'smith'; };
+  if (isSmith(actorId)) { return null; }
+  const cell = mp.get(actorId, 'worldOrCellDesc');
+  const pos = mp.get(actorId, 'pos');
+  const reach = stationDoc().reach;
+  const online = mp.get(0, 'onlinePlayers') || [];
+  for (let i = 0; i < online.length; i++) {
+    const id = online[i];
+    if (id === actorId || mp.get(id, 'worldOrCellDesc') !== cell) { continue; }
+    const at = mp.get(id, 'pos');
+    if (Math.hypot(at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]) > reach || !isSmith(id)) { continue; }
+    const look = H && H.lookOf ? H.lookOf(id) : null;
+    if (!look || !look.down) { return null; }
+  }
+  return 'A Smith has to be at the forge with you to make ' + aWord(String(row.name || 'station')) + '.';
+}
+
+/**
+ * A recipe nobody owns is made by whoever its bench opens for, which is the
+ * trade that works there (#3120). A Master Cook the forge opened for so they
+ * could make an oven is not that trade, so what nobody owns is refused them.
+ * null when this person may, otherwise the sentence to say.
+ */
+function unownedRefusal(actorId, workbenchId) {
+  let base = '';
+  try { base = String(mp.get(workbenchId, 'baseDesc') || ''); } catch (e) { return null; }
+  return base ? benchGate(actorId, base, true) : null;
+}
+
 /**
  * null when this person may open that bench, otherwise the sentence to say.
+ * withoutStations asks only whose trade the bench is: as if it had no crafting
+ * stations to make, and without the tool (unownedRefusal).
  *
  * THREE READS ANSWER YES RATHER THAN NO, and every one of them is deliberate.
  * A base this table has never heard of is not a bench and is none of our
@@ -185,7 +256,7 @@ function professionOfHalf(half) {
  * person's fault, and a build fault must not be the reason nobody in the world
  * can stand at a forge. The same choice classGate and holdsTool both make.
  */
-function benchGate(actorId, baseDesc) {
+function benchGate(actorId, baseDesc, withoutStations = false) {
   if (!Object.prototype.hasOwnProperty.call(BENCH_BY_BASE, baseDesc)) { return null; }
   const key = BENCH_BY_BASE[baseDesc];
   if (!Object.prototype.hasOwnProperty.call(BENCH_ACCESS, key)) {
@@ -250,6 +321,7 @@ function benchGate(actorId, baseDesc) {
   */
   const toolAnswers = {};
   let noTool = null;
+  let noSmith = null;
   function toolFree(key) {
     if (!key) { return true; }
     if (!Object.prototype.hasOwnProperty.call(toolAnswers, key)) { toolAnswers[key] = toolGate(actorId, key); }
@@ -260,7 +332,12 @@ function benchGate(actorId, baseDesc) {
   if (Array.isArray(bench.rows)) {
     for (let i = 0; i < bench.rows.length; i++) {
       const row = craftRow(bench.rows[i]);
-      if (row && !craftAnswer(actorId, row).refusal && toolFree(benchToolKey(row))) { return null; }
+      if (!row || (withoutStations && isStationRow(row)) || craftAnswer(actorId, row).refusal) { continue; }
+      if (withoutStations) { return null; }
+      if (!toolFree(benchToolKey(row))) { continue; }
+      const alone = stationSmith(actorId, row);
+      if (!alone) { return null; }
+      noSmith = noSmith || alone;
     }
   } else {
     for (const half in halves) {
@@ -269,6 +346,7 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (noSmith) { return noSmith; }
   if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
@@ -2143,6 +2221,11 @@ const CRAFT_SIZE_BY_FAMILY = {
   // Build-RecipeTable.ps1's family for a record type it names no family for.
   // Its one row today is the forge's Key (KEYM, #7546): 5 seconds, as before.
   'Everything else': 'medium',
+  // The furniture (#9255): its families are the categories of furniture.json.
+  'Small odds and ends': 'small', 'Seating': 'medium', 'Rugs': 'medium', 'Curtains and banners': 'medium',
+  'Bedrolls': 'medium', 'Lights': 'medium', 'Metal pieces': 'medium', 'Tables and desks': 'large',
+  'Shelves and cupboards': 'large', 'Beds': 'large', 'Chests and containers': 'large', 'Stone and pillars': 'large',
+  'Statues and shrines': 'large', 'Large odds and ends': 'large', 'Crafting stations': 'large',
   'Greatswords': 'large', 'Battleaxes': 'large', 'Warhammers': 'large', 'Body armour': 'large', 'Shields': 'large'
 };
 const CRAFT_SIZE_BY_BENCH = { alchemy: 'small', enchanting: 'medium' };
@@ -2199,7 +2282,9 @@ mp.onCraftWork = guard('onCraftWork', function (actorId, craftedItemBaseId, coun
   // The same read-only learning gate is asked again at completion. Its
   // credit and allowed note belong only to that later successful craft.
   const stale = recipeId ? recipeMetadataRefusal(desc) : '';
-  const refusal = stale || (row && typeof row === 'object' ? craftAnswer(actorId, row, true).refusal : '');
+  const refusal = stale || (row && typeof row === 'object'
+    ? craftAnswer(actorId, row, true).refusal || stationSmith(actorId, row)
+    : (recipeId ? unownedRefusal(actorId, workbenchId) : ''));
   if (refusal) {
     notify(actorId, refusal);
     say(actorId, refusal);
@@ -2408,9 +2493,17 @@ mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recip
   }
 
   const row = craftRow(desc);
-  if (!row || typeof row !== 'object') { return; }
+  if (!row || typeof row !== 'object') {
+    const notTheirs = unownedRefusal(actorId, workbenchId);
+    if (!notTheirs) { return; }
+    notify(actorId, notTheirs);
+    say(actorId, notTheirs);
+    log(actorId.toString(16), 'was refused', desc, 'which nobody owns:', notTheirs);
+    return false;
+  }
 
   const answer = craftAnswer(actorId, row);
+  answer.refusal = answer.refusal || stationSmith(actorId, row);
   if (answer.refusal) {
     notify(actorId, answer.refusal);
     say(actorId, answer.refusal);

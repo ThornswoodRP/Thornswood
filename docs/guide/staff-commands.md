@@ -20,8 +20,10 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [Buildings, stalls and carts](#buildings-stalls-and-carts)
 - [Built dungeons](#built-dungeons)
 - [The world and the company](#the-world-and-the-company)
+- [Fishing spots](#fishing-spots)
 - [Test progression](#test-progression)
 - [Guild work](#guild-work)
+- [Watching, and the staff pages](#watching-and-the-staff-pages)
 - [Crafting](#crafting)
 - [Somebody down](#somebody-down)
 - [Keeping order](#keeping-order)
@@ -137,7 +139,7 @@ Staff, on a proven connection with a join pass (#7471).
 | Command | What it does |
 | --- | --- |
 | `/unclaim <person>` | Says what that character holds: their buildings, their farm and their storage |
-| `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up on K. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
+| `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up in the Esc menu. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
 
 A profile number reaches somebody who is not in the world. At a door, Evict
 on the Office tab of the Esc menu still ends the claim on that building, as before.
@@ -179,6 +181,7 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 | Command | What it does |
 | --- | --- |
 | `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office tab of the Esc menu send them |
+| `/furniture` and its presses | Arranges the furniture in a held building somebody else holds, from inside it, and picks up anybody's bedroll left out of doors. X in the inventory opens the panel, and its buttons send the rest. Each change is proved and logged (#2679) |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
 | `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
 | `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office tab of the Esc menu opens them (#2700, #4686, #4885) |
@@ -203,6 +206,14 @@ Two cards on the Office tab of the Esc menu are staff's: the world's stage in th
 | `/world propose <stage>`, `/world confirm <stage> <when>`, `/world drop <when>` | Proposes moving the whole province to another war stage, confirms the move, or drops it |
 | `/companyterms propose <terms>`, `/companyterms confirm <when>`, `/companyterms drop <when>` | Proposes a change to the company's terms, confirms it, or drops it |
 
+## Fishing spots
+
+Staff. Typed in chat.
+
+| Command | What it does |
+| --- | --- |
+| `/fishingspot add <name>`, `/fishingspot remove <name>`, `/fishingspot list` | Stands a set of fishing supplies where you are and names it, takes one away, or lists them. Only a Fisher can fish there |
+
 ## Test progression
 
 `/rankup`, `/setclass` and `/setprofession` change ranks, a class or a profession through the same rules play uses. Playtesters use them on themselves on Dev and Main; admins add `for <person>`. Examples are on [Testing progression](../systems/testing-progression.md).
@@ -217,13 +228,22 @@ Staff. Typed in chat.
 | `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
 | `/event-v1` | Staff manage approved events, review signups, close registration and award exact catalogue items from the Events panel. Sent by the panel, never typed. |
 
+## Watching, and the staff pages
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/spectate #<character number>` | Watches a character from their own view, with your microphone and chat shut until you press Stop spectating or close the menu. Also a button on Staff, People, Online |
+| `/staffpage` | How the pages under Staff, People, and World, Notice boards, ask the server for what they show and make their changes. Sent by those pages, never typed |
+
 ## Crafting
 
 Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office tab of the Esc menu (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | Behind Staff, People, Progression and Give back on the Esc menu (#3167): raises one of somebody's ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Over the limit (1,000 gold, which the Council changes on Give back) a gift waits for a yes from the Council. Sent by the pages' buttons, never typed |
 
 ## Somebody down
 

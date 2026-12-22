@@ -24,10 +24,10 @@
 //   B. With each panel up: a key reaches every key listener the page added,
 //      and a letter typed into one of its boxes is not refused.
 //   C. What each panel does with them: Escape closes the help, maneuver,
-//      board, ride, repair, treat, merchant, journal and party panels, F7
-//      closes the help, the maneuver key closes the maneuvers and a digit
+//      board, ride, repair, treat, merchant, journal and party panels, no
+//      letter or F7 does, the maneuver key closes the maneuvers and a digit
 //      starts one, Escape on a trade walks away, Enter answers the away
-//      prompt, J closes the journal.
+//      prompt.
 //   D. With no panel up, a key aimed at the chat box stops at the bridge and
 //      its letter is refused, and while somebody is typing it goes through.
 //
@@ -89,7 +89,10 @@ yes('the pages index.html loads are read too, the character choice among them ('
 // The Esc menu is one page in many files, read whole under its frame's name.
 const escMenu = require('../../tests/fixtures/esc-menu');
 const PAGES = OVERLAYS.concat(IN_INDEX).filter(function (f) { return f === 'thornswood-menu.js' || escMenu.files.indexOf(f) < 0; });
-function pageText(file) { return file === 'thornswood-menu.js' ? escMenu.source() : read('game', 'ui', file); }
+const THEMED = ['thornswood-help.js', 'thornswood-settings.js'];
+function pageText(file) {
+  return file === 'thornswood-menu.js' ? escMenu.source() : THEMED.indexOf(file) >= 0 ? escMenu.themed(file) : read('game', 'ui', file);
+}
 // A box made by createElement, or by a page's own el() helper over it.
 const BOX = /<input|<textarea|createElement\('(input|textarea)'\)|\bel\('(input|textarea)'/;
 
@@ -129,6 +132,8 @@ const OPEN = {
   } },
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },
+  // The fishing panel: a catch, with its two buttons.
+  'thornswood-fishing.js': { name: 'thornswoodFishing', open(p) { p.win.thornswoodFishing.setData({ open: true, stage: 'result', token: 'a', caught: true, text: 'Salmon \u00b7 9 lb \u00b7 +15 XP' }); } },
   // The carcass panel (#9215).
   'thornswood-carcass.js': { name: 'thornswoodCarcass', open(p) { p.win.thornswoodCarcass.setData({ open: true, name: 'Deer', note: '', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: false, empty: false, can: true }, { step: 'skin', label: 'Skin', parts: ['Deer Hide'], done: false, empty: false, can: false }, { step: 'harvest', label: 'Harvest', parts: [], done: false, empty: true, can: false }, { step: 'butcher', label: 'Butcher', parts: ['Venison'], done: false, empty: false, can: false }] }); } },
   // The Esc menu (#9168): an Office page gives it a tab, and open shows it.
@@ -264,14 +269,13 @@ escCloses('thornswood-merchant.js', 'merchant', function (p) {
 escCloses('thornswood-journal.js', 'journal', function (p) {
   OPEN['thornswood-journal.js'].open(p);
   p.key('j', p.doc.body);
-  yes('C2 J closes the journal', !p.win.thornswoodJournal.isOpen());
+  yes('C2 J has no key of its own any more, and leaves the journal up', p.win.thornswoodJournal.isOpen());
 });
 escCloses('thornswood-help.js', 'help', function (p) {
   p.win.thornswoodHelp.open();
   p.key('k', p.doc.body);
-  yes('C2 another key leaves the help up', p.win.thornswoodHelp.isOpen());
   p.key('F7', p.doc.body);
-  yes('C2 F7, the help key, closes it', !p.win.thornswoodHelp.isOpen());
+  yes('C2 another key leaves the help up, F7 among them', p.win.thornswoodHelp.isOpen());
 });
 escCloses('thornswood-maneuvers.js', 'maneuver', function (p) {
   const m = p.win.thornswoodManeuvers;

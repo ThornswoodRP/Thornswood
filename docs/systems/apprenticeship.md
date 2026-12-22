@@ -97,7 +97,7 @@ All of these have to be true:
 5. It is not a half of your own profession. That door is the sister
    half, above.
 
-What you receive is the novice list. The book on K gains a column for
+What you receive is the novice list. The book in the Esc menu gains a column for
 that half, kinds and counts, the same as your own. You can make those
 novice recipes. You are refused anything above novice, and the line
 says the ceiling is the teaching, not a rank you have failed to grind.
@@ -126,7 +126,7 @@ They hold 2 spells at most, novice, learned from the tome. The three
 gates on [Magic and the College](magic.md) still apply: a semester's
 point and a place under those 2, the spell is novice, and a novice
 spell needs nothing below it. They do not earn the mage's stored spell
-points. They do not pick schools on K. They do not receive the
+points. They do not pick schools in the Esc menu. They do not receive the
 school's placed point.
 
 At the College, a study desk hands them 1 spell point in a
@@ -162,7 +162,7 @@ See [Enchanter](professions/enchanter.md).
 | Hearthcook or Confectioner | The novice meals of that half. |
 | Platewright or Edgewright | The novice pieces of that half. |
 | Bladebinder | Novice staves, and two staff spells from the tome if the student is not an enchanter. |
-| Wardweaver | Novice enchanting of armour and clothing. No recipe rows. |
+| Wardweaver | Novice enchanting of armour and clothing, and the novice soul gem, a lesser from two petty. |
 | Haberdasher or Liverywright | The novice garments of that half. |
 | Charburner or Woodwright | The novice kiln goods, or the novice woodwork, of that half. |
 
@@ -196,8 +196,8 @@ allows that novice list, and it allows a taught half at novice, and
 it refuses both of them above novice by name.
 
 Nothing here is typed. A master looking at somebody they could take
-on sees a row for it on the look prompt, Take on as apprentice, named
-K. K then opens the Masters and apprentices page of the K panel on that
+on sees a row for it on the look prompt, Take on as apprentice, with its
+key. That opens Masters in the Esc menu on that
 person, with a Take on button for each half or school it could be, so
 a master of two picks which there. The person accepts or refuses on
 the prompt, the same as a party or a trade, and nothing is recorded

@@ -48,6 +48,7 @@ yes('no waitWord call anywhere is handed what stock.left answered unconverted',
 const code = [source.slice(begin, end),
   ...['FISH_BY_BASE', 'FISH_TUNING', 'GAME_BY_BASE', 'GAME_TUNING', 'RACKS_BY_HAND', 'RACK_OWNERS'].map(table),
   "const RANK_LADDER=['novice','advanced','expert','master'];",
+  /^const LONGFIN_WATER = .*$/m.exec(source)[0],
   ...['isFish', 'isGame', 'idOf', 'mintedEntry', 'addItem', 'addItemsAtomic', 'waitWord', 'classGate', 'rankStep', 'rankWord',
     'creditWork', 'economyGathered', 'withinResourceReach', 'fish', 'rackOf', 'game'].map(fn)].join('\n');
 const copy = v => v == null ? null : JSON.parse(JSON.stringify(v));
@@ -82,37 +83,31 @@ const stock = context.__thornswoodResourceStock;
 
 function firstOf(tbl, rank) { return Object.keys(tbl).find(k => tbl[k].rank === rank); }
 const noviceFish = firstOf(context.FISH_BY_BASE, 'novice');
-// Longfin markers require the quest controller. Use an ordinary master nest
-// for the stock-duration regression and separately prove the reserved water
-// cannot fall through when that controller is unavailable.
 const longfin = '154a5:Thornswood-Content.esp';
 const masterFish = Object.keys(context.FISH_BY_BASE).find(k => k !== longfin && context.FISH_BY_BASE[k].rank === 'master');
 const noviceRack = firstOf(context.GAME_BY_BASE, 'novice'), expertRack = firstOf(context.GAME_BY_BASE, 'expert');
 yes('the tables have a novice and a master water, a novice and an expert rack',
   !!noviceFish && !!masterFish && !!noviceRack && !!expertRack);
 
-const t0 = time;
-yes('a novice water gives a catch', /^You take /.test(context.fish(1, 71, noviceFish)));
-yes('the stock counts its wait in milliseconds: ' + stock.left(71, 600000), stock.left(71, 600000) === 600000);
-let line = context.fish(1, 71, noviceFish);
-yes('with ten minutes left the water says so: "' + line + '"', line === 'This water is fished out for now. 10 minutes to go.');
-yes('and not the 166 hours of #1826', line.indexOf('166 hours') < 0);
-time = t0 + 9 * 60000 + 30000;
-line = context.fish(1, 71, noviceFish);
-yes('with thirty seconds left: "' + line + '"', line === 'This water is fished out for now. 30 seconds to go.');
-time = t0 + 600000 - 1;
-line = context.fish(1, 71, noviceFish);
-yes('with one millisecond left it says a second, not nothing: "' + line + '"', line === 'This water is fished out for now. 1 second to go.');
-time = t0 + 600000;
-yes('at ten minutes the water gives again', /^You take /.test(context.fish(1, 71, noviceFish)));
-
-const t1 = time;
+// The longfin water gives through the Alchemist's work alone, which takes from the stock.
+const MASTER_WAIT = 14400000;
+yes('an ordinary water gives a pole nothing: that is a fish trap\'s',
+  context.fish(1, 71, noviceFish) === null && context.fish(1, 71, masterFish) === null);
 yes('reserved longfin cannot give an ordinary catch without its quest controller',
-  context.fish(1, 72, longfin) === 'This longfin water is unavailable for now.' && stock.left(72, 14400000) === 0);
-yes('a master water gives a catch', /^You take /.test(context.fish(1, 72, masterFish)));
-time = t1 + 15 * 60000;
-line = context.fish(1, 72, masterFish);
-yes('a master water fifteen minutes on: "' + line + '"', line === 'This water is fished out for now. 3 hours and 45 minutes to go.');
+  context.fish(1, 72, longfin) === 'This longfin water is unavailable for now.' && stock.left(72, MASTER_WAIT) === 0);
+context.__thornswoodQuests = { longfinScarce: (actor, ref) => stock.take(ref, MASTER_WAIT, () => true).ok ? { ok: true, count: 1 } : { ok: false } };
+const t0 = time;
+yes('with the work the longfin water gives a catch', /^You take 1 /.test(context.fish(1, 72, longfin)));
+yes('the stock counts its wait in milliseconds: ' + stock.left(72, MASTER_WAIT), stock.left(72, MASTER_WAIT) === MASTER_WAIT);
+let line = '';
+for (const [left, says] of [[MASTER_WAIT, '4 hours'], [13500000, '3 hours and 45 minutes'], [600000, '10 minutes'],
+                            [30000, '30 seconds'], [1, '1 second']]) {
+  time = t0 + MASTER_WAIT - left;
+  line = context.fish(1, 72, longfin);
+  yes('with ' + left + ' ms left: "' + line + '"', line === 'This water is fished out for now. ' + says + ' to go.');
+}
+time = t0 + MASTER_WAIT;
+yes('once the wait is over the water gives again', /^You take 1 /.test(context.fish(1, 72, longfin)));
 
 const t2 = time;
 yes('a novice rack gives', /^You take /.test(context.game(2, 73, noviceRack)));

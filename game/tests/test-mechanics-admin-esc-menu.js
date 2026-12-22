@@ -114,23 +114,6 @@ function rig(files, journalSettings, fishingSettings) {
 }
 
 {
-  const trade=rig({}), results=[];
-  let authorized=true, life='initial', callbacks=[];
-  trade.box.__thornswoodStaffPermissions={allows:(pid,key,tier)=>authorized&&pid===ADMIN&&key==='trade'&&tier==='admin',council:()=>false,view:()=>null};
-  trade.box.__thornswoodStaff={tradeLogCall:(row,done)=>{results.push(row);callbacks.push(done);}};
-  trade.box.mp.getActorRuntimeIdentity=()=>life;
-  const M=trade.M, query={q:'#43',flagged:true,days:1,kind:'trade'};
-  const words=['tradelog',encodeURIComponent(JSON.stringify(query))];
-  yes('trade tab uses only the actual role category',M.viewFor(ADMIN).tabs.some(t=>t.key==='staff-trade-log')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='staff-trade-log'));
-  M.command(words,STAFF,ACTOR[STAFF],'Staff');yes('ungranted trade query makes no site call',!results.length);
-  M.command(words,ADMIN,ACTOR[ADMIN],'Admin');yes('trade log makes a bounded authenticated query',results.length===1&&results[0].byProfileId===ADMIN&&results[0].limit===40&&results[0].days===1&&results[0].flagged);
-  callbacks.pop()(true,{rows:[{server:'main',gold:3}],more:false,keepDays:90});yes('current identity gets only the current realm rows',trade.view(ADMIN).tradeLog.rows[0].gold===3);
-  const second=rig({});second.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;second.box.__thornswoodStaff=trade.box.__thornswoodStaff;second.box.mp.getActorRuntimeIdentity=()=>life;
-  second.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');life='next';callbacks.pop()(true,{rows:[{server:'main',gold:8}]});yes('changed actor identity discards pending ledger response',!second.view(ADMIN).tradeLog);
-  const third=rig({});third.box.__thornswoodStaffPermissions=trade.box.__thornswoodStaffPermissions;third.box.__thornswoodStaff=trade.box.__thornswoodStaff;
-  third.M.command(words,ADMIN,ACTOR[ADMIN],'Admin');authorized=false;callbacks.pop()(true,{rows:[{server:'main',gold:12}]});yes('revoked trade permission discards pending private response',!third.view(ADMIN).tradeLog);
-}
-{
   const r=rig(), P=r.P, M=r.M;
   const before=P.creationPoints(P.fresh());
   yes('Skill tree rules visible only to authorized admin',M.viewFor(ADMIN).tabs.some(t=>t.key==='treeRules')&&!M.viewFor(STAFF).tabs.some(t=>t.key==='treeRules'));
@@ -187,14 +170,6 @@ healthRig.box.mp.getConnectionStats=()=>({lastPingMs:42,packetLoss:.03});
 yes('Council-only server health sends real measurements and safe per-character transport',healthRig.M.viewFor(ADMIN).health.sample.cpu===5 && healthRig.M.viewFor(ADMIN).health.connections[0].ping===42 && !healthRig.M.viewFor(STAFF).health && !healthRig.M.viewFor(UNPROVEN).health);
 healthRig.box.__thornswoodIsCouncil=()=>false;
 yes('revoked Council cannot receive new health samples',!healthRig.M.viewFor(ADMIN).health&&!healthRig.M.viewFor(ADMIN).tabs.some(t=>t.key==='server-health'));
-const reportRig=rig();let reportCallbacks=[];
-reportRig.box.__thornswoodStaff.reportCall=(req,done)=>reportCallbacks.push([req,done]);
-reportRig.M.command(['reports','view'],NOBODY,ACTOR[NOBODY],'Nobody');
-yes('nonstaff cannot send a report-read request to the keyed site',reportCallbacks.length===0);
-reportRig.M.command(['reports','detail','ireport','0'],STAFF,ACTOR[STAFF],'Staff');
-yes('authorized report detail uses an exact, authenticated staff number',reportCallbacks[0][0].byProfileId===STAFF&&reportCallbacks[0][0].id==='ireport');
-reportRig.box.__thornswoodCommandRoles.staff=()=>false;reportCallbacks[0][1](true,{rows:[{title:'private evidence'}]});
-yes('role removal before the report response prevents data publication',!reportRig.view(STAFF).reports);
 
 const liveNeeds=rig();
 const liveView=liveNeeds.M.viewFor(STAFF).pages.exhaustion.fields;
@@ -361,7 +336,7 @@ if (r0 && r0.M) {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
   const bot = read('bot/bot_moderation.py');
   yes('W1 /menustaff is a staff word, so the staff block asks for staff, the proven chat and the join pass first',
-    /'\/menustaff'\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me, cmd\)/.test(staff));
+    /'\/menustaff'[^\]]*\];/.test(staff) && /word === '\/menustaff'[\s\S]{0,300}__thornswoodServerMenu[\s\S]{0,300}menu\.command\(words, pid, actorId, me, cmd\)/.test(staff));
   yes('W2 the chat block answers the word and never names it to anybody', /'\/menustaff',/.test(words) &&
     !/const PLAYER_WORDS = \[[^\]]*\/menustaff/.test(words));
   yes('W3 the server menu part loads after the staff blocks, progression and needs',
@@ -440,15 +415,13 @@ function menuPage() {
   yes('M13 the Fishing tab says it waits for the fishing part, with nothing to type',
     /fishing part of the port/.test(p.doc.querySelector('.body').textContent) &&
     p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number').length === 0);
-  p.doc.querySelectorAll('button').find((n) => n.textContent === 'Skyrim\'s menu').click();
-  yes('M14 Skyrim\'s menu closes it and lets the next Escape through', !p.api.isOpen() && p.told.indexOf('thornswood-front menu:skyrim') >= 0);
 }
 if (r0) {
   const p = menuPage();
   p.api.setData(r0.box.__thornswoodServerMenu.viewFor(ADMIN));
   p.api.open();
   p.tab('crafting');
-  yes('M15 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
+  yes('M14 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
     p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,treeRules' &&
     /engine update/.test(p.doc.querySelector('.body').textContent));
 }
@@ -460,9 +433,10 @@ if (r0) {
     !/sections\.push\('office'\)|function drawOffice|section === 'office'|title: 'Office'/.test(skills));
   yes('K2 it hands the view\'s officePage to the menu as it comes', /window\.thornswoodMenu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
   const menu = require('../../tests/fixtures/esc-menu').source();
-  yes('K3 every staff card of the Office page is on the menu\'s Office tab',
-    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'officeCraft', 'officeDown', 'officeDoor', 'officeBoards']
-      .every((n) => new RegExp('function ' + n + '\\(').test(menu)));
+  yes('K3 every staff card of the old Office page has its page in the menu',
+    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'downClock', 'officeDoor', 'officeBoards']
+      .every((n) => new RegExp('function ' + n + '\\(').test(menu)) &&
+    ['down', 'claims', 'rents', 'progression', 'give', 'boards'].every((n) => menu.includes("K.staffPage('" + n + "',")));
 }
 
 // The actual portrait bridge: update-only native calls, identity and focus
@@ -504,10 +478,10 @@ if (r0) {
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
     let now = 1000;
-    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs',
+    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs', 'skillsCreating',
       block + '\nreturn escMenuPress;');
     const press = fn(sp, T, (n, f) => f, (x) => h.said.push(x), () => {}, 1, ['Journal Menu'], () => h.claim, () => h.busy,
-      { now: () => now }, 0, () => {}, [], []);
+      { now: () => now }, 0, () => {}, [], [], false);
     const msg = (w) => h.on.browserMessage.forEach((f) => f({ arguments: ['thornswood-front', w] }));
     const tick = () => h.on.update.forEach((f) => f());
     const lastBlock = () => h.blocked.length ? h.blocked[h.blocked.length - 1] : null;

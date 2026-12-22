@@ -295,7 +295,7 @@ try {
     # ---- 8. a revision that adds plugins ------------------------------------
     Fresh $v2
     Put 'records/collection.json' '{"collection":"abc","revision":4,"plugins":[{"name":"A.esm","master":true},{"name":"New.esp","master":false,"after":["B.esp"]},{"name":"B.esp","master":false},{"name":"M.esp","master":true},{"name":"Off.esp","master":false,"enabled":false}]}'
-    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[' + ((@('A.esm', 'New.esp', 'B.esp', 'M.esp', 'Off.esp') | ForEach-Object { '{"name":"' + $_ + '","size":12,"sha256":"' + ('0' * 64) + '"}' }) -join ',') + ']}')
     $env:TS5191_MOVED = 'the moved catalogue'
     TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'revision 4') | Out-Null
     $rev4 = (TGit @('rev-parse', 'HEAD')) -join ''
@@ -318,6 +318,9 @@ try {
     Yes ('8 a new master goes on the end of the masters and a new plugin on the end, Thornswood-Last.esp last: ' + ($o8.Names -join ', ')) (
         ($o8.Names -join ',') -eq 'Skyrim.esm,Update.esm,Dawnguard.esm,HearthFires.esm,Dragonborn.esm,A.esm,M.esp,B.esp,Thornswood-Content.esp,New.esp,Thornswood-Last.esp')
     Yes '8 a plugin the record switches off is not added' ($o8.Names -notcontains 'Off.esp')
+    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[' + ((@('A.esm', 'B.esp', 'M.esp') | ForEach-Object { '{"name":"' + $_ + '","size":12,"sha256":"' + ('0' * 64) + '"}' }) -join ',') + ']}')
+    Yes '8 a plugin the record names before its revision is published is not added' ((Get-ThornswoodContentOrder -Repo $co).Names -notcontains 'New.esp')
+    Fresh $rev4
     Put 'records/collection-dropped.json' '{"collection":"abc","revision":3,"dropped":[{"name":"B.esp"}]}'
     Yes '8 collection-dropped.json for another revision takes nothing out' ((Get-ThornswoodContentOrder -Repo $co).Names -contains 'B.esp')
     Put 'records/collection-dropped.json' '{"collection":"abc","revision":4,"dropped":[{"name":"B.esp"}]}'

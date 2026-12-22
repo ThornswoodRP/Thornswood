@@ -286,6 +286,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the model node reader
   - Check the script call reader
   - Check the model trigger reader
+  - Check the belt loop reader
   - Run the voice service's /health harness
   - Check NPC population policy
   - Check the dungeon tier copies
@@ -344,7 +345,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   **Gate harnesses** and the **Gate harnesses on Linux**, and on a pull request **Build
   check result** passes only when all of them did, or, for the gate's
   shares, were skipped because the pick said they had nothing to check
-  (#3683, #5292, #5293). It also waits for **Keep this commit's gate map**,
+  (#3683, #5292, #5293). A change that adds a harness to `tests` has one
+  check more, **New harnesses are in the right folder**, which must pass too
+  (#9702): it traces what each new one reads, on the pull request and again
+  in the merge queue, and refuses one that reads only one product and
+  belongs in that product's own `tests` folder.
+  It also waits for **Keep this commit's gate map**,
   so the run has ended when main's build looks for the map, but that job
   never fails it (#5961).
   The repository is public since 30 Oct 2026, so hosted minutes are free, and
