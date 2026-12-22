@@ -1225,6 +1225,25 @@ $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '
 YesR '  -Plugins with no -Records is refused' ($r.Code -eq 1 -and $r.Out -match '-Records names no editor id pattern') $r
 $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '../Eyes.esp', '-Records', 'Eyes*')
 YesR '  a plugin path that leaves the archive is refused' ($r.Code -eq 1 -and $r.Out -match 'is not a plugin of the archive') $r
+# -Movie, -Functions and -Made (#9531): what a menu movie's functions do, read
+# with List-MovieActions.py from the archive, and the movie never kept.
+$mm = Join-Path $T 'moviemod'
+New-Item -ItemType Directory -Force -Path (Join-Path $mm 'interface') | Out-Null
+$pyExe = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)[0].Source
+& $pyExe (Join-Path $PSScriptRoot 'movie-actions-cases.py') --write (Join-Path $mm 'interface/colors.swf')
+Plugin (Join-Path $mm 'Colors.esp') 0
+$movieArc = Join-Path $T 'moviemod.7z'
+Push-Location $mm; & $sz a -t7z -y $movieArc '*' | Out-Null; Pop-Location
+Control @{ serve = @{ '8662' = @{ path = $movieArc; name = (Split-Path -Leaf $movieArc) } } }
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Movie', 'interface/colors.swf', '-Functions', 'Colors.show')
+YesR '#9531 -Movie and -Functions list what a function of a movie does with List-MovieActions.py' ($r.Code -eq 0 -and $r.Out -match '"function": "Colors\.show"' -and $r.Out -match '"do": "Push"' -and $r.Out -match '"ok": true' -and $r.Out -notmatch 'nexus-file-1932') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Movie', 'interface/other.swf')
+YesR '#9531   a movie the archive does not have is refused' ($r.Code -eq 1 -and $r.Out -match 'interface/other\.swf is not a file of the archive') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Movie', '../colors.swf')
+YesR '#9531   a movie path that leaves the archive is refused' ($r.Code -eq 1 -and $r.Out -match 'is not a movie of the archive') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Functions', 'Colors.show')
+YesR '#9531   -Functions with no -Movie is refused' ($r.Code -eq 1 -and $r.Out -match '-Movie names none') $r
+Control @{ serve = @{ '8662' = @{ path = $eyesArc; name = (Split-Path -Leaf $eyesArc) } } }
 AddFile $hairArc $hair
 Perm @{ 1111 = 'allowed'; 47618 = 'not stated'; 192001 = 'ours'; 192762 = 'ours' }
 $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
