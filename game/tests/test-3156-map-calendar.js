@@ -22,6 +22,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { realmClock } = require('../../tests/stand-in-server.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -61,10 +62,12 @@ process.chdir(tmp);
 const made = {};
 const sets = [];
 let online = [];
-// The realm's game clock, plain (on UTC) until staff set it (#9741).
-let realm = { realMs: 0, gameMs: 0, rate: 1 };
+// The realm's game clock, plain (on UTC) until staff set it (#9741), answering
+// as the engine does: with the time now, never the anchor staff set.
+let realmNow = 0;
+let realm = realmClock(function () { return realmNow; });
 global.mp = {
-  getRealmClock: function () { return realm; },
+  getRealmClock: function () { return realm.get(); },
   makeProperty: function (name, opts) { made[name] = opts; },
   get: function (id, key) { return (id === 0 && key === 'onlinePlayers') ? online.slice() : ''; },
   set: function (id, key, value) { sets.push({ id: id, key: key, value: value }); }
@@ -116,15 +119,25 @@ yes('turnsAt is a week after the count for the first season, and each later one 
   S.turnsAt(EPOCH - 1000) === EPOCH + WEEK);
 
 const now = EPOCH + 2 * WEEK + 4 * 24 * H;   // autumn, three days left
+realmNow = now;
 const v = C ? C.at(now) : null;
 const zone = -new Date(now).getTimezoneOffset();
 yes('the calendar is the season, the next one, when it turns, and the server zone',
   !!v && v.season === 'autumn' && v.next === 'winter' && v.turns === EPOCH + 3 * WEEK &&
   v.off === zone && typeof v.tz === 'string');
+yes('the engine answers for a clock nobody set with the time now, not 0', realm.get().realMs === now && realm.get().gameMs === now);
 yes('the plain realm clock says the game hour is on UTC (#9741)', !!v && v.clock === 'utc');
-realm = { realMs: now - 1000, gameMs: now, rate: 2 };
-yes('a game clock staff set says so', !!C && C.at(now).clock === 'staff');
-realm = { realMs: 0, gameMs: 0, rate: 1 };
+realm.set(now, now + 3 * H, 1);
+yes('an hour staff set says so, at the normal rate too', !!C && C.at(now).clock === 'staff');
+realm.set(now, now, 20);
+yes('a rate staff set says so, from its first moment', !!C && C.at(now).clock === 'staff');
+realmNow = now + 60000;
+yes('and a minute later', !!C && C.at(realmNow).clock === 'staff');
+realm.set(0, 0, 1);
+yes('staff setting it back says UTC again', !!C && C.at(realmNow).clock === 'utc');
+global.mp.getRealmClock = function () { return { realMs: now }; };
+yes('an answer without the game time or the rate says neither', !!C && C.at(now).clock === '');
+global.mp.getRealmClock = function () { return realm.get(); };
 yes('the zone name is short or empty, never a sentence', !!v && /^([A-Za-z][A-Za-z0-9+:-]{1,8})?$/.test(v.tz));
 
 online = [7, 9];
@@ -149,11 +162,11 @@ online = [7, 9];
 if (C) { C.pass(EPOCH + 3 * WEEK + 3000); }
 yes('somebody who went off and came back is set again once', sets.length === 1 && sets[0].id === 9);
 sets.length = 0;
-realm = { realMs: EPOCH, gameMs: EPOCH, rate: 3 };
+realm.set(realmNow, realmNow, 3);
 if (C) { C.pass(EPOCH + 3 * WEEK + 4000); }
 yes('when staff set the game clock, everybody online is told the hour is theirs',
   sets.length === 2 && sets.every(function (s) { return s.value.clock === 'staff'; }));
-realm = { realMs: 0, gameMs: 0, rate: 1 };
+realm.set(0, 0, 1);
 
 // The client script, the way the engine runs it: every update, ctx.value and
 // ctx.state, sharing globalThis with the front.
