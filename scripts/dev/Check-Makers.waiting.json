@@ -50,12 +50,6 @@
       "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
     },
     {
-      "desc": "c8864:Skyrim.esm",
-      "name": "Large Dwemer Plate Metal",
-      "issue": "#8415",
-      "why": "the Smith draws dwarven oil from it at the smelter (#4675), and nothing hands out any Dwemer scrap yet."
-    },
-    {
       "desc": "2e4e4:Skyrim.esm",
       "name": "lesser soul gem",
       "issue": "#4673",

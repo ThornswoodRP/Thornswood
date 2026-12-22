@@ -437,7 +437,7 @@ yes('E9 and not once the next life is field dressed', !realStock.carry(99, () =>
 const act = gm.slice(gm.indexOf("mp.onActivate = guard('onActivate'"));
 yes('E10 a press asks the carcass block about a dropped carcass before anything else claims it',
   /carcassWork\.pressedItem\(casterRefrId, refrId, baseDesc\)/.test(act) &&
-  act.indexOf('carcassWork.pressedItem') < act.indexOf('chargen.activateHallDoor') &&
+  act.indexOf('carcassWork.pressedItem') < act.indexOf('chargen.activateInHall') &&
   /if \(carcassLine === ''\) return;/.test(act));
 yes('E11 a body carried off comes back when it stands up', /carcassWork\.onStand\(actorId\)/.test(gm.slice(gm.indexOf("mp.onRespawn = guard('onRespawn'"))));
 yes('E12 the page draws Carry and Pick up as a step whose button sends /carcass carry',
