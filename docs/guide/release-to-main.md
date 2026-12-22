@@ -61,9 +61,28 @@ The gamemode command, then the server command, is the live pair. `-GamemodeOnly`
 
 ## A hotfix
 
-A hotfix is the one live release that does not come off `main`: the live build plus one fix, and nothing else that has merged since. The branch starts from the tag of the release that is live and carries only the fix, and the fix also goes to `main` through its own pull request, or the next main release loses it. It goes live on Patrick's approval, like any other release.
+A hotfix is the one live release that is not a build of `main`: the build Main runs plus one fix, and nothing else that has merged since. It is for something on Main that cannot wait for everything Dev is trying. It goes live on Patrick's approval, like any other release (Patrick, 21 Dec, [#9810](https://github.com/ThornswoodRP/Thornswood/issues/9810)).
 
-There is no way to send one today. The way that was here used Ship, which writes a feed no launcher has read since #5608. The path through GitHub's releases is #9810 (decided by Patrick on 21 Dec). Until it is in, an urgent fix is merged like any other and goes to Main with the build that carries it.
+1. Merge the fix to `main` through its own pull request, like any other change. A hotfix takes only what `main` has, so the next ordinary build carries the fix too and nobody has to bring it back.
+2. Start [hotfix.yml](../../.github/workflows/hotfix.yml) with that pull request's number. Several go with spaces between.
+
+```powershell
+gh workflow run hotfix.yml --ref main -f fix=<pull request number>
+```
+
+3. The rest runs by itself. It puts the fix on the build Main runs, takes the next build number, runs every check over it, and builds and signs it the way every release is built. Then the box plays the bot pass on a copy of the live server with the hotfix in it (Patrick's choice, 21 Dec: Dev does not run a hotfix, because Dev has everything else in it). When that passes, its promotion waits for Patrick in the Main environment, saying which build it is a hotfix on.
+
+Once a hotfix is waiting, it goes ahead of an ordinary build that was waiting too. When it is decided, the build Dev runs is asked for again by itself.
+
+What stops one, each time with the reason on the run:
+
+- The fix changes lines that another change on `main` changed first. It needs that change, so it goes to Main with the next ordinary build.
+- The fix changes nothing Main runs. The site and the Discord bot take every merge by themselves and need no hotfix.
+- Main moved to another build while it waited. Start it again for the same fix.
+
+While Main runs a hotfix, a build from before its fix cannot be promoted, since it would put the fault back. A build that Dev was already running with a lower number than the hotfix is not promoted either; the next merge's build has both.
+
+The first hotfix can stand only on a build that has this path in it. Until Main runs one, promote the build Dev runs instead.
 
 ## How a release goes out
 
@@ -165,11 +184,8 @@ command for each, and still exits 0: a release that is on the feed, in #updates 
 on the server is out. Both halves ask before they act, so
 `Publish-PostShip.ps1` can be run again by hand.
 
-**A hotfix** is the one live release that does not come off main (decided by
-Patrick on 24 Sep). A branch named `hotfix/...` starts from the commit the live
-release was built from and carries only the fix. The fix also goes to main
-through its own pull request, or the next main release loses it. How it is
-built and sent is #9810; until that is in there is no way to send one
+**A hotfix** is the one live release that is not a build of main: the build
+Main runs plus one fix, by a workflow of its own and never a Ship
 ([A hotfix](#a-hotfix)).
 
 Everything else, and which one each change needs, is the list in [After a

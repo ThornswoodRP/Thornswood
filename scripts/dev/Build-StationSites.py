@@ -152,6 +152,9 @@ if HERE not in sys.path:
 import gamemode_source  # noqa: E402
 import own_plugins  # noqa: E402
 
+sys.path.insert(1, os.path.join(HERE, '..', 'mods'))
+import content_ids  # noqa: E402
+
 
 def _module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -300,10 +303,20 @@ RULES = {
             'injury.md).'),
 }
 
+def site_ref(name, site):
+    """The placement's form id: the one the row was given, or its name's. A
+    site the server stands is no placement of the plugin's and has none."""
+    if site.get('stand') == 'server':
+        return None
+    held = content_ids.own_id('site ' + name) & 0xFFFFFF
+    return '%x:%s' % (site.get('ref', held), CONTENT)
+
+
 # THE SITES. kind, where, anchor (the reference the spot is measured from),
 # the space it stands in (a worldspace, or the interior cell), ref: the
 # placement's form id in Thornswood-Content.esp, which never changes once
-# given. point: what the rule measures the anchor against (a kiln's town
+# given. A new site leaves ref out and gets the one its name works out to
+# (site_ref, scripts\mods\content_ids.py), so nobody picks the next number. point: what the rule measures the anchor against (a kiln's town
 # forge, a quarry's town forge or anvil, a hive's farm point).
 SITES = {
     # Kilns: the chopping block nearest the town's forge, 1,000 units or more from its bench.
@@ -957,6 +970,12 @@ def main():
                  for row in (lo_doc.get(key) or {}).get('swapped', [])}
     with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
         seam_ids = {row['id'] for row in json.load(f)['seams']}
+    # The scenery sacks given their container (#9500) stay the placement they
+    # were, so the world is measured with each sack where it stood. The Dwemer
+    # wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
+    # ruin's room; no station is measured there, and one that is stops below.
+    sacks = {row['ref'] for row in (lo_doc.get('scenerySacks') or {}).get('opened', [])}
+    wreckage = {row['ref']: row['cell'] for row in (lo_doc.get('dwemerWreckage') or {}).get('wreckage', [])}
     for n in OURS_AFTER:
         # Made in the Data folder from its recipe since #2791 (own_plugins.py).
         pl = wb.Plugin(own_plugins.plugin_path(args.data, n), n)
@@ -964,6 +983,7 @@ def main():
         pl.walk(lambda tag, p, size, flags, fid, w, c: placed.append((fid, flags)) if tag == b'REFR' else None,
                 tops={b'WRLD', b'CELL'})
         named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
+        seen_sacks, seen_wreckage = set(), set()
         other_live = set(lo_doc.get('questSatchels', []))
         other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
                           if lo_doc.get(key))
@@ -987,6 +1007,12 @@ def main():
                 if i == len(pl.masters) and (fid & 0xFFFFFF) in seam_ids:
                     seen_seams.add(fid & 0xFFFFFF)
                     continue
+                if desc in sacks:
+                    seen_sacks.add(desc)
+                    continue
+                if identity in wreckage:
+                    seen_wreckage.add(identity)
+                    continue
             if n == 'Thornswood-Last.esp' and desc and flags & DISABLED and not flags & DELETED:
                 if desc == gate_off and not seen_gate:
                     seen_gate = True
@@ -1004,6 +1030,9 @@ def main():
             return 1
         if n == 'Thornswood-Last.esp' and (seen_swaps != ore_swaps or seen_seams != seam_ids):
             print('STOP. %s does not match the recorded ore swaps and placed seams; rebuild it first.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and (seen_sacks != sacks or seen_wreckage != set(wreckage)):
+            print('STOP. %s does not match the recorded scenery sacks and Dwemer wreckage; rebuild it first.' % n)
             return 1
         if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
             print('STOP. %s is missing the disabled Ysgramor gate.' % n)
@@ -1083,6 +1112,11 @@ def main():
     for site in candidates:
         for k, r in candidates[site]:
             keys.add(k)
+    wrecked = sorted(ref for ref, cell in wreckage.items() if key_of(cell) in interiors)
+    if wrecked:
+        print('STOP. Thornswood-Last.esp places Dwemer wreckage in a room a station is measured in (%s); '
+              'this table would have to read it.' % ', '.join(wrecked[:6]))
+        return 1
     scan = Scan(plugins, world, keys, regions, interiors, set())
     gate = CellGate(order, args.data, scan, plugins)
     skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases}
@@ -1138,7 +1172,7 @@ def main():
         row = {
             'kind': s['kind'],
             'where': s['where'],
-            'ref': '%x:%s' % (s['ref'], CONTENT) if s.get('ref') is not None else None,
+            'ref': site_ref(site, s),
             'base': '%x:%s' % (KINDS[s['kind']]['base'], KINDS[s['kind']].get('plugin', CONTENT)),
             'anchor': world.desc(k),
             'anchorEdid': b[1] if b else '',

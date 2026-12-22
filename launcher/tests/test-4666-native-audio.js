@@ -35,7 +35,8 @@ check('render stays stereo and receives the spatial mix', /FloatFormat\(VoiceMix
 check('capture stays one mono frame per Opus encode while talking', capture.includes('new float[VoiceMix.Frame]') &&
   /if \(!micLive\) return;[\s\S]*?encoder\.Encode\(pcm, VoiceMix\.Frame, packet, packet\.Length\)/.test(session));
 check('both workers use the Windows watcher and the existing selection policies',
-  /using var watcher = WatchDefaults\(enumerator, label\);[\s\S]*?VoiceEndpointWorker\.Run\(flow, stopping, watcher\?\.Changes/.test(audio) &&
+  /using var watcher = WatchDefaults\(enumerator, changes, label\);[\s\S]*?VoiceEndpointWorker\.Run\(flow, stopping, changes/.test(audio) &&
+  /new VoiceDefaultDevices\(enumerator, changes\)/.test(audio) &&
   audio.includes('Mics.OpenForVoice(enumerator, cfg') && audio.includes('AudioOutput.OpenForVoice(enumerator, cfg.AudioOutputId'));
 const mics = app('Mics');
 const picker = app('AudioDevicePicker');

@@ -78,6 +78,9 @@ namespace Thornswood
             Last = this;
         }
 
+        public void Filter(bool on) { }
+        public void MicrophoneChosen() { }
+
         public void Start()
         {
             BeforeStart?.Invoke();

@@ -636,6 +636,7 @@ namespace Thornswood
 
             // Chat and queue tokens use the bridge as soon as Skyrim launches.
             // Native audio waits for the game to choose a character.
+            Voice.OnMicrophone = delegate (string name) { Dispatcher.UIThread.Post(delegate { MicrophoneFromGame(name); }); };
             Voice.Start(delegate (string m) { Log(m); }, cfg);
 
             // The theme starts once the window is on screen: ApplicationIdle

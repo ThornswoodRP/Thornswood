@@ -2,7 +2,7 @@
 /*
   test-4362-roster-held-timer.js
 
-      node tests/test-4362-roster-held-timer.js
+      node game/tests/test-4362-roster-held-timer.js
 
   #4362. The roster block posted the book to the site on every change, and
   every post ran the held report: door.json and allowed.json read again and
@@ -25,7 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const gm = fs.readFileSync(GM, 'utf8').split(String.fromCharCode(13)).join('');
 let pass = 0, fail = 0;
