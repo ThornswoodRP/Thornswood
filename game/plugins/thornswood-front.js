@@ -11924,6 +11924,7 @@
       Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
+      Game hour 3:46 PM, on UTC
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
@@ -11944,6 +11945,16 @@
     the clock the sky already runs on. Yours shows only when your zone is not
     the server's. Before the server has said anything, the date shows alone.
 
+    THE GAME HOUR (#9741) is the hour the sky and the game's own menus show,
+    the GameHour global (0x38), which the engine's TimeService sets from UTC
+    (#9083). It is neither the server clock nor yours, so without this line
+    the game's 5:23 PM next to "Server clock 10:24 AM MST, yours 12:24 PM"
+    read as two clocks that disagree. The line reads the global itself rather
+    than working the hour out again, so it always shows what the game shows.
+    After it comes the clock the server says the hour is on: "on UTC" for the
+    plain realm clock, "set by staff" once staff moved the hour or its rate on
+    the staff panel, nothing before the server has said.
+
     Read once a second while the map is up, and written to the page only when
     a line changed, which is once a minute.
   */
@@ -11957,6 +11968,7 @@
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
   const GAME_DAYS_PASSED = 0x39;
+  const GAME_HOUR = 0x38;
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
@@ -12051,8 +12063,26 @@
     return line;
   }
 
+  function mapGameHourLine(cal) {
+    let h;
+    try {
+      const gv = sp.GlobalVariable.from(sp.Game.getFormEx(GAME_HOUR));
+      h = gv ? gv.getValue() : NaN;
+    } catch (e) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour could not be read: ' + e); }
+      return '';
+    }
+    if (typeof h !== 'number' || !(h >= 0 && h < 24)) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour reads ' + h + ', so no game hour'); }
+      return '';
+    }
+    const mins = Math.floor(h * 60);
+    const on = cal && cal.clock === 'utc' ? ', on UTC' : cal && cal.clock === 'staff' ? ', set by staff' : '';
+    return 'Game hour ' + clock12(Math.floor(mins / 60), mins % 60) + on;
+  }
+
   function mapCalendarLines(now) {
-    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now)]
+    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now), mapGameHourLine(mapCalendar)]
       .filter(function (l) { return !!l; });
   }
 
