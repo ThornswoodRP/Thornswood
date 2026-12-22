@@ -488,9 +488,10 @@ is still in disrepair for whoever presents the deed.
 A holder can furnish the place (#2679, the full list #9255). Every piece is
 an item first: somebody makes it, anybody can sell or buy one in an ordinary
 [Trade](trade.md), and setting it down uses it up. The catalog is
-`game/data/furniture.json`: the pieces in it are the game's own furniture,
-sorted into categories, and the category says who makes a piece, where, and
-what it takes.
+`game/data/furniture.json`: the pieces in it are the game's own furniture and
+the two [fish tanks](classes/fisher.md) of the game's fishing plugin, sorted into
+categories, and the category says who makes a piece, where, and what it takes.
+The tanks are large odds and ends that take quarried stone, clay and iron.
 
 | Made by | Where | Categories |
 |---|---|---|
