@@ -54,7 +54,7 @@ function audit(p,label,minimum){
 }
 {
   // The K view's officePage is the Esc menu's Office tab since 14 Dec 2026.
-  const p=page('skills'),api=p.win.thornswoodSkills;p.run('menu',fs.readFileSync(path.join(uiRoot,'thornswood-menu.js'),'utf8'));const menu=p.win.thornswoodMenu;
+  const p=page('skills'),api=p.win.thornswoodSkills;p.run('menu',require('../../tests/fixtures/esc-menu').source());const menu=p.win.thornswoodMenu;
   api.setData(null,{panel:{class:'hunter',profession:'smith',half:'edgewright',ranks:{},tree:{},points:0,
     officePage:{staff:true,door:{name:'A house',by:'Brenna',ours:true,staff:true,owing:[{pid:12,name:'Corvin',owed:20}]},
       company:{fields:[{key:'fee',label:'Haul fee',kind:'percent',value:10}]},craft:{them:{pid:12,name:'Corvin',ranks:[]}}}}});api.open();
