@@ -56,7 +56,7 @@ yes('  and the link is the fork\'s tree at that commit', /source = f\.Groups\[1\
 
 // ---- B. the game -----------------------------------------------------------------
 const help = read('game', 'ui', 'thornswood-help.js');
-const topic = (/\{ id: 'help', title: 'Getting help'[\s\S]*?\] *;\s*\} \}/.exec(help) || [''])[0];
+const topic = (/\{ id: 'help', title: 'Getting help'[\s\S]*?\n    \] \}/.exec(help) || [''])[0];
 yes('the help panel\'s Getting help topic names the source', topic.indexOf('thornswood.net/credits#source') >= 0 && /free software/.test(topic));
 yes('  and the words never say player and have no em dash', !/player/i.test(topic) && topic.indexOf('—') < 0);
 

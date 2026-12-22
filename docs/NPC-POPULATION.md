@@ -293,10 +293,10 @@ than one is on more than one row, and the rows add up to the hold table.
 | Embershard | Falkreath | bandit-camp |  | 2 | animal 1, enemy 1 | 45 |
 | Embershard | Falkreath | dungeon | 1 | 6 | enemy 6 | 30 |
 | Evergreen Grove | Falkreath | dungeon | 1 | 2 | enemy 2 | 30 |
-| Falkreath | Falkreath | city |  | 10 | animal 5, trader 4, transport 1 | 20, 45, 360 |
+| Falkreath | Falkreath | city |  | 12 | animal 5, trader 6, transport 1 | 20, 45, 360 |
 | Fort Neugrad | Falkreath | wilderness |  | 5 | animal 1, enemy 4 | 20, 45 |
 | Glenmoril Coven | Falkreath | dungeon | 2 | 3 | animal 2, enemy 1 | 45 |
-| Granite Hill | Falkreath | city |  | 4 | animal 3, trader 1 | 20, 360 |
+| Granite Hill | Falkreath | city |  | 3 | animal 3 | 20 |
 | Granite Hill Crawl Space | Falkreath | dungeon | 2 | 12 | enemy 12 | 45 |
 | Greywater Grotto | Falkreath | dungeon | 1 | 5 | animal 5 | 30 |
 | HHpathShrine05 | Falkreath | wilderness |  | 1 | animal 1 | 20 |
@@ -344,7 +344,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Southfringe Sanctum | Falkreath | dungeon | 1 | 8 | animal 2, enemy 6 | 30 |
 | Sunderstone Gorge | Falkreath | dungeon | 1 | 8 | enemy 8 | 30 |
 | TestWispExt02 | Falkreath | wilderness |  | 1 | animal 1 | 20 |
-| The Estates' Edge | Falkreath | interior |  | 1 | trader 1 | 360 |
 | Twilight Sepulcher | Falkreath | wilderness |  | 1 | animal 1 | 20 |
 
 ### Falkreath, open ground
@@ -617,8 +616,8 @@ than one is on more than one row, and the rows add up to the hold table.
 | Labyrinthian | Hjaalmarch | dungeon | 3 | 16 | animal 8, enemy 8 | 60 |
 | LabyrinthianExterior04 | Hjaalmarch | wilderness |  | 1 | animal 1 | 20 |
 | LabyrinthianExterior05 | Hjaalmarch | wilderness |  | 1 | animal 1 | 20 |
-| Markarth Side | Hjaalmarch | city |  | 4 | animal 2, trader 2 | 20, 360 |
-| Morthal | Hjaalmarch | city |  | 9 | animal 3, trader 4, transport 2 | 20, 45, 360 |
+| Markarth Side | Hjaalmarch | city |  | 2 | animal 2 | 20 |
+| Morthal | Hjaalmarch | city |  | 11 | animal 3, trader 6, transport 2 | 20, 45, 360 |
 | Movarth's Lair | Hjaalmarch | dungeon | 1 | 8 | animal 3, enemy 5 | 30 |
 | Mzinchaleft | Hjaalmarch | dungeon | 2 | 12 | enemy 12 | 45 |
 | Orotheim | Hjaalmarch | bandit-camp |  | 5 | enemy 5 | 45 |

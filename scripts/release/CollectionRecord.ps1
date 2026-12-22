@@ -407,6 +407,18 @@ function Get-CollectionRecordProblems($R, $Ctx) {
         if ([int]$Ctx.Plugins.revision -ne [int]$R.revision) { $out.Add("the record follows revision $($R.revision), and collection-plugins.json is revision $($Ctx.Plugins.revision): they move together, in the records that follow a publish") }
     }
     foreach ($x in @($Ctx.Refusals)) { if ($null -ne $x) { $out.Add("mod $($x.modId)$(if ($x.name) { ' (' + $x.name + ')' }): $($x.why)") } }
+    # A plugin the published revision does not have yet is added by the
+    # publisher, which refuses one with no load-after rule (nexus-collection.js,
+    # "says nothing to load after"). #9787 merged with Bowgasm.esp so, and its
+    # publish stopped after the merge; the check says it before.
+    if ($null -ne $Ctx.Plugins) {
+        $had = @{}
+        foreach ($p in @($Ctx.Plugins.plugins)) { $had[([string]$p.name).ToLowerInvariant()] = $true }
+        foreach ($p in @($R.plugins)) {
+            if ($p.enabled -eq $false -or $had.ContainsKey(([string]$p.name).ToLowerInvariant()) -or (Test-CollectionName $script:CollectionOurs $p.name)) { continue }
+            if (-not @(@($p.after) | Where-Object { $_ }).Count) { $out.Add("$($p.name) is new to the collection and says nothing to load after, which the publisher refuses: give it ""after"" naming the plugin above it") }
+        }
+    }
 
     if ($null -ne $Ctx.Last -and $null -ne $Ctx.Plugins) {
         $recPlugins = @{}
@@ -600,6 +612,47 @@ function ConvertTo-CollectionPluginLine([string]$Path) {
     $name = [IO.Path]::GetFileName($Path)
     return ('    { "name": ' + (ConvertTo-CollectionJsonString $name) + ', "master": ' + $(if ($h.Master) { 'true' } else { 'false' }) +
         ', "light": ' + $(if ($h.Light) { 'true' } else { 'false' }) + ', "masters": ' + (ConvertTo-CollectionJsonList $h.Masters) + ', "after": [] },')
+}
+
+# One INI a Nexus file ships, as Read-NexusFile.ps1 -Ini prints it (#6993):
+# the sha256 and size of its bytes as shipped, then each section and its
+# keys in file order, so a default a collection file carries can be recorded
+# without a Nexus sign-in. Keys before any section are under the section
+# named ''. Comments (; or #), blank lines and any other line are left out
+# and only counted (Skipped), so nothing else of the author's file is read
+# out. A UTF-8 byte order mark is not part of the first key.
+function ConvertFrom-ShippedIni([byte[]]$Bytes) {
+    $sha = ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($Bytes))).ToLowerInvariant()
+    $at = if ($Bytes.Length -ge 3 -and $Bytes[0] -eq 0xEF -and $Bytes[1] -eq 0xBB -and $Bytes[2] -eq 0xBF) { 3 } else { 0 }
+    $text = (New-Object Text.UTF8Encoding($false)).GetString($Bytes, $at, $Bytes.Length - $at)
+    $sections = New-Object Collections.Generic.List[object]
+    $current = [pscustomobject]@{ Name = ''; Entries = (New-Object Collections.Generic.List[object]) }
+    $skipped = 0
+    foreach ($raw in ($text -split "`r?`n")) {
+        $line = $raw.Trim()
+        if (-not $line -or $line.StartsWith(';') -or $line.StartsWith('#')) { continue }
+        if ($line -match '^\[([^\]]*)\]$') {
+            if ($current.Name -ne '' -or $current.Entries.Count) { $sections.Add($current) }
+            $current = [pscustomobject]@{ Name = $Matches[1].Trim(); Entries = (New-Object Collections.Generic.List[object]) }
+            continue
+        }
+        $eq = $line.IndexOf('=')
+        if ($eq -le 0) { $skipped++; continue }
+        $current.Entries.Add([pscustomobject]@{ Setting = [string]$line.Substring(0, $eq).Trim(); Text = [string]$line.Substring($eq + 1).Trim() })
+    }
+    if ($current.Name -ne '' -or $current.Entries.Count) { $sections.Add($current) }
+    return [pscustomobject]@{ Sha256 = $sha; Size = $Bytes.Length; Sections = $sections.ToArray(); Skipped = $skipped }
+}
+
+# The lines Read-NexusFile.ps1 prints for ConvertFrom-ShippedIni's answer.
+function Format-ShippedIni([string]$Path, $Ini) {
+    '  ' + $Path
+    '    sha256 ' + [string]$Ini.Sha256 + ', ' + [string]$Ini.Size + ' bytes'
+    foreach ($s in @($Ini.Sections)) {
+        '    [' + [string]$s.Name + ']'
+        foreach ($k in $s.Entries) { '      ' + $k.Setting + ' = ' + $k.Text }
+    }
+    if ($Ini.Skipped) { '    ' + [string]$Ini.Skipped + ' line(s) that are neither a section nor a key were left out' }
 }
 
 $script:CollectionRecordWhat = 'The Thornswood collection on Nexus as it should be: each Nexus file it installs and the plugins that file puts in Data, every plugin in the collection''s order with the rule that holds it there and what its header says, and the plugins the servers load that a change takes out. A mod change is a pull request to this file (docs\COLLECTION-CHANGES.md): Check-CollectionRecord.ps1 holds it to the load order, the pages'' permissions and the servers'' order, and the merge drafts the revision it describes, lays it out, holds it to this record and publishes it (Publish-CollectionRecord.ps1). revision is the newest published revision the record has followed.'

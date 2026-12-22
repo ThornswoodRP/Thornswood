@@ -97,9 +97,15 @@ function shown(p, name, surface) {
 // ---- the window's control themes -----------------------------------------------
 function themesOf(xaml) {
   const out = [];
-  const re = /<ControlTheme x:Key="([^"]+)" TargetType="(\w+)"[^>]*>([\s\S]*?)\n    <\/ControlTheme>/g;
+  const re = /<ControlTheme x:Key="([^"]+)" TargetType="(\w+)"([^>]*)>([\s\S]*?)\n    <\/ControlTheme>/g;
   let m;
-  while ((m = re.exec(xaml))) out.push({ key: m[1], type: m[2], body: m[3] });
+  while ((m = re.exec(xaml))) {
+    // A theme BasedOn another of the window's has everything that one says,
+    // its focus mark too. Its own setters come first, so they are the ones read.
+    const on = /BasedOn="\{StaticResource (\w+)\}"/.exec(m[3]);
+    const from = on && out.find((t) => t.key === on[1]);
+    out.push({ key: m[1], type: m[2], body: m[4] + (from ? from.body : '') });
+  }
   return out;
 }
 function stylesOf(body) {

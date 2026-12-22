@@ -712,7 +712,7 @@
     return out;
   }
 
-  /* The College page on K (#1387): what a semester hands this character and when the next one opens. */
+  /* The College page in the Esc menu (#1387): what a semester hands this character and when the next one opens. */
   function collegeView(s) {
     var co = g.__thornswoodCollege;
     return (co && co.view) ? co.view(s) : null;
@@ -885,6 +885,12 @@
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
+      /*
+        The whole tree as the menu draws it (#9823): every branch, group and
+        skill with the drawing's words, this character's points, and whether a
+        point can go in and why not. See treeBranches in progression.
+      */
+      treeBranches: P.treeBranches ? P.treeBranches(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -934,8 +940,9 @@
       // The last refusal, so the panel can say why under itself. The chat
       // line says the same; the panel cannot read the chat.
       note: s.note || null,
-      // While creating, the panel opens itself and shows the town list; the
-      // moment the home is chosen this flips and the panel closes.
+      // While creating, the panel opens itself, and the towns name the town
+      // and hold of the cellar door last opened (hallDoors); the moment the
+      // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
       hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
@@ -1529,8 +1536,8 @@
     farm: 'Only a farmer can bring a crop in. Ask one.'
   };
 
-  var NO_CLASS = 'You have not chosen a class yet. Press K and choose one.';
-  var NO_PROFESSION = 'You have not chosen a profession yet. Press K and choose one.';
+  var NO_CLASS = 'You have not chosen a class yet. Press Escape and choose one under Class.';
+  var NO_PROFESSION = 'You have not chosen a profession yet. Press Escape and choose one under Profession.';
 
   /** null when this person may do that verb, otherwise the sentence to say. */
   function gate(actorId, verb) {
@@ -1572,7 +1579,7 @@
         rank + ' ' + nameOf(raised.key) + '.';
     if (raised.points > 0) {
       line += ' ' + raised.points + ' skill point' + (raised.points === 1 ? '' : 's') +
-              ' to spend, on K.';
+              ' to spend, on Skill tree in the Esc menu.';
     }
     if (raised.spellPoints > 0) {
       line += ' ' + raised.spellPoints + ' more spell point' +
@@ -1580,7 +1587,7 @@
     }
     if (raised.staffPoints > 0) {
       line += ' ' + raised.staffPoints + ' more staff spell point' +
-              (raised.staffPoints === 1 ? '' : 's') + ' to unlock staff spells with, on K.';
+              (raised.staffPoints === 1 ? '' : 's') + ' to unlock staff spells with, on Staff spells in the Esc menu.';
     }
     return line;
   }
@@ -1710,6 +1717,14 @@
     return false;
   }
 
+  /*
+    The emote powers (#4577): WAVE_POWER in scripts/mods/Add-ContentRecords.py,
+    by descriptor. Every character holds them. A character with a spell
+    history gets them in the one atomic spell write (character-knowledge.ts
+    commit), every other character from grantKnown below.
+  */
+  var EMOTE_POWERS = ['27000:Thornswood-Content.esp'];
+
   /**
     Everything in somebody's book, back onto their character.
 
@@ -1758,6 +1773,20 @@
     if (staff.length) {
       clog('spawn:', put, 'of', staff.length, 'staff spells put back on', actorId.toString(16));
     }
+    // And the emote powers (#4577), on every character, so an emote can sit
+    // on a favourites key: the content plugin's own lesser powers, which do
+    // nothing of their own (game/plugins/thornswood-emotes.js plays the
+    // emote when it is cast). The College's sweep above takes off only
+    // spells of a school, never a power.
+    var powers = 0;
+    for (var k = 0; k < EMOTE_POWERS.length; k++) {
+      try {
+        if (spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
+      } catch (e) {
+        clog('could not put emote power', EMOTE_POWERS[k], 'on', actorId.toString(16), e);
+      }
+    }
+    if (powers) { clog('spawn:', powers, 'emote power(s) put on', actorId.toString(16)); }
     // And the second enchantment slot Twin Souls gives (#1389): a session
     // starts from a save with no perks on it.
     if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); }
@@ -1817,6 +1846,8 @@
     if (!w) { return null; }
     var T = P.TABLE;
     if (T.schools.indexOf(w) !== -1) { return w; }
+    // A class, which a Master of it teaches at novice (#9574).
+    if (P.has(T.classes, w)) { return w; }
     for (var prof in T.professions) {
       if (!P.has(T.professions, prof)) { continue; }
       if (P.has(T.professions[prof].halves, w)) { return w; }
@@ -1890,17 +1921,24 @@
     return (dx * dx + dy * dy + dz * dz) <= BESIDE.reach * BESIDE.reach ? half : '';
   }
 
-  /** Every half and school somebody holds at Master. A class is not taught. */
+  /*
+    Every half, school and class somebody holds at Master. A class is their
+    own class: a Master of it teaches it to somebody at novice (Patrick,
+    20 Dec 2026, q-prof-learning-rules A, #9574).
+  */
   function mastered(ms) {
     var out = [];
     var ranks = (ms && ms.ranks) || {};
     for (var k in ranks) {
       if (!P.has(ranks, k) || ranks[k] !== 'master') { continue; }
-      if (P.has(P.TABLE.classes, k)) { continue; }
+      if (P.has(P.TABLE.classes, k) && ms.cls !== k) { continue; }
       out.push(k);
     }
     return out;
   }
+
+  /** True when key is a class rather than a half or a school. */
+  function isClass(key) { return P.has(P.TABLE.classes, key); }
 
   /*
     The rules' answer for one half, as the arrangement it is for that person.
@@ -1908,6 +1946,11 @@
     character gone) is not in the way of a new one.
   */
   function arrange(learnerId, ls, ms, half, who) {
+    if (isClass(half)) {
+      var c = P.teachClass(ls, ms, half, who);
+      c.kind = 'class';
+      return c;
+    }
     var own = ls && (ls.half === half || (ls.schools || []).indexOf(half) !== -1);
     var sister = (ls && ls.half) ? P.sisterOf(ls.prof, ls.half) : null;
     var r;
@@ -1984,15 +2027,18 @@
       if (!P.has(masters, half)) { continue; }
       var rec = masters[half] || {};
       var outside = (s.taught || []).indexOf(half) !== -1;
-      stands[half] = outside || !!masterFor(actorId, s, half);
+      var taughtCls = P.taughtClass(s, half);
+      stands[half] = outside || taughtCls || !!masterFor(actorId, s, half);
       by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: String(rec.name || 'somebody'), half: half,
-                kind: outside ? 'outside' : 'sister', stands: stands[half] });
+                kind: taughtCls ? 'class' : (outside ? 'outside' : 'sister'), stands: stands[half] });
     }
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
-    var waits = (sister && P.rankOf(s, sister) !== 'master' && !stands[sister])
+    var ceiling = P.TABLE.limits.sisterCeiling;
+    var waits = (sister && P.nextRank(s, sister) && !stands[sister])
       ? { half: sister, rank: P.rankOf(s, sister) || 'novice' } : null;
-    return { took: took, by: by, mastered: mastered(s), sister: waits,
-             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries };
+    return { took: took, by: by, mastered: mastered(s), sister: waits, sisterCeiling: ceiling,
+             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries,
+             classUsed: (s.classTaught || []).length + (s.classUntaught || []).length, classOf: P.TABLE.limits.extraClasses };
   }
 
   /** What /apprentice on its own says: both sides of every arrangement this character is in. */
@@ -2010,14 +2056,14 @@
     for (var half in masters) {
       if (!P.has(masters, half)) { continue; }
       var who = (masters[half] && masters[half].name) || 'somebody';
-      if ((s.taught || []).indexOf(half) !== -1) {
+      if ((s.taught || []).indexOf(half) !== -1 || P.taughtClass(s, half)) {
         out.push(who + ' taught you novice ' + nameOf(half) + '.');
       } else {
         out.push(who + ' has taken you on in ' + nameOf(half) +
                  (masterFor(actorId, s, half) ? ', your sister half.' : ', and that no longer stands.'));
       }
     }
-    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.rankOf(s, sister) !== 'master') {
+    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.nextRank(s, sister)) {
       out.push(nameOf(sister) + ', your sister half, waits at ' + (P.rankOf(s, sister) || 'novice') +
                ' until a Master of it takes you on.');
     }
@@ -2025,7 +2071,12 @@
       var used = (s.taught || []).length + (s.untaught || []).length;
       out.push(used + ' of your ' + P.TABLE.limits.secondaries + ' outside trades used in this life.');
     }
-    out.push('K lists all of it under Masters and apprentices, each with End.');
+    if (s.cls) {
+      var clsUsed = (s.classTaught || []).length + (s.classUntaught || []).length;
+      out.push(clsUsed + ' of your ' + P.TABLE.limits.extraClasses + ' extra class' +
+               (P.TABLE.limits.extraClasses === 1 ? '' : 'es') + ' used in this life.');
+    }
+    out.push('Masters in the Esc menu lists all of it, each with End.');
     return out.join(' ');
   }
 
@@ -2074,10 +2125,13 @@
     if (o) { o.master = actorId; o.half = half; }
     var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
-      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
-        'It costs nothing and it is not one of your two outside trades.'
-      : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
-        'it never climbs past novice, and if it is ended the place does not come back.';
+      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice to ' +
+        rankName(P.TABLE.limits.sisterCeiling) + '. It costs nothing and it is not one of your two outside trades.'
+      : (r.kind === 'class'
+        ? me + ' offers to teach you novice ' + nameOf(half) + ' as a second class. It is your one extra class for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.'
+        : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.');
     try { if (typeof say === 'function') { say(them, asked + ' Accept or refuse on the prompt.'); } } catch (e) { }
     try { if (typeof notify === 'function') { notify(them, me + ' offers to take you on'); } } catch (e2) { }
     try { if (soc.push) { soc.push(them); soc.push(actorId); } } catch (e3) { }
@@ -2117,17 +2171,23 @@
     clog(masterId.toString(16), 'took', actorId.toString(16), 'on in', half, '(' + r.kind + ')');
     if (r.kind === 'sister') {
       return { learner: who.name + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
-                        'and the ranks you earn stay yours if it ends. Either of you can end it on K.',
-               master: name + ' is your apprentice in ' + nameOf(half) + '. K lists them, with End.' };
+                        'as far as ' + rankName(P.TABLE.limits.sisterCeiling) + ', and the ranks you earn stay yours ' +
+                        'if it ends. Either of you can end it on Masters in the Esc menu.',
+               master: name + ' is your apprentice in ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
+    }
+    if (r.kind === 'class') {
+      return { learner: who.name + ' taught you novice ' + nameOf(half) + '. You can do its novice work beside your own ' +
+                        'class, and it never climbs past novice. It is your one extra class. Either of you can end it on Masters in the Esc menu.',
+               master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     var school = P.TABLE.schools.indexOf(half) !== -1;
     return { learner: who.name + ' taught you novice ' + nameOf(half) + '. ' +
                       (school ? 'You can learn ' + P.TABLE.limits.outsiderSpells + ' novice spells of it, each from its tome ' +
                                 'with a spell point a semester at the College hands you'
-                              : 'It is in your recipe book on K') +
+                              : 'It is on Recipes in the Esc menu') +
                       ', and it never climbs past novice. It is one of your two outside trades. Either of you ' +
-                      'can end it on K.',
-             master: 'You taught ' + name + ' novice ' + nameOf(half) + '. K lists them, with End.' };
+                      'can end it on Masters in the Esc menu.',
+             master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
   }
 
   /** The Master ends it. Returns the line for the Master. */
@@ -2141,7 +2201,7 @@
       if (half) { words = words.slice(0, -1); }
     }
     var want = words.join(' ').trim().toLowerCase();
-    if (!want) { return 'End whose? K lists the people you took on, each with End.'; }
+    if (!want) { return 'End whose? Masters in the Esc menu lists the people you took on, each with End.'; }
     var asId = parseInt(want, 16);
     var exact = [], part = [];
     for (var i = 0; i < rows.length; i++) {
@@ -2159,7 +2219,7 @@
     if (hit.length > 1) {
       var named = [];
       for (var k = 0; k < hit.length; k++) { named.push(nameOf(hit[k].half)); }
-      return hit[0].name + ' is with you in ' + named.join(' and ') + '. Each has its own End on K.';
+      return hit[0].name + ' is with you in ' + named.join(' and ') + '. Each has its own End on Masters in the Esc menu.';
     }
     var end = hit[0];
     var ended = null;
@@ -2180,7 +2240,10 @@
     writeState(actorId, m2);
     clog(actorId.toString(16), 'ended', end.id.toString(16), 'in', end.half, '(' + (ended || 'their side was already gone') + ')');
     var me = personName(actorId);
-    var told = (ended === 'outside')
+    var told = (ended === 'class')
+      ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice work is gone. It still counts as ' +
+        'your one extra class.'
+      : (ended === 'outside')
       ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice list is gone. It still counts as ' +
         'one of your two outside trades.' + spellsStay(end.half)
       : me + ' has ended your apprenticeship in ' + nameOf(end.half) + '. The ranks you earned in it stay; past them ' +
@@ -2192,9 +2255,9 @@
              nameOf(end.half) + ', so nothing else changed.';
     }
     try { if (typeof say === 'function') { say(end.id, told); } } catch (e) { }
-    if (ended === 'outside') {
-      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from their book, and it ' +
-             'still counts as one of their two outside trades.';
+    if (ended === 'outside' || ended === 'class') {
+      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from them, and it ' +
+             'still counts as ' + (ended === 'class' ? 'their one extra class.' : 'one of their two outside trades.');
     }
     return 'You ended ' + end.name + '\'s apprenticeship in ' + nameOf(end.half) + '. The ranks they earned stay.';
   }
@@ -2240,13 +2303,17 @@
       writeState(masterId, m2);
       try {
         if (typeof say === 'function') {
-          say(masterId, personName(actorId) + (r.ended === 'outside'
+          say(masterId, personName(actorId) + ((r.ended === 'outside' || r.ended === 'class')
             ? ' has ended the novice ' + nameOf(half) + ' you taught them.'
             : ' has ended their apprenticeship with you in ' + nameOf(half) + '.'));
         }
       } catch (e) { }
     }
     clog(actorId.toString(16), 'left', masterId.toString(16), 'in', half, '(' + r.ended + ')');
+    if (r.ended === 'class') {
+      return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice work is gone, and it still ' +
+             'counts as your one extra class.';
+    }
     if (r.ended === 'outside') {
       return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice list is gone, and it still ' +
              'counts as one of your two outside trades.' + spellsStay(half);
@@ -2513,8 +2580,8 @@
         try { pushed = !!(chargen && chargen.remindLater && chargen.remindLater(actorId)); }
         catch (e) { pushed = false; }
         toProfile(profileId, pushed
-          ? 'Closed. Press K when you want it back; nothing has been chosen.'
-          : 'Closed. Press K to open it again.');
+          ? 'Closed. Press Escape when you want it back; nothing has been chosen.'
+          : 'Closed. Press Escape to open it again.');
         return true;
       }
       /*
@@ -2570,6 +2637,11 @@
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
+          // Where to start is chosen by the cellar door gone through, and
+          // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
+          // pick and just use the door").
+          r = { ok: false, why: 'open the door of the hold you want to start in first' };
         } else {
           var s2 = P.clone(s);
           s2.home = town;
@@ -2940,6 +3012,11 @@
     if (markers && markers.arrival) {
       try { markers.arrival(actorId); } catch (e) { clog('map markers at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // And the game is given back the character's favourites (#9059).
+    var favourites = g.__thornswoodFavourites;
+    if (favourites && favourites.arrival) {
+      try { favourites.arrival(actorId); } catch (e) { clog('favourites at arrival threw for', actorId.toString(16) + ':', e); }
+    }
     /*
       The trade window as the server holds it (#5464). A trade lives in memory
       and the window's view is a property the server keeps across a restart,
@@ -2955,7 +3032,7 @@
   }
 
   g.__thornswoodCharacter = {
-    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, previewState: previewState, writeState: writeState,
+    PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,
     // ReadBookEvent owns AddSpell and consuming the tome after this returns.
     // Saving eligible book/history here must not pre-add that engine spell.
     writeTomeState: function (actorId, s) {

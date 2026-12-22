@@ -49,7 +49,9 @@ const SAWS = sawLine ? new Function(sawLine[0].replace(/^const SAWMILLS = /, 're
 const BLOCKS = blocksLine ? new Function(blocksLine[0].replace(/^const CHOPPING_BLOCKS = /, 'return ').replace(/;$/, ''))() : [];
 // Three veins, one of them in a plugin this load order does not have.
 const ORES = { '1001:Skyrim.esm': { name: 'Iron Ore' }, '1002:Skyrim.esm': { name: 'Gold Ore' }, '9:Missing.esp': { name: 'Moon Ore' } };
-const CHARGEN = { hallDoors: { whiterun: { base: 'a57:Thornswood-Last.esp' } } };
+// The creation cellar's hold doors are DOOR records (20 Dec 2026), which the
+// client already holds for the server by type, so no list names them.
+const CHARGEN = { hallDoors: { whiterun: { base: '2a010:Thornswood-Content.esp' } } };
 function idOf(desc) {
   const m = /^([0-9a-f]+):(.+)$/i.exec(desc);
   if (!m) { return 0; }
@@ -85,8 +87,8 @@ if (firstBlock && blocksLine) {
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
   const api = run(mp, idOf, BLOCKS, SAWS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
-  const want = BLOCKS.concat(SAWS).map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xa57, 0xff1]);
-  yes('S1 the list is every loaded chopping block, sawmill, vein and hold door (' + (api && api.bases.length) + ')',
+  const want = BLOCKS.concat(SAWS).map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xff1]);
+  yes('S1 the list is every loaded chopping block, sawmill and vein, and no hold door (' + (api && api.bases.length) + ')',
       !!api && api.bases.length === want.length && want.every(function (id) { return api.bases.indexOf(id) >= 0; }));
   yes('S1 and nothing from a plugin that is not loaded', !!api && api.bases.indexOf(0) < 0 && api.bases.indexOf(9) < 0);
   yes('S2 it is told on a timer, and nothing is sent at load', timers.length === 1 && sent.length === 0);
@@ -114,9 +116,14 @@ if (firstBlock && blocksLine) {
   yes('S7 back after leaving is a connection of its own, and is sent it', sent.length === 4 && sent[3].u === 7);
 }
 
-const publishedBases = cut('(function publishServerBases() {', '\n})();\n');
-yes('The front plugin also learns to skip its extra activation for a hold door',
-    !!publishedBases && /CHARGEN\.hallDoors/.test(publishedBases));
+// The front once pressed every activator a second time and read a list of
+// bases to skip. It presses nothing twice now that the server runs the
+// game's scripts (#9022), so no such list is published (test-resource-port B1
+// runs the front and sees it ask for none). A hold door is a DOOR, which
+// already waits for the server, so the list of bases that wait names none.
+yes('S8 no list of bases to skip is published, and the list that waits names no hold door',
+    src.indexOf('publishServerBases') < 0 && src.indexOf('server-bases.json') < 0 &&
+    !!firstBlock && !/hallDoors/.test(firstBlock));
 
 // ------------------------------------------------------------------ C
 if (chopWoodSrc) {

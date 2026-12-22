@@ -6242,7 +6242,7 @@
 
   /*
     THE NEWEST TEN, NUMBERED BY WHERE THEY REALLY ARE. What a board shows, on
-    its own panel and under Boards on J (#1627).
+    its own panel and under Boards in the Esc menu (#1627).
 
     The typed reader this replaced had two faults in one loop. It showed the
     OLDEST ten, so the eleventh paid posting in a hold was invisible for ever
@@ -7622,7 +7622,7 @@
     An office's notice is the office's word, not somebody's purchase: no fee
     is taken, nothing goes onto any hold's ledger and nothing is held there,
     so funds and heldOn are as they were. It is otherwise a notice like a
-    person's, on the wall and under Boards on J, with the same 60 and 600
+    person's, on the wall and under Boards in the Esc menu, with the same 60 and 600
     limits. It is put up by nobody: by is 0, which is no profile, so no
     person sees it as their own and only that hold's Guard or Jarl takes it
     down, the same as any post on their board (#502, #2551). name is the
@@ -7730,7 +7730,7 @@
       says where the boards are.
     */
     if (!arg) {
-      toProfile(profileId, 'Click a notice board to read it. Every town\'s board is on J, under Boards.');
+      toProfile(profileId, 'Click a notice board to read it. Every town\'s board is on Boards in the Esc menu.');
       return true;
     }
     if (!Object.prototype.hasOwnProperty.call(boards, arg)) {
@@ -7959,7 +7959,7 @@
 
   /*
     What somebody is carrying off the boards, anywhere in Skyrim: Your jobs,
-    on the board panel and under Boards on J (#1627). It was /jobs, typed.
+    on the board panel and under Boards in the Esc menu (#1627). It was /jobs, typed.
     A job is handed back only at the board it came from (dropJob), so the
     panel puts Put it back on the rows of the board you stand at, and J,
     which is read only, has none.
@@ -9337,9 +9337,10 @@
   /*
     A LOCK OPENED (#9062). The engine's onLockOpened (fork LockOpenedEvent)
     says the server opened a lock, for everybody: (the door or container,
-    who opened it, 'key' or 'lockpick'). It reports and cannot refuse: the
-    lock is open already, and a lock is refused in the engine, which opens it
-    only for somebody at it with its key or a lockpick.
+    who opened it, 'key', 'lockpick' or 'spell'). It reports and cannot
+    refuse: the lock is open already, and a lock is refused in the engine,
+    which opens it only for somebody at it with its key, a lockpick, or a
+    spell whose perk opens it (#9672: Odin's Ondusi's Opening and Unhinging).
   */
   mp.onLockOpened = guard('onLockOpened', function (refrId, actorId, how) {
     picked(refrId, actorId, how);
@@ -9347,13 +9348,15 @@
   });
 
   /*
-    A pick of a building's lock, for word to its holder (#2680): a lockpick
-    at a way in of a held building, not a cell, by somebody with no way
-    through it. Answers which of WORD_SAID it came to, or why it did not
+    A pick of a building's lock, for word to its holder (#2680): a lockpick,
+    or a spell that opens a lock (Patrick, 20 December 2026, B on
+    q-odin-locks: the server counts the spell as a pick, so the holder gets
+    word), at a way in of a held building, not a cell, by somebody with no
+    way through it. Answers which of WORD_SAID it came to, or why it did not
     count.
   */
   function picked(refrId, actorId, how) {
-    if (String(how) !== 'lockpick') { return 'not a pick'; }
+    if (String(how) !== 'lockpick' && String(how) !== 'spell') { return 'not a pick'; }
     var now = Date.now();
     var R = wordRules();
     var profileId = 0;
@@ -9929,7 +9932,9 @@
       - not a trade ship's or a cart stop's crate, which opens its panel;
       - not in a building somebody holds: what is inside a held building
         is its holder's already (#6883), and the holder's own chests need
-        no claim of their own.
+        no claim of their own: they open for the holder and whoever has
+        the building's key, and nobody else (#9507, WHAT STANDS IN A HELD
+        BUILDING).
 
     A character claims one storage of their own, the way they claim one
     property (#6894), and it lapses on the same clock: 14 real days after
@@ -10264,21 +10269,51 @@
   }
 
   /*
-    A press on a container, from onActivate. The holder opening it is what
-    keeps it, the way opening a front door keeps a house. Nothing is
-    refused here: the engine refuses a press on a locked one (#9062).
+    A press on a container, from onActivate: '' to let it open, or the line
+    that refuses it. The holder opening claimed storage is what keeps it, the
+    way opening a front door keeps a house; a lock on it is the engine's,
+    which refuses a press on a locked one before here (#9062). The one
+    refusal here is a container standing in a held building, which is its
+    holder's whether locked or not (heldBuildingStorage, #9507).
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
-    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return; }
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return heldBuildingStorage(actorId, refrId); }
     var c = storageHolder(desc);
-    if (!c) { return; }
+    if (!c) { return ''; }
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
     if (pid && c.by === pid) {
       c.touched = Date.now();
       save();
     }
+    return '';
+  }
+
+  /*
+    WHAT STANDS IN A HELD BUILDING (#9507). A building's storage needs no
+    claim of its own, because what is in a held building is its holder's
+    (#6883). Its doors were all that kept others out of it, and a door does
+    not hold once somebody is in: the holder left it unlocked, let a guest
+    in, or a door the lock missed. Playtest 13: another person opened the
+    storage inside a claimed house in Morthal. So a container standing in a
+    held building opens for whoever its doors open for when locked, and for
+    nobody else: the holder, and whoever holds its key, its deed or the
+    master key cut for them, which is how a holder gives somebody the house.
+    A guard's way through a jail's doors is no way into its chests, and a
+    house left unlocked lets people in, not into its storage. The cell the
+    container stands in now decides, so a chest the holder set down is
+    covered as well as the world's own.
+  */
+  function heldBuildingStorage(actorId, refrId) {
+    var cell = String(mp.get(refrId, 'worldOrCellDesc') || '');
+    var held = cell ? holderOf(cell) : null;
+    if (!held) { return ''; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    if (pid && held.by === pid) { return ''; }
+    if (holdsKey(actorId, cell) || holdsDeed(actorId, cell) || holdsMasterKey(actorId, cell)) { return ''; }
+    return 'This is in ' + nameOf(cell) + ', which somebody holds, and only they and whoever has its key open it.';
   }
 
   /*

@@ -27,6 +27,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Mines](#mines)
 - [Bodies](#bodies)
 - [Puzzles](#puzzles)
+- [Traps](#traps)
 - [Where this is](#where-this-is)
 
 ## The door asks first
@@ -73,8 +74,12 @@ into, at the spot the door puts people in the original. In a party, only
 the leader picks the tier; the others see it and press Ready, and the
 leader's Enter takes every ready member at the door in with them. Nobody
 else in the party goes in alone: once the leader is inside, a member at the
-door is offered the party's tier and Enter takes them to it (#8998). A built dungeon over the same rooms offers its own tiers
-instead, and Enter goes through the door at its run's tier. The way out of a copy leads to the place's own door
+door is offered the party's tier and Enter takes them to it (#8998). A built
+dungeon over the same rooms runs each tier it offers on its own too, the
+lowest in the place's rooms and each higher one in that tier's copy, with its
+enemy points and reward chests moved into the copy, so groups at different
+tiers are in at once (Patrick, 20 December 2026). A tier whose run is resting
+shows locked until it is ready. The way out of a copy leads to the place's own door
 outside. The chests in a copy pay at the copy's tier, and the copy rests on
 its own.
 
@@ -82,6 +87,21 @@ A place is every room with a tier joined to it by doors. A door between
 two rooms of one place never asks, and neither does the way out. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
+
+A few doors from outside only lead out of the higher tiers, and offer no
+pick: from outside they open the place as Skyrim has it. Bleak Falls
+Barrow's door at the top opens straight into the sanctum, past the Golden
+Claw's door, so no tier is entered there (Patrick's answer A on 13
+December 2026). The table lists these as `waysOut`.
+
+Each tier caps how many enemies a place keeps, from the designer's Bleak
+Falls Barrow tables, the template for every dungeon: at most 14 at tier
+1 (1 or 2 a chamber), 28 at tier 2 (2 to 4), 35 at tier 3 (3 to 5) and
+42 at tier 4 (4 to 6). Tier 5 takes the same step again: 49, 5 to 7 a
+chamber (Patrick, 13 December 2026). A room in Skyrim holds several
+chambers, so the cap is the whole place's, or each copy's own, shared
+over its rooms by how many enemies Skyrim put in each. A place never
+holds more than Skyrim placed there.
 
 ## Three tier 1 runs
 
@@ -270,15 +290,16 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 ## Spell tomes
 
 Dungeon chests and enemies can drop spell tomes from Tier 3 onward.
-The drop pool includes novice and master tomes. Apprentice, adept and
-expert tomes come from other sources.
+The drop pool includes novice and master tomes, Odin's as well as the
+base game's (issue 9612). Apprentice, adept and expert tomes come from
+other sources.
 
 A person who is not a mage can learn from a tome only after a master
 has apprenticed them, and then only a novice spell, and only two, in
 one school. A tome past that stays in the pack. See
 [Magic and the College](magic.md).
 
-A mage who picks a master spell on K needs that spell's master tome
+A mage who picks a master spell in the Esc menu needs that spell's master tome
 in the pack, master rank in that school, and a spell point. The tome
 is spent. Reading the tome is the other door, and that book is already
 in hand. The spell one rank below is still required.
@@ -435,27 +456,18 @@ the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
 between the boss and the entrance, opens that wall, and it stays open.
 
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
-gate behind it open (#8589). The server checks the plate once a second:
-while somebody stands on it, or something dropped lies on it, the plate
-sinks and the gate opens for everybody. Once the plate is clear again the
-gate shuts. A thing dropped counts where it was dropped, at the feet of
-whoever dropped it. So to hold the gate, drop it while standing on the
-plate. After a restart the gate is shut until somebody steps on the plate.
+gate behind it open (#8589). Skyrim's own script for the plate runs on the
+server: once a second it counts what stands on the plate, and while
+somebody does, the plate sinks and the gate opens for everybody. Once the
+plate is clear again the gate shuts. After a restart the gate is shut until
+somebody steps on the plate.
 
-Folgunthur's claw keyholes and controls are run the same way (#8594).
-With the Ivory Dragon Claw in the pack, a keyhole turns, and three seconds
-later it opens what it is wired to, for everybody. The claw stays in the
-pack. Without it, the keyhole says what it takes.
-
-- In the pillar room past the entrance, the two gates stand open, as
-  Skyrim places them. Their chains and keyholes leave them open. One
-  keyhole, or the pull bar beside it, opens the small secret door.
-- In the lower halls, two keyholes each sink the gate of poles beside
-  them.
-- Beside the shaft, either of two levers turns the two rotating doors:
-  the open one shuts and the shut one opens.
-
-What opens stays open, and after a restart it is put back as it was.
+Folgunthur's puzzles are run by Skyrim's own scripts on the server (#8994,
+#9022): its claw keyholes, the bridge pedestal, the pillar room, the
+catacomb levers, the shaft's pull bars and the rotating doors. Each moves
+for everybody, as Skyrim has it. A keyhole needs the Ivory Dragon Claw
+in the pack, and the claw stays there. After a server restart Folgunthur
+stands as Skyrim places it again.
 
 A gate that Skyrim places open stands open (#8778). In Skyrim, a game
 script stands each gate in its start pose as the room loads, and that
@@ -474,6 +486,25 @@ gate of twelve poles behind them sinks and the invisible wall in front of
 it goes, for everybody. Skyrim keeps that puzzle on a marker the server
 does not load, so before this nothing could take the wall away. Solved, it
 stays solved, across restarts too.
+
+## Traps
+
+A trap that is used up comes back when its room has rested (#8918). An oil
+pool burns down and goes out, and a hanging oil lamp an arrow brings down is
+gone. The server keeps them that way for everybody (#8582), so without this
+the first group through Bleak Falls Barrow would use its traps up for
+everybody after them, for good.
+
+The rest starts when the trap is set off, and it is the same rest the room's
+chests and enemies keep: 30 minutes in tier 1, 45 in tier 2, 60 in tier 3,
+90 in tier 4 and 120 in tier 5. A room with no tier rests as tier 1 does.
+When the rest has passed, the pool or the lamp is whole again where Skyrim
+placed it, everybody near sees it come back, and its game script is told it
+was reset, as Skyrim tells it when a room resets. A restart does not shorten
+or lengthen the rest: the time it comes back is saved with it.
+
+Anything else the game breaks the same way comes back by the same rest, such
+as a web somebody cut.
 
 ## Where this is
 

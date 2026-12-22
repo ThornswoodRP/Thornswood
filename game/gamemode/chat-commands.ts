@@ -106,7 +106,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // propose, confirm and drop a move of the world stage. Sent by
                // the page, never typed, and so NOT in PLAYER_WORDS.
                '/world',
-               '/tp', '/goto', '/face', '/restart', '/shutdown', '/tspicks',
+               '/tp', '/goto', '/face', '/restart', '/shutdown',
                // Playtesters', like /tp, and gated the same way. Deliberately
                // absent from PLAYER_WORDS: naming them in /help would be an
                // invitation, and the gate answers everybody else anyway.
@@ -120,6 +120,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                '/banaccount', '/unbanaccount', '/pk',
                // An admin undoing a PK made by mistake (#1010, 29 September).
                '/unpk',
+               // One character held in a realm for a set time (#9812).
+               '/banish', '/unbanish',
                // A wound, a disease or an agreed loss written onto somebody
                // by staff (#1383). See the injury and disease block.
                '/hurt',
@@ -214,6 +216,9 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // The game found a map marker (#9059). Sent by the plugin,
                // never typed; see the map markers block.
                '/mapfound',
+               // Favourites marked or taken off in a menu (#9059). Sent by
+               // the plugin, never typed; see the favourites block.
+               '/favs',
                // A holder letting the person under the crosshair sleep there,
                // or the property page ending a guest's night (#1603). Sent by
                // the plugin and the K panel, never typed; see sleepHere.
@@ -256,6 +261,9 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // The trade carts' panel, at a cart stop's crate, from Raid
                // cart on P, or on the Office tab for staff (#3158). Never typed.
                '/cart',
+               // A stray's or a pet's panel (#8109): E on it opens it, and
+               // its buttons send /pet. Never typed, so not in PLAYER_WORDS.
+               '/pet',
                '/yes', '/no', '/request-answer-v1',
                // The dice. Rolled here now rather than on the roller's own
                // machine; see the branch for why that matters.
@@ -263,8 +271,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
 
 /*
   The ones a person who is not a playtester is told about. /tp, /goto, /face,
-  /restart, /shutdown and /tspicks are theirs, and naming them to everybody is
-  an invitation rather than a help.
+  /restart and /shutdown are theirs, and naming them to everybody is an
+  invitation rather than a help.
 
   Since #1633, exactly the commands people still type, and nothing else:
   /stuck and the lines that reach staff, /helpme and /report (Patrick,

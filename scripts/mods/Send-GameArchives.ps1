@@ -26,7 +26,8 @@
   WHAT GOES. The archives scripts\mods\OnBox.ps1 names (the twelve above,
   and since #3100 _ResourcePack.bsa, the one place the localized
   _ResourcePack.esl keeps its names: without it the hunt and ore builders
-  failed on the box on 21 Oct), each held to
+  failed on the box on 21 Oct, and since #8986 Skyrim - Animations.bsa,
+  the one place the behaviour graphs that time each attack are), each held to
   the size and sha1 records\skyrim-files.json gives for the pinned Skyrim
   build, so a changed or modded archive is refused here, before anything is
   sent. Then the loose string tables records\game-strings.json names, each

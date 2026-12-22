@@ -2909,15 +2909,13 @@ for archive in (300, 1000):
 # Main test tasks were still refused as "not in the latest main release" long
 # after a main Release carried their fixes (#6711 among them): the read mark
 # was the issue's update time, which a Release does not move.
-RELEASES = [{'tag_name': 'main-build-1', 'draft': False}]
+RUNS = ['build-1.3.1']                  # what main runs, as the box's agent says
+bot.bot_forums.main_runs = lambda: RUNS[0]
 IN_MAIN = {}                      # (tag, sha) -> compare status
 
 
 def gh8128(url):
     path = url.split('?')[0]
-    if path.endswith('/releases'):
-        ASKED.append(url)
-        return RELEASES
     if '/pulls/' in path:
         ASKED.append(url)
         return {'merge_commit_sha': 'sha-%s' % path.rsplit('/', 1)[1]}
@@ -2955,19 +2953,19 @@ merged_pr(6711, 7101)
 issue(6711, 'Mold at a door', ['Main Findings'], state='closed', reason='completed',
       closed_at=tick())
 posted = pass8128()[0]
-yes('8128: a Main test task whose fix no main Release carries is refused and '
+yes('8128: a Main test task whose fix main does not run is refused and '
     'the issue told so',
     6711 not in posted and [n for n, _t in said8128].count(6711) == 1
     and 'not in the latest main release' in dict(said8128)[6711]
-    and st8128['refused_main'].get('6711') == 'main-build-1')
+    and st8128['refused_main'].get('6711') == 'build-1.3.1')
 before = comments_read()
 posted = pass8128()[0]
 yes('  a pass with no new main Release does not read the issue again',
     6711 not in posted and comments_read() == before)
-RELEASES.insert(0, {'tag_name': 'main-build-2', 'draft': False})
-IN_MAIN[('main-build-2', 'sha-7101')] = 'behind'
+RUNS.insert(0, 'build-1.3.2')
+IN_MAIN[('build-1.3.2', 'sha-7101')] = 'behind'
 posted = pass8128()[0]
-yes('  once a newer main Release carries the fix, the next pass posts it, the '
+yes('  once main runs a build with the fix, the next pass posts it, the '
     'issue untouched, and says nothing more on the issue',
     posted == [6711] and '6711' in st8128['tasks']
     and 'A blank mold stamps at your door' in [th.name for th in tf.threads]
@@ -2975,7 +2973,7 @@ yes('  once a newer main Release carries the fix, the next pass posts it, the '
     and '6711' not in st8128['refused_main']
     and 'main:6711' not in st8128['refused'])
 
-RELEASES.insert(0, {'tag_name': 'main-build-3', 'draft': False})
+RUNS.insert(0, 'build-1.3.3')
 COMMENTS[6712] = [task('Sleep in a rented bed', 'Main', '1. Rent a bed.',
                        'What should happen: you sleep.')]
 COMMENTS[6712][0]['created_at'] = tick()
@@ -2983,12 +2981,12 @@ merged_pr(6712, 7102)
 issue(6712, 'Beds', ['Main Findings'], state='closed', reason='completed',
       closed_at=tick())
 pass8128()
-RELEASES.insert(0, {'tag_name': 'main-build-4', 'draft': False})
+RUNS.insert(0, 'build-1.3.4')
 posted = pass8128()[0]
-yes('  a newer main Release still without the fix is read again once, '
+yes('  a newer build on main still without the fix is read again once, '
     'refused again without a second comment, and remembered against it',
     6712 not in posted and [n for n, _t in said8128].count(6712) == 1
-    and st8128['refused_main'].get('6712') == 'main-build-4')
+    and st8128['refused_main'].get('6712') == 'build-1.3.4')
 
 # The same for a title another issue's post holds: when that post goes, the
 # refused one goes up, though its own issue did not change.
@@ -2996,7 +2994,7 @@ for n, title in ((6720, 'Ring the shared bell'), (6721, 'Ring the shared bell'))
     COMMENTS[n] = [task(title, 'Main', '1. Ring it.', 'What should happen: it rings.')]
     COMMENTS[n][0]['created_at'] = tick()
     merged_pr(n, n + 1000)
-    IN_MAIN[('main-build-4', 'sha-%d' % (n + 1000))] = 'behind'
+    IN_MAIN[('build-1.3.4', 'sha-%d' % (n + 1000))] = 'behind'
     issue(n, 'Bell %d' % n, ['Main Findings'], state='closed', reason='completed',
           closed_at=tick())
 posted = pass8128()[0]
@@ -3015,7 +3013,7 @@ yes('  when the first one\'s post is taken back, the second goes up with its '
 # and #7689's, whose engine fix reached main through a pin pull request) and
 # done-on-merge.yml's comment. Before, with no pull request or commit
 # mentioning the issue, the fix was "not in the latest main release" for good.
-TAG8223 = RELEASES[0]['tag_name']
+TAG8223 = RUNS[0]
 
 
 def fixed_by(sha, pr, who='MEMBER'):
@@ -3067,7 +3065,7 @@ def by_hand(forum, title):
 
 
 LOGGED = []
-for tag in ('main-build-3', 'main-build-4'):
+for tag in ('build-1.3.3', 'build-1.3.4'):
     IN_MAIN[(tag, 'sha-7101')] = 'behind'     # a later Release still carries it
 real_log = bot.bot_forums.log
 bot.bot_forums.log = lambda *a: (LOGGED.append(' '.join(map(str, a))), real_log(*a))

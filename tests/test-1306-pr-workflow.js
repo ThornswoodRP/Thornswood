@@ -83,7 +83,7 @@ yes('no workflow header says none runs on pull_request_target (' + (saysNone.joi
 // repository is public since 30 Oct, so it no longer waits for that.
 const result = /\n  result:\n([\s\S]*)$/.exec(code(pr));
 const rj = result ? result[1] : '';
-yes('a "Build check result" job needs the pick, the tree checks, the build and the gate\'s shares on both platforms (#3683, #5292, #5293), and waits for the queue\'s map (#5961)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot, map\]\n/.test(rj));
+yes('a "Build check result" job needs the pick, the tree checks, the build, the gate\'s shares on both platforms and the new harnesses\' folder check (#3683, #5292, #5293, #9702), and waits for the queue\'s map (#5961)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, homes, bot, map\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
 yes('  and never reads the map job\'s result: a map lost costs no merge (#5961)', !/needs\.map\./.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
@@ -156,6 +156,27 @@ for (const [what, workflow] of [['main', build], ['pull request', pr], ['nightly
     yes('the bot job has no path-selection or conditional skip on a pull request',
       !/^    (needs|if):/m.test(bot));
   }
+}
+// #5961: GitHub refuses a workflow file in which one job gives two steps the
+// same id (case ignored) and starts no run of it at all, so the pull request
+// shows no build and no failure either. A merge of main into PR 8382 on
+// 20 Dec 2026 put the queue's trace step in its job twice: build.yml and
+// build-pr.yml were refused on its head and no Main card could be opened.
+for (const f of fs.readdirSync(WF).filter(n => /\.ya?ml$/.test(n))) {
+  const t = read(path.join(WF, f));
+  const jobs = /\njobs:\n([\s\S]*)$/.exec(t);
+  if (!jobs) { continue; }
+  const twice = [];
+  for (const job of jobs[1].split(/\n(?=  [\w-]+:\n)/)) {
+    const name = (/^  ([\w-]+):/.exec(job) || [, '?'])[1];
+    const seen = new Set();
+    for (const m of job.matchAll(/^      (?:- |  )id: *['"]?([\w-]+)/gm)) {
+      const id = m[1].toLowerCase();
+      if (seen.has(id)) { twice.push(name + ': ' + m[1]); }
+      seen.add(id);
+    }
+  }
+  yes(f + ' gives no two steps of one job the same id' + (twice.length ? ' (' + twice.join(', ') + ')' : ''), twice.length === 0);
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

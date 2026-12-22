@@ -234,10 +234,10 @@ function craftRig(state) {
   const body = [pieces.tools, pieces.toolNumbers, pieces.key, pieces.quality]
     .concat(pieces.fns).join('\n') + '\n' + pieces.onCraft + '\nreturn mp.onCraft;';
   const onCraft = new Function('mp', 'globalThis', 'ITEMS', 'RECIPES_BY_ID', 'KEPT_SMELT', 'guard', 'notify', 'say', 'log',
-    'setTimeout', 'recipelessCraft', 'craftAnswer', 'creditWork', body)(
+    'setTimeout', 'recipelessCraft', 'stationSmith', 'unownedRefusal', 'craftAnswer', 'creditWork', body)(
     mp, g, ITEMS, RECIPES, KEPT, function (n, f) { return f; }, function () {},
     function (a, t) { said.push(t); }, function () {},
-    function (f, ms) { timers.push(f); return 0; }, function () { return undefined; },
+    function (f, ms) { timers.push(f); return 0; }, function () { return undefined; }, function () { return null; }, function () { return null; },
     function () { return { refusal: null, note: null, credit: 'the half' }; },
     function (a, half) { credited.push(half); return ''; });
   const A = 0xff000001;
@@ -475,7 +475,7 @@ function needsRig(states, spots) {
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
     'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
-    needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
+    require('../../tests/fixtures/form-desc-helpers') + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { },
     Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS,

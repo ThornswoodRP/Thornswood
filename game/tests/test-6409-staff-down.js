@@ -40,7 +40,7 @@ const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join('')
 const src = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(ROOT, 'game', 'gamemode.js')));
 const ui = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
 // The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
-const menuUi = read(path.join(ROOT, 'game', 'ui', 'thornswood-menu.js'));
+const menuUi = require('../../tests/fixtures/esc-menu').source();
 const treatUi = read(path.join(ROOT, 'game', 'ui', 'thornswood-treat.js'));
 
 let pass = 0, fail = 0;
@@ -428,7 +428,7 @@ w.refuseWrites = false;
     menu.setOffice({ staff: true });
     menu.open();
     const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
-    const groupNav = mroot.children[1], nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5].children[0];
+    const groupNav = mroot.children[1], nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5];
     const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
     const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
     const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };

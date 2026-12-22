@@ -379,7 +379,7 @@ function menuPage() {
   const p = makePage();
   p.doc.createElementNS = (_, tag) => p.doc.createElement(tag);
   p.run('bridge', read('game/ui/thornswood-bridge.js'));
-  p.run('menu', read('game/ui/thornswood-menu.js'));
+  p.run('menu', require('../../tests/fixtures/esc-menu').source());
   p.api = p.win.thornswoodMenu;
   p.tabs = () => p.doc.querySelectorAll('[data-tab]').map((n) => n.getAttribute('data-tab'));
   p.tab = (k) => p.doc.querySelectorAll('[data-tab]').find((n) => n.getAttribute('data-tab') === k).click();
@@ -440,15 +440,13 @@ function menuPage() {
   yes('M13 the Fishing tab says it waits for the fishing part, with nothing to type',
     /fishing part of the port/.test(p.doc.querySelector('.body').textContent) &&
     p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number').length === 0);
-  p.doc.querySelectorAll('button').find((n) => n.textContent === 'Skyrim\'s menu').click();
-  yes('M14 Skyrim\'s menu closes it and lets the next Escape through', !p.api.isOpen() && p.told.indexOf('thornswood-front menu:skyrim') >= 0);
 }
 if (r0) {
   const p = menuPage();
   p.api.setData(r0.box.__thornswoodServerMenu.viewFor(ADMIN));
   p.api.open();
   p.tab('crafting');
-  yes('M15 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
+  yes('M14 an admin sees Recipes, Weapon damage and Spell damage, each saying it needs the engine update',
     p.tabs().join(',') === 'gameplay,exhaustion,fishing,crafting,equipment,spellDamage,treeRules' &&
     /engine update/.test(p.doc.querySelector('.body').textContent));
 }
@@ -459,7 +457,7 @@ if (r0) {
   yes('K1 the K panel has no Office page left: no section, no drawing, no title',
     !/sections\.push\('office'\)|function drawOffice|section === 'office'|title: 'Office'/.test(skills));
   yes('K2 it hands the view\'s officePage to the menu as it comes', /window\.thornswoodMenu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
-  const menu = read('game/ui/thornswood-menu.js');
+  const menu = require('../../tests/fixtures/esc-menu').source();
   yes('K3 every staff card of the Office page is on the menu\'s Office tab',
     ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'officeCraft', 'officeDown', 'officeDoor', 'officeBoards']
       .every((n) => new RegExp('function ' + n + '\\(').test(menu)));
@@ -492,7 +490,7 @@ if (r0) {
 {
   const front = read('game/plugins/thornswood-front.js');
   const block = slice(front, '  // >>> esc menu: begin >>>', '  // <<< esc menu: end <<<');
-  yes('F1 the menu is one of the overlays, and the cap closes it', /'thornswood-menu\.js'\]/.test(front) && /menu: 'thornswoodMenu'/.test(front));
+  yes('F1 the menu is one of the overlays', /'thornswood-menu\.js'\]/.test(front));
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
@@ -504,10 +502,10 @@ if (r0) {
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
     let now = 1000;
-    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs',
+    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs', 'skillsCreating',
       block + '\nreturn escMenuPress;');
     const press = fn(sp, T, (n, f) => f, (x) => h.said.push(x), () => {}, 1, ['Journal Menu'], () => h.claim, () => h.busy,
-      { now: () => now }, 0, () => {}, [], []);
+      { now: () => now }, 0, () => {}, [], [], false);
     const msg = (w) => h.on.browserMessage.forEach((f) => f({ arguments: ['thornswood-front', w] }));
     const tick = () => h.on.update.forEach((f) => f());
     const lastBlock = () => h.blocked.length ? h.blocked[h.blocked.length - 1] : null;

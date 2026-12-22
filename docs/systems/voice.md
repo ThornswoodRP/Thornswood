@@ -49,6 +49,18 @@ A voice mute hides the mark as well as the sound. Hiding their name
 does not hide the mark. Turning off their text does not hide it
 either.
 
+## Talking
+
+While you speak, your character makes the talking gestures people in
+Skyrim make in a conversation, and stops when you stop.
+Everybody who can see you sees it, the same as a wave. It starts only
+when you are standing at rest. It never plays over a drawn weapon or
+spell, a fight, a seat, a downed or bound body, sneaking, swimming,
+riding, walking, or an emote. If you start walking while you talk, it
+starts again once you stand still. After an emote, stand up with N or
+take a step first. A staff silence stops it, because a silenced
+microphone is not talking.
+
 ## What you can turn off
 
 Three switches, each for one person, and each only for you. They
@@ -58,9 +70,9 @@ A staff silence is a different tool, further down.
 
 | Switch | What you stop | How |
 | --- | --- | --- |
-| Voice | Hearing them, and seeing the speaking mark | Look at them and press L, or Mute beside them on P |
-| Text | Their lines in the box, and the words above their head | Text beside them on P |
-| Name | Their name above their head | Name beside them on P |
+| Voice | Hearing them, and seeing the speaking mark | Look at them and press L, or Mute beside them in the Esc menu |
+| Text | Their lines in the box, and the words above their head | Text beside them in the Esc menu |
+| Name | Their name above their head | Name beside them in the Esc menu |
 
 P has the three beside each friend, beside each person under Near
 you, who is everybody close enough to look at, and beside each
@@ -73,13 +85,13 @@ their name does not turn off either. The party map marker and the
 arrow on the strip stay when the name is hidden, so you can still
 find someone in your party. That is on [Party](party.md).
 
-The look-at prompt offers only the voice switch, on L. The party rows on P
+The look-at prompt offers only the voice switch, on L. The party rows in the Esc menu
 have no switches; a party member's three are beside them under Friends or
 Near you.
 
 ## Every name
 
-Hide every name, on P, hides every name above a head, for you. Show
+Hide every name, in the Esc menu, hides every name above a head, for you. Show
 names puts them back. A name you hid one person at a time
 stays hidden after you turn this off. The party map marker and the
 arrow on the strip stay, the same as hiding one name. It is saved on
@@ -126,7 +138,7 @@ The voice service can show what someone says as words above their
 head, the same line typed chat draws there, for as long as a typed
 line stays. It is on by default. Staff can disable captions through the service setting. The launcher uses Windows desktop speech recognition with the existing in-game push-to-talk microphone stream.
 
-P has two switches for it under Voice as words, kept on your
+Settings has two switches for it on the Voice page, kept on your
 character. Both switches start on for a new character and your saved choice is retained. If Windows has no desktop recognizer for your installed languages, captions cannot be produced. The game
 tells the voice service both each time it connects and whenever you
 press one. Words never go in the chat box.
@@ -159,9 +171,10 @@ service side and off. With `THORNSWOOD_VOICE_FORWARD=on`, the service
 takes each piece of sound from your launcher and passes it on, as it
 came, only to the people in the same cell within your voice's reach,
 skipping anyone who turned your voice off and sending nothing while
-staff have you silenced. Nothing changes until the launcher sends its
-sound there instead of to each person's machine, which is still to
-come, so it stays off until then. What follows is how it works today.
+staff have you silenced. The launcher sends its sound there, and plays
+what comes back, whenever the service says it is on, and then connects
+to nobody's machine. Turning it on for a server is a step of its own,
+so it stays off until then. What follows is how it works today.
 
 The three distances, V, O, B, and the voice mute are in the server.
 The microphone is the launcher's. A voice mute sets the level to
@@ -178,9 +191,9 @@ clear. P lists Mute voice, Hide text, and Hide name for each friend, each person
 near you and each person switched off, and Hide every name for the
 whole list. The buttons and L send the server the lines `/mute` and
 `/hidename` once were, and nobody is told to type them. The look-at
-prompt offers only the voice switch, on L, and the party rows on P
+prompt offers only the voice switch, on L, and the party rows in the Esc menu
 have no switches yet; Hide text and Hide name for somebody who is not a friend
-are under Near you on P. Whether the prompt gets rows for them too is
+are under Online in the Esc menu. Whether the prompt gets rows for them too is
 asked on #1628.
 
 The mark above the head is drawn while the microphone is open. It

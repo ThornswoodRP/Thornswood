@@ -42,6 +42,12 @@ point at another record without a word. The world check below finds every
 one before anything live changes. Logs and old backups also hold raw ids;
 they read by the order they were written under.
 
+Two numbers only look like one (#9874), and the check counts them apart. A
+character's number (`pid`, `profileId`) is drawn at random and names no
+form. And the needs record kept the weather overhead as a bare number until
+#9874; it keeps it by plugin now, and an old record's number is read as no
+weather until the next report, under any order.
+
 ## The pieces
 
 - `records\creation-plugins.json` names the plugins, at the game's own bytes

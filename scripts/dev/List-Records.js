@@ -29,8 +29,12 @@
   MISC's or an item's value and weight (DATA), the scripts on it with every
   property and its value (VMAD; an object property names the record it
   points at), a recipe's inputs (CNTO), output (CNAM), bench (BNAM) and
-  count (NAM1), keywords (KWDA), and the subrecords in order with their
-  sizes. A record a field points at is named with its type and editor id.
+  count (NAM1), its conditions (CTDA: the function, its parameters, the
+  test and the value or global it is held against), an item's enchantment
+  (EITM), an effect's archetype (MGEF DATA: 1 is a script, which our client
+  never runs; and the perk it gives while it lasts, with its description,
+  DNAM), a perk's entries (PRKE, DATA, PRKC, EPFT), keywords (KWDA), and
+  the subrecords in order with their sizes. A record a field points at is named with its type and editor id.
 
   A ROOM (#8854). A pattern that matches an interior cell's editor id prints
   the cell and every reference placed in it, as the last plugin to carry
@@ -316,6 +320,11 @@ function main() {
       }
     }
   }
+  // The condition functions a recipe or an enchantment's effect most often
+  // asks, by the number a CTDA holds (UESP's Condition Functions list).
+  const CONDITION_NAMES = { 14: 'GetActorValue', 47: 'GetItemCount', 56: 'GetQuestRunning', 58: 'GetStage',
+    59: 'GetStageDone', 69: 'GetIsRace', 72: 'GetIsID', 74: 'GetGlobalValue', 182: 'GetEquipped',
+    277: 'GetBaseActorValue', 448: 'HasPerk', 65: 'GetLockLevel', 5: 'GetLocked', 214: 'HasMagicEffect' };
   const named = (g) => {
     if (!g) { return 'none'; }
     const r = index.get(g.toLowerCase());
@@ -342,6 +351,16 @@ function main() {
           console.log('  DATA value ' + d.readInt32LE(0) + ', weight ' + Number(d.readFloatLE(4).toFixed(3)));
         }
         else if (s === 'DATA' && ['WEAP', 'ARMO', 'AMMO', 'BOOK'].includes(t)) { console.log('  DATA ' + d.toString('hex')); }
+        // A projectile's kind, which decides what the game makes of it: only
+        // an Arrow sticks where it lands (#9772, for #8569). Its flags are
+        // printed as the plugin holds them.
+        else if (s === 'DATA' && t === 'PROJ' && d.length >= 16) {
+          const kind = d.readUInt16LE(2);
+          const KINDS = { 0x1: 'Missile', 0x2: 'Lobber', 0x4: 'Beam', 0x8: 'Flame', 0x10: 'Cone', 0x20: 'Barrier', 0x40: 'Arrow' };
+          const num = (o) => Number(d.readFloatLE(o).toFixed(4));
+          console.log('  DATA type ' + (KINDS[kind] || 'unknown') + ' (0x' + kind.toString(16) + '), flags 0x' +
+            d.readUInt16LE(0).toString(16) + ', gravity ' + num(4) + ', speed ' + num(8) + ', range ' + num(12));
+        }
         else if (s === 'VMAD') {
           for (const [name, props] of vmad(d, pl)) {
             console.log('  script ' + name);
@@ -355,6 +374,52 @@ function main() {
         else if (s === 'CNTO' && d.length >= 8) { console.log('  CNTO ' + d.readInt32LE(4) + ' x ' + named(gid(pl, d.readUInt32LE(0)))); }
         else if ((s === 'CNAM' || s === 'BNAM') && t === 'COBJ' && d.length >= 4) { console.log('  ' + s + ' ' + named(gid(pl, d.readUInt32LE(0)))); }
         else if (s === 'NAM1' && t === 'COBJ' && d.length >= 2) { console.log('  NAM1 makes ' + d.readUInt16LE(0)); }
+        // A condition (#9215): whether a recipe shows at its bench, or an
+        // effect works, can hang on one of a mod's globals that only its
+        // scripts set, and those scripts do not run on our client. The
+        // function by its number (and its name, for the ones a recipe or an
+        // effect asks), the test, the value or the global it is held against,
+        // and the first two parameters, a record named when one is there.
+        else if (s === 'CTDA' && d.length >= 24) {
+          const op = ['==', '!=', '>', '>=', '<', '<='][d[0] >> 5] || ('op ' + (d[0] >> 5));
+          const fl = d[0] & 0x1f;
+          const fn = d.readUInt16LE(8);
+          const param = (v) => {
+            const g = v ? gid(pl, v) : null;
+            return (g && index.has(g.toLowerCase())) ? named(g) : String(v);
+          };
+          const against = (fl & 0x04) ? 'the global ' + named(gid(pl, d.readUInt32LE(4))) : String(Number(d.readFloatLE(4).toFixed(3)));
+          console.log('  CTDA ' + (CONDITION_NAMES[fn] || 'function') + ' (' + fn + ') ' + param(d.readUInt32LE(12)) +
+            ', ' + param(d.readUInt32LE(16)) + ' ' + op + ' ' + against + ((fl & 0x01) ? ', OR the next' : '') +
+            ', run on ' + d.readUInt32LE(20));
+        }
+        // What an item is enchanted with, and an effect's kind: archetype 0
+        // changes a value by itself, 1 is a script, which does not run here.
+        else if (s === 'EITM' && d.length >= 4) { console.log('  EITM ' + named(gid(pl, d.readUInt32LE(0)))); }
+        else if (s === 'DATA' && t === 'MGEF' && d.length >= 72) {
+          console.log('  DATA archetype ' + d.readUInt32LE(64) + (d.readUInt32LE(64) === 1 ? ' (a script)' : d.readUInt32LE(64) === 0 ? ' (a value modifier)' : '') +
+            ', actor value ' + d.readInt32LE(68) + ', base cost ' + Number(d.readFloatLE(4).toFixed(3)) +
+            (d.length >= 140 ? ', perk ' + named(gid(pl, d.readUInt32LE(136))) : ''));
+        }
+        // An effect's description, and a perk's entries: its kind, the entry
+        // point and function, each tab, and what its data is (#9672: Odin's
+        // Ondusi spells open a lock through the perk their effect gives, and
+        // which locks is in the conditions of that perk's Activate entry).
+        else if (s === 'DNAM' && t === 'MGEF') {
+          console.log('  DNAM ' + (pl.localized && d.length === 4 ? 'string ' + d.readUInt32LE(0) : zstr(d)));
+        }
+        else if (s === 'PRKE' && d.length >= 3) { console.log('  PRKE type ' + d[0] + ', rank ' + d[1] + ', priority ' + d[2]); }
+        else if (s === 'DATA' && t === 'PERK' && d.length === 3) { console.log('  DATA entry point ' + d[0] + ', function ' + d[1] + ', conditions ' + d[2]); }
+        else if (s === 'PRKC' && d.length >= 1) { console.log('  PRKC tab ' + d.readInt8(0)); }
+        else if (s === 'EPFT' && d.length >= 1) { console.log('  EPFT ' + d[0]); }
+        // A piece of furniture's marker fields as the plugin holds them (#4672:
+        // the writing desk takes a writing chair's markers, which side each
+        // one is entered from and what kind it is): its flags, which markers
+        // are on, its workbench, the keyword it asks of a user, its marker
+        // entries, and the rest of the small fields, in hex.
+        else if (t === 'FURN' && ['PNAM', 'FNAM', 'KNAM', 'MNAM', 'WBDT', 'ENAM', 'NAM0', 'FNPR', 'NAM1'].includes(s)) {
+          console.log('  ' + s + ' ' + d.toString('hex'));
+        }
         else if (s === 'KWDA') { for (let i = 0; i + 4 <= d.length; i += 4) { kw.push(named(gid(pl, d.readUInt32LE(i)))); } }
         // A form list's entries, in order (#9215: a mod that keeps its
         // tables in lists, one list per animal, is read by these).

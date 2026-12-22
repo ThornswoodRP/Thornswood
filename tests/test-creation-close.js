@@ -142,7 +142,6 @@ function panelRig(creatingNow) {
   const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow, pending: [] } };
   w.elClose = el(); w.elClose.className = 'tsbtn ghost';
   w.elCloseLabel = el(); w.elCloseLabel.textContent = 'Close';
-  w.elCloseKey = el();
   // Help and Settings beside Close (#1633, #3126), not there while creating.
   w.elHelp = el();
   // Change character beside it (#3128), not there while creating either.
@@ -155,6 +154,8 @@ function panelRig(creatingNow) {
     "var keyName = 'K';\n" +
     'function creating() { return !!mine.creating; }\n' +
     'function canConfirm() { return false; }\n' +
+    // No cellar door opened: Confirm would read Go to the doors.
+    'function softHome() { return null; }\n' +
     "function hint() { return ''; }\n";
   // P.quit carries closeWord and closeButton with the numbers they share.
   const body = prelude +
@@ -162,10 +163,10 @@ function panelRig(creatingNow) {
     P.drawFoot + '\n' + P.closeByHand + '\n' + P.onclick + '\n' +
     'return { drawFoot: drawFoot, closeByHand: closeByHand };';
   const made = new Function('Date', 'setTimeout', 'tell', 'api', 'mine',
-                            'elClose', 'elCloseLabel', 'elCloseKey', 'elStatus', 'elConfirm', 'elHelp', 'elSwitch', 'elSettings', body)(
+                            'elClose', 'elCloseLabel', 'elStatus', 'elConfirm', 'elHelp', 'elSwitch', 'elSettings', body)(
     clock.Date, clock.setTimeout,
     function (what, extra) { w.told.push(what + (extra ? ' ' + extra : '')); },
-    api, w.mine, w.elClose, w.elCloseLabel, w.elCloseKey, el(), el(), w.elHelp, w.elSwitch, w.elSettings);
+    api, w.mine, w.elClose, w.elCloseLabel, el(), el(), w.elHelp, w.elSwitch, w.elSettings);
   w.draw = made.drawFoot;
   w.hand = made.closeByHand;
   w.press = function () { w.elClose.onclick(); };
@@ -190,8 +191,7 @@ if (P.drawFoot && P.closeByHand && P.onclick) {
   {
     const w = panelRig(true);
     yes('K1 while creating the button reads Close Skyrim', w.label() === 'Close Skyrim');
-    yes('K1 and the K key cap is not shown beside it, because K never closes the game',
-        w.elCloseKey.style.display === 'none');
+    yes('K1 and no key is shown beside it, because no key of a panel closes the game', !/class="key"/.test(page));
     yes('K1 nor Help (#1633) nor Settings (#3126): while creating this panel is the whole of what there is to do',
         w.elHelp.style.display === 'none' && w.elSettings.style.display === 'none');
     yes('K1 nor Change character (#3128)', w.elSwitch.style.display === 'none');
@@ -239,7 +239,6 @@ if (P.drawFoot && P.closeByHand && P.onclick) {
   {
     const w = panelRig(false);
     yes('K7 in the world the button reads Close', w.label() === 'Close');
-    yes('K7 with the K key cap beside it', w.elCloseKey.style.display === '');
     yes('K7 and Help beside it, which opens the help panel (#1633)', w.elHelp.style.display === '');
     yes('K7 and Change character (#3128)', w.elSwitch.style.display === '');
     w.press();
@@ -555,10 +554,9 @@ yes('the shipped Thornswood.ini carries CloseGameKey = 68', !!iniM && Number(ini
   }
   // Every row on Settings in the game (#3126), ours and the mods', but the
   // close key's own.
-  const settingsPage = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-settings.js'));
+  const ours = require('./fixtures/front-keys.js')(front).keys();
   let rows = 0;
-  const rxOurs = /\{ ini: '(\w+)', def: (-?\d+),/g;
-  while ((m = rxOurs.exec(settingsPage)) !== null) { rows++; if (m[1] !== 'CloseGameKey') { take(Number(m[2]), 'Settings ' + m[1]); } }
+  Object.keys(ours).forEach(function (k) { rows++; if (k !== 'CloseGameKey') { take(ours[k], 'Settings ' + k); } });
   const modsAt = front.indexOf('const MOD_KEYS = [');
   const modList = modsAt >= 0 ? front.slice(modsAt, front.indexOf('];', modsAt)) : '';
   const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
@@ -584,8 +582,8 @@ yes('the shipped Thornswood.ini carries CloseGameKey = 68', !!iniM && Number(ini
 
 // The social key guard (pull request 291) stays: the five keys over the
 // RaceSex Menu are game\tests\test-social-keys.js, and it is not touched here.
-yes('the social keys still wait out the RaceSex Menu',
-    /if \(e\.code === FRIEND_KEY \|\| e\.code === TRADE_KEY \|\| e\.code === MUTE_KEY \|\|/.test(front) &&
+yes('the look prompt\'s keys still wait out the RaceSex Menu',
+    /function lookActionPress\(e\) \{[\s\S]{0,300}if \(busyMenuOpenNow\(\)\) return false;/.test(front) &&
     /const KEYBOARD_MENUS = \[[\s\S]*?'RaceSex Menu'/.test(front));
 
 // API callers and the focus timeout must obey the same creation boundary.
@@ -603,20 +601,10 @@ yes('the social keys still wait out the RaceSex Menu',
   vm.runInNewContext('api.close();', w);
   yes('K9 completion permits the normal close and focus release', w.root.className === 'gone' && w.told.join() === 'closed');
 
-  const start = front.indexOf('    for (const who in claimedAt) {');
-  const end = front.indexOf('    checkServer(now);', start);
-  const cap = front.slice(start, end);
-  function capped(creatingNow, who) {
-    const calls = [];
-    const state = { claimedAt: { [who]: 1 }, claims: { [who]: true }, now: 130001,
-      skillsCreating: creatingNow, CAP_CLOSES: { skills: 'thornswoodSkills', party: 'thornswoodParty' },
-      choiceUp: () => false, log: () => {}, T: { js: () => calls.push('close'), claimFocus: () => calls.push('release') } };
-    vm.runInNewContext(cap, state);
-    return calls.join();
-  }
-  yes('K10 creation survives the two-minute focus timeout', capped(true, 'skills') === '');
-  yes('K10 ordinary skills panels still time out', capped(false, 'skills') === 'close,release');
-  yes('K10 the creation exception does not retain unrelated panels', capped(true, 'party') === 'close,release');
+  // Nothing takes a claim back on a clock (#9529), so creation, like every
+  // panel, keeps the keyboard until it is finished.
+  yes('K10 no claim is taken back on a clock, so creation keeps the keyboard until it is done',
+      front.indexOf('claimedAt') < 0 && front.indexOf('held the keyboard for two minutes, closing it') < 0);
 }
 
 console.log('');

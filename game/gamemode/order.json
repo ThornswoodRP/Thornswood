@@ -9,6 +9,7 @@
     "character-creation.ts",
     "event-handlers.ts",
     "scripted-activators.ts",
+    "carcass.ts",
     "crafting.ts",
     "building-doors.ts",
     "the-benches.ts",
@@ -38,7 +39,6 @@
     "dungeon-loot.ts",
     "dungeon-entry.ts",
     "dungeon-puzzles.ts",
-    "pressure-plates.ts",
     "start-poses.ts",
     "dungeons.ts",
     "dungeon-rumours.ts",
@@ -58,6 +58,7 @@
     "strength-weapons.ts",
     "alchemy.ts",
     "map-markers.ts",
+    "favourites.ts",
     "staff-spells.ts",
     "character-knowledge.ts",
     "chat-commands.ts",
@@ -80,6 +81,7 @@
     "staff-rename.ts",
     "staff.ts",
     "soul-cairn.ts",
+    "banish.ts",
     "staff-repair.ts",
     "staff-progression.ts",
     "take-back.ts",
@@ -105,7 +107,9 @@
     "staff-world.ts",
     "events-register.ts",
     "npc-server-startup.ts",
+    "summons.ts",
     "custom-quests.ts",
-    "thalmor-patrols.ts"
+    "thalmor-patrols.ts",
+    "pets.ts"
   ]
 }

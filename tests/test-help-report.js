@@ -523,6 +523,39 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
         /tell\('study ' \+ prayerView\.id\)/.test(helpUi) &&
         /tellServer\('\/shrine-study ' \+ what\.slice\('help:study '\.length\)\)/.test(front) &&
         /word === '\/shrine-study'\) \{\s*prayers\.studyAtShrine\(actorId, profileId, parts\[1\], toProfile\)/.test(route));
+
+      // A faction's altar (#8583): the Volkihar Clan's Blood Chalice. Its
+      // window holds Study alone, for members only, and no blessing or prayer.
+      g.__thornswoodProgression.TRADITIONS.volkihar = { name: 'the Volkihar Clan' };
+      studied.length = 0;
+      const shown = prayerViews.get(actor);
+      const no = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      yes('an altar refuses somebody outside its faction with a line and opens no window (' + no + ')',
+        no === 'No: only members of the Volkihar Clan study here.' && prayerViews.get(actor) === shown &&
+        ask.atFactionPlace(actor, 'volkihar') === false);
+      member[actor] = ['volkihar'];
+      const yesLine = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      const altar = prayerViews.get(actor);
+      yes('a member gets the altar\'s window: Study, headed with its name, marked an altar',
+        yesLine === '' && altar.altar === true && altar.deity === 'The Blood Chalice' &&
+        altar.study === 'the Volkihar Clan' && ask.atFactionPlace(actor, 'volkihar') === true);
+      const blessedBefore = shrineBlessings;
+      ask.takeShrineBlessing(actor, 14, altar.id, toProfile);
+      ask.submitPrayer(actor, 14, altar.id, 'To the blood.', toProfile);
+      yes('an altar gives no blessing and sends no prayer', shrineBlessings === blessedBefore &&
+        prayerViews.get(actor).choice === '' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      yes('Study at the altar takes the clan\'s semester once, named by the altar (' + (studied[0] || []).join(' | ') + ')',
+        studied.length === 1 && studied[0][1] === 'volkihar' && studied[0][2] === 'at the Blood Chalice' &&
+        prayerViews.get(actor).studied === true);
+      // The client presses it once (#9022), so no list of bases tells it so.
+      yes('the Blood Chalice in Volkihar Keep is the Volkihar Clan\'s altar, its press answered by offerAltar',
+        /'1419f:Dawnguard\.esm': \{ title: 'The Blood Chalice', tradition: 'volkihar' \}/.test(acts) &&
+        /altars\.offerAltar\(casterRefrId, refrId, altar\.title, baseDesc, altar\.tradition\)/.test(acts));
+      yes('the panel draws an altar as its name and the Study row, with no blessing or prayer',
+        /prayerView\.altar \? prayerView\.deity : 'Shrine of ' \+ prayerView\.deity/.test(helpUi) &&
+        /if \(prayerView && prayerView\.altar\) \{[^}]*body\.innerHTML = '';[^}]*\} else \{\s*drawPrayerChoice\(body, foot\);/.test(helpUi));
       delete g.__thornswoodProgression;
       delete g.__thornswoodCollege;
     }

@@ -502,6 +502,25 @@ function game(opts) {
             after.do === 'page' && /isCreating\(\)===true/.test(after.js || '') && open + Number(st[open].skip) === close + 1);
       }
     }
+    // Where to start is a door of the creation cellar (20 Dec 2026): a new
+    // character goes to the doors from Review, stands inside the cellar before
+    // a hold door chargen.json places, presses E, and Begins on Review, and a
+    // placed one skips all of it and the trip to town.
+    if (doc && Array.isArray(doc.steps)) {
+      const st = doc.steps;
+      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the doors/.test(s.js || ''); });
+      if (walk >= 0) {
+        let doors = {};
+        try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
+        const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
+        const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
+        const landed = st[walk + Number(st[walk].skip) + 1] || {};
+        yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and Begins on Review',
+            face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
+            key.do === 'key' && key.code === 18 && begin.do === 'page' && /\^Begin in /.test(begin.js || '') &&
+            landed.do === 'wait' && landed.for === 'world');
+      }
+    }
     if (pages.length) {
       yes(n + ': every K panel tab, button and call its page steps use is in game/ui/thornswood-skills.js', lost.length === 0);
       if (lost.length) { console.log('      not there: ' + lost.join(', ')); }
@@ -1011,7 +1030,7 @@ foreach ($scan in @(1,23,36)) {
   yes('the bed steps go to an inn with one /tp, sent once though a page step is asked again every half second',
       tp.length === 1 && /if\(window\.__tsBedTp\)\{return 'sent';\}/.test(tp[0].js) && /window\.__tsBedTp=1/.test(tp[0].js) &&
       /    say: function \(text, how\)/.test(read(path.join('game', 'ui', 'thornswood-chat.js'))));
-  const face = list.findIndex(function (x) { return x.do === 'face'; });
+  const face = list.findIndex(function (x) { return x.do === 'face' && x.what === 'bed'; });
   yes('  then face a bed, wait for its prompt and use it with E', face > 0 && list[face + 1].for === 'crosshair' && list.slice(face, face + 4).some(function (x) { return x.do === 'key' && x.code === 18; }));
   yes('  and press T in the same room', list.slice(face).some(function (x) { return x.do === 'key' && x.code === 20; }));
 }
@@ -1142,7 +1161,33 @@ foreach ($scan in @(1,23,36)) {
   const back = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', side: -1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
-  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space the character is in/.test(away.st[0].note));
+  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space or the cell the character is in/.test(away.st[0].note));
+  // Indoors there is no world space, and the cell is the place: the creation
+  // cellar's doors are stood before from inside the cellar.
+  const cellarCell = { getFormID: function () { return 0x502a000; } };
+  function cellarFace(doorCell) {
+    const g = game({ steps: [{ do: 'face', what: 'ref', ref: '2a020:Thornswood-Content.esp', out: 120, side: -1 }, { do: 'end' }] });
+    const door = Object.assign(gate(0x502a020, 2080, -614, { ws: null, heading: 180 }), { getParentCell: function () { return doorCell; } });
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return id === 0x2a020 && file === 'Thornswood-Content.esp' ? door : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    const at = { x: 1568, y: -224, z: 0, angle: null };
+    g.world.cell = cellarCell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cellarCell; }, getWorldSpace: function () { return null; },
+      getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return at.z; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function (x, y, z) { at.x = x; at.y = y; at.z = z; }, setAngle: function (x, y, z) { at.angle = [x, y, z]; }
+    };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    return { at: at, st: g.lines().filter(function (l) { return l.t === 'step'; }) };
+  }
+  const inCellar = cellarFace(cellarCell);
+  yes('a door of the creation cellar, an interior with no world space, is stood before from inside the cellar',
+      !!inCellar.st[0] && inCellar.st[0].ok === true && Math.round(inCellar.at.x) === 2080 && Math.round(inCellar.at.y) === -494 &&
+      !!inCellar.at.angle && Math.round(Math.abs(inCellar.at.angle[2])) === 180);
+  const otherCell = cellarFace({ getFormID: function () { return 0x1234; } });
+  yes('  and a reference in another interior fails the face and says so',
+      !!otherCell.st[0] && otherCell.st[0].ok === false && /not in the world space or the cell/.test(otherCell.st[0].note));
   const turn = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', stay: true, up: 215 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('face ref with stay turns to it where the character stands and does not move it',
       !!turn.st[0] && turn.st[0].ok && turn.at.x === 0 && turn.at.y === 0 && turn.at.z === 0 && /turned to a9d96 "Gate", 2236 units off/.test(turn.st[0].note));
@@ -1261,6 +1306,9 @@ foreach ($scan in @(1,23,36)) {
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
   const reads = list.filter(function (x) { return x.do === 'refs'; });
+  // The creation steps stand the character before a cellar door; the gate
+  // read is everything after the trip to town.
+  list = list.slice(list.findIndex(function (x) { return x.do === 'shot' && x.name === 'home-chosen'; }) + 1);
   yes('helgen-gate.json reads both gates and the leaves of both gate models, from the keep twice and before each gate, and never walks',
       reads.length === 4 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
         ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
@@ -1505,7 +1553,7 @@ foreach ($scan in @(1,23,36)) {
   yes('  the trip to the inn is skipped when the character is in it already', bed > 0 && dev[bed - 1].for === 'cell' && dev[bed - 1].in === false && dev[bed - 1].skip === 3 &&
       dev[bed + 1].menu === 'Loading Menu' && dev[bed + 1].skip === 1 && dev[bed + 2].for === 'world' && dev[bed + 3].for === 'cell' && dev[bed + 3].in !== false);
   const jShut = dev.findIndex(function (x, i) { return i > cut && x.do === 'page' && /isOpen\(\)\?'shut'/.test(x.js || ''); });
-  yes('  and J shutting our journal is checked, not only the game\'s', jShut > cut && dev[jShut - 1].code === 36);
+  yes('  and Escape shutting our journal is checked, not only the game\'s', jShut > cut && dev[jShut - 1].code === 1);
 }
 // Mining (#4549): equip gives the pickaxe once when the pack has none, then
 // equips and draws it; a held key goes as { code, hold, with }; the watches
@@ -1895,8 +1943,8 @@ foreach ($scan in @(1,23,36)) {
   yes('  and every step after that carries its test task, but the tidy steps and the end', tt.slice(cut + 1, tasksEnd).every(function (x) { return x.task !== undefined; }) &&
       tt.slice(tasksEnd, -1).every(function (x) { return x.tidy === true && x.task === undefined; }) && tt[tt.length - 1].do === 'end');
   // The journal tasks (2135, 5429, 2563) press what the panel draws, so
-  // every id and button they name is one thornswood-journal.js makes, J is
-  // the front's journal key, and the limits they check are the panel's.
+  // every id and button they name is one thornswood-journal.js makes, they
+  // reach it through the Esc menu, and the limits they check are the panel's.
   const jsOf = function (task) { return tt.filter(function (x) { return x.task === task && x.do === 'page'; }).map(function (x) { return x.js; }).join('\n'); };
   const jr = read(path.join('game', 'ui', 'thornswood-journal.js'));
   const front = read(path.join('game', 'plugins', 'thornswood-front.js'));
@@ -1907,8 +1955,11 @@ foreach ($scan in @(1,23,36)) {
   const verbs = (jAll.match(/act\('[a-z]+'\)/g) || []).map(function (v) { return v.slice(5, -2); });
   yes('  and only its buttons', verbs.length >= 3 && verbs.every(function (v) { return jr.indexOf('data-do="' + v + '"') >= 0; }) &&
       /data-new="1"/.test(jr) && /data-book="/.test(jr) && /data-page="/.test(jr));
-  yes('  J is the journal key they press', tt.filter(function (x) { return [2135, 5429, 2563].indexOf(x.task) >= 0 && x.do === 'key' && !x.ifMenu; }).every(function (x) { return x.code === 36; }) &&
-      /iniNumber\(ini, 'JournalKey', 36\)/.test(front));
+  const opens = function (x) { return x.do === 'page' && /thornswoodMenu;return M&&M\.openTab\('journal'\)/.test(x.js); };
+  yes('  they open the menu on the journal and shut it with Escape, for no key is the journal\'s until somebody picks one',
+      [2135, 5429, 2563].every(function (n) { return tt.some(function (x) { return x.task === n && opens(x); }); }) &&
+      tt.concat(dev).filter(function (x) { return [2135, 5429, 2563, 1016].indexOf(x.task) >= 0 && x.do === 'key'; }).every(function (x) { return x.code === 1; }) &&
+      !/JournalKey/.test(front) && /openTab: function \(key\)/.test(read(path.join('game', 'ui', 'thornswood-menu.js'))));
   yes('  a page holds 4,000 characters, as the long-page task checks', /var PAGE_CHARS = 4000;/.test(jr) && /maxLength!==4000/.test(jsOf(2563)));
   yes('  and the presses of New are judged after the panel\'s wait for an answer', /var NEW_WAIT_MS = 3000;/.test(jr) &&
       tt.filter(function (x) { return x.task === 2135 && x.for === 'time'; }).every(function (x) { return x.ms > 3000; }));
@@ -2141,7 +2192,7 @@ foreach ($scan in @(1,23,36)) {
   const face = seatRun.findIndex(s => s.do === 'face' && s.what === 'seat');
   const hold = seatRun.findIndex(s => s.do === 'wait' && s.for === 'seated');
   const exit = seatRun.findIndex(s => s.do === 'key' && s.code === 17);
-  yes('the separate seat recipe uses exactly one normal E interaction', seatRun.filter(s => s.do === 'key' && s.code === 18).length === 1);
+  yes('the separate seat recipe uses exactly one normal E interaction after the shared preamble (whose E opens a creation cellar door)', seatRun.slice(prefix).filter(s => s.do === 'key' && s.code === 18).length === 1);
   yes('it waits for its own entry, holds a minute and exits intentionally in that order',
     face >= 0 && seatRun.slice(face, hold).some(s => s.for === 'furniture' && s.enter === true) &&
     seatRun[hold].ms === 60000 && exit > hold && seatRun.slice(exit).some(s => s.for === 'furniture' && s.enter === false));

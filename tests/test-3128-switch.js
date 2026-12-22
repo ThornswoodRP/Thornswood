@@ -73,7 +73,7 @@ function lift(text, head) {
 
 // The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
 function capCloses(text) {
-  const start = text.indexOf('const CAP_CLOSES = {');
+  const start = text.indexOf('const WORLD_WINDOWS = {');
   const end = start < 0 ? -1 : text.indexOf('\n  };', start);
   return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
 }
@@ -108,7 +108,7 @@ function game(opts) {
     note: function (t) { g.notes.push(t); },
     guard: function (name, fn) { return fn; },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
-    CAP_CLOSES: capCloses(front),
+    WORLD_WINDOWS: capCloses(front),
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
@@ -332,8 +332,6 @@ yes('the K panel has a Change character button at its foot', /data-act="switch">
 yes('hidden while making a character', /elSwitch\.style\.display = cr \? 'none' : '';/.test(skills));
 yes('which says skills:switch and closes the panel',
     /elSwitch\.onclick = function \(\) \{[\s\S]{0,80}tell\('switch'\);\s*api\.close\(\);/.test(skills));
-const helpLine = (help.match(/'Change character, at the foot of '[^\]]*?stops it too\.'/) || [''])[0];
-yes('the help panel says where it is and what stops it', helpLine.length > 0 && /ten seconds/.test(helpLine) && clean(helpLine));
 yes('docs/systems/creation.md says how changing character works', /## Changing character in the game/.test(creation) && /#3128/.test(creation));
 
 // =============================================================== the launcher

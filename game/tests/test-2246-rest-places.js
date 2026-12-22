@@ -535,9 +535,9 @@ function r1(v) { return Math.round(v * 10) / 10; }
   needs.settle(NEW);
   needs.resting(NEW, 'common');
   yes('W3 and the view the K panel reads carries them', needs.view(NEW).away === needs.awayWords('common'));
-  const help = read('game', 'ui', 'thornswood-help.js');
+  const help = require('../../tests/fixtures/help-topics.js')('living');
   yes('W4 the help panel\'s Living page says where to log out (#2246)',
-      /inn or temple bed/.test(help) && /log out/i.test(help) && /half/.test(help));
+      /Log out in a bed indoors and nothing runs down while you are away\./.test(help));
 }
 
 done();

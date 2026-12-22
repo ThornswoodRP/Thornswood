@@ -955,10 +955,10 @@ yes('/repair is a word the server answers for the key and the panel, and nobody 
         return parseInt(kitItems[i + 1], 16) === parseInt(KITS[k].item.split(':')[0], 16);
       }) && /const KIT_FILE = 'Thornswood-Content\.esp';/.test(front));
   yes('the inventory key sends /repair, shuts the inventory and is armed only with the inventory open',
-      /if \(e\.code === MOLD_KEY && repairPress\(\)\) \{ return; \}/.test(front) &&
+      /if \(code === MOLD_KEY && repairPress\(\)\) \{ return; \}/.test(front) &&
       /function repairPress\(\) \{[\s\S]*?isMenuOpen\(INVENTORY_MENU\)[\s\S]*?closeMenu\(INVENTORY_MENU\)[\s\S]*?tellServer\('\/repair'\)/.test(front));
-  yes('the panel is loaded, claims the keyboard while it is open, and the cap can close it',
-      front.indexOf("'thornswood-repair.js'") !== -1 && /repair: 'thornswoodRepair'/.test(front) &&
+  yes('the panel is loaded, and claims the keyboard while it is open',
+      front.indexOf("'thornswood-repair.js'") !== -1 &&
       /'repair:opened'\) \{ T\.claimFocus\('repair', true\)/.test(front) &&
       /'repair:closed'\) \{ T\.claimFocus\('repair', false\)/.test(front));
   yes('the panel\'s button sends the exact encoded row name, and the server publishes the view the page reads',

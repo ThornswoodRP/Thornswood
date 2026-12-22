@@ -27,10 +27,10 @@
 // The steps (tests\real-client\README.md has the long form):
 //   {"do":"wait","for":"menu","menu":"Main Menu","open":true}
 //   {"do":"wait","for":"world"}            in a cell, no loading screen
-//   {"do":"wait","for":"message","match":["thornswood-front","journal:opened"]}
+//   {"do":"wait","for":"message","match":["thornswood-front","menu:opened"]}
 //   {"do":"page","js":"<an expression>"}   true, a number or a word passes
-//   {"do":"shot","name":"journal-open"}
-//   {"do":"key","code":36}                 a DirectInput scan code (J is 36)
+//   {"do":"shot","name":"menu-open"}
+//   {"do":"key","code":36}                 a DirectInput scan code (Escape is 1)
 //   {"do":"face","what":"seat"}            closest free ordinary local seat
 //   {"do":"wait","for":"furniture","enter":true}
 //   {"do":"wait","for":"seated","ms":60000}
@@ -417,7 +417,7 @@ function faceDriver(desc) {
 // Stand "out" units (250 when not given) from the reference the step names,
 // along its own facing, on the side "side" says (1 in front, -1 behind),
 // turned to it and looking level (#7480). It is named as <id>:<plugin> and
-// may be anywhere in the character's world space: a persistent reference,
+// may be anywhere in the character's world space, or in its cell indoors: a persistent reference,
 // like a town's gate, is in memory before its cell is loaded, and the move
 // is what loads it. Papyrus angles are degrees, heading 0 north (+y),
 // turning clockwise.
@@ -441,8 +441,13 @@ function faceNamedRef(desc, out, side) {
   const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
   const ref = form ? sp.ObjectReference.from(form) : null;
   if (!ref) { return { ok: false, note: 'no reference ' + desc + ' in this load order' }; }
+  // An interior has no world space, and then the cell is the place: a door
+  // of the creation cellar is stood before from inside the cellar.
   const wsOf = function (r) { const w = r.getWorldSpace(); return w ? w.getFormID() >>> 0 : 0; };
-  if (!wsOf(ref) || wsOf(ref) !== wsOf(pc)) { return { ok: false, note: refName(ref) + ' is not in the world space the character is in' }; }
+  const cellOf = function (r) { const c = r.getParentCell(); return c ? c.getFormID() >>> 0 : 0; };
+  if (wsOf(ref) !== wsOf(pc) || (!wsOf(pc) && (!cellOf(ref) || cellOf(ref) !== cellOf(pc)))) {
+    return { ok: false, note: refName(ref) + ' is not in the world space or the cell the character is in' };
+  }
   const d = Number(out) > 0 ? Number(out) : 250;
   const k = Number(side) < 0 ? -1 : 1;
   const h = ref.getAngleZ() * Math.PI / 180;
@@ -819,7 +824,8 @@ if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'bones'
         const name = String(ctx.animEventName || '');
         if (!name || id === 0x14) { return; }
         const list = animSeen[id] || (animSeen[id] = []);
-        list.push(Date.now() + ' ' + name);
+        // Told a frame late on this thread (#9057): time is when the game sent it.
+        list.push((ctx.time || Date.now()) + ' ' + name);
         if (list.length > 12) { list.shift(); }
       },
       leave: function () { }

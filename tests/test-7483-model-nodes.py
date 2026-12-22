@@ -27,6 +27,11 @@ to List-CellRefs.py that came with it:
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
+  B1  --beside (#4672) lists every placed reference of the bases the
+      pattern names, indoors, with what stands within reach of it in the
+      same cell and nothing from another cell or out of reach; each
+      neighbour's "inFrame" is its place in the matched reference's own
+      frame (x right, y the way it faces) and its turn from it.
 
 Read only, apart from its own temporary folder.
 """
@@ -35,6 +40,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -245,6 +251,84 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('C1 it keeps the base and place A.esm gave it (%s, %s)' % (r.get('base'), r.get('pos') and r['pos'][:3]),
         r.get('base') == ('a.esm', 0x50) and r.get('pos') and tuple(r['pos'][:3]) == (10.0, 20.0, 0.0))
     yes('C1 it says which plugin placed it (%s)' % r.get('placedBy'), r.get('placedBy') == 'A.esm')
+
+    # C2 (#9508): a locked, owned chest says its lock and its owner.
+    chest = R.record(b'REFR', 0x101, [(b'NAME', struct.pack('<I', 0x51)),
+                                      (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
+                                      (b'XLOC', bytes([50, 0, 0, 0]) + struct.pack('<I', 0x52) + bytes(12)),
+                                      (b'XOWN', struct.pack('<I', 0x53))])
+    path = os.path.join(tmp, 'C.esm')
+    with open(path, 'wb') as f:
+        f.write(world_plugin([chest], []))
+    got = CR.walk_refs([WB.Plugin(path, 'C.esm')], lambda k, w, r: True).get(('c.esm', 0x101), {})
+    yes('C2 the chest has its lock level and key (%s)' % got.get('lock'),
+        got.get('lock') == {'level': 50, 'key': ('c.esm', 0x52)})
+    yes('C2 the chest has its owner (%s)' % (got.get('owner'),), got.get('owner') == ('c.esm', 0x53))
+
+    class FakeWorld:
+        bases = {}
+        def desc(self, k):
+            return '%x:%s' % (k[1], k[0])
+    out = CR.describe(FakeWorld(), ('c.esm', 0x101), got)
+    yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
+        out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
+
+    # C3 (#9547): the deploy gate's line splits on spaces, so a plugin with
+    # spaces in its name is written with _ for each, and the lister reads it
+    # back as the load order names it. A name the load order has as written
+    # is taken as written.
+    lo = ['Skyrim.esm', 'Populated Cities Towns Villages Legendary.esp', 'Odd_Name.esp']
+    yes('C3 underscores name the plugin with spaces (%s)' % (CR.key_of('23cd0:Populated_Cities_Towns_Villages_Legendary.esp', lo),),
+        CR.key_of('23cd0:Populated_Cities_Towns_Villages_Legendary.esp', lo) == ('populated cities towns villages legendary.esp', 0x23cd0))
+    yes('C3 a plugin whose own name has _ keeps it (%s)' % (CR.key_of('801:Odd_Name.esp', lo),),
+        CR.key_of('801:Odd_Name.esp', lo) == ('odd_name.esp', 0x801))
+    yes('C3 a name the load order lacks either way is left as written (%s)' % (CR.key_of('801:No_Such.esp', lo),),
+        CR.key_of('801:No_Such.esp', lo) == ('no_such.esp', 0x801))
+
+    # B1: --beside over a made-up interior: a writing chair turned 90
+    # degrees, a desk 60 units ahead of it, a cup 500 units off, and a desk
+    # in another cell at the same spot.
+    import contextlib
+    import io as _io
+
+    def base(tag, fid, edid):
+        return R.record(tag, fid, [(b'EDID', edid.encode() + b'\0'), (b'OBND', struct.pack('<6h', -30, -20, 0, 30, 60, 90))])
+
+    def ref(fid, b, x, y, z, rz):
+        return R.record(b'REFR', fid, [(b'NAME', struct.pack('<I', b)),
+                                       (b'DATA', struct.pack('<6f', x, y, z, 0.0, 0.0, math.radians(rz)))])
+
+    def interior(cid, refs):
+        cell = R.record(b'CELL', cid, [(b'DATA', b'\x01\x00')])
+        return R.group(struct.pack('<I', 0), 2, R.group(struct.pack('<I', 0), 3,
+               cell + R.group(struct.pack('<I', cid), 6, R.group(struct.pack('<I', cid), 9, b''.join(refs)))))
+
+    # Turned 90 degrees, the chair faces world +x, so ahead of it is +x.
+    hall = interior(0x300, [ref(0x301, 0x60, 100.0, 100.0, 0.0, 90.0), ref(0x302, 0x61, 160.0, 100.0, 0.0, 90.0),
+                            ref(0x303, 0x62, 600.0, 100.0, 0.0, 0.0)])
+    other = interior(0x310, [ref(0x311, 0x61, 100.0, 100.0, 0.0, 0.0)])
+    beside = os.path.join(tmp, 'Beside.esm')
+    with open(beside, 'wb') as f:
+        f.write(R.plugin([R.group(b'FURN', 0, base(b'FURN', 0x60, 'CommonWritingChair01R')),
+                          R.group(b'STAT', 0, base(b'STAT', 0x61, 'NobleDesk01') + base(b'STAT', 0x62, 'Cup01')),
+                          R.group(b'CELL', 0, hall + other)]))
+    bp = [WB.Plugin(beside, 'Beside.esm')]
+    bw = WB.World(bp)
+    said = _io.StringIO()
+    with contextlib.redirect_stdout(said):
+        CR.list_beside(bp, bw, (re.compile('^CommonWritingChair[A-Za-z0-9_]*$', re.I), 200.0, 'CommonWritingChair*'))
+    lines = [json.loads(x) for x in said.getvalue().splitlines() if x.startswith('{')]
+    heads = [x['beside'] for x in lines if 'beside' in x]
+    near = [x for x in lines if 'beside' not in x]
+    yes('B1 the one placed writing chair is listed, in its cell (%s)' % heads,
+        len(heads) == 1 and heads[0]['ref'] == '301:Beside.esm' and heads[0]['where'] == '300:Beside.esm')
+    yes('B1 only the desk in its own cell and reach stands beside it (%s)' % [x['ref'] for x in near],
+        [x['ref'] for x in near] == ['302:Beside.esm'])
+    yes('B1 the desk stands 60 ahead of the chair, square to it (%s)' % (near[0]['inFrame'] if near else None),
+        bool(near) and near[0]['inFrame'] == [0.0, 60.0, 0.0, 0.0] and near[0]['away'] == 60)
+    yes('B1 the desk\'s bounds are given (%s)' % (near[0]['bounds'] if near else None),
+        bool(near) and near[0]['bounds'] == [-30, -20, 0, 30, 60, 90])
+    yes('B1 the count line says how many were matched', '1 placed reference(s) of CommonWritingChair*' in said.getvalue())
 
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
