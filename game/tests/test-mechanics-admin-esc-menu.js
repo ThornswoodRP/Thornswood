@@ -379,7 +379,7 @@ function menuPage() {
   const p = makePage();
   p.doc.createElementNS = (_, tag) => p.doc.createElement(tag);
   p.run('bridge', read('game/ui/thornswood-bridge.js'));
-  p.run('menu', read('game/ui/thornswood-menu.js'));
+  p.run('menu', require('../../tests/fixtures/esc-menu').source());
   p.api = p.win.thornswoodMenu;
   p.tabs = () => p.doc.querySelectorAll('[data-tab]').map((n) => n.getAttribute('data-tab'));
   p.tab = (k) => p.doc.querySelectorAll('[data-tab]').find((n) => n.getAttribute('data-tab') === k).click();
@@ -459,7 +459,7 @@ if (r0) {
   yes('K1 the K panel has no Office page left: no section, no drawing, no title',
     !/sections\.push\('office'\)|function drawOffice|section === 'office'|title: 'Office'/.test(skills));
   yes('K2 it hands the view\'s officePage to the menu as it comes', /window\.thornswoodMenu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
-  const menu = read('game/ui/thornswood-menu.js');
+  const menu = require('../../tests/fixtures/esc-menu').source();
   yes('K3 every staff card of the Office page is on the menu\'s Office tab',
     ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'officeCraft', 'officeDown', 'officeDoor', 'officeBoards']
       .every((n) => new RegExp('function ' + n + '\\(').test(menu)));

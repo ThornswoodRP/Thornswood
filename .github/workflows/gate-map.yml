@@ -143,12 +143,15 @@ jobs:
       actions: read
     outputs:
       shares: ${{ steps.shares.outputs.shares }}
+      # The content checks the build cannot judge (#8873), for the shares.
+      stale: ${{ steps.stale.outputs.stale }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Lay the newest content build
+        id: content
         uses: ./.github/actions/lay-content
         with:
           keep: ${{ runner.temp }}/content-laid
@@ -162,6 +165,26 @@ jobs:
           if-no-files-found: error
           # Read by this run's jobs, minutes later, and by nothing after it.
           retention-days: 1
+      # THE TRACE OVER AN OLDER BUILD (#8873). When the build is not of this
+      # checkout's content inputs, the content checks that read an input it
+      # changed say nothing of this commit, and main's own gate leaves them
+      # out (build.yml's pick). The shares still run them, for their reads,
+      # and judge the rest: Run-Gate.ps1 -Stale says why. Named once, here,
+      # from main's map, so every share leaves out the same ones.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Name the content checks the build cannot judge
+        id: stale
+        shell: pwsh
+        env:
+          CONTENT_SAME: ${{ steps.content.outputs.same }}
+          CONTENT_COMMIT: ${{ steps.content.outputs.commit }}
+          GATE_MAP_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/dev/Run-Gate.ps1 -Stale
+          exit $LASTEXITCODE
       - name: Say how many shares trace the gate
         id: shares
         shell: pwsh
@@ -263,9 +286,11 @@ jobs:
           # nothing of the change, and one that boots the gamemode stops on
           # a table the change adds (#8984: every scenario, on
           # "CLIMATE_CELLS.json is not there"). Main's own runs trace every
-          # harness, whatever the build, so its map names them all.
+          # harness, whatever the build, so its map names them all, and judge
+          # all but the content checks the job "prepare" named (#8873).
           CONTENT_SAME: ${{ github.event_name == 'pull_request' && steps.content.outputs.same || '' }}
           CONTENT_COMMIT: ${{ github.event_name == 'pull_request' && steps.content.outputs.commit || '' }}
+          UNJUDGED: ${{ github.event_name != 'pull_request' && needs.prepare.outputs.stale || '' }}
         run: |
           # This share's part of build.yml's gate. Its exit code is kept for
           # the last step, and this step ends 0, so the trace is read either
@@ -273,7 +298,7 @@ jobs:
           # steps after it would not run (run 41261695410, one harness red).
           $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
           $null = New-Item -ItemType Directory -Force -Path $keep
-          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARE -Of $env:OF -Throttle 6 -BudgetSeconds 2700 -StartLog (Join-Path $keep 'starts.jsonl')
+          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARE -Of $env:OF -Unjudged "$env:UNJUDGED" -Throttle 6 -BudgetSeconds 2700 -StartLog (Join-Path $keep 'starts.jsonl')
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('code=' + $LASTEXITCODE)
           exit 0
 
