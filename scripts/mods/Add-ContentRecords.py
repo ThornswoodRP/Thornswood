@@ -234,7 +234,8 @@ It reads the file it built back with the parser Remove-DeadRecords.ps1 and
 Remove-DeadConditions.py share, and checks that every record reads back as
 it was built; that no form id and no editor id is written twice; that the
 header's record count matches what is actually in the file; that the
-placements are the station table's, each in its cell; that no record is a
+placements are the station table's and what a dungeon takes out of the world,
+each in its cell; that no record is a
 salvaged one or a retired one; and that neither the other server's full name
 nor either of its short forms is in the header or in any record's editor id,
 attached script or text, and its full name and longer short form in no
@@ -3110,6 +3111,23 @@ def placements_in(kids, cell=None):
     return out
 
 
+def misplaced(tree, rooms, due):
+    """What the plugin's placements get wrong against due, each form id there
+    must be: (the record, its cell). The rooms are the dungeon tiers' own,
+    whose placements are held record by record. A line for each placement
+    that is missing, is one too many, or is not its record in its cell."""
+    there = {r.fid: (r, cell) for r, _, cell in placements_in(tree) if cell not in rooms}
+    lines = []
+    for f in sorted(set(there) | set(due)):
+        if f not in due:
+            lines.append('0x%07X stands in cell 0x%07X, and nothing asked for it' % (f, there[f][1]))
+        elif f not in there:
+            lines.append('0x%07X is not in cell 0x%07X' % (f, due[f][1]))
+        elif (there[f][0].flags, there[f][0].data, there[f][1]) != (due[f][0].flags, due[f][0].data, due[f][1]):
+            lines.append('0x%07X is not the placement asked for in cell 0x%07X' % (f, due[f][1]))
+    return lines
+
+
 def find_cell(kids, fid):
     """(the list a cell's record sits in, its index), or None."""
     for i, k in enumerate(kids):
@@ -4108,18 +4126,18 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells + tier_records:
+    for r in records + ferry_cells + tier_records + outside_records:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
     if orphan_groups(tree):
         problems.append('a cell or world group is left without its record')
-    # THE PLACEMENTS ARE THE STATION TABLE'S, each in its cell, and no other.
-    tier_rooms = {c.fid for c in tier_records if c.tag == b'CELL'}
-    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree) if cell not in tier_rooms)
-    if sorted(there) != sorted(want) or any(there[f][0].data != want[f].data or there[f][1] != want_cell[f]
-                                            for f in want):
-        problems.append("the placements are not the station table's, each in its cell")
+    # THE PLACEMENTS ARE THE STATION TABLE'S AND WHAT THE DUNGEONS TAKE OUT
+    # OF THE WORLD (#8854), each in its cell, and no other.
+    due = {f: (want[f], want_cell[f]) for f in want}
+    due.update({r.fid: (r, c) for r, c in zip(outside_records, [c for _, c, _, kids in tier_outside for _ in kids])})
+    problems += ['a placement is wrong: ' + line
+                 for line in misplaced(tree, {c.fid for c in tier_records if c.tag == b'CELL'}, due)]
     # NOTHING SALVAGED (#2553), but the four kiln recipes and the pickaxe and
     # the axe, every field of which the rulebook states (the register's
     # sameByDesign says which line), and nothing the register says left
@@ -4133,7 +4151,8 @@ def main():
     print('  ok    %d records, every form id once, the header says %d with its %d groups'
           % (len(after), header_count(tree), header_count(tree) - len(after)))
     print('  ok    every record reads back as it was built')
-    print("  ok    the %d placements are the station table's, each in its cell" % len(want))
+    print("  ok    the %d placements are the station table's and the %d things a dungeon takes out of the world, "
+          "each in its cell" % (len(want), len(outside_records)))
     print('  ok    no salvaged record, nothing retired, and no record or header carries the other server\'s name')
     sha = hashlib.sha256(out).hexdigest()
     print('  %s bytes, sha256 %s' % (format(len(out), ','), sha))
