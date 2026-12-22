@@ -1146,6 +1146,15 @@
       "timeoutMinutes": 3,
       "params": { "Server": "^(dev|main)$" }
     },
+    "Count-ClaimsByPlugin": {
+      "script": "scripts/ops/Count-ClaimsByPlugin.ps1",
+      "reads": [
+        "records/collection.json",
+        "scripts/ops/CountClaimsByPlugin.js"
+      ],
+      "timeoutMinutes": 3,
+      "params": { "Server": "^(dev|main)$" }
+    },
     "Reset-DevClaims": {
       "script": "scripts/ops/Reset-ClaimRegisters.ps1",
       "reads": [
