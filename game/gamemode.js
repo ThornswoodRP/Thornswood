@@ -12061,6 +12061,15 @@ function craftAnswer(actorId, row) {
   // a conversation rather than a menu.'
   const sister = s.half ? P.sisterOf(s.prof, s.half) : null;
   if (sister && sister === half) {
+    // A Master takes a sister half to Advanced and no further (Patrick,
+    // 20 Dec 2026, q-prof-learning-rules A, #9574).
+    const ceiling = P.TABLE.limits.sisterCeiling;
+    if (P.TABLE.ranks.indexOf(rank) > P.TABLE.ranks.indexOf(ceiling)) {
+      out.refusal = 'A ' + made + ' is ' + rankWord(rank) + ' ' + halfName + '\'s work, and ' + halfName +
+                    ' is your sister half. A Master takes a sister half to ' + rankWord(ceiling).replace(/^an? /, '') +
+                    ' and no further. Past that it is a ' + halfName + '\'s own work.';
+      return out;
+    }
     // Taken on by a Master who still stands (#1388): the rank is the wall now.
     const climbing = !!(C.masterFor && C.masterFor(actorId, s, half));
     out.refusal = climbing
@@ -19162,6 +19171,11 @@ log('gamemode loaded:',
   */
   var LIMITS = {
     secondaries: 2,       // novice in at most two other professions' halves
+    // One class besides your own, at novice, taught by a Master of it
+    // (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574).
+    extraClasses: 1,
+    // How far a Master takes the sister half: Advanced, no further (same answer).
+    sisterCeiling: 'advanced',
     mageStartSpells: 2,   // spell points a mage begins with
     mageMasterSpells: 2,  // more at Master, alongside the third school
     collegeSemester: 2,   // points a mage earns per semester at the College
@@ -19980,6 +19994,11 @@ log('gamemode loaded:',
       untaught   ['hearthcook']                 outside trades a Master ended.
                  Still counted: two in a life, and ending one does not open a
                  third (#1388)
+      classTaught ['fisher']                    a class besides their own, taught
+                 by a Master of it, novice only, at most LIMITS.extraClasses
+                 (#9574)
+      classUntaught ['fisher']                  a taught class that was ended.
+                 Still counted, as untaught is
       masters    { platewright: { id, name, at } }  who took this character
                  on, by the half: the sister half past novice, or an outside
                  trade they taught. id is the Master's actor (#1388)
@@ -20247,6 +20266,7 @@ log('gamemode loaded:',
     if (!own(CLASSES, cls)) { return no('no such class'); }
     var s = clone(state);
     if (s.cls === cls) { return no('that is already the current class'); }
+    if (taughtClass(s, cls)) { return no('a Master already taught you that class; end that on Masters in the Esc menu before taking it as your own'); }
     if (s.cls && !own(CLASSES, s.cls)) { return no('the current class cannot be read'); }
     var invalid = removePlaced(s);
     if (invalid) { return no(invalid); }
@@ -20271,19 +20291,77 @@ log('gamemode loaded:',
     var paid = changeCount(state,kind) + (ahead || 0) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
+  function placedTotal(s) {
+    var n = 0;
+    for (var k in (s && s.placed) || {}) { if (own(s.placed, k)) { n += Number(s.placed[k]) || 0; } }
+    return n;
+  }
+  /*
+    A CHANGE FREES THE OLD PICK'S POINTS. Patrick, 20 Dec 2026, answer A on
+    q-prof-change-points-2 (#9573): the points the old class or profession
+    placed come off the tree and come back as free points to spend anywhere,
+    and the new pick places none of its own. Points spent from ranks and from
+    creation stay where they were. Placed points are one map, so they are
+    taken off whole and the picks that did not change are placed again; what
+    is left over is what the changed pick had placed.
+  */
+  function freeChangedPlacement(before, next, kind) {
+    if (removePlaced(next)) { return; }
+    if (kind === 'class') {
+      if (next.prof) { place(next, 'professions', next.prof); }
+      if (next.half) { place(next, 'halves', next.half); }
+      for (var i = 0; i < (next.schools || []).length; i++) { place(next, 'schools', next.schools[i]); }
+    } else if (next.cls) {
+      place(next, 'classes', next.cls);
+    }
+    var freed = placedTotal(before) - placedTotal(next);
+    if (freed > 0) { next.points = (Number(next.points) || 0) + freed; }
+  }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
     if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
     var cost = changeCost(state,kind);
     if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
-    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half,true);
     if (!result.ok) return result;
     var next = result.state;
+    if (kind === 'profession') { dropOldKnowledge(state, next); }
     spendPool(next,cost,'change:'+kind);
+    freeChangedPlacement(state, next, kind);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
   }
+  /*
+    THE OLD PROFESSION'S SPELLS GO WITH IT. Patrick, 16 Dec 2026, U34
+    ("Recipes and spells from the old one": "Gone with it"). Its recipes go
+    with its ranks; its spells come out of the kept history here, so
+    changing back does not bring them back. What came from elsewhere stays:
+    a spell of a school that is one of the outside trades or a school the
+    new pick keeps, the staff spells while Bladebinder is still the new
+    profession's or an outside trade, and every tome's (otherSpells). The
+    unspent spell points of each profession stay as they were, so changing
+    back never hands out its starting points again. The staff test command
+    (setProfessionForTesting alone) keeps the whole history.
+  */
+  function dropOldKnowledge(before, next) {
+    var h = next.spellHistory;
+    if (!h || !before.prof) { return; }
+    var outside = (next.taught || []).concat(next.untaught || []);
+    var kept = outside.concat(next.prof === 'mage' ? (next.schools || []) : []);
+    if (before.prof === 'mage') {
+      var gone = (before.schools || []).filter(function (x) { return kept.indexOf(x) < 0; });
+      h.spells = h.spells.filter(function (name) {
+        var spell = spellAt(name);
+        return !(spell && gone.indexOf(spell.school) >= 0);
+      });
+    }
+    if (before.prof === 'enchanter' && next.prof !== 'enchanter' && outside.indexOf(STAFF_HALF) < 0) {
+      h.staffSpells = [];
+      next.staffSpells = [];
+    }
+  }
+
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -20349,12 +20427,29 @@ log('gamemode loaded:',
     return yes(s);
   }
 
-  function setProfessionForTesting(state, prof, halfOrSchools) {
+  /*
+    keepOutside is a change of profession somebody makes (changeChoice):
+    their outside trades stay as they are, with the Masters who taught them
+    and their count (Patrick, 16 Dec 2026, U33 "Secondary professions": "No
+    Change"), and a profession that owns one of them cannot be the new one.
+    The staff test command ends nothing and still asks for every teaching
+    relationship to be ended first.
+  */
+  function setProfessionForTesting(state, prof, halfOrSchools, keepOutside) {
     var checked = pickProfession(fresh(), prof, halfOrSchools);
     if (!checked.ok) { return checked; }
     var s = captureKnowledge(state);
-    if ((s.taught || []).length || Object.keys(s.masters || {}).length || (s.apprentices || []).length) {
+    var outsideNow = keepOutside ? (s.taught || []).concat(s.classTaught || []) : [];
+    var bound = Object.keys(s.masters || {}).filter(function (half) { return outsideNow.indexOf(half) < 0; });
+    if ((!keepOutside && (s.taught || []).length) || bound.length || (s.apprentices || []).length) {
       return no('end the current teaching relationships, on Masters in the Esc menu, before changing profession');
+    }
+    if (keepOutside) {
+      var owned = prof === 'mage' ? checked.state.schools : halvesOf(prof);
+      var clash = owned.filter(function (half) { return (s.taught || []).indexOf(half) >= 0; });
+      if (clash.length) {
+        return no(word(clash[0]) + ' is one of your outside trades, so it cannot be part of your profession too');
+      }
     }
     if (s.prof === prof && s.half === checked.state.half &&
         JSON.stringify((s.schools || []).slice().sort()) === JSON.stringify(checked.state.schools.slice().sort())) {
@@ -20459,6 +20554,41 @@ log('gamemode loaded:',
     return yes(s);
   }
 
+  /** True when key is a class a Master taught this character (#9574). */
+  function taughtClass(state, key) {
+    return !!state && Array.isArray(state.classTaught) && state.classTaught.indexOf(key) !== -1;
+  }
+
+  /**
+    A Master of a class teaches somebody a second class, at novice, and never
+    further (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574). One in a
+    life: LIMITS.extraClasses. A taught class that was ended stays counted in
+    classUntaught, the way an outside trade does. who is the Master as the
+    server records them, so the Master who taught it is the one who can end it.
+  */
+  function teachClass(state, teacherState, cls, who) {
+    var s = clone(state);
+    if (!own(CLASSES, cls)) { return no('that is not a class'); }
+    if (!s.cls) { return no('they have not picked a class of their own yet'); }
+    if (s.cls === cls) { return no('that is their own class, and it climbs on their own work'); }
+    if (!teacherState || teacherState.cls !== cls || rankOf(teacherState, cls) !== 'master') {
+      return no('only a Master of that class can teach it, and you are not one');
+    }
+    if (taughtClass(s, cls)) { return no('they already know that'); }
+    var used = (s.classTaught || []).length + (s.classUntaught || []).length;
+    if (used >= LIMITS.extraClasses) {
+      return no('they have had their ' + (LIMITS.extraClasses === 1 ? 'one extra class' : LIMITS.extraClasses + ' extra classes') +
+                ', and that is all there is in a life');
+    }
+    s.classTaught = (s.classTaught || []).concat([cls]);
+    s.ranks[cls] = 'novice';
+    if (who) {
+      if (!s.masters) { s.masters = {}; }
+      s.masters[cls] = who;
+    }
+    return yes(s);
+  }
+
   /**
     A Master takes somebody on in their sister half (apprenticeship.md, "The
     sister half"). It costs nothing and it is not one of the two outside
@@ -20479,7 +20609,10 @@ log('gamemode loaded:',
     if (rankOf(masterState, half) !== 'master') {
       return no('only a Master of that half can take somebody on in it, and you are not one');
     }
-    if (rankOf(s, half) === 'master') { return no('they are a Master of it already'); }
+    if (rankIndex(rankOf(s, half)) >= rankIndex(LIMITS.sisterCeiling)) {
+      return no('they are ' + word(rankOf(s, half)) + ' in it already, and a Master takes a sister half no further than ' +
+                word(LIMITS.sisterCeiling));
+    }
     if (s.masters && own(s.masters, half)) { return no('they already have a Master in that'); }
     if (!s.masters) { s.masters = {}; }
     s.masters[half] = who || {};
@@ -20503,6 +20636,16 @@ log('gamemode loaded:',
     }
     delete s.masters[half];
     var out;
+    var ci = (s.classTaught || []).indexOf(half);
+    if (ci !== -1) {
+      s.classTaught.splice(ci, 1);
+      if (own(s.ranks, half)) { delete s.ranks[half]; }
+      if (s.work && own(s.work, half)) { delete s.work[half]; }
+      s.classUntaught = (s.classUntaught || []).concat([half]);
+      out = yes(s);
+      out.ended = 'class';
+      return out;
+    }
     var at = (s.taught || []).indexOf(half);
     if (at !== -1) {
       s.taught.splice(at, 1);
@@ -20534,10 +20677,14 @@ log('gamemode loaded:',
     if (!cur) { return no('no standing in that'); }
     if (cur === 'master') { return no('already a Master'); }
     if (s.taught.indexOf(half) !== -1) { return no('a trade learned from another profession never goes past novice'); }
+    if (taughtClass(s, half)) { return no('a class a Master taught you never goes past novice'); }
 
     var mine = s.half === half || s.schools.indexOf(half) !== -1;
     var sister = s.prof && sisterOf(s.prof, s.half) === half;
     if (sister && !mine) {
+      if (rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) {
+        return no('your sister half goes no further than ' + word(LIMITS.sisterCeiling));
+      }
       var ok = rankOf(masterState, half) === 'master';
       if (!ok) { return no('past novice in your sister half needs a Master of it to take you on'); }
     }
@@ -20624,6 +20771,9 @@ log('gamemode loaded:',
     var cur = rankOf(s, key);
     if (!cur) { return null; }
     if ((s.taught || []).indexOf(key) !== -1) { return null; }
+    if (taughtClass(s, key)) { return null; }
+    if (s.prof && s.half !== key && sisterOf(s.prof, s.half) === key &&
+        rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) { return null; }
     var next = RANKS[rankIndex(cur) + 1];
     return next || null;
   }
@@ -21529,7 +21679,8 @@ log('gamemode loaded:',
   /** The class verbs. The only question the five gates ask. */
   function canDo(state, verb) {
     var s = state || fresh();
-    return !!s.cls && s.cls === classFor(verb);
+    var cls = classFor(verb);
+    return !!s.cls && !!cls && (s.cls === cls || taughtClass(s, cls));
   }
 
   g.__thornswoodProgression = {
@@ -21538,6 +21689,7 @@ log('gamemode loaded:',
     pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
+    teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
@@ -39506,6 +39658,7 @@ module.exports = {
   */
   var TIER1_RUNS = 3;
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
+  var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
   var PINEWATCH_CUPBOARD = '7861a:skyrim.esm';
@@ -39531,6 +39684,12 @@ module.exports = {
                   return typeof c==='string' && /^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(c);
                 });
             })) throw new Error('Invalid tier 1 run record');
+          continue;
+        }
+        // Who took a one-of-a-kind item (#8114); actor 0 went with a deleted character.
+        if(UNIQUE_KEY.test(key)) {
+          if(!saved || saved.kind!=='unique' || !Number.isInteger(saved.actor) || saved.actor<0 ||
+            !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string') throw new Error('Invalid one-of-a-kind holder');
           continue;
         }
         if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key)) throw new Error('Invalid dungeon reward identity');
@@ -40080,6 +40239,30 @@ module.exports = {
     { desc: '2e500:Skyrim.esm', name: 'Black Soul Gem', tier: 4, weight: 2 }
   ];
 
+  /*
+    ONE OF A KIND (#8114). Patrick, 6 Dec 2026: tier 4 and tier 5 give rare
+    and one-of-a-kind items, once, never duplicated by another run. Each row
+    is made once in the world: the end chest (BOSS_WORD) of its place at its
+    tier puts it in the pile of whoever opens that chest first, and the
+    ledger keeps who that was, when and in which room. A later clear of the
+    same tier gets the ordinary pile only. The item is then like anything
+    else in a pack: it can be traded, sold or kept, and it goes with a
+    deleted character, never made again.
+    Wuuthrad is the item Skyrim itself put at its place, measured on 7 Dec
+    in the masters: the only other holders are a test cell's chests and
+    Ysgramor himself in Sovngarde, neither of which anybody reaches, and it
+    is not cut or made. Morokei is not here: the rooms of Labyrinthian
+    anybody can reach have no end chest, and Morokei's own chamber is
+    reached only by a quest (docs\systems\npcs.md). The Golden Claw is not
+    here either: Patrick, 10 Dec 2026, made it a Merchant's Guild warrior
+    quest, one claw per character, that others can buy so they can do Bleak
+    Falls Barrow too, so it is a key many characters hold, not a reward
+    made once.
+  */
+  var UNIQUES = [
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 }
+  ];
+
   function clampTier(tier) {
     tier = Number(tier) || 1;
     if (tier < 1) return 1;
@@ -40253,6 +40436,7 @@ module.exports = {
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
+      else if (it.say) bits.push(it.say);
       else bits.push(article(it.name));
     }
     if (!bits.length) return '';
@@ -40416,6 +40600,40 @@ module.exports = {
   }
 
   /*
+  /* The place a tiered room belongs to (dungeon-tiers.json), by name, or ''. */
+  function placeNameOf(cell) {
+    var key = String(cell || '').toLowerCase();
+    for (var i = 0; i < TIER_PLACES.length; i++) {
+      var place = TIER_PLACES[i];
+      var rooms = place.cells.slice();
+      Object.keys(place.copies || {}).forEach(function (t) {
+        var cells = place.copies[t].cells;
+        Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+      });
+      for (var j = 0; j < rooms.length; j++) {
+        if (String(rooms[j]).toLowerCase() === key) return place.name;
+      }
+    }
+    return '';
+  }
+  /* Who took a one-of-a-kind item, or null while it has not been made (#8114). */
+  function uniqueKey(desc) { return 'unique:' + String(desc).toLowerCase(); }
+  function uniqueHolder(desc) {
+    var rec = ledger && ledger.entries[uniqueKey(desc)];
+    return rec && rec.kind === 'unique' ? rec : null;
+  }
+  /* The one-of-a-kind item this end chest makes now: its place and tier match, and it has never been made. */
+  function uniqueFor(cell, tier) {
+    var name = placeNameOf(cell);
+    if (!name) return null;
+    for (var i = 0; i < UNIQUES.length; i++) {
+      var row = UNIQUES[i];
+      if (row.place === name && row.tier === tier && !uniqueHolder(row.desc)) return row;
+    }
+    return null;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). The pile goes into the pack of the person
     who opened it, not into the container, because it pays once and to
@@ -40485,9 +40703,16 @@ module.exports = {
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
       : roll(payTierFor(tier, baseName), Math.random,
         boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
+    // The end chest makes its place's one-of-a-kind item, once (#8114).
+    var unique = boss && !cabinReward ? uniqueFor(cell, tier) : null;
+    if (unique) {
+      rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
+        exclusive: false, rank: '', unique: true, say: unique.say });
+    }
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     if (run) keepRun(next, actorId, runPlace, run, now, reference);
+    if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: Number(actorId) >>> 0, at: now, place: String(cell).toLowerCase() };
     // Reserve durably before touching inventory. The ledger is the only
     // record of when a chest paid, so an uncertain inventory write cannot be
     // replayed by reopening or reload.
@@ -40496,12 +40721,13 @@ module.exports = {
     if (!give(actorId, rolled)) return null;
     // The chest at the end says so, apart from every other chest there (#8606).
     var line = heldLine(rolled, cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : 'chest');
+    if (unique) line = (line ? line + ' ' : '') + 'There is only one ' + unique.name + ' in the world, and nobody will find another.';
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
     try {
       console.log('[dungeon] tier ' + tier + (rolled.tier !== tier ? ' boss chest paid tier ' + rolled.tier + ',' : '') +
-        ' paid ' + rolled.gold + ' gold from ' + cell);
+        ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
     } catch (e7) { /* logging is not the pay */ }
     return rolled;
   }
@@ -40821,9 +41047,14 @@ module.exports = {
         if (e.actor > 0 && who.actor(e.actor)) { delete next.entries[key]; c.runs = (c.runs || 0) + 1; }
         return;
       }
+      // A one-of-a-kind item a deleted character took is not made again (#8114); only the name goes.
+      if (e && e.kind === 'unique') {
+        if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
+        return;
+      }
       if (e && e.kind !== 'body' && e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
-    if (!c.chests && !c.runs) { return { counts: c, saved: true }; }
+    if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -40840,6 +41071,8 @@ module.exports = {
     rollBody: rollBody,
     onChest: onChest,
     bossesIn: bossesIn,
+    UNIQUES: UNIQUES,
+    uniqueHolder: uniqueHolder,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
@@ -51713,6 +51946,8 @@ return module.exports;
     if (!w) { return null; }
     var T = P.TABLE;
     if (T.schools.indexOf(w) !== -1) { return w; }
+    // A class, which a Master of it teaches at novice (#9574).
+    if (P.has(T.classes, w)) { return w; }
     for (var prof in T.professions) {
       if (!P.has(T.professions, prof)) { continue; }
       if (P.has(T.professions[prof].halves, w)) { return w; }
@@ -51786,17 +52021,24 @@ return module.exports;
     return (dx * dx + dy * dy + dz * dz) <= BESIDE.reach * BESIDE.reach ? half : '';
   }
 
-  /** Every half and school somebody holds at Master. A class is not taught. */
+  /*
+    Every half, school and class somebody holds at Master. A class is their
+    own class: a Master of it teaches it to somebody at novice (Patrick,
+    20 Dec 2026, q-prof-learning-rules A, #9574).
+  */
   function mastered(ms) {
     var out = [];
     var ranks = (ms && ms.ranks) || {};
     for (var k in ranks) {
       if (!P.has(ranks, k) || ranks[k] !== 'master') { continue; }
-      if (P.has(P.TABLE.classes, k)) { continue; }
+      if (P.has(P.TABLE.classes, k) && ms.cls !== k) { continue; }
       out.push(k);
     }
     return out;
   }
+
+  /** True when key is a class rather than a half or a school. */
+  function isClass(key) { return P.has(P.TABLE.classes, key); }
 
   /*
     The rules' answer for one half, as the arrangement it is for that person.
@@ -51804,6 +52046,11 @@ return module.exports;
     character gone) is not in the way of a new one.
   */
   function arrange(learnerId, ls, ms, half, who) {
+    if (isClass(half)) {
+      var c = P.teachClass(ls, ms, half, who);
+      c.kind = 'class';
+      return c;
+    }
     var own = ls && (ls.half === half || (ls.schools || []).indexOf(half) !== -1);
     var sister = (ls && ls.half) ? P.sisterOf(ls.prof, ls.half) : null;
     var r;
@@ -51829,7 +52076,7 @@ return module.exports;
     halves it could be. masterRecord is asked once per person per pass, and
     somebody who is a Master of nothing costs that one read and no more.
     takeOnMark is asked for each person near a Master and answers
-    [{ h: half, k: 'sister' | 'outside' }], or null when there is none. The
+    [{ h: half, k: 'sister' | 'outside' | 'class' }], or null when there is none. The
     list decides only what is drawn: offerIt asks all of it again when the
     line arrives.
   */
@@ -51839,7 +52086,7 @@ return module.exports;
   }
   function takeOnMark(ms, learnerId) {
     var ls = readState(learnerId);
-    if (!ms || !ls || !ls.prof) { return null; }
+    if (!ms || !ls || !(ls.prof || ls.cls)) { return null; }
     var mine = mastered(ms);
     var out = [];
     for (var i = 0; i < mine.length; i++) {
@@ -51857,15 +52104,17 @@ return module.exports;
       mastered: [ '<half>' ]                                    what they could take somebody on in
       sister:   { half, rank } or null                          their sister half, while it waits on a Master
       used:     <number>, of: <number>                          outside trades used in this life, of the two
+      classUsed, classOf                                        the same for a second class
 
     Each row of took and by carries End on the page: took sends
     /apprentice end <id> <half>, and by sends /apprentice leave <half>.
     stands is false for a sister half whose Master no longer lists them or
     is no longer a Master of it; End then clears their own side. Absent for
-    somebody with no profession, who can neither teach nor be taught.
+    somebody with neither a class nor a profession, who can neither teach
+    nor be taught.
   */
   function apprenticeView(actorId, s) {
-    if (!s || !s.prof) { return null; }
+    if (!s || !(s.prof || s.cls)) { return null; }
     var took = [];
     var rows = s.apprentices || [];
     for (var i = 0; i < rows.length; i++) {
@@ -51880,15 +52129,18 @@ return module.exports;
       if (!P.has(masters, half)) { continue; }
       var rec = masters[half] || {};
       var outside = (s.taught || []).indexOf(half) !== -1;
-      stands[half] = outside || !!masterFor(actorId, s, half);
+      var taughtCls = P.taughtClass(s, half);
+      stands[half] = outside || taughtCls || !!masterFor(actorId, s, half);
       by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: String(rec.name || 'somebody'), half: half,
-                kind: outside ? 'outside' : 'sister', stands: stands[half], since: Number(rec.at) || 0 });
+                 kind: taughtCls ? 'class' : (outside ? 'outside' : 'sister'), stands: stands[half], since: Number(rec.at) || 0 });
     }
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
-    var waits = (sister && P.rankOf(s, sister) !== 'master' && !stands[sister])
+    var ceiling = P.TABLE.limits.sisterCeiling;
+    var waits = (sister && P.nextRank(s, sister) && !stands[sister])
       ? { half: sister, rank: P.rankOf(s, sister) || 'novice' } : null;
-    return { took: took, by: by, mastered: mastered(s), sister: waits,
-             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries };
+    return { took: took, by: by, mastered: mastered(s), sister: waits, sisterCeiling: ceiling,
+             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries,
+             classUsed: (s.classTaught || []).length + (s.classUntaught || []).length, classOf: P.TABLE.limits.extraClasses };
   }
 
   /** What /apprentice on its own says: both sides of every arrangement this character is in. */
@@ -51906,20 +52158,25 @@ return module.exports;
     for (var half in masters) {
       if (!P.has(masters, half)) { continue; }
       var who = (masters[half] && masters[half].name) || 'somebody';
-      if ((s.taught || []).indexOf(half) !== -1) {
+      if ((s.taught || []).indexOf(half) !== -1 || P.taughtClass(s, half)) {
         out.push(who + ' taught you novice ' + nameOf(half) + '.');
       } else {
         out.push(who + ' has taken you on in ' + nameOf(half) +
                  (masterFor(actorId, s, half) ? ', your sister half.' : ', and that no longer stands.'));
       }
     }
-    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.rankOf(s, sister) !== 'master') {
+    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.nextRank(s, sister)) {
       out.push(nameOf(sister) + ', your sister half, waits at ' + (P.rankOf(s, sister) || 'novice') +
                ' until a Master of it takes you on.');
     }
     if (s.prof) {
       var used = (s.taught || []).length + (s.untaught || []).length;
       out.push(used + ' of your ' + P.TABLE.limits.secondaries + ' outside trades used in this life.');
+    }
+    if (s.cls) {
+      var clsUsed = (s.classTaught || []).length + (s.classUntaught || []).length;
+      out.push(clsUsed + ' of your ' + P.TABLE.limits.extraClasses + ' extra class' +
+               (P.TABLE.limits.extraClasses === 1 ? '' : 'es') + ' used in this life.');
     }
     out.push('Masters in the Esc menu lists all of it, each with End.');
     return out.join(' ');
@@ -51970,10 +52227,13 @@ return module.exports;
     if (o) { o.master = actorId; o.half = half; }
     var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
-      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
-        'It costs nothing and it is not one of your two outside trades.'
-      : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
-        'it never climbs past novice, and if it is ended the place does not come back.';
+      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice to ' +
+        rankName(P.TABLE.limits.sisterCeiling) + '. It costs nothing and it is not one of your two outside trades.'
+      : (r.kind === 'class'
+        ? me + ' offers to teach you novice ' + nameOf(half) + ' as a second class. It is your one extra class for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.'
+        : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.');
     try { if (typeof say === 'function') { say(them, asked + ' Accept or refuse on the prompt.'); } } catch (e) { }
     try { if (typeof notify === 'function') { notify(them, me + ' offers to take you on'); } } catch (e2) { }
     try { if (soc.push) { soc.push(them); soc.push(actorId); } } catch (e3) { }
@@ -52013,8 +52273,14 @@ return module.exports;
     clog(masterId.toString(16), 'took', actorId.toString(16), 'on in', half, '(' + r.kind + ')');
     if (r.kind === 'sister') {
       return { learner: who.name + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
-                        'and the ranks you earn stay yours if it ends. Either of you can end it on Masters in the Esc menu.',
+                        'as far as ' + rankName(P.TABLE.limits.sisterCeiling) + ', and the ranks you earn stay yours ' +
+                        'if it ends. Either of you can end it on Masters in the Esc menu.',
                master: name + ' is your apprentice in ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
+    }
+    if (r.kind === 'class') {
+      return { learner: who.name + ' taught you novice ' + nameOf(half) + '. You can do its novice work beside your own ' +
+                        'class, and it never climbs past novice. It is your one extra class. Either of you can end it on Masters in the Esc menu.',
+               master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     var school = P.TABLE.schools.indexOf(half) !== -1;
     return { learner: who.name + ' taught you novice ' + nameOf(half) + '. ' +
@@ -52076,7 +52342,10 @@ return module.exports;
     writeState(actorId, m2);
     clog(actorId.toString(16), 'ended', end.id.toString(16), 'in', end.half, '(' + (ended || 'their side was already gone') + ')');
     var me = personName(actorId);
-    var told = (ended === 'outside')
+    var told = (ended === 'class')
+      ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice work is gone. It still counts as ' +
+        'your one extra class.'
+      : (ended === 'outside')
       ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice list is gone. It still counts as ' +
         'one of your two outside trades.' + spellsStay(end.half)
       : me + ' has ended your apprenticeship in ' + nameOf(end.half) + '. The ranks you earned in it stay; past them ' +
@@ -52088,9 +52357,9 @@ return module.exports;
              nameOf(end.half) + ', so nothing else changed.';
     }
     try { if (typeof say === 'function') { say(end.id, told); } } catch (e) { }
-    if (ended === 'outside') {
-      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from their book, and it ' +
-             'still counts as one of their two outside trades.';
+    if (ended === 'outside' || ended === 'class') {
+      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from them, and it ' +
+             'still counts as ' + (ended === 'class' ? 'their one extra class.' : 'one of their two outside trades.');
     }
     return 'You ended ' + end.name + '\'s apprenticeship in ' + nameOf(end.half) + '. The ranks they earned stay.';
   }
@@ -52136,13 +52405,17 @@ return module.exports;
       writeState(masterId, m2);
       try {
         if (typeof say === 'function') {
-          say(masterId, personName(actorId) + (r.ended === 'outside'
+          say(masterId, personName(actorId) + ((r.ended === 'outside' || r.ended === 'class')
             ? ' has ended the novice ' + nameOf(half) + ' you taught them.'
             : ' has ended their apprenticeship with you in ' + nameOf(half) + '.'));
         }
       } catch (e) { }
     }
     clog(actorId.toString(16), 'left', masterId.toString(16), 'in', half, '(' + r.ended + ')');
+    if (r.ended === 'class') {
+      return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice work is gone, and it still ' +
+             'counts as your one extra class.';
+    }
     if (r.ended === 'outside') {
       return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice list is gone, and it still ' +
              'counts as one of your two outside trades.' + spellsStay(half);
@@ -54304,6 +54577,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // A summoning cast makes its creature on the server (summons.ts, #9538).
+  var sm = globalThis.__thornswoodSummons;
+  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
 });
 
 // ==== thornswood warrior maneuvers ====
@@ -73950,9 +74226,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   between the HAIR_DYES markers, by scripts/dev/Build-HairDyeGamemode.js.
 
   WHO MAKES ONE is the list's who, in BENCH_ACCESS's shape: as it ships, a
-  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else
-  pressing E there with a dye's inputs is told whose work it is and nothing
-  is taken; their water still boils. Using a dye is anybody's.
+  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else's
+  press on a cooking spot is cooking and nothing else: no steep starts,
+  nothing is taken, nothing is said about dye, and their water still boils
+  (#9499). Using a dye is anybody's.
 
   MAKING ONE. E on a cooking spot (the list's steepAt, the bench keyword water
   boils at) while carrying one dye's inputs starts a steep. It answers nothing
@@ -74394,11 +74671,11 @@ module.exports = {
   }
 
   /*
-    THE LINE FOR SOMEBODY THE LIST DOES NOT LET STEEP (Patrick, 18 Oct: making
-    dye is a tailor's job). Built from the list's own halves, named the way
-    the bench refusal names them, so it says whose work it is without naming
-    a half in code. Nothing is taken, and the boil on the same press still
-    runs: this answers only for the dye.
+    THE LINE FOR SOMEBODY THE LIST NO LONGER LETS STEEP when a steep they
+    started is done (Patrick, 18 Oct: making dye is a tailor's job). Built
+    from the list's own halves, named the way the bench refusal names them,
+    so it says whose work it is without naming a half in code. Nothing is
+    taken, and the boil still runs: this answers only for the dye.
   */
   function notYours() {
     var C = g.__thornswoodCharacter;
@@ -74433,13 +74710,21 @@ module.exports = {
     E on something. Starts a steep at the list's cooking spot when one dye's
     inputs are carried and none is steeping. Answers a line, or '' when this
     press is none of the dye's business. Refusals apply only to the dye.
+
+    SOMEBODY WHO MAY NOT STEEP IS ANSWERED NOTHING (#9499). A press on a
+    cooking spot is how everybody cooks, and a dye's inputs are things a cook
+    carries anyway (the wash is salt, bone meal, cotton and a bottle of
+    water), so for anybody who is not a Tailor the press is cooking, not an
+    attempt at dye. Telling them on every press that dye is a Tailor's work
+    answered a question nobody asked: playtest 13 had it at a pot in Morthal's
+    inn and at the spit in Arvos' house.
   */
   function pressed(actorId, benchKeyword, workbenchId) {
     if (!LIST || !benchKeyword || benchKeyword !== LIST.steepAt) { return ''; }
     if (Object.prototype.hasOwnProperty.call(steeps, actorId)) { return ''; }
     var dye = HAIR_DYE.dyeFor(HAIR_DYE.carriedFor(packOf(actorId), LIST, inputIds(), dyeItemId()), LIST);
     if (!dye) { return ''; }
-    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return notYours(); }
+    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return ''; }
     var unfit = unfitToMake(actorId, workbenchId);
     if (unfit) { return unfit; }
     var N = g.__thornswoodNeeds;
@@ -89077,6 +89362,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
 */
 const THALMOR_PATROL_WORLD='3c:Skyrim.esm';
 const THALMOR_PATROL_CITY_CLEARANCE=8192;
+// A summoned creature's leash (#9538). It follows its caster (policy.follow),
+// which has no home and so no leash; this is only the row's, as a pet's is.
+const SUMMON_LEASH=2048;
 /*
   SHOP HOURS (#4641). A guild trader keeps its post from 8 AM to 8 PM on the
   server's game clock (the hour each person's sky shows: GameClock.h in the
@@ -89288,6 +89576,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   }
   api.makeProperty('thornswoodNpcHome',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   api.makeProperty('thornswoodNpcCommanded',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A creature a person summoned (#9538) carries {caster}, set by the
+  // summons block (summons.ts) with a temporary commanded marker, before
+  // admission. Its home is wherever its caster stands (the runtime moves it).
+  api.makeProperty('thornswoodNpcSummon',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   // A Thalmor patrol member (#1390) carries {road, slot}, set by the patrol
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
@@ -89420,9 +89712,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // authority and a saved home without joining a natural habitat cap.
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
         const petMark=kept ? null : call('get',id,'thornswoodNpcPet');
+        // A summon (#9538): never kept, and follows its caster the way a pet
+        // follows its owner (#8109), but fights.
+        const summoned=!kept && !petMark && call('get',id,'thornswoodNpcSummon');
         if(petMark && typeof petMark==='object' && petMark.run===marker.run) {
           rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 && petMark.stay!==true ? petMark.owner>>>0 : 0};
           rule.row[4]=PET_LEASH;
+        } else if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
+          rule.summon=summoned.caster;rule.row[4]=SUMMON_LEASH;
         }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
@@ -89466,6 +89763,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    // A summon follows its caster by the pets' own route (#8109), and is not
+    // docile: it fights what fights its caster (#9538).
+    if(rule.summon) {policy.summon={caster:rule.summon};policy.follow=rule.summon;}
     // A guild trader keeps shop hours (#4641): from SHOP_HOURS.from to
     // SHOP_HOURS.to on the server's game clock it stays at its post, the
     // place it was set to trade from, and the runtime walks it back there
@@ -90804,6 +91104,45 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
   }
+  /*
+    SUMMONS (#9538). A summoned creature fights what fights its caster:
+    the nearest NPC within SIGHT of the caster whose fight is with the
+    caster or with the creature, or who would start one with the caster
+    (hostile(), the game's own rule, the aggro radius included). It never
+    starts a fight with a person; one who strikes it is fought back like
+    any blow (combatTarget, in update). With nobody to fight it follows its
+    caster the way a pet follows its owner: its policy's follow names the
+    caster (npc-population-policy.ts), and followPlan takes it there.
+  */
+  function sideOf(other) {
+    const summon=other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || null : other.state;
+  }
+  // Whose side a target is on, read now: a summon's is its caster's.
+  function liveSide(id,live) {
+    const other=actors.get(id),summon=other && other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || {factions:[],isHuman:false} : factionData(live);
+  }
+  function casterFoe(a,casterId,caster) {
+    let target=0,targetState=null,best=Infinity;
+    const x=Math.floor(caster.pos[0]/512),y=Math.floor(caster.pos[1]/512);
+    let inspected=0;
+    search: for(let dx=-3;dx<=3;dx++) for(let dy=-3;dy<=3;dy++) {
+      for(const id of npcTiles.get(caster.cellOrWorld+':'+(x+dx)+':'+(y+dy)) || []) {
+        if(id===a.id) continue;
+        const other=actors.get(id);
+        if(!other || other.state.isDead || other.state.isDisabled || sideOf(other)===caster) continue;
+        const near=distance(other.pos,caster.pos);
+        if(near>SIGHT) continue;
+        const fights=(other.mode==='combat' && (other.target===casterId || other.target===a.id)) ||
+          hostile(other.state,caster,near);
+        const d=distance(other.pos,a.pos);
+        if(fights && d<best) {target=id;targetState=other.state;best=d;}
+        if(++inspected>=48) break search;
+      }
+    }
+    return {target,targetState};
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
@@ -90816,6 +91155,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 60 in every mode and every game played a walk, so a chase was a walk.
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
+    // A summoned creature (#9538): whose side it is on, and its caster now.
+    const summon=a.policy && a.policy.summon;
+    const caster=summon ? humans.get(summon.caster) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
@@ -90885,7 +91227,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const docile=!!(a.policy && a.policy.docile);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
-    } else if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
+    // A summon never turns on its caster, whatever blow it took (#9538).
+    } else if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
+        (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
       targetState=humans.get(target) || actors.get(target).state;
@@ -90893,6 +91237,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       target=a.target;
       engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
+    } else if(summon) {
+      if(caster) ({target,targetState}=casterFoe(a,summon.caster,caster));
     } else {
       let best=Infinity;
       for(const [id,h] of humans) {
@@ -90911,7 +91257,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
           if(other.policy && other.policy.docile) continue;
           const d=distance(other.pos,a.pos);
-          if(d<best && hostile(s,other.state,d)) {target=id;targetState=other.state;best=d;}
+          // A summon is fought as its caster is (#9538): it has no side of
+          // its own, so whoever would fight its caster fights it.
+          const side=sideOf(other);
+          if(side && d<best && hostile(s,side,d)) {target=id;targetState=other.state;best=d;}
           if(++inspected>=32) break search;
         }
       }
@@ -90932,7 +91281,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
         if(why) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {
+        else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
           why='it is no longer hostile';target=0;targetState=null;
         }
         else targetState=live;
@@ -91006,10 +91355,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
       if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       a.target=0;
-      // A fight that carried it out of its home circle ends with the walk
-      // back (#8985), the way the game's own actors go back to where they
-      // were after one.
+      // A summon has no home of its own: withinHome holds wherever it is,
+      // and the next step's followPlan takes it back to its caster (#9538).
       if(!withinHome(a,a.pos)) {
+        // A fight that carried it out of its home circle ends with the walk
+        // back (#8985), the way the game's own actors go back to where they
+        // were after one.
         if(a.mode!=='return' || !a.path.length) {
           const route=routeHome(a);
           if(!route) throw new Error('No walkable way back into the home leash');
@@ -96454,6 +96805,231 @@ try {
 // NPC startup, where the merchant purses are read (#2652), is the last.
 if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__thornswoodReleaseWaiting(); }
 
+/*
+  SUMMONED CREATURES ARE THE SERVER'S (#9538).
+
+  Playtest 15 (18 Dec 2026): "tried summoning a dremora with Sanguine Rose
+  but it either didnt work or the dremora was invisible". Measured that
+  night and in the fork at the commit engine\skymp pins:
+
+  - A summon was only ever each game's own. Skyrim's SummonCreature effect
+    makes the creature in the caster's game, the server never hears of it,
+    and the engine's world cleaner (worldCleanerService.ts) takes every
+    actor the server does not own out of each game, one a frame: the
+    caster's front log lists its removals ("world cleaner removed ... not
+    the server's"). So a summon flashed and went, nobody else ever saw it,
+    and its blows could not count, being from an actor the server does not
+    know. Every conjured creature the progression grants (Conjure Familiar,
+    the atronachs, the Dremora Lord) was the same.
+  - The Sanguine Rose is a staff, and a staff casts its enchantment. The
+    platform looked every cast up as a spell and dropped the rest, so the
+    server heard nothing of it (fork, Refs this issue: a staff's cast now
+    reaches the server, from the hand that holds it).
+
+  So the server makes the creature. On every cast the engine accepts
+  (mp.onSpellCast, skill-perks.ts calls cast below), each effect of the
+  spell, scroll or staff enchantment is read; the first that summons a
+  creature places that creature beside its caster, as a server actor every
+  game near draws, for the effect's own duration. Thornswood-Last.esp turns
+  every summoning effect of the load order into one that summons nothing in
+  anybody's own game (scripts/mods/Build-LastPlugin.py, item 11), keeping
+  its creature, so the server's is the only one: an effect summons when its
+  archetype is SummonCreature (18), or Script (1) naming a creature, which
+  is how the Last plugin leaves it.
+
+  The creature is a temporary commanded spawn (#2623) that also carries
+  thornswoodNpcSummon {caster}: the NPC population gives it a home that is
+  its caster (npc-population-policy.ts), and the NPC runtime walks it after
+  its caster and has it fight what fights its caster
+  (npc-server-runtime.ts, "SUMMONS"). It is sent away (removeSpawned) when
+  its time is up, when it dies, when its caster casts another, falls, or
+  leaves, and is moved beside its caster when its caster goes through a
+  door or further than its leash, as the game's own summon follows. One a caster:
+  the game's own limit without its Twin Souls perk, which nobody here holds.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var SCRIPT = 1, SUMMON_CREATURE = 18;
+  var MARK = 'thornswoodNpcSummon';
+  // Set down this far in front of the caster, turned to face them.
+  var AHEAD = 100;
+  // Further than this from its caster in the same place, it is moved
+  // beside them: the population's SUMMON_LEASH, less a step.
+  var TOO_FAR = 1900;
+  // A summon whose effect names no duration (a mod's) lasts the game's
+  // usual minute.
+  var USUAL_SECONDS = 60;
+
+  // caster id -> { id, creature, until (ms), cell }. On globalThis, so a
+  // gamemode reload keeps the summons standing and still sends them away.
+  var byCaster = g.__thornswoodSummonsByCaster || new Map();
+  g.__thornswoodSummonsByCaster = byCaster;
+  var creatureOfEffect = new Map();
+
+  function slog() {
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[summons]');
+    console.log(a.join(' '));
+  }
+  function hex(n) { return (Number(n) >>> 0).toString(16); }
+
+  function lookup(id) {
+    if (!id) { return null; }
+    try { return mp.lookupEspmRecordById(id) || null; } catch (e) { return null; }
+  }
+  function fieldsOf(res) { return (res && res.record && res.record.fields) || []; }
+  function u32(b, at) {
+    if (!b || b.length < at + 4) { return null; }
+    return (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) + b[at + 3] * 0x1000000;
+  }
+  function globalOf(res, local) {
+    if (!res || !local || typeof res.toGlobalRecordId !== 'function') { return 0; }
+    try { return Number(res.toGlobalRecordId(local)) || 0; } catch (e) { return 0; }
+  }
+
+  /** The creature an effect summons, or 0. */
+  function creatureOf(effectId) {
+    if (creatureOfEffect.has(effectId)) { return creatureOfEffect.get(effectId); }
+    var res = lookup(effectId), creature = 0;
+    if (res && res.record && res.record.type === 'MGEF') {
+      var data = null;
+      fieldsOf(res).forEach(function (f) { if (String(f.type) === 'DATA' && !data) { data = f.data; } });
+      var archetype = u32(data, 0x40);
+      var named = globalOf(res, u32(data, 0x08));
+      if (named && (archetype === SUMMON_CREATURE || archetype === SCRIPT)) {
+        var npc = lookup(named);
+        if (npc && npc.record && npc.record.type === 'NPC_') { creature = named; }
+      }
+    }
+    creatureOfEffect.set(effectId, creature);
+    return creature;
+  }
+
+  /** The first summon among a cast's effects: { creature, seconds }, or null. */
+  function summonOf(spellId) {
+    var res = lookup(spellId);
+    var type = res && res.record && res.record.type;
+    if (type !== 'SPEL' && type !== 'ENCH' && type !== 'SCRL') { return null; }
+    var fields = fieldsOf(res), effect = 0;
+    for (var i = 0; i < fields.length; i++) {
+      var t = String(fields[i].type);
+      if (t === 'EFID') { effect = globalOf(res, u32(fields[i].data, 0)); continue; }
+      if (t !== 'EFIT' || !effect) { continue; }
+      var creature = creatureOf(effect), duration = u32(fields[i].data, 8);
+      effect = 0;
+      if (creature) { return { creature: creature, seconds: duration > 0 ? duration : USUAL_SECONDS }; }
+    }
+    return null;
+  }
+
+  function isOnline(actorId) {
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return false; }
+    return online.indexOf(actorId) !== -1;
+  }
+  function whereIs(actorId) {
+    try {
+      var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      var pos = mp.get(actorId, 'pos'), angle = mp.get(actorId, 'angle');
+      if (!cell || !Array.isArray(pos) || pos.length < 3) { return null; }
+      return { cell: cell, pos: pos.slice(0, 3), facing: Array.isArray(angle) ? Number(angle[2]) || 0 : 0 };
+    } catch (e) { return null; }
+  }
+
+  function dismiss(casterId, why) {
+    var s = byCaster.get(casterId);
+    if (!s) { return; }
+    byCaster.delete(casterId);
+    if (!removeSpawned(s.id)) {
+      slog('the creature', hex(s.id), 'of', hex(casterId), 'could not be sent away (' + why + '); the log above says why');
+      return;
+    }
+    slog('sent away', hex(s.id), 'of', hex(casterId) + ':', why);
+  }
+
+  /** Where a summon stands beside its caster: in front of them, facing them. */
+  function besideOf(at) {
+    var turn = at.facing / 180 * Math.PI;
+    return {
+      cellOrWorldDesc: at.cell,
+      pos: [at.pos[0] + Math.sin(turn) * AHEAD, at.pos[1] + Math.cos(turn) * AHEAD, at.pos[2]],
+      rot: [0, 0, (at.facing + 180) % 360]
+    };
+  }
+
+  /** Places creature beside casterId for ms; returns its id, or 0 and why. */
+  function place(casterId, creature, ms) {
+    var at = whereIs(casterId);
+    if (!at) { return { id: 0, why: 'the caster has no place' }; }
+    var ref = 0;
+    try {
+      ref = mp.place(creature);
+      mp.set(ref, 'locationalData', besideOf(at));
+      var population = g.__thornswoodNpcPopulation;
+      if (!population) { throw new Error('the NPC population is not running'); }
+      mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
+      mp.set(ref, MARK, { caster: casterId });
+      if (!population.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population refused it'); }
+      if (g.__thornswoodNpcRuntime) { g.__thornswoodNpcRuntime.enroll(ref); }
+    } catch (e) {
+      if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
+      return { id: 0, why: String(e && e.message ? e.message : e) };
+    }
+    byCaster.set(casterId, { id: ref, creature: creature, until: Date.now() + ms, cell: at.cell });
+    return { id: ref, why: '' };
+  }
+
+  /** Every cast the engine accepted, from mp.onSpellCast. */
+  function cast(casterId, spellId) {
+    if (!isOnline(casterId)) { return; }
+    var summon = summonOf(spellId);
+    if (!summon) { return; }
+    dismiss(casterId, 'its caster summoned again');
+    var made = place(casterId, summon.creature, summon.seconds * 1000);
+    if (!made.id) {
+      slog(hex(casterId), 'cast', hex(spellId), 'and its creature', hex(summon.creature), 'could not be made:', made.why);
+      return;
+    }
+    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
+  }
+
+  /*
+    Once a second: each summon whose time is up, that died, or whose caster
+    fell or left is sent away; one whose caster went through a door or out
+    of its leash is moved to stand beside them again.
+  */
+  function sweep() {
+    var now = Date.now();
+    byCaster.forEach(function (s, casterId) {
+      var dead = false;
+      // Nothing to send away when the server no longer has it at all.
+      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
+      if (dead) { dismiss(casterId, 'it fell'); return; }
+      if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
+      var casterDead = false;
+      try { casterDead = mp.get(casterId, 'isDead') === true; } catch (e) { casterDead = true; }
+      if (!isOnline(casterId) || casterDead) { dismiss(casterId, 'its caster fell or left'); return; }
+      var at = whereIs(casterId), mine = whereIs(s.id);
+      if (!at || !mine) { return; }
+      var far = at.cell !== mine.cell ||
+        Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
+      if (!far) { return; }
+      // The game's own summon goes through a door with its caster; the
+      // server's goes the same way, by the move the NPC runtime uses.
+      try { mp.set(s.id, 'locationalData', besideOf(at)); }
+      catch (e) { dismiss(casterId, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
+      s.cell = at.cell;
+      slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
+    });
+  }
+
+  if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
+  g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
+
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster };
+})();
 // ==== thornswood custom quests ====
 /*
   Scarce quests and scene quests, from the two tables on

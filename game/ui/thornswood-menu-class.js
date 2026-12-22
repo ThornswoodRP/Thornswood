@@ -21,7 +21,10 @@
     var c = S.character, row = K.named('class', c['class']);
     if (!row) return K.none('None yet');
     var rank = K.rankOf(row.key), to = climb(row.key, true);
-    return K.sheet(row.name, rank, [K.pairs([['Rank', to || rank || 'Novice']])]);
+    var taught = list((c.apprentice || {}).by).filter(function (r) { return r.kind === 'class'; });
+    return K.sheet(row.name, rank, [K.pairs([['Rank', to || rank || 'Novice']].concat(taught.map(function (r) {
+      return ['Second class', K.halfName(r.half) + ' \u00b7 ' + (K.rankOf(r.half) || 'Novice') + ', taught by ' + r.name];
+    })))]);
   }
   function weave() {
     var c = S.character;

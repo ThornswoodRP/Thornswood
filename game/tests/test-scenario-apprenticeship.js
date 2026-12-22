@@ -125,7 +125,7 @@ heardAt = w.heard(WYNN).length;
 const offered = say(SIGRID, '/apprentice ' + hex(WYNN) + ' wardweaver');
 yes('C1 Sigrid offers to take Wynn on in Wardweaver (' + offered + ')', /^Asked Stranger to be your apprentice in Wardweaver\./.test(offered));
 yes('C1 and Wynn is told it is her sister half, free, and not an outside trade (' + w.heardSince(WYNN, heardAt).join(' | ') + ')',
-  w.heardSince(WYNN, heardAt).some(function (l) { return /^A stranger offers to take you on in Wardweaver, your sister half, so it can climb past novice\. It costs nothing and it is not one of your two outside trades\./.test(l); }));
+  w.heardSince(WYNN, heardAt).some(function (l) { return /^A stranger offers to take you on in Wardweaver, your sister half, so it can climb past novice to Advanced\. It costs nothing and it is not one of your two outside trades\./.test(l); }));
 heardAt = w.heard(SIGRID).length;
 const accepted = say(WYNN, '/yes');
 yes('C2 Wynn accepts (' + accepted + ' | ' + w.heardSince(SIGRID, heardAt).join(' | ') + ')',

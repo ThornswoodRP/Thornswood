@@ -513,6 +513,47 @@ link, and the old line goes.
   published under new IDs, and the old IDs are retired, so a parcel held under
   one goes to staff recovery.** (dec_8FzYKRdn6WnvL9dqIZZdpw) 6 Dec 2026,
   [#8205](https://github.com/ThornswoodRP/Thornswood/issues/8205#issuecomment-7468936053).
+- **Jobs stay specialised so people rely on each other.** Nobody gets a
+  little of every trade to survive: only Gatherers pick plants and only
+  Hunters loot animals. 20 Dec 2026, Patrick's answer on his report page,
+  [#9576](https://github.com/ThornswoodRP/Thornswood/issues/9576#issuecomment-7892961424).
+- **There is no Operative, and Enchanter is a profession.** 16 Dec 2026,
+  Patrick, on the designer's profession list.
+- **Carpenter takes over from Woodworker: furniture, bows, arrows and the
+  other woodwork. Walls, roofs and doors stay open to anybody. Woodcutting is
+  a class that chops wood and works the kiln.** 20 Dec 2026, Patrick's
+  answers on his report page,
+  [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572#issuecomment-7893069715).
+- **Horse riding, lockpicking and pickpocketing are skills bought with skill
+  points.** 16 Dec 2026, Patrick, on the designer's profession list
+  ([#9273](https://github.com/ThornswoodRP/Thornswood/issues/9273),
+  [#9274](https://github.com/ThornswoodRP/Thornswood/issues/9274)).
+- **A class or a profession can be changed at any time: the first change is
+  free, later ones cost 5, 10, 15 skill points and so on. The work count
+  starts again and the tree is kept; the points the old pick placed come
+  back as free points, and the new pick places none.** 16 and 20 Dec 2026,
+  Patrick's answers on his report page,
+  [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7893069414).
+- **Swapping your profession's half counts as the change; the old
+  profession's recipes and spells go with it; your outside trades stay as
+  they are.** 16 Dec 2026, Patrick's answers on the UI questions (U32, U33,
+  U34), [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573).
+- **A profession change cannot be into a profession that owns one of your
+  outside trades; a Master can still end an outside trade they taught;
+  changing back to a profession gives back only the spell points still
+  unspent.** 22 Dec 2026, Patrick's answers on his report page,
+  [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7935811920).
+- **A Master takes the sister half to Advanced and no further, teaches up to
+  two halves of other professions at novice, and teaches one other class at
+  novice. Nothing else is taught past novice.** 20 Dec 2026, Patrick's
+  answer on his report page,
+  [#9574](https://github.com/ThornswoodRP/Thornswood/issues/9574#issuecomment-7893069557).
+- **Creation does not suggest which class feeds a profession.** 20 Dec
+  2026, Patrick's answer on his report page.
+- **An undead plague after the war and the Dragon Crisis is part of the
+  lore, and the undead it left in the open stay dead once killed.** 20 Dec
+  2026, Patrick's answer on his report page,
+  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
 
 ## The site
 
