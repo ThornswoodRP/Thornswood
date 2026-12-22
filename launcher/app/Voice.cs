@@ -610,11 +610,31 @@ namespace Thornswood
             return new string[] { Paths.ProfileDir };
         }
 
+        // The game writes and reads these files whenever it likes, and writes
+        // a line once. File.ReadAllText and WriteAllText refuse other writers
+        // while they hold a file, so the game's write was the one that failed
+        // when both met on one. Neither of these refuses anybody.
+        static FileStream Shared(string file, FileMode mode, FileAccess access)
+        {
+            return new FileStream(file, mode, access, FileShare.ReadWrite | FileShare.Delete);
+        }
+
+        internal static string ReadShared(string file)
+        {
+            using (var r = new StreamReader(Shared(file, FileMode.Open, FileAccess.Read))) return r.ReadToEnd();
+        }
+
+        internal static void WriteShared(string file, string text)
+        {
+            byte[] all = Encoding.UTF8.GetBytes(text);
+            using (FileStream w = Shared(file, FileMode.Create, FileAccess.Write)) w.Write(all, 0, all.Length);
+        }
+
         static void WriteChannel(string name, string text)
         {
             foreach (string d in ChannelDirs())
             {
-                try { File.WriteAllText(Path.Combine(d, name), text); } catch (Exception ex) { Swallow.Note("Voice.WriteChannel, write", ex); }
+                try { WriteShared(Path.Combine(d, name), text); } catch (Exception ex) { Swallow.Note("Voice.WriteChannel, write", ex); }
             }
         }
 
@@ -663,10 +683,10 @@ namespace Thornswood
             {
                 string f = Path.Combine(d, name);
                 string there = null;
-                try { if (File.Exists(f)) there = File.ReadAllText(f); }
+                try { if (File.Exists(f)) there = ReadShared(f); }
                 catch (Exception ex) { Swallow.Note("Voice.PutBack, read", ex); there = null; }
                 if (there == line) continue;
-                try { File.WriteAllText(f, line); } catch (Exception ex) { Swallow.Note("Voice.PutBack, write", ex); }
+                try { WriteShared(f, line); } catch (Exception ex) { Swallow.Note("Voice.PutBack, write", ex); }
             }
         }
 
@@ -678,7 +698,7 @@ namespace Thornswood
         static volatile string mutedSeen;
 
         /// <summary>
-        /// Set when a read of a file the game writes met it mid-write, so the
+        /// Set when another program held a file the game writes, so the
         /// file channel looks again in 100 ms instead of waiting for a change.
         /// </summary>
         static volatile bool readAgain;
@@ -693,11 +713,11 @@ namespace Thornswood
             {
                 string f = Path.Combine(d, name);
                 if (!File.Exists(f)) continue;
-                try { return File.ReadAllText(f); }
+                try { return ReadShared(f); }
                 catch (IOException)
                 {
-                    // The game holds the file while it writes it, many times a
-                    // session. The next look, 100ms on, reads the whole line.
+                    // Another program, a virus scanner say, holds the file.
+                    // The next look is 100ms on.
                     readAgain = true;
                 }
                 catch (Exception ex) { Swallow.Note("Voice.FromGame, " + name, ex); }
@@ -720,8 +740,13 @@ namespace Thornswood
         /// </summary>
         static void PassMuted(string[] dirs)
         {
-            string now = FromGame(dirs, "voice-muted.txt")?.Trim();
-            if (now == null || now == mutedSeen) return;
+            string text = FromGame(dirs, "voice-muted.txt");
+            // The game's line ends in a new line, also when nobody is muted.
+            // A file without one is still being written, and its write wakes
+            // the channel again.
+            if (text == null || !text.EndsWith('\n')) return;
+            string now = text.Trim();
+            if (now == mutedSeen) return;
             mutedSeen = now;
             VoiceSession s = session;
             if (s != null) s.Muted(now);
@@ -863,7 +888,7 @@ namespace Thornswood
                         // Push to talk is read the moment Windows says the
                         // file changed. The two second timeout is the slow
                         // tick below; with no watcher this is the old 100 ms
-                        // sleep. A read that met the game mid-write is tried
+                        // sleep. A read another program refused is tried
                         // again in 100 ms, as before, rather than waiting on
                         // a change Windows has already reported.
                         bool again = readAgain;
