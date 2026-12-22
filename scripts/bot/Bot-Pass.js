@@ -529,13 +529,19 @@ function guardRole(root, settings, profileId) {
 
 // The pass. opts: { root, id, loadMs, stepMs, spawn, addon, profileId, log,
 // voiceFrom (the voice files, the bot's own folder when unset), voiceDir
-// (where the voice copy runs, <root>/../voice when unset) }.
+// (where the voice copy runs, <root>/../voice when unset), voiceMs (how long
+// the voice service may take to say it is listening, stepMs when unset) }.
 // Returns { ok, lines: [{ step, ok, detail }], blob, tail }.
 async function pass(opts) {
   const root = path.resolve(opts.root);
   const log = opts.log || (() => {});
   const loadMs = opts.loadMs || 600000;
   const stepMs = opts.stepMs || 60000;
+  // Starting the voice service is a process coming up, which takes as long as
+  // the machine is busy; the wait ends at its listening line, and this clock
+  // only bounds a service that hangs. A caller that shortens stepMs for the
+  // steps it breaks keeps this one apart.
+  const voiceMs = opts.voiceMs || stepMs;
   const lines = [];
   // A FAIL from the character on says what the gamemode's creation said
   // about it (the copy has nobody else on it), so the Deployment's log holds
@@ -663,7 +669,7 @@ async function pass(opts) {
     // The voice service first, as on the box: the gamemode pushes positions
     // to it and collects commands from it from the moment it loads.
     log('the voice service starts beside the copy');
-    why = await voice.start(stepMs);
+    why = await voice.start(voiceMs);
     if (why) { say('loads', false, 'the voice service beside the copy did not start: ' + why + voiceSaid()); return result(); }
     // Given port 0, the service bound a free one and said it (#6050); the
     // gamemode reads the port from server-settings.json as it loads, so the
@@ -851,8 +857,12 @@ async function pass(opts) {
       relay.say('/lock ' + STABLES.inside.toString(16));
       const answer = await relay.until(() => relay.said(heardAt).find((t) => t.indexOf('You lock ' + stables.name + '.') === 0),
         stepMs, 'an answer to /lock over the relay');
-      await first.until(() => first.inbox.slice(lineAt).some((x) => x.message && lockOf(x.message, STABLES.inside) === true),
-        stepMs, 'the engine telling its game the stables\' door is locked');
+      // The engine tells the games that have a door's cell when its lock
+      // turns (SendLockProperty, to that door's listeners), so a game that
+      // has just come out of the stables hears of the outside door it stands
+      // by, never of the inside one behind it.
+      await first.until(() => first.inbox.slice(lineAt).some((x) => x.message && lockOf(x.message, STABLES.outside) === true),
+        stepMs, 'the engine telling its game the stables\' outside door is locked');
       await first.until(() => first.inbox.slice(lineAt).some((x) => { const l = x.message && doorLineOf(x.message, me.idx); return l && l.x === 'unlock'; }),
         stepMs, 'the line at the door offering Unlock');
       say('keys', true, 'the master key came with the deed; Lock at the inside door was answered (' + answer.slice(0, 80) +

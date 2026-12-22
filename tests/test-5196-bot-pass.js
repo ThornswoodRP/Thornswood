@@ -305,8 +305,11 @@ function standIn(root, break_, shipsLocked) {
     if (parts[0] === '/lock') {
       const c = held();
       if (!c || !cur || !cur.atDoor()) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Open the door of the building you mean first.' }); return; }
-      // property.ts lockBuilding: the engine locks the pair and tells the game.
-      if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(0x16729, true); cur.lockNews(0x1a81e, true); }
+      // property.ts lockBuilding: the engine locks the pair and tells each
+      // half's listeners, the games that have that door's cell
+      // (MpObjectReference::SendLockProperty, SendMessageToActorListeners):
+      // a game outside hears of the outside door only.
+      if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(cur.inStables() ? 0x16729 : 0x1a81e, true); }
       await ask(vport(), 'POST', '/say', { profileId: pid, text: 'You lock Whiterun Stables. Whiterun Stables is locked for everyone now.' });
       cur.line();
       return;
@@ -408,6 +411,9 @@ function standIn(root, break_, shipsLocked) {
         // 1568, 223, -1.
         nearCell: () => !!jailAt && Math.hypot(jailAt[0] - 1568, jailAt[1] - 223, jailAt[2] + 1) <= 400,
         lookAt: (refrId) => { door = refrId; },
+        // Whether the engine last sent it into the stables, through their
+        // outside door, rather than out of them.
+        inStables: () => door === 0x1a81e,
         cellLine,
         // The engine's isLocked to the game (SendLockProperty).
         lockNews: (refrId, on) => out.push({ type: 'message', message: { t: 7, idx: 77, refrId, propName: 'isLocked', dataDump: on ? 'true' : 'false' } }),
@@ -617,6 +623,11 @@ function standIn(root, break_, shipsLocked) {
 
 // The voice files the bot part carries, as merge-release.yml puts them in.
 const VOICE = path.join(ROOT, 'voice');
+// The voice service's start is a process coming up, as slow as the runner
+// is busy: a gate share's 4 cores at 100% once took it past the 4 s step
+// clock these cases use for what they break (the queue run of 22 Dec,
+// 06:50 UTC). Its wait ends at its listening line; this only bounds a hang.
+const VOICE_MS = 60000;
 const NO_VOICE = path.join(TMP, 'a bot part with no voice');
 fs.mkdirSync(NO_VOICE);
 
@@ -624,7 +635,7 @@ async function run(name, break_, settings) {
   const root = await folder(name, settings);
   const s = standIn(root, break_);
   const said = [];
-  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: (l) => said.push(l),
+  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: (l) => said.push(l),
                                  voiceFrom: break_ === 'no voice' ? NO_VOICE : VOICE });
   const one = { name, r, s, said, root, voiceDir: path.join(path.dirname(root), 'voice') };
   ran.push(one);
@@ -799,7 +810,7 @@ function failedAt(r, step) {
   yes('no master key with the deed: FAIL on keys, with what the pack holds',
     failedAt(nomaster.r, 'keys') && /no master key came with the deed: its pack holds \["Deed to Whiterun Stables, Whiterun"\]/.test(nomaster.r.lines.find((l) => !l.ok).detail));
   const unlocked = await run('unlocked', 'lock unsaved');
-  yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' outside door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
   const lockforgets = await run('lockforgets', 'lock forgets');
   yes('the lock gone after the restart: FAIL on kept, saying the door opened',
     failedAt(lockforgets.r, 'kept') && /the stables' door opened, or the engine said it is unlocked, so its lock was lost/.test(lockforgets.r.lines.find((l) => !l.ok).detail));
@@ -832,7 +843,7 @@ function failedAt(r, step) {
     const root = await folder('noledger');
     fs.rmSync(path.join(root, 'private', 'merchant-ledger.initialized'));
     const s = standIn(root, null);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a copy with no merchant ledger mark: FAIL on merchants, naming the file and who copies it, before any door is pressed',
       failedAt(r, 'merchants') && /no merchant-ledger\.initialized in its private folder, so the NPC runtime does not start; the deploy agent copies them/.test(r.lines.find((l) => !l.ok).detail) &&
       !s.sent.some((m) => m.t === 20 && m.worldOrCell === 0x3a184));
@@ -878,7 +889,7 @@ function failedAt(r, step) {
     // unlocked across the restart.
     const root = await folder('shippedlocked');
     const s = standIn(root, null, true);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a cell door the plugins place locked passes too, leaving it unlocked across restart',
       r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/unlock,/lock,/unlock,/joinpass,/doorlook,/deeds' &&
       botPass.cellOn(root, {}) === false &&
