@@ -712,7 +712,7 @@
     return out;
   }
 
-  /* The College page on K (#1387): what a semester hands this character and when the next one opens. */
+  /* The College page in the Esc menu (#1387): what a semester hands this character and when the next one opens. */
   function collegeView(s) {
     var co = g.__thornswoodCollege;
     return (co && co.view) ? co.view(s) : null;
@@ -1536,8 +1536,8 @@
     farm: 'Only a farmer can bring a crop in. Ask one.'
   };
 
-  var NO_CLASS = 'You have not chosen a class yet. Press K and choose one.';
-  var NO_PROFESSION = 'You have not chosen a profession yet. Press K and choose one.';
+  var NO_CLASS = 'You have not chosen a class yet. Press Escape and choose one under Class.';
+  var NO_PROFESSION = 'You have not chosen a profession yet. Press Escape and choose one under Profession.';
 
   /** null when this person may do that verb, otherwise the sentence to say. */
   function gate(actorId, verb) {
@@ -1579,7 +1579,7 @@
         rank + ' ' + nameOf(raised.key) + '.';
     if (raised.points > 0) {
       line += ' ' + raised.points + ' skill point' + (raised.points === 1 ? '' : 's') +
-              ' to spend, on K.';
+              ' to spend, on Skill tree in the Esc menu.';
     }
     if (raised.spellPoints > 0) {
       line += ' ' + raised.spellPoints + ' more spell point' +
@@ -1587,7 +1587,7 @@
     }
     if (raised.staffPoints > 0) {
       line += ' ' + raised.staffPoints + ' more staff spell point' +
-              (raised.staffPoints === 1 ? '' : 's') + ' to unlock staff spells with, on K.';
+              (raised.staffPoints === 1 ? '' : 's') + ' to unlock staff spells with, on Staff spells in the Esc menu.';
     }
     return line;
   }
@@ -1717,6 +1717,14 @@
     return false;
   }
 
+  /*
+    The emote powers (#4577): WAVE_POWER in scripts/mods/Add-ContentRecords.py,
+    by descriptor. Every character holds them. A character with a spell
+    history gets them in the one atomic spell write (character-knowledge.ts
+    commit), every other character from grantKnown below.
+  */
+  var EMOTE_POWERS = ['27000:Thornswood-Content.esp'];
+
   /**
     Everything in somebody's book, back onto their character.
 
@@ -1765,6 +1773,20 @@
     if (staff.length) {
       clog('spawn:', put, 'of', staff.length, 'staff spells put back on', actorId.toString(16));
     }
+    // And the emote powers (#4577), on every character, so an emote can sit
+    // on a favourites key: the content plugin's own lesser powers, which do
+    // nothing of their own (game/plugins/thornswood-emotes.js plays the
+    // emote when it is cast). The College's sweep above takes off only
+    // spells of a school, never a power.
+    var powers = 0;
+    for (var k = 0; k < EMOTE_POWERS.length; k++) {
+      try {
+        if (spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
+      } catch (e) {
+        clog('could not put emote power', EMOTE_POWERS[k], 'on', actorId.toString(16), e);
+      }
+    }
+    if (powers) { clog('spawn:', powers, 'emote power(s) put on', actorId.toString(16)); }
     // And the second enchantment slot Twin Souls gives (#1389): a session
     // starts from a save with no perks on it.
     if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); }
@@ -2054,7 +2076,7 @@
       out.push(clsUsed + ' of your ' + P.TABLE.limits.extraClasses + ' extra class' +
                (P.TABLE.limits.extraClasses === 1 ? '' : 'es') + ' used in this life.');
     }
-    out.push('K lists all of it under Masters and apprentices, each with End.');
+    out.push('Masters in the Esc menu lists all of it, each with End.');
     return out.join(' ');
   }
 
@@ -2150,22 +2172,22 @@
     if (r.kind === 'sister') {
       return { learner: who.name + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
                         'as far as ' + rankName(P.TABLE.limits.sisterCeiling) + ', and the ranks you earn stay yours ' +
-                        'if it ends. Either of you can end it on K.',
-               master: name + ' is your apprentice in ' + nameOf(half) + '. K lists them, with End.' };
+                        'if it ends. Either of you can end it on Masters in the Esc menu.',
+               master: name + ' is your apprentice in ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     if (r.kind === 'class') {
       return { learner: who.name + ' taught you novice ' + nameOf(half) + '. You can do its novice work beside your own ' +
-                        'class, and it never climbs past novice. It is your one extra class. Either of you can end it on K.',
-               master: 'You taught ' + name + ' novice ' + nameOf(half) + '. K lists them, with End.' };
+                        'class, and it never climbs past novice. It is your one extra class. Either of you can end it on Masters in the Esc menu.',
+               master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     var school = P.TABLE.schools.indexOf(half) !== -1;
     return { learner: who.name + ' taught you novice ' + nameOf(half) + '. ' +
                       (school ? 'You can learn ' + P.TABLE.limits.outsiderSpells + ' novice spells of it, each from its tome ' +
                                 'with a spell point a semester at the College hands you'
-                              : 'It is in your recipe book on K') +
+                              : 'It is on Recipes in the Esc menu') +
                       ', and it never climbs past novice. It is one of your two outside trades. Either of you ' +
-                      'can end it on K.',
-             master: 'You taught ' + name + ' novice ' + nameOf(half) + '. K lists them, with End.' };
+                      'can end it on Masters in the Esc menu.',
+             master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
   }
 
   /** The Master ends it. Returns the line for the Master. */
@@ -2179,7 +2201,7 @@
       if (half) { words = words.slice(0, -1); }
     }
     var want = words.join(' ').trim().toLowerCase();
-    if (!want) { return 'End whose? K lists the people you took on, each with End.'; }
+    if (!want) { return 'End whose? Masters in the Esc menu lists the people you took on, each with End.'; }
     var asId = parseInt(want, 16);
     var exact = [], part = [];
     for (var i = 0; i < rows.length; i++) {
@@ -2197,7 +2219,7 @@
     if (hit.length > 1) {
       var named = [];
       for (var k = 0; k < hit.length; k++) { named.push(nameOf(hit[k].half)); }
-      return hit[0].name + ' is with you in ' + named.join(' and ') + '. Each has its own End on K.';
+      return hit[0].name + ' is with you in ' + named.join(' and ') + '. Each has its own End on Masters in the Esc menu.';
     }
     var end = hit[0];
     var ended = null;
@@ -2558,8 +2580,8 @@
         try { pushed = !!(chargen && chargen.remindLater && chargen.remindLater(actorId)); }
         catch (e) { pushed = false; }
         toProfile(profileId, pushed
-          ? 'Closed. Press K when you want it back; nothing has been chosen.'
-          : 'Closed. Press K to open it again.');
+          ? 'Closed. Press Escape when you want it back; nothing has been chosen.'
+          : 'Closed. Press Escape to open it again.');
         return true;
       }
       /*
@@ -3010,7 +3032,7 @@
   }
 
   g.__thornswoodCharacter = {
-    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, previewState: previewState, writeState: writeState,
+    PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,
     // ReadBookEvent owns AddSpell and consuming the tome after this returns.
     // Saving eligible book/history here must not pre-add that engine spell.
     writeTomeState: function (actorId, s) {

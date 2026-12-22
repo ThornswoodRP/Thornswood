@@ -602,6 +602,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     }
     return false;
   }
+  // A chest on its way into somebody's pack takes nothing in (#9255).
+  var furniturePut = globalThis.__thornswoodFurniture;
+  if (furniturePut && furniturePut.leaving(containerRefrId)) {
+    say(actorId, 'That chest is being picked up.');
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -969,6 +975,12 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     } catch (error) {
       console.error('[thornswood] Could not send the protected item take notice:', error);
     }
+    return false;
+  }
+  // A chest on its way into somebody's pack goes there with what it holds (#9255).
+  var furnitureTake = globalThis.__thornswoodFurniture;
+  if (furnitureTake && furnitureTake.leaving(sourceRefrId)) {
+    say(actorId, 'That chest is being picked up.');
     return false;
   }
   var limit = globalThis.__thornswoodTakeLimit;
