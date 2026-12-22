@@ -32,7 +32,8 @@
     E  Bodies: a camp bandit's pile is rolled at death and taken by the
        first search, said once, and a second search is silence (#5477). A
        draugr whose every roll missed still carries one common supply
-       (#6715) and says so once. Standing back up clears it, and the next
+       (#6715), one that fits it and never food (#8604), and says so once.
+       Standing back up clears it, and the next
        life is a new roll. A person's body is not searched.
     F  A restart: the chest's rest and the searched body are as they were.
     G  Three tier 1 runs (#8103). Cara's first chest in the cave starts a
@@ -213,6 +214,8 @@ w.activate(BANDIT, ALDIS);
 yes('E2 and Aldis\'s, after him, is silence', w.heardSince(ALDIS, m).length === 0 && ledger().entries['15a56:Skyrim.esm'].taken === true);
 m = w.heard(BOB).length;
 w.activate(DRAUGR, BOB);
+yes('E3 that draugr carries bone meal, not food off the mixed pile (#8604) (' + JSON.stringify(draugr.items) + ')',
+    draugr.items.length === 1 && draugr.items[0].desc === '34cdd:Skyrim.esm');
 yes('E3 a draugr whose every roll missed still carries one common supply (#6715), said once in their chat (#5477) (' + w.heardSince(BOB, m).join(' | ') + ')',
     w.heardSince(BOB, m).length === 1 && /^You take .+ off the body\.$/.test(w.heardSince(BOB, m)[0]));
 m = w.heard(BOB).length;
