@@ -456,11 +456,12 @@ apprentices** page in the Esc menu lists who is whose, with End beside each.
 ## The skill tree
 
 Your profession is what you make. This is what your body and your magicka can
-take, and it is separate from all of it. Everybody has the same fifteen, and
-nobody fills more than a few of them.
+take, and it is separate from all of it. Everybody has the same tree, and
+nobody fills more than a few of its skills.
 
-Points go into fifteen sub-skills under three headings. Five points fill one
-and give you its perk, and those are the ones worth planning around. Your
+**Body** is fifteen sub-skills under Health, Magicka and Stamina. **Combat**,
+**Magic** and **Stealth** are eighteen more. Five points fill one and give you
+its perk, and those are the ones worth planning around. Your
 picks place a few points to start with, and every rank you reach gives you one
 more to put anywhere that is not full.
 
@@ -507,6 +508,58 @@ Font of Magic is the one you start yourself, with the Use button beside it.
 Precision also raises the critical chance on your character sheet, and that
 number does nothing here: the server works out every blow, and none of them is
 a critical hit.
+
+### Weapons
+
+| Sub-skill | One point | Filled |
+|---|---|---|
+| **One-handed** | +5% one-handed damage | **Riposte.** A hit straight after a block deals 30% more |
+| **Two-handed** | +5% two-handed damage | **Cleave.** A power attack hits everyone in front of you |
+| **Archery** | +5% bow and crossbow damage | **Deadeye.** A fully drawn arrow deals 25% more |
+| **Dual wield** | +5% attack speed with two weapons | **Flurry.** Every fourth swing costs no stamina |
+
+### Defence
+
+| Sub-skill | One point | Filled |
+|---|---|---|
+| **Block** | +5% damage blocked | **Shield Wall.** Blocking stops arrows and bolts entirely |
+| **Light armour** | +5% armour from light pieces | **Fleet Foot.** All light pieces: no speed lost to weight |
+| **Heavy armour** | +5% armour from heavy pieces | **Juggernaut.** All heavy pieces: 10% less damage taken |
+
+### Brawling
+
+| Sub-skill | One point | Filled |
+|---|---|---|
+| **Unarmed** | +3 fist damage | **Iron Fist.** A power punch staggers |
+| **Mounted** | +5% damage from the saddle | **Charge.** A hit at a gallop knocks people down |
+
+### Schools
+
+| Sub-skill | One point | Filled |
+|---|---|---|
+| **Destruction** | +5% destruction power | **Overload.** A fire, frost or shock spell can stagger |
+| **Restoration** | +5% healing | **Mender.** Healing another heals you for a quarter |
+| **Alteration** | +5% alteration length | **Stoneskin.** Armour spells add 20 more |
+| **Conjuration** | +5% summon length | **Binder.** A second summon at once |
+| **Illusion** | +5% illusion power | **Quiet Casting.** Your spells make no sound |
+
+### Thieving
+
+| Sub-skill | One point | Filled |
+|---|---|---|
+| **Sneak** | +5% harder to notice | **Light Step.** Crouched, your steps make no sound |
+| **Lockpicking** | Picks break 10% less | **Locksmith.** Expert locks open like Advanced ones |
+| **Pickpocket** | +5% chance | **Light Fingers.** Take a worn ring or necklace |
+| **Backstab** | +10% sneak attack damage | **Assassin.** A sneak attack with a dagger deals triple |
+
+**The perks under these five headings are not in the game yet.** The tree
+shows them and marks them so. Dual wield, Mounted, Alteration, Conjuration and
+Backstab take no points yet either, and say so on the tree. The other thirteen
+do what the table says.
+
+A school takes points once you hold it. Dual wield, Mounted, Lockpicking,
+Pickpocket and Backstab each want something unlocked first, on the tree's
+**Unlocks** tab.
 
 ## None of this is for sale
 
