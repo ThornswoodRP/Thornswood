@@ -301,8 +301,9 @@ const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thor
 // it does not inherit another character's controls. The found map markers go
 // out under a new stamp so the map is shown them again at each arrival, and
 // the favourites go out the same way so the menus mark them again (#9059).
+// So do their groups' pages (#9838).
 const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow',
-                'thornswoodFavoritesShow'];
+                'thornswoodFavoritesShow', 'thornswoodOfficeView'];
 function unstamped(v) {
   if (!v || typeof v !== 'object') { return v; }
   const o = Object.assign({}, v); delete o.at; return o;

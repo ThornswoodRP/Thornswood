@@ -28,7 +28,7 @@
   var K = window.thornswoodMenuKit, S = K.state;
   var net = K.net, el = K.el, cap = K.cap;
 
-  var ORDER = ['overview', 'people', 'seats', 'guards', 'roles', 'prices', 'coffer', 'taxes', 'board', 'events', 'chat'];
+  var ORDER = ['overview', 'people', 'seats', 'guards', 'roles', 'prices', 'hauls', 'ships', 'coffer', 'taxes', 'board', 'events', 'chat'];
   var tabs = [];
   var forms = {};
   var drawn = '', focus = null, scrolled = null, saidAt = 0;

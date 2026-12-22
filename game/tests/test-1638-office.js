@@ -404,10 +404,10 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         hers.steward === true && hers.boards.map(function (b) { return b.hold; }).join() === 'whiterun');
     const no = srv.say(ALICE2, '/office guard whiterun ' + P_NOBODY);
     yes('C5 a steward who is not the Jarl names nobody, and the site is not asked (' + no.told + ')',
-        no.told === 'Only the Jarl of Whiterun gives its offices.' && srv.site.asked.length === 1);
+        no.told === 'Only the Jarl of Whiterun or staff give its offices.' && srv.site.asked.length === 1);
     const riften = srv.say(JARL, '/office guard riften ' + P_NOBODY);
     yes('C6 the Jarl of Whiterun names nobody in Riften: their own hold only', srv.site.asked.length === 1 &&
-        riften.told === 'Only the Jarl of Riften gives its offices.');
+        riften.told === 'Only the Jarl of Riften or staff give its offices.');
     srv.writes.length = 0;
     srv.say(JARL, '/office steward whiterun -' + P_ALICE2);
     yes('C7 Remove asks the site to take it back, and both pages are written again',
@@ -457,7 +457,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         !!v && v.jarls.length === 0 && v.toHold.length === 1 && v.toHold[0].office === 'jarl' &&
         v.toHold[0].role === 'Jarl of Whiterun' && v.toHold[0].by === 'Balgruuf' && v.steward === false);
     const no = srv.say(JARL2, '/office guard whiterun ' + P_NOBODY);
-    yes('K3 and it names nobody', no.told === 'Only the Jarl of Whiterun gives its offices.' && srv.site.asked.length === 0);
+    yes('K3 and it names nobody', no.told === 'Only the Jarl of Whiterun or staff give its offices.' && srv.site.asked.length === 0);
     srv.writes.length = 0;
     const moved = srv.say(JARL2, '/office hold jarl whiterun');
     yes('K4 Hold it here moves the office to this character, saved, and both pages are written again (' + moved.told + ')',

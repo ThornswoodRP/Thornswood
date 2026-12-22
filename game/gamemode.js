@@ -47129,6 +47129,19 @@ return module.exports;
     g.__thornswoodTradeShips = {
       counts: function () { return TRADE_CARGO.countsOf(reg); },
       routes: function () { return copy(reg.routes); },
+      // Every ship and where it is, and the routes, for the Trading Company's pages (groups.ts).
+      fleet: function () {
+        var name = {};
+        reg.routes.ports.forEach(function (p) { name[p.key] = p.name; });
+        return {
+          ships: Object.keys(reg.state.holds).sort().map(function (id) {
+            var h = reg.state.holds[id];
+            return { id: id, at: h.sailing ? '' : name[h.port] || h.port, to: h.sailing ? name[h.sailing.to] || h.sailing.to : '',
+                     arrives: h.sailing ? h.sailing.arriveAt : 0, used: reg.ships.used(reg.state, id), max: reg.ships.MAX_LINES };
+          }),
+          routes: reg.routes.routes.map(function (r) { return { from: name[r.from] || r.from, to: name[r.to] || r.to, minutes: r.minutes }; })
+        };
+      },
       aboard: function (id) { return reg.ships.aboard(reg.state, id); },
       propose: function (next) { return TRADE_CARGO.proposeRoutes(reg.routes, next, reg.state); },
       adopt: function (next) {
@@ -57827,6 +57840,8 @@ function thornswoodBooks(env) {
     last of them has left.
   */
   var RANK = { member: 1, officer: 2 };
+  // The one faction that carries hauls and sails the trade ships: its people have both on its pages (U27, 16 Dec 2026).
+  var COMPANY = 'Free Skyrim Trading Company Leader';
   var asking = false, refused = {};
   function validTold(all) {
     return !!all && typeof all === 'object' && !Array.isArray(all) && Object.keys(all).every(function (role) {
@@ -58881,6 +58896,9 @@ function thornswoodBooks(env) {
         });
       }
       if (v.canPrices) { v.atBoard = validHold(standingHold(actorId).toLowerCase()); }
+      if (b.leader === COMPANY && v.read && env.company) {
+        v.company = env.company(pid, function (who) { var m = memberOf(b, who); return m ? m.name : ''; });
+      }
       return v;
     },
     command: function (verb, key, args, who) {
@@ -59068,6 +59086,27 @@ function thornswoodBooks(env) {
       var P = g.__thornswoodProperty;
       return { cell: cell, name: P.nameOf(cell), town: P.HOLD_TOWN[P.holdOfBuilding(cell)] || '' };
     };
+    /*
+      What the Trading Company has to carry: every haul on a board that is not
+      down, and every trade ship with where it is. A haul's pay is what its
+      hauler gets. nameIn(pid) names somebody in the company; a hauler who is
+      not in it is not named, as the board does not name them.
+    */
+    function companyWork(pid, nameIn) {
+      var P = g.__thornswoodProperty, boards = P.boards(), all = P.notices(), ships = g.__thornswoodTradeShips;
+      function town(hold) { return (boards[hold] && boards[hold].where) || hold; }
+      var hauls = [];
+      Object.keys(all).forEach(function (hold) {
+        all[hold].forEach(function (n) {
+          if (!n || !n.haul || n.down) { return; }
+          var pay = Math.floor(Number(n.pay)) || 0;
+          hauls.push({ from: town(hold), to: town(n.dest), what: String(n.text || ''), pay: pay - (P.haulTenth(pay, n) || 0), at: Number(n.at) || 0,
+                       taken: !!n.taken, by: n.taken ? nameIn(Number(n.taken)) : '', mine: Number(n.taken) === Number(pid) });
+        });
+      });
+      hauls.sort(function (a, b) { return b.at - a.at; });
+      return Object.assign({ hauls: hauls }, ships ? ships.fleet() : { ships: [], routes: [] });
+    }
     var api = thornswoodBooks({
       fs: fs, path: path, privDir: privDir, rewardPrices: table('COMMISSION_REWARD_PRICES'),
       ask: function (route, body, done) { g.__thornswoodAskSite(route, body, done); },
@@ -59078,6 +59117,7 @@ function thornswoodBooks(env) {
         return held && members.indexOf(Number(held.by)) >= 0 ? building(cell) : null;
       },
       // Who the look prompt could name, by the same list and the same names.
+      company: companyWork,
       near: function (actorId) {
         var list = mp.get(actorId, 'thornswoodNear'), who = (list && list.w) || {};
         return Object.keys(who).map(function (hex) { return { id: hex, pid: Number(who[hex].p) || 0, name: String(who[hex].n || 'somebody') }; });

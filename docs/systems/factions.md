@@ -20,6 +20,8 @@ have every group on one page, Groups, under Staff.
 
 A person sees only the pages their role opens: Overview, People, Roles,
 Prices, Coffer, Board, Events and Chat.
+The [Trading Company](trading-company.md#its-pages) also has Hauls and
+Ships.
 
 One business and one faction is the most a character is in at once (Patrick,
 21 Dec 2026). A character who was in more before then keeps them.
@@ -202,8 +204,8 @@ The box is on [Property](property.md). The submission is a copy. A later
 one from the same group replaces the earlier one in that hold, and a list
 can be submitted to more than one hold. The
 [Merchant's Guild](merchants-guild.md) of that hold averages the copies it
-has, and its traders buy and sell at that average, from their own purse:
-see [The trader's purse](merchants-guild.md#the-traders-purse).
+has. Each trader buys and sells from their own purse, at that average: see
+[The trader's purse](merchants-guild.md#the-traders-purse).
 
 ## The chat
 

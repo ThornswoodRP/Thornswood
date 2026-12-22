@@ -207,10 +207,40 @@
   }
 
   var BOOK = ['book'];
+  // ------------------------------ Hauls and Ships, the Trading Company's own --
+  var hauls = 'Open';
+  function drawHauls(row) {
+    var all = row.company.hauls, is = {
+      Open: function (h) { return !h.taken; }, Mine: function (h) { return h.mine; }, All: function () { return true; }
+    };
+    G.head(row);
+    var pick = bar();
+    Object.keys(is).forEach(function (k) {
+      pick.appendChild(G.chip(k + ' ' + all.filter(is[k]).length, hauls === k, function () { hauls = k; G.redraw(); }));
+    });
+    S.elBody.appendChild(pick);
+    var now = all.filter(is[hauls]);
+    S.elBody.appendChild(now.length ? table(['Cargo', 'From', 'To', ['Pay', 'r'], 'Posted', 'Hauler'], now.map(function (h) {
+      return [h.what, h.from, h.to, h.pay.toLocaleString('en-US'), G.ago(h.at), h.mine ? 'You' : h.by || (h.taken ? 'Taken' : 'Open')];
+    })) : G.none('No hauls.'));
+  }
+  function drawShips(row) {
+    var c = row.company;
+    G.head(row);
+    S.elBody.appendChild(c.ships.length ? table(['Ship', 'Where', 'Arrives', ['Cargo', 'r']], c.ships.map(function (s) {
+      return [s.id, s.to ? 'Sailing to ' + s.to : s.at, s.to ? G.when(s.arrives) : '', s.used + ' of ' + s.max];
+    })) : G.none('No ships.'));
+    if (!c.routes.length) return;
+    S.elBody.appendChild(G.heading('Routes'));
+    S.elBody.appendChild(table(['From', 'To', ['Voyage', 'r']], c.routes.map(function (r) { return [r.from, r.to, r.minutes + ' min']; })));
+  }
+
   K.groupTab({ name: 'overview', label: 'Overview', kinds: BOOK, shows: function (r) { return !!r.canLook; }, draw: drawOverview });
   K.groupTab({ name: 'people', label: 'People', kinds: BOOK, shows: function (r) { return !!r.read; }, draw: drawPeople });
   K.groupTab({ name: 'roles', label: 'Roles', kinds: BOOK, shows: function (r) { return !!r.canRoles; }, draw: drawRoles });
   K.groupTab({ name: 'prices', label: 'Prices', kinds: BOOK, shows: function (r) { return !!r.read; }, draw: drawPrices });
+  K.groupTab({ name: 'hauls', label: 'Hauls', kinds: BOOK, shows: function (r) { return !!r.company; }, draw: drawHauls });
+  K.groupTab({ name: 'ships', label: 'Ships', kinds: BOOK, shows: function (r) { return !!r.company; }, draw: drawShips });
 
   // ------------------------------------------------------------ New group --
   var NEW = { key: 'new' };

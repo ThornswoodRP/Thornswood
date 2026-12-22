@@ -106,6 +106,26 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.openTab('group-book:b-roles'); field('Clerk, Discord Officer').click();
   yes('a faction\'s Leader says which role of the book holds it', last() === sent('perms', 'book:b', 'Clerk', ['Read', 'Prices', 'Officer']));
 
+  // ---- Hauls and Ships
+  yes('no group but the Trading Company has Hauls or Ships', !/Hauls|Ships/.test(tabs('book:b')));
+  view([bee({ company: { hauls: [
+    { from: 'Falkreath', to: 'Dawnstar', what: 'a crate of <b>salt</b>', pay: 1072, at: now - 2 * H, taken: false, by: '', mine: false },
+    { from: 'Riften', to: 'Whiterun', what: 'mead', pay: 40, at: now - 3 * H, taken: true, by: 'Bjorn', mine: false },
+    { from: 'Riften', to: 'Markarth', what: 'honey', pay: 50, at: now - 4 * H, taken: true, by: 'Ada', mine: true },
+    { from: 'Morthal', to: 'Markarth', what: 'peat', pay: 9, at: now - 5 * H, taken: true, by: '', mine: false }],
+    ships: [{ id: 'ship-1', at: 'Solitude docks', to: '', arrives: 0, used: 3, max: 24 }, { id: 'ship-2', at: '', to: 'Windhelm docks', arrives: now + H, used: 0, max: 24 }],
+    routes: [{ from: 'Solitude docks', to: 'Windhelm docks', minutes: 90 }] } })]);
+  yes('the Trading Company has both, after Prices', tabs('book:a') === 'Overview People Roles Prices Hauls Ships Coffer Board Events Chat');
+  menu.openTab('group-book:a-hauls');
+  function cells() { return all('.g-t tr').filter(function (r) { return r.querySelector('td'); }).map(function (r) { return Array.prototype.map.call(r.children, function (c) { return c.textContent; }).join('|'); }); }
+  yes('Hauls opens on the ones nobody took', cells().join() === 'a crate of <b>salt</b>|Falkreath|Dawnstar|1,072|2 h ago|Open');
+  press('Mine 1');
+  yes('Mine is their own', cells().join() === 'honey|Riften|Markarth|50|4 h ago|You');
+  press('All 4');
+  yes('All names a hauler in the company, and nobody else', cells().length === 4 && /\|Bjorn$/.test(cells()[1]) && /\|Taken$/.test(cells()[3]));
+  menu.openTab('group-book:a-ships');
+  yes('Ships says where each one is and what is aboard', cells()[0] === 'ship-1|Solitude docks||3 of 24' && /^ship-2\|Sailing to Windhelm docks\|.*\d\d:\d\d\|0 of 24$/.test(cells()[1]) && cells()[2] === 'Solitude docks|Windhelm docks|90 min');
+
   // ---- Prices
   view([bee()]);
   menu.openTab('group-book:a-prices');
@@ -171,6 +191,14 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('names and words are text, never page', !root.querySelector('.g-page b') && !root.querySelector('.g-page img'));
   view([]);
   yes('out of the group, its pages go', !tabs('book:a') && !root.querySelector('.g-chat'));
+
+  // ---- every box says what it is for
+  view([bee()], { business: true });
+  menu.availableTabs().filter(function (t) { return t.key.indexOf('group-') === 0; }).forEach(function (t) {
+    menu.openTab(t.key);
+    ['Add a line', 'New role', 'Pin a note', 'New event'].forEach(function (b) { if (named(b)) press(b); });
+    yes(t.label + ' names every box and list on it', all('input, textarea, select').every(function (b) { return b.getAttribute('aria-label') || b.closest('label'); }));
+  });
 
   // ---- a member leaves
   view([guild]); menu.openTab('group-book:b-people'); press('Leave'); agree();

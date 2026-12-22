@@ -21,6 +21,7 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [Built dungeons](#built-dungeons)
 - [The world and the company](#the-world-and-the-company)
 - [Test progression](#test-progression)
+- [Groups and hold offices](#groups-and-hold-offices)
 - [Guild work](#guild-work)
 - [Crafting](#crafting)
 - [Somebody down](#somebody-down)
@@ -209,10 +210,12 @@ Two cards on the Office tab of the Esc menu are staff's: the world's stage in th
 
 ## Groups and hold offices
 
-Nothing is typed. In the Esc menu under Staff, Groups has every business and
-faction with their own pages, and Hold offices names or removes a hold's
-Court, Steward and Guards ([Factions](../systems/factions.md),
-[Offices](../systems/offices.md)).
+Nothing is typed. Both are in the Esc menu, under Staff.
+
+| Sent by | What it does |
+| --- | --- |
+| `/group-v1` | Groups: every business and faction, with their own pages. [Factions](../systems/factions.md) says what each page does. |
+| `/office` | Hold offices: names or removes a hold's Court, Steward and Guards. [Offices](../systems/offices.md) says who holds each. |
 
 ## Guild work
 

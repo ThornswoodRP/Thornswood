@@ -113,6 +113,23 @@ Nobody is handed a company ware before the first haul has moved.
 The Riekling pieces that stay in the open book are company wares as
 well as race locked. They are named on [Cut items](cut-items.md).
 
+## Its pages
+
+The company's group has two pages no other faction has, in the Esc menu
+under the company's name, for a member whose role may read (Patrick, 21
+Dec 2026).
+
+- **Hauls**: every haul on every hold's board, with its cargo, where it
+  goes, what its hauler is paid, and whether it is open, yours or taken. A
+  hauler is named only when they are in the group. A haul is still taken
+  at its board.
+- **Ships**: each trade ship, the dock it is at or the one it is sailing
+  to and when it arrives, how much is aboard, and the routes. Loading and
+  sailing stay at the dock.
+
+The rest of the group's pages are on [Factions and
+businesses](factions.md).
+
 ## Sales that leave the world
 
 Sometimes there is an event where someone sells a thing out of
