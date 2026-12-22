@@ -9,7 +9,7 @@ quest log. Vanilla quests do not run.
 page title is 60 characters. Save refuses a page or title past its
 limit instead of cutting it short. The unsaved draft stays in the editor.
 
-J opens the panel, and everything on this page is done there. New
+Journal in the Esc menu opens it, and everything on this page is done there. New
 journal starts one, and Rename gives it its title. Nothing here is
 typed into the chat.
 
@@ -70,7 +70,7 @@ leave, it waits until you are back.
 
 ## Factions and businesses
 
-J has a second tab for a group book: prices, members, and a chat for
+The Esc menu has a second tab for a group book: prices, members, and a chat for
 when the group is not standing together. The tab is absent until the
 Discord account holds Business Owner or a faction's Leader role, or
 the role named Dev, or this character has accepted an invite, or the
@@ -89,7 +89,7 @@ without Read; the server keeps its usual name matching and permission checks.
 
 ## Boards
 
-J also has Boards: the ten towns, and the notice board of the one you
+It also has Boards: the ten towns, and the notice board of the one you
 pick, read only, from anywhere, with the jobs you have taken under it.
 Posting and taking stay at the board itself. See
 [Notice boards](noticeboards.md).

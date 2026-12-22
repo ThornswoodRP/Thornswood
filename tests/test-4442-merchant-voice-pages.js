@@ -204,7 +204,7 @@ yes('V5 voice.md says one thing about the switches: the look-at prompt has the v
     !/The look-at prompt offers the same three/.test(page.voice) &&
     !/three switches for each friend and for each person in\s+your party/.test(page.voice) &&
     (page.voice.match(/look-at\s+prompt\s+offers\s+only\s+the\s+voice\s+switch/g) || []).length >= 1 &&
-    /party\s+rows\s+on\s+P\s+have\s+no\s+switches/.test(page.voice));
+    /party\s+rows\s+in\s+the\s+Esc\s+menu\s+have\s+no\s+switches/.test(page.voice));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

@@ -88,7 +88,7 @@ yes('PageKey (' + PAGE + ') is Tab by the ini\'s table', !!tab && parseInt(tab[1
 const settingsPage = read('game/ui/thornswood-settings.js');
 yes('Settings in the game does list WheelKey, PageKey and StopKey',
     ['WheelKey', 'PageKey', 'StopKey'].every(function (k) {
-      return settingsPage.indexOf("{ ini: '" + k + "', def: ") !== -1;
+      return settingsPage.indexOf("['" + k + "', '") !== -1;
     }));
 
 // ------------------------------------------------------------ the emotes ----

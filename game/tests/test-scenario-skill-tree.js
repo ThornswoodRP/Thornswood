@@ -136,7 +136,7 @@ w.activate(TABLE, WYNN);
 w.run(300);
 yes('E1 a rank is a free point: Wynn is an Advanced Bladebinder with one to spend, and is told (' + w.heardSince(WYNN, heardAt).join(' | ') + ')',
   e1.made && (ch(WYNN).ranks || {}).bladebinder === 'advanced' && ch(WYNN).points === 1 &&
-  w.heardSince(WYNN, heardAt).some(function (l) { return /^You are now an Advanced Bladebinder\. 1 skill point to spend, on K\./.test(l); }));
+  w.heardSince(WYNN, heardAt).some(function (l) { return /^You are now an Advanced Bladebinder\. 1 skill point to spend, on Skill tree in the Esc menu\./.test(l); }));
 say(WYNN, '/spend burden');
 yes('E2 and she spends it (' + JSON.stringify(tree(WYNN)) + ', ' + effects(WYNN).carryWeight + ')',
   tree(WYNN).burden === 1 && ch(WYNN).points === 0 && effects(WYNN).carryWeight === 15);

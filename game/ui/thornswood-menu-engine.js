@@ -12,42 +12,14 @@
   var K = window.thornswoodMenuKit, S = K.state;
   var el = K.el, own = K.own, ruleSubnav = K.ruleSubnav;
 
-  // Theme rules for the three engine-backed panel editors.
-  var PALETTE = [
-    '#ts-menu .op-root{',
-    '  --tw-veil:rgba(0,0,0,.6);',                    // the dim behind the window (ours)
-    '  --tw-ground-deep:rgba(11,10,8,.96);',           // #0b1017, #11151b: the window and a select's open list
-    '  --tw-shadow:rgba(0,0,0,.7);',                   // rgba(0,0,0,0.72), #000b
-    '  --tw-text:#d9cfb4;',                            // #d8e3ef, #b9c8d8, #e9dfc7
-    '  --tw-text-bright:#f6e9c8;',                     // #fff, #eaf2fa
-    '  --tw-text-muted:rgba(217,207,180,.75);',        // #8fa6bd, #bfb49c
-    '  --tw-text-dim:rgba(217,207,180,.6);',           // #6f8398, #a99f8a
-    '  --tw-text-faint:rgba(217,207,180,.45);',        // #7b8b9b, #55677a
-    '  --tw-mono:rgba(217,207,180,.8);',               // #9bb0c4
-    '  --tw-accent:#e9d19b;',                          // #ffd68a, #d9ba78, #e9c98d
-    '  --tw-accent-line:rgba(198,170,109,.55);',       // rgba(255,214,138,.35/.48), #c7a76a, #867044
-    '  --tw-accent-soft:rgba(201,162,75,.14);',        // rgba(255,214,138,.07/.08/.1), #6a532555, #6a532544
-    '  --tw-focus:#e9d19b;',                           // rgba(255,214,138,.5/.55)
-    '  --tw-link:#e9d19b;',                            // #9ad4ff
-    '  --tw-button-line:rgba(198,170,109,.55);',       // rgba(154,212,255,.25/.3)
-    '  --tw-hover:rgba(198,170,109,.14);',             // rgba(154,212,255,.1)
-    '  --tw-hover-soft:rgba(198,170,109,.08);',        // rgba(154,212,255,.06/.08)
-    '  --tw-line:rgba(198,170,109,.22);',              // rgba(154,212,255,.18/.15), #8c775044
-    '  --tw-line-soft:rgba(198,170,109,.14);',         // rgba(154,212,255,.12)
-    '  --tw-line-faint:rgba(198,170,109,.08);',        // rgba(154,212,255,.07)
-    '  --tw-card:rgba(0,0,0,.22);',                    // rgba(8,14,21,.35)
-    '  --tw-field:rgba(0,0,0,.25);',                   // rgba(10,18,26,.7), #191a1de8, #191a1dd9
-    '  --tw-field-strong:rgba(0,0,0,.45);',            // rgba(10,18,26,.88), #191a1d
-    '  --tw-field-line:rgba(198,170,109,.42);',        // rgba(154,212,255,.2), #8c775055
-    '  --tw-off:rgba(217,207,180,.35);',               // #55606c
-    '  --tw-ok:#9fcf92;',                              // #66dd66, #8caa65
-    '  --tw-ok-text:#9fcf92;',                         // #b8d794
-    '  --tw-ok-soft:rgba(159,207,146,.08);',           // rgba(102,221,102,.08)
-    '  --tw-bad:#e9a27a;',                             // #ff6666, #d18756
-    '  --tw-bad-text:#f6c9b0;',                        // #f3b392
-    '  --tw-bad-soft:rgba(233,162,122,.08);',          // rgba(255,102,102,.08)
-    '}'
-  ];
+  // The names the three editors' own rules read, each the menu theme's (thornswood-theme.js).
+  var PALETTE = ['#ts-menu .op-root{' +
+    '--tw-ground-deep:var(--bg2);--tw-shadow:rgba(0,0,0,.7);--tw-text:var(--text);--tw-text-bright:var(--bright);--tw-text-muted:var(--dim);' +
+    '--tw-text-dim:var(--dim);--tw-text-faint:var(--faint);--tw-mono:var(--text);--tw-accent:var(--acc);--tw-accent-line:var(--edge);' +
+    '--tw-accent-soft:var(--accsoft);--tw-focus:var(--acc);--tw-link:var(--acc);--tw-button-line:var(--line);--tw-hover:var(--accsoft);' +
+    '--tw-hover-soft:var(--panel2);--tw-line:var(--line);--tw-line-soft:var(--line2);--tw-line-faint:var(--line2);--tw-card:var(--panel);' +
+    '--tw-field:var(--field);--tw-field-strong:var(--field);--tw-field-line:var(--line);--tw-off:var(--faint);--tw-ok:var(--ok);' +
+    '--tw-ok-text:var(--ok);--tw-ok-soft:var(--panel2);--tw-bad:var(--bad);--tw-bad-text:var(--bad);--tw-bad-soft:var(--panel2);}'];
   var MECHANICS = [
     '.op-root{display:flex;flex-direction:column;gap:12px;height:100%;min-height:0;color:var(--tw-text);font-size:13px;}',
     '.op-root .op-tabs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-bottom:1px solid var(--tw-line);padding-bottom:8px;}',

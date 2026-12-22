@@ -186,7 +186,7 @@ stages kept in the actor property `thornswoodChargen` (`gamemode.js:CHARGEN_PROP
 1. `appearance`, set by `beginAppearance` (`gamemode.js:beginAppearance`) in the hall
    (`HALL`, `sendToHall`), while the face is made.
 2. `choosing`, set by `beginChoosing` (`gamemode.js:beginChoosing`): the choice is made
-   on K in the character panel.
+   on the character panel.
 3. `done`, set by `arriveAt` (`gamemode.js:arriveAt`), which moves the person to
    the start spot of the town they picked (`CHARGEN.towns` as `PASSAGES`, the
    `start` of each town; #2622), and welcomes them: "Welcome to (hold), Safe
@@ -251,7 +251,7 @@ and otherwise which profession halves may, from which rank. `craftAnswer`
 The rules are in progression and the three blocks after the character block.
 
 - **A mage's spells.** Spell points are `spells.points` (two to start, one per
-  rank of a school, two at Master). `pickSpell` (K panel, `/pick spell`) and
+  rank of a school, two at Master). `pickSpell` (Esc menu, `/pick spell`) and
   `learnFromTome` (reading a tome) ask the same three things: a point, the
   rank in the spell's school, and a spell of that school one rank down.
   Somebody a Master mage taught (`teach`) needs both points (earned from College
@@ -262,7 +262,7 @@ The rules are in progression and the three blocks after the character block.
   answering false keeps the tome and takes the spell back.
 - **Staff spells** (`thornswood staff spells`, #1128). What a staff binds is
   unlocked into `staffSpells` (spell descs), and `craftAnswer` refuses a staff
-  whose spell is not there. An Enchanter unlocks on K with staff spell points
+  whose spell is not there. An Enchanter unlocks in the Esc menu with staff spell points
   (`staffPoints`: two to start, one per Bladebinder rank, two at Master),
   their Bladebinder rank capping the spell's rank and a staff spell of the
   rank below needed (`pickStaffSpell`, `/pick staffspell <desc or name>`), no

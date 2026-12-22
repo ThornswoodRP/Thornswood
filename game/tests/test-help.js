@@ -11,7 +11,7 @@
 //
 // Since #1633 (Patrick, 4 October: no chat commands for anything people do)
 // the menu and its six topics are the help panel, game/ui/thornswood-help.js,
-// on its own key and on Help on the K, P and J panels; test-1633-help-panel.js
+// a page of the Esc menu; test-1633-help-panel.js
 // holds the panel. What is left here is the half worth a harness from the
 // start: /help, /commands and a word nobody has share helpLine, which says
 // where the panel is and names the commands people still type. /help and
@@ -82,8 +82,8 @@ if (help && helpLine) {
     const top = ask('/help', false);
     yes('/help answers once', top.length === 1);
     const line = top[0] || '';
-    yes('and says the help is a panel, on F7 or Help on the K, P or J panel',
-        /^Help is a panel: F7 opens it, unless you moved it on Settings in the game, and so does Help on the K, P or J panel\./.test(line));
+    yes('and says where Help is in the Esc menu',
+        /^Help is in the Esc menu: press Escape, then Help\./.test(line));
     yes('it names the commands people still type, every one of them',
         PLAYER_WORDS.every(function (w) { return line.indexOf(w) !== -1; }));
     const named = (line.match(/\/[a-z]+/g) || []).filter(function (w, i, all) { return all.indexOf(w) === i; });
@@ -127,8 +127,8 @@ if (help && helpLine) {
   */
   yes('it only names the playtester commands to a playtester',
       !/\/tp\b/.test(said[0] || '') && /\/tp <place>/.test(tester[0] || ''));
-  yes('and it points at the help panel rather than at /help',
-      /Help is a panel/.test(said[0] || '') && !/Try \/help/.test(src));
+  yes('and it points at Help in the menu rather than at /help',
+      /^No command called \/fish\. Help is in the Esc menu: press Escape, then Help\./.test(said[0] || '') && !/Try \/help/.test(src));
 }
 
 console.log('');
