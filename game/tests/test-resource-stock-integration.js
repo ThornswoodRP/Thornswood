@@ -22,7 +22,7 @@ function block(name) {
 const code = [block('SHARED RESOURCE STOCK'),block('CARCASS WORK'),
   ...['FISH_BY_BASE','HUNTS_BY_BASE','FISH_TUNING','HUNT_TUNING','GAME_BY_BASE','GAME_TUNING','RACKS_BY_HAND','RACK_OWNERS','FOODS'].map(table),
   "const RANK_LADDER=['novice','advanced','expert','master']; const lastUse=new Map(); const COOLDOWN_MS=20000; let lastUseSweepAt=5000; const PARTY_BANK={};",
-  ...['isFish','isGame','isCarcass','idOf','mintedEntry','addItem','cooldownLeft','stampCooldown','waitWord','classGate','rankStep','rankWord','creditWork','economyGathered','saidInOrder','fish','loot','huntGate','rackOf','game'].map(name => fn(name)),
+  ...['isFish','isGame','isCarcass','idOf','mintedEntry','addItem','cooldownLeft','stampCooldown','waitWord','classGate','rankStep','rankWord','creditWork','economyGathered','saidInOrder','fish','loot','logBodyOutOfReach','huntGate','rackOf','game'].map(name => fn(name)),
   fn('withinResourceReach',true),fn('addItemsAtomic',true)].join('\n');
 const copy = value => value == null ? null : JSON.parse(JSON.stringify(value));
 const fishBase = '108e35:Skyrim.esm',expertFish = '3828c:Dragonborn.esm';
@@ -71,7 +71,7 @@ function fixture() {
     // other resource-gate fixtures.
     context = {mp:api,Math:stableMath,Date:{now:() => time},Number,Map,Set,JSON,
       LONGFIN_WATER:'154a5:Thornswood-Content.esp',
-      log() {},toolGate() { return null; },wearTool() { return null; },randInt:(min,max) => min};
+      log(...words) { logged.push(words.join(' ')); },toolGate() { return null; },wearTool() { return null; },randInt:(min,max) => min};
     vm.createContext(context); vm.runInContext(code,context);
     context.__thornswoodCharacter = {
       gate(id,verb) { return classes.get(id) === (verb === 'fish' ? 'fisher' : 'hunter') ? null : 'This work belongs to another class.'; },
@@ -97,7 +97,7 @@ function fixture() {
       raceOf:() => 'CowRace',randInt:context.randInt,saidInOrder:context.saidInOrder,say(actorId,text) { said.push(text); },log() {}
     });
   }
-  const timers = [],said = [];
+  const timers = [],said = [],logged = [];
   function advance(ms) {
     const end = time+ms;
     for(;;) {
@@ -109,7 +109,8 @@ function fixture() {
   }
   function step(id,what) { context.__thornswoodCarcass.command(['/carcass',what],id,id,() => {}); advance(60000); }
   reload();
-  return {api,classes,ranks,credits,reload,advance,said,
+  return {api,classes,ranks,credits,reload,advance,said,logged,
+    runtime(value) { context.__thornswoodNpcRuntime = value; },
     fish(id=1,base=fishBase) { context.__thornswoodQuestFishingRefs[71] = base; return context.fish(id,71,base); },
     // A press, then every step the panel offers, each run to its end.
     loot(id=3,base=bodyBase) {
@@ -205,6 +206,27 @@ test('Leaving the reach while a step runs ends it unpaid',() => {
   assert.equal(f.total(3),0); assert.equal(f.said[f.said.length-1],'Come closer to this carcass.');
   f.api.set(3,'locationalData',{pos:[0,20,0],rot:[0,0,0],cellOrWorldDesc:'3c:Skyrim.esm'});
   f.step(3,'butcher'); assert.equal(f.total(3),1,'The part stays on the body for the next try');
+});
+test('A press refused for reach logs where the server has the body and the person',() => {
+  const f = fixture();
+  f.runtime({getActorStatus:id => id === 81 ? {mode:'flee'} : undefined});
+  f.api.set(81,'locationalData',{pos:[600.4,800,0],rot:[0,0,0],cellOrWorldDesc:'3c:Skyrim.esm'});
+  f.api.set(3,'locationalData',{pos:[0,0,0],rot:[0,0,0],cellOrWorldDesc:'3c:Skyrim.esm'});
+  assert.equal(f.press(3),'Come closer to this carcass.');
+  assert.deepEqual(f.logged,['carcass out of reach: body 51 at 600,800,0 in 3c:Skyrim.esm, '+
+    'pressed by 3 at 0,0,0 in 3c:Skyrim.esm, 1000 apart, last activity flee']);
+});
+test('A press refused for reach is logged without the runtime, and with a place that cannot be read',() => {
+  const f = fixture();
+  f.api.set(81,'locationalData',{pos:[0,500,0],rot:[0,0,0],cellOrWorldDesc:'3c:Skyrim.esm'});
+  f.press(3); assert.match(f.logged[0],/480 apart, last activity unknown$/);
+  f.api.set(81,'locationalData',null);
+  assert.equal(f.press(3),'Come closer to this carcass.');
+  assert.match(f.logged[1],/^carcass out of reach: the places of body 51 could not be read: TypeError/);
+});
+test('A press within reach, or refused for another reason, logs no places',() => {
+  const f = fixture(); assert.equal(f.press(3),''); f.press(1);
+  assert.deepEqual(f.logged,[]);
 });
 test('Two Hunters: one step at a time on a body, and each part once',() => {
   const f = fixture(); f.press(3); f.press(4); f.step(3,'dress');
