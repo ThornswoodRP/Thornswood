@@ -28,7 +28,8 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const REPO = path.join(__dirname, '..', '..');
-function read(rel) { return fs.readFileSync(path.join(REPO, rel), 'utf8'); }
+// A Windows checkout can hold Windows line ends, which no check here is about.
+function read(rel) { return fs.readFileSync(path.join(REPO, rel), 'utf8').replace(/\r\n/g, '\n'); }
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
