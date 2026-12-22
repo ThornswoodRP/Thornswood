@@ -1,9 +1,10 @@
 """The two bows and three staff blanks the Woodwright makes (#4644).
 
 Nothing in the load order made Skyrim's Hunting Bow or Long Bow (only cut
-temper recipes named them) or its three unenchanted staves, which the
-thirteen staves the Bladebinder keeps ask for. All five are made at the
-woodworking bench from novice materials, so they are novice Woodwright work.
+temper recipes named them) or its three unenchanted staves, which every
+staff the Bladebinder keeps asks for (52 on 22 Dec 2026). All five are made
+at the woodworking bench from novice materials, so they are novice Woodwright
+work.
 """
 
 HUNTING_BOW = 0x00013985        # Skyrim's Hunting Bow (WEAP)

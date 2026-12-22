@@ -4,10 +4,11 @@
 //
 // #4644: nothing made Skyrim's hunting bow, its long bow or its three
 // unenchanted staves. The bows drop from the dungeon tables and the long bow
-// is a Hunter's first bow; the thirteen staves the Bladebinder keeps each ask
-// for an unenchanted staff of their school, so none of the thirteen could be
-// made. Skyrim has no recipe for any of the five, and the only rows naming
-// the bows are its tempers, which are cut. Thornswood-Content.esp now has the
+// is a Hunter's first bow; every staff the Bladebinder keeps asks for an
+// unenchanted staff of its school, so none of them could be made (13 when
+// this was measured on 7 Dec 2026, 52 on 22 Dec, Dragonborn's and Odin's).
+// Skyrim has no recipe for any of the five, and the only rows naming the
+// bows are its tempers, which are cut. Thornswood-Content.esp now has the
 // Woodwright make all five at the woodworking bench.
 //
 //   B  scripts/mods/Add-ContentRecords.py writes the five recipes, from its
@@ -130,7 +131,7 @@ for (let i = 0; i < MADE.length; i++) {
 const blanks = MADE.filter((m) => /Staff/.test(m.edid)).map((m) => desc(m.out));
 const kept = Object.keys(rows).filter((k) => rows[k].half === 'Bladebinder' && rows[k].book !== 'cut' &&
   (rows[k].inputItems || []).some((x) => blanks.indexOf(x.item) >= 0));
-yes('T2 the thirteen staves the Bladebinder keeps that ask for a blank are found (' + kept.length + ')', kept.length === 13);
+yes('T2 the staves the Bladebinder keeps that ask for a blank are found (' + kept.length + ')', kept.length > 0);
 const stuck = kept.filter((k) => rows[k].inputItems.some((x) => blanks.indexOf(x.item) >= 0 && x.producedBy !== 'woodworker'));
 yes('T3 and each has a maker for its blank, the woodworker (' + (stuck.map((k) => rows[k].name).join(', ') || 'all') + ')',
   kept.length > 0 && stuck.length === 0);
