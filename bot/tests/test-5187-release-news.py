@@ -248,7 +248,8 @@ done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, range
 yes('dev waits for its verified builds too', not done and not w.posts and w.saves == 0)
 done = asyncio.run(bot.news_once(state, [newest], w.send, w.save, now=NOW, about=dev_about, ranges=dev_range))
 p = w.posts[0][1]
-yes('a dev post covers the build dev refused before it', asked_ranges == [('dev', 'build-1.3.264')]
+yes('a dev post covers the build dev refused before it', done == [('dev', 'build-1.3.264', 'post')]
+    and asked_ranges == [('dev', 'build-1.3.264')]
     and p['title'] == 'Dev update 1.3.264' and p['description'].startswith('Changes since Dev 1.3.262')
     and 'Ten dungeons offer it.' in p['description'] and 'Every door.' in p['description'])
 yes('  and names what every one of them touched', p['footer'] == 'Dev server \u00b7 game server, launcher \u00b7 build 1.3.264')
