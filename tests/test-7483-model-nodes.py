@@ -27,6 +27,8 @@ to List-CellRefs.py that came with it:
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
+  C4  a reference prints what works it: what activates it, its links and
+      the scripts on it with their values (#9928);
   B1  --beside (#4672) lists every placed reference of the bases the
       pattern names, indoors, with what stands within reach of it in the
       same cell and nothing from another cell or out of reach; each
@@ -272,6 +274,41 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     out = CR.describe(FakeWorld(), ('c.esm', 0x101), got)
     yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
         out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
+
+    # C4 (#9928): what works a reference: the two that activate it, its
+    # links and the scripts on it, each value as the record has it.
+    def word(s):
+        return struct.pack('<H', len(s)) + s
+
+    def prop(name, kind, body):
+        return word(name) + bytes([kind, 1]) + body
+    vmad = (struct.pack('<hhH', 5, 2, 2) + word(b'GateScript') + b'\0' + struct.pack('<H', 5) +
+            prop(b'Gate', 1, struct.pack('<HhI', 0, -1, 0x60)) + prop(b'Tiles', 11, struct.pack('<IHhIHhI', 2, 0, -1, 0x61, 0, -1, 0)) +
+            prop(b'Count', 3, struct.pack('<i', -2)) + prop(b'Open', 5, b'\1') + prop(b'Wait', 4, struct.pack('<f', 1.5)) +
+            word(b'Plain') + b'\0' + struct.pack('<H', 0))
+    fields = [(b'VMAD', vmad), (b'NAME', struct.pack('<I', 0x51)), (b'XAPR', struct.pack('<If', 0x62, 0.5)),
+              (b'XAPR', struct.pack('<If', 0x63, 0.0)), (b'XLKR', struct.pack('<II', 0x64, 0x65)),
+              (b'XLKR', struct.pack('<II', 0, 0x66)), (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0))]
+
+    def gate(pairs, name):
+        path = os.path.join(tmp, name)
+        with open(path, 'wb') as f:
+            f.write(world_plugin([R.record(b'REFR', 0x102, pairs)], []))
+        return CR.walk_refs([WB.Plugin(path, name)], lambda k, w, r: True).get((name.lower(), 0x102), {})
+    out = CR.describe(FakeWorld(), ('d.esm', 0x102), gate(fields, 'D.esm'))
+    yes('C4 what activates it, with each delay (%s)' % out.get('activatedBy'),
+        out.get('activatedBy') == [{'ref': '62:d.esm', 'after': 0.5}, {'ref': '63:d.esm', 'after': 0.0}])
+    yes('C4 what it is linked to, with each keyword (%s)' % out.get('links'),
+        out.get('links') == [{'keyword': '64:d.esm', 'ref': '65:d.esm'}, {'keyword': None, 'ref': '66:d.esm'}])
+    yes('C4 the scripts on it, with their values (%s)' % out.get('scripts'),
+        out.get('scripts') == {'GateScript': {'Gate': '60:d.esm', 'Tiles': ['61:d.esm', None], 'Count': -2, 'Open': True, 'Wait': 1.5},
+                               'Plain': {}})
+    try:
+        CR.describe(FakeWorld(), ('e.esm', 0x102), gate([(b'VMAD', vmad + b'\0')] + fields[1:], 'E.esm'))
+        said = ''
+    except ValueError as e:
+        said = str(e)
+    yes('C4 scripts that do not read to their end stop it (%s)' % said, 'bytes' in said)
 
     # C3 (#9547): the deploy gate's line splits on spaces, so a plugin with
     # spaces in its name is written with _ for each, and the lister reads it
