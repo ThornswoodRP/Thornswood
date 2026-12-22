@@ -866,7 +866,7 @@
       if (Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) {
         out.cells[d] = cs[d] === true;
         var time=raw.cellTimes&&raw.cellTimes[d];if(out.cells[d]&&Number.isSafeInteger(time)&&time>0&&time<=Date.now())out.cellTimes[d]=time;
-        var by=raw.cellBy&&raw.cellBy[d];if(out.cells[d]&&typeof by==='string'&&by)out.cellBy[d]=by.slice(0,60);
+        var by=raw.cellBy&&raw.cellBy[d];if(out.cells[d]&&by&&Number(by.pid)>0)out.cellBy[d]={pid:Number(by.pid),name:String(by.name||'somebody').slice(0,60)};
         var shut=raw.cellIn&&raw.cellIn[d];
         if(out.cells[d]&&shut&&(shut.side===1||shut.side===-1)&&Array.isArray(shut.people))out.cellIn[d]={side:shut.side,
           people:shut.people.filter(function(p){return p&&Number(p.pid)>0;}).map(function(p){return {pid:Number(p.pid),name:String(p.name||'somebody').slice(0,60)};})};
@@ -1181,7 +1181,7 @@
     }
     law.cells[doorDesc] = !!on;
     if (on) {
-      law.cellTimes[doorDesc] = Date.now(); law.cellBy[doorDesc] = personName(actorId);
+      law.cellTimes[doorDesc] = Date.now(); law.cellBy[doorDesc] = { pid: Number(profileId), name: personName(actorId) };
       var shut = shutIn(doorDesc, actorId);
       if (shut) { law.cellIn[doorDesc] = shut; } else { delete law.cellIn[doorDesc]; }
     } else { delete law.cellTimes[doorDesc]; delete law.cellBy[doorDesc]; delete law.cellIn[doorDesc]; }
@@ -10997,7 +10997,7 @@
       var canLock=o.guard.includes(h),keys=Object.keys(JAIL_DOOR).filter(function(d){return JAIL_DOOR[d]===h;});
       var people=online.filter(function(id){try{return jailOfBuilding(mp.get(id,'worldOrCellDesc'))===h&&!isGuard(profileOf(id),h);}catch(e){plog('could not locate jail occupant:',e);return false;}}).map(function(id){return personName(id);});
       return {hold:h,where:JAIL_NAME[h]||h,canLock:canLock,people:people,cells:keys.map(function(d,i){var id=idOf(d),distance=id?distanceTo(actorId,id):-1;var shut=cellLocked(d);
-        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]||'',in:shut?inCell(d):[],
+        return {id:id?(id>>>0).toString(16):'',name:'Cell '+(i+1),locked:shut,lockedAt:shut&&law.cellTimes[d]||0,by:shut&&law.cellBy[d]?law.cellBy[d].name:'',in:shut?inCell(d):[],
           metres:distance<0?-1:Math.round(distance/70),canLock:canLock&&distance>=0&&distance<=1050};})};
     });
     var boxHolds=LEDGER_HOLDS.filter(function(h){return boxOfficer(h,pid);});
@@ -11104,6 +11104,8 @@
                   as a debt does when the person who owed it is gone (#3893)
       offices     law.held: the office their character held is let go, so the
                   account's role, if it is still held, is chosen again
+      cells       their name comes off the cells they locked, and they are no
+                  longer listed as held in one; the lock stays as it is
       the boards  a post of theirs comes down, keeping its number, with its
                   name and words taken off; a job, letter or haul of somebody
                   else's that they had taken goes back on the board untaken,
@@ -11145,7 +11147,7 @@
     var mine = function (pid) { var n = Number(pid) || 0; return n > 0 && who.profile(n); };
     var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
-              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0 };
+              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0, cells: 0 };
     var reg = false, lawChanged = false, beds = false;
     Object.keys(rideJourneys).forEach(function(pid) {
       if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
@@ -11173,6 +11175,11 @@
       }
       if (!Object.keys(accts).length) { delete law.held[key]; }
     }
+    Object.keys(law.cellBy).forEach(function (d) { if (mine(law.cellBy[d].pid)) { delete law.cellBy[d]; c.cells++; lawChanged = true; } });
+    Object.keys(law.cellIn).forEach(function (d) {
+      var kept = law.cellIn[d].people.filter(function (p) { return !mine(p.pid); });
+      if (kept.length !== law.cellIn[d].people.length) { law.cellIn[d].people = kept; c.cells++; lawChanged = true; }
+    });
     var at = Date.now();
     for (var h in notices) {
       if (!has(notices, h) || !Array.isArray(notices[h])) { continue; }

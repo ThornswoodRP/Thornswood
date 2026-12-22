@@ -140,6 +140,7 @@ yes('R4 and every part waiting is said once, after the NPC startup, the last blo
     parts.waiting.indexOf('__thornswoodReleaseWaiting();') > 0 && parts.books.indexOf('__thornswoodReleaseWaiting();') < 0);
 
 // ------------------------------------------------------------- stand-ins --
+const [CELL_A, CELL_B] = Object.keys(require('../gamemode-tables/JAIL_DOOR.json'));
 const ME = '111111111111111111', YOU = '222222222222222222';
 const P1 = 5001, P2 = 5002, PY = 6001, PZ = 6002;     // P1 and P2 are theirs; PY and PZ are not
 const A1 = 0xff000a01, A2 = 0xff000a02, AY = 0xff000a09;  // form ids: theirs, theirs, yours
@@ -284,7 +285,9 @@ function registers(dir) {
       riften: { cell: '3c:Skyrim.esm', pos: [100000, 0, 0], where: 'Riften', placed: true }
     }
   });
-  w('law.json', { cells: {}, held: {
+  w('law.json', { cells: { [CELL_A]: true, [CELL_B]: true },
+    cellBy: { [CELL_A]: { pid: P1, name: 'Mine' }, [CELL_B]: { pid: PY, name: 'Yours' } },
+    cellIn: { [CELL_A]: { side: 1, people: [{ pid: P2, name: 'Also mine' }, { pid: PZ, name: 'Theirs' }] }, [CELL_B]: { side: -1, people: [{ pid: PZ, name: 'Theirs' }] } }, held: {
     'jarl:whiterun': { [ME]: { pid: P1, name: 'Mine', at: NOW } },
     'guard:riften': { [YOU]: { pid: PY, name: 'Yours', at: NOW } },
     'court:solitude': { [ME]: { pid: P2, name: 'Also mine', at: NOW }, [YOU]: { pid: PY, name: 'Yours', at: NOW } }
@@ -540,6 +543,9 @@ try {
   yes('P4 the offices their characters held are let go, the others\' stay',
       !law.held['jarl:whiterun'] && !!law.held['guard:riften'] && !!law.held['guard:riften'][YOU] &&
       !law.held['court:solitude'][ME] && !!law.held['court:solitude'][YOU]);
+  yes('P4b their name is off the cell they locked and they are in none, the locks and everybody else stay',
+      law.cells[CELL_A] === true && law.cells[CELL_B] === true && !law.cellBy[CELL_A] && law.cellBy[CELL_B].pid === PY &&
+      law.cellIn[CELL_A].people.map(function (p) { return p.pid; }).join() === String(PZ) && law.cellIn[CELL_B].people.length === 1);
   yes('P5 rolesRead found nothing of theirs to end and name', !run.logged.some(function (l) { return /no longer on the account of/.test(l) && /Mine/.test(l); }));
   const wr = prop.notices.whiterun;
   yes('P6 every post keeps its number (the board\'s numbers do not move)', wr.length === 6);
