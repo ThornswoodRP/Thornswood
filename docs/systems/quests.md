@@ -65,7 +65,7 @@ heart stone are one place each, a building: ebony is Raven Rock Mine,
 stalhrim and emerald are Kolbjorn Barrow, heart stone is Coldcinder
 Cave, ruby is White Ridge Sanctum, sapphire and amethyst are
 Highpoint Tower, garnet is Fort Frostmoth, and diamond is White Ridge
-Barrow. A garnet or diamond swing gives the flawless gem one time in
+Barrow. A swing at a gem's place gives the flawless gem one time in
 five. Every vein of that seam inside the building is the
 place, and the same seam anywhere else stays shut. The trader's quest
 opens it and the cooldown below shuts it again. Nothing else opens
