@@ -20,9 +20,11 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [Buildings, stalls and carts](#buildings-stalls-and-carts)
 - [Built dungeons](#built-dungeons)
 - [The world and the company](#the-world-and-the-company)
+- [Fishing spots](#fishing-spots)
 - [Test progression](#test-progression)
 - [Groups and hold offices](#groups-and-hold-offices)
 - [Guild work](#guild-work)
+- [Watching, and the staff pages](#watching-and-the-staff-pages)
 - [Crafting](#crafting)
 - [Somebody down](#somebody-down)
 - [Keeping order](#keeping-order)
@@ -205,6 +207,14 @@ Two cards on the Office tab of the Esc menu are staff's: the world's stage in th
 | `/world propose <stage>`, `/world confirm <stage> <when>`, `/world drop <when>` | Proposes moving the whole province to another war stage, confirms the move, or drops it |
 | `/companyterms propose <terms>`, `/companyterms confirm <when>`, `/companyterms drop <when>` | Proposes a change to the company's terms, confirms it, or drops it |
 
+## Fishing spots
+
+Staff. Typed in chat.
+
+| Command | What it does |
+| --- | --- |
+| `/fishingspot add <name>`, `/fishingspot remove <name>`, `/fishingspot list` | Stands a set of fishing supplies where you are and names it, takes one away, or lists them. Only a Fisher can fish there |
+
 ## Test progression
 
 `/rankup`, `/setclass` and `/setprofession` change ranks, a class or a profession through the same rules play uses. Playtesters use them on themselves on Dev and Main; admins add `for <person>`. Examples are on [Testing progression](../systems/testing-progression.md).
@@ -228,13 +238,22 @@ Staff. Typed in chat.
 | `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
 | `/event-v1` | Staff manage approved events, review signups, close registration and award exact catalogue items from the Events panel. Sent by the panel, never typed. |
 
+## Watching, and the staff pages
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/spectate #<character number>` | Watches a character from their own view, with your microphone and chat shut until you press Stop spectating or close the menu. Also a button on Staff, People, Online |
+| `/staffpage` | How the pages under Staff, People, and World, Notice boards, ask the server for what they show and make their changes. Sent by those pages, never typed |
+
 ## Crafting
 
 Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office tab of the Esc menu (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | Behind Staff, People, Progression and Give back on the Esc menu (#3167): raises one of somebody's ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Over the limit (1,000 gold, which the Council changes on Give back) a gift waits for a yes from the Council. Sent by the pages' buttons, never typed |
 
 ## Somebody down
 

@@ -3449,6 +3449,7 @@
 
   function drawUnlocks() {
     var unlocked=(mine&&mine.unlocks)||[], pts=Number(mine&&mine.points)||0;
+    if(mine&&mine.fishingLevel!==undefined) elBody.appendChild(el('p','lead','Fishing level '+mine.fishingLevel));
     unlocked.forEach(function(u){
       var row=el('div','skill');
       row.appendChild(el('div','sn',u.name));
@@ -3462,7 +3463,7 @@
         send('tree','unlock '+u.id); redrawAfterPick('tree'); draw();
       };
       row.appendChild(buy);
-      if (creating()&&u.owned) {
+      if (creating()&&u.owned&&!u.given) {
         var undo=el('button','tsbtn ghost','Take back');
         undo.disabled=pickInFlight('tree');
         undo.onclick=function(){refundPoint('unlock:'+u.id);};

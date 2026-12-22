@@ -408,71 +408,6 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
-  var staffFilter = '';
-  function staffActionAllowed(key) {return data.staffPermissions?!!data.staffPermissions[key]:!(/Admin$/.test(key))||!!data.staffAdmin;}
-  function drawStaffOnline(body) {
-    var rows = Array.isArray(data.staffOnline) ? data.staffOnline : [];
-    var html = '<h3>Online (' + rows.length + ')</h3><input id="' + ID + '-staff-search" aria-label="Find character" placeholder="Character, Discord name or account" value="' + esc(staffFilter) + '">';
-    rows.filter(function (r) {
-      return !staffFilter || (String(r.name)+' #'+r.p+' '+(r.discordName||'')+' '+(r.account||'')).toLowerCase().indexOf(staffFilter.toLowerCase()) >= 0;
-    }).forEach(function (r) {
-      html += '<div class="row"><span class="nm">' + esc(r.name) + ' <small>#' + r.p + '</small>' +
-        (r.admin ? ' <span class="tag">Admin</span>' : (r.staff ? ' <span class="tag">Staff</span>' : '')) +
-        (r.tags||[]).map(function(t){return ' <span class="tag">'+esc(t)+'</span>';}).join('') +
-        (r.account?' <small>Discord: '+esc(r.discordName||'')+' · '+esc(r.account)+'</small>':'')+'</span>';
-      if (!r.me) {
-        html += '<span class="tools">';
-        var actions=[['goto','Go to','movement'],['bring','Bring','movement'],['kick','Kick','kick'],
-          [r.frozen?'unfreeze':'freeze',r.frozen?'Release':'Freeze','movement'],
-          [r.silenced?'unsilence':'silence',r.silenced?'Unsilence':'Silence','reports'],
-          ['warn','Warn','reports'],['ban','Ban','ban']];
-        if(r.down)actions.push(['stand','Stand up','progression']);
-        actions.push(['heal','Heal','progressionAdmin'],['repair','Repair gear','progressionAdmin'],
-          ['pk','PK','banAdmin'],['resettree','Reset tree','progressionAdmin'],
-          ['resetclass','Restore class change','progressionAdmin'],['resetprofession','Restore profession change','progressionAdmin']);
-        actions.forEach(function(a){
-          if(staffActionAllowed(a[2]))html+='<button data-staff="'+a[0]+'" data-pid="'+r.p+'">'+a[1]+'</button>';
-        });
-        html += '</span>';
-      }
-      html += '</div>';
-    });
-    var oldFind = body.querySelector('#' + ID + '-staff-search');
-    var oldCaret = oldFind && document.activeElement === oldFind ? oldFind.selectionStart : null;
-    put(body,html);
-    var find = body.querySelector('#' + ID + '-staff-search');
-    if (find && oldCaret !== null) { find.focus(); find.setSelectionRange(oldCaret,oldCaret); }
-    if (find) find.oninput = function () {
-      var caret = find.selectionStart; staffFilter = find.value; drawStaffOnline(body);
-      var again = body.querySelector('#' + ID + '-staff-search'); again.focus(); again.setSelectionRange(caret,caret);
-    };
-    Array.prototype.forEach.call(body.querySelectorAll('[data-staff]'),function (button) {
-      button.onclick = function () {
-        var pid = Number(button.getAttribute('data-pid')), action = button.getAttribute('data-staff');
-        var row = (data.staffOnline || []).filter(function(r){return r.p===pid && !r.me;})[0];
-        if (!row || !Number.isSafeInteger(pid)) return;
-        if (action === 'goto' || action === 'bring') net('/' + action + ' #' + pid);
-        else if (action === 'heal' || action === 'repair') {
-          if (staffActionAllowed('progressionAdmin')) net('/' + (action === 'heal' ? 'heal' : 'repairgear') + ' for #' + pid);
-        } else if (['resettree','resetclass','resetprofession'].indexOf(action)>=0 && staffActionAllowed('progressionAdmin')) {
-          var kind = action.slice(5);
-          window.thornswoodMenu.confirmChoice('Reset ' + kind,'Apply this progression reset to ' + row.name + '?',function () {
-            net('/resetprogression ' + kind + ' #' + pid);
-          });
-        } else if(action==='ban'||action==='silence'){
-          window.thornswoodMenu.durationReason(action==='ban'?'Ban character '+row.name:'Silence '+row.name,action==='ban',function(length,reason){net('/'+action+' #'+pid+' '+length+' '+reason);});
-        } else if(action==='stand'||action==='warn'||action==='freeze'){
-          window.thornswoodMenu.reasonAction((action==='stand'?'Stand up ':action==='warn'?'Warn ':'Freeze ')+row.name,function(reason){net(action==='stand'?'/downstaff up '+pid+' '+reason:'/'+action+' #'+pid+' '+reason);});
-        } else if(action==='unsilence'||action==='unfreeze'){
-          window.thornswoodMenu.confirmChoice('Confirm '+action,'Apply this action to '+row.name+'?',function(){net('/'+action+' #'+pid);});
-        } else if (action === 'kick' || (action === 'pk' && staffActionAllowed('banAdmin'))) {
-          window.thornswoodMenu.reasonAction(action === 'kick' ? 'Kick ' + row.name : 'PK ' + row.name,function (reason) {
-            net('/' + action + ' #' + pid + ' ' + reason);
-          });
-        }
-      };
-    });
-  }
   function updateSpeaking() {
     if (!shown || !escHost || escSection !== 'online' || !root) return;
     var voice = window.thornswoodVoice;
@@ -497,13 +432,6 @@
     }
 
     var html = '';
-
-    if (escHost && escSection === 'staff-online') {
-      drawStaffOnline(body);
-      sub.textContent = '';
-      foot.textContent = '';
-      return;
-    }
 
     var offers = incomingOffers();
     for (var offerAt = 0; offerAt < offers.length; offerAt++) {
@@ -1017,7 +945,13 @@
         return { label: r.name, where: String(r.p), go: function () { window.thornswoodMenu.openTab('online'); } };
       });
     },
-    staffOnline: function () { return !!(data && Array.isArray(data.staffOnline)); },
+    /* For staff's Online page (thornswood-menu-staff-online.js): who is on, and what this staff member may do. Null for anybody else. */
+    staffOnline: function () {
+      if (!data || !Array.isArray(data.staffOnline)) return null;
+      var muted = {};
+      (data.online || []).forEach(function (r) { muted[r.p] = !!r.muted; });
+      return { rows: data.staffOnline.map(function (r) { return Object.assign({ muted: !!muted[r.p] }, r); }), may: data.staffPermissions || {} };
+    },
     attachEsc: function (host, key) {
       build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
       escSection = key || 'party'; drawAsk();

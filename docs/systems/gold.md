@@ -1,8 +1,8 @@
 # Gold
 
 Coin enters the world as the 40, as a trader's 250, as the set
-reward on a scene quest, as the pay for [guild work](merchant-quest-catalogue.md#commission-pay), and as the coin in
-a dungeon chest or on a body. The 40 and the 250 happen once. The scene
+reward on a scene quest, as the pay for [guild work](merchant-quest-catalogue.md#commission-pay), as the coin in
+a dungeon chest or on a body, and as the little a Fisher's line brings up. The 40 and the 250 happen once. The scene
 reward is created each time that quest is finished, and the cooldown
 on the quest is what spaces it. Guild work's pay is created when the
 work is turned in, at the reward prices staff set, and a chest's or a
@@ -70,6 +70,7 @@ Gold pays, when the system that asks for it exists:
 | Guild work | Each good's count times its reward price | The person who turned it in. Created. Not the trader's purse |
 | A dungeon chest | What its place's tier pays | The person who opened it. Created |
 | A body | A little, and most give none | The person who looted it. Created |
+| A [Fisher's](classes/fisher.md) catch | 5 to 15 from a treasure chest on the line, 3 to 8 on one catch in five with Shimmering Pouch, 5 for a perfect catch with Secrets of the Deep. A spot gives five catches an hour | The Fisher. Created |
 | A carriage | 10 to a stop in the same hold, 20 to another hold | A third to each of the two courts' coffers. The rest leaves the world. A hold may set its own fares |
 | A ferry | 10, Solstheim's own ferry included | The same |
 | The crossing to Solstheim, the Northern Maiden between Windhelm and Raven Rock | 40 | The same |

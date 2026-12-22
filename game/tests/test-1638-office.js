@@ -86,7 +86,7 @@ const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
                'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
-               'rentDue', 'nameOf', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
+               'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // A palace is the Steward's to claim, as a city entrance is (#5969).
                'isPalace', 'isStewardsClaim',
@@ -225,6 +225,7 @@ function server() {
     'function saveLaw() { reg.lawSaves = (reg.lawSaves || 0) + 1; }',
     'var BUILDING_BY_DOOR = {}; BUILDING_BY_DOOR[' + JSON.stringify(DOOR) + '] = ' + JSON.stringify(HOUSE) + ';',
     'var BUILDING_NAME = { breezehome: "Breezehome" };',
+    'var givenNames = {}; var lockCuts = {};',
     // The building's hold (#2551), the way scripts/dev/Build-BuildingHolds.py writes it.
     'var BUILDING_HOLD = { breezehome: "whiterun" };',
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
@@ -611,7 +612,6 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   {
     const srv=world();
     srv.claims[HOUSE]={by:P_ALICE,name:'Alice',at:Date.now(),touched:Date.now(),locked:false};
-    yes('Staff list claims without opening the door',srv.view(ADMIN).buildings.some(r=>r.id===HOUSE&&r.by==='Alice'));
     yes('A staff rent change by ID requires an explicit reason', /why the rent/.test(srv.say(ADMIN,'/rent building '+HOUSE+' 25').told)&&!srv.claims[HOUSE].rent);
     yes('An unproven remote staff command is refused', /proved who you are/.test(srv.say(ADMIN,'/rent building '+HOUSE+' 25 weekly adjustment',{proven:false,profileId:P_ADMIN}).told));
     srv.say(ADMIN,'/rent building '+HOUSE+' 25 weekly adjustment');
@@ -720,7 +720,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   const sent = [];      // what the page said to the plugin
   const lines = [];     // what the page sent the server through the chat line
   function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
+    const n = { nodeType: 1, tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
     const attrs = {};
     n.setAttribute = function (name, value) { attrs[name] = String(value); };
     n.getAttribute = function (name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; };
@@ -751,7 +751,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
                 skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } },
                 thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
+  const box = { window: win, document: docu, setTimeout: function () { }, setInterval: function () { return 1; }, clearInterval: function () { }, Date: Date, JSON: JSON, console: console };
   vm.createContext(box);
   let ran = true;
   try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
@@ -927,23 +927,10 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         !!jrow && /neither\s+of you acts as Jarl until staff/.test(body.textContent) &&
         all(body).every(function (n) { return n.className !== 'stop'; }));
 
-    // Staff (#2551, Patrick, 17 Oct): no office, and the door card at any door, acting as staff.
-    srv.claims[HOUSE] = { by: P_ALICE, name: 'Alice', at: Date.now(), touched: Date.now(), locked: false };
+    // Staff hold no office: any claim is theirs on Staff, People, Claims and Doors and rent (test-staff-people-browser.js).
     srv.atDoor(ADMIN);
     show(srv.view(ADMIN));
-    const staffGroup = panel.children[1].children.find(function(x){return x._text==='Staff';});
-    if (staffGroup) staffGroup.onclick();
-    // Claims is the one tab staff have here, and a group with one tab draws no row under it.
-    yes('H18 staff with no office use Staff Claims',!!staffGroup && navRows().length===0 && navNames().indexOf('Office')===-1);
-    yes('H18 and at a Whiterun door the card says they act as staff, with Evict and the rent',
-        /It answers to Whiterun\. You act as staff here: what you press goes in the staff log with your name\./.test(body.textContent) &&
-        buttons('Evict').length === 1 && buttons('Set rent').length === 1);
-    lines.length = 0;
-    const sev = buttons('Evict');
-    if (sev.length) { sev[0].onclick({}); sev[0].onclick({}); }
-    yes('H18 Evict asks first and then sends /evict, the same line a steward sends', lines.join() === '/evict');
-    yes('H18 and no box and no boards: those are a steward\'s',
-        buttons('Whiterun').length === 0 && !/A hold's box/.test(body.textContent) && !/The notice boards/.test(body.textContent));
+    yes('H18 staff with no office have no Office tab', navNames().indexOf('Office') === -1);
   }
 }
 

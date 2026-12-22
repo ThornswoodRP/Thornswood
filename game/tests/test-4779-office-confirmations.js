@@ -23,7 +23,7 @@ function rig() {
   p.api = p.win.thornswoodSkills;
   p.menu = p.win.thornswoodMenu;
   p.state = { class: 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0,
-    officePage: { staff: true, door: { name: 'A house', by: 'Brenna', ours: true, staff: true },
+    officePage: { steward: true, stewardOf: [{ hold: 'whiterun', where: 'Whiterun' }], staff: true, door: { name: 'A house', by: 'Brenna', ours: true },
       world: { stage: { id: 'peace', name: 'Peace' }, stages: [],
         pending: { id: 'landing', name: 'A landing', at: 25 } },
       company: { fields: [], pending: { at: 30, changes: [] } } } };
@@ -32,7 +32,7 @@ function rig() {
   // Opening asks for the view again (/pick refresh); that line is no press of an Office button.
   p.office = () => {
     if (!p.menu.isOpen()) p.menu.open();
-    p.menu.openTab('staff-door');
+    p.menu.openTab('office');
     const pressed = p.sent.filter(l => l !== '/pick refresh' && l !== '/event-v1 ["view"]' && l !== '/group-v1 ["view"]');
     p.sent.length = 0; pressed.forEach(l => p.sent.push(l));
   };
