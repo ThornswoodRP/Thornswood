@@ -20,6 +20,7 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [Buildings, stalls and carts](#buildings-stalls-and-carts)
 - [Built dungeons](#built-dungeons)
 - [The world and the company](#the-world-and-the-company)
+- [Fishing spots](#fishing-spots)
 - [Test progression](#test-progression)
 - [Guild work](#guild-work)
 - [Crafting](#crafting)
@@ -203,6 +204,14 @@ Two cards on the Office tab of the Esc menu are staff's: the world's stage in th
 | --- | --- |
 | `/world propose <stage>`, `/world confirm <stage> <when>`, `/world drop <when>` | Proposes moving the whole province to another war stage, confirms the move, or drops it |
 | `/companyterms propose <terms>`, `/companyterms confirm <when>`, `/companyterms drop <when>` | Proposes a change to the company's terms, confirms it, or drops it |
+
+## Fishing spots
+
+Staff. Typed in chat.
+
+| Command | What it does |
+| --- | --- |
+| `/fishingspot add <name>`, `/fishingspot remove <name>`, `/fishingspot list` | Stands a set of fishing supplies where you are and names it, takes one away, or lists them. Only a Fisher can fish there |
 
 ## Test progression
 
