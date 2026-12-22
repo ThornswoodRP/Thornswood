@@ -51,12 +51,11 @@ of these:
   them, X to tend their wounds;
 - a key of its own, the way X claims, locks or unlocks the door you
   just opened, cuts a key at a forge and claims a farm at a crop;
-- the prompt that answers an offer with Accept and Refuse, and the P
-  panel of friends and the party;
-- a panel: K for the profession, the class, the skill tree and the
-  body, J for journals, group books and every town's notice board, the
-  notice board itself, the trade window, a trader's wares, and the help,
-  on F7 and on Help on the K, P and J panels (#1633);
+- the prompt that answers an offer with Accept and Refuse;
+- a panel: the Esc menu for the profession, the class, the skill tree, the
+  body, friends and the party, journals, group books and every town's
+  notice board, the notice board itself, the trade window, a trader's wares, and the help,
+  on Help in the Esc menu (#1633);
 - activating the thing itself in the world: E on a board, its drop box, a driver or
   a trader, lying down in a bed, sitting on a seat;
 - the emote wheel: Sit is a seat on the ground, and a lute, a flute,
@@ -84,7 +83,7 @@ The needs bars as text stay a command too. Decided by Patrick on
 11 Oct (#2267): `/needs` (and `/need`) says the four bars as one line of
 text, for somebody who hid the bars on Settings in the game (#3126) and
 wants a quick look at them. It is another view of what the bars and the
-Body page on K already show, so it is an exception, like the ones above.
+Body page in the Esc menu already show, so it is an exception, like the ones above.
 The help in the game, the launcher's Help and the line under the needs
 bars on Settings in the game name it.
 
@@ -92,10 +91,11 @@ Reporting a problem to the developers is the one help line with a
 button. Decided by Patrick on 21 Oct (#3155): testers get both a
 Discord button and a button in the game that file an issue on the board
 with where they are and the logs of that game. In the game it is Report
-a problem at the end of Getting help on the help panel (F7): a box, then
-Send. In the Discord it is the Report a problem post pinned in
+a problem on Help in the Esc menu: a box, then
+Send, and the same page reaches staff about a person or from somebody
+stuck (Patrick's round 7 drawings, 18 Dec). In the Discord it is the Report a problem post pinned in
 #test-findings. `/stuck`, `/helpme` and `/report`, which reach staff,
-stay commands with no button, as above.
+stay commands too, as above.
 
 A panel or a key may send the server the same line a command used to
 be. The look prompt already sends `/trade` and the id of the person
@@ -280,21 +280,28 @@ not a recipe and not a mint.
 rent, and what a home is for.
 
 [Market stalls](systems/stalls.md). The stalls already in the towns'
-markets, claimed like a building for nothing. The keeper lays out goods
-at their own price, in gold or in goods, and a stall sells only while
-its keeper is standing at it.
+markets, assigned by the hold's Steward with weekly rent. The keeper lays
+out goods at their own price in gold or goods. Buyers can shop while the
+keeper is away.
 
-[Gold](systems/gold.md). 40 gold once for a person. A guild trader
+[Gold](systems/gold.md). 40 gold once for each new character, up to the account's slots. A guild trader
 starts with 250, once. A scene quest creates the gold written on it,
 on that quest's cooldown. A company sale can take some coin out of
 the world. It does not buy a rank.
 
-[Dungeon loot](systems/dungeon-loot.md). A chest in a dungeon, a cave,
-or a sewer pays gold, ordinary goods, and sometimes a novice or master
-spell tome, from the tier of that place. The boss chest at the end
-pays one tier higher. A few burial goods are found
-only this way. A dead body can be searched too, and anything good on
-it is rare.
+[Dungeon loot](systems/dungeon-loot.md). An urn or a chest in a dungeon,
+a cave, or a sewer pays gold, ordinary goods, and sometimes a novice or
+master spell tome, from the tier of that place. The chest at the end
+holds that tier's largest pile and one piece of gear. A few burial goods
+are found only this way. A dead body can be searched too: an enemy in a
+dungeon carries one thing that fits it, and anything good on any other
+body is rare. Opening one shows what it holds as a list to take from, and
+what one person leaves stays for the next until the place rests.
+
+[Pets](systems/pets.md). No NPC followers. A few tier 4 and tier 5
+dungeons have a stray in a den, tamed with the food it eats. A character
+keeps one pet, which follows them, keeps out of fights, and leaves and
+comes back with them.
 
 [Notice boards](systems/noticeboards.md). One board a hold. 20 gold for a
 notice, 30 for a job. A letter costs the board fee plus 15 for the

@@ -49,15 +49,19 @@ success record.
 | `/api/play/characters` | POST | the launcher, at every Play and after a character is picked, deleted or played: the account's list of characters on the game server the launcher names (`channel`, main or dev, each with a list of its own, #6904), their slots and the spare New character uses, kept in `linked.json` (#5938, `launcher\app\Chars.cs`) |
 | `/api/play/settings` | POST | the launcher, as it starts, before every launch, when the game closes and when its own settings change: the account's settings files, kept in `settings.json` (#5939, `launcher\app\YourSettings.cs`) |
 | `/api/play/pass` | POST | the launcher, when a character is picked at the game's menu and every minute while the game runs: a join pass the game server checks, or a plain no (#937, `launcher\app\Discord.cs`, which `launcher\app\JoinPass.cs` calls) |
-| `/auth/discord` | GET | the launcher's link button, through the browser; Discord sends the browser back to `/auth/discord/callback` (`launcher\app\Discord.cs`) |
-| `/api/allowed`, `/dev/api/allowed` | GET | each game server's door, every five minutes, with the bot's key; the dev server's `door.json` names the site with `/dev` on the end; each lists only the characters on its own server's list in `linked.json` and their spares (#6906) (`game\gamemode.js`) |
+| `/api/play/locked` | POST | the launcher, at Play, for each of the animation, body and outfit files the release names under `locked` that is not in the game folder: `{ticket, sha256, channel, version}`, answered with the file from a channel's `locked` folder only when the join pass's own checks would let that launcher in (`launcherLetIn`), else the pass's refusal (#4571, `launcher\app\LockedFiles.cs`, through `Discord.LockedFile`) |
+| `/auth/discord` | GET | the launcher's link button, through the browser; Discord sends the browser back to `/auth/discord/callback` (`launcher\app\Discord.cs`). With `hand=code` beside `port` and `nonce`, the loopback redirect carries a one-time code and the nonce, and no ticket, name or avatar (#7023); without it, the ticket, until every launcher on Main asks for a code |
+| `/api/launcher/exchange` | POST | nothing in the repo asks it now. The launcher will, right after its loopback catches a code, once its half (#7024) is in: `{"code","nonce"}` in the body; `200 {ticket,name,avatar}` once, `400 {why:'code'}` for a code that is unknown, spent, older than 60 seconds or for another nonce. A code is spent on its first ask and lives in memory only (#7023) |
+| `/api/allowed`, `/dev/api/allowed` | GET | each game server's door, every five minutes, with the bot's key; the dev server's `door.json` names the site with `/dev` on the end; each lists only the characters on its own server's list in `linked.json` and their spares (#6906) (`game\gamemode.js`); `staffRoleNames` names the configured staff roles and their default tiers; `people.roleCheckedAt` is the Discord evidence time in milliseconds, zero without verified current role names |
 | `/api/prayer/game`, `/dev/api/prayer/game` | POST | the game server relays a shrine prayer with the bot key and queues it for the private Gamemasters channel (`game\gamemode\asking-staff.ts`) |
 | `/api/roster` | POST | the game server, with the bot's key, when its book of characters changes (`game\gamemode.js`) |
 | `/api/economy`, `/dev/api/economy` | POST | each game server, with the bot's key, every five minutes: what each hold gathered, crafted and traded, by the day, for the hub's Hold economy page (#3164, the hold economy block in `game\gamemode.js`) |
 | `/api/ledger`, `/dev/api/ledger` | POST | each game server, with the bot's key, every 15 seconds while there are rows: each trade and each move of gold between people, by account and character, for the hub's Gold and trades page (#6270, the ledger block in `game\gamemode.js`) |
 | `/api/takeback`, `/dev/api/takeback` | POST | each game server, with the bot's key in a header, every 30 seconds: what it did with the take-back asks an admin made on the hub's Gold and trades page, and the asks still waiting for it (#6271, the take back block in `game\gamemode.js`) |
+| `/api/live`, `/dev/api/live` | POST | each game server, with the bot's key in a header, every ten seconds, and every two while staff have the hub's Live page open: who is in the world, and what it did with the asks staff made on that page (kick, warn, silence, lift a silence, a private message, an announcement, a look at a pack and profile, and a give, a heal, a teleport, a freeze or an unfreeze, each checked again on the game server against its own list of ranks); the answer is the asks still waiting for it and when to come back (#9079, the staff live block in `game\gamemode.js`); `rolePolicy` carries the versioned Council policy with the server-specific role catalog and explicit permission overrides |
 | `/api/office`, `/dev/api/office` | POST | each game server, with the bot's key in a header, when a Jarl names or removes their hold's Court, Steward or Guard on the Office page of K; the site checks the Jarl's role again and sets the Discord role with the bot's token, and the game reads it back through `/api/allowed` (#2551, `game\gamemode.js`) |
 | `/api/play/owns` | POST | the voice service, on every `/token`: before it hands out a voice token for a character, whether the launcher's sign in holds that character (`voice\voice-server.js`) |
+| `/api/support/launcher` | POST | nothing in the repo asks it now. The launcher and installer will send an explicit, reviewed diagnostic with a signed Discord session or Authorization Ticket header; accepts `consent`, `subject` and `details`, returns the private saved ticket id |
 | `/api/ticket` | POST | the Discord bot, for a support ticket, with the bot's key in the `X-Thornswood-Key` header, checked before the body is read (#7921) (`bot\bot_core.py`) |
 | `/api/public` | GET | the front page and the launchers, for the news and the files; the Discord bot, for the open switch and the hints and lore lines it shows as its status, from `data\site\lines.md` (#3147, `bot\bot_ticket_panels.py`) |
 | `/api/report/game`, `/dev/api/report/game` | POST | each game server, with the bot's key in a header, when somebody types /helpme or /report; the row goes into the inbox and the bot says it in the staff channel (`game\gamemode.js`, the asking staff block) |
@@ -102,6 +106,9 @@ data routes, including GET and HEAD, check current standing and its existing
 one-minute cache instead of using the ten-minute page fallback. The request
 deadlines and configured manual-admin and password permissions stay the same.
 
+### Council permissions
+
+Only the existing game-server key can deliver a role policy on `/api/live` or `/dev/api/live`. The site keeps independent Main and Dev policy snapshots in private data files. A missing, invalid, older or expired snapshot after installation denies protected requests. Current Discord role evidence is required for every policy-based grant; stale role or membership reads grant no access. The site checks each action against its current role policy and the game checks the account again when it acts. An account with multiple configured staff roles may act if at least one role permits the operation. The existing admin-only raw server logs and take-back remain restricted. Account-wide bans, notes and report records use Main policy; world-specific actions and trade reads follow the selected realm. The site still reads the existing staff tiers before a policy has first been installed.
 ## On your machine
 
 It needs Node 22.19 or later, or 24.5 or later, and nothing else: it sets its
@@ -134,6 +141,7 @@ then open http://127.0.0.1:3101. Left unset it listens on 127.0.0.1:3001, this
 machine only (#2185). Only `THORNSWOOD_DOCS_EXPOSE=1` opens it on every
 address, as plain HTTP, with a warning at every start, and
 `THORNSWOOD_DOCS_LOCAL=1` keeps it on 127.0.0.1 even then (`lib\base.js`).
+
 Without a `config.json` it runs on the defaults written in `lib\config.js`,
 makes a random member password, prints it once, and keeps it in the
 `config.json` it writes. A later start does not print it again. Discord sign
@@ -149,6 +157,21 @@ token, which Releases hold the setup programs and the move program.
 where nothing answers, so what its copy serves never depends on the live
 Releases (#5547).
 
+### A copy with invented data
+
+```
+node scripts/dev/Preview-Site.js public
+```
+
+`public` is signed out (port 43932), `admin` (43933), `staff` (43934) and
+`member` (43935) are signed in as somebody invented; a second argument is
+another port. It copies only tracked application files and written documents
+into a new folder in the ignored `temp`, and fills it with invented data
+(`scripts/dev/preview-fixtures.js`), so every page and popup has something on
+it. What is pressed changes that copy and nothing else: real sign in and every
+call out to another service are off, and it never reads live site data.
+Control-C stops it and takes the folder away.
+
 ### Settings for where it listens and what it reads
 
 | Setting | Default | What it does |
@@ -157,6 +180,10 @@ Releases (#5547).
 | `THORNSWOOD_TRUSTED_PROXIES` | empty | Comma separated addresses of proxies on another box whose `X-Forwarded-For` the site believes, for the report limit and the sign in log. Loopback, which is Caddy, is always believed, and only the last forwarded hop is taken (`lib\limits.js`). |
 | `THORNSWOOD_CHAT_DIR` | `C:\Thornswood-Voice\chat` | The live voice service's chat folder, read for the chat under a main session (`lib\serverlogs.js`). Set it to match when the live voice service writes elsewhere. |
 | `THORNSWOOD_DEV_CHAT_DIR` | `C:\Thornswood-Voice-Dev\chat` | The dev voice service's chat folder, read for the chat under a dev session (`lib\serverlogs.js`). |
+| `THORNSWOOD_SERVER_LOG` | `C:\Thornswood-Server\server.log` | The live game server's log, which the Live page shows admins as it is written (`lib\serverlogs.js`, #9079). |
+| `THORNSWOOD_DEV_SERVER_LOG` | `C:\Thornswood-Server-Dev\server.log` | The dev game server's log, for the same (`lib\serverlogs.js`). |
+| `THORNSWOOD_VOICE_PORT_MAIN` | `7778` | The live voice service's port on this machine, asked who is speaking for the Live page (`lib\live.js`, #9079). |
+| `THORNSWOOD_VOICE_PORT_DEV` | `7789` | The dev voice service's port, for the same (`lib\live.js`). |
 
 Session chat reads every local calendar day in its window, including middle
 days when a session spans several dates (#4947). One folder listing selects
@@ -268,8 +295,8 @@ leaves the queue and is public at `/shot`, and `/up` closes behind it.
 | Route | Method | Who | Body | Answers |
 | --- | --- | --- | --- | --- |
 | `/api/gallery/who` | GET | anybody | none | `200 {signed,canSubmit,staff,admin,name}` for the public gallery page |
-| `/api/gallery/submit` | POST | a signed-in Discord account that may play (or the hub member cookie), or the launcher with the same signed ticket it sends `/api/play/join` | the file is the body, the way `/api/upload` takes it; `name`, `by`, `note` and, for the launcher, `ticket` are in the query | `200 {ok,name}`; `401 {why:'link'}` with neither door; `403`/`503` for a launcher ticket the door would also refuse; `415` for anything but png, jpg, jpeg, webp, gif, mp4 or webm; `413` over 100 MB; `429 {why:'waiting'}` with `GALLERY_WAITING_EACH` (20) of that account's pictures already waiting, the hub's password counting as one account; `507` when taking it would leave the disk under `UPLOAD_FREE_FLOOR` (2 GB), which every upload door checks (#4404) |
-| `/api/gallery/copy` | POST | whoever sent a waiting picture, once for each width, or staff at any time (#3218) | one smaller copy is the body, a WebP or a JPEG named by its Content-Type; `name` (the picture), `w` (800 or 1600) and, for the launcher, `ticket` in the query | `200 {ok,name,w}`, kept as `uploads/small/<name>.w<w>.webp` or `.jpg` and listed in the queue entry's `copies`; a staff copy of a picture already on the gallery goes into its `srcset` at once; `403` for anybody else, `409` for a width the sender already sent, `400` for another width or a picture no wider than it, `415` for another kind, `422` for a copy that is not exactly that width and the picture's shape |
+| `/api/gallery/submit` | POST | a signed-in Discord account that may play (or the hub member cookie), or the launcher with the same signed ticket it sends `/api/play/join` | the file is the body, the way `/api/upload` takes it; `name`, `by` and `note` are in the query, and the launcher's ticket in an `Authorization: Ticket <ticket>` header (#7023) | `200 {ok,name}`; `401 {why:'link'}` with neither door; `403`/`503` for a launcher ticket the door would also refuse; `415` for anything but png, jpg, jpeg, webp, gif, mp4 or webm; `413` over 100 MB; `429 {why:'waiting'}` with `GALLERY_WAITING_EACH` (20) of that account's pictures already waiting, the hub's password counting as one account; `507` when taking it would leave the disk under `UPLOAD_FREE_FLOOR` (2 GB), which every upload door checks (#4404) |
+| `/api/gallery/copy` | POST | whoever sent a waiting picture, once for each width, or staff at any time (#3218) | one smaller copy is the body, a WebP or a JPEG named by its Content-Type; `name` (the picture), `w` (800 or 1600) in the query, and the launcher's ticket in the header | `200 {ok,name,w}`, kept as `uploads/small/<name>.w<w>.webp` or `.jpg` and listed in the queue entry's `copies`; a staff copy of a picture already on the gallery goes into its `srcset` at once; `403` for anybody else, `409` for a width the sender already sent, `400` for another width or a picture no wider than it, `415` for another kind, `422` for a copy that is not exactly that width and the picture's shape |
 | `/api/gallery/pending` | GET | staff (`access.dev`), by the hub cookie or a launcher ticket | none | `200 {pending:[...]}`, each with `copies` (the widths sent); `403` otherwise |
 | `/api/gallery/approve` | POST | staff | `{name, by?, copies?}` | `200 {ok,approved,copies}`; upserts the name onto `gallery.json`, removes it from the queue, idempotent; only the copies named in `copies`, the ones the card showed, go into the item's `srcset`; `400` with no name; `404` for a name that is not waiting or on the gallery, or is not a file a submission could be (never `uploads.json` or `small`) (#4401) |
 | `/api/gallery/approved` | DELETE | staff | `{name}`; a `deleteFile` is no longer read | `200 {ok,removed,removedApproved,removedPending,fileDeleted}`; takes the name off `gallery.json` and off the pending queue, which is how staff turn down a waiting picture (there is no Reject); clears reports on that name; deletes the file, unless the picture had an open report, when it is kept unshown for `GALLERY_HOLD_DAYS` (#2352); `400` with no name; `404` for a name not on the gallery, the queue or a report and not marked removed; never deletes `uploads.json` or the `small` folder (#4401) |
@@ -279,8 +306,10 @@ leaves the queue and is public at `/shot`, and `/up` closes behind it.
 
 Every staff row above goes through one gate, `galleryStaff` in `lib\auth.js`,
 and takes either of two things (#743). The hub's `twa` cookie is one, which is
-what the Gallery page sends. A signed launcher ticket in the query,
-`?ticket=<the ticket>`, is the other, read and re-checked against Discord the
+what the Gallery page sends. A signed launcher ticket in a header,
+`Authorization: Ticket <the ticket>` (or `Bearer`), is the other (#7023; every gallery door
+reads it there, `/up/<name>` too, and reads `?ticket=` only when no such
+header came, until every launcher on Main sends the header), read and re-checked against Discord the
 way `/api/gallery/submit` and `/api/gallery/report` read theirs, with `st.dev`
 asked of it rather than `st.play`: these doors approve, reject and delete
 rather than send something in. A ticket for an account that is not staff is
@@ -322,3 +351,9 @@ Discord, so a Loremaster exists without anybody being in a real server.
 A merge puts `server.js`, `lib\` and the public and hub pages in through the box
 deploy agent (docs\DEPLOY-AGENT.md); `.\scripts\deploy\Deploy-Docs.ps1` sends
 the empty queue and reports files.
+
+The keyed Dev-only `POST /dev/api/staff/game/role-policy-copy` accepts `{byProfileId, revision}` from an eligible, freshly checked Council character. The request freezes the current Dev override set and Main revision for two minutes. The ordinary authenticated Main `/api/live` heartbeat carries `policyCopy` (`id`, `byId`, `sourceRevision`, `expectedRevision`, `overrides`, `expiresAt`), and Main independently checks Council membership, revision and expiry before applying. A `policyCopyDone` receipt (`id`, `ok`, `revision`, `why`) is accepted as successful only alongside a matching authoritative Main policy snapshot. Dev can check its receipt by sending `{byProfileId, id}` to the same keyed route. Bounded receipts are held on the server, and no public route or automatic promotion copies policy.
+
+The realm-keyed staff trade log POST accepts an eligible byProfileId, character/account/profile/item search q, days 1/7/30/90, kind trade/sale/take/drop/put/takeback or all, flagged and limit from 1 to 100. It returns ok, keepDays, rows and more with fresh trade permission and bounded reads.
+
+The realm-authenticated game announcements POST accepts the current staff profile, an immutable request id, and queue, status, cancel or list actions. Main requests target the announcements channel and Dev requests target staff updates. Only an eligible staff account with current world permission may act. Send now queues delivery, and future requests can be cancelled before their due time. The bot's confirmed receipt supplies the sent status.

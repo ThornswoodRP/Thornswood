@@ -28,7 +28,7 @@ function pageOf(html, css, js) {
 const home = pageOf(path.basename(HOME), 'home.css', 'home.js');
 const hub = pageOf(path.basename(HUB), 'hub.css', 'hub.js');
 const launcherWindow = fs.readFileSync(path.join(ROOT, 'launcher', 'app', 'MainWindow.axaml'), 'utf8');
-const launcherShell = fs.readFileSync(path.join(ROOT, 'launcher', 'app', 'Shell.cs'), 'utf8');
+const galleryPicture = fs.readFileSync(path.join(ROOT, 'launcher', 'app', 'GalleryPicture.cs'), 'utf8');
 
 // By its opening: #1585 gave the bar an aria-label.
 const barA = home.indexOf('<nav class="top" id="nav"');
@@ -42,10 +42,12 @@ yes('footer Community links to /gallery',
 yes('home has gallery slideshow shell', /id="galleryShow"/.test(home));
 yes('the homepage slideshow fits the entire picture inside its frame',
     /\.gal-show img\{[^}]*object-fit:contain/.test(home));
-yes('the launcher spotlight fits the entire picture on every slide',
-    /<Image\b[^>]*x:Name="GalleryImage"[^>]*\bStretch="Uniform"/.test(launcherWindow) &&
-    !/\bgalleryImage\.Stretch\s*=/.test(launcherShell));
-yes('home has See the gallery link', /See the gallery/.test(home));
+yes('the launcher displays the whole sharp picture over a blurred fill on Play',
+    /<tw:GalleryPicture\b[^>]*x:Name="GalleryImage"/.test(launcherWindow) &&
+    /<tw:GalleryPicture\b[^>]*x:Name="GalleryImageNext"/.test(launcherWindow) &&
+    /backdrop = new Image[\s\S]*Stretch = Stretch\.UniformToFill,[\s\S]*Effect = new BlurEffect/.test(galleryPicture) &&
+    /picture = new Image \{ Stretch = Stretch\.Uniform \}/.test(galleryPicture));
+yes('the slideshow has a link to the gallery', /<section class="shown" id="gallerySection" hidden>\s*<div class="row"><h2 class="kick grow">From the world<\/h2><a href="\/gallery">Gallery /.test(home));
 yes('landing build starts a rotating slideshow',
     /setInterval\(function \(\) \{ go\(\(i \+ 1\) % shots\.length\); \}, 5000\)/.test(home) &&
     /function startFlip\(\)/.test(home));
@@ -57,73 +59,59 @@ yes('slideshow respects reduced motion',
     /if \(reduce \|\| held\(\) \|\| shots\.length < 2\) return/.test(home));
 yes('slideshow has themed prev next arrows',
     /gal-nav gal-prev/.test(home) && /gal-nav gal-next/.test(home) &&
-    /\.gal-show \.gal-nav\{[^}]*border:1px solid var\(--gold\)/.test(home) &&
+    /\.gal-show \.gal-nav,\.gal-show \.gal-pause\{[^}]*border:1px solid var\(--line\)/.test(home) &&
+    /\.gal-show \.gal-nav:hover,\.gal-show \.gal-pause:hover\{border-color:var\(--gold\)\}/.test(home) &&
     /aria-label', 'Previous picture'/.test(home) &&
     /aria-label', 'Next picture'/.test(home));
 // Since #1585 a picture's alt is its own stored alt first, then who shared
 // it, then the community, and never the bare words Gallery image.
 yes('gallery cards use the picture\'s alt, By, or a descriptive fallback',
-    /var description = esc\(g\.alt \|\| 'Skyrim scene shared by ' \+ \(g\.by \|\| 'the Thornswood community'\)\);/.test(home) &&
+    /function describe\(g\) \{ return g\.alt \|\| 'Skyrim scene shared by ' \+ \(g\.by \|\| 'the Thornswood community'\); \}/.test(home) &&
+    /description = esc\(describe\(g\)\)/.test(home) &&
     /alt="' \+ description \+ '"/.test(home));
 yes('gallery slideshow uses the picture\'s alt, By, or a descriptive fallback',
     /img\.alt = s\.alt \|\| 'Skyrim scene shared by ' \+ \(s\.by \|\| 'the Thornswood community'\);/.test(home));
 // #4575: a hub thumbnail is the picture's own description first, as the
 // gallery's are, then who shared it, then where it sits.
 yes('hub gallery thumbnails use the picture\'s alt, By or contextual fallback alts',
-    /esc\(g\.alt \|\| g\.by \|\| 'Pending gallery image'\)/.test(hub) &&
-    /esc\(g\.alt \|\| g\.by \|\| 'Live gallery image'\)/.test(hub));
+    /galPicture\(href, g\.name, g\.alt \|\| g\.by \|\| 'Waiting picture', 'pic'\)/.test(hub) &&
+    /galPicture\(href, g\.name, g\.alt \|\| g\.by \|\| 'Live picture', 'pic'\)/.test(hub) &&
+    /alt="' \+ esc\(words\) \+ '"/.test(hub));
 yes('selected upload previews document their decorative empty alt',
     /decorative by design/.test(home) && /img\.alt = ''/.test(home));
 yes('slideshow pauses on hover and arrow use',
     /mouseenter/.test(home) && /mouseleave/.test(home) &&
     /function userStep\(n\)/.test(home) && /stopFlip\(\)/.test(home));
 yes('slideshow fills wrap width without max-height shrink',
-    /aspect-ratio:16\/9;width:100%/.test(home) &&
+    /\.gal-frames\{[^}]*aspect-ratio:16\/9;width:100%/.test(home) &&
     !/gal-show\{[^}]*max-height:480px/.test(home));
-yes('site wraps are wider and centered',
-    /\.wrap\{width:min\(1480px/.test(home) &&
-    /\.page \.wrap\{width:min\(1120px/.test(home) &&
-    /margin-inline:auto/.test(home));
+yes('the page is one centred column, 1040 wide at most (#9206)',
+    /\.pgw\{width:min\(1040px,100%\);margin:0 auto/.test(home));
 
-yes('gal-box uses stone panel, not iron slab',
-    /\.gal-box\{[^}]*background:var\(--stone\)/.test(home));
-yes('gal-box heading is gold carve',
-    /\.gal-box h2\{[^}]*color:var\(--gold\)/.test(home));
+yes('the send form is a card like the rest of the page',
+    /class="card gal-box" id="galSubmit"/.test(home) && /\.card\{[^}]*background:var\(--card\)/.test(home));
 
 yes('public gallery keeps Send a picture for members',
     /id="galSubmit"/.test(home) && /Send a picture/.test(home));
 yes('send form does not show Signed in as',
     !/Signed in as /.test((home.match(/id="galSubmit"[\s\S]{0,900}/) || [''])[0]));
 yes('send form hides native file input and offers Choose pictures',
-    /\.gal-box \.form input\[type=file\]\{[^}]*clip:rect\(0,0,0,0\)/.test(home) &&
+    /\.gal-box input\[type=file\]\{[^}]*clip:rect\(0,0,0,0\)/.test(home) &&
     /id="galPick">Choose pictures</.test(home) &&
     /id="galFileName">No file chosen</.test(home));
-yes('chosen list mounts under the drop zone',
-    /id="galChosen"/.test(home) &&
-    /class="gal-chosen"/.test(home));
-yes('chosen list shows thumbnail, filename, size and Remove',
-    /gal-chosen-thumb/.test(home) &&
-    /gal-chosen-name/.test(home) &&
-    /gal-chosen-size/.test(home) &&
+yes('chosen list is in the form, under Choose pictures',
+    /id="galPick"[\s\S]{0,400}<ul class="gal-chosen" id="galChosen" hidden>/.test(home));
+yes('chosen list shows thumbnail, filename, its description box and Remove',
+    /thumb\.className = 'thumb'/.test(home) &&
+    /nm\.textContent = file\.name/.test(home) &&
     /createObjectURL/.test(home) &&
-    /gal-chosen-x/.test(home) &&
+    /li\.appendChild\(thumb\);\s*li\.appendChild\(altBox\);\s*li\.appendChild\(rm\);/.test(home) &&
     /textContent = 'Remove'/.test(home) &&
     /picked\.splice\(idx, 1\)/.test(home));
-yes('chosen list themed charcoal gold',
-    /\.gal-box \.form \.gal-chosen-item\{[^}]*background:var\(--iron\)/.test(home) &&
-    /\.gal-box \.form \.btn\.gal-chosen-x\{[^}]*color:var\(--gold\)/.test(home));
 yes('empty and multi-file labels stay in sync',
     /No file chosen/.test(home) &&
     /files chosen/.test(home) &&
     /picked\.length === 1/.test(home));
-yes('send form has a visible dashed drop zone',
-    /id="galDrop"/.test(home) &&
-    /Drop pictures here or choose files/.test(home) &&
-    /\.gal-box \.form \.gal-drop\{[^}]*dashed/.test(home) &&
-    /\.gal-box \.form \.gal-drop\.drag\{/.test(home));
-yes('Choose pictures button uses gold charcoal theme',
-    /\.gal-box \.form \.btn\.gal-pick\{[^}]*border-color:var\(--gold\)/.test(home) &&
-    /\.btn\.ghost\{[^}]*background:transparent/.test(home));
 yes('file input allows multi-select', /\smultiple[>\s]/.test(
     (home.match(/id="galFile"[^>]*>/) || [''])[0]));
 yes('Choose files button opens the hidden input',
@@ -131,33 +119,20 @@ yes('Choose files button opens the hidden input',
 yes('send walks each chosen file in order',
     /picked\.length \? picked\.slice\(\)/.test(home) &&
     /\/api\/gallery\/submit\?name=/.test(home));
-yes('submit box accepts drag-and-drop',
-    /getElementById\('galDrop'\)/.test(home) &&
-    /dataTransfer/.test(home) &&
-    /\.gal-box \.form \.gal-drop\.drag\{/.test(home));
-yes('By and Note stack as full-width gal-fields with labels above',
-    /for="galBy">By</.test(home) &&
-    /for="galNote">Note/.test(home) &&
-    /\.gal-box \.form \.gal-field\{[^}]*flex-direction:column/.test(home) &&
-    !/<label>By<input/.test(home) &&
-    !/<label>Note<span class="hint">/.test(home));
-yes('By and Note stay inside the themed .form grid',
-    // #1585 put the permission and privacy line between Note and Send.
-    /id="galChosen"[\s\S]{0,200}gal-field[\s\S]{0,200}galBy[\s\S]{0,300}galNote[\s\S]{0,600}galSend/.test(home) &&
-    !/'<\/div><\/div><\/div>' \+[\s\S]{0,40}<label>By/.test(home));
-yes('By and Note inputs use charcoal iron night theme',
-    /\.gal-box \.form input\[type=text\]\{[^}]*background:var\(--iron\)/.test(home) &&
-    /\.gal-box \.form input\[type=text\]\{[^}]*color-scheme:dark/.test(home) &&
-    /\.gal-box \.form input\[type=text\]:focus\{[^}]*border-color:var\(--gold\)/.test(home) &&
-    // --quiet since #4389: --faint was 4.12 to 1 on the --iron field.
-    /::placeholder\{[^}]*color:var\(--quiet\)/.test(home) &&
-    /placeholder="a name for the caption"/.test(home) &&
+yes('the whole form takes pictures dropped on it, and shows it while they are over it',
+    /box = document\.getElementById\('galSubmit'\)/.test(home) &&
+    /dataTransfer/.test(home) && /box\.classList\.add\('drag'\)/.test(home) &&
+    /\.gal-box\.drag\{border-color:var\(--gold\)/.test(home));
+yes('By and Note each have a label of their own, before Send',
+    /<label class="lbl" for="galBy">By<\/label>'[\s\S]{0,80}<select class="in" id="galBy">/.test(home) &&
+    /<label class="lbl" for="galNote">Note /.test(home) &&
+    /id="galChosen"[\s\S]{0,200}galBy[\s\S]{0,500}galNote[\s\S]{0,300}galSend/.test(home));
+yes('By and Note wear the form\'s own dark fields',
+    /:root\{\s*color-scheme:dark/.test(home) && /(?:^|\n)\.in[,{][^}]*border:1px solid/.test(home) &&
     /placeholder="a short note for staff"/.test(home));
-yes('form gap keeps By Note off the drop zone and Send it',
-    /\.gal-box \.form\{gap:22px\}/.test(home));
 
-yes('public gallery keeps per-image Report',
-    /data-galreport/.test(home));
+yes('public gallery keeps Report on the open picture (#9206)',
+    /id="shotReport" hidden>Report</.test(home) && /report\.hidden = !\(who\.signed \|\| who\.canSubmit\)/.test(home));
 yes('public gallery has no Waiting for approval queue',
     !/Waiting for approval/.test(home) && !/gal-pending/.test(home));
 yes('public gallery has no Reports inbox',
@@ -182,31 +157,26 @@ yes('hub Gallery no longer loads gallery reports API on this page',
 yes('hub Gallery has no dashed empty-state to public gallery and Inbox',
     !/Approved pictures live on the public/.test(hub) &&
     !/Bug and idea reports go to/.test(hub));
-yes('hub Gallery keeps staff Accept + Delete intro',
-    /Staff Accept waiting shots and Delete pending or live ones/.test(hub));
-
 yes('hub Gallery loads one staff grid of pending + live',
     /function loadGalleryStaff\(after\)/.test(hub) &&
     /\/api\/gallery\/pending/.test(hub) &&
     /\/api\/public/.test(hub) &&
-    /method:'DELETE'/.test(hub) &&
-    /\/api\/gallery\/approved/.test(hub));
-yes('hub live cleanup uses small thumbs and Delete',
-    /thumb sm/.test(hub) && /file compact/.test(hub) &&
-    /data-galdel/.test(hub) && /\.thumb\.sm\{/.test(hub));
+    /send\('\/api\/gallery\/approved', \{ name: name \}, 'DELETE'\)/.test(hub));
+yes('hub live pictures are a grid of cards with Delete',
+    /'<div class="shots">' \+ live\.map\(galLive\)/.test(hub) &&
+    /function galLive\(g\)[\s\S]{0,700}data-galdel/.test(hub) && /\.shots\{/.test(hub));
 yes('hub pending cards show Accept and Delete, no Reject',
     /data-galok/.test(hub) && />Accept</.test(hub) &&
     /data-galdel/.test(hub) && !/data-galno/.test(hub) &&
     /\/api\/gallery\/approve/.test(hub) &&
     !/\/api\/gallery\/reject/.test(hub) && !/>Reject</.test(hub));
 yes('Accept and Delete refresh the one staff grid',
-    /loadGalleryStaff\(\)/.test(hub) && !/loadGalleryQueue\(\)/.test(hub));
+    (hub.match(/loadGalleryStaff\(after\); \}/g) || []).length >= 3 && !/loadGalleryQueue\(\)/.test(hub));
 
 yes('new gallery copy has no em dash', !/[\u2014\u2013]/.test(
   (home.match(/Send a picture[\s\S]{0,400}/) || [''])[0] +
   (home.match(/gal-show[\s\S]{0,200}/) || [''])[0] +
-  (hub.match(/Staff Accept waiting shots[\s\S]{0,200}/) || [''])[0] +
-  (hub.match(/Pending shots need Accept[\s\S]{0,500}/) || [''])[0]
+  (hub.match(/function drawUploads\(\)[\s\S]*?\n\/\* -+ inbox/) || ['\u2014'])[0]
 ));
 
 console.log('');

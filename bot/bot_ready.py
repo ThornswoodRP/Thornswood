@@ -14,12 +14,13 @@ from bot_core import (UPPER_STAFF_IDS, WELCOME, _int_env, by_name, client, log,
 from bot_joins import watch_join_numbers
 from bot_holds import ensure_hold_panel
 from bot_pings import ensure_ping_panel
+from bot_see_all import take_down_see_all_panel
 from bot_rules_gate import ensure_rules_gate
 from bot_staff_channel import watch_trouble
 from bot_reports import watch_prayers, watch_reports
 from bot_tickets import watch_closed_tickets
 from bot_ticket_panels import ensure_panel, watch_lines
-from bot_offices import ensure_office_panel, ensure_office_roles
+from bot_offices import ensure_office_panel, ensure_office_roles, watch_office_panels
 from bot_factions import ensure_faction_panel
 from bot_github import KNOWN_REPO, github_token_kind
 from bot_roadmap import watch_known_issues
@@ -27,6 +28,7 @@ from bot_notices import watch_staff_notices
 from bot_public_notices import watch_public_notices
 from bot_news import watch_release_news
 from bot_restarts import watch_restarts
+from bot_game_announcements import watch_game_announcements
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
 from bot_marks import sweep_all_marks
@@ -192,9 +194,11 @@ async def on_ready():
         asyncio.create_task(watch_public_notices())
         asyncio.create_task(watch_release_news())
         asyncio.create_task(watch_restarts())
+        asyncio.create_task(watch_game_announcements())
         asyncio.create_task(watch_join_numbers())
         asyncio.create_task(watch_closed_tickets())
         asyncio.create_task(watch_lines())
+        asyncio.create_task(watch_office_panels())
 
     log('up as %s' % client.user)
     log('github: the issues of %s, with a %s token' % (KNOWN_REPO, github_token_kind()))
@@ -206,6 +210,7 @@ async def on_ready():
         await ensure_hold_panel(g)
         await ensure_rules_gate(g)
         await ensure_ping_panel(g)
+        await take_down_see_all_panel(g)
         await ensure_office_roles(g)
         await ensure_office_panel(g)
         await ensure_faction_panel(g)

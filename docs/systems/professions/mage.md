@@ -60,12 +60,16 @@ Inkwell and a soul gem, the gem a size up with the spell's rank:
 | Expert | Greater |
 | Master | Grand |
 
-The spell's school and rank are the College's book's. Turn Lesser
-Undead and the three runes are not in the book, so theirs are the
-spell's own: Restoration and Destruction, both Advanced. The tome of
-Detect Undead teaches Detect Dead, an Expert Alteration spell.
+The spell's school and rank are the College's book's, and every tome
+the world hands out teaches a spell in it. The Fire, Frost and
+Lightning Runes are Advanced Destruction, and Turn Lesser Undead is
+Advanced Restoration (issue 8430). The tome of Detect Undead teaches
+Detect Dead, an Expert Alteration spell.
 Patrick decided on 26 October that a mage writes tomes of their own
-school at a writing desk (issue 4672).
+school at a writing desk (issue 4672). Odin's tomes are written the same
+way, from the same paper, ink and soul gems, at the rank of their tome's
+level: Patrick put Odin's spells in the book on 20 December 2026 (issue
+9612).
 
 ## How the schools climb
 
@@ -105,4 +109,5 @@ says what that semester is.
 
 The tome recipes and the rule of who writes them are in the server
 too. The writing desk is in the content plugin and is not yet placed
-in the world, and nothing makes paper or ink yet (issue 8423).
+in the world. A Haberdasher makes the paper at the loom and a
+Charburner the ink at the charcoal kiln (issue 8423).

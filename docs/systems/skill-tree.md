@@ -1,24 +1,38 @@
 # Skill tree
 
-The tree is the body and the magicka. It is not the profession. Everybody
-has the same fifteen sub-skills. A profession decides what you can make.
-The tree decides what a point in the body is worth.
+The tree is the body, the fight, the magic and the quiet hand. It is not
+the profession. A profession decides what you can make. The tree decides
+what a point is worth. It has the five tabs Patrick approved as drawn on
+16 Dec 2026: Body (fifteen sub-skills), Combat, Magic, Stealth and
+Unlocks (#9823).
 
 Five points fill a sub-skill. Filling it grants its perk. Points past
 five in one sub-skill are refused.
 
-Skyrim's own eighteen skills play no part. The client turns off every way
-of gaining their experience. On every login, once the world has loaded, it
-also sets each skill's stored experience to 0 (#8773). Without that, the
-game raised every one of its skills by a level a few seconds after you
-arrived, with a notice for each, for about a minute. Each login writes what
-the skills held, then their levels 10, 30 and 60 seconds later, to
-`thornswood-front.log` as `skills:` lines.
-
-In K, the up and down arrows move the highlighted skill and scroll it
+On Skill tree, the up and down arrows move the highlighted skill and scroll it
 into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
 same arrows; Enter marks the highlighted spell there.
+
+## Swimming
+
+Swim in heavy armour costs one skill point. Untrained characters take off
+worn heavy pieces when their feet reach swimming depth. Every piece stays in
+the pack, with no movement or health penalty from this equipment rule.
+Heavy pieces can be equipped again on shore. Wading and dry interiors do not
+require training. The trained character may keep heavy armour worn in deep
+water and the skill stays with their character.
+
+## Mounted travel testing
+
+The paid riding and saddle skills stay unavailable until mounted travel has
+been checked in the game. Dev servers can temporarily test the underlying
+native behavior with `thornswoodMountedTestCharacters` in their server
+settings. The default is empty. Each row requires an exact character
+`desc`, numeric `profileId`, `ride: true`, and optional `saddle: true`.
+Those permissions are specific to the named Dev character, are rechecked as
+character state is refreshed, and spend no points or grant a permanent skill.
+Main ignores this setting. Removing the row ends the test permission.
 
 ## What one point is worth
 
@@ -59,13 +73,57 @@ among them, needs Might 5. Every other weapon needs none. It goes by the
 weapon's own weight, not a list of records. Equipping one without the
 Might is refused by the server before it is saved: the weapon stays in your
 pack and you are told "You are not strong enough to wield this." and
-"Needs Might N". The K panel's Might row shows both thresholds.
+"Needs Might N". The Esc menu's Might row shows both thresholds.
 
 Critical chance is promised by Precision. The point is recorded and put
 on your character, and the game ignores it. The server works out what
 every blow deals, and there is no critical hit in that sum. Spending a
-point in Precision says so, and so does the K panel. No hit is ever called
+point in Precision says so, and so does the Esc menu. No hit is ever called
 a critical one.
+
+## Combat, Magic and Stealth
+
+The drawing's eighteen skills, five points each like Body (Patrick, 18 Dec
+2026). What a point gives rides the value the game's own Fortify
+enchantments and potions raise, so the server's hits count it the same way
+(#8416): a weapon skill's value multiplies a blow with that weapon, Block
+what a block stops, Light and Heavy armour those pieces' rating, a school's
+power that school's spells. Sneak, Lockpicking and Pickpocket are worked out
+by the game on your own machine.
+
+| Branch | Skill | One point | Filled, the perk | Needs |
+| --- | --- | --- | --- | --- |
+| Combat | One-handed | +5% one-handed damage | Riposte. A hit straight after a block deals 30% more | |
+| Combat | Two-handed | +5% two-handed damage | Cleave. A power attack hits everyone in front of you | |
+| Combat | Archery | +5% bow and crossbow damage | Deadeye. A fully drawn arrow deals 25% more | |
+| Combat | Dual wield | +5% attack speed with two weapons | Flurry. Every fourth swing costs no stamina | Dual wield |
+| Combat | Block | +5% damage blocked | Shield Wall. Blocking stops arrows and bolts entirely | |
+| Combat | Light armour | +5% armour from light pieces | Fleet Foot. All light pieces: no speed lost to weight | |
+| Combat | Heavy armour | +5% armour from heavy pieces | Juggernaut. All heavy pieces: 10% less damage taken | |
+| Combat | Unarmed | +3 fist damage | Iron Fist. A power punch staggers | |
+| Combat | Mounted | +5% damage from the saddle | Charge. A hit at a gallop knocks people down | Fight from the saddle |
+| Magic | Destruction | +5% destruction power | Overload. A fire, frost or shock spell can stagger | the school |
+| Magic | Restoration | +5% healing | Mender. Healing another heals you for a quarter | the school |
+| Magic | Alteration | +5% alteration length | Stoneskin. Armour spells add 20 more | the school |
+| Magic | Conjuration | +5% summon length | Binder. A second summon at once | the school |
+| Magic | Illusion | +5% illusion power | Quiet Casting. Your spells make no sound | the school |
+| Stealth | Sneak | +5% harder to notice | Light Step. Crouched, your steps make no sound | |
+| Stealth | Lockpicking | Picks break 10% less | Locksmith. Expert locks open like Advanced ones | Pick locks |
+| Stealth | Pickpocket | +5% chance | Light Fingers. Take a worn ring or necklace | Pickpocket |
+| Stealth | Backstab | +10% sneak attack damage | Assassin. A sneak attack with a dagger deals triple | Sneak attacks |
+
+Needs is what comes first: an unlock bought on the Unlocks tab, or for a
+school, holding it (a mage's own schools, or one a Master mage taught).
+Points already in a skill stay if that changes.
+
+Where this is (#9823). Every skill is on the tree and in the view the menu
+draws, with its words. Thirteen take points now. Dual wield, Mounted,
+Alteration, Conjuration and Backstab take none yet and say why: what their
+point gives is a value the game does not set yet (attack speed with two
+weapons, a spell's length, sneak attack damage), and Mounted waits for
+fighting from the saddle. The eighteen perks are on the page and marked as
+not in the game yet; a filled skill does not count its perk held until it
+is. #9823 tracks both.
 
 ## Where the points come from
 
@@ -106,15 +164,57 @@ A class places 1, a profession 2, a half 1. A mage also places 1 per
 school they took. Nobody starts with more than a handful, and no
 sub-skill starts near the cap of 5.
 
+## Changing a class or a profession
+
+The Class and Profession pages of the Esc menu offer the change. The
+first change of each is free. Every later one costs skill points: 5, then 10, then 15, and
+5 more each time (Patrick, 16 and 20 December 2026, #9573). They can
+be made at any time once the character is made.
+
+A change starts the new class or profession at novice with its work at
+0, and the old one's ranks and work go. The tree stays. The points the
+old pick placed come off the tree and come back as free points to
+spend anywhere, and the new pick places none of its own (Patrick,
+20 December 2026, answer A on q-prof-change-points-2). A Miner who
+becomes a Hunter gets the Miner's 1 in Might back as a free point, not
+1 in Precision. Points spent from ranks and from the creation points
+stay where they are, so a change is also a way to earn more points:
+the new ladder hands a point at every rank again.
+
+Keeping the profession and swapping its half (a Blightbrewer becoming a
+Physicker) is a profession change, and costs the same (Patrick, 16
+December 2026). The old profession's recipes and spells go with it, and
+changing back does not bring them back; spells from a tome or an outside
+trade stay, and so do the old profession's unspent spell points, so changing
+back never hands out its starting points again (Patrick, 16 December 2026).
+
+A profession change keeps your outside trades as they are, with the
+Masters who taught them, and they still count as your two (Patrick, 16
+December 2026: no change to them). The new profession cannot be one that
+owns one of your outside trades. A change still needs your sister half's
+Master and any apprentices of yours ended first. A class a Master taught
+you can be taken as your own class only after that teaching is ended.
+
 While you make a character, the class and profession you pick are not
-sent until Confirm, but the K panel's Skill tree already shows the points
+sent until Confirm, but the Esc menu's Skill tree already shows the points
 they will place, in green, as soon as a pick is whole.
 
 Every rank after that gives 1 free point. It goes in any sub-skill that
 is not full. Rank comes from work, not from gold and not from being here
 a long time. See [Professions](professions.md) for how a rank is earned.
 
-Above the tree on K, one line for each class, half and school that can
+The Unlocks tab spends the same free points. Carry a second bow costs one.
+The server counts bows and crossbows in the character's pack, including
+distinct named or enchanted pieces. Without the unlock, the pack can take
+one. With it, the pack can take two. An older character with more than the
+current limit can keep or store the extra gear until it is back within the
+limit. Acquiring a further bow through loot, crafting or trading is refused
+before the items or payment move.
+
+A Fisher sees eight fishing skills on the same tab, 1 point each. Some
+wait for another skill and for a fishing level, and the first is free. [Fisher](classes/fisher.md) has the table.
+
+Above the tree in the Esc menu, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar
 filled to the work done so far. A rank earned and waiting, such as a
 sister half held until a Master takes you on, shows a full bar. Under
@@ -124,7 +224,7 @@ kill of something that is not a person, and nothing else.
 ## Where this is
 
 The fifteen sub-skills, the cap of 5, the per-point numbers, the placed
-points and the free point per rank are in the server and on the K panel.
+points and the free point per rank are in the server and in the Esc menu.
 
 A perk is ticked here when it fires. Each time the server fires one, it
 writes `perks: <name> fired` to its log, so a tester can see it happen. Troll's Blood and Leyline Attunement write one line a fight
@@ -132,7 +232,7 @@ and one a cast, not one a second.
 
 Four happen on your own machine, because the game works them out there
 and the server cannot reach them: Unshakeable, Tireless, Windwalker's fall
-and Pack Mule. The front plugin does them, from the list of perks the K
+and Pack Mule. The front plugin does them, from the list of perks the character
 panel's view carries, and writes them in `thornswood-front.log`:
 `unshakeable: refused a stagger while blocking` for each stagger refused,
 `unshakeable: a stagger played with the block down` for each one let
@@ -157,7 +257,7 @@ a shield bash are what cost stamina. A bash counts as a swing for Tireless
 (Patrick, 12 Oct: one rule for every attack).
 
 Nothing here is a command. Font of Magic, the one perk a person starts,
-is the Use button beside it on the K panel. The K panel also says, beside
+is the Use button beside it in the Esc menu. The Esc menu also says, beside
 Archmage's Vessel, Font of Magic and Second Wind, whether each is ready or
 how long until it is back.
 
@@ -167,7 +267,7 @@ fires, so a restart or a relog cannot fire it twice.
 
 Font of Magic's 15 seconds are kept in memory, so a restart ends them
 and the day stays spent. When you come back into the world the server
-sends your K panel as it stands at that moment, so the free spells are
+sends your Esc menu as it stands at that moment, so the free spells are
 not left on you (issue #1642).
 
 | Perk | Fires | What is not in the game yet |
@@ -181,7 +281,7 @@ not left on you (issue #1642).
 | Leyline Attunement | Yes. The server sees a cast as magicka falling. The usual rate is your race's own, raised by your Clarity | |
 | Overcharge | Yes, both halves, each counted on its own. Every fifth spell of yours that takes health takes double, counted on the server by the cast and not by the hit: a stream like Flames counts once however long it is held, a spell with an area counts once however many it catches, and every hit of the fifth is double. Every fifth spell of yours that holds (one you cast and let go, with an effect that lasts a time and none that takes health, like Oakflesh, Candlelight or Fear) holds twice as long. Its effects run on the machine of whoever they land on, so the engine fork counts the cast on your own machine and the server, counting the same casts, tells everybody else's machine to hold it twice as long too | |
 | Spellbreaker | Yes. A spell you hold up, like Flames, counts once a second | |
-| Font of Magic | Yes, from the Use button on the K panel. For 15 seconds each school's cost is taken off in full, the way the game's own Fortify enchantments take it off, so the game takes no magicka at all | |
+| Font of Magic | Yes, from the Use button in the Esc menu. For 15 seconds each school's cost is taken off in full, the way the game's own Fortify enchantments take it off, so the game takes no magicka at all | |
 | Tireless | Yes, on your own machine: a sprint, a power attack and a shield bash cost half | |
 | Second Wind | Yes | |
 | Windwalker | Yes. The speed from the server, the fall on your own machine | |

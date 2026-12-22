@@ -100,12 +100,28 @@ const COOK_AT = NAMES[WCOOK.cell];
 yes('P0 the building the Whiterun Cook stands in has a name: ' + COOK_AT, !!COOK_AT);
 
 // ------------------------------------------------------------- the world --
+// The creation cellar and its doors, read out of the file the server reads.
+// A new character is in the cellar with the face made, and where they start
+// is the door they open (Patrick, 20 Dec 2026).
+const CHARGEN = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'chargen.json'), 'utf8').replace(/^\uFEFF/, ''));
+const HALL = CHARGEN.hall;
+const CONTENT_INDEX = 0x05;
+function contentId(desc) {
+  const m = /^([0-9a-f]+):Thornswood-Content\.esp$/i.exec(String(desc));
+  return m ? (CONTENT_INDEX * 0x1000000 + parseInt(m[1], 16)) >>> 0 : 0;
+}
+const DOOR_TYPE = {};
+Object.keys(CHARGEN.hallDoors).forEach(function (town) {
+  const d = CHARGEN.hallDoors[town];
+  DOOR_TYPE[contentId(d.ref)] = 'REFR';
+  DOOR_TYPE[contentId(d.base)] = 'DOOR';
+});
 const ME = 0xff000800, PID = 1000;     // new, arrives in Whiterun
 const OLD = 0xff000802, OLD_PID = 1002; // made before this, in the world
 const NEW2 = 0xff000803, PID2 = 1003;  // new, arrives in Riften, puts the steps away
 function newcomer(pid, name) {
   return {
-    profileId: pid, pos: [0, 0, 0], angle: [0, 0, 0], worldOrCellDesc: '3c:Skyrim.esm',
+    profileId: pid, pos: HALL.pos.slice(), angle: [0, 0, 0], worldOrCellDesc: HALL.desc,
     appearance: { name: name, raceId: 0x13746, isFemale: false }, isDead: false,
     thornswoodChargen: { stage: 'choosing', at: clock - 60000, faceDone: clock - 60000 },
     inventory: { entries: [{ baseId: 0xf, count: 40 }] },
@@ -114,6 +130,10 @@ function newcomer(pid, name) {
   };
 }
 let store = new Map();
+Object.keys(CHARGEN.hallDoors).forEach(function (town) {
+  const d = CHARGEN.hallDoors[town];
+  store.set(contentId(d.ref), { pos: d.pos.slice(), angle: [0, 0, d.yaw], worldOrCellDesc: HALL.desc, baseDesc: d.base });
+});
 store.set(ME, newcomer(PID, 'Tester'));
 store.set(NEW2, newcomer(PID2, 'Second'));
 store.set(OLD, {
@@ -155,11 +175,11 @@ function makeMp() {
     getNeighborsByPosition: function () { return online.slice(); },
     callPapyrusFunction: function () { return undefined; },
     getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
-    getIdFromDesc: function (d) { const m = /^([0-9a-f]+):Skyrim\.esm$/i.exec(String(d)); return m ? parseInt(m[1], 16) : 0; },
+    getIdFromDesc: function (d) { const m = /^([0-9a-f]+):Skyrim\.esm$/i.exec(String(d)); return m ? parseInt(m[1], 16) : contentId(d); },
     sendCustomPacket: function () { },
     findFormsByPropertyValue: function () { return []; },
     place: function () { return 0; },
-    lookupEspmRecordById: function () { return { record: null }; },
+    lookupEspmRecordById: function (id) { return { record: DOOR_TYPE[id] ? { type: DOOR_TYPE[id] } : null }; },
     getEspmLoadOrder: function () { return ['Skyrim.esm', 'Update.esm']; },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
     getUserByActor: function (a) { return online.indexOf(a); },
@@ -270,16 +290,32 @@ function stepDone(id) {
 function press(pid, npc) { send(pid, '/merchant e ' + npc.toString(16)); }
 function cookSaid(pid, since) { return heard(pid).slice(since).filter(function (t) { return /^The Cook says: /.test(t); }); }
 
+// Stand 100 units inside the cellar from a hold's door and press it, through
+// the engine's onActivate, as the game sends a press.
+function openDoor(id, town) {
+  const d = CHARGEN.hallDoors[town];
+  const dx = HALL.pos[0] - d.pos[0], dy = HALL.pos[1] - d.pos[1], len = Math.hypot(dx, dy) || 1;
+  store.get(id).pos = [d.pos[0] + dx / len * 100, d.pos[1] + dy / len * 100, d.pos[2]];
+  return proc.box.mp.onActivate(contentId(d.ref), id);
+}
+
 // ------------------------------------------------------------ A. arrival --
+send(PID, '/pick town whiterun');
+yes('A0 a town pick before any door is opened is refused, and creation goes on',
+    store.get(ME).thornswoodChargen.stage === 'choosing' && !rec(ME));
+yes('A0 the Whiterun door is answered by the server and never by the engine', openDoor(ME, 'whiterun') === false);
+yes('A0 and the door is where they start now', store.get(ME).thornswoodChargen.doorTown === 'whiterun');
+send(PID, '/pick town riften');
+yes('A0 a town pick for another hold than the door is refused', store.get(ME).thornswoodChargen.stage === 'choosing');
 send(PID, '/pick town whiterun');
 const r0 = rec(ME);
 yes('A1 choosing Whiterun ends creation and begins the first steps there (' + JSON.stringify(r0) + ')',
     store.get(ME).thornswoodChargen.stage === 'done' && !!r0 && r0.v === 1 && r0.town === 'whiterun' && r0.since > 0 &&
     !r0.took && !r0.board && !r0.work && !r0.done && !r0.hidden);
 yes('A1 and one line says where they are, after the welcome (' + heard(PID).join(' | ') + ')',
-    heard(PID).filter(function (t) { return t === 'Your first steps in Whiterun are on the panel behind K.'; }).length === 1 &&
+    heard(PID).filter(function (t) { return t === 'Your first steps in Whiterun are on First steps in the Esc menu.'; }).length === 1 &&
     heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') >= 0 &&
-    heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') < heard(PID).indexOf('Your first steps in Whiterun are on the panel behind K.'));
+    heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') < heard(PID).indexOf('Your first steps in Whiterun are on First steps in the Esc menu.'));
 const sentAtArrival = store.get(ME).thornswoodCharacter.panel;
 yes('A2 the panel written at the arrival already carries the steps', !!sentAtArrival && !!sentAtArrival.firstSteps && !sentAtArrival.creating);
 const s0 = steps(ME);
@@ -292,6 +328,7 @@ yes('A2 each has a name and the server\'s words, the Cook\'s naming ' + COOK_AT 
     panel(ME).firstSteps.town === 'Whiterun');
 yes('A3 a character made before this has no first steps, on the panel or on the character',
     !panel(OLD).firstSteps && !store.get(OLD).thornswoodFirstSteps);
+openDoor(NEW2, 'riften');
 send(PID2, '/pick town riften');
 yes('A3 the second newcomer begins in Riften', !!rec(NEW2) && rec(NEW2).town === 'riften');
 
@@ -404,6 +441,11 @@ store.get(NEW2).pos = RCOOK.pos.slice(0, 3);
 at = heard(PID2).length;
 press(PID2, RIFTEN_COOK);
 yes('H3 and the Cook has nothing to say to them after it', cookSaid(PID2, at).length === 0);
+send(PID2, '/pick firststeps show');
+yes('H3 the hidden guide can be shown again with its existing state',
+    !rec(NEW2).hidden && !!panel(NEW2).firstSteps && panel(NEW2).firstStepsAvailable === true);
+send(PID2, '/pick firststeps hide');
+
 
 // ------------------------------------------------------ U. the K panel page --
 {

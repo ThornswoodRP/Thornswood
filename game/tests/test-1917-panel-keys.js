@@ -24,10 +24,10 @@
 //   B. With each panel up: a key reaches every key listener the page added,
 //      and a letter typed into one of its boxes is not refused.
 //   C. What each panel does with them: Escape closes the help, maneuver,
-//      board, ride, repair, treat, merchant, journal and party panels, F7
-//      closes the help, the maneuver key closes the maneuvers and a digit
+//      board, ride, repair, treat, merchant, journal and party panels, no
+//      letter or F7 does, the maneuver key closes the maneuvers and a digit
 //      starts one, Escape on a trade walks away, Enter answers the away
-//      prompt, J closes the journal.
+//      prompt.
 //   D. With no panel up, a key aimed at the chat box stops at the bridge and
 //      its letter is refused, and while somebody is typing it goes through.
 //
@@ -69,6 +69,32 @@ const OVERLAYS = (function () {
   return m ? new Function('return ' + m[1])() : [];
 })();
 yes('the front\'s list of pages is read (' + OVERLAYS.length + ' pages)', OVERLAYS.length >= 10);
+/*
+  And the pages index.html loads itself, before any plugin runs (#9558): the
+  character choice is one, and its delete box took no letter because only
+  the front's list above was read here.
+*/
+const IN_INDEX = (function () {
+  const html = read('game', 'ui', 'index.html');
+  const out = [];
+  const re = /<script[^>]*\ssrc="(thornswood-[\w-]+\.js)"/g;
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[1] !== 'thornswood-bridge.js' && OVERLAYS.indexOf(m[1]) < 0 && fs.existsSync(path.join(ROOT, 'game', 'ui', m[1]))) { out.push(m[1]); }
+  }
+  return out;
+})();
+yes('the pages index.html loads are read too, the character choice among them (' + IN_INDEX.join(', ') + ')',
+    IN_INDEX.indexOf('thornswood-select.js') >= 0);
+// The Esc menu is one page in many files, read whole under its frame's name.
+const escMenu = require('../../tests/fixtures/esc-menu');
+const PAGES = OVERLAYS.concat(IN_INDEX).filter(function (f) { return f === 'thornswood-menu.js' || escMenu.files.indexOf(f) < 0; });
+const THEMED = ['thornswood-help.js', 'thornswood-settings.js'];
+function pageText(file) {
+  return file === 'thornswood-menu.js' ? escMenu.source() : THEMED.indexOf(file) >= 0 ? escMenu.themed(file) : read('game', 'ui', file);
+}
+// A box made by createElement, or by a page's own el() helper over it.
+const BOX = /<input|<textarea|createElement\('(input|textarea)'\)|\bel\('(input|textarea)'/;
 
 /*
   How each page is opened here, by its global, the way the front opens it.
@@ -106,11 +132,32 @@ const OPEN = {
   } },
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },
+  // The fishing panel: a catch, with its two buttons.
+  'thornswood-fishing.js': { name: 'thornswoodFishing', open(p) { p.win.thornswoodFishing.setData({ open: true, stage: 'result', token: 'a', caught: true, text: 'Salmon \u00b7 9 lb \u00b7 +15 XP' }); } },
+  // The carcass panel (#9215).
+  'thornswood-carcass.js': { name: 'thornswoodCarcass', open(p) { p.win.thornswoodCarcass.setData({ open: true, name: 'Deer', note: '', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: false, empty: false, can: true }, { step: 'skin', label: 'Skin', parts: ['Deer Hide'], done: false, empty: false, can: false }, { step: 'harvest', label: 'Harvest', parts: [], done: false, empty: true, can: false }, { step: 'butcher', label: 'Butcher', parts: ['Venison'], done: false, empty: false, can: false }] }); } },
+  // What a dungeon container or body holds (#8989): the server's list, with open, opens it.
+  'thornswood-loot.js': { name: 'thornswoodLoot', open(p) { p.win.thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' }); } },
+  // The Esc menu (#9168): an Office page gives it a tab, and open shows it.
+  // The builders' dungeons panel (#9179): staff, one dungeon listed.
+  'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },
+  'thornswood-menu.js': { name: 'thornswoodMenu', open(p) { p.win.thornswoodMenu.setOffice({ staff: true, door: null }); p.win.thornswoodMenu.open(); } },
+  // A stray in its den or your own pet (#8109): the server's view, with open, opens it.
+  'thornswood-pet.js': { name: 'thornswoodPet', open(p) { p.win.thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here.'], meets: [{ ok: true, text: 'You have no pet yet.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true }] }); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
   'thornswood-journal.js': { name: 'thornswoodJournal', open(p) { p.win.thornswoodJournal.open(); } },
   'thornswood-trade.js': { name: 'thornswoodTrade', open(p) { p.win.thornswoodTrade.open(); } },
   'thornswood-party.js': { name: 'thornswoodParty', open(p) { p.win.thornswoodParty.open(); } },
-  'thornswood-skills.js': { name: 'thornswoodSkills', open(p) { p.win.thornswoodSkills.open(); } }
+  'thornswood-skills.js': { name: 'thornswoodSkills', open(p) { p.win.thornswoodSkills.open(); } },
+  // The character choice (#9558): up from the moment it loads, with the
+  // launcher's list in the page. Its bin puts up the box for the name.
+  'thornswood-select.js': { name: 'thornswoodSelect', upAtLoad: true,
+    before(p) { p.win.THORNSWOOD_SELECT = { slots: 2, intro: false, characters: [{ profileId: 11, name: 'Aldis' }] }; },
+    open(p) {
+      p.win.thornswoodSelect.keys(true);
+      p.doc.querySelector('.bin').onclick({ stopPropagation() {} });
+      p.doc.querySelector('.forgetname').focus();
+    } }
 };
 // Found by the id the bridge looks for, since it has no isOpen.
 const BY_ID = { 'thornswood-emotes.js': 'thornswood-wheel' };
@@ -118,7 +165,8 @@ const BY_ID = { 'thornswood-emotes.js': 'thornswood-wheel' };
 function load(file) {
   const p = makePage();
   p.run('thornswood-bridge.js', bridgeSrc);
-  p.run(file, read('game', 'ui', file));
+  if (OPEN[file] && OPEN[file].before) { OPEN[file].before(p); }
+  p.run(file, pageText(file));
   // Anything added from here on is the page's: it is the only one in.
   p.loading = file;
   return p;
@@ -131,18 +179,18 @@ function pageListeners(p, file) {
 
 // =========================================================== A. every page
 attempt('A', function () {
-  OVERLAYS.forEach(function (file) {
-    const src = read('game', 'ui', file);
+  PAGES.forEach(function (file) {
+    const src = pageText(file);
     const bubble = /(document|window)\.addEventListener\(\s*'key(down|press|up)'\s*,\s*function\s*\([^)]*\)\s*\{[\s\S]*?\n\s*\}\s*\)/.test(src) ||
                    /(document|window)\.addEventListener\(\s*'key(down|press|up)'\s*,\s*\w+\s*\)/.test(src);
-    const box = /<input|<textarea|createElement\('(input|textarea)'\)/.test(src);
+    const box = BOX.test(src);
     if (!bubble && !box) { return; }
     if (BY_ID[file]) {
       yes('A1 ' + file + ' is found by the bridge by its id, ' + BY_ID[file],
           bridgeSrc.indexOf("getElementById('" + BY_ID[file] + "')") >= 0);
       return;
     }
-    const global = /window\.(thornswood\w+) = \{[\s\S]*?isOpen\s*:/.exec(src);
+    const global = /window\.(thornswood\w+) = \{[\s\S]*?isOpen\s*:/.exec(read('game', 'ui', file));
     yes('A1 ' + file + (bubble ? ' listens for a key on the bubble' : ' has a box to type in') +
         ', and hangs ' + (global ? global[1] : 'nothing') + ' with an isOpen on window', !!global);
     yes('A3 and this harness opens it and presses its keys', !!OPEN[file] && (!global || OPEN[file].name === global[1]));
@@ -158,7 +206,8 @@ attempt('B', function () {
     attempt('B ' + file, function () {
       const p = load(file);
       const o = OPEN[file];
-      yes('B0 ' + file + ' loads beside the bridge, shut', !!p.win[o.name] && !p.win[o.name].isOpen());
+      if (o.upAtLoad) { yes('B0 ' + file + ' loads beside the bridge, up', !!p.win[o.name] && p.win[o.name].isOpen()); }
+      else { yes('B0 ' + file + ' loads beside the bridge, shut', !!p.win[o.name] && !p.win[o.name].isOpen()); }
       o.open(p);
       yes('B1 ' + file + ' opens', p.win[o.name].isOpen());
       const mine = pageListeners(p, file);
@@ -175,9 +224,12 @@ attempt('B', function () {
         stood in for by a box put in the page: what is held here is the
         bridge's part, and the bridge does not look at which box it is.
       */
+      // A box that takes text first: a tick box drawn earlier in the page
+      // (the choice's scroll has one) is not where letters are typed.
       let boxes = p.doc.body.querySelectorAll('input').concat(p.doc.body.querySelectorAll('textarea'));
+      boxes = boxes.filter(function (b) { return b.type !== 'checkbox'; }).concat(boxes.filter(function (b) { return b.type === 'checkbox'; }));
       const which = boxes.length ? (boxes[0].id || boxes[0].tagName.toLowerCase()) : 'a box put in the page';
-      if (!boxes.length && /<input|<textarea|createElement\('(input|textarea)'\)/.test(read('game', 'ui', file))) {
+      if (!boxes.length && BOX.test(read('game', 'ui', file))) {
         boxes = [p.doc.body.appendChild(p.doc.createElement('input'))];
       }
       if (boxes.length) {
@@ -219,14 +271,13 @@ escCloses('thornswood-merchant.js', 'merchant', function (p) {
 escCloses('thornswood-journal.js', 'journal', function (p) {
   OPEN['thornswood-journal.js'].open(p);
   p.key('j', p.doc.body);
-  yes('C2 J closes the journal', !p.win.thornswoodJournal.isOpen());
+  yes('C2 J has no key of its own any more, and leaves the journal up', p.win.thornswoodJournal.isOpen());
 });
 escCloses('thornswood-help.js', 'help', function (p) {
   p.win.thornswoodHelp.open();
   p.key('k', p.doc.body);
-  yes('C2 another key leaves the help up', p.win.thornswoodHelp.isOpen());
   p.key('F7', p.doc.body);
-  yes('C2 F7, the help key, closes it', !p.win.thornswoodHelp.isOpen());
+  yes('C2 another key leaves the help up, F7 among them', p.win.thornswoodHelp.isOpen());
 });
 escCloses('thornswood-maneuvers.js', 'maneuver', function (p) {
   const m = p.win.thornswoodManeuvers;

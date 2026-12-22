@@ -97,9 +97,12 @@ $record = Join-Path $T 'server-build.json'
 function Write-Live {
     param([int]$Port = 7777, [string]$Name = 'Thornswood', [int]$Voice = 7778, [string]$Server = '', [switch]$NpcDefault)
     $esp = (Join-Path $T 'plugins\ours.esp').Replace('\', '/')
+    # Thornswood-Content.esp holds the creation cellar, where a new character
+    # starts: second here, so full plugin 1 and form 0x0102A000.
+    $content = (Join-Path $T 'plugins\Thornswood-Content.esp').Replace('\', '/')
     $s = [ordered]@{
         name = $Name; port = $Port; thornswoodVoicePort = $Voice; maxPlayers = 100
-        loadOrder = @($esp); startPoints = @(@{ worldOrCell = '0x3C'; pos = @(0, 0, 0); angleZ = 0 })
+        loadOrder = @($esp, $content); startPoints = @(@{ worldOrCell = '0x0102A000'; pos = @(1568, -224, 0); angleZ = 180 })
     }
     if ($Server) { $s.thornswoodServer = $Server }
     if ($NpcDefault) { $s.npcSettings = @{ default = @{ spawnInInterior = $true; spawnInExterior = $true } } }
@@ -198,6 +201,7 @@ function Sent($r) { return @($r.Calls | Where-Object { $_ -match '^scp .*thornsw
 try {
     foreach ($d in $dist, $bin, (Join-Path $T 'plugins'), (Split-Path -Parent $zip)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
     [IO.File]::WriteAllText((Join-Path $T 'plugins\ours.esp'), 'a plugin', $utf8)
+    [IO.File]::WriteAllText((Join-Path $T 'plugins\Thornswood-Content.esp'), 'the content plugin', $utf8)
     foreach ($rel in $serverRels) { Write-ServerFile $rel ('the recorded ' + $rel) }
     # What a build folder holds that is not part of a release (#1214).
     Write-ServerFile 'gamemode.js.progression-20260921' '// a gamemode backup'
@@ -212,6 +216,8 @@ try {
         Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $fresh -Recurse
     }
     Copy-Item -LiteralPath (Join-Path $repo 'game/gamemode.js') -Destination (Join-Path $fresh 'game')
+    # And the parts the artifact builds it from (#5348).
+    Copy-Item -LiteralPath (Join-Path $repo 'game/gamemode') -Destination (Join-Path $fresh 'game') -Recurse
     & git -C $fresh init -q
     if ($LASTEXITCODE) { throw 'Could not initialize the scratch checkout.' }
     & git -C $fresh -c core.autocrlf=false add --all

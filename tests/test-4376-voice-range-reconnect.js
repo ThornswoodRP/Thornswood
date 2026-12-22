@@ -168,14 +168,13 @@ function listener(pid) {
         if (at < 0) return;
         shook = true;
         buf = buf.slice(at + 4);
-        clearTimeout(late);
         send(s, { t: 'join', profileId: pid, name: 'Listener ' + pid });
         resolve(room);
       }
       drain();
     });
     s.on('error', () => { });
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 function send(s, obj) {
@@ -293,7 +292,7 @@ async function lateJoin(room) {
 function source() {
   console.log('\n4. the overlay\'s own source:');
   yes('the range is said on every welcome',
-      /if \(m\.t === 'welcome'\) \{ myPeer = Number\(m\.peer\) \|\| 0; sayMode\(\); return; \}/.test(OVERLAY_SRC));
+      /if \(m\.t === 'welcome'\) \{ sayMode\(\); return; \}/.test(OVERLAY_SRC));
   yes('and the chat hands every welcome to the overlay after it marks the socket in',
       /if \(msg\.t === 'welcome'\) \{[\s\S]*?joined = true;[\s\S]*?fanout\(msg\);/.test(CHAT_SRC));
 }

@@ -22,8 +22,14 @@ everything short of that, and the step just before it.
 
 The clock is 1 real minute. It was 3 until Patrick said on 30 November
 that the wait was far too long (#7705). It is a staff setting now, from 1
-to 30 minutes, set on the Office page of K with no release; a change is
+to 30 minutes, set on the Office tab of the Esc menu with no release; a change is
 for the next person to go down (#6409).
+
+While you are down, anybody beside you can open your pack and take from
+it, without sneaking: look at you and press the Rob key, which reads Open
+their pack (Patrick, 20 Dec 2026, #9546). They take what you carry and do
+not wear, under the same take limit as a body. Once you are up, the pack
+shuts.
 
 If the world did it (a draugr, a fall, a fire with no killer), and
 nobody stabilizes you, you wake in the temple with the breaks and
@@ -133,12 +139,12 @@ inside one of the temples the wake uses, which sets breaks and clears
 a crooked heal. A remedy closes a cut the way a bandage does,
 clears one ordinary disease, wound fever first, and ends a hangover
 (see [Drink](drink.md)). A hangover counts as something to tend, so
-the H line and Tend their wounds are offered for it too.
+the H line and Treat are offered for it too.
 
 Your own wounds are tended from the inventory: while you have one
 somebody could tend, a line at the bottom names H, and H opens a panel
 of your wounds with a button for each treatment you can give.
-Somebody else's are tended from the look prompt: Tend their wounds, on
+Somebody else's are tended from the look prompt: Treat, on
 X, opens the same panel for them, within about 4 metres. Torn cloth and
 setting a bone take no item. A bandage, a splint, a poultice or a
 remedy comes out of your pack only when it helps a wound.
@@ -180,7 +186,7 @@ Wreck staggered people who were down), a hit's recoil, a jump, a
 sprint, a change of stance. Their own game now refuses those while they
 are down, Break and Wreck pass people who are down by, and the pose is
 played again only after a load, not at every outdoor cell, which threw
-a crawling body flat again (#7705). Help them up, on Tend their wounds, needs nothing in hand;
+a crawling body flat again (#7705). Help them up, on Treat, needs nothing in hand;
 somebody else's bandage from the same panel, a healing spell landing on
 them, or a healing potion they drink, bought or brewed at a lab (#6407),
 stands them up as well, at 25%, or what they have if that is more. Their
@@ -195,7 +201,7 @@ Staff /heal stands somebody down back up, and clears every cut, bite,
 burn and break, a crooked heal, every disease and a hangover, along with
 the health, magicka and stamina bars (#7705). An agreed loss stays.
 
-Staff see who is down on the Office page of K, under Who is down
+Staff see who is down on the Office tab of the Esc menu, under Who is down
 (#6409): each person down in the world, where they are, the time left
 or who holds their clock, and whether the world or a person put them
 down, by name. Stand up stands them up as a hand up does, Wake now lets

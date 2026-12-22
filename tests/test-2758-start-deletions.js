@@ -12,12 +12,8 @@
 
     - server-log.js, which the game servers and voice start under, run for
       real with a stand-in program that only exits:
-        a game server loses every change form of theirs, their card, mod menu
-        choices, take counts and last-left time, keeps everybody else's
-        byte for byte, and marks the part "saves" done in its list; a list
-        with every other part done is deleted; an unfinished save holding one
-        of theirs leaves the part waiting, said, and one that is not theirs
-        does not; a list that is not one is left as it is
+        a game server's list, change forms and files are left as they are:
+        the gamemode lets them go in the running world (#9567)
         voice loses their chat lines, keeps the ones inside a kept window and
         everybody else's, and deletes the request
         the log says counts and never an id
@@ -30,7 +26,6 @@
       not started since sends their old rows, and they stay off; a row it
       wrote after the deletion goes in; the marks go once every server has
       sent a book without them
-    - server-log.js's RELEASE_PARTS is the gamemode's PARTS
 
   The bot's start step is tested by bot\tests\test-2758-deletion-requests.py.
   Nothing leaves this machine.
@@ -68,81 +63,26 @@ function start(root, env) {
 
 (async () => {
 try {
-  // ---- the parts match
+  // ---- a game server: nothing here any more (#9567)
+  // The gamemode lets go of a game server's list in the running world, the
+  // saves included; server-log.js leaves the list, the change forms and the
+  // private files exactly as they were.
   const SL = require(WRITER);
-  const gm = rd(path.join(REPO, 'game', 'gamemode.js'));
-  const m = /var PARTS = (\[[^\]]*\]);/.exec(gm);
-  yes('server-log.js\'s RELEASE_PARTS is the gamemode\'s PARTS, saves first',
-      !!m && JSON.stringify(JSON.parse(m[1].replace(/'/g, '"'))) === JSON.stringify(SL.RELEASE_PARTS) && SL.RELEASE_PARTS[0] === 'saves');
-
-  // ---- a game server
+  yes('server-log.js no longer carries the game server\'s start steps or the site\'s queue',
+      SL.RELEASE_PARTS === undefined && SL.takeCharacterDeletions === undefined && !/character-deletions|takeReleaseList|changeForms', '/.test(rd(WRITER)));
   const G = path.join(scratch, 'server');
-  function game(list) {
-    fs.rmSync(G, { recursive: true, force: true });
-    put(path.join(G, 'server-settings.json'), { privDir: 'private' });
-    const CF = path.join(G, 'world', 'changeForms');
-    put(path.join(CF, 'a01.json'), { formDesc: 'a01', profileId: P1 });
-    put(path.join(CF, 'a09.json'), { formDesc: 'a09', profileId: P1 });
-    put(path.join(CF, 'a02.json'), { formDesc: 'a02', profileId: PY });
-    put(path.join(CF, '1a2b3.json'), { formDesc: '1a2b3:Skyrim.esm', profileId: -1 });
-    const PV = path.join(G, 'private');
-    put(path.join(PV, 'characters.json'), '{\n  "who": {\n    "5001": {"name": "Mine"},\n    "6001": {"name": "Yours"}\n  }\n}\n');
-    put(path.join(PV, 'mod-settings.json'), { who: { [P1]: { a: 1 }, [PY]: { a: 2 } } });
-    put(path.join(PV, 'take-limit.json'), { counts: { [P1 + '|1a2b3']: { n: 1 }, [PY + '|1a2b3']: { n: 2 } } });
-    put(path.join(PV, 'last-left.json'), { [P1]: 1, [PY]: 2 });
-    put(path.join(PV, 'deleted-characters.json'), list);
-  }
-  game({ profiles: [P1], actors: [4278192641] });
+  put(path.join(G, 'server-settings.json'), { privDir: 'private' });
+  const CF = path.join(G, 'world', 'changeForms');
+  put(path.join(CF, 'a01.json'), { formDesc: 'a01', profileId: P1 });
+  const PV = path.join(G, 'private');
+  put(path.join(PV, 'take-limit.json'), { counts: { [P1 + '|1a2b3']: { n: 1 } } });
+  put(path.join(PV, 'deleted-characters.json'), { profiles: [P1], actors: [4278192641] });
+  const keepList = rd(path.join(PV, 'deleted-characters.json'));
   const g1 = start(G);
-  const CF = path.join(G, 'world', 'changeForms'), PV = path.join(G, 'private');
   yes('the program still starts and its exit code is the task\'s', g1.code === 0);
-  yes('a game server loses every change form of theirs before the engine starts',
-      !fs.existsSync(path.join(CF, 'a01.json')) && !fs.existsSync(path.join(CF, 'a09.json')));
-  yes('  and keeps everybody else\'s and the world\'s', fs.existsSync(path.join(CF, 'a02.json')) && fs.existsSync(path.join(CF, '1a2b3.json')));
-  const ch = J(path.join(PV, 'characters.json'));
-  yes('  their card goes, the other stays, the file the shape it came in',
-      !ch.who[P1] && !!ch.who[PY] && /^\{\n {2}"who"/.test(rd(path.join(PV, 'characters.json'))));
-  yes('  and their mod menu choices, take counts and last-left time',
-      !J(path.join(PV, 'mod-settings.json')).who[P1] && !!J(path.join(PV, 'mod-settings.json')).who[PY] &&
-      !J(path.join(PV, 'take-limit.json')).counts[P1 + '|1a2b3'] && !!J(path.join(PV, 'take-limit.json')).counts[PY + '|1a2b3'] &&
-      J(path.join(PV, 'last-left.json'))[P1] === undefined && J(path.join(PV, 'last-left.json'))[PY] === 2);
-  // The server takes the request and keeps its marks in its own list (#4920).
-  const TK = path.join(PV, 'deleted-characters.taken.json');
-  const l1 = J(TK);
-  yes('  the list stays for the gamemode, taken, with saves marked done', !fs.existsSync(path.join(PV, 'deleted-characters.json')) &&
-      l1.done && l1.done.saves > 0 && Object.keys(l1.done).length === 1 &&
-      JSON.stringify(l1.profiles) === JSON.stringify([P1]));
-  yes('  and server.log says it with counts, never an id',
-      /deletions: saves: characters 2, cards 1, mod menu choices 1, take counts 1, last-left times 1; the gamemode lets go of the registers as it loads/.test(g1.log) &&
-      !/5001|\ba01\b|ff000a01|4278192641/.test(g1.log));
-  const g2 = start(G);
-  yes('the next start finds saves done and does nothing more', !/deletions:/.test(g2.log.slice(g1.log.length)));
-
-  game({ profiles: [P1], actors: [], done: Object.fromEntries(SL.RELEASE_PARTS.filter((p) => p !== 'saves').map((p) => [p, 1])) });
-  const g3 = start(G);
-  yes('a list with every other part done is deleted once the saves go',
-      !fs.existsSync(path.join(PV, 'deleted-characters.json')) && !fs.existsSync(TK) && /every part is done, and the list is gone/.test(g3.log));
-
-  game({ profiles: [P1], actors: [] });
-  const entry = (pid, n) => ({ file: n + '.json', json: JSON.stringify({ formDesc: n, profileId: pid }, null, 2) });
-  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(P1, 'a01')], checksum: 'x' });
-  const g4 = start(G);
-  yes('an unfinished save holding one of theirs leaves the part waiting, said',
-      Object.keys(J(TK).done || {}).length === 0 &&
-      /holds one of their characters, or could not be read; the server replays it as it starts/.test(g4.log) &&
-      /the part waits for the next start/.test(g4.log));
-  yes('  and the rest of theirs still goes now', !J(path.join(PV, 'characters.json')).who[P1] && !fs.existsSync(path.join(CF, 'a09.json')));
-  yes('  and the engine\'s journal is left exactly as it was', J(path.join(CF, '.pending-batch')).checksum === 'x');
-  game({ profiles: [P1], actors: [] });
-  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(PY, 'a02')], checksum: 'x' });
-  start(G);
-  yes('one that holds nobody of theirs does not hold the part back', J(TK).done.saves > 0);
-
-  game('{"profiles":[5001,"x"]}');
-  const g5 = start(G);
-  yes('a list that is not one removes nothing and is left as it is, said',
-      fs.existsSync(path.join(CF, 'a01.json')) && rd(path.join(PV, 'deleted-characters.json')) === '{"profiles":[5001,"x"]}' &&
-      /is not a list of deleted characters, so nothing was removed and it is left as it is/.test(g5.log));
+  yes('a game server\'s list, change forms and files are left for the gamemode, untouched',
+      rd(path.join(PV, 'deleted-characters.json')) === keepList && fs.existsSync(path.join(CF, 'a01.json')) &&
+      !!J(path.join(PV, 'take-limit.json')).counts[P1 + '|1a2b3'] && !/deletions:/.test(g1.log));
 
   // ---- voice
   const V = path.join(scratch, 'voice');

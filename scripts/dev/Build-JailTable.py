@@ -116,7 +116,7 @@ def edid_of(pairs):
     return ''
 
 
-def roads_to(jail, doors, cells):
+def roads_to(jail, doors, cells, markers=()):
     """The road in to a jail (#5969): every building on a shortest way from
     open ground to it, door by door, the jail itself left out; None when no
     way reaches it.
@@ -124,12 +124,23 @@ def roads_to(jail, doors, cells):
     A door is a step between the cell it stands in and the cell of the door
     its teleport leads to, either way round. Open ground is any exterior
     cell. So a jail with a door of its own to open ground has an empty road,
-    and one reached only through its barracks has the barracks."""
+    and one reached only through its barracks has the barracks.
+
+    markers are the crime factions' jail markers (FACT JAIL). Each jail has
+    a hidden teleport from inside it to its marker, which stands in the
+    world's persistent cell: the game's own link for sending a prisoner in,
+    which nobody walks through. Neither half is a step (#8966): counted as
+    one, it put every jail a door away from open ground, and the road came
+    out empty for all ten. The door table leaves the same pairs out of its
+    buildings (claim_sites.expand)."""
     def interior(c):
         return bool((cells.get(c) or {}).get('interior'))
+    markers = set(markers)
     near = {}
     ground = set()
     for d, r in doors.items():
+        if d in markers or r.get('to') in markers:
+            continue
         t = doors.get(r.get('to')) if r.get('to') else None
         if not t:
             continue
@@ -301,7 +312,8 @@ def main():
     except (OSError, ValueError):
         cell_to_hold = {}
 
-    jails, by_door, names, shut, buildings, keys, road = {}, {}, {}, {}, {}, {}, {}
+    jails, by_door, names, buildings, keys, road = {}, {}, {}, {}, {}, {}
+    markers = {f['jail'] for f in factions.values() if f['jail']}
     print('')
     print('Each hold\'s jail, from its crime faction\'s jail marker')
     for fd, f in sorted(factions.items(), key=lambda kv: kv[1]['edid']):
@@ -331,7 +343,7 @@ def main():
         jails[town] = {'faction': fd, 'factionEdid': f['edid'], 'marker': f['jail'], 'cell': jc,
                        'cellEdid': c.get('edid', ''), 'name': name, 'gamemodeHold': held or None,
                        'doors': {d: {'base': doors[d]['base'], 'lock': doors[d]['lock']} for d in in_jail}}
-        way = roads_to(jc, doors, cells)
+        way = roads_to(jc, doors, cells, markers)
         if way is None:
             print('  STOP. %s, %s\'s jail, cannot be reached from open ground through any door' % (name, town))
             return 1
@@ -345,8 +357,6 @@ def main():
             k = (doors[d]['lock'] or {}).get('key')
             if k:
                 keys[k] = town
-        for d in locked:
-            shut[d] = 1
         print('  %-10s %-22s %-20s %2d door(s), %2d shipped locked%s; road in: %s'
               % (town, name, jc, len(in_jail), len(locked),
                  '' if held else ' (the gamemode has no hold for this cell)',
@@ -376,7 +386,9 @@ def main():
     print('  wrote %s' % args.out)
 
     # What each table means is written over their table() lines in the gamemode.
-    for name, value in (('JAIL_DOOR', by_door), ('JAIL_NAME', names), ('JAIL_SHUT', shut),
+    # No list of the cells the game ships locked: the server reads those locks
+    # from the plugins and keeps them (#9062), and jails.json names each.
+    for name, value in (('JAIL_DOOR', by_door), ('JAIL_NAME', names),
                         ('JAIL_BUILDING', buildings), ('JAIL_KEY', keys),
                         ('JAIL_ROAD', {b: sorted(h) for b, h in road.items()})):
         changed = gamemode_tables.write(name, json.dumps(value, sort_keys=True, separators=(',', ':')), args.tables)

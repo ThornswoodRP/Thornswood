@@ -6,6 +6,8 @@ coverage for every class and profession, and Master work for every half and
 magic school. [Six trades in each hold](merchant-expansion.md) records that
 contract and the implementation order. The tables below describe the older
 authored work; they are no longer a restriction against adding quests.
+
+Guild work offered by each trader has Offered and Taken tabs. Completed work shows its live return wait. Leaving work starts a configurable wait (one hour by default); any longer supply interval or outstanding-goods obligation is still enforced. Admins can set each kill reward for new takers or current takers through Staff Rules, Quests. New payments are minted when work is verified, within the existing shared account allowance for expanded work.
 The expanded roster and quest catalogue are not released yet.
 
 Quests this server runs. Papyrus quests do not run, so a vanilla
@@ -61,8 +63,10 @@ You cannot take more from the place while the quest is unfinished.
 The rare mine is this second kind. Ebony, the gems, stalhrim, and
 heart stone are one place each, a building: ebony is Raven Rock Mine,
 stalhrim and emerald are Kolbjorn Barrow, heart stone is Coldcinder
-Cave, ruby is White Ridge Sanctum, and sapphire and amethyst are
-Highpoint Tower. Every vein of that seam inside the building is the
+Cave, ruby is White Ridge Sanctum, sapphire and amethyst are
+Highpoint Tower, garnet is Fort Frostmoth, and diamond is White Ridge
+Barrow. A garnet or diamond swing gives the flawless gem one time in
+five. Every vein of that seam inside the building is the
 place, and the same seam anywhere else stays shut. The trader's quest
 opens it and the cooldown below shuts it again. Nothing else opens
 it. See [Miner](classes/miner.md). The rank on the seam still
@@ -112,7 +116,7 @@ case, not a letter a person wrote.
 | The seal | A stamp in a chest in a ruin they name. | 70 | 14 hours | Whiterun Alchemist |
 | A wolf | You kill a wolf in the place they name in this hold. | 25 | 3 hours | Whiterun Tailor |
 | A sabre cat | You kill a sabre cat in the place they name. | 40 | 6 hours | Eastmarch Tailor |
-| The camp | You kill three bandits in the camp they name. | 45 | 6 hours | Whiterun Smith |
+| The camp | You kill three different bandits in the camp they name. | 45 | 6 hours | Whiterun Smith |
 | A bear | You kill a bear in the place they name. | 50 | 8 hours | Rift Tailor |
 | The barrow | You kill a draugr in the barrow they name. | 60 | 10 hours | Falkreath Smith |
 | A giant | You kill a giant in this hold. | 100 | 18 hours | Whiterun Smith |

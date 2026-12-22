@@ -214,7 +214,7 @@ function boot(needs) {
   const box = {
     console: { log: function () { logged.push([].slice.call(arguments).join(' ')); } },
     require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     idOf: idOf, notify: function () { }, say: function () { },
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
@@ -535,9 +535,9 @@ function r1(v) { return Math.round(v * 10) / 10; }
   needs.settle(NEW);
   needs.resting(NEW, 'common');
   yes('W3 and the view the K panel reads carries them', needs.view(NEW).away === needs.awayWords('common'));
-  const help = read('game', 'ui', 'thornswood-help.js');
+  const help = require('../../tests/fixtures/help-topics.js')('living');
   yes('W4 the help panel\'s Living page says where to log out (#2246)',
-      /inn or temple bed/.test(help) && /log out/i.test(help) && /half/.test(help));
+      /Log out in a bed indoors and nothing runs down while you are away\./.test(help));
 }
 
 done();
