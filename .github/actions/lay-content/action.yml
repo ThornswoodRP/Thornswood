@@ -8,8 +8,22 @@
 #
 #     - name: Lay the newest content build
 #       uses: ./.github/actions/lay-content
+#       with:
+#         builds: ${{ vars.CONTENT_DEV_NEWEST }}
 #
-# The job needs actions: read, to list and download another run's artifact.
+# The job needs actions: read, to download another run's artifact, and the
+# whole history in its checkout (fetch-depth: 0).
+#
+# Which build (#8283). Each merge release names the build it kept, with the
+# commit it was built of, in the repository variable CONTENT_DEV_NEWEST
+# (merge-release.yml, name-content; Set-NewestContent.ps1), the 50 newest,
+# newest first. A job receives the variable with its own start, and the
+# caller hands it on as builds, so naming the build asks GitHub nothing:
+# until #8283 the find step listed the artifacts named content-dev partway
+# through the check, and one HTTP 502 on that list (26 Nov and 7 Dec 2026)
+# stopped the check and the merge queue dropped its pull request. The find
+# step takes the newest one whose commit the checkout's history holds, and
+# git says which, from the whole history.
 #
 # Why GitHub's own download step and not the script's. Until #6359 each job
 # downloaded the build with Get-ContentBuild.ps1's single request to GitHub's
@@ -42,6 +56,9 @@ inputs:
     description: A folder to keep the build's two files in, or empty.
     required: false
     default: ''
+  builds:
+    description: The builds the merge releases named, the repository variable CONTENT_DEV_NEWEST (vars.CONTENT_DEV_NEWEST).
+    required: true
   queued:
     description: A queued merge's commit, to lay the box's build of that merge (#6879), or empty.
     required: false
@@ -51,7 +68,7 @@ inputs:
     required: false
     default: '50'
   github-token:
-    description: The token that lists and downloads the kept build (actions read).
+    description: The token that downloads the kept build (actions read).
     required: false
     default: ${{ github.token }}
 outputs:
@@ -70,14 +87,18 @@ runs:
     - name: Name the newest kept build
       id: find
       shell: pwsh
+      # A token only for a queued merge: the rest asks GitHub nothing.
       env:
-        GH_TOKEN: ${{ inputs.github-token }}
         LAY_SERVER: ${{ inputs.server }}
+        LAY_BUILDS: ${{ inputs.builds }}
         LAY_QUEUED: ${{ inputs.queued }}
         LAY_MINUTES: ${{ inputs.minutes }}
+        # Only a queued merge's build is looked for on GitHub (queue-content.yml
+        # keeps it as content-queue-<server>-<merge>); the rest asks nothing.
+        GH_TOKEN: ${{ inputs.queued != '' && inputs.github-token || '' }}
       run: |
         if ($env:LAY_QUEUED) { ./scripts/release/Get-ContentBuild.ps1 -Newest -Find -Server $env:LAY_SERVER -Queued $env:LAY_QUEUED -Minutes ([int]$env:LAY_MINUTES) }
-        else { ./scripts/release/Get-ContentBuild.ps1 -Newest -Find -Server $env:LAY_SERVER }
+        else { ./scripts/release/Get-ContentBuild.ps1 -Newest -Find -Server $env:LAY_SERVER -Builds $env:LAY_BUILDS }
         exit $LASTEXITCODE
     - name: Download it
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

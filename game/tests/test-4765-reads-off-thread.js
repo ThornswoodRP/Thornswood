@@ -105,8 +105,8 @@ const ALLOWED = {
   'tick menu': [
     ['if (!menuAgain && chosenOnDisk())',
       'once a showing of the choice, in phase 0, which it always leaves'],
-    ['if (menuChosenId) { keepSayingChoice(now); }',
-      'a listing of the saves folder for the log, not a file read, made the 1st and every 10th time the pick is said again, only while the client has not taken it']
+    ['if (menuChosenId) { watchChoice(now); }',
+      'a listing of the saves folder for the log, not a file read, made once a pick, when the world has not come 90 seconds after it (#8178)']
   ]
 };
 const handlers = [];
