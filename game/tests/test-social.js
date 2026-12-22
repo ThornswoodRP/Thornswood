@@ -426,8 +426,11 @@ if (social && trade) {
     yes('read access includes the verified map frame',mineB[0].pages[0].pin.map.name==='Measured room');
     w.soc.share(A,jid,'',102,'write');
     var blind=w.soc.sharedWithMe(B)[0];
-    yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry'&&blind.pages[0].pin===undefined);
-    yes('write only appends without allowing replacement',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Ignored title','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.\nA new entry');
+    yes('write only never exposes a page, only how many there are',blind.access==='write'&&blind.pages.length===0&&blind.others===1&&!/rained|Day one/.test(JSON.stringify(blind)));
+    yes('write only cannot touch an entry of somebody else',/entries of your own/.test(w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day one','A new entry'))&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.');
+    yes('and adds an entry of their own',w.soc.writePageExact(B,'shared_101_'+jid,'','Sera was here','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages.length===2);
+    var own=w.soc.sharedWithMe(B)[0].pages;
+    yes('which they alone of the pages can read and correct',own.length===1&&own[0].text==='A new entry'&&w.soc.writePageExact(B,'shared_101_'+jid,own[0].id,'Sera was here','A corrected entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[1].text==='A corrected entry');
     w.soc.share(A,jid,'',102,'edit');
     yes('read and write edits the authoritative page',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day two','Edited')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='Edited');
     w.soc.share(A,jid,'',102,'read');

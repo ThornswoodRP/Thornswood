@@ -456,7 +456,7 @@ if (r0) {
   const skills = read('game/ui/thornswood-skills.js');
   yes('K1 the K panel has no Office page left: no section, no drawing, no title',
     !/sections\.push\('office'\)|function drawOffice|section === 'office'|title: 'Office'/.test(skills));
-  yes('K2 it hands the view\'s officePage to the menu as it comes', /window\.thornswoodMenu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
+  yes('K2 it hands the view\'s officePage to the menu as it comes', /menu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
   const menu = require('../../tests/fixtures/esc-menu').source();
   yes('K3 every staff card of the Office page is on the menu\'s Office tab',
     ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'officeCraft', 'officeDown', 'officeDoor', 'officeBoards']
@@ -498,7 +498,7 @@ if (r0) {
 {
   const front = read('game/plugins/thornswood-front.js');
   const block = slice(front, '  // >>> esc menu: begin >>>', '  // <<< esc menu: end <<<');
-  yes('F1 the menu is one of the overlays', /'thornswood-menu\.js'\]/.test(front));
+  yes('F1 the menu is one of the overlays', /const OVERLAYS = \[[^\]]*'thornswood-menu\.js'[^\]]*\]/.test(front));
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
@@ -510,10 +510,10 @@ if (r0) {
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
     let now = 1000;
-    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs', 'skillsCreating',
+    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs', 'skillsCreating', 'personInFront',
       block + '\nreturn escMenuPress;');
     const press = fn(sp, T, (n, f) => f, (x) => h.said.push(x), () => {}, 1, ['Journal Menu'], () => h.claim, () => h.busy,
-      { now: () => now }, 0, () => {}, [], [], false);
+      { now: () => now }, 0, () => {}, [], [], false, () => null);
     const msg = (w) => h.on.browserMessage.forEach((f) => f({ arguments: ['thornswood-front', w] }));
     const tick = () => h.on.update.forEach((f) => f());
     const lastBlock = () => h.blocked.length ? h.blocked[h.blocked.length - 1] : null;

@@ -300,13 +300,14 @@ yes('C once 201 is let into the book, the tome teaches them (' + readLine(OUT) +
       v[0].spells.some(function (x) { return x.name === 'Conjure Dremora Churl' && x.school === 'conjuration' && x.rank === 'advanced'; }));
   yes('F and nothing to somebody in no tradition', CO.traditionView([]) === null);
   const m = require('../../tests/fixtures/esc-pages')();
-  const page = m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
-    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': 1 }, spellPoints: 1, traditions: JSON.parse(JSON.stringify(v)) });
+  m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
+    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true }, spellPoints: 1, traditions: JSON.parse(JSON.stringify(v)) });
+  m.press('Spell book');
   const row = m.all('tr').filter(function (r) { return /^Conjure Dremora Churl/.test(r.textContent); })[0];
   yes('F the Spells page lists each of the tradition\'s spells under its school and rank, to learn for a point (' + (row && row.textContent) + ')',
       !!row && /^Conjure Dremora ChurlConjurationAdvancedLearn, 1 point$/.test(row.textContent) && !row.querySelector('button').disabled);
   const held = m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
-    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': 1, 'Conjure Dremora Churl': 1 }, traditions: JSON.parse(JSON.stringify(v)) });
+    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true, 'Conjure Dremora Churl': true }, traditions: JSON.parse(JSON.stringify(v)) });
   yes('F and one they know says which tradition it came from', /Conjure Dremora ChurlConjurationAdvancedthe Daedric Cults/.test(held));
   const charSrc = fs.readFileSync(path.join(REPO, 'game', 'gamemode', 'character.ts'), 'utf8');
   yes('F the K view carries them as view.traditions', /view\.traditions = trad/.test(charSrc));
