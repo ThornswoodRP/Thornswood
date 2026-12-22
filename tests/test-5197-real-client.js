@@ -1345,7 +1345,7 @@ foreach ($scan in @(1,23,36)) {
       x: x, y: y,
       getFormID: function () { return id; }, is3DLoaded: function () { return true; },
       getRace: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x131f0; } }; },
-      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; } }; },
+      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; }, getType: function () { return 43; } }; },
       getAngleZ: function () { return 0; }, getScale: function () { return 1; }, getDistance: function () { return 300; },
       getAnimationVariableBool: function (n) { return n === 'IsAttacking'; }, getAnimationVariableInt: function () { return 0; },
       getAnimationVariableFloat: function () { return 120; }, isInCombat: function () { return true; },
@@ -1356,7 +1356,12 @@ foreach ($scan in @(1,23,36)) {
   const falmer = creature(0xff000a01, 'Falmer', 500, 500);
   const spider = creature(0xff000a02, 'Frostbite Spider', 0, 0);
   const pcRef = creature(0x14, 'Nord', 0, 0);
-  const cave = { getNumRefs: function (t) { return t === 62 ? 3 : 0; }, getNthRef: function (i) { return [pcRef, spider, falmer][i]; }, getName: function () { return 'Chillwind Depths'; } };
+  // As Cell.GetNumRefs does in the game: the filter is the form type of each
+  // reference's base object (an NPC record is 43), not of the reference, so
+  // a watch that asks for Characters (62) finds none (the 22 Dec run).
+  const inCave = [pcRef, spider, falmer, { getFormID: function () { return 0xff000a03; }, getBaseObject: function () { return { getType: function () { return 29; } }; } }];
+  const ofType = function (t) { return inCave.filter(function (r) { return !t || r.getBaseObject().getType() === t; }); };
+  const cave = { getNumRefs: function (t) { return ofType(t).length; }, getNthRef: function (i, t) { return ofType(t)[i] || null; }, getName: function () { return 'Chillwind Depths'; } };
   const g = game({ steps: [
     { do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04', 'NPC LoinCloth_B_04', 'NPC Nope'], above: -10, jump: 15, every: 1000, shots: 1, ms: 5000, label: 'fight' },
     { do: 'shot', name: 'after' },

@@ -382,7 +382,7 @@ function faceStep() {
 // person is on, turned to him and looking level, as somebody walks up to
 // talk to him (#4581). He is named by his placed reference, because a
 // driver stands outside, where the nearest person in the cell is as likely
-// a guard. 62 is kCharacter.
+// a guard.
 function isDriver(ref) {
   const T = globalThis.Thornswood;
   return !!(T && typeof T.isRideDriverRef === 'function' && T.isRideDriverRef(ref));
@@ -814,6 +814,7 @@ function readCrop(pc, ask, now) {
 // "every" ms, and one "bones" line a creature at the end with the lowest,
 // highest and mean height of each node. The first "shots" events each ask
 // for a picture, two seconds apart. A measurement: it passes either way.
+const NPC_FORM_TYPE = 43;
 const BONE_BOOLS = ['IsAttacking', 'IsPowerAttacking', 'IsStaggering', 'IsRecoiling', 'IsBlocking', 'IsSneaking', 'bInJumpState', 'bAnimationDriven', 'bIsSynced'];
 const BONE_INTS = ['iState', 'iSyncIdleLocomotion'];
 if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'bones'; })) {
@@ -862,9 +863,13 @@ function readBones(pc, s, now) {
   const shots = Number(s.shots) || 0;
   const tenth = function (v) { return Math.round(v * 10) / 10; };
   const hex = function (f) { try { return f ? (f.getFormID() >>> 0).toString(16) : ''; } catch (e) { return ''; } };
-  const count = cell.getNumRefs(62);
+  // The cell's filter is the form type of each reference's base object, not
+  // of the reference: a creature is a Character (62) placed from an NPC
+  // record (43), so 43 lists every creature and 62 lists none. The 22 Dec
+  // run asked for 62 and read no Falmer through a three-minute fight.
+  const count = cell.getNumRefs(NPC_FORM_TYPE);
   for (let i = 0; i < count; i++) {
-    const ref = cell.getNthRef(i, 62);
+    const ref = cell.getNthRef(i, NPC_FORM_TYPE);
     const ac = ref ? sp.Actor.from(ref) : null;
     if (!ac) { continue; }
     const id = ac.getFormID() >>> 0;
