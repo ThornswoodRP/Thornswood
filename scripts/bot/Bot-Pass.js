@@ -110,6 +110,13 @@ const { characters } = require('./character.js');
 
 const LOADED = '[thornswood] gamemode client scripts ';
 const NOT_LOADED = ['[thornswood] gamemode did not load', 'Bad syntax, ignoring'];
+// A gamemode whose NPCs did not start closes the server to everybody and
+// ends each session five seconds after it begins (npc-server-startup.ts,
+// #4777). Such a load is not a world, so loads fails on it, with the reason
+// the gamemode gave. Without this the bot played on until it was sent away
+// and the pass named the step it was on: on 21 Dec 1.3.264 and 1.3.265
+// failed at keys while the server had closed itself over the merchant ledger.
+const CLOSED = '[thornswood] the NPCs did not start, so the server is closed to everybody';
 const BLOB = /gamemode\.js is git blob ([0-9a-f]{40})/;
 // gamemode.js's creation lines (log('chargen', ...)), and the steps whose
 // FAIL carries them.
@@ -479,6 +486,7 @@ class ServerRun {
             : 'a gamemode loaded without saying which it is';
         }
         if (NOT_LOADED.some((x) => l.indexOf(x) >= 0)) { return 'the gamemode did not load: ' + l.trim(); }
+        if (l.indexOf(CLOSED) >= 0) { return 'the gamemode loaded but closed the server: ' + l.slice(l.indexOf(CLOSED) + 13).trim(); }
       }
       if (this.exited) { return 'the server ended (' + JSON.stringify(this.exited) + ') before the gamemode loaded'; }
       if (Date.now() > end) { return 'the server said nothing about the gamemode loading within ' + Math.round(ms / 1000) + ' s'; }

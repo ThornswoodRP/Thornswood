@@ -351,6 +351,10 @@ function standIn(root, break_, shipsLocked) {
     setTimeout(() => {
       child.stdout.emit('data', 'Using data dir \'data\'\n');
       if (break_ === 'no load') { child.stdout.emit('data', '[thornswood] gamemode did not load; the error is above\n'); return; }
+      if (break_ === 'closed') {
+        child.stdout.emit('data', '[thornswood] the NPCs did not start, so the server is closed to everybody until a load starts them: ' +
+          'Saved merchant ledger manifest cannot be verified\n');
+      }
       const said = break_ === 'other gamemode' ? 'f'.repeat(40) : blob;
       child.stdout.emit('data', 'gamemode.js is git blob ' + said + ', 40 bytes\r\n[thornswood] gamemode client scripts ab');
       child.stdout.emit('data', 'cd (3), the first load in this process\n');
@@ -726,6 +730,10 @@ function failedAt(r, step) {
 
   // ------------------------------------------------------------- broken
   yes('the gamemode does not load: FAIL on loads', failedAt((await run('noload', 'no load')).r, 'loads'));
+  const closed = await run('closed', 'closed');
+  yes('the gamemode closes the server because its NPCs did not start: FAIL on loads, with the reason, before a bot joins',
+    failedAt(closed.r, 'loads') && /closed the server: the NPCs did not start.*merchant ledger manifest/.test(closed.r.lines[0].detail) &&
+    closed.r.lines.length === 1);
   const novoice = await run('novoice', 'no voice');
   yes('a bot part with no voice service: FAIL on loads, before the server is started, saying so',
     failedAt(novoice.r, 'loads') && novoice.s.state.runs === 0 && /carries no voice service/.test(novoice.r.lines[0].detail));
