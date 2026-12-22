@@ -2,6 +2,8 @@
 
 Scripts that build, verify and manage Thornswood's plugins, recipes and mod assets.
 
+The records of Thornswood-Content.esp are in [content_records](content_records/README.md), a file for each topic, so two pull requests that add content change no line in common.
+
 | Script | Purpose |
 | --- | --- |
 | [Add-ContentRecords.py](Add-ContentRecords.py) | Writes Thornswood-Content.esp from its sources, Bethesda override records and station placements (#5191). |
@@ -27,7 +29,6 @@ Scripts that build, verify and manage Thornswood's plugins, recipes and mod asse
 | [Check-Plugins.ps1](Check-Plugins.ps1) | What is enabled that should not be, and what is missing that should be there. |
 | [Check-SkyUIMenus.js](Check-SkyUIMenus.js) | Verifies SkyUI menu files carry the version expected by ski_main.pex (#960). |
 | [content_ids.py](content_ids.py) | The form id of every record of Thornswood-Content.esp, worked out from its editor id, and the check that no id is taken twice; content-ids.json holds the ones picked by hand before 22 December 2026. |
-| [content_records](content_records/README.md) | The records of Thornswood-Content.esp, a file for each topic, so two pull requests that add content change no line in common. |
 | [ContentPaths.ps1](ContentPaths.ps1) | What a content build on the box reads and writes, worked out from content-tables.json (#5191). |
 | [CreationPlugins.ps1](CreationPlugins.ps1) | Reads records\creation-plugins.json, the Skyrim.ccc plugins the game loads straight after the five masters (docs\LOAD-ORDER-MOVE.md). |
 | [Find-MissingMasters.ps1](Find-MissingMasters.ps1) | Reads the TES4 header of every plugin in Data and reports any master that is no longer present. |
