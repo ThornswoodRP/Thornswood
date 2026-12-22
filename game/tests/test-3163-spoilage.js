@@ -83,7 +83,11 @@ const box = { console: { log: function () {} } };
 box.globalThis = box;
 if (block) {
   // Without mp the block stops after handing over the factory.
-  vm.runInNewContext(block, box);
+  vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
+  // The form ids by plugin block reads mp by name when a view is written,
+  // after the block has looked for it.
+  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
 }
 const create = box.__thornswoodSpoilageCreate;
 yes('B the block hands over its factory', typeof create === 'function');
@@ -95,7 +99,7 @@ if (typeof create !== 'function') {
 
 // ------------------------------------------------------------- the world --
 const VENISON = 0x65c99, SALMON = 0x106e1b, APPLE = 0x64b2f, ALE = 0x34c5e, HONEY = 0x0;
-const SOUP = 0x3cd5b, FINE_SOUP = 0x5019010, BEEF_STEW = 0x1000001, MILK = 0x6003534;
+const SOUP = 0x3cd5b, FINE_SOUP = 0x5019010, COOKED_SOUP = 0x501d000, BEEF_STEW = 0x1000001, MILK = 0x6003534;
 const SALT = 0x34cdf, WOOD = 0x6f993, SWORD = 0x12eb7, POTION = 0x3eae3, CHEESE = 0x64b33;
 const SPOILED = 0x5019100;
 const DESC = {};
@@ -115,6 +119,7 @@ descFor(APPLE, firstOf('ingredient'));
 descFor(ALE, Object.keys(GROUPS.items).filter(function (d) { return GROUPS.items[d] === 'ale'; })[0]);
 descFor(SOUP, '3cd5b:Dragonborn.esm');
 descFor(FINE_SOUP, GROUPS.quality.fine['3cd5b:Dragonborn.esm']);
+descFor(COOKED_SOUP, require('../data/cooked-dishes.json')['3cd5b:Dragonborn.esm'].toString(16)+':Thornswood-Content.esp');
 descFor(BEEF_STEW, firstOf('cooked'));
 descFor(MILK, '3534:HearthFires.esm');
 descFor(CHEESE, '64b33:Skyrim.esm');
@@ -133,13 +138,14 @@ const COOK = 0xff000001, STRANGER = 0xff000002, CHEST = 0x10a001, COLD_CHEST = 0
 function world() {
   const w = {
     inv: {}, packClock: {}, chestClock: {}, said: [], shown: [], lines: {}, writes: 0,
-    failWrite: false, fire: false, cooks: {}, coldIds: {}, winter: function () { return false; }
+    failWrite: false, failClock: 0, failClockAfter: 0, logged: [], fire: false, cooks: {}, coldIds: {}, winter: function () { return false; }
   };
   w.api = {
     table: S,
     descOf: function (id) { return DESC[id] || ''; },
     idOf: function (desc) { return ID[desc] || 0; },
     groupOfDesc: function (desc) { return own(GROUPS.items, desc) ? GROUPS.items[desc] : ''; },
+    plainOfCooked: function (desc) { return desc === DESC[COOKED_SOUP] ? DESC[SOUP] : ''; },
     plainOfFine: function (desc) { return own(FINE_TO_PLAIN, desc) ? FINE_TO_PLAIN[desc] : ''; },
     inventory: function (id) { return w.inv[id] ? JSON.parse(JSON.stringify(w.inv[id])) : null; },
     setInventory: function (id, entries) {
@@ -149,19 +155,20 @@ function world() {
       return true;
     },
     packClock: function (id) { return w.packClock[id] || null; },
-    setPackClock: function (id, c) { w.packClock[id] = c; },
+    setPackClock: function (id, c) { if (w.failClockAfter > 0) { w.failClockAfter--; } else if (w.failClock > 0) { w.failClock--; throw new Error('refused'); } w.packClock[id] = c; },
     chestClock: function (id) { return w.chestClock[id] || null; },
-    setChestClock: function (id, c) { w.chestClock[id] = c; },
+    setChestClock: function (id, c) { if (w.failClockAfter > 0) { w.failClockAfter--; } else if (w.failClock > 0) { w.failClock--; throw new Error('refused'); } w.chestClock[id] = c; },
     cold: function (id) { return !!w.coldIds[id]; },
     winterAt: function (t) { return w.winter(t); },
     isContainer: function (desc) { return desc === 'chest'; },
     stateOf: function (id) { return { id: id }; },
     canWork: function (state, half) { return !!(w.cooks[state.id] && w.cooks[state.id] === half); },
     fireNear: function () { return w.fire; },
+    preservingHeat: function () { return {fire:w.fire, pot:!!w.pot}; },
     setLine: function (id, on) { w.lines[id] = on; },
     show: function (id, v) { w.shown.push({ id: id, v: v }); },
     say: function (id, line) { w.said.push({ id: id, line: line }); },
-    log: function () {}
+    log: function () { w.logged.push(Array.prototype.join.call(arguments, ' ')); }
   };
   w.rot = create(w.api);
   return w;
@@ -176,7 +183,8 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('C1 raw meat keeps 7 days', w.rot.lifeOf(VENISON) === 7);
   yes('C1 fruit and vegetables keep 7 days', w.rot.lifeOf(APPLE) === 7);
   yes('C1 a cooked dish keeps 14 days', w.rot.lifeOf(BEEF_STEW) === 14 && w.rot.lifeOf(SOUP) === 14);
-  yes('C1 a fine dish keeps as its plain dish does', w.rot.lifeOf(FINE_SOUP) === w.rot.lifeOf(SOUP));
+  yes('C1 fine and ordinary Cook dishes keep as the original dish does',
+    w.rot.lifeOf(FINE_SOUP) === w.rot.lifeOf(SOUP) && w.rot.lifeOf(COOKED_SOUP) === w.rot.lifeOf(SOUP));
   yes('C1 milk, outside the groups that spoil, keeps 7 days', w.rot.lifeOf(MILK) === 7);
   yes('C1 cheese, a keep, never spoils', w.rot.lifeOf(CHEESE) === 0);
   yes('C1 ale, a potion, salt and a sword never spoil',
@@ -251,7 +259,32 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   w.rot.pass(COOK, t + 60000);
   yes('E6 a write that fails moves no clock, so the day is taken on the next look',
       w.packClock[COOK].ms === DAY - 1 && w.packClock[COOK].at === t);
+  yes('E6 and it is logged (#5284)', w.logged.some(function (l) { return /the goods of ff000001 were refused; the pack clock is as it was/.test(l); }));
   w.failWrite = false;
+  // A clock that is refused (#5284): before, the food was aged and the
+  // clock stayed, so the next look took the same day again.
+  w.logged = [];
+  w.failClock = 1;
+  const writesBefore = w.writes;
+  w.rot.pass(COOK, t + 60000);
+  yes('E6 a pack clock that is refused leaves the food as it was, and is logged (#5284)',
+      w.inv[COOK][0].name === 'Venison (3 days left)' && w.writes === writesBefore &&
+      w.packClock[COOK].ms === DAY - 1 && w.packClock[COOK].at === t &&
+      w.logged.some(function (l) { return /could not move the pack clock of ff000001/.test(l); }));
+  w.rot.pass(COOK, t + 60000);
+  w.rot.pass(COOK, t + 60000);
+  yes('E6 so the next look takes that day once, and only once (#5284)', w.inv[COOK][0].name === 'Venison (2 days left)');
+  w.inv[COOK] = [e(VENISON, 1, 'Venison (3 days left)')];
+  w.packClock[COOK] = { at: t, ms: DAY - 1 };
+  w.logged = [];
+  w.failWrite = true;
+  w.failClockAfter = 1;
+  w.failClock = 1;
+  w.rot.pass(COOK, t + 60000);
+  w.failWrite = false;
+  yes('E6 goods refused and the clock refused going back is logged as days not taken (#5284)',
+      w.inv[COOK][0].name === 'Venison (3 days left)' &&
+      w.logged.some(function (l) { return /could not put back the pack clock of ff000001/.test(l); }));
   const before = w.writes;
   w.inv[COOK] = [e(ALE, 1)];
   w.rot.pass(COOK, t + 120000);
@@ -268,6 +301,17 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
       r0.turned === 0 && w.chestClock[CHEST].at === t0 && w.chestClock[CHEST].days === 0 &&
       w.inv[CHEST].filter(function (x) { return x.name === 'Venison (6 days left)'; }).length === 1);
   yes('F1 and names plain food in it', w.inv[CHEST].filter(function (x) { return x.baseId === SALMON && / \(7 days left\)$/.test(x.name); }).length === 1);
+  // A chest clock that is refused (#5284) leaves the chest as it was.
+  w.failClock = 1;
+  w.rot.opened(CHEST, COOK, t0 + 3 * DAY + 5);
+  yes('F2 a chest clock that is refused takes nothing off, and is logged (#5284)',
+      w.inv[CHEST].filter(function (x) { return x.name === 'Venison (6 days left)'; }).length === 1 && w.chestClock[CHEST].days === 0 &&
+      w.logged.some(function (l) { return /could not move the chest clock of 10a001/.test(l); }));
+  w.failWrite = true;
+  w.rot.opened(CHEST, COOK, t0 + 3 * DAY + 5);
+  w.failWrite = false;
+  yes('F2 a chest whose goods are refused keeps its clock as it was (#5284)',
+      w.chestClock[CHEST].at === t0 && w.chestClock[CHEST].days === 0);
   w.rot.opened(CHEST, COOK, t0 + 3 * DAY + 5);
   yes('F2 three real days later three come off, offline or not',
       w.inv[CHEST].filter(function (x) { return x.name === 'Venison (3 days left)'; }).length === 1 && w.chestClock[CHEST].days === 3);
@@ -324,7 +368,9 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
 (function () {
   const w = world();
   yes('G1 a dish comes off the pot at its full life', w.rot.outputName(BEEF_STEW) === S.names[DESC[BEEF_STEW]] + ' (14 days left)');
-  yes('G1 and a fine dish too', w.rot.outputName(FINE_SOUP) === S.names[DESC[FINE_SOUP]] + ' (14 days left)');
+  yes('G1 Cook-made and fine food names retain identity and shelf life',
+    w.rot.outputName(FINE_SOUP) === S.names[DESC[FINE_SOUP]] + ' (14 days left)' &&
+    w.rot.outputName(COOKED_SOUP) === 'Cook-made ' + S.names[DESC[SOUP]] + ' (14 days left)');
   yes('G1 an output that never spoils is not named', w.rot.outputName(ALE) === '' && w.rot.outputName(SWORD) === '');
   yes('G2 plain inputs and food with its days on it may go into a craft',
       w.rot.inputRefusal([{ baseId: VENISON, count: 1 }, { baseId: VENISON, count: 1, name: 'Venison (2 days left)' },
@@ -333,6 +379,11 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
       w.rot.inputRefusal([{ baseId: SWORD, count: 1, name: 'Iron Sword (85%)' }]) ===
       'Your Iron Sword (85%) cannot go into that. Keep it, or use a plain one.');
   yes('G3 nor food somebody else named', w.rot.inputRefusal([{ baseId: VENISON, count: 1, name: 'Grandma\'s Venison' }]) !== '');
+  const worn = { baseId: SWORD, count: 1, name: 'Iron Sword (85%)' };
+  yes('G4 the piece an enchantment goes on is let through by name, and nothing else is (#4608)',
+      w.rot.inputRefusal([worn, { baseId: SWORD - 1, count: 1 }], worn) === '' &&
+      w.rot.inputRefusal([worn, { baseId: VENISON, count: 1, name: 'Grandma\'s Venison' }], worn) !== '' &&
+      w.rot.inputRefusal([{ baseId: SWORD, count: 1, name: 'Iron Sword (85%)' }], worn) !== '');
 })();
 
 // ------------------------------------------------ H. preserving --
@@ -353,7 +404,7 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   const v = w.rot.view(COOK);
   yes('H2 the panel lists only raw food not yet preserved, the nearest to spoiling first',
       v.may && v.rows.length === 2 && v.rows[0].left === 2 && v.rows[1].left === 5 && v.rows[1].count === 3 &&
-      v.rows[0].base === VENISON.toString(16) && v.rows[0].name === 'Venison');
+      v.rows[0].base === encodeURIComponent(VENISON.toString(16) + ':Skyrim.esm') && v.rows[0].name === 'Venison');
   yes('H2 and what the cook carries for it', v.salt === 2 && v.wood === 1 && v.fire === false && v.perWood === 5);
 
   const s = w.rot.preserve(COOK, 'salt', { baseId: VENISON, left: 5, name: 'Venison' });
@@ -367,14 +418,22 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H5 smoking away from a fire is refused, and nothing is used',
       !w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 2, name: 'Venison' }).ok &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; })[0].count === 1);
+  w.pot = true;
+  yes('H5 a cold pot cannot start smoking', w.rot.view(COOK).pot && !w.rot.view(COOK).fire && !w.rot.preserve(COOK,'smoke',{baseId:VENISON,left:4,name:'Venison'}).ok);
   w.fire = true;
+  yes('H6 the hot pot view permits smoke', w.rot.view(COOK).pot && w.rot.view(COOK).fire);
   w.inv[COOK].push(e(VENISON, 7, 'Venison (4 days left)'));
   const k = w.rot.preserve(COOK, 'smoke', { baseId: VENISON, left: 4, name: 'Venison' });
-  yes('H6 one Firewood smokes 5 pieces at a lit fire',
-      k.ok && w.inv[COOK].filter(function (x) { return x.name === 'Venison (smoked)'; })[0].count === 5 &&
+  const pendingSmoke = w.inv[COOK].find(function (x) { return /Venison \(smoking until \d+\)$/.test(x.name || ''); });
+  const deadline = pendingSmoke ? Number(/(\d+)\)$/.exec(pendingSmoke.name)[1]) : 0;
+  yes('H6 one Firewood starts smoking 5 pieces at a lit fire',
+      k.ok && pendingSmoke && pendingSmoke.count === 5 && deadline > Date.now() &&
       w.inv[COOK].filter(function (x) { return x.name === 'Venison (4 days left)'; })[0].count === 2 &&
       w.inv[COOK].filter(function (x) { return x.baseId === WOOD; }).length === 0 &&
-      k.line === '5 of your Venison are smoked and will not spoil. You used a Firewood.');
+      /smoking for 90 seconds/.test(k.line));
+  yes('H6 the server view exposes the pending smoking stack', w.rot.view(COOK).smoking.some(function (row) { return row.count === 5; }));
+  yes('H6 before the deadline the stack is still smoking', w.rot.aged([pendingSmoke],0,deadline-1).entries[0].name===pendingSmoke.name);
+  yes('H6 after the deadline the same stack is preserved without spending more wood', w.rot.aged([pendingSmoke],0,deadline).entries[0].name==='Venison (smoked)');
   yes('H7 a cooked dish is not preserved', !w.rot.preserve(COOK, 'salt', { baseId: BEEF_STEW, left: 9, name: S.names[DESC[BEEF_STEW]] }).ok);
   yes('H7 nor food that is not in the pack any more', w.rot.preserve(COOK, 'salt', { baseId: VENISON, left: 6, name: 'Venison' }).line ===
       'That food is not in your pack any more.');
@@ -385,7 +444,7 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H8 a pack that cannot be written uses nothing', !f.ok && w.inv[COOK].filter(function (x) { return x.baseId === SALT; })[0].count === 5);
 
   w.shown = [];
-  const said = w.rot.panel(COOK, ['salt', VENISON.toString(16), '2', 'Venison']);
+  const said = w.rot.panel(COOK, ['salt', encodeURIComponent(VENISON.toString(16) + ':Skyrim.esm'), '2', 'Venison']);
   yes('H9 a row\'s button is the words after /preserve, and the panel is drawn again',
       /^Your Venison is salted/.test(said) && w.shown.length === 1 && w.shown[0].v.open === true);
   w.rot.panel(COOK, []);
@@ -397,11 +456,39 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H10 a cook carrying raw food has the inventory line', w.lines[COOK] === true);
   w.inv[COOK] = [e(VENISON, 1, 'Venison (smoked)')];
   w.rot.pass(COOK, 2e12 + 1000);
-  yes('H10 and loses it once all of it is preserved', w.lines[COOK] === false);
+  yes('H10 preserved food keeps the inventory line to open the Preserved view', w.lines[COOK] === true && w.rot.view(COOK).kept.length === 1);
   delete w.cooks[STRANGER];
   w.inv[STRANGER] = [e(VENISON, 1, 'Venison (5 days left)')];
   w.rot.pass(STRANGER, 2e12);
   yes('H10 somebody who is not a cook never has it', w.lines[STRANGER] === false);
+})();
+
+// A countdown refresh commits the pack before revealing completion or
+// accepting a stale raw row. It uses the same idempotent spoilage clock.
+(function () {
+  const w = world();
+  const now = Date.now();
+  w.cooks[COOK] = 'hearthcook';
+  w.inv[COOK] = [e(VENISON, 2, 'Venison (smoking until ' + (now - 1000) + ')'), e(SALT, 3)];
+  yes('H11 an expired smoke remains pending in a read-only view until the pack commits',
+      w.rot.view(COOK).smoking.length === 1 && w.rot.view(COOK).kept.length === 0);
+  w.failWrite = true;
+  w.rot.panel(COOK, []);
+  yes('H11 a refused pack update cannot announce completed smoke',
+      w.shown.at(-1).v.smoking.length === 1 && w.shown.at(-1).v.kept.length === 0 && !!w.shown.at(-1).v.note);
+  w.failWrite = false;
+  w.rot.panel(COOK, []);
+  yes('H11 the next refresh commits the smoked food before reporting it',
+      w.inv[COOK].some(x=>x.name === 'Venison (smoked)') && w.shown.at(-1).v.kept.length === 1);
+  const writes=w.writes;
+  w.rot.panel(COOK, []);
+  yes('H11 repeated refresh cannot replace the food or consume another resource', w.writes === writes && w.inv[COOK].find(x=>x.baseId===SALT).count===3);
+  w.inv[COOK] = [e(VENISON, 1, 'Venison (1 day left)'), e(SALT, 1)];
+  w.packClock[COOK]={at:Date.now()-1000,ms:DAY-500};
+  const answer=w.rot.panel(COOK,['salt',encodeURIComponent(DESC[VENISON]),'1','Venison']);
+  yes('H11 a stale action cannot salt food which has reached the spoil date',
+      /not in your pack/.test(answer) && w.inv[COOK].find(x=>x.baseId===SALT).count===1 &&
+      w.shown.at(-1).v.spoiled.length===1);
 })();
 
 // ------------------------------------------------- I. the wiring --
@@ -410,8 +497,37 @@ yes('I1 every press on a container is handed to the spoilage block before the en
     !!activate && /rot\.pressed\(casterRefrId, refrId, baseDesc, Date\.now\(\)\)/.test(activate));
 const craft = slice(gm, 'mp.onCraft = guard(\'onCraft\'', '\n});');
 yes('I2 a craft with a named input that is not food is refused before anything else is done',
-    !!craft && /inputRefusal\(arguments\[6\]\)/.test(craft) && /if \(namedNo\) \{[\s\S]{0,400}return false;/.test(craft) &&
-    craft.indexOf('inputRefusal(arguments[6])') < craft.indexOf('recipeSetInGame('));
+    !!craft && /inputRefusal\(arguments\[6\], piece\)/.test(craft) && /if \(namedNo\) \{[\s\S]{0,400}return false;/.test(craft) &&
+    craft.indexOf('inputRefusal(arguments[6], piece)') < craft.indexOf('recipeSetInGame('));
+/*
+  #4608. The piece an enchantment goes on is the one input of the output's
+  own record, off a named stack, in a craft with no recipe whose effects
+  the engine named and whose output is under the runtime line. It keeps its
+  name through craftOutput once the bench allowed the enchantment.
+*/
+const pieceSrc = slice(gm, 'function enchantedPiece(', '\n  }\n');
+const keepSrc = slice(gm, 'function keepPieceName(', '\n  }\n');
+const set = [];
+const box = { mp: { set: function (id, prop, value) { set.push([id, prop, value]); } }, log: function () {} };
+vm.createContext(box);
+vm.runInContext(pieceSrc + '\n' + keepSrc + '\nthis.enchantedPiece = enchantedPiece; this.keepPieceName = keepPieceName;', box);
+const GEM = 0x2e4e3;
+const ench = [{ baseId: GEM, count: 1 }, { baseId: SWORD, count: 1, name: 'Iron Sword (Masterwork) (85%)' }];
+yes('I8 an enchantment finds its piece by the output\'s record when it came off a named stack (#4608)',
+    !!pieceSrc && box.enchantedPiece(SWORD, 0, [0x4605a], ench) === ench[1]);
+yes('I8 and finds none for a plain piece, a recipe, a brew, or a craft with no effects named',
+    box.enchantedPiece(SWORD, 0, [0x4605a], [{ baseId: GEM, count: 1 }, { baseId: SWORD, count: 1 }]) === null &&
+    box.enchantedPiece(SWORD, 0x1234, [0x4605a], ench) === null &&
+    box.enchantedPiece(0xff800010, 0, [0x3eb15], [{ baseId: 0xff800010, count: 1, name: 'x' }]) === null &&
+    box.enchantedPiece(SWORD, 0, null, ench) === null);
+box.keepPieceName(0x14, ench[1]);
+yes('I8 the enchanted piece is given the name the piece had, through craftOutput',
+    !!keepSrc && set.length === 1 && set[0][0] === 0x14 && set[0][1] === 'craftOutput' &&
+    JSON.stringify(set[0][2]) === JSON.stringify({ name: 'Iron Sword (Masterwork) (85%)' }));
+yes('I8 onCraft asks for the piece before the named input gate, and names it only when the recipeless gate allowed it',
+    !!craft && craft.indexOf('const piece = enchantedPiece(craftedItemBaseId, recipeId, effects, arguments[6]);') >= 0 &&
+    craft.indexOf('const piece = enchantedPiece(') < craft.indexOf('inputRefusal(arguments[6], piece)') &&
+    /const made = recipelessCraft\(actorId, craftedItemBaseId, workbenchId, effects, inputs\);\s*if \(made !== false && piece\) \{ keepPieceName\(actorId, piece\); \}\s*return made;/.test(craft));
 yes('I3 a dish is named after cookedOutput, qualityOutput and wovenOutput have had their say',
     !!craft && /cookedOutput\(actorId, row\);\s*qualityOutput\(actorId, row, margin\);\s*wovenOutput\(actorId, row\);\s*spoilingOutput\(actorId\);/.test(craft));
 const spoilingFn = slice(gm, 'function spoilingOutput(actorId) {', '\n}');
@@ -429,17 +545,17 @@ yes('I6 cold storage is the season block\'s snowy climates and its high mountain
 
 const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
 yes('I7 the client loads the preserving page', !!overlays && overlays[1].indexOf('\'thornswood-preserve.js\'') >= 0);
-yes('I7 the key is the friend key, read again with it from the settings (#3126), and asked before the friend key\'s own work',
+yes('I7 the key is FriendKey, read again from the settings (#3126), and Add friend has its own',
     /\n  let PRESERVE_KEY = FRIEND_KEY;/.test(front) &&
     /function readKeys\(text\) \{[\s\S]*\n    PRESERVE_KEY = FRIEND_KEY;[\s\S]*\n    PRESERVE_NAME = keyName\(PRESERVE_KEY\);[\s\S]*?\n  \}/.test(front) &&
-    front.indexOf('e.code === PRESERVE_KEY && preservePress()') >= 0 &&
-    front.indexOf('e.code === PRESERVE_KEY && preservePress()') < front.indexOf('if (e.code === FRIEND_KEY) { lookVerb(\'friend\'); return; }'));
+    front.indexOf('code === PRESERVE_KEY && preservePress()') >= 0 &&
+    front.indexOf("if (lookMatches('Friend',e)) return lookVerb('friend');") >= 0);
 yes('I7 the key only works in the inventory with something to preserve, and asks for the panel',
     /function preservePress\(\) \{[\s\S]{0,600}isMenuOpen\(INVENTORY_MENU\)[\s\S]{0,300}preserveCan\(\)[\s\S]{0,400}tellServer\('\/preserve'\)/.test(front));
 yes('I7 the inventory line reads "Salt or smoke your food" above the furniture line',
     front.indexOf('\'Salt or smoke your food\'') >= 0 && /PRESERVE_CSS = REPAIR_CSS\.replace\('bottom:12%', 'bottom:27%'\)/.test(front));
 yes('I8 the panel\'s buttons send /preserve salt and /preserve smoke with the row, and nothing tells anyone to type them',
-    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' ' \+ row\.name\)/.test(ui) &&
+    /net\('\/preserve ' \+ how \+ ' ' \+ row\.base \+ ' ' \+ row\.left \+ ' @' \+ count \+ ' ' \+ row\.name\)/.test(ui) &&
     !/type \/preserve/i.test(ui) && !/type \/preserve/i.test(front));
 yes('I9 the server\'s view reaches the page through its property', /window\.thornswoodPreserve\.setData\(d\)/.test(block));
 

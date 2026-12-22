@@ -104,7 +104,7 @@ yes('the door writes it into allowed.json, and keeps it for a profile Discord co
 yes('the seats block no longer borrows the chat commands staff check',
     !/__thornswoodIsStaff/.test(block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
 yes('the online count file carries max, how many wait, and whether it is full',
-    /restarting: restarting, max: max, line: line, full: full/.test(src));
+    /now: n, at: Date\.now\(\), max: max, line: line, full: full/.test(src));
 yes('and max is every seat, the number and the staff seats over it, from the seats block',
     /var capNow = seatsApi \? seatsApi\.cap\(settingsNow\) : 0;\s*max = capNow \? capNow \+ seatsApi\.staffSeats\(settingsNow\) : 0;/.test(src) &&
     !/max = Number\(\(mp\.getServerSettings\(\) \|\| \{\}\)\.thornswoodMostOnline\)/.test(src));
@@ -206,8 +206,8 @@ yes('the 26th asks from the menu and is put in line', r.want(126) === 'joined' &
 r.tick(1000);
 yes('the 27th asks and is put behind', r.want(127) === 'joined');
 r.tick();
-yes('the 26th is told they are 1st in line', JSON.stringify(r.lastLine(126)) === JSON.stringify({ place: 1, of: 2 }));
-yes('the 27th is told they are 2nd', JSON.stringify(r.lastLine(127)) === JSON.stringify({ place: 2, of: 2 }));
+yes('the 26th is told they are 1st in line', r.lastLine(126).place === 1 && r.lastLine(126).of === 2 && r.lastLine(126).now === 25 && r.lastLine(126).cap === 25 && r.lastLine(126).eta === null);
+yes('the 27th is told they are 2nd', r.lastLine(127).place === 2 && r.lastLine(127).of === 2);
 yes('online.json would say 2 waiting, full', api.status().line === 2 && api.status().full === true);
 const before = r.lines.length;
 r.tick();
@@ -499,7 +499,7 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
     /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
-    /<button class="btn2 turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*line: lineSays/.test(page));
+    /<button class="btn2 turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));
 yes('the waiting words say there is nothing to do until their turn',
@@ -517,10 +517,12 @@ yes('the front asks the server the page belongs to: 3000 for main, the port plus
 yes('the front joins the relay only with this character own voice token, and asks the launcher for one',
     /if \(!tok \|\| tokenProfile\(tok\) !== lineId\) \{/.test(front) &&
     /function tokenProfile\(tok\) \{ return Number\(String\(tok \|\| ''\)\.split\('\.'\)\[1\]\) \|\| 0; \}/.test(front) &&
-    /askToken\(lineId\)/.test(front));
-yes('the front says /line every ten seconds, sends the pass, and tells the client to stay',
+    /askTokenOver\(lineId, tok\)/.test(front));
+// The client waits for the pick however long the line takes (#7687), so
+// nothing tells it to stay.
+yes('the front says /line every ten seconds and sends the pass',
     /const LINE_EVERY_MS = 10000;/.test(front) && /thornswoodNet\.say\("\/line",\{quiet:true\}\)/.test(front) &&
-    /'\/joinpass ' \+ pass/.test(front) && /sendMessage\("thornswood","stay"\)/.test(front));
+    /'\/joinpass ' \+ pass/.test(front) && !/sendMessage\("thornswood","stay"\)/.test(front));
 yes('closing the game from the page gives the place up', /log\('menu: closing the game, asked from the character choice page'\);[\s\S]{0,80}try \{ lineLeave\(\); \} catch \(e\) \{ \}/.test(front));
 yes('the words on the page have no em dash and never the forbidden word',
     clean((page.match(/KEEP_OPEN = [\s\S]*?;\n/) || [''])[0]) && clean((page.match(/function lineSays[\s\S]*?\n  \}\n/) || [''])[0]));
@@ -617,6 +619,8 @@ async function join(standing, status, channel) {
     chars: require('../site/lib/characters'),
     body: async function () { return JSON.stringify({ ticket: 'D1', profileId: 4242, channel: channel || '' }); },
     readTicket: function (s) { return s ? { d: String(s), n: 'name' } : null; },
+    // A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+    makeTicket: function (d) { return String(d); },
     standing: async function () {
       return Object.assign({ id: 'D1', name: 'name', inGuild: true, banned: false, play: true,
                              dev: false, admin: false, staffRole: false, roles: ['Playtester'] }, standing || {});
@@ -644,6 +648,12 @@ async function join(standing, status, channel) {
     slotsFor: function () { return 2; },
     sendJson: function (r, c, obj) { sent = { code: c, obj: obj }; return sent; },
     console: { log: function () { }, error: function () { } }
+  };
+  // The routes read their body with lib/http.js bodyObject (#4382): JSON, and an object.
+  if (env.body && !env.bodyObject) env.bodyObject = async function () {
+    const v = JSON.parse(await env.body.apply(null, arguments));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+    return v;
   };
   const names = Object.keys(env);
   const fn = new AsyncFunction(names.join(','), route + '\nreturn "fell through";');

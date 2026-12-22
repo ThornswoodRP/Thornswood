@@ -120,7 +120,7 @@ async function siteChecks() {
   const dlBody = pagebody(stated.body);
   yes('A6 with tw-age-18 holding the policy, among other cookies, its first response is the page', stated.status === 200 &&
       !!dlBody && /^<h1>Download<\/h1>/.test(dlBody));
-  yes('A7   with the steps and the download button', !!dlBody && dlBody.indexOf('then four steps</h2>') > 0 &&
+  yes('A7   with the steps and the download button', !!dlBody && dlBody.indexOf('then five steps</h2>') > 0 &&
       dlBody.indexOf('<a class="btn first" href="/file/Thornswood-Tools.exe">Download the installer</a>') > 0 &&
       dlBody.indexOf(H) > 0 && dlBody.indexOf('11-9-2026 4:31 PM') > 0);
   yes('A8   and no gate', stated.body.indexOf('id="ageGate"') < 0);
@@ -222,15 +222,16 @@ async function pageChecks(apiHtml) {
   yes('B3   and its button gets its click, and the focus', typeof gate.els.ageYes.listeners.click === 'function' &&
       gate.els.ageYes.focused === true);
   gate.els.ageYes.listeners.click();
-  yes('B4   and a press keeps the statement, as on /join', /tw-age-18/.test(Object.keys(gate.store).join()));
+  yes('B4   and a press keeps the statement', /tw-age-18/.test(Object.keys(gate.store).join()));
 
   const stored = runPage('gate', 'store', apiHtml);
   await tick();
   yes('B5 a statement kept in localStorage alone asks /api/downloads for the body and shows it',
       stored.fetched.indexOf('/api/downloads') >= 0 && stored.shown.length === 1 && stored.shown[0] === apiHtml);
   yes('B6 home.js no longer builds the Downloads page itself',
-      HOME_JS.indexOf('Download the installer') < 0 && HOME_JS.indexOf('then four steps') < 0);
-  yes('B7 and its own gate is for /join alone', /var AGE_PATHS = \{ '\/join': 1 \};/.test(HOME_JS));
+      HOME_JS.indexOf('Download the installer') < 0 && HOME_JS.indexOf('then five steps') < 0);
+  yes('B7 and draws no gate of its own: the site sends it on /join too (#5624)',
+      HOME_JS.indexOf('function showAgeGate') < 0 && HOME_JS.indexOf('AGE_PATHS') < 0);
 }
 
 (async function main() {
@@ -238,7 +239,7 @@ async function pageChecks(apiHtml) {
     const got = await siteChecks();
     await pageChecks(got.dlBody || '<h1>Download</h1>');
   } catch (e) {
-    fail++; console.log('FAIL  the harness itself threw: ' + (e && e.stack || e));
+    fail++; console.log('FAIL  the harness itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   } finally {
     if (srv && srv.exitCode === null) {
       const gone = new Promise((r) => srv.once('exit', r));

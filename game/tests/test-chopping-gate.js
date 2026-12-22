@@ -79,7 +79,7 @@ const chopB = chopA < 0 ? -1 : src.indexOf('\n}\n', src.indexOf('function chopWo
 const chopping = (chopA >= 0 && chopB >= 0) ? src.slice(chopA, chopB + 3) : null;
 const handler = cut("mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});\n');
 const loot = cut('function loot(actorId, refrId, baseDesc) {', '\n}\n');
-const benchGate = cut('function benchGate(actorId, baseDesc) {', '\n}\n');
+const benchGate = cut('function benchGate(actorId, baseDesc, withoutStations = false) {', '\n}\n');
 const halfGate = cut('function halfGate(actorId, half, rank, refusal) {', '\n}\n');
 const gateHalf = cut('  function gateHalf(actorId, half, rank, refusal) {', '\n  }\n');
 const allowM = /^const ALLOW = \{ thornswoodAllow: true \};$/m.exec(src);
@@ -130,7 +130,7 @@ yes('ALLOW, NO_PROFESSION, STATIONS, ITEMS and the bench tables read',
 // Skyrim.esm 00. Positions are the placed references' own, from the same read.
 const REFS = {
   // Tamriel, a common block on the road out of Solitude, nowhere near
-  // Djinn's three points (test-chopping-blocks.js has it at the same spot).
+  // Djinn's three points.
   0x000b3949: { base: COMMON, pos: [-75967.2734, 90795.7109, -13881.7363] },
   // The three ash blocks, DLC2SolstheimWorld.
   0x0402b1a4: { base: ASH, pos: [29909.4, 37515.2, 422.5] },
@@ -191,12 +191,13 @@ function server() {
     'mp', 'guard', 'globalThis', 'log', 'notify', 'say', 'Date',
     'STATIONS', 'ITEMS', 'BENCH_BY_BASE', 'BENCH_ACCESS', 'NO_PROFESSION',
     'stateOf', 'P', 'toolGate', 'addItem', 'creditWork', 'wearTool',
-    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'bless',
+    'kindIsContainer', 'mineSalt', 'burnCharcoal', 'SHRINES', 'FACTION_ALTARS', 'bless',
     'isCrop', 'farmActivate', 'isFish', 'fish', 'isGame', 'game',
     'isPlant', 'harvest', 'putBack', 'isVein', 'mineOre',
     'isCarcass', 'HUNTS_BY_BASE', 'classGate', 'swingEnd'
   ];
-  const body = 'function economyGathered() { }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
+  // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
+  const body = 'function isStationRow() { return false; }\nfunction stationSmith() { return null; }\n' + 'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + 'function idOf() { return 0; }\n' + allowM[0] + '\n' + halfGate + '\n' + gateHalf + '\n' + benchGate + '\n' +
     loot + '\n' + chopping + '\n' +
     'globalThis.__thornswoodCharacter = { gateHalf: gateHalf };\n' +
     handler + '\n' +
@@ -230,7 +231,7 @@ function server() {
     function () { return null; },
     branch('kindIsContainer', false),
     branch('mineSalt', 'SALT'), branch('burnCharcoal', 'KILN'),
-    {}, branch('bless', 'SHRINE'),
+    {}, {}, branch('bless', 'SHRINE'),
     branch('isCrop', false), branch('farmActivate', 'CROP'),
     branch('isFish', false), branch('fish', 'FISH'),
     branch('isGame', false), branch('game', 'GAME'),
@@ -294,15 +295,15 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
 
   // G2: SOMEBODY WHO IS NOT A WOODWORKER. Refused at the common block with
   // the Woodwright line, before the axe is asked about, nothing handed over,
-  // the press blocked, and swingEnd kicked so the local axe loop stops (#842).
-  // The same at ash.
+  // and the press blocked. Nothing is undone: the client waited for this
+  // answer (#4598), so no axe loop started on their machine. The same at ash.
   {
     const s = server();
     const common = s.press('smith', 0x000b3949);
     yes('G2 a Smith at the common block is refused with the Woodwright line (' + show(common) + ')',
         common.ret === 'blocked' && common.firewood === 0 && common.other === 0 &&
         common.told.length === 1 && /only a woodworker who took Woodwright/i.test(common.told[0]) &&
-        !common.session && !common.axeAsked && common.kicked);
+        !common.session && !common.axeAsked && !common.kicked);
     ASH_REFS.forEach(function (ref) {
       const s2 = server();
       const ash = s2.press('smith', ref);
@@ -317,13 +318,13 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
     const c3 = server().press('fresh', 0x000b3949);
     const a3 = server().press('fresh', ASH_REFS[0]);
     yes('G3 no profession: told to press K at the common block (' + show(c3) + ')',
-        c3.ret === 'blocked' && c3.firewood === 0 && c3.told[0] === noProfM[1] && c3.kicked);
+        c3.ret === 'blocked' && c3.firewood === 0 && c3.told[0] === noProfM[1] && !c3.kicked);
     yes('G3 and exactly the same at the ash block (' + show(a3) + ')', same(a3, c3));
 
     const c4 = server().press('bare', 0x000b3949);
     const a4 = server().press('bare', ASH_REFS[0]);
     yes('G4 no axe: refused for the tool at the common block (' + show(c4) + ')',
-        c4.ret === 'blocked' && c4.firewood === 0 && /^You need a /.test(c4.told[0] || '') && c4.kicked);
+        c4.ret === 'blocked' && c4.firewood === 0 && /^You need a /.test(c4.told[0] || '') && !c4.kicked);
     yes('G4 and exactly the same at the ash block (' + show(a4) + ')', same(a4, c4));
   }
 
@@ -364,13 +365,15 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
         ASH_REFS.every(function (ref) { return s.api.blockIsOff(ref) === null; }));
     const off = s.press('wright', 0x000abf83);
     yes('G6 the Dragon Bridge block is still nobody\'s (' + show(off) + ')',
-        off.ret === 'blocked' && off.firewood === 0 && /^Nobody works this block/.test(off.told[0] || '') && off.kicked);
+        off.ret === 'blocked' && off.firewood === 0 && /^Nobody works this block/.test(off.told[0] || '') && !off.kicked);
   }
 }
 
 
-// G7: THE SOURCE SAYS THE KICK. chopWood must call swingEnd on every refuse
-// path (#842), and must not call it on a paid press.
+// G7: THE SOURCE SAYS WHEN THE SWING IS ENDED. A refused press starts nothing
+// since the client waits for the server at a chopping block (#4598), so
+// chopWood ends the swing only on a fall of the axe it refuses (fromSwing),
+// never on a press, and never on a paid one.
 {
   const code = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
   const fn = cut('function chopWood(actorId, refrId, fromSwing) {', '\n}\n') ||
@@ -389,12 +392,51 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
              })();
   yes('G7 chopWood is still in the gamemode', !!fn);
   if (fn) {
-    const ends = (fn.match(/swingEnd\s*\(/g) || []).length;
-    yes('G7 chopWood calls swingEnd on refuse paths (' + ends + ' times)', ends >= 4);
-    yes('G7 chopWood names the #842 kick', /#842/.test(fn));
+    const body = fn.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+    const ends = (body.match(/swingEnd\s*\(/g) || []).length;
+    const guarded = (body.match(/if \(fromSwing\) \{ swingEnd\(actorId\);/g) || []).length;
+    yes('G7 every swingEnd in chopWood is under fromSwing (' + guarded + ' of ' + ends + ')',
+        ends >= 4 && guarded === ends);
+    yes('G7 chopWood names #4598', /#4598/.test(fn));
   }
 }
 
 console.log('');
+
+{
+  const front = fs.readFileSync(path.join(REPO_DIR, 'game/plugins/thornswood-front.js'), 'utf8');
+  const start = front.indexOf('  let hasWoodChopImpact = false;');
+  const end = front.indexOf('    WHAT THE GAME SAYS IS IN EACH HAND', start);
+  const watch = front.slice(start, front.lastIndexOf('  /*', end));
+  function replay(native) {
+    const commands = [];
+    let impact, send;
+    const sp = {
+      on(event, fn) {
+        if (!native || event !== 'woodChopImpact') throw new Error('Event unavailable');
+        impact = fn;
+      },
+      hooks: {sendAnimationEvent: {add({enter}) { send = name => enter({animEventName:name}); }}}
+    };
+    require('node:vm').runInNewContext(watch, {sp, tellServer: command => commands.push(command), say() {}});
+    return {commands, send, impact};
+  }
+  yes('G8 the axe watcher is in the client', start >= 0 && end > start);
+  const local = replay(true);
+  local.send('IdleWoodChopStart');
+  local.send('WoodChoppingSwing');
+  local.send('SoundPlay.NPCHumanWoodChop');
+  yes('G8 requests for animation do not count when the native source is present', local.commands.length === 0);
+  local.impact();
+  local.impact();
+  yes('G8 two native axe impacts each report one swing', local.commands.join(' ') === '/chopped /chopped');
+  const old = replay(false);
+  old.send('IdleWoodChopStart');
+  old.send('SomeOtherWeaponImpact');
+  old.send('SoundPlay.NPCHumanWoodPlace');
+  old.send('SoundPlay . NPCHumanWoodChop');
+  yes('G8 an older client only uses the exact axe annotation when available', old.commands.join(' ') === '/chopped');
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

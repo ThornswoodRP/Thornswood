@@ -15,7 +15,7 @@ import discord
 import bot_tickets
 from bot_core import (CREATOR_IDS, CREATOR_NAMES, SITE, STAFF_IDS, STAFF_NAMES,
     TICKETS, TICKETS_SAID, TICKET_DESKS, _role_hit, by_name, client, log,
-    log_channel, thread_block)
+    log_channel, thread_block, unified_ticket_channel)
 from bot_staff_channel import trouble_say
 from bot_tickets import (STAFF_LEADERSHIP_RULE, TicketModal, seat_refusal,
     ticket_refusal)
@@ -69,10 +69,11 @@ _PANEL_THREAD = ('It asks a few questions, then opens a thread only you and staf
                  'can read it.')
 _PANEL_TOP = ('**Open a ticket**\n\n'
               'Pick the one that fits. ' + _PANEL_THREAD + '\n\n')
-_PANEL_SEATS = ('**Apply: Jarl** and **Apply: Faction Leader** are '
-                'answered in character, and list only the seats nobody holds. A '
-                'Jarl is a faction leader with an application of its own, because '
-                'a hold is a seat like no other. A faction has one leader. ' +
+_PANEL_SEATS = ('**Apply: High King**, **Apply: Jarl** and **Apply: Faction '
+                'Leader** are answered in character, and list only the seats '
+                'nobody holds. The High King sits over every Jarl, and Skyrim has '
+                'one. A Jarl is a faction leader with an application of its own, '
+                'because a hold is a seat like no other. A faction has one leader. ' +
                 STAFF_LEADERSHIP_RULE + ' Somebody who holds a seat cannot apply '
                 'for staff either.')
 _PANEL_ANSWER = 'Applying for one does not give you it. Somebody reads it and answers.'
@@ -96,16 +97,6 @@ PANEL = PANEL_ALPHA
 
 def desk_panel(desk):
     """A desk's words, for the world as it is now (OPEN); PANEL for None."""
-    if desk == 'get-help':
-        return ('**Get help**\n\n'
-                'It will not install, will not start or will not connect, or '
-                'something else is wrong that staff can fix. Pick **I need help** '
-                'below. ' + _PANEL_THREAD)
-    if desk == 'report-someone':
-        return ('**Report somebody**\n\n'
-                'Something happened and it should not have. Pick **Report '
-                'somebody** below. ' + _PANEL_THREAD + ' The person you report '
-                'never sees it.')
     if desk == 'apply-to-playtest':
         if OPEN:
             return '**Apply to play**\n\n' + _PANEL_PLAY_OPEN
@@ -116,8 +107,8 @@ def desk_panel(desk):
     if desk == 'apply-for-staff':
         return ('**Apply for staff**\n\n'
                 'These are jobs rather than titles: each one is work somebody is '
-                'currently doing instead of you. Somebody who holds a Jarl seat or '
-                'leads a faction cannot apply. ' + _PANEL_THREAD + '\n\n' + _PANEL_ANSWER)
+                'currently doing instead of you. Somebody who is High King, holds a '
+                'Jarl seat or leads a faction cannot apply. ' + _PANEL_THREAD + '\n\n' + _PANEL_ANSWER)
     return PANEL
 
 # THE ONE SWITCH (#428), read off the site so there is one copy of it: the
@@ -271,6 +262,14 @@ async def ensure_panel(guild):
     desks = [(d, by_name(guild, [d])) for d, _k in TICKET_DESKS]
     here = [(d, ch) for d, ch in desks if ch is not None]
     old = by_name(guild, TICKETS)
+    unified = unified_ticket_channel(guild)
+    if unified is not None:
+        book = await log_channel(guild)
+        await desk_ready(guild, unified, None, book)
+        for old_desk in [ch for _d, ch in here] + ([old] if old else []):
+            if old_desk != unified:
+                await point_old_panel(old_desk, [(None, unified)], unified=True)
+        return
     if not here and old is None:
         names = ', '.join('#' + c.name for c in guild.text_channels) or 'none'
         log('there is no ticket channel in "%s": none of #%s, and no #%s, so there '
@@ -395,11 +394,12 @@ def moved_text(here):
             'ticket already open here stays open until staff close it.')
 
 
-async def point_old_panel(old, here):
+async def point_old_panel(old, here, unified=False):
     """The one panel of before, in a channel the desks replaced and -Prune has
        not deleted yet: its dropdown taken off, and where each desk is said.
        A ticket thread still open off it keeps working."""
-    text = moved_text(here)
+    text = (MOVED_HEAD + "\n\nOpen every new ticket in " + here[0][1].mention +
+            ". A ticket already open here stays open until staff close it." if unified else moved_text(here))
     try:
         async for m in old.history(limit=30):
             if m.author.id != client.user.id:

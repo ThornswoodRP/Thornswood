@@ -112,10 +112,10 @@ Grab `thornswood-front.log`.
 ## TEST 5. Spells stay equipped
 
 1. Read a spell tome your character can learn: a Mage with a spell point, and a
-   Novice spell of one of their two schools. Prefer Odin, Apocalypse or
-   Triumvirate over vanilla. A tome you cannot learn stays in your pack and chat
-   says which of the three you are missing (a spell point, the rank, a spell of
-   the rank below); that is the rule working, not a failure.
+   Novice spell of one of their two schools. Prefer Odin over vanilla. A tome
+   you cannot learn stays in your pack and chat says which of the three you
+   are missing (a spell point, the rank, a spell of the rank below); that is
+   the rule working, not a failure.
 2. Equip the spell.
 3. Cast it.
 4. Wait ten seconds and check it is still in your hand.
@@ -197,7 +197,7 @@ Pass if a message says what is happening and how long, then more as it counts do
 
 ## TEST 13. Field of view
 
-1. In the game press F7, then Settings at the foot of the help. On Screen and chat, Field of view should read 65.
+1. In the game press Escape, then Help, then Settings. On Screen, Field of view should read 65.
 2. Move it to 90.
 3. Open your inventory and close it, then go through a door.
 
@@ -251,4 +251,4 @@ without end is for people who are still being shown the scroll.
 
 ## Do not report these
 
-Typing in another window still moves your character. A flute, lute or drum looks wrong when you equip it and plays nothing. They come from PlayFluteLuteDrum.esp, which handles equipping one and playing it with scripts that never fire here. Use the Lute, Flute and Drum emotes instead: open the emote wheel with G, or whatever key you gave it on Settings in the game if you have moved it, then search for Lute, Flute or Drum. Mod settings menus reset every session only in QuickLoot, the instrument menu, MCM Recorder and SkyUI's favourite group and unequip options; Apocalypse, moreHUD, Atlas Map Markers, Skyrim Unbound and chfshVariousActions now keep theirs, so report one of those if it forgets. NPCs keep moving when nobody is near them now, and what comes next for them is on the roadmap, so report an NPC only if it stands still or does something the Known Issues page does not already describe. You cannot save.
+Typing in another window still moves your character. Mod settings menus keep what you set between sessions: QuickLoot, SkyUI's favourite groups and unequip options, moreHUD and chfshVariousActions keep theirs, so report one of those if it forgets. NPCs keep moving when nobody is near them now, and what comes next for them is on the roadmap, so report an NPC only if it stands still or does something the Known Issues page does not already describe. You cannot save.

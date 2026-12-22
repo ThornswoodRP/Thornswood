@@ -8,7 +8,7 @@
 # Watch-Outside's cloudflare check compares this file with that address once a
 # day. When Cloudflare publishes a change, change this file, the
 # trusted_proxies line in scripts\deploy\Caddyfile with it
-# (tests\test-2995-cloudflare-front.ps1 holds the two to each other), send the
+# (scripts\tests\test-2995-cloudflare-front.ps1 holds the two to each other), send the
 # Caddyfile (Setup-Domain.ps1) and run scripts\vps\Set-WebFirewall.ps1.
 #
 # One range a line. A line starting # is a note.

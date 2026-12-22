@@ -12,11 +12,13 @@ function prepareMerchantRoleStage(population,catalog,stage,native) {
   // No supplied native callback can replace the source being admitted.
   [population,catalog,stage]=JSON.parse(JSON.stringify([population,catalog,stage]));
   if(!object(population) || !object(stage))fail();
-  const retirement=population.merchantRoster!==undefined,count=retirement?60:249;
+  // The history is every identity the guild has: the load order's traders and
+  // the townspeople the roster names (#9569), so its length is the roster's.
+  const retirement=population.merchantRoster!==undefined,count=retirement?60:(stage&&Array.isArray(stage.history)?stage.history.length:-1);
   if(retirement && (!object(population.merchantRoster) || population.merchantRoster.version!==1 ||
-      !['existing','alpha'].includes(population.merchantRoster.worldMode) || Object.keys(population.merchantRoster).length!==2 ||
+      population.merchantRoster.worldMode!=='alpha' || Object.keys(population.merchantRoster).length!==2 ||
       JSON.stringify(population.merchantHistory)!==JSON.stringify(stage.history)))fail();
-  if(!object(stage) || stage.version!==1 || !Array.isArray(stage.history) || stage.history.length!==249 ||
+  if(!object(stage) || stage.version!==1 || !Array.isArray(stage.history) || stage.history.length<60 ||
       !Array.isArray(stage.merchants) || stage.merchants.length!==60 || !object(stage.tables) ||
       !object(stage.types) || !object(catalog) || catalog.count!==count || !object(catalog.byRef) ||
       Object.keys(catalog.byRef).length!==count || !object(population) || !Array.isArray(population.keep) ||

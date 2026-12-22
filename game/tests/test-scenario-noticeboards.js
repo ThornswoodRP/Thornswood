@@ -120,7 +120,8 @@ w.run(1300);
 const n0 = noticesOnDisk();
 yes('C1 a notice: 20 gold leave her pack (' + g0 + ' to ' + gold(BRENNA) + ')', gold(BRENNA) === g0 - 20);
 yes('C1 the notice is on the board, title and body', n0.length === 1 && n0[0].title === 'Lost cat' && n0[0].text === 'Grey, answers to Whiskers' && !n0[0].job);
-yes('C1 and the hold\'s ledger has the 20', (Number(P().funds().windhelm) || 0) === fund0 + 20);
+yes('C1 and no reward is held on the ledger for a plain notice', (Number(P().funds().windhelm) || 0) === fund0);
+yes('C1 court receives the real default fee share once',w.readPrivate('property.json').dropbox.windhelm.items.find(r=>r.kind==='board-fee').count===10);
 w.moveTo(ALDIS, CITY, by(3000, 0));
 g0 = gold(ALDIS);
 w.say(ALDIS, '/notice Away::from the board');
@@ -158,6 +159,8 @@ yes('E2 the box shows her own 60', !!mine && mine.indexOf('60') >= 0);
 const item = (P().dropbox().windhelm.items || []).filter(function (x) { return x.by === 1000 && x.kind === 'gold'; })[0];
 yes('E2 the box holds it as hers, with the rent it paid', !!item && item.count === 60 && item.rent && item.rent[0].amount === 50);
 w.say(BRENNA, '/dropbox take ' + item.n + ' 60');
+// What is taken out is owed into the pack, and the server's pack tick pays it (#4258).
+w.run(1300);
 yes('E3 taking her gold back out returns it and owes the rent again (' + last(BRENNA) + ')',
     gold(BRENNA) === g0 && claimOnDisk().rent.owed === 50);
 w.activate(FRONT, ALDIS);
@@ -176,8 +179,12 @@ yes('E4 Hroki, Steward of Windhelm, sets it to 30 at the door, and what is owed 
 
 // ---------------------------------------------------------- F. restart --
 const keep = JSON.stringify(w.readPrivate('property.json'));
-function placedCount() { return w.did.filter(function (d) { return d[2] === 'placed'; }).length; }
+// The board's and the box's own bases: a restart stands up other things of
+// its own (a dungeon den's stray, #8109), which are not the board's.
+const boardBases = new Set(w.did.filter(function (d) { return d[2] === 'placed' && (d[1] === b.ref || d[1] === b.boxRef); }).map(function (d) { return d[3]; }));
+function placedCount() { return w.did.filter(function (d) { return d[2] === 'placed' && boardBases.has(d[3]); }).length; }
 const placedBefore = placedCount();
+yes('F1 the board and its box were put down before the restart (' + [...boardBases].join(', ') + ')', boardBases.size === 2 && placedBefore >= 2);
 const r = w.restart();
 if (r) { attachScenarioReservation(w); }
 yes('F1 the server restarts and the gamemode loads again', r.loaded);
@@ -187,7 +194,7 @@ const after = w.readPrivate('property.json');
 yes('F1 the notice and the job are as they were', JSON.stringify(after.notices) === JSON.stringify(JSON.parse(keep).notices));
 yes('F1 the rent is as it was', JSON.stringify(after.claims[HOUSE].rent) === JSON.stringify(JSON.parse(keep).claims[HOUSE].rent));
 yes('F1 Hroki is still the steward', w.box().__thornswoodProperty.isStewardOf(2000, 'windhelm'));
-yes('F1 the board and the box still stand, and nothing was put down again (' + (placedCount() - placedBefore) + ' placed)',
+yes('F1 the board and the box still stand, and neither was put down again (' + (placedCount() - placedBefore) + ' placed)',
     P().boards().windhelm.ref === b.ref && P().boards().windhelm.boxRef === b.boxRef && placedCount() === placedBefore);
 
 // ------------------------------------------------------------- Z. clean --
@@ -195,4 +202,12 @@ yes('Z no handler threw and nothing the engine would refuse was done (' + w.faul
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
 yes('Z the gamemode logged no handler error (' + w.logged(/\] on[A-Z][A-Za-z]+ threw/).slice(0, 2).join(' | ') + ')',
     w.logged(/\] on[A-Z][A-Za-z]+ threw/).length === 0);
+const permission=w.box().__thornswoodStaffPermissions;
+const originalAllows=permission.allows;permission.allows=(pid,key,tier)=>pid===1001&&key==='rules'&&tier==='admin';
+const adminFees=P().boardRuleRows(1001), holdFees=adminFees.find(h=>h.hold==='windhelm');
+yes('admin sees all five board categories but ordinary players do not',holdFees.rows.length===5&&P().boardRuleRows(1000)===null);
+yes('unauthorized or stale edits cannot change the real fee',!P().setBoardRule(1000,'windhelm','notice',20,50,30,25)&&!P().setBoardRule(1001,'windhelm','notice',19,50,30,25));
+yes('authorized staff can durably change a real fee and split',P().setBoardRule(1001,'windhelm','notice',20,50,30,25));
+const feeDoc=w.readPrivate('property.json');yes('fee rule saved in existing property register',feeDoc.boardFees.windhelm.notice===30&&feeDoc.boardFeeShares.windhelm.notice===25);
+permission.allows=originalAllows;
 t.done(w);

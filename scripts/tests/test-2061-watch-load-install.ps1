@@ -50,6 +50,8 @@ function Invoke-ThornswoodRemote($Target, $SshArgs, $Script) {
   $f = Join-Path $env:TS2061 'answer.txt'
   if ($Script -match 'Get-Content -LiteralPath') { $f = Join-Path $env:TS2061 'none.txt' }
   if ($Script -match "Get-Content -LiteralPath '[^']*\\load\.csv'") { $f = Join-Path $env:TS2061 'record.txt' }
+  # The far side's exit code comes back, as from the real one; 0 here.
+  $global:LASTEXITCODE = 0
   if (Test-Path -LiteralPath $f) { Get-Content -LiteralPath $f }
 }
 '@
@@ -104,7 +106,7 @@ function Invoke-ThornswoodRemote($Target, $SshArgs, $Script) {
     Write-Host '--- -Remove' -ForegroundColor Cyan
     $r = Run @('-Remove') @('the task is gone', 'the record is still at C:\Thornswood-Watch\load.csv')
     Yes '-Remove exits 0' ($r.Rc -eq 0)
-    Yes 'it deletes only Thornswood Load' ($r.Sent -match "schtasks /delete /tn 'Thornswood Load' /f")
+    Yes 'it takes off only Thornswood Load, in the root folder' ($r.Sent -match "Unregister-ScheduledTask -TaskName 'Thornswood Load' -TaskPath '\\'" -and $r.Sent -notmatch 'schtasks /delete')
     Yes 'and keeps the record' ($r.Sent -notmatch '(?i)Remove-Item|\.Delete\(' -and $r.Out -match 'record is still at')
 
     Write-Host ''

@@ -8,7 +8,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { changeOffice, departed, officesForDoor, standing };
+module.exports = { changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog };
 
 const { cfg } = require('./config');
 const { jsonFile } = require('./store');
@@ -73,7 +73,7 @@ async function memberOf(discordId) {
   const all = await guildMembers();
   if (all) {
     const hit = all[String(discordId)];
-    if (hit) return { ok: true, status: 200, body: hit };
+    if (hit) return { ok: true, status: 200, body: hit, checkedAt: membersCache.at };
     /* Absent from a COMPLETE list means not in the server, which is a 404 and
        is the one answer callers treat as certain. A list of exactly 1000 is
        the page limit rather than the whole guild, so it proves nothing about
@@ -82,7 +82,9 @@ async function memberOf(discordId) {
       return { ok: false, status: 404, code: 10007, body: null, why: 'not found' };
     }
   }
-  return await discordGet('/guilds/' + cfg.discord.guildId + '/members/' + discordId);
+  const one = await discordGet('/guilds/' + cfg.discord.guildId + '/members/' + discordId);
+  if (one.ok) one.checkedAt = Date.now();
+  return one;
 }
 
 /* What this person is allowed to do, decided by their roles in the Discord and
@@ -90,7 +92,7 @@ async function memberOf(discordId) {
    everything away at once, which is the whole reason for doing it this way. */
 async function standing(discordId) {
   const out = { id: String(discordId), inGuild: false, banned: false,
-                admin: false, play: false, dev: false, roles: [], name: '', avatar: '' };
+                admin: false, play: false, dev: false, roles: [], roleCheckedAt: 0, name: '', avatar: '' };
 
   /*
     THE FILE FIRST, AND BEFORE EVERY OTHER BRANCH.
@@ -133,6 +135,9 @@ async function standing(discordId) {
         if (me.user && me.user.avatar) out.avatar = String(me.user.avatar);
         const names = await roleNames();
         out.roles = (me.roles || []).map((id) => names[id]).filter(Boolean);
+        if (r.checkedAt && names.checkedAt && Array.isArray(me.roles) && me.roles.every((id) => typeof names[id] === 'string')) {
+          out.roleCheckedAt = r.checkedAt;
+        }
         out.staffRole = holdsStaffRole(out.roles);
         out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
         out.leads = leaderRoles(out.roles);
@@ -165,6 +170,9 @@ async function standing(discordId) {
   if (m.user && m.user.avatar) out.avatar = String(m.user.avatar);
   const names = await roleNames();
   out.roles = (m.roles || []).map((id) => names[id]).filter(Boolean);
+  if (r.checkedAt && names.checkedAt && Array.isArray(m.roles) && m.roles.every((id) => typeof names[id] === 'string')) {
+    out.roleCheckedAt = r.checkedAt;
+  }
   const has = (list) => (list || []).some((n) => out.roles.indexOf(n) >= 0);
   // The role as well as the file. Either one is a ban, because the role is
   // what a moderator reaches for in Discord and the file is what survives
@@ -176,6 +184,10 @@ async function standing(discordId) {
   out.dev = out.admin || has(cfg.access.dev);
   out.devBuild = out.admin || has(cfg.access.devBuild);
   out.company = has(cfg.access.company);
+  // A Patreon tier that goes ahead in the line at the menu (#7568).
+  out.priority = has(cfg.access.priority);
+  // The tier at the front of that line (#7593).
+  out.front = has(cfg.access.front);
   out.staffRole = holdsStaffRole(out.roles);
   out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
   out.leads = leaderRoles(out.roles);
@@ -190,6 +202,21 @@ async function standing(discordId) {
   alone. st.dev is not the same thing: the hand written admins list sets it
   for an account that holds no role at all.
 */
+// Council edits only staff roles the site is configured to recognize.
+function staffRoleCatalog(access) {
+  const admin = new Set(access?.admin || []);
+  const staff = new Set(access?.dev || []);
+  const build = new Set(access?.devBuild || []);
+  const council = (name) => typeof name === 'string' && /^(?:Owner$|Co[- ]Owner$|Lead(?: |$))/i.test(name);
+  const recognized = new Set(['Dev', 'Gamemaster', 'Trial Gamemaster', 'Loremaster',
+    'Moderator', 'Content Creator', 'Support']);
+  const excluded = new Set(['Member', 'Playtester', 'Milk Drinker', 'Talos Worshiper', 'Thalmor Boot-Licker',
+    'Sweetroll Thief', 'Banned', '@everyone']);
+  const configured = new Set([...admin, ...staff, ...build,
+    ...(access?.play || []).filter((name) => council(name) || recognized.has(name))]);
+  return [...configured].filter((name) => typeof name === 'string' && name.length > 0 && name.length <= 100 && !excluded.has(name))
+    .map((name) => ({ name, tier: admin.has(name) ? 'admin' : staff.has(name) ? 'staff' : 'member', council: council(name) }));
+}
 function holdsStaffRole(roles) {
   const mine = Array.isArray(roles) ? roles : [];
   const staff = [].concat(cfg.access.admin || [], cfg.access.dev || []);
@@ -279,6 +306,33 @@ async function jarlRoleHolders() {
       if (!out[h]) out[h] = new Map();
       out[h].set(String(id), m.nick || (m.user && (m.user.global_name || m.user.username)) || '');
     }
+  }
+  return out;
+}
+
+/*
+  The Patreon supporters on the credits page (#7592): { role name: [the
+  names of the people holding it] } for each of these role names, or null
+  when the member list cannot be read (guildMembers needs the Server Members
+  intent, and says null without it). Somebody holding more than one is
+  under the first of them, so the list goes from the top tier down. The
+  name is the one the Discord shows: the server nickname, else the
+  account's display name, else its username. Bots are left out.
+*/
+async function supportersByRole(roleOrder) {
+  const all = await guildMembers();
+  if (!all) return null;
+  const names = await roleNames();
+  const out = {};
+  for (const r of roleOrder) out[r] = [];
+  for (const id of Object.keys(all)) {
+    const m = all[id] || {};
+    if (m.user && m.user.bot) continue;
+    const held = (m.roles || []).map((r) => names[r]).filter(Boolean);
+    const tier = roleOrder.find((r) => held.indexOf(r) >= 0);
+    if (!tier) continue;
+    const name = String(m.nick || (m.user && (m.user.global_name || m.user.username)) || '').trim();
+    if (name) out[tier].push(name);
   }
   return out;
 }

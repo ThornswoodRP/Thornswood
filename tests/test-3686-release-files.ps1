@@ -117,6 +117,14 @@ function Get-SiteJson([string]$Uri) { return Get-Content -Raw -LiteralPath (Join
     $copy = Join-Path $work 'scripts/release/Publish-ReleaseFiles.ps1'
     New-Item -ItemType Directory -Path (Split-Path -Parent $copy) -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo 'scripts/release/Release-Name.ps1') -Destination (Split-Path -Parent $copy)
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts/release/Get-ScratchDir.ps1') -Destination (Split-Path -Parent $copy)   # both take their scratch folder from it (#4264)
+    # Test-ShipLocked from the checkout's own Ship-Rules.ps1, which reads the
+    # checkout's records (#4571).
+    $rulesLine = ". (Join-Path `$PSScriptRoot 'Ship-Rules.ps1')"
+    Yes 'the script takes Test-ShipLocked from Ship-Rules.ps1 (#4571)' ($src.Contains($rulesLine))
+    $src = $src.Replace($rulesLine, ". '" + (Join-Path $repo 'scripts/release/Ship-Rules.ps1').Replace("'", "''") + "'")
+    $a = $src.IndexOf('function Invoke-GitHub(')
+    $b = $src.IndexOf('function Stop-Run(')
     [IO.File]::WriteAllText($copy, $src.Substring(0, $a) + $stub + $src.Substring($b))
 
     # The site: a record naming two files, a launcher, notes, and the installer.
@@ -131,7 +139,12 @@ function Get-SiteJson([string]$Uri) { return Get-Content -Raw -LiteralPath (Join
     $f1 = [byte[]](1..40); $f2 = [byte[]](50..90)
     $s1 = Put "feed/assets/$(Sha $f1)" $f1
     $s2 = Put "feed/assets/$(Sha $f2)" $f2
-    $recText = '{"Data\\a.esp":"' + $f1.Length + ':' + $s1 + '","Data\\b.nif":"' + $f2.Length + ':' + $s2 + '",":gone:Data\\x.esp":"always",":record:files":"1"}'
+    # And a body the ship root builds, which is locked (#4571): only the
+    # site's locked folder has it, so a run that tried to copy it would stop.
+    $body = [byte[]](200..240); $sBody = Sha $body
+    New-Item -ItemType Directory -Path (Join-Path $site 'feed/locked') -Force | Out-Null
+    [IO.File]::WriteAllBytes((Join-Path $site "feed/locked/$sBody"), $body)
+    $recText = '{"Data\\a.esp":"' + $f1.Length + ':' + $s1 + '","Data\\b.nif":"' + $f2.Length + ':' + $s2 + '","Data\\meshes\\actors\\character\\character assets\\femalebody_0.nif":"' + $body.Length + ':' + $sBody + '",":gone:Data\\x.esp":"always",":record:files":"1"}'
     $rec = $enc.GetBytes($recText)
     $sRec = Put "feed/assets/$(Sha $rec)" $rec
     $exe = [byte[]](7..30); $sExe = Put "feed/assets/$(Sha $exe)" $exe
@@ -177,6 +190,7 @@ function Get-SiteJson([string]$Uri) { return Get-Content -Raw -LiteralPath (Join
     Yes '  each one GitHub''s own digest of what went up' (@($rel.assets | Where-Object { $_.name -match '^[0-9a-f]{64}$' -and $_.digest -ne ('sha256:' + $_.name) }).Count -eq 0)
     Yes '  and the installer, under its own name, the file the site lists' (@($rel.assets | Where-Object { $_.name -eq 'Thornswood-Setup.exe' -and $_.digest -eq "sha256:$sInst" }).Count -eq 1)
     Yes '  and nothing else' ($names.Count -eq 6)
+    Yes '  never the locked body the record names, and it says so (#4571)' ($names -notcontains $sBody -and $r.Out -match '1 locked file\(s\) the record names stay off the Release')
     $calls = @($g.calls).Count
     $r = Run $tagNew
     $g = Get-Fake

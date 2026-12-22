@@ -53,12 +53,14 @@ What is NOT covered today, which is what this issue is about:
   sha256 the feed names, and the feed is protected only by https and by who
   can write `C:\Thornswood-Docs\feed` over ssh. Whoever can write the feed
   can change both a pack and its hash.
-- Until the switch-over (section 7), the runner's exe is signed later on
-  One, so the draft release holds unsigned bytes and a `SHA256SUMS` for
-  them, and the published file has a different hash from the draft's.
-  Decided (section 8): release.yml signs on GitHub's runner through a
-  federated Azure identity, which ends this gap. A draft from the VPS job is
-  still unsigned and says so in its notes.
+- Closed since #4825: no release is a draft signed later any more. Until
+  then the runner's exe was signed later on One, so a draft held unsigned
+  bytes and a `SHA256SUMS` for them, and a draft from the VPS job was
+  unsigned. Now the `release` job of `merge-release.yml` builds and signs on
+  GitHub's runner, in the `release` environment with `id-token: write`
+  (`Sign-OnRunner.ps1`), before its Release is published, and
+  `promote-main.yml` takes that Release's files as they are. No release job
+  runs on the box.
 - Nothing ties source commit, engine pin, runner, records and artifact hashes
   together in one signed statement.
 
@@ -286,8 +288,9 @@ ThornswoodSigning rather than on the profile; the account has one profile,
 ThornswoodRelease, so today that is the same thing. The `release`
 environment allows tags `v*` only, and the two repository variables the
 sign step reads, `AZURE_SIGNING_CLIENT_ID` and `AZURE_SIGNING_TENANT_ID`,
-are set. No subscription id is needed: the workload identity sign in takes
-only those two and the token file, and the unused
+are set. No subscription id is needed: the sign in takes only those two and
+GitHub's token (since #6202 one `az login --allow-no-subscriptions` for the
+whole job, which every signing call in it then uses), and the unused
 `AZURE_SIGNING_SUBSCRIPTION_ID` was taken off this repository (Patrick,
 27 Oct, #3717). The fork's signing keeps its own copy for its azure/login.
 
@@ -393,7 +396,7 @@ option 1). So:
   `workflow_dispatch` run on `refs/heads/main`: main's copy of release.yml
   and of the tag check, which only a pull request changes. The `release`
   environment's deployment rule names the branch `main` and nothing else
-  (the ops repo's run note `ops/claude-queue/3930-sign-from-main.md`), so a copy on any
+  (the ops repo's `issues/3930.md` records the change), so a copy on any
   other ref cannot reach the identity whatever it says. The federated
   credential's subject names the environment, not the ref (section 7), so
   Azure needs no change.

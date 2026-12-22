@@ -35,14 +35,15 @@ novice edgewright work or you were taught that half.
 
 ## Mastercraft
 
-Mastercraft repairs armour with an Armor Kit rather than tempering it.
-See [Durability](../../durability.md).
+Mastercraft is the 120% repair, not a temper: at Master, a
+Platewright's Armor Kit puts armour past new, and below Master it mends
+to 100% like any other kit (#3442). The sharpening wheel and the armour table do not open, for anybody. Pressing either says that tempering is not done there and that a piece is mended with a repair kit, and a temper that reaches the server anyway is refused and not counted as work. See [Durability](../../durability.md).
 
 Every recipe, by rank and with its id: [smith-platewright](../../lists/smith-platewright.md).
 
 ## Where this is
 
-The server gates the crafts in the list. The open recipe book does not
-include tempering.
+The server gates the crafts in the list. The armour table is shut,
+and a temper is refused. The 120% repair at Master is in the server.
 The race locks on those rows are in the server for any craft that
 reaches it.

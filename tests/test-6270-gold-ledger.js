@@ -11,15 +11,16 @@
 
   Three parts, each the real code:
     - the ledger block in game\gamemode.js over a pretend engine: a trade,
-      a sale, gold taken, put and dropped become rows with each person's
-      profile, name and account; 1000 gold or more handed to somebody is
-      flagged and one line goes to moderation.log for the bot; a person's
-      own stash back out of a chest is not flagged; nothing but gold is
-      logged from the engine's events; the rows go to the site in one push
+      a sale, gold taken, picked up off the ground, put and dropped become
+      rows with each person's profile, name and account; 1000 gold or more
+      handed to somebody is flagged and one line goes to moderation.log for
+      the bot; a person's own stash back out of a chest is not flagged; gold
+      picked up off the ground is flagged at the pickup, not the drop
+      (#6272); nothing but gold is logged from the engine's events; the rows go to the site in one push
       with the door key, the dev server's to /dev, and stay when the site
       refuses them; and what it costs a move, timed;
-    - by reading the files, that the trading block and the three engine
-      handlers call it;
+    - by reading the files, that the trading block and the four engine
+      handlers call it, and mp.onPickUpItem run as built;
     - a copy of the site on a port of the system's choosing: a push is
       taken only with the door key, kept per server and day and held to its
       shape; staff search it by account, profile or name and by flag; a
@@ -139,8 +140,7 @@ yes('and one line in moderation.log says who handed how much to whom, with the a
     ml.length === 1 && ml[0].did === 'gold' && ml[0].server === 'main' &&
     /Bjorn \(profile 102, account 222222222222222222\) handed 1000 gold to Aela \(profile 101, account 111111111111111111\) in a trade/.test(ml[0].why));
 r = L.trade('halftrade', 1, 2, { gold: 5, items: [] }, { gold: 0, items: [] });
-yes('a trade that went only half through is always flagged', r.flagged === true && modlog().length === 2 &&
-    /only half through/.test(modlog()[1].why));
+yes('there is no half trade to log: a trade sets both packs or neither (#5814)', r === null && modlog().length === 1);
 r = L.trade('sale', 1, 3, { gold: 0, items: [{ id: 0x12eb7, c: 2, n: 'Iron Sword' }] }, { gold: 30, items: [] });
 yes('a sale to the company is a row with the gold that came back', r.kind === 'sale' && r.backGold === 30 && r.to.account === '');
 yes('a kind it does not take is refused', L.trade('gift', 1, 2, { gold: 5 }, {}) === null);
@@ -158,10 +158,29 @@ yes('somebody else taking 2000 out of it is flagged', r.flagged === true && r.to
 r = L.gold('take', 1, 0xf, 1500, 3);
 yes('gold off a person\'s body names that person as where it came from, and is flagged',
     r.from && r.from.pid === 103 && r.source === 'the body of Cato' && r.flagged === true);
+let flags = modlog().length;
 r = L.gold('drop', 3, 0xf, 1200, 0);
-yes('1000 gold or more dropped on the ground is flagged at the drop, because the pickup has no count (#6272)',
-    r.kind === 'drop' && r.source === 'the ground' && r.flagged === true &&
-    /dropped 1200 gold on the ground/.test(modlog()[modlog().length - 1].why));
+yes('a drop is a row from the person to the ground and never a flag: it hands nothing to anybody (#6272)',
+    r.kind === 'drop' && r.from.pid === 103 && r.to === null && r.source === 'the ground' &&
+    r.flagged === false && modlog().length === flags);
+r = L.gold('pickup', 1, 0xf, 1200, 70, 3);
+yes('gold picked up off the ground is a take from the ground, from its dropper to the one who picked it up (#6272)',
+    r.kind === 'take' && r.from.pid === 103 && r.to.pid === 101 && r.gold === 1200 &&
+    r.source === 'the ground' && r.where === 'whiterun:Skyrim.esm');
+yes('1000 gold or more picked up is flagged at the pickup, naming both',
+    r.flagged === true && modlog().length === flags + 1 &&
+    /Aela \(profile 101, account 111111111111111111\) picked up 1200 gold off the ground in whiterun:Skyrim\.esm, dropped there by Cato \(profile 103\)/
+      .test(modlog()[modlog().length - 1].why));
+r = L.gold('pickup', 3, 0xf, 1200, 71, 3);
+yes('the dropper picking it back up is not flagged: it was their own', r.kind === 'take' && r.flagged === false &&
+    r.from.pid === 103 && r.to.pid === 103 && modlog().length === flags + 1);
+r = L.gold('pickup', 2, 0xf, 1000, 72, 0);
+yes('the world\'s own gold picked up is from nobody, and 1000 of it is flagged',
+    r.kind === 'take' && r.from === null && r.to.pid === 102 && r.flagged === true && modlog().length === flags + 2 &&
+    /picked up 1000 gold off the ground in whiterun:Skyrim\.esm\. It is on/.test(modlog()[modlog().length - 1].why));
+r = L.gold('pickup', 2, 0xf, 999, 73, 0);
+yes('and 999 is a row with no flag', r.kind === 'take' && r.flagged === false && modlog().length === flags + 2);
+yes('nothing but gold is logged from a pickup', L.gold('pickup', 2, 0x12eb7, 5000, 74, 0) === null);
 yes('nothing in a flag line pings anybody or uses an em dash', modlog().every((l) => !/@everyone|<@/.test(l.why) && l.why.indexOf('—') < 0));
 
 // The push.
@@ -214,11 +233,62 @@ yes('a gold move costs the server well under a tenth of a millisecond (' + perMo
 // ---- the callers --------------------------------------------------------------
 const TRADE = read(path.join(ROOT, 'game', 'gamemode', 'trade.ts'));
 const CUFFS = read(path.join(ROOT, 'game', 'gamemode', 'cuffs.ts'));
-yes('the trading block logs a trade, a half trade, a sale and a half sale',
-    /ledger\('trade', t\.a, t\.b/.test(TRADE) && (TRADE.match(/ledger\('halftrade'/g) || []).length === 2 &&
+yes('the trading block logs a trade and a sale, and no half of either',
+    /ledger\('trade', t\.a, t\.b/.test(TRADE) && !/halftrade/.test(TRADE) &&
     /ledger\('sale', seller, worker/.test(TRADE));
-yes('onTakeItem, onPutItem and onDropItem log gold', /ledgerTake\.gold\('take'/.test(CUFFS) &&
-    /ledgerPut\.gold\('put'/.test(CUFFS) && /ledgerDrop\.gold\('drop'/.test(CUFFS));
+yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.gold\('take'/.test(CUFFS) &&
+    /ledgerPut\.gold\('put'/.test(CUFFS) && /ledgerDrop\.gold\('drop'/.test(CUFFS) &&
+    /ledgerPick\.gold\('pickup'/.test(CUFFS));
+
+// mp.onPickUpItem itself, the handler the engine's onPickUpItem calls (fork
+// PickUpItemEvent): it hands the pickup to the ledger as the engine gives it
+// and answers true, since the items are already in the pack.
+{
+  const HANDLER = slice(GM, "mp.onPickUpItem = guard('onPickUpItem', function", '\n});');
+  yes('the built gamemode sets mp.onPickUpItem through guard()', !!HANDLER);
+  if (HANDLER) {
+    const calls = [];
+    const hctx = {
+      mp: {}, console: { log: () => { } }, String,
+      guard: (name, fn) => fn,
+      __thornswoodLedger: { gold: function () { calls.push(Array.prototype.slice.call(arguments)); return null; } }
+    };
+    hctx.globalThis = hctx;
+    vm.runInNewContext(HANDLER, hctx);
+    const answer = hctx.mp.onPickUpItem(0xff000300, 0xff000000, 0xf, 1500, 0xff000200);
+    yes('a pickup goes to the ledger as a pickup with its reference and dropper, and the handler answers true',
+        answer === true && calls.length === 1 &&
+        JSON.stringify(calls[0]) === JSON.stringify(['pickup', 0xff000000, 0xf, 1500, 0xff000300, 0xff000200]));
+    hctx.__thornswoodLedger.gold = () => { throw new Error('boom'); };
+    yes('a ledger that throws still leaves the answer true', hctx.mp.onPickUpItem(1, 2, 0xf, 3, 0) === true);
+  }
+}
+// The confirmed native loot event must deliver only the exact amount to the owner.
+{
+  const notice = slice(GM, 'function lootNotice(actorId, goods) {', '\n}');
+  const handler = slice(GM, "mp.onLootTaken = guard('onLootTaken', function", '\n});');
+  const sent = [], dungeonReceipts = [];
+  let ready = true;
+  const fixture = {
+    mp: {get: () => 101}, guard: (_, f) => f,
+    chargenOf: () => ({stage:ready ? 'done' : 'race'}),
+    __thornswoodProperty: {itemName: entry => entry.baseId === 7 ? 'Wolf pelt' : 'something unknown'},
+    __thornswoodToProfile: (...args) => sent.push(args),
+    __thornswoodDungeons: {noteLoot: (...args) => dungeonReceipts.push(args)}
+  };
+  fixture.globalThis = fixture;
+  vm.runInNewContext(notice + '\n' + handler, fixture);
+  fixture.mp.onLootTaken(1, 50, 7, 5);
+  fixture.mp.onLootTaken(1, 1, 7, 1);
+  fixture.mp.onLootTaken(1, 50, 8, 5);
+  fixture.mp.onLootTaken(1, 50, 7, 0);
+  ready = false;
+  fixture.mp.onLootTaken(1, 50, 7, 1);
+  yes('confirmed loot is delivered only to the ready owner with the exact item count',
+    JSON.stringify(sent) === JSON.stringify([[101, 'Wolf pelt × 5', 'loot']]));
+  yes('dungeons receive only committed positive container receipts, including raw item IDs',
+    JSON.stringify(dungeonReceipts) === JSON.stringify([[1, 50, 7, 5], [1, 50, 8, 5], [1, 50, 7, 1]]));
+}
 yes('the privacy page says what the log keeps, who sees it and its 90 days',
     /\*\*Gold and trades\.\*\*/.test(PRIVACY) && /\*\*Gold and trades\*\*, each one above, are kept for 90 days/.test(PRIVACY) &&
     /the gold and trade log and the\s+gallery queue/.test(PRIVACY));
@@ -310,7 +380,6 @@ function ask(method, where, headers, bodyText) {
   });
 }
 const asJson = { 'content-type': 'application/json' };
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
 
 (async () => {
@@ -326,12 +395,9 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
+    // Until it says its port or stops, with no clock of its own (#5882).
     let up = false;
-    for (let i = 0; i < 200; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     const now = Date.now();
@@ -411,6 +477,6 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 })().catch((e) => {
-  console.log('FAIL  the harness itself stopped: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself stopped: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
 });

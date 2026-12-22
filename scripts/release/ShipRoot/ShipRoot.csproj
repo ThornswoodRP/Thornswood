@@ -117,10 +117,12 @@
     <Compile Include="$(ThornswoodApp)Keep.cs" />
     <Compile Include="$(ThornswoodApp)LastPlugin.cs" />
     <Compile Include="$(ThornswoodApp)LoadOrder.cs" />
+    <Compile Include="$(ThornswoodApp)LockedList.cs" />
     <Compile Include="$(ThornswoodApp)LooseString.cs" />
     <Compile Include="$(ThornswoodApp)MainVersion.cs" />
     <Compile Include="$(ThornswoodApp)PathFence.cs" />
     <Compile Include="$(ThornswoodApp)Paths.cs" />
+    <Compile Include="$(ThornswoodApp)ProcessExit.cs" />
     <Compile Include="$(ThornswoodApp)Progress.cs" />
     <Compile Include="$(ThornswoodApp)ReleaseManifest.cs" />
     <Compile Include="$(ThornswoodApp)Secrets.cs" />
@@ -139,7 +141,9 @@
     <Compile Include="$(ThornswoodApp)VeloUpdate.cs" />
     <Compile Include="$(ThornswoodApp)Verify.cs" />
     <Compile Include="$(ThornswoodApp)VortexProfileState.cs" />
+    <Compile Include="$(ThornswoodApp)VortexProfileWhy.cs" />
     <Compile Include="$(ThornswoodApp)Watched.cs" />
+    <Compile Include="$(ThornswoodApp)WholeFile.cs" />
   </ItemGroup>
 
   <!-- The records OwnGame and the client runtime read out of the exe, under

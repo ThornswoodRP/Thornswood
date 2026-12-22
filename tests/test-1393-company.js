@@ -84,7 +84,8 @@ function fn(name) {
   return b < 0 ? null : prop.slice(a + 1, b + 4);
 }
 
-const NAMES = ['takeGold', 'payOut', 'payHeld', 'sealed', 'nameIs', 'postWords', 'post', 'board', 'take',
+const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
+               'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
                'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                'noticeHolds', 'heldOn', 'mayWithdraw', 'withdraw',
@@ -179,6 +180,13 @@ function world() {
       set: function (id, key, v) {
         if (key === 'inventory') { people[id].pack = JSON.parse(JSON.stringify(v.entries)); return; }
         props[id + ':' + key] = JSON.stringify(v);
+      },
+      // The fork's two-pack write (#5814): both packs, as set writes each.
+      setInventoriesTogether: function (a, packA, b, packB) {
+        if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+        w.mp.set(a, 'inventory', packA);
+        w.mp.set(b, 'inventory', packB);
+        return true;
       }
     }
   };
@@ -204,7 +212,7 @@ function sandbox(w, roles) {
   vm.createContext(ctx);
   ctx.__thornswoodCompany = require('./fixtures/company-block').companyApi(gm);
   vm.runInContext(SOCIAL, ctx, { filename: 'gamemode.js social' });
-  vm.runInContext(require('./fixtures/ordinary-quest-items') + TRADE, ctx, { filename: 'gamemode.js trade' });
+  vm.runInContext(require('./fixtures/ordinary-quest-items') + require('./fixtures/form-desc-helpers') + TRADE, ctx, { filename: 'gamemode.js trade' });
   ctx.__thornswoodIsCompany = function (pid) { return (roles.company || []).indexOf(pid) !== -1; };
   ctx.__thornswoodIsAdmin = function (pid) { return (roles.admin || []).indexOf(pid) !== -1; };
   ctx.said = said;
@@ -214,7 +222,7 @@ function sandbox(w, roles) {
 /* One boot of the board over a register. A restart is a second boot over the same register. */
 function boot(reg, w, opts) {
   opts = opts || {};
-  const ctx = sandbox(w, opts);
+  const ctx = sandbox(w, Object.assign({company:Object.values(w.people).map(p=>p.pid)}, opts));
   const body = [
     'var boxes = {};',
     'var funds = loadPart("funds", {});',
@@ -224,16 +232,23 @@ function boot(reg, w, opts) {
     'var boardReads = {};',
     HAUL_HOW,
     fees,
+    'var dropbox = loadPart("dropbox", {}); var BOX_LOG_KEEP = 100;', fn('dropboxOf'), fn('boxLog'),
     ledger,
     seeding,
     'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
-    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
+    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.dropbox = JSON.parse(JSON.stringify(dropbox)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
     'function refreshPanel() { }',
+    // The line a changed owner hears (#6869), beside the letter's own pieces.
+    (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
     // Nobody guards these boards; a guard's take down (#502) is
     // tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
     // stewards given are stewards of every board here (#2551, a steward is
     // of one hold: tests/test-2551-hold-offices.js).
     'function isGuard() { return false; }',
+    'function isStaffHere() { return false; }',
+    'function isCourtOf() { return false; }',
+    'function guardTakedown(hold, at, n, actorId, profileId, toProfile) { return cancelHaul(hold, at, n, "guard", actorId, profileId, toProfile); }',
+    'function boardFee(hold, type, fallback) { return fallback; }',
     'function isJarlOf() { return false; }',
     'function isStewardOf(pid) { return isSteward(pid); }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'here', 'claim', 'officeCmd',
@@ -242,10 +257,10 @@ function boot(reg, w, opts) {
   NAMES.forEach(function (n) { body.push(lifted[n]); });
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
-  body.push('return { boards: boards, funds: function () { return funds; }, notices: function () { return notices; }, ' +
-            'command: command, boardPanel: boardPanel, boardsView: boardsView, ' +
+  body.push('return { packTick: packTick, boards: boards, dropbox: function () { return dropbox; }, funds: function () { return funds; }, notices: function () { return notices; }, ' +
+            'command: command, boardPanel: boardPanel, boardsView: boardsView, submitBoard: submitBoard, ' +
             'deposit: deposit, withdraw: withdraw, mayWithdraw: mayWithdraw, ' +
-            'heldOn: heldOn, haulTenth: haulTenth, haulTick: haulTick, saleCuts: saleCuts, inCompany: inCompany };');
+            'heldOn: heldOn, haulTenth: haulTenth, haulTick: function () { haulTick(); packTick(); }, saleCuts: saleCuts, inCompany: inCompany };');
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', body.join('\n'));
   const api = make(reg, w.mp, function () { },
                    function (key, fallback) {
@@ -266,7 +281,18 @@ function boot(reg, w, opts) {
       if (pid === p.pid) { said.push(m); }
     };
     const answered = api.command(parts[0].toLowerCase(), parts, p.actor, p.pid, to);
+    // What a word owes into a pack lands on the server's next tick (#4258).
+    api.packTick();
     return answered ? said.join('\n') : null;
+  };
+  /* Write a letter on the panel (#4834): the submission with the profile id of the friend picked. */
+  api.letter = function (p, to, words, hold) {
+    const said = [];
+    const tell = function (pid, m) { (api.told[pid] = api.told[pid] || []).push(m); if (pid === p.pid) { said.push(m); } };
+    const owner = [p.pid, w.mp.getDescFromId(p.actor), w.mp.getActorRuntimeIdentity(p.actor)];
+    api.submitBoard(['letter', 'a'.repeat(32), hold || 'whiterun', owner, String(to.pid), words], p.actor, p.pid, tell);
+    api.packTick();
+    return said.join('\n');
   };
   /* /yes or /no through the chat block's real branch, as handle() hands it on. */
   api.answer = function (p, text) {
@@ -309,6 +335,7 @@ function total(w, s, who) {
   who.forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
   const f = s.funds();
   for (const k in f) { n += Number(f[k]) || 0; }
+  for (const box of Object.values(s.dropbox())) for (const item of box.items || []) if (item.kind === 'board-fee') n += item.count;
   return n;
 }
 
@@ -317,9 +344,10 @@ attempt('withdraw', function () {
   const w = world();
   const reg = {};
   const s = boot(reg, w);
-  yes('L1 deposit puts coin on, and withdraw takes it off and saves',
+  // withdraw leaves the write to its caller, which writes it with what the gold went to (#4258).
+  yes('L1 deposit puts coin on and saves, and withdraw takes it off and leaves the write to its caller',
       s.deposit('whiterun', 100, 'test') === true && s.withdraw('whiterun', 30, 'test') === true &&
-      s.funds().whiterun === 70 && reg.funds.whiterun === 70);
+      s.funds().whiterun === 70 && reg.funds.whiterun === 100);
   yes('L2 the ledger cannot go below nothing', s.withdraw('whiterun', 71, 'x') === false && s.funds().whiterun === 70);
   yes('L3 withdraw refuses nothing, less than nothing, part of a coin, and words',
       s.withdraw('whiterun', 0, 'x') === false && s.withdraw('whiterun', -5, 'x') === false &&
@@ -390,11 +418,11 @@ attempt('a haul, start to finish', function () {
   said = s.say(ALICE, '/haul 80 riften ' + CRATE);
   yes('H6 a haul goes up for 110, the 30 fee and the 80 pay in full',
       /That cost 110 gold: 30 for the board, and the 80 pay/.test(said) && w.gold(ALICE) === 90);
-  yes('H6 and both are on the posting hold\'s ledger', s.funds().whiterun === 110 && !s.funds().riften);
+  yes('H6 and the pay is on the ledger and the court receives 15', s.funds().whiterun === 80 && !s.funds().riften && s.dropbox().whiterun.items[0].count === 15);
   const n = s.notices().whiterun[0];
   yes('H6 it is a job, a haul, with the pay and the destination', n.job === true && n.haul === true &&
       n.pay === 80 && n.dest === 'riften' && n.text === CRATE && !n.taken);
-  yes('H6 the total of packs and ledgers has not moved', total(w, s, everybody) === start);
+  yes('H6 the total of packs and ledgers has not moved', total(w, s, everybody) === start - 15);
   const wall = onJ(s, CYRUS, 'whiterun');
   yes('H7 the wall shows it as a job, with the pay and the destination, on J from anywhere',
       wall.said === '' && wall.read.hold === 'whiterun' && wall.read.wall.length === 1 &&
@@ -404,14 +432,18 @@ attempt('a haul, start to finish', function () {
   yes('H7 and so does the panel', panel && panel.wall[0].job === true &&
       panel.wall[0].text === 'haul to riften for 80 gold: ' + CRATE);
 
+  const priorCompany = s.ctx.__thornswoodIsCompany;
+  s.ctx.__thornswoodIsCompany = () => false;
+  yes('ordinary members cannot accept a haul', /Only the Free Skyrim Trading Company/.test(s.say(BOB, '/take 1')));
+  s.ctx.__thornswoodIsCompany = priorCompany;
   said = s.say(ALICE, '/take 1');
   yes('T1 the poster cannot take their own haul', /your own/.test(said));
   said = s.say(BOB, '/take 1');
-  yes('T2 anybody takes it, the same as any job, and is told where and how it is paid',
+  yes('T2 a Trading Company member takes it, the same as any job, and is told where and how it is paid',
       /You take the haul to riften/.test(said) && /Alice or a steward confirms it on the board/.test(said) &&
       /72 gold is yours/.test(said) &&
       /company keeps 8/.test(said) && s.notices().whiterun[0].taken === BOB.pid);
-  yes('T3 one taker', /Bob has that one/.test(s.say(CYRUS, '/take 1')));
+  yes('T3 one taker', /already been taken/.test(s.say(CYRUS, '/take 1')));
   const bobs = onJ(s, BOB, 'riften').jobs;
   yes('T4 it is in the hauler\'s Your jobs with its number, wherever they are reading',
       bobs.length === 1 && bobs[0].hold === 'whiterun' && bobs[0].n === 1 && bobs[0].haul === true &&
@@ -421,7 +453,7 @@ attempt('a haul, start to finish', function () {
   // Confirming.
   said = s.say(ALICE, '/haul done whiterun 1');
   yes('C1 confirming at the posting board does nothing', /confirmed at riften's board/.test(said) &&
-      w.gold(BOB) === 10 && s.funds().whiterun === 110);
+      w.gold(BOB) === 10 && s.funds().whiterun === 80);
   w.at(ALICE, 'riften', s);
   w.at(CYRUS, 'riften', s);
   w.at(BOB, 'riften', s);
@@ -438,19 +470,19 @@ attempt('a haul, start to finish', function () {
   // A restart in the middle: the haul, its taker and its held pay are all on the register.
   s = boot(reg, w);
   yes('R1 after a restart the haul is still up, still taken, and its pay still held',
-      s.notices().whiterun[0].taken === BOB.pid && s.funds().whiterun === 110 && s.heldOn('whiterun', null) === 80);
+      s.notices().whiterun[0].taken === BOB.pid && s.funds().whiterun === 80 && s.heldOn('whiterun', null) === 80);
 
   said = s.say(ALICE, '/haul done whiterun 1');
   yes('C6 the poster confirms it at the destination: the hauler is paid 72',
       /Bob is paid 72 gold out of whiterun's ledger, and the company keeps 8/.test(said) && w.gold(BOB) === 82);
-  yes('C6 and the ledger keeps 38, the 30 fee and the 8 tenth', s.funds().whiterun === 38 && reg.funds.whiterun === 38);
+  yes('C6 and the ledger keeps the 8 tenth', s.funds().whiterun === 8 && reg.funds.whiterun === 8);
   yes('C6 the haul is down, paid, and nothing is held for it any more',
       !!s.notices().whiterun[0].down && s.notices().whiterun[0].pay === 0 && s.notices().whiterun[0].paid === 72 &&
       s.notices().whiterun[0].kept === 8 && s.heldOn('whiterun', null) === 0);
   yes('C6 the hauler is told', (s.told[BOB.pid] || []).some(function (m) { return /72 gold is in your pack/.test(m); }));
-  yes('C6 the total of packs and ledgers has not moved: the pay was moved, not made', total(w, s, everybody) === start);
+  yes('C6 the total of packs and ledgers has not moved: the pay was moved, not made', total(w, s, everybody) === start - 15);
   said = s.say(ALICE, '/haul done whiterun 1');
-  yes('C7 it is paid once', /already paid or taken down/.test(said) && w.gold(BOB) === 82 && s.funds().whiterun === 38);
+  yes('C7 it is paid once', /already paid or taken down/.test(said) && w.gold(BOB) === 82 && s.funds().whiterun === 8);
   yes('C8 the wall no longer shows it', onJ(s, CYRUS, 'whiterun').read.wall.length === 0);
 });
 
@@ -473,25 +505,25 @@ attempt('somebody away', function () {
   let said = s.say(P, '/haul done markarth 1');
   yes('A1 a hauler away when it is confirmed: it comes down, the company keeps its 5, and the 45 is held for them',
       /Hauler is away, so the 45 gold is held on markarth's ledger for them until they are next in the world, and the company keeps 5/.test(said) &&
-      !!s.notices().markarth[0].down && s.funds().markarth === 80 && s.heldOn('markarth', null) === 45 && w.gold(H) === 0);
+      !!s.notices().markarth[0].down && s.funds().markarth === 50 && s.heldOn('markarth', null) === 45 && w.gold(H) === 0);
   yes('A1 it cannot be confirmed twice', /already paid or taken down/.test(s.say(P, '/haul done markarth 1')) &&
-      s.funds().markarth === 80);
+      s.funds().markarth === 50);
   yes('A2 what is held for the hauler cannot be spent', s.withdraw('markarth', 36, 'x') === false &&
-      s.funds().markarth === 80);
+      s.funds().markarth === 50);
   s = boot(reg, w);
-  yes('A3 after a restart it is still held for them', s.heldOn('markarth', null) === 45 && s.funds().markarth === 80 &&
+  yes('A3 after a restart it is still held for them', s.heldOn('markarth', null) === 45 && s.funds().markarth === 50 &&
       s.notices().markarth[0].owed === 45 && s.notices().markarth[0].owedTo === H.pid);
   s.haulTick();
-  yes('A4 while they are away nothing is handed over', w.gold(H) === 0 && s.funds().markarth === 80);
+  yes('A4 while they are away nothing is handed over', w.gold(H) === 0 && s.funds().markarth === 50);
   w.come(H);
   s.haulTick();
   yes('A5 they come into the world: the 45 is in their pack, off the ledger, and they are told the company kept 5',
-      w.gold(H) === 45 && s.funds().markarth === 35 && s.heldOn('markarth', null) === 0 &&
+      w.gold(H) === 45 && s.funds().markarth === 5 && s.heldOn('markarth', null) === 0 &&
       /While you were away, your haul to dawnstar was confirmed. 45 gold is in your pack. The company kept 5/.test(s.heard(H)));
   s.haulTick();
-  yes('A5 once', w.gold(H) === 45 && s.funds().markarth === 35);
-  yes('A6 the ledger keeps the 30 fee and the 5 tenth, and the coin only moved',
-      s.funds().markarth === 35 && total(w, s, everybody) === start);
+  yes('A5 once', w.gold(H) === 45 && s.funds().markarth === 5);
+  yes('A6 the ledger keeps the 5 tenth, and the deleted share leaves circulation',
+      s.funds().markarth === 5 && total(w, s, everybody) === start - 15);
 
   w.at(P, 'markarth', s);
   w.at(H, 'markarth', s);
@@ -501,13 +533,13 @@ attempt('somebody away', function () {
   said = s.say(H, '/dropjob 2');
   yes('A7 a hauler drops a haul with the poster away: it comes down, and the 20 is held for the poster',
       /It comes down, and the 20 gold pay goes back to Poster when they are next in the world/.test(said) &&
-      !!s.notices().markarth[1].down && s.heldOn('markarth', null) === 20 && s.funds().markarth === 85);
+      !!s.notices().markarth[1].down && s.heldOn('markarth', null) === 20 && s.funds().markarth === 25);
   w.come(P);
   s.haulTick();
   yes('A8 the poster comes back and has the pay, and the fee stays',
-      s.funds().markarth === 65 && s.heldOn('markarth', null) === 0 &&
-      /While you were away, your haul to riften came down. The 20 gold pay is back in your pack. The fee stays with markarth/.test(s.heard(P)) &&
-      total(w, s, everybody) === start);
+      s.funds().markarth === 5 && s.heldOn('markarth', null) === 0 &&
+      /While you were away, your haul to riften came down. The 20 gold pay is back in your pack. The fee is not refunded/.test(s.heard(P)) &&
+      total(w, s, everybody) === start - 30);
 
   // A ledger short of what it holds, as if somebody had spent it: the owed gold waits, and nothing is made.
   s.say(P, '/haul 40 riften wine');
@@ -541,8 +573,8 @@ attempt('the tenth', function () {
     s.say(H, '/take 1');
     w.at(P, 'morthal', s);
     const said = s.say(P, '/haul done solitude 1');
-    yes('K2 a pay of ' + r[0] + ': the hauler receives ' + r[2] + ' and the ledger keeps the 30 fee and ' + r[1],
-        w.gold(H) === r[2] && s.funds().solitude === 30 + r[1] &&
+    yes('K2 a pay of ' + r[0] + ': the hauler receives ' + r[2] + ' and the ledger keeps the tenth ' + r[1],
+        w.gold(H) === r[2] && s.funds().solitude === r[1] && s.dropbox().solitude.items[0].count === 15 &&
         (r[1] ? /company keeps/.test(said) : /Under 10 gold, the company keeps nothing/.test(said)));
   });
 });
@@ -559,7 +591,7 @@ attempt('an ordinary job', function () {
   w.at(ALICE, 'riften', s);
   const said = s.say(ALICE, '/haul done whiterun 1');
   yes('J1 /haul done on an ordinary job is refused, and the taker is paid nothing by it',
-      /That is not a haul/.test(said) && w.gold(BOB) === 10 && s.funds().whiterun === 50);
+      /That is not a haul/.test(said) && w.gold(BOB) === 10 && s.funds().whiterun === 20);
   yes('J2 and the job is still up and still theirs', !s.notices().whiterun[0].down &&
       s.notices().whiterun[0].taken === BOB.pid);
 });
@@ -575,33 +607,33 @@ attempt('taking a haul down', function () {
   [ALICE, BOB, CYRUS, STEW].forEach(function (p) { w.at(p, 'whiterun', s); });
 
   s.say(ALICE, '/haul 50 riften salt');
-  yes('U0 posted for 80', w.gold(ALICE) === 120 && s.funds().whiterun === 80);
+  yes('U0 posted for 80', w.gold(ALICE) === 120 && s.funds().whiterun === 50);
   let said = s.say(CYRUS, '/unpin 1');
-  yes('U1 somebody else cannot take it down', /not yours/.test(said) && s.funds().whiterun === 80);
+  yes('U1 somebody else cannot take it down', /not yours/.test(said) && s.funds().whiterun === 50);
   said = s.say(ALICE, '/unpin 1');
   yes('U2 the poster takes it down before anybody has taken it: the pay comes back, the fee stays',
-      /The 50 gold pay comes back to you. The fee stays with whiterun/.test(said) && w.gold(ALICE) === 170 &&
-      s.funds().whiterun === 30 && !!s.notices().whiterun[0].down);
-  yes('U2 and nothing is held for it', s.heldOn('whiterun', null) === 0 && total(w, s, everybody) === start);
+      /The 50 gold pay comes back to you. The fee is not refunded/.test(said) && w.gold(ALICE) === 170 &&
+      s.funds().whiterun === 0 && !!s.notices().whiterun[0].down);
+  yes('U2 and nothing is held for it', s.heldOn('whiterun', null) === 0 && total(w, s, everybody) === start - 15);
 
   s.say(ALICE, '/haul 50 riften salt');
   s.say(BOB, '/take 2');
   said = s.say(ALICE, '/unpin 2');
-  yes('U3 once taken, the poster cannot take it down', /Bob has taken that job/.test(said) &&
-      w.gold(ALICE) === 90 && s.funds().whiterun === 110);
+  yes('U3 once taken, the poster cannot take it down', /That job is taken/.test(said) &&
+      w.gold(ALICE) === 90 && s.funds().whiterun === 50);
   said = s.say(CYRUS, '/dropjob 2');
   yes('U4 nobody but the hauler hands it back', /not one of yours/.test(said) && s.notices().whiterun[1].taken === BOB.pid);
   said = s.say(BOB, '/dropjob 2');
   yes('U4 the hauler hands it back: the haul comes down, the pay goes back to the poster, the fee stays',
-      /You hand the haul to riften back. It comes down, and the 50 gold pay goes back to Alice. The fee stays with whiterun/.test(said) &&
-      !!s.notices().whiterun[1].down && w.gold(ALICE) === 140 && s.funds().whiterun === 60 && w.gold(BOB) === 10);
+      /You hand the haul to riften back. It comes down, and the 50 gold pay goes back to Alice. The fee is not refunded/.test(said) &&
+      !!s.notices().whiterun[1].down && w.gold(ALICE) === 140 && s.funds().whiterun === 0 && w.gold(BOB) === 10);
   yes('U4 the poster is told, nothing is held for it, and the coin only moved',
       (s.told[ALICE.pid] || []).some(function (m) { return /Bob handed your haul to riften back. The 50 gold pay is back in your pack/.test(m); }) &&
-      s.heldOn('whiterun', null) === 0 && total(w, s, everybody) === start);
+      s.heldOn('whiterun', null) === 0 && total(w, s, everybody) === start - 30);
   yes('U5 it is off the hauler\'s list and nobody can take it now',
       onJ(s, BOB, 'whiterun').jobs.length === 0 && /has been taken down/.test(s.say(CYRUS, '/take 2')));
   yes('U5 and a second drop or a confirm pays nothing more',
-      /not one of yours/.test(s.say(BOB, '/dropjob 2')) && w.gold(ALICE) === 140 && s.funds().whiterun === 60);
+      /not one of yours/.test(s.say(BOB, '/dropjob 2')) && w.gold(ALICE) === 140 && s.funds().whiterun === 0);
 
   s.say(ALICE, '/haul 40 markarth ore');
   s.say(BOB, '/take 3');
@@ -609,26 +641,25 @@ attempt('taking a haul down', function () {
   said = s.say(STEW, '/unpin 3');
   yes('U6 a steward cancels a taken haul at the posting board with the poster away: it comes down, ' +
       'and the pay is held for them',
-      /goes back to them when they are next in the world. The fee stays with whiterun/.test(said) &&
-      !!s.notices().whiterun[2].down && s.funds().whiterun === 130 && w.gold(ALICE) === 70 &&
+      /goes back to them when they are next in the world. The fee is not refunded/.test(said) &&
+      !!s.notices().whiterun[2].down && s.funds().whiterun === 40 && w.gold(ALICE) === 70 &&
       s.heldOn('whiterun', null) === 40);
   yes('U6 the hauler is told', (s.told[BOB.pid] || []).some(function (m) { return /taken down by a steward/.test(m); }));
   yes('U6 what is held for the poster cannot be spent', s.withdraw('whiterun', 91, 'x') === false &&
-      s.funds().whiterun === 130);
+      s.funds().whiterun === 40);
   s.haulTick();
-  yes('U7 while the poster is away nothing is handed over', w.gold(ALICE) === 70 && s.funds().whiterun === 130);
+  yes('U7 while the poster is away nothing is handed over', w.gold(ALICE) === 70 && s.funds().whiterun === 40);
   w.come(ALICE);
   s.haulTick();
   yes('U7 the poster comes back into the world: the pay is in their pack and off the ledger, the fee stays',
-      w.gold(ALICE) === 110 && s.funds().whiterun === 90 && s.heldOn('whiterun', null) === 0 &&
+      w.gold(ALICE) === 110 && s.funds().whiterun === 0 && s.heldOn('whiterun', null) === 0 &&
       /While you were away, your haul to markarth came down. The 40 gold pay is back in your pack/.test(s.heard(ALICE)));
   s.haulTick();
-  yes('U7 and it is handed over once', w.gold(ALICE) === 110 && s.funds().whiterun === 90);
+  yes('U7 and it is handed over once', w.gold(ALICE) === 110 && s.funds().whiterun === 0);
   yes('U8 the company kept nothing on any of them, and the coin only moved',
-      s.funds().whiterun === 90 && total(w, s, everybody) === start);
-  yes('U9 a steward is not a steward of a plain notice', /not yours/.test((function () {
-    s.say(ALICE, '/notice hello :: hello'); return s.say(STEW, '/unpin 4');
-  })()));
+      s.funds().whiterun === 0 && total(w, s, everybody) === start - 45);
+  s.say(ALICE, '/notice hello :: hello'); s.say(STEW, '/unpin 4');
+  yes('U9 Steward may take down a notice in their hold', !!s.notices().whiterun[3].down);
   s.say(ALICE, '/haul 30 riften wool');
   s.say(BOB, '/take 5');
   w.at(STEW, 'riften', s);
@@ -657,10 +688,11 @@ attempt('held pay', function () {
   const reg = {};
   let s = boot(reg, w);
   [ALICE, BOB, LYDIA].forEach(function (p) { w.at(p, 'whiterun', s); });
-  s.say(ALICE, '/letter Lydia Meet me at dusk.');
+  s.ctx.__thornswoodSocial.befriend(ALICE.actor, LYDIA.actor);
+  s.letter(ALICE, LYDIA, 'Meet me at dusk.');
   s.say(ALICE, '/haul 80 riften iron');
   s.say(BOB, '/take 2');
-  yes('P1 a letter and a haul hold 95 on a ledger of 145', s.funds().whiterun === 145 && s.heldOn('whiterun', null) === 95);
+  yes('P1 a letter and a haul hold 95 on the escrow ledger', s.funds().whiterun === 95 && s.heldOn('whiterun', null) === 95);
   // A ledger that is short of what it holds, as if somebody had spent it.
   reg.funds.whiterun = 80;
   s = boot(reg, w);
@@ -673,7 +705,7 @@ attempt('held pay', function () {
   w.at(BOB, 'whiterun', s);
   s.say(BOB, '/take 1');
   w.move(LYDIA, w.people[BOB.actor].cell, w.people[BOB.actor].pos);
-  const delivered = s.say(BOB, '/deliver Lydia');
+  const delivered = s.say(BOB, '/deliver ' + LYDIA.actor.toString(16));
   yes('P3 and the letter is still delivered and its 15 paid', /15 gold is yours/.test(delivered) &&
       w.gold(BOB) === 25 && s.funds().whiterun === 65);
 });
@@ -720,7 +752,7 @@ attempt('the board panel', function () {
       page.indexOf("sendSubmission('haul', [pay, dest, what])") !== -1 &&
       page.indexOf("net('/haul done ' + from + ' ' + n)") !== -1 &&
       /b\.dests/.test(page) && /b\.arrivals/.test(page) && /Send a haul/.test(page) && /Confirm/.test(page) &&
-      /row\.haul && b\.steward/.test(page));
+      /b\.steward/.test(page));
 });
 
 // ------------------------------------------------- a sale out of Skyrim
@@ -757,8 +789,10 @@ attempt('a company sale', function () {
       tr.sale(WORKER.actor) === '' && tr.tradeOf(WORKER.actor).sale === WORKER.actor &&
       view(SELLER).iAgreed === false && view(WORKER).iAgreed === false);
   const sv = view(SELLER).sale;
+  // The seller and the worker are not friends, so each is Stranger to the
+  // other (#7476).
   yes('S4 both see the split of the price the worker put up, before anybody agrees',
-      sv && sv.mine === false && sv.worker === 'Worker' && sv.price === 120 && sv.cut === 12 && sv.gone === 12 &&
+      sv && sv.mine === false && sv.worker === 'Stranger' && sv.price === 120 && sv.cut === 12 && sv.gone === 12 &&
       sv.seller === 96 && view(WORKER).sale.mine === true);
   yes('S4 and the seller is told what it means', /buying for the Free Skyrim Trading Company/.test(heard(SELLER)) &&
       /leaves Skyrim and does not come back/.test(heard(SELLER)));
@@ -769,7 +803,7 @@ attempt('a company sale', function () {
   yes('S6 the sword has left the world: it is in nobody\'s pack',
       everybody.every(function (p) { return w.count(p, SWORD) === 0; }));
   yes('S6 both are told, and the trade is over',
-      /Iron Sword left Skyrim. You receive 96: 12 went to Worker for handling it, and 12 left the world/.test(heard(SELLER)) &&
+      /Iron Sword left Skyrim. You receive 96: 12 went to Stranger for handling it, and 12 left the world/.test(heard(SELLER)) &&
       /It cost you 108/.test(heard(WORKER)) && !tr.tradeOf(WORKER.actor) && !tr.tradeOf(SELLER.actor));
   yes('S6 no ledger moved', JSON.stringify(s.funds()) === '{}');
 
@@ -831,7 +865,7 @@ attempt('a company sale', function () {
   w.people[SELLER.actor].pack.push({ baseId: PELT, count: 1 });
   s.ctx.__thornswoodIsCompany = function () { return false; };
   said = agree(WORKER, SELLER);
-  yes('S15 a worker the company no longer has cannot finish one', /Worker cannot buy for the company now/.test(said) &&
+  yes('S15 a worker the company no longer has cannot finish one', /Stranger cannot buy for the company now/.test(said) &&
       nothingMoved());
   s.ctx.__thornswoodIsCompany = function (pid) { return pid === WORKER.pid || pid === MATE.pid; };
   yes('S16 pressing it again makes it an ordinary trade, and the pelt crosses instead of leaving',
@@ -842,7 +876,7 @@ attempt('a company sale', function () {
   tr.begin(WORKER.actor, MATE.actor);
   tr.sale(WORKER.actor);
   yes('S17 two workers: only one buys, and the other is not offered it',
-      view(MATE).canBuy === false && /Worker is already buying for the company/.test(tr.sale(MATE.actor)));
+      view(MATE).canBuy === false && /Stranger is already buying for the company/.test(tr.sale(MATE.actor)));
   tr.cancel(WORKER.actor);
 
   tr.begin(ADMIN.actor, OTHER.actor);

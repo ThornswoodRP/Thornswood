@@ -49,16 +49,19 @@ const PIECES = {
   chargenOf: fnOf('function chargenOf(actorId) {'),
   setChargen: fnOf('function setChargen(actorId, state) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
   dressNewCharacter: fnOf('function dressNewCharacter(actorId) {'),
   purse: fnOf('  function purse(actorId) {', '\n  }\n'),
+  accountPaid: fnOf('  function accountPaid(actorId) {', '\n  }\n'),
 };
 const createdAt = src.indexOf('  created: function (actorId) {');
 const createdEnd = createdAt < 0 ? -1 : src.indexOf('\n  },\n', createdAt);
 const created = createdAt >= 0 && createdEnd >= 0
   ? src.slice(createdAt + '  created: '.length, createdEnd + '\n  }'.length) : null;
 const CHARGEN_SRC = (/\nconst CHARGEN = (\{[^\n]*\});/.exec(src) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(src) ? 'CHARGEN.hall' : null;
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
 const PURSE = Number((/\n  var PURSE = (\d+);/.exec(src) || [])[1]) || 0;
 
@@ -68,7 +71,7 @@ yes('and so are the shift, the hall and the purse', !!CHARGEN_SRC && !!HALL_SRC 
 if (fail) { done(); } else {
 
 const CHARGEN = JSON.parse(CHARGEN_SRC);
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const ids = { '1be1a:Skyrim.esm': 0x1be1a, '1be1b:Skyrim.esm': 0x1be1b };
 const GOLD = 0xf;
 
@@ -109,14 +112,21 @@ function world(ownedIds) {
     },
   };
   const log = (...a) => lines.push(a.join(' '));
-  const purse = new Function('mp', 'GOLD', 'PURSE', 'PURSE_PROPERTY', 'slog',
-    PIECES.purse + '\nreturn purse;')(mp, GOLD, PURSE, 'thornswoodPurse', log);
+  // One account of two slots, with this one character on it, nobody yet
+  // paid (#4670, #8982).
+  const kinOf = { __thornswoodAccountProfiles: () => [7001], __thornswoodAccountSlots: () => 2 };
+  const purseMp = Object.assign(Object.create(mp), {
+    get: (id, key) => key === 'profileId' ? 7001 : mp.get(id, key),
+    getActorsByProfileId: () => [0xff000021],
+  });
+  const purse = new Function('mp', 'GOLD', 'PURSE', 'PURSE_PROPERTY', 'slog', 'g',
+    'function removedPurseMarks() { return new Set(); }\n' + PIECES.accountPaid + '\n' + PIECES.purse + '\nreturn purse;')(purseMp, GOLD, PURSE, 'thornswoodPurse', log, kinOf);
   const g = { __thornswoodSpoils: { purse: purse } };
   const firstSeen = new Map();
   const make = new Function('mp', 'log', 'idOf', 'SHIFT', 'HALL', 'CHARGEN_PROPERTY', 'CHARGEN_ENABLED',
     'firstSeen', 'sendToHall', 'tellOnce', 'tellKeptCharacter', 'globalThis',
     PIECES.faceMark + '\n' + PIECES.chargenOf + '\n' + PIECES.setChargen + '\n' +
-    PIECES.giveShift + '\n' + PIECES.dressNewCharacter + '\n' + PIECES.beginAppearance + '\n' +
+    PIECES.giveShift + '\n' + PIECES.dressNewCharacter + '\n' + PIECES.startingProvisions + '\n' + PIECES.beginAppearance + '\n' +
     'return ' + created + ';');
   const createdFn = make(mp, log, d => ids[d] || 0, CHARGEN.shift, HALL, PROP, true,
     firstSeen, () => false, () => {}, () => false, g);

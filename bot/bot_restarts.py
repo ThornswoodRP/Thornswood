@@ -13,14 +13,16 @@ import discord
 from bot_base import DATA_DIR
 from bot_core import WATCH_ID, _int_env, _state_read, _state_write, client, log
 from bot_news import NEWS_DIR
+from bot_pings import ANNOUNCEMENTS_PING_ROLE
 from bot_notices import _github_time
 
 
 # On 11 Nov 2026 the live server went down twice and Discord heard nothing:
 # the deploy agent swapped in build-1.3.20's server build at 11:12 AM, and
 # nothing that restarts a game server said so in #updates, the channel whose
-# topic is "Restarts and outages" and whose Updates Pings role promises a
-# ping for them (bot_pings.py).
+# topic is "Restarts and outages" and whose Updates Pings role promised a
+# ping for them (bot_pings.py). Patrick renamed that channel #announcements
+# and its role Announcements Pings on 28 Nov 2026.
 #
 # Now whatever stops a game server for a planned restart first leaves a notice
 # in the folder the release news uses (NEWS_DIR), restart-<environment>.json:
@@ -29,10 +31,10 @@ from bot_notices import _github_time
 # RestartNotice.cs), then waits out its lead (five minutes for main) before
 # the stop. Each pass here reads them and, for each id:
 #   - "coming": posted once, ahead, with the time it goes down in each
-#     reader's own clock, pinging Updates Pings;
+#     reader's own clock, pinging Announcements Pings;
 #   - "back", "down" or "off": posted once after its "coming" was, saying the
 #     server is back, did not come back, or the restart was called off.
-# A live server's notice goes to #updates, a dev one to #staff-updates, the
+# A live server's notice goes to #announcements, a dev one to #staff-updates, the
 # staff side of the same pair (Patrick, 15 Nov 2026: a dev restart is an
 # update, not news). Until then dev's went to #staff-news, the id in
 # dev-channel.txt, among the dev release posts. A "coming" whose time is over RESTART_STALE gone is written down
@@ -46,13 +48,14 @@ RESTART_EVERY = max(5, _int_env('RESTART_EVERY', 15))
 RESTART_STALE = 15 * 60
 RESTART_KEEP = 200
 RESTART_STATES = ('coming', 'back', 'down', 'off')
-# #updates is found by its place in the plan (bot\Apply-Discord.py: the
-# Information category's "updates"), because no file names its id yet;
-# UPDATES_CHANNEL_ID names it outright. The id found is said in the log once.
-UPDATES_CHANNEL_ID = _int_env('UPDATES_CHANNEL_ID', 0)
-UPDATES_CATEGORY = 'information'
-UPDATES_NAME = 'updates'
-UPDATES_PING_ROLE = 'Updates Pings'
+# #announcements is found by its place in the plan (bot\Apply-Discord.py:
+# the Information category's "announcements"), because no file names its id
+# yet; ANNOUNCEMENTS_CHANNEL_ID names it outright. The id found is said in the
+# log once. It was #updates until 28 Nov 2026, and the name #updates is the
+# release channel's since, so the name looked for moved with it.
+ANNOUNCEMENTS_CHANNEL_ID = _int_env('ANNOUNCEMENTS_CHANNEL_ID', 0)
+ANNOUNCEMENTS_CATEGORY = 'information'
+ANNOUNCEMENTS_NAME = 'announcements'
 
 
 def restart_docs(folder=None):
@@ -82,7 +85,7 @@ def restart_docs(folder=None):
 
 
 def restart_channel_of(env):
-    """The live server's restarts go to #updates, every other one's to
+    """The live server's restarts go to #announcements, every other one's to
        #staff-updates."""
     return 'main' if str(env or '').lower() == 'main' else 'dev'
 
@@ -168,16 +171,17 @@ async def restarts_once(state, docs, send, save, now=None):
     return done
 
 
-def updates_channel():
-    """#updates: by UPDATES_CHANNEL_ID, or else the Information category's
-       channel named updates. None when there is no such one."""
-    if UPDATES_CHANNEL_ID:
-        return client.get_channel(UPDATES_CHANNEL_ID)
+def announcements_channel():
+    """#announcements: by ANNOUNCEMENTS_CHANNEL_ID, or else the Information
+       category's channel named announcements. None when there is no such
+       one."""
+    if ANNOUNCEMENTS_CHANNEL_ID:
+        return client.get_channel(ANNOUNCEMENTS_CHANNEL_ID)
     for g in client.guilds:
         for ch in g.text_channels:
             cat = getattr(ch, 'category', None)
-            if (ch.name == UPDATES_NAME and cat is not None
-                    and cat.name.lower() == UPDATES_CATEGORY):
+            if (ch.name == ANNOUNCEMENTS_NAME and cat is not None
+                    and cat.name.lower() == ANNOUNCEMENTS_CATEGORY):
                 return ch
     return None
 
@@ -185,15 +189,15 @@ def updates_channel():
 def _ping_role(ch):
     guild = getattr(ch, 'guild', None)
     for r in getattr(guild, 'roles', None) or []:
-        if r.name.lower() == UPDATES_PING_ROLE.lower():
+        if r.name.lower() == ANNOUNCEMENTS_PING_ROLE.lower():
             return r
     return None
 
 
 async def _restart_send(channel, doc, what, said_once):
     if channel == 'main':
-        ch = updates_channel()
-        where = '#updates'
+        ch = announcements_channel()
+        where = '#announcements'
     else:
         # By id, from staff-channel.txt (bot_core.WATCH_ID), never by name.
         ch = client.get_channel(WATCH_ID) if WATCH_ID else None
@@ -207,8 +211,8 @@ async def _restart_send(channel, doc, what, said_once):
     if ('found ' + channel) not in said_once:
         log('restarts: %s is channel %d' % (where, ch.id))
         said_once.add('found ' + channel)
-    # A "coming" pings Updates Pings in both: #staff-updates is the staff side
-    # of #updates, so staff who took the role hear of a dev restart the way
+    # A "coming" pings Announcements Pings in both: #staff-updates is the
+    # staff side of #announcements, so staff who took the role hear of a dev restart the way
     # everybody hears of a live one (Patrick, 15 Nov 2026). Only staff see
     # #staff-updates, so only staff are pinged there.
     role = _ping_role(ch) if what == 'coming' else None

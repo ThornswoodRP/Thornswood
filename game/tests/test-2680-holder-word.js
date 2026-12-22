@@ -10,12 +10,13 @@
   test-507-property-restart.js uses), in a temp folder with its own
   server-settings.json, and reads the real game/data/property-word.json:
 
-    K  a pick that counts: the report, the word written for the holder, not
-       handed over before it is due, handed over once when it is, naming
-       nobody, and waiting for a holder who is away.
-    X  every report that must not count: no door, a way out, an unlocked or
-       unheld building, somebody with a key, the holder, too far away, no
-       lockpick, and a cell door.
+    K  a pick that counts: the engine's onLockOpened, the word written for
+       the holder, not handed over before it is due, handed over once when
+       it is, naming nobody, and waiting for a holder who is away.
+    X  every opened lock that must not count: a key, no door of a building,
+       a way out, an unheld building, somebody with a key, the holder, and
+       a cell door. Whether they stood at it with a lockpick is the
+       engine's (#9062), which opens a lock for nobody else.
     L  the limits: the same picker, a second picker added to a word not yet
        gone out, a day's cap, a full queue, and turning picks off.
     D  a deed presented at the door: word for the old holder, never held
@@ -24,9 +25,8 @@
        is not a word is dropped, and a word is dropped after keepDays and
        pruned after it has gone out.
     U  the staff data: the real file, a file with wrong keys, and no file.
-    C  the client half: the lock script takes a door off the published list
-       before it opens it, and the front plugin reports a door on that list
-       that opened, once, and nothing else.
+    C  no client half: the front plugin reports no pick, and no /tspicked
+       is a word the server takes (#9062).
 
   Read only, apart from its own temp folders, which it removes.
 
@@ -162,10 +162,11 @@ function inDir(f) {
 let logged = [];
 let told = [];
 let timers = [];
+let lastMp = null;
 function boot() {
   logged = [];
   timers = [];
-  const mp = {
+  const mp = lastMp = {
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -193,7 +194,7 @@ function boot() {
     console: { log: function () { logged.push([].slice.call(arguments).join(' ')); } },
     require: require, mp: mp, Date: FakeDate,
     __dirname: path.join(dir, 'game'),
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
     BENCH_BY_BASE: {},
     idOf: idOf, takeItem: takeItem, addItem: addItem,
     unfitToMake: function () { return ''; },
@@ -235,7 +236,11 @@ function word(p, w, args) {
 function inv(p) { return refs[p.a].inventory.entries; }
 function give(p, desc, name, n) { const e = { baseId: idOf(desc), count: n || 1 }; if (name) { e.name = name; } inv(p).push(e); }
 function held(b) { return inDir(function () { return W.holderOf(b); }); }
-function pick(p, door) { return inDir(function () { return W.picked(p.a, p.pid, door === undefined ? hex(DOOR) : door); }); }
+// The engine opened a lock: (the reference, who, 'key' or 'lockpick'), as onLockOpened hands it.
+function pick(p, door, how) {
+  return inDir(function () { return W.picked(idOf(door === undefined ? DOOR : door), p.a, how || 'lockpick'); });
+}
+function lockedNow(door) { return !!(refs[idOf(door)] && refs[idOf(door)].isLocked === true); }
 function tick() { inDir(function () { W.wordTick(); }); }
 function book() { return W.wordBook().list; }
 function toldTo(p) { return told.filter(function (t) { return t.a === p.a; }); }
@@ -246,9 +251,10 @@ function register() { return JSON.parse(fs.readFileSync(path.join(dir, 'private'
 open(HULDA, DOOR); word(HULDA, '/claim', [hex(DOOR)]);
 open(HULDA, DOOR); word(HULDA, '/lock', [hex(DOOR)]);
 open(BOB, SHOP_DOOR); word(BOB, '/claim', [hex(SHOP_DOOR)]);
-yes('P3 Hulda holds Honeyside, locked, and Bob his shop, open',
-    held(HOUSE) && held(HOUSE).by === HULDA.pid && held(HOUSE).locked === true &&
-    held(SHOP) && held(SHOP).by === BOB.pid && held(SHOP).locked === false);
+yes('P3 Hulda holds Honeyside, locked on the server, and Bob his shop, open',
+    held(HOUSE) && held(HOUSE).by === HULDA.pid && lockedNow(DOOR) &&
+    held(SHOP) && held(SHOP).by === BOB.pid && !lockedNow(SHOP_DOOR));
+yes('P4 the engine\'s onLockOpened is the property block\'s', typeof lastMp.onLockOpened === 'function');
 give(EVE, LOCKPICK, null, 3);
 give(DAN, LOCKPICK, null, 1);
 give(FIN, LOCKPICK, null, 1);
@@ -260,8 +266,9 @@ give(HULDA, LOCKPICK, null, 1);
 // ============================================================ K. a pick
 told = [];
 const PICKED_AT = clock.t;
-let r = pick(EVE);
-yes('K1 Eve, at the door with a lockpick and no key, picks it: "' + r + '"', r === 'new');
+inDir(function () { lastMp.onLockOpened(idOf(DOOR), EVE.a, 'lockpick'); });
+let r = book().length === 1 ? 'new' : 'nothing';
+yes('K1 Eve, with no key, picks it, and the engine says so: "' + r + '"', r === 'new');
 let w = book()[0];
 yes('K2 one word, for Hulda, about Honeyside, due 20 minutes later',
     book().length === 1 && w.kind === 'pick' && w.holder === HULDA.pid && w.building === HOUSE &&
@@ -272,7 +279,7 @@ yes('K4 the log names her, for staff and the court',
     logged.some(function (l) { return /\[property\] word: Eve \(profile 404\) picked the lock of Honeyside held by Hulda/.test(l); }));
 yes('K5 nobody is told anything at the moment it happens', told.length === 0);
 yes('K6 the word is written in the register at once', register().word && register().word.list.length === 1);
-yes('K7 and nothing about the claim or the lock changed', held(HOUSE).by === HULDA.pid && held(HOUSE).locked === true);
+yes('K7 and nothing about the claim changed', held(HOUSE).by === HULDA.pid);
 
 clock.t += 10 * MIN;
 tick();
@@ -317,31 +324,21 @@ function refused(what, got, pattern) {
   yes(what + ': "' + got + '"', pattern.test(got) && JSON.stringify(book()) === before);
 }
 clock.t += 7 * HOUR;
-refused('X1 a report naming no door does not count', pick(EVE, 'zz'), /named no door/);
-refused('X2 nor one naming something that is not a door of a building', pick(EVE, '7777'), /not a door of a building/);
-refused('X3 nor the inside door, a way out', pick(EVE, hex(DOOR_IN)), /way out/);
-refused('X4 nor a building that is not locked', pick(EVE, hex(SHOP_DOOR)), /not locked/);
-refused('X5 nor a building nobody holds', pick(EVE, hex(NOHOLD_DOOR)), /held by nobody/);
-refused('X6 nor somebody carrying its key', pick(CAROL), /may go through/);
-refused('X7 nor its holder', pick(HULDA), /may go through/);
-at(DAN, STREET, [5000, 0, 0]);
-refused('X8 nor somebody nowhere near the door', pick(DAN), /not at that door/);
-at(DAN, '99:Skyrim.esm', [0, 0, 0]);
-refused('X9 nor somebody in another cell', pick(DAN), /not at that door/);
-at(DAN, STREET, [50, 0, 0]);
-inv(DAN).length = 0;
-refused('X10 nor somebody with no lockpick', pick(DAN), /no lockpick/);
-give(DAN, LOCKPICK, null, 1);
-yes('X11 and the log says why for each, naming who reported it',
-    logged.filter(function (l) { return /word: a pick reported by .* did not count:/.test(l); }).length >= 10);
+refused('X1 a lock opened with a key is no pick', pick(CAROL, DOOR, 'key'), /not a pick/);
+refused('X2 nor a lock that is not a door of a building', pick(EVE, '7777:Skyrim.esm'), /not a door of a building/);
+refused('X3 nor the inside door, a way out', pick(EVE, DOOR_IN), /way out/);
+refused('X5 nor a building nobody holds', pick(EVE, NOHOLD_DOOR), /held by nobody/);
+refused('X6 nor somebody carrying its key', pick(CAROL), /may turn/);
+refused('X7 nor its holder', pick(HULDA), /may turn/);
+yes('X11 and the log says why for each, naming who picked it',
+    logged.filter(function (l) { return /word: a pick by .* did not count:/.test(l); }).length >= 4);
 yes('X12 a cell door is refused before anything else is asked',
     /if \(jailHoldOf\(desc\)\) \{ return no\('that is a cell door'\); \}/.test(propBlock));
+yes('X13 the block asks no lockpick and no distance of its own: the engine opened it for somebody at it with one',
+    !/holdsLockpick|atPickedDoor|needLockpick/.test(propBlock));
 
-// Already inside: a load door has taken the picker through by the time the report lands.
-at(DAN, HOUSE, [10, 10, 0]);
 r = pick(DAN);
-yes('X13 somebody already inside the building counts: "' + r + '"', r === 'new');
-at(DAN, STREET, [50, 0, 0]);
+yes('X14 Dan picks it too: "' + r + '"', r === 'new');
 
 // ============================================================ L. limits
 told = [];
@@ -463,7 +460,7 @@ yes('S2 after a restart the waiting word is exactly as it was',
 yes('S3 the rows that are not words are dropped, and said so',
     W.wordBook().list.length === reg.word.list.length - 4 &&
     logged.some(function (l) { return /word: dropped 4 row\(s\) of the holders' word that were not words/.test(l); }));
-yes('S4 and the claims came back with it', held(HOUSE).by === HULDA.pid && held(HOUSE).locked === true);
+yes('S4 and the claims came back with it, and the lock is still the server\'s', held(HOUSE).by === HULDA.pid && lockedNow(DOOR));
 // Words that have gone out are pruned once the limits stop counting them.
 clock.t += 7 * HOUR;
 tick();
@@ -482,21 +479,21 @@ const R0 = W.wordRules();
 yes('U1 the rules are the real game/data/property-word.json',
     R0.pick.delayMinutes === file.pick.delayMinutes && R0.deed.delayMinutes === file.deed.delayMinutes &&
     R0.perHolderPerDay === file.perHolderPerDay && R0.maxPending === file.maxPending &&
-    R0.keepDays === file.keepDays && R0.reach === file.reach && R0.everySeconds === file.everySeconds &&
-    R0.pick.samePickerMinutes === file.pick.samePickerMinutes && R0.needLockpick === file.needLockpick);
+    R0.keepDays === file.keepDays && R0.everySeconds === file.everySeconds &&
+    R0.pick.samePickerMinutes === file.pick.samePickerMinutes && !('reach' in R0) && !('needLockpick' in R0));
 yes('U2 and the file says the same as the defaults the block falls back on',
     JSON.stringify(W.WORD_DEFAULTS.pick) === JSON.stringify(file.pick) &&
     JSON.stringify(W.WORD_DEFAULTS.deed) === JSON.stringify(file.deed) &&
-    ['bundle', 'perHolderPerDay', 'maxPending', 'keepDays', 'reach', 'needLockpick', 'everySeconds']
+    ['bundle', 'perHolderPerDay', 'maxPending', 'keepDays', 'everySeconds']
       .every(function (k) { return W.WORD_DEFAULTS[k] === file[k]; }));
-dir = newDir('bad', JSON.stringify({ pick: { delayMinutes: -1, on: 'yes' }, deed: 5, reach: 'far', keepDays: 3 }));
+dir = newDir('bad', JSON.stringify({ pick: { delayMinutes: -1, on: 'yes' }, deed: 5, everySeconds: 'often', keepDays: 3 }));
 box = boot();
 W = box.__thornswoodProperty;
 const RB = W.wordRules();
 yes('U3 wrong keys keep the defaults and the right ones are used',
-    RB.pick.delayMinutes === 20 && RB.pick.on === true && RB.deed.delayMinutes === 10 && RB.reach === 400 && RB.keepDays === 3);
+    RB.pick.delayMinutes === 20 && RB.pick.on === true && RB.deed.delayMinutes === 10 && RB.everySeconds === 30 && RB.keepDays === 3);
 yes('U4 and the log says which were wrong',
-    logged.some(function (l) { return /word: property-word\.json has pick\.on, pick\.delayMinutes, deed, reach wrong/.test(l); }));
+    logged.some(function (l) { return /word: property-word\.json has pick\.on, pick\.delayMinutes, deed, everySeconds wrong/.test(l); }));
 dir = newDir('none', null);
 box = boot();
 W = box.__thornswoodProperty;
@@ -504,87 +501,14 @@ yes('U5 with no file, the defaults, and the log says so',
     JSON.stringify(W.wordRules()) === JSON.stringify(W.WORD_DEFAULTS) &&
     logged.some(function (l) { return /word: game\/data\/property-word\.json would not read, so the limits are the defaults/.test(l); }));
 
-// ======================================================= the chat block
-yes('W1 the chat block hands /tspicked to the property block, for a character in the world',
-    /if \(word === '\/tspicked'\) \{\n\s+if \(!needCharacter\(\)\) \{ return; \}\n\s+var propPick = g\.__thornswoodProperty;/.test(gm));
-yes('W2 it is a word the server answers, and a moment that is never held for later',
-    /'\/tspicks',\n[^\n]*\n[^\n]*\n\s+'\/tspicked',/.test(gm) &&
-    /var MOMENTS = \[[^\]]*'\/tspicked'[^\]]*\];/.test(gm));
-yes('W3 commands.md lists it among the lines the game sends itself',
-    /\| `\/tspicked <id>` \| The front plugin \|/.test(fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'commands.md'), 'utf8')));
-
-// ======================================================= C. the client half
-function lift(name) {
-  const a = gm.indexOf('  function ' + name + '() {');
-  if (a < 0) { return null; }
-  const b = gm.indexOf('\n  }', a);
-  return b > 0 ? gm.slice(a, b + 4) : null;
-}
-const builder = lift('lockScript');
-const everyM = /var LOCK_EVERY_MS = (\d+);/.exec(gm);
-yes('C0 the lock script is in the gamemode', !!builder && !!everyM);
-if (builder && everyM) {
-  const body = new Function('LOCK_EVERY_MS', builder + '\nreturn lockScript();')(Number(everyM[1]));
-  const A = 0x111;
-  const seen = [];
-  const sp = {
-    Game: { getFormEx: function (id) { return { id: id }; } },
-    ObjectReference: {
-      from: function (f) {
-        return {
-          lock: function (on) {
-            const pub = global.__thornswoodPropertyShut;
-            seen.push({ on: !!on, listed: !!(pub && pub[f.id]) });
-          },
-          isLocked: function () { return true; }
-        };
-      }
-    }
-  };
-  global.__thornswoodPropertyShut = { [A]: true };
-  new Function('ctx', 'Date', body)({ value: { shut: [], open: [A], at: 2 }, state: {}, sp: sp }, { now: function () { return 1; } });
-  yes('C1 the lock script takes a door off the published list before it opens it',
-      seen.length === 1 && seen[0].on === false && seen[0].listed === false);
-  yes('C2 and the list it publishes after no longer has it', !global.__thornswoodPropertyShut[A]);
-  delete global.__thornswoodPropertyShut;
-}
-
-const ha = front.indexOf('  const pickSaid = {};');
-const hb = front.indexOf("  sp.on('lockChanged'", ha);
-const hc = front.indexOf('\n  }));\n', hb);
-yes('C3 the front plugin\'s lockChanged handler is found', ha >= 0 && hb > ha && hc > hb);
-if (ha >= 0 && hb > ha && hc > hb) {
-  const code = front.slice(ha, hc + 6);
-  let handler = null;
-  const sent = [];
-  const fakeSp = { on: function (n, f) { if (n === 'lockChanged') { handler = f; } } };
-  new Function('sp', 'guard', 'say', 'tellServer', code)(
-    fakeSp, function (n, f) { return f; }, function () { }, function (l) { sent.push(l); });
-  function lockedObject(id, type, locked) {
-    return { lockedObject: {
-      isLocked: function () { return locked; },
-      getBaseObject: function () { return { getType: function () { return type; } }; },
-      getFormID: function () { return id; },
-      blockActivation: function () { }
-    } };
-  }
-  const D = 0x1a2b3, X = 0x55555;
-  global.__thornswoodPropertyShut = { [D]: true };
-  handler(lockedObject(D, 29, false));
-  yes('C4 a door on the list that opens is reported once as /tspicked with its id: ' + JSON.stringify(sent),
-      sent.length === 1 && sent[0] === '/tspicked 1a2b3');
-  handler(lockedObject(D, 29, false));
-  yes('C5 the same door again within 10 seconds is not reported twice', sent.length === 1);
-  handler(lockedObject(X, 29, false));
-  yes('C6 a door that is not on the list is not reported', sent.length === 1);
-  global.__thornswoodPropertyShut[X] = true;
-  handler(lockedObject(X, 28, false));
-  yes('C7 nor a chest', sent.length === 1);
-  handler(lockedObject(X, 29, true));
-  yes('C8 nor a door that locked', sent.length === 1);
-  delete global.__thornswoodPropertyShut;
-}
-yes('C9 the plugin sends it on the channel /tspicks uses', /tellServer\('\/tspicked ' \+ id\.toString\(16\)\);/.test(front));
+// ============================================ the engine, not the client
+yes('W1 the property block takes the engine\'s onLockOpened and hands it to picked',
+    /mp\.onLockOpened = guard\('onLockOpened', function \(refrId, actorId, how\) \{\n\s+picked\(refrId, actorId, how\);/.test(propBlock));
+yes('W2 /tspicked is no word the server takes, and no moment held for later', gm.indexOf('/tspicked') === -1);
+yes('W3 commands.md lists no /tspicked',
+    fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'commands.md'), 'utf8').indexOf('/tspicked') === -1);
+yes('C1 the front plugin reports no pick and keeps no list of shut doors',
+    front.indexOf('/tspicked') === -1 && front.indexOf('__thornswoodPropertyShut') === -1);
 
 done();
 }}}

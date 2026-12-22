@@ -37,6 +37,14 @@ const module = { exports: {} };
   cannot raid their own cart. Nothing is ever lost any other way: no chance,
   no clock, no weather.
 
+  A DRIVER WHO LEAVES (#4677). Patrick, 26 Oct 2026: the cart stays where the
+  driver left it, and anybody there can raid it until the driver comes back.
+  The server keeps a character that leaves the world where it stood, so the
+  cart is where its driver's character is: anyone close to that spot finds it
+  under Carts left on the road on P, with Raid cart. The driver is told of a
+  take as it happens while in the world; one who was away is told on coming
+  back what was taken, and drives on from there.
+
   WHAT IT NEVER DECIDES. Prices, pay and contracts: a haul on the notice
   board (#1393) pays whoever carries goods, and a cart is how a lot of them
   go. Coin is not cargo, here as on a ship.
@@ -143,7 +151,7 @@ function parse(parts) {
     return whole(r.driver) ? r : { why: 'Say whose cart.' };
   }
   if (verb === 'draft') { return { verb: 'draft', edit: p.slice(2) }; }
-  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]) } : { why: 'That confirm cannot be read.' }; }
+  if (verb === 'confirm') { return p[2] ? { verb: 'confirm', base: String(p[2]), reason:p.slice(3).join(' ').trim().slice(0,200) } : { why: 'That confirm cannot be read.' }; }
   if (verb === 'add') {
     var a = { verb: 'add', stop: key(p[2]) };
     return a.stop ? a : { why: 'Say which stop.' };
@@ -180,7 +188,7 @@ function stopView(input) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
         incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
-                        mine: mine, canPullIn: mine && left === 0 });
+                        dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
     }
@@ -198,7 +206,7 @@ function stopView(input) {
     });
     var used = reg.ships.used(reg.state, id);
     var others = lines.filter(function (l) { return !l.shown; }).length;
-    var mayDrive = !driving && hasLoaded(reg.state, id, me);
+    var mayDrive = !driving && (hasLoaded(reg.state, id, me) || input.company===true);
     carts.push({
       id: id, used: used, max: max,
       lines: lines.filter(function (l) { return l.shown; }).map(function (l) { delete l.shown; return l; }),
@@ -213,7 +221,7 @@ function stopView(input) {
     open: true, mode: 'stop', kind: 'cart', word: WORD,
     stop: { key: stop.key, name: stop.name },
     carts: carts, incoming: incoming,
-    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to) } : null,
+    driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
       return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
     }),
@@ -248,15 +256,46 @@ function onRoad(reg, now) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
-               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), driver: !!s.driver });
+               dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;
+}
+
+/*
+  Every journey with a driver named, as [{ cart, driver, to }], for the
+  block to find the ones whose driver is away and near whom (#4677).
+*/
+function journeys(reg) {
+  var out = [];
+  Object.keys(reg.state.holds).sort().forEach(function (id) {
+    var s = reg.state.holds[id].sailing;
+    if (!s || !s.driver) { return; }
+    out.push({ cart: id, driver: copy(s.driver), to: nameOfStop(reg.routes, s.to) });
+  });
+  return out;
+}
+
+/*
+  What a driver back in the world is told of the takes made while away
+  (#4677): what went, with no name of who took it (the raid's rule, #3158),
+  and where the cart is still bound. '' when nothing was taken.
+*/
+function awayLine(reg, cart, untold, itemName) {
+  if (!untold || !untold.length) { return ''; }
+  var name = itemName || function () { return 'Goods'; };
+  var s = reg.state.holds[cart] && reg.state.holds[cart].sailing;
+  var parts = untold.map(function (u) { return u.count + ' ' + name(u.entry); });
+  var list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  return 'While you were away, somebody took ' + list + ' from your cart. ' +
+    (s ? 'The rest is still aboard, and you can drive on to ' + nameOfStop(reg.routes, s.to) + '.' : '');
 }
 
 module.exports = {
   GOLD_BASE: GOLD_BASE, WORD: WORD, WORDS: copy(WORDS),
   isCoin: isCoin, road: road, cartOfDriver: cartOfDriver, hasLoaded: hasLoaded,
-  parse: parse, stopView: stopView, raidView: raidView, onRoad: onRoad
+  parse: parse, stopView: stopView, raidView: raidView, onRoad: onRoad,
+  journeys: journeys, awayLine: awayLine
 };
 return module.exports;
 })();
@@ -270,9 +309,6 @@ return module.exports;
     if (typeof log === 'function') { log.apply(null, ['[carts]'].concat(a)); } else { console.log('[thornswood] [carts] ' + a.join(' ')); }
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
-
-  var on = true;
-  try { var settings = mp.getServerSettings(); on = !(settings && settings.thornswoodTradeCarts === false); } catch (e) { on = true; }
 
   // Where the register is: the privDir server-settings.json names, read the
   // way the ships block reads it (#2871), so a settings file that will not
@@ -293,7 +329,10 @@ return module.exports;
     try { t = fs.readFileSync(FILE, 'utf8'); }
     catch (e) { if (!e || e.code !== 'ENOENT') { unreadable = String((e && e.code) || e); } }
     if (unreadable) { return; }
-    try { reg = TRADE_CARGO.openRegister(t, { driven: true }); }
+    try {
+      reg = TRADE_CARGO.openRegister(packText(mp, t, 'in', FILE), { driven: true });
+      migratePackText(mp, t, FILE, writeRegister);
+    }
     catch (e2) { unreadable = String((e2 && e2.message) || e2); reg = null; }
   })();
   if (settingsWhy) {
@@ -302,15 +341,20 @@ return module.exports;
     clog(FILE, 'could not be read (' + unreadable + '), so the carts hold nothing at this start and nothing is written over it until it is put right');
   }
 
+  function writeRegister(text) {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    fs.writeFileSync(FILE + '.tmp', text);
+    fs.renameSync(FILE + '.tmp', FILE);
+  }
+
   function commit(next) {
     if (unreadable || !reg) { return false; }
     try {
       // A line closed more than 30 days ago goes as the register writes (#4576).
       next.ships.forget(next.state, Date.now());
-      var text = TRADE_CARGO.saveRegister(next);
-      fs.mkdirSync(path.dirname(FILE), { recursive: true });
-      fs.writeFileSync(FILE + '.tmp', text);
-      fs.renameSync(FILE + '.tmp', FILE);
+      // Its pieces kept by plugin (#6245, packText).
+      var text = packText(mp, TRADE_CARGO.saveRegister(next), 'out', FILE);
+      writeRegister(text);
     } catch (e) {
       clog('could not write', FILE + ':', (e && e.message) || e);
       return false;
@@ -331,7 +375,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    clog('ready,', on ? 'on:' : 'off ("thornswoodTradeCarts": false in server-settings.json switches it off):',
+    clog('ready, on:',
          n.ports, 'stop(s),', n.routes, 'road(s),', n.holds, 'cart(s),', n.sailing, 'on the road,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -340,10 +384,10 @@ return module.exports;
   }
 
   var H = g.__thornswoodCargoHands;
-  if (on && reg && !H) {
+  if (reg && !H) {
     clog('the trade ships block did not hand over what goes between a pack and a manifest, so nobody meets a cart at this start');
   }
-  if (on && reg && H) {
+  if (reg && H) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -351,6 +395,11 @@ return module.exports;
         if (!commit(next)) { throw new Error('The carts\' book could not be written, so nothing changed.'); }
         return r;
       };
+    };
+
+    // A load onto a cart, once its take out of the pack is saved (#5908).
+    H.landers['cart-load'] = function (row, landed) {
+      return H.landAboard(row, landed, function () { return reg.state.receipts; }, act('load'));
     };
 
     /*
@@ -379,6 +428,38 @@ return module.exports;
       });
     } catch (eProp) { /* made by an earlier load, or no world here. harmless. */ }
 
+    // A cart's road clock is independent of the stop panel: it stays on the
+    // driver's HUD after they close the crate and is restored at reconnect.
+    var CART_JOURNEY_PROPERTY = 'thornswoodCartJourney';
+    try {
+      mp.makeProperty(CART_JOURNEY_PROPERTY, {
+        isVisibleByOwner:true, isVisibleByNeighbors:false, updateNeighbor:'',
+        updateOwner:'(function(){try{var body=JSON.stringify(ctx.value);ctx.sp.browser.executeJavaScript("window.thornswoodCartJourney="+body+";if(window.thornswoodShip){window.thornswoodShip.setJourney(window.thornswoodCartJourney);}");}catch(e){ctx.sp.printConsole("cart road clock could not be drawn: "+e);}})();'
+      });
+    } catch (e) { clog('cart road clock property unavailable:',e); }
+    var roadClocks = {};
+    function roadClockTick() {
+      var online;
+      try { online=mp.get(0,'onlinePlayers') || []; } catch(e) { clog('road clock could not list drivers:',e); return; }
+      var present={};
+      online.forEach(function(id){
+        try {
+          var cart=TRADE_CARTS.cartOfDriver(reg.state,H.partyOf(id));
+          var sailing=cart && reg.state.holds[cart].sailing;
+          var key=sailing ? cart+':'+sailing.at+':'+sailing.arriveAt+':'+sailing.to : '';
+          present[id]=key;
+          if (roadClocks[id]===key) return;
+          var target=sailing && reg.routes.ports.filter(function(p){return p.key===sailing.to;})[0];
+          mp.set(id,CART_JOURNEY_PROPERTY,sailing ? {id:cart,to:target?target.name:sailing.to,dueMs:Math.max(0,sailing.arriveAt-Date.now()),voyageMs:sailing.arriveAt-sailing.at} : null);
+        } catch(e) { clog('road clock could not update:',e); delete present[id]; }
+      });
+      roadClocks=present;
+    }
+    if (typeof setInterval==='function') {
+      if(g.__thornswoodCartRoadClock) clearInterval(g.__thornswoodCartRoadClock);
+      g.__thornswoodCartRoadClock=setInterval(roadClockTick,5000);
+    }
+
     var SESSION_MS = 10 * 60 * 1000;   // a stop panel left open this long asks for the crate again
     var CRATE_MS = 60 * 1000;          // staff press a container, then the staff panel, within a minute
     var NEAR = 400;                    // the reach of a stop's crate, the same as a dock's
@@ -396,6 +477,8 @@ return module.exports;
     }
 
     function hook(name, pid) {
+      if(name==='__thornswoodIsStaff'&&g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'world','staff');
+      if(name==='__thornswoodIsAdmin'&&g.__thornswoodStaffPermissions)return g.__thornswoodStaffPermissions.allows(pid,'trade','admin');
       var f = g[name];
       try { return typeof f === 'function' && !!f(Number(pid) || 0); } catch (e) { return false; }
     }
@@ -421,6 +504,8 @@ return module.exports;
     function push(actorId, view) {
       viewAt = Math.max(Date.now(), viewAt + 1);
       view.at = viewAt;
+      // The pack's items by plugin in what the property keeps (#6245).
+      if (Array.isArray(view.pack)) { view.pack = rowsByWord(view.pack); }
       try { mp.set(actorId, CART_VIEW_PROPERTY, view); } catch (e) { }
       return view;
     }
@@ -431,7 +516,7 @@ return module.exports;
     }
     function pushStop(actorId, profileId, said) {
       var v = TRADE_CARTS.stopView({
-        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId),
+        reg: reg, stop: sessions[actorId].stop, viewer: H.partyOf(actorId), staff: hook('__thornswoodIsStaff', profileId), company:hook('__thornswoodIsCompany',profileId),
         pack: H.list(actorId), people: H.people(actorId), nameOf: H.nameOf, itemName: H.itemName, now: Date.now()
       });
       v.note = said || '';
@@ -451,11 +536,13 @@ return module.exports;
       v.kind = 'cart';
       v.word = TRADE_CARTS.WORD;
       v.onRoad = TRADE_CARTS.onRoad(reg, Date.now());
+      var counts = reg.ships.roadRaidCounts(reg.state);
+      v.inForce.routes.forEach(function (r) { r.raids = counts[r.from + '>' + r.to] || 0; });
       v.note = said || '';
       return push(actorId, v);
     }
 
-    /* One piece of a line into one pack, through a receipt, the way a ship hands out. Answers the entry. */
+    /* One piece of a line into one pack, through a receipt, the way a ship hands out. Answers the entry and the out's seq. */
     function handOut(actorId, cart, line, count, how) {
       var out = act('begin')(cart, line, count, how, H.partyOf(actorId), Date.now());
       try { H.give(actorId, out.entry); } catch (eGive) {
@@ -465,9 +552,9 @@ return module.exports;
       try { act('finish')(cart, out.out, receipt('credit')); } catch (eFinish) {
         clog('handed', JSON.stringify(out.entry), 'from', cart, 'to', String((Number(actorId) >>> 0).toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
-        throw new Error('It is in your pack, but the carts\' book could not be written. Say so in the dev channel.');
+        throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
       }
-      return out.entry;
+      return { entry: out.entry, seq: out.out };
     }
 
     function stopWord(w, actorId) {
@@ -482,6 +569,7 @@ return module.exports;
           throw new Error('A loaded cart takes longer on this road than you have been on it: it comes in here in ' + left + ' more minute(s).');
         }
         act('pullIn')(w.cart, Date.now(), me);
+        roadClockTick();
         clog('a cart came in at', stop);
         return 'The cart is in.';
       }
@@ -489,12 +577,14 @@ return module.exports;
       if (w.verb === 'collect') { handOut(actorId, w.cart, w.line, w.count, 'delivered'); return 'Collected.'; }
       if (w.verb === 'return') { handOut(actorId, w.cart, w.line, w.count, 'returned'); return 'Taken back.'; }
       if (w.verb === 'drive') {
+        if (H.loadsWaiting('cart-load', w.cart)) { throw new Error('Something is still being loaded. The cart leaves once that is on it.'); }
         var driving = TRADE_CARTS.cartOfDriver(reg.state, me);
         if (driving) { throw new Error('You are already driving a cart.'); }
-        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me)) { throw new Error('Only somebody with goods of their own on it drives a cart.'); }
+        if (!TRADE_CARTS.hasLoaded(reg.state, w.cart, me) && !hook('__thornswoodIsCompany', H.profileOf(actorId))) { throw new Error('Only a Trading Company member or somebody with goods of their own on it drives a cart.'); }
         var t = TRADE_CARTS.road(reg.routes, stop, w.to, Date.now());
         act('depart')(w.cart, w.to, t.at, t.arriveAt, me);
         var to = reg.routes.ports.filter(function (p) { return p.key === w.to; })[0];
+        roadClockTick();
         clog('a cart left', stop, 'for', w.to);
         return 'You drive the cart off. Press the cart stop at ' + (to ? to.name : w.to) + ' when you get there; it comes in no sooner than ' +
           Math.round((t.arriveAt - t.at) / 60000) + ' minutes from now.';
@@ -505,39 +595,72 @@ return module.exports;
       var forWho = null;
       H.people(actorId).forEach(function (p) { if (p.actor === w.forActor) { forWho = { actor: p.actor, profile: p.profile }; } });
       if (!forWho) { throw new Error('Who it is for has to be here, in the world.'); }
-      var piece = H.take(actorId, w.base, w.nth, w.count);
-      try {
-        act('load')(w.cart, { by: me, for: forWho, receipt: receipt('debit'), entry: piece });
-      } catch (eLoad) {
-        try { H.give(actorId, piece); } catch (eBack) {
-          clog('could not load', JSON.stringify(piece), 'for', String((Number(actorId) >>> 0).toString(16)),
-               'and could not put it back in their pack:', (eBack && eBack.message) || eBack);
-          throw new Error('It could not be loaded, and it could not be put back in your pack. Say so in the dev channel.');
-        }
-        throw eLoad;
-      }
-      return 'Loaded.';
+      if (H.loadsWaiting('cart-load', w.cart) + reg.ships.used(reg.state, w.cart) >= reg.ships.MAX_LINES) { throw new Error('The cart is full.'); }
+      var took = H.loadOut('cart-load', actorId, w.cart, w.base, w.nth, w.count, me, forWho);
+      if (took.why) { throw new Error(took.why); }
+      return took.line;
     }
 
     /*
       THE RAID. The cart is with its driver, so the raider stands near the
-      driver, both in the world, and the cart is still on the road with that
-      driver. Every take asks all of it again.
+      driver, and the cart is still on the road with that driver. A driver
+      who left the world left the cart where their character stands, and it
+      is raided there until they come back (#4677; Patrick, 26 Oct 2026), so
+      whether the driver is in the world is not asked. Every take asks all of
+      it again.
     */
     function raidable(actorId, driverId) {
       var cart = TRADE_CARTS.cartOfDriver(reg.state, H.partyOf(driverId));
       if (!cart) { throw new Error('They are not driving a cart.'); }
       if ((Number(driverId) >>> 0) === (Number(actorId) >>> 0)) { throw new Error('You cannot raid your own cart.'); }
-      if (!online(driverId) || !within(actorId, driverId, RAID_REACH)) { throw new Error('Get closer to the cart first.'); }
+      if (!within(actorId, driverId, RAID_REACH)) { throw new Error('Get closer to the cart first.'); }
       return cart;
     }
+
+    // The relay remembers accepted notices by stream and sequence (#8797).
+    // Send oldest first, one take per notice, so a new raid cannot change the
+    // key of a notice whose reply was lost. Never step over a pending take.
+    var noticesOut = Object.create(null);
+    async function tellDriver(driverId, cart, live) {
+      if (noticesOut[cart] || !online(driverId)) { return ''; }
+      noticesOut[cart] = true;
+      var last = '';
+      try {
+        while (online(driverId)) {
+          var driver = H.partyOf(driverId);
+          var take = reg.ships.raidNotice(reg.state, cart, driver);
+          if (!take) { break; }
+          var text = take.docked
+            ? 'Somebody took ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart on the road.'
+            : live && live.seq === take.seq
+              ? 'Somebody takes ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart.'
+              : TRADE_CARTS.awayLine(reg, cart, [take], H.itemName);
+          var result = await sayTargeted(driverId, text, { stream: 'cart-raid:' + cart, seq: take.seq });
+          if (result !== 'accepted') { break; }
+          // The same take and recipient still identify the notice if the
+          // cart docked while the relay was writing.
+          act('confirmRaidNotice')(cart, driver, take.seq);
+          last = text;
+        }
+      } catch (eTold) {
+        clog('could not confirm what a driver was told:', (eTold && eTold.message) || eTold);
+      } finally {
+        delete noticesOut[cart];
+      }
+      return last;
+    }
+
     function raidWord(w, actorId) {
       var s = sessions[actorId];
       var cart = raidable(actorId, s.driver);
       if (cart !== s.cart) { throw new Error('That is not the cart you were at.'); }
-      var entry = handOut(actorId, cart, w.line, w.count, 'taken');
-      tell(s.driver, 'Somebody takes ' + entry.count + ' ' + H.itemName(entry) + ' from your cart.');
-      clog('a cart on the road was raided');
+      var took = handOut(actorId, cart, w.line, w.count, 'taken');
+      if (online(s.driver)) {
+        tellDriver(s.driver, cart, took);
+        clog('a cart on the road was raided');
+      } else {
+        clog('a cart was raided where its driver left it');
+      }
       return 'Taken.';
     }
 
@@ -549,10 +672,12 @@ return module.exports;
       if (w.verb === 'confirm') {
         if (w.base !== TRADE_DOCK.baseOf(reg.routes)) { throw new Error('The list in force changed since. Look again before you confirm.'); }
         if (!drafts[profileId]) { throw new Error('There is no draft to confirm.'); }
+        if(!w.reason)throw new Error('Give a reason to confirm the draft.');
         if (!commit(TRADE_CARGO.adoptRoutes(reg, drafts[profileId]))) { throw new Error('The carts\' book could not be written, so nothing changed.'); }
         drafts[profileId] = null;
         var c = TRADE_CARGO.countsOf(reg);
-        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s)');
+        clog('staff confirmed the cart stops:', c.ports, 'stop(s),', c.routes, 'road(s), reason: '+w.reason);
+        if(g.__thornswoodStaff&&g.__thornswoodStaff.record)g.__thornswoodStaff.record('cartroads',profileId,H.nameOf(H.partyOf(actorId))||'staff',0,'cart roads',w.reason,0);
         return 'Confirmed. The new list is in force.';
       }
       if (w.verb === 'add') {
@@ -567,6 +692,7 @@ return module.exports;
         var h = reg.state.holds[w.cart];
         if (!h || !h.sailing) { throw new Error('That cart is not on the road.'); }
         act('pullIn')(w.cart, Date.now(), null);
+        roadClockTick();
         clog('staff brought a cart in at', h.sailing.to);
         return 'The cart is in at its stop.';
       }
@@ -575,6 +701,10 @@ return module.exports;
 
     /* The panel's words (game\ui\thornswood-ship.js and Raid cart on P). Answers a line for the chat, or ''. */
     function command(parts, actorId, profileId) {
+      // A load names its item by the word the view gave it (#6245).
+      if (Array.isArray(parts) && String(parts[1] || '').toLowerCase() === 'load') {
+        parts = parts.slice(); parts[3] = hexOfWord(parts[3]);
+      }
       var w = TRADE_CARTS.parse(parts);
       if (w.why) { return w.why; }
       var said = '';
@@ -645,9 +775,48 @@ return module.exports;
       driving: function (actorId, profileId) {
         return !!TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
       },
+      /*
+        The carts left on the road near this character, for Carts left on the
+        road on P (#4677): each journey whose driver is not in the world and
+        whose character stands within a raid's reach. [{ id, name, to }], id
+        the driver's actor in hex, the word Raid cart sends.
+      */
+      leftNear: function (actorId) {
+        var me = Number(actorId) >>> 0;
+        return TRADE_CARTS.journeys(reg).filter(function (j) {
+          return j.driver.actor !== me && !online(j.driver.actor) && within(me, j.driver.actor, RAID_REACH);
+        }).map(function (j) {
+          return { id: (j.driver.actor >>> 0).toString(16), name: H.nameOf(j.driver) || 'somebody', to: j.to };
+        });
+      },
+      /*
+        A driver in the world is told of the takes from their cart they have
+        not been told of: on the first pass that finds them back, what went
+        while they were away (#4677). Answers what was said, or ''.
+      */
+      back: function (actorId, profileId) {
+        var driver = { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 };
+        var cart = Object.keys(reg.state.holds).find(function (id) {
+          return !noticesOut[id] && reg.ships.raidNotice(reg.state, id, driver);
+        });
+        return cart ? tellDriver(driver.actor, cart, null) : '';
+      },
+      // Everybody driving a cart now, as "actor:profile" -> true, worked out
+      // once a pass for every Near you list instead of once a pair (#5283).
+      drivers: function () {
+        var out = {}, holds = (reg.state && reg.state.holds) || {};
+        for (var id in holds) {
+          if (!Object.prototype.hasOwnProperty.call(holds, id)) { continue; }
+          var d = holds[id] && holds[id].sailing && holds[id].sailing.driver;
+          if (d && d.actor && d.profile) { out[(Number(d.actor) >>> 0) + ':' + Number(d.profile)] = true; }
+        }
+        return out;
+      },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),
-      activated: activated, command: command
+      activated: activated, command: command,
+      // Whether a container is one of these crates, so nobody claims it as storage (#7471).
+      isCrate: function (desc) { return !!TRADE_DOCK.portOfCrate(reg.routes, String(desc || '')); }
     };
   }
 })();

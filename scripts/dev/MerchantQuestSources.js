@@ -53,7 +53,8 @@ function validateRankedQuests(doc,source) {
   const types={};
   for(const good of row.goods) {
    const record=source.roles.records[good.item];
-   if(!record||record.flags&0x20||['ARMO','WEAP'].includes(record.type)&&record.flags&4||!table.buy.includes(good.item)||
+   if(!record||!table.buy.includes(good.item)||
+     record.flags&0x20||['ARMO','WEAP'].includes(record.type)&&record.flags&4||
      !Number.isSafeInteger(good.count)||good.count<1||good.count>100000||
      ['recipe','harvest','mining'].filter(key=>good[key]).length!==1)fail();
    types[good.item]=record.type;
@@ -77,7 +78,8 @@ function validateRankedQuests(doc,source) {
       merchant.role!=='Smith'||row.gate.classKey!=='miner')fail();
     rank=ranks.indexOf(actual.rank);
    }
-   if(rank<0||rank>tier||!minimum.has(good.item))fail();highest=Math.max(highest,minimum.get(good.item));
+   const producerRank=minimum.get(good.item);
+   if(rank<0||rank>tier||producerRank===undefined)fail();highest=Math.max(highest,producerRank);
   }
   // Preserve the first published mixed six-batch order exactly. Later Master
   // logistics use six Expert batches; copying its title or ID is insufficient.

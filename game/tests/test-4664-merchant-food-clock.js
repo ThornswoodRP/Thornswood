@@ -49,15 +49,13 @@ check('preserved food and unrelated goods keep all metadata',()=>{
   s.stock.push({baseId:TOOL,count:1,name:'Ladle',entry:{baseId:TOOL,count:1,name:'A keepsake',health:0.6}});
   assert.deepEqual(age(s,AT+9*DAY).stock,s.stock);
 });
-check('legacy perishable stock keeps its exact entry privately without guessing age',()=>{
-  const s=state();delete s.spoilClock;const out=age(s,AT+20*DAY);
-  assert.equal(out.stock[0].ageUnknown,true);assert.deepEqual(out.stock[0].entry,s.stock[0].entry);
-  assert.deepEqual(out.spoilClock,{at:AT+20*DAY,days:0});
-  assert.equal(age(out,AT+21*DAY).stock[0].entry.name,'Venison (3 days left)');
+check('a new shop with an empty shelf starts its clock on its first opening',()=>{
+  const s=state();delete s.spoilClock;s.stock=[];const out=age(s,AT+20*DAY);
+  assert.deepEqual(out.stock,[]);assert.deepEqual(out.spoilClock,{at:AT+20*DAY,days:0});
 });
-check('missing clocks do not quarantine preserved food or ordinary goods',()=>{
-  const s=state();delete s.spoilClock;s.stock[0].entry.name='Venison (smoked)';
-  assert(!age(s,AT+10*DAY).stock[0].ageUnknown);
+check('a shelf with goods and no clock refuses unchanged',()=>{
+  const s=state();delete s.spoilClock;const before=JSON.stringify(s);
+  assert.throws(()=>age(s,AT+DAY),/clock cannot be verified/);assert.equal(JSON.stringify(s),before);
 });
 for(const clock of [null,{},[],{at:AT,days:-1},{at:AT+DAY,days:0},{at:AT,days:1},
   {at:AT,days:0,extra:true},{at:'bad',days:0},{at:AT,days:Infinity}]) {
@@ -67,7 +65,7 @@ for(const clock of [null,{},[],{at:AT,days:-1},{at:AT+DAY,days:0},{at:AT,days:1}
   });
 }
 check('malformed marker/count refuses without changing stock',()=>{
-  for(const corrupt of [s=>s.stock[0].ageUnknown=false,s=>s.stock[0].entry.count++]) {
+  for(const corrupt of [s=>s.stock[0].ageUnknown=false,s=>s.stock[0].ageUnknown=true,s=>s.stock[0].entry.count++]) {
     const s=state();corrupt(s);const before=JSON.stringify(s);assert.throws(()=>age(s,AT+DAY),/cannot be verified/);
     assert.equal(JSON.stringify(s),before);
   }

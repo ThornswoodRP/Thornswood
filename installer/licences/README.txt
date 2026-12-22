@@ -58,6 +58,11 @@ sits in the launcher.
     (Desktop, Win32, Skia, HarfBuzz, the Fluent theme and the others),
     compiled into the launcher.
 
+  Avalonia-WebView-LICENSE.txt
+    LICENSE from https://github.com/AvaloniaUI/Avalonia.Controls.WebView at
+    3df9183123403dfb0d079f876bed03f8c8c78353 (MIT). The Gallery video
+    window uses the installed Windows WebView2 Runtime.
+
   MicroCom-LICENSE.txt
     Byte for byte LICENSE in https://github.com/kekekeks/MicroCom at commit
     cd2fa3c8, the commit MicroCom.Runtime 0.11.7's nuspec names (MIT).
@@ -128,7 +133,7 @@ sits in the launcher.
     unreachable on 1 November 2026 (#963).
 
 When a library's version moves in launcher/app/Thornswood.csproj (or vpk's
-VPK_VERSION in .github/workflows/merge-release.yml), refresh its text here
+VPK_VERSION in .github/actions/build-release/action.yml), refresh its text here
 from the new package or commit in the same pull request.
 
 When the recorded fork commit moves, refresh GPL-3.0.txt and AGPL-3.0.txt from

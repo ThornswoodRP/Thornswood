@@ -7,7 +7,7 @@ friend does not grant the work bonus. That bonus is
 ## How it is made
 
 Look at them and press Y, or press Add friend beside them under Near
-you on the P panel. A prompt appears on their screen with Accept and
+you in the Esc menu. A prompt appears on their screen with Accept and
 Refuse. Nobody types a command to ask or to answer. The offer stands
 for 45 seconds. Both sides are written. A list with one name in it is
 not a friendship.
@@ -19,10 +19,10 @@ five seconds, naming that friend. Changed information, another action, or
 closing P cancels it. A held key does not confirm. Removing a friend also
 stops sharing your journal and pages with them.
 
-Near you on P is everybody close enough to look at, the same people
+Online in the Esc menu is everybody close enough to look at, the same people
 the look prompt names. Two people with the same name are not mixed
 up: the key while you are looking at them, and Add friend beside
-them, each send that person and not a name. A friend's row on P is
+them, each send that person and not a name. A friend's row in the Esc menu is
 the same: Ask to party, Remove, and the three switches send that
 friend, so a friend whose character ended and who came back on a new
 one is still the one they reach.
@@ -34,8 +34,10 @@ a social rule somebody asked for. The 121st accept is refused.
 
 ## What a friend is for
 
-You can share a journal page with a friend, and with nobody else. See
-[Journals](journal.md).
+You can share a journal page, or a whole journal, with a friend, and
+with nobody else. A whole journal covers the pages you add to it later
+too. See [Journals](journal.md) for how to share and how to take it
+back.
 
 A friend is not let into your house. A key does that. See
 [Property](property.md).

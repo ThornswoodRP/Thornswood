@@ -26,10 +26,12 @@ const { spawn } = require('child_process');
 // Set by ready(), from the system. It was a fixed 7903, the same as
 // test-ice.js (#1703).
 let PORT = 0;
-const PING_MS = 300;
-// Three pings, the service's default ratio, so a socket that says nothing
-// back is let go in under a second and a half here.
-const SILENT_MS = 900;
+// A one-second test heartbeat gives the raw client time to answer on loaded
+// hosted runners. With a compressed 300ms heartbeat, a 1.5s client scheduling
+// stall after joining closes the socket before binary PINGs can be checked.
+const PING_MS = 1000;
+// Preserve the service's real three-heartbeat silence ratio.
+const SILENT_MS = PING_MS * 3;
 
 let pass = 0, fail = 0;
 function check(what, got, want) {
@@ -147,42 +149,28 @@ function done(code) {
   }, 300).unref();
 }
 
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -191,11 +179,10 @@ function listening(srv, port) {
 }
 async function ready() {
   SITE = SITE || await siteThatSaysYes();
-  PORT = await freePort('0.0.0.0');
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT),
+      THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_SITE: SITE,
       THORNSWOOD_VOICE_PING_MS: String(PING_MS),
       THORNSWOOD_VOICE_SILENT_MS: String(SILENT_MS),
@@ -203,7 +190,7 @@ async function ready() {
   });
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
   const r = await fetch('http://127.0.0.1:' + PORT + '/health');
   if (!r.ok) { throw new Error('the service answered /health with ' + r.status + '. log:\n' + log); }
   return await r.json();
@@ -230,11 +217,11 @@ async function open(pid) {
       const at = head.indexOf('\r\n\r\n');
       if (at < 0) { return; }
       s.removeListener('data', onData);
-      clearTimeout(late); resolve({ sock: s, head: head.slice(0, at) });
+      resolve({ sock: s, head: head.slice(0, at) });
     };
     s.on('data', onData);
     s.on('error', reject);
-    const late = setTimeout(() => reject(new Error('no handshake in four seconds')), 4000);
+    s.on('close', () => reject(new Error('the socket closed before its handshake came back')));
   });
 }
 
@@ -458,10 +445,25 @@ function pingFrame(data, fin = true) {
   const activeSummary = summaries().find((s) => s.reason === 'end' && s.peer > 0);
   check('the summary correlates the joined peer and counts both heartbeat types',
         !!activeSummary && activeSummary.pongRx > 0 && activeSummary.appPingRx === 2 && activeSummary.appPongTx === 1, true);
+  check('silence records completed control writes but no heartbeat reads',
+        quietSummary?.heartbeat?.controlPing.written === quietSummary?.pingTx &&
+        quietSummary?.heartbeat?.controlPongReadAgeMs === null &&
+        quietSummary?.heartbeat?.appPingReadAgeMs === null, true);
+  const beat = activeSummary?.heartbeat;
+  check('a joined application heartbeat was queued and its local write completed',
+        beat?.appPong.written === 1 && beat.appPong.failed === 0 &&
+        beat.appPong.enqueueAgeMs >= beat.appPong.writeAgeMs && beat.appPong.queueBytes >= 0, true);
+  check('a live socket records the last control pong and application ping separately',
+        Number.isInteger(beat?.controlPongReadAgeMs) && Number.isInteger(beat?.appPingReadAgeMs) &&
+        beat.appPingReadAgeMs >= beat.appPong.enqueueAgeMs, true);
+  check('the heartbeat trace has only fixed counters and elapsed times',
+        !!beat && Object.keys(beat).sort().join(',') === 'appPingReadAgeMs,appPong,controlPing,controlPongReadAgeMs' &&
+        [beat.controlPing, beat.appPong].every((row) =>
+          Object.keys(row).sort().join(',') === 'enqueueAgeMs,failed,queueBytes,writeAgeMs,written'), true);
   check('the close summary has only allowlisted diagnostic fields',
         !!activeSummary && Object.keys(activeSummary).sort().join(',') ===
         ['event','reason','peer','ageMs','rxAgeMs','txAgeMs','pingTx','pongRx','appPingRx','appPongTx',
-         'rxBytes','txBytes','queuedBytes','backed','previousTickLagMs','sincePingTickMs','errorCode','closeCode'].sort().join(','), true);
+         'rxBytes','txBytes','queuedBytes','backed','previousTickLagMs','sincePingTickMs','errorCode','closeCode','heartbeat'].sort().join(','), true);
   try { talks.sock.destroy(); } catch (e) { }
 
   // An invalid control PING cannot be echoed as a malformed control PONG.

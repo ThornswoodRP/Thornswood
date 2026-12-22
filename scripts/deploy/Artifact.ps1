@@ -23,6 +23,17 @@
   <same name>.json is the record: component, commit, sha256, size, and every
   file with its own size and sha256. The record has no clock in it either.
 
+  THE GAMEMODE IS BUILT, NOT COPIED (#5348). game/gamemode.js is what the
+  commit's game/gamemode parts build (scripts/dev/Build-Gamemode.js, the
+  design in docs/GAMEMODE-SOURCE.md). When the paths take it in, the
+  artifact never takes a committed copy: it lays the commit's own
+  game/gamemode blobs in a scratch folder, builds them there, and the zip
+  and the record carry those bytes and their sha256, the one
+  thornswood-build.json holds as gamemodeSha256. So the file the server
+  runs comes from the commit's source whether or not git also holds a
+  built copy. Building needs node; a commit with no game/gamemode/order.json
+  refuses, and nothing is built.
+
   A DEPLOY SENDS A COMMIT OR NOTHING. A file with uncommitted changes, staged
   or not, deleted, or untracked, under the named paths or among the other
   repository files a deploy sends (-AlsoSends), refuses the deploy before it
@@ -451,6 +462,93 @@ function Invoke-ThornswoodArtifactGit([string]$RepoDir, [string[]]$GitArgs) {
   return @($out | ForEach-Object { [string]$_ })
 }
 
+# The repository path of the one file the artifact builds rather than copies,
+# and the folder of parts it is built from (#5348).
+$script:ThornswoodBuiltGamemode = 'game/gamemode.js'
+$script:ThornswoodGamemodeSource = 'game/gamemode'
+
+# Whether -Paths take game/gamemode.js in: the file itself, or a folder it is
+# under.
+function Test-ThornswoodArtifactTakesGamemode([string[]]$Paths) {
+  $gm = $script:ThornswoodBuiltGamemode
+  return [bool]@($Paths | Where-Object { $_ } | ForEach-Object { ([string]$_).Replace('\', '/').Trim('/') } |
+      Where-Object { $gm -ceq $_ -or $gm.StartsWith($_ + '/') }).Count
+}
+
+<#
+  The bytes of game/gamemode.js as the commit's game/gamemode parts build
+  them (#5348). The parts are the commit's own blobs, laid in a scratch
+  folder under -OutDir, so nothing in the working tree comes into it, and
+  this checkout's scripts/dev/Build-Gamemode.js builds them there
+  (--source, --built). Throws, building nothing, when the commit has no
+  game/gamemode/order.json, node is not on this machine, or the build
+  fails; the build's own FAIL line says why.
+#>
+function Get-ThornswoodArtifactGamemode {
+  param(
+    [Parameter(Mandatory = $true)][string]$RepoDir,
+    [Parameter(Mandatory = $true)][string]$Commit,
+    [Parameter(Mandatory = $true)][string]$Git,
+    [Parameter(Mandatory = $true)][string]$OutDir
+  )
+  $short = $Commit.Substring(0, 12)
+  $from = $script:ThornswoodGamemodeSource
+  $parts = @{}
+  foreach ($line in (Invoke-ThornswoodArtifactGit $RepoDir @('ls-tree', '-r', '--full-tree', $Commit, '--', $from))) {
+    $m = [regex]::Match($line, '^(\d{6}) (\w+) ([0-9a-f]{40})\t(.+)$')
+    if (-not $m.Success) { throw "git ls-tree said something this does not read: $line" }
+    if ($m.Groups[2].Value -ne 'blob') { continue }
+    $p = $m.Groups[4].Value
+    if ($p.StartsWith('"')) { throw "A path git had to quote cannot go into an artifact: $p" }
+    if (-not $p.StartsWith($from + '/')) { continue }
+    $parts[$p.Substring($from.Length + 1)] = $m.Groups[3].Value
+  }
+  if (-not $parts.ContainsKey('order.json')) {
+    throw "The commit $short has no $from/order.json, so $($script:ThornswoodBuiltGamemode) cannot be built for the gamemode artifact. Nothing was built."
+  }
+  $node = Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if (-not $node) {
+    throw "node is not on this machine, so $($script:ThornswoodBuiltGamemode) cannot be built from the $from parts at $short. Nothing was built."
+  }
+  [string[]]$names = @($parts.Keys)
+  [Array]::Sort($names, [StringComparer]::Ordinal)
+  [string[]]$ids = @($names | ForEach-Object { $parts[$_] })
+  $read = [ThornswoodArtifactZip]::ReadBlobs($Git, $RepoDir, $ids)
+
+  $scratch = Join-Path $OutDir ('.gamemode-' + [Guid]::NewGuid().ToString('N'))
+  $src = Join-Path $scratch 'gamemode'
+  $built = Join-Path $scratch 'gamemode.js'
+  try {
+    for ($i = 0; $i -lt $names.Count; $i++) {
+      $to = Join-Path $src ($names[$i] -replace '/', [IO.Path]::DirectorySeparatorChar)
+      $dir = Split-Path -Parent $to
+      if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+      [IO.File]::WriteAllBytes($to, $read[$i])
+    }
+    $builder = Join-Path $PSScriptRoot '..\dev\Build-Gamemode.js'
+    # Node says its ExperimentalWarning for the type strip on stderr, and the
+    # deploy scripts run with Stop, so stderr is read as lines here and a
+    # failure is read from the exit code, as for git above.
+    $eap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+      $said = @(& $node.Source $builder --source $src --built $built 2>&1 | ForEach-Object { [string]$_ })
+      $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $eap }
+    if ($code -ne 0 -or -not (Test-Path -LiteralPath $built -PathType Leaf)) {
+      $why = @($said | Where-Object { $_ -match '^FAIL' })
+      if (-not $why.Count) { $why = $said }
+      throw ("$($script:ThornswoodBuiltGamemode) could not be built from the $from parts at $short (node exit $code): " + ($why -join ' ') + ' Nothing was built.')
+    }
+    return , [IO.File]::ReadAllBytes($built)
+  } finally {
+    if (Test-Path -LiteralPath $scratch) {
+      try { Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction Stop }
+      catch { Write-Warning ('The scratch folder the gamemode was built in, ' + $scratch + ', could not be removed and is left there: ' + $_.Exception.Message) }
+    }
+  }
+}
+
 <#
   Every file under -Paths (repository paths, files or folders, forward
   slashes) that is not exactly what the commit holds: changed, staged,
@@ -530,6 +628,9 @@ function New-ThornswoodArtifact {
   $RepoDir = (Resolve-Path -LiteralPath $RepoDir).ProviderPath.TrimEnd('\')
   $laid = $null
   $builtPaths = @()
+  # The gamemode is built from the commit's parts, never copied (#5348); the
+  # parts are what the deploy sends, so they have to be committed too.
+  $takesGamemode = Test-ThornswoodArtifactTakesGamemode $Paths
   if ($Content) {
     # The caller has laid the build, so it has scripts\mods\ContentPaths.ps1
     # loaded; a script that sends no build never loads it through here.
@@ -542,7 +643,7 @@ function New-ThornswoodArtifact {
       if ((Test-ThornswoodBuiltPath $builtPaths $a) -and -not $laid.Files.Contains($a)) { throw "the $Component deploy sends $a, which the content build writes, and the build laid over this checkout ($($laid.Key)) has no $a. Nothing was built." }
     }
   }
-  Assert-ThornswoodCommitted -RepoDir $RepoDir -Paths (@($Paths) + @($AlsoSends)) -What ('the ' + $Component + ' deploy') -Laid $(if ($laid) { $laid.Files } else { $null })
+  Assert-ThornswoodCommitted -RepoDir $RepoDir -Paths (@($Paths) + @($AlsoSends) + @($(if ($takesGamemode) { $script:ThornswoodGamemodeSource }))) -What ('the ' + $Component + ' deploy') -Laid $(if ($laid) { $laid.Files } else { $null })
   if (-not $OutDir) {
     $where = Join-Path $PSScriptRoot '..\release\Where.ps1'
     $OutDir = Join-Path (Join-Path (& $where Out) 'deploys') $Component
@@ -567,7 +668,11 @@ function New-ThornswoodArtifact {
       if ($p.StartsWith('"')) { throw "A path git had to quote cannot go into an artifact: $p" }
       # A copy of a built file still in the commit is not the build.
       if ($laid -and (Test-ThornswoodBuiltPath $builtPaths $p)) { continue }
+      if ($takesGamemode -and $p -ceq $script:ThornswoodBuiltGamemode) { continue }
       $blobs[$p] = $m.Groups[3].Value
+    }
+    if ($takesGamemode) {
+      $fromBuild[$script:ThornswoodBuiltGamemode] = Get-ThornswoodArtifactGamemode -RepoDir $RepoDir -Commit $commit -Git $git -OutDir $OutDir
     }
     if ($laid) {
       foreach ($n in @($laid.Files.Keys)) {
@@ -856,10 +961,73 @@ function Send-ThornswoodArtifactFile([string]$Local, [string]$Target, [string[]]
 }
 
 <#
+  Sends one file to the box under a name of this send's own, beside the name
+  it is for, then has the box check its hash and rename it onto that name in
+  one step, replacing what is there. Throws, saying why, when the copy that
+  came is not these bytes or could not be renamed, and the box then removes
+  this send's copy.
+
+  WHY, issue #4130. Until 30 Nov 2026 the zip and its record went by scp
+  straight onto their final names. Two deploys of the same build at once
+  could both find the store without it and both send, each truncating and
+  writing the one file the other was writing and checking; and until a send
+  ended, the name held half a file, which a deploy that had already checked
+  it could be reading. Now each send writes only its own <name>.sending-<id>,
+  and the name only ever holds a whole file: the one before, or a checked
+  copy. tests\test-4130-two-sends.ps1 runs two sends at once.
+#>
+function Send-ThornswoodArtifactWhole {
+  param(
+    [Parameter(Mandatory = $true)][string]$Local,
+    [Parameter(Mandatory = $true)][string]$Target,
+    [string[]]$SshArgs = @(),
+    [Parameter(Mandatory = $true)][string]$Far
+  )
+  $sha = (Get-FileHash -LiteralPath $Local -Algorithm SHA256).Hash.ToLowerInvariant()
+  $sending = $Far + '.sending-' + [Guid]::NewGuid().ToString('N')
+  # Forward slashes as given: Windows takes them, and so does a stand-in box
+  # off Windows.
+  $q = { param($x) "'" + ([string]$x).Replace("'", "''") + "'" }
+  $place = @"
+`$sending = $(& $q $sending)
+`$name = $(& $q $Far)
+try {
+  `$came = (Get-FileHash -LiteralPath `$sending -Algorithm SHA256).Hash.ToLowerInvariant()
+  if (`$came -ne '$sha') { 'NOT PLACED: the copy that came is ' + `$came }
+  else {
+    try { [IO.File]::Move(`$sending, `$name, `$true); 'PLACED' }
+    catch {
+      # A deploy reading the name holds it open, so it cannot be replaced
+      # then. When it already holds these bytes there is nothing to replace.
+      if ((Test-Path -LiteralPath `$name) -and (Get-FileHash -LiteralPath `$name -Algorithm SHA256).Hash.ToLowerInvariant() -eq '$sha') { 'PLACED' }
+      else { 'NOT PLACED: ' + `$_.Exception.Message }
+    }
+  }
+} catch { 'NOT PLACED: ' + `$_.Exception.Message }
+finally { Remove-Item -LiteralPath `$sending -Force -ErrorAction SilentlyContinue }
+"@
+  try { Send-ThornswoodArtifactFile $Local $Target $SshArgs $sending }
+  catch {
+    # scp failed with the line still up (a full disk, a refused write): its
+    # copy is taken off again, and the failure stands.
+    $null = Invoke-ThornswoodArtifactRemote $Target $SshArgs ("Remove-Item -LiteralPath $(& $q $sending) -Force -ErrorAction SilentlyContinue")
+    throw
+  }
+  $said = @(Invoke-ThornswoodArtifactRemote $Target $SshArgs $place)
+  if ($said -notcontains 'PLACED') {
+    $why = @($said | Where-Object { $_ -like 'NOT PLACED: *' }) | Select-Object -First 1
+    if ($why) { $why = $why.Substring(12) } else { $why = 'the box said ' + $(if ($said.Count) { $said -join ' ' } else { 'nothing' }) }
+    throw ('The box did not take ' + (Split-Path -Leaf $Local) + ' as ' + $Far + ' (' + $why + '). What was there before is still there.')
+  }
+}
+
+<#
   Puts the zip and its record in the box's store, before anything is swapped.
   A zip the store already holds with the same hash is not sent again, so
-  deploying the same commit twice moves nothing. Throws when the box does not
-  end up holding exactly these bytes.
+  deploying the same commit twice moves nothing. Each goes by
+  Send-ThornswoodArtifactWhole, so the store never holds half of one, and
+  two sends at once never write one file (#4130). Throws when the box does
+  not end up holding exactly these bytes.
 #>
 function Send-ThornswoodArtifact {
   param(
@@ -884,15 +1052,10 @@ if (Test-Path -LiteralPath '$zipWin') { 'HAS ' + (Get-FileHash -LiteralPath '$zi
   if ($have -eq ('HAS ' + $Artifact.Sha256)) {
     Write-Host ('  ' + $Artifact.Name + ' is already in the store on the box') -ForegroundColor DarkGray
   } else {
-    Send-ThornswoodArtifactFile $Artifact.Zip $Target $SshArgs ($dir + '/' + $Artifact.Name)
-    $said = @(Invoke-ThornswoodArtifactRemote $Target $SshArgs $ask)
-    $lockFailed = Get-ThornswoodLockFailure $said
-    if ($lockFailed) { throw ('The box could not lock the deploy store, so nothing was swapped: ' + $lockFailed) }
-    $have = @($said | Where-Object { $_ -like 'HAS *' }) | Select-Object -Last 1
-    if ($have -ne ('HAS ' + $Artifact.Sha256)) { throw ('The box does not hold ' + $Artifact.Name + ' as it was built (' + $have + '). Nothing was swapped.') }
+    Send-ThornswoodArtifactWhole $Artifact.Zip $Target $SshArgs ($dir + '/' + $Artifact.Name)
     Write-Host ('  ' + $Artifact.Name + ' sent to the store on the box, ' + $Artifact.Sha256.Substring(0, 16) + ' checked there') -ForegroundColor DarkGray
   }
-  Send-ThornswoodArtifactFile $Artifact.RecordPath $Target $SshArgs ($dir + '/' + [IO.Path]::GetFileName($Artifact.RecordPath))
+  Send-ThornswoodArtifactWhole $Artifact.RecordPath $Target $SshArgs ($dir + '/' + [IO.Path]::GetFileName($Artifact.RecordPath))
 }
 
 # What the box keeps for a part: the artifact's record without its file list,
@@ -917,6 +1080,13 @@ function New-ThornswoodDeployRecord($Artifact, [string]$Root) {
   the same record beside what it runs (-Beside, default <Root>/thornswood-
   deploy.json), and a line in history.log. Called once the new files are in
   place, never before.
+
+  When the box has not written all three it throws, saying the part runs the
+  new files and which record still names the old ones, and every deploy that
+  calls it stops there with exit 1 (#4221). Until 27 Nov 2026 it printed a
+  yellow line and returned, the box said RECORDED even when the copy beside
+  the part failed, and the seven deploys that call it went on to PASS while
+  the record beside the part named the build before.
 #>
 function Set-ThornswoodArtifactCurrent {
   param(
@@ -935,16 +1105,22 @@ function Set-ThornswoodArtifactCurrent {
   $far = $store + '/current/' + $rec.part + '.json'
   Send-ThornswoodArtifactFile $local $Target $SshArgs $far
   $line = ($rec.deployedUtc + ' ' + $rec.part + ' ' + $rec.name + ' from ' + $rec.from).Replace("'", "''")
+  # RECORDED only once both are written: a copy that fails stops the rest, so
+  # history.log never has a line for a record that is not beside the part.
   $said = Invoke-ThornswoodArtifactRemote $Target $SshArgs @"
-Copy-Item -LiteralPath '$($far.Replace('/', '\'))' -Destination '$($Beside.Replace('/', '\').Replace("'", "''"))' -Force
-Add-Content -LiteralPath '$($store.Replace('/', '\'))\history.log' -Value '$line'
-'RECORDED'
+`$ErrorActionPreference = 'Stop'
+try {
+  Copy-Item -LiteralPath '$($far.Replace('/', '\'))' -Destination '$($Beside.Replace('/', '\').Replace("'", "''"))' -Force
+  Add-Content -LiteralPath '$($store.Replace('/', '\'))\history.log' -Value '$line'
+  'RECORDED'
+} catch { 'NOT RECORDED: ' + `$_.Exception.Message }
 "@
   if ($said -notcontains 'RECORDED') {
-    Write-Host ('  the record went to the store and not beside ' + $rec.part + ': ' + ($said -join ' ')) -ForegroundColor Yellow
-  } else {
-    Write-Host ('  the box records ' + $rec.part + ' as ' + $rec.name) -ForegroundColor DarkGray
+    $why = @($said | Where-Object { $_ -like 'NOT RECORDED: *' }) | Select-Object -First 1
+    if (-not $why) { $why = 'the box said ' + $(if (@($said).Count) { ($said -join ' ') } else { 'nothing' }) }
+    throw ($rec.part + ' runs ' + $rec.name + ' now, but the box has not recorded it (' + $why + '): current/' + $rec.part + '.json in the store names it, and ' + $Beside + ' does not name it. Run the deploy again once the box can write there.')
   }
+  Write-Host ('  the box records ' + $rec.part + ' as ' + $rec.name) -ForegroundColor DarkGray
   return $rec
 }
 

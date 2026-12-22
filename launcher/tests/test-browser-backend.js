@@ -154,7 +154,7 @@ yes('WriteBrowserBackend has no bare return left', wbb.length > 0 && !/\breturn\
 yes('no SkyrimPlatform.ini returns null', /if \(!File\.Exists\(PlatformIni\)\) return null;/.test(wbb));
 yes('the steady state (ini already right) returns the choice', /if \(next == text\) return want;/.test(wbb));
 yes('a written ini returns the choice',
-  /File\.WriteAllText\(PlatformIni, next, new UTF8Encoding\(true\)\);\s*return want;/.test(wbb));
+  /WholeFile\.WriteText\(PlatformIni, next, new UTF8Encoding\(true\)\);\s*return want;/.test(wbb));
 yes('a read or write that threw returns null, after the Swallow note',
   /Swallow\.Note\("Chars\.WriteBrowserBackend, write", ex\);\s*\}[\s\S]*return null;\s*\}$/.test(wbb));
 yes('the ini keeps its byte order mark (UTF8Encoding(true))', /new UTF8Encoding\(true\)/.test(wbb));
@@ -183,12 +183,13 @@ yes('config.json is saved only when the answer changed',
 yes('the Settings line is redrawn after a Play', /DrawInGameBrowser\(\);/.test(record));
 
 const draw = body(shellChars, 'static void DrawInGameBrowser()');
-yes('DrawInGameBrowser takes TxtInGameBrowser from the window', /win\.TxtInGameBrowser\b/.test(draw));
-yes('the Settings line reads "In-game browser: <name>"', /"In-game browser: " \+ b/.test(draw));
+yes('DrawInGameBrowser says it in the Folders rows', /AddFactRow\(pathRows, "Browser", words\)/.test(draw));
+yes('the row says the name, or that it is not known yet',
+  /string\.IsNullOrEmpty\(cfg\.BrowserBackend\) \? "not known yet" : cfg\.BrowserBackend/.test(draw));
 const ui = read('launcher/app/MainWindow.axaml');
 const settingsPage = ui.slice(ui.indexOf('x:Name="PageSettings"'));
-yes('MainWindow.axaml has TxtInGameBrowser on the Settings page',
-  ui.indexOf('x:Name="PageSettings"') >= 0 && /x:Name="TxtInGameBrowser"/.test(settingsPage));
+yes('MainWindow.axaml has the Folders rows on the Settings page',
+  ui.indexOf('x:Name="PageSettings"') >= 0 && /x:Name="PathRows"/.test(settingsPage));
 const shell = read('launcher/app/Shell.cs');
 yes('the Settings line is drawn at startup with the folder rows',
   /DrawInGameBrowser\(\);/.test(body(shell, 'static void BuildPathRows()')));

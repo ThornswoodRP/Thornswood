@@ -172,8 +172,9 @@ yes('plantAt answers the unranked map after the generated table',
   plantBody.indexOf('HARVESTS_BY_BASE') >= 0 &&
   plantBody.indexOf('HARVESTS_BY_BASE') < plantBody.indexOf('GATHER_UNRANKED') &&
   plantBody.indexOf('GATHER_UNRANKED') >= 0);
-yes('those bases are published so the client does not press them twice',
-  code.indexOf('for (var unrankedPlant in GATHER_UNRANKED)') >= 0);
+// The client presses each thing once (#9022), so no list of bases is published.
+yes('nothing presses those bases twice: no list of bases to skip is published',
+  code.indexOf('publishServerBases') < 0);
 
 const REFUSAL = 'Only a gatherer can pull that out of the ground. Ask one.';
 const PLANTER = '110bf:HearthFires.esm';
@@ -216,7 +217,7 @@ if (harvestFn && plantAtFn && HARVESTS_BY_BASE && HARVESTS) {
     const harvest = new Function(
       'classGate', 'rankStep', 'rankWord', 'RANK_LADDER', 'addItem', 'creditWork',
       'isCrop', 'plantAt', 'lastUse', 'stampCooldown', 'HARVEST_COOLDOWN_MS', 'Date', 'outOfSeason',
-      'function economyGathered() { }\n' + harvestFn + '\nreturn harvest;'
+      'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + harvestFn + '\nreturn harvest;'
     )(
       classGate,
       rankStep,

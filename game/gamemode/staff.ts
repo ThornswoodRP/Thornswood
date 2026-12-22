@@ -5,12 +5,14 @@
   had nothing to press but a Discord role the game never read.
 
     /kick <person> [why]          ends their session, a few seconds after telling them
-    /freeze <person> [why]        holds them where they stand, across a reconnect
+    /freeze <person> [why]        holds them where they stand, across a reconnect;
+                                  their other characters cannot play meanwhile
     /unfreeze <person>            lets them go
     /bring <person>               moves them to you
     /goto <person>                moves you to them (/goto <place> is still the place teleport)
     /silence <person> [length] [why]   minutes or /ban's length forms; a day at most, 30 minutes unless said
     /unsilence <person>           lets them speak again
+                                  (a silence covers all their characters on this server, #4640)
     /warn <person> <why>          tells them, in their chat, that staff have warned them
     /give <person> <item> [count]         puts it in their pack
     /spawn <creature> [count] on <person> and /spawnat <person> <creature> [count]
@@ -28,7 +30,8 @@
     /banaccount <person> <how long> <why> the whole Discord account: every character
                                           on it, and any new one
     /unbanaccount <person>                lifts the ban on the account
-    /pk <person> <why>                    the character dies for good (#1010)
+    /pk <person> <why>                    the character dies for good (#1010) and is
+                                          played on only in the Soul Cairn (#7475)
     /unpk <person or character> <why>     an admin undoes a PK made by mistake
     /note <person> <text>                 kept against them, for staff to read
     /hurt <person> [what]                 a wound, a disease or an agreed loss on
@@ -36,11 +39,18 @@
                                           character, or what they carry (#1383;
                                           the injury and disease block says what)
 
+  /banish <person> <realm> <how long> <why> and /unbanish <person> hold one
+  character in the Misty Grove or Pelagius' Mind for a set time (#9812). The
+  banish block (banish.ts) says how; its rows are in this block's book.
+
   One character or the whole account, and PK, are Patrick's of 28 September
-  (#1010). A PK is not a ban: the character can never be played or picked
-  again, it is kept rather than deleted so staff can use it in events, the
-  account can make a new character, and it is quiet: only the staff member
-  and the person whose character it was are told, nobody else.
+  (#1010). A PK is not a ban: the character is kept rather than deleted, the
+  account can make a new character in the slot it freed, and it is quiet:
+  only the staff member and the person whose character it was are told,
+  nobody else. Since 30 Nov 2026 (#7475, Patrick: "We will use Soul Cairn as
+  the place for PKs") the dead one is no longer shut out: its owner plays it
+  in the Soul Cairn and nowhere else, which the Soul Cairn block (soul-cairn.ts)
+  keeps, so this block no longer ends a dead character's session.
 
   /unpk is Patrick's of 29 September: the admin role only, never the other
   staff roles, with a reason. The dead character is not in the world, so the
@@ -66,8 +76,8 @@
   so there is a record outside the game that a hot reload cannot lose.
 
   WHO MAY. The staff roles: handle() passes isStaff, which is isDev, which is
-  the site's access.dev roles (Owner, Dev, Gamemaster, Moderator, Loremaster)
-  by way of devProfiles in allowed.json, plus the admins and the written
+  the site's access.dev roles (listed in site/config.example.json) by way of
+  devProfiles in allowed.json, plus the admins and the written
   thornswoodDevs list. Anybody else is told "That one is not yours to run."
 
   WHO IS ASKING, which is the part that makes this safe to ship. The profile id
@@ -88,10 +98,11 @@
   var fs = null, path = null, http = null;
   try { fs = require('fs'); path = require('path'); http = require('http'); } catch (e) { }
 
-  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto',
+  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
-                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff'];
+                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
+                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
+                     '/menustaff'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -102,8 +113,9 @@
   var SPAWN_AWAY = 150;             // units from the person, so it is beside them
   var REFUSED = 'That one is not yours to run.';
   // What a silenced person cannot say through the game server. Plain lines,
-  // /me, /do, /w, /s and /ooc are held back by the voice service itself.
-  var SILENCED_WORDS = ['/ooc', '/o', '/roll', '/r'];
+  // /me, /do, /w, /s and /ooc are said by the voice service, which holds
+  // them back itself, and never reach this server (#4238).
+  var SILENCED_WORDS = ['/roll', '/r', '/p'];
   var KICK_AFTER_MS = 4000;         // long enough to read the line first
   var FREEZE_EVERY_MS = 1000;
   var FREEZE_SLACK = 64;            // units, a little under a metre
@@ -113,7 +125,7 @@
   var SILENCE_PUSH_MS = 30000;      // the voice service is told again this often
 
   // On globalThis, so a hot reload keeps who is frozen and who is silenced.
-  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {} }; }
+  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {}, banished: {} }; }
   var state = g.__thornswoodStaffState;
   var restraintGeneration = (g.__thornswoodRestraintGeneration || 0) + 1;
   g.__thornswoodRestraintGeneration = restraintGeneration;
@@ -133,11 +145,15 @@
   function profileKey(k) { return /^[1-9][0-9]*$/.test(k) && Number.isSafeInteger(Number(k)); }
   function vector(v) { return Array.isArray(v) && v.length === 3 && v.every(function (n) { return typeof n === 'number' && Number.isFinite(n); }); }
   function anchor(v) {
+    // By a staff member's profile in the game, or from the site's live page
+    // by their Discord account, which has no profile: by 0 and byAccount.
+    var bySite = object(v) && v.by === 0 && typeof v.byAccount === 'string' && /^\d{5,25}$/.test(v.byAccount);
     if (!object(v) || typeof v.desc !== 'string' || !v.desc || v.desc.length > 512 ||
-        !vector(v.pos) || !vector(v.rot) || !Number.isSafeInteger(v.by) || v.by <= 0) {
+        !vector(v.pos) || !vector(v.rot) || !(bySite || (Number.isSafeInteger(v.by) && v.by > 0))) {
       throw new Error('invalid freeze anchor');
     }
     var out = { desc: v.desc, pos: v.pos.slice(), rot: v.rot.slice(), by: v.by };
+    if (bySite) { out.byAccount = v.byAccount; }
     if (v.pending !== undefined) {
       if (!object(v.pending) || typeof v.pending.desc !== 'string' || !v.pending.desc ||
           v.pending.desc.length > 512 || !vector(v.pending.pos) || !vector(v.pending.rot)) {
@@ -147,24 +163,46 @@
     }
     return out;
   }
+  /* Somebody held in a realm (#9812, banish.ts): which one, until when (0 is
+     for good), who by, why, and where they go back to, null until taken there. */
+  function banishment(v) {
+    if (!object(v) || typeof v.realm !== 'string' || !v.realm || v.realm.length > 100 ||
+        !Number.isSafeInteger(v.until) || v.until < 0 || !Number.isSafeInteger(v.by) || !(v.by > 0) ||
+        typeof v.why !== 'string' || !v.why || v.why.length > 300) { throw new Error('invalid banishment'); }
+    var from = v.from;
+    if (from !== null && (!object(from) || typeof from.desc !== 'string' || !from.desc || from.desc.length > 512 ||
+        !vector(from.pos) || !vector(from.rot))) { throw new Error('invalid way back from a banishment'); }
+    return { realm: v.realm, until: v.until, by: v.by, why: v.why,
+             from: from ? { desc: from.desc, pos: from.pos.slice(), rot: from.rot.slice() } : null };
+  }
   function restraintDocument(v) {
     if (!object(v) || v.version !== 1 || !Number.isSafeInteger(v.revision) || v.revision < 0 ||
         !object(v.frozen) || !object(v.silenced)) { throw new Error('invalid restraint book'); }
     var wipes = v.clearedWipes === undefined ? [] : v.clearedWipes;
     if (!Array.isArray(wipes) || wipes.some(function (id) { return typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id); }) ||
         new Set(wipes).size !== wipes.length) { throw new Error('invalid freeze-wipe receipts'); }
-    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, clearedWipes: wipes.slice() };
+    // A book written before anybody could be banished names nobody.
+    var banished = v.banished === undefined ? {} : v.banished;
+    if (!object(banished)) { throw new Error('invalid banishments'); }
+    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, banished: {}, clearedWipes: wipes.slice() };
+    Object.keys(banished).forEach(function (k) {
+      if (!profileKey(k)) { throw new Error('invalid banished profile'); }
+      out.banished[k] = banishment(banished[k]);
+    });
     Object.keys(v.frozen).forEach(function (k) {
       if (!profileKey(k)) { throw new Error('invalid frozen profile'); }
       out.frozen[k] = anchor(v.frozen[k]);
     });
     Object.keys(v.silenced).forEach(function (k) {
       var s = v.silenced[k];
-      if (!profileKey(k) || !object(s) || !Number.isSafeInteger(s.until) || s.until <= 0 ||
-          !Number.isSafeInteger(s.by) || s.by <= 0) {
+      // By a staff member's profile in the game, or from the site (#9079)
+      // by their Discord account, which has no profile: by 0 and byAccount.
+      var byProfile = Number.isSafeInteger(s.by) && s.by > 0;
+      var bySite = s.by === 0 && typeof s.byAccount === 'string' && /^\d{5,25}$/.test(s.byAccount);
+      if (!profileKey(k) || !object(s) || !Number.isSafeInteger(s.until) || s.until <= 0 || !(byProfile || bySite)) {
         throw new Error('invalid silence');
       }
-      out.silenced[k] = { until: s.until, by: s.by };
+      out.silenced[k] = bySite ? { until: s.until, by: 0, byAccount: s.byAccount } : { until: s.until, by: s.by };
     });
     return out;
   }
@@ -186,7 +224,7 @@
     return bytes;
   }
   function acceptRestraints(doc, bytes) {
-    state.frozen = doc.frozen; state.silenced = doc.silenced;
+    state.frozen = doc.frozen; state.silenced = doc.silenced; state.banished = doc.banished;
     restraintRevision = doc.revision; restraintBytes = bytes; restraintsReady = true;
     g.__thornswoodRestraintBookKnown = restraintFile;
     restraintWipes = doc.clearedWipes;
@@ -216,7 +254,7 @@
     if (!restraintReady()) { return false; }
     try {
       if (readRestraintBytes() !== restraintBytes) { throw new Error('restraint book changed outside its current writer'); }
-      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, clearedWipes: restraintWipes });
+      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, banished: state.banished, clearedWipes: restraintWipes });
       change(doc);
       doc = restraintDocument(doc);
       var next = encodeRestraints(doc);
@@ -232,10 +270,17 @@
       return true;
     } catch (e) { restraintUnavailable(e); return false; }
   }
+  /* '' when the change was saved, or the sentence for the staff member who
+     asked: in their chat from the game, on the page from the site (#9079). */
+  function restraintSaveWhy(change) {
+    if (saveRestraints(change)) { return ''; }
+    return currentRestraints() ? 'The restraint change could not be saved. No success was recorded; staff must check the private restraint book.'
+                               : 'The staff module was reloaded. Use the current command again.';
+  }
   function requireRestraintSave(pid, change) {
-    if (saveRestraints(change)) { return true; }
-    tell(pid, currentRestraints() ? 'The restraint change could not be saved. No success was recorded; staff must check the private restraint book.'
-                                : 'The staff module was reloaded. Use the current command again.');
+    var why = restraintSaveWhy(change);
+    if (!why) { return true; }
+    sayTo(pid, why);
     return false;
   }
   loadRestraints();
@@ -246,15 +291,18 @@
       var unseen = wipes.filter(function (id) { return restraintWipes.indexOf(id) === -1; });
       var freezes = Object.keys(state.frozen).filter(function (pid) { return unseen.length || who.profile(pid); });
       var silences = Object.keys(state.silenced).filter(function (pid) { return who.profile(pid); });
+      // A way back is a place, so a banishment goes with the freezes at a wipe.
+      var banished = Object.keys(state.banished).filter(function (pid) { return unseen.length || who.profile(pid); });
       var saved = true;
-      if (freezes.length || silences.length || unseen.length) {
+      if (freezes.length || silences.length || banished.length || unseen.length) {
         saved = saveRestraints(function (doc) {
           freezes.forEach(function (pid) { delete doc.frozen[pid]; });
           silences.forEach(function (pid) { delete doc.silenced[pid]; });
+          banished.forEach(function (pid) { delete doc.banished[pid]; });
           doc.clearedWipes = doc.clearedWipes.concat(unseen);
         });
       }
-      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, wipes: unseen.length } };
+      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, banished: banished.length, wipes: unseen.length } };
     });
   }
   // Bans made here, until the door's next list carries them; and who is
@@ -323,6 +371,15 @@
     }
   }
 
+  /*
+    The answer to whoever asked: a staff member's profile in the game, told
+    in their chat, or, for an ask from the site's live page (#9079), a
+    function that keeps the sentence for the page.
+  */
+  function sayTo(caller, text) {
+    if (typeof caller === 'function') { caller(String(text)); return; }
+    tell(caller, text);
+  }
   function online() {
     try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
   }
@@ -345,6 +402,19 @@
     return 0;
   }
 
+  function findCharacterNumber(pid) {
+    if (!pid) { return { actorId: 0, pid: 0, why: 'Use a character number like #123456789.' }; }
+    var actors = Array.from(new Set(online().filter(function (actor) { return profileOf(actor) === pid; })));
+    if (actors.length === 1) { return { actorId: actors[0], pid: pid, name: nameOf(actors[0]), why: '' }; }
+    if (actors.length > 1) { return { actorId: 0, pid: 0, why: 'The server cannot identify one character for #' + pid + '.' }; }
+    var known = false;
+    try { known = typeof g.__thornswoodAccountOf === 'function' && !!g.__thornswoodAccountOf(pid); }
+    catch (e) { log('staff: offline character lookup failed: ' + e); }
+    return known
+      ? { actorId: 0, pid: pid, name: 'character #' + pid, why: 'Character #' + pid + ' is not in the world.' }
+      : { actorId: 0, pid: 0, why: 'No character found for #' + pid + '.' };
+  }
+
   /*
     Somebody, by what the moderator typed. A profile number first, because it
     is exact and works for somebody who has left (for /unsilence); then the
@@ -354,6 +424,8 @@
   function find(want) {
     want = String(want || '').trim();
     if (!want) { return { actorId: 0, pid: 0, why: 'Who?' }; }
+    var number = characterNumberFromToken(want);
+    if (number !== null) { return findCharacterNumber(number); }
     if (/^\d{3,}$/.test(want)) {
       var n = Number(want);
       var a = actorFor(n);
@@ -368,12 +440,19 @@
     if (/^\d{3,}$/.test(want)) {
       return { actorId: 0, pid: Number(want), name: 'profile ' + want, why: 'Profile ' + want + ' is not in the world.' };
     }
-    return { actorId: 0, pid: 0, why: (hit && hit.why) || 'Nobody here by that name.' };
+    return { actorId: 0, pid: 0, ambiguous: !!(hit && hit.ambiguous),
+             why: (hit && hit.why) || 'Nobody here by that name.' };
   }
 
   /* The longest run of words from the front that names exactly one person,
      so "Bjorn Iron-Hand spamming" finds Bjorn Iron-Hand and leaves "spamming". */
   function takePerson(words) {
+    var number = characterNumberFromToken(words[0]);
+    if (number !== null) {
+      var exact = findCharacterNumber(number);
+      exact.rest = words.slice(1);
+      return exact;
+    }
     var first = null;
     for (var n = words.length; n >= 1; n--) {
       var r = find(words.slice(0, n).join(' '));
@@ -414,7 +493,9 @@
     if (proof) { return proof; }
     try {
       var roles = g.__thornswoodCommandRoles;
-      if (!roles || typeof roles[tier] !== 'function' || !roles[tier](pid)) { return REFUSED; }
+      var policy=g.__thornswoodStaffPermissions;
+      var parts=String(cmd.text||'').trim().split(/\s+/), key=policy&&policy.forCommand(String(parts[0]).toLowerCase(),parts);
+      if (key ? !policy.allows(pid,key,tier) : !roles || typeof roles[tier] !== 'function' || !roles[tier](pid)) { return REFUSED; }
       if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(actorId) || actorId <= 0 ||
           online().indexOf(actorId) === -1 || Number(mp.get(actorId,'profileId')) !== pid) {
         return 'The command needs your own current character in the world.';
@@ -448,6 +529,260 @@
     }
   }
 
+  // Only the proven staff menu calls this reader; it never sends arbitrary log fields.
+  // Bound the filesystem read and result size even if the retained file grows.
+  function recentRecord(days) {
+    var limit = 256 * 1024, most = 250, fd;
+    days = Number(days);
+    if ([7, 30, 365].indexOf(days) === -1) return { days: 7, rows: [], error: 'Unknown record period.' };
+    if (!fs || !path) return { days: days, rows: [], error: 'Staff record unavailable.' };
+    try {
+      fd = fs.openSync(recordFile(), 'r');
+      var size = fs.fstatSync(fd).size, start = Math.max(0, size - limit);
+      var buffer = Buffer.alloc(size - start), count = fs.readSync(fd, buffer, 0, buffer.length, start);
+      var lines = buffer.subarray(0, count).toString('utf8').split('\n');
+      if (start) lines.shift(); // The first line may start partway through a JSON record.
+      var cutoff = Date.now() - days * 86400000, rows = [], skipped = 0;
+      for (var i = lines.length - 1; i >= 0; i--) {
+        if (!lines[i].trim()) continue;
+        var row;
+        try { row = JSON.parse(lines[i]); } catch (e) { skipped++; continue; }
+        if (!row || !Number.isFinite(Date.parse(row.at)) || !row.did) { skipped++; continue; }
+        if (Date.parse(row.at) < cutoff) continue;
+        if (rows.length >= most) return { days: days, rows: rows, limited: true, skipped: skipped };
+        rows.push({ at: row.at, by: String(row.byName || '').slice(0, 80), byProfile: Number(row.by) || 0,
+          did: String(row.did).slice(0, 60), who: String(row.whoName || '').slice(0, 80), whoProfile: Number(row.who) || 0,
+          why: String(row.why || '').slice(0, 300), minutes: Math.max(0, Number(row.minutes) || 0) });
+      }
+      return { days: days, rows: rows, limited: start > 0, skipped: skipped };
+    } catch (e) {
+      if (e && e.code === 'ENOENT') return { days: days, rows: [] };
+      return { days: days, rows: [], error: 'Staff record could not be read.' };
+    } finally {
+      if (fd !== undefined) try { fs.closeSync(fd); } catch (e) { /* no changes to the log */ }
+    }
+  }
+
+  /*
+    WHAT STAFF DO TO SOMEBODY, FROM THE GAME OR FROM THE SITE (#9079).
+
+    The words below (/kick, /silence, /unsilence, /warn) and the site's live
+    page (the staff live block, staff-live.ts) both come here, so a kick, a
+    silence or a warning is the same act whoever pressed it: the same
+    sentence to the person, the same restraint book, the same line in
+    moderation.log for the staff channel. by is the staff member's profile
+    in the game, or 0 from the site, where they are known by their Discord
+    account instead (extra.byId); extra goes on the record as it is. Each
+    answers { ok, said }: said is the sentence for the staff member, in
+    their chat or on the page.
+  */
+  function warnPerson(them, reason, by, byName, extra) {
+    tell(them.pid, 'A warning from staff: ' + reason + '. Read the rules on thornswood.net; ' +
+                   'the next step is being removed from the world.');
+    record('warn', by, byName, them.pid, them.name, reason, 0, extra);
+    return { ok: true, said: 'Warned ' + them.name + '.' };
+  }
+  function kickPerson(them, reason, by, byName, extra) {
+    var kicked = 'Staff have ended your session' + (reason ? ': ' + reason + '.' : '.') +
+                 ' Read the rules on thornswood.net before you come back.';
+    tell(them.pid, kicked);
+    sessionEnds(them.pid, kicked);
+    record('kick', by, byName, them.pid, them.name, reason, 0, extra);
+    var gone = them.actorId;
+    setTimeout(function () {
+      var userId = -1;
+      try { userId = mp.getUserByActor(gone); } catch (e) { userId = -1; }
+      if (userId === undefined || userId === null || userId < 0) {
+        log('staff: could not find the connection of ' + them.name + ' to kick; they had already left');
+        return;
+      }
+      try { mp.kick(userId); } catch (e) { log('staff: could not kick ' + them.name + ': ' + e); }
+    }, KICK_AFTER_MS);
+    return { ok: true, said: 'Removing ' + them.name + ' from the world.' };
+  }
+  function silenceDuration(seconds) {
+    var mins = Math.floor(seconds / 60), rest = seconds % 60;
+    var words = mins ? mins + (mins === 1 ? ' minute' : ' minutes') : '';
+    if (rest) words += (words ? ' ' : '') + rest + (rest === 1 ? ' second' : ' seconds');
+    return words;
+  }
+  function silencePerson(them, mins, reason, by, byName, extra) {
+    var seconds = Math.round(mins * 60);
+    if (seconds < 1 || seconds > SILENCE_MAX_MIN * 60 || !Number.isFinite(seconds)) {
+      return { ok: false, said: 'A silence is 1 second to 1 day. Nothing changed.' };
+    }
+    var until = Date.now() + seconds * 1000;
+    var why = restraintSaveWhy(function (doc) {
+      doc.silenced[them.pid] = by > 0 ? { until: until, name: them.name, by: by }
+                                      : { until: until, by: 0, byAccount: String((extra && extra.byId) || '') };
+    });
+    if (why) { return { ok: false, said: why }; }
+    pushSilenced();
+    tell(them.pid, 'Staff have silenced you for ' + silenceDuration(seconds) +
+                   (reason ? ': ' + reason + '.' : '.') +
+                   ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
+    record('silence', by, byName, them.pid, them.name, reason, mins, extra);
+    return { ok: true, said: 'Silenced ' + them.name + ' for ' + silenceDuration(seconds) + ', on all their characters.' };
+  }
+  function unsilencePerson(them, by, byName, extra) {
+    var hushed = coveringOf(state.silenced, them.pid);
+    if (!hushed.length) { return { ok: false, said: them.name + ' is not silenced.' }; }
+    var why = restraintSaveWhy(function (doc) { hushed.forEach(function (k) { delete doc.silenced[k]; }); });
+    if (why) { return { ok: false, said: why }; }
+    pushSilenced();
+    tell(them.pid, 'Staff have let you speak again.');
+    record('unsilence', by, byName, them.pid, them.name, '', 0, extra);
+    return { ok: true, said: them.name + ' can speak again.' };
+  }
+
+  /*
+    An ask from the site's live page (#9079), handed over by the staff live
+    block: { act, pid, name, why, minutes, text, byName, byId }. The site
+    checked the staff role, fresh from Discord, before it kept the ask, and
+    the game server's turn that carried it proved itself with the door's
+    key, which is the same trust the take-back asks have (#6271). act is
+    kick, warn, silence, unsilence, message or announce. A profile names
+    the person: silence and unsilence reach somebody who has left, the
+    others need them in the world. Answers { ok, said } and never throws.
+
+    GIVE, HEAL, TELEPORT, FREEZE AND UNFREEZE (Patrick, 16 Dec 2026). Each
+    is checked again here before it is done (SITE_RANK, siteRankWhy): the
+    rank the site read from Discord for the staff member (byRank) and the
+    rank this server's own list gives their Discord account (the door's
+    __thornswoodAccountRank) must both be the one the in-game word needs:
+    staff for /give and /tp at a person, /freeze and /unfreeze; an admin
+    for /heal for somebody. Never on a character of their own account, and
+    the person must be in the world, except to unfreeze, which reaches
+    somebody who has left as /unfreeze does. Each is then that word's own
+    doer, with its refusals: the /give lookup and its count, teleport.ts's
+    findPlace with its "Which one" and "No place called that", the frozen
+    and Soul Cairn rules a staff move keeps.
+  */
+  var SITE_RANK = { give: 'staff', heal: 'admin', teleport: 'staff', freeze: 'staff', unfreeze: 'staff' };
+  function siteRankWhy(ask, need) {
+    var account = oneLine(ask.byId, 25);
+    if (!/^\d{5,25}$/.test(account)) { return 'The site did not say who asked, so nothing was done.'; }
+    var listed = null;
+    try { listed = typeof g.__thornswoodAccountRank === 'function' ? g.__thornswoodAccountRank(account) : null; }
+    catch (e) { listed = null; }
+    if (listed === null) {
+      return 'This game server\'s list of roles does not name your Discord account, so it cannot check that you are staff here. Nothing was done.';
+    }
+    var holds = function (rank) { return need === 'admin' ? rank === 'admin' : (rank === 'staff' || rank === 'admin'); };
+    if (!holds(String(ask.byRank || '')) || !holds(listed)) {
+      return need === 'admin' ? 'Only an admin can heal somebody, the same as /heal for in the game. Nothing was done.' : REFUSED;
+    }
+    return '';
+  }
+  /* Keeps what a doer says, for the page. */
+  function keeper() {
+    var heard = [];
+    var keep = function (text) { if (text) { heard.push(String(text)); } };
+    keep.said = function () { return heard.join(' '); };
+    return keep;
+  }
+  function fromSiteMore(act, ask, them, byName, extra, reason) {
+    var own = '';
+    try { own = typeof g.__thornswoodAccountOf === 'function' ? String(g.__thornswoodAccountOf(them.pid) || '') : ''; }
+    catch (e) { own = ''; }
+    if (own && own === extra.byId) { return { ok: false, said: 'That is a character on your own account. Nothing was done.' }; }
+    var keep = keeper();
+    if (act === 'unfreeze' || act === 'freeze') {
+      if (!restraintReady()) {
+        return { ok: false, said: 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.' };
+      }
+      if (act === 'unfreeze') { return { ok: unfreezePerson(them, 0, byName, extra, keep), said: keep.said() }; }
+    }
+    if (!them.actorId) { return { ok: false, said: them.why || (them.name + ' is not in the world.') }; }
+    if (act === 'freeze') { return { ok: freezePerson(them, reason, 0, byName, extra, keep), said: keep.said() }; }
+    if (act === 'heal') {
+      var heal = g.__thornswoodHeal;
+      if (!heal || typeof heal.healPerson !== 'function') { return { ok: false, said: 'Healing is not running on this server.' }; }
+      return { ok: heal.healPerson(them, 0, byName, extra, keep), said: keep.said() };
+    }
+    var look = g.__thornswoodLookups;
+    if (act === 'give') {
+      if (!look || typeof look.findThing !== 'function') { return { ok: false, said: 'The server has no item list right now. Nothing was given.' }; }
+      var want = oneLine(ask.item, 100).toLowerCase();
+      if (!want) { return { ok: false, said: 'Give what? Name an item or its form id.' }; }
+      var count = Number(ask.count);
+      if (!Number.isInteger(count) || count < 1 || count > GIVE_MOST) {
+        return { ok: false, said: 'A give is 1 to ' + GIVE_MOST + '. Nothing was given.' };
+      }
+      return { ok: givePerson(them, want, count, 0, byName, look, extra, keep), said: keep.said() };
+    }
+    // teleport: to another person in the world, or to a place by /tp's names.
+    var dest = null, destName = '';
+    var toPid = Number(ask.toPid) || 0;
+    if (toPid) {
+      if (toPid === them.pid) { return { ok: false, said: 'That is the same person. Nothing was done.' }; }
+      var other = findCharacterNumber(toPid);
+      if (!other.actorId) { return { ok: false, said: other.why || ('Profile ' + toPid + ' is not in the world.') }; }
+      dest = placeOf(other.actorId);
+      destName = other.name;
+    } else {
+      var wanted = oneLine(ask.place, 120);
+      if (!wanted) { return { ok: false, said: 'Send them where? Name a place, or pick a person.' }; }
+      if (!look || typeof look.findPlace !== 'function') { return { ok: false, said: 'The server cannot look up places right now.' }; }
+      var fp = look.findPlace(wanted.toLowerCase());
+      if (!fp || !fp.where) { return { ok: false, said: (fp && fp.why) || 'No place called that.' }; }
+      dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
+      destName = fp.where.town;
+    }
+    return { ok: sendStaffPerson(them, dest, destName, 0, byName, 'tp', extra, keep), said: keep.said() };
+  }
+  function oneLine(v, most) {
+    return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, most);
+  }
+  function fromSite(ask) {
+    ask = ask || {};
+    var act = String(ask.act || '');
+    var byName = oneLine(ask.byName, 60) || 'staff';
+    var extra = { from: 'site', byId: oneLine(ask.byId, 25) };
+    var reason = oneLine(ask.why, 300);
+    var text = oneLine(ask.text, 500);
+    var more = Object.prototype.hasOwnProperty.call(SITE_RANK, act);
+    var policy=g.__thornswoodStaffPermissions, key={give:'items',heal:'progression',teleport:'movement',freeze:'movement',unfreeze:'movement',kick:'kick',warn:'reports',silence:'reports',unsilence:'reports',message:'reports',announce:'world'}[act];
+    if(policy&&policy.siteActive()&&key&&!policy.siteAllows(extra.byId,key,SITE_RANK[act]||'staff'))return {ok:false,said:REFUSED};
+    if (more && !(policy&&policy.siteActive())) {
+      var rankWhy = siteRankWhy(ask, SITE_RANK[act]);
+      if (rankWhy) { return { ok: false, said: rankWhy }; }
+    }
+    if (act === 'announce') {
+      if (!text) { return { ok: false, said: 'An announcement needs something to say.' }; }
+      var all = online(), told = 0;
+      for (var i = 0; i < all.length; i++) {
+        var p = profileOf(all[i]);
+        if (p) { tell(p, 'Announcement from staff: ' + text); told++; }
+      }
+      record('announce', 0, byName, 0, '', text, 0, extra);
+      return { ok: true, said: 'Said to the ' + told + (told === 1 ? ' person' : ' people') + ' in the world.' };
+    }
+    var them = findCharacterNumber(Number(ask.pid) || 0);
+    if (!them.pid) { return { ok: false, said: them.why }; }
+    if (!them.actorId && ask.name) { them.name = oneLine(ask.name, 80); }
+    if (more) { return fromSiteMore(act, ask, them, byName, extra, reason); }
+    if (act === 'unsilence') { return unsilencePerson(them, 0, byName, extra); }
+    if (act === 'silence') {
+      var mins = ask.seconds === undefined ? Math.floor(Number(ask.minutes) || SILENCE_DEFAULT_MIN) : Number(ask.seconds) / 60;
+      if (!(mins >= 1/60 && mins <= SILENCE_MAX_MIN)) {
+        return { ok: false, said: 'A silence is 1 second to 1 day. Nothing changed.' };
+      }
+      return silencePerson(them, mins, reason, 0, byName, extra);
+    }
+    if (['kick', 'warn', 'message'].indexOf(act) === -1) { return { ok: false, said: 'The game server does not know the ask ' + act + '.' }; }
+    if (!them.actorId) { return { ok: false, said: them.why || (them.name + ' is not in the world.') }; }
+    if (act === 'kick') { return kickPerson(them, reason, 0, byName, extra); }
+    if (act === 'warn') {
+      if (!reason) { return { ok: false, said: 'A warning says what they did.' }; }
+      return warnPerson(them, reason, 0, byName, extra);
+    }
+    if (!text) { return { ok: false, said: 'A message needs something to say.' }; }
+    tell(them.pid, 'A message from staff, ' + byName + ': ' + text);
+    record('message', 0, byName, them.pid, them.name, text, 0, extra);
+    return { ok: true, said: 'Sent to ' + them.name + '.' };
+  }
+
   function placeOf(actorId) {
     try {
       var desc = mp.get(actorId, 'worldOrCellDesc'), pos = mp.get(actorId, 'pos'), rot = mp.get(actorId, 'angle');
@@ -478,7 +813,7 @@
     } catch (e) { return false; }
   }
   function holdPendingMovement(who, caller) {
-    tell(caller, 'Movement may already have occurred, but its frozen position could not be confirmed and saved. The character is held out until staff check the problem and explicitly /unfreeze ' + who.pid + '.');
+    sayTo(caller, 'Movement may already have occurred, but its frozen position could not be confirmed and saved. The character is held out until staff check the problem and explicitly /unfreeze ' + who.pid + '.');
     log('staff restraints: profile ' + who.pid + ' has pending movement; no teleport retry or rollback was requested');
     var sentence = 'A staff move could not be confirmed and saved. Staff must resolve your frozen character before you return.';
     if (!sameMovementIdentity(who)) { return; }
@@ -495,13 +830,18 @@
   }
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
-    if (!currentRestraints()) { tell(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
-    if (!restraintReady()) { tell(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
+    if (!currentRestraints()) { sayTo(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475) and the banished in
+    // their realm (#9812); anybody else may be brought in.
+    var banish = g.__thornswoodBanish;
+    var bound = banish ? banish.refuseMove(movedPid, dest.desc) : '';
+    if (bound) { sayTo(caller, bound + ' No movement was requested.'); return false; }
+    if (!restraintReady()) { sayTo(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
-      if (frozen.pending) { tell(caller, 'That frozen character already has unresolved movement. Check the problem and explicitly /unfreeze ' + movedPid + '.'); return false; }
+      if (frozen.pending) { sayTo(caller, 'That frozen character already has unresolved movement. Check the problem and explicitly /unfreeze ' + movedPid + '.'); return false; }
       try { who = movementIdentity(movedPid, mover); }
-      catch (e) { tell(caller, 'The server could not verify that character. No movement was requested.'); return false; }
+      catch (e) { sayTo(caller, 'The server could not verify that character. No movement was requested.'); return false; }
       if (!requireRestraintSave(caller, function (doc) {
         doc.frozen[movedPid].pending = { desc: dest.desc, pos: dest.pos.slice(), rot: dest.rot.slice() };
       })) { return false; }
@@ -512,11 +852,13 @@
     var observed = placeOf(mover);
     if (frozen) {
       if (!observed || !sameMovementIdentity(who) || !saveRestraints(function (doc) {
-        observed.by = frozen.by; doc.frozen[movedPid] = observed;
+        observed.by = frozen.by;
+        if (frozen.byAccount) { observed.byAccount = frozen.byAccount; }
+        doc.frozen[movedPid] = observed;
       })) { holdPendingMovement(who, caller); return false; }
     }
     if (!samePlace(observed, dest)) {
-      tell(caller, 'The requested destination was not confirmed. No successful move was recorded.'); return false;
+      sayTo(caller, 'The requested destination was not confirmed. No successful move was recorded.'); return false;
     }
     // A post-move trail publication failure cannot turn a confirmed move and
     // saved anchor into an apparent refusal that invites duplicate movement.
@@ -527,12 +869,39 @@
     return true;
   }
 
+  // ------------------------------------------------- the whole person --
+  /*
+    A FREEZE AND A SILENCE ARE ON THE PERSON (#4640). They are kept against
+    the character staff named, and each character on an account has its own
+    profile, so a frozen or silenced person used to come back on another
+    character free. The door list's account map (__thornswoodAccountProfiles,
+    door.ts) names every character of the account on this server, so a
+    restraint on one of them reaches the rest when it is read. Nothing more is
+    saved. An account the door list does not know yet stands alone.
+  */
+  function kinOf(pid) {
+    var n = Number(pid) || 0, all = null;
+    try { all = typeof g.__thornswoodAccountProfiles === 'function' ? g.__thornswoodAccountProfiles(n) : null; }
+    catch (e) { all = null; }
+    if (!Array.isArray(all)) { return []; }
+    return all.map(Number).filter(function (p) { return p > 0 && p !== n; });
+  }
+  // The profiles whose entry in book covers pid: its own, then its account's.
+  function coveringOf(book, pid) {
+    var n = Number(pid) || 0;
+    return [n].concat(kinOf(n)).filter(function (p) { return Object.prototype.hasOwnProperty.call(book, p); });
+  }
+  // The person named and the one asking are the same person on two characters.
+  function samePerson(pid, other) {
+    return Number(pid) === Number(other) || kinOf(pid).indexOf(Number(other)) !== -1;
+  }
+
   // ------------------------------------------------------------ silence --
   function silencedFor(pid) {
-    var s = state.silenced[pid];
-    if (!s) { return 0; }
-    if (Date.now() >= s.until) { return 0; }
-    return Math.max(1, Math.ceil((s.until - Date.now()) / 60000));
+    var now = Date.now(), until = 0;
+    coveringOf(state.silenced, pid).forEach(function (k) { until = Math.max(until, state.silenced[k].until); });
+    if (now >= until) { return 0; }
+    return Math.max(1, Math.ceil((until - now) / 60000));
   }
 
   /* The whole list to the voice service, which holds back their lines. */
@@ -547,9 +916,15 @@
       // confirmed list until the private authority can be read again.
       if (!restraintsReady) { return; }
     }
+    // Each silence is said for every character of the person's account, so
+    // the voice service holds back whichever one they play (#4640).
+    var hold = function (p, until) { if (!list[p] || list[p] < until) { list[p] = until; } };
     for (var k in state.silenced) {
       if (!Object.prototype.hasOwnProperty.call(state.silenced, k)) { continue; }
-      if (state.silenced[k].until > now) { list[k] = state.silenced[k].until; }
+      var until = state.silenced[k].until;
+      if (until <= now) { continue; }
+      hold(Number(k), until);
+      kinOf(k).forEach(function (p) { hold(p, until); });
     }
     var body = JSON.stringify({ profiles: list });
     try {
@@ -612,7 +987,13 @@
   function aimed(word, words) {
     if (word === '/give' || word === '/spawnat') {
       var p = takePerson(words);
-      if (!p.actorId || !p.rest.length) { return word === '/spawnat' ? { kind: 'spawn', them: p, want: '' } : null; }
+      if (!p.actorId || !p.rest.length) {
+        if (word === '/spawnat') { return { kind: 'spawn', them: p, want: '' }; }
+        if (characterNumberFromToken(words[0]) !== null) {
+          return { kind: 'give', them: p, why: p.why || 'Give what? /give #123456789 iron ore.' };
+        }
+        return null;
+      }
       var k = word === '/spawnat' ? keepOff(p.rest) : { words: p.rest, keep: false };
       var c = countOff(k.words);
       return { kind: word === '/give' ? 'give' : 'spawn', them: p, want: lower(c.words), count: c.count, keep: k.keep };
@@ -624,21 +1005,39 @@
       words = kEnd.words;
       var at = -1;
       for (var i = words.length - 2; i >= 1; i--) {
-        if (String(words[i]).toLowerCase() === 'on') { at = i; break; }
+        if (String(words[i]).toLowerCase() !== 'on') { continue; }
+        if (at < 0) { at = i; }
+        if (characterNumberFromToken(words[i + 1]) !== null) { at = i; break; }
       }
       if (at < 0) { return null; }
       var who = takePerson(words.slice(at + 1));
-      if (!who.actorId) { return null; }
+      var explicit = characterNumberFromToken(words[at + 1]) !== null;
+      if (!who.actorId) { return explicit ? { kind: 'spawn', them: who } : null; }
       var kLeft = keepOff(words.slice(0, at));
       var left = countOff(kLeft.words);
       var n = left.count;
       if (who.rest.length === 1 && /^\d+$/.test(who.rest[0])) { n = Number(who.rest[0]); }
-      else if (who.rest.length) { return null; }
+      else if (who.rest.length) {
+        return explicit ? { kind: 'spawn', them: who, why: 'Use /spawn troll 3 on #123456789.' } : null;
+      }
       return { kind: 'spawn', them: who, want: lower(left.words), count: n, keep: kEnd.keep || kLeft.keep };
     }
     if (word === '/tp') {
+      var numberAt = words.findIndex(function (token) { return characterNumberFromToken(token) !== null; });
+      if (numberAt > 0) {
+        var source = takePerson(words.slice(0, numberAt));
+        if (!source.actorId || source.rest.length) {
+          return { kind: 'tp', them: source, why: source.why || 'Give the character to move, followed by the destination.' };
+        }
+        return { kind: 'tp', them: source, to: words.slice(numberAt) };
+      }
       var t = takePerson(words);
-      if (!t.actorId || !t.rest.length) { return null; }
+      if (!t.actorId || !t.rest.length) {
+        if (numberAt === 0) {
+          return { kind: 'tp', them: t, why: t.why || 'Use /tp #123456789 <place or character>, or /goto #123456789.' };
+        }
+        return null;
+      }
       return { kind: 'tp', them: t, to: t.rest };
     }
     return null;
@@ -654,26 +1053,14 @@
 
   function doAimed(a, pid, actorId, me, look) {
     var them = a.them;
+    if (a.why) { tell(pid, a.why); return true; }
     if (!them.actorId) { tell(pid, them.why); return true; }
     if (a.kind === 'tp' && them.pid === pid && state.frozen[pid]) {
       tell(pid, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
       return true;
     }
 
-    if (a.kind === 'give') {
-      var hit = look.findThing(a.want);
-      if (!hit.desc && look.byFormId) { hit = look.byFormId(a.want) || hit; }
-      if (!hit.desc) { tell(pid, hit.why); return true; }
-      var n = Math.min(a.count, GIVE_MOST);
-      if (!addItem(them.actorId, hit.desc, n)) {
-        tell(pid, hit.name + ' is named in this server\'s tables but its plugin is not in the load order, so there is nothing to give.');
-        return true;
-      }
-      tell(pid, 'Gave ' + them.name + ' ' + n + ' ' + hit.name + '.');
-      if (them.pid !== pid) { tell(them.pid, 'Staff gave you ' + n + ' ' + hit.name + '.'); }
-      record('give', pid, me, them.pid, them.name, n + ' ' + hit.name, 0);
-      return true;
-    }
+    if (a.kind === 'give') { givePerson(them, a.want, a.count, pid, me, look, undefined, pid); return true; }
 
     if (a.kind === 'spawn') {
       if (!a.want) {
@@ -681,7 +1068,7 @@
         return true;
       }
       var beast = look.findBeast(a.want);
-      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want) || beast; }
+      if (!beast.desc && look.byFormId) { beast = look.byFormId(a.want, 'actor') || beast; }
       if (!beast.desc) { tell(pid, beast.why); return true; }
       var baseId = idOf(beast.desc);
       if (!baseId) { tell(pid, beast.name + '\'s plugin is not in this load order.'); return true; }
@@ -707,17 +1094,153 @@
     if (dp.actorId && !dp.rest.length) {
       dest = placeOf(dp.actorId);
       destName = dp.name;
+    } else if (characterNumberFromToken(a.to[0]) !== null) {
+      tell(pid, dp.why || 'Use a single character number for the destination.');
+      return true;
     } else {
       var fp = look.findPlace(lower(a.to));
       if (!fp.where) { tell(pid, fp.why); return true; }
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
     }
-    if (!dest || !dest.desc) { tell(pid, 'The server cannot tell where that is right now. Try again.'); return true; }
-    if (!moveStaffPerson(them.actorId, them.pid, dest, pid)) { return true; }
-    tell(pid, 'Sent ' + them.name + ' to ' + destName + '.');
+    sendStaffPerson(them, dest, destName, pid, me, 'tp');
+    return true;
+  }
+
+  /*
+    THE DOERS /give, /tp, /freeze AND /unfreeze SHARE WITH THE SITE (#9079).
+    Patrick, 16 Dec 2026: give, heal and teleport from the live page, and
+    "probably more". pid is the staff member's profile in the game, or 0
+    from the site; caller is who hears the answer (sayTo); extra goes on the
+    moderation.log row as it is, from 'site' with their Discord account.
+    Each answers whether it was done.
+  */
+  function givePerson(them, want, count, pid, me, look, extra, caller) {
+    var hit = look.findThing(want);
+    if (!hit.desc && look.byFormId) { hit = look.byFormId(want) || hit; }
+    if (!hit.desc) { sayTo(caller, hit.why); return false; }
+    var n = Math.min(count, GIVE_MOST);
+    if (!addItem(them.actorId, hit.desc, n)) {
+      sayTo(caller, hit.name + ' is named in this server\'s tables but its plugin is not in the load order, so there is nothing to give.');
+      return false;
+    }
+    sayTo(caller, 'Gave ' + them.name + ' ' + n + ' ' + hit.name + '.');
+    if (them.pid !== pid) { tell(them.pid, 'Staff gave you ' + n + ' ' + hit.name + '.'); }
+    record('give', pid, me, them.pid, them.name, n + ' ' + hit.name, 0, extra);
+    return true;
+  }
+
+  function sendStaffPerson(them, dest, destName, pid, me, word, extra, caller) {
+    if (caller === undefined) { caller = pid; }
+    if (!dest || !dest.desc) { sayTo(caller, 'The server cannot tell where that is right now. Try again.'); return false; }
+    if (!moveStaffPerson(them.actorId, them.pid, dest, caller)) { return false; }
+    sayTo(caller, (word === 'to' && them.pid === pid ? 'Sent' : 'Sent ' + them.name) + ' to ' + destName + '.');
     if (them.pid !== pid) { tell(them.pid, 'Staff sent you to ' + destName + '.'); }
-    record('tp', pid, me, them.pid, them.name, 'to ' + destName, 0);
+    record(word, pid, me, them.pid, them.name, 'to ' + destName, 0, extra);
+    return true;
+  }
+
+  function freezePerson(them, reason, pid, me, extra, caller) {
+    if (state.frozen[them.pid] && state.frozen[them.pid].pending) {
+      sayTo(caller, 'That frozen character has unresolved movement. Check the problem and explicitly /unfreeze ' + them.pid + ' first.'); return false;
+    }
+    var spot = placeOf(them.actorId);
+    if (!spot || !spot.desc) { sayTo(caller, 'The server cannot tell where ' + them.name + ' is right now. Try again.'); return false; }
+    spot.by = pid;
+    if (!pid) { spot.byAccount = String((extra && extra.byId) || ''); }
+    if (!requireRestraintSave(caller, function (doc) { doc.frozen[them.pid] = spot; })) { return false; }
+    tell(them.pid, 'Staff have frozen you in place' + (reason ? ': ' + reason + '.' : '.') +
+                   ' Wait here and somebody will talk to you.');
+    sayTo(caller, 'Froze ' + them.name + '. Their other characters cannot play until ' +
+                  (pid ? '/unfreeze ' + them.name : 'Unfreeze on the Live page') + ' lets them go.');
+    record('freeze', pid, me, them.pid, them.name, reason, 0, extra);
+    return true;
+  }
+
+  function unfreezePerson(them, pid, me, extra, caller) {
+    var held = coveringOf(state.frozen, them.pid);
+    if (!held.length) { sayTo(caller, them.name + ' is not frozen.'); return false; }
+    if (!requireRestraintSave(caller, function (doc) { held.forEach(function (k) { delete doc.frozen[k]; }); })) { return false; }
+    tell(them.pid, 'Staff have let you go. You can move again.');
+    sayTo(caller, them.name + ' can move again.');
+    record('unfreeze', pid, me, them.pid, them.name, '', 0, extra);
+    return true;
+  }
+
+  function toDestination(words, look, actorId, allowHere) {
+    var label = words.join(' ');
+    if (allowHere && label.toLowerCase() === 'here') {
+      return { place: placeOf(actorId), name: nameOf(actorId) };
+    }
+    var who = find(label);
+    if (who.ambiguous) { return { ambiguous: true }; }
+    if (who.actorId) { return { place: placeOf(who.actorId), name: who.name }; }
+    if (characterNumberFromToken(words[0]) !== null) { return { why: who.why }; }
+    var place = look.findPlace(label.toLowerCase());
+    return place.where ? { place: place.where, name: place.where.town } : { why: place.why };
+  }
+
+  function canMoveSelf(pid, actorId) {
+    if (state.frozen[pid]) {
+      tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
+      return false;
+    }
+    var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
+    if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
+      tell(pid, 'Movement safeguards are unavailable.');
+      return false;
+    }
+    if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
+      tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
+      return false;
+    }
+    return true;
+  }
+
+  function goToHabitat(cmd,pid,actorId,key) {
+    var refusal=authorizeTool(cmd,pid,actorId,'staff'),policy=g.__thornswoodStaffPermissions;
+    if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
+    var population=g.__thornswoodNpcPopulation;
+    var dest=population&&population.staffHabitatDestination&&population.staffHabitatDestination(key);
+    var dungeons=g.__thornswoodDungeons;
+    if(!dest&&key.startsWith('dungeon:')&&dungeons&&dungeons.staffPopulationDestination)dest=dungeons.staffPopulationDestination(key.slice(8));
+    if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
+    if(!canMoveSelf(pid,actorId))return false;
+    var me=nameOf(actorId);
+    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+  }
+
+  function toCommand(cmd, words, pid, actorId, look) {
+    var refused = authorizeTool(cmd, pid, actorId, 'staff');
+    if (refused) { tell(pid, refused); return true; }
+    if (!look || !look.findPlace) { tell(pid, 'The server cannot look up places right now.'); return true; }
+    if (!words.length) { tell(pid, 'Use /to <place or person> or /to <person> <place, person or here>.'); return true; }
+
+    var me = { actorId: actorId, pid: pid, name: nameOf(actorId) };
+    var target = toDestination(words, look, actorId, false);
+    var matches = target.name ? [{ who: me, dest: target }] : [];
+    var why = target.why, ambiguous = target.ambiguous;
+    for (var i = 1; i < words.length; i++) {
+      var who = find(words.slice(0, i).join(' '));
+      if (!who.actorId && !who.ambiguous) {
+        if (i === 1 && characterNumberFromToken(words[0]) !== null) { why = who.why; }
+        continue;
+      }
+      var dest = toDestination(words.slice(i), look, actorId, true);
+      if (dest.ambiguous || (who.ambiguous && dest.name)) { ambiguous = true; }
+      if (who.actorId && dest.name) { matches.push({ who: who, dest: dest }); }
+      else if (who.actorId && dest.why) { why = dest.why; }
+    }
+    if (matches.length > 1 || ambiguous) {
+      tell(pid, 'More than one target matches. Use an exact place name or a character number like #123456789.');
+      return true;
+    }
+    if (!matches.length) { tell(pid, why || 'No destination found.'); return true; }
+    var chosen = matches[0];
+    if (chosen.who.pid === pid && !canMoveSelf(pid, actorId)) { return true; }
+    var destination = chosen.dest.place;
+    if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
+    sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
     return true;
   }
 
@@ -732,7 +1255,7 @@
   */
   function siteCall(what, row, done) {
     var once = false;
-    function end(ok, v, j) { if (!once) { once = true; done(ok, v, j || null); } }
+    function end(ok, v, j, status) { if (!once) { once = true; done(ok, v, j || null,status||0); } }
     var conf = null;
     try {
       conf = JSON.parse(fs.readFileSync(path.join(String(settings().privDir || 'private'), 'door.json'), 'utf8')
@@ -753,12 +1276,17 @@
                    'X-Thornswood-Key': String(conf.key) }
       }, function (resp) {
         var buf = '';
-        resp.on('data', function (d) { buf += d; });
+        resp.on('data', function (d) {
+          buf += d;
+          if (what === 'trade-log' && Buffer.byteLength(buf) > 2 * 1024 * 1024) {
+            req.destroy(); end(false, 'the trade log response was too large');
+          }
+        });
         resp.on('end', function () {
           var j = null;
           try { j = JSON.parse(buf); } catch (e) { j = null; }
           if (resp.statusCode === 200 && j && j.ok) { end(true, j); return; }
-          end(false, 'the site answered ' + resp.statusCode + (j && j.error ? ' (' + j.error + ')' : ''), j);
+          end(false, 'the site answered ' + resp.statusCode + (j && j.error ? ' (' + j.error + ')' : ''), j,resp.statusCode);
         });
       });
     } catch (e) { end(false, String((e && e.message) || e)); return; }
@@ -925,26 +1453,30 @@
 
   /* A character killed for good (#1010): only the one playing it is told,
      and the session ends. Nothing is said to anybody else. */
-  function endPk(pid, actorId, now) {
+  /* Another character of somebody frozen (#4640): the freeze holds the
+     person where staff froze them, so only that character can be played. */
+  function endFrozenKin(pid, actorId, now) {
     if (state.ending[pid] && now - state.ending[pid] < 60000) { return; }
     state.ending[pid] = now;
-    var told = 'This character has died for good and cannot be played again. Your session is ' +
-               'being ended. Press Play in the launcher to pick another character or make a new one.';
+    var told = 'Staff have frozen another of your characters in place. Your session is being ended. ' +
+               'Come back on that character and wait there; somebody will talk to you.';
     tell(pid, told);
-    log('staff: ending the session of profile ' + pid + ', whose character is dead for good');
+    log('staff: ending the session of profile ' + pid + ', whose account has a frozen character (' +
+        coveringOf(state.frozen, pid).join(', ') + ')');
     endLater(pid, actorId, told);
   }
 
-  /* Anybody banned or dead for good who is online, whoever did it and wherever. */
+  /* Anybody banned, or on another character of somebody frozen, who is
+     online, whoever did it and wherever. A character dead for good is not
+     ended: the Soul Cairn block puts it in the Soul Cairn (#7475). */
   function banSweep() {
     var now = Date.now();
     var bans = bansNow(now);
-    var dead = pkNow(now);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var pid = profileOf(all[i]);
-      if (pid && dead[pid]) { endPk(pid, all[i], now); }
-      else if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
+      if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
+      else if (pid && !state.frozen[pid] && coveringOf(state.frozen, pid).length) { endFrozenKin(pid, all[i], now); }
     }
   }
 
@@ -1015,8 +1547,8 @@
       if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
       var whyPk = rest.join(' ').trim();
       if (!whyPk) {
-        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good ' +
-                  'and can never be played again; it is kept for staff, and nobody else is told.');
+        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good: ' +
+                  'its owner can play it only in the Soul Cairn, and nobody else is told.');
         return true;
       }
       siteCall('pk', { profileId: them.pid, name: them.name, byProfileId: pid, byName: me, why: whyPk },
@@ -1024,11 +1556,10 @@
           if (!ok) { tell(pid, 'The site did not take the PK, so nothing changed: ' + v + '.'); return; }
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
-          tell(pid, them.name + ' is dead for good. The character is kept for staff and can never be played ' +
-                    'again; their account can make a new one. Nobody else was told.');
+          tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
+                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
-          var a = them.actorId || actorFor(them.pid);
-          if (a) { endPk(them.pid, a, Date.now()); }
+          // The Soul Cairn block's next tick takes them there (#7475).
         });
       return true;
     }
@@ -1055,7 +1586,7 @@
   function unpk(words, pid, me) {
     var adm = g.__thornswoodIsAdmin;
     var isAdm = true;
-    try { if (typeof adm === 'function') { isAdm = !!adm(pid); } } catch (e) { isAdm = false; }
+    try { if(g.__thornswoodStaffPermissions)isAdm=g.__thornswoodStaffPermissions.allows(pid,'ban','admin');else if (typeof adm === 'function') { isAdm = !!adm(pid); } } catch (e) { isAdm = false; }
     if (!isAdm) {
       tell(pid, ONLY_ADMIN);
       log('staff: /unpk refused profile ' + pid + ', who is staff but not an admin');
@@ -1063,7 +1594,12 @@
     }
     var row = { byProfileId: pid, byName: me };
     var why = '';
-    if (/^\d{3,}$/.test(words[0])) {
+    var exact = characterNumberFromToken(words[0]);
+    if (exact !== null) {
+      if (!exact) { tell(pid, 'Use a character number like #123456789.'); return true; }
+      row.characterProfileId = exact;
+      why = words.slice(1).join(' ').trim();
+    } else if (/^\d{3,}$/.test(words[0])) {
       row.profileId = Number(words[0]);
       why = words.slice(1).join(' ').trim();
     } else {
@@ -1093,8 +1629,8 @@
       delete state.pk[p];
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
-      tell(pid, name + ' is no longer dead for good and can be played again from a free slot. ' +
-                'The PK stays on the record with your reason beside it.');
+      tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
+                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -1109,6 +1645,7 @@
   */
   function command(cmd, word, parts, pid, actorId, isStaff, look) {
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
+    if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
     if (SILENCED_WORDS.indexOf(word) !== -1) {
       var left = silencedFor(pid);
       if (!left) { return false; }
@@ -1120,14 +1657,26 @@
     if (!isAimed && WORDS_STAFF.indexOf(word) === -1) { return false; }
 
     var staff = false;
-    try { staff = !!isStaff(pid); } catch (e) { staff = false; }
+    var policy=g.__thornswoodStaffPermissions, permission=policy&&policy.forCommand(word,parts);
+    try { staff = permission?policy.allows(pid,permission,'staff'):!!isStaff(pid); } catch (e) { staff = false; }
     var words = parts.slice(1);
+    if(policy&&word==='/craftstaff'&&String(words[0]).toLowerCase()==='pick')staff=policy.allows(pid,'progression','staff')||policy.allows(pid,'items','staff');
 
     // /give, /spawn and /tp at a person are staff's; anything else is left.
     if (isAimed) {
-      if (!staff || !look) { return false; }
+      if (!staff || !look) {
+        var explicit = words.some(function (token, i) {
+          return characterNumberFromToken(token) !== null &&
+            (word === '/tp' || (word === '/give' && i === 0) ||
+             (word === '/spawn' && i > 1 && String(words[i - 1]).toLowerCase() === 'on'));
+        });
+        if (!explicit) { return false; }
+        tell(pid, staff ? 'The server cannot run this targeted command right now.' : REFUSED);
+        return true;
+      }
       var am = aimed(word, words);
       if (!am) { return false; }
+      if(permission&&!policy.allows(pid,permission,'staff')){tell(pid,REFUSED);return true;}
       var whyA = unproven(cmd, pid);
       if (whyA) {
         tell(pid, whyA);
@@ -1139,12 +1688,21 @@
     }
 
     // /goto a place is the playtester teleport in handle(); only a person is ours.
+    var gotoPerson;
     if (word === '/goto') {
-      if (!staff || !words.length) { return false; }
-      var gp = takePerson(words);
-      if (!gp.actorId || gp.rest.length) { return false; }
+      if (characterNumberFromToken(words[0]) !== null) {
+        if (staff) { gotoPerson = takePerson(words); }
+      } else {
+        if (!staff || !words.length) { return false; }
+        gotoPerson = takePerson(words);
+        if (!gotoPerson.actorId || gotoPerson.rest.length) { return false; }
+      }
     }
 
+    if (!staff && word === '/menustaff') {
+      var menu=g.__thornswoodServerMenu;
+      if(menu&&!unproven(cmd,pid)&&(menu.isCouncil(pid)||(policy&&policy.canStaff(pid))))return menu.command(words,pid,actorId,actorId?nameOf(actorId):'Council',cmd);
+    }
     if (!staff) {
       tell(pid, REFUSED);
       log('staff: ' + word + ' refused profile ' + pid + ', who is not staff');
@@ -1159,7 +1717,7 @@
     }
 
     var me = actorId ? nameOf(actorId) : ('profile ' + pid);
-    if (['/freeze', '/unfreeze', '/silence', '/unsilence'].indexOf(word) !== -1 && !restraintReady()) {
+    if (['/freeze', '/unfreeze', '/silence', '/unsilence', '/banish', '/unbanish'].indexOf(word) !== -1 && !restraintReady()) {
       tell(pid, 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.');
       return true;
     }
@@ -1198,7 +1756,7 @@
       record('despawn', pid, me, 0, '', (best.keep ? 'kept ' : '') + what + ' ' + best.id.toString(16), 0);
       return true;
     }
-    // The crafting card on the Office page of K (#3167): the staff crafting block answers it.
+    // The crafting card on the Office tab of the Esc menu (#3167): the staff crafting block answers it.
     if (word === '/craftstaff') {
       var craft = g.__thornswoodStaffCraft;
       if (!craft || !craft.command) {
@@ -1207,8 +1765,26 @@
       }
       return craft.command(words, pid, actorId, me, look);
     }
+    // Who is down, on the Office tab of the Esc menu (#6409): the staff down block answers it.
+    if (word === '/downstaff') {
+      var downs = g.__thornswoodStaffDown;
+      if (!downs || !downs.command) {
+        tell(pid, 'The staff down tools are not running on this server. Say so in the dev channel.');
+        return true;
+      }
+      return downs.command(words, pid, actorId, me);
+    }
+    // The Esc menu's XP and Rest tabs (the Server Mechanics package, 14 Dec 2026): the server menu block answers it.
+    if (word === '/menustaff') {
+      var menu = g.__thornswoodServerMenu;
+      if (!menu || !menu.command) {
+        tell(pid, 'The Esc menu\'s settings are not running on this server. Say so in the dev channel.');
+        return true;
+      }
+      return menu.command(words, pid, actorId, me, cmd);
+    }
     if (!words.length) {
-      tell(pid, word + ' who? ' + word + ' <name, or the start of it, or a profile number>.');
+      tell(pid, word + ' who? ' + word + ' <name or #character number>.');
       return true;
     }
     if (word === '/spawnat') {
@@ -1216,11 +1792,59 @@
       return doAimed(aimed(word, words), pid, actorId, me, look);
     }
     if (word === '/unpk') { return unpk(words, pid, me); }
+    /*
+      /UNCLAIM: END SOMEBODY'S CLAIM FROM ANYWHERE (#7471). Patrick, 28 Nov:
+      "staff to be able to unclaim people's storages properties and farms".
+      /unclaim <who> says what they hold; /unclaim <who> property, farm,
+      storage or all ends that part, the way they would give it up on K: a
+      building's doors unlock and what is inside stays, a farm's ground is
+      free, storage opens for anybody with what is in it left in it. A
+      profile number reaches somebody who is not in the world. One line in
+      the staff log for each, which the bot says in the staff channel.
+    */
+    if (word === '/unclaim') {
+      var propU = g.__thornswoodProperty;
+      if (!propU || typeof propU.unclaimFor !== 'function') {
+        tell(pid, 'Property is not running on this server right now. Say so in the dev channel.');
+        return true;
+      }
+      var whoU = takePerson(words);
+      if (!whoU.pid) { tell(pid, whoU.why); return true; }
+      var kindU = String((whoU.rest && whoU.rest[0]) || '').toLowerCase();
+      if (kindU && ['property', 'farm', 'storage', 'all'].indexOf(kindU) === -1) {
+        tell(pid, '/unclaim ' + whoU.name + ' property, farm, storage or all.');
+        return true;
+      }
+      var gotU = propU.unclaimFor(whoU.pid, kindU);
+      if (!kindU) {
+        tell(pid, gotU.held.length
+          ? whoU.name + ' holds ' + gotU.held.join('; ') + '. /unclaim ' + whoU.name + ' property, farm, storage or all ends it.'
+          : whoU.name + ' holds nothing.');
+        return true;
+      }
+      for (var ui = 0; ui < gotU.ended.length; ui++) {
+        record('unclaim', pid, me, whoU.pid, whoU.name, gotU.ended[ui], 0);
+      }
+      var saidU = gotU.ended.length ? 'Ended ' + whoU.name + '\'s claim on ' + gotU.ended.join('; ') + '. It is in the staff log.'
+                                    : (gotU.failed.length ? '' : whoU.name + ' holds no ' + (kindU === 'all' ? 'claim' : kindU) + '.');
+      if (gotU.failed.length) { saidU += (saidU ? ' ' : '') + gotU.failed.join(' '); }
+      tell(pid, saidU);
+      return true;
+    }
     if (word === '/ban' || word === '/unban' || word === '/note' ||
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));
     }
-    var them = takePerson(words);
+    // Held in a realm for a set time (#9812): the banish block answers it.
+    if (word === '/banish' || word === '/unbanish') {
+      if (!g.__thornswoodBanish) { tell(pid, 'Banishing is not running on this server right now. Nothing was done.'); return true; }
+      return g.__thornswoodBanish.command(word, pid, me, takePerson(words));
+    }
+    var them = gotoPerson || takePerson(words);
+    if (gotoPerson && gotoPerson.actorId && gotoPerson.rest.length) {
+      tell(pid, 'Use a single character number for the destination.');
+      return true;
+    }
     var reason = (them.rest || []).join(' ').trim();
 
     // Never lifted by the person it is on (#4932): a silenced person's slash
@@ -1228,50 +1852,34 @@
     // yourself is refused the way /silence and /freeze refuse it.
     if (word === '/unsilence') {
       if (!them.pid) { tell(pid, them.why); return true; }
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
-      if (!state.silenced[them.pid]) { tell(pid, them.name + ' is not silenced.'); return true; }
-      if (!requireRestraintSave(pid, function (doc) { delete doc.silenced[them.pid]; })) { return true; }
-      pushSilenced();
-      tell(them.pid, 'Staff have let you speak again.');
-      tell(pid, them.name + ' can speak again.');
-      record('unsilence', pid, me, them.pid, them.name, '', 0);
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
+      tell(pid, unsilencePerson(them, pid, me).said);
       return true;
     }
     if (word === '/unfreeze') {
       if (!them.pid) { tell(pid, them.why); return true; }
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
-      if (!state.frozen[them.pid]) { tell(pid, them.name + ' is not frozen.'); return true; }
-      if (!requireRestraintSave(pid, function (doc) { delete doc.frozen[them.pid]; })) { return true; }
-      tell(them.pid, 'Staff have let you go. You can move again.');
-      tell(pid, them.name + ' can move again.');
-      record('unfreeze', pid, me, them.pid, them.name, '', 0);
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
+      unfreezePerson(them, pid, me, undefined, pid);
       return true;
     }
     if (word === '/silence') {
       if (!them.pid) { tell(pid, them.why); return true; }
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
       var mins = SILENCE_DEFAULT_MIN;
       var rest = them.rest || [];
       if (rest.length) {
-        var length = banLength(rest[0]);
+        var time = /^(?:(\d+)m)?(?:(\d+)s)$/.exec(rest[0]);
+        var length = time ? (Number(time[1] || 0) * 60 + Number(time[2])) / 60 : banLength(rest[0]);
         if (length > 0 && Number.isFinite(length)) {
           mins = Math.min(SILENCE_MAX_MIN, length);
           reason = rest.slice(1).join(' ').trim();
         } else if (/^[+-]?(?:\d|\.)/.test(rest[0]) || length === 0) {
-          tell(pid, 'That silence length is not valid. Use minutes, 30m, 2h or 1d; a day at most. Nothing changed.');
+          tell(pid, 'That silence length is not valid. Use minutes, 30m, 1m30s, 45s, 2h or 1d; a day at most. Nothing changed.');
           return true;
         }
       }
-      if (!requireRestraintSave(pid, function (doc) {
-        doc.silenced[them.pid] = { until: Date.now() + mins * 60000, name: them.name, by: pid };
-      })) { return true; }
-      pushSilenced();
-      tell(them.pid, 'Staff have silenced you for ' + mins + ' minutes' +
-                     (reason ? ': ' + reason + '.' : '.') +
-                     ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
-      tell(pid, 'Silenced ' + them.name + ' for ' + mins + ' minutes. /unsilence ' +
-                them.name + ' ends it sooner.');
-      record('silence', pid, me, them.pid, them.name, reason, mins);
+      var hushedNow = silencePerson(them, mins, reason, pid, me);
+      tell(pid, hushedNow.said + (hushedNow.ok ? ' /unsilence ' + them.name + ' ends it sooner.' : ''));
       return true;
     }
 
@@ -1290,45 +1898,17 @@
 
     if (word === '/warn') {
       if (!reason) { tell(pid, 'Warn them about what? /warn ' + them.name + ' <what they did>.'); return true; }
-      tell(them.pid, 'A warning from staff: ' + reason + '. Read the rules on thornswood.net; ' +
-                     'the next step is being removed from the world.');
-      tell(pid, 'Warned ' + them.name + '.');
-      record('warn', pid, me, them.pid, them.name, reason, 0);
+      tell(pid, warnPerson(them, reason, pid, me).said);
       return true;
     }
     if (word === '/kick') {
       if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
-      var kicked = 'Staff have ended your session' + (reason ? ': ' + reason + '.' : '.') +
-                   ' Read the rules on thornswood.net before you come back.';
-      tell(them.pid, kicked);
-      sessionEnds(them.pid, kicked);
-      tell(pid, 'Removing ' + them.name + ' from the world.');
-      record('kick', pid, me, them.pid, them.name, reason, 0);
-      var gone = them.actorId;
-      setTimeout(function () {
-        var userId = -1;
-        try { userId = mp.getUserByActor(gone); } catch (e) { userId = -1; }
-        if (userId === undefined || userId === null || userId < 0) {
-          log('staff: could not find the connection of ' + them.name + ' to kick; they had already left');
-          return;
-        }
-        try { mp.kick(userId); } catch (e) { log('staff: could not kick ' + them.name + ': ' + e); }
-      }, KICK_AFTER_MS);
+      tell(pid, kickPerson(them, reason, pid, me).said);
       return true;
     }
     if (word === '/freeze') {
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
-      if (state.frozen[them.pid] && state.frozen[them.pid].pending) {
-        tell(pid, 'That frozen character has unresolved movement. Check the problem and explicitly /unfreeze ' + them.pid + ' first.'); return true;
-      }
-      var spot = placeOf(them.actorId);
-      if (!spot || !spot.desc) { tell(pid, 'The server cannot tell where ' + them.name + ' is right now. Try again.'); return true; }
-      spot.by = pid;
-      if (!requireRestraintSave(pid, function (doc) { doc.frozen[them.pid] = spot; })) { return true; }
-      tell(them.pid, 'Staff have frozen you in place' + (reason ? ': ' + reason + '.' : '.') +
-                     ' Wait here and somebody will talk to you.');
-      tell(pid, 'Froze ' + them.name + '. /unfreeze ' + them.name + ' lets them go.');
-      record('freeze', pid, me, them.pid, them.name, reason, 0);
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
+      freezePerson(them, reason, pid, me, undefined, pid);
       return true;
     }
     if (word === '/bring' || word === '/goto') {
@@ -1366,8 +1946,10 @@
   pushSilenced();
 
   g.__thornswoodStaff = {
-    command: command, find: find, takePerson: takePerson, unproven: unproven, record: record,
-    authorizeTool: authorizeTool, tell: tell, nameOf: nameOf, actorFor: actorFor,
+    command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
+    tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

@@ -116,11 +116,7 @@
   DryRun is non-destructive for close and prune (issue #494): it does not
   close a running game or launcher, and it does not delete old pack-*.zip
   under -DistRoot. It logs what a real Ship would close or prune. It still
-  copies the plugins into the game folder. The pack it makes stays in -DistRoot. The first
-  -Channel dev run on a machine makes the dev branch of the releases repo
-  and pushes it to GitHub, so a dry run on a machine whose releases repo
-  has no dev branch stops rather than make one: run -Channel dev once
-  without -DryRun.
+  copies the plugins into the game folder. The pack it makes stays in -DistRoot.
 
 .PARAMETER Root
   The Thornswood install whose files are published. Left out, it is the folder this machine builds the channel's
@@ -657,52 +653,87 @@ if ($newestWhy) { Die $newestWhy }
 Say ("  collection revision {0}, the one records\collection-plugins.json names and the newest on Nexus" -f $revBuilt) 'Green'
 
 # ------------------------------------------------------------ animation and body files
-# The behavior files (Pandora) and the covered bodies (BodySlide) are built on
-# each computer by the launcher, before Play, from the collection installed
-# there, and no release carries them (#3715, Ship-Rules Test-ShipGenerated).
-# A release tells every launcher which collection revision to match, by the
-# one installed here, so this asks whether that collection can build them:
-# Pandora and every patch records\generated.json names are deployed, and every
-# slider set is there and keeps to the body rules (#1004, #405). A dry run of
-# the build, which writes nothing and starts no tool. Both channels stop:
-# every launcher would refuse Play on a collection that cannot build them.
-# Before anything else is put in place (#1692): on 4 October a dev Ship built
-# and installed the launcher, closing the running one, and only then stopped
-# at the generated files.
+# The behavior files (Pandora), the covered bodies and the outfits fitted to
+# them (BodySlide) are built here, once, in the ship root, and every release
+# carries them as ours (Ship-Rules Test-ShipGenerated). Patrick, 14 Dec 2026:
+# "every pc does not keep building, we do it". From 27 Oct 2026 (#3715) until
+# then every launcher built them before Play. No launcher builds them now, so
+# a release that lacks one leaves every install that needs it without.
+#
+# First a dry run (it writes nothing and starts no tool): Pandora and every
+# patch records\generated.json names are deployed, every slider set is there
+# and keeps to the body rules (#1004, #405), and the outfit files it would
+# build are the ones records\generated-outfits.txt lists, which Ship-Rules
+# ships by name. Then the build itself, only when the record of the last one
+# is missing or stale (a collection change, or a change to the list or to how
+# the build makes it); an unchanged collection builds nothing. Before anything
+# else is put in place (#1692): on 4 October a dev Ship built and installed
+# the launcher, closing the running one, and only then stopped here.
+#
+# Some of what it builds is made from Bethesda's own files (the behaviour
+# graphs, and CBBE's refits of the game's armour and clothes). Patrick decided
+# on 14 Dec 2026 to ship those too, without leave from Bethesda, only in the
+# packs the launcher downloads for players whose own Skyrim it has checked,
+# never in the repository or on Nexus (docs\DECIDED.md).
 $GameDir = Join-Path $Root 'Game'
 if (-not $FromFeed -and -not (Test-Path -LiteralPath (Join-Path $GameDir 'SkyrimSE.exe'))) { $GameDir = '' }
-Head 'Animation and body files'
+Head 'Animation, body and outfit files'
 if ($FromFeed -and $revMoveFrom) {
-    # The collection moves, and its animation and body tools need the game
-    # itself, which is on no machine a release runs from (#4069). Every
-    # launcher builds them before Play and refuses Play when it cannot, and
-    # main moves only once dev has carried the revision.
-    if ($Channel -eq 'main') {
-        $carriedRev = 0
-        try { $feedOfDev = Read-SiteFeed 'dev'; if ($null -ne $feedOfDev -and $feedOfDev.PSObject.Properties['collectionRevision']) { [void][int]::TryParse([string]$feedOfDev.collectionRevision, [ref]$carriedRev) } }
-        catch { Die ('The dev feed could not be read, so whether dev has carried revision ' + $revBuilt + ' is not known. Nothing was built or published: ' + $_.Exception.Message) }
-        if ($carriedRev -ne $revBuilt) {
-            Die ('This release moves main to collection revision ' + $revBuilt + ', and the dev feed is on revision ' + $carriedRev + '. Whether the revision builds the animation and body files is asked on dev first, by every launcher before Play: Ship dev on it, then main. Nothing was built or published.')
-        }
-        Say ('  the dev feed already carries revision ' + $revBuilt + ', so dev''s launchers have built them on it') 'Green'
-    } else {
-        Say ('  revision ' + $revBuilt + ' is new here: every launcher builds them before Play and refuses Play when it cannot, which dev asks before main') 'Yellow'
-    }
+    # The collection moves, and the tools that build them need the game
+    # itself, which is on no machine a release runs from (#4069). What the last
+    # release carried was built on the old revision, and no launcher builds
+    # them any more.
+    Die ('This release moves the collection to revision ' + $revBuilt + ', and Thornswood''s animation, body and outfit files are built from the collection on the machine that ships (Build-Generated.ps1). ' +
+         'A release from the feed has no game to build them in. Ship it from One, with the revision installed in Vortex. Nothing was built or published.')
 } elseif ($FromFeed) {
-    # The collection is the last release's, unchanged; a Ship from One asks
-    # this when the collection changes (#2754).
-    Say '  the collection is the last release''s; a Ship from One asks whether it builds them when the collection changes' 'DarkGray'
-} elseif ($GameDir) {
-    $global:LASTEXITCODE = 0
-    & (Join-Path $Here '..\mods\Build-Generated.ps1') -Root $Root -DryRun -NoPause
-    $genExit = $LASTEXITCODE
-    if ($genExit -ne 0) {
-        Die ("The collection installed here cannot build Thornswood's animation and body files (Build-Generated.ps1 -DryRun exit $genExit, the STOP above says why), " +
-             'and every launcher on this release would refuse Play. Put it right in Vortex, bring the folder up to date, and Ship again. Nothing was built or published.')
+    # The collection is the last release's, unchanged, and so are its built
+    # files: New-FeedRoot staged them. A channel whose last release predates
+    # 14 Dec 2026 has none, and a Ship from One puts them in.
+    $genMissing = Get-ShipGeneratedMissing (Join-Path $Root 'Game')
+    if ($genMissing.Count -gt 0) {
+        Die (("The last {0} release does not carry {1:n0} of Thornswood's built animation, body and outfit files ({2}), and a release from the feed cannot build them. " -f $Channel, $genMissing.Count, ($genMissing.Some -join ', ')) +
+             'Ship this channel from One once, so a release carries them. Nothing was built or published.')
     }
-    Say '  the collection installed here builds them; every launcher builds them before Play' 'Green'
+    Say '  the last release''s, unchanged, as the collection is' 'DarkGray'
+} elseif ($GameDir) {
+    $outfitsHere = & (Join-Path $Here 'Get-ScratchDir.ps1') ('thornswood-outfits-' + [guid]::NewGuid().ToString('N') + '.txt')
+    try {
+        $global:LASTEXITCODE = 0
+        & (Join-Path $Here '..\mods\Build-Generated.ps1') -Root $Root -DryRun -OutfitList $outfitsHere -NoPause
+        $genExit = $LASTEXITCODE
+        if ($genExit -ne 0) {
+            Die ("The collection installed here cannot build Thornswood's animation, body and outfit files (Build-Generated.ps1 -DryRun exit $genExit, the STOP above says why), " +
+                 'and no release may go out without them. Put it right in Vortex, bring the folder up to date, and Ship again. Nothing was built or published.')
+        }
+        $readList = { param($p) @([IO.File]::ReadAllLines($p) | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') }) }
+        $committedList = Join-Path $RepoDir 'records\generated-outfits.txt'
+        $wouldBuild = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        foreach ($o in (& $readList $outfitsHere)) { [void]$wouldBuild.Add($o) }
+        $listed = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+        if (Test-Path -LiteralPath $committedList) { foreach ($o in (& $readList $committedList)) { [void]$listed.Add($o) } }
+        $notListed = @($wouldBuild | Where-Object { -not $listed.Contains($_) })
+        $notBuilt = @($listed | Where-Object { -not $wouldBuild.Contains($_) })
+        if ($notListed.Count -or $notBuilt.Count) {
+            Die (("The collection here builds outfit files records\generated-outfits.txt does not list ({0:n0}: {1}) or lacks ones it lists ({2:n0}: {3}). " -f
+                    $notListed.Count, ((@($notListed | Select-Object -First 3)) -join ', '), $notBuilt.Count, ((@($notBuilt | Select-Object -First 3)) -join ', ')) +
+                 'Run .\scripts\mods\Build-Generated.ps1 -DryRun -WriteOutfitList, commit the list in a pull request, and Ship again. Nothing was built or published.')
+        }
+    } finally { Remove-Item -LiteralPath $outfitsHere -Force -ErrorAction SilentlyContinue }
+    if ($DryRun) {
+        Say '  the collection installed here builds them, and a Ship builds them here when they are stale; a dry run builds nothing' 'Green'
+    } else {
+        $global:LASTEXITCODE = 0
+        & (Join-Path $Here '..\mods\Build-Generated.ps1') -Root $Root -OnlyIfStale -NoPause
+        $genExit = $LASTEXITCODE
+        if ($genExit -ne 0) {
+            Die ("Thornswood's animation, body and outfit files could not be built in $Root (Build-Generated.ps1 exit $genExit, the STOP above says why), " +
+                 'and no release may go out without them. Nothing was published.')
+        }
+        Say '  built here and current; this release carries them' 'Green'
+    }
 } else {
-    Say '  no own game folder here, so whether the collection builds them was not asked' 'DarkGray'
+    Die ('There is no own game folder in ' + $Root + ', so Thornswood''s animation, body and outfit files cannot be built, and no release may go out without them. ' +
+         'Make the folder with the launcher (Settings, Maintenance) and Ship again. Nothing was built or published.')
 }
 
 # ------------------------------------------------------------ node
@@ -1011,7 +1042,7 @@ if ($DryRun) {
         (Join-Path $ReleaseDir 'published.json')
     )) {
         if (Test-Path -LiteralPath $f) {
-            $tmp = [IO.Path]::GetTempFileName()
+            $tmp = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('ship-dry-keep-' + [Guid]::NewGuid().ToString('N'))
             Copy-Item -LiteralPath $f -Destination $tmp -Force
             $dryKeep += [pscustomobject]@{ Path = $f; Copy = $tmp }
         } else {
@@ -1170,10 +1201,11 @@ if ($published -eq 2) {
   The host feed. Since the #649 cutover the tip customers get is version.json,
   and launchers poll the feed url in it, which is thornswood.net/feed, or
   /feed-dev on the dev channel (Config.AfterLoad, Updater.Check, docs\FEED.md).
-  Publish-Update.ps1 writes that file and pushes it to the releases repository;
-  the copy the site serves is a file on the VPS that somebody had to remirror by
-  hand after every release. Until it is remirrored the site answers with the
-  release it last held, which is the release people are offered, and where the
+  Publish-Update.ps1 writes that file and sends it to the feed store on the VPS,
+  which is the copy the site serves (Feed-Store.ps1, #907). Before #907 it
+  pushed it to the releases repository, and the site's copy was a file on the
+  VPS that somebody had to remirror by hand after every release. Until the feed
+  is up there the site answers with the release it last held, which is the release people are offered, and where the
   feed names thornswood.net assets the bytes have to be up there too or the
   download answers 404.
 
@@ -1230,10 +1262,11 @@ function Invoke-PostShip([string]$what, [string]$leaf, [hashtable]$withArgs, [st
 
 $chan = if ($Dev) { 'dev' } else { 'main' }
 $chanArg = if ($Dev) { ' -Channel dev' } else { '' }
-# What both calls give it: the same channel, the same install, the same staging
-# folder, one half each. The remirror works its own clone out from the channel,
-# so nothing here passes it one.
-$postArgs = @{ Channel = $chan; Root = $Root; DistRoot = $DistRoot; NoPause = $true }
+# One call, -Only Remirror, keyed off the channel. Since #907 there is no clone:
+# the remirror puts this machine's working copy of the feed, received from the
+# VPS (Feed-Store.ps1), on the site, so nothing here passes it a folder: it
+# takes the channel and nothing else (#7619).
+$postArgs = @{ Channel = $chan; NoPause = $true }
 
 if (-not $DryRun) {
     Head 'The host feed'

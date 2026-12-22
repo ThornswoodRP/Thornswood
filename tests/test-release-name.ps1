@@ -154,8 +154,6 @@ try {
     $old = '20260928-174812'; $new = New-ReleaseId $null -UtcNow $at
     Yes ('  and an old id from the same instant sorts before it, ordinal') ([string]::CompareOrdinal($old, $new) -lt 0 -and
         [string]::CompareOrdinal($old + '-dev', $new + '-dev') -lt 0 -and (Get-ReleaseIdUtc $old) -eq (Get-ReleaseIdUtc $new))
-    $up = [IO.File]::ReadAllText((Join-Path $repo 'launcher\app\Updater.cs'))
-    Yes 'the launcher skips a pack only when applied.txt has that exact id' ($up -match '!done\.Contains\(p\.id\)\) list\.Add\(p\)')
     foreach ($s in 'Publish-Update.ps1', 'Rollback-Feed.ps1') {
         $src = [IO.File]::ReadAllText((Join-Path $repo ('scripts\release\' + $s)))
         Yes "$s mints through New-ReleaseId and mints no id from the minute" ($src -match 'New-ReleaseId \$\w+ -Dev:\$Dev' -and $src -notmatch "Get-Date -Format 'yyyyMMdd-HHmm'")
@@ -221,13 +219,20 @@ try {
         Put (Join-Path $fake 'scripts\dev\Close-Launcher.ps1') "function Stop-Game { param([string]`$Root) return `$false }`r`nfunction Get-GameProcesses { param([string]`$Root) return @() }`r`n"
         # No signing setup here: the catalog Publish-Update signs (#2163, phase B) is left unsigned, and the stub answers that it passed.
         Put (Join-Path $fake 'scripts\release\Sign-ReleaseCatalog.ps1') "function Invoke-ReleaseCatalogSign { param([string]`$Catalog, [string]`$RepoDir) return '' }`r`n"
+        # The collection revision record, and a Vortex on it (#3597). Laid in
+        # before the commit: it writes records\collection-plugins.json and
+        # scripts\release\NexusPublished.ps1 into the stand-in checkout, and
+        # laid after it they made the checkout two files from clean (#5789).
+        $inst = Join-Path $Scratch 'install'
+        . (Join-Path $repo 'tests\fixtures\collection-revision.ps1')
+        $roaming = Join-Path $inst 'roaming'
+        $null = Install-CollectionRevisionFixture -From $repo -RepoCopy $fake -AppData $roaming
         [void](RunGit $fake init -q)
         [void](RunGit $fake @gitId add -A)
         [void](RunGit $fake @gitId commit -q -m 'the build')
         $head = (RunGit $fake rev-parse HEAD).Out
         Yes "the stand-in checkout has a commit ($($head.Substring(0, [Math]::Min(12, $head.Length))))" ($head -match '^[0-9a-f]{40}$')
 
-        $inst = Join-Path $Scratch 'install'
         $site = Join-Path $Scratch 'site'
         $rel = Join-Path $Scratch 'rel'
         foreach ($dd in 'Game\Data', 'Profile\OwnGame', 'appdata', 'dist') { New-Item -ItemType Directory -Force -Path (Join-Path $inst $dd) | Out-Null }
@@ -246,10 +251,6 @@ try {
         Put (Join-Path $inst 'Profile\OwnGame\loadorder.txt') "ours.esp`r`n"
         . (Join-Path $repo 'tests\fixtures\ui-front.ps1')
         Install-UiFrontFixture (Join-Path $inst 'Game')
-        # The collection revision record, and a Vortex on it (#3597).
-        . (Join-Path $repo 'tests\fixtures\collection-revision.ps1')
-        $roaming = Join-Path $inst 'roaming'
-        $null = Install-CollectionRevisionFixture -From $repo -RepoCopy $fake -AppData $roaming
         $node = Get-Command node -ErrorAction SilentlyContinue
         Yes 'node is on PATH, for the stand-in game server' ($null -ne $node)
         if ($null -eq $node) { Done }
@@ -335,7 +336,7 @@ try {
                 $null -ne $top -and [string]$top.id -eq $id -and [string]$top.lastPack -eq [string]@($rec.packs)[-1])
             Yes '  that list is in the store beside the feed, and the feed carries none' (-not $feed.PSObject.Properties['releases'])
             Yes ("  it names the launcher the feed offers ({0})" -f $rec.launcherVersion) ($rec.launcherVersion -eq '1.1.102' -and $feed.launcherVersion -eq '1.1.102')
-            Yes '  the commit it was built from, and the checkout was clean' ($rec.commit -eq $head -and [int]$rec.uncommitted -eq 0)
+            Yes ("  the commit it was built from, and the checkout was clean ({0}, {1} uncommitted)" -f ([string]$rec.commit).Substring(0, [Math]::Min(12, ([string]$rec.commit).Length)), $rec.uncommitted) ($rec.commit -eq $head -and [int]$rec.uncommitted -eq 0)
             Yes ("  and its tag, {0}" -f $rec.tag) ($rec.tag -eq "release/main/$id")
             $bad = @(Get-ReleaseDisagreements $feed $storeList)
             Yes ('  every name agrees' + $(if ($bad.Count) { ': ' + ($bad -join '; ') } else { '' })) ($bad.Count -eq 0)

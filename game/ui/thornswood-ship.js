@@ -5,7 +5,7 @@
   a cart stop, a raid on a cart on the road, and the staff side that keeps
   the stops and roads.
 
-  E on a port's crate opens the dock side; Ports and routes on the Office page
+  E on a port's crate opens the dock side; Ports and routes on the Office tab
   of K opens the staff side. The server answers on thornswoodShipView, and
   setData with open draws this panel; open false closes it.
 
@@ -14,7 +14,7 @@
     window.thornswoodShip = { open, close, isOpen, setData }
     page -> plugin  'ship:ready' | 'ship:opened' | 'ship:closed'
     page -> server  '/ship load|sail|collect|return|take|close ...' at a dock and
-                    '/ship draft|confirm|add|staff ...' for staff, through
+                    '/ship draft|confirm|add|move|staff ...' for staff, through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
                     A cart's view says kind 'cart' and word '/cart', and every
@@ -32,7 +32,7 @@
   if (window.thornswoodShip) { return; }
 
   var ID = 'ts-ship';
-  var data = null;
+  var data = null, staffTab='routes';
   var shown = false;
   var root = null;
   // trade-cargo.js ID_RE: the first character is a letter or digit too.
@@ -56,9 +56,55 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  var clock = 0, receivedAt = 0, roadHud=null, roadTimer=0;
+  function setJourney(journey) {
+    if (roadTimer) {clearInterval(roadTimer);roadTimer=0;}
+    if (!journey) {if (roadHud) roadHud.style.display='none';return;}
+    if (typeof setInterval!=='function' || !document.body) return;
+    build();
+    if (!roadHud) { roadHud=document.createElement('div');roadHud.id='ts-cart-road';document.body.appendChild(roadHud); }
+    var end=Date.now()+journey.dueMs, total=Math.max(1,journey.voyageMs);
+    function tick(){
+      var left=Math.max(0,end-Date.now());
+      roadHud.style.display='';
+      roadHud.innerHTML=esc(journey.id)+' to '+esc(journey.to)+' · '+(left?duration(left):'Ready to pull in')+'<i style="width:'+Math.round(Math.max(0,1-Math.min(1,left/total))*100)+'%"></i>';
+      if(!left){clearInterval(roadTimer);roadTimer=0;}
+    }
+    roadTimer=setInterval(tick,1000);tick();
+  }
+  function duration(ms) {
+    var seconds=Math.max(0,Math.ceil(ms/1000)), days=Math.floor(seconds/86400), hours=Math.floor(seconds/3600)%24;
+    var mins=Math.floor(seconds/60)%60, sec=seconds%60;
+    return (days?days+'d ':'')+(hours?hours+'h ':'')+mins+'m '+sec+'s';
+  }
+  function countdown(ms, fallback) {
+    if (ms===null || ms===undefined) return fallback || '';
+    return '<span data-due="'+Math.round(receivedAt+Math.max(0,Number(ms)))+'">'+duration(ms)+'</span>';
+  }
+  function progress(ms, total) {
+    if (!(total>0)) return '';
+    var pct=Math.min(100,Math.max(0,100*(1-ms/total)));
+    return '<div class="voyage-bar" role="progressbar" aria-label="Journey progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct)+'" data-journey="'+Math.round(receivedAt+ms)+'" data-duration="'+Math.round(total)+'"><i style="width:'+pct+'%"></i></div>';
+  }
+  function clockTick() {
+    if (!shown || !root || !root.querySelectorAll) return;
+    Array.prototype.forEach.call(root.querySelectorAll('[data-due]'),function(node) {
+      node.textContent=duration(Number(node.getAttribute('data-due'))-Date.now());
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-journey]'),function(node) {
+      var pct=Math.min(100,Math.max(0,100*(1-(Number(node.getAttribute('data-journey'))-Date.now())/Number(node.getAttribute('data-duration')))));
+      node.setAttribute('aria-valuenow',Math.round(pct));
+      if(node.firstElementChild) node.firstElementChild.style.width=pct+'%';
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('button[data-pull-at]'),function(node) {
+      node.disabled=Date.now()<Number(node.getAttribute('data-pull-at'));
+    });
+  }
   function plain(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
   var CSS = [
+    '#ts-cart-road{position:fixed;right:35px;bottom:195px;width:260px;padding:10px;background:#17120d;color:#f6e9c8;border:1px solid #c6aa6d;z-index:2147482000;font:16px Georgia,serif;pointer-events:none}',
+    '#ts-cart-road i{display:block;height:4px;background:#e9d19b;margin-top:7px}',
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
     '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
@@ -72,6 +118,8 @@
     '#' + ID + ' h3{font-size:19px;font-weight:normal;color:#f6e9c8;margin:16px 0 8px}',
     '#' + ID + ' .body{overflow:auto;padding:12px 20px;font-size:16px}',
     '#' + ID + ' .note{color:rgba(217,207,180,.8);font-style:italic;margin:0 0 10px}',
+    '#' + ID + ' .voyage-bar{height:5px;flex-basis:100%;background:#382c1d;border:1px solid #685332}',
+    '#' + ID + ' .voyage-bar i{height:100%;background:#c6aa6d;display:block}',
     '#' + ID + ' .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;',
     '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:6px}',
     '#' + ID + ' .nm{flex:1;min-width:160px;overflow-wrap:anywhere}',
@@ -136,6 +184,11 @@
     var a = el.getAttribute('data-act'), h = el.getAttribute('data-hold') || '', k = el.getAttribute('data-key') || '';
     var n;
     if (a === 'say') { net(el.getAttribute('data-line')); return; }
+    if(a==='staff-tab'){staffTab=el.getAttribute('data-key');draw();return;}
+    if(a==='confirm'){
+      var reason=val(ID+'-reason').trim();if(!reason){refuse(ID+'-reason','Give a reason for this change.');return;}
+      net(word()+' confirm '+data.base+' '+reason.replace(/\s+/g,' ').slice(0,200));return;
+    }
     var w = word() + ' ';
     if (a === 'collect' || a === 'return' || a === 'take') {
       n = count(el.getAttribute('data-count'));
@@ -166,13 +219,32 @@
       if (mm) { net(w + 'draft route ' + k + ' ' + mm); }
       return;
     }
+    if (a === 'crew') {
+      var crew = val(el.getAttribute('data-count')).split(/\s+/).filter(Boolean);
+      if (crew.some(function (ref) { return !/^[0-9a-f]{1,8}:[^:\s][^:\s]{0,95}$/i.test(ref); })) { refuse(el.getAttribute('data-count'), 'Use full record references.'); return; }
+      net(w + 'draft crew ' + k + (crew.length ? ' ' + crew.join(' ') : ''));
+      return;
+    }
     if (a === 'days') {
       var dd = count(ID + '-days');
       if (dd) { net(w + 'draft days ' + dd); }
+      return;
+    }
+    if (a === 'move') {
+      var mto = val(ID + '-mv-' + h);
+      if (mto) { net(w + 'move ' + h + ' ' + mto); }
+      return;
+    }
+    // A piece left being handed out, settled once staff have looked in the
+    // person's pack (#4885): have, or back aboard.
+    if (a === 'settle') {
+      var how = el.getAttribute('data-how');
+      if (how === 'have' || how === 'back') { net(w + 'settle ' + h + ' ' + el.getAttribute('data-out') + ' ' + how); }
     }
   }
 
-  function line(inner) { return '<div class="line">' + inner + '</div>'; }
+  // A key keeps a line's count box the same element across an update (#4475).
+  function line(inner, key) { return '<div class="line"' + (key ? ' data-row-key="' + esc(key) + '"' : '') + '>' + inner + '</div>'; }
   function btn(text, attrs) { return '<button ' + attrs + '>' + esc(text) + '</button>'; }
   function say(text, l) { return btn(text, 'data-act="say" data-line="' + esc(l) + '"'); }
   function options(list, valueOf, textOf, selected) {
@@ -192,12 +264,14 @@
       (h.lines || []).forEach(function (l) {
         var cid = ID + '-c-' + hid + '-' + l.line;
         var out = '<span class="nm">' + esc(l.count) + ' ' + esc(l.item) + ', for ' + esc(l.forName) + '</span>';
+        if (l.expiresMs !== undefined && l.expiresMs!==null) out+='<span class="note">Drop box in '+countdown(l.expiresMs)+'</span>';
+        if (l.canTake) out+='<span class="note">Staff are told if you take this.</span>';
         var act = l.canCollect ? ['collect', 'Collect'] : (l.canReturn ? ['return', 'Take back'] : (l.canTake ? ['take', 'Take'] : null));
         if (act) {
           out += '<input id="' + cid + '" type="number" min="1" max="' + esc(l.count) + '" step="1" value="' + esc(l.count) + '" aria-label="Count">';
           out += btn(act[1], 'data-act="' + act[0] + '" data-hold="' + hid + '" data-line="' + esc(l.line) + '" data-count="' + cid + '"');
         }
-        b += line(out);
+        b += line(out, 'cargo:' + h.id + ':' + l.line);
       });
       if (h.canLoad && (data.pack || []).length && (data.people || []).length) {
         b += line('<select id="' + ID + '-piece-' + hid + '" aria-label="What to load">' +
@@ -208,14 +282,17 @@
           btn('Load', 'data-act="load" data-hold="' + hid + '"'));
       }
       (h.sail || []).forEach(function (s) {
-        b += line('<span class="nm">To ' + esc(s.name) + ', ' + esc(s.minutes) + ' minutes at sea</span>' +
+        b += line('<span class="nm">To ' + esc(s.name) + ', ' + esc(s.minutes) + ' minutes at sea' + (s.crew===undefined?'':', crew of '+esc(s.crew)) + '</span>' +
           say('Sail', '/ship sail ' + h.id + ' ' + s.to));
       });
+    });
+    (data.outbound || []).forEach(function(s){
+      b+=line('<span class="nm">'+esc(s.id)+' is at sea to '+esc(s.to)+'</span>'+countdown(s.dueMs)+progress(s.dueMs,s.voyageMs));
     });
     var inc = data.incoming || [];
     if (inc.length) {
       b += '<h3>Bound here</h3>';
-      inc.forEach(function (s) { b += line('<span class="nm">' + esc(s.id) + ' from ' + esc(s.from) + ', due in ' + esc(s.dueIn) + ' minutes</span>'); });
+      inc.forEach(function (s) { b += line('<span class="nm">' + esc(s.id) + ' from ' + esc(s.from) + ', due in ' + countdown(s.dueMs,esc(s.dueIn)+' minutes') + '</span>'+progress(s.dueMs,s.voyageMs)); });
     }
     return b;
   }
@@ -233,6 +310,10 @@
     var b = '', P = places(), w = word() + ' ';
     if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
     var inForce = data.inForce || { ports: [], routes: [] }, draft = data.draft || { ports: [], routes: [] };
+    var tabs=isCart()?[['routes','Roads'],['move','Carts']]:[['routes','Routes'],['move','Move a ship'],['crew','Crew']];
+    if(!tabs.some(function(row){return row[0]===staffTab;}))staffTab='routes';
+    b+=line(tabs.map(function(row){return btn(row[1],'data-act="staff-tab" data-key="'+row[0]+'" aria-pressed="'+(staffTab===row[0])+'"');}).join(''));
+    if(staffTab==='routes'){
     b += '<h3>In force</h3>';
     if (!inForce.ports.length) { b += '<p class="note">' + esc(P.none) + '</p>'; }
     inForce.ports.forEach(function (p) {
@@ -241,10 +322,44 @@
     });
     inForce.routes.forEach(function (r) {
       b += line('<span class="nm">' + esc(r.from) + ' to ' + esc(r.to) + ', ' + esc(r.minutes) + ' ' + P.minutes +
-        (isCart() ? '' : ', crew of ' + esc(r.crew)) + '</span>');
+        (isCart() ? ', ' + esc(r.raids || 0) + ' total recorded raids' : ', crew of ' + esc(r.crew)) + '</span>');
     });
     if (!isCart() && inForce.days) {
       b += line('<span class="nm">Cargo nobody collects goes to the hold\'s drop box after ' + esc(inForce.days) + ' days at the dock</span>');
+    }
+    // Every ship, and where staff can send it, so a port with a ship at it
+    // can come off the list (#4686). A cart is brought in instead, below.
+    }
+    var fleet = isCart() ? [] : (data.ships || []);
+    if(staffTab==='move'){
+    if (fleet.length) {
+      b += '<h3>Ships</h3>';
+      fleet.forEach(function (s) {
+        var here = s.bound || s.port;
+        // A ship at sea is never sent back where it left (trade-cargo's amend).
+        var others = inForce.ports.filter(function (p) { return p.key !== here && p.key !== s.left; });
+        var mid = ID + '-mv-' + s.id;
+        b += line('<span class="nm">' + esc(s.id) + (s.to ? ', at sea from ' + esc(s.from) + ' to ' + esc(s.to) : ', at ' + esc(s.at)) + '</span>' +
+          (others.length
+            ? '<select id="' + esc(mid) + '" aria-label="' + (s.to ? 'Send it to' : 'Move it to') + '">' +
+              options(others, function (p) { return p.key; }, function (p) { return p.name; }) + '</select>' +
+              btn(s.to ? 'Send it there' : 'Move it there', 'data-act="move" data-hold="' + esc(s.id) + '"')
+            : ''), 'ship:' + s.id);
+      });
+    }
+    // What a stop or a failed write left being handed out (#4885). The ship
+    // cannot sail until each is settled; staff look in the person's pack
+    // first, then press the one that is true.
+    var waiting = isCart() ? [] : (data.waiting || []);
+    if (waiting.length) {
+      b += '<h3>Being handed out</h3>';
+      waiting.forEach(function (p) {
+        var at = 'data-hold="' + esc(p.hold) + '" data-out="' + esc(p.out) + '"';
+        b += line('<span class="nm">' + esc(p.count) + ' ' + esc(p.item) + ' from ' + esc(p.hold) + ' to ' + esc(p.to) +
+          (p.at ? ', ' + esc(new Date(p.at).toLocaleString()) : '') + '</span>' +
+          btn('They have it', 'data-act="settle" data-how="have" ' + at) +
+          btn('Put it back aboard', 'data-act="settle" data-how="back" ' + at), 'out:' + p.hold + ':' + p.out);
+      });
     }
     var taken = data.taken || [];
     if (taken.length) {
@@ -260,10 +375,23 @@
       if (!road.length) { b += '<p class="note">No cart is on the road.</p>'; }
       road.forEach(function (c) {
         b += line('<span class="nm">' + esc(c.id) + ', ' + esc(c.from) + ' to ' + esc(c.to) +
-          (c.dueIn ? ', ' + esc(c.dueIn) + ' minutes left' : ', the road is done') + (c.driver ? '' : ', its driver is gone') + '</span>' +
+          (c.dueIn ? ', ' + countdown(c.dueMs,esc(c.dueIn)+' minutes') + ' left' : ', the road is done') + (c.driver ? '' : ', its driver is gone') + ', '+esc(c.raids || 0)+' cargo raids this journey</span>' +
           say('Bring it in', w + 'bring ' + c.id));
       });
     }
+    } else if(staffTab==='crew'){
+      b+='<h3>Route crew</h3>';
+      draft.routes.forEach(function(r){
+        var id=ID+'-crew-'+r.from+'-'+r.to;
+        var crew=r.crewRefs||[];
+        b+=line('<span class="nm">'+esc(r.from)+' to '+esc(r.to)+'</span>'+
+          '<input id="'+esc(id)+'" type="text" maxlength="6208" aria-label="Crew record references" value="'+esc(crew.join(' '))+'">'+
+          btn('Set crew','data-act="crew" data-key="'+esc(r.from+' '+r.to)+'" data-count="'+esc(id)+'"'), 'crew:'+r.from+' '+r.to);
+        crew.forEach(function(ref){
+          b+=line('<span class="nm">'+esc(ref)+'</span>'+say('Remove',w+'draft crew '+r.from+' '+r.to+' '+crew.filter(function(x){return x!==ref;}).join(' ')));
+        });
+      });
+    } else {
     b += '<h3>Your draft</h3>';
     if (data.crate && data.crate.here) {
       b += data.crate.dockOf
@@ -283,12 +411,14 @@
         (data.crate && data.crate.here && !data.crate.dockOf ? say('Its crate is the one I opened', w + 'draft crate ' + p.key) : '') +
         say('Remove', w + 'draft unport ' + p.key));
     });
-    draft.routes.forEach(function (r, i) {
-      var cid = ID + '-m-' + i;
+    draft.routes.forEach(function (r) {
+      var cid = ID + '-m-' + r.from + '-' + r.to, crewId = ID + '-crew-' + r.from + '-' + r.to;
       b += line('<span class="nm">' + esc(r.from) + ' to ' + esc(r.to) + '</span>' +
-        '<input id="' + cid + '" type="number" min="1" max="10080" step="1" value="' + esc(r.minutes) + '" aria-label="Minutes">' +
-        btn('Set minutes', 'data-act="minutes" data-key="' + esc(r.from + ' ' + r.to) + '" data-count="' + cid + '"') +
-        say('Remove', w + 'draft unroute ' + r.from + ' ' + r.to));
+        '<input id="' + esc(cid) + '" type="number" min="1" max="10080" step="1" value="' + esc(r.minutes) + '" aria-label="Minutes">' +
+        btn('Set minutes', 'data-act="minutes" data-key="' + esc(r.from + ' ' + r.to) + '" data-count="' + esc(cid) + '"') +
+        (!isCart() ? '<input id="' + esc(crewId) + '" type="text" maxlength="6208" aria-label="Crew record references" placeholder="Crew references" value="' + esc((r.crewRefs || []).join(' ')) + '">' +
+          btn('Set crew', 'data-act="crew" data-key="' + esc(r.from + ' ' + r.to) + '" data-count="' + esc(crewId) + '"') : '') +
+        say('Remove', w + 'draft unroute ' + r.from + ' ' + r.to), 'route:' + r.from + ' ' + r.to);
     });
     if (!isCart()) {
       b += line('<span class="nm">Days cargo waits at the dock before the drop box</span>' +
@@ -305,12 +435,13 @@
     } else {
       b += '<p class="note">A ' + esc(P.route) + ' needs two different ' + esc(P.places) + '.</p>';
     }
+    }
     b += '<h3>If you confirm</h3>';
     var ch = data.changes || [], st = data.strands || [];
     if (!ch.length) { b += '<p class="note">The draft is the list in force.</p>'; }
     ch.forEach(function (c) { b += line('<span class="nm">' + esc(c) + '</span>'); });
     st.forEach(function (s) { b += line('<span class="nm">Refused: ' + esc(s) + '</span>'); });
-    b += line((data.canConfirm ? say('Confirm', w + 'confirm ' + data.base) : '') + say('Back to the list in force', w + 'draft reset'));
+    b += line((data.canConfirm ? '<input id="'+ID+'-reason" type="text" maxlength="200" placeholder="Reason" aria-label="Reason for route change">'+btn('Confirm','data-act="confirm"') : '') + say('Back to the list in force', w + 'draft reset'));
     return b;
   }
 
@@ -328,7 +459,7 @@
     var b = '';
     if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
     if (data.driving) {
-      b += '<p class="note">You are driving ' + esc(data.driving.id) + ' to ' + esc(data.driving.to) + '. It comes in at that stop\'s crate.</p>';
+      b += '<p class="note">You are driving ' + esc(data.driving.id) + ' to ' + esc(data.driving.to) + '. Road time left '+countdown(data.driving.dueMs)+'. It comes in at that stop\'s crate.</p>'+progress(data.driving.dueMs,data.driving.voyageMs);
     }
     var carts = data.carts || [];
     if (!carts.length) { b += '<p class="note">No cart is at this stop.</p>'; }
@@ -337,9 +468,10 @@
       b += '<h3>' + cid + ', ' + esc(c.used) + ' of ' + esc(c.max) + ' lines</h3>';
       (c.lines || []).forEach(function (l) {
         var text = esc(l.count) + ' ' + esc(l.item) + ', for ' + esc(l.forName);
-        if (l.canCollect) { b += line(countLine(text, 'collect', c.id, l)); }
-        else if (l.canReturn) { b += line(countLine(text, 'return', c.id, l)); }
-        else { b += line('<span class="nm">' + text + '</span>'); }
+        var lineKey = 'cargo:' + c.id + ':' + l.line;
+        if (l.canCollect) { b += line(countLine(text, 'collect', c.id, l), lineKey); }
+        else if (l.canReturn) { b += line(countLine(text, 'return', c.id, l), lineKey); }
+        else { b += line('<span class="nm">' + text + '</span>', lineKey); }
       });
       if (c.others) { b += '<p class="note">' + esc(c.others) + ' more line(s) on it for other people.</p>'; }
       if (c.canLoad && (data.pack || []).length && (data.people || []).length) {
@@ -360,8 +492,8 @@
       b += '<h3>On the way here</h3>';
       inc.forEach(function (c) {
         b += line('<span class="nm">' + esc(c.id) + ' from ' + esc(c.from) +
-          (c.dueIn ? ', in ' + esc(c.dueIn) + ' minutes at the soonest' : '') + (c.mine ? ', which you drive' : '') + '</span>' +
-          (c.canPullIn ? say('Pull in', '/cart pullin ' + c.id) : ''));
+          (c.dueIn ? ', in ' + countdown(c.dueMs,esc(c.dueIn)+' minutes') + ' at the soonest' : '') + (c.mine ? ', which you drive' : '') + '</span>' +
+          (c.mine && c.dueMs!==undefined ? btn('Pull in','data-act="say" data-line="/cart pullin '+esc(c.id)+'" data-pull-at="'+Math.round(receivedAt+c.dueMs)+'"'+(c.dueMs>0?' disabled':'')) : c.canPullIn ? say('Pull in','/cart pullin '+c.id) : ''));
       });
     }
     return b;
@@ -375,7 +507,7 @@
       ' to ' + esc(data.road && data.road.to) + '. Whatever you take is written down as taken by you.</p>';
     var lines = data.lines || [];
     if (!lines.length) { b += '<p class="note">Nothing is left on it.</p>'; }
-    lines.forEach(function (l) { b += line(countLine(esc(l.count) + ' ' + esc(l.item), 'take', data.cart, l)); });
+    lines.forEach(function (l) { b += line(countLine(esc(l.count) + ' ' + esc(l.item), 'take', data.cart, l), 'cargo:' + data.cart + ':' + l.line); });
     return b;
   }
 
@@ -389,8 +521,13 @@
       data.mode === 'raid' ? 'A cart on the road' :
       data.mode === 'stop' ? ((data.stop && data.stop.name) || 'The cart stop') :
       ((data.port && data.port.name) || 'The dock');
-    root.querySelector('#' + ID + '-body').innerHTML = data.mode === 'staff' ? drawStaff() :
+    var html = data.mode === 'staff' ? drawStaff() :
       data.mode === 'stop' ? drawStop() : data.mode === 'raid' ? drawRaid() : drawDock();
+    // In place, so a count being typed and its focus outlast the update (#4475).
+    var host = root.querySelector('#' + ID + '-body');
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(host, html, JSON.stringify([data.mode, data.port && data.port.name, data.stop && data.stop.name, data.cart])); else host.innerHTML = html;
+    if (!clock && typeof setInterval==='function') clock=setInterval(clockTick,1000);
+    clockTick();
     if (!was) {
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
@@ -402,8 +539,10 @@
     if (root) { root.className = ''; }
     if (shown) { tell('closed'); }
     shown = false;
+    if(clock){clearInterval(clock);clock=0;}
   }
   function setData(next) {
+    receivedAt = Date.now();
     data = next || null;
     if (!data || data.open !== true) { close(); } else { draw(); }
   }
@@ -414,8 +553,9 @@
   });
 
   window.thornswoodShip = {
-    open: open, close: close, setData: setData,
+    open: open, close: close, setData: setData, setJourney:setJourney,
     isOpen: function () { return shown; }
   };
+  if(window.thornswoodCartJourney) setJourney(window.thornswoodCartJourney);
   tell('ready');
 })();

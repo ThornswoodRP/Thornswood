@@ -275,14 +275,15 @@ fs.rmSync(dir, { recursive: true, force: true });
 
 // ---- what calls it, by reading the files ------------------------------------
 const gathered = (GM.match(/economyGathered\(actorId, /g) || []).length;
-// The fifteen: salt and its rarer salt, an ore and its extra, the chopping
-// block, a plant, the water, a hung and a hunted body, butter, eggs, honey,
-// milk, and the two ways a crop comes in. Sixteen with the function itself.
-yes('every gathering yield counts itself beside its creditWork (' + (gathered - 1) + ' places)', gathered === 16);
+// The seventeen: salt and its rarer salt, an ore and its extra, the chopping
+// block, the sawmill (#9519), a plant, the water, a fish trap taken up
+// (#4655), a hung and a hunted body, butter, eggs, honey, milk, and the two
+// ways a crop comes in. Eighteen with the function itself.
+yes('every gathering yield counts itself beside its creditWork (' + (gathered - 1) + ' places)', gathered === 18);
 yes('a quest\'s own draw is left to the quest: the pearl beds and longfin waters are not counted here',
     /if \(!selected\) \{ economyGathered\(actorId, caught\.produce, got\); \}/.test(GM));
 yes('a crop is counted only when the pack took it, and never a quest crop',
-    (GM.match(/if\(!grant && addItem\(actorId, crop\.produce, [1n]\)\)economyGathered\(actorId, crop\.produce, [1n]\);/g) || []).length === 2);
+    (GM.match(/if\(!grant && addItem\(actorId, crop\.produce, [1n]\)\)\s*\{?\s*economyGathered\(actorId, crop\.produce, [1n]\);/g) || []).length === 2);
 const craftAt = GM.indexOf("mp.onCraft = guard('onCraft'");
 const wrapAt = GM.indexOf('(function countCrafts() {');
 yes('a craft is counted after mp.onCraft answers, never when it answers false',
@@ -314,7 +315,7 @@ yes('the Hold economy page has its own address and is a staff page',
     /'\/economy':\s*'economy'/.test(SERVER) && /economy: 'staff'/.test(SERVER) &&
     /'\/economy':'economy'/.test(HUB));
 yes('it is in the hub\'s tabs, on its home cards and drawn by its own function',
-    /keys:\['uploads','sessions','linked','inbox','economy','ledger'\]/.test(HUB) && /card\('economy'\)/.test(HUB) &&
+    /keys:\['live','uploads','sessions','linked','inbox','economy','ledger'\]/.test(HUB) && /card\('economy'\)/.test(HUB) &&
     /if \(S\.at === 'economy'\) return drawEconomy\(\);/.test(HUB));
 yes('it reads the counts when it opens, and a read that fails is said rather than shown as nothing counted',
     /api\('\/api\/economy'\)/.test(HUB) && /The counts could not be read: /.test(HUB));
@@ -400,7 +401,6 @@ const cookieFor = (id, name) => {
   const raw = id + '|' + name + '|' + at + '|' + sign(id + '|' + name + '|' + at);
   return 'twa=' + encodeURIComponent(raw);
 };
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let PORT = 0;
 function ask(method, where, headers, bodyText) {
   return new Promise((done) => {
@@ -440,12 +440,9 @@ const asJson = { 'content-type': 'application/json' };
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
+    // Until it says its port or stops, with no clock of its own (#5882).
     let up = false;
-    for (let i = 0; i < 100 && !up; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     const oldDay = dayOf(Date.now() - 40 * 86400000);
@@ -503,6 +500,6 @@ const asJson = { 'content-type': 'application/json' };
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 })().catch((e) => {
-  console.log('FAIL  the harness itself stopped: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself stopped: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
 });

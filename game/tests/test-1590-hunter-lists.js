@@ -40,15 +40,19 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tw-1590-"));
 try {
   fs.mkdirSync(path.join(tmp, "scripts", "dev"), { recursive: true });
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "Write-SystemLists.js"), path.join(tmp, "scripts", "dev", "Write-SystemLists.js"));
-  // The list builder also runs the maker check with its unchanged gap policy.
-  ["Check-Makers.js", "Check-Makers.waiting.json"].forEach(function (name) {
+  // The list builder also runs the maker check with its unchanged gap policy,
+  // and both lay their pages out with DocSections.js (#6103).
+  ["Check-Makers.js", "Check-Makers.waiting.json", "DocSections.js"].forEach(function (name) {
     fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", name), path.join(tmp, "scripts", "dev", name));
   });
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
-  ["recipes", "harvests", "ores", "hunts", "races", "item-sources"].forEach(function (n) {
+  ["recipes", "harvests", "ores", "hunts", "races", "item-sources", "merchant-role-tables"].forEach(function (n) {
     fs.copyFileSync(path.join(REPO_DIR, "game", "data", n + ".json"), path.join(tmp, "game", "data", n + ".json"));
   });
   fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode.js"), path.join(tmp, "game", "gamemode.js"));
+  // The College's book the Mage page counts from (#8430).
+  fs.mkdirSync(path.join(tmp, "game", "ui"), { recursive: true });
+  fs.copyFileSync(path.join(REPO_DIR, "game", "ui", "thornswood-skills.js"), path.join(tmp, "game", "ui", "thornswood-skills.js"));
   // The gamemode's tables and the helper that reads them (#5191).
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "GamemodeTables.js"), path.join(tmp, "scripts", "dev", "GamemodeTables.js"));
   copyDir(path.join(REPO_DIR, "game", "gamemode-tables"), path.join(tmp, "game", "gamemode-tables"));
@@ -78,9 +82,11 @@ try {
   yes("the list holds every placed body in hunts.json (" + sum + " of " + records + ")", sum === records);
   yes("and every name (" + Object.keys(tableNames).length + " of " + Object.keys(names).length + ")",
     Object.keys(tableNames).length === Object.keys(names).length);
-  const stated = /^(\d+) names, (\d+) placed bodies\./m.exec(page);
-  yes("the page says " + (stated ? stated[1] + " names, " + stated[2] + " placed bodies" : "no count") + ", which is the table",
-    !!stated && Number(stated[1]) === Object.keys(names).length && Number(stated[2]) === records);
+  // The count is the list's (#4546, #7521): a count copied onto the hand-
+  // written page goes stale with the next content build.
+  const stated = /\b\d+\s+(?:names|placed bodies|bodies)\b/i.exec(page);
+  yes("the page gives no count of names or bodies (" + (stated ? stated[0] : "none") + "), the list does",
+    !stated);
   const idx = /\((\d+) rows, (\d+) records\)/.exec(lineOf(repo(INDEX)));
   yes("the index says " + (idx ? idx[1] + " rows, " + idx[2] + " records" : "nothing") + ", which is the table",
     !!idx && Number(idx[1]) === rows.length && Number(idx[2]) === records);

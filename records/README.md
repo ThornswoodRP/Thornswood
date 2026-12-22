@@ -4,7 +4,7 @@ What a release, the build, the box and GitHub are checked against, kept apart
 from the scripts that write and read it (issue #440, phase 8). Every file and
 folder here is named below, under the heading it belongs to.
 
-- `turn/`: the reviewed native Windows TURN supplier pin and exact archive/runtime hashes; `scripts/turn/New-CoturnPackage.ps1` stages it without activation. No script writes this pin: it changes in a reviewed pull request.
+- `turn/`: the voice relay on the box. `pion-windows.json` pins the Pion TURN source, the Go toolchain and their hashes that `scripts/turn/New-PionPackage.ps1` builds from; `relay-policy.json` holds each channel's ports and limits. No script writes either: they change in a reviewed pull request.
 
 ## Builds, the game and the content tools
 
@@ -100,18 +100,24 @@ folder here is named below, under the heading it belongs to.
   gamemode table hands one out (issue #479). `node
   scripts\mods\Check-CreationForms.js --write records\update-creation-club.json`
   writes it; run it again when the Skyrim pin moves.
-- `generated.json`: what the launcher builds in Thornswood's own game folder
-  on each computer before Play (issues #1247 and #3715,
-  `launcher\app\GeneratedBuild.cs`, which `scripts\mods\Build-Generated.ps1`
-  also runs); it is compiled into the launcher, and no release carries what it
-  builds: the behavior patch codes Pandora Behaviour Engine+ generates the behavior files with, and
-  the BodySlide slider sets built into the bodies, each at its own slider
-  defaults. No script writes this one: it is changed by hand, in a pull
+- `generated.json`: what the machine that ships builds in the ship root, once,
+  and every release names, sent only from thornswood.net (issues #1247 and #4571,
+  `launcher\app\GeneratedBuild.cs`, run by `scripts\mods\Build-Generated.ps1`
+  from Ship): the behavior patch codes Pandora Behaviour Engine+ generates the
+  behavior files with, the BodySlide slider sets built into the bodies, and
+  the outfit projects whose every set is built as an outfit fitted to them,
+  each at its own slider defaults. No script writes this one: it is changed by hand, in a pull
   request. The build refuses a set or a slider move that shapes the
   breasts, the seat, the genitals or the nipples (#1004) or takes the
-  underwear off (#405); after a change every launcher on the next release
-  builds the files again before Play, and Ship stops first when the
-  collection installed on the shipping machine cannot build them.
+  underwear off (#405); after a change the next Ship builds the files again,
+  and stops first when the collection installed on the shipping machine
+  cannot build them.
+- `generated-outfits.txt`: every file the outfit sets of `generated.json`
+  build, one path a line. Ship-Rules.ps1 ships each as Thornswood's, and Ship
+  stops when the ship root would build a different list. After a collection
+  revision changes an outfit project, `scripts\mods\Build-Generated.ps1
+  -DryRun -WriteOutfitList` writes it again, and it is committed in a pull
+  request.
 - `most-online.json`: the most people in the world at once (`people`) and
   the seats over it that only the Discord staff roles may take
   (`staffSeats`), with Patrick's decisions in its `note` (issue #481), and
@@ -138,13 +144,20 @@ folder here is named below, under the heading it belongs to.
   #503). The client half is what the blocker in skyrim-platform's
   FridaHooks.cpp lets through on each person's machine: the event names
   and the script names that free an object. The server half is the event
-  names the server's own Papyrus machine is sent, that it attaches scripts
-  only to placed references, the scripts its storage can load (built in,
-  data\scripts, and the archives the "archives" setting names, which no
-  deploy script writes), and what InitScripts drops. `readAt` is the fork
+  names the server's own Papyrus machine is sent, what it attaches scripts
+  to (`attachesTo`: placed references and, since fork #282, quests, their
+  aliases and magic effects on actors, with `objectSends`, the events each
+  of those is sent by name, and `forwards`, which of them a reference's or
+  an actor's events are passed on to), the scripts its storage can load (built in,
+  data\scripts, the folders of loose game scripts the "scriptFolders"
+  setting names once the fork reads it, `loads.foldersSetting`, #5035, and
+  the archives the "archives" setting names), and what InitScripts drops.
+  `loads.archives` and `loads.scriptFolders` are the two settings
+  Thornswood's deploys write, and the harness holds each to the scripts
+  that write it. `readAt` is the fork
   commit it was read at. `node scripts\dev\PapyrusEventList.js --write`
   writes it from the fork at the pin; `scripts\dev\Audit-PapyrusEvents.py`
-  judges the load order against it. `tests\test-papyrus-event-list.js`
+  judges the load order against it. `game\tests\test-papyrus-event-list.js`
   holds it to the rest of this repository on every pull request, and the
   nightly fetches the fork and reads it against the pin. The check is the
   list, not the commit: a pin moved over fork work that leaves the list
@@ -188,6 +201,22 @@ folder here is named below, under the heading it belongs to.
   checks it, and `tests\test-3287-frida-sources.ps1` holds it to the notice
   and `THIRD-PARTY.md`. No script writes this one: it is changed by hand in
   a pull request.
+- `truehud-build.json`: Thornswood's build of TrueHUD.dll (#4555), from
+  Ersh's GPL source with the patch in `game\truehud`: the Release
+  `.github\workflows\truehud.yml` put it on, the file by size and sha256,
+  the source commits and the notices that go with it.
+  `scripts\release\Sync-TrueHud.ps1` puts that file in the game folder,
+  `Ship-Rules.ps1` packs the path only when its bytes are these, and
+  `Source-Notice.ps1` says where its source is in every download that carries
+  it. `scripts\release\New-TrueHudRecord.ps1` writes it from a build's Release.
+- `truehud-licences\`: those notices, one file each, as the build collected
+  them: TrueHUD's and CommonLibSSE-NG's exceptions, the MIT notice
+  CommonLibSSE-NG keeps, OpenVR's licence and each vcpkg library's.
+- `access-expiry.json`: when each token the automation holds stops working,
+  by name and place, never by value, and how it is replaced (#4175). The outside
+  watcher reads it once a day and tells #staff-updates two weeks before a
+  written date, or when a token has none; `tests\test-4175-access-expiry.ps1`
+  holds every secret a workflow here names to an entry.
 - `asset-provenance.json`: the asset provenance register (issue #2177). Every
   picture, video, sound, font, mesh, texture, interface file and plugin
   Thornswood hands to people or shows them: where it came from, who made it,
@@ -246,6 +275,12 @@ folder here is named below, under the heading it belongs to.
   `revision`), and `tests\test-4537-collection-page.js` runs that in the
   gate. Changed by hand, and read again in the pull request that moves
   `collection.json` to a new revision.
+- `client-runtime-page.md`: the text the Thornswood Client Runtime's page on
+  Nexus Mods (mod 192762) should carry: the files and versions of the pinned
+  1.0.1 download, its credits and licence texts, and the shader compiler's
+  Windows SDK terms (issue #4596). `tests\test-4596-runtime-revision.js` holds
+  it to `THIRD-PARTY.md`'s 1.0.1 inventory and to `collection.json`. Changed
+  by hand; nothing sends it to Nexus yet.
 - `collection-permissions.json`: what each mod in the Nexus collection says
   on its own page's Permissions and credits about being put in a collection,
   one entry per Nexus mod of the revision `collection-plugins.json` is, with
@@ -278,7 +313,7 @@ folder here is named below, under the heading it belongs to.
   --revision <n>` takes the list of mods from a new revision and keeps every
   reading, so a new mod comes in unread. `New-NexusRevision.ps1` makes and
   publishes no revision with a mod that has no reading or whose page says no,
-  and `tests\test-collection-permissions.js` fails on a page not read or a
+  and `scripts\tests\test-collection-permissions.js` fails on a page not read or a
   plugin from a mod the record does not list. The pages answer a cloud
   session with a 403, so they are read in a browser on One.
 - `truehud-recent-loot.md`: where TrueHUD reads its recent loot settings,
@@ -293,6 +328,15 @@ folder here is named below, under the heading it belongs to.
   running server loads, and only while the two name the same revision.
   Changed by hand in the pull request that moves the records to a new
   revision.
+- `creation-plugins.json`: the free Creation Club plugins the servers and
+  everyone who plays load, by name, size, sha256 and sha1, in Skyrim.ccc's
+  order: since 22 Dec 2026 `ccBGSSSE001-Fish.esm` only (Patrick, 14 Dec:
+  Fish loads, Survival Mode does not). The game loads them straight after the five masters, so
+  each moves the plugins after it up one index on a world already keyed;
+  `docs\LOAD-ORDER-MOVE.md` says how that world is kept.
+  `scripts\mods\CreationPlugins.ps1` reads it, and
+  `tests\test-load-order-move.ps1` holds it to `skyrim-files.json` and
+  `collection-plugins.json`.
 - `collection-revision-6-rule.json`: the plugin rule passed to
   `New-NexusRevision -Rule` for collection revision 6, putting cheddars_mashups.esl
   after RaceCompatibility.esm (#3649, #4070, #6299).
@@ -300,7 +344,9 @@ folder here is named below, under the heading it belongs to.
   build reads, at the revision `collection-plugins.json` names, the five
   masters first and `Thornswood-Last.esp` last (issue #5191). A plugin a
   revision adds goes on the end of its kind and none moves to another index
-  (`docs\LIGHT-ORDER-DRIFT.md`). Until 16 Nov 2026 the order was
+  (`docs\LIGHT-ORDER-DRIFT.md`), but for a Skyrim.ccc plugin
+  `creation-plugins.json` names, which goes in straight after the masters,
+  where the game loads it (`docs\LOAD-ORDER-MOVE.md`). Until 16 Nov 2026 the order was
   `game\data\npc-population.json`'s, a table the box's build writes, so a
   build read it back from the build before. `scripts\mods\Set-LoadOrder.ps1`
   writes it in the pull request that moves the records to a new revision,
@@ -317,16 +363,12 @@ named. Names only: no secret or token is in any of them.
   age limit for files left in its temp folder, and differences agreed as
   intentional. `scripts\vps\Check-RunnerIsolation.ps1` compares the runners
   against it (issue #2161).
-- `build-runners.json`: which box runners carry the label the heavy jobs ask
-  for (main's build fallback, the trace, the engine fallback, the nightly
-  checks and the named harnesses), so no more of them run at once than the
-  box can hold (#2994). `scripts\deploy\Set-BuildRunners.ps1` makes GitHub's
-  runner labels match it, and Install-Runner.ps1 registers a listed runner
-  with the label.
 - `pr-build-runners.json`: which runners take the pull request build's
-  fallback, on the box and on One (#4010, #3860). Every box runner listed
-  here is also in `build-runners.json`, so the box's cap still holds
-  (`tests\test-2994-build-runners.ps1`).
+  fallback, on the box and on One (#4010, #3860).
+  `scripts\deploy\Set-BuildRunners.ps1` makes GitHub's runner labels match
+  it, and Install-Runner.ps1 registers a listed runner with the label. The
+  box's build cap, `build-runners.json`, went once no build ran on the box
+  (#5119, #7528).
 - `remote-commands.json`: every call under `scripts\` that reaches the VPS
   (ssh, scp, Invoke-ThornswoodRemote and its wrappers, Remote.ps1), what it
   sends, and the class it needs: a gate verb, admin, or transport. Read from
@@ -428,6 +470,6 @@ named folders on the machine that built it. It is in the history at 9e4ba70.
 A record a script writes is changed only by running that script, in the same
 pull request as the build, the fork commit or the measurement it describes.
 One no script writes is changed by hand in a pull request, as its entry
-says. `tests\test-4377-records-readme.js` fails on a file or folder here
+says. `scripts\tests\test-4377-records-readme.js` fails on a file or folder here
 that this readme does not name, on a name here that is not a file, and on a
 control character in it.

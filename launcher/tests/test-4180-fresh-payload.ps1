@@ -11,9 +11,9 @@
   Make later takes every file in that folder into the game as Thornswood's
   own (OwnGame.WithPayload). The folder being there at all is also what
   tells the launcher the own folder was chosen (Paths.OwnFirst). A Root an
-  earlier install used keeps its Profile when the launcher is taken off by
-  Velopack's own uninstall (#5820), so the next install can find an old
-  Payload there. Copied over, it kept every file the newer build no longer
+  earlier install used keeps its Payload when that uninstall kept the game
+  copy (Uninstall.Targets), so the next install can find an old Payload
+  there. Copied over, it kept every file the newer build no longer
   has, and Make took them into the game; and an install that did not choose
   the own folder this time still left the launcher running from the old
   Payload.
@@ -114,7 +114,7 @@ static class FreshPayloadDriver
     {
         var c = new InstallChoice { Root = a[0], Package = a[1], SteamRoot = a[2], SteamGame = a[3], MakeOwnGame = a[4] == "1" };
         var lines = new List<string>();
-        var s = new InstallSteps(c, lines.Add, f => { });
+        var s = new InstallSteps(c, lines.Add, f => { }, q => true);
         var o = new MemoryStream();
         using (var w = new Utf8JsonWriter(o))
         {
@@ -139,7 +139,7 @@ $dll = $null
 try {
     $dll = Build-LauncherCode -Exe -Source $driver -File @(
         (Join-Path $App 'InstallSteps.cs'), (Join-Path $App 'InstallAgreements.cs'),
-        (Join-Path $App 'InstallPlace.cs'), (Join-Path $App 'InstallShortcut.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'PathFence.cs')) `
+        (Join-Path $App 'InstallPlace.cs'), (Join-Path $App 'InstallShortcut.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'PathFence.cs'), (Join-Path $App 'WholeFile.cs')) `
         -Resource @{ 'skyrim-files.json' = (Join-Path (Join-Path $Repo 'records') 'skyrim-files.json') }
 } catch { Yes 'the install steps build with a driver' $false $_.Exception.Message; Done }
 Yes 'the install steps build with a driver' ($null -ne $dll)

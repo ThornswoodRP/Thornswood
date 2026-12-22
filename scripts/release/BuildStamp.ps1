@@ -24,10 +24,11 @@
   WHY THIS EXISTS. Entry 202 on the To Do List: "The server half is not part
   of the release, and nothing ever compares the client build against the
   server build." Ship.ps1 never carries the gamemode, and nothing on the
-  server says which one it is running. Check-LiveGamemode.ps1 can hash the
-  live file against this repo, but only this repo as it is today: a server
-  that is behind can say it is different and never what it is. This is the
-  first step, so the server can say. Reading it in the gamemode and showing
+  server said which one it was running. Check-LiveGamemode.ps1 hashes the
+  live file against this repo, and since #4829 reads this stamp on the
+  server for the commit it was deployed from, so it can say which side is
+  newer rather than only that they differ. This is the first step, so the
+  server can say. Reading it in the gamemode and showing
   it on the launcher come after, once Patrick has said what the build string
   should be.
 

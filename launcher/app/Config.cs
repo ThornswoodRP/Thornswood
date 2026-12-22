@@ -40,6 +40,36 @@ namespace Thornswood
         public const string Collection =
             "https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf";
 
+        /// <summary>
+        /// Whether an address is a Nexus collection's page the launcher may
+        /// open (#4729): https, on nexusmods.com or one of its own names
+        /// (www., next.), with no user or port in it, and a path that names
+        /// a game and then /collections/ and a slug of letters and digits.
+        ///
+        /// config.json takes CollectionUrl from the setup package, which takes
+        /// it from the main feed (Build-SetupFiles.ps1, InstallSteps.Merge),
+        /// and every collection button opened it as given. A mistyped or
+        /// non-Nexus address on the feed reached every new install, and with
+        /// no slug in it the behind and ahead check said nothing.
+        /// scripts/ops/Set-Collection.ps1 refuses the same addresses.
+        /// </summary>
+        public static bool IsCollectionAddress(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri u)) return false;
+            if (u.Scheme != Uri.UriSchemeHttps || u.UserInfo.Length != 0 || !u.IsDefaultPort) return false;
+            string host = u.Host.ToLowerInvariant();
+            if (host != "nexusmods.com" && !host.EndsWith(".nexusmods.com", StringComparison.Ordinal)) return false;
+            string[] parts = u.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            int at = Array.IndexOf(parts, "collections");
+            if (at < 1 || at + 1 >= parts.Length) return false;
+            foreach (string part in new[] { parts[at - 1], parts[at + 1] })
+            {
+                foreach (char c in part) { if (!char.IsAsciiLetterOrDigit(c)) return false; }
+            }
+            return true;
+        }
+
         // Where a server on this machine lives, when the address above is this
         // machine. Blank means look in the usual two places.
         [JsonInclude] public string ServerFolder = "";
@@ -215,12 +245,11 @@ namespace Thornswood
 
         [JsonInclude] public bool KeepLauncherOpen = false;
 
-        // A full crash snapshot (#2626). Off unless the person turns it on in
-        // Settings: one can be 9 GB or more, and Djinn, 17 October, found one
-        // on his PC that nobody had told him was being written. Absent means
-        // off, which is what false means. The folder is where they go; blank
+        // A full crash snapshot (#2626, round seven R185). On by default,
+        // with the size shown in Settings and the option to turn it off.
+        // The folder is where snapshots go; blank
         // leaves them beside the crash log, where Crash Logger writes them.
-        [JsonInclude] public bool CrashSnapshots = false;
+        [JsonInclude] public bool CrashSnapshots = true;
         [JsonInclude] public string CrashSnapshotFolder = "";
 
         // Ticked, the launcher stops matching the game's resolution to the
@@ -336,6 +365,14 @@ namespace Thornswood
             if (string.IsNullOrEmpty(ServerPort)) ServerPort = "7777";
             if (ServerFolder == null) ServerFolder = "";
             if (string.IsNullOrEmpty(CollectionUrl)) CollectionUrl = Collection;
+            else if (!IsCollectionAddress(CollectionUrl))
+            {
+                // Said in launcher.log and put back to the one we ship with,
+                // so no button opens it and the revision check still runs.
+                Swallow.Say("Config, CollectionUrl", "config.json names " + CollectionUrl +
+                    " as the collection, which is not an https nexusmods.com collection page, so the launcher uses " + Collection + ".");
+                CollectionUrl = Collection;
+            }
             if (string.IsNullOrEmpty(VoicePort)) VoicePort = "7778";
             if (VoiceUrl == null) VoiceUrl = "";
             VoiceUrl = VoiceUrl.Trim();
@@ -373,8 +410,11 @@ namespace Thornswood
         {
             try
             {
-                File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(this, ConfigJson.Writer.Config));
-                Secrets.LockDown(path);
+                // Whole or not at all (#4702): written in place, a launcher
+                // stopped mid-write left a short file that Load reads as no
+                // settings, and a dev install turned into a main one. Locked
+                // to this account before it takes config.json's place.
+                WholeFile.Write(path, JsonSerializer.SerializeToUtf8Bytes(this, ConfigJson.Writer.Config), Secrets.LockDown);
             }
             // Still no throw, so every caller behaves as it did, but a Save
             // that failed now says so in launcher.log. It used to be the

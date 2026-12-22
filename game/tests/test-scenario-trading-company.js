@@ -39,7 +39,7 @@
        and no timer threw.
 
   The company's terms themselves (fee, cut, a change of terms) are in
-  tests/test-512-trading-company.js; a cart of cargo is the trade carts
+  game/tests/test-512-trading-company.js; a cart of cargo is the trade carts
   scenario's.
 
   Read only, apart from its temp folders, which it removes.
@@ -58,7 +58,7 @@ const w = standIn.world({
       profiles: [1000, 1001, 1002, 1003, 1004],
       accounts: { 1000: 'acct-lydia', 1001: 'acct-faendal', 1002: 'acct-brina', 1003: 'acct-torsten', 1004: 'acct-ralof' },
       offices: { 1002: { steward: ['dawnstar'] } },
-      companyProfiles: [1003]
+      companyProfiles: [1001,1003]
     }
   }
 });
@@ -101,7 +101,7 @@ let g0 = gold(LYDIA), f0 = fund('falkreath');
 say(LYDIA, '/haul 80 dawnstar a crate of salt');
 yes('A1 an 80 gold haul to Dawnstar takes 110 from Lydia\'s pack (' + last(LYDIA) + ')',
     gold(LYDIA) === g0 - 110 && /^Your haul to dawnstar is on the board in falkreath, number 1\. That cost 110 gold: 30 for the board, and the 80 pay/.test(last(LYDIA)));
-yes('A1 both onto Falkreath\'s ledger', fund('falkreath') === f0 + 110);
+yes('A1 only the held pay enters Falkreath’s ledger', fund('falkreath') === f0 + 80);
 yes('A1 and the wall shows it, with its pay and its town', haul(1).haul === true && haul(1).dest === 'dawnstar' && haul(1).pay === 80 && haul(1).text === 'a crate of salt');
 g0 = gold(LYDIA);
 yes('A2 one she cannot cover takes nothing (' + say(LYDIA, '/haul 500 dawnstar a cart of ore') + ')',
@@ -129,7 +129,7 @@ say(LYDIA, '/haul done falkreath 1');
 yes('C1 Lydia confirms at Dawnstar: Faendal is paid 72 and the company keeps 8 (' + last(LYDIA) + ')',
     gold(FAENDAL) === g0 + 72 && /Faendal is paid 72 gold out of falkreath's ledger, and the company keeps 8\./.test(last(LYDIA)) &&
     w.heardSince(FAENDAL, heardAt).indexOf('Your haul to dawnstar is confirmed. 72 gold is in your pack. The company kept 8.') >= 0);
-yes('C2 Falkreath\'s ledger keeps 38 of the 110: the fee and the tenth', fund('falkreath') === f0 - 72 && fund('falkreath') === 38);
+yes('C2 Falkreath’s ledger retains the company tenth after payout', fund('falkreath') === f0 - 72 && fund('falkreath') === 8);
 yes('C3 and the haul is down', !!haul(1).down && haul(1).paid === 72 && haul(1).kept === 8);
 
 // --------------------------------------------------------- D. coming down --
@@ -176,8 +176,8 @@ yes('E1 Ralof cannot press Buy for the company (' + say(RALOF, '/trade sale') + 
 heardAt = w.heard(RALOF).length;
 say(TORSTEN, '/trade sale');
 yes('E2 Torsten does, and Ralof is told what it means (' + w.heardSince(RALOF, heardAt).join(' | ') + ')',
-    w.heardSince(RALOF, heardAt).indexOf('Torsten is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim and does not come back.') >= 0);
-const rubyLine = (win(RALOF).pack || []).find(row => row.id === w.idOf(RUBY));
+    w.heardSince(RALOF, heardAt).indexOf('Stranger is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim and does not come back.') >= 0);
+const rubyLine = (win(RALOF).pack || []).find(row => row.id === RUBY);
 yes('E3 the seller can select the ruby by its displayed piece key', !!(rubyLine && rubyLine.p));
 if (rubyLine) { say(RALOF, '/trade add #' + rubyLine.p + ' 1'); }
 say(TORSTEN, '/trade gold 50');
@@ -187,7 +187,7 @@ say(TORSTEN, '/trade agree ' + win(TORSTEN).offerVersion);
 say(RALOF, '/trade agree ' + win(RALOF).offerVersion);
 yes('E3 the ruby leaves the world, Ralof receives 40 and Torsten keeps his 5 (' + w.heardSince(RALOF, heardAt).join(' | ') + ')',
     w.count(RALOF, w.idOf(RUBY)) === 0 && w.count(TORSTEN, w.idOf(RUBY)) === 0 && gold(RALOF) === rg + 40 && gold(TORSTEN) === tg - 45 &&
-    w.heardSince(RALOF, heardAt).some(function (l) { return /^Sold to the Free Skyrim Trading Company for 50 gold\..* You receive 40: 5 went to Torsten for handling it, and 5 left the world\./.test(l); }));
+    w.heardSince(RALOF, heardAt).some(function (l) { return /^Sold to the Free Skyrim Trading Company for 50 gold\..* You receive 40: 5 went to Stranger for handling it, and 5 left the world\./.test(l); }));
 yes('E4 and no ledger moved', JSON.stringify(P().funds()) === funds0);
 
 // ------------------------------------------------------------- F. restart --

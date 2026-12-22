@@ -18,7 +18,7 @@ def describe(ks):
 print(json.dumps({'instruments': instruments, 'full': describe(full),
     'single': [describe(['KYWD ThornswoodCraftingWoodworking', k]) for k in instruments],
     'without': describe([k for k in full if k not in instruments]),
-    'unknown': describe(keys + ['COBJ ThornswoodRecipeInstrumentUnknown']),
+    'unknown': describe(keys + ['RACE ThornswoodInstrumentUnknown']),
     'limit': acr.DESCRIPTION_MOST}))
 `;
 let result;
@@ -33,18 +33,18 @@ function check(label, condition) {
   if (condition) { pass++; console.log('PASS  ' + label); }
   else { fail++; console.log('FAIL  ' + label); }
 }
-check('the production constructor makes exactly the three instrument recipes',
-  out.instruments.sort().join(',') === ['Drum', 'Flute', 'Lute'].map(n => 'COBJ ThornswoodRecipeInstrument' + n).join(','));
+check('the production constructor makes exactly the four instrument recipes (the horn, #7167)',
+  out.instruments.sort().join(',') === ['Drum', 'Flute', 'Horn', 'Lute'].map(n => 'COBJ ThornswoodRecipeInstrument' + n).join(','));
 for (let i = 0; i < out.single.length; i++) {
   check('instrument recipe ' + i + ' is explicitly described',
-    out.single[i].unnamed.length === 0 && out.single[i].text.includes('instruments'));
+    out.single[i].unnamed.length === 0 && out.single[i].text.includes('recipes'));
 }
 check('all constructed record families and the existing master overrides are described', out.full.unnamed.length === 0);
-check('the full description names instruments only once', (out.full.text.match(/instruments/g) || []).length === 1);
+check('the full description names our recipes once, and the changes to Skyrim\'s once', (out.full.text.match(/recipes/g) || []).length === 2);
 check('the complete header remains within the existing 512-byte limit', out.limit === 512 && out.full.bytes <= out.limit);
-check('removing all instrument recipes removes their description', !out.without.text.includes('instruments'));
-check('an unknown instrument recipe is still refused',
-  out.unknown.unnamed.length === 1 && out.unknown.unnamed[0] === 'COBJ ThornswoodRecipeInstrumentUnknown');
+check('the description is the same without them, so adding one changes no line of it', out.without.text === out.full.text);
+check('a record of a type the plugin has no place for is still refused',
+  out.unknown.unnamed.length === 1 && out.unknown.unnamed[0] === 'RACE ThornswoodInstrumentUnknown');
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
 

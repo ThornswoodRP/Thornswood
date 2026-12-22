@@ -238,7 +238,7 @@ const L = P.TABLE.limits;
   const worked = P.creditWork(e, 'bladebinder', null, P.TUNING.workPerRank.advanced);
   yes('work that reaches Advanced Bladebinder reports the staff spell point', !!worked.raised && worked.raised.staffPoints === 1);
   const line = srv.C.raiseLines(0xff000101, worked) || '';
-  yes('  and the rank line says so (' + line + ')', /1 more staff spell point to unlock staff spells with, on K/.test(line));
+  yes('  and the rank line says so (' + line + ')', /1 more staff spell point to unlock staff spells with, on Staff spells in the Esc menu/.test(line));
 
   const old = { cls: 'miner', prof: 'enchanter', half: 'bladebinder', schools: [], taught: [],
                 ranks: { bladebinder: 'expert', wardweaver: 'novice' }, tree: {}, points: 0, work: {}, placed: {} };
@@ -344,8 +344,8 @@ const E1 = 0xff000111;
   const ok = srv.craft(E1, flamesRow);
   yes('STAFF: an Enchanter who unlocked Flames makes ' + flamesRow.name, !ok.refusal && ok.credit === 'bladebinder');
   const no = srv.craft(E1, sparksRow);
-  yes('STAFF: a staff whose spell is not unlocked is refused, and told to unlock it on K with no tome (' + (no.refusal || '') + ')',
-      !!no.refusal && /Press K and unlock it under Staff spells/.test(no.refusal) && /No tome is needed/.test(no.refusal) &&
+  yes('STAFF: a staff whose spell is not unlocked is refused, and told where to unlock it with no tome (' + (no.refusal || '') + ')',
+      !!no.refusal && /Unlock it on Staff spells in the Esc menu/.test(no.refusal) && /No tome is needed/.test(no.refusal) &&
       no.refusal.indexOf('—') === -1 && !/player/i.test(no.refusal));
 
   // What #967 recorded when a tome was the only way in stays unlocked.
@@ -369,7 +369,7 @@ const E1 = 0xff000111;
   const line = (chat(srv, ET)[0] || {}).text || '';
   yes('an Enchanter with no magic reading the Frostbite tome is refused under the Mage rules, and nothing is unlocked',
       back === false && !P.knowsStaff(srv.C.stateOf(ET), FROSTBITE) && P.staffPoints(srv.C.stateOf(ET)) === 2);
-  yes('  and told staves need no tome: unlock it on K (' + line + ')', /Staves need no tome for an Enchanter: press K and unlock Frostbite under Staff spells/.test(line));
+  yes('  and told staves need no tome, and where to unlock it (' + line + ')', /Staves need no tome for an Enchanter: unlock Frostbite on Staff spells in the Esc menu/.test(line));
 }
 
 // ------------------------------- G. somebody a Master Enchanter taught --
@@ -464,6 +464,11 @@ const E1 = 0xff000111;
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
+    // Confirm says aria-disabled while it is off (#4474).
+    n.attrs = {};
+    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+    n.removeAttribute = function (k) { delete n.attrs[k]; };
+    n.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(n.attrs, k) ? n.attrs[k] : null; };
     return n;
   }
   const doc = {

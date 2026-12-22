@@ -65,7 +65,6 @@ function signIn(id, name, made) {
   return 'twa=' + encodeURIComponent(id + '|' + name + '|' + at + '|' + sign(id + '|' + name + '|' + at));
 }
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let PORT = 0;
 function ask(method, where, cookie) {
   return new Promise((done) => {
@@ -104,11 +103,12 @@ async function start() {
   let out = '';
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
-  for (let i = 0; i < 1200; i++) {
-    if (/\[thornswood-docs\] (ready|NOT READY): /.test(out)) { PORT = siteFiles.saidPort(out); return { srv, out: () => out }; }
-    if (srv.exitCode !== null) break;
-    await wait(50);
-  }
+  // Until it says ready or stops, with no clock of its own: the harness
+  // clock stops a copy that never comes up (#5882).
+  try {
+    await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+    PORT = siteFiles.saidPort(out); return { srv, out: () => out };
+  } catch (e) { /* it stopped first, and out says why */ }
   throw new Error('the scratch site never came up:\n' + out);
 }
 function stop(s) {
@@ -138,10 +138,17 @@ function stop(s) {
 
     // 3, 4 and 5
     yes('3 a copy of the cookie made before the sign out is refused after it', !(await reachesHub(copy)));
-    // Made one millisecond after the sign out had answered, so it is later
-    // than the time the site kept for the sign out, whatever the clock does.
-    const fresh = signIn(AELA, 'Aela', Date.now() + 1);
-    yes('4 a fresh sign in by the same account still works', await reachesHub(fresh));
+    // Made one millisecond after the time the site kept for the sign out,
+    // read from what it wrote. On Windows two Node processes' Date.now() can
+    // be milliseconds apart either way, and the site's ran up to 3 ms ahead
+    // of this one's in every round of a measured run, so a cookie dated by
+    // this process's clock could be at or before the sign out (#8061).
+    const keptFile = path.join(dir, 'data', 'signouts.json');
+    let ended = NaN;
+    try { ended = Number(JSON.parse(fs.readFileSync(keptFile, 'utf8'))[sign('signout|' + AELA)]); } catch (e) { ended = NaN; }
+    const fresh = signIn(AELA, 'Aela', ended + 1);
+    yes('4 a fresh sign in by the same account still works', Number.isFinite(ended) && await reachesHub(fresh),
+        Number.isFinite(ended) ? '' : keptFile + ' holds no sign out time for the account');
     yes('5 another account\'s sign in, made before the sign out, is untouched', await reachesHub(bjorn));
 
     // 6
@@ -161,7 +168,7 @@ function stop(s) {
         named.length === 0);
   } catch (err) {
     fail++;
-    console.log('FAIL  the harness itself threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the harness itself threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
   await stop(site);
   fs.rmSync(dir, { recursive: true, force: true });

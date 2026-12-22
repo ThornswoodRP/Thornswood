@@ -8,12 +8,25 @@
 # work is under way, so a stale one keeps everybody else off work nobody is
 # doing. Patrick approved this on the board review page, 21 Oct.
 #
-# WHAT COUNTS AS ACTIVITY. On the issue's timeline: a comment, a pull request
-# or another issue naming it (and, for an open pull request, its own last
-# change), a commit naming it, and the claim label going on. Any comment
-# counts, whoever wrote it: every lane posts through the same account, so the
-# author of a comment cannot say whose claim it serves. A thread still on an
-# issue keeps its claim by saying where it is.
+# WHAT COUNTS AS ACTIVITY (#8929). Only the claimant's own work, where the
+# claimant is the account that put on a claim label the issue still carries
+# (the newest time each such label went on, #9455), except that a worker
+# Bot's label put on by Bramble's App (it claims for the workers when it picks)
+# belongs to the workers account (#8941). On the issue's
+# timeline: the claim going on, a comment by that account, a commit naming it
+# by that account, and a pull request that account opened naming it (for an
+# open one, its own last change). Activity by anybody else leaves the clock
+# alone: the engine pin robot's "Refs #N" commits and pull request, another
+# issue mentioning it, and a comment by somebody who is not on the work. Until
+# #8929 any of those counted, so a claim nobody was working (#8085's) never
+# came off. The five worker Bots claim, comment and open pull requests
+# through one account, thornswood-workers[bot], so one worker's work keeps
+# another worker's claim; that account is the finest identity GitHub gives.
+# A thread still on an issue keeps its claim by saying where it is. A claim
+# that has come off is nobody's now (#9455): until then every account that
+# had ever put a claim label on counted, so a former claimant's comment kept a
+# later claimant's claim, and an old label put on again and taken off reset
+# the clock.
 #
 # WHAT IT DOES. Once a night, and when started by hand. It checks out nothing
 # and runs no action. With the run's own token, which can do nothing but read
@@ -28,7 +41,8 @@
 name: Expire stale claims
 on:
   schedule:
-    # 10:15 UTC, 4:15 AM on the box's clock, after the nightly checks.
+    # 10:15 AM UTC, after the nightly checks: 3:15 AM Mountain in winter
+    # (MST) and 4:15 AM in summer (MDT), since the schedule is UTC (#4290).
     - cron: '15 10 * * *'
   workflow_dispatch:
 permissions:
@@ -81,20 +95,41 @@ jobs:
             $n = $i.number
             $labels = @($i.labels | Where-Object { $_.name -like 'claimed*' } | ForEach-Object { [string]$_.name })
             $last = $null; $what = ''
-            foreach ($e in @(All "$api/issues/$n/timeline?per_page=100")) {
+            $timeline = @(All "$api/issues/$n/timeline?per_page=100")
+            # The claims standing now (#9455): for each claimed label the issue
+            # still carries, the newest time it went on. A label that came off,
+            # or an earlier time a label now on went on, is a claim that ended.
+            $standing = @{}
+            foreach ($e in $timeline) {
+              if ([string]$e.event -eq 'labeled' -and (Has $e 'label') -and $labels -contains [string]$e.label.name) { $standing[[string]$e.label.name] = $e }
+            }
+            # Who claimed it (#8929): the account that put each standing claim
+            # on. A worker's label that Bramble's App put on (its pick step
+            # claims for every worker, #8941) is the workers account's claim:
+            # that is where the worker's comments, commits and pull requests
+            # come from, and Bramble's own activity is not the worker's work.
+            $claimants = @($standing.Values | Where-Object { Has $_ 'actor' } | ForEach-Object {
+              $who = [string]$_.actor.login
+              if ($who -eq 'thornswood-bramble[bot]' -and [string]$_.label.name -match '^claimed:\s*(Rift|Sprocket|Echo|Magpie|Wisp)$') { 'thornswood-workers[bot]' } else { $who }
+            } | Sort-Object -Unique)
+            foreach ($e in $timeline) {
               $at = $null; $why = ''
+              $by = if (Has $e 'actor') { [string]$e.actor.login } else { '' }
               switch ([string]$e.event) {
-                'commented'        { $at = Utc $e.created_at; $why = 'a comment' }
-                'referenced'       { $at = Utc $e.created_at; $why = 'a commit naming it' }
+                'commented'        { if ($claimants -contains $by) { $at = Utc $e.created_at; $why = 'a comment by ' + $by } }
+                'referenced'       { if ($claimants -contains $by) { $at = Utc $e.created_at; $why = 'a commit naming it by ' + $by } }
                 'cross-referenced' {
-                  $at = Utc $e.created_at; $why = 'a mention from #' + $e.source.issue.number
                   $src = $e.source.issue
-                  if ((Has $src 'pull_request') -and [string]$src.state -eq 'open') {
-                    $moved = Utc $src.updated_at
-                    if ($moved -and $moved -gt $at) { $at = $moved; $why = 'open pull request #' + $src.number }
+                  $author = if ((Has $src 'user')) { [string]$src.user.login } else { '' }
+                  if ((Has $src 'pull_request') -and $claimants -contains $author) {
+                    $at = Utc $e.created_at; $why = 'pull request #' + $src.number + ' by ' + $author
+                    if ([string]$src.state -eq 'open') {
+                      $moved = Utc $src.updated_at
+                      if ($moved -and $moved -gt $at) { $at = $moved; $why = 'open pull request #' + $src.number + ' by ' + $author }
+                    }
                   }
                 }
-                'labeled'          { if ([string]$e.label.name -like 'claimed*') { $at = Utc $e.created_at; $why = 'the claim going on' } }
+                'labeled'          { if ((Has $e 'label') -and $standing.ContainsKey([string]$e.label.name) -and [object]::ReferenceEquals($standing[[string]$e.label.name], $e)) { $at = Utc $e.created_at; $why = 'the claim going on' } }
               }
               if ($at -and (-not $last -or $at -gt $last)) { $last = $at; $what = $why }
             }
@@ -105,7 +140,7 @@ jobs:
               continue
             }
             $stamp = $last.ToString('d MMM yyyy', [Globalization.CultureInfo]::InvariantCulture)
-            $body = ('{0} came off: nothing has happened on this issue since {1} ({2}), and a claim with no comment, pull request or commit for {3} days is taken off so the work is free for anybody (#2797). Still on it? Put the claim back and say where it stands.' -f (($labels | ForEach-Object { '`' + $_ + '`' }) -join ' and '), $stamp, $what, $env:CLAIM_DAYS) + "`n`n---`n_Expire stale claims, .github/workflows/expire-claims.yml_"
+            $body = ('{0} came off: nothing by whoever claimed it has happened on this issue since {1} ({2}), and a claim with no comment, pull request or commit of its own for {3} days is taken off so the work is free for anybody (#2797). Still on it? Put the claim back and say where it stands.' -f (($labels | ForEach-Object { '`' + $_ + '`' }) -join ' and '), $stamp, $what, $env:CLAIM_DAYS) + "`n`n---`n_Expire stale claims, .github/workflows/expire-claims.yml_"
             Invoke-RestMethod -Method Post -Uri "$api/issues/$n/comments" -Headers $h -Body (@{ body = $body } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
             foreach ($l in $labels) {
               try {

@@ -19,12 +19,13 @@
   and its -Tools folder both under a '&' folder, then again under a plain
   folder. Each run must report the finding and must not crash. Offline: the
   -Tools folder gets the eslint 9.39.5 already installed in -EslintCache
-  (default herald-lint in the temp folder, %TEMP% on Windows), the folder
-  Lint.ps1 would have fetched it into. Without that cache it says SKIP and
-  exits 2.
+  (default THORNSWOOD_ESLINT_CACHE, which scripts\dev\Install-HarnessTools.ps1
+  sets on a CI runner, else herald-lint in the temp folder, %TEMP% on
+  Windows), the folder Lint.ps1 would have fetched it into. Without that
+  cache it says SKIP and exits 2.
 #>
 [CmdletBinding()]
-param([string]$EslintCache = (Join-Path ([IO.Path]::GetTempPath()) 'herald-lint'))
+param([string]$EslintCache = $(if ($env:THORNSWOOD_ESLINT_CACHE) { $env:THORNSWOOD_ESLINT_CACHE } else { Join-Path ([IO.Path]::GetTempPath()) 'herald-lint' }))
 
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
@@ -51,6 +52,7 @@ function RunFrom([string]$base, [string]$label) {
     Push-Location -LiteralPath $repo
     try { $out = (& pwsh -NoProfile -File (Join-Path $repo 'scripts\dev\Lint.ps1') -Files bad.js -Tools $tools -Only eslint 2>&1 | Out-String) } finally { Pop-Location }
     Check ($out -match 'no-unreachable') "$label : eslint reports the no-unreachable finding"
+    Check ($out -match '(?m)^::warning file=[^\r\n]*bad\.js,line=3,col=3::no-unreachable: ') "$label : as a ::warning line on bad.js line 3, the way ruff's are (#4311)"
     Check ($out -notmatch 'Oops!|ERR_UNSUPPORTED_DIR_IMPORT|is not recognized|Cannot find module|fetched eslint') "$label : eslint did not crash, and ran from -Tools without fetching"
     if ($out -notmatch 'no-unreachable') { Write-Host (($out.Trim() -split "`n" | Select-Object -First 6) -join "`n") }
 }

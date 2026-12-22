@@ -17,8 +17,11 @@
   What it does, in order:
     - reads the spell names out of the book in game\ui\thornswood-skills.js
       (DATA.spells), so the table covers exactly what the panel offers
-    - reads the five master files, walks the SPEL top group in each, and pulls
-      each record's editor id, name and kind
+    - reads every plugin of the load order (the five masters, then -PluginList),
+      walks the SPEL and BOOK top groups in each, and pulls each record's editor
+      id, name and kind. Until the Odin spells went into the book (Patrick's
+      page, 20 December 2026) this read the five masters alone, so no spell a
+      mod adds could be in the book
     - the masters are localised, so a record's name is a number into a string
       table. The English tables live inside Skyrim - Interface.bsa on this
       machine rather than loose in Data\Strings, so the BSA is read for them.
@@ -33,7 +36,8 @@
   Usage:
     .\scripts\dev\Build-SpellTable.ps1
     .\scripts\dev\Build-SpellTable.ps1 -Data 'C:\Thornswood\Game\Data'
-    .\scripts\dev\Build-SpellTable.ps1 -JsOut "$env:TEMP\spells.js"
+    .\scripts\dev\Build-SpellTable.ps1 -PluginList 'C:\Thornswood\Profile\OwnGame\plugins.txt'
+    .\scripts\dev\Build-SpellTable.ps1 -JsOut .\temp\spells.js
 
   Exit code 1 if a name in the book has no record, if two names land on the
   same record, or if a name had to be resolved by a rule other than the first.
@@ -44,7 +48,9 @@ param(
     [string]   $Book     = '',
     [string]   $Out      = '',
     [string]   $JsOut    = '',
-    [string[]] $Plugins  = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'),
+    # The load order. The five Bethesda masters are always first and are never
+    # in this file, so they are put in front of it (OwnPlugins.ps1).
+    [string]   $PluginList = ((& (Join-Path $PSScriptRoot '..\release\Where.ps1') Install) + '\Profile\OwnGame\plugins.txt'),
     # Print the table and leave its file in game\gamemode-tables alone.
     [switch]   $NoInstall
 )
@@ -53,6 +59,8 @@ $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missin
 # Thornswood's own plugins are read from game\content, every other plugin
 # from -Data (#2923, OwnPlugins.ps1).
 . (Join-Path $PSScriptRoot 'OwnPlugins.ps1')
+if (-not (Test-Path -LiteralPath $PluginList)) { throw "not found: $PluginList" }
+$Plugins = @(Get-LoadOrder $PluginList)
 
 # ---------------------------------------------------------------- knobs ----
 # classes.md is the rulebook and it does not settle either of these. They are
@@ -262,8 +270,10 @@ $school = ''
 foreach ($m in [regex]::Matches($block, "(?m)^\s*(\w+):\s*\{|(novice|advanced|expert|master):\s*\[([^\]]*)\]")) {
     if ($m.Groups[1].Success) { $school = $m.Groups[1].Value; continue }
     $rank = $m.Groups[2].Value
-    foreach ($q in [regex]::Matches($m.Groups[3].Value, "'([^']+)'")) {
-        $nm = $q.Groups[1].Value
+    # A name may carry an apostrophe, written \' in the book's JavaScript
+    # (Taldam's Scorcher, one of Odin's).
+    foreach ($q in [regex]::Matches($m.Groups[3].Value, "'((?:[^'\\]|\\.)+)'")) {
+        $nm = [regex]::Replace($q.Groups[1].Value, '\\(.)', '$1')
         if ($wanted.Contains($nm)) {
             Bad "the book lists $nm twice, in $($wanted[$nm].School) and in $school"
         } else {
@@ -661,7 +671,12 @@ if (-not $NoInstall -and $fail -eq 0) {
 Write-Host ''
 Write-Host 'the same table, as JavaScript (the gamemode reads its file in game\gamemode-tables):' -ForegroundColor Cyan
 Write-Host $literal
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

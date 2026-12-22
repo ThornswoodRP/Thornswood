@@ -27,9 +27,7 @@ const oresJson = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 
 const buildOre = fs.readFileSync(path.join(REPO_DIR, 'scripts', 'dev', 'Build-OreTable.ps1'), 'utf8');
 const questPage = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'quests.md'), 'utf8').split(CR).join('');
 const mineBuildings = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'mine-buildings.json'), 'utf8'));
-const population = require('../../game/data/npc-population.json');
-const compactPopulation = {keep: population.npcs.filter(r => r.keep).map(r =>
-  [r.ref,r.base,r.world||r.cell,r.pos,r.leash,r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+const compactPopulation = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -58,7 +56,9 @@ function tableAfter(md, head) {
 const oresSrc = slice(gm, '  var ORES_BY_BASE = {', ';\n');
 let ORES = null;
 try { ORES = new Function('return ' + oresSrc.slice('  var ORES_BY_BASE = '.length).replace(/;$/, ''))(); } catch (e) { ORES = null; }
-yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581);
+// 581 veins of the load order, and the Dwemer wreckage's (#8415) once the
+// content plugin carries it.
+yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581 + (oresJson.ores['18034:Thornswood-Content.esp'] ? 1 : 0));
 const names = {};
 Object.keys(ORES || {}).forEach(function (k) { names[ORES[k].name] = ORES[k]; });
 
@@ -124,12 +124,12 @@ function world(opts) {
     mining: function () { return false; },
     stopMining: function () { stopped++; },
     swinging: function () { return false; },
-    MINE_SESSION: {},
+    MINE_SESSION: {}, MINE_NEXT: {},
     MINE_TOOL: {},
     toolIdIn: function () { return 1; },
     miningGone: function () { return false; },
     MINE_MOST: 60,
-    stillAt: function () { return true; },
+    withinResourceReach: function () { return true; },
     notify: function (a, m) { said.push(m); },
     say: function () {},
     addItem: function (a, item, n) {
@@ -144,7 +144,9 @@ function world(opts) {
     SWING_MS: 2500,
     SWING_LAND_MS: 900,
     SWING_MINE: 'IdlePickaxeEnter',
-    swing: function (a, anim, done) { done(); }
+    swing: function (a, anim, done) { done(); },
+    // The swing in the air the pick's lift marks (#9512); nothing here reads it.
+    pickUp: function () { }
   };
   const keys = Object.keys(stubs);
   const fn = new Function(keys.join(', '), depositAll + '\n' + mineSrc +
@@ -176,7 +178,16 @@ if (lifted && ORES) {
     });
   });
   yes('every common seam comes back on the page\'s clock (' + checked + ' names' +
-      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')', checked === 11 && wrong.length === 0);
+      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')',
+      checked === Object.keys(names).filter(function (n) { return RARE.indexOf(n) < 0; }).length && checked >= 12 &&
+      wrong.length === 0);
+  // The Dwemer wreckage (#8415; Patrick, 7 Dec 2026, A): its plate is a seam
+  // at expert, in no tier, on the page's thirty minutes.
+  const plate = names['Large Dwemer Plate Metal'];
+  yes('the Dwemer wreckage gives Large Dwemer Plate Metal at expert, on thirty minutes',
+      !!plate && plate.rank === 'expert' && base.backMs('Large Dwemer Plate Metal') === 1800000);
+  yes('and is in no tier: its own seam can give a second plate and nothing else',
+      !!plate && (function () { const p = spread('Large Dwemer Plate Metal', 3); return p.same === 2000 && Object.keys(p.other).length === 0; })());
   yes('iron is fifteen minutes and quicksilver is not silver\'s ten',
       base.backMs('Iron Ore') === 900000 && base.backMs('Quicksilver Ore') === 1800000 &&
       base.backMs('Silver Ore') === 600000);

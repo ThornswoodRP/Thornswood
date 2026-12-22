@@ -16,8 +16,8 @@
   Nothing leaves this machine. -SetupDomain runs another copy, so the same
   test runs on the one from before this change:
 
-      git show a4cc1fd3:scripts/deploy/Setup-Domain.ps1 > $env:TEMP\domain-before.ps1
-      pwsh -NoProfile -File .\scripts\tests\test-setup-domain-taskonly.ps1 -SetupDomain $env:TEMP\domain-before.ps1
+      git show a4cc1fd3:scripts/deploy/Setup-Domain.ps1 > .\temp\domain-before.ps1
+      pwsh -NoProfile -File .\scripts\tests\test-setup-domain-taskonly.ps1 -SetupDomain .\temp\domain-before.ps1
 
   A copy outside scripts\deploy needs its neighbours, so the copy is put in a
   scratch scripts\deploy beside a copy of scripts\vps.
@@ -57,6 +57,11 @@ try {
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', 'ServiceAccount.ps1')) -Destination (Join-Path $deploy 'ServiceAccount.ps1')
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', 'CloudflareRanges.ps1')) -Destination (Join-Path $deploy 'CloudflareRanges.ps1')
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', 'cloudflare-ranges.txt')) -Destination (Join-Path $deploy 'cloudflare-ranges.txt')
+    # The site and Caddy restarts (#4147): SiteRestart.ps1, and StopAndMove.ps1,
+    # which it reads for the stop and the wait it sends.
+    foreach ($f in 'SiteRestart.ps1', 'StopAndMove.ps1') {
+        Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', $f)) -Destination (Join-Path $deploy $f)
+    }
 
     # The box, as far as the script can tell: ssh runs what it is given, scp
     # takes the file. A long script goes by scp (Send-Script.ps1, #3059), so

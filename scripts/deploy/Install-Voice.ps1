@@ -503,8 +503,9 @@ function StopIt {
         if (-not `$p.CommandLine) { continue }
         if (`$p.CommandLine -notlike '*voice-server.js*') { continue }
         if (`$p.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
+        # Its parent only if that started first: a parent id outlives its process (#8384).
         `$parent = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$p.ParentProcessId) -EA SilentlyContinue
-        if (`$parent -and `$parent.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
+        if (`$parent -and `$parent.CreationDate -le `$p.CreationDate -and `$parent.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
         `$onPort = Get-NetTCPConnection -State Listen -LocalPort $Port -EA SilentlyContinue |
                   Where-Object { `$_.OwningProcess -eq `$p.ProcessId }
         if (`$onPort) { `$mine += `$p.ProcessId }
@@ -512,10 +513,11 @@ function StopIt {
     # The parent shell of each too, so it cannot outlive the node it started.
     `$shells = @()
     foreach (`$id in (`$mine | Select-Object -Unique)) {
-        `$par = (Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$id) -EA SilentlyContinue).ParentProcessId
-        if (`$par) {
+        `$me = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$id) -EA SilentlyContinue
+        if (`$me -and `$me.ParentProcessId) {
+            `$par = `$me.ParentProcessId
             `$pp = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$par) -EA SilentlyContinue
-            if (`$pp -and `$pp.Name -eq 'cmd.exe') { `$shells += [int]`$par }
+            if (`$pp -and `$pp.Name -eq 'cmd.exe' -and `$pp.CreationDate -le `$me.CreationDate) { `$shells += [int]`$par }
         }
     }
     `$held = @(Get-ThornswoodProcessHeld (@(`$mine) + @(`$shells)))
@@ -557,18 +559,39 @@ function StoppedAll {
 # after a reboot, whichever of the two got the port first was live voice.
 # Another root's task is not ours: live's and dev's leave each other alone.
 function RemoveStrayTasks {
+    `$ErrorActionPreference = 'Stop'
     `$rootDir = '$Root'.TrimEnd('\')
-    foreach (`$t in @(Get-ScheduledTask -EA SilentlyContinue)) {
-        if (`$t.TaskName -eq '$TaskName') { continue }
-        foreach (`$a in @(`$t.Actions)) {
-            `$line = [string]`$a.Execute + ' ' + [string]`$a.Arguments
-            if (`$line -notlike '*voice-server.js*') { continue }
-            `$here = ([string]`$a.WorkingDirectory).TrimEnd('\') -ieq `$rootDir -or `$line.ToLowerInvariant().Contains((`$rootDir + '\voice-server.js').ToLowerInvariant())
-            if (-not `$here) { continue }
-            Stop-ScheduledTask -TaskName `$t.TaskName -TaskPath `$t.TaskPath -EA SilentlyContinue
-            Unregister-ScheduledTask -TaskName `$t.TaskName -TaskPath `$t.TaskPath -Confirm:`$false
-            'took off the task ' + `$t.TaskName + ', which also started voice-server.js from ' + `$rootDir
-            break
+    # The ScheduledTasks cmdlets can lose the whole list when another task
+    # is removed during their walk (#7414, #7321). Enumerate each folder via
+    # Task Scheduler itself, then stop and delete matches by name.
+    `$scheduler = New-Object -ComObject Schedule.Service
+    `$scheduler.Connect()
+    `$folders = [Collections.Generic.Stack[object]]::new()
+    `$folders.Push(`$scheduler.GetFolder('\'))
+    while (`$folders.Count) {
+        `$folder = `$folders.Pop()
+        foreach (`$child in `$folder.GetFolders(0)) { `$folders.Push(`$child) }
+        # 1 includes hidden tasks; 0 is the executable action type.
+        foreach (`$task in `$folder.GetTasks(1)) {
+            `$name = [string]`$task.Name
+            if (`$name -eq '$TaskName') { continue }
+            try {
+                foreach (`$action in `$task.Definition.Actions) {
+                    if (`$action.Type -ne 0) { continue }
+                    `$line = [string]`$action.Path + ' ' + [string]`$action.Arguments
+                    if (`$line -notlike '*voice-server.js*') { continue }
+                    `$here = ([string]`$action.WorkingDirectory).TrimEnd('\') -ieq `$rootDir -or `$line.IndexOf(`$rootDir + '\voice-server.js', [StringComparison]::OrdinalIgnoreCase) -ge 0
+                    if (-not `$here) { continue }
+                    if (`$task.State -eq 4) { `$task.Stop(0) }
+                    `$folder.DeleteTask(`$name, 0)
+                    'took off the task ' + `$name + ', which also started voice-server.js from ' + `$rootDir
+                    break
+                }
+            } catch {
+                # A task deleted since GetTasks was listed is already gone.
+                `$cause = `$_.Exception.GetBaseException()
+                if (`$cause.HResult -ne -2147024894) { throw `$cause }
+            }
         }
     }
 }
@@ -576,6 +599,7 @@ function RemoveStrayTasks {
 # This install's task, or on the way back the one there was before it.
 # -PutBack leaves the task as it is and only starts it.
 function StartIt {
+    `$script:voiceTaskCleanupFailed = `$false
     if (-not `$KeepTask) {
         if (Get-ScheduledTask -TaskName '$TaskName' -EA SilentlyContinue) { Unregister-ScheduledTask -TaskName '$TaskName' -Confirm:`$false }
         if (`$Rolling) {
@@ -621,7 +645,18 @@ function StartIt {
                     Register-ScheduledTask -TaskName '$TaskName' -Action `$action -Trigger (New-ScheduledTaskTrigger -AtStartup) -Settings `$settings -Principal (New-ThornswoodServicePrincipal -AsSystem) | Out-Null
                 } else { 'the task runs as LOCAL SERVICE, Limited, as NT TASK\$TaskName' }
             }
-            RemoveStrayTasks
+            try { RemoveStrayTasks }
+            catch {
+                `$script:voiceTaskCleanupFailed = `$true
+                'could not check or remove other voice tasks: ' + `$_.Exception.Message
+                return
+            }
+            # A root that had the old roller keeps nothing that runs it: this
+            # task runs voice under server-log.js (#2166), and nothing has run
+            # roll-log.ps1 since 17 Oct 2026 (#4193), as the server's install
+            # takes it out of the server's root.
+            `$oldRoller = Join-Path '$Root' 'roll-log.ps1'
+            if (Test-Path -LiteralPath `$oldRoller) { Remove-Item -LiteralPath `$oldRoller -Force; 'took away roll-log.ps1, which nothing runs since 17 Oct 2026' }
         }
     }
     # Rolled whatever its size rather than deleted, so the run before this
@@ -638,6 +673,7 @@ function Build {
 # The port answering is not the test. Which build answers is the test.
 `$healthWhy = ''
 function Healthy {
+    if (`$script:voiceTaskCleanupFailed) { return `$false }
     `$until = (Get-Date).AddSeconds(`$Wait)
     while (`$true) {
         `$up = `$false
@@ -705,7 +741,7 @@ if ($ready) {
   'PASS: ' + (Answer)
   foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -EA SilentlyContinue)) {
     $up = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $p.ParentProcessId) -EA SilentlyContinue
-    if (-not $up -or $up.CommandLine -notlike ('*' + $log + '*')) { continue }
+    if (-not $up -or $up.CreationDate -gt $p.CreationDate -or $up.CommandLine -notlike ('*' + $log + '*')) { continue }
     $class = 'unreadable'
     $proc = Get-Process -Id $p.ProcessId -EA SilentlyContinue
     if (-not $proc) { 'node, pid ' + $p.ProcessId + ', has already gone'; continue }

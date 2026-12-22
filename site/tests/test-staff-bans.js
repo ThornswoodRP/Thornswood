@@ -159,7 +159,7 @@ function loadStaff() {
   };
   const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
     'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-    STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
+    require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
   // No voice service here: the silence push goes to a port nothing listens on.
   w.api = run(mp, require, g, { log() { } }, URL, Buffer,
     function () { w.logs.push(Array.prototype.join.call(arguments, ' ')); },

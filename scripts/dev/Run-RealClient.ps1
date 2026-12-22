@@ -49,19 +49,42 @@ param(
     [string]$Out = '',
     [int]$Minutes = 20,
     [int]$PlayMinutes = 15,
+    # How long after the game comes up it may go without taking the run file
+    # before it is looked at as stalled (#8888). The runs that passed took it
+    # 42 s after the game came up (13 Dec).
+    [int]$StallMinutes = 3,
     [switch]$Publish,
+    # The Dev Deployment the run is for, which the watcher names: the run
+    # goes on that one, not on whichever is newest when it ends, as a dev
+    # release can land while a run is going. Left out, the newest.
+    [string]$Deployment = '',
     [string]$Repo = 'ThornswoodRP/Thornswood'
 )
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'Run-RealClient.ps1 drives the real game, so it runs on Windows only.' }
 
+# Not from inside an app package's container (#5197). There a folder the
+# launcher moves under %LOCALAPPDATA% goes to that package's own store and
+# the real one stays, so Play cannot point Skyrim's folders at the build and
+# stops on "Could not redirect ... a folder is there again" (One, 26 and 27
+# Nov, runs started from the Claude app's Remote Control). Patrick chose on
+# 27 Nov that runs on One go only through the scheduled task, which runs
+# outside any app by design (q-5197-sandbox-exit, B).
+. (Join-Path $PSScriptRoot 'Get-AppContainerStore.ps1')
+$container = Get-AppContainerStore
+if ($container) {
+    throw ("This run is inside the app container of $container, where Windows keeps a folder moved under AppData\Local in that app's own store, so the launcher could not point Skyrim's folders at the build. " +
+           "Runs go through the scheduled task 'Thornswood real game run': scripts\dev\Watch-RealClient.ps1 -Now [-Steps <file>] asks it for one from here.")
+}
+
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $where = Join-Path $repoRoot 'scripts\release\Where.ps1'
 if (-not $Root) { $Root = & $where Install }
 $Root = $Root.TrimEnd('\')
 if (-not $Steps) { $Steps = Join-Path $repoRoot 'tests\real-client\dev-release.json' }
-$runId = (Get-Date).ToString('yyyyMMdd-HHmmss')
+$runStarted = Get-Date
+$runId = $runStarted.ToString('yyyyMMdd-HHmmss')
 if (-not $Out) { $Out = Join-Path $repoRoot ('temp\real-client\' + $runId) }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 
@@ -279,6 +302,20 @@ namespace ThornswoodRealClient {
       return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
+    // One input for an explicit local trace. A turn is horizontal relative motion.
+    public static uint SendCameraInput(int delta, bool turn) {
+      INPUT[] i = new INPUT[1];
+      i[0].type = 0;
+      if (turn) {
+        i[0].u.mi.dx = delta;
+        i[0].u.mi.dwFlags = 0x0001; // MOUSEEVENTF_MOVE
+      } else {
+        i[0].u.mi.mouseData = unchecked((uint)delta);
+        i[0].u.mi.dwFlags = 0x0800; // MOUSEEVENTF_WHEEL
+      }
+      return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+    }
+
     // The game window's picture, the game and our page over it. PrintWindow
     // with PW_RENDERFULLCONTENT asks the window for its own frame, which
     // works for a DirectX window behind another one; the screen is copied
@@ -316,21 +353,251 @@ namespace ThornswoodRealClient {
 '@
 }
 
+# A game that sits without loading its data (#8888). On 13 Dec, run
+# 20261213-114302 started the game, and 24 s later its main thread stopped
+# using the processor before the data load and stayed so for four minutes,
+# with no crash log and no Windows hang record; the run before it on the same
+# build took its steps 42 s after the game came up. The game's own load trace
+# says only that the main thread waits "in ntdll.dll". What it waits on, and
+# who holds that, is in its call stack and its wait chain, which only a look
+# from outside the game can take while it is stuck. So a game that has not
+# taken the run file -StallMinutes after it came up is looked at here: every
+# thread's stack (module and offset, and the exported name where there is
+# one) and Windows' wait chain for each, into game-stacks.txt with the run,
+# and a small dump (stacks, threads and handles, no game memory) beside the
+# run folder, kept on this PC only. The run then ends as stalled.
+if (-not ('ThornswoodRealClient.Stall' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+namespace ThornswoodRealClient {
+  public static class Stall {
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenThread(uint access, bool inherit, uint tid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern uint SuspendThread(IntPtr t);
+    [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr t);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetThreadContext(IntPtr t, IntPtr context);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibraryW(string name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Ansi)] static extern IntPtr GetProcAddress(IntPtr module, string name);
+    [DllImport("kernel32.dll")] static extern int GetThreadDescription(IntPtr t, out IntPtr text);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "K32GetModuleBaseNameW")] static extern uint GetModuleBaseName(IntPtr process, IntPtr module, StringBuilder name, uint size);
+    [DllImport("dbghelp.dll")] static extern uint SymSetOptions(uint options);
+    [DllImport("dbghelp.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool SymInitializeW(IntPtr process, string searchPath, bool invade);
+    [DllImport("dbghelp.dll")] static extern bool SymCleanup(IntPtr process);
+    [DllImport("dbghelp.dll")] static extern ulong SymGetModuleBase64(IntPtr process, ulong address);
+    [DllImport("dbghelp.dll", SetLastError = true)] static extern bool SymFromAddrW(IntPtr process, ulong address, out ulong displacement, IntPtr symbol);
+    [DllImport("dbghelp.dll", SetLastError = true)] static extern bool StackWalk64(uint machine, IntPtr process, IntPtr thread, IntPtr frame, IntPtr context, IntPtr readMemory, IntPtr functionTableAccess, IntPtr getModuleBase, IntPtr translateAddress);
+    [DllImport("dbghelp.dll", SetLastError = true)] static extern bool MiniDumpWriteDump(IntPtr process, uint pid, Microsoft.Win32.SafeHandles.SafeFileHandle file, uint type, IntPtr exception, IntPtr userStream, IntPtr callback);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern IntPtr OpenThreadWaitChainSession(uint flags, IntPtr callback);
+    [DllImport("advapi32.dll")] static extern void CloseThreadWaitChainSession(IntPtr session);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetThreadWaitChain(IntPtr session, IntPtr context, uint flags, uint tid, ref uint count, IntPtr nodes, out int cycle);
+
+    const uint ProcessQuery = 0x0400, ProcessRead = 0x0010, ProcessDupHandle = 0x0040;
+    const uint ThreadSuspend = 0x0002, ThreadGetContext = 0x0008, ThreadQuery = 0x0040;
+    const uint MachineAmd64 = 0x8664;
+    // The x64 CONTEXT: 1232 bytes, 16-byte aligned; ContextFlags at 0x30,
+    // Rsp at 0x98, Rbp at 0xA0, Rip at 0xF8; CONTEXT_FULL for AMD64.
+    public const int ContextSize = 0x4D0;
+    public const int ContextFlagsAt = 0x30, RspAt = 0x98, RbpAt = 0xA0, RipAt = 0xF8;
+    const int ContextFull = 0x10000B;
+    // STACKFRAME64: ADDRESS64 AddrPC at 0, AddrFrame at 32, AddrStack at 48,
+    // each { DWORD64 Offset; WORD Segment; ADDRESS_MODE Mode at +12 }; 264
+    // bytes in all on x64, given a zeroed 512.
+    public const int FrameSize = 512;
+    const int AddrFlat = 3;
+    // SYMBOL_INFOW: SizeOfStruct 88, MaxNameLen at 80, Name at 84.
+    public const int SymbolSize = 88, SymbolMaxNameAt = 80, SymbolNameAt = 84;
+    const int SymbolNameChars = 256;
+    // WAITCHAIN_NODE_INFO: 280 bytes; ObjectType at 0, ObjectStatus at 4, the
+    // union at 8: a lock's ObjectName (128 WCHARs), or a thread's ProcessId,
+    // ThreadId, WaitTime at 8, 12, 16.
+    public const int NodeSize = 280;
+    const int MaxNodes = 16;
+    static readonly string[] Kinds = { "?", "critical section", "SendMessage", "mutex", "ALPC", "COM", "thread wait", "process wait", "thread", "COM activation", "unknown", "socket I/O", "SMB I/O" };
+    static readonly string[] Status = { "?", "no access", "running", "blocked", "PID only", "PID only (RPCSS)", "owned", "not owned", "abandoned", "unknown", "error" };
+
+    // Every thread's stack and wait chain, in the order given.
+    public static string Walk(uint pid, uint[] tids, string[] heads, string symbolPath) {
+      var o = new StringBuilder();
+      IntPtr process = OpenProcess(ProcessQuery | ProcessRead, false, pid);
+      if (process == IntPtr.Zero) return "The game could not be opened for reading (" + Marshal.GetLastWin32Error() + ").\n";
+      IntPtr dbghelp = LoadLibraryW("dbghelp.dll");
+      IntPtr tableAccess = GetProcAddress(dbghelp, "SymFunctionTableAccess64");
+      IntPtr moduleBase = GetProcAddress(dbghelp, "SymGetModuleBase64");
+      // Names from the modules' exports and any symbol file beside them;
+      // no symbol server, so nothing is fetched over the network.
+      SymSetOptions(0x2 | 0x4 | 0x200 | 0x80000);
+      bool symbols = SymInitializeW(process, symbolPath, true);
+      if (!symbols) o.Append("(dbghelp could not load the game's modules (" + Marshal.GetLastWin32Error() + "), so frames are bare addresses)\n");
+      IntPtr session = OpenThreadWaitChainSession(0, IntPtr.Zero);
+      IntPtr context = Marshal.AllocHGlobal(ContextSize + 16);
+      IntPtr frame = Marshal.AllocHGlobal(FrameSize);
+      IntPtr symbol = Marshal.AllocHGlobal(SymbolSize + SymbolNameChars * 2);
+      IntPtr nodes = Marshal.AllocHGlobal(NodeSize * MaxNodes);
+      try {
+        IntPtr ctx = new IntPtr((context.ToInt64() + 15) & ~15L);
+        for (int i = 0; i < tids.Length; i++) {
+          o.Append("\n").Append(heads[i]).Append("\n");
+          if (session != IntPtr.Zero) o.Append(Chain(session, tids[i], nodes));
+          IntPtr thread = OpenThread(ThreadSuspend | ThreadGetContext | ThreadQuery, false, tids[i]);
+          if (thread == IntPtr.Zero) { o.Append("  (could not open it: " + Marshal.GetLastWin32Error() + ")\n"); continue; }
+          try {
+            IntPtr text;
+            if (GetThreadDescription(thread, out text) >= 0 && text != IntPtr.Zero) {
+              string name = Marshal.PtrToStringUni(text);
+              LocalFree(text);
+              if (!string.IsNullOrEmpty(name)) o.Append("  named \"" + name + "\"\n");
+            }
+            if (SuspendThread(thread) == 0xFFFFFFFF) { o.Append("  (could not stop it to read it)\n"); continue; }
+            try {
+              for (int b = 0; b < ContextSize; b += 8) Marshal.WriteInt64(ctx, b, 0);
+              Marshal.WriteInt32(ctx, ContextFlagsAt, ContextFull);
+              if (!GetThreadContext(thread, ctx)) { o.Append("  (no context: " + Marshal.GetLastWin32Error() + ")\n"); continue; }
+              for (int b = 0; b < FrameSize; b += 8) Marshal.WriteInt64(frame, b, 0);
+              Marshal.WriteInt64(frame, 0, Marshal.ReadInt64(ctx, RipAt));
+              Marshal.WriteInt32(frame, 12, AddrFlat);
+              Marshal.WriteInt64(frame, 32, Marshal.ReadInt64(ctx, RbpAt));
+              Marshal.WriteInt32(frame, 44, AddrFlat);
+              Marshal.WriteInt64(frame, 48, Marshal.ReadInt64(ctx, RspAt));
+              Marshal.WriteInt32(frame, 60, AddrFlat);
+              for (int n = 0; n < 64; n++) {
+                if (!StackWalk64(MachineAmd64, process, thread, frame, ctx, IntPtr.Zero, tableAccess, moduleBase, IntPtr.Zero)) break;
+                ulong pc = (ulong)Marshal.ReadInt64(frame, 0);
+                if (pc == 0) break;
+                o.Append("  ").Append(Where(process, pc, symbol, symbols)).Append("\n");
+              }
+            } finally { ResumeThread(thread); }
+          } finally { CloseHandle(thread); }
+        }
+      } finally {
+        Marshal.FreeHGlobal(context); Marshal.FreeHGlobal(frame); Marshal.FreeHGlobal(symbol); Marshal.FreeHGlobal(nodes);
+        if (session != IntPtr.Zero) CloseThreadWaitChainSession(session);
+        if (symbols) SymCleanup(process);
+        CloseHandle(process);
+      }
+      return o.ToString();
+    }
+
+    static string Where(IntPtr process, ulong pc, IntPtr symbol, bool symbols) {
+      ulong module = symbols ? SymGetModuleBase64(process, pc) : 0;
+      if (module == 0) return "0x" + pc.ToString("X");
+      var name = new StringBuilder(260);
+      GetModuleBaseName(process, new IntPtr((long)module), name, 260);
+      string at = name + "+0x" + (pc - module).ToString("X");
+      for (int b = 0; b < SymbolSize; b += 4) Marshal.WriteInt32(symbol, b, 0);
+      Marshal.WriteInt32(symbol, 0, SymbolSize);
+      Marshal.WriteInt32(symbol, SymbolMaxNameAt, SymbolNameChars);
+      ulong off;
+      if (SymFromAddrW(process, pc, out off, symbol)) {
+        string s = Marshal.PtrToStringUni(new IntPtr(symbol.ToInt64() + SymbolNameAt));
+        if (!string.IsNullOrEmpty(s)) at += " (" + s + "+0x" + off.ToString("X") + ")";
+      }
+      return at;
+    }
+
+    // Windows' own reading of what the thread waits on and who holds it.
+    static string Chain(IntPtr session, uint tid, IntPtr nodes) {
+      uint count = MaxNodes;
+      int cycle;
+      // Out of process, critical sections and COM too.
+      if (!GetThreadWaitChain(session, IntPtr.Zero, 0x7, tid, ref count, nodes, out cycle))
+        return "  wait chain: none read (" + Marshal.GetLastWin32Error() + ")\n";
+      var o = new StringBuilder("  wait chain" + (cycle != 0 ? " (a DEADLOCK: it comes back to itself)" : "") + ":");
+      for (int i = 0; i < count; i++) {
+        IntPtr n = new IntPtr(nodes.ToInt64() + (long)i * NodeSize);
+        int kind = Marshal.ReadInt32(n, 0), status = Marshal.ReadInt32(n, 4);
+        string k = kind >= 0 && kind < Kinds.Length ? Kinds[kind] : kind.ToString();
+        string s = status >= 0 && status < Status.Length ? Status[status] : status.ToString();
+        if (kind == 8) o.Append(" -> thread " + Marshal.ReadInt32(n, 12) + " of process " + Marshal.ReadInt32(n, 8) + " (" + s + ", waiting " + Marshal.ReadInt32(n, 16) + " ms)");
+        else {
+          string name = Marshal.PtrToStringUni(new IntPtr(n.ToInt64() + 8));
+          o.Append(" -> " + k + (string.IsNullOrEmpty(name) ? "" : " \"" + name + "\"") + " (" + s + ")");
+        }
+      }
+      return o.Append("\n").ToString();
+    }
+
+    // Stacks, thread information, handles and the memory map, no game memory.
+    public static string Dump(uint pid, string file) {
+      IntPtr process = OpenProcess(ProcessQuery | ProcessRead | ProcessDupHandle, false, pid);
+      if (process == IntPtr.Zero) return "could not open the game (" + Marshal.GetLastWin32Error() + ")";
+      try {
+        using (var fs = new System.IO.FileStream(file, System.IO.FileMode.Create)) {
+          // HandleData 0x4, UnloadedModules 0x20, ProcessThreadData 0x100,
+          // FullMemoryInfo 0x800, ThreadInfo 0x1000.
+          if (!MiniDumpWriteDump(process, pid, fs.SafeFileHandle, 0x4 | 0x20 | 0x100 | 0x800 | 0x1000, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero))
+            return "MiniDumpWriteDump failed (" + Marshal.GetLastWin32Error() + ")";
+        }
+        return "written";
+      } finally { CloseHandle(process); }
+    }
+  }
+}
+'@
+}
+
+# The game's main thread is its first; the others follow busiest first over
+# one second, so the threads that matter lead the file.
+function Save-GameStall($proc, [string]$why) {
+    $proc.Refresh()
+    # A thread can end between the list and the read of it; Windows then
+    # refuses the read, and the row says so instead of a number.
+    $before = @{}
+    foreach ($t in $proc.Threads) {
+        try { $before[$t.Id] = $t.TotalProcessorTime.TotalMilliseconds }
+        catch { $before[$t.Id] = $null; Write-Verbose "thread $($t.Id): $($_.Exception.Message)" }
+    }
+    Start-Sleep -Seconds 1
+    $proc.Refresh()
+    $rows = foreach ($t in $proc.Threads) {
+        try {
+            $cpu = $(if ($null -ne $before[$t.Id]) { [int]($t.TotalProcessorTime.TotalMilliseconds - $before[$t.Id]) } else { 0 })
+            $wait = $(if ($t.ThreadState -eq 'Wait') { 'waiting, ' + $t.WaitReason } else { [string]$t.ThreadState })
+            [pscustomobject]@{ Id = $t.Id; Start = $t.StartTime; Cpu = $cpu; Wait = $wait; StartAddress = ('0x{0:X}' -f [int64]$t.StartAddress) }
+        } catch {
+            [pscustomobject]@{ Id = $t.Id; Start = $null; Cpu = 0; Wait = ('not readable: ' + $_.Exception.Message); StartAddress = '?' }
+        }
+    }
+    $main = $rows | Where-Object Start | Sort-Object Start | Select-Object -First 1
+    $ordered = @($main) + @($rows | Where-Object { $_.Id -ne $main.Id } | Sort-Object Cpu -Descending)
+    $heads = @($ordered | ForEach-Object {
+        ($(if ($_.Id -eq $main.Id) { 'MAIN THREAD ' } else { '' })) + "thread $($_.Id), $($_.Cpu) ms of processor in the last second, $($_.Wait), started at $($_.StartAddress)"
+    })
+    $symbolPath = (Split-Path $proc.Path) + ';' + (Join-Path (Split-Path $proc.Path) 'Data\SKSE\Plugins')
+    $text = [ThornswoodRealClient.Stall]::Walk([uint32]$proc.Id, [uint32[]]@($ordered | ForEach-Object { $_.Id }), [string[]]$heads, $symbolPath)
+    $file = Join-Path $Out 'game-stacks.txt'
+    [IO.File]::WriteAllText($file, "SkyrimSE.exe, process $($proc.Id): $why`n" + $text)
+    $dumpDir = $Out + '-dump'
+    New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
+    $dump = Join-Path $dumpDir 'SkyrimSE.dmp'
+    $how = [ThornswoodRealClient.Stall]::Dump([uint32]$proc.Id, $dump)
+    Say "Wrote every game thread's stack and wait chain to game-stacks.txt ($($rows.Count) threads); the dump of stacks, threads and handles: $how, $dump (kept on this PC only)."
+}
+
 function Get-GameProcess {
     # A living process may temporarily have no window. Keep it so a queued
     # key can fail with "no game window" instead of being called a crash.
     Get-Process -Name SkyrimSE -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 
-function Invoke-GameKey([IntPtr]$handle, $code) {
+# $code is the key; $with are keys held down with it, pressed first and let
+# go last (W under Alt, for a sprint); $holdMs is how long they are all held.
+function Invoke-GameKey([IntPtr]$handle, $code, [int]$holdMs = 120, $with = @()) {
     # These plans use ordinary set-1 make codes. Extended/E1 keys require
     # another encoding; refuse them instead of silently sending another key.
-    $scan = 0
-    if (-not [int]::TryParse([string]$code, [Globalization.NumberStyles]::Integer, [Globalization.CultureInfo]::InvariantCulture, [ref]$scan) -or
-        $scan -lt 1 -or $scan -gt 0x7f) {
-        return @{ ok = $false; note = "unsupported non-extended scan code $code" }
+    $codes = @()
+    foreach ($c in @(@($with | Where-Object { $null -ne $_ }) + @($code))) {
+        $scan = 0
+        if (-not [int]::TryParse([string]$c, [Globalization.NumberStyles]::Integer, [Globalization.CultureInfo]::InvariantCulture, [ref]$scan) -or
+            $scan -lt 1 -or $scan -gt 0x7f) {
+            return @{ ok = $false; note = "unsupported non-extended scan code $c" }
+        }
+        $codes += [uint16]$scan
     }
-    $code = [uint16]$scan
+    if ($holdMs -lt 120 -or $holdMs -gt 10000) { return @{ ok = $false; note = "a hold of $holdMs ms is outside 120 to 10000" } }
     if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
     if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
         if (-not [ThornswoodRealClient.Win]::SetForegroundWindow($handle)) {
@@ -343,38 +610,88 @@ function Invoke-GameKey([IntPtr]$handle, $code) {
         return @{ ok = $false; note = 'the game window does not have the keyboard; no input sent; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho() }
     }
     $why = ''
+    $pressed = @()
     try {
-        $down = [ThornswoodRealClient.Win]::SendScan($code, $false)
-        if ($down -ne 1) { $why = "SendInput sent $down of 1 key-down events" }
-        else {
-            # A human-length tap, below key-repeat delay. The pinned engine's
-            # DInputHook samples GetDeviceState for its CEF listener: down+up
-            # in one SendInput can be gone before that snapshot, even though
-            # native buffered menus saw it (b0b869cb, main.cpp MyInputListener).
-            Start-Sleep -Milliseconds 120
+        foreach ($k in $codes) {
+            # Counted before it is sent: a down that failed or threw may still
+            # have reached Windows, so it is released all the same.
+            $pressed += $k
+            $down = [ThornswoodRealClient.Win]::SendScan($k, $false)
+            if ($down -ne 1) { $why = "SendInput sent $down of 1 key-down events" + $(if ($codes.Count -gt 1) { " for $k" } else { '' }); break }
+        }
+        if (-not $why) {
+            # A human-length tap, below key-repeat delay, unless the step
+            # asks for a hold. The pinned engine's DInputHook samples
+            # GetDeviceState for its CEF listener: down+up in one SendInput
+            # can be gone before that snapshot, even though native buffered
+            # menus saw it (b0b869cb, main.cpp MyInputListener).
+            Start-Sleep -Milliseconds $holdMs
             if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
                 $why = 'the game window lost the keyboard during input; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho()
             }
         }
     } catch { $why = 'the key press failed: ' + $_.Exception.Message }
     finally {
-        # Release even if down, the hold, or the focus check failed. This is
-        # cleanup, including after focus loss; no second key-down is tried.
-        try {
-            $up = [ThornswoodRealClient.Win]::SendScan($code, $true)
-            if ($up -ne 1) { $why += "; SendInput sent $up of 1 key-up events" }
-        } catch { $why += '; the key release failed: ' + $_.Exception.Message }
+        # Release every key that was sent down, last first, even if a down, the
+        # hold, or the focus check failed. This is cleanup, including after
+        # focus loss; no second key-down is tried.
+        for ($i = $pressed.Count - 1; $i -ge 0; $i--) {
+            try {
+                $up = [ThornswoodRealClient.Win]::SendScan($pressed[$i], $true)
+                if ($up -ne 1) { $why += "; SendInput sent $up of 1 key-up events" + $(if ($codes.Count -gt 1) { " for $($pressed[$i])" } else { '' }) }
+            } catch { $why += '; the key release failed: ' + $_.Exception.Message }
+        }
     }
     if ($why) { return @{ ok = $false; note = $why.TrimStart(';', ' ') } }
     if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
         return @{ ok = $false; note = 'the game window lost the keyboard during input' }
     }
-    return @{ ok = $true; note = 'key-down, held 120 ms, key-up; game window focused' }
+    $what = if ($codes.Count -gt 1) { 'keys ' + ($codes -join '+') } else { 'key-down' }
+    return @{ ok = $true; note = "$what, held $holdMs ms, key-up; game window focused" }
+}
+
+function Invoke-GameCameraInput([IntPtr]$handle, [string]$kind, $delta) {
+    $bound = switch -CaseSensitive ($kind) { 'wheel' { 120 }; 'turn' { 96 }; default { 0 } }
+    $amount = 0
+    if (!$bound -or -not [int]::TryParse([string]$delta, [Globalization.NumberStyles]::Integer, [Globalization.CultureInfo]::InvariantCulture, [ref]$amount) -or
+        ($amount -ne $bound -and $amount -ne -$bound)) {
+        return @{ ok = $false; note = 'unsupported camera input or signed delta' }
+    }
+    if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle -and
+        -not [ThornswoodRealClient.Win]::SetForegroundWindow($handle)) {
+        return @{ ok = $false; note = 'Windows refused game focus; no mouse input sent' }
+    }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+        return @{ ok = $false; note = 'the game window is not in front; no mouse input sent' }
+    }
+    try { $sent = [ThornswoodRealClient.Win]::SendCameraInput($amount, ($kind -ceq 'turn')) }
+    catch { return @{ ok = $false; note = 'the mouse input failed' } }
+    if ($sent -ne 1) { return @{ ok = $false; note = 'SendInput did not accept one mouse event' } }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+        return @{ ok = $false; note = 'the game window lost focus during mouse input' }
+    }
+    return @{ ok = $true; note = 'one mouse event accepted by Windows; game handling is unconfirmed' }
+}
+
+function Test-CameraInputRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
+    $i = 0
+    if ($request.do -cnotin @('turn','wheel') -or $request.run -cne $runId -or
+        -not [int]::TryParse([string]$request.i, [ref]$i) -or $i -lt 0 -or $i -ge $plans.Count) { return $false }
+    $plan = $plans[$i]
+    $bound = if ($request.do -ceq 'turn') { 96 } else { 120 }
+    return ($plan.do -ceq $request.do -and $plan.cameraTrace -eq $true -and
+        ($plan.delta -ceq $bound -or $plan.delta -ceq -$bound) -and
+        $plan.delta -ceq $request.arg -and $used.Count -lt 8 -and $used.Add($i))
 }
 
 # ---------------------------------------------------------------- the run --
 $stepsJson = Get-Content -LiteralPath $Steps -Raw | ConvertFrom-Json
+if ($Publish -and @($stepsJson.steps | Where-Object { $_.cameraTrace -eq $true }).Count) {
+    throw 'Camera trace stays local; -Publish cannot be used with cameraTrace steps.'
+}
 $run = [ordered]@{ id = $runId; steps = $stepsJson.steps }
+$cameraInputRequests = [Collections.Generic.HashSet[int]]::new()
 foreach ($f in @($resultsFile, $ackFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
 [IO.File]::WriteAllText($runFile, ($run | ConvertTo-Json -Depth 8))
 [IO.File]::WriteAllText($ackFile, '0')
@@ -495,6 +812,51 @@ try {
             '"' + $_.Current.Name + '" (' + $_.Current.ClassName + ', ' + $_.Current.NativeWindowHandle + ')'
         }) -join '; '
     }
+    # A steps file with "scanShot": true asks for a picture of the
+    # Diagnostics page after a Scan, before Play (the wipe news, 29 Nov): the
+    # Diagnostics button, then Scan, then the shot once the launcher writes
+    # "Scan finished." to its log, which it does after painting the card. A
+    # picture that cannot be taken is said and the run goes on to Play.
+    $scanShot = ($stepsJson.PSObject.Properties.Name -contains 'scanShot') -and ($stepsJson.scanShot -eq $true)
+    function Invoke-LauncherButton($win, [string]$id) {
+        $c = New-Object System.Windows.Automation.PropertyCondition ($ae::AutomationIdProperty, $id)
+        $e = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
+        if (-not $e) { return "no $id in the window" }
+        if (-not $e.Current.IsEnabled) { return "$id is not pressable" }
+        $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        return ''
+    }
+    function Save-ScanShot($h) {
+        $win = $ae::FromHandle($h)
+        $why = Invoke-LauncherButton $win 'NavDiag'
+        if ($why) { return $why }
+        [void](Read-LauncherLines)
+        $scanDeadline = (Get-Date).AddSeconds(30)
+        while ($true) {
+            $why = Invoke-LauncherButton $win 'BtnScan'
+            if (-not $why) { break }
+            if ((Get-Date) -gt $scanDeadline) { return $why + ' after 30 s on the Diagnostics page' }
+            Start-Sleep -Milliseconds 500
+        }
+        Say 'Pressed Scan on the Diagnostics page'
+        $scanDeadline = (Get-Date).AddMinutes(5)
+        $line = ''
+        while (-not $line) {
+            if ((Get-Date) -gt $scanDeadline) { return 'no "Scan finished." line in launcher.log in 5 minutes' }
+            $line = @(Read-LauncherLines | Where-Object { $_ -match 'Scan finished\.' }) | Select-Object -First 1
+            if (-not $line) { Start-Sleep -Milliseconds 500 }
+        }
+        Say ('The launcher wrote: ' + ($line -replace $launcherStamp, ''))
+        # The card is painted before that line is written; the window draws
+        # it on its next frame.
+        Start-Sleep -Milliseconds 1000
+        $how = [ThornswoodRealClient.Win]::Shot($h, (Join-Path $Out 'launcher-scan.png'))
+        Say "shot launcher-scan ($how)"
+        $why = Invoke-LauncherButton $win 'NavPlay'
+        if ($why) { return $why + ', after the shot' }
+        return ''
+    }
+    $scanShotDone = -not $scanShot
     while (-not $pressed) {
         if ((Get-Date) -gt $deadline) {
             # A fresh read of the process, not a refresh of the one followed:
@@ -542,6 +904,12 @@ try {
         $state = Get-PlayState $h $btn
         if ($state -ne $sawPlay) { Say ('Launcher ' + $launcher.Id + ': ' + $state); $sawPlay = $state }
         if ($h -ne [IntPtr]::Zero) {
+            if ($btn -and $btn.Current.IsEnabled -and -not $scanShotDone) {
+                $scanShotDone = $true
+                $why = Save-ScanShot $h
+                if ($why) { Say "No Scan picture: $why" }
+                continue
+            }
             if ($btn -and $btn.Current.IsEnabled) {
                 $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                 $pressed = $true
@@ -556,6 +924,8 @@ try {
     $deadline = (Get-Date).AddMinutes($Minutes)
     $script:resultsReadAt = 0
     $sawGame = $false
+    $gameUpAt = $null
+    $tookRun = $false
     $shots = 0
     while ($true) {
         if ((Get-Date) -gt $deadline) { $result = 'timeout'; $note = "no end in $Minutes minutes"; break }
@@ -569,6 +939,7 @@ try {
                 Say "The game is up, process $($proc.Id)"
                 $pluginOff = Get-PluginMismatch
                 if ($pluginOff) { Say ('Note: ' + $pluginOff + '.') }
+                $gameUpAt = Get-Date
             }
             $sawGame = $true
         }
@@ -582,7 +953,9 @@ try {
             switch ($o.t) {
                 'step' { Say ('step ' + $o.i + ' ' + $o.do + ': ' + ($(if ($o.ok) { 'pass' } else { 'FAIL' })) + ' in ' + $o.ms + ' ms ' + $o.note) }
                 'menu' { Say ('menu ' + $o.name + ($(if ($o.open) { ' opened' } else { ' closed' }))) }
-                'start' { Say "The plugin took the run ($($o.steps) steps)" }
+                'start' { $tookRun = $true; Say "The plugin took the run ($($o.steps) steps)" }
+                'task' { Say ('test task #' + $o.task + ': ' + ($(if ($o.ok) { 'passed' } else { 'FAILED at step ' + $o.step + ', ' + $o.note }))) }
+                'furniture' { Say ($(if ($o.enter) { 'sat down at ' } else { 'got up from ' }) + $o.ref + ($(if ($o.bed) { ' (a bed)' } else { '' }))) }
                 'done' { $result = $(if ($o.ok) { 'passed' } else { 'failed' }); $note = "$($o.passed) of $($o.steps) steps passed. $($o.note)" }
                 'ask' {
                     $proc = Get-GameProcess
@@ -594,16 +967,33 @@ try {
                         Say "shot $name ($how)"
                     } elseif ($o.do -eq 'key') {
                         $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
-                        $delivery = Invoke-GameKey $handle $o.arg
+                        # A held key comes as { code, hold, with }; a tap as its code.
+                        $delivery = if ($o.arg -is [int] -or $o.arg -is [long] -or $o.arg -is [string]) { Invoke-GameKey $handle $o.arg }
+                                    else { Invoke-GameKey $handle $o.arg.code ([int]$o.arg.hold) @($o.arg.with) }
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
-                        Say "key $($o.arg): $($delivery.note) (ok=$($delivery.ok))"
+                        Say "key $(($o.arg | ConvertTo-Json -Compress)): $($delivery.note) (ok=$($delivery.ok))"
+                    } elseif ($o.do -cin @('turn','wheel')) {
+                        $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
+                        if (Test-CameraInputRequest $o $runId $stepsJson.steps $cameraInputRequests) {
+                            $delivery = Invoke-GameCameraInput $handle $o.do $o.arg
+                        } else { $delivery = @{ ok = $false; note = 'camera input request does not match an unused opted-in plan step' } }
+                        $reply.ok = $delivery.ok
+                        $reply.note = $delivery.note
+                        Say "camera $($o.do) $($o.arg): $($delivery.note) (ok=$($delivery.ok))"
                     } elseif ($o.do -eq 'end') { $ended = $true }
                     [IO.File]::WriteAllText($ackFile, ($reply | ConvertTo-Json -Compress))
                 }
             }
         }
         if ($ended) { break }
+        if ($proc -and -not $tookRun -and $gameUpAt -and ((Get-Date) - $gameUpAt).TotalMinutes -ge $StallMinutes) {
+            $why = "up $StallMinutes minutes without taking the run file"
+            Say "The game has been $why; looking at where its threads wait."
+            Save-GameStall $proc $why
+            $result = 'stalled'; $note = "the game sat $StallMinutes minutes without taking the run file; its threads' stacks and wait chains are in game-stacks.txt"
+            break
+        }
         Start-Sleep -Milliseconds 200
     }
 } catch {
@@ -672,6 +1062,26 @@ if (Test-Path -LiteralPath $launcherLog) {
         [IO.File]::WriteAllText((Join-Path $Out 'launcher.log'), $sr.ReadToEnd())
     } finally { $fs.Dispose() }
 }
+# The game's own logs (skyrim-platform.log, which carries the plugins' Trace
+# lines, and the Thornswood logs beside it) are written over at the next game
+# start, so a run that kept only the launcher's lost them to whoever played
+# next (26 Nov: #6619 needed a run's "Owner outfit" lines and none were left).
+# Those this run's game wrote are kept, under game\. The game writes them in
+# the install's own My Games, or in Windows' when the install plays the
+# collection's game (the launcher's Files.SkseLogDir).
+$mine = @(foreach ($skseLogs in @((Join-Path $Root 'Profile\MyGames\SKSE'), (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'My Games\Skyrim Special Edition\SKSE'))) {
+    if (Test-Path -LiteralPath $skseLogs) { Get-ChildItem -LiteralPath $skseLogs -Filter '*.log' -File | Where-Object { $_.LastWriteTime -ge $runStarted } }
+})
+$mine = @($mine | Sort-Object Name -Unique)
+if ($mine.Count) {
+    $gameOut = Join-Path $Out 'game'
+    New-Item -ItemType Directory -Force -Path $gameOut | Out-Null
+    foreach ($f in $mine) {
+        $fs = [IO.File]::Open($f.FullName, 'Open', 'Read', 'ReadWrite')
+        try { $sr = New-Object IO.StreamReader($fs); [IO.File]::WriteAllText((Join-Path $gameOut $f.Name), $sr.ReadToEnd()) } finally { $fs.Dispose() }
+    }
+    Say ('Kept the game''s logs: ' + (($mine | ForEach-Object { $_.Name }) -join ', ') + '.')
+}
 
 if ($pluginOff) { $note = ($note + ' (' + $pluginOff + ')').Trim() }
 $summary = @(
@@ -688,7 +1098,12 @@ $summary = @(
 Say "Result: $result. $note"
 
 if ($Publish) {
-    $dep = gh api "repos/$Repo/deployments?environment=Dev&per_page=1" | ConvertFrom-Json | Select-Object -First 1
+    if ($Deployment) {
+        $dep = gh api "repos/$Repo/deployments/$Deployment" | ConvertFrom-Json
+        if ($LASTEXITCODE -ne 0) { throw "Could not read Deployment $Deployment to put the run on." }
+    } else {
+        $dep = gh api "repos/$Repo/deployments?environment=Dev&per_page=1" | ConvertFrom-Json | Select-Object -First 1
+    }
     if (-not $dep -or -not $dep.payload.release) { throw 'No Dev Deployment with a release to put the run on.' }
     $tag = $dep.payload.release
     $zip = Join-Path (Split-Path $Out) ("real-client-$runId.zip")

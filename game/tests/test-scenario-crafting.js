@@ -19,8 +19,8 @@
     A  Brenna presses the forge: onActivate allows it and the bench is hers.
        She makes Leather Boots, a novice Platewright recipe: onCraftWork
        sets a work time the engine accepts, onCraft allows it after that
-       time, the forge burns one Poor Charcoal, the leather and strips
-       leave her pack and the boots are in it.
+       time, the recipe's Poor Charcoal (an input on it since #6726), the
+       leather and strips leave her pack and the boots are in it.
     B  Banded Iron Armor is an advanced recipe: onCraft refuses it, saying
        the rank it needs, and nothing leaves her pack. (Her own game hides
        a recipe above her rank; this is the server's half, which does not
@@ -65,12 +65,38 @@ const FORGE = w.ref(0xff200010, { base: FORGE_BASE, cell: CITY, pos: [1000, 0, 0
 const FORGE2 = w.ref(0xff200011, { base: FORGE_BASE, cell: CITY, pos: [5000, 0, 0] });
 const HAMMER = w.idOf('5cae1:Skyrim.esm');
 const CHARCOAL = w.idOf('15481:Thornswood-Content.esp');   // Poor Charcoal, what a forge burns
+// A recipe's inputs as Thornswood-Last.esp carries it: recipes.json's, and
+// the charcoal and the handle on top (#6726), which the engine takes like
+// any other input.
+const FUEL = require(path.join(__dirname, '..', '..', 'scripts', 'dev', 'Build-FuelTable.js')).read();
 function craftOf(desc, r) {
-  return { recipe: w.idOf(desc), output: w.idOf(r.out), count: r.makes || 1,
-           inputs: r.inputItems.map(function (x) { return { baseId: w.idOf(x.item), count: x.count }; }) };
+  const inputs = r.inputItems.map(function (x) { return { baseId: w.idOf(x.item), count: x.count }; });
+  const f = FUEL.recipes[desc];
+  if (f) {
+    [[FUEL.grades[f[0]], 1]].concat(f[3] ? [[FUEL.handle, 1]] : []).forEach(function (a) {
+      const at = inputs.filter(function (x) { return x.baseId === w.idOf(a[0]); })[0];
+      if (at) { at.count += a[1]; } else { inputs.push({ baseId: w.idOf(a[0]), count: a[1] }); }
+    });
+  }
+  return { recipe: w.idOf(desc), output: w.idOf(r.out), count: r.makes || 1, inputs: inputs };
 }
 const BOOTS = craftOf(BOOTS_R, boots), BANDED = craftOf(BANDED_R, banded);
 function stock(c, times) { return c.inputs.map(function (x) { return { baseId: x.baseId, count: x.count * times }; }); }
+
+// A fixed Physicker potion uses the same tasting rule as a free brew.
+const MINOR = '154f0:Thornswood-Content.esp';
+const VIGOROUS = '154f3:Thornswood-Content.esp';
+const POTIONS = [MINOR, VIGOROUS].map((desc) => ({ desc, ...craftOf(desc, recipe(desc)) }));
+const LAB_BASE = '42e69:Thornswood-Content.esp';
+w.record(LAB_BASE, 'FURN');
+const LAB = w.ref(0xff200012, { base: LAB_BASE, cell: CITY, pos: [2000, 0, 0] });
+const ALEMBIC = '1b001:Thornswood-Content.esp';
+w.record(ALEMBIC, 'MISC');
+const ingredients = POTIONS.flatMap((potion) => recipe(potion.desc).inputItems);
+for (const { item } of ingredients) { w.record(item, 'INGR'); }
+const PHYSICKER = w.person(0xff000803, { profileId: 1003, name: 'Runa', cell: CITY, pos: [2000, 0, 0],
+  character: { prof: null, half: null, ranks: {} } });
+w.row(PHYSICKER).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() };
 
 const BRENNA = w.person(0xff000800, { profileId: 1000, name: 'Brenna', prof: 'smith', half: 'platewright', cell: CITY, pos: [1050, 0, 0],
   inventory: { entries: [{ baseId: 0xf, count: 40 }, { baseId: HAMMER, count: 1 }, { baseId: CHARCOAL, count: 5 }].concat(stock(BOOTS, 3), stock(BANDED, 1)) } });
@@ -83,7 +109,7 @@ w.row(ALDIS).thornswoodNeeds = { food: 90, drink: 90, rest: 5, temp: 50, at: w.n
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
-[BRENNA, CORVIN, ALDIS].forEach(w.arrive);
+[BRENNA, CORVIN, ALDIS, PHYSICKER].forEach(w.arrive);
 w.run(30000);
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 /* What is in a pack, stack by stack, however the stacks are split. */
@@ -97,12 +123,13 @@ const MAX_WORK = 10 * 60 * 1000;   // CraftWorkEvent::kMaxWorkTime is the engine
 // ------------------------------------------------------------- A. boots --
 const a0 = w.activate(FORGE, BRENNA);
 yes('A1 the forge: onActivate allows it and the bench is hers', a0.allowed && a0.opened && w.holds(FORGE) === BRENNA);
-const before = { leather: w.count(BRENNA, BOOTS.inputs[0].baseId), strips: w.count(BRENNA, BOOTS.inputs[1].baseId) };
+const before = { leather: w.count(BRENNA, BOOTS.inputs[0].baseId), strips: w.count(BRENNA, BOOTS.inputs[1].baseId), charcoal: w.count(BRENNA, CHARCOAL) };
 const a1 = w.craft(BRENNA, FORGE, BOOTS);
 yes('A2 onCraftWork starts the work and sets a work time the engine takes (' + a1.workMs + ' ms)',
     a1.started && typeof a1.workMs === 'number' && a1.workMs >= 0 && a1.workMs <= MAX_WORK);
 yes('A2 after it onCraft allows it: the boots are in her pack (' + JSON.stringify(a1) + ')', a1.made && w.count(BRENNA, BOOTS.output) === 1);
-yes('A2 the forge burned one Poor Charcoal', w.count(BRENNA, CHARCOAL) === 4);
+yes('A2 the forge burned one Poor Charcoal, the recipe\'s own', BOOTS.inputs.some(function (x) { return x.baseId === CHARCOAL && x.count === 1; }) &&
+    w.count(BRENNA, CHARCOAL) === before.charcoal - 1);
 yes('A2 and the leather and strips the recipe asks for are gone',
     w.count(BRENNA, BOOTS.inputs[0].baseId) === before.leather - BOOTS.inputs[0].count &&
     w.count(BRENNA, BOOTS.inputs[1].baseId) === before.strips - BOOTS.inputs[1].count);
@@ -139,6 +166,36 @@ yes('E1 Aldis, worn out, is refused before the work starts (' + last(ALDIS) + ')
 yes('E1 and nothing left his pack', pack(ALDIS) === p0);
 
 // ------------------------------------------------------------- Z. clean --
+w.say(PHYSICKER, '/pick profession alchemist physicker');
+const [minor, vigorous] = POTIONS;
+const [stool, eye] = minor.inputs.map((input) => input.baseId);
+function hidden(potion) {
+  const view = w.row(PHYSICKER).thornswoodRecipesHidden;
+  const [form, file] = potion.desc.split(':');
+  return !!view && String(view.files[file]).split(',').includes(form);
+}
+yes('a new Physicker gets an alembic and two of each starting ingredient',
+    w.count(PHYSICKER, stool) === 2 && w.count(PHYSICKER, eye) === 2 && w.count(PHYSICKER, w.idOf(ALEMBIC)) === 1);
+w.say(PHYSICKER, '/pick profession alchemist physicker');
+yes('submitting the pick again adds no supplies', w.count(PHYSICKER, stool) === 2 && w.count(PHYSICKER, eye) === 2);
+yes('the lab opens and hides an untasted novice potion', w.activate(LAB, PHYSICKER).opened && hidden(minor));
+yes('the server refuses the untasted recipe without consuming its inputs',
+    !w.craft(PHYSICKER, LAB, minor).made && w.count(PHYSICKER, stool) === 2 && w.count(PHYSICKER, eye) === 2);
+w.eat(PHYSICKER, stool);
+yes('tasting just one ingredient keeps the potion hidden', hidden(minor));
+w.eat(PHYSICKER, eye);
+yes('tasting both reveals the novice potion immediately', !hidden(minor));
+yes('the remaining two ingredients make one Potion of Minor Healing',
+    w.craft(PHYSICKER, LAB, minor).made && w.count(PHYSICKER, minor.output) === 1 &&
+    w.count(PHYSICKER, stool) === 0 && w.count(PHYSICKER, eye) === 0);
+
+for (const input of vigorous.inputs) {
+  w.row(PHYSICKER).inventory.entries.push({ baseId: input.baseId, count: 2 });
+  w.eat(PHYSICKER, input.baseId);
+}
+yes('the master potion remains hidden after the novice has tasted every ingredient',
+    hidden(vigorous) && !w.craft(PHYSICKER, LAB, vigorous).made);
+
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
 yes('Z the gamemode logged no handler error (' + w.logged(/\] on[A-Z][A-Za-z]+ threw/).slice(0, 2).join(' | ') + ')',

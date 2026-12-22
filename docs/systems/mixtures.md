@@ -56,8 +56,9 @@ A bottle is not a meal. It does not fill hunger.
 ## Where this is
 
 The lab is closed to the two alchemy halves. A batch is one piece of
-work, counted the way every other piece is. Master Chemist puts a
-second bottle on the same stack once the first is in the pack.
+work, counted the way every other piece is. Master Chemist is one
+craft that gives two: the server doubles the batch before the engine
+hands it over, so both bottles come out of the same brew.
 
 This list is in the server (`MIXTURES` in `game/gamemode.js`), keyed
 by the game's alchemy effects, with the rank of each. The server

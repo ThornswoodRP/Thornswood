@@ -51,9 +51,10 @@
   }
 
   /** A line in the chat, to one person. */
-  // How far out of character talk carries. About the length of a longhouse,
-  // which is roughly the group a scene has in it.
-  var OOC_RANGE = 4000;
+  // How far a /roll carries: 4000 units, about the length of a longhouse,
+  // which is roughly the group a scene has in it. The same reach as /ooc,
+  // which the voice service says (SPEECH in voice/headlines.js, #4238).
+  var ROLL_RANGE = 4000;
 
   /*
     The dice, and their limits.
@@ -67,8 +68,10 @@
   var ROLL_MAX_DICE = 100;
   var ROLL_DEFAULT_SIDES = 20;
 
-  function toProfile(profileId, text) {
-    post('/say', { profileId: profileId, text: text });
+  function toProfile(profileId, text, channel) {
+    var msg = { profileId: profileId, text: text };
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
   g.__thornswoodToProfile = toProfile;
@@ -178,8 +181,8 @@
 
     What never waits: /help, and /tp with nothing after it, which need no
     character; a word this server does not answer, which gets its answer now;
-    and the client's reports of a moment, /place, /burn and /chopped, because
-    a minute later they describe a moment that has passed.
+    and the client's reports of a moment, /place, /burn, /chopped and
+    /mapfound, because a minute later they describe a moment that has passed.
   */
   // On globalThis, so a hot reload keeps what was waiting. It is plain data,
   // the line and when it began to wait, so the reloaded handle() runs it.
@@ -189,15 +192,16 @@
   var HOLD_MAX = 20;
   var HOLD_ALL = 200;
   // The client's reports of a moment, never kept for later (see runsNow).
-  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked'];
+  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/mapfound'];
   // Lines from a chat connection that did not prove who it is, logged at most
   // this often per profile (#410).
   var unprovenSaid = {};
   var UNPROVEN_SAY_MS = 600000;
   // The words handle() refuses to anybody on no list (isPlaytester covers dev,
   // staff and admin too), before it ever asks for a character.
-  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/where', '/kick', '/freeze',
-    '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk'];
+  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
+    '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk',
+    '/banish', '/unbanish'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
   function passHeld(profileId) {
@@ -210,6 +214,8 @@
         word === '/restart' || word === '/shutdown') { return true; }
     if ((word === '/tp' || word === '/goto') && !parts.slice(1).join(' ').trim()) { return true; }
     if (word === '/place' || word === '/burn' || word === '/chopped') { return true; }
+    // A map marker found is judged by where the character stands now.
+    if (word === '/mapfound') { return true; }
     // "The race menu is up" is a moment too, and one replayed a minute late
     // would hold the give up for somebody who has already left it.
     if (word === '/racemenu' || word === '/racedown') { return true; }
@@ -324,9 +330,9 @@
       log('holding', word, 'for profile', profileId, 'until the character is in the world');
     }
     q.lines.push({ cmd: cmd, at: Date.now() });
-    // Said once, and never for the client's own lines: /face, a broken
-    // lockpick and the load order report are not things anybody typed.
-    if (!q.told && word !== '/face' && word !== '/tspicks' &&
+    // Said once, and never for the client's own lines: /face and the load
+    // order report are not things anybody typed.
+    if (!q.told && word !== '/face' &&
         word !== '/loadorder' && word !== '/loadorderlight' && word !== '/racedown') {
       q.told = true;
       toProfile(profileId, 'Your character is not back in the world yet. That will run ' +
@@ -384,8 +390,81 @@
                                 town: t.town + '\'s inn' };
       }
     }
-    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation cellar' };
+    // Where the dead for good arrive (#7475), so staff can go there and bring
+    // the living in for a scene.
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.ARRIVAL) {
+      out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
+                            town: 'the Soul Cairn' };
+    }
+    // The realms only a quest carries somebody into (#9767).
+    for (var q = 0; q < REALMS.length; q++) {
+      var spot = realmSpot(REALMS[q]);
+      if (!spot) { continue; }
+      out[REALMS[q].key] = { desc: REALMS[q].desc, pos: spot.pos, rot: spot.rot, town: REALMS[q].name, part: true };
+    }
+    /*
+      EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
+      found nothing: a village is no building, so BUILDING_NAME has no row for
+      it (its two houses are "Worker's House" and "Gilfre's House"), and it is
+      none of the towns above. The carriages block already holds every stop
+      with its name, its world and the spot a ride lands on, so /tp lands
+      where the carriage would. A town keeps its own spot: a stop never takes
+      a name already here, and of two stops with one name the first is kept.
+    */
+    var stops = rideStops();
+    for (var i = 0; i < stops.length; i++) {
+      var st = stops[i];
+      var name = String((st && st.name) || '');
+      var key = name.toLowerCase();
+      if (!key || Object.prototype.hasOwnProperty.call(out, key)) { continue; }
+      if (!st.world || !st.pos || st.pos.length !== 3) { continue; }
+      out[key] = { desc: st.world, pos: [st.pos[0], st.pos[1], st.pos[2]], rot: [0, 0, Number(st.rot) || 0],
+                   town: name, stop: true };
+    }
     return out;
+  }
+
+  /*
+    THE REALMS A QUEST CARRIES SOMEBODY INTO (#9767). /tp knows a building by
+    the door on its street and stands people in front of it. Two of the
+    Daedric princes' realms have no such door. The Misty Grove's one way in is
+    a door in Morvunskar that Skyrim.esm starts switched off until Sanguine's
+    quest, so /tp stood people in Morvunskar, on the wrong side of a door
+    nobody can see. Pelagius' Mind is a world of its own that no door in
+    Skyrim leads to: Sheogorath's quest moves the person there. The server
+    runs neither quest.
+
+    So each is a place here, on the spot the game itself puts somebody who
+    arrives, read out of the records the server loaded: where the Misty
+    Grove's door puts whoever walks through it (its teleport, XTEL), and in
+    Pelagius' Mind the heading marker made with the quest's teleport trigger
+    (85c53, beside 85c54 and 85c55), where it is placed (DATA). Both are only reached by somebody who may use /tp, or by whoever
+    staff send. Nothing opens a door to either.
+  */
+  var REALMS = [
+    { key: 'misty grove', name: 'the Misty Grove', desc: '3d62b:Skyrim.esm', door: '3dc45:Skyrim.esm' },
+    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' }
+  ];
+
+  /** Where somebody arrives in a realm, or null when the records do not say. */
+  function realmSpot(realm) {
+    var id = 0;
+    try { id = idOf(realm.door || realm.marker); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    if (realm.door) { return teleportOf(id); }
+    var f = fieldOf(id, 'DATA', 24);
+    return f ? spotIn(f.view, 0) : null;
+  }
+  // For /banish (banish.ts, #9812), which holds people in one of them.
+  if (typeof globalThis !== 'undefined') { globalThis.__thornswoodRealms = { list: REALMS, spot: realmSpot }; }
+
+  /** The carriages block's stops, or none while it is not loaded. */
+  function rideStops() {
+    var g = (typeof globalThis !== 'undefined') ? globalThis : null;
+    var c = g && g.__thornswoodCarriages;
+    return (c && Object.prototype.toString.call(c.STOPS) === '[object Array]') ? c.STOPS : [];
   }
 
   /*
@@ -412,6 +491,7 @@
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
     GROUPED BY BUILDING, NOT BY NAME, AND SEVEN HALLS OF THE DEAD ARE WHY.
@@ -430,31 +510,76 @@
     capitals table, and both spellings are offered: "hall of the dead" now
     lists the seven, and "hall of the dead (whiterun)" goes straight there.
   */
+  /*
+    A DUNGEON'S TIER COPIES ARE NOT PLACES OF THEIR OWN (#8100, #8101). Each
+    room of a tier copy is a cell of Thornswood-Content.esp with its original
+    room's name and doors of its own, so the door table holds it as a
+    building. Indexed here, every copied room shared its name with the
+    original, which turned "/tp redbelly" into a pick between Redbelly Mine
+    and its copy, whose only door stands inside it. A copy is reached through
+    its place's door, at the tier picked there.
+  */
+  function tierCopyRooms() {
+    var out = {};
+    var l = g.__thornswoodDungeonLoot;
+    var list = (l && l.TIER_PLACES) || [];
+    for (var i = 0; i < list.length; i++) {
+      var copies = list[i].copies || {};
+      for (var t in copies) {
+        if (!Object.prototype.hasOwnProperty.call(copies, t)) { continue; }
+        var cells = (copies[t] && copies[t].cells) || {};
+        for (var c in cells) {
+          if (Object.prototype.hasOwnProperty.call(cells, c)) { out[String(cells[c]).toLowerCase()] = true; }
+        }
+      }
+    }
+    return out;
+  }
+
   function buildNamedDoors() {
     if (namedDoors) { return namedDoors; }
     namedDoors = {};
     try {
+      var copyRoom = tierCopyRooms();
       // One entry per BUILDING first, so two buildings with one name stay two.
       var byBuilding = {};
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
+        if (copyRoom[String(building).toLowerCase()]) { continue; }
+        // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
+        // the name Bleak Falls Barrow; the real place is the Temple, which
+        // is given that name too below (#8558).
+        if (building === BLEAK_FALLS_DEMO) { continue; }
+        // A realm is in places(), at the spot inside it (#9767).
+        if (REALMS.some(function (r) { return r.desc === building; })) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
       }
 
+      /*
+        A site issued after the frozen set goes by its name and its code, as
+        its key does (#8931): 591 of them are gates the plugins never named,
+        and the code is what tells one from the next. It was part of the
+        name itself until the claim prompt showed it to everybody.
+      */
+      var tpName = function (bld) {
+        var n = String(BUILDING_NAME[bld]);
+        return Object.prototype.hasOwnProperty.call(BUILDING_CODE, bld) ? n + ', site ' + BUILDING_CODE[bld] : n;
+      };
+
       // How many buildings share each name.
       var shared = {};
       for (var b1 in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b1)) { continue; }
-        var n1 = String(BUILDING_NAME[b1]).toLowerCase();
+        var n1 = tpName(b1).toLowerCase();
         shared[n1] = (shared[n1] || 0) + 1;
       }
 
       for (var b in byBuilding) {
         if (!Object.prototype.hasOwnProperty.call(byBuilding, b)) { continue; }
-        var name = String(BUILDING_NAME[b]);
+        var name = tpName(b);
         var base = name.toLowerCase();
         var key = base;
         var shown = name;
@@ -482,6 +607,12 @@
         }
         if (namedDoors[key]) { continue; }
         namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+      }
+      // People call the Temple Bleak Falls Barrow, the name the demo room
+      // above holds, so that name leads to the Temple's doors (#8558).
+      if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
+        namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
+                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -664,6 +795,22 @@
     }
     return hit;
   }
+  function searchThings(want) {
+    var query=String(want||'').trim().toLowerCase().slice(0,80);
+    if(!query)return [];
+    var idx=buildThings(),exact=byFormId(query,'item'),seen=new Set(),rows=[];
+    if(exact&&!exact.desc)exact=null;
+    function include(item){
+      if(seen.has(item.desc))return;
+      if(exact?item.desc!==exact.desc:String(item.name).toLowerCase().indexOf(query)===-1)return;
+      seen.add(item.desc);rows.push({name:item.name,desc:item.desc});
+    }
+    Object.keys(idx).sort().forEach(function(key){include(idx[key]);});
+    Object.keys(ADMIN_ITEMS).forEach(function(key){var item=ADMIN_ITEMS[key];include({name:item[0],desc:item[1]});});
+    if(exact&&!rows.length)rows.push(exact);
+    rows.sort(function(a,b){return a.name.localeCompare(b.name)||a.desc.localeCompare(b.desc);});
+    return rows.slice(0,40);
+  }
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodResolveItem = function (name) {
     var hit = findThing(name);
     if (!hit || !hit.desc) { return { error: (hit && hit.why) || 'That item is not known.' }; }
@@ -695,7 +842,32 @@
     something with a digit in it, so no name is ever taken for an id. A bare
     id is a Skyrim.esm one, and it has to resolve in this load order.
   */
-  function byFormId(want) {
+  /*
+    WHAT A FORM ID MAY NAME (#6746, #9549). The id has to be a record of the
+    kind asked for: an item a pack can hold for /give and its kin, a creature
+    or a person for /spawn. On Main on 18 Dec 2026 "/give 100000", meant as
+    gold, read 100000 as an id and put two of 100000:Skyrim.esm in a pack,
+    a record that is not an item. No game can hold one, so every later
+    login's outfit restore waited on it and gave up (thornswood-outfit.log,
+    "pack-entries", baseId 1048576), and none of that person's changes of
+    clothes reached the server for two sessions: a cloak taken off came back
+    on, and the other person saw an outfit that was not theirs.
+  */
+  var ITEM_RECORDS = { ARMO: 1, WEAP: 1, AMMO: 1, MISC: 1, ALCH: 1, INGR: 1, BOOK: 1, KEYM: 1, SLGM: 1, SCRL: 1, LIGH: 1 };
+  var LIGHT_CARRIED = 0x2;
+  function recordKind(id) {
+    var res = null;
+    try { res = mp.lookupEspmRecordById(id); } catch (e) { res = null; }
+    var rec = res && res.record;
+    if (!rec || !rec.type) { return ''; }
+    if (rec.type !== 'LIGH') { return String(rec.type); }
+    // A light is an item only when it can be carried (a torch).
+    var data = null;
+    (rec.fields || []).forEach(function (f) { if (String(f.type) === 'DATA' && !data) { data = f.data; } });
+    var carried = data && data.length >= 16 && ((data[12] | (data[13] << 8)) & LIGHT_CARRIED);
+    return carried ? 'LIGH' : 'LIGH (not carried)';
+  }
+  function byFormId(want, kind) {
     var m = /^(?:0x)?([0-9a-f]{1,6})(?::(\S+\.es[mpl]))?$/i.exec(String(want).trim());
     // A digit in it, so a name like bed or cab is never taken for an id.
     if (!m || !/[0-9]/.test(m[1])) { return null; }
@@ -709,7 +881,12 @@
     var desc = parseInt(m[1], 16).toString(16) + ':' + file;
     var id = 0;
     try { id = idOf(desc); } catch (e) { id = 0; }
-    return id ? { name: desc, desc: desc } : null;
+    if (!id) { return null; }
+    var type = recordKind(id);
+    var actor = kind === 'actor';
+    if (actor ? type === 'NPC_' : ITEM_RECORDS[type] === 1) { return { name: desc, desc: desc }; }
+    return { why: (type ? desc + ' is a ' + type + ' record, not ' : 'No record has the id ' + desc + ', so it is not ') +
+      (actor ? 'a creature or a person.' : 'an item. For an amount of something, put the count after its name: /give gold 100000.') };
   }
 
   /** The town a building's hold is named after, or ''. */
@@ -725,33 +902,95 @@
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that resolves to a real
-    position wins, with an OUTSIDE door preferred over an inside one. A door
-    in a plugin that is not in this load order simply answers 0 from idOf and
+    Every door is tried in turn and the first one that has a spot in front
+    of it wins, with an OUTSIDE door preferred over an inside one. A door in
+    a plugin that is not in this load order simply answers 0 from idOf and
     is skipped, which is how this stays correct when the collection changes
     without anybody maintaining a second list.
+
+    WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
+    door's position. A door reference's position is the middle of its mesh,
+    so landing there put people in the wall of the doorway (Arnleif and Sons
+    in Markarth, Dev, 29 Nov). Every load door carries a teleport (its XTEL):
+    the door it leads to, and the spot and facing the game puts somebody on
+    who walks through it, which is in front of THAT door. So the spot in
+    front of a door is the one in the teleport of the door it is paired
+    with, facing away from the door, read out of the records the server
+    loaded. Bleak Falls, Labyrinthian and Redbelly Mine each had that spot
+    copied in by hand (#8558, #8712, #8585); they are now read like every
+    other door.
+
+    A door is a place to stand only when its pair leads back to it. A door
+    with no teleport (a gate standing on open ground, a door between two
+    rooms) has no such spot in the records, so it is not one. Measured over
+    the content build's doors.json (7 Dec): all 2,774 load doors pair back,
+    and every one of the 807 buildings with a door on the street has a load
+    door there.
   */
+  function teleportOf(id) {
+    var f = fieldOf(id, 'XTEL', 28);
+    if (!f) { return null; }
+    var to = 0;
+    try { to = Number(f.toGlobal(f.view.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+    if (!to) { return null; }
+    var spot = spotIn(f.view, 4);
+    return { to: to, pos: spot.pos, rot: spot.rot };
+  }
+
+  /* One field of a placed reference's record, at least that many bytes long, or null. */
+  function fieldOf(id, type, least) {
+    var found = null;
+    try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
+    var rec = found && found.record;
+    if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
+    for (var i = 0; i < rec.fields.length; i++) {
+      var f = rec.fields[i];
+      if (!f || f.type !== type || !f.data || f.data.length < least) { continue; }
+      return { view: new DataView(f.data.buffer, f.data.byteOffset, f.data.length),
+               toGlobal: function (x) { return found.toGlobalRecordId(x); } };
+    }
+    return null;
+  }
+
+  /* A position and a facing as a record holds them, six floats, the facing in degrees. */
+  function spotIn(v, at) {
+    var deg = 180 / Math.PI;
+    return {
+      pos: [v.getFloat32(at, true), v.getFloat32(at + 4, true), v.getFloat32(at + 8, true)],
+      rot: [v.getFloat32(at + 12, true) * deg, v.getFloat32(at + 16, true) * deg, v.getFloat32(at + 20, true) * deg]
+    };
+  }
+
+  /* The door's cell, and the spot in front of it, or { none } when it has none. */
+  function doorAt(doorDesc) {
+    var id = 0;
+    try { id = idOf(doorDesc); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    var cell = '';
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    if (!cell) { return null; }
+    var through = teleportOf(id);
+    var back = through ? teleportOf(through.to) : null;
+    if (!back || back.to !== (id >>> 0)) { return { desc: cell, none: true }; }
+    return { desc: cell, pos: back.pos, rot: back.rot };
+  }
+
   function namedPlace(key) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null;
+    var inside = null, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
-      var id = 0;
-      try { id = idOf(entry.doors[i]); } catch (e) { id = 0; }
-      if (!id) { continue; }
-      var pos = null, cell = '';
-      try {
-        pos = mp.get(id, 'pos');
-        cell = String(mp.get(id, 'worldOrCellDesc') || '');
-      } catch (e) { continue; }
-      if (!pos || !cell) { continue; }
-      var found = { desc: cell, pos: [pos[0], pos[1], pos[2]], rot: [0, 0, 0],
-                    town: entry.name };
+      var at = doorAt(entry.doors[i]);
+      if (!at) { continue; }
+      if (at.none) { noSpot = true; continue; }
+      at.town = entry.name;
       // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return found; }
-      if (!inside) { inside = found; }
+      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
+      if (!inside) { inside = at; }
     }
-    return inside;
+    if (inside) { return inside; }
+    return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
+                           'no spot in front of one to stand on.' } : null;
   }
 
   /*
@@ -763,6 +1002,10 @@
     sending somebody to the wrong Hall of the Dead is worse than asking.
   */
   function findPlace(want) {
+    want = String(want || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+    // The exterior is Serpent's Bluff Redoubt, while its destination doors
+    // are indexed under the interior name Serpent's Bluff Ruins.
+    if (want === "serpent's bluff redoubt") { want = "serpent's bluff ruins"; }
     var table = places();
     if (Object.prototype.hasOwnProperty.call(table, want)) {
       return { where: table[want] };
@@ -770,27 +1013,35 @@
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
       var exact = namedPlace(want);
+      if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
     }
+    // Part of a stop's name (#7172) or a realm's (#9767) counts as part of a building's does.
     var hits = [];
+    for (var sk in table) {
+      if (!Object.prototype.hasOwnProperty.call(table, sk) || !(table[sk].stop || table[sk].part)) { continue; }
+      if (sk.indexOf(want) !== -1) { hits.push({ stop: sk, name: table[sk].town }); }
+    }
     for (var key in named) {
       if (!Object.prototype.hasOwnProperty.call(named, key)) { continue; }
-      if (key.indexOf(want) !== -1) { hits.push(key); }
+      if (key.indexOf(want) !== -1) { hits.push({ key: key, name: named[key].name }); }
       if (hits.length > 12) { break; }
     }
     if (!hits.length) {
-      return { why: 'No place called that. Try a town, or part of a building\'s name: ' +
+      return { why: 'No place called that. Try a town, a carriage stop, or part of a building\'s name: ' +
                     'bannered, jorrvaskr, understone.' };
     }
     if (hits.length === 1) {
-      var one = namedPlace(hits[0]);
+      if (hits[0].stop) { return { where: table[hits[0].stop] }; }
+      var one = namedPlace(hits[0].key);
+      if (one && one.why) { return one; }
       return one ? { where: one }
-                 : { why: named[hits[0]].name + ' has no door the server can find.' };
+                 : { why: hits[0].name + ' has no door the server can find.' };
     }
     var names = [];
-    for (var h = 0; h < hits.length && h < 10; h++) { names.push(named[hits[h]].name); }
+    for (var h = 0; h < hits.length && h < 10; h++) { names.push(hits[h].name); }
     return { why: 'Which one: ' + names.join(', ') +
                   (hits.length > 10 ? ', and more' : '') + '.' };
   }
@@ -825,7 +1076,9 @@
     if (typeof text !== 'string' || text.length > maximum || text.indexOf(word + ' ') !== 0) return null;
     var value;
     try { value = JSON.parse(text.slice(word.length + 1)); } catch (e) { return null; }
-    if (!Array.isArray(value) || value.length !== fields) return null;
+    // fields 0: any length, for a word whose handler checks the length of
+    // each kind it takes (submitBoard, #9818).
+    if (!Array.isArray(value) || (fields && value.length !== fields)) return null;
     return value;
   }
   function journalCommand(soc, actorId, profileId, parts, text) {
@@ -833,7 +1086,7 @@
     var s = soc.stateOf(actorId);
 
     if (!verb || verb === 'list') {
-      if (!s.journals.length) { return 'No journals yet. J opens them, and New journal starts one.'; }
+      if (!s.journals.length) { return 'No journals yet. New journal, on Journal in the Esc menu, starts one.'; }
       var names = [];
       for (var i = 0; i < s.journals.length; i++) {
         names.push(s.journals[i].title + ' (' + s.journals[i].pages.length + ')');
@@ -852,6 +1105,8 @@
       }
       return made.why || ('Started ' + made.journal.title + '.');
     }
+
+    if((verb==='pin'||verb==='unpin')&&parts.length===4&&typeof soc.pinJournal==='function')return soc.pinJournal(actorId,parts[2],parts[3],verb==='unpin');
 
     if (verb === 'drop') {
       return soc.dropJournal(actorId, String(parts[2] || '')) ? 'Thrown away.' : 'No such journal.';
@@ -899,7 +1154,11 @@
       return '';
     }
 
-    if (verb === 'share' || verb === 'unshare') {
+    if(verb==='delegate') {
+      if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
+      return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
+    }
+    if (verb === 'share' || verb === 'unshare' || verb === 'shareaccess') {
       var jid2 = String(parts[2] || '');
       var pid2 = String(parts[3] || '-');
       var who = parts.slice(4).join(' ').trim();
@@ -918,6 +1177,11 @@
         return 'Not shared any more.';
       }
 
+      if(verb==='shareaccess') {
+        var mode=String(parts[4]||''), target=String(parts[5]||'');
+        if(parts.length!==6)return 'Choose one recipient and access level.';
+        return soc.share(actorId,jid2,pid2==='-'?'':pid2,target,mode)||'Share access saved.';
+      }
       var resolved = soc.resolveShare(actorId, who);
       if (!resolved.pid) { return resolved.why || 'Share with which friend?'; }
       var refused = soc.share(actorId, jid2, pid2 === '-' ? '' : pid2, resolved.pid);
@@ -926,7 +1190,7 @@
       if (there) {
         try {
           say(there, soc.nameOfPerson(actorId) + ' shared ' +
-              (pid2 === '-' ? 'a journal' : 'a page') + ' with you. Press J.');
+              (pid2 === '-' ? 'a journal' : 'a page') + ' with you. It is on Journal in the Esc menu.');
         } catch (e) { }
       }
       // The name they are on now, then the one the list kept (#1695).
@@ -941,18 +1205,13 @@
     WHERE THE HELP IS, and the commands people still type (#1633). The answer
     to /help and /commands, and the end of the answer to a word nobody has.
 
-    The help panel's key is HelpKey in Thornswood.ini, 65 by default, which is
-    F7; the server cannot see a rebind, so it names the default and says where
-    it moves. tests/test-1633-help-panel.js holds the F7 here to the ini, the
-    in-game Settings panel and the plugin. The commands are PLAYER_WORDS, the one list,
+    The help is the Help tab of the Esc menu. The commands are PLAYER_WORDS, the one list,
     and nothing else. A tester or dev is told their own as well, and nobody
     else is: naming /tp to somebody it then refuses was the first thing a new
     person learned about this server.
   */
   function helpLine(profileId) {
-    return 'Help is a panel: F7 opens it, unless you moved it on Settings in ' +
-           'the game, and so does Help on the K, P or J panel. Typed in the ' +
-           'chat: ' + PLAYER_WORDS.join(', ') + '.' +
+    return 'Help is in the Esc menu: press Escape, then Help. Typed in the chat: ' + PLAYER_WORDS.join(', ') + '.' +
            (isPlaytester(profileId)
              ? ' You are ' + roleOf(profileId) + ': /tp <place> moves you and /tp on ' +
                'its own lists the places, /give and /spawn make things, and /where ' +
@@ -974,7 +1233,7 @@
       try {
         var cg = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodChargen;
         var faceActor = actorOf(profileId);
-        if (cg && cg.faceDone && faceActor) { cg.faceDone(faceActor); }
+        if (cg && cg.faceDone && faceActor) { cg.faceDone(faceActor, arg === 'done' && parts.length === 3 ? parts[2] : undefined); }
       } catch (eFace) { log('/face failed:', eFace); }
       return;
     }
@@ -1037,6 +1296,13 @@
       return false;
     }
 
+    if (word === '/event-v1') {
+      if (!needCharacter()) return;
+      var events = g.__thornswoodEvents;
+      if (events) events.command(actorId, profileId, cmd);
+      return;
+    }
+
     if (word === '/party-action-v1') {
       if (!needCharacter()) return;
       var partyApi = g.__thornswoodSocial;
@@ -1053,6 +1319,25 @@
       return;
     }
 
+    if(word==='/myquests'){
+      if(!needCharacter())return;
+      var questApi=g.__thornswoodQuests;
+      if(parts[1]==='leave'&&questApi&&questApi.abandonFromJournal){
+        var left=questApi.abandonFromJournal(actorId,String(parts[2]||''),String(parts[3]||''));
+        toProfile(profileId,left.ok?'You hand back the guild work.':'That work could not be handed back.');
+      }
+      if(parts[1]==='board-leave'&&g.__thornswoodProperty&&g.__thornswoodProperty.dropJob&&parts.length===4&&/^\d+$/.test(parts[3])){
+        g.__thornswoodProperty.dropJob(['/dropjob',parts[3],parts[2]],actorId,profileId,toProfile);
+      }
+      var characterApi=g.__thornswoodCharacter;
+      if(characterApi&&characterApi.stateOf&&characterApi.writeState)characterApi.writeState(actorId,characterApi.stateOf(actorId),true);
+      return;
+    }
+    if(word==='/jailoffice'){
+      if(!needCharacter())return;
+      var lawApi=g.__thornswoodProperty;if(lawApi&&lawApi.command)lawApi.command(word,parts,actorId,profileId,toProfile,cmd);
+      var ca=g.__thornswoodCharacter;if(ca&&ca.stateOf&&ca.writeState)ca.writeState(actorId,ca.stateOf(actorId),true);return;
+    }
     if (word === '/journal-write-v1') {
       // Exact JSON strings, including leading/trailing whitespace and literal
       // backslashes. Nothing here passes through the legacy title/body codec.
@@ -1078,7 +1363,11 @@
 
     if (word === '/board-submit-v1') {
       if (!needCharacter()) return;
-      var submitPayload = savedTextPayload(cmd.text, word, 8200, 6) || savedTextPayload(cmd.text, word, 8200, 7);
+      // Its length is the kind's (a letter 6, a haul 7, a parcel 10), and
+      // submitBoard checks it, so it is read here whatever its length: a
+      // count here as well left out the parcel, which no board could send
+      // (#9818).
+      var submitPayload = savedTextPayload(cmd.text, word, 8200, 0);
       var submitProperty = g.__thornswoodProperty;
       if (!submitPayload || !submitProperty || !submitProperty.submitBoard) {
         toProfile(profileId, 'That board submission is invalid or unavailable. Keep your draft.'); return;
@@ -1089,11 +1378,12 @@
 
     if (word === '/board-post-v1') {
       if (!needCharacter()) return;
-      var postPayload = savedTextPayload(cmd.text, word, 8200, 5);
+      var postPayload = savedTextPayload(cmd.text, word, 8200, 5) || savedTextPayload(cmd.text, word, 8200, 6);
       var propertyPosts = g.__thornswoodProperty;
-      if (!postPayload || (postPayload[0] !== 'notice' && postPayload[0] !== 'job') ||
+      if (!postPayload || (postPayload[0] !== 'proclamation' && postPayload.length !== 5) || (postPayload[0] !== 'notice' && postPayload[0] !== 'job' && postPayload[0] !== 'wanted' && postPayload[0] !== 'proclamation') ||
           !Number.isSafeInteger(postPayload[1]) || postPayload[1] < 0 ||
-          (postPayload[0] === 'notice' && postPayload[1] !== 0) ||
+          ((postPayload[0] === 'notice' || postPayload[0] === 'proclamation') && postPayload[1] !== 0) ||
+          (postPayload[0] === 'proclamation' && [0,7,30].indexOf(postPayload[5]) < 0) ||
           typeof postPayload[2] !== 'string' || typeof postPayload[3] !== 'string' ||
           postPayload[2].length > 60 || postPayload[3].length > 600 ||
           typeof postPayload[4] !== 'string' || !/^[a-z][a-z0-9-]{0,39}$/.test(postPayload[4])) {
@@ -1105,7 +1395,7 @@
         return;
       }
       propertyPosts.postExact(postPayload[0], postPayload[1], postPayload[2], postPayload[3],
-                              postPayload[4], actorId, profileId, toProfile);
+                              postPayload[4], actorId, profileId, toProfile, postPayload[5]);
       return;
     }
 
@@ -1128,22 +1418,6 @@
       return;
     }
 
-    // A lockpick that broke in somebody's game.
-    //
-    // Not a human command. The plugin sends it, so it answers nothing, says
-    // nothing back, and is deliberately absent from the help text.
-    //
-    // The server owns the pack. Skyrim destroys the pick in the person's own
-    // game and the server never hears about it, so the next inventory re-apply
-    // hands it straight back. That is why picks were endless and why a lock
-    // could be worked forever. There is no message for this: all 34 types in
-    // the protocol were read and none of them say an item was destroyed, so
-    // the only route a fact has from a person's game to here is this queue.
-    //
-    // The profile id is the one the voice service stamped from the connection
-    // rather than a number in the text, so the worst a modified client can do
-    // with this is throw away its own lockpicks. It is capped anyway, and
-    // takeItem refuses when the pack does not hold that many.
     // Profession, class and the tree. The character block owns these
     // words; it gets the same actor and profile id this function has.
     try {
@@ -1166,7 +1440,7 @@
       The world hooks replaced the words that drove the needs block, as they
       were always meant to (#1631): eating and drinking is the item (the
       engine's mp.onEatItem, #3136), the meters are the four bars and the
-      Body page on K, and the bard is somebody the needs block sees playing
+      Body page in the Esc menu, and the bard is somebody the needs block sees playing
       on the emote wheel.
 
       /rest    sent by the plugin when somebody sits or lies down, and
@@ -1176,22 +1450,26 @@
     */
     /*
       NOT A COMMAND ANYBODY TYPES. The client reports where somebody is
-      standing, as far as temperature cares: fire, indoors, rain, snow, water.
-      The server cannot know any of it, the same way it cannot see the axe
-      fall at a chopping block, so it is told. Registered in WORDS so the
-      dispatcher answers it, and kept out of PLAYER_WORDS so /help never
-      invites anybody to type it.
+      standing, as far as temperature cares: indoors, rain, snow, water. The
+      server cannot see the weather or the water around them, the same way it
+      cannot see the axe fall at a chopping block, so it is told. Registered
+      in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
+      /help never invites anybody to type it. The fire (#4940), the room, the
+      roof and the height (#7805) are the server's own measures: the line's
+      last three fields, the client's roof, height and fire distance, are not
+      passed on, so typed ones change nothing, and a room is never taken out
+      of doors.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
       if (pl && pl.place && actorId) {
-        // kind, the weather's form id in hex, night, roof, height. Everything
-        // after the word is optional: a client from before the weather half
-        // existed sends the word alone and simply has no wind.
+        // kind, the weather's form id in hex, night.
         try {
-          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5], parts[6]);
-        } catch (e) { }
+          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
@@ -1199,16 +1477,22 @@
     /*
       The client saying it is on fire, so the server can pass it on.
 
-      Not something anybody types, the same as /place: the server cannot see a
-      fire and the client cannot see who is standing next to it, so each end
-      reports the half it can. Kept out of PLAYER_WORDS for the same reason,
-      and typing it by hand sets you alight, which is its own answer.
+      Not something anybody types, the same as /place, and kept out of
+      PLAYER_WORDS for the same reason. Anybody can type it all the same, so
+      the server takes "I am alight" only where it can show the fire: in a
+      flame's coals where it has them, or inside a catch it gave them
+      (reportBurning in the needs block, #4722). A typed /burn 1 anywhere
+      else sets nobody alight, warms nobody and times no burn. /burn 0 is
+      always taken: it only ever puts a fire out.
     */
     if (word === '/burn') {
       var bn = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
-      if (bn && bn.setBurning && actorId) {
-        try { bn.setBurning(actorId, String(parts[1] || '') === '1'); } catch (e) { }
+      var burnOn = String(parts[1] || '') === '1';
+      var burnTaken = false;
+      if (bn && bn.reportBurning && actorId) {
+        try { burnTaken = bn.reportBurning(actorId, burnOn); } catch (e) { log('/burn could not be judged:', e); }
       }
+      if (!burnTaken) { return true; }
       /*
         AND THE SAME TWO REPORTS TIME THE FIRE, so a fire that dealt 30 or
         more is a bad burn afterwards (#1383). See burning() in the injury
@@ -1235,7 +1519,67 @@
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      The door into a dungeon (#8088). Sent by the dungeon panel's Enter and
+      Turn back as /dungeon enter and /dungeon back; nobody types it. The
+      dungeon entry block answers it.
+    */
+    /*
+      A stray's or a pet's panel (#8109): Tame, Stay here, Follow me, Let it
+      go and Close send /pet and the button; nobody types it. The pets block
+      answers it.
+    */
+    if (word === '/pet') {
+      var petPanel = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodPets;
+      if (!petPanel) { toProfile(profileId, 'Pets are not running on this server.'); return true; }
+      try { petPanel.command(parts, actorId, profileId, toProfile); } catch (ePet) {
+        log('/pet threw:', ePet);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    if (word === '/dungeon') {
+      var dungeonDoor = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonEntry;
+      if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
+        log('/dungeon threw:', eDungeon);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      The carcass panel (#9215). Sent by its step buttons as /carcass dress,
+      skin, harvest or butcher, and by Close as /carcass close; nobody types
+      it. The carcass block (carcass.ts) answers it.
+    */
+    if (word === '/carcass') {
+      var carcassWork = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodCarcass;
+      if (!carcassWork) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { carcassWork.command(parts, actorId, profileId, toProfile); } catch (eCarcass) {
+        log('/carcass threw:', eCarcass);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      Built dungeons (the Server Mechanics package's dungeons, 14 Dec 2026).
+      /dungeons alone opens the dungeon panel; its buttons send the rest.
+      The dungeons block answers it, after the start poses block.
+    */
+    if (word === '/dungeons') {
+      var built = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeons;
+      if (!built) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { built.command(parts, actorId, profileId, toProfile); } catch (eBuilt) {
+        log('/dungeons threw:', eBuilt);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -1250,7 +1594,7 @@
       if (!accord) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { accord.command(word, parts, actorId, profileId, toProfile, cmd); } catch (eAccord) {
         log(word + ' threw:', eAccord);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -1275,11 +1619,30 @@
       Refuse send them, so they are in WORDS and not in PLAYER_WORDS.
     */
     if (word === '/merchant') {
+      // The generic NPC press is also a fallback when the client's driver
+      // base table is unavailable or the driver appearance has changed.
+      if (actorId && parts.length === 3 && String(parts[1]).toLowerCase() === 'e' && /^[0-9a-f]+$/i.test(String(parts[2]))) {
+        var target = parseInt(parts[2], 16) >>> 0, driverBase = '';
+        try { driverBase = mp.get(target, 'baseDesc'); } catch (e) { log('NPC press target could not be read:', String(e)); }
+        var drivers = globalThis.__thornswoodCarriages;
+        if (drivers && drivers.activate && drivers.activate(actorId, target, driverBase, function(line) { toProfile(profileId, line); }, 'command')) return true;
+      }
       /*
         E on a person is also the first errand's Cook (#3166), whether or not
         trading is running: the first steps block answers the Cook's words
         for the one Cook of their errand, in reach, and nothing for anybody else.
       */
+      /*
+        E on a stray in a den or on a pet (#8109): the pets block opens its
+        panel, or says whose pet it is, and nothing else answers that press.
+      */
+      var petsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodPets;
+      if (actorId && petsApi && petsApi.pressed && String(parts[1] || '').toLowerCase() === 'e') {
+        var petPressed = false;
+        try { petPressed = petsApi.pressed(actorId, parseInt(String(parts[2] || ''), 16) || 0); }
+        catch (ePets) { log('pets threw at a press on', parts[2], ':', ePets); }
+        if (petPressed) { return true; }
+      }
       var stepsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFirstSteps;
       if (actorId && stepsApi && stepsApi.spoke && String(parts[1] || '').toLowerCase() === 'e') {
         var cookLine = null;
@@ -1316,6 +1679,17 @@
       return true;
     }
 
+    // The lock key at a water whose line offers a fish trap (#4655): set one
+    // or take it up. Never typed. The scripted activators block answers it.
+    if (word === '/trap') {
+      var trapsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTraps;
+      if (!trapsApi || !trapsApi.command) { toProfile(profileId, 'Fish traps are not running on this server.'); return true; }
+      if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+      var trapSaid = trapsApi.command(parts, actorId);
+      if (trapSaid) { toProfile(profileId, trapSaid); }
+      return true;
+    }
+
     if (word === '/cart') {
       var cartsApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTradeCarts;
       if (!cartsApi || !cartsApi.command) { toProfile(profileId, 'Trade carts are not running on this server.'); return true; }
@@ -1347,27 +1721,40 @@
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no') {
+        word === '/captions' || word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
       var mine = soc.profileOf(actorId);
       var rest = parts.slice(1).join(' ').trim();
 
-      /* Say yes to whatever is standing. One word for all three offers,
-         because somebody being asked does not care which system asked. */
-      if (word === '/yes' || word === '/no') {
-        var o = soc.standingOffer(mine);
-        if (!o) { toProfile(profileId, 'Nobody has asked you anything.'); return true; }
-        delete soc.offers[mine];
+      // An unqualified answer takes the newest offer. A prompt supplies its
+      // own ID and an expired or repeated answer cannot take another offer.
+      if (word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        var exact = word === '/request-answer-v1';
+        var answer = exact ? /^(yes|no) ([a-f0-9]{32})$/.exec(rest) : null;
+        if ((exact && !answer) || (!exact && rest)) {
+          toProfile(profileId, 'That request is invalid.');
+          return true;
+        }
+        var o = soc.takeOffer(mine, answer ? answer[2] : '');
+        if (!o) {
+          toProfile(profileId, exact ? 'That request has gone.' : 'Nobody has asked you anything.');
+          if (exact) { soc.push(actorId); }
+          return true;
+        }
+        soc.push(actorId);
         var themActor = soc.actorForProfile(o.from);
-        if (word === '/no') {
+        if (word === '/no' || (answer && answer[1] === 'no')) {
           if (o.kind === 'book') {
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
           }
           toProfile(profileId, 'You turned ' + o.fromName + ' down.');
-          if (themActor) { say(themActor, soc.nameOfPerson(actorId) + ' said no.'); }
+          // A book's owner asked by name, so the book's answers say it (#7476).
+          if (themActor) {
+            say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
+          }
           return true;
         }
         /* A book invite stands for 45 seconds even if the person who asked
@@ -1384,6 +1771,7 @@
           return true;
         }
         if (!themActor) { toProfile(profileId, o.fromName + ' has gone.'); return true; }
+        if (soc.blockedBetween(actorId, themActor)) { toProfile(profileId, 'That person is not accepting your requests.'); return true; }
         if (o.kind === 'friend') {
           /* BOTH SIDES, because a friends list with one name in it is a
              follower list. Somebody who said yes is a friend of the person
@@ -1406,7 +1794,7 @@
           var joined = soc.joinParty(o.from, mine);
           if (joined) { toProfile(profileId, joined); return true; }
           toProfile(profileId, 'You joined ' + o.fromName + "'s party.");
-          say(themActor, soc.nameOfPerson(actorId) + ' joined your party.');
+          say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your party.');
         } else if (o.kind === 'trade') {
           var tr = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTrade;
           if (!tr || !tr.begin) { toProfile(profileId, 'Trading is not running on this server.'); return true; }
@@ -1458,7 +1846,7 @@
         var names = [];
         for (var pi = 0; pi < pp.members.length; pi++) {
           var pa = soc.actorForProfile(pp.members[pi]);
-          names.push(pa ? soc.nameOfPerson(pa) : 'somebody offline');
+          names.push(pa ? soc.nameSeenBy(actorId, pa) : 'somebody offline');
         }
         toProfile(profileId, 'Your party: ' + names.join(', ') +
                   '. ' + soc.partyNear(actorId) + ' of them here with you.');
@@ -1548,6 +1936,24 @@
         return true;
       }
       /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the switches on Voice, on Settings in the Esc menu.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
         A VOICE MUTE TAKES THE SAME PEOPLE AS TEXT AND A NAME (#1628): a
         friend, somebody standing here, or somebody already on your muted
         list, online or not. It is kept on the character the same as those
@@ -1559,6 +1965,15 @@
         telling somebody they have been muted turns it into an argument.
       */
       if (word === '/mute') {
+        var blockCommand = /^(block|unblock) ([1-9][0-9]*)$/.exec(rest);
+        if (blockCommand) {
+          var blockPid = Number(blockCommand[2]);
+          var blockResult = Number.isSafeInteger(blockPid) && soc.setBlocked(actorId, blockPid,
+            soc.resolveKnown(actorId, String(blockPid)).name, blockCommand[1] === 'block');
+          toProfile(profileId, blockResult ? (blockCommand[1] === 'block' ? 'Character blocked.' : 'Character unblocked.') :
+            'Could not change the block.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
@@ -1669,7 +2084,8 @@
       var them = found.actorId;
       if (them === actorId) { toProfile(profileId, 'That is you.'); return true; }
       var theirPid = soc.profileOf(them);
-      var theirName = soc.nameOfPerson(them);
+      // As you know them: Stranger until they are your friend (#7476).
+      var theirName = soc.nameSeenBy(actorId, them);
 
       if (word === '/friend' && soc.isFriend(actorId, theirPid)) {
         soc.dropFriend(actorId, theirPid);
@@ -1683,7 +2099,7 @@
          check of the same thing, for an ask that left as they joined. */
       var askerParty = word === '/party' ? soc.partyOf(mine) : null;
       if (askerParty && askerParty.members.indexOf(theirPid) !== -1) {
-        toProfile(profileId, theirName + ' is already in your party.');
+        toProfile(profileId, soc.nameInLine(actorId, them, true) + ' is already in your party.');
         return true;
       }
 
@@ -1693,9 +2109,13 @@
       var asked = kind === 'friend' ? 'wants to be friends'
                 : (kind === 'party' ? 'is asking you to join their party'
                                     : 'is offering to trade');
-      say(them, soc.nameOfPerson(actorId) + ' ' + asked + '. Accept or refuse on the prompt.');
-      notify(them, soc.nameOfPerson(actorId) + ' ' + asked);
-      toProfile(profileId, 'Asked ' + theirName + '. They have ' +
+      /* A friend request is them introducing themselves, so it says their
+         name; a party invite or a trade offer from somebody you do not know
+         says a stranger (#7476, Patrick 29 Nov). */
+      var asker = kind === 'friend' ? soc.nameOfPerson(actorId) : soc.nameInLine(them, actorId, true);
+      say(them, asker + ' ' + asked + '. Accept or refuse on the prompt.');
+      notify(them, asker + ' ' + asked);
+      toProfile(profileId, 'Asked ' + soc.nameInLine(actorId, them, false) + '. They have ' +
                 Math.round(soc.SOCIAL.offerFor / 1000) + ' seconds.');
       soc.push(actorId);
       soc.push(them);
@@ -1708,11 +2128,11 @@
     if (word === '/maneuver') {
       var mvs = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodManeuvers;
       if (!mvs || !mvs.use) {
-        toProfile(profileId, 'Maneuvers are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Maneuvers are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       if (!needCharacter()) { return true; }
-      toProfile(profileId, mvs.use(actorId, parts[1]));
+      toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
       return true;
     }
 
@@ -1750,7 +2170,7 @@
         it. See "beds" in the property block.
       */
       if (!beds || !beds.rest) {
-        toProfile(profileId, 'Beds are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Beds are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var restSaid = beds.rest(actorId, Number(profileId) || 0);
@@ -1762,7 +2182,7 @@
       THE NEEDS BARS AS TEXT (#2267). Typed, by somebody who hid the bars on
       Settings in the game, or anybody else: Patrick's exception to
       "buttons, not commands" on 11 Oct, because it is another view of the
-      bars and the Body page on K rather than something done in the world.
+      bars and the Body page in the Esc menu rather than something done in the world.
       /need is the same. It reads and says; it changes nothing. See textView
       in the needs block.
     */
@@ -1771,6 +2191,33 @@
       if (!needsSaid || !needsSaid.textView) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!needCharacter()) { return true; }
       toProfile(profileId, needsSaid.textView(actorId));
+      return true;
+    }
+
+    /*
+      The game found a map marker (#9059). Not something anybody types, and
+      kept out of PLAYER_WORDS: the map markers block keeps it only when the
+      character stands by that marker now. It answers nothing, because the
+      game has already shown the marker.
+    */
+    /*
+      Favourites marked or taken off in a menu (#9059). Not something anybody
+      types, and kept out of PLAYER_WORDS: the favourites block keeps a mark
+      only on what the character could mark. It answers nothing, because the
+      game has already shown the change.
+    */
+    if (word === '/favs') {
+      var fv = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFavourites;
+      if (fv && fv.changed && actorId) {
+        try { fv.changed(actorId, parts.slice(1)); } catch (e) { log('/favs could not be judged:', e); }
+      }
+      return true;
+    }
+    if (word === '/mapfound') {
+      var mm = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMapMarkers;
+      if (mm && mm.found && actorId) {
+        try { mm.found(actorId, String(parts[1] || '')); } catch (e) { log('/mapfound could not be judged:', e); }
+      }
       return true;
     }
 
@@ -1796,32 +2243,11 @@
       return;
     }
 
-    if (word === '/tspicks') {
-      if (!needCharacter()) { return; }
-      var picks = Math.max(1, Math.min(20, Number(parts[1]) || 1));
-      if (takeItem(actorId, 'a:Skyrim.esm', picks)) {
-        log('spent ' + picks + ' lockpick(s) for ' + actorId.toString(16));
-      }
-      return;
-    }
-
-    // A property door's lock opened on this person's machine: a pick
-    // (#2680). The property block checks it all again and sends the
-    // holder word if it counts.
-    if (word === '/tspicked') {
-      if (!needCharacter()) { return; }
-      var propPick = g.__thornswoodProperty;
-      if (propPick && propPick.picked) {
-        try { propPick.picked(actorId, profileId, parts[1]); } catch (ePick) { log('/tspicked failed:', ePick); }
-      }
-      return;
-    }
-
     if (word === '/where') {
       // A dev's and a tester's tool, refused to everybody else the way
       // /give and /spawn are (#1633).
-      if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+      if (g.__thornswoodStaffPermissions ? !g.__thornswoodStaffPermissions.allows(profileId,g.__thornswoodStaffPermissions.forCommand(word,parts),'playtester') : !isPlaytester(profileId)) {
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       if (!needCharacter()) { return; }
@@ -1845,8 +2271,9 @@
       person (#412). The staff block at the end of this file does the work
       and says whether it took the line; it reuses /give's, /spawn's and
       /tp's lookups, handed over here. A /give, /spawn, /tp or /goto that
-      names no person goes on to the branches below, and /ooc or /roll from
-      somebody staff silenced stops here.
+      names no person goes on to the branches below, and /roll from somebody
+      staff silenced stops here. Their /ooc never arrives: the voice service
+      says it, and holds it back from them itself (#4238).
     */
     var commandTools = g.__thornswoodCommandTools;
     if (commandTools && commandTools.command(cmd, word, parts, profileId, actorId)) { return; }
@@ -1854,10 +2281,35 @@
     if (staffCmd) {
       try {
         if (staffCmd.command(cmd, word, parts, profileId, actorId, isStaff,
-                             { findThing: findThing, findBeast: findBeast,
+                             { findThing: findThing, searchThings:searchThings, findBeast: findBeast,
                                byFormId: byFormId, findPlace: findPlace,
                                beastName: beastName })) { return; }
       } catch (eStaff) { log('staff command failed:', eStaff); }
+    }
+
+    if (word === '/p') {
+      if (!needCharacter()) { return; }
+      var partyChat = g.__thornswoodSocial;
+      var party = partyChat && partyChat.partyOf(profileId);
+      if (cmd.proven !== true) return;
+      if (!staffCmd || staffCmd.silencedFor(profileId)) {
+        toProfile(profileId, 'Party chat is unavailable right now.'); return;
+      }
+      if (!party || party.members.indexOf(profileId) === -1) {
+        toProfile(profileId, 'You are not in a party.'); return;
+      }
+      var partyWords = String(cmd.text || '').replace(/^\s*\/p(?:\s+|$)/i, '')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
+        .replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (!partyWords) { toProfile(profileId, 'Say /p and then your message for the party.'); return; }
+      party.members.forEach(function (reader) {
+        var readerActor = partyChat.actorForProfile(reader);
+        if (!readerActor) return;
+        var record = partyChat.read(readerActor);
+        if (reader !== profileId && (!record || (record.textOff && record.textOff[profileId]))) return;
+        toProfile(reader, partyChat.nameSeenBy(readerActor, actorId) + ': ' + partyWords, 'party');
+      });
+      return;
     }
 
     if (word === '/tp' || word === '/goto') {
@@ -1872,7 +2324,7 @@
         character across Skyrim. It stays until a login hands out a token the
         page has to present.
       */
-      if (!isPlaytester(profileId)) {
+      if (g.__thornswoodStaffPermissions ? !g.__thornswoodStaffPermissions.allows(profileId,g.__thornswoodStaffPermissions.forCommand(word,parts),'playtester') : !isPlaytester(profileId)) {
         /*
           Which list they are not on, because "not yours to run" told nobody
           anything and the answer was always the same whoever asked.
@@ -1892,15 +2344,15 @@
         var written = rolelist('thornswoodDevs').length + rolelist('thornswoodPlaytesters').length;
 
         if (src === 'none' && !written) {
-          toProfile(profileId,
+          refuseTool(cmd, profileId, word,
             'This server has no playtester list to check, so /tp refuses everybody. ' +
-            'That is a server fault rather than anything about you: private\door.json ' +
-            'is missing, so the roles never arrive. Profile ' + profileId + '.');
+            'That is a server fault rather than anything about you: the list of who may ' +
+            'use it never reached the server. Profile ' + profileId + '.');
           log('/tp refused profile ' + profileId + ' and there is NO ROLE SOURCE AT ALL: ' +
               'no door.json roster and no written lists in server-settings.json');
           return;
         }
-        toProfile(profileId,
+        refuseTool(cmd, profileId, word,
           'You are not on the playtester or dev list, so /tp is not yours to run. ' +
           'Ask Patrick to add profile ' + profileId + '.');
         log('/tp refused profile ' + profileId + ' (roster: ' + src + ', written: ' + written + ')');
@@ -1922,7 +2374,7 @@
       var table = places();
       if (!wanted) {
         toProfile(profileId, 'Where to: ' + Object.keys(table).sort().join(', ') +
-                  ', or the name of any inn, keep, shop or house in the world. ' +
+                  ', or the name of any carriage stop, inn, keep, shop or house in the world. ' +
                   'Part of the name is enough.');
         return;
       }
@@ -1939,6 +2391,10 @@
         toProfile(profileId, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
         return;
       }
+      // The dead for good stay in the Soul Cairn (#7475), the banished in their realm (#9812).
+      var banishTp = globalThis.__thornswoodBanish;
+      var boundTp = banishTp ? banishTp.refuseMove(profileId, where.desc) : '';
+      if (boundTp) { toProfile(profileId, boundTp); return; }
       try {
         mp.set(actorId, 'locationalData', {
           cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot
@@ -2008,8 +2464,8 @@
       is reached by its form id: /spawn 23aba, /give 12eb7:Skyrim.esm.
     */
     if (word === '/give' || word === '/spawn') {
-      if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+      if (g.__thornswoodStaffPermissions ? !g.__thornswoodStaffPermissions.allows(profileId,g.__thornswoodStaffPermissions.forCommand(word,parts),'playtester') : !isPlaytester(profileId)) {
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       var staffLogGive = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodStaff;
@@ -2067,7 +2523,7 @@
       if (count > most) { count = most; }
 
       var hit = (word === '/give') ? findThing(want) : findBeast(want);
-      if (!hit.desc) { hit = byFormId(want) || hit; }
+      if (!hit.desc) { hit = byFormId(want, word === '/spawn' ? 'actor' : 'item') || hit; }
       if (!hit.desc) { toProfile(profileId, hit.why); return; }
 
       if (word === '/give') {
@@ -2113,76 +2569,6 @@
       return;
     }
 
-    // ------------------------------------------------------------- ooc ---
-    //
-    // Brackets worked, but only if everybody remembered them, and a line of
-    // out of character talk typed without them lands in the middle of a scene
-    // as though somebody's character said it.
-    //
-    // This is deliberately LOCAL. Out of character talk belongs to the scene
-    // it interrupts, not to everybody in Skyrim, and a server wide one would
-    // be a second general chat inside the game.
-    // The chat box handles both aliases in voice/headlines.js (#4238).
-    // Direct game-server calls still use this handler.
-    if (word === '/ooc' || word === '/o') {
-      var said = parts.slice(1).join(' ').trim();
-      if (!said) {
-        toProfile(profileId, 'Say /ooc and then whatever you meant to say.');
-        return;
-      }
-      // Needs a character: who hears it is worked out from where that
-      // character is standing.
-      if (!needCharacter()) { return; }
-      if (said.length > 300) { said = said.slice(0, 300); }
-
-      var myPos = [0, 0, 0], myCell = '';
-      try {
-        myPos = mp.get(actorId, 'pos') || [0, 0, 0];
-        myCell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      } catch (e) { }
-
-      var who = '';
-      try {
-        var ap = mp.get(actorId, 'appearance');
-        who = String((ap && ap.name) || '');
-      } catch (e) { }
-      if (!who) { who = 'Somebody'; }
-
-      var line = '(( ' + who + ': ' + said + ' ))';
-
-      var near = [];
-      try { near = mp.get(0, 'onlinePlayers') || []; } catch (e) { near = []; }
-
-      var heard = 0;
-      for (var oi = 0; oi < near.length; oi++) {
-        var oid = near[oi], opid = 0;
-        try { opid = Number(mp.get(oid, 'profileId')) || 0; } catch (e) { continue; }
-        if (!opid) { continue; }
-
-        if (oid !== actorId) {
-          var oCell = '', oPos = [0, 0, 0];
-          try {
-            oCell = String(mp.get(oid, 'worldOrCellDesc') || '');
-            oPos = mp.get(oid, 'pos') || [0, 0, 0];
-          } catch (e) { continue; }
-          // Same room first. Two people at the same coordinates in different
-          // cells are not in earshot of each other.
-          if (oCell !== myCell) { continue; }
-          var dx = oPos[0] - myPos[0], dy = oPos[1] - myPos[1], dz = oPos[2] - myPos[2];
-          if ((dx * dx + dy * dy + dz * dz) > (OOC_RANGE * OOC_RANGE)) { continue; }
-        }
-
-        toProfile(opid, line);
-        heard++;
-      }
-
-      if (heard <= 1) {
-        toProfile(profileId, 'Nobody near enough to hear that.');
-      }
-      log('command: /ooc', actorId.toString(16), 'heard by', heard);
-      return;
-    }
-
     /*
       ------------------------------------------------------------- the dice
 
@@ -2206,7 +2592,10 @@
       such as 3d6, names the same dice (#6476).
 
       HEARD BY THE SAME PEOPLE /ooc IS, and for the same reason: a roll is
-      part of a conversation and belongs in the room it happened in.
+      part of a conversation and belongs in the room it happened in. /ooc is
+      said by the voice service and never reaches this server (#4238), so the
+      same cell and ROLL_RANGE here are its reach written twice: a change to
+      one is a change to voice/headlines.js too.
     */
     if (word === '/roll' || word === '/r') {
       if (!needCharacter()) { return; }
@@ -2258,6 +2647,14 @@
       var rNear = [];
       try { rNear = mp.get(0, 'onlinePlayers') || []; } catch (e) { rNear = []; }
       var rHeard = 0;
+      /*
+        A TEXT MUTE HIDES THE ROLL TOO (#4239). Somebody who has turned the
+        roller's text off is not told the roll, as the voice service does not
+        show them the roller's /ooc. The social block keeps each listener's
+        mutes by the speaker's profile; read() is what is saved, and makes
+        nothing for a listener who has none.
+      */
+      var rSocial = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       for (var rj = 0; rj < rNear.length; rj++) {
         var rid = rNear[rj], rpid = 0;
         try { rpid = Number(mp.get(rid, 'profileId')) || 0; } catch (e) { continue; }
@@ -2270,7 +2667,9 @@
           } catch (e) { continue; }
           if (rc !== rCell) { continue; }
           var rdx = rp[0] - rPos[0], rdy = rp[1] - rPos[1], rdz = rp[2] - rPos[2];
-          if ((rdx * rdx + rdy * rdy + rdz * rdz) > (OOC_RANGE * OOC_RANGE)) { continue; }
+          if ((rdx * rdx + rdy * rdy + rdz * rdz) > (ROLL_RANGE * ROLL_RANGE)) { continue; }
+          var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
+          if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
         toProfile(rpid, rline);
         rHeard++;
@@ -2333,7 +2732,8 @@
       if (!needCharacter()) { return; }
       var arrange = g.__thornswoodFurniture;
       if (!arrange) { toProfile(profileId, 'Furniture is not running on this server.'); return; }
-      var arranged = arrange.command(actorId, parts.slice(1));
+      // The line itself, so a staff press is proved the way every staff press is (#8129).
+      var arranged = arrange.command(actorId, parts.slice(1), cmd);
       if (arranged) { toProfile(profileId, arranged); }
       return;
     }
@@ -2364,12 +2764,25 @@
         return;
       }
       askStaff.ask(word === '/report' ? 'report' : 'help', parts, profileId, actorId,
-                   toProfile, isDev);
+                   toProfile, isDev, cmd.proven===true ? cmd.reportChat : undefined);
       return;
     }
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
+    if (word === '/shrine-prayer' || word === '/shrine-blessing' || word === '/shrine-study') {
+      if (cmd.proven !== true || !needCharacter()) { return; }
+      var prayers = g.__thornswoodAskStaff;
+      if (prayers && word === '/shrine-study') {
+        prayers.studyAtShrine(actorId, profileId, parts[1], toProfile);
+      } else if (prayers && word === '/shrine-blessing') {
+        prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
+      } else if (prayers) {
+        prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
+      }
+      return;
+    }
+
     if (word === '/problem') {
       if (!needCharacter()) { return; }
       var askBoard = g.__thornswoodAskStaff;
@@ -2388,9 +2801,8 @@
       THE HELP IS A PANEL (#1633). Patrick, 4 October: no chat commands for
       anything people do. It was a menu and six topics typed into the chat,
       each written as commands; it is the help panel now,
-      game/ui/thornswood-help.js, on its own key (HelpKey in Thornswood.ini,
-      F7 unless it was moved on Settings in the game) and on Help on
-      the K, P and J panels, which opens without the chat and names every key
+      game/ui/thornswood-help.js, the Help tab of the Esc menu,
+      which opens without the chat and names every key
       as that machine has it bound. Nothing tells anybody to type /help.
 
       Somebody who types it anyway, out of habit, is told where the panel is
@@ -2399,6 +2811,10 @@
     */
     if (word === '/help' || word === '/commands') {
       toProfile(profileId, helpLine(profileId));
+      if (commandTools && actorId && isPlaytester(profileId)) {
+        var helpWord = isAdmin(profileId) ? '/adminhelp' : isStaff(profileId) ? '/staffhelp' : '/testhelp';
+        commandTools.command(cmd, helpWord, [helpWord], profileId, actorId);
+      }
       return;
     }
 
@@ -2445,9 +2861,9 @@
     exit. mp.kick ends it on our terms.
   */
   // On globalThis, so a hot reload in the middle of a countdown does not lose
-  // it and start announcing from ten minutes again. The online.json writer
-  // reads the same object to tell the client probe the server is on its way
-  // back rather than gone.
+  // it and start announcing from ten minutes again. The login block reads the
+  // same object to tell somebody who joins inside a restart why the world may
+  // look empty.
   if (!g.__thornswoodRestart) {
     g.__thornswoodRestart = { at: 0, said: {}, why: '', mode: 'update' };
   }
@@ -2563,7 +2979,7 @@
   /*
     Staff, for the moderator commands (#412): the dev tier. The site's
     devProfiles are its access.dev roles, which are the Discord staff roles
-    (Owner, Dev, Gamemaster, Moderator, Loremaster; #605), and isDev already
+    (listed in site/config.example.json; #605), and isDev already
     folds in the admins and the written thornswoodDevs list.
   */
   function isStaff(profileId) {
@@ -2576,6 +2992,14 @@
   */
   g.__thornswoodIsStaff = isStaff;
   g.__thornswoodCommandRoles = {playtester:isPlaytester,staff:isStaff,admin:isAdmin};
+  /*
+    /give's, /spawn's and /tp's lookups, the same ones handle() hands the
+    staff block, for the site's live page (#9079): a give or a teleport
+    asked there finds the item or the place by the same names, and answers
+    the same "Which one" and "No place called that".
+  */
+  g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
+                            findPlace: findPlace, beastName: beastName };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
@@ -2589,11 +3013,23 @@
     return SPAWN_KEEP_WHO === 'staff' ? isStaff(profileId) : isPlaytester(profileId);
   }
 
+  /*
+    THE PLAYTEST TOOLS ARE STAFF'S AND THE WRITTEN LIST'S, NOT EVERYBODY'S
+    (Patrick, 28 Nov 2026, with the full wipe of Main and Dev: "remove many
+    commands from Playtesters including tp, give, spawn, etc."). Until then
+    this ended with roleFromDoor('Allowed'), and allowed.json holds every
+    profile the site lets in at all, so being let in to play was being a
+    playtester: everybody on either server had /tp, /give, /spawn, /heal,
+    /godmode, /fly and the rest of the playtester tier, on Main as well as
+    Dev. Now the tier is staff (isDev, which folds in the admins and the
+    written thornswoodDevs list) and anybody on the written
+    thornswoodPlaytesters list in server-settings.json, the one place
+    somebody is named a tester on purpose.
+  */
   function isPlaytester(profileId) {
     if (!passTrusts(profileId)) { return false; }
     if (isDev(profileId)) { return true; }
-    if (rolelist('thornswoodPlaytesters').indexOf(Number(profileId)) !== -1) { return true; }
-    return roleFromDoor('Allowed', profileId);
+    return rolelist('thornswoodPlaytesters').indexOf(Number(profileId)) !== -1;
   }
 
   /** What to call somebody in a refusal, so they know which list to be on. */
@@ -2602,6 +3038,33 @@
     if (isDev(profileId)) { return 'dev'; }
     if (isPlaytester(profileId)) { return 'playtester'; }
     return 'none';
+  }
+
+  /*
+    A TESTER TOOL REFUSED GOES IN THE STAFF LOG (#4267). /give, /spawn, /tp,
+    /goto and /where are staff's and the named testers' alone (isPlaytester),
+    and a refusal used to reach only the person and the console. So somebody
+    let in to play who tried /give gold 100000 left nothing staff could read.
+    Now each refusal is a row in moderation.log, the file the Discord bot
+    reads for the staff channel and keeps a year (keeping-times.ts), through
+    the staff block's record like every other staff press. The profile a chat
+    line carries is the page's own claim until it is proved (#410), and the
+    refusal comes before that check, so the row says whether it was proved:
+    an unproved one may name somebody who never typed it.
+  */
+  function refuseTool(cmd, profileId, word, text) {
+    toProfile(profileId, text);
+    var staffLog = g.__thornswoodStaff;
+    if (!staffLog || typeof staffLog.record !== 'function') {
+      log(word + ' refused profile ' + profileId + ', and the staff log is not loaded, so the staff channel will not hear of it');
+      return;
+    }
+    var proven = typeof staffLog.unproven === 'function' && !staffLog.unproven(cmd, profileId);
+    var who = actorOf(profileId);
+    var name = who && typeof staffLog.nameOf === 'function' ? staffLog.nameOf(who) : 'somebody';
+    staffLog.record('refusedtool', profileId, name, profileId, name,
+      word + ' is a staff and named tester tool, and this profile is on neither list' +
+      (proven ? '' : '. The line had not proved whose it was'), 0, { tool: word, proven: proven });
   }
 
   /** Everybody connected, by profile, so the message goes through the chat. */
@@ -2911,16 +3374,13 @@
     if (left <= 0) {
       restart.at = 0;
       /*
-        When it ran out, kept so the probe stays patient across the stop.
+        When it ran out, kept so a login inside the stop is told why.
 
         The countdown reaching zero is not the moment the server goes away.
         Deploy-Server waits the countdown plus twenty seconds and then copies
         files up before it starts anything, and in notice and update mode
-        clearTheServer does not disconnect anybody, so the server carries on
-        answering with restarting already false. The client would read one of
-        those answers, forget it had been warned, and quit to the menu when
-        the process finally stopped. Which is the exact thing the warning
-        exists to prevent.
+        clearTheServer does not disconnect anybody, so somebody can still
+        join between the end of the countdown and the stop.
       */
       restart.went = Date.now();
       restart.said = {};

@@ -53,6 +53,10 @@ try {
     $dev = Join-Path (Join-Path $sr 'scripts') 'dev'
     $null = New-Item -ItemType Directory -Force -Path $dev
     foreach ($f in 'Check-Change.ps1', 'Affected-Harnesses.js') { Copy-Item -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'scripts') 'dev') $f) -Destination $dev }
+    # Check-Change.ps1 takes its scratch folders from it (#4264)
+    $rel = Join-Path (Join-Path $sr 'scripts') 'release'
+    $null = New-Item -ItemType Directory -Force -Path $rel
+    Copy-Item -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'scripts') 'release') 'Get-ScratchDir.ps1') -Destination $rel
     $notes = Join-Path (Join-Path $sr 'tools') 'ReleaseNotes'
     $null = New-Item -ItemType Directory -Force -Path $notes
     foreach ($f in 'ReleaseNotes.csproj', 'packages.lock.json', 'NoteRules.cs', 'Program.cs') { Copy-Item -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'tools') 'ReleaseNotes') $f) -Destination $notes }
@@ -90,9 +94,9 @@ exit 0
     $key = '41000000001-1'
     $traces = Join-Path $scratch 'traces.jsonl.gz'
     [IO.File]::WriteAllBytes($traces, (Gzip ((@(
-        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}',
-        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"b.txt":"read"}}',
-        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{}}'
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","a.txt":"read"}}',
+        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-b.js":"read","b.txt":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{"tests/test-c.js":"read"}}'
     )) -join "`n")))
     $null = & node (Join-Path $dev 'Affected-Harnesses.js') build $traces (Join-Path $map ($key + '.map.json')) $base
     $null = & node (Join-Path $dev 'Affected-Harnesses.js') tree HEAD (Join-Path $map ($key + '.tree.gz'))

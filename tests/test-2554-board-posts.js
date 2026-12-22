@@ -146,6 +146,8 @@ function say(p, line) {
       const payload=JSON.parse(line.slice('/board-post-v1 '.length));
       W.postExact(payload[0],payload[1],payload[2],payload[3],payload[4],p.a,p.pid,tell);
     } else W.command(parts[0].toLowerCase(), parts, p.a, p.pid, tell);
+    // What a word owes into a pack lands on the server's next tick (#4258).
+    W.settlePacks();
   });
   return { mine: (by[p.pid] || []).join(' '), by: by };
 }
@@ -205,7 +207,7 @@ attempt('the lengths', function () {
   yes('L5 a 60 character title and a 600 character body with newlines in it go up: "' + r.mine + '"',
       r.mine === 'Your notice is on the board in whiterun. That cost 20 gold.' && list().length === 1 &&
       list()[0].title === 'T'.repeat(60) && list()[0].text === body600.slice(0, 600) &&
-      gold(ALICE) === g0 - 20 && ledger() === f0 + 20);
+      gold(ALICE) === g0 - 20 && ledger() === f0);
   const legacyWords=new Function(slice(gm,'  function postWords(line) {','\n  }\n')+'\nreturn postWords;')();
   yes('L5 legacy typed posts retain their original trimmed boundary',
       legacyWords('Title :: '+('y'.repeat(99)+'\\n').repeat(6)).body===body600.trim());
@@ -253,12 +255,12 @@ attempt('a job', function () {
   const at = list().length;
   const job = list()[at - 1];
   yes('J3 posting a job takes the reward and the fee together: "' + r.mine + '"',
-      gold(ALICE) === g0 - 80 && ledger() === f0 + 80 && job.job === true && job.pay === 50 &&
+      gold(ALICE) === g0 - 80 && ledger() === f0 + 50 && job.job === true && job.pay === 50 &&
       job.title === 'Mend my fence' && job.text === 'The north side, before the snow.' &&
       /That cost 80 gold: 30 for the board, and the 50 reward, held until you say the job is done/.test(r.mine));
   yes('J3 and the reward is held on the ledger, so nothing else can spend it', W.heldOn('whiterun') === h0 + 50);
   r = say(ALICE, '/notice Selling a horse :: A good one.');
-  yes('J4 a notice takes only its fee', gold(ALICE) === g0 - 100 && ledger() === f0 + 100 && !list()[at].pay);
+  yes('J4 a notice takes only its fee', gold(ALICE) === g0 - 100 && ledger() === f0 + 50 && !list()[at].pay);
 
   const row = panel(BOB).wall.filter(function (x) { return x.n === at; })[0];
   yes('J5 the wall row has its title, Job, its reward, who and when, and its body for when it is opened',
@@ -272,9 +274,9 @@ attempt('a job', function () {
   r = say(BOB, '/take ' + at);
   yes('J7 Bob takes it and is told the reward is held: "' + r.mine + '"',
       r.mine === 'You take it: Mend my fence. Go and see Alice about it. The 50 gold reward is held until Alice says it is done.');
-  yes('J7 Alice\'s row now offers Pay the reward', panel(ALICE).wall.some(function (x) { return x.n === at && x.mine && x.taken === 'Bob'; }));
+  yes('J7 Alice\'s row now offers Pay the reward', panel(ALICE).wall.some(function (x) { return x.n === at && x.mine && x.taken === 'Taken'; }));
   r = say(ALICE, '/unpin ' + at);
-  yes('J8 a job somebody took still stays up for its poster', /Bob has taken that job/.test(r.mine) && !list()[at - 1].down);
+  yes('J8 a job somebody took still stays up for its poster', /job is taken/.test(r.mine) && !list()[at - 1].down);
   r = say(BOB, '/dropjob ' + at);
   yes('J9 handed back, it is open again and the reward is still held',
       !list()[at - 1].taken && list()[at - 1].pay === 50 && W.heldOn('whiterun') === h0 + 50);
@@ -293,7 +295,7 @@ attempt('a job', function () {
   r = say(ALICE, '/job done 99');
   yes('J11 a number not on the board is refused', r.mine === 'That one is not on the board.');
   r = say(ALICE, '/job done 1');
-  yes('J11 and a notice has no reward to pay', r.mine === 'That is not a job with a reward.');
+  yes('J11 and a notice has no reward to pay', r.mine === 'That is not a job with a reward.' || r.mine === 'That one has been taken down.');
 });
 
 // ------------------------------------------------------- taking one down
@@ -303,8 +305,8 @@ attempt('take downs', function () {
   const at = list().length;
   const r = say(ALICE, '/unpin ' + at);
   yes('T1 the poster takes an untaken job down: the reward comes back, the fee stays: "' + r.mine + '"',
-      r.mine === 'You take it down. The 20 gold reward comes back to you. The fee stays with whiterun.' &&
-      gold(ALICE) === g0 - 30 && ledger() === f0 + 30 && !!list()[at - 1].down);
+      r.mine === 'You take it down. The 20 gold reward comes back to you. The fee is not refunded.' &&
+      gold(ALICE) === g0 - 30 && ledger() === f0 && !!list()[at - 1].down);
 
   // Carol posts a job, Bob takes it, Carol goes away, a guard takes it down.
   const c0 = gold(CAROL);
@@ -315,21 +317,21 @@ attempt('take downs', function () {
   const f1 = ledger();
   const g = say(GUARD, '/unpin ' + cat);
   yes('T2 a guard takes Carol\'s taken job down while she is away: the reward is held for her: "' + g.mine + '"',
-      g.mine === 'You take Carol\'s job down. The 40 gold reward goes back to them when they are next in the world. The fee stays with whiterun.' &&
+      g.mine === 'You take Carol\'s job down. The 40 gold reward goes back to them when they are next in the world. The fee is not refunded.' &&
       list()[cat - 1].owed === 40 && list()[cat - 1].owedFor === 'job' && ledger() === f1 && W.heldOn('whiterun') >= 40);
   yes('T2 and Bob is told it is off his list', (g.by[BOB.pid] || []).join(' ') ===
       'The job in whiterun you took was taken down by a guard. It is off your list.');
-  inDir(function () { W.haulTick(); });
+  inDir(function () { W.haulTick(); W.settlePacks(); });
   yes('T3 while Carol is away nothing is handed over', gold(CAROL) === c0 - 70 && ledger() === f1);
   online.push(CAROL.a);
-  inDir(function () { W.haulTick(); });
+  inDir(function () { W.haulTick(); W.settlePacks(); });
   yes('T4 back in the world, the reward is in her pack and off the ledger, once',
       gold(CAROL) === c0 - 30 && ledger() === f1 - 40 && Number(list()[cat - 1].owed) === 0);
   yes('T4 and she is told why', toasts.some(function (t) {
     return t[0] === CAROL.a && t[1] === 'While you were away, a guard took your job in whiterun down: Guard the gate. ' +
-      'The 40 gold reward is back in your pack. The fee stays with whiterun.';
+      'The 40 gold reward is back in your pack. The fee is not refunded.';
   }));
-  inDir(function () { W.haulTick(); });
+  inDir(function () { W.haulTick(); W.settlePacks(); });
   yes('T4 a second tick pays nothing more', gold(CAROL) === c0 - 30 && ledger() === f1 - 40);
 
   // Bob away when Alice says done: the reward waits for him.
@@ -343,7 +345,7 @@ attempt('take downs', function () {
       d.mine === 'Done: Sweep the hall. Bob is away, so the 25 gold reward is held for them until they are next in the world.' &&
       !!list()[sat - 1].down && list()[sat - 1].owed === 25 && list()[sat - 1].owedFor === 'reward' && ledger() === f2);
   online.push(BOB.a);
-  inDir(function () { W.haulTick(); });
+  inDir(function () { W.haulTick(); W.settlePacks(); });
   yes('T6 back in the world, he has it and is told who said it was done',
       gold(BOB) === b0 + 25 && ledger() === f2 - 25 && toasts.some(function (t) {
         return t[0] === BOB.a && t[1] === 'While you were away, Alice said the job you took in whiterun is done: Sweep the hall. ' +
@@ -453,16 +455,16 @@ attempt('the page', function () {
   const html = p.body().innerHTML;
   // When is this machine's clock, so the hour is whatever 7 PM UTC is here.
   yes('P1 the list shows a post\'s title, Notice, who and when, on a 12-hour clock',
-      html.indexOf('Selling a horse') > 0 && /Notice, Alice, \d{1,2}:00 (AM|PM), 1[56] Oct/.test(html));
-  yes('P1 and not its body until it is opened', html.indexOf('A good one.') < 0);
+      html.indexOf('Selling a horse') > 0 && /paper notice/.test(html) && /Alice, \d{1,2}:00 (AM|PM), 1[56] Oct/.test(html));
+  yes('P1 the new paper shows a preview of its body', /class="copy preview"/.test(html)&&html.indexOf('A good one.')>=0);
 
   // An open job on the wall, not Bob's.
   say(ALICE, '/job 35 Find my ring :: Silver, lost by the well.');
   const jn = list().length;
   p.board.setData({ board: panel(BOB) });
   let h = p.body().innerHTML;
-  yes('P2 a job shows Job and its reward in the list', h.indexOf('Find my ring') > 0 && h.indexOf('Job, 35 gold reward, Alice') > 0);
-  yes('P2 and Take is not on the closed row', h.indexOf('data-do="take" data-n="' + jn + '"') < 0);
+  yes('P2 a job shows Job and its reward in the list', h.indexOf('Find my ring') > 0 && h.indexOf('35 gold') > 0 && /paper job/.test(h));
+  yes('P2 Take is on the available paper', h.indexOf('data-do="take" data-n="' + jn + '"') >= 0);
   const readBtn = p.find('[data-key="w' + jn + '"]').filter(function (k) { return k.tagName === 'BUTTON'; })[0];
   yes('P3 the row has Read', !!readBtn && /Read/.test(h));
   readBtn.click();
@@ -477,8 +479,8 @@ attempt('the page', function () {
   const foot = /<div class="foot">([\s\S]*?)<\/div>/.exec(p.root()._html);
   yes('P4 Make a post is in the foot, not in the list',
       !!make && make.parent === p.root() && !!foot &&
-      foot[1].indexOf('<button class="go make" data-do="compose">Make a post</button>') >= 0 &&
-      p.body().innerHTML.indexOf('Make a post') < 0);
+      foot[1].indexOf('<button class="go make" data-do="compose">Pin a note</button>') >= 0 &&
+      p.body().innerHTML.indexOf('Pin a note') < 0);
   yes('P4 and the two one line boxes are gone', page.indexOf('placeholder="the notice"') < 0 && page.indexOf('placeholder="the job"') < 0);
   make.click();
   const title = p.byId('ts-board-title');

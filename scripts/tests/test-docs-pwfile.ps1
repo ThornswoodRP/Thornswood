@@ -63,7 +63,7 @@ function scp { $a = @($args | % { [string]$_ }); [void]$script:lines.Add(($a -jo
 function ssh {
     $a = @($args | % { [string]$_ }); $cmd = $a[-1]
     [void]$script:lines.Add(($a -join ' '))
-    $m = [regex]::Match($cmd, '-EncodedCommand (\S+)$')
+    $m = [regex]::Match($cmd, '-EncodedCommand (\S+)')
     if ($m.Success) {
         # A long script's runner (Send-Script.ps1, #3059) takes its copy from
         # the stand-in box, and sweeps that, not this machine's temp folder.

@@ -37,6 +37,23 @@
   pick, forget and finished session, and draws the menu from the answer.
   Nothing about the list is written on the PC.
 
+  A WIPE EMPTIES ONE SERVER'S LISTS (#7498). scripts\ops\Wipe-Saves.ps1
+  starts a server's world over, and until 13 Dec 2026 that was all it did:
+  every account's list for that server still named the characters of the
+  world it set aside, so after the 29 Nov wipe the launcher's menu offered
+  each wiped id with its old play time, the door let each one in as the
+  account's into a world where its change form was gone, and the list's
+  retired ids would have kept the new world from paying a starting purse
+  the old world had paid (#4670). The wipe now
+  leaves a request beside linked.json (site\lib\wipes.js) and wipe() here
+  takes the list's characters, retired ids and spare off it and keeps their
+  numbers in wiped, by the wipe's stamp, so an id of the old world is never
+  minted, picked or let in on either server again. The list as it was, slots
+  and play time too, is kept there beside the numbers for the 30 days the
+  world set aside is (#3620), so undoing the wipe puts it back (unwipe,
+  #8959); then forgetWipeDetail takes it off and only the numbers stay. The
+  other server's list is not touched.
+
   Pure: these change the linked object they are handed and touch no file, so
   the route reads linked.json, calls them, and writes it once, with nothing
   awaited between (the check in route's rule), and test-play-characters.js
@@ -87,7 +104,20 @@ function whole(l) {
     .filter((c) => c.slot !== 0);
   l.spare = num(l.spare);
   l.retired = (Array.isArray(l.retired) ? l.retired : []).map(num).filter((n) => n > 0);
+  l.deleting = (Array.isArray(l.deleting) ? l.deleting : []).map(num).filter((n) => l.retired.includes(n));
+  // Each wipe of this server and the ids it took off the list (#7498).
+  l.wiped = (Array.isArray(l.wiped) ? l.wiped : []).filter((w) => w && typeof w === 'object' && !Array.isArray(w));
   return l;
+}
+
+/* Every id a list's wipes took: its characters, retired ids and spare at each wipe. Read only. */
+function wipedIds(l) {
+  const out = new Set();
+  for (const w of ((l && Array.isArray(l.wiped)) ? l.wiped : [])) {
+    if (!w || typeof w !== 'object') continue;
+    for (const n of (Array.isArray(w.ids) ? w.ids : [])) if (num(n)) out.add(num(n));
+  }
+  return out;
 }
 
 /* The account's row, with both servers' lists made whole. */
@@ -111,7 +141,7 @@ function onList(l, id) {
   return l.spare === id || l.retired.indexOf(id) >= 0 || l.chars.some((c) => c.id === id);
 }
 
-/* Every id any account holds, has as a character or a spare, or retired, on either server. */
+/* Every id any account holds, has as a character or a spare, or retired, or a wipe took, on either server. */
 function takenIds(linked) {
   const all = new Set();
   for (const d of Object.keys(linked)) {
@@ -121,6 +151,7 @@ function takenIds(linked) {
       for (const c of (Array.isArray(l.chars) ? l.chars : [])) if (c && num(c.id)) all.add(num(c.id));
       for (const n of (Array.isArray(l.retired) ? l.retired : [])) if (num(n)) all.add(num(n));
       if (num(l.spare)) all.add(num(l.spare));
+      for (const n of wipedIds(l)) all.add(n);
     }
   }
   return all;
@@ -223,6 +254,25 @@ function doorIds(row, srv) {
 }
 
 /*
+  The ids one server's list has forgotten (#4670). Never let in and never
+  minted again, but each is a character that still stands in that server's
+  world with what it was handed, so the game counts them for the starting
+  purse, paid to as many of an account's characters as it has slots
+  (#8982): forgetting a character and making the next one does not pay it
+  again.
+*/
+function retiredIds(row, srv) {
+  const r = (row && typeof row === 'object') ? row : {};
+  const l = serverKey(srv) === 'dev' ? ((r.dev && typeof r.dev === 'object' && !Array.isArray(r.dev)) ? r.dev : {}) : r;
+  const out = [];
+  for (const n of (Array.isArray(l.retired) ? l.retired : [])) {
+    const id = num(n);
+    if (id && out.indexOf(id) < 0) out.push(id);
+  }
+  return out;
+}
+
+/*
   One server's list for the account made right before it is answered or
   written: the dead out of their slots, any an admin brought back into a free
   one, the slots tidied to the allowance when the site knows it, a spare
@@ -272,11 +322,15 @@ function choose(linked, d, srv, pid, now) {
   const id = num(pid);
   if (!id) return 'no character was named';
   const have = list.chars.find((c) => c.id === id);
-  if (have && have.slot === DEAD) return 'that character has died for good';
+  // Dead for good is played on in the Soul Cairn (#7475): the pick is kept,
+  // and the character stays in no slot.
   if (have) { have.played = now; return null; }
   if (list.retired.indexOf(id) >= 0) return 'that character was deleted';
+  // A character of a world a wipe set aside (#7498), on this server or the other.
+  if (wipedIds(list).has(id) || wipedIds(other).has(id)) return 'that character went with a wipe of its server\'s world';
   if (onList(other, id)) return 'that character is on the other server';
-  if (id !== list.spare && (serverKey(srv) === 'dev' || row.profiles.map(num).indexOf(id) < 0)) {
+  if (id !== list.spare && (serverKey(srv) === 'dev' || row.profiles.map(num).indexOf(id) < 0 ||
+      Object.keys(linked).some((d) => retiredIds(linked[d], srv).includes(id)))) {
     return 'that character is not this account\'s';
   }
   list.chars.push({ id, slot: nextSlot(list.chars), played: now, seconds: 0 });
@@ -314,6 +368,47 @@ function forget(linked, d, srv, pid) {
 }
 
 /*
+  A permanent deletion is a distinct, owner-authenticated request. The
+  game server consumes it offline using the existing register release.
+*/
+function requestDeletion(linked, d, srv, pid, typed, name) {
+  const list = listOf(rowOf(linked, d), srv);
+  const id = num(pid);
+  if (list.deleting.includes(id)) return null;
+  if (!list.chars.some((c) => c.id === id)) return 'that character is not this account’s';
+  // Older accounts may contain overlapping profile numbers. Deletion must
+  // never clear another account's character even if the caller holds it too.
+  if (Object.keys(linked).some((k) => k !== accountKey(d) && doorIds(linked[k], srv).includes(id)))
+    return 'staff must resolve the conflicting character ownership first';
+  if (typeof name !== 'string') return 'the server could not confirm the character’s name yet';
+  if (typeof typed !== 'string' || typed !== (name || 'Unnamed character')) return 'type the character’s exact name to confirm';
+  const refused = forget(linked, d, srv, id);
+  if (refused) return refused;
+  list.deleting.push(id);
+  return null;
+}
+
+/* The door has already retired these ids; only the named world can clear
+   requests after its offline save and register release are complete. */
+function deletionQueue(linked, srv, finished) {
+  const done = new Set(finished);
+  const pending = new Set();
+  let changed = false;
+  for (const d of Object.keys(linked)) {
+    if (!accountKey(d) || !linked[d] || typeof linked[d] !== 'object') continue;
+    const row = linked[d];
+    const list = serverKey(srv) === 'dev' ? row.dev : row;
+    if (!list || !Array.isArray(list.deleting)) continue;
+    const left = list.deleting.filter((n) => !done.has(n));
+    if (left.length !== list.deleting.length) { list.deleting = left; changed = true; }
+    for (const id of left) {
+      if (num(id) && Array.isArray(list.retired) && list.retired.includes(id)) pending.add(id);
+    }
+  }
+  return { changed, pending: Array.from(pending) };
+}
+
+/*
   An id the join route hands from an account that has left the Discord to
   the account that checked in with it (/api/play/join, hasLeft): the
   character moves with it on whichever server's list holds it, into the
@@ -341,6 +436,127 @@ function takeOver(from, to, pid) {
   return moved;
 }
 
+/*
+  A wipe of one server's world (#7498): on every account's list for that
+  server, the characters, the retired ids and the spare go, their numbers
+  kept in wiped under the wipe's stamp, and the list is left empty. The next ask mints a new
+  spare (settle), and each id taken stays taken (takenIds) and refused
+  (choose) on both servers. The retired ids go with them because each paid
+  its account's starting purse in the world set aside (#4670), and the new
+  world has paid nobody's. Two things stay: a character picked after the
+  wipe (played after at), which is the new world's, and a list this wipe
+  already took, so taking the same request twice changes nothing. The
+  other server's list is not touched. Returns how many accounts lost a list
+  and how many characters went.
+
+  The list as it was goes under the stamp too (chars with their slots and
+  play time, retired, spare, deleting), so undoing the wipe puts it back
+  (unwipe, #8959). It is kept for as long as the world set aside is, 30
+  days from at (server-log.js deletes that copy by its stamp, #3620), and
+  then forgetWipeDetail takes it off and only the ids stay.
+*/
+function wipe(linked, srv, stamp, at) {
+  const key = serverKey(srv);
+  const out = { accounts: 0, characters: 0 };
+  for (const d of Object.keys(linked)) {
+    if (!accountKey(d) || !linked[d] || typeof linked[d] !== 'object' || Array.isArray(linked[d])) continue;
+    const gone = wipeList(listOf(rowOf(linked, d), key), stamp, at, false);
+    if (gone < 0) continue;
+    out.accounts++;
+    out.characters += gone;
+  }
+  return out;
+}
+
+/*
+  One list taken by the wipe of stamp: how many characters went, or -1 when
+  it was left (taken already, or nothing on it). With always, a list with
+  nothing on it still gets its (empty) record, so an undo that put a list
+  back knows it did, and taking its request again changes nothing.
+*/
+function wipeList(list, stamp, at, always) {
+  if (list.wiped.some((w) => w.stamp === stamp)) return -1;
+  const gone = list.chars.filter((c) => !(c.played > at));
+  if (!always && !gone.length && !list.retired.length && !list.spare) return -1;
+  const ids = gone.map((c) => c.id).concat(list.retired, list.spare ? [list.spare] : []);
+  list.wiped.push({ stamp, at, ids: ids.filter((n, i) => ids.indexOf(n) === i),
+                    chars: gone.map((c) => ({ id: c.id, slot: c.slot, played: c.played, seconds: c.seconds })),
+                    retired: list.retired.slice(), spare: list.spare, deleting: list.deleting.slice() });
+  list.chars = list.chars.filter((c) => c.played > at);
+  list.retired = [];
+  list.deleting = [];
+  list.spare = 0;
+  return gone.length;
+}
+
+// How long a wipe keeps the list it took: as long as the world set aside is kept (#3620).
+const WIPE_KEEP_MS = 30 * 86400000;
+
+/*
+  Undoing a wipe (#8959). Wipe-Saves.ps1 -Undo sets the world the wipe
+  started aside under a stamp of its own (stamp here) and puts back the
+  world set aside at undoes. So on every account's list for that server:
+  what the fresh world made goes exactly as a wipe takes it, under stamp,
+  so its ids are never minted or let in again; then the list kept under
+  undoes is put back whole, slots and play time included, and that record
+  leaves wiped, since its ids are on the list again. Refused for a list
+  that a later wipe than undoes took (other than this one), because the
+  world that wipe set aside is the one undoing would have to bring back;
+  and a record with no list kept (a wipe from before #8959, or one past
+  its 30 days) is left as it is and counted. Taking the same request twice
+  changes nothing: the wipe under stamp is kept once, and undoes's record is
+  gone. Returns the counts.
+*/
+function unwipe(linked, srv, undoes, stamp, at) {
+  const key = serverKey(srv);
+  const out = { accounts: 0, characters: 0, later: 0, unkept: 0 };
+  for (const d of Object.keys(linked)) {
+    if (!accountKey(d) || !linked[d] || typeof linked[d] !== 'object' || Array.isArray(linked[d])) continue;
+    const list = listOf(rowOf(linked, d), key);
+    const w = list.wiped.find((x) => x.stamp === undoes);
+    // No record of undoes (put back already, or never taken): only what the fresh world made goes.
+    if (!w) { wipeList(list, stamp, at, false); continue; }
+    if (list.wiped.some((x) => x !== w && x.stamp !== stamp && Number(x.at) > Number(w.at))) { out.later++; wipeList(list, stamp, at, false); continue; }
+    if (!Array.isArray(w.chars)) { out.unkept++; wipeList(list, stamp, at, false); continue; }
+    // What the fresh world made goes first, with a record even when empty, so this is done once.
+    wipeList(list, stamp, at, true);
+    const back = w.chars.map((c) => ({ id: num(c.id), slot: Number(c.slot) === DEAD ? DEAD : num(c.slot), played: num(c.played), seconds: num(c.seconds) }))
+      .filter((c) => c.id && c.slot !== 0 && !list.chars.some((x) => x.id === c.id));
+    list.chars = back.concat(list.chars);
+    list.retired = (Array.isArray(w.retired) ? w.retired : []).map(num).filter((n) => n > 0);
+    list.deleting = (Array.isArray(w.deleting) ? w.deleting : []).map(num).filter((n) => list.retired.includes(n));
+    if (!list.spare) list.spare = num(w.spare);
+    list.wiped = list.wiped.filter((x) => x !== w);
+    out.accounts++;
+    out.characters += back.length;
+  }
+  return out;
+}
+
+/*
+  A wipe's kept list goes once its world copy has (#8959): every record in
+  wiped older than WIPE_KEEP_MS at now keeps only its stamp, at and ids,
+  which stay so no wiped id is minted again. Returns how many records it
+  trimmed, so the caller writes linked.json only when it changed.
+*/
+function forgetWipeDetail(linked, now) {
+  let n = 0;
+  for (const d of Object.keys(linked)) {
+    const r = linked[d];
+    if (!accountKey(d) || !r || typeof r !== 'object' || Array.isArray(r)) continue;
+    for (const l of [r, (r.dev && typeof r.dev === 'object' && !Array.isArray(r.dev)) ? r.dev : null]) {
+      if (!l || !Array.isArray(l.wiped)) continue;
+      for (const w of l.wiped) {
+        if (!w || typeof w !== 'object' || !(Number(w.at) + WIPE_KEEP_MS <= now)) continue;
+        if (!('chars' in w || 'retired' in w || 'spare' in w || 'deleting' in w)) continue;
+        delete w.chars; delete w.retired; delete w.spare; delete w.deleting;
+        n++;
+      }
+    }
+  }
+  return n;
+}
+
 /* What the launcher is told about one server: its characters in slot order, then the dead. */
 function answer(linked, d, srv, slots) {
   const list = listOf(rowOf(linked, d), srv);
@@ -350,4 +566,4 @@ function answer(linked, d, srv, slots) {
            chars: live.concat(dead).map((c) => ({ id: c.id, slot: c.slot, played: c.played, seconds: c.seconds })) };
 }
 
-module.exports = { accountKey, answer, choose, DEAD, doorIds, forget, keepProfiles, mintId, played, rowOf, serverKey, settle, takeOver, tidySlots };
+module.exports = { accountKey, answer, choose, deletionQueue, requestDeletion, DEAD, doorIds, forget, forgetWipeDetail, keepProfiles, mintId, played, retiredIds, rowOf, serverKey, settle, takeOver, tidySlots, unwipe, wipe, wipedIds, WIPE_KEEP_MS };

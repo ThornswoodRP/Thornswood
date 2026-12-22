@@ -97,9 +97,12 @@ $record = Join-Path $T 'server-build.json'
 function Write-Live {
     param([int]$Port = 7777, [string]$Name = 'Thornswood', [int]$Voice = 7778, [string]$Server = '', [switch]$NpcDefault)
     $esp = (Join-Path $T 'plugins\ours.esp').Replace('\', '/')
+    # Thornswood-Content.esp holds the creation cellar, where a new character
+    # starts: second here, so full plugin 1 and form 0x0102A000.
+    $content = (Join-Path $T 'plugins\Thornswood-Content.esp').Replace('\', '/')
     $s = [ordered]@{
         name = $Name; port = $Port; thornswoodVoicePort = $Voice; maxPlayers = 100
-        loadOrder = @($esp); startPoints = @(@{ worldOrCell = '0x3C'; pos = @(0, 0, 0); angleZ = 0 })
+        loadOrder = @($esp, $content); startPoints = @(@{ worldOrCell = '0x0102A000'; pos = @(1568, -224, 0); angleZ = 180 })
     }
     if ($Server) { $s.thornswoodServer = $Server }
     if ($NpcDefault) { $s.npcSettings = @{ default = @{ spawnInInterior = $true; spawnInExterior = $true } } }
@@ -198,16 +201,50 @@ function Sent($r) { return @($r.Calls | Where-Object { $_ -match '^scp .*thornsw
 try {
     foreach ($d in $dist, $bin, (Join-Path $T 'plugins'), (Split-Path -Parent $zip)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
     [IO.File]::WriteAllText((Join-Path $T 'plugins\ours.esp'), 'a plugin', $utf8)
+    [IO.File]::WriteAllText((Join-Path $T 'plugins\Thornswood-Content.esp'), 'the content plugin', $utf8)
     foreach ($rel in $serverRels) { Write-ServerFile $rel ('the recorded ' + $rel) }
     # What a build folder holds that is not part of a release (#1214).
     Write-ServerFile 'gamemode.js.progression-20260921' '// a gamemode backup'
     Write-ServerFile 'data/manifest.json' '{ "written": "by the server, while it ran here" }'
     Write-Binary 'the recorded binary'
     $recSum = Write-Record
-    # The gamemode artifact a publish from this checkout builds (#459), with
-    # its tables (#5191): the stand-in box says its store holds it, and what
-    # it records.
-    $art = & { Set-StrictMode -Off; . (Join-Path $repo 'scripts\deploy\Artifact.ps1'); New-ThornswoodArtifact -Component gamemode -RepoDir $repo -Paths 'game/gamemode.js', 'game/gamemode-tables' }
+    # Run the real scripts in a committed scratch checkout. The generated
+    # table belongs to its laid Dev content build (#5191), for both channels.
+    $fresh = Join-Path $T 'checkout'
+    New-Item -ItemType Directory -Path (Join-Path $fresh 'game') -Force | Out-Null
+    foreach ($name in 'scripts', 'records', 'layout.json', '.gitignore') {
+        Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $fresh -Recurse
+    }
+    Copy-Item -LiteralPath (Join-Path $repo 'game/gamemode.js') -Destination (Join-Path $fresh 'game')
+    # And the parts the artifact builds it from (#5348).
+    Copy-Item -LiteralPath (Join-Path $repo 'game/gamemode') -Destination (Join-Path $fresh 'game') -Recurse
+    & git -C $fresh init -q
+    if ($LASTEXITCODE) { throw 'Could not initialize the scratch checkout.' }
+    & git -C $fresh -c core.autocrlf=false add --all
+    if ($LASTEXITCODE) { throw 'Could not stage the scratch checkout.' }
+    & git -C $fresh -c user.name=harness -c user.email=harness@harness.invalid -c commit.gpgsign=false commit -qm 'Publish harness checkout'
+    if ($LASTEXITCODE) { throw 'Could not commit the scratch checkout.' }
+
+    . (Join-Path $fresh 'scripts/mods/ContentPaths.ps1')
+    $head = (& git -C $fresh rev-parse HEAD) -join ''
+    $paths = (Get-ThornswoodContentPaths -Repo $fresh -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+    $key = (Get-ThornswoodContentKey -Repo $fresh -Commit $head -Server dev -Paths $paths).Key
+    $table = 'game/gamemode-tables/PUBLISH_CHANNEL_FIXTURE.json'
+    $tablePath = Join-Path $fresh $table
+    New-Item -ItemType Directory -Path (Split-Path -Parent $tablePath) -Force | Out-Null
+    [IO.File]::WriteAllText($tablePath, '{"test":"publish channel"}', $utf8)
+    $files = [ordered]@{}
+    $files[$table] = (Hash $tablePath).ToLowerInvariant()
+    Save-ThornswoodLaidBuild -Repo $fresh -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
+    $publish = Join-Path $fresh 'scripts/release/Publish-Server.ps1'
+    $export = Join-Path $fresh 'scripts/release/Export-ServerPayload.ps1'
+
+    # The stand-in box says it holds the same artifact the real publish builds.
+    $art = & {
+        Set-StrictMode -Off
+        . (Join-Path $fresh 'scripts/deploy/Artifact.ps1')
+        New-ThornswoodArtifact -Component gamemode -RepoDir $fresh -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
+    }
     $artGm = (Get-FileHash -LiteralPath (Join-Path $art.Folder 'game\gamemode.js') -Algorithm SHA256).Hash.ToLowerInvariant()
     $env:TS_PUB_HAS = $art.Sha256
     # PowerShell scripts rather than .cmd files: a .cmd runs through cmd.exe,
@@ -233,8 +270,23 @@ if ($text -match "^\`$ThornswoodRunFile = 'C:\\Windows\\Temp\\(thornswood-remote
     $text = [IO.File]::ReadAllText($copy)
     Remove-Item -LiteralPath $copy -Force
 }
-if ('NAME' -eq 'scp' -and $args.Count -ge 2 -and [string]$args[-1] -match '(?:Thornswood-Deploys/server/|C:/Windows/Temp/)((server-|thornswood-remote-).+)$') {
+if ('NAME' -eq 'scp' -and $args.Count -ge 2 -and [string]$args[-1] -match '(?:Thornswood-Deploys/(?:server|gamemode)/|C:/Windows/Temp/)((?:server-|gamemode-|thornswood-remote-).+)$') {
     Copy-Item -LiteralPath ([string]$args[-2]) -Destination (Join-Path $env:TS_PUB_STORE $Matches[1]) -Force
+}
+# The artifact is uploaded under a temporary name, then the box verifies
+# its hash and places it at its permanent name.
+if ('NAME' -eq 'ssh' -and $text -match "'C:/Thornswood-Deploys/(?:server|gamemode)/((?:server|gamemode)-[a-f0-9-]+\.(?:zip|json)\.sending-[a-f0-9]+)'") {
+    $staged = $Matches[1]
+    $placed = $staged -replace '\.sending-[a-f0-9]+$', ''
+    $stagedAt = Join-Path $env:TS_PUB_STORE $staged
+    $checksum = (Get-FileHash -LiteralPath $stagedAt -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($text.Contains("'$checksum'")) {
+        Move-Item -LiteralPath $stagedAt -Destination (Join-Path $env:TS_PUB_STORE $placed) -Force
+        'PLACED'
+    } else {
+        'NOT PLACED: the stand-in received different bytes'
+    }
+    exit 0
 }
 'INSTALL OK'
 'DOOR CARRIED'

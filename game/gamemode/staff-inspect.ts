@@ -44,8 +44,9 @@
     var vitals = read(actor, 'percentages');
     staff.tell(pid, 'Health: ' + field(vitals, 'health', 100, '%') + '; Magicka: ' +
       field(vitals, 'magicka', 100, '%') + '; Stamina: ' + field(vitals, 'stamina', 100, '%') + '.');
-    // Needs.read supplies defaults and stateOf can migrate. Read the saved
-    // properties themselves so missing or invalid values remain unavailable.
+    // Needs.read supplies defaults and stateOf writes a fresh character. Read
+    // the saved properties themselves so missing or invalid values remain
+    // unavailable.
     var needs = read(actor, 'thornswoodNeeds');
     staff.tell(pid, 'Needs (last recorded): Food: ' + field(needs, 'food', 1, '/100') +
       '; Drink: ' + field(needs, 'drink', 1, '/100') + '; Rest: ' + field(needs, 'rest', 1, '/100') +

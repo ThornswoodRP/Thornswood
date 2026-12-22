@@ -33,10 +33,15 @@
         -MakeKey): that key, through the bridge with that token. The box
         runs say-staff.ps1 for it whatever is asked, with -From set to the
         key's own name, so -From here is not needed and is not what shows.
-    ssh here: ssh to the box the way every script here goes (One, a
-        developer's PC set up by Setup-SshKey.ps1). -From is then who the
-        notice is from: one lower case word, claude, codex, djinn.
-    no ssh here, gh here (a cloud thread; #5187): it files the notice on
+    ssh here, with a bridge token: ssh to the box the way every script here
+        goes (One, a developer's PC set up by Setup-SshKey.ps1). -From is
+        then who the notice is from: one lower case word, claude, codex,
+        djinn. The token is the one connect.js sends: THORNSWOOD_BOX_TOKEN,
+        the file THORNSWOOD_BOX_TOKEN_FILE names, or
+        .ssh\thornswood-box-token. Without one the bridge answers 401 and
+        nothing is posted, so ssh with no token is no way (#5149: a cloud
+        thread with ssh and the cloud's box key but no token).
+    gh here, and no ssh or no token (a cloud thread; #5187): it files the notice on
         the board, ThornswoodRP/Thornswood, as an issue titled "Staff notice
         from <-From>" (claude when not given) with the notice as its body and
         the label "notice: staff". The bot reads those every minute, says
@@ -109,10 +114,12 @@ $route = ''
 if ($noticeKey -or $noticeToken) {
     if (-not $withNoticeKey) { Die 'only one of THORNSWOOD_NOTICE_KEY_B64 and THORNSWOOD_NOTICE_TOKEN is set; a notices key needs both. Grant-BoxAccess.ps1 -NoticesOnly -MakeKey on One makes the pair. Nothing was posted.' }
     $route = 'bridge'
-} elseif (Get-Command ssh -ErrorAction SilentlyContinue) {
+} elseif ((Get-Command ssh -ErrorAction SilentlyContinue) -and (Test-ThornswoodBridgeTokenHere)) {
     $route = 'ssh'
 } elseif (Get-Command gh -ErrorAction SilentlyContinue) {
     $route = 'github'
+} elseif (Get-Command ssh -ErrorAction SilentlyContinue) {
+    Die 'ssh is here but no bridge token is (THORNSWOOD_BOX_TOKEN, the file THORNSWOOD_BOX_TOKEN_FILE names, or .ssh/thornswood-box-token), so the bridge would refuse it, and there is no gh to file the notice on the board with. Nothing was posted.'
 } else {
     Die 'there is no ssh here to reach the box and no gh to file the notice on the board with. Nothing was posted.'
 }
@@ -216,8 +223,8 @@ if ($route -eq 'github') {
     $work = ''
     try {
         if ($route -eq 'bridge') {
-            $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-            $work = Join-Path $base ('thornswood-notice-' + [Guid]::NewGuid().ToString('N'))
+            $name = 'thornswood-notice-' + [Guid]::NewGuid().ToString('N')
+            $work = if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP $name } else { & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') $name }
             # ssh reads a -o file option up to the first space as one file.
             if ($work -match '\s') { Die "the temp folder ($work) has a space in it, which ssh would read as two files. Nothing was posted." }
             New-Item -ItemType Directory -Path $work -Force | Out-Null

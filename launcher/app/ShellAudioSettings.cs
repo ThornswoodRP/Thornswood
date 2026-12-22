@@ -16,13 +16,24 @@ namespace Thornswood
                 microphonePicker = new AudioDevicePicker(win.BoxMicrophone, win.BtnRefreshMicrophones,
                     () => (enumerate ?? Mics.All)().Select(name => new AudioDevicePicker.Choice(name, name)),
                     () => cfg.MicrophoneName, () => cfg.MicrophoneName,
-                    value =>
-                    {
-                        cfg.MicrophoneName = value.Value;
-                        cfg.Save(Paths.CfgFile);
-                    });
+                    value => ChooseMicrophone(value.Value));
             }
             microphonePicker.Refresh();
+        }
+
+        /// <summary>Keeps the microphone picked here or in the game, and has voice open it.</summary>
+        static void ChooseMicrophone(string name)
+        {
+            cfg.MicrophoneName = name;
+            cfg.Save(Paths.CfgFile);
+            Voice.MicrophoneChosen();
+        }
+
+        /// <summary>A pick made in the game's Settings, on the window's thread.</summary>
+        static void MicrophoneFromGame(string name)
+        {
+            ChooseMicrophone(name);
+            microphonePicker?.Refresh();
         }
 
         static void BuildOutputSettings()
@@ -38,6 +49,7 @@ namespace Thornswood
                         cfg.AudioOutputName = choice.Value.Length == 0 ? "" : choice.Label;
                         cfg.AudioOutputConfigured = true;
                         cfg.Save(Paths.CfgFile);
+                        win.TxtOutputNote.IsVisible = true;
                     });
             }
             outputPicker.Refresh();

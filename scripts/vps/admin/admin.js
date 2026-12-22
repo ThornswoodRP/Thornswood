@@ -21,11 +21,10 @@
                     ops repository, ThornswoodRP/Thornswood-Ops, since
                     this one went public (#4013, Patrick's A on #3685).
                     records/build-runners.json is the build cap
-                    (#2994). A record may also list off-box runners by
-                    name (offBox, thornswood-pr-*), which carry its label
-                    too (build runners on One, 26 Oct 2026); they never
-                    carry thornswood-vps, so box-only jobs never reach
-                    them. It stops for a record whose runners GitHub does
+                    (#2994). A runner the box does not number (One's
+                    thornswood-pr-*, which a record could list by name
+                    until One's runners went, #9159) carries no record's
+                    label. It stops for a record whose runners GitHub does
                     not have, since every job asking for its label would
                     then wait for a runner that never comes. A label of
                     our own that no record names any more comes off every
@@ -208,6 +207,21 @@ const RULES = {
 // ask them only with check (the redesign's part 20, 1 Nov 2026); settings and
 // installation-repos only read, so they need no check.
 const CHANGING_ASKS = ['runner-labels', 'repo-about', 'repo-settings'];
+// This file in the repository, and git's id for the code this process runs
+// (#4307). The records come from main, but this code reaches the box only
+// when Install-AdminService.ps1 sends it, so a merge that changes both a
+// record and how it is read had the old code apply the new record: on 27
+// Oct 2026 (PR #3861, run 40454492575) that took thornswood-build off five
+// runners for an hour. So a changing ask, check or not, is answered only
+// while this is the admin.js on main. The id is read when the process
+// starts, since a later install can change the file under a running one.
+const SELF = 'scripts/vps/admin/admin.js';
+// git's blob id of some bytes, the sha GitHub's contents API gives a file.
+function blobSha(buf) { return crypto.createHash('sha1').update('blob ' + buf.length + '\0').update(buf).digest('hex'); }
+// This file as git holds it: a Windows checkout may write CRLF where the
+// repository holds LF.
+function ownSha(file) { return blobSha(Buffer.from(fs.readFileSync(file).toString('latin1').replace(/\r\n/g, '\n'), 'latin1')); }
+const OWN_SHA = ownSha(__filename);
 // The one issue a scheduled check of the repository settings opens on the
 // board when GitHub differs from the record, and closes once it matches
 // again. Found by this title among the open issues the App itself opened.
@@ -341,9 +355,6 @@ function checkRecords(records) {
     if (!nums.length) throw new Error(r.file + ' lists no runners, so no job asking for ' + label + ' could ever run');
     if (nums.some(n => !Number.isInteger(n) || n < 1)) throw new Error(r.file + ' lists a runner that is not a number from 1');
     if (new Set(nums).size !== nums.length) throw new Error(r.file + ' lists a runner twice');
-    const off = Array.isArray(r.offBox) ? r.offBox : [];
-    if (off.some(n => !/^thornswood-pr-[a-z0-9-]{1,40}$/.test(String(n)))) throw new Error(r.file + ' lists an off-box runner whose name is not thornswood-pr-<machine>[-<n>]');
-    if (new Set(off).size !== off.length) throw new Error(r.file + ' lists an off-box runner twice');
   }
 }
 
@@ -353,26 +364,22 @@ function checkRecords(records) {
 function planLabels(record, runners) {
   const label = record.label;
   const want = record.runners;
-  const offBox = Array.isArray(record.offBox) ? record.offBox : [];
   const changes = [];
   const lines = [];
   let carry = 0;
   for (const r of runners) {
     const n = runnerNumber(r.name);
     const has = (r.labels || []).some(l => l.name === label);
-    // An off-box runner carries it only by its name in the record, and never
-    // one that carries thornswood-vps too, which would take box-only jobs.
-    const vps = (r.labels || []).some(l => l.name === 'thornswood-vps');
-    const should = (n > 0 && want.indexOf(n) >= 0) || (n === 0 && !vps && offBox.indexOf(r.name) >= 0);
+    // Only a box runner the record numbers carries it: One's runners, which a
+    // record could name until they and their drive went (#9098, #9159), are
+    // gone, and any runner not numbered here has it taken off.
+    const should = n > 0 && want.indexOf(n) >= 0;
     if (should) carry++;
     if (has && !should) changes.push({ id: r.id, name: r.name, do: 'take off' });
     else if (should && !has) changes.push({ id: r.id, name: r.name, do: 'put on' });
   }
   for (const n of want) {
     if (!runners.some(r => runnerNumber(r.name) === n)) lines.push('runner ' + n + ' is in ' + record.file + ' but not registered on GitHub');
-  }
-  for (const name of offBox) {
-    if (!runners.some(r => r.name === name)) lines.push('off-box runner ' + name + ' is in ' + record.file + ' but not registered on GitHub');
   }
   const refuse = carry ? '' : 'no runner ' + record.file + ' lists is registered on GitHub, so every job asking for ' + label + ' would wait for a runner that never comes';
   return { changes, lines, refuse };
@@ -660,6 +667,14 @@ async function installationToken(held, now, repo, permissions, inst) {
   return tok.body.token;
 }
 
+// git's id for admin.js on main, read through the App (#4307).
+async function mainCode(token) {
+  const got = await call('GET', API + '/repos/' + REPO + '/contents/' + SELF + '?ref=main', { Authorization: 'Bearer ' + token });
+  const sha = got.body && typeof got.body === 'object' ? String(got.body.sha || '') : '';
+  if (got.status !== 200 || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('GitHub would not say which ' + SELF + ' is on main (' + said(got) + '), so nothing was asked of GitHub');
+  return sha;
+}
+
 // Every records/<name>-runners.json on main, read through the App.
 async function mainRecords(token) {
   const auth = { Authorization: 'Bearer ' + token };
@@ -672,7 +687,7 @@ async function mainRecords(token) {
     let j;
     try { j = JSON.parse(Buffer.from(got.body.content, 'base64').toString('utf8').replace(/^﻿/, '')); }
     catch (e) { throw new Error('records/' + f.name + ' on main is not JSON'); }
-    out.push({ file: 'records/' + f.name, label: String(j.label || '').trim(), runners: Array.isArray(j.runners) ? j.runners.map(Number) : [], offBox: Array.isArray(j.offBox) ? j.offBox.map(String) : [] });
+    out.push({ file: 'records/' + f.name, label: String(j.label || '').trim(), runners: Array.isArray(j.runners) ? j.runners.map(Number) : [] });
   }
   return out;
 }
@@ -1156,14 +1171,19 @@ const BOT_FILE = 'github-token.json';
    App already holds, every BOT_EVERY seconds for the hour GitHub gives it,
    into FOR_SITE, which only SYSTEM, Administrators, this task and the site's
    own task may read (Install-AdminService.ps1). site\lib\feed.js reads it at
-   each call. */
-const SITE_PERMISSIONS = { contents: 'read' };
+   each call. Deployments read too (#8474): the Downloads page hands out each
+   channel's setup program only from a Release that channel's server runs,
+   which the newest successful Deployment to Dev or Main says, as the
+   launcher's update check reads it (#6210). Those Deployments are public on
+   this repository already; the App holds Deployments write for the deploy
+   agent, so read asks nothing new of the installation. */
+const SITE_PERMISSIONS = { contents: 'read', deployments: 'read' };
 
 // What each token is for: its folder, its permissions and what the log and
 // a refusal call it.
 const TOKENS = {
   bot: { dir: () => FOR_BOT, permissions: BOT_PERMISSIONS, what: 'issues', grant: 'Issues write', said: '' },
-  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents', grant: 'Contents read', said: '' }
+  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents and deployments', grant: 'Contents read and Deployments read', said: '' }
 };
 
 function tokenLog(kind, line) {
@@ -1328,6 +1348,33 @@ async function converge(req, res, now) {
     json(res, 403, { ok: false, lines: ['refused: a scheduled run only checks, and ' + ask.what + ' was asked without check'] });
     return;
   }
+  /*
+    ONE CHANGING ASK AT A TIME (#7736). Two at once would each plan from what
+    GitHub said before the other wrote: both create a ruleset the record
+    names and GitHub lacks, so there are two, and two nightly checks both
+    open the drift issue. github-admin.yml held them one at a time with its
+    concurrency group, but GitHub keeps one waiting run in a group and
+    cancels it when a third is queued, with no reason anybody reads. So the
+    workflow has no group, and here a changing ask, check or not, that comes
+    while another is being answered is refused at once, saying which run
+    holds it. settings and installation-repos only read, so they go beside.
+  */
+  const exclusive = CHANGING_ASKS.includes(ask.what);
+  if (exclusive && converging) {
+    log('run ' + run + ': refused ' + ask.what + ', run ' + converging.run + ' is asking ' + converging.what);
+    json(res, 409, { ok: false, changed: 0, lines: ['STOP run ' + converging.run + ' is asking ' + converging.what + ' now, and two changing asks at once could each undo or repeat the other\'s work, so this changed and checked nothing: ask again once that run ends'] });
+    return;
+  }
+  if (exclusive) converging = { run, what: ask.what };
+  try { await answer(res, now, ask, run, scheduled); }
+  finally { if (exclusive) converging = null; }
+}
+
+// The changing ask being answered now, or null (#7736).
+let converging = null;
+
+// converge's answer to an ask it has let through.
+async function answer(res, now, ask, run, scheduled) {
   const held = readApp();
   if (!held) { log('run ' + run + ': no App yet'); json(res, 503, { ok: false, lines: ['there is no App here yet: Install-AdminService.ps1 -Setup makes it'] }); return; }
   if (ask.what === 'settings') {
@@ -1347,6 +1394,19 @@ async function converge(req, res, now) {
       json(res, 502, { ok: false, lines: [e.message] });
     }
     return;
+  }
+  // A read-only token for this repository: main's admin.js is read with it,
+  // and runner-labels reads its records with it too.
+  let codeRead = null;
+  if (CHANGING_ASKS.includes(ask.what)) {
+    let main;
+    try { codeRead = await installationToken(held, now, REPO, { contents: 'read' }); main = await mainCode(codeRead); }
+    catch (e) { log('run ' + run + ': ' + ask.what + ': ' + e.message); json(res, 502, { ok: false, changed: 0, lines: [e.message] }); return; }
+    if (main !== OWN_SHA) {
+      log('run ' + run + ': refused ' + ask.what + ', this admin.js is ' + OWN_SHA.slice(0, 12) + ' and main\'s is ' + main.slice(0, 12));
+      json(res, 409, { ok: false, changed: 0, lines: ['STOP this service runs admin.js ' + OWN_SHA.slice(0, 12) + ' and main has ' + main.slice(0, 12) + ', so it changed and checked nothing: put main\'s on the box with Install-AdminService.ps1 (the gate verb Install-AdminService), then ask again'] });
+      return;
+    }
   }
   try {
     if (ask.what === 'installation-repos') {
@@ -1371,7 +1431,7 @@ async function converge(req, res, now) {
     } else if (ask.what === 'repo-about') {
       r = await repoAbout(await installationToken(held, now, REPO, { administration: 'write', contents: 'read' }), !!ask.check);
     } else {
-      const read = await installationToken(held, now, REPO, { contents: 'read' });
+      const read = codeRead;
       const token = await installationToken(held, now, RUNNERS_REPO, { administration: 'write' });
       r = await runnerLabels(read, token, !!ask.check);
     }
@@ -1405,5 +1465,5 @@ function serve() {
   return server;
 }
 
-module.exports = { said, driftBody, CHANGING_ASKS, DRIFT_TITLE, MACHINE_ACTORS, verifyOidc, appJwt, call, botToken, BOT_PERMISSIONS, siteToken, SITE_PERMISSIONS, planCollaborators, planLabels, planLeftovers, checkRecords, checkAbout, planAbout, runnerNumber, checkRulesets, checkSettings, planRulesets, rulesetBody, says, manifest, RULES, ASKS, REPO, RUNNERS_REPO, SETTINGS_REPOS, SCANNING_KEYS, MERGE_KEYS, METHOD_KEYS, FREE_PRIVATE_REPOS, SETTINGS_PERMISSIONS, SETTINGS_EXTRA, serve };
+module.exports = { said, blobSha, ownSha, OWN_SHA, SELF, driftBody, CHANGING_ASKS, DRIFT_TITLE, MACHINE_ACTORS, verifyOidc, appJwt, call, botToken, BOT_PERMISSIONS, siteToken, SITE_PERMISSIONS, planCollaborators, planLabels, planLeftovers, checkRecords, checkAbout, planAbout, runnerNumber, checkRulesets, checkSettings, planRulesets, rulesetBody, says, manifest, RULES, ASKS, REPO, RUNNERS_REPO, SETTINGS_REPOS, SCANNING_KEYS, MERGE_KEYS, METHOD_KEYS, FREE_PRIVATE_REPOS, SETTINGS_PERMISSIONS, SETTINGS_EXTRA, serve };
 if (require.main === module) serve();

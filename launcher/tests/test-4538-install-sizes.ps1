@@ -100,7 +100,7 @@ static class InstallSizesDriver
     {
         var c = new InstallChoice { Root = a[0], Package = a[1], SteamRoot = a[2], SteamGame = a[3], MakeOwnGame = true };
         var lines = new List<string>();
-        var s = new InstallSteps(c, lines.Add, f => { });
+        var s = new InstallSteps(c, lines.Add, f => { }, q => true);
         var o = new MemoryStream();
         using (var w = new Utf8JsonWriter(o))
         {
@@ -126,7 +126,7 @@ $dll = $null
 try {
     $dll = Build-LauncherCode -Exe -Source $driver -File @(
         (Join-Path $App 'InstallSteps.cs'), (Join-Path $App 'InstallAgreements.cs'), (Join-Path $App 'PathFence.cs'),
-        (Join-Path $App 'InstallPlace.cs'), (Join-Path $App 'InstallShortcut.cs'), (Join-Path $App 'Failure.cs')) `
+        (Join-Path $App 'InstallPlace.cs'), (Join-Path $App 'InstallShortcut.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'WholeFile.cs')) `
         -Resource @{ 'skyrim-files.json' = (Under $Repo 'records\skyrim-files.json') }
 } catch { Yes 'the install steps build with a driver' $false $_.Exception.Message; Done }
 Yes 'the install steps build with a driver' ($null -ne $dll)

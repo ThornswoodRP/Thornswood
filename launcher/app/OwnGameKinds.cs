@@ -417,7 +417,6 @@ namespace Thornswood
         /// </summary>
         static readonly string[] WrittenInGame = {
             "Data\\Platform\\Plugins\\skymp5-client-settings.txt",
-            "Data\\Platform\\voice-port.txt",
             "Data\\Platform\\voice-status.txt",
             "Data\\Platform\\voice-ptt.txt",
             "Data\\Platform\\voice-muted.txt",
@@ -443,6 +442,9 @@ namespace Thornswood
             "Data\\Interface\\exported\\AHZHudInfo.swf",
             // SkyUI's journal with no saving, loading, help or Creation Club (#3127).
             "Data\\Interface\\quest_journal.swf",
+            "Data\\Interface\\inventorymenu.swf",
+            // RaceMenu's creation menu, one page of sliders (#7087).
+            "Data\\Interface\\racesex_menu.swf",
             // Made from the person's own plugins by the release's recipe (#2791).
             LastPlugin.File,
         };
@@ -489,8 +491,9 @@ namespace Thornswood
         /// What GeneratedBuild made in this folder (#1247): the behavior files
         /// Pandora makes and the BodySlide bodies. Patrick, 29 Sep: they are
         /// made in Thornswood's own folder, and the Steam copy stays the
-        /// person's own; 27 Oct (#3715): on each computer, by the launcher
-        /// (GeneratedHere), and no release carries them. One "file
+        /// person's own. From 27 Oct (#3715) every launcher built them; since
+        /// 14 Dec 2026 they are built only on the machine that ships, whose
+        /// release carries them (the packs, which Owned reads too). One "file
         /// &lt;sha256&gt; &lt;path&gt;" line per file, among lines that say
         /// what they were built from (Generated.cs, GeneratedRecord).
         /// </summary>

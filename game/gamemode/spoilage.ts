@@ -28,7 +28,9 @@
   and mp.onCraft's seventh argument names an input that came off a named
   stack; inputRefusal below refuses any named input that is not food
   carrying its days, so a worn sword (85%), a house's mold or a woven
-  garment is still never spent by a craft, as it never could be.
+  garment is still never spent by a craft, as it never could be. The one
+  exception is the piece an enchantment goes on, which comes back with the
+  same name (#4608).
 
   WHICH FOOD SPOILS AND HOW FAST is FOOD_GROUPS.spoil
   (game/data/food-groups.json): days by group (raw meat and fish, and the
@@ -56,7 +58,8 @@
   day. Every day is a whole day of the place, never a share of one.
 
   COLD STORAGE. A chest in a snowy climate (Winterhold, the Pale, and the
-  high mountains, out of the season block) is cold: its days still turn,
+  high mountains, out of the season block; never in a worldspace with
+  coordinates of its own, #4319) is cold: its days still turn,
   so nothing is owed when the food leaves it, but none of them come off
   the food. And every chest anywhere is cold in the winter week of the
   season block's year: a day that turned in winter comes off nothing in a
@@ -108,6 +111,8 @@
   var GAP_MS = 5 * 60 * 1000;
   // One Firewood smokes this many pieces.
   var SMOKE_PER_WOOD = 5;
+  var SMOKE_MS = 90000;
+  var SMOKING = / \(smoking until (\d{10,15})\)$/;
   // " (6 days left)", " (1 day left)" on the end of a name.
   var LEFT = / \((\d{1,3}) days? left\)$/;
   // " (salted)", " (smoked)": preserved, never spoils.
@@ -176,10 +181,12 @@
       if (own(lives, baseId)) { return lives[baseId]; }
       var desc = '';
       try { desc = String(api.descOf(baseId) || ''); } catch (e) { desc = ''; }
-      var life = 0;
-      if (desc && own(table.names, desc)) { life = lifeOfDesc(desc); }
+      var original = '';
+      try { original = String(api.plainOfCooked?.(desc) || ''); } catch (e) { original = ''; }
+      var name = table.names[original || desc];
+      var life = name ? lifeOfDesc(original || desc) : 0;
       lives[baseId] = life;
-      names[baseId] = life ? String(table.names[desc]) : '';
+      names[baseId] = life ? (original ? 'Cook-made ' : '') + name : '';
       return life;
     }
 
@@ -229,9 +236,14 @@
       return m ? m[1] : '';
     }
 
+    function smokingUntil(entry) {
+      var m = SMOKING.exec(String((entry && entry.name) || ''));
+      return m ? Number(m[1]) : 0;
+    }
+
     /** The name a person reads, without its days or its preserving. */
     function bareName(entry) {
-      var bare = String((entry && entry.name) || '').replace(LEFT, '').replace(KEPT, '');
+      var bare = String((entry && entry.name) || '').replace(LEFT, '').replace(KEPT, '').replace(SMOKING, '');
       if (bare) { return bare; }
       lifeOf(entry && entry.baseId);
       return names[entry && entry.baseId] || 'Food';
@@ -262,13 +274,16 @@
       "Venison (spoiled)", in the same place. A piece already past its life
       by its name (a table that shortened) comes down to its life.
     */
-    function aged(entries, turned) {
+    function aged(entries, turned, now) {
+      now = Number.isFinite(now) ? now : Date.now();
       var out = [];
       var gone = [];
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         if (!e || !(Number(e.count) > 0)) { continue; }
         var life = lifeOf(e.baseId);
+        var due = life && smokingUntil(e);
+        if (due) { out.push(due <= now ? withKept(e, 'smoked') : copy(e)); continue; }
         if (!life || keptOf(e)) { out.push(copy(e)); continue; }
         var had = leftOf(e);
         if (had < 0) {
@@ -352,17 +367,46 @@
     }
 
     function setLine(actorId, entries) {
-      var on = !!entries && mayPreserve(actorId) && preservableIn(entries).length > 0;
+      var on = !!entries && mayPreserve(actorId) && (preservableIn(entries).length > 0 || entries.some(function (e) { return smokingUntil(e) > 0 || !!keptOf(e) || e.baseId === spoiledId(); }));
       try { api.setLine(actorId, on); } catch (e) { }
       return on;
+    }
+
+    /*
+      THE CLOCK AND THE GOODS, WRITTEN AS ONE (#5284). They are two writes,
+      and before #5284 the goods went first and a refused clock was dropped
+      in an empty catch, so the next look took the same days off the food
+      again and nothing said so. Now the clock goes first: a refused clock
+      changes nothing, and the next look takes the days once. Goods refused
+      after it put the clock back as it was, so again the next look takes
+      the days once. Each refusal is logged; only a clock refused twice in a
+      row, once forward and once back, leaves the days untaken, and that
+      is logged too.
+    */
+    function commit(id, kind, was, clock, before, after) {
+      var setClock = kind === 'pack' ? api.setPackClock : api.setChestClock;
+      var hex = Number(id).toString(16);
+      try { setClock(id, clock); } catch (e) {
+        api.log('spoilage: could not move the ' + kind + ' clock of', hex + ':', e);
+        return false;
+      }
+      if (same(after, before) || api.setInventory(id, after)) { return true; }
+      try { setClock(id, was); } catch (e2) {
+        api.log('spoilage: could not put back the ' + kind + ' clock of', hex, 'after its goods were refused, so',
+                'these days are not taken:', e2);
+        return false;
+      }
+      api.log('spoilage: the goods of', hex, 'were refused; the ' + kind + ' clock is as it was');
+      return false;
     }
 
     /*
       ONE LOOK AT AN ONLINE PACK. The time since the last look is added to
       the pack's own clock unless it is more than GAP_MS (time away), each
       whole day of it comes off every piece that spoils, and plain food is
-      named. The clock moves only once the pack is written, so a write that
-      fails is tried again on the next look with nothing lost.
+      named. The clock and the pack are written as one (commit, above), so a
+      write that fails is tried again on the next look with nothing lost
+      and nothing taken twice.
     */
     function pass(actorId, now) {
       var entries = api.inventory(actorId);
@@ -377,11 +421,8 @@
       }
       var turned = Math.floor(ms / DAY_MS);
       ms -= turned * DAY_MS;
-      var res = aged(entries, turned);
-      if (!same(res.entries, entries) && !api.setInventory(actorId, res.entries)) {
-        return null;
-      }
-      try { api.setPackClock(actorId, { at: now, ms: ms }); } catch (e) { }
+      var res = aged(entries, turned, now);
+      if (!commit(actorId, 'pack', clock, { at: now, ms: ms }, entries, res.entries)) { return null; }
       var line = goneLine(res.gone, '');
       if (line) {
         api.say(actorId, 'Your ' + line);
@@ -406,11 +447,8 @@
       var days = Math.max(0, Math.floor((now - at) / DAY_MS));
       var from = clock && Number(clock.at) > 0 ? Math.max(0, Number(clock.days) || 0) : days;
       var time = storageTime(containerId, at, from, now);
-      var res = aged(entries, time.turned);
-      if (!same(res.entries, entries) && !api.setInventory(containerId, res.entries)) {
-        return null;
-      }
-      try { api.setChestClock(containerId, { at: at, days: days }); } catch (e) { }
+      var res = aged(entries, time.turned, now);
+      if (!commit(containerId, 'chest', clock, { at: at, days: days }, entries, res.entries)) { return null; }
       var line = goneLine(res.gone, 'this chest');
       if (line && openerId) {
         api.say(openerId, 'The ' + line);
@@ -462,12 +500,17 @@
       piece's condition, a house's mold, a woven garment's mark and a dye
       each sit on a name too, and a craft that took one would give back a
       plain piece (a free repair) or lose what the name said.
+
+      except is the one input that is let through by name (#4608): the piece
+      an enchantment goes on, which the bench gives back carrying the same
+      name (enchantedPiece in the bench block), so nothing the name said is
+      lost and nothing is repaired.
     */
-    function inputRefusal(inputs) {
+    function inputRefusal(inputs, except) {
       if (!Array.isArray(inputs)) { return ''; }
       for (var i = 0; i < inputs.length; i++) {
         var input = inputs[i];
-        if (!input || !input.name) { continue; }
+        if (!input || !input.name || input === except) { continue; }
         var entry = { baseId: Number(input.baseId) || 0, name: String(input.name) };
         if (ownName(entry)) { continue; }
         return 'Your ' + entry.name + ' cannot go into that. Keep it, or use a plain one.';
@@ -488,16 +531,31 @@
       var may = mayPreserve(actorId);
       var salt = heldOf(entries, idOfDesc(table.salt));
       var wood = heldOf(entries, idOfDesc(table.firewood));
-      var fire = false;
-      try { fire = !!api.fireNear(actorId); } catch (e) { fire = false; }
+      var heat = {fire:false,pot:false};
+      try { heat = api.preservingHeat ? api.preservingHeat(actorId) : {fire:!!api.fireNear(actorId),pot:false}; } catch (e) { api.log('preserving heat unavailable:',e); }
+      var clock = null;
+      try { clock = api.packClock(actorId); } catch (e) { clock = null; }
+      var dayRemainder = Math.max(0, Math.min(DAY_MS, Number(clock && clock.ms) || 0));
       var rows = preservableIn(entries).map(function (i) {
         var e = entries[i];
         var left = leftOf(e);
-        return { base: e.baseId.toString(16), left: left < 0 ? lifeOf(e.baseId) : left,
-                 name: bareName(e), count: Number(e.count) || 0 };
+        // The item by its plugin, never the raw id, in what the view keeps (#6245).
+        return { base: descWord(e.baseId), left: left < 0 ? lifeOf(e.baseId) : left,
+                 name: bareName(e), count: Number(e.count) || 0, leftMs: Math.max(0,(left < 0 ? lifeOf(e.baseId) : left)*DAY_MS-dayRemainder) };
       });
       rows.sort(function (a, b) { return a.left - b.left; });
-      return { open: true, may: may, salt: salt, wood: wood, fire: fire, perWood: SMOKE_PER_WOOD, rows: rows };
+      var now = Date.now();
+      var kept = [], smoking = [], spoiled = [];
+      entries.forEach(function (e) {
+        if (!e || !(Number(e.count) > 0)) return;
+        var due = smokingUntil(e);
+        if (e.baseId === spoiledId()) spoiled.push({name: String(e.name || 'Spoiled food'), count: e.count});
+        else if (due && lifeOf(e.baseId)) {
+          smoking.push({name: bareName(e), count: e.count, left: Math.max(0,due-now), total: SMOKE_MS});
+        } else if (keptOf(e)) kept.push({name: bareName(e), count: e.count, how: keptOf(e)});
+      });
+      return { open: true, may: may, salt: salt, wood: wood, fire: !!heat.fire, pot: !!heat.pot, perWood: SMOKE_PER_WOOD, rows: rows, kept: kept, smoking: smoking, spoiled: spoiled };
+
     }
 
     /*
@@ -530,6 +588,8 @@
       var target = entries[at];
       var name = bareName(target);
       var have = Number(target.count) || 0;
+      var wanted = pick.count == null ? have : Number(pick.count);
+      if (!Number.isSafeInteger(wanted) || wanted < 1 || wanted > have) return no('Choose a whole quantity from that stack.');
       var next = entries.map(copy);
       var n = 0;
       var spent = '';
@@ -537,22 +597,23 @@
         var saltId = idOfDesc(table.salt);
         var salt = heldOf(entries, saltId);
         if (!salt) { return no('Salting takes a Salt Pile a piece, and you have none.'); }
-        n = Math.min(have, salt);
+        n = Math.min(wanted, salt);
         takePlain(next, saltId, n);
         spent = n === 1 ? 'a Salt Pile' : n + ' Salt Piles';
       } else {
         var fire = false;
-        try { fire = !!api.fireNear(actorId); } catch (e) { fire = false; }
-        if (!fire) { return no('Smoking takes a lit fire. Stand at a campfire, a cooking spit or a hearth.'); }
+        try { fire = api.preservingHeat ? !!api.preservingHeat(actorId).fire : !!api.fireNear(actorId); } catch (e) { fire = false; }
+        if (!fire) { return no('Smoking takes a lit fire. Stand at a campfire, a hot cooking pot or a hearth.'); }
         var woodId = idOfDesc(table.firewood);
         var wood = heldOf(entries, woodId);
         if (!wood) { return no('Smoking takes one Firewood for every ' + SMOKE_PER_WOOD + ' pieces, and you have none.'); }
-        n = Math.min(have, wood * SMOKE_PER_WOOD);
+        n = Math.min(wanted, wood * SMOKE_PER_WOOD);
         var logs = Math.ceil(n / SMOKE_PER_WOOD);
         takePlain(next, woodId, logs);
         spent = logs === 1 ? 'a Firewood' : logs + ' Firewood';
       }
-      var done = withKept(target, HOW[how]);
+      var done = how === 'smoke' ? copy(target) : withKept(target, HOW[how]);
+      if (how === 'smoke') done.name = bareName(target) + ' (smoking until ' + (Date.now() + SMOKE_MS) + ')';
       done.count = n;
       next[at].count -= n;
       next.push(done);
@@ -562,13 +623,14 @@
       }
       setLine(actorId, next);
       api.log('spoilage:', Number(actorId).toString(16), HOW[how], n, name, 'with', spent);
+      if (how === 'smoke') return { ok: true, line: n + ' ' + name + ' smoking for 90 seconds. You used ' + spent + '.' };
       return { ok: true, line: (n === 1 ? 'Your ' + name + ' is ' : n + ' of your ' + name + ' are ') + HOW[how] +
                                ' and will not spoil. You used ' + spent + '.' };
     }
 
     /*
       WHAT THE PANEL AND THE INVENTORY KEY SEND, as the words after
-      /preserve. Nothing, the key: draw the panel. 'salt <base in hex> <days
+      /preserve. Nothing, the key: draw the panel. 'salt <base word> <days
       left> <name>' or 'smoke ...', a row's button: preserve that stack, then
       draw the panel again. Answers the line to say, or '' for none.
     */
@@ -576,14 +638,46 @@
       words = words || [];
       var line = '';
       var how = String(words[0] || '').toLowerCase();
+      // Use the same commit path as the periodic pass, including its clock
+      // rollback. A live panel must only show completed food after it has
+      // actually been renamed in the pack. Stale raw rows cannot preserve
+      // food whose deadline has already passed.
+      if (!pass(actorId, Date.now())) {
+        var waiting = view(actorId);
+        waiting.note = 'The pack could not be updated. Try again in a moment.';
+        if (how === 'refresh') waiting.refresh = true;
+        api.show(actorId, waiting);
+        return how === 'refresh' ? '' : waiting.note;
+      }
       if (how === 'salt' || how === 'smoke') {
         line = preserve(actorId, how, {
-          baseId: parseInt(String(words[1] || ''), 16) || 0,
+          baseId: idOfWord(words[1]),
           left: Number(words[2]),
-          name: words.slice(3).join(' ')
+          count: /^@\d+$/.test(String(words[3] || '')) ? Number(words[3].slice(1)) : undefined,
+          name: words.slice(/^@\d+$/.test(String(words[3] || '')) ? 4 : 3).join(' ')
         }).line;
       }
-      api.show(actorId, view(actorId));
+      if (how === 'salt-all') {
+        if (!mayPreserve(actorId)) line = 'Salting is a cook\'s work.';
+        else {
+          var before = api.inventory(actorId);
+          if (!before) line = 'The server cannot read your pack.';
+          else {
+            var remaining = heldOf(before, idOfDesc(table.salt));
+            var next = before.map(copy), used = 0;
+            var candidates = preservableIn(before).sort(function (a,b) { return (leftOf(before[a])<0?lifeOf(before[a].baseId):leftOf(before[a]))-(leftOf(before[b])<0?lifeOf(before[b].baseId):leftOf(before[b])); });
+            for (var i=0;i<candidates.length && remaining>0;i++) {
+              var idx=candidates[i], qty=Math.min(remaining,next[idx].count), kept=withKept(next[idx],'salted');
+              kept.count=qty; next[idx].count-=qty; next.push(kept); remaining-=qty; used+=qty;
+            }
+            if (used) { takePlain(next,idOfDesc(table.salt),used); if (api.setInventory(actorId,folded(next))) { setLine(actorId,folded(next)); line='Salted '+used+' pieces.'; } else line='The pack could not be written. Nothing was used.'; }
+            else line='No food or salt available.';
+          }
+        }
+      }
+      var nextView = view(actorId);
+      if (how === 'refresh') nextView.refresh = true;
+      api.show(actorId, nextView);
       return line;
     }
 
@@ -684,6 +778,18 @@
     }
   }
 
+  var cookedToPlain = null;
+  function plainOfCooked(desc) {
+    if (!cookedToPlain) {
+      cookedToPlain = {};
+      var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+      for (var plain in cooked) {
+        if (own(cooked, plain)) { cookedToPlain[cooked[plain].toString(16) + ':Thornswood-Content.esp'] = plain; }
+      }
+    }
+    return own(cookedToPlain, desc) ? cookedToPlain[desc] : '';
+  }
+
   var fineToPlain = null;
   function plainOfFine(desc) {
     if (!fineToPlain) {
@@ -714,6 +820,9 @@
     try { outdoors = !!(typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has && WORLDSPACES.has(cell)); }
     catch (e) { outdoors = false; }
     var z = pos ? Number(typeof pos.length === 'number' ? pos[2] : pos.z) : 0;
+    // A worldspace with coordinates of its own has no mountains on the
+    // mainland's map, and its height is its own (#4319).
+    if (S.seasonHere && !S.seasonHere(containerId)) { return false; }
     return outdoors && S.high && z > S.high;
   }
 
@@ -728,6 +837,7 @@
               own(FOOD_GROUPS.items, desc)) ? FOOD_GROUPS.items[desc] : '';
     },
     plainOfFine: plainOfFine,
+    plainOfCooked: plainOfCooked,
     inventory: entriesOf,
     setInventory: writeInventory,
     packClock: function (id) { return mp.get(id, PACK_PROPERTY) || null; },
@@ -747,6 +857,10 @@
     canWork: function (state, half) {
       var P = g.__thornswoodProgression;
       return !!(P && P.canWork && P.canWork(state, half, 'novice'));
+    },
+    preservingHeat: function (actorId) {
+      var N=g.__thornswoodNeeds;
+      return N && N.preservingHeat ? N.preservingHeat(actorId) : {fire:false,pot:false};
     },
     fireNear: function (actorId) {
       var N = g.__thornswoodNeeds;

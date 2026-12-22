@@ -66,6 +66,12 @@ async function main() {
     'return async function (p, req, res) {\n' + block + '\nreturn null;\n};\n}');
   const ctx = {
     body: async (req) => req.text,
+    // The routes read their body with lib/http.js bodyObject (#4382): JSON, and an object.
+    bodyObject: async (req) => {
+      const v = JSON.parse(req.text);
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+      return v;
+    },
     passBodyFailure: (e) => { throw e; },
     readTicket: (t) => (t === 'good' ? { d: '777', n: 'Aela' } : null),
     standingCached: async () => ({}),
@@ -124,10 +130,10 @@ async function main() {
   const cs = (text, sig) => { const i = text.indexOf(sig); return i < 0 ? '' : braces(text, i); };
   const poll = cs(chose, 'static void PollChoice()');
   yes('each pick at the menu goes on the session\'s list', /chosenId = id;[\s\S]*?Discord\.Played\(id\);/.test(poll));
-  const newSession = cs(discord, 'public static string NewSession()');
+  const newSession = cs(discord, 'public static string NewSession(');
   yes('a new session starts the list empty', /played\.Clear\(\)/.test(newSession));
-  const end = cs(discord, 'public static void SessionEnd(');
-  yes('the end sends the list beside the last one', /Head\(profileId\) \+ PlayedJson\(\)/.test(end));
+  const end = cs(discord, 'public static string SessionEndBody(');
+  yes('the end captures the list beside the last one', /Head\(session, profileId\) \+ PlayedJson\(\)/.test(end));
   yes('and an end with no session of its own keeps the list it has', end.length > 0 && !/NewSession\(\)/.test(end));
   const json = cs(discord, 'static string PlayedJson()');
   yes('the list goes as "profiles", a JSON array of the ids', /\\"profiles\\":\[/.test(json) && /played\[i\]\.ToString\(CultureInfo\.InvariantCulture\)/.test(json));

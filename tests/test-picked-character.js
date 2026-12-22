@@ -83,7 +83,10 @@ const FNS = {
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
+  addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
+  mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
@@ -94,7 +97,10 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
+// The login steps chargenTick runs read it (#3080), so it is the real one too.
+const PICKED = (/\nconst PICKED_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(src) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(src);
@@ -102,13 +108,14 @@ let CHARGEN = null;
 }
 const missing = Object.keys(FNS).filter(function (k) { return !FNS[k]; })
   .concat(NUMS.filter(function (n) { return K[n] === null; }))
-  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(HALL_SRC ? [] : ['HALL'])
+  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(PICKED ? [] : ['PICKED_PROPERTY'])
+  .concat(HALL_SRC ? [] : ['HALL'])
   .concat(CHARGEN ? [] : ['CHARGEN']);
 yes('the chargen tick and everything it calls are in gamemode.js' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); return; }
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const TOWN_BY_KEY = {};
 for (const desc in CHARGEN.towns) { TOWN_BY_KEY[CHARGEN.towns[desc].key] = desc; }
 const TICK = K.CHARGEN_TICK_MS;
@@ -150,18 +157,19 @@ function server() {
     log: function () { S.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
   };
   const PARAMS = ['mp', 'Date', 'globalThis', 'HALL', 'SHIFT', 'PASSAGES', 'TOWN_BY_KEY',
-    'CHARGEN_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
+    'CHARGEN_PROPERTY', 'PICKED_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
   const BODY = 'const firstSeen = new Map();\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') +
     '\nreturn { chargenTick: chargenTick, chargenOf: chargenOf };';
   const make = Function.apply(null, PARAMS.concat([BODY]));
   S.load = function () {
-    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, true]
+    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, PICKED, true]
       .concat(NUMS.map(function (n) { return K[n]; }))
       .concat(Object.keys(stubs).map(function (k) { return stubs[k]; })));
   };
   S.load();
   S.mp = mp;
+  S.idOf = stubs.idOf;
   S.run = function (n) {
     for (let i = 0; i < n; i++) {
       S.clock.now += TICK;
@@ -180,7 +188,7 @@ function server() {
   return S;
 }
 const SETTLE_TICKS = Math.ceil(K.SETTLE_MS / TICK) + 4;
-const CREATION = /creation hall|-> appearance|-> choosing|is new/;
+const CREATION = /creation cellar|-> appearance|-> choosing|is new/;
 
 // A finished record, in every place and state that could look new.
 const CASES = [
@@ -213,10 +221,23 @@ for (const c of CASES) {
   const S = server();
   S.join(ME, HALL.desc, 902356861, []);
   S.run(SETTLE_TICKS);
+  S.load();
+  S.run(SETTLE_TICKS);
+  const pack = S.mp.get(ME, 'inventory').entries;
+  const provisions = ['65c98:Skyrim.esm', '18042:Thornswood-Content.esp'];
+  yes('the new character gets two bread and two clean water, once even across a reload',
+      provisions.every((form) => pack.filter((entry) => entry.baseId === S.idOf(form))
+        .reduce((total, entry) => total + entry.count, 0) === 2));
+  const faults = S.logs.filter(function (l) { return / could not /.test(l); });
+  yes('the replayed session: every login step the chargen tick runs ran without a fault' +
+      (faults.length ? ' (' + faults.join('; ') + ')' : ''), faults.length === 0 && S.errors.length === 0);
+
   yes('the session of 28 Sep replayed (a new actor, no record, empty pack, in the hall) is new, ' +
       'as the dev log says: the character was not on the server, not misread',
       S.stage(ME) === 'appearance' &&
-      S.logs.some(function (l) { return /profile 902356861 is new, in the hall with nothing/.test(l); }));
+      // Since #7769 no record is all that makes a character new, so the line
+      // no longer says where they stood or what they carried.
+      S.logs.some(function (l) { return /profile 902356861 is new$/.test(l); }));
 }
 
 // =================================================== B. the held report
@@ -311,6 +332,8 @@ if (PUSH && ASK && FRESH) {
     'const ROSTER = "roster"; const ROSTER_HELD_FRESH_MS = ' + FRESH + ';\n' +
     'const Date = { now: function () { return NOW; } };\n' +
     'function body() { return Promise.resolve(o_body); }\n' +
+    // What lib/http.js bodyObject does (#4382): JSON, and an object.
+    'async function bodyObject() { const v = JSON.parse(o_body); if (!v || typeof v !== "object" || Array.isArray(v)) throw new SyntaxError("the body is JSON, but not an object"); return v; }\n' +
     'function sameSecret(a, b) { return a === b; }\n' +
     'function jsonFile(f, d) { if (f === "linked") return LINKED; if (f === "pk") return d; return store.file ? JSON.parse(JSON.stringify(store.file)) : d; }\n' +
     // Nor any PK an admin undid (#1010): pk.json is empty here.
@@ -431,8 +454,8 @@ function partD() {
       /Roster\.Gone\(r\.Id, r\.Played\)/.test(charsCs) && /,\\"gone\\":true/.test(charsCs));
   yes('the card says the server no longer has it and that playing makes a new character',
       /not on this server/.test(page) &&
-      /The server no longer has this character\. Playing this slot makes a new character in the creation hall\./.test(page));
-  yes('and the status line says creation hall, not "Joining as"',
+      /The server no longer has this character\. Playing this slot makes a new character in the creation cellar\./.test(page));
+  yes('and the status line says creation cellar, not "Joining as"',
       /e\.c && !e\.c\.gone \? 'Joining as '/.test(page));
   const words = page.match(/'[^']*no longer has[^']*'/g) || [];
   yes('the new words carry no "player" and no em dash',

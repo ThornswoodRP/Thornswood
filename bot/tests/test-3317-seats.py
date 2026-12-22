@@ -21,6 +21,11 @@ bot refusing it (page card q-3317-seat-rule-check, A). This proves:
      playtest, report or help ticket is not
   S6 a STAFF_ROLES id counts as staff for the rule whatever the role is named
   S7 a seat filled after the form opened is flagged at the top of the ticket
+  S8 the High King (Patrick, 29 Nov 2026, page card q-kingdom-high-king, B):
+     a seat on the same desk, four questions and nothing to pick; staff are
+     told no, and so is everybody while the throne is held; the High King
+     cannot apply for staff; a form sent back after the throne was filled is
+     refused the way a Jarl's is once every hold is held, and makes no ticket
 
 The real bot module and Apply-Discord.py are imported. Read only. Never
 connects to anything.
@@ -213,7 +218,7 @@ def labels(sel):
 # ------------------------------------------------------------------ S1 --
 yes('S1 the bot counts every staff role Apply-Discord.py makes, and no other',
     sorted(bot.SEAT_RULE_STAFF) == sorted(B.STAFF))
-yes('S1 the seats are the build\'s: each Jarl, then each faction leader',
+yes('S1 the seats are the build\'s: the High King, each Jarl, then each faction leader',
     bot.seat_roles() == list(B.SEATS))
 yes('S1 a faction\'s leader role is named the build\'s way',
     bot.FACTION_SHORT == B.FACTION_SHORT
@@ -323,6 +328,49 @@ yes('S7 a hold filled after the form opened still makes the ticket, flagged at t
     len(made) == 1
     and made[0].body().startswith('**CHECK THIS ONE.** The hold they picked has a Jarl now.')
     and '**Which hold?**\nRiften' in made[0].body())
+
+# ------------------------------------------------------------------ S8 --
+yes('S8 Apply: High King is on the seat desk with the Jarl and Faction Leader',
+    'highking' in lab and bot.desk_of('highking') == 'apply-for-a-seat'
+    and 'highking' in bot.LEADERSHIP_KINDS
+    and bot.ROLE_FOR['highking'] == B.HIGH_KING == bot.HIGH_KING)
+K = Guild()
+form = bot.TicketModal('highking', lab['highking'], K)
+yes('S8 its form is four questions in character and nothing to pick',
+    form.hold_select is None and form.faction_select is None
+    and len(form.fields) == 4 and len(form.children) == 4)
+i = pick(K, gm, 'highking')
+yes('S8 a Gamemaster picking it is told no before the form opens',
+    i.response.modal is None and 'You hold a staff role' in i.response.said[0][0])
+hopeful = Person(310, 'Ulfric')
+i = pick(K, hopeful, 'highking')
+yes('S8 somebody with no staff role gets the form while the throne is empty',
+    i.response.modal is not None and not i.response.said)
+throne = i.response.modal
+for f in throne.fields:
+    f._value = 'In character.'
+torygg = Person(311, 'Torygg')
+K.give(torygg, B.HIGH_KING, 410)
+i = pick(K, hopeful, 'highking')
+yes('S8 with the throne held, Apply: High King says so and opens nothing',
+    i.response.modal is None and i.response.said[0][0] == bot.THRONE_HELD)
+i = pick(K, torygg, 'moderator')
+yes('S8 the High King picking a staff application is told no',
+    i.response.modal is None and 'You hold High King' in i.response.said[0][0])
+K.text_channels[0].made.clear()
+i = Interaction(K, hopeful)
+bot._last_ticket.clear()
+asyncio.run(throne.on_submit(i))
+made = K.text_channels[0].made
+yes('S8 a form sent back after the throne was filled is refused, no ticket made',
+    not made and i.response.said and i.response.said[0][0] == bot.THRONE_HELD)
+K.roles[-1].members = []
+torygg.roles = []
+i = Interaction(K, hopeful)
+bot._last_ticket.clear()
+asyncio.run(throne.on_submit(i))
+yes('S8 and with the throne empty again it makes the ticket, asking for the High King',
+    len(made) == 1 and '**Asking for:** High King' in made[0].body())
 
 print('')
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))

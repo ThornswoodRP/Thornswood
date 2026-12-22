@@ -289,8 +289,10 @@ g, named = build()
 named['Playtester'].position, named['Patreon'].position = \
     named['Patreon'].position, named['Playtester'].position
 n, out = run(g)
+# The Patreon tiers sit between Patreon and Playtester since 30 Nov, so the
+# role the plan has straight under Patreon is the top tier.
 yes('a role below one the plan puts under it is said',
-    'role Patreon sits below Playtester; the plan has it above' in out)
+    'role Patreon sits below Sweetroll Thief; the plan has it above' in out)
 yes('every staff role is above every seat and every other role',
     max(i for i, r in enumerate(B.ROLES) if r[0] in B.STAFF) <
     min(i for i, r in enumerate(B.ROLES) if r[0] not in B.STAFF))
@@ -389,6 +391,97 @@ yes('a channel outside the plan naming a gone channel in its topic is said',
 yes('every text, forum and announcement channel the plan makes has a topic',
     [s['name'] for _c, specs in B.PLAN for s in specs
      if s['kind'] != 'voice' and s.get('make', True) and not s.get('topic')] == [])
+
+# ---- where the pictures are (#7523) ----------------------------------------
+class Pic(object):
+    def __init__(self, kind='image/png', name='flyer.png'):
+        self.content_type, self.filename = kind, name
+
+
+class Msg(object):
+    def __init__(self, pics, url):
+        self.attachments, self.jump_url = pics, url
+
+
+class Hist(object):
+    def __init__(self, msgs):
+        self.msgs = msgs
+
+    def __aiter__(self):
+        self.i = iter(self.msgs)
+        return self
+
+    async def __anext__(self):
+        try:
+            return next(self.i)
+        except StopIteration:
+            raise StopAsyncIteration
+
+
+class Post(object):
+    def __init__(self, name, pid, msgs):
+        self.name, self.id, self.msgs = name, pid, msgs
+        self.jump_url = 'https://discord.com/channels/1/%d' % pid
+
+    def history(self, **kw):
+        return Hist(self.msgs)
+
+
+class Forum(object):
+    name, position = 'lawspeakers-log', 3
+
+    def __init__(self):
+        self.threads = [Post('The Hierarchy of a Hold', 11, [Msg([Pic(), Pic(), Pic('text/plain', 'a.txt')], 'u1'),
+                                                             Msg([Pic('', 'b.JPG')], 'u2')])]
+
+    def archived_threads(self, **kw):
+        return Hist([Post('Old laws', 12, [Msg([], 'u3')])])
+
+
+class Text(object):
+    def __init__(self, name, msgs, pos):
+        self.name, self.msgs, self.position, self.category = name, msgs, pos, None
+
+    def history(self, **kw):
+        return Hist(self.msgs)
+
+
+pg = types.SimpleNamespace(forums=[Forum()],
+                           text_channels=[Text('lore', [Msg([Pic()], 'x1'), Msg([Pic(), Pic()], 'x2')], 1),
+                                          Text('general-chat', [Msg([], 'y')], 2)])
+got = asyncio.run(B.picture_places(pg))
+yes('the audit lists each forum post with its pictures and link, archived ones too',
+    got[0] == '#lawspeakers-log > "The Hierarchy of a Hold"  11  3 picture(s) in 2 message(s)  '
+              'https://discord.com/channels/1/11'
+    and got[1].startswith('#lawspeakers-log > "Old laws"  12  0 picture(s)'))
+yes('and each text channel with pictures, at the message with the most',
+    got[2] == '#lore  3 picture(s) in its last 100 messages, 2 in one at x2' and len(got) == 3)
+
+import datetime
+
+
+class Said(object):
+    def __init__(self, mid, who, text, edited=None):
+        self.id, self.content, self.attachments = mid, text, []
+        self.author = types.SimpleNamespace(display_name=who)
+        self.created_at = datetime.datetime(2026, 11, 28, 19, 52)
+        self.edited_at = edited
+
+
+told = Forum()
+told.threads = [Post('The Hierarchy of a Hold', 11, [Said(21, 'The Infamous Storyteller', 'JARL\n\nA Jarl is the chieftain.',
+                                                          datetime.datetime(2026, 11, 29, 18, 3))])]
+told.archived_threads = lambda **kw: Hist([Post('Old laws', 12, [Said(22, 'Patrick', 'Old.')])])
+other = Forum()
+other.name, other.position = 'tales', 4
+got = asyncio.run(B.post_texts(types.SimpleNamespace(forums=[told, other]), {'lawspeakers-log'}))
+yes('the audit prints each post of a read forum in full, with author and edit time',
+    got[0] == '#lawspeakers-log > "The Hierarchy of a Hold"  11  https://discord.com/channels/1/11'
+    and got[1] == '  message 1  21  by The Infamous Storyteller  0 picture(s)  2026-11-28 19:52 UTC, edited 2026-11-29 18:03 UTC'
+    and got[2:5] == ['    | JARL', '    | ', '    | A Jarl is the chieftain.'])
+yes('and leaves the forums the plan does not mark read alone',
+    not [w for w in got if 'tales' in w] and any(w.endswith('Old laws"  12  https://discord.com/channels/1/12') for w in got))
+yes('the plan marks #lawspeakers-saga read', 'lawspeakers-saga' in B.read_forums())
 
 yes('nothing in any run asked Discord for anything', WRITES == [])
 

@@ -11,7 +11,7 @@
 // file).
 module.exports = { cookies, discordUnasked, endSignIn, gallerySender, galleryStaff,
   personReportRefusal, sameSecret, sign, standingCached, standingLate,
-  standingsForDoor, sweepSignOuts, who, within };
+  standingsForDoor, sweepSignOuts, ticketFrom, ticketOffered, who, within };
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -82,7 +82,13 @@ const isMember = (req) =>
 const ADMIN_DAYS = 30;
 function identity(req) {
   const raw = cookies(req)[ADMIN] || '';
-  const [id, name, at, sig] = decodeURIComponent(raw).split('|');
+  // The site writes this cookie with encodeURIComponent, so a value that will
+  // not decode is one the site never wrote: signed out, like any other bad
+  // copy (#4927). Thrown, it reached the handler's catch as a malformed
+  // request, and every page answered 400 until the visitor cleared cookies.
+  let text;
+  try { text = decodeURIComponent(raw); } catch (e) { return null; }
+  const [id, name, at, sig] = text.split('|');
   if (!id || !at || !sig) return null;
   if (!sameSecret(sig, sign(id + '|' + (name || '') + '|' + at))) return null;
   // A minute of slack the other way, for a clock that stepped back.
@@ -352,6 +358,8 @@ async function who(req, waitMs, staleOk) {
     banned: st.banned,
     inGuild: st.inGuild,
     lookupFailed: st.lookupFailed || '',
+    roles: Array.isArray(st.roles) ? st.roles : [],
+    roleCheckedAt: st.roleCheckedAt || 0,
     id: me.id,
     name: st.name || me.name
   };
@@ -371,6 +379,12 @@ function personReportRefusal(w) {
   if (!w.play && w.lookupFailed) return { code: 503, why: 'could not ask Discord', error:
     'Thornswood could not ask Discord who you are just now, so a report about a person cannot go yet. ' +
     'Try again in a minute. A problem or an idea goes without it.' };
+  // Not in the server is its own answer (#4937): "ask staff in the Discord"
+  // means nothing to somebody who has left it, and the launcher's doors
+  // already tell the two apart as 'guild' and 'role'.
+  if (!w.inGuild) return { code: 403, why: 'guild', invite: cfg.discord.invite || '', error:
+    'Your Discord account is not in the Thornswood Discord, so it cannot report somebody from here. ' +
+    'Join the Discord, then try again. A problem or an idea goes without it.' };
   if (!w.play) return { code: 403, why: 'role', error: 'Your Discord account is not let into Thornswood ' +
     'yet, so it cannot report somebody from here. Ask staff in the Discord instead.' };
   return null;
@@ -402,6 +416,30 @@ const allowed = (key, w) =>
   neither cookie nor ticket the refusal is the 403 'staff only' these doors
   have always sent, so nothing about the hub page changes.
 */
+/*
+  The launcher's ticket at a gallery door (#7023). It goes in a header,
+  Authorization: Ticket <ticket>, so it is in no address: an address lands in
+  logs, proxies and history. Bearer is read the same way, because the
+  launcher half (#4701, pull request 7024) sends the standard scheme. The ?ticket= query is still read, only when no
+  such header came, until every launcher on Main sends the header; then the
+  query goes. A header that is not a good ticket is not topped up from the
+  query.
+*/
+function ticketHeader(req) {
+  const m = /^(?:Ticket|Bearer)[ \t]+(\S+)$/i.exec(String((req && req.headers && req.headers.authorization) || '').trim());
+  return m ? m[1] : null;
+}
+
+function ticketFrom(req, url) {
+  const h = ticketHeader(req);
+  return readTicket(h !== null ? h : url.searchParams.get('ticket'));
+}
+
+/* Whether the asker offered a ticket at all, good or not. */
+function ticketOffered(req, url) {
+  return ticketHeader(req) !== null || !!url.searchParams.get('ticket');
+}
+
 /* Who is sending something to the gallery: a picture, a report, or a
    picture's smaller copies (#3218). A signed-in Discord account that may
    play, or the hub member cookie (password bootstrap / staff). Hub "member"
@@ -411,9 +449,9 @@ const allowed = (key, w) =>
    hold it to the same answers /api/play/join gives, so a banned or departed
    account cannot put a picture in the queue. signIn is what a caller with
    neither is told. dev is whether the account holds a staff role. */
-async function gallerySender(url, w, signIn) {
-  if (w.play || w.member) return { ok: true, from: 'web', discordId: w.id || '', dev: !!w.dev };
-  const t = readTicket(url.searchParams.get('ticket'));
+async function gallerySender(req, url, w, signIn) {
+  if (w.play || w.member) return { ok: true, from: 'web', discordId: w.id || '', name: w.name || '', dev: !!w.dev };
+  const t = ticketFrom(req, url);
   // Signed in, and Discord did not answer in time (#467): say that.
   if (!t && w.id && w.lookupFailed) return { ok: false, code: 503, body: { ok: false, why: 'could not ask Discord', error:
     'Thornswood could not ask Discord about your account just now. Try again in a minute.' } };
@@ -429,15 +467,15 @@ async function gallerySender(url, w, signIn) {
     'That Discord account is not in the Thornswood Discord.' } };
   if (!st.play) return { ok: false, code: 403, body: { ok: false, why: 'role', error:
     'That Discord account has no role that lets it in yet.' } };
-  return { ok: true, from: 'launcher', discordId: String(t.d), dev: !!st.dev };
+  return { ok: true, from: 'launcher', discordId: String(t.d), name: st.name || '', dev: !!st.dev };
 }
 
-async function galleryStaff(url, w) {
+async function galleryStaff(req, url, w) {
   if (w.dev) return { ok: true, from: 'web', discordId: w.id || '', name: w.name || '' };
   // Signed in, and Discord did not answer in time (#1164): say that, rather
   // than 'staff only', which would tell a Gamemaster they are not staff.
   if (w.id && w.lookupFailed && !w.admin) return { ok: false, code: 503, body: discordUnasked() };
-  const t = readTicket(url.searchParams.get('ticket'));
+  const t = ticketFrom(req, url);
   if (!t) return { ok: false, code: 403, body: { error: 'staff only' } };
   const st = await within(standing(t.d), PLAY_ANSWER_MS, () => standingLate(t.d));
   standCache.delete(String(t.d));

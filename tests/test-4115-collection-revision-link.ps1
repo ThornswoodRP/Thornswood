@@ -77,10 +77,10 @@ Yes 'nothing opens the bare collection address any more' (-not ([regex]::IsMatch
 # Since #5200 each button is OpenCollection, which opens Vortex at the same
 # revision where Vortex answers Nexus links, and CollectionLink otherwise
 # (test-5200-collection-in-vortex.ps1).
-$open = Method $shell 'static void OpenCollection()'
-Yes 'the bar''s button, the missing-mods box and the cards open the revision, through OpenCollection' (
+$open = Method $shell 'static async void OpenCollection()'
+Yes 'the bar''s button, Play''s two boxes about the mods and the cards open the revision, through OpenCollection' (
     ([regex]::Matches($update, 'OpenCollection\(\);')).Count -eq 1 -and
-    ([regex]::Matches($play, 'OpenCollection\(\);')).Count -eq 1 -and
+    ([regex]::Matches($play, 'OpenCollection\(\);')).Count -eq 2 -and
     $packs.Contains('b.Click += delegate { OpenCollection(); };') -and
     $open.Contains('string page = CollectionLink();') -and
     -not ([regex]::IsMatch($update + $play + $packs, 'ProcessStartInfo\((CollectionLink\(\)|url)\)')))
@@ -89,7 +89,7 @@ Yes 'the button names the revision it opens' ($buttonText.Contains('"Open revisi
 
 # ---- ahead ------------------------------------------------------------------
 $bar = Method $shell 'static void ShowCollectionBar(int revision = -1)'
-Yes 'the ahead card says nothing needs installing' ($bar.Contains('nothing needs installing'))
+Yes 'the ahead card says nothing needs installing' ($bar.Contains('nothing to install'))
 # Since #3201 the card's button above Play and Settings' are one handler with
 # one label and one visibility, in ShellUpdate.cs (InstallNowPressed, InstallShown).
 Yes 'the ahead card has no install button' ($bar.Contains('InstallShown(problem != "ahead");') -and
@@ -97,18 +97,19 @@ Yes 'the ahead card has no install button' ($bar.Contains('InstallShown(problem 
 $click = Method $update 'static void InstallNowPressed()'
 Yes 'a press on the bar''s button while ahead opens nothing' ($click.Contains('if (collectionBarUp && CollectionProblem() == "ahead") return;'))
 $draw = Method $shell 'static bool DrawStatus()'
-$aheadAt = $draw.IndexOf('CollectionProblem(collectionRevision) == "ahead"')
-$installAt = $draw.IndexOf('"INSTALL THE MODS FIRST"')
-Yes 'Play has its own label for ahead, ahead of the install label' ($aheadAt -gt 0 -and $installAt -gt $aheadAt -and $draw.Contains('btnPlay.Content = "WAITING FOR THE SERVER";'))
-Yes 'its tooltip says nothing needs installing' ($draw.Substring([Math]::Max(0, $aheadAt), 700).Contains('Nothing needs installing.'))
-Yes 'a copy behind reads UPDATE THE MODS FIRST' ($draw.Contains('== "stale" ? "UPDATE THE MODS FIRST" : "INSTALL THE MODS FIRST"'))
-Yes 'Play is still enabled by the same test, less the old feed''s hold (#5608)' ($draw.Contains('btnPlay.IsEnabled = all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;'))
+# Play keeps its own word while the card is up, and the line under it is the
+# card's title, so a copy ahead is told the server is what is behind (#9224).
+Yes 'Play held by the card says the card''s own title under it, for behind, ahead and not installed' (
+    $draw -match 'else if \(collectionBarUp && !playing\)\s*\{\s*btnPlay\.Content = "PLAY";\s*SayPlay\(new List<Check> \{ new Check\("Mods", false, ""\) \{ Problem = txtUpdateTitle\.Text \} \}\);')
+Yes 'the ahead title says the server has not caught up' ($bar.Contains('"The server has not caught up with you"'))
+Yes 'the behind title says the mods need updating' ($bar.Contains('"Your mods need updating"'))
+Yes 'Play is still enabled by the same test, less the old feed''s hold (#5608)' ($draw.Contains('btnPlay.IsEnabled = termsAccepted && all && !held && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;'))
 $status = Method $packs 'static Control CollectionStatusCard()'
 Yes 'the Diagnostics ahead card has no button' ($status.Contains('installing; Play opens once the server is rebuilt on your revision.", false);'))
 Yes 'CollectionCard leaves the button out when asked' ((Method $packs 'static Control CollectionCard(string title, string body, bool button = true)').Contains('if (button)'))
 
 # ---- why updates wait -------------------------------------------------------
-$wait = Method $shell 'static string[] CollectionWait()'
+$wait = Method $shell 'static string[] CollectionWait(int revision = -1)'
 Yes 'CollectionWait names behind, ahead and not installed' ($wait.Contains('problem == "stale"') -and $wait.Contains('problem == "ahead"') -and $wait.Contains('"The collection is not installed yet."'))
 Yes 'the update log no longer says not installed for every case' (-not $update.Contains('Log("The collection is not installed yet'))
 # Since #5608 no update waits on the collection: the one update is the
@@ -176,11 +177,12 @@ Yes 'help.md tells a copy ahead of the server nothing needs installing' ($help.C
 # ---- the real method, compiled ----------------------------------------------
 Yes 'the .NET SDK the launcher builds with is on this machine' (Test-Path -LiteralPath $LauncherDotnet)
 if (Test-Path -LiteralPath $LauncherDotnet) {
-    $slug = Method $checks 'public static string CollectionSlug(Config cfg)'
+    $slug = (Method $checks 'public static string CollectionSlug(Config cfg)') + "`n" + (Method $checks 'static string SlugIn(string url)') + "`n" + (Method $checks 'public static bool IsSlug(string s)')
     $fixture = @'
 using System;
 namespace Thornswood {
- public class Config { public string CollectionUrl; }
+ public class Config { public string CollectionUrl; public const string Collection = "https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf"; }
+ public static class Updater { public static string ServerCollectionSlug = ""; }
  public static class CollectionLinkFixture {
   __METHODS__
   static string At(string url, int revision) { return CollectionRevisionUrl(new Config { CollectionUrl = url }, revision); }
@@ -198,6 +200,17 @@ namespace Thornswood {
     { CollectionRevisionUrl(null, 2), "" },
    };
    for (int i = 0; i < want.GetLength(0); i++) if (want[i, 0] != want[i, 1]) return "case " + i + ": " + want[i, 0];
+   // A dev install on the Dev collection (#7193): the collection the
+   // launcher ships with becomes Dev's, and a collection of its own stays.
+   Updater.ServerCollectionSlug = "dv1abc";
+   string d = "https://www.nexusmods.com/games/skyrimspecialedition/collections/dv1abc";
+   string[,] dev = {
+    { At(c, 2), d + "/revisions/2" },
+    { At(c + "/revisions/14", 1), d + "/revisions/1" },
+    { At("https://www.nexusmods.com/games/skyrimspecialedition/collections/other1", 3), "https://www.nexusmods.com/games/skyrimspecialedition/collections/other1/revisions/3" },
+   };
+   for (int i = 0; i < dev.GetLength(0); i++) if (dev[i, 0] != dev[i, 1]) return "dev case " + i + ": " + dev[i, 0];
+   Updater.ServerCollectionSlug = "";
    return "";
   }
  }
@@ -205,7 +218,7 @@ namespace Thornswood {
 '@
     $asm = Add-LauncherType -Source ($fixture.Replace('__METHODS__', $slug + "`n" + $urlMethod))
     $said = [string]$asm.GetType('Thornswood.CollectionLinkFixture').GetMethod('Run').Invoke($null, @())
-    Yes ('the real CollectionRevisionUrl pins the revision, replaces one already there, and leaves no revision or no collection as it is' + $(if ($said) { ' (' + $said + ')' } else { '' })) ($said -eq '')
+    Yes ('the real CollectionRevisionUrl pins the revision, replaces one already there, leaves no revision or no collection as it is, and opens Dev''s collection on a dev install' + $(if ($said) { ' (' + $said + ')' } else { '' })) ($said -eq '')
 }
 
 Write-Host ''

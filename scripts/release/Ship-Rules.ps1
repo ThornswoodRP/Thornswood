@@ -30,9 +30,10 @@
       Test-ShipOneMachine $rel     one machine's own by kind (runtime state, logs, session and token files, backups, face exports,
                                    Vortex's records, window layouts, settings saved from a mod's menu, saves); never packed, recorded or on the site
       Get-ShipOwnGameCollection    the collection's files in a Game folder the launcher made; never shipped
-      Test-ShipGenerated $rel      an animation or body file the launcher builds on each computer (#3715); never shipped, never removed
+      Test-ShipGenerated $rel      an animation, body or outfit file the ship root builds (#1247, 14 Dec 2026); ours, shipped in every pack
+      Get-ShipGeneratedMissing $g  what a game folder lacks of the built files (a Ship from the feed stops on any)
       Test-ShipNotOurs $rel        another author's loose file (outside Data\Platform, not named ours); never packed, recorded or listed as removed
-      Test-ShipOurs $rel           ours outside Data\Platform: the named files, the client runtime, required data, the menu, the BodySlide builds until #1259
+      Test-ShipOurs $rel           ours outside Data\Platform: the named files, the client runtime, required data, the menu, the built animation, body and outfit files
       Test-ShipHeld $rel           a loose file that ships until the collection revision that carries its mod, or while the content plugin names it
       Get-ShipCollectionRevision   the revision this machine's Vortex has installed, for $ShipCollectionRevision
       Get-ShipRecordedCollectionRevision  the revision records\collection-plugins.json says a release is built against (CollectionRevision.ps1, #3597)
@@ -95,7 +96,9 @@ $ShipMachineFiles = @(
     # browser backend the machine that built the pack happened to have.
     # No pack has carried it yet, and that was luck rather than a rule.
     'Data\SKSE\Plugins\SkyrimPlatform.ini',
-    # The launcher and the voice plugin talk through these three.
+    # The launcher and the voice plugin talk through the last two. The first
+    # was the launcher's loopback port until #4667; a machine that played
+    # before then still holds one, and it stays out of every pack.
     'Data\Platform\voice-port.txt',
     'Data\Platform\voice-status.txt',
     'Data\Platform\voice-ptt.txt',
@@ -119,6 +122,8 @@ $ShipMachineFiles = @(
     'Data\Platform\thornswood-forget.txt',
     # Whether this person turned the scroll in front of the choice off.
     'Data\Platform\thornswood-intro.txt',
+    # SkyUI's favourite groups, every character this machine played (#4511).
+    'Data\Platform\thornswood-favourite-groups.json',
     # The same list as a script beside the page (Chars.WriteCharacters), so
     # the choice draws before any plugin runs. Every profile id the install
     # owns, so never in a pack.
@@ -257,6 +262,49 @@ function Test-ShipClientRecorded([string]$rel, [string]$full = '') {
     }
     finally { $sha.Dispose() }
     return ($have -eq $ShipClientHashes[$rel])
+}
+
+# THORNSWOOD'S TrueHUD.dll (#4555). The pack popup is TrueHUD's recent loot
+# widget, and both of its faults are in TrueHUD's code, so Thornswood ships its
+# own build of Ersh's GPL source with its patch (game\truehud), from the Release
+# records\truehud-build.json names (Sync-TrueHud.ps1 puts it in). The path is
+# ours only when its bytes are that build, the way the client runtime's are:
+# the collection's own TrueHUD.dll, which TrueHUD's Nexus page does not let
+# anybody hand on, sits at the same path in every game folder until Go.ps1
+# replaces it, and those bytes are not ours, so they are never packed and never
+# listed as removed.
+$ShipTrueHudHashes = @{}
+$trueHudRecord = Join-Path $PSScriptRoot '..\..\records\truehud-build.json'
+if (Test-Path -LiteralPath $trueHudRecord) {
+    try {
+        $thr = Get-Content -LiteralPath $trueHudRecord -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if (-not $thr -or -not $thr.PSObject.Properties['files'] -or -not $thr.files) { throw 'it names no files' }
+    } catch {
+        throw ("Ship-Rules.ps1: records\truehud-build.json does not read (" + $_.Exception.Message + "), so Thornswood's TrueHUD.dll cannot be told from the collection's. Nothing was packed or sent.")
+    }
+    foreach ($p in $thr.files.PSObject.Properties.Name) {
+        $ShipTrueHudHashes[$p] = ([string]$thr.files.$p.sha256).ToLowerInvariant()
+    }
+}
+
+# Whether the file at a path records\truehud-build.json names is that build,
+# byte for byte. $full and $GameDir as Test-ShipClientRecorded takes them.
+function Test-ShipTrueHudRecorded([string]$rel, [string]$full = '') {
+    if (-not $ShipTrueHudHashes.ContainsKey($rel)) { return $false }
+    if (-not $full) {
+        $game = Get-Variable -Name GameDir -ValueOnly -ErrorAction SilentlyContinue
+        if (-not $game) { return $false }
+        $full = [IO.Path]::Combine([string]$game, $rel.Replace('\', [IO.Path]::DirectorySeparatorChar))
+    }
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { return $false }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $fs = New-Object IO.FileStream($full, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try { $have = ([BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '').ToLowerInvariant() }
+        finally { $fs.Dispose() }
+    }
+    finally { $sha.Dispose() }
+    return ($have -eq $ShipTrueHudHashes[$rel])
 }
 
 # SKYUI 5.2'S OWN SCRIPTS, LOOSE IN Data\Scripts. Issue #960, 28 September: on
@@ -844,7 +892,10 @@ function Test-ShipMadeFromGame([string]$rel) {
 # draw one: SkyUI's item lists and item card, SkyHUD's line under an item
 # somebody looks at, and moreHUD's value to weight. And SkyUI's journal puts
 # Quick Save, Save, Load, Help and the Creation Club on its System page, which
-# Thornswood does not use (#3127). The launcher makes these six from each
+# Thornswood does not use (#3127). SkyUI's inventory closes with its mapped
+# key (#7008). RaceMenu's creation menu loses its tabs, ALL, COLORS, MAKEUP,
+# the paints and the sliders nobody else sees (#7087). The launcher makes
+# these menus from each
 # machine's own copy of those mods, out of their archives
 # (launcher\app\FromGameModMenus.cs, written by scripts\mods\Build-ModMenus.py),
 # the same way and at the same times as the three above. They are their
@@ -859,7 +910,9 @@ $ShipMadeFromMods = @(
     'Data\Interface\hudmenu.swf',
     'Data\Interface\AHZHudInfo.swf',
     'Data\Interface\exported\AHZHudInfo.swf',
-    'Data\Interface\quest_journal.swf'
+    'Data\Interface\quest_journal.swf',
+    'Data\Interface\inventorymenu.swf',
+    'Data\Interface\racesex_menu.swf'
 )
 
 function Test-ShipMadeFromMods([string]$rel) {
@@ -1118,6 +1171,12 @@ function Test-ShipBethesda([string]$rel) {
 #     repository nor the shipping machine's game today. A setting Thornswood
 #     wants everybody to have is Thornswood's own file (the Thornswood Content
 #     mod, or a launcher Enforce rule), never one machine's saved menu file.
+#   - What a person saved from QuickLoot's menu: everything under
+#     Data\SKSE\Plugins\QuickLootIE (its DefaultConfig.json, which the front
+#     plugin writes when the journal closes and QuickLoot reads back at each
+#     session's start, and the presets its buttons save, #4511). QuickLoot's
+#     archive puts nothing in that folder; its DLL's own config,
+#     Data\SKSE\Plugins\QuickLootIE.json, is ours and ships.
 #   - What a mod saves from the game itself: Engine Fixes' EngineFixes_SNCT.ini,
 #     the sound volumes, which its archive ships empty.
 #   - Saves and profiles: a Saves folder, *.ess and *.skse, and a Profile or
@@ -1168,6 +1227,7 @@ function Test-ShipOneMachine([string]$rel) {
     if ($leaf -like '*.vortex_backup') { return $true }
     if ($leaf -ieq 'imgui.ini' -or $leaf -like '*_ImGui.ini') { return $true }
     if ($rel.StartsWith('Data\MCM\Settings\', 'OrdinalIgnoreCase')) { return $true }
+    if ($rel.StartsWith('Data\SKSE\Plugins\QuickLootIE\', 'OrdinalIgnoreCase')) { return $true }
     if ($leaf -match '\.(ess|skse)$') { return $true }
     if ($rel -match '(^|\\)(Saves|ShaderCache)\\') { return $true }
     if ($rel -match '^(Profile|My Games)\\') { return $true }
@@ -1196,8 +1256,6 @@ function Test-ShipMachine([string]$rel) {
     if (Test-ShipMadeFromMods $rel) { return $true }
     # Made on each machine from the recipe the release carries (#2791).
     if (Test-ShipMadeFromRecipe $rel) { return $true }
-    # Built on each computer from the collection's Pandora and BodySlide (#3715).
-    if (Test-ShipGenerated $rel) { return $true }
     # One machine's own by kind (#1239), the named files and Vortex's records
     # among them. The runtime folders are the one kind left to Test-ShipRuntime,
     # which lists them as removed when a baseline once had them.
@@ -1213,8 +1271,8 @@ function Test-ShipMachine([string]$rel) {
 # kind|origin|size|ticks|path, with origin V for what Vortex deployed. Those
 # are the collection's files and stay out of packs and installers, the same way
 # the Vortex record keeps them out when the game is the Steam copy. What the
-# launcher builds there on each computer (#3715) never ships either, whichever
-# record names it (Test-ShipGenerated).
+# ship root builds there from the collection (Test-ShipGenerated) is ours and
+# ships, whichever record names it: Test-ShipOurs answers for it first.
 #
 # Returns the set of paths, or $null when this build has no such record (the
 # game is the Steam copy, or Root\Game came from an installer before 1.1).
@@ -1233,9 +1291,9 @@ function Get-ShipOwnGameCollection([string]$ProfileDir) {
 # held 563 files and 539 MB under Data\textures and Data\meshes that Vortex
 # never deployed, and the old installer carried every one; Get-ShipLooseArt
 # named them a folder at a time for its build until it went (#4824). Since
-# #1178 Test-ShipNotOurs below keeps such files out of packs and records,
-# and the behavior files and bodies the launcher builds on each computer
-# never ship (#3715, Test-ShipGenerated).
+# #1178 Test-ShipNotOurs below keeps such files out of packs and records.
+# The behavior files, bodies and outfits the ship root builds are ours and
+# ship (Test-ShipGenerated).
 #
 # Ours is the main menu backdrop: the three files Go.ps1 writes from
 # game\menu ($menuPairs there; change the two together).
@@ -1280,9 +1338,9 @@ $ShipOwnArt = @(
 #     nothing records: Immersive Armours' Bosmer armour, the travel clothes
 #     (Common Clothes and Armors 3BA), More Craftable Equipment's executioner,
 #     Capital Windhelm's and Crossed Daggers' outfits. What BodySlide builds
-#     from the collection is built on each computer now, never shipped (below).
-#     The first three ship as ours for now, until Thornswood builds them
-#     itself (#1259, $ShipBuiltUntil1259); the refits of the last two leave.
+#     from the collection is built once in the ship root now and ships
+#     (Test-ShipGenerated, below), the first three among it since 14 Dec 2026
+#     (#4571); the refits of the last two leave.
 #   - Files of Nexus mods the collection does not have yet: male face and
 #     beard morphs, fitted vanilla hoods and robes, children's clothes, a mesh
 #     fix. Held below until revision 2 carries them.
@@ -1341,6 +1399,8 @@ $ShipOursFiles = @(
     # no gold value (#3113). QuickLoot IE is GPL-3.0-or-later (#3800), so its
     # file may go out changed, saying so.
     'Data\SKSE\Plugins\QuickLootIE.json',
+    # The separate settings file enables only the detection-listener fix (#8721).
+    'Data\SKSE\Plugins\CrashFixCompendium_Custom.ini',
     # The crafting menu's groups (#3133): Crafting Categories reads every
     # config named after a plugin in the load order, in load order, so this
     # one, named for our content plugin, comes after the collection's own and
@@ -1358,29 +1418,30 @@ $ShipOursFiles = @(
     'Data\Platform\Fonts\Barlow-SemiBold-OFL.txt'
 )
 
-# BUILT ON EACH COMPUTER, NEVER SHIPPED (#3715).
+# BUILT ONCE, ON THE MACHINE THAT SHIPS, AND SHIPPED (#1247).
 #
-# The behavior files Pandora Behaviour Engine+ makes and the bodies BodySlide
-# builds (records\generated.json says which). They are the game's own graphs
-# with Precision's and True Directional Movement's patches merged in, and
-# CBBE 3BA's, CBBE's and HIMBO's bodies: other people's work, which
-# THIRD-PARTY.md says whose each is. Until 27 Oct 2026 every release carried
-# what the shipping machine had built (#1247). Patrick chose that day (#3715,
-# option A) that the launcher builds them on each computer, in Thornswood's
-# own folder, from the collection's own Pandora, BodySlide and mods
-# (launcher\app\GeneratedHere.cs), before Play and from Fix. So no pack, record
-# or installer carries one (Test-ShipMachine), and none is listed as removed:
-# an install that took them from an earlier release keeps them until the
-# launcher's build replaces them, and a delete.txt line would only take them
-# away until the next Play built them again.
+# The behavior files Pandora Behaviour Engine+ makes, the bodies BodySlide
+# builds and the outfits fitted to them (records\generated.json says which).
+# They are the game's own graphs with Precision's and True Directional
+# Movement's patches merged in, CBBE 3BA's, CBBE's and HIMBO's bodies, and the
+# collection's outfit projects (CBBE's refits of Skyrim's own armour and
+# clothes, 3BA's, Common Clothes and Armors', More Craftable Equipment's and
+# Immersive Armours'), all other people's work, which THIRD-PARTY.md says
+# whose each is. From 27 Oct 2026 (#3715) every launcher built them before
+# Play and no release carried them. Patrick, 14 Dec 2026: "every pc does not
+# keep building, we do it". The body and outfit authors said yes to him, and
+# he decided to ship the files made from Bethesda's (the animation graphs and
+# the armour refits) on his own say, with no leave from Bethesda, only in the
+# packs the launcher downloads (docs\DECIDED.md).
+# Ship.ps1 builds them in the ship root (Build-Generated.ps1 -OnlyIfStale) and
+# every pack carries them as ours. None is ever in the repository or on Nexus.
 #
 # Measured 29 September in Data\Nemesis_Engine\cache\mod settings: the patches
 # chosen are Precision (Nexus 72347) and True Directional Movement's 360 Horse
 # Archery, Procedural Leaning and Headtracking (Nexus 51614), all three mods in
 # the collection. The build writes exactly the behaviour graphs, the two
-# animation data files, the two character files and FNIS.pex below, and the
-# six bodies. A file at one of these paths that Vortex deploys is the
-# collection's, and never ships either.
+# animation data files, the two character files, FNIS.pex and fnis_aa\config.json below, the six
+# bodies, and the outfit files records\generated-outfits.txt lists.
 $ShipGeneratedBodyFiles = @(
     # The bodies the build list's slider sets write.
     'Data\meshes\actors\character\character assets\femalebody_0.nif',
@@ -1390,22 +1451,34 @@ $ShipGeneratedBodyFiles = @(
     'Data\meshes\actors\character\character assets\malebody_0.nif',
     'Data\meshes\actors\character\character assets\malebody_1.nif'
 )
-# THE OUTFITS FITTED TO THOSE BODIES (#2454), built the same way, on each
-# computer, from the collection's BodySlide projects named in
-# records\generated.json (bodyslide.outfits), at their own slider defaults and
-# with no RaceMenu morphs (#1004). Exact paths, the OutputPath and OutputFile
-# (_0 and _1) of each set. None yet: the travel clothes and the executioner
-# come with the collection revision that deploys their projects (#2454). Never
-# anything from Immersive Armors: Patrick, 17 Oct, it is used as-is through the
-# collection and nothing built from it is redistributed (permission-held.txt).
-$ShipGeneratedOutfitFiles = @()
-$ShipGeneratedPatterns = $ShipGeneratedBodyFiles + $ShipGeneratedOutfitFiles + @(
+# THE OUTFITS FITTED TO THOSE BODIES (#2454, #4571): exact paths, every file
+# the outfit sets of records\generated.json build, in
+# records\generated-outfits.txt (Build-Generated.ps1 -WriteOutfitList writes it
+# from the collection's BodySlide projects, and Ship stops when the ship root
+# built a different list). No list (a copy of this file alone, as test fixtures
+# make) holds none; one that is there and cannot be read stops whatever loaded
+# this, like the lists below. In a child scope, for the reason given over
+# $ShipRequiredDataFiles.
+$ShipGeneratedOutfitFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+foreach ($ShipOutfitLine in @(& {
+    $list = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'records\generated-outfits.txt'
+    if (Test-Path -LiteralPath $list) {
+        foreach ($line in [IO.File]::ReadAllLines($list)) {
+            $one = $line.Trim()
+            if ($one -and -not $one.StartsWith('#')) { $one }
+        }
+    }
+})) { [void]$ShipGeneratedOutfitFiles.Add($ShipOutfitLine) }
+$ShipGeneratedPatterns = $ShipGeneratedBodyFiles + @(
     'Data\meshes\animationdatasinglefile.txt',
     'Data\meshes\animationsetdatasinglefile.txt',
     'Data\meshes\actors\*\behaviors\*.hkx',
     'Data\meshes\actors\*\characters\*.hkx',
     'Data\meshes\actors\*\characters female\*.hkx',
-    'Data\Scripts\FNIS.pex'
+    'Data\Scripts\FNIS.pex',
+    # Pandora's FNIS alternate animation settings, in its build record on One
+    # (12 Dec 2026): every launcher wrote it, so every release carries it now.
+    'Data\SKSE\Plugins\fnis_aa\config.json'
 )
 
 # HELD UNTIL THE COLLECTION CARRIES THEM. A loose file whose mod is on Nexus
@@ -1559,26 +1632,9 @@ function Get-ShipCollectionRevision([string]$Root) {
     return [int](Get-CollectionRevision (Get-CollectionSlug (Get-ShipCollectionUrl $Root)))
 }
 
-# The collection config.json under $Root names, or the launcher's own when it
-# names none. Throws when config.json is there and does not read.
-function Get-ShipCollectionUrl([string]$Root) {
-    # No config.json, or one naming no collection, is the launcher's own
-    # collection. One that is there and does not read stops whatever asked,
-    # before anything is packed (Patrick, 19 Oct, #2711 decision 2 B): the
-    # revision decides which held files ship, and the launcher's own
-    # collection's may not be the one it meant to name. Until then it fell
-    # back to it, with an empty catch.
-    $url = ''
-    $cfg = Join-Path $Root 'config.json'
-    if (Test-Path -LiteralPath $cfg) {
-        $cfgDoc = $null
-        try { $cfgDoc = Get-Content -LiteralPath $cfg -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw ("$cfg does not read (" + ($_.Exception.Message -replace '\s+', ' ') + "), so the collection revision it names is not known, and nothing held for a later revision may ship. Fix config.json and run it again.") }
-        if ($cfgDoc -and $cfgDoc.PSObject.Properties['CollectionUrl']) { $url = [string]$cfgDoc.CollectionUrl }
-    }
-    if (-not $url) { $url = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf' }
-    return $url
-}
+# Which collection config.json under $Root names, or the launcher's own when
+# it names none, is Get-ShipCollectionUrl in CollectionRevision.ps1, loaded
+# below, so Check-ShipReady.ps1 asks the same rule Ship does (#4761).
 
 # The revision a release names is the recorded one, and the source it is built
 # from has to be on it (#3597). Vortex's number above says what this machine
@@ -1597,28 +1653,6 @@ $ShipRequiredDataFiles = @(& {
         Get-ChildItem -LiteralPath $dir -File -ErrorAction Stop | Where-Object { $_.Name -ne 'README.md' } | ForEach-Object { 'Data\' + $_.Name }
     }
 })
-
-# OURS FOR NOW, UNTIL #1259: 122 outfit meshes built in BodySlide on some other
-# machine (Common Clothes' travel clothes, More Craftable Equipment's
-# executioner; the Bosmer armour's morphs left in #2454, and nothing is built from it). Patrick, 29 September: Thornswood
-# builds the outfits itself from the collection's BodySlide projects, and until
-# that build replaces these they keep shipping so nothing looks broken. Exact
-# paths, in built-until-1259.txt beside this file; the build that closes #1259
-# names its own output here and deletes that file in the same pull request.
-# Scrub-Feed leaves them on the site, since they are ours while listed.
-# In a child scope, for the reason given over $ShipRequiredDataFiles.
-$ShipBuiltUntil1259 = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-# No list (a copy of this file alone) holds none; one that is there and cannot
-# be read stops whatever loaded this (#2711; it was a try with an empty catch).
-foreach ($ShipBuiltLine in @(& {
-    $list = Join-Path $PSScriptRoot 'built-until-1259.txt'
-    if (Test-Path -LiteralPath $list) {
-        foreach ($line in [IO.File]::ReadAllLines($list)) {
-            $one = $line.Trim()
-            if ($one -and -not $one.StartsWith('#')) { $one }
-        }
-    }
-})) { [void]$ShipBuiltUntil1259.Add($ShipBuiltLine) }
 
 # NEVER HANDED ON (#2454). A file used only as the collection installs it
 # never ships, whichever list above calls it ours: permission-held.txt beside
@@ -1659,9 +1693,55 @@ function Test-ShipPermissionHeld([string]$rel) {
     return $false
 }
 
+# What a game folder lacks of the files the ship root builds: the six bodies,
+# the two animation data files and every outfit file records\generated-outfits.txt
+# names. A release staged from the feed (New-FeedRoot) carries only what the
+# last release carried, and no launcher builds them any more, so Ship from the
+# feed stops on any missing (#1247, 14 Dec 2026). Up to $Max paths, and the count.
+function Get-ShipGeneratedMissing([string]$GameDir, [int]$Max = 5) {
+    $need = @($ShipGeneratedBodyFiles) + @('Data\meshes\animationdatasinglefile.txt', 'Data\meshes\animationsetdatasinglefile.txt') + @($ShipGeneratedOutfitFiles)
+    $missing = @($need | Where-Object { -not (Test-Path -LiteralPath (Join-Path $GameDir $_)) })
+    return [pscustomobject]@{ Count = $missing.Count; Some = @($missing | Select-Object -First $Max) }
+}
+
 function Test-ShipGenerated([string]$rel) {
+    if ($ShipGeneratedOutfitFiles.Contains($rel)) { return $true }
     foreach ($p in $ShipGeneratedPatterns) { if ($rel -like $p) { return $true } }
     return $false
+}
+
+# LOCKED: ONLY FROM THORNSWOOD.NET, ONLY TO A LAUNCHER LET IN (#4571, Patrick,
+# 15 Dec 2026). Every file the ship root builds (Test-ShipGenerated): part of
+# each is Bethesda's or built over it, and they go out on Patrick's decision as
+# owner only to people the site would give a join pass to. So none of them is
+# ever on GitHub, in the Velopack package or a merge release's game.zip, or at
+# the site's open /feed[-dev]/assets/<sha256>. Publish-Update.ps1 sends them to
+# /feed[-dev]/locked/<sha256> on the box (Remirror-Site-Feed.ps1 -Locked), which
+# the site serves only at POST /api/play/locked, to a signed-in launcher that
+# would get a join pass (site\lib\serve.js); New-FeedRoot.ps1 takes them from
+# there over ssh, or leaves them for the list (-Locked Skip, the merge
+# release); Build-GameFiles.ps1 lists them as "locked" in game-files.json
+# instead of zipping them; Publish-ReleaseFiles.ps1 never copies one to a
+# Release; and the launcher fetches each after sign-in and holds Play until
+# all are in (launcher\app\LockedFiles.cs). Either slash.
+function Test-ShipLocked([string]$rel) {
+    if (-not $rel) { return $false }
+    return (Test-ShipGenerated $rel.Replace('/', '\'))
+}
+
+# MADE ON EACH COMPUTER, SO NEVER GONE (#4798). The launcher makes these on
+# every install before every Play: the menus from the game and from the
+# collection's mods, and Thornswood-Last.esp from the recipe. (The animation,
+# body and outfit files are built once and shipped since 14 Dec 2026, so a
+# release that drops one lists it as gone like any file of ours.) A gone entry for one
+# would have an update delete it, by name or by its sha256, and the next Play
+# make it again. Publish-Update.ps1 takes every one off a record's gone list,
+# and Build-GameFiles.ps1 off a merge release's, whatever put it there.
+# Either slash.
+function Test-ShipMadeHere([string]$rel) {
+    if (-not $rel) { return $false }
+    $rel = $rel.Replace('/', '\')
+    return ((Test-ShipMadeFromGame $rel) -or (Test-ShipMadeFromMods $rel) -or (Test-ShipMadeFromRecipe $rel))
 }
 
 # Whether a loose file waits for the collection, at this revision. Either slash:
@@ -1693,12 +1773,15 @@ function Test-ShipHeld([string]$rel, [int]$Revision = $ShipCollectionRevision) {
 function Test-ShipOurs([string]$rel) {
     # Never handed on (permission-held.txt, #2454): not ours to ship.
     if (Test-ShipPermissionHeld $rel) { return $false }
+    # Thornswood's TrueHUD.dll only when it is the recorded build (#4555).
+    if ($ShipTrueHudHashes.ContainsKey($rel)) { return (Test-ShipTrueHudRecorded $rel) }
     if ($rel.StartsWith('Data\Platform\', 'OrdinalIgnoreCase')) { return $true }
     if ($ShipClientFiles.Contains($rel)) { return $true }
     foreach ($o in $ShipOursFiles) { if ($rel -ieq $o) { return $true } }
     foreach ($o in $ShipOwnArt) { if ($rel -ieq $o) { return $true } }
     foreach ($o in $ShipRequiredDataFiles) { if ($rel -ieq $o) { return $true } }
-    if ($ShipBuiltUntil1259.Contains($rel)) { return $true }
+    # Built once in the ship root and shipped (#1247, 14 Dec 2026).
+    if (Test-ShipGenerated $rel) { return $true }
     return $false
 }
 
@@ -1728,6 +1811,10 @@ function Test-ShipNotOurs([string]$rel, [int]$Revision = $ShipCollectionRevision
 # Returns path -> lowercase sha256. Stops, naming them, on a record that does
 # not read, or on a path Ship-Rules does not call another author's: a delete
 # must never reach Bethesda's files, one machine's own, or a backup.
+# Leaves out, without stopping, a path the ship root builds and every release
+# ships now (Test-ShipGenerated, 14 Dec 2026): 30 of the travel clothes, whose
+# old copies were Common Clothes and Armors' own bytes. The release's built
+# file takes that path, so nothing there is another author's to delete.
 $ShipShippedNotOursRecord = Join-Path $PSScriptRoot '..\..\records\shipped-not-ours.json'
 function Get-ShipShippedNotOurs {
     $doc = Read-ThornswoodRecord -Path $ShipShippedNotOursRecord -Kind shipped-not-ours
@@ -1735,6 +1822,7 @@ function Get-ShipShippedNotOurs {
     $wrong = @()
     foreach ($p in @($doc.files.PSObject.Properties)) {
         $rel = $p.Name
+        if (Test-ShipGenerated $rel) { continue }
         if (-not (Test-ShipNotOurs $rel) -or (Test-ShipBethesda $rel) -or (Test-ShipOneMachine $rel) -or (Test-ShipBackup $rel)) { $wrong += $rel; continue }
         $map[$rel] = ([string]$p.Value.sha256).ToLowerInvariant()
     }
@@ -2042,6 +2130,10 @@ $ShipLastManifest = 'game\data\last-plugin.json'
 $ShipLastRecipe = 'game\data\last-plugin.recipe'
 # The five the game loads before it reads any list (LoadOrder.ps1 skips them).
 $ShipBaseMasters = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
+# The Skyrim.ccc plugins the servers load (records\creation-plugins.json),
+# when the reader is there beside this file's folder.
+$ShipCreationLib = Join-Path $PSScriptRoot '..\mods\CreationPlugins.ps1'
+if (Test-Path -LiteralPath $ShipCreationLib) { . $ShipCreationLib }
 
 function Test-ShipLastPluginHeld([string]$RepoDir) {
     return (Test-Path -LiteralPath (Join-Path $RepoDir $ShipLastRecipe) -PathType Leaf)
@@ -2094,11 +2186,18 @@ function Add-ShipLastPluginLine([string]$Src, [string]$Out, [switch]$Plain) {
 # enables, in that order. Anything else means the load order moved, which is a
 # collection Ship's to ship. Returns Problem, '' when it holds, and Ccc, the
 # names between the masters and the list, for Get-ShipLastPluginProblem.
-function Get-ShipFeedOrderProblem([string[]]$ServerOrder, [string[]]$Enabled) {
+# $GameLoads names the Skyrim.ccc plugins the servers load
+# (records\creation-plugins.json, docs\LOAD-ORDER-MOVE.md). The plugin list
+# enables each of them, so the launcher keeps it in Thornswood's folder
+# (OwnGame.UnwantedCreation), and the game still loads it straight after the
+# masters: so it is read with the plugins the game loads on its own, in the
+# server's order, and not where the list puts it.
+function Get-ShipFeedOrderProblem([string[]]$ServerOrder, [string[]]$Enabled, [string[]]$GameLoads = @()) {
     $server = @($ServerOrder | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
     $names = @($Enabled | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
-    $ccc = @($server | Where-Object { $ShipBaseMasters -notcontains $_ -and $names -notcontains $_ })
-    $want = @($ShipBaseMasters) + $ccc + $names
+    $first = @($GameLoads | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    $ccc = @($server | Where-Object { $ShipBaseMasters -notcontains $_ -and ($names -notcontains $_ -or $first -contains $_) })
+    $want = @($ShipBaseMasters) + $ccc + @($names | Where-Object { $ccc -notcontains $_ })
     for ($i = 0; $i -lt [Math]::Max($server.Count, $want.Count); $i++) {
         $a = if ($i -lt $server.Count) { $server[$i] } else { '(nothing)' }
         $b = if ($i -lt $want.Count) { $want[$i] } else { '(nothing)' }
@@ -2153,6 +2252,21 @@ function New-ShipFeedMoveLists([string]$RepoDir, [string]$PrevPlugins, [string]$
     $ownSet = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     foreach ($n in $own) { [void]$ownSet.Add($n) }
     $names = @(@($order | Select-Object -Skip $ShipBaseMasters.Count | Where-Object { -not $ownSet.Contains($_) }) + $ShipLastPlugin)
+    # The Skyrim.ccc plugins the servers load (records\creation-plugins.json,
+    # docs\LOAD-ORDER-MOVE.md) stay enabled in plugins.txt, so the launcher
+    # keeps them in Thornswood's folder, and go in loadorder.txt where the
+    # game loads them: the order's head after the masters, with the plugins
+    # the game loads on its own.
+    $first = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($n in $own) { [void]$first.Add($n) }
+    if (Get-Command Read-ThornswoodCreationPlugins -ErrorAction SilentlyContinue) {
+        foreach ($c in @(Read-ThornswoodCreationPlugins $RepoDir)) { [void]$first.Add($c.Name) }
+    }
+    $head = @()
+    foreach ($n in @($order | Select-Object -Skip $ShipBaseMasters.Count)) { if ($first.Contains($n)) { $head += $n } else { break } }
+    # What the game loads on its own that the servers do not load goes first:
+    # Skyrim.ccc lists every such plugin before _ResourcePack.esl, its last.
+    $loNames = @($own | Where-Object { $head -notcontains $_ }) + @($head) + @($names | Where-Object { $head -notcontains $_ })
     $header = if ($pp.Header.Count) { [string]$pp.Header[0] } else { '# Automatically generated by Vortex' }
     $loHeader = if ($pl.Header.Count) { [string]$pl.Header[0] } else { $header }
     New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -2160,7 +2274,7 @@ function New-ShipFeedMoveLists([string]$RepoDir, [string]$PrevPlugins, [string]$
     $plugins = Join-Path $OutDir 'plugins.txt'
     $loadorder = Join-Path $OutDir 'loadorder.txt'
     [IO.File]::WriteAllText($plugins, ((@($header) + @($names | ForEach-Object { '*' + $_ })) -join "`r`n") + "`r`n", $utf8)
-    [IO.File]::WriteAllText($loadorder, ((@($loHeader) + $ShipBaseMasters + $own + $names) -join "`r`n") + "`r`n", $utf8)
+    [IO.File]::WriteAllText($loadorder, ((@($loHeader) + $ShipBaseMasters + $loNames) -join "`r`n") + "`r`n", $utf8)
     return [pscustomobject]@{ Plugins = $plugins; LoadOrder = $loadorder; Enabled = $names; Own = $own }
 }
 

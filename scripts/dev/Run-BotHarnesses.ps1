@@ -23,12 +23,15 @@ $ErrorActionPreference = 'Stop'
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) { throw 'bot harness job ownership requires Windows' }
 if (-not ('BotHarnessJob' -as [type])) { Add-Type -LiteralPath (Join-Path $PSScriptRoot 'BotHarnessJob.cs') }
 $bootstrap = Join-Path $PSScriptRoot 'bot-harness-bootstrap.py'
+# What a failed harness's annotation says: its FAIL lines, as a gate share's
+# and the nightly's do (#5712).
+. (Join-Path $PSScriptRoot 'FailSaid.ps1')
 $Root = (Resolve-Path -LiteralPath $Root).Path
 $tests = @(Get-ChildItem -LiteralPath (Join-Path $Root 'bot/tests') -Filter 'test-*.py' -File | Sort-Object Name)
 if (-not $tests.Count) { throw 'no bot harnesses were found; refusing an empty pass' }
 $pythonCommand = Get-Command $Python -CommandType Application -ErrorAction Stop | Select-Object -First 1
-$scratchParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
-$scratch = Join-Path $scratchParent ('bot-harnesses-' + [Guid]::NewGuid().ToString('N'))
+$scratch = [IO.Path]::GetFullPath((& (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('bot-harnesses-' + [Guid]::NewGuid().ToString('N'))))
+$scratchParent = Split-Path -Parent $scratch
 $null = New-Item -ItemType Directory -Path $scratch
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $bad = 0
@@ -57,6 +60,7 @@ try {
         $job = $null
         $started = $false
         $failed = $false
+        $exitCode = 0
         $alive = @()
         try {
             $job = [BotHarnessJob]::new($jobName)
@@ -71,8 +75,10 @@ try {
                 $failed = $true
                 Write-Host ("::error file={0}::harness timed out after {1}s" -f $test.FullName, $TimeoutSeconds)
             } elseif ($process.ExitCode -ne 0) {
+                # Annotated once its output is read, below, so the
+                # annotation can carry its FAIL lines (#5712).
                 $failed = $true
-                Write-Host ("::error file={0}::harness failed (exit {1})" -f $test.FullName, $process.ExitCode)
+                $exitCode = $process.ExitCode
             }
             # A venv redirector is not the real Python process. The trusted
             # bootstrap joins the job before runpy, so even an orphan that
@@ -100,10 +106,15 @@ try {
             $readers = [Threading.Tasks.Task]::WhenAll([Threading.Tasks.Task[]]@($stdout, $stderr))
             $remaining = [Math]::Max(1, 5000 - [int]$cleanup.ElapsedMilliseconds)
             if (-not $readers.Wait($remaining)) { throw 'harness output pipes did not close after owned job termination' }
-            Write-Host ($stdout.GetAwaiter().GetResult())
-            Write-Host ($stderr.GetAwaiter().GetResult())
+            $out = $stdout.GetAwaiter().GetResult()
+            $err = $stderr.GetAwaiter().GetResult()
+            Write-Host $out
+            Write-Host $err
+            if ($exitCode -ne 0) { Write-Host ("::error file={0}::harness failed (exit {1}){2}" -f $test.FullName, $exitCode, (Get-FailSaid ($out + "`n" + $err))) }
         } catch {
             $failed = $true
+            # An exit already known still says so, though its output was not read.
+            if ($exitCode -ne 0) { Write-Host ("::error file={0}::harness failed (exit {1})" -f $test.FullName, $exitCode) }
             Write-Host ("::error file={0}::could not run harness: {1}" -f $test.FullName, $_.Exception.Message)
         } finally {
             # KILL_ON_JOB_CLOSE also covers errors before the ordinary stop.

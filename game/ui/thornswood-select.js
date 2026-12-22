@@ -32,9 +32,9 @@
   for exactly that and logs in as that profile. thornswood-front.js hears the
   same message and writes the choice to disk for the launcher, which fetches
   the voice token for it and keeps the books. A delete is a line to the
-  plugin, 'select:forget <id>', which the launcher reads the same way and
-  drops the character from its list; the character itself stays on the
-  server, the way the old launcher's Delete worked.
+  plugin, 'select:forget <request>', which the launcher reads the same way and
+  requests deletion with typed confirmation. The site retires the number
+  and the selected server releases the character and holdings at restart.
 
   MUSIC: the launcher passes a file name when the build carries the theme,
   and the page plays it on a loop from the menu through the loading screen.
@@ -58,6 +58,11 @@
   var at = 0;
   var sent = false;
   var asking = 0;        // the profile id a delete is being confirmed for, or 0
+  var forgetText = '';
+  var forgetInput = null;
+  var forgetPrompt = 0;
+  var previewProfile = 0;
+  var askedAt = 0;       // when the confirm strip went up
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'select:' + what); } catch (e) { }
@@ -82,6 +87,9 @@
     'background:#0b0907;',
     'font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
+    '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
+    '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
+    '#ts-select.preview-live .panel{width:min(860px,49vw);background:rgba(9,8,6,.94)}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
@@ -97,7 +105,7 @@
     '#ts-select .head{padding:32px 44px 20px;border-bottom:1px solid rgba(198,170,109,.3);display:flex;align-items:flex-end;justify-content:space-between}',
     '#ts-select .eyebrow{font-size:13px;letter-spacing:.42em;text-transform:uppercase;color:#c6aa6d;margin-bottom:10px}',
     '#ts-select .title{font-size:42px;color:#f6e9c8;line-height:1.05}',
-    '#ts-select .count{font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,170,109,.7);padding-bottom:8px}',
+    '#ts-select .count{font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,170,109,.85);padding-bottom:8px}',
     '#ts-select .list{padding:22px 44px 8px;overflow:auto;display:grid;gap:14px}',
     /*
       Scrollbars, for this page and for the window it sits in. The browser's
@@ -120,7 +128,7 @@
     '#ts-select .slot.at::before{background:#e9d19b}',
     '#ts-select .slot.empty{border-style:dashed;background:rgba(0,0,0,.18)}',
     '#ts-select .slot.empty.at{background:rgba(120,94,44,.22)}',
-    '#ts-select .slotno{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(198,170,109,.7);margin-bottom:8px;display:flex;gap:14px}',
+    '#ts-select .slotno{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:8px;display:flex;gap:14px}',
     '#ts-select .slotno .tag{color:#e9d19b}',
     '#ts-select .slotno .tag.gone{color:#f6c9b0}',
     '#ts-select .slot.gone{border-style:dashed}',
@@ -129,18 +137,20 @@
     '#ts-select .name{font-size:32px;color:#f6e9c8;line-height:1.1;padding-right:56px}',
     '#ts-select .name.faint{color:rgba(246,233,200,.62);font-style:italic}',
     '#ts-select .stats{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;margin-top:14px}',
-    '#ts-select .stat .k{font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:rgba(198,170,109,.65);margin-bottom:4px}',
+    '#ts-select .stat .k{font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:4px}',
     '#ts-select .stat .v{font-size:17px;color:#e4d9bf}',
-    '#ts-select .stat .v.dim{color:rgba(228,217,191,.5)}',
+    '#ts-select .stat .v.dim{color:rgba(228,217,191,.7)}',
     '#ts-select .make{font-size:26px;color:#e9d19b;margin-top:2px}',
-    '#ts-select .sub{font-size:15px;line-height:1.5;color:rgba(228,217,191,.6);margin-top:8px;max-width:720px}',
+    '#ts-select .sub{font-size:15px;line-height:1.5;color:rgba(228,217,191,.7);margin-top:8px;max-width:720px}',
     // the delete icon and the confirm strip
     '#ts-select .bin{position:absolute;right:16px;top:16px;width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(198,170,109,.25);',
-    'color:rgba(228,217,191,.55)}',
+    'color:rgba(228,217,191,.7)}',
     '#ts-select .bin svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
     '#ts-select .confirm{position:absolute;inset:0;background:rgba(40,12,10,.96);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 30px}',
     '#ts-select .confirm .q{font-size:18px;color:#f6e9c8;line-height:1.4}',
-    '#ts-select .confirm .q small{display:block;font-size:13.5px;color:rgba(228,217,191,.6);margin-top:4px}',
+    '#ts-select .confirm .q small{display:block;font-size:13.5px;color:rgba(228,217,191,.7);margin-top:4px}',
+    '#ts-select .forgetname{display:block;width:min(100%,320px);margin-top:8px;padding:6px 10px;background:#171210;color:#f6e9c8;border:1px solid rgba(198,170,109,.55);font:inherit}',
+    '#ts-select .btn2[aria-disabled="true"]{opacity:.4}',
     '#ts-select .confirm .b{display:flex;gap:10px}',
     '#ts-select .btn2{border:1px solid rgba(198,170,109,.6);padding:10px 22px;font-size:13px;letter-spacing:.2em;text-transform:uppercase;',
     'color:#e9d19b;background:rgba(0,0,0,.3);white-space:nowrap}',
@@ -148,12 +158,14 @@
     // the foot
     '#ts-select .foot{padding:16px 44px 30px}',
     '#ts-select .status{font-size:15px;color:rgba(228,217,191,.7);min-height:1.5em;margin-bottom:12px;text-align:center}',
-    '#ts-select .hint{font-size:13px;color:rgba(228,217,191,.45);margin-top:4px;text-align:center;letter-spacing:.06em}',
+    '#ts-select .hint{font-size:13px;color:rgba(228,217,191,.7);margin-top:4px;text-align:center;letter-spacing:.06em}',
     // The line at the menu while the world is full (#481): the place, big, in
     // place of the slots, which cannot be played until it is their turn.
     '#ts-select .line{display:none;text-align:center;padding:34px 44px 10px}',
     '#ts-select .line .place{font-size:40px;color:#f6e9c8;line-height:1.15}',
     '#ts-select .line .why{font-size:16px;line-height:1.55;color:rgba(228,217,191,.72);margin:14px auto 0;max-width:680px}',
+    '#ts-select .capacity,#ts-select .eta{font-size:16px;color:#e9d19b;text-align:center;padding:8px 12px}',
+    '#ts-select .capacity.full{border-top:1px solid rgba(198,170,109,.55);border-bottom:1px solid rgba(198,170,109,.55);background:rgba(120,40,30,.35)}',
     '#ts-select.waiting .line{display:block}',
     // Join now shows only when it is their turn (Patrick, 29 Sep: nothing to do while waiting,
     // only at their turn, and a minute to do it).
@@ -171,8 +183,8 @@
     '#ts-select .quit{opacity:.72}',
     // Show the sealed scroll next time: an inked tick box, quieter than Close the game.
     '#ts-select .backrow{display:flex;justify-content:center;margin-top:16px;margin-bottom:4px}',
-    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;padding:5px 13px 5px 10px;background:rgba(0,0,0,.62);',
-    'border:1px solid rgba(150,82,64,.32);font-style:italic;font-size:14px;letter-spacing:.02em;color:#a2584a;',
+    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;padding:5px 13px 5px 10px;background:rgba(0,0,0,.88);',
+    'border:1px solid rgba(150,82,64,.32);font-style:italic;font-size:14px;letter-spacing:.02em;color:#cc7864;',
     'text-shadow:0 1px 0 rgba(0,0,0,.8)}',
     '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:15px;height:15px;margin:0;',
     'border:1.5px solid rgba(162,88,74,.7);border-radius:1px 3px 1px 3px;background:rgba(0,0,0,.45)}',
@@ -265,9 +277,9 @@
     '<div class="panel">' +
       '<div class="head"><div><div class="eyebrow">Thornswood</div><div class="title">Who are you today?</div></div>' +
       '<div class="count"></div></div>' +
-      '<div class="ended"></div>' +
+      '<div class="ended"></div><div class="capacity" style="display:none"></div>' +
       '<div class="list"></div>' +
-      '<div class="line"><div class="away" style="display:none"></div><div class="place"></div><div class="why"></div>' +
+      '<div class="line"><div class="away" style="display:none"></div><div class="place"></div><div class="eta"></div><div class="why"></div>' +
         '<div class="turnrow"><button class="btn2 turn" type="button">Join now</button></div>' +
         '<div class="otherrow" style="display:none"><button class="btn2 other" type="button">Choose another character</button></div></div>' +
       '<div class="foot"><div class="status"></div>' +
@@ -338,6 +350,7 @@
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
+    previewSelection();
     if (!sent && elStatus.textContent === LOADING_WORDS) elStatus.textContent = '';
     tell('the front is in, so the slots can be picked');
   }
@@ -354,7 +367,6 @@
   var elShade = root.querySelector('.shade');
   var introPhase = 0;       // 0 not showing, 1 on the ledge, 2 opened
   var introSay = '';        // 'intro off' or 'intro on', said again with the pick
-  var introWent = false;    // Continue was pressed, so the choice has started
   function introEnd(why) {
     if (!introPhase) return;
     introPhase = 0;
@@ -459,27 +471,11 @@
     }
     elIntro.querySelector('.closed').onclick = introOpen;
     /*
-      Continue is when the choice really starts, Djinn, 25 September: the
-      client's fallback to the last character is meant to count from here
-      and not from the game reaching the menu, so time on the scroll is not
-      time taken from choosing. Told to the client as 'thornswood',
-      'choosing'; a client from before that change ignores it.
-
-      SAID ONCE WAS NOT ENOUGH, and that is why the three minutes still ran
-      from the menu on the build people were given. This page is up about
-      fifteen seconds before any plugin is, and the client only starts
-      listening for the choice when the server has asked it to sign in, so a
-      word sent on the click can land before anybody is listening and be gone.
-      The pick has been repeated for that reason since 21 September. So has
-      'stay' since the day it was added. This is repeated on the same beat
-      now, until a character is picked, and the front repeats it too.
+      Continue opens the slots. There is no clock on the choice: the client
+      logs in only as the character picked here, however long that takes
+      (#7687), so neither the scroll nor the slots tell it anything.
     */
     elIntro.querySelector('.go').onclick = function () {
-      introWent = true;
-      try { window.skyrimPlatform.sendMessage('thornswood', 'choosing'); } catch (e) { }
-      // The front hears this and says the same word to the client from its
-      // own tick, so the wait survives the page being reloaded or dying.
-      tell('choosing');
       introEnd('continue clicked, the choice starts now');
     };
     tell('intro: the scroll is up');
@@ -597,8 +593,8 @@
   function slots() {
     var held = {};
     var loose = [];
-    // Dead for good (#1010): in no slot, drawn last, never played, so the
-    // slot it held offers a new character.
+    // Dead for good (#1010): in no slot, drawn last, played on only in the
+    // Soul Cairn (#7475), so the slot it held offers a new character.
     var dead = [];
     chars.forEach(function (c) {
       if (c.pk) { dead.push(c); return; }
@@ -653,8 +649,27 @@
     return false;
   }
 
+  function previewClose() {
+    previewProfile = 0;
+    root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview-close'); } catch (e) { console.warn('Character preview close failed', e); }
+  }
+  function previewSelection() {
+    var e = slots()[at];
+    var id = frontIn && !introPhase && !sent && !waiting && e && e.c && e.c.preview && !e.c.pk && !e.c.banned && !e.c.gone ? e.id : 0;
+    if (id === previewProfile) return;
+    if (!id) { if (previewProfile) previewClose(); return; }
+    previewProfile = id; root.classList.remove('preview-live');
+    try { window.skyrimPlatform.sendMessage('thornswood','preview',id); } catch (e) { console.warn('Character preview request failed', e); }
+  }
+  function previewResult(id, state) {
+    if (Number(id) !== previewProfile || sent || waiting) return;
+    root.classList.toggle('preview-live',state === 'ready');
+  }
+
   function draw() {
-    elList.textContent = '';
+    var into = document.createElement('div');
+    forgetInput = null;
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
     var taken = list.filter(function (e) { return !!e.c && !e.c.pk; }).length;
@@ -680,20 +695,24 @@
           The bin stays, so the slot can be cleared.
         */
         /*
-          STAFF KILLED IT FOR GOOD, OR BANNED IT BY ITSELF (#1010). Neither
-          can be played; the join pass would refuse it and the server would
-          end the session. A dead one holds no slot, so an empty slot above
-          offers a new character. The bin stays, so it can be forgotten.
+          STAFF KILLED IT FOR GOOD, OR BANNED IT BY ITSELF (#1010). A dead
+          one holds no slot, so an empty slot above offers a new character,
+          and it is played on in the Soul Cairn and nowhere else (#7475,
+          Patrick: "We will use Soul Cairn as the place for PKs"); the server
+          puts it there. A banned one cannot be played: the join pass would
+          refuse it and the server would end the session. The bin stays, so
+          either can be forgotten.
         */
         if (c.pk) {
           card.appendChild(el('div', 'sub',
-            'This character has died for good and cannot be played again. Make a new character in an empty slot.'));
+            'This character has died for good. Its soul is bound to the Soul Cairn: play it there, and nowhere else. ' +
+            'A new character can be made in an empty slot.'));
         } else if (c.banned) {
           card.appendChild(el('div', 'sub',
             'Staff have banned this character for now. Play another character, or ask staff in the Discord.'));
         } else if (c.gone) {
           card.appendChild(el('div', 'sub',
-            'The server no longer has this character. Playing this slot makes a new character in the creation hall.'));
+            'The server no longer has this character. Playing this slot makes a new character in the creation cellar.'));
         }
         var stats = el('div', 'stats');
         if (c.gone || c.pk) stats.style.display = 'none';
@@ -706,23 +725,38 @@
         stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
         card.appendChild(stats);
         var bin = el('div', 'bin');
-        bin.title = 'Forget this character';
+        bin.title = 'Delete this character';
         bin.innerHTML = BIN;
         bin.onmousedown = function (ev) { downOn = 'bin'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-        bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id); };
+        bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id, 'the bin'); };
         card.appendChild(bin);
         if (asking === e.id) {
           var strip = el('div', 'confirm');
-          var q = el('div', 'q', 'Forget ' + (c.name || 'this character') + '?');
-          q.appendChild(el('small', '', 'This launcher drops it from the list. The character itself stays on the server.'));
+          strip.setAttribute('data-row-key', 'forget-' + forgetPrompt);
+          var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
+          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now. The server clears its saves, claims and everything else it held within seconds while it is up.'));
+          var entry = el('input', 'forgetname');
+          entry.type = 'text';
+          entry.placeholder = 'Type ' + (c.name || 'Unnamed character');
+          entry.setAttribute('aria-label', 'Type the character name to confirm');
+          entry.value = forgetText;
+          forgetInput = entry;
+          q.appendChild(entry);
           strip.appendChild(q);
           var b = el('div', 'b');
-          var yes = el('div', 'btn2 danger', 'Forget');
+          var yes = el('div', 'btn2 danger', 'Delete permanently');
           yes.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-          yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); forget(e.id); };
+          yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); } };
+          yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          entry.oninput = function () {
+            forgetText = this.value;
+            var button = this.parentNode.parentNode.querySelector('.danger');
+            if (button) button.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
+          };
+          entry.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
           var no2 = el('div', 'btn2', 'Keep');
           no2.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-          no2.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); asking = 0; draw(); };
+          no2.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); answered('kept, by the Keep button'); asking = 0; draw(); };
           b.appendChild(yes); b.appendChild(no2);
           strip.appendChild(b);
           strip.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
@@ -732,7 +766,7 @@
       } else {
         card.appendChild(el('div', 'make', 'Make a new character'));
         card.appendChild(el('div', 'sub', e.id
-          ? 'A fresh face. You will wake in the creation hall and choose your class, your profession and your home there.'
+          ? 'A fresh face. You will wake in the creation cellar, choose your class and your profession there, and leave by the door of the hold you want to start in.'
           : 'The launcher minted no id for a new character. Press Play in the launcher again.'));
       }
       /*
@@ -745,31 +779,72 @@
         var was = downOn, wasSlot = downSlot;
         downOn = ''; downSlot = -1;
         if (was === 'confirm') { return; }
-        if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null); return; }
+        if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
         at = i; asking = 0; draw(); play();
       };
-      elList.appendChild(card);
+      card.setAttribute('data-row-key', 'slot-' + e.n + '-' + e.id);
+      into.appendChild(card);
     });
+    if (window.thornswoodDialog && window.thornswoodDialog.patch) {
+      var findLive = window.thornswoodDialog.patch(elList, into, 'slots');
+      if (forgetInput) forgetInput = findLive(forgetInput);
+    } else {
+      elList.textContent = '';
+      while (into.firstChild) elList.appendChild(into.firstChild);
+    }
     if (!sent) elStatus.textContent = frontIn ? '' : LOADING_WORDS;
+    previewSelection();
   }
 
   /* Put the confirm strip up on a slot, by index, and by id when it is known. */
-  function ask(i, id) {
+  function ask(i, id, how) {
     var list = slots();
     if (i < 0 || i >= list.length) return;
     var e = list[i];
     if (!e || !e.c) return;
     at = i;
     asking = id === null || id === undefined ? Number(e.c.profileId) || 0 : id;
+    forgetText = '';
+    forgetPrompt++;
+    askedHow(how);
     draw();
   }
 
+  /*
+    HOW A FORGET WAS ASKED AND ANSWERED (#7099). A main session's front log
+    had "forgetting character" and, two seconds later, a pick of a new one,
+    and nothing said which key or click put the confirm strip up or which
+    answered it. Enter plays the lit slot and also answers the strip, so a
+    Delete or a bin press nobody meant, and an Enter meant for playing, is
+    one way it could go; a deliberate forget is another. These two lines go
+    to the front log ("choice page: asked to forget, by ..." and "choice
+    page: the ask to forget was ...") with the time between them, so the
+    next one says which. Neither starts "forget ", which is the forget itself.
+  */
+  function askedHow(how) {
+    askedAt = Date.now();
+    tell('asked to forget, by ' + how);
+  }
+  function answered(how) {
+    tell('the ask to forget was ' + how + ', ' + (askedAt ? (Date.now() - askedAt) + ' ms after it was asked' : 'with no ask seen'));
+    askedAt = 0;
+  }
+
   function forget(id) {
+    if (!forgetMatches(id)) return;
+    var confirmation = forgetText;
     asking = 0;
+    forgetText = '';
+    forgetInput = null;
     chars = chars.filter(function (c) { return Number(c.profileId) !== id; });
     if (last === id) last = 0;
-    tell('forget ' + id);
+    tell('forget ' + JSON.stringify({ id: id, name: confirmation, at: Date.now() }));
     draw();
+  }
+
+  function forgetMatches(id) {
+    var character = chars.find(function (c) { return Number(c.profileId) === id; });
+    return !!character && forgetText === (character.name || 'Unnamed character');
   }
 
   /*
@@ -808,6 +883,34 @@
     return n + (t === 1 ? 'st' : t === 2 ? 'nd' : t === 3 ? 'rd' : 'th');
   }
   var elPlace = root.querySelector('.line .place');
+  var elCapacity = root.querySelector('.capacity');
+  var elEta = root.querySelector('.line .eta');
+  var etaUntil = 0, etaClock = 0;
+  function capacity(info) {
+    if (!elCapacity || !info || !Number(info.cap || info.publicCap || info.max)) return;
+    var publicCap = Number(info.cap || info.publicCap || info.max);
+    var staff = Number(info.staffNow) || 0, staffMax = Number(info.staffCap) || 0;
+    var publicNow = Math.max(0, (Number(info.now) || 0) - staff);
+    elCapacity.textContent = (info.full === true || publicNow >= publicCap ? 'World full · ' : '') +
+      publicNow + ' of ' + publicCap + ' online' + (staffMax ? ' · Staff ' + staff + ' of ' + staffMax : '');
+    elCapacity.className = 'capacity' + (info.full === true || publicNow >= publicCap ? ' full' : '');
+    elCapacity.style.display = '';
+  }
+  function setEta(seconds) {
+    if (!elEta) return;
+    if (etaClock) { clearInterval(etaClock); etaClock = 0; }
+    etaUntil = Number(seconds) > 0 ? Date.now() + Number(seconds) * 1000 : 0;
+    function tick() {
+      var left = Math.ceil((etaUntil - Date.now()) / 1000);
+      elEta.textContent = left > 0 ? 'About ' + Math.floor(left / 60) + ' min ' + (left % 60) + ' s until your turn' : 'Wait estimate unavailable';
+    }
+    tick();
+    if (etaUntil) etaClock = setInterval(tick, 1000);
+  }
+  function clearEta() {
+    if (etaClock) { clearInterval(etaClock); etaClock = 0; }
+    if (elEta) elEta.textContent = '';
+  }
   var elWhy = root.querySelector('.line .why');
   var elTitle = root.querySelector('.title');
   var KEEP_OPEN = 'You do not need to do anything while you wait: just keep the game open. ' +
@@ -821,9 +924,13 @@
   }
   /* Their turn: Join now, with the seconds the server holds the seat. */
   function turn(secs) {
+    clearEta();
     var until = Date.now() + Math.max(0, Number(secs) || 60) * 1000;
+    var first = !turnUntil;
     if (!turnUntil || until < turnUntil) turnUntil = until;   // the server's clock wins
     root.className = 'waiting turn';
+    // The one thing to do now has the keyboard, so Enter joins (#4475).
+    if (first && elTurn) elTurn.focus();
     elPlace.textContent = 'It is your turn';
     function tick() {
       var left = Math.ceil((turnUntil - Date.now()) / 1000);
@@ -850,6 +957,7 @@
   function lineSays(what) {
     frontHere();
     what = what || {};
+    capacity(what);
     if (!waiting) {
       waiting = true;
       sent = true;
@@ -860,6 +968,7 @@
     }
     if (Number(what.id) > 0 && !picked) picked = Number(what.id);
     if (Number(what.place) > 0) {
+      setEta(what.eta);
       if (turnUntil) turnOff();   // back in line: the turn is over
       // Place against how many are waiting, both from the server, redrawn
       // each time either moves (Patrick, 29 Sep: the place against the
@@ -898,8 +1007,7 @@
   */
   var away = (LIST.away && Number(LIST.away.id) > 0) ? LIST.away : null;
   /*
-    ENDED BY THE SERVER (#1157). A refusal, a ban, a character dead for good
-    or a staff /kick: the front took the game out of the world before the
+    ENDED BY THE SERVER (#1157). A refusal, a ban or a staff /kick: the front took the game out of the world before the
     kick, so the client did not connect again by itself, and LIST.ended is the
     sentence the server said. It stays over the slots until a character is
     picked, which is the only thing that connects again.
@@ -961,17 +1069,18 @@
     var list = slots();
     var e = list[at];
     if (!e || !e.id) return;
-    // Never a character staff killed for good or banned by itself (#1010).
-    if (e.c && (e.c.pk || e.c.banned)) {
-      elStatus.textContent = e.c.pk
-        ? 'That character has died for good. Pick another, or make a new character in an empty slot.'
-        : 'Staff have banned that character for now. Pick another.';
+    // Never a character staff banned by itself (#1010). One killed for good
+    // goes to the Soul Cairn (#7475).
+    if (e.c && e.c.banned) {
+      elStatus.textContent = 'Staff have banned that character for now. Pick another.';
       return;
     }
     sent = true;
+    previewClose();
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
-    joinWords = e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation hall. The world is loading.';
+    joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
+      : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation cellar. The world is loading.';
     elStatus.textContent = 'Checking for a seat.';
     draw();
     sendPick();
@@ -1091,6 +1200,7 @@
       strayKey('the keys are going to another window, not the game');
       return;
     }
+    if (forgetInput && document.activeElement === forgetInput && asking && ev.key !== 'Enter' && ev.key !== 'Escape') return;
     if (keysSaidAt && (heldKeys.length || !keysFresh())) {
       if (keyActs(ev.key)) ev.preventDefault();
       holdKey(ev.key);
@@ -1098,8 +1208,21 @@
     }
     if (keyAct(ev.key)) ev.preventDefault();
   }
+  /*
+    IN LINE, THE KEYS ARE THE BUTTONS' (#4475). The slots are hidden while
+    somebody waits, so Enter and Space go to the button that has focus, Join
+    now or Choose another character, the way a click does. Enter used to be
+    taken for playing the hidden lit slot, which does nothing once a pick is
+    in, so neither button could be pressed from the keyboard. They still
+    pass the window check above like every other key here.
+  */
+  function lineButton() {
+    var b = document.activeElement;
+    return waiting && b && b.tagName === 'BUTTON' && root.contains(b) ? b : null;
+  }
   /* Whether this page has anything bound to the key at all. */
   function keyActs(key) {
+    if (waiting) return (key === 'Enter' || key === ' ') && !!lineButton();
     if (asking) return key === 'Escape' || key === 'Enter';
     return key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter' ||
            key === 'Delete' || /^[1-9]$/.test(key);
@@ -1112,11 +1235,16 @@
       key = key.key;
     }
     if (introPhase) return introAct(key);
+    if (waiting) {
+      var press = (key === 'Enter' || key === ' ') && lineButton();
+      if (press) press.click();
+      return !!press;
+    }
     var list = slots();
     var n = list.length;
     if (asking) {
-      if (key === 'Escape') { asking = 0; draw(); return true; }
-      if (key === 'Enter') { forget(asking); return true; }
+      if (key === 'Escape') { answered('kept, by Escape'); asking = 0; draw(); return true; }
+      if (key === 'Enter') { if (forgetMatches(asking)) { answered('confirmed by Enter'); forget(asking); } return true; }
       return false;
     }
     if (key === 'ArrowDown') { at = n ? (at + 1) % n : 0; draw(); return true; }
@@ -1124,7 +1252,7 @@
     if (key === 'Enter') { play(); return true; }
     if (key === 'Delete') {
       var e = list[at];
-      if (e && e.c) { asking = e.id; draw(); }
+      if (e && e.c) { asking = e.id; forgetText = ''; askedHow('the Delete key'); draw(); }
       return true;
     }
     if (/^[1-9]$/.test(key)) {
@@ -1186,45 +1314,42 @@
   // Every two seconds while the choice is up. The plugin reloads the page
   // after six seconds without one, which is how a page that dies under the
   // mouse comes back instead of leaving a blank menu.
-  //
-  // No fallback while the scroll is on, Djinn, 25 September: the client's
-  // fallback to the last character is only for somebody who ticked "Start
-  // without the scroll next time". With the scroll on, this page tells the
-  // client ('thornswood', 'stay') on the first beat and every ten seconds
-  // after, until a character is picked; from the first one the client never
-  // falls back this session (the fork's AuthService). Repeated because the
-  // page is up before the client listens. With the scroll off it stays quiet
-  // and the three minute fallback works as before.
-  //
-  // And Continue's word with it. 'choosing' restarts the client's three
-  // minutes from the moment the scroll is closed, and it was sent once, on
-  // the click, into a client that may not have been listening yet. It goes on
-  // the same ten seconds now, until a character is picked.
-  var beats = 0;
   var beat = setInterval(function () {
     // Until the pick is taken, not until it is made: a person waiting in line
     // at the menu (#481) sits on this page for as long as the line takes.
     if (acked || root.className === 'gone') { clearInterval(beat); return; }
     tell('alive ' + seen());
-    if (LIST.intro !== false && beats % 5 === 0) {
-      try { window.skyrimPlatform.sendMessage('thornswood', 'stay'); } catch (e) { }
-      if (introWent) {
-        try { window.skyrimPlatform.sendMessage('thornswood', 'choosing'); } catch (e) { }
-      }
-    }
-    beats++;
   }, 2000);
 
   window.thornswoodSelect = {
+    /*
+      UP UNTIL IT IS GONE, FOR THE BRIDGE (#9558). thornswood-bridge.js
+      refuses every keypress in the page (preventDefault on the document's
+      capture) unless somebody is typing in the chat or a thornswood global
+      on window says its isOpen. This page said nothing, so the box that asks
+      for the character's name before a delete (#9348) took the click and
+      the focus and never a letter: Chromium drops the character of a
+      keypress whose default is prevented. The page's own keys never needed
+      this, because they are taken on the window's capture, before the
+      bridge's stop on the document.
+    */
+    isOpen: function () { return root.className !== 'gone'; },
     play: play,
+    previewState: previewResult,
     acked: onAcked,
     // The front, once a second while this page is up: whether the game is the
     // window Windows is sending the keys to. See keysCount above.
     // And at once with the same n when the page asks 'select:keycheck <n>'.
     keys: keysSay,
-    close: function () { root.className = 'gone'; },
+    close: function () { previewClose(); root.className = 'gone'; },
+    stopMusic: function () {
+      if (!audio) return;
+      try { audio.pause(); audio.removeAttribute('src'); audio.remove(); } catch (e) { tell('music stop failed'); }
+      audio = null;
+    },
     // The front's answer to 'select:want' (#481): a seat, or wait in line.
     go: go,
+    capacity: capacity,
     line: lineSays
   };
   fit();

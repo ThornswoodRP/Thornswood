@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Runs, before a push, the gate harnesses this branch's change can reach,
-  from main's nightly map, in a cloud container or on a PC (#5183).
+  from main's newest gate map, in a cloud container or on a PC (#5183).
 
 .DESCRIPTION
       pwsh scripts/dev/Check-Change.ps1
@@ -13,7 +13,8 @@
   learned from the shares, a round trip of six minutes and six Windows jobs
   each time. The same harnesses the shares would run can run here first.
 
-  WHAT IT RUNS. Main's newest nightly map (.github\workflows\gate-map.yml,
+  WHAT IT RUNS. Main's newest gate map (the merge queue's newest build or
+  .github\workflows\gate-map.yml's nightly trace, whichever is newer,
   fetched by scripts\dev\Gate-Map.ps1 -Fetch), the same pick the pull
   request's shares make (scripts\dev\Affected-Harnesses.js pick, from the
   traced tree to this checkout's HEAD), and those harnesses through
@@ -77,7 +78,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or -not $gate.Count) { Stop-Here 'the gate list could not be read (Gate-Harnesses.ps1).' }
 
     # ---- the map
-    $scratch = Join-Path ([IO.Path]::GetTempPath()) ('check-change-' + [Guid]::NewGuid().ToString('N'))
+    $scratch = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('check-change-' + [Guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $scratch
     $run = $null
     $token = [string]$env:GITHUB_TOKEN
@@ -156,7 +157,7 @@ try {
             if (-not $py) { Say 'SKIP  the test tasks: there is no Python here' }
             else {
                 $env:DISCORD_TOKEN = 'not-a-real-token'
-                $data = Join-Path ([IO.Path]::GetTempPath()) ('check-change-bot-' + [Guid]::NewGuid().ToString('N'))
+                $data = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('check-change-bot-' + [Guid]::NewGuid().ToString('N'))
                 $null = New-Item -ItemType Directory -Path $data
                 $env:THORNSWOOD_BOT_DATA = $data
                 foreach ($n in 'PR_NUMBER', 'HEAD_REF') { Remove-Item -LiteralPath ('Env:' + $n) -ErrorAction SilentlyContinue }

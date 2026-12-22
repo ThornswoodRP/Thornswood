@@ -59,7 +59,11 @@ namespace Thornswood
             {
                 while (!launcherPollStop)
                 {
+#if THORNSWOOD_SMOKE
+                    Thread.Sleep((launcherCheckFailed ? LauncherMinGap : LauncherPoll) / 360);
+#else
                     Thread.Sleep(launcherCheckFailed ? LauncherMinGap : LauncherPoll);
+#endif
                     if (launcherPollStop) break;
                     if (playing) continue;
                     CheckUpdatesBackground(false);
@@ -85,7 +89,11 @@ namespace Thornswood
             lock (launcherAskGate)
             {
                 DateTime now = DateTime.UtcNow;
+#if THORNSWOOD_SMOKE
+                if (!loud && now - launcherAskedAt < TimeSpan.FromSeconds(1)) return false;
+#else
                 if (!loud && now - launcherAskedAt < LauncherMinGap) return false;
+#endif
                 launcherAskedAt = now;
                 return true;
             }
@@ -115,10 +123,41 @@ namespace Thornswood
             string launcherNote = Updater.LastLauncherCheck;
             Dispatcher.UIThread.Post(delegate
             {
+                // The uninstall is deleting the install: an answer that was
+                // on its way takes no update and starts no Fix in it (#5599).
+                if (removing) return;
                 LauncherAnswer(asked, launcher, launcherNote, launcherWhy, loud);
                 UpdateBySelf();
                 FixAfterVortex();
             });
+        }
+
+        /// <summary>
+        /// The server runs a plugin of ours this install's release does not
+        /// carry (Verify.ServerAheadOfRelease, #7045), which only a newer
+        /// Release brings: the channel is asked for it now, whatever the
+        /// half hourly clock says, and the answer goes where every check's
+        /// does (LauncherAnswer), so Play, Fix and the card above Play judge
+        /// the update on it. Awaited on the window's thread. Until #7045
+        /// Play and Fix judged it on the last half hourly answer, up to 30
+        /// minutes old, and refused a launcher whose update was already out.
+        /// </summary>
+        static async Task AskForServersRelease(string plugin)
+        {
+            lock (launcherAskGate) launcherAskedAt = DateTime.UtcNow;
+            Log("The server runs a " + plugin + " this launcher's release does not have. Asking GitHub for this channel's newest release.");
+            Updater.LauncherUpdate launcher = null;
+            string why = null;
+            bool asked = false;
+            string note = null;
+            await OffThread(delegate
+            {
+                try { launcher = Updater.CheckLauncher(cfg); asked = true; }
+                catch (Exception ex) { why = Failure.Why("ShellUpdate, the release the server runs", ex); }
+                note = Updater.LastLauncherCheck;
+            });
+            launcherCheckFailed = why != null;
+            LauncherAnswer(asked, launcher, note, why, false);
         }
 
         /// <summary>
@@ -206,13 +245,15 @@ namespace Thornswood
                 InstallShown(false);
                 updatePending = false;
                 DrawStatus();
+                SayUpdateState("Up to date, " + Updater.Version);
                 if (sayUpToDate) Log("Up to date.");
                 return;
             }
             updatePending = true;
             DrawStatus();
-            txtUpdateTitle.Text = "Update available";
-            txtUpdateNote.Text = "launcher " + pendingLauncher.Version + (pendingLauncher.Channel == "dev" ? " (dev)" : "");
+            txtUpdateTitle.Text = "Launcher update";
+            txtUpdateNote.Text = Updater.Version + " \u2192 " + pendingLauncher.Version;
+            SayUpdateState(txtUpdateNote.Text);
             updateBar.IsVisible = true;
             InstallShown(true);
             if (pendingLauncher.Version != updateShownFor)
@@ -222,6 +263,12 @@ namespace Thornswood
                     ? "Update available: launcher " + pendingLauncher.Version + "."
                     : "Update available: launcher " + pendingLauncher.Version + ". Install it from the card above the Play button, or in Settings.");
             }
+        }
+
+        /// <summary>What the last check said, beside Check now in Settings.</summary>
+        static void SayUpdateState(string words)
+        {
+            if (win != null && win.TxtUpdateState != null) win.TxtUpdateState.Text = words;
         }
 
         // The launcher the card last said was available, so the line is in

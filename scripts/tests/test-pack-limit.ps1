@@ -45,8 +45,21 @@ function Slice([string]$src, [string]$start, [string]$end) {
     return $src.Substring($a, $b - $a)
 }
 
+# One section of the script, from its divider to the next divider, whatever
+# that one is called. The pack section used to be cut to the "launcher exe"
+# divider; #5381 took that section out, the cut came back empty and none of
+# the checks after it ran (#6425). Null when the divider is not there.
+function Section([string]$src, [string]$name) {
+    $m = [regex]::Match($src, '(?m)^# -{20,} ' + [regex]::Escape($name) + '\r?$')
+    if (-not $m.Success) { return $null }
+    $rest = $src.Substring($m.Index + $m.Length)
+    $next = [regex]::Match($rest, '(?m)^# -{20,} \S')
+    if (-not $next.Success) { return $null }
+    return $src.Substring($m.Index, $m.Length + $next.Index)
+}
+
 $src = [IO.File]::ReadAllText($PublishPath)
-$pack = Slice $src '# ------------------------------------------------------------ pack' '# ------------------------------------------------------------ launcher exe'
+$pack = Section $src 'pack'
 $size = Slice $src '# ==== thornswood release size ====' '# ==== end thornswood release size ===='
 
 Yes 'the pack section is in Publish-Update.ps1' ($null -ne $pack)
@@ -57,7 +70,9 @@ Yes 'the pack section does not name GitHub' ($pack -notmatch '(?i)github')
 Yes 'the release size note does not name GitHub' ($size -notmatch '(?i)github')
 Yes 'the old per-pack cap is gone' ($pack -notmatch 'ChunkCap' -and $size -notmatch 'ChunkCap' -and $src -notmatch 'ChunkCap')
 Yes 'the 2 GiB refusal is gone' ($pack -notmatch '2147483648')
-Yes 'a release is one group, not a running split' ($pack -match '\$groups = @\(,\$changed\)' -and $pack -notmatch 'splitting into')
+# One group of what changed, less the files the ship root builds, which go
+# only to the site's locked folder (#4571).
+Yes 'a release is one group, not a running split' ($pack -match '\$groups = @\(,@\(\$changed \| Where-Object \{ -not \(Test-ShipLocked \$_\) \}\)\)' -and $pack -notmatch 'splitting into')
 Yes 'the pack is still built and listed' ($pack -match 'Building the pack' -and $pack -match 'pack-\$partId\.zip')
 
 Done

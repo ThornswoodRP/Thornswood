@@ -223,20 +223,62 @@ $r = Expand-ThornswoodStoredServerBuild -Store $Store -Record ([IO.File]::ReadAl
     Yes '  and a swapped zip is refused there too, writing nothing' (@($o | Where-Object { $_ -match '^PROBLEM .*is not the zip its name' }).Count -eq 1 -and $o -contains 'FILES 0')
 
     # ---- 3. which zip the store keeps, asked before anything is sent --------------
-    $storeDir = $sA.Dir
-    $short = $commit.Substring(0, 12)
-    $lines = @(. ([scriptblock]::Create($ThornswoodServerStoreListText)))
-    $o = ConvertFrom-ThornswoodServerStoreLines $lines (SumOf $recA)
-    Yes 'the store listing names the zip for the record, and the box answered' ($o.Answered -and $o.Name -eq $sA.A.Name -and -not $o.Many)
-    $o = ConvertFrom-ThornswoodServerStoreLines $lines (SumOf $recB)
+    # The box's answer, run in the box's shell the way Get-ThornswoodStoredServerBuild
+    # sends it: Read-JsonFile.ps1 and ServerBuild.ps1, the store, the commit and
+    # the record's sum, then the listing (#4898).
+    $askFile = Join-Path $T 'ask.ps1'
+    function Ask([string]$store, [string]$recPath) {
+        $text = $ThornswoodServerStoreLibText +
+                "`$storeDir = '" + $store.Replace("'", "''") + "'`r`n`$commit = '" + $commit + "'`r`n`$recordSum = '" + (SumOf $recPath) + "'`r`n" +
+                $ThornswoodServerStoreListText
+        [IO.File]::WriteAllText($askFile, $text, $utf8)
+        return (ConvertFrom-ThornswoodServerStoreLines @(Out-Child $boxPs @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $askFile)))
+    }
+    $o = Ask $sA.Dir $recA
+    Yes 'the store listing names the zip for the record, and the box answered' ($o.Answered -and $o.Name -eq $sA.A.Name -and -not $o.Many -and -not $o.Unreadable)
+    $o = Ask $sA.Dir $recB
     Yes '  and for a record it has none for, no zip, the commit''s other named' ($o.Answered -and -not $o.Name -and @($o.Others).Count -eq 1)
-    $storeDir = Join-Path $T 'no-store'
-    $o = ConvertFrom-ThornswoodServerStoreLines @(. ([scriptblock]::Create($ThornswoodServerStoreListText))) (SumOf $recA)
+    $o = Ask (Join-Path $T 'no-store') $recA
     Yes '  and a box with no store says so, and has none' ($o.Answered -and -not $o.Name)
-    $storeDir = $two
-    $o = ConvertFrom-ThornswoodServerStoreLines @(. ([scriptblock]::Create($ThornswoodServerStoreListText))) (SumOf $recA)
+    $o = Ask $two $recA
     Yes '  and two for one record are said as such' ($o.Many -and -not $o.Name)
-    Yes 'an answer without its last line is no answer' (-not (ConvertFrom-ThornswoodServerStoreLines @('HAS ' + [IO.Path]::GetFileNameWithoutExtension($sA.A.Name) + ' x y') (SumOf $recA)).Answered)
+    Yes 'an answer without its last line is no answer' (-not (ConvertFrom-ThornswoodServerStoreLines @('FOUND ' + $sA.A.Name)).Answered)
+
+    # A .json for the commit that does not read, beside the right one: the box
+    # refuses that store (Expand-ThornswoodStoredServerBuild), so this check
+    # refuses it too, before anything is sent (#4898).
+    $bad = Join-Path $T 'unreadable'
+    Copy-Item -LiteralPath $sA.Dir -Destination $bad -Recurse
+    [IO.File]::WriteAllText((Join-Path $bad ('server-' + $commit.Substring(0, 12) + '-0000000000000000.json')), '{ "component": "server", ', $utf8)
+    $r = Expand $bad $recA
+    Yes 'a store with a .json for the commit that does not read is refused by the box' ($r.Problem -match 'the store cannot say which build it keeps for abcdef01')
+    $o = Ask $bad $recA
+    Yes '  and the check asked before anything is sent refuses it the same way, with no zip' ($o.Answered -and -not $o.Name -and $o.Unreadable -match 'the store cannot say which build it keeps for abcdef01')
+
+    # A .json whose recordSha256 is this record's but whose commit is not: the
+    # box does not take it as this record's build, so neither does the check.
+    $wc = Join-Path $T 'wrongcommit'
+    Copy-Item -LiteralPath $sA.Dir -Destination $wc -Recurse
+    $wcJson = Join-Path $wc ([IO.Path]::ChangeExtension($sA.A.Name, '.json'))
+    $m = [IO.File]::ReadAllText($wcJson) | ConvertFrom-Json
+    $m.commit = '0123456789abcdef0123456789abcdef01234567'
+    [IO.File]::WriteAllText($wcJson, ($m | ConvertTo-Json -Depth 5), $utf8)
+    $r = Expand $wc $recA
+    Yes 'a .json with the record''s sum and another commit is not the record''s build to the box' ($r.Problem -match 'holds no server build of abcdef01 with this record')
+    $o = Ask $wc $recA
+    Yes '  nor to the check asked before anything is sent: no zip, and it is named as another' ($o.Answered -and -not $o.Name -and @($o.Others) -contains [IO.Path]::GetFileNameWithoutExtension($sA.A.Name))
+
+    # What Get-ThornswoodStoredServerBuild sends is that text, with the store as
+    # the box writes paths, and what it returns is what the box said.
+    $keepRemote = ${function:Invoke-ThornswoodArtifactRemote}
+    $script:sentText = ''
+    function Invoke-ThornswoodArtifactRemote([string]$Target, [string[]]$SshArgs, [string]$Script) { $script:sentText = $Script; @('OTHER server-x', 'STORE read') }
+    try { $g = Get-ThornswoodStoredServerBuild -Record $recA -Target 'nobody@box.invalid' -Store 'C:/Thornswood-Deploys/server' }
+    finally { Set-Item -Path function:Invoke-ThornswoodArtifactRemote -Value $keepRemote }
+    $want = "`$storeDir = 'C:\Thornswood-Deploys\server'`r`n`$commit = '" + $commit + "'`r`n`$recordSum = '" + (SumOf $recA) + "'`r`n"
+    Yes 'Get-ThornswoodStoredServerBuild sends Read-JsonFile.ps1 and ServerBuild.ps1, the store, the commit and the sum, then the listing' (
+        $script:sentText -ceq ($ThornswoodServerStoreLibText + $want + $ThornswoodServerStoreListText))
+    Yes '  and returns what the box said, with the commit' ($g.Answered -and -not $g.Name -and @($g.Others) -contains 'server-x' -and $g.Commit -eq $commit)
 
     # ---- 4. a build CI made, held here before -ServerBuild sends it ---------------
     $tb = Test-ThornswoodServerBuildArtifact -Zip $sA.A.Zip -Record $recA

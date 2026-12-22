@@ -4,9 +4,13 @@ Decided 15 September 2026. Thornswood stops keeping its own copy of Skyrim.
 The mods come from a Nexus collection, installed by Vortex into the person's
 own Skyrim, and Thornswood is a Vortex profile they switch to.
 
-**The game folder half of this was reversed on 17 and 18 September:
-Thornswood runs from its own folder. "Read this first", below, says what is
-true now.**
+**Much of this page is the plan as it stood on 15 September, kept for the
+reasoning. The game folder half was reversed on 17 and 18 September:
+Thornswood runs from its own folder. The collection is published and
+revised. Thornswood-Content.esp is its own Nexus mod that the collection
+pins, not a bundled mod. The question that was still open is settled.
+"Read this first", below, says what is true now, and each line below that
+was overtaken says so where it stands.**
 
 This is what another server does. Their collection is public in Vortex right
 now: 46 mods, 4.1 GB, described as the collection used by their server.
@@ -80,9 +84,12 @@ The server, the gamemode, the door, the website, Discord sign in, the voice
 server, the update mechanism, the optional pack system, and the whole roles
 whitelist. None of them care where the game folder is.
 
-`Thornswood-Content.esp` still ships from us rather than from Nexus, because it
-is our own file. It goes in the collection as a bundled mod, which is allowed
-for content you made.
+`Thornswood-Content.esp` still ships from us, because it is our own file.
+The plan was that it would go in the collection as a bundled mod. It did not:
+it is its own Nexus mod, Thornswood Content (mod 192001), which the collection
+pins, and every pack and the installer carry Thornswood's own build of the
+plugin over the collection's copy ([THIRD-PARTY.md](../THIRD-PARTY.md),
+"Thornswood Content, Thornswood's other mod on Nexus Mods").
 
 ## What gets harder, honestly
 
@@ -97,9 +104,16 @@ question anybody careful will ask.
 A Steam update to Skyrim can break a mod list. That was true before and the
 separate copy protected against it. It no longer does.
 
-## The order to do it in
+## The order to do it in (the 15 September plan)
 
-1. Finish the collection. Three mods left, then publish it and take the address.
+Step 1 is done. Steps 2 to 6 are the game folder half, which was reversed:
+`Swap.cs` still junctions the Windows Skyrim folders, and `Paths.Game` is
+`<Root>\Game` ("Read this first", above).
+
+1. Finish the collection, publish it and take the address. Done: it is
+   `7essxf` on Nexus Mods, and each revision since is made from
+   `records/collection.json` ([Collection revisions](COLLECTION-REVISIONS.md)
+   says which is the newest).
 2. Turn Swap off and let Vortex own the folder redirection. Nothing else works
    correctly until those two stop fighting.
 3. Point `Paths.Game` at the Steam copy.
@@ -114,10 +128,11 @@ separate copy protected against it. It no longer does.
 Steps 2 to 4 are the ones that can strand somebody mid-install, so they go out
 in one release or not at all.
 
-## Still open
+## Settled: the active Vortex profile
 
-Whether the launcher should refuse to start when the Thornswood profile is not
-the active one in Vortex. It can tell: the profile's plugin list is readable and
-`Check-Build` already compares it against the server by checksum. Refusing is
-kinder than letting somebody load into plain Skyrim and get turned away, but it
-is also the launcher telling people what to do with their own mod manager.
+On 15 September it was open whether the launcher should refuse to start when
+the Thornswood profile is not the active one in Vortex. The own folder settled
+it: the launcher builds `<Root>\Game` from what Vortex deployed for the
+Thornswood profile, and from then on ignores which profile Vortex has on
+([One Skyrim of its own](guide/the-system.md#one-skyrim-of-its-own)). There is
+nothing to refuse.

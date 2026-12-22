@@ -305,7 +305,8 @@ function get(port, where) {
     });
     srv.stdout.on('data', (d) => { out += d; });
     srv.stderr.on('data', (d) => { out += d; });
-    for (let i = 0; i < 200 && !siteFiles.saidPort(out) && srv.exitCode === null; i++) await new Promise((ok) => setTimeout(ok, 50));
+    // No clock of its own: the harness clock stops a copy that never speaks (#5882).
+    await siteFiles.listening(srv).catch(() => {});
     yes('a copy of the site starts', siteFiles.saidPort(out) > 0, out);
     port = siteFiles.saidPort(out);
     const body = (t) => ((/<div class="wrap" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(t) || [])[1] || '');
@@ -319,7 +320,7 @@ function get(port, where) {
     const art = parentOf(wh, 'Article the First: On the Crown');
     yes('E5 /world: an article sits under "The White Harbour Accord" (' + (art ? art.text + ', h' + art.n : 'nothing') + ')',
       !!art && art.text === 'The White Harbour Accord' && art.n === 2);
-    const war = parentOf(wh, 'The War, and the end of it');
+    const war = parentOf(wh, 'The Civil War');
     yes('E6 /world: the history keeps its place under the page title', !!war && war.n === 1);
 
     // The page script's show(), for a page fetched after load.
@@ -340,4 +341,4 @@ function get(port, where) {
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
-})().catch((e) => { console.log('FAIL  the harness itself threw: ' + (e && e.stack || e)); process.exitCode = 1; });
+})().catch((e) => { console.log('FAIL  the harness itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

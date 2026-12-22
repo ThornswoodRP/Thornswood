@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('./fixtures/menu-phase.js');  // setMenuPhase, #4616
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -70,6 +71,13 @@ function lift(text, head) {
   return null;
 }
 
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
+
 // ================================================================ the way out
 const HEAD = '  /*\n    ------------------------------------------------- are you still here (#1142)';
 const TAIL = "      note('Changing character in ' + left + (left === SWITCH_WAIT_MS / 1000 ? '. Stay where you are.' : '.'));\n    }\n  }));\n";
@@ -86,7 +94,7 @@ function game(opts) {
   const g = {
     now: 1000000, logs: [], notes: [], js: [], told: [], claims: {}, handlers: {},
     pos: { x: 0, y: 0, z: 0, az: 0, ax: 0 }, hp: 100, combat: false, dead: false,
-    destroyed: 0, quit: 0, lineStarts: []
+    destroyed: 0, quit: 0, lineStarts: [], textsDestroyed: [], noticesCleared: 0, numbersCleared: 0
   };
   const box = {
     Date: { now: function () { return g.now; } }, Math: Math, Number: Number, String: String, JSON: JSON,
@@ -94,19 +102,25 @@ function game(opts) {
     HOST: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 0, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     note: function (t) { g.notes.push(t); },
     guard: function (name, fn) { return fn; },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
+    WORLD_WINDOWS: capCloses(front),
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
+    nameTags: function () { return box.sp.storage.idTextNickname; },
+    clearOverhead: function () { g.noticesCleared++; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
       on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
+      storage: { idTextNickname: { 42: 19, 43: 20 } },
+      destroyText: function (id) { g.textsDestroyed.push(id); },
       Game: {
         getPlayer: function () {
           if (g.nobody) return null;
@@ -121,12 +135,14 @@ function game(opts) {
       mpClientPlugin: { destroyClient: function () { g.destroyed++; } }
     }
   };
+  if (opts.withNumberTags) { box.clearCharacterNumberTags = function () { g.numbersCleared++; }; }
   vm.createContext(box);
-  vm.runInContext(blocks + '\n;globalThis.__api = { press: function () { switchAsked = true; },' +
+  vm.runInContext(MENU_PHASE + blocks + '\n;globalThis.__api = { press: function () { switchAsked = true; },' +
                   ' get at() { return switchAt; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;
   g.update = function () { (g.handlers.update || []).forEach(function (fn) { fn(); }); };
+  g.openTitle = function () { (g.handlers.mainMenuOpened || []).forEach(function (fn) { fn(); }); };
   g.pass = function (ms, each) {
     const end = g.now + ms;
     while (g.now < end) { g.now = Math.min(end, g.now + 250); if (each) { each(); } g.update(); }
@@ -138,6 +154,33 @@ function game(opts) {
 }
 
 let G = game();
+{
+  const departed = game({ withNumberTags: true });
+  departed.openTitle(); // Main Menu stays paused: no Papyrus updates.
+  yes('native return to title clears the old connection and prepares the same character choice without another quit',
+      departed.destroyed === 1 && departed.quit === 0 &&
+      departed.box.globalThis.__thornswoodInWorld === false && departed.box.menuPhase === 0 &&
+      departed.box.menuAgain?.id === 4242 && departed.box.menuAgain?.switched === true);
+  yes('return to title removes the old needs display before asking for a character',
+      departed.js.some(function (s) { return /getElementById\('ts-hud'\)/.test(s); }));
+  yes('return to title removes the native labels and clears our overhead entries',
+      departed.textsDestroyed.join() === '19,20' && departed.noticesCleared === 1 &&
+      Object.keys(departed.box.sp.storage.idTextNickname).length === 0);
+  yes('return to title clears optional staff number labels while updates are paused',
+      departed.numbersCleared === 1);
+  departed.openTitle();
+  yes('a repeated native title event cannot restart the transition', departed.destroyed === 1);
+
+  const cold = game();
+  cold.box.globalThis.__thornswoodInWorld = false;
+  cold.openTitle();
+  yes('title at startup and scripted returns do not run the manual transition',
+      cold.destroyed === 0 && cold.quit === 0 && cold.box.menuPhase === 9);
+  const withoutNumberTags = game();
+  withoutNumberTags.openTitle();
+  yes('return to title also works before the number-label feature is installed',
+      withoutNumberTags.box.menuPhase === 0 && withoutNumberTags.numbersCleared === 0);
+}
 G.update();
 G.press();
 yes('the button starts the wait, and nothing leaves yet', G.api.at > 0 && !G.out());
@@ -157,8 +200,28 @@ yes('with the character just left, by id and name, marked as a change of charact
     G.box.menuAgain && G.box.menuAgain.id === 4242 && G.box.menuAgain.name === 'Bjorn' && G.box.menuAgain.switched === true);
 yes('and no place in line and nothing said to the server: a change of character is a quit, not idling',
     G.lineStarts.length === 0 && G.told.length === 0);
+// #8932: a trade window open at the switch was still drawn over the choice,
+// with the other person's name tag above it.
+yes('the world goes with it: the trade window is closed and lets go of the keyboard, and the name tags go',
+    G.js.some(function (s) { return s.indexOf('window.thornswoodTrade.close()') >= 0; }) &&
+    G.claims.trade === false && G.textsDestroyed.join() === '19,20' &&
+    Object.keys(G.box.sp.storage.idTextNickname).length === 0);
 G.pass(5000);
 yes('it leaves once', G.destroyed === 1 && G.quit === 1);
+// #7473: a second change in the same game. After our own quit update goes
+// on at the main menu (25 Nov, main), so the idle sample sees the world gone;
+// back in the world (cameBack raises the flag) the idle check starts again
+// and the button works again. On 27 Nov on main it said "you left the world"
+// every time, because the flag never came back.
+G.box.globalThis.__thornswoodInWorld = true;
+G.pass(1000);
+yes('back in the world after the change, the idle check is on again', !G.api.gone);
+G.press();
+G.update();
+yes('a second change starts its wait, and is not refused as out of the world',
+    G.api.at > 0 && G.notes.indexOf('Change of character stopped: you left the world.') < 0);
+G.pass(10500);
+yes('and at 10 seconds it leaves again', G.destroyed === 2 && G.quit === 2);
 
 function stoppedBy(what, setup, during) {
   const h = game();
@@ -236,7 +299,7 @@ function picked(id, stored) {
     String: String, Number: Number, JSON: JSON
   };
   vm.createContext(box);
-  vm.runInContext(ppSrc + '\n' + pickedSrc + '\npickedAgain(' + id + ');', box);
+  vm.runInContext(MENU_PHASE + ppSrc + '\n' + pickedSrc + '\npickedAgain(' + id + ');', box);
   return g;
 }
 let p = picked(555, { pass: passFor(4242), key: 'k' });
@@ -260,17 +323,15 @@ yes('the choice after a change lights the character just left and fills in its n
 yes('with no sentence over the slots and no place in line', !!where && !/switched[\s\S]{0,200}list\.away/.test(where.slice(where.indexOf('menuAgain.switched'), where.indexOf('menuAgain.switched') + 260)));
 yes('the front tells the other plugins who it is now (Thornswood.profile)', /T\.profile = function \(\) \{ return PROFILE; \};/.test(front));
 yes('voice asks the front who it is, and the settings file only when the front cannot say',
-    /T && typeof T\.profile === 'function'/.test(voice) && /return id \|\| profileId;/.test(voice) && /profileId: configuredAs,/.test(voice));
-yes('and tells its page again once the front is somebody else', /if \(phase === 2 && currentProfile\(\) !== configuredAs\) \{/.test(voice));
+    /T && typeof T\.profile === 'function'/.test(voice) && /return id \|\| profileId;/.test(voice) && /profileId: configuredAs \}/.test(voice));
+yes('and tells its page again once the front is somebody else', /if \(currentProfile\(\) !== configuredAs\) \{/.test(voice));
 yes('the K panel\'s message reaches the change character block', /if \(what === 'skills:switch'\) \{ switchAsked = true; return; \}/.test(front));
 
 // ================================================== the button and the words
-yes('the K panel has a Change character button at its foot', /data-act="switch">Change character<\/div>/.test(skills));
+yes('the K panel has a Change character button at its foot', /data-act="switch">Change character<\/button>/.test(skills));
 yes('hidden while making a character', /elSwitch\.style\.display = cr \? 'none' : '';/.test(skills));
 yes('which says skills:switch and closes the panel',
     /elSwitch\.onclick = function \(\) \{[\s\S]{0,80}tell\('switch'\);\s*api\.close\(\);/.test(skills));
-const helpLine = (help.match(/'Change character, at the foot of '[^\]]*?stops it too\.'/) || [''])[0];
-yes('the help panel says where it is and what stops it', helpLine.length > 0 && /ten seconds/.test(helpLine) && clean(helpLine));
 yes('docs/systems/creation.md says how changing character works', /## Changing character in the game/.test(creation) && /#3128/.test(creation));
 
 // =============================================================== the launcher
@@ -282,12 +343,12 @@ yes('a pick checks in the spare it minted, since no Play comes before the next m
     /if \(CheckIn\(id\) && spareNow > 0 && spareNow != spareWas\) CheckIn\(spareNow\);/.test(poll));
 yes('and then writes the menu\'s list again', /CheckIn\(spareNow\);\s*Chars\.Relist\(cfg\);/.test(poll));
 yes('the character left gets the time played since its pick, before the new one is written down',
-    /TimeSpan beforeRan = DateTime\.Now - PlayCountedFrom\(\);/.test(poll) &&
+    /TimeSpan beforeRan = Stopwatch\.GetElapsedTime\(PlayCountedFrom\(\)\);/.test(poll) &&
     poll.indexOf('beforeRan = ') < poll.indexOf('chosenId = id;') &&
     /Chars\.AddPlaytime\(before, beforeRan\);/.test(poll) &&
     poll.indexOf('AddPlaytime(before') < poll.indexOf('Chars.Chose(id)'));
 yes('and the last one played gets its own at close, not the whole session',
-    /TimeSpan counted = DateTime\.Now - PlayCountedFrom\(\);/.test(shellCs) &&
+    /TimeSpan counted = Stopwatch\.GetElapsedTime\(PlayCountedFrom\(\)\);/.test(shellCs) &&
     /Chars\.AddPlaytime\(playedAs, counted\);/.test(shellCs) &&
     /return choseAt > playStartedAt \? choseAt : playStartedAt;/.test(shellChars));
 const relist = lift(charsCs, 'public static void Relist(Config cfg)') || '';

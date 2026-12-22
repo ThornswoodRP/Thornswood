@@ -5,25 +5,43 @@
 // Issue #479, Patrick, 28 September: "Yes base only". Thornswood needs only
 // Skyrim Special Edition. Nobody has to own the Anniversary upgrade (the
 // Creation Club files, ccXXXSSE000-Name.esm and the rest), and somebody who
-// owns it still plays. This holds that true, on a machine with no game at all:
+// owns it still plays.
 //
+// Patrick, 14 Dec 2026, overturned "base only" for four files: Thornswood is
+// Skyrim Special Edition plus its four free Creation Club plugins, which every
+// 1.6.1170 copy has (ccBGSSSE001-Fish.esm, ccQDRSSE001-SurvivalMode.esl,
+// ccBGSSSE037-Curios.esl, ccBGSSSE025-AdvDSGS.esm). On 15 Dec: Thornswood
+// supplies Fish.esm, the one that loads, from each person's own Steam copy.
+// Every other Creation Club file is paid and stays refused (docs\DECIDED.md).
+// This holds that true, on a machine with no game at all:
+//
+//   0. The free list is exactly those four, in Skyrim.ccc's order, each a
+//      file of records\skyrim-files.json, defined once in
+//      scripts\mods\Check-CreationForms.js (FREE_CREATION), and the launcher's
+//      copy (LoadOrder.FreeCreation) is the same list.
 //   1. The reader in scripts\mods\Check-CreationForms.js finds what it says it
-//      finds, over plugins built here byte by byte: a Creation Club master, a
-//      record pointing at one of Update.esm's Creation Club records (plain and
-//      compressed), and not an override of one, not a reference the base game
-//      already makes, not an ordinary record.
-//   2. No plugin the server requires is a Creation Club file: the order table
-//      of docs\COLLECTION-REVISION-2.md, which tests\test-collection-revision-2.ps1
-//      holds to both servers' manifests, and every list of base game files the
-//      installer, the launcher and the scripts carry.
-//   3. No gamemode table hands out, spawns or sends anybody to Creation Club
-//      content: no form key names a Creation Club file, and one of Update.esm's
-//      Creation Club records (records\update-creation-club.json) appears only
-//      in a table that describes a record. The table scripts skip the list.
+//      finds, over plugins built here byte by byte: a paid Creation Club
+//      master and not a free one, a record pointing at one of Update.esm's
+//      Creation Club records (plain and compressed), and not an override of
+//      one, not a reference the base game already makes, not an ordinary
+//      record.
+//   2. No plugin the server requires is a paid Creation Club file: the order
+//      table of docs\COLLECTION-REVISION-2.md, which
+//      tests\test-collection-revision-2.ps1 holds to both servers' manifests,
+//      and every list of base game files the installer, the launcher and the
+//      scripts carry. A free one may be in any of them.
+//   3. No gamemode table hands out, spawns or sends anybody to paid Creation
+//      Club content: no form key names a paid Creation Club file (a free one
+//      may), and one of Update.esm's Creation Club records
+//      (records\update-creation-club.json) appears only in a table that
+//      describes a record. The table scripts skip the list.
 //   4. The launcher does not stop an Anniversary owner over Creation Club
 //      plugins switched on in their list (LoadOrder.NotInBuild in Verify.cs;
-//      tests\test-load-order.ps1 drives the rule itself), and Thornswood's own
-//      game folder still leaves Creation Club plugins out.
+//      tests\test-load-order.ps1 drives the rule itself), Thornswood's own
+//      game folder still leaves every paid Creation Club plugin out, keeps a
+//      free one the release's plugins.txt names, copies it from the person's
+//      own Steam copy, and says to verify the game files in Steam when that
+//      copy does not have it.
 //
 // Read only.
 'use strict';
@@ -120,8 +138,12 @@ yes('text, and a four byte value with another master\'s index, are not', uses.re
 yes('so exactly the two', uses.refs.length === 2);
 yes('it declares no Creation Club master', uses.masters.length === 0);
 
-const paid = plugin(['Skyrim.esm', 'Update.esm', 'ccBGSSSE001-Fish.esm'], []);
-yes('a plugin declaring a Creation Club master is found', JSON.stringify(C.pluginUses(paid, cc, base, 'Paid.esp').masters) === '["ccBGSSSE001-Fish.esm"]');
+const paid = plugin(['Skyrim.esm', 'Update.esm', 'ccASVSSE001-ALMSIVI.esm'], []);
+yes('a plugin declaring a paid Creation Club master is found', JSON.stringify(C.pluginUses(paid, cc, base, 'Paid.esp').masters) === '["ccASVSSE001-ALMSIVI.esm"]');
+const free = plugin(['Skyrim.esm', 'Update.esm', 'ccBGSSSE001-Fish.esm', 'ccQDRSSE001-SurvivalMode.esl'], []);
+yes('a plugin declaring a free one as a master is not', C.pluginUses(free, cc, base, 'Free.esp').masters.length === 0);
+const both = plugin(['Skyrim.esm', 'ccBGSSSE001-Fish.esm', 'ccBGSSSE034-MntUni.esl'], []);
+yes('...and with a free one and a paid one, only the paid one is', JSON.stringify(C.pluginUses(both, cc, base, 'Both.esp').masters) === '["ccBGSSSE034-MntUni.esl"]');
 const noUpdate = plugin(['Skyrim.esm'], [group('CONT', [record('CONT', 0x01000801, [sub('CNTO', Buffer.concat([u32(0x0100306e), u32(1)]))])])]);
 yes('with no Update.esm master, index 1 is its own record, not Update.esm\'s', C.pluginUses(noUpdate, cc, base, 'Own.esp').refs.length === 0);
 const updateFirst = plugin(['Update.esm'], [group('CONT', [record('CONT', 0x01000801, [sub('CNTO', Buffer.concat([u32(0x0000306e), u32(1)]))])])]);
@@ -143,6 +165,62 @@ for (const n of ['_ResourcePack.esl', 'Update.esm', 'ccCustomMod.esp', 'CC Hunti
       !!js && !!cs && !!ps && js[1] === cs[1] && cs[1] === ps[1]);
 }
 
+// ---------------------------------------------------- the free four, one list --
+
+const FREE = ['ccBGSSSE001-Fish.esm', 'ccQDRSSE001-SurvivalMode.esl', 'ccBGSSSE037-Curios.esl', 'ccBGSSSE025-AdvDSGS.esm'];
+yes('the free list is exactly the four, in Skyrim.ccc\'s order (' + (C.FREE_CREATION || []).join(', ') + ')',
+    JSON.stringify(C.FREE_CREATION) === JSON.stringify(FREE));
+yes('...and it cannot be changed from outside', Object.isFrozen(C.FREE_CREATION));
+{
+  let files = null;
+  try { files = JSON.parse(read('records/skyrim-files.json')).files; } catch (e) { files = null; }
+  yes('...each is a file of every Special Edition 1.6.1170 copy (records\\skyrim-files.json)',
+      !!files && FREE.every(function (n) { return !!files['Data\\' + n]; }));
+  // The rest of the game's own files: no other Creation Club plugin is free.
+  const others = files ? Object.keys(files).map(function (k) { return k.replace(/^Data\\/, ''); })
+    .filter(function (n) { return C.isCreation(n) && FREE.indexOf(n) < 0; }) : ['(none read)'];
+  yes('...and the game\'s own files hold no other Creation Club plugin', others.length === 0);
+}
+for (const n of FREE.concat(['ccbgssse001-fish.esm', ' CCQDRSSE001-SURVIVALMODE.ESL '])) {
+  yes(JSON.stringify(n) + ' is free, and not paid', C.isFreeCreation(n) && !C.isPaidCreation(n) && C.isCreation(n));
+}
+for (const n of ['ccASVSSE001-ALMSIVI.esm', 'ccBGSSSE034-MntUni.esl', 'ccKRTSSE001_Altar.esl', 'ccBGSSSE001-Fish.esp', 'ccBGSSSE001-Fish.bsa']) {
+  yes(n + ' is not free', !C.isFreeCreation(n));
+}
+for (const n of ['ccASVSSE001-ALMSIVI.esm', 'ccBGSSSE034-MntUni.esl', 'ccKRTSSE001_Altar.esl']) {
+  yes(n + ' is paid', C.isPaidCreation(n));
+}
+for (const n of ['_ResourcePack.esl', 'Update.esm', 'ccCustomMod.esp']) {
+  yes(n + ' is neither free nor paid', !C.isFreeCreation(n) && !C.isPaidCreation(n));
+}
+{
+  // The launcher's copy, held to this one.
+  const m = /public static readonly string\[\] FreeCreation = \{([^}]*)\}/.exec(read('launcher/app/LoadOrder.cs'));
+  const cs = m ? (m[1].match(/"[^"]+"/g) || []).map(function (s) { return s.slice(1, -1); }) : [];
+  yes('the launcher\'s free list (LoadOrder.FreeCreation) is the same four in the same order', JSON.stringify(cs) === JSON.stringify(FREE));
+  yes('...and LoadOrder.IsFreeCreation reads it', /public static bool IsFreeCreation\(string name\)[\s\S]{0,200}foreach \(string f in FreeCreation\)/.test(read('launcher/app/LoadOrder.cs')));
+  // Defined in one place: no other script, launcher or gamemode source
+  // defines a free list or its test of its own.
+  const define = /FREE_CREATION\s*=|function\s+isFreeCreation\b|string\[\]\s+FreeCreation\s*=|bool\s+IsFreeCreation\s*\(|Test-\w*FreeCreation|\$\w*FreeCreation\s*=/;
+  const where = [];
+  (function walk(rel) {
+    let list = [];
+    try { list = fs.readdirSync(path.join(REPO, rel), { withFileTypes: true }); } catch (e) { return; }
+    for (const d of list) {
+      const r = rel + '/' + d.name;
+      if (d.isDirectory()) { if (!/^(node_modules|bin|obj)$/.test(d.name)) { walk(r); } continue; }
+      if (/\.(js|ts|cs|ps1|psm1|py)$/i.test(d.name) && define.test(read(r))) { where.push(r); }
+    }
+  })('scripts');
+  ['launcher/app', 'game/gamemode'].forEach(function (rel) {
+    for (const f of fs.readdirSync(path.join(REPO, rel))) {
+      if (/\.(js|ts|cs)$/i.test(f) && define.test(read(rel + '/' + f))) { where.push(rel + '/' + f); }
+    }
+  });
+  yes('the free list is defined in one place, and the launcher\'s copy beside it (' + where.join(', ') + ')',
+      JSON.stringify(where.sort()) === JSON.stringify(['launcher/app/LoadOrder.cs', 'scripts/mods/Check-CreationForms.js']));
+}
+
 // ------------------------------------------------- what the server requires --
 
 {
@@ -154,11 +232,13 @@ for (const n of ['_ResourcePack.esl', 'Update.esm', 'ccCustomMod.esp', 'CC Hunti
     return m ? m[1].replace(/`/g, '') : null;
   }).filter(Boolean) : [];
   yes('the server\'s order is on the page (' + rows.length + ' plugins)', rows.length >= 40);
-  yes('...and none of them is a Creation Club file', rows.filter(C.isCreation).length === 0);
+  yes('...and none of them is a paid Creation Club file', rows.filter(C.isPaidCreation).length === 0);
+  yes('...and every Creation Club file in it is one of the free four',
+      rows.filter(C.isCreation).every(C.isFreeCreation));
   yes('...and _ResourcePack.esl is not in it either: it is light and the base game\'s', rows.indexOf('_ResourcePack.esl') < 0);
 }
 
-// Every list of what the base game is: none may name a Creation Club file.
+// Every list of what the base game is: none may name a paid Creation Club file.
 function listed(rel, re) {
   const m = re.exec(read(rel));
   return m ? (m[1].match(/'[^']+'|"[^"]+"/g) || []).map(function (s) { return s.slice(1, -1).replace(/^Data\\\\/, ''); }) : null;
@@ -172,7 +252,7 @@ const baseLists = [
 for (const l of baseLists) {
   const names = listed(l[1], l[2]);
   yes(l[0] + ' is found (' + (names ? names.length : 0) + ' names)', !!names && names.length >= 5);
-  yes('...and names no Creation Club file', !!names && names.filter(C.isCreation).length === 0);
+  yes('...and names no paid Creation Club file', !!names && names.filter(C.isPaidCreation).length === 0);
 }
 
 // The Windows install script says Special Edition, and the page people read before
@@ -193,9 +273,9 @@ yes('...including the three roots, their produce, the horse armor and the bone w
 
 const every = C.gamemodeUses(records, null, true);
 const handsOut = every.filter(function (h) { return !h.allowed; });
-yes('no gamemode table hands out, spawns or sends anybody to Creation Club content', handsOut.length === 0);
+yes('no gamemode table hands out, spawns or sends anybody to paid Creation Club content', handsOut.length === 0);
 for (const h of handsOut.slice(0, 20)) { console.log('      ' + h.file + ':' + h.line + ' ' + h.key + ' (' + h.why + ') in ' + h.table); }
-yes('no form key anywhere names a Creation Club file', every.filter(function (h) { return h.why === 'a Creation Club file'; }).length === 0);
+yes('no form key anywhere names a paid Creation Club file', every.filter(function (h) { return h.why === 'a paid Creation Club file'; }).length === 0);
 const allowedTables = {};
 every.forEach(function (h) { if (h.allowed) { allowedTables[h.table] = (allowedTables[h.table] || 0) + 1; } });
 yes('the mentions left are all in tables that only describe a record or list it as left out (' +
@@ -217,19 +297,22 @@ yes('the mentions left are all in tables that only describe a record or list it 
 }
 
 // The checker itself, over a pretend gamemode: a harvest row is refused, the
-// same record in WARMTH is not, a Creation Club file anywhere is refused.
+// same record in WARMTH is not, a paid Creation Club file anywhere is refused,
+// and a free one is not.
 {
   const fake = { name: 'gamemode.js', text: [
     'const WARMTH = {"items":{"306e:Update.esm":{"m":"cloth"}}};',
     'var HARVESTS_BY_BASE = {',
     '  "306a:Update.esm": { "produce": "306e:Update.esm", "name": "Screaming Maw" },',
-    '  "1:Skyrim.esm": { "produce": "2:ccBGSSSE001-Fish.esm" }',
+    '  "1:Skyrim.esm": { "produce": "2:ccASVSSE001-ALMSIVI.esm" },',
+    '  "3:Skyrim.esm": { "produce": "d9c:ccBGSSSE001-Fish.esm" }',
     '};'
   ].join('\n') };
   const got = C.gamemodeUses(records, [fake], true);
   yes('the checker refuses a harvest row that hands one out', got.some(function (h) { return !h.allowed && h.table === 'HARVESTS_BY_BASE' && /306e/.test(h.key); }));
   yes('...allows the same record in WARMTH, which only describes it', got.some(function (h) { return h.allowed && h.table === 'WARMTH'; }));
-  yes('...and refuses a Creation Club file wherever it is', got.some(function (h) { return !h.allowed && h.why === 'a Creation Club file'; }));
+  yes('...refuses a paid Creation Club file wherever it is', got.some(function (h) { return !h.allowed && h.why === 'a paid Creation Club file' && /ALMSIVI/.test(h.key); }));
+  yes('...and lets a free one\'s form key through, even in a harvest row', !got.some(function (h) { return /Fish/.test(h.key); }));
   const json = { name: 'harvests.json', text: [
     '{',
     '  "harvests": {',
@@ -248,7 +331,8 @@ yes('the mentions left are all in tables that only describe a record or list it 
     npcs: [
       { role: 'cut', keep: false, reason: 'Deleted or initially switched off', ref: '3027:Update.esm', base: '3025:Update.esm' },
       { role: 'animal', keep: true, ref: '1:Skyrim.esm', base: '30c9:Update.esm' },
-      { role: 'cut', keep: false, ref: '2:Skyrim.esm', base: '3:ccBGSSSE001-Fish.esm' }
+      { role: 'cut', keep: false, ref: '2:Skyrim.esm', base: '3:ccBGSSSE034-MntUni.esl' },
+      { role: 'animal', keep: true, ref: '4:Skyrim.esm', base: '5:ccBGSSSE001-Fish.esm' }
     ],
     locations: [{ refs: ['3025:Update.esm'] }]
   }) };
@@ -259,8 +343,10 @@ yes('the mentions left are all in tables that only describe a record or list it 
       inPopulation.some(function (h) { return !h.allowed && /30c9/.test(h.key); }));
   yes('...nor anything outside the rows',
       inPopulation.filter(function (h) { return !h.allowed && /3025/.test(h.key); }).length === 1);
-  yes('...and a Creation Club file is refused even in a row left out',
-      inPopulation.some(function (h) { return !h.allowed && h.why === 'a Creation Club file'; }));
+  yes('...and a paid Creation Club file is refused even in a row left out',
+      inPopulation.some(function (h) { return !h.allowed && h.why === 'a paid Creation Club file'; }));
+  yes('...and a free one is not, even in a kept row',
+      !inPopulation.some(function (h) { return /Fish/.test(h.key); }));
   // last-plugin.json lists the quests Thornswood-Last.esp stops (#2468).
   const last = { name: 'last-plugin.json', text: JSON.stringify({
     quests: { stopped: [{ quest: '306a:Update.esm', edid: 'ccSomething' }],
@@ -273,6 +359,22 @@ yes('the mentions left are all in tables that only describe a record or list it 
   yes('...a kept quest may not, nor the arrival talk',
       inLast.some(function (h) { return !h.allowed && /306b/.test(h.key); }) &&
       inLast.some(function (h) { return !h.allowed && /306c/.test(h.key); }));
+  // last-plugin-policy.json keeps the frozen historicPropertySites list (#7463).
+  const policy = { name: 'last-plugin-policy.json', text: JSON.stringify({
+    authoredDoorDefaults: {
+      historicPropertySites: ['2f98:Update.esm', '2:ccEEJSSE001-Hstead.esm'],
+      protectedCells: { '306b:Update.esm': 'Not historic' }
+    },
+    gatesUnlocked: { gates: ['306c:Update.esm'] }
+  }) };
+  const inPolicy = C.gamemodeUses(records, [policy], true);
+  yes('in last-plugin-policy.json historicPropertySites may name an Update.esm record',
+      inPolicy.some(function (h) { return h.allowed && /2f98/.test(h.key); }));
+  yes('...but not a paid Creation Club file',
+      inPolicy.some(function (h) { return !h.allowed && h.why === 'a paid Creation Club file'; }));
+  yes('...nor any other section of last-plugin-policy.json, including object keys',
+      inPolicy.some(function (h) { return !h.allowed && /306b/.test(h.key); }) &&
+      inPolicy.some(function (h) { return !h.allowed && /306c/.test(h.key); }));
 }
 
 // The twenty bone wolf rows are what keeps those refs out of the world: each is
@@ -310,9 +412,30 @@ for (const s of ['scripts/dev/Build-HarvestTable.ps1', 'scripts/dev/Build-HuntTa
       verify.indexOf(loop) >= 0);
   yes('...and nothing else in it says so', (verify.match(/is enabled but is not part of this build/g) || []).length === 1);
   const own = read('launcher/app/OwnGame.cs');
+  const unwanted = /static bool UnwantedCreation\(string rel\)\s*\{([\s\S]*?)\n        \}/.exec(own);
+  const body = unwanted ? unwanted[1] : '';
   yes('Thornswood\'s own game folder still leaves out every Creation Club plugin the reference list does not name',
-      own.indexOf('if (!Regex.IsMatch(rel, @"^Data\\\\cc[^\\\\]*\\.(esm|esl|esp)$", RegexOptions.IgnoreCase)) return false;') >= 0 &&
-      own.indexOf('return !wantedPlugins.Contains(rel.Substring("Data\\\\".Length));') >= 0);
+      body.indexOf('if (!Regex.IsMatch(rel, @"^Data\\\\cc[^\\\\]*\\.(esm|esl|esp)$", RegexOptions.IgnoreCase)) return false;') >= 0 &&
+      body.indexOf('return !wantedPlugins.Contains(rel.Substring("Data\\\\".Length));') >= 0);
+  yes('...and every paid one, whatever the list says, so only a free one the list names stays',
+      body.indexOf('if (LoadOrder.IsCreation(name) && !LoadOrder.IsFreeCreation(name)) return true;') >= 0 &&
+      body.indexOf('IsFreeCreation') < body.indexOf('wantedPlugins'));
+  const place = /public static int PlaceFreeCreations\(IEnumerable<string> missing, Action<string> say\)\s*\{([\s\S]*?)\n        \}/.exec(own);
+  const sources = /public static Dictionary<string, string> FreeCreationSources\(IEnumerable<string> plugins\)\s*\{([\s\S]*?)\n        \}/.exec(own);
+  yes('the launcher takes a free one from the person\'s own Steam copy, as 1.6.1170\'s own bytes',
+      !!sources && /LoadOrder\.IsFreeCreation\(raw\)/.test(sources[1]) && /Paths\.SteamCopy/.test(sources[1]) && /OneFilePinned\(steam, rel\)/.test(sources[1]));
+  yes('...copies it, never links it, and records it as Skyrim\'s own file',
+      !!place && /Place\(kv\.Value, dest, true, out linked\)/.test(place[1]) && /Origin = 'O'/.test(place[1]));
+  yes('...and when the Steam copy cannot give it, says plainly to verify the game files in Steam',
+      !!place && /VerifyInSteam/.test(place[1]) && /public const string VerifyInSteam =\s*"Verify the game files in Steam:/.test(own));
+  yes('Fix places them before it asks Vortex for the rest',
+      /free = PlaceFreeCreations\(missing, say\);\s*missing\.RemoveAll\(delegate\(string p\) \{ return LoadOrder\.IsFreeCreation\(p\); \}\);/.test(own));
+  yes('Scan says the same, for a free one the list names that the folder does not have',
+      /static Issue FreeCreationMissing\(string p, Dictionary<string, string> from\)[\s\S]{0,900}OwnGame\.VerifyInSteam/.test(verify) &&
+      (verify.match(/issues\.Add\(FreeCreationMissing\(p, freeFrom\)\);/g) || []).length === 2);
+  const checks = read('launcher/app/Checks.cs');
+  yes('a paid one Skyrim.ccc loads is moved aside even when a list names it',
+      /bool paid = LoadOrder\.IsCreation\(n\) && !LoadOrder\.IsFreeCreation\(n\);\s*if \(\(wanted\.Contains\(n\) && !paid\) \|\| l\.Contains\(n\)\) continue;/.test(checks));
   const clean = read('scripts/mods/Check-CleanInstall.ps1');
   yes('the clean install check does not count Creation Club plugins either', /Test-LoadOrderCreation \$n\) -or \(Test-LoadOrderLight/.test(clean));
 }

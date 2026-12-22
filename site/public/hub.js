@@ -24,7 +24,7 @@ var S = {
 var ROUTES = {
   '/hub':'home',
   '/uploads':'uploads', '/linked':'linked', '/sessions':'sessions', '/inbox':'inbox',
-  '/economy':'economy', '/ledger':'ledger'
+  '/economy':'economy', '/ledger':'ledger', '/live':'live'
 };
 var PATHS = {};
 Object.keys(ROUTES).forEach(function (u) { PATHS[ROUTES[u]] = u; });
@@ -42,7 +42,8 @@ var ABOUT = {
                'Open one for every session they have had, with its logs and ' +
                'what they said in it.',
   economy:     'What each hold gathers, makes and trades, counted in pieces, so a hold out of balance shows.',
-  ledger:      'Every trade and every move of gold between people, by Discord account and character. Big moves are flagged.'
+  ledger:      'Every trade and every move of gold between people, by Discord account and character. Big moves are flagged.',
+  live:        'Who is in the world right now, who is speaking, and the server log. Kick, warn, silence, freeze, give, heal, teleport, message and announce from here.'
 };
 
 /* Hub trimmed (#433): Gallery, Sessions, Linked Accounts, Inbox. Issue
@@ -50,7 +51,7 @@ var ABOUT = {
    No site theme/appearance prefs. */
 var GROUPS = [
   { label:'',     keys:['home'] },
-  { label:'Hub',  keys:['uploads','sessions','linked','inbox','economy','ledger'] }
+  { label:'Hub',  keys:['live','uploads','sessions','linked','inbox','economy','ledger'] }
 ];
 
 var el = function (id) { return document.getElementById(id); };
@@ -67,21 +68,22 @@ function label(k) {
   if (k === 'sessions') return 'Play sessions';
   if (k === 'economy') return 'Hold economy';
   if (k === 'ledger') return 'Gold and trades';
+  if (k === 'live') return 'Live';
   return S.titles[k] || k;
 }
 /* The level the server sent for this page, against who the server says we are.
-   'staff' is the access.dev roles (Owner, Dev, Gamemaster, Moderator,
-   Loremaster), which is who the gallery doors behind /uploads let in (#742).
+   'staff' is the access.dev roles (site/config.example.json), which is who the gallery doors behind /uploads let in (#742).
    The server's dev already folds admin in; admin is named here as well so the
    page does not quietly depend on that being true at the other end. */
 function maySee(k) {
   if (k === 'home') return true;
+  if (k === 'live' && S.me.sharedLive) return true;
   if (S.level[k] === 'admin') return !!S.me.admin;
   if (S.level[k] === 'staff') return !!(S.me.dev || S.me.admin);
   return true;
 }
 /* Staff of any kind: who the hub opens for at all. */
-function inHub() { return !!(S.me.admin || S.me.dev); }
+function inHub() { return !!(S.me.admin || S.me.dev || S.me.sharedLive); }
 /* The word the server put on this page, shown beside its name so a tab says
    whether it is an admin page or a staff one rather than always saying admin. */
 function levelTag(k, cls) {
@@ -156,6 +158,16 @@ document.addEventListener('click', function (e) {
   var a = e.target.closest ? e.target.closest('a') : null;
   if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
   var href = a.getAttribute('href') || '';
+  /* The skip link (#4368). In the page, not by the address: a #main there
+     is a popstate, which go() takes as a page change and draws again. So
+     focus goes where a tab change puts it, the page's heading, which a
+     screen reader reads out, and to main itself on a page that has none. */
+  if (href === '#main') {
+    e.preventDefault();
+    var h = el('page').querySelector('h1');
+    (h || document.querySelector('main')).focus();
+    return;
+  }
   if (!/^\//.test(href) || /^\/(file|up|api|auth)\//.test(href)) return;
   var clean = href.split('?')[0].replace(/\/+$/, '').toLowerCase() || '/';
   if (!ROUTES[clean]) return;
@@ -312,12 +324,12 @@ function drawLinked() {
   out += '<p class="lede mt-20">Every staff role can do these, from here or in ' +
     'the game. <b>Ban account</b> (/banaccount) keeps every character on that account out of both ' +
     'worlds, and stops it making new ones, until it ends. <b>Ban character</b> (/ban) keeps that ' +
-    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: it can ' +
-    'never be played or picked again, it is kept here for staff, the account can make a new ' +
-    'character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
+    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: its owner can ' +
+    'play it only in the Soul Cairn, where it is taken at once if it is in the world, it holds no ' +
+    'slot, so the account can make a new character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
     'mistake and only an admin can use it: the character comes back into a free slot on its ' +
     'account, or stays dead while every slot is taken, and the PK stays on its record with the ' +
-    'undo beside it. Anybody banned or dead for good who is in the ' +
+    'undo beside it. Anybody banned who is in the ' +
     'world has their session ended. The <b>Banned</b> role in Discord still works too, for good. ' +
     'Notes are for staff and nobody else sees them.</p>';
   el('page').innerHTML = out;
@@ -528,7 +540,7 @@ function wireLinked() {
         bodyOf.why = (pick('banwhy', key) || {}).value || '';
         if (!bodyOf.why.trim()) { alert('Say why the character dies.'); return; }
         if (!confirm('PK ' + (this.getAttribute('data-name') || 'this character') + '? It dies for good and ' +
-                     'can never be played again. It is kept for staff, and only an admin can undo it.')) return;
+                     'can be played only in the Soul Cairn. Only an admin can undo it.')) return;
       }
       if (act === 'unpk') {
         bodyOf.why = (pick('unpkwhy', key) || {}).value || '';
@@ -1660,6 +1672,7 @@ function draw() {
   if (S.at === 'sessions') return drawSessions();
   if (S.at === 'economy') return drawEconomy();
   if (S.at === 'ledger')  return drawLedger();
+  if (S.at === 'live')    return drawLive();
   if (S.editing)          return drawEdit();
   drawDoc();
 }
@@ -1958,6 +1971,369 @@ function wireEconomy() {
   }
 }
 
+/* ---------------------------------------------------------------- live -- */
+/*
+  LIVE (#9079), every staff role. Patrick, 13 Dec 2026: upstream SkyMP's
+  admin panel's live views, in our staff area. Who is in the world on the
+  server picked, with their account, where they are and their health; who
+  is speaking on its voice service; and for admins, its server log as it
+  is written. A person's row opens their pack and profile, and the action
+  panel kicks, warns, silences, lifts a silence or sends them a message; the
+  announcement goes to everybody in the world. Each is the same act as the
+  in-game word, done by the game server and said in the staff channel.
+
+  Give, heal, teleport, freeze and unfreeze (Patrick, 16 Dec 2026: "I need
+  to be able to give, heal, and telport players to palces and probably more
+  from this panel aswell"): an item by name or form id and a count; full
+  health, magicka and stamina and up from down, the admins' as /heal for is;
+  to a place by /tp's names or to another person in the world; held where
+  they stand, and let go. The fields an act does not use are hidden.
+
+  Asked every LIVE_EVERY_MS while this page is open and the tab is shown,
+  and not at all otherwise. The frame (the server, the forms) is drawn once
+  and the parts that change are drawn into their own boxes, so a reason
+  being typed is never wiped by the next answer.
+*/
+var LIVE_EVERY_MS = 2000;
+var LIVE_LOG_KEPT = 1000;
+var LIVE = { srv: 'main', data: null, failed: '', log: [], logNext: -1, logWhy: '', timer: 0,
+             pid: 0, name: '', act: 'warn', said: '', lookId: '' };
+var LIVE_ACTS = [['warn', 'Warn'], ['kick', 'Kick'], ['silence', 'Silence'], ['unsilence', 'Lift a silence'],
+                 ['message', 'Message'], ['give', 'Give'], ['heal', 'Heal'], ['teleport', 'Teleport'],
+                 ['freeze', 'Freeze'], ['unfreeze', 'Unfreeze']];
+// Which fields each act uses; the rest are hidden while it is picked.
+var LIVE_FIELDS = { warn: ['why'], kick: ['why'], silence: ['min', 'why'], unsilence: [], message: ['why'],
+                    give: ['item', 'count'], heal: [], teleport: ['place', 'to'], freeze: ['why'], unfreeze: [] };
+var LIVE_GIVE_MOST = 100000;
+var LIVE_STATE = { waiting: 'Waiting for the game server', done: 'Done', failed: 'Not done', late: 'Not answered' };
+
+function liveWhen(ms) {
+  var s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 60 ? s + ' s ago' : Math.round(s / 60) + ' min ago';
+}
+
+function liveSchedule() {
+  if (LIVE.timer) { clearTimeout(LIVE.timer); LIVE.timer = 0; }
+  if (S.at !== 'live') return;
+  LIVE.timer = setTimeout(liveTick, LIVE_EVERY_MS);
+}
+function liveTick() {
+  LIVE.timer = 0;
+  if (S.at !== 'live') return;
+  if (document.hidden) return liveSchedule();
+  var srv = LIVE.srv;
+  api('/api/staff/live?server=' + srv + '&log=' + LIVE.logNext).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) throw new Error(whyWords(r.status, j));
+      return j;
+    });
+  }).then(function (d) {
+    if (srv !== LIVE.srv) return;
+    LIVE.data = d; LIVE.failed = '';
+    if (d.log) {
+      if (d.log.ok) {
+        LIVE.log = LIVE.log.concat(d.log.lines || []).slice(-LIVE_LOG_KEPT);
+        LIVE.logNext = d.log.next; LIVE.logWhy = '';
+      } else { LIVE.logWhy = d.log.why || 'the log could not be read'; LIVE.logNext = -1; }
+    }
+    liveParts();
+  }).catch(function (e) {
+    if (srv !== LIVE.srv) return;
+    LIVE.failed = String((e && e.message) || e); LIVE.data = null; LIVE.log = []; LIVE.logNext = -1; LIVE.lookId = '';
+    liveParts();
+  }).then(liveSchedule, liveSchedule);
+}
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && S.at === 'live' && !LIVE.timer) liveTick();
+});
+
+function drawLive() {
+  var out = head('') +
+    '<div class="bar bar-mb-16">' +
+      '<select id="livesrv" aria-label="Server">' +
+        [['main', 'Main server'], ['dev', 'Dev server']].map(function (o) {
+          return '<option value="' + o[0] + '"' + (LIVE.srv === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('') +
+      '</select>' +
+      '<span class="said" id="livefresh"></span>' +
+    '</div>' +
+    '<div class="section-label">In the world</div>' +
+    '<div id="livepeople"><div class="empty">Asking the site.</div></div>' +
+    '<div class="section-label">Do something</div>' +
+    '<p class="lede">Pick somebody with Act in their row. The game server does it within a few seconds, ' +
+    'tells them the same words as the in-game command, and the staff channel is told.</p>' +
+    '<div class="bar bar-mb-16">' +
+      '<span id="livewho" class="said">Nobody picked.</span>' +
+      '<select id="liveact" aria-label="What to do">' +
+        LIVE_ACTS.filter(function (o) { return LIVE.data && Array.isArray(LIVE.data.actions) ? LIVE.data.actions.indexOf(o[0]) >= 0 : o[0] !== 'heal' || S.me.admin; }).map(function (o) {
+          return '<option value="' + o[0] + '"' + (LIVE.act === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+        }).join('') +
+      '</select>' +
+      '<input id="livemin" inputmode="numeric" aria-label="Minutes of silence" placeholder="Minutes, for a silence" value="30">' +
+      '<input id="livewhy" aria-label="Why, or the message" placeholder="Why, or the message: the person reads it">' +
+      '<input id="liveitem" maxlength="100" aria-label="Item to give" placeholder="Item, by name or form id: iron ingot">' +
+      '<input id="livecount" inputmode="numeric" aria-label="How many to give" placeholder="How many" value="1">' +
+      '<input id="liveplace" maxlength="120" aria-label="Place to send them" placeholder="A place: whiterun, bannered, hall of valor">' +
+      '<select id="liveto" aria-label="Or to a person"><option value="">or to a person in the world</option></select>' +
+      '<button class="btn" id="livego">Send</button>' +
+    '</div>' +
+    '<div class="bar bar-mb-16">' +
+      '<input id="liveann" aria-label="Announcement to everybody in the world" placeholder="An announcement to everybody in the world">' +
+      '<button class="btn" id="liveanngo">Announce</button>' +
+    '</div>' +
+    '<div class="said said-show" id="livesaid"></div>' +
+    '<div id="livelook"></div>' +
+    '<div class="section-label">Asked from the site</div>' +
+    '<div id="liveasks"></div>' +
+    '<div class="section-label">Speaking now</div>' +
+    '<div id="livespeak"></div>' +
+    (S.me.admin ? '<div class="section-label">Server log</div><details class="logf" open><summary><span class="nm">' +
+      'The game server\'s log as it is written</span><span class="sz" id="livelogsz"></span><span class="chev">&#9654;</span>' +
+      '</summary><pre id="livelog"></pre></details>' : '');
+  el('page').innerHTML = out;
+  wireLive();
+  liveParts();
+  if (!LIVE.timer) liveTick();
+}
+
+function liveSay(text) { LIVE.said = text; var b = el('livesaid'); if (b) b.textContent = text; }
+
+function livePick(pid, name) {
+  LIVE.pid = pid; LIVE.name = name;
+  var w = el('livewho');
+  if (w) w.textContent = pid ? 'Acting on ' + name + ' (profile ' + pid + ')' : 'Nobody picked.';
+}
+
+function liveAsk(body) {
+  body.server = LIVE.srv;
+  return api('/api/staff/live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(siteSaid(j) || whyWords(r.status, j));
+        return j;
+      });
+    });
+}
+
+function wireLive() {
+  el('livesrv').onchange = function () {
+    LIVE.srv = this.value; LIVE.data = null; LIVE.failed = ''; LIVE.log = []; LIVE.logNext = -1; LIVE.logWhy = '';
+    livePick(0, ''); LIVE.lookId = ''; liveSay('');
+    liveParts();
+    liveTick();
+  };
+  el('liveact').onchange = function () { LIVE.act = this.value; liveFields(); };
+  el('livego').onclick = function () {
+    if (!LIVE.pid) { liveSay('Pick somebody first, with Act in their row.'); return; }
+    var act = el('liveact').value;
+    var why = el('livewhy').value.trim();
+    var body = { act: act, pid: LIVE.pid, name: LIVE.name };
+    if (act === 'message') body.text = why; else body.why = why;
+    if (act === 'silence') body.minutes = Number(el('livemin').value);
+    if (act === 'give') {
+      body.item = el('liveitem').value.trim();
+      body.count = Number(el('livecount').value);
+      if (!body.item) { liveSay('Say what to give, by name or form id.'); return; }
+      if (!(body.count >= 1 && body.count <= LIVE_GIVE_MOST && Math.floor(body.count) === body.count)) {
+        liveSay('How many is a whole number, 1 to ' + LIVE_GIVE_MOST + '.'); return;
+      }
+    }
+    if (act === 'teleport') {
+      var to = Number(el('liveto').value) || 0;
+      var place = el('liveplace').value.trim();
+      if (to && place) { liveSay('Send them to a place or to a person, not both.'); return; }
+      if (!to && !place) { liveSay('Say where to send them: a place, or a person in the world.'); return; }
+      if (to) {
+        body.toPid = to;
+        var opt = el('liveto').options[el('liveto').selectedIndex];
+        body.toName = opt ? opt.getAttribute('data-name') || '' : '';
+      } else body.place = place;
+    }
+    liveSay('Sending.');
+    liveAsk(body).then(function () {
+      el('livewhy').value = '';
+      el('liveitem').value = '';
+      el('liveplace').value = '';
+      el('liveto').value = '';
+      liveSay('Asked. The game server takes it within a few seconds; it shows below.');
+      liveTick();
+    }).catch(function (e) { liveSay('Not asked: ' + String((e && e.message) || e) + '.'); });
+  };
+  el('liveanngo').onclick = function () {
+    var text = el('liveann').value.trim();
+    if (!text) { liveSay('Write the announcement first.'); return; }
+    liveSay('Sending.');
+    liveAsk({ act: 'announce', text: text }).then(function () {
+      el('liveann').value = '';
+      liveSay('Asked. Everybody in the world reads it within a few seconds.');
+      liveTick();
+    }).catch(function (e) { liveSay('Not asked: ' + String((e && e.message) || e) + '.'); });
+  };
+  livePick(LIVE.pid, LIVE.name);
+  liveSay(LIVE.said);
+  liveFields();
+}
+
+/* Shows the fields the act picked uses, and hides the rest. */
+function liveFields() {
+  var act = el('liveact') ? el('liveact').value : LIVE.act;
+  var uses = LIVE_FIELDS[act] || ['why'];
+  [['min', 'livemin'], ['why', 'livewhy'], ['item', 'liveitem'], ['count', 'livecount'], ['place', 'liveplace'], ['to', 'liveto']]
+    .forEach(function (f) { var b = el(f[1]); if (b) b.hidden = uses.indexOf(f[0]) < 0; });
+}
+
+/* The people in the world to send somebody to, kept picked across answers. */
+function liveToList(people) {
+  var box = el('liveto');
+  if (!box) return;
+  var was = box.value;
+  box.innerHTML = '<option value="">or to a person in the world</option>' + people.map(function (p) {
+    return '<option value="' + esc(String(p.pid)) + '" data-name="' + esc(p.name || '') + '">' + esc((p.name || 'somebody') + ', profile ' + p.pid) + '</option>';
+  }).join('');
+  box.value = people.some(function (p) { return String(p.pid) === was; }) ? was : '';
+}
+
+/* What an ask was, in words, for the table of asks. */
+function liveWhat(a) {
+  var named = (LIVE_ACTS.filter(function (o) { return o[0] === a.act; })[0] || [a.act, a.act === 'announce' ? 'Announce' : a.act])[1];
+  if (a.act === 'silence') return named + ' ' + a.minutes + ' min';
+  if (a.act === 'give') return named + ' ' + a.count + ' ' + (a.item || '');
+  if (a.act === 'teleport') return named + ' to ' + (a.place || a.toName || ('profile ' + a.toPid));
+  return named;
+}
+
+function liveParts() {
+  if (S.at !== 'live') return;
+  var d = LIVE.data;
+  var actions = d && Array.isArray(d.actions) ? d.actions : [];
+  var available = LIVE_ACTS.filter(function (o) { return actions.indexOf(o[0]) >= 0; });
+  var picker = el('liveact');
+  if (picker) {
+    var chosen = picker.value;
+    picker.innerHTML = available.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
+    picker.value = available.some(function (o) { return o[0] === chosen; }) ? chosen : (available[0] || [''])[0];
+    LIVE.act = picker.value;
+    picker.disabled = !available.length;
+    liveFields();
+  }
+  if (el('livego')) el('livego').disabled = !available.length;
+  if (el('liveann')) el('liveann').hidden = actions.indexOf('announce') < 0;
+  if (el('liveanngo')) el('liveanngo').hidden = actions.indexOf('announce') < 0;
+  if (!d || !d.log) { LIVE.log = []; LIVE.logNext = -1; }
+  var fresh = el('livefresh');
+  if (fresh) {
+    fresh.textContent = LIVE.failed ? 'The site did not answer: ' + LIVE.failed + '.'
+      : !d ? 'Asking the site.'
+      : !d.at ? 'The ' + LIVE.srv + ' server has not told the site who is on since the site started.'
+      : (d.fresh ? 'As of ' : 'The game server has not told the site anything for a while: last ') + liveWhen(d.at) + '.';
+  }
+  liveToList(d && d.people ? d.people : []);
+  var people = el('livepeople');
+  if (people) {
+    if (!d) people.innerHTML = '<div class="empty">Asking the site.</div>';
+    else if (!d.people.length) people.innerHTML = '<div class="empty">Nobody is in the world on the ' + esc(LIVE.srv) + ' server.</div>';
+    else {
+      people.innerHTML = '<div class="tablewrap"><table class="board ledger"><thead><tr><th>Character</th><th>Account</th>' +
+        '<th>Where</th><th>Health</th><th>State</th><th></th></tr></thead><tbody>' +
+        d.people.map(function (p) {
+          var marks = [];
+          if (p.silenced) marks.push('silenced ' + p.silenced + ' min');
+          if (p.frozen) marks.push('frozen');
+          return '<tr><td data-label="Character"><div class="cell">' + esc(p.name || 'somebody') +
+              ' <span class="faint">profile ' + esc(String(p.pid)) + '</span></div></td>' +
+            '<td data-label="Account"><div class="cell">' + esc(p.accountName || '') +
+              (p.account ? ' <span class="faint">' + esc(p.account) + '</span>' : '') + '</div></td>' +
+            '<td data-label="Where"><div class="cell">' + esc(p.place || p.cell || '') + '</div></td>' +
+            '<td data-label="Health"><div class="cell">' + (p.health === null ? '' : esc(String(p.health)) + '%') + '</div></td>' +
+            '<td data-label="State"><div class="cell">' + esc(marks.join(', ')) + '</div></td>' +
+            '<td data-label=""><div class="cell">' +
+              (available.length ? '<button class="btn" data-liveact="' + esc(String(p.pid)) + '" data-livename="' + esc(p.name || '') + '">Act</button> ' : '') +
+              (actions.indexOf('look') >= 0 ? '<button class="btn" data-livelook="' + esc(String(p.pid)) + '" data-livename="' + esc(p.name || '') + '">Pack and profile</button>' : '') +
+            '</div></td></tr>';
+        }).join('') + '</tbody></table></div>';
+      each(people, '[data-liveact]', function (b) {
+        b.onclick = function () {
+          livePick(Number(b.getAttribute('data-liveact')), b.getAttribute('data-livename'));
+          var why = el('livewhy');
+          if (why) why.focus();
+        };
+      });
+      each(people, '[data-livelook]', function (b) {
+        b.onclick = function () {
+          var pid = Number(b.getAttribute('data-livelook'));
+          liveSay('Asking for the pack and profile of ' + b.getAttribute('data-livename') + '.');
+          liveAsk({ act: 'look', pid: pid }).then(function (j) {
+            LIVE.lookId = j.row.id;
+            liveTick();
+          }).catch(function (e) { liveSay('Not asked: ' + String((e && e.message) || e) + '.'); });
+        };
+      });
+    }
+  }
+  var asks = el('liveasks');
+  if (asks) {
+    var shown = d ? d.asks.filter(function (a) { return a.act !== 'look'; }) : [];
+    asks.innerHTML = !shown.length ? '<div class="empty">Nothing asked from the site in the last half hour.</div>'
+      : '<div class="tablewrap"><table class="board ledger"><thead><tr><th>Asked</th><th>What</th><th>Who</th>' +
+        '<th>By</th><th>Why or what</th><th>Done</th></tr></thead><tbody>' +
+        shown.map(function (a) {
+          var what = liveWhat(a);
+          return '<tr><td data-label="Asked"><div class="cell">' + esc(liveWhen(a.at)) + '</div></td>' +
+            '<td data-label="What"><div class="cell">' + esc(what) + '</div></td>' +
+            '<td data-label="Who"><div class="cell">' + (a.pid ? esc(a.name || 'somebody') + ' <span class="faint">profile ' + esc(String(a.pid)) + '</span>' : 'everybody') + '</div></td>' +
+            '<td data-label="By"><div class="cell">' + esc(a.byName) + '</div></td>' +
+            '<td data-label="Why or what"><div class="cell">' + esc(a.text || a.why || '') + '</div></td>' +
+            '<td data-label="Done"><div class="cell">' + esc((LIVE_STATE[a.state] || a.state) + (a.said ? ': ' + a.said : '')) + '</div></td></tr>';
+        }).join('') + '</tbody></table></div>';
+  }
+  var look = el('livelook');
+  if (look) {
+    var mine = d && LIVE.lookId ? d.asks.filter(function (a) { return a.id === LIVE.lookId; })[0] : null;
+    if (!mine) look.innerHTML = '';
+    else if (mine.state === 'waiting') look.innerHTML = '<div class="empty">Waiting for the game server.</div>';
+    else if (!mine.look) look.innerHTML = '<div class="empty">' + esc(mine.said || 'The game server sent no pack.') + '</div>';
+    else look.innerHTML = liveLook(mine.look);
+  }
+  var speak = el('livespeak');
+  if (speak) {
+    speak.innerHTML = !d ? '' : !d.speakersOk ? '<div class="empty">The voice service could not be asked: ' + esc(d.speakersWhy || 'no answer') + '.</div>'
+      : !d.speakers.length ? '<div class="empty">Nobody is speaking.</div>'
+      : '<div class="tablewrap"><table class="board ledger"><thead><tr><th>Character</th><th>How</th></tr></thead><tbody>' +
+        d.speakers.map(function (p) {
+          return '<tr><td data-label="Character"><div class="cell">' + esc(p.name || 'somebody') +
+            ' <span class="faint">profile ' + esc(String(p.pid)) + '</span></div></td>' +
+            '<td data-label="How"><div class="cell">' + esc(p.mode || '') + '</div></td></tr>';
+        }).join('') + '</tbody></table></div>';
+  }
+  var log = el('livelog');
+  if (log) {
+    var atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+    log.textContent = LIVE.logWhy ? 'The log could not be read: ' + LIVE.logWhy + '.' : LIVE.log.join('\n');
+    if (atEnd) log.scrollTop = log.scrollHeight;
+    var sz = el('livelogsz');
+    if (sz) sz.textContent = LIVE.log.length + ' lines';
+  }
+}
+
+function liveLook(l) {
+  var n = function (v, after) { return v === null || v === undefined ? 'not known' : v + (after || ''); };
+  var out = '<div class="section-label">' + esc(l.name || 'Somebody') + ', profile ' + esc(String(l.pid)) + '</div>' +
+    '<p class="lede">' + esc((l.place || l.cell || 'somewhere') + (l.pos && l.pos.length ? ' at ' + l.pos.join(', ') : '') +
+    '. Health ' + n(l.health, '%') + ', magicka ' + n(l.magicka, '%') + ', stamina ' + n(l.stamina, '%') +
+    '. Food ' + n(l.food) + ', drink ' + n(l.drink) + ', rest ' + n(l.rest) + ', warmth ' + n(l.temp) +
+    '. Class ' + (l.cls || 'not chosen') + ', profession ' + (l.prof || 'not chosen') + '. Gold ' + l.gold + '.') + '</p>';
+  if (!l.pack.length) return out + '<div class="empty">Their pack is empty.</div>';
+  return out + '<div class="tablewrap"><table class="board ledger"><thead><tr><th>Thing</th><th>How many</th><th>Worn</th>' +
+    '<th>Record</th></tr></thead><tbody>' +
+    l.pack.map(function (e) {
+      return '<tr><td data-label="Thing"><div class="cell">' + esc(e.name) + '</div></td>' +
+        '<td data-label="How many"><div class="cell">' + esc(String(e.count)) + '</div></td>' +
+        '<td data-label="Worn"><div class="cell">' + (e.worn ? 'worn' : '') + '</div></td>' +
+        '<td data-label="Record"><div class="cell">' + esc(e.record) + '</div></td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    (l.more ? '<div class="said said-show">There is more in the pack than the page shows.</div>' : '');
+}
+
 /* -------------------------------------------------------------- ledger -- */
 /*
   GOLD AND TRADES (#6270). Every trade and every move of gold between
@@ -1994,7 +2370,7 @@ function ledgerWhat(gold, things) {
   (things || []).forEach(function (t) { bits.push(t.c + ' ' + (t.n || t.desc || 'something')); });
   return bits.length ? esc(bits.join(', ')) : '<span class="faint">nothing</span>';
 }
-var LEDGER_KIND = { trade: 'Trade', halftrade: 'Trade, half through', sale: 'Sale to the company',
+var LEDGER_KIND = { trade: 'Trade', sale: 'Sale to the company',
                     take: 'Took gold', drop: 'Dropped gold', put: 'Put gold away',
                     takeback: 'Taken back by staff' };
 
@@ -2048,7 +2424,7 @@ function drawLedger() {
   out += '<div class="tablewrap"><table class="board ledger"><thead><tr><th>When</th><th>What</th>' +
     '<th>From</th><th>Gave</th><th>To</th><th>Gave back</th><th>Where</th></tr></thead><tbody>' +
     LEDG.rows.map(function (r) {
-      var back = (r.kind === 'trade' || r.kind === 'halftrade' || r.kind === 'sale');
+      var back = (r.kind === 'trade' || r.kind === 'sale');
       return '<tr' + (r.flagged ? ' class="flagged"' : '') + '>' +
         '<td data-label="When"><div class="cell">' + esc(new Date(r.at).toLocaleString()) + '</div></td>' +
         '<td data-label="What"><div class="cell">' + esc(LEDGER_KIND[r.kind] || r.kind) +
@@ -2201,6 +2577,7 @@ function countFor(k) {
   }
   if (k === 'link')   return 'Discord decides';
   if (k === 'economy') return 'per hold, the last 30 days';
+  if (k === 'live')    return 'main and dev, as it happens';
   if (k === 'linked') return S.linked.length + ' linked';
   if (k === 'sessions') {
     var w = sessionTotals(S.sessions);
@@ -2224,7 +2601,7 @@ function drawHome() {
     '<div class="hero">' +
       '<img src="/logo-84.webp" alt="Thornswood" width="74" height="74">' +
       '<div><h1 tabindex="-1">Hub</h1>' +
-      '<div class="sub">Gallery, sessions, linked accounts, the report inbox and the hold economy. ' +
+      '<div class="sub">Live, gallery, sessions, linked accounts, the report inbox and the hold economy. ' +
       'The public site is at <a href="/">thornswood.net</a>.</div></div>' +
     '</div>' +
     '<div class="rule"></div>';
@@ -2233,7 +2610,7 @@ function drawHome() {
   // a Gamemaster lands on a home page with Gallery on it and nothing else.
   if (inHub()) {
     out += '<div class="cards">' +
-      card('uploads') + card('sessions') + card('linked') + card('inbox') + card('economy') + card('ledger') +
+      card('live') + card('uploads') + card('sessions') + card('linked') + card('inbox') + card('economy') + card('ledger') +
       '</div>';
   } else {
     out += '<p class="lede">Signing in with Discord opens the hub.</p>' +
@@ -2529,13 +2906,20 @@ function loadGalleryStaff(after) {
           var at = href + '?w=' + n;
           return '<a class="thumb sm" href="' + at + '" target="_blank" title="The ' + n + ' pixel copy"><img src="' + at + '" alt="The ' + n + ' pixel copy" loading="lazy"></a>';
         }).join('');
+        /* Its description (#4575), what the gallery gives a screen reader
+           once it is up. Staff check it here and may correct it; Accept
+           sends what the box holds. */
+        var altId = 'galalt-' + g.name.replace(/[^A-Za-z0-9_-]/g, '_');
         out += '<div class="file">' +
-          '<a class="thumb" href="' + href + '" target="_blank"><img src="' + href + '" alt="' + esc(g.by || 'Pending gallery image') + '" loading="lazy"></a>' + shown +
+          '<a class="thumb" href="' + href + '" target="_blank"><img src="' + href + '" alt="' + esc(g.alt || g.by || 'Pending gallery image') + '" loading="lazy"></a>' + shown +
           '<div class="who"><div class="nm">' + esc(g.name) + ' <span class="pill">waiting</span></div>' +
           '<div class="meta">' + (g.by ? esc(g.by) + '  &middot;  ' : '') +
             'from ' + esc(g.from || '?') + '  &middot;  ' + new Date(g.at).toLocaleString() +
             (g.note ? '<br>' + esc(g.note) : '') +
-            (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div></div>' +
+            (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div>' +
+          '<label class="meta" id="' + altId + '-label" for="' + altId + '">Description, read out in place of the picture' +
+            (g.alt ? '' : ' (none was sent: write one before Accept)') + '</label>' +
+          '<input type="text" id="' + altId + '" aria-labelledby="' + altId + '-label" maxlength="200" data-galalt="' + esc(g.name) + '" value="' + esc(g.alt || '') + '"></div>' +
           (!copies.length && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + href + '">Make smaller copies</button>' : '') +
           '<button class="btn key" data-galok="' + esc(g.name) + '" data-galshown="' + copies.join(',') + '">Accept</button>' +
           '<button class="btn" data-galdel="' + esc(g.name) + '" data-galpend="1">Delete</button>' +
@@ -2544,7 +2928,7 @@ function loadGalleryStaff(after) {
       live.forEach(function (g) {
         var href = g.url || ('/shot/' + encodeURIComponent(g.name));
         out += '<div class="file compact">' +
-          '<a class="thumb sm" href="' + esc(href) + '" target="_blank"><img src="' + esc(href) + '" alt="' + esc(g.by || 'Live gallery image') + '" loading="lazy"></a>' +
+          '<a class="thumb sm" href="' + esc(href) + '" target="_blank"><img src="' + esc(href) + '" alt="' + esc(g.alt || g.by || 'Live gallery image') + '" loading="lazy"></a>' +
           '<div class="who"><div class="nm">' + esc(g.name) + '</div>' +
           '<div class="meta">' + (g.by ? esc(g.by) : 'no by') + '</div></div>' +
           (!g.srcset && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + esc(href) + '">Make smaller copies</button>' : '') +
@@ -2558,8 +2942,12 @@ function loadGalleryStaff(after) {
         var name = b.dataset.galok, words = 'Not accepted: ' + name + '.';
         var after = galAfter(name, function () { return words; });
         b.disabled = true; b.textContent = 'accepting';
+        var altBox = null;
+        Array.prototype.forEach.call(box.querySelectorAll('[data-galalt]'), function (x) {
+          if (x.getAttribute('data-galalt') === name) altBox = x;
+        });
         api('/api/gallery/approve', { method:'POST', headers:{ 'content-type':'application/json' },
-            body: JSON.stringify({ name: b.dataset.galok,
+            body: JSON.stringify({ name: b.dataset.galok, alt: altBox ? altBox.value : undefined,
               copies: b.dataset.galshown ? b.dataset.galshown.split(',').map(Number) : [] }) })
           .then(function (r) { return r.json().catch(function () { return { ok: r.ok }; }); })
           .then(function (a) {
@@ -2766,8 +3154,14 @@ function drawInbox() {
       '<div class="mid">' +
         '<div class="t">' + (n.about ? 'About ' + esc(n.about) + ': ' : '') + esc(n.title) + '</div>' +
         (n.detail ? '<div class="d">' + esc(n.detail) + '</div>' : '') +
+        (n.kind === 'report' && n.targetPlace ? '<div class="d">Reported character: ' + esc(n.targetPlace.cell) + ' · ' + esc((n.targetPlace.pos || []).join(', ')) + '</div>' : '') +
+        (n.kind === 'report' && Array.isArray(n.nearbyChat) && n.nearbyChat.length ? '<details><summary>Nearby text evidence</summary>' + n.nearbyChat.map(function(row){return '<p>' + esc(new Date(row.at).toLocaleTimeString()) + ' · ' + esc(row.name) + ' #' + esc(row.profile) + ' · ' + esc(row.kind) + ' · ' + esc(row.text) + '</p>';}).join('') + '</details>' : '') +
         '<div class="m">' + (n.by ? esc(n.by) + '  &middot;  ' : '') +
           new Date(n.at).toLocaleString() +
+          // A problem's issue on the public board names this row by its id
+          // rather than who sent it or where (#5505), so the row shows it.
+          (n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '') +
+          (n.ticket === 'launcher-support' ? '  &middot;  support ticket ' + esc(n.id) : '') +
           (n.state !== 'new' ? '  &middot;  ' + esc(n.state) : '') + '</div>' +
         (n.state === 'new' ? '<div class="acts">' +
           '<button class="btn small" data-dismiss="' + n.id + '" aria-label="Not doing this: ' + esc(inboxName(n)) + '">Not doing this</button>' +

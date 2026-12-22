@@ -1,11 +1,8 @@
 # The Imperial Embassy
 
-One house, in Solitude. Article the Third of the Accord. The Empire
-wanted the province and got a warehouse. This is that warehouse, and
-it is a place with a door, a roll, and a law that is not Skyrim's
-for the people standing inside it.
-
-The text of the Accord is on the site. This page is the numbers.
+The Imperial Embassy keeps a house and a roll in Solitude under Article the
+Third of the [White Harbour Accord](https://thornswood.net/world#accord).
+Its terms are in force in 4E 205.
 
 ## The roll
 
@@ -24,7 +21,7 @@ marks armed has broken the Accord, and the Ambassador hands them to
 the Jarl of Haafingar rather than shelter them. That handoff is a
 scene. It is not a teleport.
 
-A Legion veteran who served in the war about fifty years ago and
+A Legion veteran who served in the recent Civil War and
 settled in a hold when the Legion left can be played, is not on this
 roll and is not limited by the 6.
 
@@ -41,15 +38,15 @@ for not doing it.
 
 Neither side reaches in and takes a person. The Empire asks the Jarl.
 Skyrim asks the Ambassador. Both may say no. Saying no is not a war
-by itself. Ending the Accord is a declaration at Dawnstar, in person,
-before witnesses of both, and everything in it stands for a year and
-a day after. That declaration is an event, not a command.
+by itself. Either party can end the Accord by declaring so at Dawnstar,
+in person, before witnesses of both. The terms then stand for a year and
+a day. The declaration is an in-character event.
 
 ## The building
 
-The embassy doors start held by the Ambassador's office, so the line at
-them offers nobody a claim. A steward of Haafingar does not
-evict the Accord. A Thalmor does not found a claim on it. See
+The embassy building follows ordinary property ownership. An unclaimed
+warehouse may be claimed, and its actual holder, deed and lock remain
+authoritative. Membership in an embassy roll grants no property title. See
 [The Thalmor](thalmor.md) and [Property](property.md).
 
 It is not a hold. It has no notice board of its own, no box, and no
@@ -83,13 +80,10 @@ captain variants are not made. Their references are in
 
 ## Where this is
 
-The Accord is on the site. This page names no building, so the server
-holds the one suggested on #1390 until the embassy is named: the
-Abandoned Warehouse in Solitude. Its doors start held: the line at them
-offers nobody a claim, a claim sent anyway answers that the embassy is
-held, a deed presented there takes nothing, and a steward's eviction
-there is refused. A claim somebody made on it before is still theirs
-until it lapses or a steward ends it.
+The server identifies the one suggested on #1390 until the embassy is named: the
+Abandoned Warehouse in Solitude. The identity grants no automatic title
+after a property reset (#7071). An existing claim remains its holder's
+until a valid deed transfer, lapse or authorized eviction.
 
 An admin writes the roll with `/embassy`, a staff command: `add` a
 name, with `armed` to mark them, and `arm`, `disarm` and `remove`. The

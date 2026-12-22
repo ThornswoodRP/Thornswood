@@ -70,7 +70,7 @@ let ROWS = [];
 function sessionRows() { return ROWS; }
 
 eval([
-  grab('slogFile'), grab('writeSlogSet'), grab('slogTrim'), grab('putSessionLogs'),
+  grab('writeWhole'), grab('slogFile'), grab('writeSlogSet'), grab('slogTrim'), grab('putSessionLogs'),
   grab('retentionSay'), grab('pruneSessionLogs'), grab('serverLogGenerations'), grab('serverLogSlice')
 ].join('\n'));
 
@@ -317,6 +317,7 @@ function grabConst(name) {
 }
 const TROUBLE_BAD = eval(grabConst('TROUBLE_BAD'));
 const TROUBLE_WARN = eval(grabConst('TROUBLE_WARN'));
+const SKYRIM_EXIT = eval(grabConst('SKYRIM_EXIT'));
 function grabLine(name) {
   const m = src.match(new RegExp('^const ' + name + ' = [^\\n]*;$', 'm'));
   if (!m) throw new Error('site/server.js has no one line const ' + name);
@@ -357,6 +358,16 @@ yes('a session that both crashed and had a load order complaint is RED',
     both && both.level === 'bad');
 
 yes('a clean session is neither', readTrouble({ 'launcher.log': PLAY + 'played\nclosed\n' }) === null);
+const exitStatus = 'Skyrim ended with Windows exception 0xC0000005.\n';
+const exceptionExit = readTrouble({ 'launcher.log': PLAY + exitStatus });
+yes('a Skyrim exception status marks the current session even without a crash report',
+    exceptionExit && exceptionExit.level === 'bad' && exceptionExit.file === 'launcher.log' &&
+    exceptionExit.line.includes('0xC0000005'));
+yes('an exception exit in a previous session or a different log is ignored',
+    readTrouble({ 'launcher.log': PLAY + exitStatus + PLAY + 'closed\n' }) === null &&
+    readTrouble({ 'thornswood-front.log': exitStatus }) === null);
+yes('a Crash Logger stack still outranks the observed exception exit',
+    readTrouble({ 'launcher.log': PLAY + exitStatus, 'crash.log': 'Unhandled exception in Skyrim\n' }).file === 'crash.log');
 
 // ---- a crash log in the set is a crash (#2319) -------------------------------
 /*
@@ -520,7 +531,7 @@ yes('the word error on its own does not colour a session',
 */
 const CS = fs.readFileSync(path.join(REPO_DIR, 'launcher', 'app', 'Discord.cs'), 'utf8');
 const sends = (function () {
-  const at = CS.indexOf('public static void SessionLogs()');
+  const at = CS.indexOf('public static Action CaptureSessionLogs(');
   const end = at < 0 ? -1 : CS.indexOf('};', at);
   const block = end < 0 ? '' : CS.slice(at, end);
   const out = [];
@@ -561,7 +572,7 @@ yes('and the page gives those logs their 365 days, and says a kept session keeps
    because a body past the cap is dropped whole, every log in it. */
 const product = s => s.split('*').reduce((a, b) => a * Number(b.trim()), 1);
 const lm = /const int LogBodyMax = ([0-9 *]+);/.exec(CS);
-const bm = /body\(req, SLOG_ALL \+ ([0-9 *]+)\)/.exec(src);
+const bm = /body(?:Object)?\(req, SLOG_ALL \+ ([0-9 *]+)\)/.exec(src);
 yes('the launcher never sends a body bigger than the site reads',
     !!lm && !!bm && product(lm[1]) > 0 && product(lm[1]) <= SLOG_ALL + product(bm[1]));
 
@@ -685,7 +696,7 @@ yes('a second note for the same session is not added twice', again.length === 1)
     const notAFolder = path.join(TMP, 'not-a-folder');
     fs.writeFileSync(notAFolder, 'a file where the session-logs folder should be');
     const putInto = new Function('fs', 'path', 'crypto', 'SLOGS', 'SLOG_ONE', 'SLOG_ALL', 'SLOG_NAMES',
-      grab('slogFile') + '\n' + grab('writeSlogSet') + '\n' + grab('slogTrim') + '\n' + grab('putSessionLogs') + '\nreturn putSessionLogs;')(
+      grab('writeWhole') + '\n' + grab('slogFile') + '\n' + grab('writeSlogSet') + '\n' + grab('slogTrim') + '\n' + grab('putSessionLogs') + '\nreturn putSessionLogs;')(
       fs, path, crypto, notAFolder, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
     const got = putInto('fail2736fail2736', '111', { 'launcher.log': 'a crash worth keeping\n' });
     yes('a set the folder will not take answers failed, not nothing', got === 'failed');

@@ -40,8 +40,9 @@
   WHAT GOES UP. The commit, never the working tree: the tools, the plugins
   and the tables they read (scripts\mods, scripts\dev, game\content,
   game\data, records, layout.json, and every other file a builder of
-  scripts\mods\content-tables.json reads, uses or writes, game\gamemode.js
-  and the K panel's book in game\ui among them) as one artifact
+  scripts\mods\content-tables.json reads, uses or writes, the gamemode's
+  source in game\gamemode and the K panel's book in game\ui among them) as
+  one artifact
   (Artifact.ps1, #459), so
   an uncommitted change under those folders refuses the run before the box
   is asked anything. Commit it first; what ran is then a commit anyone can
@@ -76,7 +77,10 @@
   collection installs, the game's own masters among them. A build for a
   revision no server runs yet reads that revision's plugins in its order.
   '{data}' in an argument is the data folder, '{plugins}' the plugin list and
-  '{repo}' the repository folder, all on the box. THORNSWOOD_DATA names the
+  '{repo}' the repository folder, all on the box. An argument that is
+  '{repo}/' and then a file of the commit sends that file up too, so a tool
+  can be pointed at an input outside the folders above
+  (List-ArmourMaterials.py's crafting menu config, #4650). THORNSWOOD_DATA names the
   data folder too, for the tools that read it. The tool runs at below normal
   priority, because the box is also where both game servers run.
 
@@ -88,6 +92,21 @@
   (Rebuild-ContentTables.ps1 writes the cut item list into docs\systems).
   It is put into this checkout at the same path, and listed, so git diff
   shows what the run did. A tool that changed nothing brings nothing back.
+
+  A COMMIT NOT ON MAIN (-From, -Limited; #6879). -From names the checkout
+  whose commit goes up, a merge the queue holds (Build-ContentOnBox.ps1
+  -Queued); this checkout's scripts send it and run none of its files here.
+  A READER OF WHAT THE SERVER RUNS (-AsTheServerRuns, #7483). A content
+  build makes Thornswood's own plugins, so its run leaves the server's copy
+  of each out of the Data folder (OnBox.ps1, -Own). A lister of the game's
+  data (List-GameDataOnBox.ps1) makes nothing: it measures the plugins the
+  server runs, and without the server's Thornswood-Content.esp, which no
+  commit holds since #5191, a lister of the whole load order stopped on it
+  being missing. -AsTheServerRuns keeps the server's copy of every plugin.
+
+  -Limited runs the tool on the box as its limited account, which reads the
+  game data and changes only the run's folder (OnBox.ps1, THE LIMITED RUN),
+  never as the administrator every other run is.
 
   The tools themselves are unchanged: run on One, they read
   C:\Thornswood\Game\Data as before.
@@ -112,7 +131,21 @@ param(
     # The box's store of the collection's plugins at the revision
     # records\collection-plugins.json names (CollectionStore.ps1): the run is
     # then built from the commit's record, the header says how.
-    [string]$Collection = ''
+    [string]$Collection = '',
+
+    # The checkout whose commit goes up, when it is not this one: a commit
+    # not on main yet, laid out by Build-ContentOnBox.ps1 -Queued, which this
+    # checkout's scripts send and never run (#6879).
+    [string]$From = '',
+
+    # Run the tool as the box's limited account, not as its administrator
+    # (OnBox.ps1, THE LIMITED RUN): every run of a commit not on main yet.
+    [switch]$Limited,
+
+    # A tool that reads the plugins as the server runs them and makes none:
+    # the server's copy of each of Thornswood's own plugins stays in the
+    # run's Data folder (A READER OF WHAT THE SERVER RUNS, above).
+    [switch]$AsTheServerRuns
 )
 
 $ErrorActionPreference = 'Stop'
@@ -123,7 +156,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here 'ContentPaths.ps1')
 if (-not $VpsUser) { $VpsUser = Get-ThornswoodVpsUser }
 if (-not $VpsHost) { $VpsHost = Get-ThornswoodVpsAddress }
-$repo = (Resolve-Path -LiteralPath (Join-Path $Here '..\..')).ProviderPath
+$repo = (Resolve-Path -LiteralPath $(if ($From) { $From } else { Join-Path $Here '..\..' })).ProviderPath
 $target = "$VpsUser@$VpsHost"
 $ssh = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
 
@@ -147,6 +180,16 @@ $serverRoot = $(if ($Server -eq 'main') { 'C:\Thornswood-Server' } else { 'C:\Th
 $content = Get-ThornswoodContentPaths -Repo $repo -Tool $tool
 $paths = $content.Paths
 $watch = $content.Watch
+# A file of the commit that an argument names as '{repo}/<path>' goes up
+# with it (#4650): the tool is pointed at that file, so the run needs it.
+foreach ($a in $Arguments) {
+    if (-not $a.StartsWith('{repo}/')) { continue }
+    $p = $a.Substring('{repo}/'.Length)
+    if ($p -match '(^|/)\.\.(/|$)' -or $p -match '[{}\\]' -or -not (Test-Path -LiteralPath (Join-Path $repo $p) -PathType Leaf)) {
+        throw "$a does not name a file of this checkout. Nothing was sent."
+    }
+    if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
+}
 $order = @()
 if ($Collection) {
     $recordOrder = Get-ThornswoodContentOrder -Repo $repo
@@ -163,13 +206,14 @@ if ($Collection) {
 $paths = Select-ThornswoodSentPaths -Repo $repo -Commit 'HEAD' -Paths $paths
 # The plugins the build makes, whose server copies the run leaves out of its
 # Data folder even while the commit has none of them yet (OnBox.ps1, #6351).
-$own = @(Get-ThornswoodBuiltPaths -Repo $repo | Where-Object { $_ -cmatch '^game/content/[^/]+\.(esp|esm|esl)$' } | ForEach-Object { $_.Substring('game/content/'.Length) })
+$own = @(if (-not $AsTheServerRuns) { Get-ThornswoodBuiltPaths -Repo $repo | Where-Object { $_ -cmatch '^game/content/[^/]+\.(esp|esm|esl)$' } | ForEach-Object { $_.Substring('game/content/'.Length) } })
+if ($AsTheServerRuns -and ($Collection -or $From)) { throw '-AsTheServerRuns reads the plugins the server runs, so it takes neither -Collection nor -From. Nothing was sent.' }
 $artifact = New-ThornswoodArtifact -Component tools -RepoDir $repo -Paths $paths
 Say ('artifact ' + (Format-ThornswoodArtifact $artifact)) 'DarkGray'
 
 # Not named like the box's run folders, so a run on a machine whose temp
 # folder is C:\Windows\Temp is never taken for one of them.
-$local = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-runonbox-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
+$local = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('thornswood-runonbox-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
 New-Item -ItemType Directory -Force -Path $local | Out-Null
 $box = $null
 $code = 1
@@ -180,13 +224,13 @@ try {
     $runFar = $box.Far
     foreach ($l in $box.Said) { Say ('box  ' + $l) 'DarkGray' }
     if (-not $box.Made) { throw ('could not make ' + $run + ' on the box. What ssh said is above.') }
-    $farRun = Get-ThornswoodOnBoxScript -Run $run -ServerRoot $serverRoot -Tool $tool -Arguments $Arguments -Watch $watch -Order $order -Collection $Collection -Own $own
+    $farRun = Get-ThornswoodOnBoxScript -Run $run -ServerRoot $serverRoot -Tool $tool -Arguments $Arguments -Watch $watch -Order $order -Collection $Collection -Own $own -Limited:$Limited
     # The run's own script goes into its folder, so it goes with the folder.
     $farFile = Join-Path $local 'run.ps1'
     [IO.File]::WriteAllText($farFile, $farRun, (New-Object Text.UTF8Encoding($true)))
     Send-ThornswoodArtifactFile $artifact.Zip $target $ssh ($runFar + '/tools.zip')
     Send-ThornswoodArtifactFile $farFile $target $ssh ($runFar + '/run.ps1')
-    Say ("running $tool on the box, against the $Server server's plugins" + $(if ($Collection) { ' with the collection''s store over them, in the order this commit records' } else { '' })) 'Cyan'
+    Say ("running $tool on the box" + $(if ($Limited) { ' as its limited account' } else { '' }) + ", against the $Server server's plugins" + $(if ($Collection) { ' with the collection''s store over them, in the order this commit records' } else { '' })) 'Cyan'
     $eap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try { $lines = @(Invoke-ThornswoodRemote -Target $target -SshArgs $ssh -Bypass -Script ("& '" + $run + "\run.ps1'") | Where-Object { $_ -is [string] } | ForEach-Object { $_.Trim() }) } finally { $ErrorActionPreference = $eap }

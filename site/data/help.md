@@ -18,7 +18,7 @@ anyone in the Discord can play. Being there means accepting the
 
 ## Installing it the first time
 
-You need **Skyrim Special Edition** on Steam, on build **1.6.1170**, and
+You need **Skyrim Special Edition** on Steam, on any build, and
 **Vortex** with a free Nexus Mods account. Nothing else has to be installed
 first. Anniversary Edition is not required.
 
@@ -35,9 +35,8 @@ so switching back to your usual profile and running Purge Mods leaves your own
 Skyrim the way it was.
 
 1. From the [Downloads](/downloads) page take the installer. One file. Run it.
-   It fetches Thornswood's own content while you watch, about half a gigabyte,
-   and puts the launcher, the script extender and Thornswood's content into
-   your Skyrim.
+   It fetches Thornswood's own content while you watch, and puts the launcher,
+   the script extender and Thornswood's content into your Skyrim.
 2. Open Thornswood from the desktop shortcut. If your Skyrim is newer than
    1.6.1170, which most copies are, a card on the front page says so. Press
    **Downgrade** and Steam downloads that build under your own account. It is
@@ -45,12 +44,17 @@ Skyrim the way it was.
 3. Install the collection in Vortex. The link is on the Downloads page and on
    the launcher's Diagnostics page, and it opens the revision the server was
    built against. Install that revision, not a newer one Nexus may show first.
+   No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+   and install it. Open Vortex, log in to Nexus Mods in it with the same
+   account, and let it handle Nexus download links when it offers to. Then
+   press **Add to Vortex** on the collection's page, and Nexus hands the
+   collection to Vortex.
    Not optional: without it you have a launcher and no mods, and the server
    turns you away when you press Play. Some of the collection's mods are
    marked adult, so first turn on adult content in your Nexus Mods settings,
    or Nexus shows the collection as hidden. On a free account Vortex opens
    each file's page on Nexus and you press **Slow download** there, once for
-   each file: 121 files, from 112 mods.
+   each file: 87 files, from 81 mods.
 4. Press **Connect Discord** at the bottom of the launcher's left sidebar,
    above Settings. Your browser opens, you say yes, and it closes itself. You
    never do this again.
@@ -59,12 +63,11 @@ Skyrim the way it was.
    your account has not been accepted into the alpha yet, and applying is the
    fix.
 <!-- /alpha -->
-5. Press **Play**. The first time, the launcher builds Thornswood's animation
-   and body files on your computer, with the collection's Pandora and
-   BodySlide, before the game starts. Its status line reads **Building
-   Thornswood's animation and body files** while it works, and it takes a few
-   minutes. Leave it be: it has not stuck. It builds them again after the
-   collection changes, and an ordinary Play goes straight to the game.
+5. Press **Play**. Thornswood's animation, body and outfit files are built
+   once by the team, so nothing is built on your computer. Play fetches them
+   from thornswood.net once you are signed in with Discord, before the game
+   starts: all of them the first time, and after an update only those that
+   changed.
 
 ## When the mods need updating
 
@@ -143,17 +146,18 @@ Give your character a name that belongs in Skyrim: a first name and a family
 name or a byname, and not your own. That name is what other people see above
 your head, and it cannot be changed later without a new character.
 
-You arrive dressed in a plain tunic and boots in a quiet stone hall.
+You arrive dressed in a plain tunic and boots in the creation cellar, a cellar
+like the one under the inn at Winterhold, with nine doors, one for each hold.
 The race menu opens there to make your face, with your clothes kept on as you
-change race. When you are done, the panel behind **K** opens by itself. That panel is
+change race. When you are done, the panel to make your character opens by itself. That panel is
 where the rest is chosen: your profession and the half of it you will make your
-own, your class, and your Starting Location, the town you start in. Those are the choices
-on the [Professions](/classes) page.
+own, and your class. Those are the choices on the [Professions](/classes) page.
 
-Only the town has to be chosen before you leave the hall. Your class and
-profession can wait, and can be picked later in the world from the same panel.
-Press **Confirm** on the Review page and you are sent to a quiet spot in or
-near the town you chose, not its inn.
+Where you start is the door you open. Press **Go to the doors** on the Review
+page, walk to the door of the hold you want, and open it. The panel comes back
+to ask whether you are ready; press **Begin** and you are sent to a quiet spot
+in or near that hold's town, not its inn. Your class and profession can wait,
+and can be picked later in the world: press **Escape**, then You.
 
 You start with forty gold, once, and nothing else is handed out, except a tool
 to the nine picks whose work needs one: a Miner is handed a pickaxe, a
@@ -165,13 +169,16 @@ is handed over at the moment its pick is made.
 ## Keys
 
 These are the keys a fresh install has. Every one is changed in the game, on
-**Settings** at the foot of the help panel and of the K, P and J panels: press
-Change beside it, then the key you want. It takes effect at once.
+**Settings**: press **Escape**, then Help, then Settings. Press the key beside an
+action, then the key you want. It takes effect at once, and every action can
+have a second key. Its Look page has the menu's colours and text size, and its
+Panel keys page gives any page of the menu a key of its own.
 
 - **Enter** opens the chat, and **/** opens it with the slash already typed.
-- **K** your character panel, **P** your friends and party, **J** your journals.
-- Looking at somebody: **Y** asks them to be friends, **H** offers a trade, **L**
-  stops you hearing them. A friend request, a party invite, or a trade offer
+- **Escape** opens the menu: your character, the people on, your journals, help
+  and settings.
+- Looking at somebody: **Y** asks them to be friends, **H** offers a trade, **P**
+  invites them to your party, **L** stops you hearing them. A friend request, a party invite, or a trade offer
   shows on their screen with Accept and Refuse.
 - **V** held to talk, **O** keeps the microphone open until you press it again,
   **B** steps between a whisper, your normal voice and a yell.
@@ -180,9 +187,8 @@ Change beside it, then the key you want. It takes effect at once.
   **N** stands you up out of an emote. While the wheel is open, **1** to **8**
   play a slot. With it shut they are Skyrim's own favourites hotkeys.
 - **U** presses a blank key mold into the lock of the door you are looking at.
-- **F7** opens the help in the game, without the chat: talking, people, living,
-  work, land and getting help, with the keys as you have them set. Help on the
-  K, P and J panels opens it too.
+- **Escape**, then Help, is the help in the game: talking, people, living, work,
+  land and getting help, with the keys as you have them set.
 - **F1** turns the names over heads off and on, and **F2** hides and shows the
   overlay.
 
@@ -211,20 +217,20 @@ line in the chat.
 ## Dyeing your hair
 
 A Tailor (Haberdasher or Liverywright) steeps hair dye at a cooking spot.
-Anyone can use one: on yourself from the **K** panel, or on someone else once
+Anyone can use one: on yourself from the menu, or on someone else once
 they accept.
 
 If you are a Tailor, carry a bottle of water and what the dye needs, press
 **E** on the cooking spot, and stay by the fire until the dye is done. Walk
-away before then and nothing is made or used. The dye goes into your pack,
-under its own name. Anyone who is not a Haberdasher or Liverywright and
-tries it is turned away and keeps everything they carry. They are told:
-"Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was
-taken from your pack."
+away before then and nothing is made or used. Logging out does not lose it:
+come back by the fire once it is done and the dye is made. The dye goes into your pack,
+under its own name. For anyone who is not a Haberdasher or Liverywright,
+pressing **E** on a cooking spot only cooks: no dye steeps and nothing is
+taken from their pack.
 
-To dye your own hair, open the Hair dye page of the **K** panel and press Dye
-my hair. To dye somebody else's, look at them and press **K**, then Offer to
-dye, or press Dye hair beside them under Near you on the **P** panel. With
+To dye your own hair, press **Escape**, open Hair dye under You, and press Dye
+my hair. To dye somebody else's, look at them and press the key beside Offer
+hair dye, or press Dye hair beside them on Online in the menu. With
 more than one dye in your pack, that button names the dye. They get Accept
 and Refuse, and nothing is used or changed until they press Accept. Hair,
 beard and brows take the one colour, and it stays until it is dyed again.
@@ -246,9 +252,10 @@ has not handed your microphone to something else.
 
 Type **/helpme** and a few words about what is wrong. Anybody from staff in the
 world is told at once, with where you are, and it goes to the staff channel in
-the Discord. **/report**, the person's name and what they did, reaches staff and
-nobody else. The game tells you whether it got through; if it did not, open a
-ticket in the Discord.
+the Discord. To report someone privately to staff, type **/report**, the
+number below their name (including the **#**) or their full name, and what
+happened. The game tells you whether the report went through. If delivery
+fails, open a ticket in the Discord.
 
 Wedged in a wall or a rock and cannot walk out? Type **/stuck**. It takes you
 back a few steps to where you were last standing safely, or to the nearest
@@ -266,15 +273,12 @@ using it to get out of a fight or to travel can mean a warning or a ban.
 3. If you have a screenshot or a crash log, drag it into your ticket in the
    Discord, or say in the report that you have one. Where the logs are is below.
 
-If the first Play's build stops, a box about Thornswood's animation and body
-files comes up and the game does not start. That happens when the files
-cannot be built, or when a body comes out uncovered. The box says why, and the
-launcher log on the Diagnostics page has each step it took. Put right what the
-box names, for example a mod to deploy in Vortex, or Skyrim to close first.
-Then open **Diagnostics**, press **Scan** and then **Fix**, which builds the
-files again, and press Play. If it stops again, press **Build the report** on
-Diagnostics and drag the zip into a ticket in the Discord, or
-[report it](/report).
+If a box says a body in Thornswood's game folder is nude, the game does not
+start. Open **Diagnostics**, press **Scan** and then **Fix**, which puts
+Thornswood's own files back, and press Play, which fetches the animation, body
+and outfit files from thornswood.net again where they are not right. If
+it stops again, press **Build the report** on Diagnostics and drag the zip
+into a ticket in the Discord, or [report it](/report).
 
 A launcher last opened before 26 September says it cannot read the update
 source, or never offers an update. Updates are asked for at thornswood.net now
@@ -322,18 +326,35 @@ The launcher's own log, for anything that went wrong before the game started:
 C:\Thornswood\Profile\launcher.log
 ```
 
-Crash logs, if the game closed itself, are in Thornswood's own My Games
-folder:
+Crash logs, if the game closed itself, are in the SKSE folder of the My Games
+folder Skyrim uses. For most installs, where Vortex puts the mods into your
+own Skyrim, that is the one in your Documents:
+
+```
+Documents\My Games\Skyrim Special Edition\SKSE\
+```
+
+If Thornswood installed its own copy of the game, it is Thornswood's own My
+Games folder instead:
 
 ```
 C:\Thornswood\Profile\MyGames\SKSE\
 ```
 
 The easy way to send them: in the launcher open **Diagnostics** and press
-**Build the report**. It makes one zip with the newest crash log, the script
-extender log, your plugin list and the launcher log, and opens the folder it
-is in. Drag that zip into your ticket in the Discord. **Settings**, **Open log**
-opens the launcher log on its own.
+**Build the report**. It finds the right folder itself and makes one zip with:
+
+- the newest crash log
+- the script extender log
+- SSE Display Tweaks' log
+- your plugin list
+- the plugin list this build expects
+- the launcher log
+- your game's settings file (SkyrimPrefs.ini)
+- a short summary
+
+Then it opens the folder the zip is in. Drag that zip into your ticket in the
+Discord. **Settings**, **Open log** opens the launcher log on its own.
 
 You often do not need to: when the game closes, the launcher sends the site
 that session's logs on its own, so staff may already see what went wrong.

@@ -170,9 +170,15 @@ function New-ThornswoodServerBuildArtifact {
   halves.
 
   Get-ThornswoodStoredServerBuild asks the box, before anything is sent,
-  which zips the store keeps for the record's commit, and picks the one whose
-  .json names this record's sum. $ThornswoodServerStoreListText is what runs
-  there: it reads the .json files and prints a line each, and nothing else.
+  which zip the store keeps for the record. The box answers with
+  Find-ThornswoodStoredServerBuild (ServerBuild.ps1), the function
+  Expand-ThornswoodStoredServerBuild picks by when it takes the build, so a
+  store the box would refuse is refused here, before anything is staged or
+  copied (#4898). This side kept its own copy of that rule before, and the
+  copy took a store with a .json that did not read, and never held a .json's
+  commit to the record's. $ThornswoodServerStoreListText is what runs there,
+  after Read-JsonFile.ps1 and ServerBuild.ps1: it prints a line for each of
+  the commit's .json files, then why the store cannot say, if it cannot.
 
   Test-ThornswoodServerBuildArtifact holds a server zip on this machine (one
   made from CI's build, Get-EngineArtifact.ps1's) to the record the same way the box will,
@@ -182,33 +188,32 @@ function New-ThornswoodServerBuildArtifact {
 #>
 $ThornswoodServerStoreListText = @'
 $ProgressPreference = 'SilentlyContinue'
-if (-not (Test-Path -LiteralPath $storeDir)) { 'STORE none' }
-else {
-  foreach ($f in @(Get-ChildItem -LiteralPath $storeDir -Filter ('server-' + $short + '-*.json') -File -ErrorAction SilentlyContinue)) {
-    $j = $null
-    try { $j = [IO.File]::ReadAllText($f.FullName) | ConvertFrom-Json } catch { $j = $null }
-    if ($null -eq $j) { 'UNREADABLE ' + $f.BaseName }
-    else { 'HAS ' + $f.BaseName + ' ' + ([string]$j.recordSha256).ToLowerInvariant() + ' ' + ([string]$j.sha256).ToLowerInvariant() }
-  }
-  'STORE read'
-}
+$found = Find-ThornswoodStoredServerBuild $storeDir $commit $recordSum
+foreach ($n in @($found.Others)) { 'OTHER ' + $n }
+foreach ($m in @($found.Mine)) { 'FOUND ' + [IO.Path]::GetFileName([IO.Path]::ChangeExtension($m.Json, '.zip')) }
+if ($found.Unreadable) { 'UNREADABLE ' + ($found.Unreadable -replace '\s+', ' ') }
+'STORE read'
 '@
+# What the box sends in front of it: the two files that give it
+# Find-ThornswoodStoredServerBuild, read where this file is loaded.
+$ThornswoodServerStoreLibText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\release\Read-JsonFile.ps1')) + "`r`n" +
+                                [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'ServerBuild.ps1')) + "`r`n"
 
 # Which zip the store keeps for this record: Name ('' for none), Answered,
-# Others (the commit's other zips), Said (every line the box gave).
-function ConvertFrom-ThornswoodServerStoreLines($Lines, [string]$RecordSum) {
-    $o = [pscustomobject]@{ Name = ''; Answered = $false; Others = @(); Said = @(); Many = $false }
+# Others (the commit's other zips), Many (more than one for the record),
+# Unreadable ('' or why the store cannot say), Said (every line the box gave).
+function ConvertFrom-ThornswoodServerStoreLines($Lines) {
+    $o = [pscustomobject]@{ Name = ''; Answered = $false; Others = @(); Said = @(); Many = $false; Unreadable = '' }
     $mine = @()
     foreach ($l in @($Lines)) {
         $t = ([string]$l).Trim()
         $o.Said += $t
-        if ($t -eq 'STORE read' -or $t -eq 'STORE none') { $o.Answered = $true }
-        elseif ($t -match '^HAS (server-[0-9a-f]{12}-[0-9a-f]{16}) ([0-9a-f]*) ([0-9a-f]*)$') {
-            if ($Matches[2] -and $Matches[2] -eq $RecordSum.ToLowerInvariant()) { $mine += $Matches[1] } else { $o.Others += $Matches[1] }
-        }
-        elseif ($t -match '^UNREADABLE (\S+)$') { $o.Others += $Matches[1] }
+        if ($t -eq 'STORE read') { $o.Answered = $true }
+        elseif ($t -match '^FOUND (server-[0-9a-f]{12}-[0-9a-f]{16}\.zip)$') { $mine += $Matches[1] }
+        elseif ($t -match '^OTHER (\S+)$') { $o.Others += $Matches[1] }
+        elseif ($t -match '^UNREADABLE (.+)$') { $o.Unreadable = $Matches[1] }
     }
-    if ($mine.Count -eq 1) { $o.Name = $mine[0] + '.zip' }
+    if ($mine.Count -eq 1 -and -not $o.Unreadable) { $o.Name = $mine[0] }
     if ($mine.Count -gt 1) { $o.Many = $true }
     return $o
 }
@@ -225,9 +230,11 @@ function Get-ThornswoodStoredServerBuild {
     try { $rec = ([Text.Encoding]::UTF8.GetString($raw) -replace '^\uFEFF', '') | ConvertFrom-Json } catch { $rec = $null }
     $commit = ([string](Get-ThornswoodServerRecordValue (Get-ThornswoodServerRecordValue $rec 'source') 'commit')).ToLowerInvariant()
     if ($commit -notmatch '^[0-9a-f]{40}$') { throw "$Record names no fork commit (source.commit), so no build in the store can be picked by it." }
-    $text = "`$storeDir = '" + $Store.Replace('/', '\').Replace("'", "''") + "'`r`n`$short = '" + $commit.Substring(0, 12) + "'`r`n" + $ThornswoodServerStoreListText
+    $text = $ThornswoodServerStoreLibText +
+            "`$storeDir = '" + $Store.Replace('/', '\').Replace("'", "''") + "'`r`n`$commit = '" + $commit + "'`r`n`$recordSum = '" + (Get-ThornswoodRecordSum $raw) + "'`r`n" +
+            $ThornswoodServerStoreListText
     $lines = @(Invoke-ThornswoodArtifactRemote $Target $SshArgs $text)
-    $o = ConvertFrom-ThornswoodServerStoreLines $lines (Get-ThornswoodRecordSum $raw)
+    $o = ConvertFrom-ThornswoodServerStoreLines $lines
     $o | Add-Member -NotePropertyName Commit -NotePropertyValue $commit
     return $o
 }
@@ -253,7 +260,7 @@ function Test-ThornswoodServerBuildArtifact {
     $metaSum = ''
     if ($null -ne $meta) { $metaSum = ([string](Get-ThornswoodServerRecordValue $meta 'recordSha256')).ToLowerInvariant() }
     if ($metaSum -ne $sum) { throw ("$Zip is a build of another record than $Record (its .json names record " + $(if ($metaSum) { $metaSum.Substring(0, 12) } else { 'none' }) + ', the commit''s is ' + $sum.Substring(0, 12) + '). Nothing was sent.') }
-    $scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-server-build-' + [Guid]::NewGuid().ToString('N'))
+    $scratch = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('ts-server-build-' + [Guid]::NewGuid().ToString('N'))
     $null = [IO.Directory]::CreateDirectory($scratch)
     try {
         $got = Expand-ThornswoodStoredServerBuild -Store (Split-Path -Parent $Zip) -Record $rec -RecordSum $sum -Into $scratch

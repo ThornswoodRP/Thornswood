@@ -29,6 +29,14 @@ const fid=desc=>0x05000000+parseInt(desc.split(':')[0],16),text=b=>b.toString('u
 assert.equal(doc.version,1);assert.equal(doc.items.length,7);assert.equal(Object.keys(doc.sites).length,9);
 const sealedCase=doc.items.find(r=>r.key==='case'),dispatch=doc.items.find(r=>r.key==='dispatch');
 assert.equal(dispatch.model,sealedCase.model,'dispatch is the same kind of sealed case');
+// The token table on docs/systems/merchant-quest-content.md names each
+// token's reference and model source as this data does (#4225: the page once
+// gave the dispatch the seal's parchment).
+{
+ const page=fs.readFileSync(path.join(root,'docs/systems/merchant-quest-content.md'),'utf8');
+ const rows=new Map([...page.matchAll(/^\| ([^|]+?) \| `([^`]+)` \| [^|`]*`([^`]+)` \|$/gm)].map(m=>[m[1],{ref:m[2],source:m[3]}]));
+ for(const row of doc.items)assert.deepEqual(rows.get(row.name),{ref:row.ref,source:row.modelSource},'the page\'s token table row for '+row.name);
+}
 assert.deepEqual(dispatch.bounds,sealedCase.bounds);
 for(const [i,row] of doc.items.entries()) {
  assert.equal(fid(row.ref),0x05017000+i);const r=records.get(fid(row.ref));assert(r,'missing '+row.ref);assert.equal(r.tag,'MISC');assert.equal(r.flags,0);
@@ -57,7 +65,36 @@ for(const [i,key] of expectedKeys.entries()) {
 // Every old station and every new quest placement is accounted for. An extra
 // accidental placement cannot hide behind filtering to the station bases.
 const stations=JSON.parse(fs.readFileSync(path.join(root,'game/data/station-sites.json'),'utf8')).sites;
-const expected=new Set(Object.values(stations).concat(Object.values(doc.sites)).map(r=>fid(r.ref)));
+const expected=new Set(Object.values(stations).filter(r=>r.standBy!=='server').concat(Object.values(doc.sites)).map(r=>fid(r.ref)));
+// Closed ferry passenger cabins share this plugin. Account for each new
+// fixture only after checking its exact identity, parent cell, and base.
+for(let i=0;i<5;i++) {
+ const cell=0x05029000+i, cabin=records.get(cell);
+ assert(cabin&&cabin.tag==='CELL','missing ferry cabin '+i);
+ assert(fields(cabin.body).get('DATA').readUInt16LE(0)&1,'ferry cabin must be an interior');
+ for(let j=0;j<24;j++) {
+  const id=0x05029100+i*0x20+j, ref=records.get(id);
+  assert(ref&&ref.tag==='REFR','missing ferry fixture '+i+'/'+j);
+  const f=fields(ref.body);
+  assert.deepEqual([...f.keys()],['EDID','NAME','DATA']);
+  assert.equal(f.get('NAME').readUInt32LE(0),j<12?0x985a2:j<22?0x98594:0x88237);
+  assert(ref.groups.some(g=>g[0]===cell&&g[1]===9),'ferry fixture belongs to its own cabin');
+  expected.add(id);
+ }
+}
+// The dungeon tier copies (#8100) and the creation cellar (#9614) are copied
+// rooms, held by their own harnesses: each placement in a copied tier room,
+// and the cellar's own range and its nine hall doors in the cellar.
+{
+ const inCell=(r,cells)=>r.groups.some(g=>(g[1]===8||g[1]===9)&&cells.has(g[0]));
+ const tierCells=new Set();
+ for(const place of JSON.parse(fs.readFileSync(path.join(root,'game/data/dungeon-tiers.json'),'utf8')).places)
+  for(const copy of Object.values(place.copies||{}))for(const c of Object.values(copy.cells||{}))tierCells.add(fid(c));
+ const cellar=JSON.parse(fs.readFileSync(path.join(root,'game/data/creation-cellar.json'),'utf8'));
+ const doors=new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root,'game/data/chargen.json'),'utf8')).hallDoors||{}).map(d=>fid(d.ref)));
+ const cellarCell=new Set([fid(cellar.cell)]),from=fid(cellar.refs),to=fid(cellar.refsEnd);
+ for(const [id,r] of records) if(r.tag==='REFR'&&(inCell(r,tierCells)||(((id>=from&&id<=to)||doors.has(id))&&inCell(r,cellarCell))))expected.add(id);
+}
 assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=>id)),expected);
 // Content can precede its runtime release. The newly placed FLOR markers
 // must not become ordinary unbounded fishing while that controller is absent.

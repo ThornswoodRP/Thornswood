@@ -15,9 +15,8 @@
   may work at all and how much it gives.
 
   The gamemode can take a base over the same way the salt quarry is taken
-  over: publish the base in server-bases.json (publishServerBases) and answer
-  it in mp.onActivate (mineSalt). For that it needs the veins, and what each
-  one gives. That is this table.
+  over: answer it in mp.onActivate (mineSalt) and refuse it to the engine.
+  For that it needs the veins, and what each one gives. That is this table.
 
   WHERE THE ORE COMES FROM, MEASURED RATHER THAN GUESSED
 
@@ -43,7 +42,7 @@
     .\scripts\dev\Build-OreTable.ps1
     .\scripts\dev\Build-OreTable.ps1 -Data 'C:\Thornswood\Game\Data'
     .\scripts\dev\Build-OreTable.ps1 -NoInstall
-    .\scripts\dev\Build-OreTable.ps1 -JsOut "$env:TEMP\ores.js"
+    .\scripts\dev\Build-OreTable.ps1 -JsOut .\temp\ores.js
 
   Exit code 1 if a vein's ore does not resolve to a record, if an ore has no
   value to rank it by, if the game folder changed under it, or if any other
@@ -139,6 +138,7 @@ $RANK_BANDS = @(
 # mind is one line and its reason is printed with every build.
 $RANK_BY_ORE = [ordered]@{
     'DLC2HeartStone' = @{ Rank = 'master'; Why = 'the miner page ranks it master, by its price (issue #1380); it was advanced from 28 September (issue #398) while the Bladebinder book still needed a novice to pull it' }
+    'DwarvenPlateMetalLarge' = @{ Rank = 'expert'; Why = 'Patrick, 7 Dec 2026, A on #8415: a Miner breaks Dwemer scrap off the wreckage in the ruins at expert; by its price (15) it would be advanced' }
 }
 #
 # WHAT A VEIN GIVES. The miner page: one swing takes 1 ore, and a chance of
@@ -959,7 +959,12 @@ if (-not $NoInstall -and $fail -eq 0) {
 Write-Host ''
 Write-Host 'the same table, as JavaScript (the gamemode reads its file in game\gamemode-tables):' -ForegroundColor Cyan
 Write-Host $literal
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

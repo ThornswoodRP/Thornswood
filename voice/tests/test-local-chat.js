@@ -24,6 +24,10 @@
     nobody and is told why, and a stopped position feed falls back to
     everybody rather than silencing the server.
 
+    TWICE (#4813). "Nobody near enough" counts other people who were sent
+    the line: not the speaker's own second connection, and not somebody
+    with the speaker's text off.
+
   It also draws each kind through the chat page's own partsFor, and checks
   that a line with no kind is drawn exactly as the page always drew it.
 
@@ -37,7 +41,6 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 
 const SERVER = process.env.VOICE_SERVER || path.join(__dirname, '..', 'voice-server.js');
@@ -51,41 +54,48 @@ function yes(what, cond) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* A port nobody is on right now, from the machine. Builds run side by side on
-   the VPS, so a fixed number can be another run's (#1703). Nothing is asked
-   of it until this run's service has said it is listening there. */
-function freePort() {
-  return new Promise((done) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => {
-      const p = s.address().port;
-      s.close(() => done(p));
-    });
-  });
+/*
+  Every HTTP request to the service goes through ask(), which tells it to
+  close the connection once it has answered, as test-auth.js does (#1962).
+  fetch() keeps a connection open for the next request, and the service
+  closes an idle one on node's five second keep-alive timer; the wait for a
+  line in say() leaves the one place() used idle for up to that long, and on
+  a Windows gate share the next place() went down it as the service closed it
+  and stopped the run on "fetch failed" (#8194). A connection whose answer
+  carried Connection: close is never kept, so each request opens its own. A
+  request that still fails says which one, and why.
+*/
+async function ask(url, init) {
+  const opts = Object.assign({}, init, { headers: Object.assign({}, (init && init.headers) || {}, { connection: 'close' }) });
+  try { return await fetch(url, opts); }
+  catch (e) {
+    throw new Error(((init && init.method) || 'GET') + ' ' + new URL(url).pathname + ' failed: ' +
+                    String(e && e.cause ? (e.cause.code || '') + ' ' + e.cause.message : e));
+  }
 }
 
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -94,7 +104,6 @@ function listening(srv, port) {
 }
 
 async function service(range) {
-  const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'localchat-'));
   fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(__dirname, '..', 'headlines.js'), path.join(dir, 'headlines.js'));
@@ -102,10 +111,14 @@ async function service(range) {
   // mints (joinToken); one token opens one connection, offered with the
   // handshake (#1337, #1322).
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_VOICE_PORT: String(port),
+    THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: SITE,
-    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
+    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
+    // This is about who hears a line, not how many lines go: Aela says
+    // dozens here, and since #8203 her /roll draws from the same chat limit.
+    // test-chat-limit.js and test-8203-roll-limit.js are the limit's own.
+    THORNSWOOD_CHAT_BURST: '1000'
   });
   delete env.THORNSWOOD_CHAT_RANGE;
   if (range != null) { env.THORNSWOOD_CHAT_RANGE = range; }
@@ -115,9 +128,9 @@ async function service(range) {
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
 
+  const port = await listening(srv, 0);
   const base = 'http://127.0.0.1:' + port;
-  await listening(srv, port);
-  const r = await fetch(base + '/health');
+  const r = await ask(base + '/health');
   if (!r.ok) {
     srv.kill();
     throw new Error('the service answered /health with ' + r.status + '. log:\n' + log);
@@ -197,17 +210,17 @@ async function join(svc, profileId, name) {
     ws.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; svc.socks.push(c); clearTimeout(late); done(c); }
+      if (m.t === 'welcome') { ok = true; svc.socks.push(c); done(c); }
       if (m.t === 'chat') { c.got.push(m); }
     };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    ws.addEventListener('close', (ev) => failed(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 
 /* Where everybody stands, as the gamemode would post it. */
 async function place(svc, rows) {
-  const r = await fetch(svc.base + '/positions', {
+  const r = await ask(svc.base + '/positions', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ who: rows })
   });
@@ -215,7 +228,7 @@ async function place(svc, rows) {
 }
 
 async function queued(svc) {
-  const r = await fetch(svc.base + '/commands');
+  const r = await ask(svc.base + '/commands');
   const doc = await r.json();
   return doc.commands || [];
 }
@@ -252,6 +265,18 @@ function heardBy(heard, want) {
 }
 const lineOf = (c) => c.got.filter((m) => m.from !== 0)[0] || null;
 const noteOf = (c) => c.got.filter((m) => m.from === 0)[0] || null;
+/* Whether the service's first note to this one says this, and every chat
+   line it was sent when not (#8883: on a Windows runner Aela's silenced
+   /ooc now and then brought no such note, and nothing said what came). */
+function toldLike(c, re) {
+  const note = noteOf(c);
+  const ok = !!note && re.test(note.text);
+  if (!ok) {
+    console.log('      ' + c.name + ' was sent ' + (c.got.length ? c.got.length + ' chat lines:' : 'nothing'));
+    for (const m of c.got) { console.log('        from ' + m.from + ': ' + JSON.stringify(m.text)); }
+  }
+  return ok;
+}
 
 /* The road, near Whiterun. Aela and Brand are robbing somebody; Cass is
    eighty metres up the road; Dagny is at Aela's elbow; Eorlund is a hundred
@@ -425,6 +450,59 @@ async function on() {
         !!oom && oom.kind === 'ooc' && oom.text === 'brb' && oom.head === '(( brb ))');
     yes('ON and /ooc is not queued', (await queued(svc)).length === 0);
 
+    // The rest of /ooc lives here too: the game server never sees it
+    // (#4238), so its alias, usage line, cut, nobody-near line and silence
+    // are this service's to prove.
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
+    heard = await say(svc, b, '/o fine', ['Aela', 'Brand', 'Dagny']);
+    yes('ON /o is /ooc', heardBy(heard, ['Aela', 'Brand', 'Dagny']) &&
+        !!lineOf(a) && lineOf(a).kind === 'ooc' && lineOf(a).head === '(( fine ))');
+    yes('ON and /o is not queued', (await queued(svc)).length === 0);
+
+    // Every line below is placed afresh, as the blocks above are: positions
+    // older than the service's STALE_MS (3 s) count for nobody, and five
+    // lines and three requests after one place() can pass that on a busy
+    // gate share, when a line reaches only its speaker (#9163).
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
+    heard = await say(svc, a, '/ooc', ['Aela']);
+    yes('ON /ooc on its own goes to nobody else', heardBy(heard, ['Aela']));
+    yes('ON and says how it is used',
+        !!noteOf(a) && noteOf(a).text === 'Say /ooc and then whatever you meant to say.');
+    yes('ON and is not queued', (await queued(svc)).length === 0);
+
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
+    heard = await say(svc, a, '/ooc ' + 'a'.repeat(400), ['Aela', 'Brand', 'Dagny']);
+    const cutLine = lineOf(b);
+    yes('ON an /ooc over 300 characters is cut to 300',
+        heardBy(heard, ['Aela', 'Brand', 'Dagny']) && !!cutLine && cutLine.text === 'a'.repeat(300));
+
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
+    heard = await say(svc, c, '/ooc anyone?', ['Cass']);
+    yes('ON an /ooc nobody is near enough for goes back to the sender alone', heardBy(heard, ['Cass']));
+    yes('ON and they are told nobody heard it',
+        !!noteOf(c) && noteOf(c).text === 'Nobody near enough to hear that.');
+
+    // Away from the rounding boundary: Windows processes may observe
+    // slightly different wall-clock ticks while the service is busy.
+    const hushed = await ask(svc.base + '/silenced', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ profiles: { 101: Date.now() + 4.5 * 60000 } })
+    });
+    yes('ON (staff silence Aela)', hushed.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
+    heard = await say(svc, a, '/ooc can you hear me', ['Aela']);
+    yes('ON a silenced /ooc reaches nobody else', heardBy(heard, ['Aela']) && !lineOf(b));
+    yes('ON and she is told how long is left',
+        toldLike(a, /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/));
+    yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
+    const lifted = await ask(svc.base + '/silenced', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })
+    });
+    yes('ON (staff lift it)', lifted.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
+    heard = await say(svc, a, '/ooc back', ['Aela', 'Brand', 'Dagny']);
+    yes('ON and once it is lifted she is heard again', heardBy(heard, ['Aela', 'Brand', 'Dagny']));
+
     for (const line of ['/roll 20', '/meow', '/spawn cheese']) {
       await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
       await queued(svc);
@@ -452,6 +530,75 @@ async function on() {
     heard = await say(svc, a, 'Still there?', ['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund', 'Frea']);
     yes('ON with no positions at all, a line goes to everybody rather than nobody',
         heardBy(heard, ['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund', 'Frea']));
+  } finally { await svc.stop(); }
+}
+
+// ------------------------------------------------- who counts as heard ----
+// #4813: "nobody heard" used to count connections. Somebody with the game's
+// chat and the launcher's voice page open holds two in one place, so their
+// own second one counted as a listener and they were never told. A plain
+// line also counted people with the speaker's text off, who are sent
+// nothing. It counts other people who were sent the line now.
+async function twice() {
+  console.log('');
+  console.log('THORNSWOOD_CHAT_RANGE=on, somebody connected twice:');
+  const svc = await service('on');
+  try {
+    const a = await join(svc, 101, 'Aela');
+    const a2 = await join(svc, 101, 'Aela, voice page');
+    const b = await join(svc, 102, 'Brand');
+    const c = await join(svc, 103, 'Cass');
+    await place(svc, rows(['Aela', 'Cass']));
+
+    let heard = await say(svc, a, 'Is anyone on this road?', ['Aela', 'Aela, voice page']);
+    yes('TWICE a plain line with nobody else near reaches only her own two connections',
+        heardBy(heard, ['Aela', 'Aela, voice page']));
+    yes('  and she is told nobody heard it, though her voice page was sent it',
+        !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await place(svc, rows(['Aela', 'Cass']));
+    heard = await say(svc, a, '/me looks up the road', ['Aela', 'Aela, voice page']);
+    yes('TWICE an action with nobody else near: told nobody saw it',
+        heardBy(heard, ['Aela', 'Aela, voice page']) && !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    // Brand at her side, but he has her text off.
+    const off = await fetch(svc.base + '/textmute', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ by: { 102: [101] } })
+    });
+    yes('TWICE (Brand turns Aela\'s text off)', off.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, 'Brand, are you listening?', ['Aela', 'Aela, voice page']);
+    yes('TWICE a plain line beside somebody with her text off is not sent to him',
+        heardBy(heard, ['Aela', 'Aela, voice page']) && b.got.length === 0);
+    yes('  and she is told nobody heard it',
+        !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, '/me waves at Brand', ['Aela', 'Aela, voice page']);
+    yes('TWICE the same for an action', b.got.length === 0 && !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await fetch(svc.base + '/textmute', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ by: {} })
+    });
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, 'There you are.', ['Aela', 'Aela, voice page', 'Brand']);
+    yes('TWICE once he turns her text back on he hears her',
+        heardBy(heard, ['Aela', 'Aela, voice page', 'Brand']));
+    yes('  and she is not told nobody heard', !noteOf(a));
+    yes('  and her own voice page is never told so either, only the connection that sent it',
+        !noteOf(a2) && c.got.length === 0);
+
+    await place(svc,rows(['Aela','Brand','Cass']).map(row=>Object.assign(row,{actor:0xff000000+row.profileId})));
+    await say(svc,a,'Evidence near the reporter',['Aela','Aela, voice page','Brand']);
+    await say(svc,c,'Private distant conversation',['Cass']);
+    b.ws.send(JSON.stringify({t:'chat',text:'/report #101 report test'}));
+    let report;
+    for(let i=0;i<30&&!report;i++){await sleep(50);report=(await queued(svc)).find(row=>row.text==='/report #101 report test');}
+    yes('the reporter command carries only relay-written nearby evidence',report&&report.reportChat.some(row=>row.text==='Evidence near the reporter')&&!report.reportChat.some(row=>row.text==='Private distant conversation'||row.text==='Brand, are you listening?'));
+    yes('evidence reaches only the private game command queue',report&&report.proven===true&&report.profileId===102);
+
   } finally { await svc.stop(); }
 }
 
@@ -520,10 +667,11 @@ function page() {
     page();
     await off();
     await on();
+    await twice();
     await values();
   } catch (e) {
     fail++;
-    console.log('FAIL  the run itself threw: ' + (e && e.stack || e));
+    console.log('FAIL  the run itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');

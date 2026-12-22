@@ -30,14 +30,19 @@ This keeps no copy of it. A script fires only where both halves let it:
   with case, and defaultDisableHavokOnLoad, without). A script that runs there
   runs on that one machine.
 
-  On the server. Its own Papyrus machine attaches a script only to a placed
-  reference (the reference's record and its base record), only when its
-  storage holds the script (the built in scripts, data\\scripts and any
-  archive the "archives" setting names) and nothing drops it by name, and
-  sends it only the event names the record lists. Quests, aliases, dialogue,
-  packages, perks, scenes and magic effects get nothing there. One rule this
-  does not apply, and the report says so: with disableVanillaScriptsInExterior
-  on, a reference below 05000000 in an exterior keeps only Sweet* scripts.
+  On the server. Its own Papyrus machine attaches a script to a placed
+  reference (the reference's record and its base record) and, where the
+  record's attachesTo says so (fork #282), to a quest, its aliases and a
+  magic effect on an actor, each sent the events the record lists for it,
+  only when its
+  storage holds the script (the built in scripts, data\\scripts, the folders
+  the "scriptFolders" setting names, which hold the load order's own scripts,
+  issue #5035, and any archive the "archives" setting names) and nothing drops
+  it by name, and sends it only the event names the record lists. Dialogue,
+  packages, perks and scenes get nothing there, and stage fragments are not
+  judged. One rule this does not apply, and the report says so: while the
+  record has the exterior rule on, a reference below 05000000 in an exterior
+  keeps only Sweet* scripts.
 
 Each plugin gets a verdict on each half ("status" for the machine, "server"
 for the server), and "firesNowhere" when it has scripts and neither half runs
@@ -129,11 +134,34 @@ RECORD = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'r
 # how Papyrus works, not part of the fork's list.
 TIMER_EVENT = 'onupdate'
 
-# Records the server never attaches a script to: it attaches only to a placed
-# reference, from the reference's record and its base record (the record's
-# attachesTo, "references"). Quests and their aliases, dialogue, packages,
-# perks, scenes and magic effects are not references or the base of one.
+# Records that are not a placed reference or the base of one. The server
+# attaches a reference's scripts from the reference's record and its base
+# record (the record's attachesTo, "references"). Since fork #282 it also
+# attaches a quest's own scripts ("quests"), its aliases' ("aliases") and a
+# magic effect's while it is on an actor ("magicEffects"). Dialogue,
+# packages, perks and scenes get nothing there.
 NOT_ON_A_REFERENCE = {'QUST', 'INFO', 'PACK', 'PERK', 'SCEN', 'MGEF'}
+ATTACH_KINDS = {'references', 'quests', 'aliases', 'magicEffects'}
+ATTACH_WORDS = {'references': 'placed references', 'quests': 'quests', 'aliases': 'quest aliases',
+                'magicEffects': 'magic effects on actors'}
+
+
+def rule_attaches(server_record):
+    a = server_record.get('attachesTo')
+    return {a} if isinstance(a, str) else set(a or [])
+OBJECT_KIND = {'QUST': 'quests', 'MGEF': 'magicEffects'}
+
+
+def attached_as(k, kind):
+    """What a script on this key is attached to on the server, by the kinds
+    the record names: references, quests, aliases or magicEffects, or None."""
+    if k[2] == 'alias':
+        return 'aliases'
+    if k[2] != 'record':
+        return None
+    if kind not in NOT_ON_A_REFERENCE:
+        return 'references'
+    return OBJECT_KIND.get(kind)
 
 IMPLICIT_EVENTS = {'oninit': 'OnInit'}
 NOT_EVENTS = {'onbeginstate', 'onendstate'}
@@ -164,9 +192,13 @@ class Rule(object):
     def __init__(self, record):
         c, s = record['client'], record['server']
         loads = s['loads']
-        if s.get('attachesTo') != 'references':
-            raise ValueError('the record says the server attaches scripts to %r, and this only knows references'
-                             % s.get('attachesTo'))
+        attaches = s.get('attachesTo')
+        attaches = [attaches] if isinstance(attaches, str) else list(attaches or [])
+        unknown = [a for a in attaches if a not in ATTACH_KINDS]
+        if 'references' not in attaches or unknown:
+            raise ValueError('the record says the server attaches scripts to %r, and this only knows %s'
+                             % (s.get('attachesTo'), ', '.join(sorted(ATTACH_KINDS))))
+        self.attaches = set(attaches)
         self.read_at = record.get('readAt', '')
         self.blocker_on = bool(c['blockerOn'])
         self.lets_through = {n.lower() for n in c['letsThrough']}
@@ -177,9 +209,34 @@ class Rule(object):
         self.sends = {n.lower(): n for n in s['sends']}
         self.server_scripts = {n.lower() for n in loads['builtIn'] + loads['dataScripts']}
         self.archives = list(loads.get('archives') or [])
+        # The folders of loose game scripts Thornswood lays out for a server
+        # (issue #5035): the load order's scripts as the game resolves them,
+        # the same index this audit reads. Counted only when the fork reads
+        # the setting.
+        self.script_folders = list(loads.get('scriptFolders') or []) if loads.get('foldersSetting') else []
         self.drops = {n.lower() for n in s.get('dropsByName') or []}
         self.exterior = s.get('exterior') or {}
         self.record = record
+        # What a quest, an alias and a magic effect are sent (fork #282,
+        # issues #8191 and #8192): the events each is sent by name, and the
+        # reference's or actor's events passed on to aliases and effects, all
+        # but the names kept back.
+        forwards = s.get('forwards') or {}
+        except_ = {n.lower() for n in forwards.get('except') or []}
+        passed = {k: v for k, v in self.sends.items() if k not in except_}
+        self.object_sends = {}
+        for kind in self.attaches - {'references'}:
+            names = {n.lower(): n for n in (s.get('objectSends') or {}).get(kind) or []}
+            if kind in (forwards.get('to') or []):
+                names.update(passed)
+            self.object_sends[kind] = names
+
+    def sent_to(self, kind):
+        """The events (lower case to name) the server sends a script attached
+        as kind, or None when the server attaches nothing of that kind."""
+        if kind == 'references':
+            return self.sends
+        return self.object_sends.get(kind)
 
     def passes(self, event_key):
         """Whether the client lets this event (lower case) through."""
@@ -740,12 +797,16 @@ def exempt(name, scripts, rule):
     return rule.frees(real)
 
 
-def server_storage(rule, data_dir, stats):
+def server_storage(rule, data_dir, stats, index=None):
     """Every script name, in lower case, the server's script storage holds by
-    the record: the built in scripts, data\\scripts, and the scripts in each
-    archive the "archives" setting names, read here from the same Data folder
-    (the server's copy of an archive is the same file)."""
+    the record: the built in scripts, data\\scripts, every script of the load
+    order when the record names a "scriptFolders" folder (a deploy lays that
+    folder out from the same scripts this reads, issue #5035), and the scripts
+    in each archive the "archives" setting names, read here from the same Data
+    folder (the server's copy of an archive is the same file)."""
     names = set(rule.server_scripts)
+    if rule.script_folders and index:
+        names |= set(index)
     for archive in rule.archives:
         path = archive if os.path.isabs(archive) else os.path.join(data_dir, archive)
         try:
@@ -804,7 +865,7 @@ def audit(data_dir, plugins_txt, rule):
 
     index = script_index(data_dir, order, stats)
     scripts = Scripts(index)
-    on_server = server_storage(rule, data_dir, stats)
+    on_server = server_storage(rule, data_dir, stats, index)
 
     # Credit each script on each record to the plugin that first put it there,
     # following the run of overrides back from the one that wins.
@@ -837,13 +898,16 @@ def audit(data_dir, plugins_txt, rule):
             got = scripts.handles(name)
             if got is not None and got['registersOthers']:
                 starts_others = True
-            # The server half: a script runs there only on a reference, only
-            # when the server's storage has it and nothing drops it by name,
-            # and only on an event the server sends.
-            if k[2] != 'record' or kinds[k] in NOT_ON_A_REFERENCE:
+            # The server half: a script runs there only on what the server
+            # attaches scripts to (a reference, and by the record a quest, an
+            # alias or a magic effect), only when the server's storage has it
+            # and nothing drops it by name, and only on an event the server
+            # sends that kind of object.
+            sends_here = rule.sent_to(attached_as(k, kinds[k]) or '')
+            if sends_here is None:
                 server['notOnAReference'] += 1
             else:
-                sent = sorted(rule.sends[e] for e in (got['events'] if got else {}) if e in rule.sends)
+                sent = sorted(sends_here[e] for e in (got['events'] if got else {}) if e in sends_here)
                 for e in sent:
                     slot = if_loaded.setdefault(e, {'plugins': set(), 'scripts': set()})
                     slot['plugins'].add(plugin)
@@ -999,10 +1063,13 @@ def report(result, out=sys.stdout):
     else:
         w('  Each person\'s machine: the blocker is off, every event reaches its script.\n')
     loads = rs['loads']
-    w('  The server: attaches scripts only to placed references, and only the ones\n'
-      '  its storage holds (%d built in; data\\scripts: %s; archives: %s).\n'
+    w('  The server: attaches scripts to %s, and only the ones\n'
+      '  its storage holds (%d built in; data\\scripts: %s; script folders: %s;\n'
+      '  archives: %s).\n'
       '%s\n'
-      % (len(loads['builtIn']), ', '.join(loads['dataScripts']) or 'none',
+      % (', '.join(ATTACH_WORDS[a] for a in ('references', 'quests', 'aliases', 'magicEffects') if a in rule_attaches(rs)),
+         len(loads['builtIn']), ', '.join(loads['dataScripts']) or 'none',
+         (', '.join(loads.get('scriptFolders') or []) or 'none set') if loads.get('foldersSetting') else 'not read',
          ', '.join(loads['archives']) or 'none set',
          textwrap.fill('It sends ' + ', '.join(rs['sends']) + '.', 76, initial_indent='  ', subsequent_indent='  ')))
     w('  %d plugins. %d scripts read, %d unreadable. %d loose and %d in archives,\n'

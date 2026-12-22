@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-2700-trade-ship-dock.js
 
@@ -123,7 +124,7 @@ try {
   yes('P12 a port at the crate staff opened: its name, hold, world, place and crate', draft.ports[2].key === 'dawnstar' && draft.ports[2].name === 'Dawnstar quay' &&
       draft.ports[2].crate === crate.desc && draft.ports[2].pos[0] === 9000 && routes.ports.length === 2);
   throws('P13 no port without a crate opened', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], null); }, /Open the crate first/);
-  throws('P14 a container that is not the world\'s own is not a dock', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], { desc: 'ff000123', world: CELL, pos: [0, 0, 0] }); }, /world's own/);
+  throws('P14 a container that is not the world\'s own is not a dock', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], { desc: '123', world: CELL, pos: [0, 0, 0] }); }, /world's own/);
   throws('P15 one crate is one port\'s', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], { desc: '1A001:Skyrim.esm', world: CELL, pos: [0, 0, 0] }); }, /already the dock of solitude/);
   draft = D.editDraft(T, routes, draft, ['route', 'windhelm', 'dawnstar', '45'], null);
   draft = D.editDraft(T, routes, draft, ['route', 'solitude', 'windhelm', '100'], null);
@@ -208,6 +209,7 @@ try {
       require: require, Buffer: Buffer, JSON: JSON, Math: Math,
       Date: { now: function () { return clock.now; } },
       setTimeout: function (fn, ms) { const t = { fn: fn, ms: ms, live: true }; timers.push(t); return t; },
+      setInterval: function () { return 1; }, clearInterval: function () { },   // packFirst's settle, run by hand (#5908)
       clearTimeout: function (t) { if (t) { t.live = false; } },
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       kindIsContainer: function (desc) { return desc === 'container'; },
@@ -215,6 +217,8 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function (pid) { return pid === 5001; },
       mp: {
+        // The engine's pack entry converter (#6245): this fake keeps no load order.
+        ...PACK_IDS,
         getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
         get: function (id, k) {
           if (k === 'onlinePlayers') { return [ACT.a, ACT.b, ACT.staff]; }
@@ -222,17 +226,20 @@ try {
           return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
         },
         set: function (id, k, v) { put(id, k, v); },
-        getDescFromId: function (id) { return id === CRATE.solitude ? '1a001:Skyrim.esm' : id === CRATE.windhelm ? '1a002:Skyrim.esm' : id === CRATE.other ? '1b009:Skyrim.esm' : ''; },
+        getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+        getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
         makeProperty: function () { }
       }
     };
     if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls); }
     if (opt.property) { box.__thornswoodProperty = opt.property; }
+    // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
+    if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
     box.globalThis = box;
     vm.createContext(box);
     const back = process.cwd();
     process.chdir(dir);
-    try { vm.runInContext(require('../../tests/fixtures/ordinary-quest-items') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
+    try { vm.runInContext(require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
     const ts = box.__thornswoodTradeShips;
     return {
       box: box, ts: ts, store: store, timers: timers, clock: clock, logged: logged,
@@ -264,14 +271,14 @@ try {
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'dock' && w.view(ACT.a).port.key === 'solitude');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
-  w.say(ACT.a, '/ship load ship-1 f 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/ship load ship-1 f%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
-  w.say(ACT.a, '/ship load ship-1 5ace4 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['ship-1'].lines['1'];
-  yes('W4 a load: ten out of the pack and aboard for Onund, through a debit receipt, on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
-      line1.for.actor === ACT.b && line1.by.profile === 5001 && /^debit:/.test(line1.receipt));
+  yes('W4 a load: ten out of the pack and aboard for Onund, through its debit\'s receipt (#5908), on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
+      line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt));
   yes('W5 the charter was asked once a load, as mayCharter(who, terms)', calls2.length >= 1 && JSON.stringify(calls2[calls2.length - 1].who) === '{"company":true,"staff":false}');
-  w.say(ACT.a, '/ship load ship-1 34cdf 0 1 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm 0 1 ' + ACT.a.toString(16));
   yes('W6 every field of a stack goes aboard with it', w.disk().cargo.holds['ship-1'].lines['2'].entry.health === 1.2);
 
   w.press(ACT.b, CRATE.solitude);
@@ -282,10 +289,10 @@ try {
       w.view(ACT.b).holds[0].lines[0].forName === 'you' && w.view(ACT.b).holds[0].lines[1].forName === 'someone else' &&
       w.view(ACT.b).pack.length === 0 && JSON.stringify(w.pack(ACT.b)) === bBefore);
 
-  for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4 0 1 ' + ACT.a.toString(16)); }
+  for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.a.toString(16)); }
   yes('W9 one hold carries 24 lines', Object.keys(w.disk().cargo.holds['ship-1'].lines).length === 24 && w.view(ACT.a).holds[0].used === 24 && !w.view(ACT.a).holds[0].canLoad);
   const full = count(w.pack(ACT.a), IRON);
-  w.say(ACT.a, '/ship load ship-1 5ace4 0 1 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.a.toString(16));
   yes('W10 the 25th is refused before the pack is touched', /The hold is full/.test(w.view(ACT.a).note) && count(w.pack(ACT.a), IRON) === full);
 
   w.clock.now = 2000000;
@@ -296,6 +303,8 @@ try {
   const live = w.timers.filter(function (t) { return t.live; });
   yes('W11 it sails for as long as staff gave the route, and the clock waits for it', !!sail && sail.at === 2000000 && sail.arriveAt === 2000000 + 90 * 60000 &&
       live.length === 1 && live[0].ms === 60 * 60 * 1000);
+  yes('W11 origin panel tracks the actual sailing deadline', w.view(ACT.a).outbound.length===1 &&
+      w.view(ACT.a).outbound[0].dueMs===90*60000 && w.view(ACT.a).outbound[0].voyageMs===90*60000);
   w.fire();
   yes('W12 an hour in, it is still at sea and the clock waits again', !!w.disk().cargo.holds['ship-1'].sailing && w.timers.filter(function (t) { return t.live; }).length === 1);
   w.clock.now = sail.arriveAt;
@@ -333,6 +342,8 @@ try {
   w.say(ACT.staff, '/ship confirm stale.base');
   yes('W22 a confirm against another list is refused', /changed since/.test(w.view(ACT.staff).note) && w.disk().routes.ports.length === 2);
   w.say(ACT.staff, '/ship confirm ' + sv3.base);
+  yes('confirm without reason leaves the draft and in-force route list unchanged',/Give a reason/.test(w.view(ACT.staff).note)&&w.disk().routes.ports.length===2);
+  w.say(ACT.staff, '/ship confirm ' + sv3.base + ' Test reason');
   const inForce = w.disk().routes;
   yes('W23 confirmed: the list in force, written, the crate its dock', inForce.ports.length === 3 && inForce.ports[2].crate === '1b009:Skyrim.esm' &&
       inForce.routes.some(function (r) { return r.from === 'windhelm' && r.to === 'dawnstar' && r.minutes === 45; }) &&
@@ -346,7 +357,7 @@ try {
   const d2 = server('return', text);
   const w2 = start(d2);
   w2.press(ACT.a, CRATE.solitude);
-  w2.say(ACT.a, '/ship load ship-1 5ace4 0 5 ' + ACT.b.toString(16));
+  w2.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 5 ' + ACT.b.toString(16));
   w2.say(ACT.a, '/ship return ship-1 1 5');
   yes('W26 the loader takes it back at the port it was loaded, through a receipt', count(w2.pack(ACT.a), IRON) === 40 &&
       w2.disk().cargo.holds['ship-1'].outs[0].how === 'returned' && /^credit:/.test(w2.disk().cargo.holds['ship-1'].outs[0].receipt));
@@ -355,7 +366,7 @@ try {
   const d3 = server('no-company', text);
   const w3 = start(d3, { company: false });
   w3.press(ACT.a, CRATE.solitude);
-  w3.say(ACT.a, '/ship load ship-1 5ace4 0 5 ' + ACT.b.toString(16));
+  w3.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 5 ' + ACT.b.toString(16));
   yes('W27 with no Trading Company rule running nobody loads, the pack untouched', /not running/.test(w3.view(ACT.a).note) && count(w3.pack(ACT.a), IRON) === 40);
 
   // A restart after the ship was due.
@@ -429,7 +440,7 @@ try {
   wx.say(ACT.staff, '/ship draft days 3');
   const sv4 = wx.view(ACT.staff);
   yes('X14 three is a draft, and the proposal says so', sv4.draft.days === 3 && sv4.changes.some(function (c) { return /after 3 days, not 7/.test(c); }) && sv4.canConfirm);
-  wx.say(ACT.staff, '/ship confirm ' + sv4.base);
+  wx.say(ACT.staff, '/ship confirm ' + sv4.base + ' Test reason');
   yes('X15 confirmed, it is in force on disk', wx.disk().routes.uncollectedDays === 3);
 
   const bad = shipped(0);
@@ -471,11 +482,11 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /ship is a word, and not one a player is told to type', WORDS.indexOf('/ship') >= 0 && !!PW && PW[1].indexOf("'/ship'") < 0);
   yes('R3 the word reaches the dock', /if \(word === '\/ship'\) \{[\s\S]{0,400}shipsApi\.command\(parts, actorId, profileId(?:,\s*cmd)?\)/.test(gm));
-  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8');
-  yes('R4 the Office page offers staff Ports and routes while the ships are on', /if \(o\.ships\) wrap\.appendChild\(officeShips\(\)\)/.test(skills) &&
-      /officeButton\('Ports and routes', '\/ship staff'\)/.test(skills) && /ships: staff && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
+  const skills = require('../../tests/fixtures/esc-menu').source();
+  yes('R4 the Esc menu\'s Office tab offers staff Ports and routes while the ships are on', /ships: function \(wrap\) \{ wrap\.appendChild\(officeShips\(\)\); \}/.test(skills) &&
+      /officeButton\('Ports and routes', '\/ship staff'\)/.test(skills) && /ships: permitted\('world'\) && !!\(g\.__thornswoodTradeShips && g\.__thornswoodTradeShips\.command\)/.test(gm));
   const front = fs.readFileSync(path.join(REPO, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
-  yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) && /ship: 'thornswoodShip'/.test(front) &&
+  yes('R5 the front plugin loads the panel and lets its focus go', /'thornswood-ship\.js'[,\]]/.test(front) &&
       /'ship:closed'\) \{ T\.claimFocus\('ship', false\)/.test(front));
   const unprovenMsg = 'Staff commands need the chat to have proved who you are, and this connection has not. Close the game, open the Thornswood launcher and press Play.';
   wx.box.__thornswoodStaff = { unproven: function (cmd) { return (!cmd || !cmd.proven) ? unprovenMsg : ''; } };

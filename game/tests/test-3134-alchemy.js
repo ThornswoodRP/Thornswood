@@ -160,7 +160,7 @@ function server(store, opts) {
   new Function('T', 'mp', 'log', 'globalThis', 'holdsPerk', listsSrc + '\nT.MIXTURES = MIXTURES;')(
     T, { makeProperty: function () {} }, function () {}, {}, function () { return false; });
   box.MIXTURES = T.MIXTURES;
-  vm.runInNewContext(ALCHEMY, box);
+  vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + ALCHEMY, box);
   const A = box.__thornswoodAlchemy;
 
   const state = P.pickProfession(P.fresh(), 'alchemist', 'blightbrewer').state;
@@ -295,7 +295,9 @@ function fakeGame() {
   return {
     learned: learned, calls: calls,
     sp: {
-      Game: { getPlayer: function () { return {}; }, getFormEx: function (id) { return INGR[id] ? { id: id } : null; } },
+      // The order names each ingredient by plugin (#6245); this game has Skyrim.esm first.
+      Game: { getPlayer: function () { return {}; }, getFormEx: function (id) { return INGR[id] ? { id: id } : null; },
+              getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; }, getLightModByName: function () { return 0xffff; } },
       Ingredient: { from: function (f) {
         if (!f) { return null; }
         return { learnEffect: function (i) { calls.push([f.id, i]); learned[f.id] = (learned[f.id] || 0) | (1 << i); } };
@@ -340,7 +342,7 @@ function fakeGame() {
 {
   const code = gm.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
   yes('W1 mp.onCraft hands the inputs on to the brew gate',
-      /return recipelessCraft\(actorId, craftedItemBaseId, workbenchId, effects, inputs\);/.test(code));
+      /const made = recipelessCraft\(actorId, craftedItemBaseId, workbenchId, effects, inputs\);[\s\S]{0,120}return made;/.test(code));
   const gate = cut('function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {') || '';
   const tasteAt = gate.indexOf('alchemy.brewRefusal(actorId, arguments[4])');
   yes('W2 the gate asks what was eaten for a lab, after the profession and before the lists, and refuses with false',

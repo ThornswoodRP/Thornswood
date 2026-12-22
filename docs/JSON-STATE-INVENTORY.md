@@ -20,7 +20,7 @@ The JSON files Thornswood's release, deploy, game, site, bot and voice trust, wh
 | `records/ui-gone.json` | by hand | Ship-Rules, Build-Launcher, launcher OwnGame | Medium: what every pack deletes | **held** (daedric name to sha256, unused names); Ship-Rules and Build-Launcher stop on a problem |
 | `records/shipped-not-ours.json` | by hand, from a measurement (#1178) | Ship-Rules (Get-ShipShippedNotOurs), Publish-Update (into every record as gone) | Medium: what every install deletes where the bytes still match | **held** (version 1 required, files map of paths under Data with sha256 and bytes); Ship-Rules stops the release on a path that is not another author's; test-shipped-not-ours |
 | `records/skyrim-files.json` | New-SkyrimFilesRecord.ps1 | Build-Launcher (into the launcher), launcher OwnGameKinds | Medium | **held** (build, appId, files with bytes, sha1, depot); Build-Launcher stops on a problem |
-| `records/generated.json` | by hand | Build-Launcher (into the launcher), launcher GeneratedHere and GeneratedBuild, Build-Generated, Ship (its dry run) | Medium: every launcher builds from it before Play (#3715) | **held** (pandora.patches, bodyslide.sets, outfits and sliders); Build-Launcher and Generated.cs stop on a problem; test-build-generated |
+| `records/generated.json` | by hand | Build-Launcher (into the launcher), launcher GeneratedHere and GeneratedBuild, Build-Generated, Ship (its dry run) | Medium: the shipping machine builds the animation, body and outfit files from it once, and every release carries them | **held** (pandora.patches, bodyslide.sets, outfits and sliders); Build-Launcher and Generated.cs stop on a problem; test-build-generated |
 | `records/steam-build.json` | Check-Outside.ps1 | Check-Outside.ps1 | Low | none |
 | `records/update-creation-club.json` | Build-HarvestTable tooling | Build-HarvestTable, Build-HuntTable | Low (build time only) | none |
 | `records/upstream-not-taken.json` | by hand | people | Low | none |
@@ -45,20 +45,26 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `bans.json`, `pk.json` | site | site (and what it hands the game server at join) | **Critical**: authorization | **held**: a file that is there and will not read, or is not a table, shuts the door and the join pass (bans #2186, pk #2180), is never written over, and `/api/ready` answers 503 naming it |
 | `linked.json`, `sessions.json`, `signins.json` | site | site | High: identity and sign-in | **held** (#2180): never written over while it will not read; a broken `linked.json` also shuts the door and the join pass, since the site cannot tell who holds which character. The site logs NOT READY at start, `/api/ready` answers 503 naming each file, and Deploy-Docs asks it after every site deploy. The watchdog asks it every run and tells staff once when it fails, naming the file, and once when it reads again (#4448) |
 | `rules-accepted.json` | site, from the answer an alpha application sends with its ticket | site | Medium: who agreed to the rules | its own: never written over while it will not read (`noteRules`, `site/lib/store.js`) |
-| `settings.json` | site, from the launcher (POST /api/play/settings, #5939) | site, the launcher at start and before each Play | Medium: each account's settings files | its own: never written over while it will not read (`putJson`, `site/lib/store.js`), and a send then answers 503 so the launcher keeps its copy; only the names, sizes and count `site/lib/your-settings.js` allows |
+| `settings.json` | site, from the launcher (POST /api/play/settings, #5939) | site, the launcher at start and before each Play | Medium: each account's settings files | its own: never written over while it will not read (`putJson`, `site/lib/store.js`), and a send then answers 503 so the launcher keeps its copy; only the names and sizes `site/lib/your-settings.js` allows |
 | `signouts.json` | site | site | High: a sign out (#4405) | its own: a time per keyed account, never written over while it will not read, and while broken every staff sign in reads as signed out (`site/lib/auth.js`) |
 | `notes.json` | site | site | Medium: concurrent edits (#2188) | none |
 | `for-bot/inbox.json`, `for-bot/trouble.json` | site | site, bot (reports and Report a problem from the inbox, the staff channel's trouble posts) | Medium: concurrent edits (#2188) | none |
+| `for-bot/staff-announcements.json` | site | site and bot | High: authorized text and realm schedule | authenticated origin and destination world permission, immutable request id |
+| `staff-game-announcements.json` | site | site and authenticated destination game | High: authorized text and realm schedule | immutable event identity, target realm status receipts, 30-day retention |
+| `from-bot/staff-announcement-receipts.json` | bot | bot and site | High: confirmed announcement delivery | durable intent marker and exact channel/message receipt |
+| `staff-announcement-intents.json` | bot | bot | High: announcement delivery receipt reconciliation | no duplicate send after unknown outcome |
+| `for-bot/prayers.json` | site | site and bot | Private in-character prayers for the Aetherials | checked on save, removed by the account deletion and retention sweeps |
 | `results.json` | site, from staff marking test results in the hub | site | Low | one mark merges into the latest file; its author comes from the authenticated session, never the request (#5855). An unreadable file or refused save leaves existing marks unchanged |
 | `roster.json` | site, from what each game server's gamemode sends (POST /api/roster) | site (and each person's characters at join) | Medium | none |
 | `economy.json` | site, from each game server's hold economy count (POST /api/economy) | site (the hub's Hold economy page) | Low | none |
 | `session-logs/<session>.json` | site, from the launcher at the end of a play session | site (the hub), Read-LauncherStarts.ps1 | Medium: kept 365 days by the file's time, then deleted (#4432) | none |
 | `gallery.json`, `gallery-pending.json`, `gallery-reports.json`, `uploads/uploads.json` | site | site | Medium | none |
 | `takeback.json` | site, from an admin on the hub's Gold and trades page and from each game server's turn (POST /api/takeback, #6271) | site, each game server's take back block | Medium: what an admin asked to take back out of a character, and what the game server did | its own: each ask held to its shape (`cleanTakeBackAsk`, `site/lib/takeback.js`), never written over while it will not read (`putJson`); a game server marks each ask done on the character, so a lost answer is never taken twice |
+| `staff-role-policy-copies.json` | site, authenticated Dev Council request and keyed Main heartbeat | site and authenticated game servers | High: queued permission copy and requester account | exact source and target role policy revisions, expiry and matching receipt; bounded and aged |
 | `pcs.json` | site, from each join pass the launcher asks for (POST /api/play/pass, #6278) | site, for the Linked page | Medium: which accounts played from the same PC, a hash of a hash, 30 days | its own: only 64 hex characters from the launcher are kept, hashed again with the site's secret (`site/lib/pcs.js`), rows past 30 days dropped on every write and on the hourly sweep, never written over while it will not read (`putJson`) |
 | `files/files.json` (the downloads list) | by hand on the box; nothing in the repository writes it since the installer moved to its GitHub Release (#4824) | site (`/file/` and the Downloads page) | Medium: what `/file/` serves (#3798) | none |
 | `news.json` | the site (from the build Releases main has reached, #5801), Set-DevNews | site | Low | named on a bad read (#2119) |
-| `public/page-versions.json` | by hand, committed | site | Low | `site\tests\test-page-changed.js` |
+| `public/page-versions.json` | by hand, committed; since #8195 the privacy rows are added when the release or the deploy packs it (`scripts/dev/Check-PrivacyDay.js`) | site | Low | `site\tests\test-page-changed.js`, `tests\test-6537-landed-privacy.js` |
 | `config.json` (the site's own folder) | by hand on the box; the site writes its secret and password into it once when they are missing | site | High: holds secrets, never in the repository | never written over while it will not read (`site/lib/config.js`) |
 | `from-bot/lists.json` | bot (the known issues and roadmap it reads from GitHub) | site (its Known issues and Roadmap pages) | Low | none |
 | `joins.json` | bot | bot, `bot\backfill.py`, `bot\redraw.py` | Medium: each member's join number | none |
@@ -66,15 +72,21 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `open-tickets.json` | bot | bot | Medium | none |
 | `commands-synced.json` | bot | bot | Low | none |
 | `heartbeat.json` (the bot's data folder) | bot | Watch-Services.ps1 (the watchdog) | Medium: a bot that stops beating is said and restarted | none |
-| `report-posts.json`, `moderation-posts.json` | bot | bot | Message and channel IDs keyed by source fingerprints, so only linked copies go when their source records go | none |
-| `trouble-posts.json`, `news-said.json`, `restarts-said.json`, `staff-notices.json`, `problems-filed.json` | bot | bot | Low: what it has posted already, so nothing posts twice | none |
+| `report-posts.json`, `moderation-posts.json`, `prayer-posts.json` | bot | bot | Message and channel IDs keyed by source fingerprints, so only linked copies go when their source records go | none |
+| `trouble-posts.json`, `news-said.json`, `restarts-said.json`, `staff-notices.json`, `public-notices.json`, `problems-filed.json`, `forum-posts.json`, `see-all-panel.json` | bot | bot | Low: what it has posted already, so nothing posts twice | none |
 | `channel-setup.json`, `known-issues.json` | bot | bot | Low | none |
 | `rules-carried.json` | bot, when it sends its Member reaction message in `#rules` again under the rules (#6891) | bot | Medium: who reacted to the old message, counted as reacted until they react on the new one or take it off | never read on a guess: an unreadable file leaves Member as it is |
+| `test-marks.json` | bot, when a playtester or staff member marks a test task post (#8126) | bot | Medium: the Discord id of each person whose mark it wrote on the board, by post and result, so a mark is written once and a finding never filed twice | never read on a guess: an unreadable file writes no mark |
 | `bot.env.json` | Install-Bot | bot | Medium; holds a secret and is never in the repository | none |
 | `Thornswood-Admin/for-bot/github-token.json`, `Thornswood-Admin/for-site/github-token.json` | the box admin service (`scripts\vps\admin\admin.js`), every half hour (#5184) | bot (issues for #known-issues and Report a problem), site (its GitHub reads) | High: a GitHub token, never in the repository | each reader takes the token only while it has not ended |
 | `deletion-requests.json` (the site's data, the bot's data, each voice service) | Delete-Person.ps1 | site, bot and voice at their next start, which apply it and delete it (#2758) | High: a person's data leaving | none |
+| `wipe-requests\<server>-<stamp>.json` (the site's data) | Wipe-Saves.ps1, one for each server whose move finished | site, at its start and as an ask comes in for either door or the launcher's menu, which empties every account's list for that server in `linked.json` and deletes it (#7498) | High: which characters the menu offers and the door lets in after a wipe | the site leaves a file whose name, server, stamp or time is not a request as it is, and says so once |
 | `online.json` | the gamemode (each game server) | site, Deploy-Server, Deploy-DevGamemode, vps-time-wait (on the box) | Medium | none |
 | `thornswood-deploy.json` | Install-Bot, Install-Voice, Deploy-Server, Deploy-DevGamemode, Publish-Server (Artifact.ps1) | site, game servers, Publish-Server -PutBack | Low | a put-back holds it to the gamemode it came back with (#459) |
+
+## Game event state
+
+The private `events.json` register holds published and pending events, their character hosts, signup identities and staff reward decisions. It is written whole and stops on an unreadable register. A reward is recorded on the recipient's hidden character state in the same native inventory transaction; only the saved receipt allows the register to acknowledge it. Character deletion removes their events, signups and staff attribution from the register during the existing release pass.
 
 ## Version changes and rollback (#2180, #2176)
 
@@ -118,3 +130,5 @@ How each kind of JSON state takes a format change today, and how it is put back.
 Done: the box-side reads (#2404), the feed store's contracts (#2420) and holding every feed send to them (#2180), `bans.json` failing closed (#2186), and `pk.json`, `linked.json`, `sessions.json` and `signins.json` held with a readiness signal, `/api/ready` (#2180).
 
 No slice of #2180 is left. What the options above name (a version field on the site's files, atomic writes for the record writers, more clash checks) is a change of its own, taken only when a format change needs it.
+
+The Dev realm private `staff-restart-request.json`, `staff-restart-receipt.json` and `staff-restart-capability.json` hold one authorized maintenance request, its box acknowledgement and a capability heartbeat. A consumed request is removed before the restart, never replayed after an interruption. The Council-only view reads the current receipt without exposing the requester account.

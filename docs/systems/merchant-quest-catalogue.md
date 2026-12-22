@@ -1,12 +1,12 @@
 # Merchant quest catalogue
 
-There are **245 authored definitions** in
+There are **253 authored definitions** in
 `game/data/merchant-quests.json` and `game/data/merchant-ranked-quests.json`, covering all 240 merchant/rank slots
-for the 60 retained merchants. Four kill scenes are explicitly admitted
-by the pinned activation manifest, along with 241 delivery commissions.
+for the 60 retained merchants. Eleven kill scenes are explicitly admitted
+by the pinned activation manifest, along with 242 delivery commissions.
 The aggregate authoring file stays `active:false` and
 `complete:false`, so adding a draft does not enable it. Runtime includes the 23
-legacy definitions and ten bound routes plus these 245 offers. Source
+legacy definitions and ten bound routes plus these 252 offers. Source
 activation is not proof of a completed Dev deployment.
 
 Four scenes give Novice and Advanced Warriors and Mages different work. Ten
@@ -41,12 +41,26 @@ The offering references are `1a684:Skyrim.esm` (base `13b9c:Skyrim.esm`,
 book hold `whiterun`) and `1e7d6:Skyrim.esm` (base `1e7d5:Skyrim.esm`,
 book hold `winterhold`). These are exact retained roster bindings. The
 Advanced offers bind
-`31efc3:Riften Expansion.esp` (base `1d0769:Riften Expansion.esp`, book hold
+`4e0b3:Skyrim.esm` (base `136c5:Skyrim.esm`, book hold
 `riften`) and `1a672:Skyrim.esm` (base `13ba1:Skyrim.esm`, book hold
 `whiterun`), respectively. Their saved profession gates require Advanced
 Warrior or Mage standing. Neither is Master work or needs a Master half or
 school. These fill the two planned Advanced exceptions; they do not replace
 the class-gated Novice reservations or any owning-trade work.
+
+Each Warrior half and Mage school also has a dedicated Novice offer. These offer
+15 gold and return after six hours. They share the same daily gold cap as the
+original four scenes.
+
+| Standing | Merchant | Work |
+| --- | --- | --- |
+| Bulwark | Whiterun Smith | Two skeletons in Broken Fang Cave |
+| Berserker | Riften Smith | Two skeevers in the Ratway |
+| Destruction | Winterhold Enchanter | Two spiders in the Midden Dark |
+| Restoration | Whiterun Enchanter | One skeleton in Whiterun Catacombs |
+| Alteration | Windhelm Enchanter | Two mudcrabs at Mara's Eye Pond |
+| Conjuration | Dawnstar Enchanter | One wolf outside Shrouded Grove |
+| Illusion | Solitude Enchanter | Two wolves in Pinemoon Cave |
 
 ## Targets and their existing returns
 
@@ -178,7 +192,7 @@ buy table. That does not grant legacy supply or commission permission.
 | --- | --- | --- | --- | --- |
 | Straps for the forge | Whiterun Smith `1a67c:Skyrim.esm` | Platewright | 6 Leather `db5d2:Skyrim.esm` | `1033de:Skyrim.esm` |
 | Arrows for the hunt | Rift Woodworker `19dd0:Skyrim.esm` | Woodwright | 24 Iron Arrows `1397d:Skyrim.esm` | `b64f:Dawnguard.esm` |
-| Thread for mourning cloth | Falkreath Tailor `1939ba:aaaGraniteHill.esp` | Haberdasher | 4 Thread `6ce001:Update.esm` | `84a:MoreCraftableEquipment.esp` |
+| Thread for mourning cloth | Falkreath Tailor `19819:Skyrim.esm` | Haberdasher | 4 Thread `6ce001:Update.esm` | `84a:MoreCraftableEquipment.esp` |
 | A supper for the docks | Haafingar Cook `198a0:Skyrim.esm` | Hearthcook | 2 Salmon Steak `64b3b:Skyrim.esm` | `f4310:Skyrim.esm` |
 | Poultices for the marsh road | Hjaalmarch Alchemist `1aa61:Skyrim.esm` | Physicker | 2 Poultice `154c2:Thornswood-Content.esp` | `154c6:Thornswood-Content.esp` |
 
@@ -190,7 +204,7 @@ the customer need not be a Smith, Woodworker, Tailor or Cook.
 | --- | --- | --- | --- | --- |
 | A spare pick for the mine | Whiterun Smith `1a67c:Skyrim.esm` | Novice Miner | 1 Pickaxe `e3c16:Skyrim.esm` | `1548d:Thornswood-Content.esp` |
 | A spare pole for the lake | Rift Woodworker `19dd0:Skyrim.esm` | Novice Fisher | 1 Crude Fishing Pole `15498:Thornswood-Content.esp` | `1549c:Thornswood-Content.esp` |
-| Boots for the trail | Falkreath Tailor `1939ba:aaaGraniteHill.esp` | Novice Hunter | 1 Boots `d1921:Skyrim.esm` | `928:MoreCraftableEquipment.esp` |
+| Boots for the trail | Falkreath Tailor `19819:Skyrim.esm` | Novice Hunter | 1 Boots `d1921:Skyrim.esm` | `928:MoreCraftableEquipment.esp` |
 | Soup for the field hands | Haafingar Cook `198a0:Skyrim.esm` | Novice Farmer | 2 Potato Soup `353d:HearthFires.esm` | `3542:HearthFires.esm` |
 | Cotton for marsh-road dressings | Hjaalmarch Alchemist `1aa61:Skyrim.esm` | Novice Gatherer | 3 Tundra Cotton `3f7f8:Skyrim.esm` | Harvest `bb947:Skyrim.esm`, no crafting recipe |
 
@@ -283,8 +297,8 @@ apply to commission pay.
 
 ## Reward and activation limits
 
-One finish of each scene candidate creates **100 gold**. Their cooldowns alone permit
-at most **400 gold** in a half-open 24-hour window if all four could be completed
+One finish of each scene candidate creates **205 gold**. Their cooldowns alone permit
+at most **820 gold** in a half-open 24-hour window if all eleven could be completed
 by one character. This is an arithmetic upper bound before eligibility,
 travel, target availability and competition, not an approved aggregate
 economy budget or measured income. These scene rewards are
@@ -292,7 +306,7 @@ created at completion, like legacy scene rewards; they are not supply
 purchases from a finite purse. The bundled scene-accounting
 reserves rewards within 150 gold per character per rolling 24 hours.
 That additional limit is not a reason
-to call the 400-gold cooldown bound actual earnings or an account/world cap.
+to call the 820-gold cooldown bound actual earnings or an account/world cap.
 Commission pay is new gold at the staff's reward prices (see "Commission
 pay" above) and is not counted in that bound.
 
@@ -300,7 +314,23 @@ Further definitions need their own source evidence, reward/cadence review,
 bounded state, exact bindings and explicit pinned admission. All ten scarce-resource works and all seven retrievals have their bound specialists ([Appointed specialists for original work](merchant-legacy-offers.md)); aggregate authoring flags remain false. Existing
 accepted quests keep their original terms. Editing a draft or changing the
 aggregate flags does not enable another quest. Published definitions use
-stable hashes and IDs; changing an objective or reward needs a new ID.
+stable hashes and IDs; changing an objective or reward needs a new ID. A
+published definition whose goods nothing makes any more is retired: it
+comes off the activation manifest and the published list, and an accepted
+job of it is not finished. The four woodworker parcels that asked for
+Thornswood's Charcoal were retired that way when the kiln began making
+Skyrim's own Charcoal (#6726), and are offered again under new IDs. The
+Solitude Enchanter's and the Riften Smith's Advanced parcels asked for
+burial armour, which #4676 took out of crafting; at the wipe of 29 November
+2026 they came off both lists and the same specialists offer steel in their
+place under new IDs (#7488). The 210 generated parcels outside Whiterun read
+as a count before each good's record name, with variants in brackets; they
+were rewritten in plain English ("two pairs of Fur Boots", "three white Fur
+Cloaks") and republished under IDs ending in `-pack`, and their `-parcel`
+IDs were retired (#4163). Work a character holds under a retired ID stays
+listed at the trader that holds it as Retired work: it can be left without
+payment, which frees its place among their three open jobs, and is never
+turned in or paid.
 
 ## Commission persistence and admission
 
@@ -336,7 +366,7 @@ the current protocol does not preserve. Reconnecting does not move an already
 committed cooldown. Pending saves, missing goods and native inventory/stock
 capacity refusals preserve the accepted job and its original payment.
 
-The 241 delivery commissions add no actor, spawn, harvest, purse refill, new currency
+The 242 delivery commissions add no actor, spawn, harvest, purse refill, new currency
 or character inventory grant. Native inventory, pending-record and private
 ledger byte limits remain in force. No alpha reset is required for this slice.
 
@@ -349,11 +379,11 @@ follow only after their source prerequisites are complete.
 
 ## Runtime admission and recovery
 
-The four published scene IDs and their full authored hashes are pinned in
+The eleven published scene IDs and their full authored hashes are pinned in
 `merchant-quest-activation.json`. Published definitions are immutable; new
 deeds or rewards need new IDs while the old definitions remain available
-for accepted work. These are the four scene IDs admitted to the hot-reload bundle;
-the 241 delivery commissions have their separate permanent publication contract above.
+for accepted work. These are the eleven scene IDs admitted to the hot-reload bundle;
+the 242 delivery commissions have their separate permanent publication contract above.
 
 At acceptance, the server reserves the original reward in the same character
 property transaction as its objective and copied terms. At completion,

@@ -58,7 +58,7 @@ const accept = box.TOOLS && box.TOOLS.fisher ? box.TOOLS.fisher.accept : [];
 const outs = OURS.map(function (id) { return recipes.recipes[id].out; });
 yes("the poles that fish are what our three recipes make", accept.slice().sort().join() === outs.slice().sort().join());
 const BOOK = require('../../tests/gamemode-tables.js').table('RECIPES_BY_ID');
-const FUEL = require('../../tests/gamemode-tables.js').table('FUEL_BY_RECIPE');
+const FUEL = require('../../scripts/dev/Build-FuelTable.js').read().recipes;
 MOD.forEach(function (id) {
   yes("RECIPES_BY_ID refuses " + id + " as cut", !!BOOK[id] && /^Cut from the open book/.test(BOOK[id].nobody || ""));
   yes("  and FUEL_BY_RECIPE no longer burns charcoal for it", !Object.prototype.hasOwnProperty.call(FUEL, id));
@@ -87,6 +87,11 @@ try {
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
   fs.mkdirSync(path.join(tmp, "docs", "systems"), { recursive: true });
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "Write-CutItems.js"), path.join(tmp, "scripts", "dev", "Write-CutItems.js"));
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "DocSections.js"), path.join(tmp, "scripts", "dev", "DocSections.js"));
+  // The College's book by spell record, which it keeps a staff by (#9612).
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "GamemodeTables.js"), path.join(tmp, "scripts", "dev", "GamemodeTables.js"));
+  fs.mkdirSync(path.join(tmp, "game", "gamemode-tables"), { recursive: true });
+  fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode-tables", "SPELL_IDS.json"), path.join(tmp, "game", "gamemode-tables", "SPELL_IDS.json"));
   fs.copyFileSync(path.join(REPO_DIR, "game", "data", "recipes.json"), path.join(tmp, "game", "data", "recipes.json"));
   // The cut file as it was before #1766: the three poles not in it, and the
   // first pass's kept count.

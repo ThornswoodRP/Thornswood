@@ -127,6 +127,168 @@ public sealed partial class AgentTests
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
     }
 
+    static byte[] DroppedRecord(int revision, string name, string why) => B(new JsonObject
+    {
+        ["version"] = 1, ["collection"] = "7essxf", ["revision"] = revision,
+        ["dropped"] = new JsonArray(new JsonObject { ["name"] = name, ["mod"] = 1, ["why"] = why }),
+    }.ToJsonString());
+
+    // A revision that takes a plugin out (#4069): the Release commit's
+    // records/collection-dropped.json names it for that commit's revision,
+    // so the order may leave it out, and no other (27 Nov 2026: revision 13
+    // took McmRecorder.esp out, and every drop had been refused).
+    [Fact]
+    public async Task APluginTheRevisionTakesOutLeavesTheOrder()
+    {
+        var (a, gh, s, _, _, seen) = MakeOrder();
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = DroppedRecord(8, "Thornswood.esp", "its forms are its menu");
+        BotRelease(gh, "build-5", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-5\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
+        Assert.Contains("Thornswood.esp leaves the server's order: records/collection-dropped.json takes it out with 7essxf revision 8", log);
+        Assert.Equal(new[] { "Skyrim.esm", Eyes }, OrderOf(s).Select(ServerOrder.NameOf));
+        Assert.Equal(new[] { "Skyrim.esm", Eyes }, seen()!["loadOrder"]!.AsArray().Select(x => ServerOrder.NameOf(x!.GetValue<string>())));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+        // The engine is told its forms can go, so a save naming one loads.
+        Assert.Contains("Thornswood.esp goes in forgetPlugins", log);
+        Assert.Equal(new[] { "Thornswood.esp" }, ForgetOf(s));
+        Assert.Equal(new[] { "Thornswood.esp" }, seen()!["forgetPlugins"]!.AsArray().Select(x => x!.GetValue<string>()));
+    }
+
+    static List<string> ForgetOf(FakeServer s) =>
+        JsonNode.Parse(s.Read("server-settings.json"))!["forgetPlugins"] is JsonArray a ? a.Select(x => x!.GetValue<string>()).ToList() : new();
+
+    [Fact]
+    public void ForgetPluginsKeepsWhatWasForgottenAndLetsGoOfWhatLoadsAgain()
+    {
+        var root = Temp(); var stage = Temp(); var store = Temp();
+        Directory.CreateDirectory(Path.Combine(root, ServerPlugins.Dir));
+        foreach (var n in new[] { "Skyrim.esm", "A.esp", "B.esp" }) File.WriteAllBytes(Path.Combine(root, ServerPlugins.Dir, n), B("plugin " + n));
+        File.WriteAllText(Path.Combine(root, ServerOrder.Settings), new JsonObject
+        {
+            ["loadOrder"] = new JsonArray("Skyrim.esm", "A.esp", "B.esp"),
+            ["forgetPlugins"] = new JsonArray("Old.esp", "A.esp"),
+        }.ToJsonString());
+        var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("A.esp", B("plugin A.esp")), ("B.esp", B("plugin B.esp"))));
+        var lines = new List<string>();
+        var move = ServerOrder.Stage(root, new[] { "Skyrim.esm", "A.esp" }, record, store, stage, Array.Empty<string>(), lines.Add, new[] { "B.esp" });
+        var staged = JsonNode.Parse(File.ReadAllText(move.Files[ServerOrder.Settings]))!;
+        Assert.Equal(new[] { "Old.esp", "B.esp" }, staged["forgetPlugins"]!.AsArray().Select(x => x!.GetValue<string>()));
+        Assert.Contains(lines, l => l.Contains("A.esp leaves forgetPlugins"));
+    }
+
+    // A Skyrim.ccc plugin the order adds (docs/LOAD-ORDER-MOVE.md) is a file
+    // of Skyrim itself: no collection store holds it, and the box has no
+    // Skyrim. It and its archive come from the box's game archive store,
+    // where Send-GameArchives.ps1 puts them, held to the records.
+    const string Fish = "ccBGSSSE001-Fish.esm";
+    const string FishBsa = "ccBGSSSE001-Fish.bsa";
+    static readonly byte[] FishEsm = B("the game's fish"), FishArchive = B("its archive");
+
+    static byte[] CreationDoc(byte[] esm) => B(new JsonObject
+    {
+        ["version"] = 1,
+        ["plugins"] = new JsonArray(new JsonObject { ["name"] = Fish, ["size"] = esm.Length, ["sha256"] = Sha(esm), ["sha1"] = Sha1(esm) }),
+    }.ToJsonString());
+
+    static byte[] SkyrimFilesDoc(byte[] esm, byte[] bsa) => B(new JsonObject
+    {
+        ["files"] = new JsonObject
+        {
+            ["Data\\" + Fish] = new JsonObject { ["bytes"] = esm.Length, ["sha1"] = Sha1(esm) },
+            ["Data\\" + FishBsa] = new JsonObject { ["bytes"] = bsa.Length, ["sha1"] = Sha1(bsa) },
+        },
+    }.ToJsonString());
+
+    static string Sha1(byte[] b) => Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(b));
+
+    (string root, string game, ServerOrder.Collection record, Dictionary<string, ServerOrder.Creation> creation) FishServer()
+    {
+        var root = Temp(); var game = Temp();
+        Directory.CreateDirectory(Path.Combine(root, ServerPlugins.Dir));
+        foreach (var n in new[] { "Skyrim.esm", "A.esp" }) File.WriteAllBytes(Path.Combine(root, ServerPlugins.Dir, n), B("plugin " + n));
+        var plugins = Path.Combine(root, ServerPlugins.Dir).Replace('\\', '/');
+        File.WriteAllText(Path.Combine(root, ServerOrder.Settings), new JsonObject { ["loadOrder"] = new JsonArray(plugins + "/Skyrim.esm", plugins + "/A.esp") }.ToJsonString());
+        Directory.CreateDirectory(Path.Combine(game, ServerOrder.CreationFolder));
+        File.WriteAllBytes(Path.Combine(game, ServerOrder.CreationFolder, Fish), FishEsm);
+        File.WriteAllBytes(Path.Combine(game, ServerOrder.CreationFolder, FishBsa), FishArchive);
+        var record = ServerOrder.ReadRecord(CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("A.esp", B("plugin A.esp"))));
+        return (root, game, record, ServerOrder.ReadCreation(CreationDoc(FishEsm), SkyrimFilesDoc(FishEsm, FishArchive)));
+    }
+
+    [Fact]
+    public void ASkyrimCccPluginTheOrderAddsComesFromTheGameStoreWithItsArchive()
+    {
+        var (root, game, record, creation) = FishServer();
+        var lines = new List<string>();
+        var move = ServerOrder.Stage(root, new[] { "Skyrim.esm", Fish, "A.esp" }, record, Temp(), Temp(), Array.Empty<string>(), lines.Add, null, creation, game);
+        Assert.Equal(FishEsm, File.ReadAllBytes(move.Files[ServerPlugins.Dir + "/" + Fish]));
+        Assert.Equal(FishArchive, File.ReadAllBytes(move.Files[ServerPlugins.Dir + "/" + FishBsa]));
+        Assert.Equal(new[] { "Skyrim.esm", Fish, "A.esp" }, move.Entries.Select(ServerOrder.NameOf));
+        Assert.Equal(Path.Combine(root, ServerPlugins.Dir).Replace('\\', '/') + "/" + Fish, move.Entries[1]);
+        Assert.Contains(lines, l => l.Contains($"{Fish} from the box's store of the game's own files"));
+        // A server that holds them already at those bytes takes nothing.
+        File.WriteAllBytes(Path.Combine(root, ServerPlugins.Dir, Fish), FishEsm);
+        File.WriteAllBytes(Path.Combine(root, ServerPlugins.Dir, FishBsa), FishArchive);
+        var again = ServerOrder.Stage(root, new[] { "Skyrim.esm", Fish, "A.esp" }, record, Temp(), Temp(), Array.Empty<string>(), _ => { }, null, creation, game);
+        Assert.Equal(new[] { ServerOrder.Settings }, again.Files.Keys.ToArray());
+    }
+
+    [Theory]
+    [InlineData("no plugin in the store")]
+    [InlineData("no archive in the store")]
+    [InlineData("other bytes in the store")]
+    public void ASkyrimCccPluginTheStoreLacksIsRefusedSayingWhy(string how)
+    {
+        var (root, game, record, creation) = FishServer();
+        var dir = Path.Combine(game, ServerOrder.CreationFolder);
+        if (how == "no plugin in the store") File.Delete(Path.Combine(dir, Fish));
+        if (how == "no archive in the store") File.Delete(Path.Combine(dir, FishBsa));
+        if (how == "other bytes in the store") File.WriteAllBytes(Path.Combine(dir, Fish), B("another fish"));
+        var e = Assert.Throws<InvalidDataException>(() => ServerOrder.Stage(root, new[] { "Skyrim.esm", Fish, "A.esp" }, record, Temp(), Temp(), Array.Empty<string>(), _ => { }, null, creation, game));
+        Assert.Contains($"the Release's order adds {Fish}, a file of Skyrim itself, and {(how == "no archive in the store" ? FishBsa : Fish)} is not on the server or in the box's store", e.Message);
+        Assert.Contains("Send-GameArchives.ps1", e.Message);
+        Assert.False(File.Exists(Path.Combine(root, ServerPlugins.Dir, Fish)));
+    }
+
+    [Fact]
+    public void TheCreationRecordIsHeldToTheGamesOwnBytes()
+    {
+        Assert.Empty(ServerOrder.ReadCreation(null, null));
+        Assert.Empty(ServerOrder.ReadCreation(B("{\"version\":1,\"plugins\":[]}"), null));
+        var c = ServerOrder.ReadCreation(CreationDoc(FishEsm), SkyrimFilesDoc(FishEsm, FishArchive))[Fish];
+        Assert.True(c.Plugin.Sha256);
+        Assert.Equal(FishBsa, c.Archive!.Name);
+        Assert.Throws<InvalidDataException>(() => ServerOrder.ReadCreation(CreationDoc(FishEsm), null));
+        Assert.Throws<InvalidDataException>(() => ServerOrder.ReadCreation(CreationDoc(FishEsm), SkyrimFilesDoc(B("another fish"), FishArchive)));
+        Assert.Throws<InvalidDataException>(() => ServerOrder.ReadCreation(B("{\"version\":1,\"plugins\":[{\"name\":\"Other.esm\",\"size\":1}]}"), SkyrimFilesDoc(FishEsm, FishArchive)));
+    }
+
+    [Theory]
+    [InlineData("another revision")]
+    [InlineData("no why")]
+    public async Task ADropTheRecordDoesNotLetGoLeavesItAsItWas(string how)
+    {
+        var (a, gh, s, _, _, seen) = MakeOrder();
+        var before = s.Read("server-settings.json");
+        gh.Contents[ServerOrder.DroppedRecord + "@" + Commit] = how == "another revision"
+            ? DroppedRecord(7, "Thornswood.esp", "its forms are its menu")
+            : DroppedRecord(8, "Thornswood.esp", " ");
+        BotRelease(gh, "build-6", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue("Skyrim.esm", Eyes) });
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-6\"}");
+        await a.Pass("dev", default);
+        var last = gh.Last(id)!;
+        Assert.Equal("failure", (string)last["state"]!);
+        Assert.StartsWith("not applied: the load order: ", (string)last["description"]!);
+        Assert.Contains(how == "another revision" ? "leaves out Thornswood.esp, which the server loads" : "without a plugin's file name and why it can go",
+            s.Read(Path.Combine("data", $"deploy-{id}.log")));
+        Assert.Null(seen());
+        Assert.Equal(before, s.Read("server-settings.json"));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
     [Fact]
     public async Task ARecordThatCannotBeReadIsAnErrorAndNothingMoves()
     {

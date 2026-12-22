@@ -10,9 +10,13 @@ let pass=0,fail=0;
 function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);ok?pass++:fail++;}
 function rig(){
   const p=makePage(),clock={now:1800000000000},timers=[];
+  let refresher=null;
   p.win.Date=class extends Date{static now(){return clock.now;}};
   p.win.setTimeout=(fn,ms)=>{const timer={fn,at:clock.now+ms};timers.push(timer);return timer;};
   p.win.clearTimeout=timer=>{const i=timers.indexOf(timer);if(i>=0)timers.splice(i,1);};
+  p.win.setInterval=(fn,ms)=>{if(ms===4000)refresher=fn;return 1;};
+  p.win.clearInterval=()=>{refresher=null;};
+  p.refresh=()=>{if(refresher)refresher();};
   p.run('bridge',bridge);p.run('box',source);
   let view={open:true,hold:'windhelm',where:'Windhelm',rows:[],pack:[],packGold:100,mineGold:0,at:1};
   const api=p.win.thornswoodBox;
@@ -43,7 +47,8 @@ function rig(){
   yes('the same token on another box cannot acknowledge the deposit',p.sent.length===1&&p.waiting());
   p.reply({hold:'windhelm',goldRequest:token,said:'Gold put in.',at:5});
   yes('the matching box receipt restores its controls',!p.waiting());
-  p.click();const next=p.token();
+  // The view went to another box and back, so its fields are new (#4475): type the amount again.
+  p.amount('10');p.click();const next=p.token();
   yes('a fresh press after the answer sends a distinct request',p.sent.length===2&&next!==token);
   p.reply({goldRequest:token,at:6});p.click();
   yes('a stale earlier receipt cannot release a newer deposit',p.sent.length===2&&p.waiting());
@@ -102,5 +107,14 @@ for(const key of ['Enter',' ']){
   const p=rig();p.win.thornswoodNet.say=line=>{p.sent.push(line);p.reply({goldRequest:line.split(' ')[3],said:'Gold put in.',at:2});return true;};
   p.click();p.advance(30001);
   yes('a synchronous receipt wins over the later missing-answer timer',p.sent.length===1&&!p.waiting()&&!/No answer arrived/.test(p.local()));
+}
+{
+  const p=rig();p.refresh();
+  yes('the open box requests an updated private view',p.sent[0]==='/dropbox refresh');
+  p.click();p.refresh();
+  yes('refresh never interferes with the outstanding deposit',p.sent.length===2&&p.waiting());
+  p.win.thornswoodBox.close();p.refresh();
+  p.reply({refresh:true,at:2,packGold:90});
+  yes('closing cancels refresh and a late reply cannot reopen the box',p.sent.length===2&&!p.win.thornswoodBox.isOpen());
 }
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

@@ -11,27 +11,47 @@ everything short of that, and the step just before it.
 
 1. Sound. No open wound.
 2. Hurt. One or more wounds.
-3. Down. Health would have hit zero. You cannot fight or cast. You can
-   talk.
+3. Down. Health would have hit zero. You can crawl and talk. You
+   cannot stand, run, jump, fight or cast.
 4. Up, still hurt, if someone stabilizes you.
-5. The temple, if nobody does and the rules allow the wake. The wounds
-   come with you. The temple stopped the death. It did not wash the cuts.
+5. The temple, if nobody does and the rules allow the wake. The temple
+   cleans and closes your cuts, bites and burns. A break, a crooked heal
+   and a disease come with you.
 
 ## Down
 
-The clock is 3 real minutes.
+The clock is 1 real minute. It was 3 until Patrick said on 30 November
+that the wait was far too long (#7705). It is a staff setting now, from 1
+to 30 minutes, set on the Office tab of the Esc menu with no release; a change is
+for the next person to go down (#6409).
+
+While you are down, anybody beside you can open your pack and take from
+it, without sneaking: look at you and press the Rob key, which reads Open
+their pack (Patrick, 20 Dec 2026, #9546). They take what you carry and do
+not wear, under the same take limit as a body. Once you are up, the pack
+shuts.
 
 If the world did it (a draugr, a fall, a fire with no killer), and
-nobody stabilizes you, you wake in the temple with the wounds you had.
+nobody stabilizes you, you wake in the temple with the breaks and
+diseases you had.
 
-If another person did it, the 3 minutes are when the question gets
-asked, out of character. Death and a loss that rewrites you need a yes.
-That rule is [Death](death.md). Silence is the temple, with the wounds
-you already had, and no new loss.
+If another person did it, that minute is when the question gets asked,
+out of character. Death and a loss that rewrites you need a yes.
+That rule is [Death](death.md). Silence is the temple, with the breaks
+and diseases you already had, and no new loss. The staff in the world
+are told at once, and can hold your clock while they ask; your panel
+says so (#6409).
 
-Stabilize with a bandage, a healing spell, or a potion. Health returns
-to 25% of its max, not to full. The potion is still the sip in
-[Potions](potions.md).
+Anybody near you can help you up with nothing in hand. A bandage, a
+healing spell or a healing potion gets you up too. Health returns to 25%
+of its max, not to full. A hand up does not stop a bleed; a bandage or a
+healing spell does. The potion is still the sip in [Potions](potions.md).
+
+You can give up instead of waiting. You wake in the temple now, the same
+as when the clock runs out, with the breaks and diseases you had. On main
+on 28 and 29 November eight people went down and none got back up,
+because every way up took an item or a spell, and there was no way out
+but the clock (#7705).
 
 ## The wounds
 
@@ -69,7 +89,8 @@ undo it. It does not need a separate agreement.
 **Agreed.** A hand, an eye, a scar they will be known by. Asked first,
 out of character, the same as a death. Once agreed, a potion does not
 clear it. A missing hand is the arm break's refusal, permanent. A
-missing eye is -20% damage with a bow or a spell. Melee is unchanged.
+missing eye is -20% damage with a bow or a Destruction spell. Melee is
+unchanged.
 The scar is a line other people can be told when they look at you. It
 is not a hidden stat.
 
@@ -118,12 +139,12 @@ inside one of the temples the wake uses, which sets breaks and clears
 a crooked heal. A remedy closes a cut the way a bandage does,
 clears one ordinary disease, wound fever first, and ends a hangover
 (see [Drink](drink.md)). A hangover counts as something to tend, so
-the H line and Tend their wounds are offered for it too.
+the H line and Treat are offered for it too.
 
 Your own wounds are tended from the inventory: while you have one
 somebody could tend, a line at the bottom names H, and H opens a panel
 of your wounds with a button for each treatment you can give.
-Somebody else's are tended from the look prompt: Tend their wounds, on
+Somebody else's are tended from the look prompt: Treat, on
 X, opens the same panel for them, within about 4 metres. Torn cloth and
 setting a bone take no item. A bandage, a splint, a poultice or a
 remedy comes out of your pack only when it helps a wound.
@@ -153,20 +174,46 @@ a bite or a break with it for a scene.
 Going down is the server's. Health that would reach nothing leaves a
 person down instead (#4607): the engine asks before the death, and the
 server keeps them at a sliver of health with nothing of a death sent.
-While down, fighting and casting are off on their own machine and they
-lie in the bleedout pose; talking is theirs. Somebody else's bandage,
-from Tend their wounds, a healing spell landing on them, or a healing
-potion they drink stands them up at 25%, or what they have if that is
-more. A blow on somebody down does not kill them, and nobody bleeds
-while down. After 3 minutes the death goes through, and the wake is
-the temple's with the wounds they had. A potion brewed at a lab does
-not stand anybody up yet (#6407).
+While down they crawl: they lie in the bleedout pose and move in it
+(Patrick, 30 November: "you should be able to crawl just not get up,
+run, jump, use a weapon, magic", and "the crawling animation thing we
+had before was great it's just people could glitch it and get up").
+Fighting, casting, sneaking and pressing things are held on their own
+machine; walking, talking, looking round and the menus are theirs. The
+pose is only an animation, so anything that took the body out of it
+stood them up, able to run but not to attack: a stagger (Break and
+Wreck staggered people who were down), a hit's recoil, a jump, a
+sprint, a change of stance. Their own game now refuses those while they
+are down, Break and Wreck pass people who are down by, and the pose is
+played again only after a load, not at every outdoor cell, which threw
+a crawling body flat again (#7705). Help them up, on Treat, needs nothing in hand;
+somebody else's bandage from the same panel, a healing spell landing on
+them, or a healing potion they drink, bought or brewed at a lab (#6407),
+stands them up as well, at 25%, or what they have if that is more. Their
+own panel opens when they go down, with the time left and Give up, and
+shuts when they are up; H in the
+inventory opens it again. A blow on somebody down does not kill them and
+opens no wound, and nobody bleeds while down. After 1 minute, or at Give
+up, the death goes through, and the wake is the temple's with the breaks
+and diseases they had.
 
-Not in yet:
+Staff /heal stands somebody down back up, and clears every cut, bite,
+burn and break, a crooked heal, every disease and a hangover, along with
+the health, magicka and stamina bars (#7705). An agreed loss stays.
 
-- Staff seeing who is down, confirming the outcome, and changing the
-  downed minutes from the staff panel (#6409). Until then the clock is
-  3 minutes for everybody, and silence is the temple.
+Staff see who is down on the Office tab of the Esc menu, under Who is down
+(#6409): each person down in the world, where they are, the time left
+or who holds their clock, and whether the world or a person put them
+down, by name. Stand up stands them up as a hand up does, Wake now lets
+the death through now (asked twice), and Hold the clock stops it while
+the question is asked, until Let the clock run starts it again from
+what it had. Nobody settles their own down, and every press is in the
+staff log. When a person puts somebody down, the staff in the world are
+told at once. The card also sets the downed minutes, from 1 to 30,
+which the server keeps in `down-minutes.json` in its private folder and
+reads at every load: a change is for the next person to go down, and a
+clock already running keeps its own. Who decides is whoever on staff
+presses; nobody is named in code (decided 17 October).
 
 A broken arm makes a block cost twice the stamina and a broken leg
 refuses sprint, for as long as the break lasts, splinted or not.

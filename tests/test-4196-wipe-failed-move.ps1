@@ -59,6 +59,12 @@ function Die(`$m) { [void]`$said.Add('STOP. ' + `$m); throw 'DIED' }
 function Get-ThornswoodHoldScript { param([string]`$Script) 'function Clear-ThornswoodHold {}' }
 `$ThornswoodReleaseList = ''
 `$ThornswoodWorld = ''
+`$FreshLedger = ''
+`$WipeRequest = ''
+`$WipeUndo = ''
+`$Undo = ''
+`$serverOfLit = "'C:\Thornswood-Server-Dev' = 'dev'"
+`$siteDataLit = "'C:\Thornswood-Docs\data'"
 `$rootsLit = "'C:\Thornswood-Server-Dev'"
 `$tasksLit = "'Thornswood Dev Server'"
 `$movesLit = "'world','private\characters.json'"

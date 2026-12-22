@@ -23,8 +23,24 @@
     4. Ensure-ShipRequiredData and Save-ShipUiHashedAssets (Ship-Rules.ps1)
        put game\required-data and the front's hashed asset list in, as
        Publish-Update.ps1 does before it packs.
-    5. Every file under Game, but *.pdb, goes into game.zip, and
-       game-files.json lists each with its size and sha256.
+    5. Every file under Game, but *.pdb and the locked files, goes into
+       game.zip, and game-files.json lists each with its size and sha256.
+
+  THE LOCKED FILES (#4571, Patrick, 15 Dec 2026). The files the ship root
+  builds (Ship-Rules.ps1 Test-ShipLocked: the behaviour files, the bodies and
+  the outfits) are part Bethesda's, and go out only from thornswood.net to a
+  launcher the site lets in, never on GitHub. So New-FeedRoot.ps1 runs with
+  -Locked Skip and fetches none of them, a copy found in Game anyway never
+  goes into the zip, and game-files.json names each under "locked" (path,
+  size, sha256) from the record's own list (record\locked.json) and any copy
+  in Game. The signed list vouches for them like any file; the launcher
+  fetches each from the site after sign-in (launcher\app\LockedFiles.cs).
+  A locked path is never gone: the launcher would delete what it fetched.
+  The zip carries Data/Platform/thornswood-locked.txt, one line a locked
+  file (sha256, size, path), so a release that changes only locked files
+  still changes the zip's sha256, which is what decides whether a new
+  Velopack package is made (MergeRelease.ps1), and launchers are given the
+  new list.
 
   WHY NO OTHER FILTER. Each file in the folder is either one the dev feed's
   last release recorded, which Ship-Rules passed when that release was
@@ -41,8 +57,9 @@
 
   game-files.json:
       { schema: 1, commit, channel: "dev", from: <the record id staged>,
-        files: [ { path: "Data/...", size, sha256 } ],
-        gone:  [ { path: "Data/...", value } ] }
+        files:  [ { path: "Data/...", size, sha256 } ],
+        gone:   [ { path: "Data/...", value } ],
+        locked: [ { path: "Data/...", size, sha256 } ] }
 
   WHAT IS GONE. On dev the launcher takes the game files out of the Velopack
   package (launcher/app/SyncPackage.cs), so the list also says which files
@@ -58,8 +75,9 @@
     - every entry of the Release before's own gone list with a sha256 for a
       value and no word in this record, so a launcher that skipped releases
       still takes out what each of them dropped.
-  A path this list ships is never gone. The record's word on a path goes
-  over the Release before's.
+  A path this list ships is never gone, and neither is one the launcher
+  makes or builds on each computer (Ship-Rules' Test-ShipMadeHere, #4798).
+  The record's word on a path goes over the Release before's.
 
   Talks to the site (https) and, through New-FeedRoot and Build-Front, to
   GitHub and the npm registry. Never to the VPS. Writes only under -Root and
@@ -108,11 +126,12 @@ function Stop-Build([string]$Why) { Write-Host "::error title=Game files::$Why";
 
 if (-not $Commit) { $Commit = "$(git -C $RepoDir rev-parse HEAD)".Trim() }
 if ($Commit -notmatch '^[0-9a-f]{40}$') { Stop-Build "the commit '$Commit' is not 40 hex" }
-if (-not $Root) { $Root = Join-Path ([IO.Path]::GetTempPath()) 'thornswood-game-files' }
+if (-not $Root) { $Root = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('thornswood-game-files-' + $Commit.Substring(0, 12)) }
 $game = Join-Path $Root 'Game'
 
 . (Join-Path $Here 'Read-JsonFile.ps1')
 . (Join-Path $Here 'Release-Baseline.ps1')
+. (Join-Path $Here 'Ship-Rules.ps1')
 
 $from = ''
 if (-not $SkipStage) {
@@ -123,7 +142,7 @@ if (-not $SkipStage) {
     $from = [string]$ptr.id
 
     Say "dev's last release, $from, from the site" 'Cyan'
-    try { & (Join-Path $Here 'New-FeedRoot.ps1') -Channel dev -Root $Root }
+    try { & (Join-Path $Here 'New-FeedRoot.ps1') -Channel dev -Root $Root -Locked Skip }
     catch { Stop-Build ('dev''s last release could not be staged from the site: ' + $_.Exception.Message) }
 
     Say 'the front, from the pinned fork commit' 'Cyan'
@@ -135,7 +154,6 @@ if (-not $SkipStage) {
     & (Join-Path $Here 'Go.ps1') -Game $game -SkipServer 6>$null | Out-Null
     if ($LASTEXITCODE -ne 0) { Stop-Build 'Go.ps1 could not find files this repository has (it exits 1 for a tracked file it cannot find); run it alone to see which' }
 
-    . (Join-Path $Here 'Ship-Rules.ps1')
     try {
         $req = @(Ensure-ShipRequiredData $game $RepoDir)
         if ($req.Count) { Say ('  required data placed: ' + ($req -join ', ')) 'DarkGray' }
@@ -149,10 +167,40 @@ if (-not (Test-Path -LiteralPath $game -PathType Container)) { Stop-Build "there
 # ---- the list and the zip
 $listed = (Get-Item -LiteralPath $game).FullName.TrimEnd([IO.Path]::DirectorySeparatorChar)
 $entries = New-Object System.Collections.Generic.List[object]
+# THE LOCKED FILES (header): named, never zipped. The record's list first,
+# then any copy in Game by its own bytes.
+$locked = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::OrdinalIgnoreCase)
+$lockedFile = Join-Path (Join-Path $Root 'record') 'locked.json'
+if (Test-Path -LiteralPath $lockedFile -PathType Leaf) {
+    $ld = ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($lockedFile)) $lockedFile
+    foreach ($l in @($ld.files)) {
+        $lp = ([string]$l.path).Replace('\', '/')
+        $ls = ([string]$l.sha256).ToLowerInvariant()
+        if (-not $lp -or $ls -notmatch '^[0-9a-f]{64}$') { Stop-Build "$lockedFile names a locked file without a path and a sha256" }
+        if (-not (Test-ShipLocked $lp)) { Stop-Build "$lockedFile names $lp, which Ship-Rules.ps1 does not lock" }
+        $locked[$lp] = [ordered]@{ path = $lp; size = [int64]$l.size; sha256 = $ls }
+    }
+} elseif (-not $SkipStage) { Stop-Build "New-FeedRoot.ps1 left no list of the locked files at $lockedFile" }
 foreach ($f in @(Get-ChildItem -LiteralPath $listed -Recurse -File -Force)) {
     $rel = $f.FullName.Substring($listed.Length + 1).Replace('\', '/')
     if ($rel -like '*.pdb') { continue }
+    if (Test-ShipLocked $rel) {
+        $locked[$rel] = [ordered]@{ path = $rel; size = [int64]$f.Length; sha256 = (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+        continue
+    }
     $entries.Add([pscustomobject]@{ Path = $rel; Full = $f.FullName; Size = $f.Length })
+}
+# The locked list as a file of the zip (header, THE LOCKED FILES).
+$lockedNote = 'Data/Platform/thornswood-locked.txt'
+foreach ($e in @($entries | Where-Object { $_.Path -eq $lockedNote })) { [void]$entries.Remove($e) }
+if ($locked.Count) {
+    $notePaths = [string[]]@($locked.Keys)
+    [Array]::Sort($notePaths, [StringComparer]::Ordinal)
+    $noteLines = @('# The files Thornswood sends only from thornswood.net, to a launcher it lets in (#4571).')
+    foreach ($lp in $notePaths) { $noteLines += ('{0} {1} {2}' -f $locked[$lp].sha256, $locked[$lp].size, $lp) }
+    $noteFull = Join-Path $Root 'thornswood-locked.txt'
+    [IO.File]::WriteAllText($noteFull, (($noteLines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+    $entries.Add([pscustomobject]@{ Path = $lockedNote; Full = $noteFull; Size = (Get-Item -LiteralPath $noteFull).Length })
 }
 if ($entries.Count -eq 0) { Stop-Build "the game folder at $game holds no files" }
 # Ordinal, so every machine sorts the same; Sort-Object's culture order is not.
@@ -213,20 +261,41 @@ if ($PreviousList) {
         if ($fs256 -notmatch '^[0-9a-f]{64}$') { Stop-Build "$PreviousList lists $fp without a sha256" }
         $gone[$fp] = $fs256
     }
+    # The locked files it named (THE LOCKED FILES) go the same way when this
+    # release names them no more.
+    if ($prevDoc.PSObject.Properties['locked']) {
+        foreach ($f in @($prevDoc.locked)) {
+            $fp = ([string]$f.path).Replace('\', '/')
+            $fs256 = ([string]$f.sha256).ToLowerInvariant()
+            if ($fs256 -notmatch '^[0-9a-f]{64}$') { Stop-Build "$PreviousList lists the locked $fp without a sha256" }
+            $gone[$fp] = $fs256
+        }
+    }
 }
 foreach ($k in @($recordMap.Keys)) {
     if ($k.StartsWith(':gone:')) { $gone[$k.Substring(6).Replace('\', '/')] = [string]$recordMap[$k] }
 }
 foreach ($e in $arr) { [void]$gone.Remove($e.Path) }
+# What the launcher makes or builds on each computer is never gone (#4798),
+# whichever list named it: the launcher would delete it at the update and make
+# it again at the next Play. Publish-Update.ps1 holds its records to the same.
+foreach ($gp in @($gone.Keys)) { if (Test-ShipMadeHere $gp) { [void]$gone.Remove($gp) } }
+# Nor is a locked file (THE LOCKED FILES): it is in no zip, and the launcher
+# would delete the copy it fetched from the site.
+foreach ($gp in @($gone.Keys)) { if ($locked.ContainsKey($gp)) { [void]$gone.Remove($gp) } }
 $goneList = New-Object System.Collections.Generic.List[object]
 $gonePaths = [string[]]@($gone.Keys)
 [Array]::Sort($gonePaths, [StringComparer]::Ordinal)
 foreach ($gp in $gonePaths) { if ($gp) { $goneList.Add([ordered]@{ path = $gp; value = $gone[$gp] }) } }
 
-$doc = [ordered]@{ schema = 1; commit = $Commit; channel = 'dev'; from = $from; files = $list.ToArray(); gone = $goneList.ToArray() }
+$lockedPaths = [string[]]@($locked.Keys)
+[Array]::Sort($lockedPaths, [StringComparer]::Ordinal)
+$lockedList = @(foreach ($lp in $lockedPaths) { $locked[$lp] })
+$doc = [ordered]@{ schema = 1; commit = $Commit; channel = 'dev'; from = $from; files = $list.ToArray(); gone = $goneList.ToArray(); locked = $lockedList }
 $listPath = Join-Path $Out 'game-files.json'
 [IO.File]::WriteAllText($listPath, ($doc | ConvertTo-Json -Depth 5 -Compress), (New-Object Text.UTF8Encoding($false)))
 $mb = (Get-Item -LiteralPath $zipPath).Length / 1MB
 Say ("game files: {0} file(s) in {1} ({2:N1} MB), built over dev release {3}" -f $list.Count, $zipName, $mb, $(if ($from) { $from } else { '(none staged)' })) 'Green'
 Say ("  {0} path(s) the release no longer ships are listed as gone" -f $goneList.Count) 'DarkGray'
+Say ("  {0} locked file(s) named, not zipped: the launcher takes them from thornswood.net" -f $lockedList.Count) 'DarkGray'
 exit 0

@@ -25,5 +25,5 @@ world placed is the spell.
 
 ## Where this is
 
-The book above shows every name and whether the server has an id for it. The strain numbers on the
-potions page are the plan, and they are not in the server yet.
+The book above shows every name and whether the server has an id for it. Restoration strain is
+in the server, with the numbers on the [potions page](../../potions.md).

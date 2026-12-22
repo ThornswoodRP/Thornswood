@@ -50,6 +50,12 @@ try {
     $sd = Join-Path $T 'sd'
     [void][IO.Directory]::CreateDirectory((Join-Path $sd 'scripts\ops'))
     [IO.File]::Copy((Join-Path $Repo 'scripts\ops\Set-DevNews.ps1'), (Join-Path $sd 'scripts\ops\Set-DevNews.ps1'))
+    # And what it dot-sources for Read-ThornswoodSecret (#4346): Send-Secret.ps1,
+    # which loads Send-Script.ps1, which loads Vps.ps1.
+    [void][IO.Directory]::CreateDirectory((Join-Path $sd 'scripts\vps'))
+    foreach ($n in 'Send-Secret.ps1', 'Send-Script.ps1', 'Vps.ps1') {
+        [IO.File]::Copy((Join-Path $Repo ('scripts\vps\' + $n)), (Join-Path $sd ('scripts\vps\' + $n)))
+    }
     $null = Empty (Join-Path $sd 'bot\dev-channel.txt')
     $r = Child @((Join-Path $sd 'scripts\ops\Set-DevNews.ps1'), '-Check', '-NoPause')
     Yes 'Set-DevNews -Check: an empty dev-channel.txt reads as no channel id' ($r.Out -match 'no channel id in bot' -and $r.Out -notmatch $null_)

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
@@ -27,29 +28,53 @@ namespace Thornswood
         {
             if (diagCollection == null) return;
             diagCollection.Children.Clear();
-            diagCollection.Children.Add(CollectionStatusCard());
-            if (!OwnGame.FromMods) diagCollection.Children.Add(ModlistOfferCard());
+            var vortex = VortexDiagnosticCard();
+            var mo2 = OwnGame.FromMods || modlistRunning ? ModlistStatusCard() : ModlistOfferCard();
+            Grid.SetColumn(vortex, 0); Grid.SetColumn(mo2, 1);
+            diagCollection.Children.Add(vortex);
+            diagCollection.Children.Add(mo2);
         }
 
-        /// <summary>
-        /// A collection card (CollectionCard) with what the launcher's own
-        /// install adds: a button of its own in place of the collection
-        /// button when <paramref name="label"/> is given, and the Nexus
-        /// account it downloads with under the words.
-        /// </summary>
-        static Control ModlistCard(Control card, string label = null, Action click = null)
+        static Control DiagnosticModCard(string title, string status, string button, Action click, bool nexus = false)
         {
-            var grid = (Grid)((Border)card).Child;
-            var left = (StackPanel)grid.Children[0];
-            Control nexus = NexusRow();
-            if (nexus != null) left.Children.Add(nexus);
-            if (label != null)
+            var content = new StackPanel { Spacing = 10 };
+            content.Children.Add(new TextBlock { Text = title, Theme = Look("CardTitle") });
+            content.Children.Add(new TextBlock { Text = status, Theme = Look("Small"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+            if (nexus)
             {
-                var b = new Button { Content = label, Theme = Look("Solid"), VerticalAlignment = VerticalAlignment.Center, MinWidth = 96 };
-                Grid.SetColumn(b, 1);
-                grid.Children.Add(b);
-                b.Click += delegate { click(); };
+                Control account = NexusRow();
+                if (account != null) content.Children.Add(account);
             }
+            if (button != null)
+            {
+                var action = new Button { Content = button, Theme = Look("Solid"), HorizontalAlignment = HorizontalAlignment.Left };
+                action.Click += delegate { click(); };
+                content.Children.Add(action);
+            }
+            return new Border { Theme = Look("Slab"), Child = content };
+        }
+
+        static Control VortexDiagnosticCard()
+        {
+            // Preserve the original collection status wording as accessible
+            // detail for the condensed Vortex card, including why deployment
+            // cannot be confirmed while Vortex has its database open.
+            Control source = OwnGame.FromMods ? null : CollectionStatusCard();
+            int have = 0;
+            try { if (!OwnGame.FromMods) have = Checks.CollectionRevision(cfg); } catch (Exception ex) { Swallow.Note("VortexDiagnosticCard", ex); }
+            int wanted = Updater.ServerCollectionRevision;
+            string status = OwnGame.FromMods ? "Using the Mod Organizer 2 installation." : have > 0 ? "Collection revision " + have + (wanted <= 0 ? " · server revision unknown" : have == wanted ? " · same as the server" : " · server revision " + wanted) : "Collection revision not confirmed";
+            var card = DiagnosticModCard("Vortex", status, "Open Vortex", delegate
+            {
+                if (!OwnGame.FromMods) OpenCollection();
+                else
+                {
+                    string exe = Checks.VortexExe(Checks.NxmCommand());
+                    if (exe.Length > 0) Open(exe); else Open(cfg.CollectionUrl);
+                }
+            });
+            if (source is Border old && old.Child is Grid grid && grid.Children[0] is StackPanel text && text.Children.Count > 1 && text.Children[1] is TextBlock detail)
+                ToolTip.SetTip(card, detail.Text);
             return card;
         }
 
@@ -61,26 +86,17 @@ namespace Thornswood
         static Control ModlistStatusCard()
         {
             if (modlistRunning)
-                return ModlistCard(CollectionCard("Installing the mods", (modlistLine.Length > 0 ? modlistLine + ". " : "") +
-                    "Press Stop to stop after the file it is on; what it has is kept, and Install goes on from there."));
+                return DiagnosticModCard("Mod Organizer 2", modlistLine.Length > 0 ? modlistLine : "Installing the mods", "Stop", InstallModlist, true);
             int have = OwnGame.ModsRevision();
-            int wants = Updater.ServerCollectionRevision;
-            string where = "Mod Organizer 2 in " + OwnGame.ModsFolder;
+            // The modlist's own numbering, the records' (#7193).
+            int wants = Updater.ServerRecordRevision > 0 ? Updater.ServerRecordRevision : Updater.ServerCollectionRevision;
             if (have <= 0)
-                return ModlistCard(CollectionCard("Your mods: not all installed yet",
-                    "The install into " + where + " has not finished. Press Install to go on from where it stopped; every file it has is kept."));
+                return DiagnosticModCard("Mod Organizer 2", "Install incomplete · " + OwnGame.ModsFolder, "Continue install", InstallModlist, true);
             if (wants > 0 && have < wants)
-                return ModlistCard(CollectionCard("Your mods need updating",
-                    where + " has collection revision " + have + " and the server was built against revision " + wants +
-                    ". Update installs revision " + wants + " in its place and keeps each mod settings file you changed."));
+                return DiagnosticModCard("Mod Organizer 2", "Collection revision " + have + " · server revision " + wants, "Update the mods", InstallModlist, true);
             if (wants > 0 && have > wants)
-                return ModlistCard(CollectionCard("Your mods are ahead of the server",
-                    where + " has collection revision " + have + " and the server was built against revision " + wants +
-                    ". Nothing is wrong with your install and nothing needs installing; Play opens once the server is rebuilt on your revision.", false));
-            return ModlistCard(CollectionCard("Your mods: collection revision " + have,
-                where + " has the Thornswood collection installed" +
-                (wants > 0 ? ", the same revision the server was built against. Check the mods holds every file to the modlist again and puts back what is missing."
-                           : ". The server's revision was not known just now, so it was not compared.")));
+                return DiagnosticModCard("Mod Organizer 2", "Collection revision " + have + " · server revision " + wants, null, null, true);
+            return DiagnosticModCard("Mod Organizer 2", "Collection revision " + have + " · " + OwnGame.ModsFolder, "Check the mods", InstallModlist, true);
         }
 
         /// <summary>
@@ -90,12 +106,7 @@ namespace Thornswood
         /// </summary>
         static Control ModlistOfferCard()
         {
-            var card = ModlistCard(CollectionCard("Or install the mods without Vortex",
-                "The launcher can install the collection's mods itself, into its own Mod Organizer 2 in " + OwnGame.ModsFolder +
-                ", from Nexus. A Nexus Premium account downloads them by itself; any other account presses Manual Download once for each file " +
-                "as the launcher opens its page, and a file already on this PC is not downloaded again. Once it starts, Thornswood takes its mods " +
-                "from there and not from Vortex, and Vortex itself is left as it is.", false), "Install with Mod Organizer 2", InstallModlist);
-            return card;
+            return DiagnosticModCard("Mod Organizer 2", "Into " + OwnGame.ModsFolder + ", without Vortex", "Install with Mod Organizer 2", InstallModlist, true);
         }
 
         /// <summary>
@@ -172,14 +183,19 @@ namespace Thornswood
 
         /// <summary>
         /// The Nexus account the install downloads with, under the card, once
-        /// this launcher is registered with Nexus (Nexus.ClientId). Until then
-        /// there is nothing to sign in to, and every file is downloaded by hand.
+        /// this launcher is registered with Nexus (Nexus.ClientId), or in the
+        /// Nexus review build, which also takes a personal API key
+        /// (Nexus.ReviewBuild). Otherwise there is nothing to sign in to, and
+        /// every file is downloaded by hand.
         /// </summary>
         static Control NexusRow()
         {
-            if (string.IsNullOrEmpty(Nexus.ClientId)) return null;
+            bool browser = !string.IsNullOrEmpty(Nexus.ClientId);
+            if (!browser && !Nexus.ReviewBuild) return null;
             Nexus.Account who = Nexus.Who;
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            var rows = new StackPanel { Margin = new Thickness(0, 6, 0, 0), Spacing = 6 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            rows.Children.Add(row);
             var said = new TextBlock
             {
                 Text = who == null ? "Not signed in to Nexus: each file is downloaded by hand."
@@ -190,31 +206,72 @@ namespace Thornswood
                 Margin = new Thickness(0, 0, 10, 0),
             };
             row.Children.Add(said);
-            var b = new Button { Content = who == null ? "Sign in to Nexus" : "Sign out of Nexus", Theme = Look("Ghost") };
-            b.Click += async delegate
+            if (who != null)
             {
-                if (Nexus.Who != null)
+                var signOut = new Button { Content = "Sign out of Nexus", Theme = Look("Ghost") };
+                signOut.Click += delegate
                 {
                     try { Nexus.SignOut(); Log("Signed out of Nexus."); }
                     catch (ModlistStop stop) { Log(Failure.Say("Shell.NexusRow, signing out", stop)); }
                     DrawCollectionCards();
-                    return;
-                }
-                Log("Signing in to Nexus in your browser.");
-                string done;
-                try
+                };
+                row.Children.Add(signOut);
+                return rows;
+            }
+            if (browser)
+            {
+                var b = new Button { Content = "Sign in to Nexus", Theme = Look("Ghost") };
+                b.Click += async delegate
                 {
-                    Nexus.Account a = null;
-                    await Task.Run(() => { a = Nexus.SignIn(delegate (string page) { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); }, TimeSpan.FromMinutes(5)); });
-                    done = "Signed in to Nexus as " + a.Name + (a.Premium ? ", a Premium account." : ".");
-                }
-                catch (ModlistStop stop) { done = Failure.Say("Shell.NexusRow, signing in", stop); }
-                catch (Exception ex) { done = "The Nexus sign in did not finish. " + Failure.Say("Shell.NexusRow, signing in", ex); }
-                Log(done);
-                DrawCollectionCards();
-            };
-            row.Children.Add(b);
-            return row;
+                    Log("Signing in to Nexus in your browser.");
+                    string done;
+                    try
+                    {
+                        Nexus.Account a = null;
+                        await Task.Run(() => { a = Nexus.SignIn(delegate (string page) { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); }, TimeSpan.FromMinutes(5)); });
+                        done = "Signed in to Nexus as " + a.Name + (a.Premium ? ", a Premium account." : ".");
+                    }
+                    catch (ModlistStop stop) { done = Failure.Say("Shell.NexusRow, signing in", stop); }
+                    catch (Exception ex) { done = "The Nexus sign in did not finish. " + Failure.Say("Shell.NexusRow, signing in", ex); }
+                    Log(done);
+                    DrawCollectionCards();
+                };
+                row.Children.Add(b);
+            }
+            if (Nexus.ReviewBuild)
+            {
+                // The Nexus review build only (Nexus.cs, THE NEXUS REVIEW BUILD).
+                var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                var key = new TextBox { PasswordChar = '\u2022', PlaceholderText = "Personal API key", Width = 260, VerticalAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetName(key, "Personal API key");
+                var use = new Button { Content = "Use this key", Theme = Look("Ghost") };
+                use.Click += async delegate
+                {
+                    string typed = key.Text;
+                    string done;
+                    try
+                    {
+                        Nexus.Account a = null;
+                        await Task.Run(() => { a = Nexus.UseKey(typed); });
+                        done = "Signed in to Nexus with the API key of " + a.Name + (a.Premium ? ", a Premium account." : ".");
+                    }
+                    catch (ModlistStop stop) { done = Failure.Say("Shell.NexusRow, the API key", stop); }
+                    catch (Exception ex) { done = "The API key was not taken. " + Failure.Say("Shell.NexusRow, the API key", ex); }
+                    Log(done);
+                    DrawCollectionCards();
+                };
+                keyRow.Children.Add(key);
+                keyRow.Children.Add(use);
+                rows.Children.Add(new TextBlock
+                {
+                    Text = "Nexus review build: paste a personal API key from the API Access page of your Nexus Mods account.",
+                    FontSize = 11.5,
+                    Foreground = Res("Faint"),
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                });
+                rows.Children.Add(keyRow);
+            }
+            return rows;
         }
     }
 }

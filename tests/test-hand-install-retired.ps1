@@ -22,7 +22,12 @@
        do NOT carry a retirement STOP (legit deploy/dev paths);
     5. Install-Thornswood.ps1 no longer runs Fix-MaleBody.ps1 as a step.
 
-  Read only apart from a scratch folder for the one dry run.
+    6. Revert.ps1 refuses at its first line too (#4713), and a run on a
+       scratch game folder changes nothing in it;
+    7. the folder's README says each of these refuses, Add-JContainers.ps1
+       and Revert.ps1 included.
+
+  Read only apart from a scratch folder for the dry runs.
 #>
 [CmdletBinding()]
 param()
@@ -108,10 +113,40 @@ Yes 'Install-Thornswood.ps1 no longer runs Fix-MaleBody as a step' ($install -no
 Yes 'and still runs Sync-Client for the client step' ($install -match "Sync-Client\.ps1")
 Yes 'and still runs Install-ThornswoodContent for content' ($install -match "Install-ThornswoodContent\.ps1")
 
+# Revert.ps1 (#4713): today it would switch off MCMHelper.esp, which the
+# collection carries, and remove the live voice plugin, so it refuses too. A
+# run against a scratch game folder holding both proves it touches nothing.
+$revert = Join-Path $Repo 'scripts\oneoff\Revert.ps1'
+$text = [IO.File]::ReadAllText($revert, $Utf8)
+$tokens = $null; $errors = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseInput($text, $revert, [ref]$tokens, [ref]$errors)
+$first = $null
+if ($ast.EndBlock -and @($ast.EndBlock.Statements).Count) { $first = $ast.EndBlock.Statements[0] }
+$said = if ($first -is [System.Management.Automation.Language.ThrowStatementAst]) { $first.Extent.Text } else { '' }
+Yes 'scripts\oneoff\Revert.ps1 parses, and its first statement is a throw' (@($errors).Count -eq 0 -and $said)
+Yes '  which says STOP, that it is retired and reverts nothing, and names #4713' ($said -match "\('STOP\. Revert\.ps1 is retired and reverts nothing\." -and $said -match '#4713')
+$headEnd = $text.IndexOf('#>')
+$header = if ($headEnd -gt 0) { $text.Substring(0, $headEnd) } else { '' }
+Yes '  its header says RETIRED. DO NOT RUN. and names #4713' ($header -match 'RETIRED\. DO NOT RUN\.' -and $header -match '#4713')
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-4713-' + [Guid]::NewGuid().ToString('N'))
+try {
+    $pl = Join-Path $scratch 'Game\Data\Platform\Plugins'
+    $list = Join-Path $scratch 'Profile\Default\plugins.txt'
+    New-Item -ItemType Directory -Force -Path $pl, (Split-Path -Parent $list) | Out-Null
+    [IO.File]::WriteAllText((Join-Path $pl 'thornswood-voice.js'), 'voice')
+    [IO.File]::WriteAllText((Join-Path $pl 'kept.json'), '{}')
+    [IO.File]::WriteAllText($list, "*Skyrim.esm`r`n*MCMHelper.esp`r`n")
+    $out = & $pwsh -NoProfile -ExecutionPolicy Bypass -File $revert -Game $scratch 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    Yes ("  a run on a scratch game folder exits non-zero (exit $code) and says STOP") ($code -ne 0 -and $out -match 'STOP\. Revert\.ps1 is retired')
+    Yes '  and leaves the voice plugin, the other file and the plugin list as they were' ((Test-Path -LiteralPath (Join-Path $pl 'thornswood-voice.js')) -and (Test-Path -LiteralPath (Join-Path $pl 'kept.json')) -and [IO.File]::ReadAllText($list) -eq "*Skyrim.esm`r`n*MCMHelper.esp`r`n")
+}
+finally { if (Test-Path -LiteralPath $scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force } }
+
 # Index rows: scripts\oneoff\README.md, the one-off folder's own index, since
 # #4740 moved these out of scripts\mods and its list.
 $index = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\oneoff\README.md'), $Utf8)
-foreach ($name in @('Add-Accuracy.ps1', 'Add-CartTravel.ps1', 'Fix-MaleBody.ps1', 'Set-UnboundMenu.ps1')) {
+foreach ($name in @('Add-Accuracy.ps1', 'Add-CartTravel.ps1', 'Fix-MaleBody.ps1', 'Set-UnboundMenu.ps1', 'Add-JContainers.ps1', 'Revert.ps1')) {
     $row = @($index -split "`r?`n" | Where-Object { $_.StartsWith('| `' + $name + '`') })
     Yes ("scripts\oneoff\README.md lists $name as refusing to run") ($row.Count -ge 1 -and ($row[0] -match 'refuses to run'))
 }

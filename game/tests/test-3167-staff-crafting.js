@@ -45,6 +45,8 @@ const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const src = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(ROOT, 'game', 'gamemode.js')));
 const ui = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
+// The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
+const menuUi = require('../../tests/fixtures/esc-menu').source();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -81,7 +83,8 @@ try { TABLE = require('../../tests/gamemode-tables.js').inGamemode(src, 'RECIPES
 const keptAt = src.indexOf('const KEPT_SMELT = {');
 const keptEnd = src.indexOf('\n};', keptAt);
 const KEPT_SMELTS = vm.runInNewContext(src.slice(keptAt, keptEnd + 3) + '\nKEPT_SMELT;');
-const OFFICE_VIEW = between('  function officeView(actorId, profileId) {', '\n  /*\n    THE JAIL RULE');
+const officeMatch = /^  function officeView\(actorId, profileId\) \{[\s\S]*?^  \}/m.exec(src);
+const OFFICE_VIEW = officeMatch && officeMatch[0];
 [['the chat command block', COMMANDS], ['the staff block', STAFF], ['the staff crafting block', CRAFT],
  ['the progression block', RULES], ['placeActors', PLACE_ACTORS], ['the recipe list writer', HIDDEN],
  ['the character block', CHARACTER], ['the recipe table', TABLE], ['the Office page\'s view', OFFICE_VIEW]]
@@ -104,8 +107,23 @@ yes('W2 it is in the staff block\'s WORDS_STAFF, so the staff gate is asked firs
 const cmdAt = STAFF.indexOf("if (word === '/craftstaff') {");
 yes('W3 and the staff block hands it on only after the staff and proof checks',
     cmdAt > STAFF.indexOf('tell(pid, REFUSED);') && cmdAt > STAFF.indexOf('var why = unproven(cmd, pid);'));
-yes('W4 the Office page carries the card for staff only, from the staff crafting block',
-    /view\.craft = \(staff && craftApi && craftApi\.staffView\) \? craftApi\.staffView\(pid\) : null;/.test(OFFICE_VIEW));
+const craftCalls = [];
+let officeStaff = true;
+let officeCraft = function (pid) { craftCalls.push(pid); return { rank: 'novice' }; };
+const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
+  officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
+  jarlClashOf: () => [], stewardHoldsOf: () => ['whiterun'], officesToHold: () => [],
+  officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
+  LEDGER_HOLDS: [], g: { __thornswoodStaffCraft: { staffView: (pid) => officeCraft(pid) } }
+});
+yes('W4 the Office page calls the crafting view with the staff profile',
+    office(100, 23).craft.rank === 'novice' && craftCalls.join(',') === '23');
+officeStaff = false;
+yes('W4 a steward who is not staff has no crafting card',
+    office(100, 23).craft === null && craftCalls.join(',') === '23');
+officeStaff = true;
+officeCraft = () => { throw new Error('crafting view unavailable'); };
+yes('W4 the Office page remains available if the crafting view fails', office(100, 23).craft === null);
 
 /* -------------------------------------------------------- a pretend world */
 const KNOWN = { '71cf3:Skyrim.esm': 0x71cf3, 'f:Skyrim.esm': 0xf };
@@ -260,7 +278,7 @@ function load(w) {
   vm.runInContext(HIDDEN, box, { filename: 'gamemode.js (recipe list)' });
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STAFF + '\n' + CRAFT, box, { filename: 'gamemode.js (commands, staff, staff crafting)' });
+'\n' + require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\n' + CRAFT, box, { filename: 'gamemode.js (commands, staff, staff crafting)' });
   w.box = box;
   w.P = P;
   w.tick = w.timers.filter(function (t) { return t.ms === 1500; })[0];
@@ -324,7 +342,7 @@ const bj = w.states[A_BJORN];
 yes('R4 Raise makes him an Advanced Platewright, with the skill point a rank gives and the count at 0',
     bj.ranks.platewright === 'advanced' && bj.points === 1 && bj.work.platewright === 0);
 yes('R4 he is told the way work tells him (' + to(got, BJORN) + ')',
-    to(got, BJORN).indexOf('Staff raised your rank. You are now an Advanced Platewright. 1 skill point to spend, on K. ' +
+    to(got, BJORN).indexOf('Staff raised your rank. You are now an Advanced Platewright. 1 skill point to spend, on Skill tree in the Esc menu. ' +
                            'Advanced Platewright work opens ') === 0 && / more recipes to you: /.test(to(got, BJORN)));
 yes('R4 and the staff member is told (' + to(got, STAFFER) + ')',
     to(got, STAFFER) === 'Bjorn Iron-Hand is now Advanced in Platewright. It is in the staff log.');
@@ -403,7 +421,7 @@ got = run(w, STAFFER, '/craftstaff give ' + SERA + ' 2 iron ore | lost in the cr
 yes('B4 an item, a count and a reason give it back into her pack',
     w.given.length === 1 && w.given[0].actorId === A_SERA && w.given[0].desc === '71cf3:Skyrim.esm' && w.given[0].count === 2);
 yes('B4 she is told, and the staff member is told what she carries now (' + to(got, STAFFER) + ')',
-    to(got, SERA) === 'Staff gave you back 2 Iron Ore.' &&
+    to(got, SERA) === 'Staff gave you back 2 Iron Ore. Reason: lost in the crash at 4 PM' &&
     to(got, STAFFER) === 'Gave Sera back 2 Iron Ore. They carry 3 now. It is in the staff log.');
 rec = w.records[w.records.length - 1] || {};
 yes('B5 it is in the staff log with the reason', rec.did === 'craftgive' && rec.who === SERA &&
@@ -436,6 +454,8 @@ yes('P3 somebody who left cannot be picked', /not in the world now/.test(to(got,
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
+    n.addEventListener = function () { };
+    n.focus = function () { };
     return n;
   }
   const docu = {
@@ -449,7 +469,8 @@ yes('P3 somebody who left cannot be picked', /not in the world now/.test(to(got,
       } });
       return n;
     },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
+    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; },
+    addEventListener: function () { }
   };
   const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
                 skyrimPlatform: { sendMessage: function () { } },
@@ -458,17 +479,27 @@ yes('P3 somebody who left cannot be picked', /not in the world now/.test(to(got,
   vm.createContext(box);
   let ran = true;
   try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
+  try { vm.runInContext(menuUi, box, { filename: 'thornswood-menu.js' }); } catch (e) { ran = false; console.log(e); }
+  const menu = win.thornswoodMenu;
   const api = win.thornswoodSkills;
   yes('U0 the K panel runs in a stand-in document', ran && !!api);
   if (api) {
-    const root = docu.body.children[0];
-    const nav = root._q['.nav'], body = root._q['.body'], status = root._q['.status'];
+    // The Esc menu, built the first time it opens; goOffice opens it again as Escape would.
+    menu.setOffice({ staff: true });
+    menu.open();
+    const mroot = docu.body.children.filter(function (x) { return x.id === 'ts-menu'; })[0].children[0];
+    const nav = mroot.children[3], body = mroot.children[4], status = mroot.children[5];
     const all = function (x, out) { out = out || []; out.push(x); (x.children || []).forEach(function (c) { all(c, out); }); return out; };
     const buttons = function (re) { return all(body).filter(function (x) { return x.className === 'stop' && re.test(x.textContent); }); };
     const inputs = function () { return all(body).filter(function (x) { return x.tag === 'input'; }); };
     const goOffice = function () {
-      const r = nav.children.filter(function (x) { return /navrow/.test(x.className) && x.children[0].textContent === 'Office'; })[0];
-      if (r) { r.onclick(); }
+      if (!menu.isOpen()) { menu.open(); }
+      const group = mroot.children[1].children.find(function(x){return x._text==='Staff';});
+      if (group) group.onclick();
+      const section = mroot.children[2].children.find(function(x){return x._text==='People';});
+      if (section) section.onclick();
+      const r = nav.children.find(function(x){return x._text==='Progression';});
+      if (r) r.onclick();
       return r;
     };
     const show = function (craft) {

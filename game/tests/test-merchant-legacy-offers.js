@@ -28,10 +28,12 @@ function setup() {
  assert.equal(w.svc.offer(500,'ebony',{traderRef:9001}).ok,false);
  assert.equal(h.form(500).props.thornswoodQuests,undefined,'wrong offering merchant makes zero quest writes');
  assert.equal(w.svc.act(500,'take','ebony',null,9000).ok,true);
- // Saved work from any former trader remains recoverable after the cut.
- assert.ok(w.svc.describe(500,9001).some(row=>row.id==='ebony'&&row.state==='open'&&row.canAbandon));
- assert.equal(w.svc.act(500,'abandon','ebony',null,9001).ok,true);
- assert.ok(!w.svc.describe(500,9001).some(row=>row.id==='ebony'));
+ // Taken work goes back only to the specialist who offered it.
+ assert.ok(!w.svc.describe(500,9001).some(row=>row.id==='ebony'),'another Smith does not list the work');
+ assert.equal(w.svc.act(500,'abandon','ebony',null,9001).ok,false);
+ assert.ok(w.svc.describe(500,9000).some(row=>row.id==='ebony'&&row.state==='open'&&row.canAbandon));
+ assert.equal(w.svc.act(500,'abandon','ebony',null,9000).ok,true);
+ assert.ok(!w.svc.describe(500,9000).some(row=>row.id==='ebony'&&row.state==='open'));
 }
 {
  const w=setup();let changed=false;
@@ -51,4 +53,4 @@ function setup() {
   'final merchant callbacks must precede the final progression snapshot');
  assert.ok(reads>=4);assert.equal(h.form(500).props.thornswoodQuests,undefined);
 }
-console.log('PASS appointed legacy offers, old compatible recovery and final merchant ownership');
+console.log('PASS appointed offers, work goes back only to its specialist, and final merchant ownership');

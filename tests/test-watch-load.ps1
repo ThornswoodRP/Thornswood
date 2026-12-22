@@ -69,7 +69,7 @@ foreach ($f in @($collector, $reader, $watcher, $checkLoad)) {
 
 # The columns, in order. Written out here rather than read from the collector,
 # so a change to the shape of the record is a change somebody made on purpose.
-$services = @('caddy', 'website', 'game', 'voice', 'bot', 'devgame', 'devvoice')
+$services = @('mongo', 'caddy', 'website', 'game', 'voice', 'bot', 'devgame', 'devvoice', 'bridge', 'tunnel')
 $cols = @('time', 'cores', 'idle_s', 'mem_used_mb', 'mem_total_mb', 'disk_free_gb',
           'net_in_bytes', 'net_out_bytes', 'online', 'devonline')
 foreach ($s in $services) { foreach ($k in @('pid', 'cpu_s', 'mem_mb', 'io_bytes')) { $cols += ($s + '_' + $k) } }
@@ -130,14 +130,19 @@ Set-Content -LiteralPath (Join-Path $devDir 'data\online.json') -Value '{"now":1
 $held = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
 $held.Start()
 $gamePort = $held.LocalEndpoint.Port
-$gone = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
-$gone.Start()
-$devPort = $gone.LocalEndpoint.Port
-$gone.Stop()
+# The one nobody holds is bound and never listening, so nothing answers on
+# it, and kept to the end, so the system hands it to nothing else (#9106).
+$gone = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
+$gone.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+$devPort = ([Net.IPEndPoint]$gone.LocalEndPoint).Port
+# Where the collector looks for the game server: the held port, or, once the
+# game server goes away, the one nothing answers on. The held port is never
+# let go and taken again, which something else could take in between.
+$script:gameAt = $gamePort
 
 function Collect([string[]]$more) {
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $collector, '-Root', $watch,
-           '-Ports', ('game=' + $gamePort + ',devgame=' + $devPort),
+           '-Ports', ('game=' + $script:gameAt + ',devgame=' + $devPort),
            '-GameRoot', $liveDir, '-DevGameRoot', $devDir) + $more
     $null = & $ps @a 2>&1
     return $LASTEXITCODE
@@ -240,15 +245,14 @@ Yes 'a down dev server is empty, and so is its people count though its file says
     "$($r[1].devgame_pid)" -eq '' -and "$($r[1].devonline)" -eq '')
 
 # The game server goes away.
-$held.Stop()
+$script:gameAt = $devPort
 $rc3 = Collect @()
+$script:gameAt = $gamePort
 $r = @(Import-Csv -LiteralPath $csv)
 Yes 'with the game server gone its columns are empty and so is its people count' (
     $rc3 -eq 0 -and $r.Count -eq 3 -and "$($r[2].game_pid)" -eq '' -and "$($r[2].online)" -eq '')
 
 # A broken online.json costs its own column and nothing else.
-$held = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $gamePort)
-$held.Start()
 Set-Content -LiteralPath (Join-Path $liveDir 'data\online.json') -Value 'this is not json' -Encoding ASCII
 $rc4 = Collect @()
 $r = @(Import-Csv -LiteralPath $csv)
@@ -416,6 +420,57 @@ Yes 'the note says three hours is not yet a week' ($printed -match 'asks for a w
 Yes 'the note calls people people, by the house words' ($printed -notmatch '(?i)player')
 Yes 'the note carries no em dash' ($printed.IndexOf([char]0x2014) -lt 0)
 
+# ======================================= the reader, a header that changed ===
+Write-Host ''
+Write-Host '--- the reader, on an older record and a newer one with a service added' -ForegroundColor Cyan
+<#
+  When the collector's header changes, vps-load.ps1 moves the old record to
+  load.1.csv and starts load.csv with the new header. Read-Load.ps1 read the
+  services from the oldest line only, which is load.1.csv's, so a service
+  added since was left out until load.1.csv rolled away a week later.
+
+  The older file has every service but devvoice. The newer one, an hour on,
+  adds devvoice at a quarter of a core. Both lines carry the game server at
+  half a core, so both files are read.
+#>
+$oldCols = @($cols | Where-Object { $_ -notlike 'devvoice_*' })
+$t1 = New-Object DateTimeOffset(2026, 9, 27, 9, 0, 0, [TimeSpan]::FromHours(-6))
+function Line($cs, $t, [int]$k, [bool]$dv) {
+    $v = @{}
+    foreach ($c in $cs) { $v[$c] = '' }
+    $v['time'] = $t.ToString("yyyy-MM-dd'T'HH:mm:sszzz", $inv)
+    $v['cores'] = '5'
+    $v['idle_s'] = (1000000 + 4.25 * 300 * $k).ToString('0.00', $inv)
+    $v['mem_used_mb'] = '3000'; $v['mem_total_mb'] = '8192'; $v['disk_free_gb'] = '50.00'
+    $v['net_in_bytes'] = '1000'; $v['net_out_bytes'] = '1000'; $v['online'] = '1'
+    $v['game_pid'] = '100'; $v['game_cpu_s'] = (0.5 * 300 * $k).ToString('0.00', $inv)
+    $v['game_mem_mb'] = '2000'; $v['game_io_bytes'] = '0'
+    if ($dv) {
+        $v['devvoice_pid'] = '300'; $v['devvoice_cpu_s'] = (0.25 * 300 * $k).ToString('0.00', $inv)
+        $v['devvoice_mem_mb'] = '90'; $v['devvoice_io_bytes'] = '0'
+    }
+    return ((@($cs | ForEach-Object { $v[$_] })) -join ',')
+}
+$older = Join-Path $scratch 'load.1.csv'
+$newer = Join-Path $scratch 'load.csv'
+$o = @($oldCols -join ',')
+for ($k = 0; $k -le 2; $k++) { $o += (Line $oldCols $t1.AddMinutes(5 * $k) $k $false) }
+$nw = @($header)
+for ($k = 0; $k -le 2; $k++) { $nw += (Line $cols $t1.AddMinutes(60 + 5 * $k) (12 + $k) $true) }
+Set-Content -LiteralPath $older -Value $o -Encoding ASCII
+Set-Content -LiteralPath $newer -Value $nw -Encoding ASCII
+
+$both = & $reader -Path @($older, $newer) -PassThru
+$dvSvc = @($both.Services | Where-Object { $_.Name -eq 'devvoice' })
+$gmSvc = @($both.Services | Where-Object { $_.Name -eq 'game' })
+Yes ('it reads all 6 lines from the two files (got {0})' -f $both.Lines) ($both.Lines -eq 6)
+Yes ('the service only the newer header names is reported (' + (@($both.Services | ForEach-Object { $_.Name }) -join ', ') + ')') ($dvSvc.Count -eq 1)
+Yes ('at the quarter of a core it used (got {0})' -f $(if ($dvSvc.Count) { $dvSvc[0].CoresAvg })) ($dvSvc.Count -eq 1 -and (Near $dvSvc[0].CoresAvg 0.25 0.001))
+Yes ('up all the time it was recorded, not half (got {0})' -f $(if ($dvSvc.Count) { $dvSvc[0].Up })) ($dvSvc.Count -eq 1 -and (Near $dvSvc[0].Up 100 0.001))
+Yes 'and it was not restarted' ($dvSvc.Count -eq 1 -and $dvSvc[0].Restarts -eq 0)
+Yes ('the game server, in both headers, is still read across both (got {0})' -f $(if ($gmSvc.Count) { $gmSvc[0].CoresAvg })) ($gmSvc.Count -eq 1 -and (Near $gmSvc[0].CoresAvg 0.5 0.001) -and (Near $gmSvc[0].Up 100 0.001))
+Yes 'each service is named once' (@($both.Services | ForEach-Object { $_.Name } | Group-Object | Where-Object { $_.Count -gt 1 }).Count -eq 0)
+
 # ================================================================ the rest ===
 Write-Host ''
 Write-Host '--- the installer and Check-Load' -ForegroundColor Cyan
@@ -435,6 +490,7 @@ Yes 'Check-Load reads now' ($cl.Count -eq 1 -and $cl[0] -match '\.now' -and $cl[
 }
 finally {
     try { if ($held) { $held.Stop() } } catch { }
+    if ($gone) { $gone.Dispose() }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

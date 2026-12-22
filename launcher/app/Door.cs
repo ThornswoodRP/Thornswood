@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using Avalonia.Threading;
@@ -40,7 +41,11 @@ namespace Thornswood
         /// </summary>
         const int GraceHours = 72;
 
-        static DateTime clearedAt = DateTime.MinValue;
+        // When the site last said yes, on the monotonic clock (a
+        // Stopwatch timestamp, 0 for never). Local time jumps an hour when
+        // the clocks change, and a hold timed on it could last 65 minutes
+        // (#4954).
+        static long clearedAt;
 
         /// <summary>The last answer the site gave, kept beside the Discord ticket it was given for.</summary>
         static string AnswerFile
@@ -57,7 +62,7 @@ namespace Thornswood
             try
             {
                 Directory.CreateDirectory(Discord.Folder);
-                File.WriteAllText(AnswerFile, (ok ? "yes" : "no") + "|" + DateTime.UtcNow.Ticks);
+                WholeFile.WriteText(AnswerFile, (ok ? "yes" : "no") + "|" + DateTime.UtcNow.Ticks);
             }
             catch (Exception ex) { Swallow.Note("Door.Remember", ex); }
         }
@@ -86,7 +91,7 @@ namespace Thornswood
 
         public static bool RecentlyCleared
         {
-            get { return (DateTime.Now - clearedAt).TotalSeconds < HoldSeconds; }
+            get { return clearedAt != 0 && Stopwatch.GetElapsedTime(clearedAt).TotalSeconds < HoldSeconds; }
         }
 
         /// <summary>
@@ -95,7 +100,7 @@ namespace Thornswood
         /// </summary>
         public static Standing Last;
 
-        public static void Forget() { clearedAt = DateTime.MinValue; }
+        public static void Forget() { clearedAt = 0; }
 
         /// <summary>
         /// Asks, off the UI thread, then calls onAllowed back ON the UI thread
@@ -134,7 +139,7 @@ namespace Thornswood
                         if (st.Ok)
                         {
                             Remember(true);
-                            clearedAt = DateTime.Now;
+                            clearedAt = Stopwatch.GetTimestamp();
                             Last = st;
                             if (st.Name != null && st.Name.Length > 0) log("Discord says yes. " + st.Name + ".");
                             else log("Discord says yes.");
@@ -168,7 +173,7 @@ namespace Thornswood
                                 log(noDiscord
                                     ? "thornswood.net could not ask Discord just now, so the last answer it gave stands and you are let in."
                                     : "thornswood.net did not answer, so the last answer it gave stands and you are let in.");
-                                clearedAt = DateTime.Now;
+                                clearedAt = Stopwatch.GetTimestamp();
                                 if (onAllowed != null) onAllowed();
                                 return;
                             }
@@ -200,25 +205,45 @@ namespace Thornswood
             });
         }
 
-        /// <summary>The message box, kept here so the wording lives in one place.</summary>
-        public static void Explain(Standing st, Action connect)
+        /// <summary>
+        /// The message box, kept here so the wording lives in one place.
+        /// connect links Discord and again asks the door once more; each is
+        /// the button of the box it answers, or null where there is none.
+        /// </summary>
+        public static async void Explain(Standing st, Action connect, Action again)
         {
-            string title = "Thornswood";
             string body = st.Message ?? "Discord said no.";
 
             if (st.Why == "link")
             {
-                body += "\n\nPress Connect Discord at the bottom of the left sidebar, above Settings, then try again.";
-                Ask.Tell(body, title, Ask.Icon.Info);
-                if (connect != null) connect();
+                if (connect == null) Ask.Tell("Play checks your Discord roles.", "Connect Discord first", Ask.Icon.Info);
+                else if (await Ask.YesNoAsync("Play checks your Discord roles.", "Connect Discord first", Ask.Icon.Info, yes: "Connect Discord", no: "Close")) connect();
                 return;
             }
 
-            string ask = InviteQuestion(st);
-            if (ask != null)
+            if (st.Why == "offline" || st.Why == "could not ask Discord")
             {
-                body += "\n\n" + ask;
-                if (Ask.YesNo(body, title, Ask.Icon.Info))
+                string who = st.Why == "offline" ? "thornswood.net" : "Discord";
+                string what = (st.Why == "offline" ? "Check your connection." : "It could not be asked about your account.") + "\n\n" + body;
+                if (again == null) Ask.Tell(what, who + " is not answering", Ask.Icon.Warning);
+                else if (await Ask.YesNoAsync(what, who + " is not answering", Ask.Icon.Warning, yes: "Try again", no: "Close")) again();
+                return;
+            }
+
+            if (st.Why == "banned" && st.Listed)
+            {
+                Ask.Tell(string.IsNullOrEmpty(st.Reason) ? "No reason was written." : "Reason: " + st.Reason, BannedUntil(st), Ask.Icon.Warning);
+                return;
+            }
+
+            string open = InviteButton(st);
+            if (open != null)
+            {
+                bool guild = st.Why == "guild";
+                if (await Ask.YesNoAsync(
+                    guild ? "This Discord account has not joined." : "Apply in the Discord: #tickets, Apply to be an alpha playtester.",
+                    guild ? "Not in the Thornswood Discord" : "Not accepted into the alpha yet",
+                    Ask.Icon.Info, yes: open, no: "Close"))
                 {
                     try
                     {
@@ -231,28 +256,35 @@ namespace Thornswood
                 return;
             }
 
-            // banned, or no invite to offer. Neither is something the
+            // The Banned role, or no invite to offer. Neither is something the
             // launcher can help with, so it says so once and stops.
-            Ask.Tell(body, title, Ask.Icon.Warning);
+            Ask.Tell(body, st.Why == "banned" ? "Banned from Thornswood" : "Not let in", Ask.Icon.Warning);
+        }
+
+        /// <summary>"Banned until 24 December, 8:00 PM", in this PC's own time, or "Banned with no end date".</summary>
+        public static string BannedUntil(Standing st)
+        {
+            if (st == null || st.Until <= 0) return "Banned with no end date";
+            DateTime at = DateTimeOffset.FromUnixTimeMilliseconds(st.Until).LocalDateTime;
+            return "Banned until " + at.ToString(at.Year == DateTime.Now.Year ? "d MMMM, h:mm tt" : "d MMMM yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>
-        /// The question the box ends on when it can open the Discord for
-        /// them, or null when it cannot. 'guild' is somebody not in the
-        /// Discord; 'role' is somebody in it who has not been accepted yet,
-        /// and the site's message tells them to apply there, so the box offers
-        /// the invite the site sent with it rather than leaving them to find
-        /// the Discord themselves (#999). Banned never gets one, and only a web
-        /// address is ever handed to Windows to open.
+        /// The box's button when it can open the Discord for them, or null
+        /// when it cannot. 'guild' is somebody not in the Discord; 'role' is
+        /// somebody in it who has not been accepted yet and applies there, so
+        /// the box opens the invite the site sent rather than leaving them to
+        /// find the Discord themselves (#999). Banned never gets one, and only
+        /// a web address is ever handed to Windows to open.
         /// tests\test-door-invite.ps1 holds it.
         /// </summary>
-        public static string InviteQuestion(Standing st)
+        public static string InviteButton(Standing st)
         {
             if (st == null || st.Invite == null) return null;
             if (!st.Invite.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
                 !st.Invite.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) return null;
-            if (st.Why == "guild") return "Open the Discord and join it?";
-            if (st.Why == "role") return "Open the Discord to apply?";
+            if (st.Why == "guild") return "Join the Discord";
+            if (st.Why == "role") return "Open the Discord";
             return null;
         }
     }

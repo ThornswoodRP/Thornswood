@@ -124,7 +124,7 @@ const mp = {
 };
 const ctx = {
   console: { log: function () { }, error: function () { } }, require: require, mp: mp, Date: FakeDate,
-  BUILDING_BY_DOOR: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {}, idOf: idOf,
+  BUILDING_BY_DOOR: {}, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {}, idOf: idOf,
   guard: function (n, f) { return f; },
   setInterval: function () { return 1; }, clearInterval: function () { },
   notify: function () { }, say: function () { }, log: function () { },
@@ -159,6 +159,9 @@ function makePage() {
       set: function (v) { n._text = String(v); n.children = []; }
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
+    n.attrs = {};
+    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+    n.removeAttribute = function (k) { delete n.attrs[k]; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
     return n;
   }

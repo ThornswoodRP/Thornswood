@@ -9,7 +9,7 @@ using System.IO;
 using System.Globalization;
 using System.Text.RegularExpressions;
 namespace Thornswood {
- static class Paths { public static string LogFile; }
+ static class Paths { public static string LogFile; public static string ProfileDir; }
  static class Diag { public static string ReportDir; }
  public static class ClockCases {
   static int failed;

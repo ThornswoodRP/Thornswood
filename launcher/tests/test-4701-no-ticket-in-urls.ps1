@@ -53,8 +53,10 @@ $gallery = CodeOf ([IO.File]::ReadAllText((Join-Path $repo 'launcher/app/Gallery
 
 Yes 'Gallery.cs builds no address with a ticket in it' ($gallery -notmatch '(?i)[?&]ticket=')
 $uses = @([regex]::Matches($gallery, 'Discord\.Ticket\b[^;\r\n]*'))
-Yes ('Gallery.cs reads the sign-in only to ask whether there is one (' + $uses.Count + ' reads)') (
-    $uses.Count -gt 0 -and @($uses | Where-Object { $_.Value -notmatch '^Discord\.Ticket\s*==\s*null' }).Count -eq 0)
+# Asking whether there is one, and Submit's check that the account did not
+# change since the files were chosen: neither puts the sign-in anywhere.
+Yes ('Gallery.cs reads the sign-in only to ask whether there is one, or whether it changed (' + $uses.Count + ' reads)') (
+    $uses.Count -gt 0 -and @($uses | Where-Object { $_.Value -notmatch '^Discord\.Ticket(\s*==\s*null|$|\) return "Your Discord account changed)' }).Count -eq 0)
 Yes 'and every gallery call that needs it is signed: report, submit, copies, the staff doors and /up' (
     $gallery.Contains('Discord.Send("POST", url, body, true, out reply)') -and
     $gallery.Contains('Discord.PostBytes(url, data, ContentTypeFor(ext), 60000, true, out reply)') -and
@@ -62,7 +64,9 @@ Yes 'and every gallery call that needs it is signed: report, submit, copies, the
     $gallery.Contains('Discord.Send(method, Discord.Site + door, body, true, out reply)') -and
     $gallery.Contains('GetBytes(UpUrl(name, width), 8000, true)'))
 
-$connect = Member $discord 'public static void Connect(Action<bool, string> onDone)'
+$connect = (Member $discord 'public static void Connect(Action<bool, string> onDone)') + "`n" +
+            (Member $discord 'internal static void Listen(HttpListener listener')
+# Since #4743 the listening loop is Listen, apart from Connect; both are read.
 $codeFrom = Member $discord 'public static string CodeFrom('
 $exchange = Member $discord 'static bool Exchange(string code, string nonce'
 Yes 'Connect asks the site for a one-time code' ($connect -match '"&hand=code"')

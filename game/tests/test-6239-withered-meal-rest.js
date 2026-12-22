@@ -6,7 +6,7 @@ const groups = require('../data/food-groups.json');
 const t = standIn.checks(), yes = t.yes;
 const first = group => Object.keys(groups.items).find(desc => groups.items[desc] === group);
 const dishes = { cooked: first('cooked'), soup: first('soup'), feast: first('feast'), raw: first('raw'), prepared: '65c98:Skyrim.esm', potion: 'f84b0:Skyrim.esm' };
-const w = standIn.world({ name: '6239-meal-bed', settings: { thornswoodServer: 'main' } });
+const w = standIn.world({ name: '6239-meal-bed', settings: { thornswoodServer: 'main', thornswoodPauseSurvival: false } });
 Object.values(dishes).forEach(desc => w.record(desc, 'ALCH'));
 const raceData = Buffer.alloc(48);
 [36, 40, 44].forEach(offset => raceData.writeFloatLE(100, offset));

@@ -1,14 +1,14 @@
 # Free Skyrim Trading Company
 
 Skyrim's hauler, and a business. A haul is a job on a notice board
-with a pay and a destination hold. The company is the tenth that
-stays in the box when the haul is confirmed. It also makes, sells,
-and buys.
+with a pay and a destination hold. The company is the tenth of the
+pay that stays on the hold's ledger when the haul is confirmed. It
+also makes, sells, and buys.
 
-It is not the East Empire Company. The Accord is grain, wine, paper
-and worked goods coming in, and ore and timber going out, and the
-company is how a crate gets from one hold to another for pay. The
-lore of that agreement is on the site. This page is the coin.
+The Free Skyrim Trading Company carries goods between the holds for
+pay. It hires ships from the Salt-Sage line, the Brine Hall, and the Karth
+Mouth pilots. The [world guide](https://thornswood.net/world#trading-company)
+describes those houses, the Company's warehouses, and its trade.
 
 Carriages and ferries move people. They are not the company. See
 [Carriages and ferries](carriages.md). A lot of goods at once go on a cart that
@@ -153,11 +153,15 @@ down are the board's buttons, the same as for any job, and a steward
 sees Take down on every haul at that board. Confirm, under Hauls that
 came here at the destination's board, pays the hauler out of the
 ledger and keeps the tenth. A confirm answers only a haul, never an
-ordinary job, and the server still pays nothing for an ordinary job.
-Gold for somebody who is away waits on the ledger, held for them.
+ordinary job. An ordinary job's reward is held on the same ledger and
+paid out of it to whoever took the job when its poster presses Pay the
+reward, or back to the poster when the job comes down
+([Notice boards](noticeboards.md)). Gold for somebody who is away waits
+on the ledger, held for them.
 
-The ledger goes down only for these payouts and a letter's 15. A
-withdrawal never leaves less on the ledger than the open letters and
+The ledger goes down only for these payouts, a job's reward and a
+letter's 15. A
+withdrawal never leaves less on the ledger than the open letters, jobs and
 hauls still hold, and what a haul holds for somebody away.
 
 The lead of the company is a Faction Leader ticket in Discord, Apply:

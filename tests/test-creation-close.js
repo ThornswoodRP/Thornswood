@@ -128,16 +128,20 @@ yes('the panel says what its Close button does, in closeWord', !!P.closeWord);
 yes('and presses it in closeButton, which asks twice', !!P.quit && P.quit.indexOf('function closeButton()') >= 0);
 
 function el() {
-  const e = { textContent: '', className: '', style: { display: '' } };
+  // Confirm says aria-disabled while it is off (#4474), so the stand-in
+  // keeps attributes as the page's elements do.
+  const e = { textContent: '', className: '', style: { display: '' }, attrs: {} };
+  e.setAttribute = function (k, v) { e.attrs[k] = String(v); };
+  e.removeAttribute = function (k) { delete e.attrs[k]; };
+  e.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(e.attrs, k) ? e.attrs[k] : null; };
   return e;
 }
 
 function panelRig(creatingNow) {
   const clock = makeClock();
-  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow } };
+  const w = { told: [], closed: 0, clock: clock, mine: { creating: !!creatingNow, pending: [] } };
   w.elClose = el(); w.elClose.className = 'tsbtn ghost';
   w.elCloseLabel = el(); w.elCloseLabel.textContent = 'Close';
-  w.elCloseKey = el();
   // Help and Settings beside Close (#1633, #3126), not there while creating.
   w.elHelp = el();
   // Change character beside it (#3128), not there while creating either.
@@ -145,11 +149,13 @@ function panelRig(creatingNow) {
   w.elSettings = el();
   const api = { close: function () { w.closed++; } };
   const prelude =
-    "var section = 'review', status = '', statusKind = '', footKey = '';\n" +
+    "var section = 'review', status = '', statusKind = '', footKey = '', pending = mine.pending;\n" +
     // SkillsKey's name, which the Close button's key cap shows (#1919).
     "var keyName = 'K';\n" +
     'function creating() { return !!mine.creating; }\n' +
     'function canConfirm() { return false; }\n' +
+    // No cellar door opened: Confirm would read Go to the doors.
+    'function softHome() { return null; }\n' +
     "function hint() { return ''; }\n";
   // P.quit carries closeWord and closeButton with the numbers they share.
   const body = prelude +
@@ -157,10 +163,10 @@ function panelRig(creatingNow) {
     P.drawFoot + '\n' + P.closeByHand + '\n' + P.onclick + '\n' +
     'return { drawFoot: drawFoot, closeByHand: closeByHand };';
   const made = new Function('Date', 'setTimeout', 'tell', 'api', 'mine',
-                            'elClose', 'elCloseLabel', 'elCloseKey', 'elStatus', 'elConfirm', 'elHelp', 'elSwitch', 'elSettings', body)(
+                            'elClose', 'elCloseLabel', 'elStatus', 'elConfirm', 'elHelp', 'elSwitch', 'elSettings', body)(
     clock.Date, clock.setTimeout,
     function (what, extra) { w.told.push(what + (extra ? ' ' + extra : '')); },
-    api, w.mine, w.elClose, w.elCloseLabel, w.elCloseKey, el(), el(), w.elHelp, w.elSwitch, w.elSettings);
+    api, w.mine, w.elClose, w.elCloseLabel, el(), el(), w.elHelp, w.elSwitch, w.elSettings);
   w.draw = made.drawFoot;
   w.hand = made.closeByHand;
   w.press = function () { w.elClose.onclick(); };
@@ -172,12 +178,20 @@ function panelRig(creatingNow) {
 
 let panelQuits = [];   // every 'quit' the panel sent, for the front below
 if (P.drawFoot && P.closeByHand && P.onclick) {
+  {
+    const w = panelRig(true);
+    w.mine.pending.push({ section: 'class' });
+    w.press(); w.press();
+    yes('pending choices prevent closing before the server answers', w.quits() === 0 && w.label() === 'Close Skyrim');
+    w.mine.pending.length = 0;
+    w.press(); w.press();
+    yes('after the server answers the normal two-press close works', w.quits() === 1);
+  }
   // While creating: the button says what it does, and K is not on it.
   {
     const w = panelRig(true);
     yes('K1 while creating the button reads Close Skyrim', w.label() === 'Close Skyrim');
-    yes('K1 and the K key cap is not shown beside it, because K never closes the game',
-        w.elCloseKey.style.display === 'none');
+    yes('K1 and no key is shown beside it, because no key of a panel closes the game', !/class="key"/.test(page));
     yes('K1 nor Help (#1633) nor Settings (#3126): while creating this panel is the whole of what there is to do',
         w.elHelp.style.display === 'none' && w.elSettings.style.display === 'none');
     yes('K1 nor Change character (#3128)', w.elSwitch.style.display === 'none');
@@ -225,7 +239,6 @@ if (P.drawFoot && P.closeByHand && P.onclick) {
   {
     const w = panelRig(false);
     yes('K7 in the world the button reads Close', w.label() === 'Close');
-    yes('K7 with the K key cap beside it', w.elCloseKey.style.display === '');
     yes('K7 and Help beside it, which opens the help panel (#1633)', w.elHelp.style.display === '');
     yes('K7 and Change character (#3128)', w.elSwitch.style.display === '');
     w.press();
@@ -303,12 +316,17 @@ function frontRig(opts) {
     };
   };
   const body =
+    // The frame line's count of menu asks, which the race handler adds to (#4478).
+    'let menuAsks = 0;\n' +
     F.iniNumber + '\n' + (F.keyName || 'function keyName(c) { return "#" + c; }\n') + '\n' +
     F.raceMenuOpen + '\n' +
-    // The code before the change has none of these; the race watcher there
-    // does not read closingGame, so it is only declared when the block is.
+    // The race watcher first, as the plugin registers it: the close key line
+    // reads the answer it keeps (#4478). The code before the change has none
+    // of the close key block; the race watcher there does not read
+    // closingGame, so it is only declared when the block is.
+    F.race + '\n' +
     (F.closeKey || '') + '\n' + (F.closeGame || '') + '\n' + (F.creatingFrom || '') + '\n' +
-    F.race + '\n' + F.messages + '\n';
+    F.messages + '\n';
   new Function('sp', 'T', 'Date', 'ini', 'log', 'say', 'guard', 'tellServer', 'treeFromView', 'treeFromMap',
                'maneuversFromView', 'perksFromView', 'overheadMessage', body)(
     sp, T, clock.Date, opts.ini === undefined ? '' : opts.ini,
@@ -536,16 +554,13 @@ yes('the shipped Thornswood.ini carries CloseGameKey = 68', !!iniM && Number(ini
   }
   // Every row on Settings in the game (#3126), ours and the mods', but the
   // close key's own.
-  const settingsPage = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-settings.js'));
+  const ours = require('./fixtures/front-keys.js')(front).keys();
   let rows = 0;
-  const rxOurs = /\{ ini: '(\w+)', def: (-?\d+),/g;
-  while ((m = rxOurs.exec(settingsPage)) !== null) { rows++; if (m[1] !== 'CloseGameKey') { take(Number(m[2]), 'Settings ' + m[1]); } }
+  Object.keys(ours).forEach(function (k) { rows++; if (k !== 'CloseGameKey') { take(ours[k], 'Settings ' + k); } });
   const modsAt = front.indexOf('const MOD_KEYS = [');
   const modList = modsAt >= 0 ? front.slice(modsAt, front.indexOf('];', modsAt)) : '';
   const rxMods = /\['(\w+)', '\w+', '\w+', (-?\d+)\]/g;
   while ((m = rxMods.exec(modList)) !== null) { rows++; take(Number(m[2]), 'Settings ' + m[1]); }
-  // The mod settings menu, a key by name: F4.
-  if (/iniValue\(menu, 'ToggleKey'\) \|\| 'F4'/.test(front)) { take(62, 'Settings menu'); }
   // skymp5-client, compiled in: F1 names, F2 the overlay, F6 focus.
   [59, 60, 64].forEach(function (c) { take(c, 'skymp5-client'); });
   // Skyrim's controlmap.txt in play: Quicksave F5, Quickload F9, CameraPath
@@ -567,14 +582,14 @@ yes('the shipped Thornswood.ini carries CloseGameKey = 68', !!iniM && Number(ini
 
 // The social key guard (pull request 291) stays: the five keys over the
 // RaceSex Menu are game\tests\test-social-keys.js, and it is not touched here.
-yes('the social keys still wait out the RaceSex Menu',
-    /if \(e\.code === FRIEND_KEY \|\| e\.code === TRADE_KEY \|\| e\.code === MUTE_KEY \|\|/.test(front) &&
+yes('the look prompt\'s keys still wait out the RaceSex Menu',
+    /function lookActionPress\(e\) \{[\s\S]{0,300}if \(busyMenuOpenNow\(\)\) return false;/.test(front) &&
     /const KEYBOARD_MENUS = \[[\s\S]*?'RaceSex Menu'/.test(front));
 
 // API callers and the focus timeout must obey the same creation boundary.
 {
   const method = page.slice(page.indexOf('    close: function () {'), page.indexOf('    toggle: function () {'));
-  const w = { root: { className: '' }, active: true, told: [],
+  const w = { escHost: false, root: { className: '' }, active: true, told: [],
     quitArmed: 0, candidate: null, dyeTarget: null, contractWith: null, endArmed: null, guideAt: '', officeResets: 0 };
   w.creating = () => w.active;
   // close() also puts down an Office action waiting on its second press (#6802).
@@ -586,20 +601,10 @@ yes('the social keys still wait out the RaceSex Menu',
   vm.runInNewContext('api.close();', w);
   yes('K9 completion permits the normal close and focus release', w.root.className === 'gone' && w.told.join() === 'closed');
 
-  const start = front.indexOf('    for (const who in claimedAt) {');
-  const end = front.indexOf('    checkServer(now);', start);
-  const cap = front.slice(start, end);
-  function capped(creatingNow, who) {
-    const calls = [];
-    const state = { claimedAt: { [who]: 1 }, claims: { [who]: true }, now: 130001,
-      skillsCreating: creatingNow, CAP_CLOSES: { skills: 'thornswoodSkills', party: 'thornswoodParty' },
-      choiceUp: () => false, log: () => {}, T: { js: () => calls.push('close'), claimFocus: () => calls.push('release') } };
-    vm.runInNewContext(cap, state);
-    return calls.join();
-  }
-  yes('K10 creation survives the two-minute focus timeout', capped(true, 'skills') === '');
-  yes('K10 ordinary skills panels still time out', capped(false, 'skills') === 'close,release');
-  yes('K10 the creation exception does not retain unrelated panels', capped(true, 'party') === 'close,release');
+  // Nothing takes a claim back on a clock (#9529), so creation, like every
+  // panel, keeps the keyboard until it is finished.
+  yes('K10 no claim is taken back on a clock, so creation keeps the keyboard until it is done',
+      front.indexOf('claimedAt') < 0 && front.indexOf('held the keyboard for two minutes, closing it') < 0);
 }
 
 console.log('');

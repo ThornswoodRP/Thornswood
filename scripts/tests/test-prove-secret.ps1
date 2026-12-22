@@ -3,7 +3,9 @@
 
   scripts\vps\Prove-SecretOffCommandLines.ps1 says NOT FOUND for a run that
   sends a secret the Send-Secret way, FOUND for one that sends it the old way,
-  and never prints the value or a command line (issue #1212).
+  and never prints the value or a command line (issue #1212). It decodes an
+  encoded command in every spelling powershell takes, -enc and -e included
+  (#4830).
 
       pwsh -NoProfile -File .\scripts\tests\test-prove-secret.ps1
 
@@ -51,6 +53,35 @@ foreach ($f in @($prove, $helper)) {
     Yes ((Split-Path -Leaf $f) + ' parses') (@($errs).Count -eq 0)
 }
 . $helper
+
+# ---- 0. every spelling of an encoded command is decoded (#4830), on any
+# machine: the watcher's own Open-Encoded, taken out of the script it sends.
+# powershell.exe and pwsh take any start of -EncodedCommand down to -e, and
+# -ec, in any case, after -, --, / or an en dash; -EncodedArguments down to
+# -encodeda carries a value the same way.
+$proveAst = [Management.Automation.Language.Parser]::ParseFile($prove, [ref]$null, [ref]$null)
+$watcherFn = $proveAst.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-ThornswoodSecretWatcher' }, $true)
+. ([scriptblock]::Create($watcherFn.Extent.Text))
+$watcherText = Get-ThornswoodSecretWatcher 5 'Global\Thornswood-ProofStop-test'
+$openFn = [Management.Automation.Language.Parser]::ParseInput($watcherText, [ref]$null, [ref]$null).Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Open-Encoded' }, $true)
+Yes 'the watcher defines Open-Encoded and runs every command line through it' ($null -ne $openFn -and $watcherText.Contains('$c = Open-Encoded $c'))
+if ($openFn) {
+    . ([scriptblock]::Create($openFn.Extent.Text))
+    $mark = 'tw-' + [Guid]::NewGuid().ToString('N')
+    # The value inside a longer script, so its own base64 does not show on the line.
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Start-Sleep 1; `$k = '$mark'; Start-Sleep 1"))
+    Yes '  the value''s own base64 is not on such a line' (-not ($b64.Contains([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($mark)))))
+    $dash = [string][char]0x2013
+    foreach ($sw in @('-EncodedCommand', '-encodedcommand', '-ENCODEDCOMMAND', '-enc', '-ENC', '-Enc', '-e', '-E', '-ec', '-EC', '-en', '-encod', '-encodedc', '/enc', '/EncodedCommand', '--encodedcommand', ($dash + 'enc'), '-encodeda', '-EncodedArguments')) {
+        Yes ("  $sw <base64> is decoded") ((Open-Encoded ("powershell.exe -NoProfile -NonInteractive $sw $b64")).Contains($mark))
+    }
+    Yes '  so is a quoted one, "-enc" "<base64>"' ((Open-Encoded ('powershell.exe "-enc" "' + $b64 + '"')).Contains($mark))
+    Yes '  and one after a colon, -enc:<base64>' ((Open-Encoded ("pwsh -enc:$b64")).Contains($mark))
+    Yes '  and the second of two on one line' ((Open-Encoded ("pwsh -ec AAAA -enc $b64")).Contains($mark))
+    foreach ($sw in @('-Command', '-File', '-ex', '-ea', '-encodedx')) {
+        Yes ("  $sw <base64> is not taken for an encoded command") (-not (Open-Encoded ("pwsh $sw $b64")).Contains($mark))
+    }
+}
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 if (-not $OnWindows) {
@@ -142,6 +173,16 @@ Start-Sleep -Seconds 2
     Yes 'control, the old way: still prints neither the value nor its base64' (-not (Leaks $r.Out))
     Yes 'control, the old way: still prints no command line' ($r.Out -notmatch 'EncodedCommand|pwsh -|powershell -|cmd\.exe')
 
+    # ---- 2b. the same with the switch spelled short, -enc in lower case
+    # (#4830): before, only a spelled-out -EncodedCommand was decoded.
+    $r = Prove {
+        $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$s = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$wire'))`r`nStart-Sleep -Seconds 2"))
+        $global:oldOut = @(& ssh 'tester@box.invalid' "pwsh -NoProfile -enc $e")
+    }.GetNewClosure()
+    Yes 'the old way with -enc: says FOUND' ($r.Out -match '(?m)^FOUND\s+\d+ processes')
+    Yes 'the old way with -enc: exit code 1' ($r.Code -eq 1)
+    Yes 'the old way with -enc: still prints neither the value nor its base64' (-not (Leaks $r.Out))
+
     # ---- 3. the watcher's and the stop's command lines hold their scripts and
     # nothing else, and each stop names its own watcher's event
     $sent = [IO.File]::ReadAllText($calls)
@@ -153,8 +194,8 @@ Start-Sleep -Seconds 2
         $n = [regex]::Match($d, 'Global\\Thornswood-ProofStop-[0-9a-f]{32}').Value
         if ($d.Contains('WATCHER READY')) { $watchers += $n } elseif ($d.Contains('STOP SET')) { $stops += $n }
     }
-    Yes 'the watcher and its stop went up twice each, with host key checking on' (([regex]::Matches($sent, 'StrictHostKeyChecking=yes tester@box\.invalid')).Count -eq 4 -and $watchers.Count -eq 2 -and $stops.Count -eq 2)
-    Yes 'each stop sets its own watcher''s event, a new one each run' ($watchers.Count -eq 2 -and $watchers[0] -and $watchers[1] -and $watchers[0] -eq $stops[0] -and $watchers[1] -eq $stops[1] -and $watchers[0] -ne $watchers[1])
+    Yes 'the watcher and its stop went up three times each, with host key checking on' (([regex]::Matches($sent, 'StrictHostKeyChecking=yes tester@box\.invalid')).Count -eq 6 -and $watchers.Count -eq 3 -and $stops.Count -eq 3)
+    Yes 'each stop sets its own watcher''s event, a new one each run' ($watchers.Count -eq 3 -and $watchers[0] -and $watchers[1] -and $watchers[2] -and $watchers[0] -eq $stops[0] -and $watchers[1] -eq $stops[1] -and $watchers[2] -eq $stops[2] -and @($watchers | Sort-Object -Unique).Count -eq 3)
     Yes 'the watcher''s and the stop''s command lines hold neither the value nor its base64, decoded or not' (-not (Leaks $sent) -and -not (Leaks $decoded.ToString()))
 
     # ---- 4. no value, nothing started

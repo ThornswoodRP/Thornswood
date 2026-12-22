@@ -57,9 +57,14 @@ $fake = [ordered]@{
 # The hour long join token from before #1322, which nine packs carried.
 $fakeV1 = 'v1' + '.42.' + '1790000000000' + '.' + ('Fake' * 10) + 'FAK'
 
+# A GitHub App installation token of the shape GitHub gives since 2 Oct
+# 2026 (#6188): ghs_, the App's id, an underscore and a JWT, about 520
+# characters. The older ghs_ shape is the github-token entry above.
+$fakeInstall = 'ghs' + '_' + '1234567' + '_' + 'eyJ' + ('Fake' * 30) + '.' + ('Fake' * 80) + '.' + ('Fa-k_e' * 12)
+
 # True when the output carries any planted value, or the tail of one.
 function Test-Leaks([string]$out) {
-    foreach ($v in @($fake.Values) + $fakeV1) {
+    foreach ($v in @($fake.Values) + $fakeV1 + $fakeInstall) {
         if ($out.Contains($v)) { return $true }
         if ($out.Contains($v.Substring($v.Length - 12))) { return $true }
     }
@@ -145,6 +150,7 @@ try {
         Write-Utf8 (Join-Path $tree ('notes\' + $k + '.txt')) ("line one`nline two`nsee " + $fake[$k] + " here`n")
     }
     Write-Utf8 (Join-Path $tree 'notes\voice-join-token-v1.txt') ("line one`nline two`nsee " + $fakeV1 + " here`n")
+    Write-Utf8 (Join-Path $tree 'notes\github-installation-token.txt') ("line one`nline two`nsee " + $fakeInstall + " here`n")
     # Something untracked is never opened: the tree is what git tracks.
     Write-Utf8 (Join-Path $tree 'loose\unadded.txt') ($fake['discord-webhook'] + "`n")
     Invoke-Git $tree @('add', 'notes')
@@ -155,6 +161,7 @@ try {
         yes ("rule $k names the file and line 3") ($r.Out.Contains('notes/' + $k + '.txt:3  ' + $k))
     }
     yes 'and the older v1 join token shape is still voice-join-token' ($r.Out.Contains('notes/voice-join-token-v1.txt:3  voice-join-token'))
+    yes 'and an installation token of GitHub''s new shape is github-token' ($r.Out.Contains('notes/github-installation-token.txt:3  github-token'))
     yes 'no planted value, or the tail of one, is in the output' (-not (Test-Leaks $r.Out))
     yes 'a file git does not track is not read' (-not $r.Out.Contains('unadded'))
 
@@ -186,6 +193,17 @@ try {
         yes ("$n is named") ($r.Out.Contains($n + ':0  credential-file-name'))
     }
     yes 'a clean tracked file beside them is not' (-not $r.Out.Contains('thing.js'))
+
+    # The real allow list passes the fork's harnesses by their own paths and
+    # nothing else (#8860): the same credential files still fail by name with
+    # it, and so does a harness of that name anywhere but the fork's folder.
+    Write-Utf8 (Join-Path $tree 'misc\thornswood\test-checkout-credentials.js') "'use strict';`n"
+    Invoke-Git $tree @('add', '-A', '--', 'misc')
+    $r = Invoke-Scan @{ Root = $tree; Allow = (Join-Path $here 'scripts\dev\Check-Secrets.allow.txt') }
+    yes 'with the real allow list, a tracked credential file still fails by its name (#8860)' ($r.Code -eq 1)
+    foreach ($n in 'config.json', 'bot/news-webhook.txt', 'voice/token-key.txt', 'server-secret.txt', 'deploy/id_ed25519', 'bot.env.json', 'misc/thornswood/test-checkout-credentials.js') {
+        yes ("$n is still named") ($r.Out.Contains($n + ':0  credential-file-name'))
+    }
 
     # ---------------------------------------------------------------- packs
     # The 19 September incident, as a pack: voice-token.txt with a token in it.

@@ -96,7 +96,8 @@ const none = { slots: 2, pk: () => false, revived: () => false };
   yes('a character staff killed leaves its slot', a.chars.find((c) => c.id === 1).slot === chars.DEAD);
   yes('and the one above the allowance comes down into it', a.chars.find((c) => c.id === 3).slot === 1);
   yes('and both are said', said.length === 2);
-  yes('the dead cannot be picked', chars.choose(linked, '101', 'main', 1, 1) !== null);
+  yes('the dead are picked for the Soul Cairn and stay in no slot (#7475)',
+      chars.choose(linked, '101', 'main', 1, 1) === null && a.chars.find((c) => c.id === 1).slot === chars.DEAD);
   chars.settle(linked, '101', 'main', { slots: 3, pk: () => false, revived: (id) => id === 1 });
   yes('a PK an admin undid puts it back in a free slot', a.chars.find((c) => c.id === 1).slot === 3);
   const ans = chars.answer(linked, '101', 'main', 3);
@@ -161,6 +162,11 @@ const none = { slots: 2, pk: () => false, revived: () => false };
   let n = 0;
   const taken = { '102': { id: '102', chars: [{ id: 1000, slot: 1 }], spare: 1001, dev: { chars: [{ id: 1002, slot: 1 }], retired: [1003], spare: 1004 } } };
   yes('an id is never minted that either server of any account uses', chars.mintId(taken, () => n++) === 1005);
+  // The forgotten ids, by server, for the starting purse paid once per account (#4670).
+  const forgot = { retired: [40, 41, 40], dev: { retired: [42] } };
+  yes('a server\'s forgotten ids are its own list\'s, once each (#4670)',
+      chars.retiredIds(forgot, 'main').join() === '40,41' && chars.retiredIds(forgot, 'dev').join() === '42' &&
+      chars.retiredIds({}, 'main').length === 0 && chars.retiredIds(undefined, 'dev').length === 0);
   yes('anything that is not dev is main', chars.serverKey('dev') === 'dev' && chars.serverKey('main') === 'main' &&
       chars.serverKey('') === 'main' && chars.serverKey(undefined) === 'main' && chars.serverKey('DEV') === 'main');
 }
@@ -199,12 +205,18 @@ async function ask(files, ticket, req, standing) {
     notAcceptedYet: function () { return 'not yet'; },
     jsonFile: function (f, d) { return f in files ? clone(files[f]) : d; },
     putJson: function (f, v) { files[f] = clone(v); return true; },
-    LINKED: 'linked.json', PK: 'pk.json',
+    LINKED: 'linked.json', PK: 'pk.json', ROSTER: 'roster.json', ROSTER_HELD_FRESH_MS: 60000,
     characterBar: function () { return null; },
     pkActive: function (r) { return !!r && !r.undone; },
     slotsFor: function () { return 2; },
     chars,
     sendJson: function (r, c, o) { sent = { code: c, obj: o }; return sent; }
+  };
+  // The routes read their body with lib/http.js bodyObject (#4382): JSON, and an object.
+  if (env.body && !env.bodyObject) env.bodyObject = async function () {
+    const v = JSON.parse(await env.body.apply(null, arguments));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+    return v;
   };
   const names = Object.keys(env);
   await new AsyncFunction(names.join(','), route + '\nreturn null;').apply(null, names.map((n) => env[n]));
@@ -248,6 +260,34 @@ async function ask(files, ticket, req, standing) {
     const mainAfter = await ask(files, '201', { channel: 'main' });
     yes('the bin on dev leaves main\'s character on main\'s list', devForget.obj.ok === false &&
         mainAfter.obj.server === 'main' && mainAfter.obj.chars.length === 1 && mainAfter.obj.chars[0].id === first.obj.spare);
+    const pid = first.obj.spare;
+    files['roster.json'] = { books: { main: { [pid]: { name: 'Sera Ice' } } } };
+    const wrong = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera' });
+    const stranger = await ask(files, '202', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    const otherWorld = await ask(files, '201', { op: 'delete', channel: 'dev', profileId: pid, name: 'Sera Ice' });
+    yes('permanent deletion rejects a wrong name, a different account, and the other server',
+      !wrong.obj.ok && !stranger.obj.ok && !otherWorld.obj.ok);
+    files['linked.json']['202'].chars = [{ id: pid, slot: 1 }];
+    const conflict = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    yes('ambiguous legacy ownership prevents permanent deletion', !conflict.obj.ok);
+    files['linked.json']['202'].chars = [];
+    const deleted = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    const repeated = await ask(files, '201', { op: 'delete', channel: 'main', profileId: pid, name: 'Sera Ice' });
+    const linked = files['linked.json'];
+    yes('matching typed name retires only the selected character and is idempotent',
+      deleted.obj.ok && repeated.obj.ok && !deleted.obj.chars.length &&
+      chars.retiredIds(linked['201'], 'main').includes(pid) && !chars.doorIds(linked['201'], 'main').includes(pid));
+    yes('only the requested world returns its queued deletion',
+      chars.deletionQueue(linked, 'dev', []).pending.length === 0 &&
+      chars.deletionQueue(linked, 'main', []).pending.join() === String(pid));
+    chars.deletionQueue(linked, 'dev', [pid]);
+    yes('a receipt from the other world cannot clear the request',
+      chars.deletionQueue(linked, 'main', []).pending.length === 1);
+    yes('a completed receipt clears the request, preserving retirement',
+      chars.deletionQueue(linked, 'main', [pid]).changed &&
+      !chars.deletionQueue(linked, 'main', []).pending.length && chars.retiredIds(linked['201'], 'main').includes(pid));
+    const remake = chars.choose(linked, '201', 'main', pid, Date.now());
+    yes('the permanently retired number cannot be recreated', remake !== null);
     const banned = await ask(files, '201', {}, { banned: true });
     yes('a banned account is refused', banned.code === 403);
     const late = await ask(files, '201', {}, { lookupFailed: 'rate limited' });

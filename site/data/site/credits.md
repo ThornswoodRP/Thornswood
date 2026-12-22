@@ -21,6 +21,15 @@ the collection on Nexus, linked from the [Downloads](/downloads) page, and each
 mod in it links to its own page and its author. Go and endorse the ones you
 like.
 
+## Patreon supporters
+
+The server, the domain and the rest of what it costs to keep Thornswood
+running are paid for by the people on its Patreon. Patreon gives each tier
+its role in the Discord, and this page names whoever holds one, read from the
+Discord each time the page is served, so a name comes and goes with its tier.
+
+The names could not be read just now.
+
 ## Thornswood's own work
 
 Thornswood's own code (the launcher, the installer, the overlays, the
@@ -51,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`2fb748b3`](https://github.com/ThornswoodRP/skymp/tree/2fb748b32880967c73c7cd94292a9c5c4d3be88e).
+[`d7591b32`](https://github.com/ThornswoodRP/skymp/tree/d7591b325a8c9c2b4b87d421519e5884568dbe23).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...2fb748b3)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...d7591b32)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -176,6 +185,9 @@ on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
 [HarfBuzz](https://github.com/harfbuzz/harfbuzz),
 [MicroCom](https://github.com/kekekeks/MicroCom) at commit `cd2fa3c8` and
 [Velopack](https://github.com/velopack/velopack) at commit `92d6a1c9`.
+Gallery video playback uses [Avalonia.Controls.WebView](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/tree/3df9183123403dfb0d079f876bed03f8c8c78353) 12.1.2
+under the MIT licence, with the [WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/)
+installed on Windows.
 
 **The Thornswood Client Runtime** is Thornswood's own mod on
 [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/192762), and
@@ -199,21 +211,32 @@ makes them on your computer from your own copy of the game.
 
 **The animation files** in `Data\meshes\actors\character` (its `behaviors`
 and `characters` folders) and `Data\meshes\animationdatasinglefile.txt` and
-`animationsetdatasinglefile.txt` are Skyrim's own, with the animation patches
-of Precision and True Directional Movement, both by Ersh, merged in by Pandora
-Behaviour Engine+, by the Pandora Behaviour Engine Team. The launcher runs the
-collection's Pandora on your computer to make them; Thornswood wrote none of
-them, and they never come with Thornswood.
+`animationsetdatasinglefile.txt` are Skyrim's own, from the game itself,
+with the animation patches of Precision and True Directional Movement, both by
+Ersh, merged in by Pandora Behaviour Engine+, by the Pandora Behaviour Engine
+Team. Thornswood runs the collection's Pandora once to make them, and the
+launcher fetches them from thornswood.net; Thornswood wrote none of them.
 
-**The bodies** are built on your computer by the launcher, in the
-collection's BodySlide, each with underwear, at its own slider defaults, and
-never come with Thornswood. The women's is CBBE 3BA, by Acro, and Astrid's is
-CBBE's, both on CBBE by Ousnius, Caliente and Jeir. The men's,
-`malebody_0.nif` and `malebody_1.nif`, is Highly Improved Male Body Overhaul
-(HIMBO), by Kreiste and Novelyst, changed only by that build. HIMBO's body is
-under the
+**The bodies** are built once by Thornswood in the collection's BodySlide,
+each with underwear, at its own slider defaults, and come with the launcher's
+download. The women's is CBBE 3BA, by Acro, and Astrid's is CBBE's, both on
+CBBE by Ousnius, Caliente and Jeir. The men's, `malebody_0.nif` and
+`malebody_1.nif`, is Highly Improved Male Body Overhaul (HIMBO), by
+Kreiste and Novelyst, changed only by that build. HIMBO's body is under the
 [Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/),
 and so are these two files.
+
+**The outfits** fitted to those bodies are built the same way, from the
+collection's BodySlide projects, each with underwear: Skyrim's, Dawnguard's
+and Dragonborn's own armour and clothes, from the game itself, as CBBE, by
+Ousnius, Caliente and Jeir, refits them, four of them as the Unofficial Skyrim
+Special Edition Patch, by the Unofficial Patch Project, fixed them; the 3BA
+refits and Common Clothes and Armors, by Franklin Zunge and thetrader, in
+JamesDogg's 3BA project; Immersive Armors, by Hothtrooper44 and its
+contributors, in Jeir's CBBE conversion; and More Craftable Equipment's
+clothes, by Parapets, under the
+[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-nc-sa/4.0/),
+as those files are.
 
 **SkyHUD's settings**, `Data\Interface\skyhud\skyhud.txt`, are Thornswood's
 preset for SkyHUD 0.90B, by the SkyHUD Team, the version the collection
@@ -225,14 +248,23 @@ QuickLoot IE 4.1.3's own settings file with one line added by Thornswood, so
 its loot menu shows weight and no gold value. QuickLoot IE is released under
 the GPL-3.0-or-later, and so is this file.
 
+**TrueHUD**, `Data\SKSE\Plugins\TrueHUD.dll`, is TrueHUD - HUD Additions
+1.1.10 by Ersh, built by Thornswood from its source, which is released under the
+GPL-3.0-or-later with modding and linking exceptions, so the popup that shows
+what went into your pack sits at the edge of any screen and is only as wide as
+the item's name. The build and its source are under the same licence.
+
 **SkyUI's item lists and item card, SkyHUD's line under an item and moreHUD's
 value to weight** show no gold value on Thornswood, because an item here has
 no gold price. **SkyUI's journal** has no saving, loading, Skyrim help or
 Creation Club on its System page, because Thornswood keeps your character on
-the server and has its own help. They are the work of the SkyUI Team, the
-SkyHUD Team and Ahzaab, moreHUD's author. Thornswood ships none of those
-files: the launcher makes them on your computer from your own copy of each
-mod.
+the server and has its own help. **SkyUI's inventory** closes with its mapped
+key. **RaceMenu's character creation menu** has one page of sliders, with no
+tabs, no ALL list and no category that repeats another or changes only your
+own screen. These menus are the work of the SkyUI Team, the SkyHUD Team,
+Ahzaab, moreHUD's author, and expired6978, RaceMenu's author. Thornswood
+ships none of those files: the launcher makes them on your computer from your
+own copy of each mod.
 
 **Tavern**, the font Skyrim Platform draws its text in, is Typey McTypeface by
 Paul J. Miller and Dieter Steffmann, under the SIL Open Font License. It comes

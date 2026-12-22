@@ -38,11 +38,18 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('../../tests/fixtures/menu-phase.js');  // setMenuPhase, #4616
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
 const src = read('game/gamemode.js');
 const front = read('game/plugins/thornswood-front.js');
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
 const chatJs = read('game/ui/thornswood-chat.js');
 const page = read('game/ui/thornswood-select.js');
 
@@ -256,7 +263,7 @@ const ACTOR = 0xff000000;
     };
     const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
       'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-      STAFF + '\nreturn globalThis.__thornswoodStaff;');
+      require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\nreturn globalThis.__thornswoodStaff;');
     w.api = run(mp, require, g, { log: function () { } }, URL, Buffer, function () { },
       function (n, fn) { return fn; }, function () { return 1; },
       function () { return 0; }, function () { },
@@ -288,11 +295,11 @@ const ACTOR = 0xff000000;
   yes('a ban the door names: told, and the same sentence as { end } on the line, before the kick',
       w.to(4001).length === 1 && /^You are banned from Thornswood/.test(w.to(4001)[0]) &&
       w.endsTo(4001).length === 1 && w.endsTo(4001)[0] === w.to(4001)[0] && w.kicked.length === 0);
-  yes('a character dead for good: told, and the same sentence as { end }, before the kick',
-      w.to(6006).length === 1 && /^This character has died for good/.test(w.to(6006)[0]) &&
-      w.endsTo(6006).length === 1 && w.endsTo(6006)[0] === w.to(6006)[0]);
+  // Played on in the Soul Cairn since #7475, so no session of the dead ends.
+  yes('a character dead for good: no end line, and no kick is set',
+      w.to(6006).length === 0 && w.endsTo(6006).length === 0);
   w.fire();
-  yes('then both kicks', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) >= 0);
+  yes('then the ban\'s kick, and none for the dead', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) < 0);
   w.api.banSweep();
   yes('and the next sweep says neither again', w.to(4001).length === 1 && w.endsTo(4001).length === 1);
 })();
@@ -372,14 +379,17 @@ function game() {
     PROFILE: 4242, chooseAtMenu: true, HOST: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 4242, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     guard: function (name, fn) { return fn; },
+    WORLD_WINDOWS: capCloses(front),
+    nameTags: function () { return null; }, clearOverhead: function () { },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
@@ -401,7 +411,7 @@ function game() {
     }
   };
   vm.createContext(box);
-  vm.runInContext(idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
+  vm.runInContext(MENU_PHASE + idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
                   ' set endAsked(v) { sessionEndAsked = v; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;

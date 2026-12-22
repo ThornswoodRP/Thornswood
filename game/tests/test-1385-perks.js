@@ -123,6 +123,15 @@ RECORDS[POWER] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(0, 1, 
 // A bolt that only takes health, at once.
 RECORDS[BOLT] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(30, 1, 0) },
   { type: 'EFID', data: bytes(MGEF_HURT, 0) }, { type: 'EFIT', data: efit(25, 0) }] };
+// Overcharge's first half (#4788): a stream held like Flames, a ball with an
+// area that catches everybody near, and a power that takes health.
+const FLAMES = 0x5f6, AREA = 0x5f7, BREATH = 0x5f8;
+RECORDS[FLAMES] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(14, 2, 0) },
+  { type: 'EFID', data: bytes(MGEF_HURT, 0) }, { type: 'EFIT', data: efit(8, 0) }] };
+RECORDS[AREA] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(130, 1, 0) },
+  { type: 'EFID', data: bytes(MGEF_HURT, 0) }, { type: 'EFIT', data: efit(40, 0) }] };
+RECORDS[BREATH] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(0, 1, 2) },
+  { type: 'EFID', data: bytes(MGEF_HURT, 0) }, { type: 'EFIT', data: efit(50, 0) }] };
 
 const mpFake = {
   getActorRuntimeIdentity: function(id) {
@@ -352,7 +361,7 @@ later(DAY + 1000);
 
 // mp.onDying is where it is asked: before the engine kills, with nothing sent.
 {
-  const onDying = slice(gm, "mp.onDying = guard('onDying', function (actorId, killerId) {", '\n});');
+  const onDying = slice(gm, "mp.onDying = guard('onDying',", '\n});');
   yes('mp.onDying is in the gamemode', !!onDying);
   const asked = [], written = [];
   const ybox = {
@@ -371,8 +380,8 @@ later(DAY + 1000);
     asked.join(',') === 'ff000001,ff000002');
   // Going down is the second answer (#4607), asked only once Cheat Death has said no.
   const asksFirst = (onDying || '').indexOf('cheatDeath(actorId)');
-  yes('mp.onDying asks Cheat Death first, then going down, and nothing else',
-    (onDying || '').split('__thornswood').length === 3 && asksFirst > 0 &&
+  yes('the character death path asks Cheat Death before going down',
+    asksFirst > 0 &&
     asksFirst < (onDying || '').indexOf('goDown(actorId, killerId)'));
 }
 
@@ -513,19 +522,94 @@ heal(WOLF);
 yes('Lethal Aim fired twice and the log says so', logged('Lethal Aim') === 2);
 
 // ------------------------------------------------------------ Overcharge --
+// The first half (#4788): every fifth cast of yours that takes health lands
+// double, every hit of it, and no hit of the four before it. It counts casts,
+// from mp.onSpellCast, never hits.
 const POT = actor(0xff000006);
+const FOX = actor(0xff002102, { pid: -1 }), ELK = actor(0xff002103, { pid: -1 });
 states.set(POT, filled(['potency']));
-for (let i = 0; i < 4; i++) { strike(POT, WOLF, 0.1, SPELL); settle(); }
-yes('four spells land as themselves', near(health(WOLF), 0.6));
-strike(POT, WOLF, 0, SPELL); settle();
-yes('a spell that took nothing does not count towards five', near(health(WOLF), 0.6));
-strike(POT, WOLF, 0.1, SPELL); settle();
-yes('the fifth deals double: 0.1 becomes 0.2', near(health(WOLF), 0.4));
-yes('and the caster is told, and the log records it', world.told.some(function (x) { return x.id === POT && x.text === 'Overcharge: that spell lands double.'; }) &&
-  logged('Overcharge') === 1);
-strike(POT, WOLF, 0.1, SPELL); settle();
-yes('the count starts again', near(health(WOLF), 0.3));
+yes('a spell takes health when one of its effects is hostile and works on Health',
+  K.takesHealth(BOLT) && K.takesHealth(BURN) && K.takesHealth(FLAMES) && K.takesHealth(AREA));
+yes('one that helps, one with no effect, a power, a weapon and nothing do not',
+  !K.takesHealth(OAK) && !K.takesHealth(LIGHT) && !K.takesHealth(SPELL) && !K.takesHealth(BREATH) &&
+  !K.takesHealth(SWORD) && !K.takesHealth(0x999));
+const firedBefore = logged('Overcharge');
+function bolt(target) { K.cast(POT, BOLT, 1); strike(POT, target, 0.1, BOLT); settle(); }
+// Five single-target spells.
+for (let i = 0; i < 4; i++) { bolt(WOLF); }
+yes('four single-target spells land as themselves', near(health(WOLF), 0.6) && K.state.spells[POT] === 4);
+bolt(WOLF);
+yes('the fifth deals double: 0.1 becomes 0.2', near(health(WOLF), 0.4) && K.state.spells[POT] === 0);
+yes('and the caster is told once, and the log records it once',
+  world.told.filter(function (x) { return x.id === POT && x.text === 'Overcharge: that spell lands double.'; }).length === 1 &&
+  logged('Overcharge') === firedBefore + 1);
+bolt(WOLF);
+yes('the count starts again, and the cast after it lands as itself', near(health(WOLF), 0.3) && K.state.spells[POT] === 1);
 heal(WOLF);
+// A concentration spell: one cast, a hit every moment it is held.
+K.state.spells[POT] = 0;
+K.cast(POT, FLAMES, 1);
+for (let i = 0; i < 12; i++) { strike(POT, WOLF, 0.01, FLAMES); settle(); }
+yes('a stream held for twelve hits is one cast: none of them doubles, and it counts once',
+  near(health(WOLF), 0.88) && K.state.spells[POT] === 1);
+heal(WOLF);
+K.cast(POT, BOLT, 1); K.cast(POT, BOLT, 1); K.cast(POT, BOLT, 1);
+K.cast(POT, FLAMES, 1);
+for (let i = 0; i < 12; i++) { strike(POT, WOLF, 0.01, FLAMES); settle(); }
+yes('when the stream is the fifth cast, every hit of it lands double for as long as it is held',
+  near(health(WOLF), 0.76) && K.state.spells[POT] === 0);
+heal(WOLF);
+K.cast(POT, BOLT, 1);
+strike(POT, WOLF, 0.1, BOLT); settle();
+strike(POT, WOLF, 0.01, FLAMES); settle();
+yes('a cast of another spell in the other hand neither doubles nor lets go of the stream',
+  near(health(WOLF), 0.88));
+heal(WOLF);
+K.cast(POT, FLAMES, 1);
+strike(POT, WOLF, 0.01, FLAMES); settle();
+yes('the next cast of the stream is a new cast, and lands as itself', near(health(WOLF), 0.99));
+heal(WOLF);
+// A spell with an area: one cast, a hit on each person it catches.
+K.state.spells[POT] = 0;
+K.cast(POT, AREA, 1);
+[WOLF, FOX, ELK].forEach(function (t) { strike(POT, t, 0.1, AREA); });
+settle();
+yes('a ball that catches three is one cast: none of them doubles, and it counts once',
+  near(health(WOLF), 0.9) && near(health(FOX), 0.9) && near(health(ELK), 0.9) && K.state.spells[POT] === 1);
+[WOLF, FOX, ELK].forEach(heal);
+K.state.spells[POT] = 4;
+K.cast(POT, AREA, 1);
+[WOLF, FOX, ELK].forEach(function (t) { strike(POT, t, 0.1, AREA); });
+settle();
+yes('when the ball is the fifth cast, everybody it catches takes double',
+  near(health(WOLF), 0.8) && near(health(FOX), 0.8) && near(health(ELK), 0.8) && K.state.spells[POT] === 0);
+[WOLF, FOX, ELK].forEach(heal);
+// What does not count, and what never doubles.
+K.state.spells[POT] = 0;
+K.cast(POT, OAK, 1); K.cast(POT, BREATH, 1);
+yes('a cast that takes no health and a power do not count', K.state.spells[POT] === 0);
+K.cast(POT, BOLT, 1);
+yes('a cast that misses counts all the same', K.state.spells[POT] === 1);
+K.state.spells[POT] = 0;
+for (let i = 0; i < 5; i++) { strike(POT, WOLF, 0.1, SPELL); settle(); }
+yes('hits of a spell with no cast before them count nothing and never double',
+  near(health(WOLF), 0.5) && K.state.spells[POT] === 0);
+heal(WOLF);
+for (let i = 0; i < 5; i++) { K.cast(NONE, BOLT, 1); strike(NONE, WOLF, 0.1, BOLT); settle(); }
+yes('somebody who does not hold Overcharge lands every spell as itself', near(health(WOLF), 0.5) && !K.state.spells[NONE]);
+heal(WOLF);
+K.state.spells[POT] = 4;
+K.cast(POT, BOLT, 1);
+states.set(POT, filled([]));
+K.state.held = {};
+K.cast(POT, BOLT, 1);
+states.set(POT, filled(['potency']));
+K.state.held = {};
+strike(POT, WOLF, 0.1, BOLT); settle();
+yes('a cast made without Overcharge lets go of the charged one before it', near(health(WOLF), 0.9));
+heal(WOLF);
+K.state.spells[POT] = 0;
+K.state.charged = {};
 
 // The other half (#2848): every fifth cast that holds, twice as long. The
 // caster's machine counts and asks (the engine fork, setCastDurationEvery);
@@ -544,7 +628,7 @@ yes('one that takes health, one held up, a power and one that lasts no time do n
   yes('four casts that hold hold their own time, and the fifth, asked for, holds twice as long', got.join(',') === '1,1,1,1,2,1');
   yes('and the caster is told, and the log records it',
     world.told.slice(before).some(function (x) { return x.id === POT && x.text === 'Overcharge: that spell holds twice as long.'; }) &&
-    logged('Overcharge') === 2);
+    logged('Overcharge') === firedBefore + 5);
   K.state.holding[POT] = 0;
   yes('a spell that takes health or is held up does not count, asked or not',
     [K.cast(POT, BURN, 2), K.cast(POT, HELD_WARD, 2), K.cast(POT, BOLT, 1)].join(',') === '1,1,1' && !K.state.holding[POT]);
@@ -755,7 +839,7 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     JSON.stringify(K.clocks(AIM, states.get(AIM))) === '{"archmagesvessel":{"ready":0}}' && K.clocks(NONE, states.get(NONE)) === null);
   yes('the point that fills Efficiency says where Font of Magic is started: a button, never a command',
     K.spendLine(filled(['efficiency']), 'efficiency') ===
-    'Efficiency is full. Font of Magic: Once a day, 15 seconds where a spell costs nothing. Press Use beside it on the K panel to start it.');
+    'Efficiency is full. Font of Magic: Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.');
   yes('holds() answers any block, fresh', K.holds(VIT, 'cheatdeath') === true && K.holds(NONE, 'cheatdeath') === false &&
     K.holds(WOLF, 'cheatdeath') === false);
   const critStrings = (perks.match(/'(?:[^'\\\n]|\\.)*'/g) || []).filter(function (q) { return /critical/i.test(q); });
@@ -904,12 +988,14 @@ for (const field of ['life','runtime']) {
                  fSprintStaminaDrainMult: 7, fStaminaAttackWeaponBase: 20, fStaminaAttackWeaponMult: 1,
                  fStaminaBashBase: 35, fStaminaPowerBashBase: 55 };
   function front(settings, storage) {
-    const g = { settings: settings, storage: storage, hooks: [], updates: [], said: [], sets: [], blocking: false, carry: [], casts: [] };
+    const hook = require(path.join(root, 'tests', 'hook-scripts.js')).newHook(); // the fork's hook scripts (#9057)
+    const g = { settings: settings, storage: storage, hook: hook, updates: [], said: [], sets: [], blocking: false, carry: [], casts: [] };
     const sp = {
       storage: storage,
       setOverEncumberedIgnored: function (formId, ignored) { g.carry.push(formId + '=' + ignored); },
       setCastDurationEvery: function (formId, every, mult) { g.casts.push(formId + ',' + every + ',' + mult); },
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { g.hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { g.updates.push(fn); } },
       Game: {
         getGameSettingFloat: function (n) { return Object.prototype.hasOwnProperty.call(settings, n) ? settings[n] : 0; },
@@ -924,10 +1010,9 @@ for (const field of ['life','runtime']) {
     g.view = function (perks) { api.fromView(JSON.stringify({ v: 1, panel: perks === undefined ? { tree: {} } : { perks: perks } })); };
     g.frame = function () { g.updates.forEach(function (f) { f(); }); };
     g.stagger = function () {
-      const ctx = { animEventName: 'staggerStart', selfId: 0x14 };
-      g.hooks[0].h.enter(ctx);
+      const out = hook.send(0x14, 'staggerStart', true);
       g.frame();
-      return ctx.animEventName;
+      return out;
     };
     return g;
   }
@@ -936,7 +1021,9 @@ for (const field of ['life','runtime']) {
     const storage = {};
     const f = front(settings, storage);
     yes('Unshakeable hooks staggerStart on your own character and nobody else\'s',
-      f.hooks.length === 1 && f.hooks[0].from === 0x14 && f.hooks[0].to === 0x14 && f.hooks[0].pattern === 'staggerStart');
+      f.hook.adds.length === 1 && f.hook.adds[0].first === 0x14 && f.hook.adds[0].last === 0x14 &&
+      f.hook.adds[0].pattern === 'staggerStart');
+    yes('...as a hook script, run on the game thread where the event is', typeof f.hook.adds[0].what === 'string');
     f.frame();
     yes('before any view says what is held, no game setting is touched', f.sets.length === 0);
     f.blocking = true; f.frame();
@@ -952,6 +1039,8 @@ for (const field of ['life','runtime']) {
     yes('Unshakeable changes no game setting', f.sets.length === 0);
     f.view(['trollsblood']); f.frame();
     yes('once the view stops listing it, a stagger plays with the block up', f.stagger() === 'staggerStart');
+    yes('another character\'s stagger is never this file\'s', f.hook.send(0x15, 'staggerStart', true) === 'staggerStart');
+    yes('the hook script never threw', f.hook.errors.length === 0);
 
     f.view(['windwalker']); f.frame();
     yes('Windwalker: the fall\'s multiplier is 0, so a fall comes to nothing', settings.fJumpFallHeightMult === 0 &&

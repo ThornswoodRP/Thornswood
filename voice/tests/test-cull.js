@@ -32,7 +32,6 @@
 const fs = require('fs');
 const crypto = require('crypto');
 const os = require('os');
-const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 
@@ -141,6 +140,7 @@ const mp = {
     if (key === 'profileId') { return r.pid; }
     if (key === 'appearance') { return { name: r.name }; }
     if (key === 'worldOrCellDesc') { return r.cell; }
+    if (key === 'locationalData') { return { cellOrWorldDesc: r.cell, pos: r.pos, rot: r.angle }; }
     if (key === 'pos') { return r.pos; }
     if (key === 'angle') { return r.angle; }
     if (key === 'inventory') { return { entries: [] }; }
@@ -251,42 +251,28 @@ function done(code) {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -294,18 +280,17 @@ function listening(srv, port) {
   });
 }
 async function ready() {
-  PORT = await freePort('0.0.0.0');
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT),
+      THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_SITE: '',
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
     })
   });
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
   const r = await fetch('http://127.0.0.1:' + PORT + '/health');
   if (!r.ok) { throw new Error('the service answered /health with ' + r.status + '. log:\n' + log); }
   return await r.json();
@@ -328,14 +313,14 @@ function join(pid, name) {
     const ws = new WebSocket('ws://127.0.0.1:' + PORT + '/', ['thornswood', tokenFor(pid)]);
     const me = { pid: pid, ws: ws, welcome: false, last: null, lastText: '' };
     sockets.push(ws);
-    const late = setTimeout(() => reject(new Error('no welcome for ' + pid + ' in twenty seconds')), 20000);
+    ws.addEventListener('close', (ev) => reject(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
     ws.onopen = () => { ws.send(JSON.stringify({ t: 'join', profileId: pid, name: name })); };
     ws.onmessage = (ev) => {
       const text = String(ev.data);
       if (text.startsWith('{"t":"peers"')) { return; }
       let m = null;
       try { m = JSON.parse(text); } catch (e) { return; }
-      if (m.t === 'welcome') { me.welcome = true; clearTimeout(late); resolve(me); return; }
+      if (m.t === 'welcome') { me.welcome = true; resolve(me); return; }
       /* The whole view first, then only what moved (issue #482), kept the
          way every client keeps it, so what is checked below is what a
          client would hold. */
@@ -346,7 +331,7 @@ function join(pid, name) {
         me.last.at = m.at;
       }
     };
-    ws.onerror = () => { clearTimeout(late); reject(new Error('socket for ' + pid + ' failed')); };
+    ws.onerror = () => { reject(new Error('socket for ' + pid + ' failed')); };
   });
 }
 

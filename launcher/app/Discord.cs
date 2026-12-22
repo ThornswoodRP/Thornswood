@@ -49,10 +49,15 @@ namespace Thornswood
         public string NetFailure = "";
         public string Message = "";
         public string Invite = "";
+        // With banned: staff's reason, and when it ends in milliseconds since
+        // 1970, 0 for no end. Known only for a ban on staff's list (Listed);
+        // the Banned role on its own carries neither.
+        public string Reason = "";
+        public long Until;
+        public bool Listed;
         public bool Admin;
-        // Allowed on the dev build. The site decides: the staff roles
-        // (Owner, Dev, Gamemaster, Moderator, Loremaster) unless its config
-        // widens it. Patrick's call on 27 September for the install gate (#605).
+        // Allowed on the dev build. The site decides: the staff roles in its
+        // access.dev list (site/config.example.json holds the default). Patrick's call on 27 September for the install gate (#605).
         public bool Dev;
         // Character slots at the game's main menu. Two, or three for a
         // Patreon tier or a Gamemaster; the site decides from the roles.
@@ -63,7 +68,42 @@ namespace Thornswood
     {
         public const string Site = "https://thornswood.net";
 
-        public static string Folder = @"C:\Thornswood\Profile";
+        /// <summary>
+        /// This install's Profile folder, where the sign-in is kept. Set by
+        /// Shell.Run the moment Paths knows it, before anything asks whether
+        /// this copy is linked.
+        ///
+        /// It used to start as C:\Thornswood\Profile and was set only when the
+        /// window's controls were bound, and the ticket read first was kept
+        /// for the whole session. Since #5960 (13 Nov) the launcher asks
+        /// Linked before that, to fetch the person's settings
+        /// (YourSettings.TakeLauncher), so an install anywhere but
+        /// C:\Thornswood looked for its ticket in a folder that was not its
+        /// own, found none, and said Not linked for the whole session, every
+        /// session: Connect Discord again at each start. A tester whose Fix
+        /// moved Thornswood to D: on 29 Nov had to reconnect twice.
+        ///
+        /// So there is no folder until it is set, nothing is read or kept
+        /// before then, and setting it drops whatever was read from another.
+        /// </summary>
+        public static string Folder
+        {
+            get { return folder; }
+            set
+            {
+                lock (AccountLock)
+                {
+                    folder = value;
+                    ticket = null;
+                    name = null;
+                    avatar = null;
+                    RanOut = null;
+                }
+            }
+        }
+        // Keep account writes together. Never hold this while asking the site.
+        static readonly object AccountLock = new object();
+        static string folder;
         const string TicketName = "discord.txt", NameName = "discord-name.txt",
                      AvatarName = "discord-avatar.txt", DevName = "dev-allowed.txt";
         static string TicketFile { get { return Path.Combine(Folder, TicketName); } }
@@ -88,7 +128,7 @@ namespace Thornswood
         {
             try
             {
-                if (allowed) { Directory.CreateDirectory(Folder); File.WriteAllText(DevFile, "yes"); }
+                if (allowed) { Directory.CreateDirectory(Folder); WholeFile.WriteText(DevFile, "yes"); }
                 else if (File.Exists(DevFile)) File.Delete(DevFile);
             }
             catch (Exception ex) { Swallow.Note("Discord.NoteDev", ex); }
@@ -102,25 +142,26 @@ namespace Thornswood
         {
             get
             {
-                if (ticket == null)
-                {
-                    // Encrypted on the disk since 1.0.197. Unprotect hands an
-                    // older plain one straight back, and the next Save writes
-                    // it down encrypted.
-                    try { ticket = File.Exists(TicketFile) ? Secrets.Unprotect(File.ReadAllText(TicketFile).Trim()) : ""; }
-                    catch { ticket = ""; }
-                }
-                if (ticket.Length == 0) return null;
-                // A ticket past its own end is no sign-in. The site's makeTicket
-                // gives every one thirty days and the site refuses it after
-                // that, at the door and for a voice token alike; this said
-                // linked regardless, so a copy whose sign-in had run out was
-                // never offered Connect Discord again, and voice logged
-                // "does not own profile" every half minute (One, 8 Nov).
-                DateTime? end = RunsOut(ticket);
-                if (end.HasValue && end.Value <= DateTime.UtcNow) { RanOut = end; return null; }
-                return ticket;
+                lock (AccountLock) return CurrentTicket();
             }
+        }
+
+        static string CurrentTicket()
+        {
+            // Wait for the install's Profile folder before reading its link.
+            if (folder == null) return null;
+            if (ticket == null)
+            {
+                // Unprotect also reads tickets saved before encryption.
+                try { ticket = File.Exists(TicketFile) ? Secrets.Unprotect(File.ReadAllText(TicketFile).Trim()) : ""; }
+                catch { ticket = ""; }
+            }
+            if (ticket.Length == 0) return null;
+            // Match the site's expiry so the launcher can explain the link prompt.
+            DateTime? end = RunsOut(ticket);
+            RanOut = end.HasValue && end.Value <= DateTime.UtcNow ? end : null;
+            if (RanOut.HasValue) return null;
+            return ticket;
         }
 
         /// <summary>
@@ -160,6 +201,7 @@ namespace Thornswood
         {
             get
             {
+                if (folder == null) return "";
                 if (name == null)
                 {
                     try { name = File.Exists(NameFile) ? File.ReadAllText(NameFile).Trim() : ""; }
@@ -177,10 +219,13 @@ namespace Thornswood
         /// </summary>
         public static string NotLinked()
         {
-            if (Ticket == null && RanOut.HasValue)
-                return "The Discord sign-in on this PC ran out on " + RanOut.Value.ToLocalTime().ToString("d MMMM", CultureInfo.InvariantCulture) +
-                       " (a sign-in lasts 30 days). Press Connect Discord to sign in again.";
-            return "This copy is not linked to a Discord account yet.";
+            lock (AccountLock)
+            {
+                if (CurrentTicket() == null && RanOut.HasValue)
+                    return "The Discord sign-in on this PC ran out on " + RanOut.Value.ToLocalTime().ToString("d MMMM", CultureInfo.InvariantCulture) +
+                           " (a sign-in runs out 30 days after the last Play). Press Connect Discord to sign in again.";
+                return "This copy is not linked to a Discord account yet.";
+            }
         }
         /// <summary>
         /// Discord avatar hash last saved for this ticket, or "" when unknown.
@@ -191,6 +236,7 @@ namespace Thornswood
         {
             get
             {
+                if (folder == null) return "";
                 if (avatar == null)
                 {
                     try
@@ -298,11 +344,14 @@ namespace Thornswood
         /// Every file this account leaves in folder: the sign-in ticket, the
         /// name and picture kept beside it, the site's last staff answer and
         /// the door's last yes or no. Forget deletes them, and an uninstall
-        /// removes them with the rest of Profile (#3679).
+        /// removes them with the rest of Profile (#3679). Each comes with the
+        /// .new it is written under first (WholeFile, #4702): a launcher
+        /// stopped mid-save leaves one, and a forgotten ticket must not stay
+        /// behind under that name.
         /// </summary>
         public static string[] AccountFiles(string folder)
         {
-            return new string[]
+            string[] files =
             {
                 Path.Combine(folder, TicketName),
                 Path.Combine(folder, NameName),
@@ -316,23 +365,29 @@ namespace Thornswood
                 // (Door.AnswerFile, kept beside the ticket).
                 Path.Combine(folder, "door.txt"),
             };
+            var all = new string[files.Length * 2];
+            for (int i = 0; i < files.Length; i++)
+            {
+                all[2 * i] = files[i];
+                all[2 * i + 1] = WholeFile.Next(files[i]);
+            }
+            return all;
         }
 
         public static void Forget()
         {
-            foreach (string f in AccountFiles(Folder))
+            lock (AccountLock)
             {
-                try { if (File.Exists(f)) File.Delete(f); }
-                catch (Exception ex) { Swallow.Note("Discord.Forget, " + Path.GetFileName(f), ex); }
+                foreach (string f in AccountFiles(Folder))
+                {
+                    try { if (File.Exists(f)) File.Delete(f); }
+                    catch (Exception ex) { Swallow.Note("Discord.Forget, " + Path.GetFileName(f), ex); }
+                }
+                ticket = ""; name = ""; avatar = ""; RanOut = null;
             }
-            ticket = ""; name = ""; avatar = "";
         }
 
-        static void Save(string t, string who)
-        {
-            Save(t, who, Avatar);
-        }
-
+        // Both callers hold AccountLock until the account files are updated.
         static void Save(string t, string who, string pic)
         {
             // Only a real Discord hash is kept. Empty or junk must not leave a
@@ -342,13 +397,14 @@ namespace Thornswood
             try
             {
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(TicketFile, Secrets.Protect(t ?? ""));
-                File.WriteAllText(NameFile, who ?? "");
-                File.WriteAllText(AvatarFile, pic ?? "");
                 // The ticket is as good as the password: anything holding it
                 // can ask the site for the real one. Nobody else on this PC
-                // gets to read the file.
-                Secrets.LockDown(TicketFile);
+                // gets to read the file, which is locked before it takes the
+                // ticket's name. Each is written whole or not at all (#4702),
+                // so a launcher stopped here never leaves a sign-in cut short.
+                WholeFile.WriteText(TicketFile, Secrets.Protect(t ?? ""), new UTF8Encoding(false), Secrets.LockDown);
+                WholeFile.WriteText(NameFile, who ?? "");
+                WholeFile.WriteText(AvatarFile, pic ?? "");
             }
             catch (Exception ex) { Swallow.Note("Discord.Save", ex); }
             ticket = t ?? ""; name = who ?? ""; avatar = pic ?? ""; RanOut = null;
@@ -363,7 +419,7 @@ namespace Thornswood
             try
             {
                 Directory.CreateDirectory(Folder);
-                File.WriteAllText(AvatarFile, pic);
+                WholeFile.WriteText(AvatarFile, pic);
             }
             catch (Exception ex) { Swallow.Note("Discord.NoteAvatar", ex); }
             avatar = pic;
@@ -379,9 +435,6 @@ namespace Thornswood
         // onDone is called on a thread pool thread. Marshal it yourself.
         public static void Connect(Action<bool, string> onDone)
         {
-            HttpListener listener = null;
-            int port = 0;
-
             // The loopback listener below is reachable from any browser tab and
             // from anything else running on this machine, and the port range is
             // twenty numbers wide, so it is guessable by definition. Without
@@ -399,18 +452,8 @@ namespace Thornswood
                 nonce = sb.ToString();
             }
 
-            for (int tryPort = 53120; tryPort < 53140 && listener == null; tryPort++)
-            {
-                try
-                {
-                    var l = new HttpListener();
-                    l.Prefixes.Add("http://127.0.0.1:" + tryPort + "/");
-                    l.Start();
-                    listener = l;
-                    port = tryPort;
-                }
-                catch (Exception ex) { Swallow.Note("Discord.Connect, binding port", ex); }
-            }
+            int port;
+            HttpListener listener = OpenLoopback(out port);
             if (listener == null)
             {
                 if (onDone != null) onDone(false, "Could not open a port to listen on.");
@@ -431,6 +474,61 @@ namespace Thornswood
                 return;
             }
 
+            // Two minutes is long enough to sign in to Discord and short enough
+            // that a forgotten browser tab does not leave a port open all night.
+            Listen(listener, nonce, TimeSpan.FromMinutes(2), onDone);
+        }
+
+        /// <summary>
+        /// The twenty ports Connect listens on, 127.0.0.1:18160 to 18179. They
+        /// sit below 49152, where Windows hands out ports for its own use:
+        /// there Windows keeps whole blocks of 100 for TCP on a machine with
+        /// Hyper-V, WSL or Docker, and a block over the old 53120 to 53139
+        /// left none of them to open (#9689). Beside the Nexus sign-in's 18150.
+        /// </summary>
+        internal const int FirstPort = 18160;
+        internal const int PortCount = 20;
+
+        /// <summary>
+        /// A listener on the first of the twenty ports from FirstPort that it
+        /// can start on, and that port; null when none would. The site sends
+        /// the answer back to the port Connect names, so the port is never one
+        /// the system picks. Held from the moment it starts, so a test that
+        /// drives Listen opens its listener here too (#9106).
+        /// </summary>
+        internal static HttpListener OpenLoopback(out int port)
+        {
+            port = 0;
+            for (int tryPort = FirstPort; tryPort < FirstPort + PortCount; tryPort++)
+            {
+                try
+                {
+                    var l = new HttpListener();
+                    l.Prefixes.Add("http://127.0.0.1:" + tryPort + "/");
+                    l.Start();
+                    port = tryPort;
+                    return l;
+                }
+                catch (Exception ex) { Swallow.Note("Discord.Connect, binding port", ex); }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The listening half of Connect: answers every request that reaches
+        /// listener, takes the first that is from this machine, carries nonce
+        /// and a one-time code, trades the code for the sign-in (Exchange),
+        /// saves it and calls onDone. Anything else is
+        /// answered and ignored, and the wait goes on until wait runs out. It
+        /// stops listener before it returns.
+        ///
+        /// Apart from Connect so a test can drive the real listener without a
+        /// browser (launcher/tests/test-4743-connect-listener.ps1): until then
+        /// nothing ran this loop, and a change that dropped the nonce check
+        /// passed every build.
+        /// </summary>
+        internal static void Listen(HttpListener listener, string nonce, TimeSpan wait, Action<bool, string> onDone)
+        {
             var done = new ManualResetEvent(false);
             string gotTicket = null, gotName = null, gotAvatar = null, error = null;
 
@@ -478,9 +576,7 @@ namespace Thornswood
             worker.IsBackground = true;
             worker.Start();
 
-            // Two minutes is long enough to sign in to Discord and short enough
-            // that a forgotten browser tab does not leave a port open all night.
-            bool answered = done.WaitOne(TimeSpan.FromMinutes(2));
+            bool answered = done.WaitOne(wait);
             try { listener.Stop(); } catch (Exception ex) { Swallow.Note("Discord.Connect, stopping listener", ex); }
 
             if (!answered)
@@ -494,7 +590,7 @@ namespace Thornswood
                 return;
             }
 
-            Save(gotTicket, gotName, gotAvatar);
+            lock (AccountLock) Save(gotTicket, gotName, gotAvatar);
             if (onDone != null) onDone(true, gotName ?? "");
         }
 
@@ -637,25 +733,43 @@ namespace Thornswood
         /// </summary>
         public static Standing Join(int profileId)
         {
-            var st = new Standing();
-            if (!Linked)
+            string askedTicket, askedFolder;
+            lock (AccountLock)
             {
-                st.Why = "link";
-                st.Message = NotLinked();
-                return st;
+                askedTicket = CurrentTicket();
+                if (askedTicket == null) return LinkNeeded();
+                askedFolder = Folder;
             }
             int pid = profileId;
             // The sessions of the crash snapshots kept on this PC, so the
             // answer can say which of those crashes staff have looked at
             // (#2319, CrashDump.Tidy).
             string held = CrashDump.HeldSessions();
-            string body = "{\"ticket\":\"" + Escape(Ticket) + "\"" +
+            string body = "{\"ticket\":\"" + Escape(askedTicket) + "\"" +
                           (pid > 0 ? ",\"profileId\":" + pid : "") +
                           (string.IsNullOrEmpty(Channel) ? "" : ",\"channel\":\"" + Escape(Channel) + "\"") +
                           (held.Length > 0 ? ",\"snapshots\":\"" + Escape(held) + "\"" : "") + "}";
             string reply;
             int code = PostJson(Site + "/api/play/join", body, out reply);
 
+            lock (AccountLock)
+            {
+                string current = CurrentTicket();
+                if (current == null) return LinkNeeded();
+                if (Folder != askedFolder || current != askedTicket)
+                    return new Standing { Why = "changed", Message = "Your Discord link changed while checking in. Try again." };
+                return ApplyJoinReply(code, reply, askedTicket);
+            }
+        }
+
+        static Standing LinkNeeded()
+        {
+            return new Standing { Why = "link", Message = NotLinked() };
+        }
+
+        static Standing ApplyJoinReply(int code, string reply, string askedTicket)
+        {
+            var st = new Standing();
             if (code == 0)
             {
                 // The site could not be reached. Say so honestly rather than
@@ -672,6 +786,13 @@ namespace Thornswood
             st.Why      = Field(reply, "why");
             st.Message  = Field(reply, "message");
             st.Invite   = Field(reply, "invite");
+            if (st.Why == "banned" && reply.Contains("\"until\""))
+            {
+                st.Listed = true;
+                st.Reason = Field(reply, "reason");
+                long until;
+                if (long.TryParse(Field(reply, "until"), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out until)) st.Until = until;
+            }
             st.Admin    = Field(reply, "admin") == "true";
             st.Dev      = Field(reply, "dev") == "true";
             int slots;
@@ -683,11 +804,36 @@ namespace Thornswood
             // have marked looked at, whose snapshots Tidy may now delete.
             if (st.Ok && reply.Contains("\"lookedAt\"")) CrashDump.NoteLookedAt(Field(reply, "lookedAt"));
 
-            if (st.Ok && st.Name.Length > 0 && st.Name != Name) Save(Ticket, st.Name);
+            // A yes carries a fresh ticket that runs thirty days from now
+            // (#7957). Without it the ticket made at Connect Discord ran out
+            // thirty days later however often it was used, and a launcher
+            // left open across that day went from linked to Connect Discord
+            // part way through a session. Kept only when it is the same
+            // account's and runs longer than the one asked with.
+            string keep = st.Ok ? Renewed(askedTicket, Field(reply, "ticket")) : askedTicket;
+            bool newName = st.Ok && st.Name.Length > 0 && st.Name != Name;
+            if (keep != askedTicket || newName) Save(keep, newName ? st.Name : Name, Avatar);
             string av = Field(reply, "avatar");
             if (st.Ok && av.Length > 0 && av != Avatar) NoteAvatar(av);
             if (!st.Ok && st.Message.Length == 0) st.Message = "Not allowed in.";
             return st;
+        }
+
+        /// <summary>
+        /// The ticket to keep after a yes: fresh when the site handed back
+        /// one for the same Discord account that runs out later than asked,
+        /// asked otherwise. A reply that names another account, no end, or
+        /// an earlier one changes nothing; the site checks the signature on
+        /// every call, so nothing here decides who is let in.
+        /// </summary>
+        internal static string Renewed(string asked, string fresh)
+        {
+            if (string.IsNullOrEmpty(fresh) || fresh == asked) return asked;
+            string id = AccountIdOf(asked);
+            if (id.Length == 0 || AccountIdOf(fresh) != id) return asked;
+            DateTime? was = RunsOut(asked), now = RunsOut(fresh);
+            if (!now.HasValue || (was.HasValue && now.Value <= was.Value)) return asked;
+            return fresh;
         }
 
         /// <summary>
@@ -768,6 +914,55 @@ namespace Thornswood
             return "";
         }
 
+        /// <summary>
+        /// One of the locked files (#4571, LockedFiles.cs): the bytes of the
+        /// file with this sha256 into <paramref name="dest"/>, from
+        /// thornswood.net, which sends them only to a launcher it would give
+        /// a join pass to (POST /api/play/locked). False with why, the site's
+        /// own sentence when it said no. The caller checks the bytes.
+        /// </summary>
+        public static bool LockedFile(string sha, string dest, out string why)
+        {
+            why = "";
+            if (!Linked)
+            {
+                why = NotLinked();
+                return false;
+            }
+            string body = "{\"ticket\":\"" + Escape(Ticket) + "\"" +
+                          ",\"sha256\":\"" + Escape(sha) + "\"" +
+                          ",\"channel\":\"" + Escape(string.IsNullOrEmpty(Channel) ? "main" : Channel) + "\"" +
+                          ",\"version\":\"" + Escape(Updater.Version) + "\"}";
+            try
+            {
+                using (var req = new HttpRequestMessage(HttpMethod.Post, Site + "/api/play/locked"))
+                {
+                    req.Headers.TryAddWithoutValidation("User-Agent", "Thornswood");
+                    req.Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body));
+                    req.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json");
+                    using (HttpResponseMessage res = Http.Send(req, 15000))
+                    {
+                        int code = (int)res.StatusCode;
+                        if (code != 200)
+                        {
+                            string reply = ReadReply(res, "Discord.LockedFile, reading refusal body");
+                            why = Field(reply, "message");
+                            if (why.Length == 0) why = "thornswood.net answered " + code + " and sent none of Thornswood's animation, body and outfit files.";
+                            return false;
+                        }
+                        using (var to = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.None))
+                            Http.CopyBody(res, to, 60000, null);
+                        return true;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is TimeoutException || ex is IOException)
+            {
+                why = "Could not fetch Thornswood's animation, body and outfit files from thornswood.net (" + FailureKind(ex) + ").";
+                return false;
+            }
+        }
+
         // -------------------------------------------------------- sessions --
         //
         // Both ends of a play session, so there is a record of who tested what
@@ -789,10 +984,11 @@ namespace Thornswood
         public static string SessionId { get { return session; } }
 
         /// <summary>A fresh id for one session. Made once, as the game starts.</summary>
-        public static string NewSession()
+        public static string NewSession(DateTime startedUtc)
         {
             session = Guid.NewGuid().ToString("N");
             lock (played) played.Clear();
+            MarkPending(session, startedUtc);
             return session;
         }
 
@@ -829,11 +1025,9 @@ namespace Thornswood
         }
 
         /// <summary>The game has just been started. Call it from a pool thread.</summary>
-        public static void SessionStart(int profileId)
+        public static void SessionStart(string id, int profileId)
         {
-            if (session.Length == 0) NewSession();
-            MarkPending(session);
-            Send("start", Site + "/api/play/start", Head(profileId) + "}");
+            Send("start", Site + "/api/play/start", Head(id, profileId) + "}");
         }
 
         /// <summary>
@@ -846,21 +1040,50 @@ namespace Thornswood
         /// start can send them before anything wipes them.
         /// </summary>
         static string PendingFile { get { return Path.Combine(Folder, "logs-pending.txt"); } }
+        static readonly object pendingLock = new object();
 
-        static void MarkPending(string id)
+        static void MarkPending(string id, DateTime startedUtc)
         {
             try
             {
-                Directory.CreateDirectory(Folder);
-                File.WriteAllText(PendingFile, id);
+                lock (pendingLock)
+                {
+                    Directory.CreateDirectory(Folder);
+                    WholeFile.WriteText(PendingFile, id);
+                    File.SetLastWriteTimeUtc(PendingFile, startedUtc);
+                }
             }
             catch (Exception ex) { Swallow.Note("Discord.MarkPending", ex); }
         }
 
-        static void ClearPending()
+        static void ClearPending(string id)
         {
-            try { if (File.Exists(PendingFile)) File.Delete(PendingFile); }
+            try
+            {
+                lock (pendingLock)
+                {
+                    if (PendingSession(PendingFile) == id) File.Delete(PendingFile);
+                }
+            }
             catch (Exception ex) { Swallow.Note("Discord.ClearPending", ex); }
+        }
+
+        static string PendingSession(string file)
+        {
+            try
+            {
+                if (!File.Exists(file)) return "";
+                string id = (File.ReadAllText(file) ?? "").Trim();
+                return Regex.IsMatch(id, @"^[a-fA-F0-9]{32}$") ? id : "";
+            }
+            catch (Exception ex) { Swallow.Note("Discord.PendingSession", ex); return ""; }
+        }
+
+        // A new launcher has taken over this installation's still-running game.
+        // Keep its original marker and start time until the game actually closes.
+        public static void ResumePendingSession()
+        {
+            session = PendingSession(PendingFile);
         }
 
         /// <summary>
@@ -874,48 +1097,40 @@ namespace Thornswood
         ///
         /// Call it from a pool thread.
         /// </summary>
-        public static void SendPendingLogs()
+        public static Action CapturePendingLogs()
         {
             try
             {
-                if (!Linked) return;
-                string id = "";
-                try { if (File.Exists(PendingFile)) id = (File.ReadAllText(PendingFile) ?? "").Trim(); }
-                catch { return; }
-                if (id.Length < 8) { ClearPending(); return; }
-
-                string was = session;
-                session = id;
-                try
-                {
-                    Note("The last session ended without sending its logs. Sending them now.");
-                    SessionLogs();
-                }
-                finally { session = was; }
+                if (!Linked) return null;
+                string id = PendingSession(PendingFile);
+                if (id.Length == 0) return null;
+                Note("The last session ended without sending its logs. Sending them now.");
+                return CaptureSessionLogs(id);
             }
-            catch (Exception ex) { Swallow.Note("Discord.SendPendingLogs", ex); }
+            catch (Exception ex) { Swallow.Note("Discord.CapturePendingLogs", ex); return null; }
         }
 
         /// <summary>
         /// The game has closed. minutes is how long it ran; why is "quit" when
         /// the person closed it and "update" when the launcher closed it for a
-        /// release. Call it from a pool thread.
+        /// release. Make the body before either the session or characters change.
         /// </summary>
-        public static void SessionEnd(int profileId, double minutes, string why)
+        public static string SessionEndBody(int profileId, double minutes, string why)
         {
-            // A launcher that took a running session over, or one that was
-            // itself replaced mid session, has no id of its own. It makes one
-            // and sends the end alone; the site records that as a session whose
-            // start was never seen, which is the truth of it. The characters
-            // it saw picked stay on the list.
+            // With no saved ID, record the end on its own, including any
+            // characters this launcher saw.
             if (session.Length == 0) session = Guid.NewGuid().ToString("N");
             double m = minutes;
             if (m < 0 || m > 60 * 24 * 7 || double.IsNaN(m)) m = 0;
             string reason = why == "update" ? "update" : "quit";
-            Send("end", Site + "/api/play/end",
-                 Head(profileId) + PlayedJson() +
-                 ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
-                 ",\"why\":\"" + reason + "\"}");
+            return Head(session, profileId) + PlayedJson() +
+                   ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
+                   ",\"why\":\"" + reason + "\"}";
+        }
+
+        public static void SessionEnd(string body)
+        {
+            Send("end", Site + "/api/play/end", body);
         }
 
         /// <summary>
@@ -937,14 +1152,14 @@ namespace Thornswood
         /// by file on the privacy page (site\data\site\privacy.md, "The logs
         /// sent when a session ends"), and tests\test-session-logs.js fails
         /// when this list names a file that page does not (#3627). Every file
-        /// and every line of the scan goes through Scrub first. Called from a
-        /// pool thread, after SessionEnd so the row it attaches to exists.
+        /// and every line of the scan goes through Scrub first. Capture on a
+        /// pool thread before the next game starts and send after SessionEnd.
         /// </summary>
-        public static void SessionLogs()
+        public static Action CaptureSessionLogs(string id)
         {
             try
             {
-                if (!Linked || session.Length == 0) return;
+                if (!Linked || id.Length == 0) return null;
 
                 // Name, then where it is. The names are the ones the site
                 // accepts; anything else it drops on the floor.
@@ -960,13 +1175,27 @@ namespace Thornswood
                     // everyday logs before it loses this one. Sent with a
                     // first line naming it, its size and the snapshot beside
                     // it, so an empty one still arrives (CrashLogText, #2319).
-                    new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, session)) },
+                    new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id)) },
+                    // The game's outfit checks, every step of each, and what
+                    // a check that failed was waiting for (#7628). Their lines
+                    // are in skyrim-platform.log and the front's log too, but
+                    // those go by their tail, and in a session of half an
+                    // hour the login is gone from both (#6723). A few
+                    // kilobytes, so it goes third, ahead of every log a set
+                    // too big for the site would leave out first.
+                    new string[] { "thornswood-outfit.log",      Path.Combine(plat, "thornswood-outfit.log") },
                     new string[] { "thornswood-front.log",       Path.Combine(plat, "thornswood-front.log") },
                     new string[] { "thornswood-voice.log",       Path.Combine(plat, "thornswood-voice.log") },
                     new string[] { "thornswood-emotes.log",      Path.Combine(plat, "thornswood-emotes.log") },
                     new string[] { "thornswood-input.log",       Path.Combine(plat, "thornswood-input.log") },
                     new string[] { "thornswood-loadorder.txt",   Path.Combine(plat, "thornswood-loadorder.txt") },
                     new string[] { "thornswood-plugins-light.txt", Path.Combine(plat, "thornswood-plugins-light.txt") },
+                    // How the game's start went, from SkyrimPlatform's load to
+                    // the game's data load (#6200, the start trace): those
+                    // lines are at the head of skyrim-platform.log, which is
+                    // sent only by its tail, so the trace keeps them in a
+                    // small file of their own as well.
+                    new string[] { "thornswood-load.log",        Path.Combine(plat, "thornswood-load.log") },
                     // Skyrim Platform's own log: the browser, the native calls
                     // the plugins make, and any script that threw. The game
                     // starts it afresh each run, so it is this session's. Last,
@@ -979,23 +1208,39 @@ namespace Thornswood
                 // The crash's snapshot is tied to this session here, the one
                 // moment both are known, so a looked-at mark on the sessions
                 // page can reach it (#2319, CrashDump.Remember).
-                CrashDump.Remember(want[1][1], session);
+                CrashDump.Remember(want[1][1], id);
 
+                string ticket = Ticket;
+                var logs = new List<string>();
+                for (int i = 0; i < want.Length; i++)
+                {
+                    string text = Scrub(want[i][0] == "crash.log" ? CrashLogText(want[i][1]) : ReadLogTail(want[i][1]));
+                    if (text.Length > 0) logs.Add("\"" + Escape(want[i][0]) + "\":\"" + Escape(text) + "\"");
+                }
+                if (logs.Count == 0) return null;
+                return () => SendSessionLogs(id, ticket, logs);
+            }
+            catch (Exception ex)
+            {
+                Note("Could not collect this session's logs: " + Failure.Say("Discord, collecting the session's logs", ex, "thornswood.net"));
+                return null;
+            }
+        }
+
+        static void SendSessionLogs(string id, string ticket, List<string> logs)
+        {
+            try
+            {
                 var sb = new StringBuilder();
-                sb.Append("{\"ticket\":\"").Append(Escape(Ticket)).Append("\"");
-                sb.Append(",\"session\":\"").Append(Escape(session)).Append("\"");
+                sb.Append("{\"ticket\":\"").Append(Escape(ticket)).Append("\"");
+                sb.Append(",\"session\":\"").Append(Escape(id)).Append("\"");
                 sb.Append(",\"issues\":").Append(IssuesJson());
                 sb.Append(",\"checks\":").Append(ChecksJson());
                 sb.Append(",\"logs\":{");
                 int n = 0;
-                for (int i = 0; i < want.Length; i++)
+                foreach (string one in logs)
                 {
-                    string text = Scrub(want[i][0] == "crash.log" ? CrashLogText(want[i][1]) : ReadLogTail(want[i][1]));
-                    if (text.Length == 0) continue;
-                    string one = "\"" + Escape(want[i][0]) + "\":\"" + Escape(text) + "\"";
-                    // Past what the site reads it drops the connection, and
-                    // every log in the body with it. The one that would tip it
-                    // over is left out instead, so the rest still arrive.
+                    // Keep the other logs when this one would exceed the upload limit.
                     if (sb.Length + one.Length + 3 > LogBodyMax) continue;
                     if (n > 0) sb.Append(",");
                     sb.Append(one);
@@ -1012,9 +1257,9 @@ namespace Thornswood
                 // 404 means the site has no row for it and never will, so the
                 // marker goes too rather than being retried at every start for
                 // ever. Anything else is worth trying again next time.
-                if (code == 200) { ClearPending(); Note("Sent " + n + " log(s) from this session to thornswood.net."); return; }
-                if (code == 409) { ClearPending(); Note("This session's logs were already sent; the site kept the first set."); return; }
-                if (code == 404) { ClearPending(); Note("The site has no record of that session, so its logs were not kept."); return; }
+                if (code == 200) { ClearPending(id); Note("Sent " + n + " log(s) from this session to thornswood.net."); return; }
+                if (code == 409) { ClearPending(id); Note("This session's logs were already sent; the site kept the first set."); return; }
+                if (code == 404) { ClearPending(id); Note("The site has no record of that session, so its logs were not kept."); return; }
                 Note("Could not send this session's logs: " +
                      (code == 0 ? "the site could not be reached" : "it answered " + code) +
                      ". They will be sent at the next start.");
@@ -1118,6 +1363,11 @@ namespace Thornswood
         const int LogTailBytes = 192 * 1024;
         static string ReadLogTail(string path)
         {
+            return ReadLogEnds(path, 0);
+        }
+
+        static string ReadLogEnds(string path, int keepHeadBytes)
+        {
             try
             {
                 if (!File.Exists(path)) return "";
@@ -1126,7 +1376,17 @@ namespace Thornswood
                 {
                     long len = fs.Length;
                     if (len == 0) return "";
-                    int take = (int)Math.Min(len, LogTailBytes);
+                    bool split = len > LogTailBytes && keepHeadBytes > 0;
+                    string head = "";
+                    if (split)
+                    {
+                        var start = new byte[keepHeadBytes];
+                        int read = fs.Read(start, 0, start.Length);
+                        head = Encoding.UTF8.GetString(start, 0, read);
+                        int nl = head.LastIndexOf('\n');
+                        if (nl >= 0) head = head.Substring(0, nl + 1);
+                    }
+                    int take = (int)Math.Min(len, split ? LogTailBytes - keepHeadBytes : LogTailBytes);
                     fs.Seek(len - take, SeekOrigin.Begin);
                     var buf = new byte[take];
                     int got = fs.Read(buf, 0, take);
@@ -1138,7 +1398,7 @@ namespace Thornswood
                         int nl = s.IndexOf('\n');
                         if (nl >= 0 && nl + 1 < s.Length) s = s.Substring(nl + 1);
                     }
-                    return s;
+                    return split ? head + "\n... middle of crash log omitted ...\n" + s : s;
                 }
             }
             catch { return ""; }
@@ -1205,7 +1465,9 @@ namespace Thornswood
         /// <summary>
         /// This session's crash log as it is sent: a first line from the
         /// launcher naming the log, its size and the full crash snapshot
-        /// beside it, then the log's tail. "" when there is no crash log.
+        /// beside it, then the log. Oversized reports keep the exception and
+        /// first stack frames at the beginning as well as the tail.
+        /// "" when there is no crash log.
         ///
         /// WHY THE FIRST LINE (#2319). A crash that hangs inside the crash
         /// handler leaves Crash Logger's log empty: the game's own logs stop
@@ -1232,8 +1494,7 @@ namespace Thornswood
             }
             catch (Exception ex) { Swallow.Note("Discord.CrashLogText", ex); }
             string head = CrashLogHead(Path.GetFileName(path), bytes, dump == null ? "" : Path.GetFileName(dump), dumpBytes);
-            string tail = bytes > 0 ? ReadLogTail(path) : "";
-            return head + "\n" + tail;
+            return head + "\n" + (bytes > 0 ? ReadLogEnds(path, 32 * 1024) : "");
         }
 
         /// <summary>
@@ -1281,7 +1542,7 @@ namespace Thornswood
         /// The values are read here and not kept, so a test can hand
         /// ScrubFor its own.
         /// </summary>
-        static string Scrub(string text)
+        internal static string Scrub(string text)
         {
             return ScrubFor(text, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
                             Environment.UserName, Environment.MachineName);
@@ -1324,10 +1585,10 @@ namespace Thornswood
         }
 
         /// <summary>Everything both ends send, without the closing brace.</summary>
-        static string Head(int profileId)
+        static string Head(string id, int profileId)
         {
             return "{\"ticket\":\"" + Escape(Ticket) + "\"" +
-                   ",\"session\":\"" + Escape(session) + "\"" +
+                   ",\"session\":\"" + Escape(id) + "\"" +
                    (profileId > 0 ? ",\"profileId\":" + profileId : "") +
                    ",\"channel\":\"" + Escape(string.IsNullOrEmpty(Channel) ? "main" : Channel) + "\"" +
                    ",\"version\":\"" + Escape(Updater.Version) + "\"";

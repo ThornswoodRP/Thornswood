@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text.RegularExpressions;
 
 namespace Thornswood
@@ -43,6 +44,21 @@ namespace Thornswood
         public static readonly string[] Masters = {
             "Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"
         };
+
+        /// <summary>
+        /// True when the plugins.txt at <paramref name="file"/> is there and
+        /// switches at least one plugin on (a line that starts with *). A
+        /// shipped list that does not is never copied over the game's, which
+        /// would switch every plugin off (#6327, Verify.ShippedListProblem).
+        /// Swap keeps its own copy of this test, since it builds alone.
+        /// </summary>
+        public static bool SwitchesAnyOn(string file)
+        {
+            if (!File.Exists(file)) return false;
+            foreach (string raw in File.ReadAllLines(file))
+                if (raw.Trim().StartsWith("*")) return true;
+            return false;
+        }
 
         public static bool IsMaster(string name)
         {
@@ -113,12 +129,40 @@ namespace Thornswood
         /// shape: 73 of its 74 lines on the shipping machine, the other being
         /// _ResourcePack.esl, which is the base game's. Decided by Patrick on
         /// 28 Sep (#479): Special Edition is all Thornswood needs, and somebody
-        /// who owns the Anniversary upgrade still plays.
+        /// who owns the Anniversary upgrade still plays. Since 14 Dec 2026 the
+        /// four in FreeCreation are allowed as well (IsFreeCreation); every
+        /// other one is paid, and is still refused.
         /// </summary>
         public static bool IsCreation(string name)
         {
             if (name == null) return false;
             return Regex.IsMatch(name.Trim(), @"^cc[a-z]{3}sse\d{3}.*\.es[mlp]$", RegexOptions.IgnoreCase);
+        }
+
+        /// <summary>
+        /// The four free Creation Club plugins every Skyrim Special Edition
+        /// 1.6.1170 copy has (records\skyrim-files.json), in Skyrim.ccc's own
+        /// order. Patrick, 14 Dec 2026: Thornswood is Special Edition plus these
+        /// four, and every other Creation Club file is paid and stays refused.
+        /// On 15 Dec: Thornswood supplies Fish.esm, which loads, from the
+        /// person's own Steam copy (OwnGame.PlaceFreeCreations). Survival
+        /// Mode's data is read when building and its plugin is not loaded; the
+        /// other two are allowed and not loaded. FREE_CREATION in
+        /// scripts\mods\Check-CreationForms.js is the same list, and
+        /// tests\test-special-edition-only.js holds the two together.
+        /// </summary>
+        public static readonly string[] FreeCreation = {
+            "ccBGSSSE001-Fish.esm", "ccQDRSSE001-SurvivalMode.esl", "ccBGSSSE037-Curios.esl", "ccBGSSSE025-AdvDSGS.esm"
+        };
+
+        /// <summary>One of the four free Creation Club plugins, by name (FreeCreation).</summary>
+        public static bool IsFreeCreation(string name)
+        {
+            if (name == null) return false;
+            string n = name.Trim();
+            foreach (string f in FreeCreation)
+                if (string.Equals(f, n, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         /// <summary>
@@ -129,7 +173,9 @@ namespace Thornswood
         /// Anniversary owner's list can name every creation they own, and the
         /// game's own rewrite of the list can add them, but one the game gives
         /// no index moves nothing the server compares, and Thornswood's own
-        /// folder never has one in Data (OwnGame.UnwantedCreation). Stopping
+        /// folder never has one in Data the reference does not name
+        /// (OwnGame.UnwantedCreation): only a free one the reference names
+        /// (FreeCreation) is ever there, and so it is never counted. Stopping
         /// Play over it would stop them for nothing. A full one that is in
         /// Data still counts, because it takes a place and every plugin after
         /// it is then out of position.

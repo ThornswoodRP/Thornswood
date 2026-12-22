@@ -110,14 +110,21 @@ function code(s) {
   yes('a party member two holds away is still on the list', mineA.length === 1);
   yes('with the form id the client needs to find their name tag',
       mineA[0].a === (0xff000002).toString(16));
-  yes('their name, so the marker can be called something', mineA[0].n === 'Sera');
+  yes('the party row has the exact profile id for the voice coordinates even when named Stranger', mineA[0].id === 102);
+  // #7476: a name shows as Stranger until you are friends.
+  yes('a name the marker can be called, Stranger while they are no friend', mineA[0].n === 'Stranger');
   yes('and where they actually are', mineA[0].p[0] === 90000);
 
   yes('you are not your own marker', !mineA.some(r => r.a === A.toString(16)));
   yes('and somebody who is not in your party is not on it',
-      !mineA.some(r => r.n === 'Stranger'));
+      !mineA.some(r => r.a === C.toString(16)));
   yes('a stranger gets an empty list of their own',
       (store[C][soc.PARTY_PROPERTY] || { m: null }).m.length === 0);
+
+  soc.addFriend(A, B);
+  soc.partyTick();
+  yes('their name, once they are your friend',
+      store[A][soc.PARTY_PROPERTY].m[0].n === 'Sera');
 
   // Nothing is written when nothing moved: this runs on a tick.
   const was = store[A][soc.PARTY_PROPERTY].at;
@@ -187,8 +194,9 @@ function code(s) {
   const strip = sa >= 0 && sb > sa ? page.slice(sa, sb) : '';
   yes('the strip\'s code was found', strip.length > 0);
   yes('the strip uses the window\'s Palatino', /font-family:"Palatino Linotype",Palatino,Georgia,serif/.test(strip) && !/font-family:Georgia,serif/.test(strip));
-  yes('the strip\'s text is the window\'s parchment', /color:#d9cfb4/.test(strip));
-  yes('the same room is the window\'s green and anywhere else its gold', /sameRoom \? '#9fcf92' : '#e9d19b'/.test(strip));
+  yes('the strip\'s text is the window\'s parchment', /color:var\(--text,#d9cfb4\)/.test(strip));
+  yes('the same room is the window\'s green and anywhere else its gold',
+      /color:var\(--ok,#9fcf92\)/.test(strip) && /color:#e9d19b">' \+ name/.test(strip));
   yes('none of the old web page colours is left on the strip',
       !/#8fb85e|#d9ab52|#98a2ae|#e9e7e1/i.test(strip));
 
@@ -234,8 +242,23 @@ function code(s) {
         f(bearing(0, 1000, 180)) === S);
   }
 
+  yes('the strip selects coordinates by profile rather than display name', /byProfile\[row\.id\]/.test(strip) && !/byProfile\[pid\]\.name/.test(strip));
+  /*
+    #9542: a position means something only inside its own cell or
+    worldspace. In Ysgramor's Tomb the strip took the tomb's numbers from the
+    world outside and said 2 km. Somebody in another place is told apart
+    before any distance or arrow is worked out, and says so in words.
+  */
+  const other = strip.indexOf("if (String(them.cell) !== String(mine.cell)) {");
+  const dist = strip.indexOf('var dx = them.pos[0] - mine.pos[0];');
   yes('the same room and somewhere else are told apart',
-      /String\(them\.cell\) === String\(mine\.cell\)/.test(page));
+      other >= 0 && dist > other);
+  yes('somebody in another place gets no distance and no arrow',
+      other >= 0 && /elsewhere<\/span><\/span>'\);\s*continue;/.test(strip.slice(other, dist)) &&
+      !/arrowFor|reads|metres/.test(strip.slice(other, dist).replace(/\/\*[\s\S]*?\*\//g, '')));
+  // #4474: and in words, not by colour alone.
+  yes('the same room says so in words beside the distance, not only in green',
+      /reads \+ ', same room<\/span>'/.test(page));
   yes('and the strip says how far, in something a person reads',
       /' km'/.test(page) && /' m'/.test(page));
   yes('it uses the same seventy units to the metre the voice page does',

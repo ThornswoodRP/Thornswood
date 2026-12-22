@@ -3,14 +3,15 @@
 // Each Discord account's settings are kept by the site (#5939), so a
 // reinstall, a new game folder or another PC finds them again. Until this the
 // keys, field of view, chat and needs bars in Thornswood.ini, the emote
-// wheel, the scroll before the character choice, each mod menu's saved
-// values and the launcher's own choices lived only on the PC.
+// wheel, the scroll before the character choice, SkyUI's favourite groups and
+// the launcher's own choices lived only on the PC. A mod's own settings are
+// not a person's since #9210: the server sets them.
 //
 // Runs site\lib\your-settings.js itself, and the /api/play/settings route
 // lifted out of the site with stand-ins for the files, Discord and the reply,
 // the way test-play-characters.js runs /api/play/characters. Then reads the
 // launcher: YourSettings.cs puts the files in place before the game starts,
-// sends them back when it closes, keeps the microphone's line on the PC, and
+// sends them back when it closes, and
 // asks only for names the site keeps.
 //
 // Read only. Nothing here touches settings.json.
@@ -31,9 +32,11 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 yes('the launcher\'s choices are a name the site keeps', ys.nameOk('launcher.json'));
 yes('so are Thornswood.ini, the emote slots and the intro', ys.nameOk('game/Thornswood.ini') &&
     ys.nameOk('game/thornswood-emote-slots.json') && ys.nameOk('game/thornswood-intro.txt'));
-yes('and a mod menu\'s file', ys.nameOk('mcm/SkyUI (SE).ini') && ys.nameOk("mcm/Someone's Mod.ini"));
+yes('and SkyUI\'s favourite groups (#4511)', ys.nameOk('game/favourite-groups.json'));
+yes('a mod menu\'s file is not (#9210)', !ys.nameOk('mcm/SkyUI (SE).ini') && !ys.nameOk('mcm/TrueHUD.ini'));
+yes('  nor QuickLoot\'s own file', !ys.nameOk('game/quickloot.json'));
 yes('a screen or graphics file is not', !ys.nameOk('game/Skyrim.ini') && !ys.nameOk('game/SkyrimPrefs.ini'));
-yes('nor a path out of the folder', !ys.nameOk('mcm/../launcher.json') && !ys.nameOk('mcm/a/b.ini') && !ys.nameOk('../x'));
+yes('nor a path out of the folder', !ys.nameOk('game/../launcher.json') && !ys.nameOk('../x'));
 yes('nor anything that is not text', !ys.nameOk(null) && !ys.nameOk(7));
 
 {
@@ -51,12 +54,11 @@ yes('nor anything that is not text', !ys.nameOk(null) && !ys.nameOk(7));
   yes('a file that is not text is refused', !!ys.merge(null, { 'launcher.json': { a: 1 } }).why);
   yes('a file over 64 KB is refused', !!ys.merge(null, { 'launcher.json': 'x'.repeat(64 * 1024 + 1) }).why);
   yes('a file of 64 KB is kept', !!ys.merge(null, { 'launcher.json': 'x'.repeat(64 * 1024) }).files);
-  const many = {};
-  for (let i = 0; i < 201; i++) many['mcm/m' + i + '.ini'] = 'v';
-  yes('more than 200 files are refused', !!ys.merge(null, many).why);
-  const big = {};
-  for (let i = 0; i < 17; i++) big['mcm/b' + i + '.ini'] = 'x'.repeat(63 * 1024);
-  yes('more than 1 MB in all is refused', !!ys.merge(null, big).why);
+  const old = { files: { 'game/Thornswood.ini': 'a=1', 'mcm/TrueHUD.ini': 'x', 'game/quickloot.json': '{}' } };
+  const after = ys.merge(old, { 'launcher.json': '{}' });
+  yes('what an account kept under a mod menu\'s name before #9210 is dropped at its next send',
+      Object.keys(after.files).sort().join(',') === 'game/Thornswood.ini,launcher.json');
+  yes('  and a send with a mod menu\'s name is refused whole', !!ys.merge(old, { 'mcm/TrueHUD.ini': 'y' }).why);
   yes('nothing sent is refused', !!ys.merge(null, null).why && !!ys.merge(null, []).why);
   const sent = JSON.parse('{"__proto__": "x"}');
   yes('a name like __proto__ is refused and touches no object', !!ys.merge(null, sent).why && ({}).x === undefined);
@@ -98,6 +100,12 @@ async function ask(files, ticket, req, standing, writes) {
     putJson: function (f, v) { if (writes === false) return false; files[f] = clone(v); return true; },
     yourSettings: ys, SETTINGS: ys.SETTINGS, chars: require('../site/lib/characters'),
     sendJson: function (r, c, o) { sent = { code: c, obj: o }; return sent; }
+  };
+  // The routes read their body with lib/http.js bodyObject (#4382): JSON, and an object.
+  if (env.body && !env.bodyObject) env.bodyObject = async function () {
+    const v = JSON.parse(await env.body.apply(null, arguments));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+    return v;
   };
   const names = Object.keys(env);
   await new AsyncFunction(names.join(','), route + '\nreturn null;').apply(null, names.map((n) => env[n]));
@@ -148,31 +156,17 @@ async function ask(files, ticket, req, standing, writes) {
   names.push('launcher.json');
   yes('every game file it sends is one the site keeps (' + names.length + ')',
       names.length >= 4 && names.every((n) => ys.nameOk(n)));
-  // The launcher's rule for a mod menu's file name, read out of MenuFileOk,
-  // run beside the site's on the same names: one name the site refuses would
-  // refuse the whole send.
-  const okBody = (cs.match(/static bool MenuFileOk\(string file\)\s*\{([\s\S]*?)\n        \}/) || [])[1] || '';
-  const allowed = (okBody.match(/ch == '(\\'|.)'/g) || []).map((x) => x.slice(7, -1).replace("\\'", "'"));
-  const launcherOk = (f) => {
-    if (!f.endsWith('.ini')) return false;
-    const stem = f.slice(0, -4);
-    if (stem.length < 1 || stem.length > 80 || f.indexOf('..') >= 0) return false;
-    return [...stem].every((c) => /[A-Za-z0-9]/.test(c) || allowed.indexOf(c) >= 0);
-  };
-  const tries = ['SkyUI.ini', 'SkyUI (SE).ini', "Someone's Mod.ini", 'a-b_c.ini', 'a+b.ini', 'a&b.ini', 'C:\\x.ini',
-                 '..\\x.ini', 'a/b.ini', '.ini', 'x'.repeat(80) + '.ini', 'x'.repeat(81) + '.ini', 'x.INI', 'naïve.ini'];
-  yes('the launcher sends a mod menu file only when the site keeps its name (' + allowed.join('') + ')',
-      allowed.length === 7 && tries.every((f) => launcherOk(f) === ys.nameOk('mcm/' + f)));
-  yes('and leaves one the site would refuse on the PC, saying so', /if \(MenuFileOk\(n\)\) all\["mcm\/" \+ n\] = f;/.test(cs));
   yes('no screen or graphics file is among them', !/Skyrim(Prefs|Custom)?\.ini/i.test(cs.replace(/\/\/.*$/gm, '')));
-  yes('the microphone\'s line stays on the PC', /MachineLines\s*=\s*\{\s*"MicrophoneName"\s*\}/.test(cs) &&
-      /files\[kv\.Key\]\s*=\s*Strip\(/.test(cs));
+  // #4667: the microphone's line was the one kept on the PC. The launcher is
+  // the one voice client, so Mics writes no such line and nothing is held back.
+  yes('no line is held back from the site any more, the microphone being the launcher\'s alone',
+      !/MachineLines|Strip\(/.test(cs) && /files\[kv\.Key\]\s*=\s*File\.ReadAllText\(kv\.Value\);/.test(cs));
   yes('the launcher\'s choices are sent one at a time, newest last', /static void SendPending\(\)/.test(cs) &&
       /if \(sending\) return;/.test(cs));
 
   const play = read('ShellPlay.cs');
   const putAt = play.indexOf('YourSettings.PutInPlace()');
-  yes('Play puts the account\'s settings in place before the microphone is written', putAt >= 0 &&
+  yes('Play puts the account\'s settings in place before the voice address is written', putAt >= 0 &&
       play.indexOf('Mics.Apply(cfg)') > putAt);
   const shell = read('Shell.cs');
   yes('the launcher sends them back once the game has closed', /YourSettings\.SendBack\(\)/.test(shell));

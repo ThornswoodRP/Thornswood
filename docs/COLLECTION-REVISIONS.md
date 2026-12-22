@@ -1,6 +1,6 @@
 # Collection revisions
 
-The collection is on revision 12 of 7essxf on Nexus Mods, as
+The collection is on revision 18 in the repository and revision 6 on the Dev collection page, as
 `records/collection-plugins.json` records it, every plugin with its size and
 sha256. `tests/test-4533-collection-revision-docs.js` holds this page and
 every other page to that record, so a page that names an older revision as the
@@ -30,15 +30,79 @@ says how. From Nexus to a release it goes like this:
    (`game/data/last-plugin.recipe`, `game/data/last-plugin.json`), through
    the content tables chain (`scripts/mods/content-tables.json`).
    `tests/test-2468-last-plugin.js` stays red until they name every plugin the
-   record does.
+   record does. When the revision changes the order, the stations are measured
+   again over it (`Build-Content -Stations`, docs/systems/station-placement.md)
+   and their `game/data/station-sites.json` goes in a pull request of its own:
+   until it does, `game/tests/test-2553-station-sites.js` stops every merge
+   release's content checks.
 4. The dev server takes the new order from the box's store of the revision
    (`scripts/deploy/CollectionStore.ps1`), and a dev release names the
    revision. Main follows from the feed only when Patrick says so for that
-   build.
+   build, and its promotion copies the revision to 7essxf.
 
-For revision 12, steps 1 and 2 are done. Its collection plugins and their
-load order are unchanged from revision 11. The merge builds the content again
-on the box before its release.
+Since #7193 a new revision is published to the Dev collection first, so
+Vortex offers it only to Dev's testers until main runs it. The records keep
+7essxf's numbers: Dev's revision is the records' revision less the `dev`
+offset in `records/collection.json`. [COLLECTION-CHANGES.md](COLLECTION-CHANGES.md#main-and-dev-have-a-collection-each)
+says how the two move.
+
+## Revision 18
+
+The Dev collection published this revision on 21 December 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/50861101738).
+It moves Crash Logger from 1.25.0 to 1.29.3, which no longer hangs the game
+when its own reading of a crash faults (#8723). Crash Logger puts no plugin in
+Data, so the server order and hashes of the recorded plugins stay the same.
+
+## Revision 17
+
+The Dev collection published this revision on 21 December 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/50759481241).
+It takes the two Immersive Armors plugins off the file list of Immersive Armors
+8.1, which the record names no plugins for. Immersive Armors - Script Free and
+Skypatched still installs both, so no plugin leaves Data and the server order
+and hashes of the recorded plugins stay the same.
+
+## Revision 16
+
+The Dev collection published this revision on 21 December 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/50720576565).
+It takes out Crash Logger's old symbol file, which Nexus has archived, on the
+way to Crash Logger's newest version (#8723). No plugin changes: the server
+order and hashes of the recorded plugins stay the same.
+
+## Revision 15
+
+The Dev collection published this revision on 12 December 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/48958761152).
+It adds Crash Fix Compendium 1.16.0. Thornswood enables its detection listener fix
+for Skyrim crashes during NPC combat detection. The server order and hashes of
+the 104 recorded plugins stay the same. The signed Dev release and a check in
+game are tracked on #8791 and #8721.
+
+## Revision 14
+
+The Dev collection published this layout on 29 November 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/46340705049).
+It removes Engine Fixes' SKSE64 preloader from the collection. The verified
+third-party plugin hashes and recorded server order match revision 13.
+The content build generates this release's own plugin and the matching Last
+plugin before Dev ships.
+
+## Revision 13
+
+Published 27 November 2026 by [the collection record run](https://github.com/ThornswoodRP/Thornswood/actions/runs/45928907205).
+
+MCM Recorder (61719) is taken out, as Patrick chose on #4511 (option A, 26
+November). Its menu needs JContainers, which the collection does not carry,
+and its loose SKI_ConfigBase.pex and SKI_ConfigManager.pex replaced SkyUI's
+own, so every mod menu ran on a base that called into it. Those two scripts
+go with it, and every SkyUI and MCM Helper menu runs on SkyUI's own base
+again. Its plugin added only its menu and one item kept in a cell nobody can
+reach, so the servers drop it (`records/collection-dropped.json`). No other
+archive, plugin or order changed. Its entry listed no files, and the run
+before this one stopped on that; the run now reads the files from the
+archive (#4511).
 
 ## Revision 12
 

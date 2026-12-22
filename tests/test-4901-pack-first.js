@@ -5,7 +5,8 @@
       node tests/test-4901-pack-first.js
 
   #4901: gold or goods put in the drop box, posted as a notice, job,
-  letter or haul, or set down as furniture, left the pack through a plain
+  letter or haul, or set down as furniture, and since #5908 a carriage or
+  ferry fare, left the pack through a plain
   inventory write and went into the register at once. The register is
   written straight away and the pack is saved with the character later, so
   a server that stopped between the two came back with the thing in the
@@ -77,6 +78,18 @@ const BEGIN = '  // -- pack first (#4901), begin --';
 const END = '  // -- pack first (#4901), end --';
 const inP = slice(P, BEGIN, END), inF = slice(F, BEGIN, END);
 yes('1 the property and furniture blocks each carry the pack first text, the same in both', !!inP && !!inF && inP === inF);
+// Every other block that takes through it carries the same text (#5908: the cargo loads, the stalls).
+{
+  const texts = [];
+  let at = gm.indexOf(BEGIN);
+  while (at >= 0) {
+    const end = gm.indexOf(END, at);
+    texts.push(end < 0 ? null : gm.slice(at, end + END.length));
+    at = gm.indexOf(BEGIN, at + BEGIN.length);
+  }
+  yes('1 every block that takes through packFirst carries the same text (' + texts.length + ' blocks)',
+      texts.length >= 3 && texts.every(function (t) { return t === inP; }));
+}
 
 // ------------------------------------------------------------ the engine
 const GOLD = 0xF;
@@ -84,6 +97,7 @@ const DAGGER = 0x1397e;
 const STOOL = 0x16000;
 const HOUSE = '165a7:Skyrim.esm';
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };
+const LYDIA_PID = '304';  // Alice's friend, whom her letter is for (#4834)
 const HOLD = 'whiterun';
 
 /*
@@ -205,6 +219,9 @@ function boot(dir, e) {
     idOf: function () { return 0; }, notify: function () { }, say: function () { },
     guard: function (n, f) { return f; }, setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    // Alice's one friend, whom a letter can be for (#4834).
+    __thornswoodSocial: { read: function () { return { friends: { [LYDIA_PID]: { name: 'Lydia', since: 0 } } }; },
+                          actorForProfile: function () { return 0; } },
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
     __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
     __thornswoodCompany: { haulFee: function () { return 10; }, stampHaul: function (n) { return n; },
@@ -228,27 +245,39 @@ function register(dir) { return JSON.parse(fs.readFileSync(path.join(dir, 'priva
   Each move: what it is, the line that makes it, what it takes out of the
   pack (base and count), and how much of it the register holds.
 */
+function boardHeld(r) { return (Number((r.funds || {})[HOLD]) || 0) + ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce((sum,x)=>sum+(x.kind==='board-fee'?x.count:0),0); }
 const MOVES = [
   { name: 'gold in the drop box', line: '/dropbox gold 60', base: GOLD, n: 60,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === GOLD ? x.count : 0); }, 0); } },
   { name: 'a dagger left in the drop box', line: '/dropbox leave 1 1 Lydia', base: DAGGER, n: 1,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === DAGGER ? x.count : 0); }, 0); } },
-  { name: 'a notice', line: '/notice Lost cat :: grey, answers to Biscuit', base: GOLD, n: 20,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
-  { name: 'a job with a 40 reward', line: '/job 40 Firewood :: two cords to the Mare', base: GOLD, n: 70,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
-  { name: 'a letter', line: '/letter "Lydia" Meet me at the Mare at dusk.', base: GOLD, n: 35,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
-  { name: 'a haul to Riften with 50 pay', line: '/haul 50 riften a crate of mead', base: GOLD, n: 60,
-    held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } }
+  { name: 'a notice', line: '/notice Lost cat :: grey, answers to Biscuit', base: GOLD, n: 20, retained: 10,
+    held: boardHeld },
+  { name: 'a job with a 40 reward', line: '/job 40 Firewood :: two cords to the Mare', base: GOLD, n: 70, retained: 55,
+    held: boardHeld },
+  // A letter is written on the board for a friend picked by profile (#4834): the private submission.
+  { name: 'a letter', run: function (W) {
+      const said = [];
+      W.submitBoard(['letter', '0'.repeat(31) + '1', HOLD, [ALICE.pid, (ALICE.a >>> 0).toString(16), '123'], LYDIA_PID,
+                     'Meet me at the Mare at dusk.'], ALICE.a, ALICE.pid, function (pid, m) { said.push(m); });
+      return said.join(' ');
+    }, base: GOLD, n: 35, retained: 25,
+    held: boardHeld },
+  { name: 'a haul to Riften with 50 pay', line: '/haul 50 riften a crate of mead', base: GOLD, n: 60, retained: 55,
+    held: boardHeld },
+  // A carriage fare (#5908): the ride block's call into the property block, into the hold's box.
+  { name: 'a carriage fare', run: function (W) { return (W.payFare(ALICE.a, HOLD, 20, 'Whiterun to Riverwood by carriage').why || ''); },
+    base: GOLD, n: 20,
+    held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.kind === 'fare' ? x.count : 0); }, 0); } }
 ];
+function make(dir, W, m) { return m.run ? inDir(dir, function () { return m.run(W); }) : command(dir, W, m.line); }
 
 MOVES.forEach(function (m) {
   // ---------------------------------------- 1 a restart before the save
   {
     const dir = folder(), e = engine(), had = e.count(ALICE.a, m.base);
     const W = boot(dir, e);
-    const said = command(dir, W, m.line);
+    const said = make(dir, W, m);
     const moved = e.count(ALICE.a, m.base) === had - m.n;
     e.restart();
     const W2 = boot(dir, e);
@@ -263,7 +292,7 @@ MOVES.forEach(function (m) {
   {
     const dir = folder(), e = engine(), had = e.count(ALICE.a, m.base);
     const W = boot(dir, e);
-    command(dir, W, m.line);
+    make(dir, W, m);
     e.savePack(ALICE.a);
     e.restart();
     const W2 = boot(dir, e);
@@ -274,13 +303,13 @@ MOVES.forEach(function (m) {
     const inPack = e.count(ALICE.a, m.base) === had - m.n;
     const inReg = m.held(register(dir));
     yes('3 ' + m.name + ': a restart after the pack is saved finds it in the register, once, and out of the pack (pack ' +
-        e.count(ALICE.a, m.base) + ' of ' + had + ', register ' + inReg + ')', inPack && inReg === m.n);
+        e.count(ALICE.a, m.base) + ' of ' + had + ', register ' + inReg + ')', inPack && inReg === (m.retained ?? m.n));
   }
   // ------------------------------------------------- 3 no restart at all
   {
     const dir = folder(), e = engine(), had = e.count(ALICE.a, m.base);
     const W = boot(dir, e);
-    command(dir, W, m.line);
+    make(dir, W, m);
     settle(dir, W);
     const before = m.held(register(dir));
     e.savePack(ALICE.a);
@@ -288,7 +317,7 @@ MOVES.forEach(function (m) {
     settle(dir, W);
     const after = m.held(register(dir));
     yes('4 ' + m.name + ': it is in the register only once the pack is saved, and then once (' + before + ' before, ' +
-        after + ' after)', before === 0 && after === m.n && e.count(ALICE.a, m.base) === had - m.n);
+        after + ' after)', before === 0 && after === (m.retained ?? m.n) && e.count(ALICE.a, m.base) === had - m.n);
     yes('4 ' + m.name + ': the pack was written with a receipt, never a plain write', e.writes === 1 && e.plain === 0);
   }
 });
@@ -522,6 +551,86 @@ for (const failure of ['before', 'after']) {
   yes('reload after staging failure ' + failure + ' allocation enables exactly one placed piece',
       refs.length === 1 && !refs[0].isDisabled && refs[0].worldOrCellDesc === HOUSE &&
       stoolsKept(dir) === 1 && e.writes === 1);
+}
+
+/*
+  A piece picked up (#7016): it leaves the register in the same write as the
+  debit that adds its item to the pack, and leaves the world once the pack
+  is saved with it. Each case starts from a stool set down and landed, with
+  one stool left in the pack.
+*/
+function standingStool(dir, e) {
+  const W = bootFurniture(dir, e);
+  place(dir, W);
+  e.savePack(ALICE.a);
+  settleF(dir, W);
+  return W;
+}
+function pickStool(dir, W) {
+  let said = '';
+  inDir(dir, function () { said = W.command(ALICE.a, ['pick', Object.keys(W.pieces())[0]]); });
+  return said;
+}
+{
+  const dir = folder(), e = engine();
+  const W = standingStool(dir, e);
+  const said = pickStool(dir, W);
+  const offRegister = stoolsKept(dir) === 0, inLive = e.count(ALICE.a, STOOL) === 2;
+  e.restart();
+  const W2 = bootFurniture(dir, e);
+  settleF(dir, W2);
+  yes('5 a stool picked up: it is off the register before the pack is saved, and in the live pack ("' + said + '")',
+      offRegister && inLive);
+  yes('5 a stool picked up: a restart before the pack is saved finds it standing and in the register, once, and not in the pack (pack ' +
+      e.count(ALICE.a, STOOL) + ' of 2, register ' + stoolsKept(dir) + ', standing ' + Object.keys(e.refs).length + ')',
+      e.count(ALICE.a, STOOL) === 1 && stoolsKept(dir) === 1 && Object.keys(e.refs).length === 1);
+  let again = '';
+  inDir(dir, function () { again = W2.command(ALICE.a, ['pick', Object.keys(W2.pieces())[0]]); });
+  e.savePack(ALICE.a);
+  settleF(dir, W2);
+  yes('5 and it can then be picked up once (' + again + ')',
+      e.count(ALICE.a, STOOL) === 2 && stoolsKept(dir) === 0 && Object.keys(e.refs).length === 0);
+}
+{
+  const dir = folder(), e = engine();
+  const W = standingStool(dir, e);
+  pickStool(dir, W);
+  e.savePack(ALICE.a);
+  e.restart();
+  const W2 = bootFurniture(dir, e);
+  settleF(dir, W2);
+  settleF(dir, W2);
+  const W3 = bootFurniture(dir, e);
+  settleF(dir, W3);
+  yes('6 a stool picked up: a restart after the pack is saved finds it in the pack, once, and not in the register or the world (pack ' +
+      e.count(ALICE.a, STOOL) + ' of 2, register ' + stoolsKept(dir) + ', standing ' + Object.keys(e.refs).length + ')',
+      e.count(ALICE.a, STOOL) === 2 && stoolsKept(dir) === 0 && Object.keys(e.refs).length === 0);
+}
+{
+  const dir = folder(), e = engine();
+  const W = standingStool(dir, e);
+  const writes = e.writes, plain = e.plain;
+  pickStool(dir, W);
+  settleF(dir, W);
+  const standingBefore = Object.keys(e.refs).length;
+  e.savePack(ALICE.a);
+  settleF(dir, W);
+  settleF(dir, W);
+  yes('7 a stool picked up: it stands until the pack is saved with it, then leaves the world, once (' + standingBefore + ' standing before)',
+      standingBefore === 1 && Object.keys(e.refs).length === 0 && stoolsKept(dir) === 0 && e.count(ALICE.a, STOOL) === 2);
+  yes('7 a stool picked up: the pack was written once, with a receipt, never a plain write',
+      e.writes === writes + 1 && e.plain === plain);
+}
+{
+  const dir = folder(), e = engine();
+  const W = standingStool(dir, e);
+  const writes = e.writes;
+  e.refuseRegister = 'furniture.json';
+  const said = pickStool(dir, W);
+  e.refuseRegister = '';
+  yes('8 a stool picked up while the register cannot be written: nothing goes in the pack and it stays standing ("' + said + '")',
+      /could not write/.test(said) && e.writes === writes && e.count(ALICE.a, STOOL) === 1 &&
+      stoolsKept(dir) === 1 && Object.keys(e.refs).length === 1 && Object.keys(W.pieces()).length === 1);
 }
 
 done();

@@ -172,6 +172,23 @@
   }
 
   /*
+    What the tools their picks handed over are for (#7478), after the work
+    step's own words: a tester handed a fishing pole and shears found that
+    neither does anything in the pack, and nothing said what to press. The
+    sentence is the tool's own use line from the starting tools block, the
+    same one the handover says, so the two cannot drift apart. A class or a
+    profession with no tool adds nothing.
+  */
+  function toolsOf(s) {
+    var out = '';
+    [s && s.cls, s && s.prof].forEach(function (key) {
+      var tool = key ? toolFor(key) : null;
+      if (tool && tool.use) { out += ' Your ' + tool.name + ': ' + toolUse(key); }
+    });
+    return out;
+  }
+
+  /*
     The guide, for the K panel's First steps page, or null for nobody to
     show it to. s is the character block's rules state, for the picks.
   */
@@ -192,7 +209,8 @@
     steps.push({ key: 'board', name: 'The notice board', done: !!rec.board,
                  text: 'Find the notice board in ' + townName + ' and press E on it. Jobs, notices and letters go up there.' });
     steps.push({ key: 'work', name: 'Your own work', done: !!rec.work,
-                 text: 'Do one piece of your own work: a seam, a log, a fish, a crop, a plant, a hunt, or something made at a bench.' });
+                 text: 'Do one piece of your own work: a seam, a log, a fish, a crop, a plant, a hunt, or something made at a bench.' +
+                       toolsOf(s) });
     if (cook) {
       steps.push({ key: 'back', name: 'Back to the Cook', done: false, text: 'Go back to the Cook at ' + at + ' and tell them.' });
     }
@@ -297,9 +315,19 @@
     return true;
   }
 
+  function show(actorId) {
+    var rec = read(actorId);
+    if (!rec || rec.done || !rec.hidden) return false;
+    delete rec.hidden;
+    return write(actorId, rec);
+  }
+  function available(actorId) {
+    var rec = read(actorId);
+    return !!(rec && !rec.done);
+  }
   g.__thornswoodFirstSteps = {
     PROPERTY: PROPERTY, REACH: REACH,
-    begin: begin, view: view, spoke: spoke, sawBoard: sawBoard, worked: worked, hide: hide,
+    begin: begin, view: view, spoke: spoke, sawBoard: sawBoard, worked: worked, hide: hide, show: show, available: available,
     cookOf: function (townKey) { var t = TRADERS[townKey]; return (t && t.Cook) ? t.Cook.ref : ''; }
   };
 })();

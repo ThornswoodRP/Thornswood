@@ -70,6 +70,20 @@ $fin = At "finally {`n  Step '8."
 Yes 'the order is restore, firewall, node, bot' ($restore -gt 0 -and $restore -lt $wall -and $wall -lt $start -and $start -lt $bot -and $src.IndexOf("Start-Rehearsal`n", $start) -lt $bot)
 Yes '  node is started by Start-Rehearsal and the bot run by Invoke-Check, both defined before the run' ($src.IndexOf('function Start-Rehearsal') -lt $restore -and $src.IndexOf('function Invoke-Check') -lt $restore -and $src -match "function Start-Rehearsal[\s\S]*Start-Process -FilePath \`$nodeExe" -and $src -match "function Invoke-Check[\s\S]*& \`$nodeExe \`$check --root")
 
+# The copy of the server folder holds the server folders' turn (#3247): the
+# deploy agent swaps those files outside the gate.
+$take = At "`$turn = Enter-ThornswoodServerFolderTurn `$Backups"
+$copy = At '& robocopy $Source $Root'
+$give = At 'finally { if ($turn) { $turn.Dispose() } }'
+Yes 'the copy of the server folder is made inside the server folders'' turn, and the turn is given back before the restore' (
+    $take -gt 0 -and $take -lt $copy -and $copy -lt $give -and $give -lt $restore)
+Yes '  the turn is the backup folder''s, and a turn that does not come stops the run' (
+    $src.Contains('[string]$Backups = ''C:\Thornswood-Backup''') -and $src -match "(?m)^\. \(Join-Path \`$Repo 'scripts\\deploy\\ServerFolderTurn\.ps1'\)" -and
+    $src.Contains("catch { Fail (`$_.Exception.Message + '. Nothing was copied.') }"))
+Yes '  and nothing after the copy reads the server folder' ($src.IndexOf('$Source', $give) -eq $src.IndexOf("`$Source + '.')", $give) -and $src.LastIndexOf('$Source') -lt $restore)
+Yes '  the gate hands the run ServerFolderTurn.ps1' (
+    @((Get-Content -LiteralPath (Join-Path $Root 'scripts\vps\gate\verbs.json') -Raw | ConvertFrom-Json).verbs.'Rehearse-Restore'.reads) -contains 'scripts/deploy/ServerFolderTurn.ps1')
+
 # -Reorder (#6237): after the first check passes, the load order changes,
 # node starts again on it, and the same check must pass with a plugin the
 # character's ids name at another slot.
@@ -87,7 +101,14 @@ Yes '  it keeps the settings from before and refuses a second change' ($soText -
 Yes '  it starts node again taking only the new process''s endpoint, then checks again' ($reText.IndexOf('Set-RehearsalOrder') -lt $reText.IndexOf('Start-Rehearsal -Own') -and $reText.IndexOf('Start-Rehearsal -Own') -lt $reText.IndexOf('Invoke-Check $json2') -and $src -match 'OwningProcess -eq \$script:Server\.Id')
 Yes '  and passes only when a plugin the character''s ids name moved' ($reText -match 'if \(-not \$changed\.Count\) \{ Fail' -and $reText -match 'LOAD ORDER CHECK PASSED')
 Yes 'the gate''s Rehearse-Restore verb takes -Reorder' ((Get-Content -LiteralPath (Join-Path $Root 'scripts\vps\gate\verbs.json') -Raw | ConvertFrom-Json).verbs.'Rehearse-Restore'.params.Reorder -eq 'switch')
-Yes 'the restore is a rehearsal held to the profile id' ($src -match "Restore-Server\.ps1'\) -Backup \`$Backup -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile -Expect \`$ProfileId -Work \`$Work -Rehearse")
+Yes 'the restore is a rehearsal held to the profile id' ($src -match "Restore-Server\.ps1'\) -Backup \`$Backup -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile @expect -Work \`$Work -Rehearse" -and
+    $src.Contains("`$expect = @(if (`$ProfileId) { '-Expect'; `$ProfileId })"))
+# #5953: the monthly run names no character, so with no -ProfileId the bot
+# loads the first rehearsal.json names, the one with the most in its record.
+Yes '-ProfileId may be left out (#5953)' ($src -match "\[ValidatePattern\('\^\[0-9\]\{1,10\}\$'\)\]\[string\]\`$ProfileId = ''," -and $src -notmatch 'Mandatory = \$true\)\]\[ValidatePattern')
+Yes '  and then the bot loads the first character rehearsal.json names, or the run stops' ($src.Contains('$ids = @($rh.characters | Where-Object') -and $src.Contains('$ProfileId = [string]$ids[0]') -and $src.Contains("Fail 'rehearsal.json names no living character"))
+$restoreSrc = Get-Content -LiteralPath (Join-Path $Root 'scripts\vps\Restore-Server.ps1') -Raw
+Yes '  which Restore-Server.ps1 writes, the one with the most in its record first' ($restoreSrc -match '(?m)^\s+characters = @\(\$now \| Sort-Object -Property @\{ Expression = \{ \$_\.File\.Length \}; Descending = \$true \}')
 Yes 'it needs RESTORE OK and REHEARSAL READY before it goes on' ($src -match "notmatch 'RESTORE OK'" -and $src -match "notmatch 'REHEARSAL READY'")
 Yes 'it stops when door.json is still there' ($src -match "private\\door\.json'\)\) \{ Fail")
 Yes 'every firewall profile must be on and block inbound' ($src -match "DefaultInboundAction -ne 'Block'" -and $src -match "Enabled -ne 'True'")

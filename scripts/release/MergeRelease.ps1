@@ -14,8 +14,16 @@
           the same merge in this history when the history was rewritten
       Get-MergeReleaseList [-Repo owner/name]
           every Release, all pages, in GitHub's order (which is not newest first)
-      Get-MergeReleasePrevious [-Repo owner/name]
-          the highest published build-1.3.<n> Release and its manifest, or $null
+      Get-MergeReleasePrevious [-Repo owner/name] [-Tag <tag>]
+          the highest published build-1.3.<n> Release that is no hotfix, or the
+          one -Tag names, and its manifest, or $null
+      Get-HotfixReleaseOf <GitHub's Release>
+          the build a hotfix's Release stands on, or '' for any other Release
+          (HOTFIXES below)
+      Resolve-ContentBuiltCommit -Event <obj> -Head <sha> -Releases <list>
+                                 -After <scriptblock> [-HeadContentKey <key>]
+          the merge a run releases: -Head when its content matches the build,
+          or the merge the box built when main moved to other content inputs
       Get-MergeReleasePrint -Manifest <obj> -Part <name>
           one line that changes exactly when the part's content does
       Get-MergeReleaseChanged -Manifest <obj> [-Previous <obj>]
@@ -103,6 +111,16 @@
   the Release the delta is made from). When they differ, the launcher is
   built again for a new package, as for main's package with no tag, and the
   parts step counts the launcher as changed, so the one number holds.
+
+  HOTFIXES (#9810). hotfix.yml makes a Release of its own: the build Main
+  runs plus one fix, numbered above every build there is and titled "Hotfix
+  <tag> on <the build it stands on>". It is on no line main's own builds are
+  on, so nothing here takes it for the build before one of them: their notes,
+  changed parts and packages run from main's build to main's build. A hotfix
+  runs with its own main package or, when it made none, with that of the build
+  it stands on. A hotfix that made one moves Main's launchers to its number,
+  so the next merge makes main's package again, above it: a launcher never
+  takes a lower number.
 #>
 
 $script:MergeReleaseFirst = 0
@@ -258,18 +276,32 @@ function Get-MergeReleaseList {
   return $all
 }
 
+# The build a hotfix's Release stands on, 'build-1.3.<n>', read from the
+# title hotfix.yml gives it, or '' for every other Release (header, HOTFIXES).
+function Get-HotfixReleaseOf {
+  param($Release)
+  if ($null -eq $Release) { return '' }
+  $t = $Release.PSObject.Properties['name']
+  if ($t -and [string]$t.Value -cmatch '^Hotfix (build-1\.3\.\d{1,9}) on (build-1\.3\.\d{1,9})$' -and $Matches[1] -ceq [string]$Release.tag_name) { return $Matches[2] }
+  return ''
+}
+
 # The newest published build Release, the highest build-1.3.<n>, with its
 # manifest.json read from its assets. By the number in the tag and never by
 # GitHub's list order (Get-MergeReleaseList says why): taking the first one
 # GitHub listed made build-1.3.10 to build-1.3.13 all start their notes and
 # their changed parts from build-1.3.9, so each said "Site pages show
 # sooner" again. Drafts are skipped: a run that stopped part way leaves one,
-# and it was never applied. $null when there is none yet. Throws when GitHub
-# cannot be read, so a failed read is never taken for "no Release before".
+# and it was never applied; so is a hotfix, which no build of main comes
+# after. $null when there is none yet. Throws when GitHub cannot be read, so a
+# failed read is never taken for "no Release before". -Tag names the Release
+# instead, for a hotfix, whose Release before is the build Main runs, and
+# throws when it is not out.
 function Get-MergeReleasePrevious {
-  param([string]$Repo = $env:GITHUB_REPOSITORY, [string]$ReleasesFile = '', [string]$ManifestDir = '')
+  param([string]$Repo = $env:GITHUB_REPOSITORY, [string]$ReleasesFile = '', [string]$ManifestDir = '', [string]$Tag = '')
   $rels = Get-MergeReleaseList -Repo $Repo -ReleasesFile $ReleasesFile
   $builds = @($rels | Where-Object { -not $_.draft -and (Get-MergeReleaseOrder ([string]$_.tag_name)) -ge 0 } |
+              Where-Object { if ($Tag) { [string]$_.tag_name -ceq $Tag } else { -not (Get-HotfixReleaseOf $_) } } |
               Sort-Object { Get-MergeReleaseOrder ([string]$_.tag_name) } -Descending)
   foreach ($r in $builds) {
     $asset = @($r.assets | Where-Object { $_.name -eq 'manifest.json' }) | Select-Object -First 1
@@ -283,7 +315,72 @@ function Get-MergeReleasePrevious {
     if ([string]$m.tag -ne [string]$r.tag_name) { throw "$($r.tag_name)'s manifest.json says it is $($m.tag)" }
     return [pscustomobject]@{ Tag = [string]$r.tag_name; Commit = [string]$m.commit; Id = $r.id; Manifest = $m; Assets = @($r.assets) }
   }
+  if ($Tag) { throw "$Tag is not a published build Release with a manifest.json" }
   return $null
+}
+
+# WHICH MERGE A FINISHED CONTENT BUILD RELEASES (#7050). The deploy agent
+# builds main as it is when it takes a Content Deployment (ContentBuild.cs),
+# and the run its success starts checks out main as it is when the status
+# comes, which is not the same commit once a merge has landed during the
+# build. Until 27 Nov 2026 that run looked for the key of main's newest
+# merge, found no build of it, and asked the box again, so during a burst of
+# merges each finished build was thrown away and Dev waited 20 to 45 minutes
+# for a release: on 26 Nov the build of 0520022 came back at 00:11 UTC, its
+# run checked out 961d07c, and nothing was released until 00:42.
+#
+# So that run releases the merge the build was made from. The agent's
+# success says "built <key, 12 hex> from <commit>" (ContentBuild.Apply); the
+# draft content-<server>-<key> it put up targets that commit, which names it
+# whole. It is taken only when it is at or after the commit that asked and at
+# or before -Head, so a build the box reused from older inputs never puts an
+# older merge out. -After { param($Base, $Commit) } is $true when $Commit is
+# $Base or comes after it. Anything else releases -Head, as before, and says
+# why. Returns Commit and Why.
+function Resolve-ContentBuiltCommit {
+  param(
+    [Parameter(Mandatory)] $Event,
+    [Parameter(Mandatory)] [string]$Head,
+    [object[]]$Releases = @(),
+    [scriptblock]$After = { param($Base, $Commit) $false },
+    [string]$HeadContentKey = ''
+  )
+  function Keep([string]$Why) { [pscustomobject]@{ Commit = $Head; Why = $Why } }
+  # A push's event has neither, and strict mode refuses a property that is
+  # not there.
+  function Prop($o, [string]$n) { if ($null -ne $o -and $o.PSObject.Properties[$n]) { $o.$n } else { $null } }
+  $d = Prop $Event 'deployment'; $st = Prop $Event 'deployment_status'
+  if (-not $d -or -not $st -or [string](Prop $d 'environment') -cne 'Content' -or [string](Prop $st 'state') -cne 'success') {
+    return Keep 'not started by a content build, so this run releases its own commit'
+  }
+  $p = Prop $d 'payload'
+  if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
+  $server = [string](Prop $p 'server')
+  $asked = [string](Prop $p 'commit')
+  if ($server -cnotin @('dev', 'main') -or $asked -cnotmatch '^[0-9a-f]{40}$') {
+    return Keep 'the Content Deployment names no server and commit, so this run releases main as it is'
+  }
+  $desc = [string](Prop $st 'description')
+  $m = [regex]::Match($desc, '^built ([0-9a-f]{12}) from ([0-9a-f]{7,40})\b')
+  if (-not $m.Success) { return Keep "the build's status names no build (`"$desc`"), so this run releases main as it is" }
+  $key12 = $m.Groups[1].Value; $short = $m.Groups[2].Value
+  $drafts = @($Releases | Where-Object { (Prop $_ 'draft') -and [string](Prop $_ 'tag_name') -cmatch "^content-$server-$key12[0-9a-f]{52}$" })
+  if ($drafts.Count -ne 1) { return Keep "$($drafts.Count) drafts are of the build $key12 for $server, not one, so this run releases main as it is" }
+  $built = [string](Prop $drafts[0] 'target_commitish')
+  if ($built -cnotmatch '^[0-9a-f]{40}$' -or -not $built.StartsWith($short)) {
+    return Keep "the draft $($drafts[0].tag_name) targets $built, not the $short its status names, so this run releases main as it is"
+  }
+  if ($built -ceq $Head) { return [pscustomobject]@{ Commit = $Head; Why = "the box built $($Head.Substring(0, 7)), main as it is" } }
+  if (-not (& $After $asked $built)) {
+    return Keep "the build is of $($built.Substring(0, 7)), from before $($asked.Substring(0, 7)) that asked for it, so this run releases main as it is"
+  }
+  if (-not (& $After $built $Head)) {
+    return Keep "the build is of $($built.Substring(0, 7)), which main $($Head.Substring(0, 7)) does not hold, so this run releases main as it is"
+  }
+  if ($HeadContentKey -and [string](Prop $drafts[0] 'tag_name') -ceq "content-$server-$HeadContentKey") {
+    return Keep "main has the same content inputs as $($built.Substring(0, 7)), so this run releases the newer merge with that build"
+  }
+  return [pscustomobject]@{ Commit = $built; Why = "main moved on to $($Head.Substring(0, 7)) during the build, so this run releases $($built.Substring(0, 7)), the merge the box built, and main's newer merges come in the next release" }
 }
 
 # ---- main's launcher package, put out by the promotion (#5181, #4825) ------------
@@ -330,6 +427,26 @@ function Get-MainPackageProblem {
   return ''
 }
 
+# The published build Releases whose package $Tag may run with, nearest
+# first: $Tag, for a hotfix the build it stands on (and so down), then every
+# build of main before that one. No other hotfix is among them.
+function Get-MainPackageLine {
+  param([Parameter(Mandatory = $true)]$Releases, [Parameter(Mandatory = $true)][string]$Tag)
+  $line = @()
+  $of = $Tag
+  while ($of) {
+    $r = @($Releases | Where-Object { [string]$_.tag_name -ceq $of -and -not $_.draft }) | Select-Object -First 1
+    if ($null -eq $r) { throw "$of is not among the published Releases" }
+    $line += $r
+    $at = Get-MergeReleaseOrder $of
+    $of = Get-HotfixReleaseOf $r
+    if ($of -and (Get-MergeReleaseOrder $of) -ge $at) { throw "the hotfix $($r.tag_name) says it stands on $of, which is not before it" }
+  }
+  return $line + @($Releases | Where-Object { -not $_.draft -and -not (Get-HotfixReleaseOf $_) } |
+      Where-Object { $n = Get-MergeReleaseOrder ([string]$_.tag_name); $n -ge 0 -and $n -lt $at } |
+      Sort-Object { Get-MergeReleaseOrder ([string]$_.tag_name) } -Descending)
+}
+
 # The package a promotion of $Tag puts out ($Manifest is $Tag's manifest):
 # $null when no build Release up to $Tag made one; otherwise From (the build
 # Release that made it), MainTag (main-<From>), Commit and Record (its
@@ -343,9 +460,7 @@ function Find-MainPackage {
   $rels = Get-MergeReleaseList -Repo $Repo -ReleasesFile $ReleasesFile
   $at = Get-MergeReleaseOrder $Tag
   if ($at -lt 0) { throw "$Tag is not a build Release tag" }
-  if (-not @($rels | Where-Object { [string]$_.tag_name -eq $Tag -and -not $_.draft }).Count) { throw "$Tag is not among the published Releases" }
-  $builds = @($rels | Where-Object { -not $_.draft -and (Get-MergeReleaseOrder ([string]$_.tag_name)) -ge 0 -and (Get-MergeReleaseOrder ([string]$_.tag_name)) -le $at } |
-              Sort-Object { Get-MergeReleaseOrder ([string]$_.tag_name) } -Descending)
+  $builds = @(Get-MainPackageLine -Releases $rels -Tag $Tag)
   # Read by property, so a manifest from before a field existed reads as ''.
   $lvOf = { param($x) $v = $x.PSObject.Properties['launcherVersion']; if ($v) { [string]$v.Value } else { '' } }
   $gameOf = {
@@ -393,6 +508,41 @@ function Find-MainPackage {
   return $null
 }
 
+# The build whose main package is the highest-numbered one put out, which is
+# the one Main's launchers have (they never go back), or '' for none.
+function Get-MainPackageOut {
+  param([Parameter(Mandatory = $true)]$Releases)
+  $out = @($Releases | Where-Object { -not $_.draft -and [string]$_.tag_name -cmatch '^main-build-1\.3\.\d{1,9}$' } |
+      ForEach-Object { ([string]$_.tag_name) -creplace '^main-', '' } | Sort-Object { Get-MergeReleaseOrder $_ } -Descending)
+  return $(if ($out.Count) { $out[0] } else { '' })
+}
+
+# True when a hotfix's main package is numbered above the package $From made,
+# or a main-<tag> above it has no published Release yet.
+function Test-MainPackageOutnumbered {
+  param([Parameter(Mandatory = $true)][string]$From, [string]$Repo = $env:GITHUB_REPOSITORY, [string]$ReleasesFile = '',
+        [string]$ManifestDir = '', [scriptblock]$MainTags = $null)
+  if ($null -eq $MainTags) {
+    $MainTags = {
+      $out = gh api --paginate "repos/$Repo/git/matching-refs/tags/main-build-1.3." --jq '.[].ref'
+      if ($LASTEXITCODE -ne 0) { throw "GitHub did not list the tags main-build-1.3. (gh exit $LASTEXITCODE)" }
+      @($out) | Where-Object { $_ } | ForEach-Object { ([string]$_) -replace '^refs/tags/', '' }
+    }
+  }
+  $over = Get-MergeReleaseOrder $From
+  $rels = Get-MergeReleaseList -Repo $Repo -ReleasesFile $ReleasesFile
+  foreach ($t in @(& $MainTags)) {
+    $b = ([string]$t) -replace '^main-', ''
+    if ((Get-MergeReleaseOrder $b) -le $over) { continue }
+    $r = @($rels | Where-Object { [string]$_.tag_name -ceq $b -and -not $_.draft }) | Select-Object -First 1
+    if ($null -eq $r) { return $true }
+    if (-not (Get-HotfixReleaseOf $r)) { continue }
+    $m = (Get-MergeReleasePrevious -Repo $Repo -ReleasesFile $ReleasesFile -ManifestDir $ManifestDir -Tag $b).Manifest
+    if ($m.parts.PSObject.Properties['main']) { return $true }
+  }
+  return $false
+}
+
 # False when main's newest launcher package up to $Tag can never go out: it
 # is not out on its Release main-<tag> already, and either it is not kept as
 # a package (MAIN'S PACKAGE ON GITHUB PACKAGES below; a build before 8 Nov
@@ -401,12 +551,20 @@ function Find-MainPackage {
 # for the approval; a run's own token cannot make that tag later, #5489). True when it can, or when no Release up to $Tag made
 # one. Throws when GitHub cannot be read, so a failed read never makes a
 # package nobody asked for.
+#
+# False too when a hotfix's package is numbered above it, or may yet be
+# (header, HOTFIXES): Main's launchers are on that number, or will be, and
+# take nothing lower. hotfix.yml pushes main-<tag> before it builds, so a tag
+# with no published Release beside it is a hotfix still being made, or a run
+# that stopped. $MainTags gives every main-build-1.3.<n> tag there is.
 function Test-MainPackageReachable {
   param([Parameter(Mandatory = $true)][string]$Tag, [Parameter(Mandatory = $true)]$Manifest,
         [string]$Repo = $env:GITHUB_REPOSITORY, [string]$ReleasesFile = '', [string]$ManifestDir = '',
-        [scriptblock]$TagCommit = $null, [scriptblock]$Kept = $null)
+        [scriptblock]$TagCommit = $null, [scriptblock]$Kept = $null, [scriptblock]$MainTags = $null)
   $pkg = Find-MainPackage -Tag $Tag -Manifest $Manifest -Repo $Repo -ReleasesFile $ReleasesFile -ManifestDir $ManifestDir
-  if ($null -eq $pkg -or $pkg.Published) { return $true }
+  if ($null -eq $pkg) { return $true }
+  if (Test-MainPackageOutnumbered -From $pkg.From -Repo $Repo -ReleasesFile $ReleasesFile -ManifestDir $ManifestDir -MainTags $MainTags) { return $false }
+  if ($pkg.Published) { return $true }
   if ($null -eq $Kept) {
     $Kept = {
       param($p)
@@ -456,6 +614,14 @@ function Test-MainPackageReachable {
 $script:MainPackageName = 'thornswood-launcher-main'
 $script:OciEmpty = '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'
 
+# An exception and every one under it, each with its type, so a failure that
+# only says "An error occurred while sending the request." also says why.
+function Get-ExceptionChain([Exception]$Exception) {
+  $parts = @()
+  for ($e = $Exception; $null -ne $e; $e = $e.InnerException) { $parts += ($e.Message + ' (' + $e.GetType().Name + ')') }
+  return ($parts -join ' <- ')
+}
+
 function Invoke-MainPackageHttp {
   param([string]$Method, [string]$Uri, [hashtable]$Headers, [string]$InFile = '', [string]$OutFile = '', [byte[]]$Body = $null, [string]$ContentType = '')
   $a = @{ Method = $Method; Uri = $Uri; Headers = $Headers; SkipHttpErrorCheck = $true }
@@ -463,7 +629,20 @@ function Invoke-MainPackageHttp {
   if ($OutFile) { $a.OutFile = $OutFile; $a.PassThru = $true }
   if ($null -ne $Body) { $a.Body = $Body }
   if ($ContentType) { $a.ContentType = $ContentType }
-  $r = Invoke-WebRequest @a
+  # A request that gets no answer at all (#8862: build-1.3.204's push ended
+  # after two minutes on "An error occurred while sending the request." and
+  # nothing else) says which request it was, what it sent, how long it ran
+  # and every reason under the top one. Never the query: an upload's address
+  # carries the registry's upload state there.
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  try { $r = Invoke-WebRequest @a }
+  catch {
+    $u = [uri]$Uri
+    $sent = ''
+    if ($InFile) { $sent = ', sending ' + (Split-Path -Leaf $InFile) + ' (' + (Get-Item -LiteralPath $InFile).Length + ' bytes)' }
+    elseif ($null -ne $Body) { $sent = ', sending ' + $Body.Length + ' bytes' }
+    throw ('{0} {1}{2}{3} got no answer after {4:0.0} s: {5}' -f $Method, $u.Host, $u.AbsolutePath, $sent, $clock.Elapsed.TotalSeconds, (Get-ExceptionChain $_.Exception))
+  }
   $loc = ''
   if ($r.Headers -and $r.Headers['Location']) { $loc = [string]@($r.Headers['Location'])[0] }
   $text = ''

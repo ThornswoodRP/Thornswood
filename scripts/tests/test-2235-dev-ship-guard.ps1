@@ -41,12 +41,12 @@ function Commit([string]$dir, [string]$name) {
 }
 # The question as each script now asks it, and as Publish-Update used to.
 function Ask([string]$dir, [string]$channel, [string]$who) {
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     try { Assert-FreshCheckout -RepoDir $dir -What $who -AnyBranch:(Test-FreshAnyBranch -RepoDir $dir -Channel $channel) *> $null; return '' }
     catch { return $_.Exception.Message }
 }
 function AskOldPublish([string]$dir) {
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     try { Assert-FreshCheckout -RepoDir $dir -What 'Publish-Update' *> $null; return '' } catch { return $_.Exception.Message }
 }
 
@@ -112,12 +112,12 @@ try {
 
     # One process, Ship then Publish-Update: the second check is the same
     # question, so it is the cached pass, not a second opinion.
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     Assert-FreshCheckout -RepoDir $me -What 'Ship' -AnyBranch:(Test-FreshAnyBranch -RepoDir $me -Channel 'dev') *> $null
     $second = ''; try { Assert-FreshCheckout -RepoDir $me -What 'Publish-Update' -AnyBranch:(Test-FreshAnyBranch -RepoDir $me -Channel 'dev') *> $null } catch { $second = $_.Exception.Message }
     Yes 'A17 Ship then Publish-Update in one run: the second passes on the first one''s answer' ($second -eq '')
 } finally {
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 

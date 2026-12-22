@@ -23,12 +23,14 @@ A Haberdasher may make your novice work as their sister half.
 
 Faction dress is the clothing most likely to be asked to carry hidden
 armour. It is the perk, not a second recipe: a Master Weaver picks
-Armour on K, and what they make after that comes out Master-Lined and
+Armour on Profession in the Esc menu, and what they make after that comes out Master-Lined and
 gives back 10% of each hit. See [Tailor](../tailor.md).
 
 Every recipe, by rank and with its id: [tailor-liverywright](../../lists/tailor-liverywright.md).
 
 ## Where this is
 
-The server gates crafts by owner and rank. The warmth and the hidden
-armour are not.
+The server gates crafts by owner and rank. Master Weaver is in the
+server, both halves: the pick in the Esc menu, the warmth, and the hidden armour on
+a Master-Lined garment (see [Tailor](../tailor.md)). The armour table is
+shut for everybody, and a temper is refused.

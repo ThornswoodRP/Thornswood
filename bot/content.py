@@ -266,52 +266,23 @@ the same file, so the two can't disagree. <#RULES> is the Discord half.
 LORE = """\
 # Where you are
 
-**Fourth Era, 252.** Fifty years since the war.
+**Fourth Era, 205.** The Skyrim Civil War and the Dragon Crisis have recently ended. The holds are rebuilding, and the Greybeards have disappeared.
 
-The Stormcloaks won it. The Legion marched out in the first thaw of 203 and the
-Moot put the crown on Ulfric. He wore it twenty-six years and died in his
-bed.
+Ulfric Stormcloak died at the siege of Whiterun. The Imperial Legion withdrew, and the Moot chose **Eirik Ravensgard** of the Rift. Eirik died after six months on the throne. The Jarls' Moot has been deliberating for six months and has yet to choose his successor. Every hold keeps its own Jarl and court. The published hold laws are in force in 4E 205.
 
-The Moot sat eleven days and didn't pick his kin. It picked **Eirik
-Ravensgard** of the Rift, who's had it twenty-three years and is neither loved
-nor hated.
+## Factions and trade
 
-There's a High King of Skyrim and nothing above him. Every hold keeps its own
-Jarl, its own court, and its own opinion of everyone else's.
+The Free Skyrim Trading Company rents old East Empire warehouses and hires ships from the Salt-Sage line, the Brine Hall, and the Karth Mouth pilots.
 
-## The Thalmor
+The [White Harbour Accord](<https://thornswood.net/world#accord>) is in force. It gives the Empire one embassy in Solitude. Skyrim's law holds outside its gate, and visitors inside have the protections of Imperial law. Neither side can seize someone across the gate.
 
-Thrown out in 209. Illegal ever since. Still here.
+The Aldmeri Dominion never signed the Accord and has made no peace with Skyrim. The Thalmor Remnant still works under other names and has no embassy to shelter in. Its agents move gold and poison through the holds.
 
-The ones who never made the border went to ground, and their grandchildren are
-running gold and poison through the holds under other names. No orders from
-home, no cause left, nobody to answer to. That's what makes them dangerous.
+## Creating your character
 
-## The Empire
+Think about where your character spent the war and the Dragon Crisis, who they could count on, and what they need now. Your character can be a veteran returning to a hold, a trader reopening a route, or a traveler making a home. A steward, housecarl, guard, priest, smith, or hunter can all have a place in the holds. An Imperial in Skyrim is lawful and watched. The Dragonborn and the Listener belong to the history of the world.
 
-Came back in 221 with trade, because it couldn't come back with soldiers.
-
-The White Harbour Accord traded grain for ore and got them one embassy in
-Solitude and nothing else. The staff there are polite, and few in Skyrim
-trust them.
-
-## What you can play
-
-A Nord out of any hold. An Imperial, legal and watched. A Thalmor remnant,
-hunted by everyone including the Empire. A Jarl, a steward, a housecarl, a
-guard, a priest, a smith, a hunter.
-
-Not the Dragonborn. Not the Listener. Not the last of anything. Those belong to
-the world.
-
-## The rest
-
-Full history and all nine articles of the Accord at
-**https://thornswood.net/world**.
-
-Article Four is the one people argue about in taverns: an Imperial standing on
-Skyrim's soil is under Skyrim's law, a Nord standing in the embassy is under
-the Empire's, and neither side can reach in and drag somebody out.
+Read the [world guide](<https://thornswood.net/world>) for the timeline, <#FACTIONS> for the groups your character might know, and <#GAMERULES> for the rules of roleplay.
 """
 
 _FAQ_IN_ALPHA = """\
@@ -462,11 +433,11 @@ LORE_RULES = """\
 # Lore
 
 **What Loremasters do.** Write the lore of Thornswood, keep it straight, and
-watch that what happens in the world stays inside it. The world is fifty
-years after the civil war the Stormcloaks won: a High King over the Jarls,
-the Thalmor expelled, and the Empire back under a trade treaty with one
-embassy. What is written is in the lore folder of the repository and in
-#lore.
+keep events and characters consistent with it. The setting is 4E 205,
+after the Skyrim Civil War and the Dragon Crisis. Eirik Ravensgard died
+after six months on the throne. The Jarls have spent six months choosing
+a successor, and the Greybeards have disappeared. The world guide and
+#lore carry the current history.
 
 **Events.** Loremasters help with events when asked. They read the
 Gamemasters' #gm-announcements, #gm-event-plans and #gm-scene-summaries, so
@@ -557,7 +528,7 @@ ECONOMY = """
 
 **Your choices.** Take one gathering class and one profession, then a
 sub-profession. They are independent: a Miner who is a Smith can gather
-ore; a Smith who is a Hunter needs somebody else's ore. Press K for your
+ore; a Smith who is a Hunter needs somebody else's ore. Press Escape for your
 choices, progress and recipe book. Gathering supplies materials;
 professions turn them into goods. Trade for what you cannot gather or
 make.
@@ -615,9 +586,8 @@ Discuss progression and the economy here. Put ideas in <#SUGGESTIONS>
 and problems in <#RESULTS>, after checking <#KNOWN>.
 """
 
-# The sixteen factions of 4E 252 (#3317): lore/factions.md, which Patrick
-# approved on 22 Oct, read out of the file so #factions and the repository
-# cannot disagree. Apply-Discord -OnBox sends the file with this one.
+# The factions of Skyrim, read from lore/factions.md so Discord matches it.
+# Apply-Discord -OnBox sends the file with this one.
 _FACTIONS_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             '..', 'lore', 'factions.md')
 with open(_FACTIONS_MD, encoding='utf-8') as _f:
@@ -658,12 +628,14 @@ CHANGES = {
     'ECONOMY': [
         ('2026-11-17', 'The progression and economy guide is restored from the documented game rules, with a maintained copy and change history.', '3d28ca99767a'),
         ('2026-11-17', 'The guide explains NPC quest rewards, the Merchant\'s Guild, starting purses and stock, and the prices each hold takes from submitted business and faction ledgers.', 'e8d0b9aa4390'),
+        ('2026-12-21', 'Your choices, progress and recipe book are in the Esc menu now: press Escape, not K.', 'bd0477a44ca9'),
     ],
     'DEVRULES': [
         ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', 'a0a7157c0e1f'),
     ],
     'LORERULES': [
         ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', '98b8ef0f6914'),
+        ('2026-12-04', 'Loremasters use Skyrim in 4E 205 and the current succession Moot when checking events and character histories.', '32f39cce7202'),
     ],
     'MODRULES': [
         ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', 'b104eaeb805d'),
@@ -707,6 +679,19 @@ CHANGES = {
         ('2026-11-15', 'Step 3: a new Nexus account has two stops before Vortex can start: turn on adult content in your Nexus Mods settings, since some of the collection\'s mods are marked adult, and on a free account press Slow download on each file\'s page.', 'ff7eb4e2df85'),
         ('2026-11-15', 'Step 5: the first time you press Play, and again after the collection changes, the launcher builds Thornswood\'s animation and body files before the game starts, which takes a few minutes. If that build stops, a box says why, the game does not start, and the launcher log on the Diagnostics page has each step it took.', '90ae36cc69dd'),
         ('2026-11-17', 'The collection installs one additional scripting dependency, bringing it to 121 files from 112 mods.', '9005318bcb94'),
+        ('2026-11-26', 'Downgrade is now a step of its own, step 3, between taking the installer and installing the collection, as the launcher and the setup window give it: if your Steam copy is on a build other than 1.6.1170, press Downgrade on the launcher\'s front page before the collection. The collection, Connect Discord and Play are now steps 4, 5 and 6.', '246c3a07e9b2'),
+        ('2026-11-26', 'MCM Recorder leaves the collection, since it could not run here, bringing it to 120 files from 111 mods.', '177b227c18cd'),
+        ('2026-11-27', 'Step 2: the line about the installer fetching Thornswood\'s own content no longer gives a download size, since the size it gave was not what the fetch takes.', '356bf49d24b0'),
+        ('2026-11-29', 'Engine Fixes\' preloader leaves the collection, since Thornswood\'s client now loads the plugins it loaded, and only when the game starts through SKSE, bringing it to 119 files from 111 mods.', '9d68832d5668'),
+        ('2026-11-29', 'Step 4 now says, for anyone without Vortex yet, where to download it, to log it in to the same Nexus Mods account, and to press Add to Vortex on the collection\'s page.', 'a7522651c84d'),
+        ('2026-12-04', 'Your first character starts in 4E 205. The guide explains how to write a backstory after the Civil War and the Dragon Crisis.', '7afbcd127d78'),
+        ('2026-12-12', 'Crash Fix Compendium joins the collection to repair a crash when an NPC detects you or starts combat, bringing it to 120 files from 112 mods.', '6c88a0654654'),
+        ('2026-12-15', "Step 6 now says Thornswood's animation, body and outfit files are built once by the team, so your computer builds nothing: once you are signed in with Discord, Play fetches them from https://thornswood.net before the game starts.", 'a42eda470953'),
+        ('2026-12-20', 'Crash Logger\'s old symbol file, which Nexus has archived, leaves the collection on the way to Crash Logger\'s newest version, bringing it to 119 files from 112 mods.', '775550cfa58f'),
+        ('2026-12-20', 'A new character now wakes in the creation cellar, with nine doors, one for each hold. Where you start is the door you open: press Go to the doors on the Review page, open the door of the hold you want, and Begin.', 'e9b8066e6d2b'),
+        ('2026-12-22', 'The collection drops the towns, arenas and estates it added and the mods nothing in the game used, and adds Hunterborn and Bowgasm, bringing it to 86 files from 81 mods.', 'c2263281c120'),
+        ('2026-12-22', 'Crash Logger moves to its newest version, which no longer freezes the game after a crash, and Skyrim\'s symbol files for your game\'s build join it so its crash logs name the game\'s own code, bringing the collection to 87 files from 81 mods.', 'ea9936a27557'),
+        ('2026-12-22', 'Your rank, recipe book and skill tree are in the Esc menu now: press Escape, not K.', 'a3bc6e32c2df'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),
@@ -724,15 +709,25 @@ CHANGES = {
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '037bba896ff5'),
         ('2026-10-22', 'Titles: a Jarl seat is asked for on the Jarl application, which lists only the holds with no Jarl, and a Jarl names their hold\'s steward, court and guards.', '859039c7cdd4'),
         ('2026-10-26', 'The chat log is read only by the Owner, the Co-Owner and the Dev rank, and is kept for 365 days, then dropped.', '755ede28b88f'),
+        ('2026-11-30', 'A character staff end for good is bound to the Soul Cairn: it can be played there and nowhere else, and it still frees its slot.', '7f443e7b5f85'),
+        ('2026-12-04', 'Character histories fit Skyrim in 4E 205, after the Civil War and the Dragon Crisis.', 'c45e54fed86e'),
+        ('2026-12-04', 'The White Harbour Accord and the published hold laws are in force in 4E 205.', 'c93e66e823a8'),
     ],
     'LORE': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '6719c4f60917'),
         ('2026-10-22', 'Rewritten without the narrator asides, so it reads as plain lore. No event in it has changed.', 'fb95f2f38532'),
         ('2026-10-27', 'Eirik has held the crown twenty-three years, not twenty-two: Ulfric died in 4E 229 and this is 4E 252.', 'e33f97399598'),
+        ('2026-12-04', 'Thornswood now begins in 4E 205, soon after the Civil War and the Dragon Crisis. The Jarls are choosing a successor to Eirik, and the guide explains how the aftermath can shape your character.', '0d099b94e9be'),
+        ('2026-12-04', 'The world guide includes the trading company, its shipping houses, and the Thalmor Remnant. The White Harbour Accord and the hold laws are in force.', '5d08f531a462'),
+        ('2026-12-04', 'Lore paragraphs now wrap naturally at your screen width.', '1bbadec0d656'),
+        ('2026-12-21', 'The Aldmeri Dominion never signed the White Harbour Accord and has made no peace with Skyrim.', 'b01acc9b6f8f'),
     ],
     'FACTIONS': [
         ('2026-10-22', 'The sixteen factions of 4E 252, each with who they are, where they keep and who leads them.', '8ba2250523f8'),
         ('2026-10-27', 'No Legion soldier has been in Skyrim under arms in fifty years, not thirty: the Legion left in the thaw of 203.', '16480e79786c'),
+        ('2026-12-04', 'The faction guide describes Skyrim in 4E 205 and helps you place a character in the aftermath of the Civil War and the Dragon Crisis.', '955fee8444d5'),
+        ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', '9c59b3de9426'),
+        ('2026-12-21', 'The Thalmor: the Dominion never signed the Accord and has made no peace with Skyrim, so the war with the Thalmor is not over.', '5e997d4c04a1'),
     ],
 }
 

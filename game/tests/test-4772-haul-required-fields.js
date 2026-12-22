@@ -5,7 +5,7 @@ const makePage=require('../../tests/fixtures/panel-page'),root=path.join(__dirna
 let pass=0,fail=0;function test(name,fn){try{fn();pass++;console.log('PASS '+name);}catch(e){fail++;console.log('FAIL '+name+': '+e.message);}}
 function rig(){
  const p=makePage();p.win.crypto={getRandomValues:a=>require('node:crypto').randomFillSync(a)};for(const f of ['bridge','board'])p.run(f,fs.readFileSync(f==='board'&&process.env.BOARD_UI||path.join(root,'game/ui/thornswood-'+f+'.js'),'utf8'));
- p.state={me:1000,boardSubmissions:{owner:{profileId:1000,actorDesc:'haul-fixture',runtime:'1'},results:[]},board:{hold:'windhelm',where:'Windhelm',here:true,x:1,y:2,z:3,wall:[],jobs:[],dests:[{hold:'whiterun',where:'Whiterun'}],arrivals:[],submit:[]}};
+ p.state={me:1000,boardSubmissions:{owner:{profileId:1000,actorDesc:'haul-fixture',runtime:'1'},results:[]},board:{hold:'windhelm',where:'Windhelm',here:true,x:1,y:2,z:3,wall:[],jobs:[],dests:[{hold:'whiterun',where:'Whiterun'}],arrivals:[],submit:[],letterTo:[{pid:2001,name:'Brenna'}]}};
  p.api=p.win.thornswoodBoard;p.field=id=>p.doc.getElementById('ts-board-'+id);
  p.prepare=()=>{for(const field of p.doc.querySelectorAll('input,select'))if(!field.setCustomValidity){
   field.validationMessage='';field.validity={customError:false};field.reports=0;
@@ -15,7 +15,7 @@ function rig(){
  p.feed=()=>{p.api.setData(JSON.parse(JSON.stringify(p.state)));p.prepare();};p.feed();p.api.open();p.prepare();
  p.press=button=>{assert(button,'current control exists');button.focus();const e=p.fire(button,'click','');if(!e.defaultPrevented&&button.onclick)button.onclick.call(button,e);p.prepare();};
  p.button=()=>p.doc.querySelector('[data-do="haul"]');p.values=()=>['pay','dest','haul','to','letter'].map(id=>p.field(id)?.value);
- p.field('pay').value=' 25 ';p.field('dest').value='whiterun';p.field('haul').value=' timber ';p.field('to').value='Brenna';p.field('letter').value='A private draft';
+ p.field('pay').value=' 25 ';p.field('dest').value='whiterun';p.field('haul').value=' timber ';p.field('to').value='2001';p.field('letter').value='A private draft';
  return p;
 }
 function packets(lines){return lines.map(line=>{assert(line.startsWith('/board-submit-v1 '));const p=JSON.parse(line.slice('/board-submit-v1 '.length));assert.match(p[1],/^[0-9a-f]{32}$/);assert.deepEqual(p[3],[1000,'haul-fixture','1']);return[p[0],p[2],...p.slice(4)];});}
@@ -57,7 +57,9 @@ for(const mode of ['redraw','close','compose']){
  test(mode+' lifecycle control starts with native missing-field validation',()=>assert(f.validity.customError));
  if(mode==='redraw')p.feed();else if(mode==='close')p.api.close();else p.press(p.doc.querySelector('[data-do="compose"]'));
  if(p.field('haul'))p.field('haul').value='Timber';
- test(mode+' retires stale owned error and the removed haul handler',()=>{assert.equal(f.validity.customError,false);assert.equal(f.getAttribute('aria-invalid'),null);const before=p.sent.length;handler.call(old);assert.equal(p.sent.length,before);});
+ // An update keeps the form and its button (#4475): a press after it sends the haul as now written.
+ test(mode+' retires stale owned error and '+(mode==='redraw'?'keeps the live haul button':'the removed haul handler'),()=>{assert.equal(f.validity.customError,false);assert.equal(f.getAttribute('aria-invalid'),null);const before=p.sent.length;handler.call(old);
+  if(mode==='redraw'){assert.equal(p.button(),old);assert.equal(p.sent.length,before+1);}else assert.equal(p.sent.length,before);});
 }
 for(const delivery of ['sent','queued','throws']){
  const p=rig(),calls=[],values=p.values();p.win.thornswoodNet.say=line=>{calls.push(line);if(delivery==='throws')throw Error('after queue');return delivery==='sent';};p.press(p.button());

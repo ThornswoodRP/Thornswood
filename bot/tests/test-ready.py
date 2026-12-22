@@ -150,6 +150,12 @@ try:
     yes('a reconnect or a restart registers nothing at all',
         second.synced == 0 and second.copied == 0 and second.cleared == 0)
 
+    with open(bot.STAMP, 'w') as f:
+        json.dump({'commands': ['close'], 'guilds': [1]}, f)
+    schema = run(['close'], HOME)
+    yes('a schema change registers new options even when command names are unchanged',
+        schema.synced == 2 and run(['close'], HOME).synced == 0)
+
     # ------------------------------------------------------ a new command
     third = run(['close', 'roll'], HOME)
     yes('adding a command registers again', third.synced == 2)

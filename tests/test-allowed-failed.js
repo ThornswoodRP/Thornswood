@@ -93,7 +93,7 @@ async function ask(linked, standings, devDoor) {
   const run = new Function(
     'route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson',
     'jsonFile', 'LINKED', 'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles',
-    'officesForDoor', 'chars',
+    'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog',
     'return (async function () {\n' + route + '\n})();');
   await run(
     devDoor ? '/dev/api/allowed' : '/api/allowed', !!devDoor,
@@ -109,7 +109,9 @@ async function ask(linked, standings, devDoor) {
     // No hold offices here (#2551); test-2551-hold-offices.js runs them.
     async function () { return []; },
     // Each door's characters from its own server's list (#6906).
-    require('../site/lib/characters'));
+    require('../site/lib/characters'),
+    // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
+    function () { return 2; }, function () { return []; });
   return sent;
 }
 
@@ -185,7 +187,7 @@ const RATE = 'rate limited by Discord';
 (async () => {
   // ================================================================ the site
   const allGood = await ask(linked, {
-    d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: ok('three', { dev: true }),
+    d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: ok('three', { dev: true, roles:['Milk Drinker','Guard of Riften'] }),
     d4: ok('four'), d5: ok('five')
   });
   yes('nothing failing: the route answers 200', allGood && allGood.code === 200);
@@ -194,6 +196,8 @@ const RATE = 'rate limited by Discord';
   yes('nothing failing: lookupFailed is false and lookupFailedWhy empty, as before',
       g.lookupFailed === false && g.lookupFailedWhy === '');
   yes('nothing failing: failedProfiles is there and empty', same(g.failedProfiles, []));
+
+  yes('private allowed list carries actual role names and highest Patron tier with the account row',g.people.some(p=>p.id==='d3'&&same(p.roles,['Milk Drinker','Guard of Riften'])&&p.patron==='Milk Drinker'));
 
   const oneOfFive = await ask(linked, {
     d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: { lookupFailed: RATE },
@@ -317,7 +321,7 @@ const RATE = 'rate limited by Discord';
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 })().catch((e) => {
-  console.log('FAIL  the harness threw: ' + (e && e.stack || e));
+  console.log('FAIL  the harness threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   console.log('');
   console.log(pass + ' passed, ' + (fail + 1) + ' failed');
   process.exitCode = 1;

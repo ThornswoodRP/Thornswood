@@ -1,6 +1,17 @@
 <#
   Revert.ps1 - put the game back to the state it was working in.
 
+  RETIRED. DO NOT RUN. It did its one job, on one day before 25 September.
+  Run on a game folder today, it would switch off MCMHelper.esp in both
+  plugin lists, though records/collection-plugins.json carries that plugin
+  now, so every plugin after it would move under the server. It would also
+  remove thornswood-voice.js, the live voice plugin, and delete every file
+  in the plugins folder that is not a .js but one, even ones the emote
+  installer keeps. It refuses to run (#4713), and the rest of the file is
+  kept for the history of that day.
+
+  What it used to do:
+
   Two things went in today that should not have gone in together, and the load
   order one is what broke creation.
 
@@ -24,6 +35,14 @@
 param(
   [string] $Game = 'C:\Thornswood'
 )
+
+# The refusal comes before anything else, above the first path it reads, so
+# no part of the revert can run by accident.
+throw ('STOP. Revert.ps1 is retired and reverts nothing. ' +
+       'The collection carries MCMHelper.esp now, so switching it off would move every plugin ' +
+       'after it under the server, and thornswood-voice.js, which it removes, is the live voice ' +
+       'plugin. The file is kept for the history of the day it was run (#4713). Delete this ' +
+       'line only to run it on purpose, and read the header first.')
 
 Set-StrictMode -Off
 $ErrorActionPreference = 'Continue'

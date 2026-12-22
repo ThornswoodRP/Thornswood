@@ -16,7 +16,7 @@
       the Release.
     - The gate has the verbs Deploy-Release (-Tag build-<...> and
       -Environment dev, site or discord only) and Install-DeployAgent
-      (-Status, -Pass, -Tag, -NoBotPass, -EndHung, -Main and -NoMain only). -Main
+      (-Status, -KeptPass, -Tag, -NoBotPass, -EndHung, -Main and -NoMain only). -Main
       has agent.json name main (#5181) and -NoMain takes it off; with
       neither it is kept.
     - Deploy-Release.ps1 and Install-DeployAgent.ps1 send the box scripts that
@@ -122,7 +122,7 @@ try {
     Yes '  -Tag takes build-<...> and nothing else' (('build-20261101.12' -match $d.params.Tag) -and -not ('build-1; rm' -match $d.params.Tag) -and -not ('agent-v1.0.1' -match $d.params.Tag))
     $v = $verbs.verbs.'Install-DeployAgent'
     Yes 'the gate has Install-DeployAgent' ($null -ne $v -and $v.script -eq 'scripts/deploy/Install-DeployAgent.ps1')
-    Yes '  with -Status, -Pass, -Tag, -NoBotPass, -EndHung, -Main and -NoMain only, and -NoPause fixed' ((@($v.params.PSObject.Properties.Name) -join ',') -eq 'Status,Pass,Tag,NoBotPass,EndHung,Main,NoMain' -and (@($v.fixed) -join ',') -eq '-NoPause' -and
+    Yes '  with -Status, -KeptPass, -Tag, -NoBotPass, -EndHung, -Main and -NoMain only, and -NoPause fixed' ((@($v.params.PSObject.Properties.Name) -join ',') -eq 'Status,KeptPass,Tag,NoBotPass,EndHung,Main,NoMain' -and (@($v.fixed) -join ',') -eq '-NoPause' -and
         $v.params.NoBotPass -eq 'switch' -and $v.params.EndHung -eq 'switch' -and $v.params.Main -eq 'switch' -and $v.params.NoMain -eq 'switch')
     Yes '  -Tag takes agent-v<a.b.c> and nothing else' (('agent-v1.0.12' -match $v.params.Tag) -and -not ('agent-v1.0.12; rm' -match $v.params.Tag) -and -not ('build-1' -match $v.params.Tag))
 
@@ -187,10 +187,10 @@ try {
             Yes '  and every error the copy''s server threw in its tick or caught there, with the lines around it, which the last lines miss' (
                 $null -ne $st -and $st.Text.Contains("Select-String -LiteralPath `$srv -Pattern 'in server\.tick|index\.ts:192:' -Context 12,8") -and
                 $st.Text.Contains("'server\bot-pass-server.log'"))
-            $kp = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Status', '-Pass', '20261101-234130-unnamed')
-            Yes '  and -Status -Pass prints that kept pass from passes\' ($null -ne $kp -and $kp.Parses -and $kp.Text.Contains("'C:\Thornswood-BotPass\passes\20261101-234130-unnamed'"))
-            $bad = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Status', '-Pass', '..\..\Windows')
-            Yes '  and -Pass that is not a kept pass''s name sends nothing' ($null -eq $bad -or -not $bad.Text)
+            $kp = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Status', '-KeptPass', '20261101-234130-unnamed')
+            Yes '  and -Status -KeptPass prints that kept pass from passes\' ($null -ne $kp -and $kp.Parses -and $kp.Text.Contains("'C:\Thornswood-BotPass\passes\20261101-234130-unnamed'"))
+            $bad = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-Status', '-KeptPass', '..\..\Windows')
+            Yes '  and -KeptPass that is not a kept pass''s name sends nothing' ($null -eq $bad -or -not $bad.Text)
             Yes '  and only once dev''s engine has the bot client (skymp #137)' ($t.Contains("Contains('createBotClient')") -and $t.IndexOf("Contains('createBotClient')") -lt $t.IndexOf('Register-ScheduledTask -TaskName $passTask'))
             Yes '  and names the folder in agent.json only once the task is set up' ($t.Contains('-NotePropertyName botPassRoot') -and $t.Contains('$noPass = [bool]0'))
             $off = Probe 'Install-DeployAgent.ps1' 'INSTALLED: probe' @('-Repo', 'O/R', '-NoBotPass')
@@ -234,7 +234,8 @@ $h = @{}; $want = ''
     Yes 'New-SignedManifest.ps1 -BotFiles adds a bot part beside the gamemode' ($LASTEXITCODE -eq 0 -and @($m2.parts.gamemode).Count -eq 1 -and (@($m2.parts.bot | ForEach-Object { $_.name }) -join ',') -eq 'Bot-Pass.js,bot.js')
     $null = & pwsh -NoProfile -Command "& '$(Join-Path $Repo 'scripts\release\New-SignedManifest.ps1')' -Out '$out2' -Tag build-1.3 -Commit $commit -Part gamemode -Files '$gmf' -BotFiles '$gmf' -Repo O/R -NoCatalog" 2>&1
     Yes '  and refuses two files of one name, which the agent puts in one folder' ($LASTEXITCODE -ne 0)
-    $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\merge-release.yml'))
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $wf = Get-MergeReleaseText
     Yes 'merge-release.yml puts the bot pass in every Release' ($wf.Contains('-BotFiles $bot') -and $wf.Contains("@('Bot-Pass.js', 'bot.js', 'character.js', 'relay.js')") -and $wf.Contains("@('voice-server.js', 'headlines.js') | ForEach-Object { Join-Path 'voice' `$_ }") -and $wf.Contains("- 'scripts/bot/relay.js'") -and $wf.Contains("- 'scripts/bot/Bot-Pass.js'"))
     $cs = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\BotPass.cs'))
     Yes '  and the agent takes that part whole, needing only the file the task runs' ($cs.Contains('public const string Runs = "Bot-Pass.js";') -and $cs.Contains('foreach (var n in bot) Files.Copy(files[n], Path.Combine(BotDir, n));') -and -not $cs.Contains('BotFiles ='))
@@ -252,7 +253,7 @@ $h = @{}; $want = ''
     Yes 'the agent compiles launcher\app\Signature.cs in from where it lives' ($proj.Contains('<Compile Include="..\..\launcher\app\Signature.cs" Link="Signature.cs" />'))
     Yes '  and keeps no copy of its own' (@(Get-ChildItem -LiteralPath (Join-Path $Repo 'tools\DeployAgent') -Filter 'Signature*.cs' -File).Count -eq 0)
     $cfg = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\AgentConfig.cs'))
-    $gw = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\merge-release.yml'))
+    $gw = Get-MergeReleaseText
     Yes 'the agent watches "Dev" and the workflow asks "Dev"' ($cfg.Contains('GitHubEnvironment = "Dev"') -and $gw.Contains("environment = 'Dev'"))
     Yes '  and nothing records a second Deployment there (Record-Deployment is retired)' (-not ([IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\release-files.yml'))).Contains('deployments: write'))
     Yes 'merge-release.yml runs when the server build record changes (an engine pin)' ($gw -match "(?m)^\s+- 'records/(server-build\.json|\*\*)'\s*$")
