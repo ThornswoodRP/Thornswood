@@ -31,9 +31,9 @@ const t = standIn.checks(), yes = t.yes;
 const HOLD = 'windhelm', CITY = '1691d:Skyrim.esm', SPOT = [134265.1, 35842.3, -12397.5], GOLD = 15;
 const w = standIn.world({ name: '9817-board',
   settings: { thornswoodServer: 'main', thornswoodAdmins: [5000] },
-  files: { 'private/allowed.json': { profiles: [1000, 1001, 2000, 3000, 4000, 5000], businessOwnerProfiles: [1000],
-    accounts: { 1000: 'a', 1001: 'b', 2000: 'g', 3000: 's', 4000: 'c', 5000: 'x' },
-    offices: { 2000: { guard: [HOLD] }, 3000: { steward: [HOLD] }, 4000: { court: [HOLD] } } } } });
+  files: { 'private/allowed.json': { profiles: [1000, 1001, 2000, 3000, 4000, 5000, 6000], businessOwnerProfiles: [1000],
+    accounts: { 1000: 'a', 1001: 'b', 2000: 'g', 3000: 's', 4000: 'c', 5000: 'x', 6000: 'j' },
+    offices: { 2000: { guard: [HOLD] }, 3000: { steward: [HOLD] }, 4000: { court: [HOLD] }, 6000: { jarl: [HOLD] } } } } });
 w.record('593b:Thornswood-Content.esp', 'ACTI');
 w.record('154d0:Thornswood-Content.esp', 'CONT');
 const DAGGER = w.idOf('1397e:Skyrim.esm'), BREAD = w.idOf('65c97:Skyrim.esm');
@@ -50,8 +50,9 @@ const CORVIN = person(0xff009001, 1001, 'Corvin', [{ baseId: DAGGER, count: 1 }]
 const GUARD = person(0xff009002, 2000, 'Hrongar');
 const STEWARD = person(0xff009003, 3000, 'Hroki');
 const COURT = person(0xff009005, 4000, 'Jorleif');
+const JARL = person(0xff009006, 6000, 'Brunwulf');
 const ADMIN = person(0xff009004, 5000, 'Ulf');
-const ALL = [BRENNA, CORVIN, GUARD, STEWARD, COURT, ADMIN];
+const ALL = [BRENNA, CORVIN, GUARD, STEWARD, COURT, JARL, ADMIN];
 
 yes('the whole gamemode loads', w.boot());
 if (!w.loaded()) { t.done(w); }
@@ -59,7 +60,7 @@ attachScenarioReservation(w);
 ALL.forEach(w.arrive);
 w.run(30000);
 const P = () => w.box().__thornswoodProperty;
-const PID = { [BRENNA]: 1000, [CORVIN]: 1001, [GUARD]: 2000, [STEWARD]: 3000, [COURT]: 4000, [ADMIN]: 5000 };
+const PID = { [BRENNA]: 1000, [CORVIN]: 1001, [GUARD]: 2000, [STEWARD]: 3000, [COURT]: 4000, [JARL]: 6000, [ADMIN]: 5000 };
 const gold = who => w.count(who, GOLD);
 const rows = () => (w.readPrivate('property.json').notices || {})[HOLD] || [];
 const panel = who => P().boardPanel(who, PID[who]);
@@ -73,6 +74,7 @@ function submit(who, kind, fields) {
 say(GUARD, '/office hold guard ' + HOLD);
 say(STEWARD, '/office hold steward ' + HOLD);
 say(COURT, '/office hold court ' + HOLD);
+say(JARL, '/office hold jarl ' + HOLD);
 w.run(8000);
 yes('the guard and the Steward hold their offices', panel(GUARD).guard === true && panel(STEWARD).steward === true);
 
@@ -80,6 +82,9 @@ yes('the guard and the Steward hold their offices', panel(GUARD).guard === true 
 let had = gold(BRENNA);
 let said = post(BRENNA, ['wanted', 75, 'Hjalti', 'Took three horses.', HOLD, true]);
 yes('A1 somebody who is no guard cannot pin a wanted poster, and pays nothing (' + said + ')', rows().length === 0 && gold(BRENNA) === had);
+had = gold(JARL);
+said = post(JARL, ['wanted', 75, 'Hjalti', 'Took three horses.', HOLD, true]);
+yes('A1b nor can the hold\'s own Jarl (' + said + ')', P().isJarlOf(6000, HOLD) === true && rows().length === 0 && gold(JARL) === had);
 had = gold(GUARD);
 post(GUARD, ['wanted', 75, 'Hjalti', 'Took three horses.', HOLD, true]);
 const bounty = rows()[0] || {};

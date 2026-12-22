@@ -33770,10 +33770,10 @@ module.exports = {
       toProfile(profileId, 'You cannot post for that business. Nothing was taken.');
       return true;
     }
-    // A wanted poster is the law's word, so only the law pins one, in the
-    // hold's name (the approved drawing, 18 Dec).
-    if (wanted && !(isGuard(profileId, hold) || isJarlOf(profileId, hold))) {
-      toProfile(profileId, 'Only a guard of ' + hold + ' or its Jarl posts a bounty. Nothing was taken.');
+    // A wanted poster is the law's word, so only a Guard pins one, in the
+    // hold's name (Patrick, 21 Dec, #9817).
+    if (wanted && !isGuard(profileId, hold)) {
+      toProfile(profileId, 'Only a Guard of ' + boardPlace(hold) + ' posts a bounty. Nothing was taken.');
       return true;
     }
     var fee = isJob ? boardFee(hold, 'job', JOB_FEE) : boardFee(hold, 'notice', NOTICE_FEE);

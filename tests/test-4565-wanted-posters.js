@@ -240,7 +240,7 @@ try {
     const dir = folder(), e = engine();
     let W = boot(dir, e);
     yes('somebody who is not a guard cannot put a poster up, and pays nothing',
-      /Only a guard/.test(postWanted(dir, W, ALICE, 100)) && e.gold(ALICE) === 500 && !(register(dir).debits || []).length);
+      /Only a Guard/.test(postWanted(dir, W, ALICE, 100)) && e.gold(ALICE) === 500 && !(register(dir).debits || []).length);
     postWanted(dir, W, GUARD3, 100);
     yes('posting costs the board fee only', e.gold(GUARD3) === 470 && posters(register(dir)).length === 0);
     e.savePack(GUARD3.a);
