@@ -286,7 +286,7 @@ A machine that ships builds the dev release from a release folder of its own, re
 .\scripts\release\Check-ShipReady.ps1 -Channel dev
 ```
 
-That says whether the release folder and its game folder are in place, and ships nothing. Ship refuses `-Channel dev` with no folder named with `-Root` or recorded with Setup-ShipMachine.ps1 and no older dev copy to build from (#2662). The publish steps are [section 3](release-to-dev.md).
+That says whether the release folder and its game folder are in place, and ships nothing. Ship refuses `-Channel dev` with no folder named with `-Root` or recorded with Setup-ShipMachine.ps1 and no older dev copy to build from (#2662). The steps are in [Release to dev](release-to-dev.md), under the release by hand.
 
 ### The Play page
 
@@ -305,10 +305,10 @@ The bot is the `bot` folder, Python, on the VPS at `C:\Thornswood-Bot`. It posts
 
 ### Deploy the code
 
-When a merged pull request changed the bot's code or the join card art:
+Nothing to run: the merge's Release carries the bot's code and the join card art, and the box deploy agent swaps it in ([docs\DEPLOY-AGENT.md](../DEPLOY-AGENT.md)). `Install-Bot.ps1` is for the service, its libraries and its token. An older copy goes back by its tag:
 
 ```powershell
-.\scripts\deploy\Install-Bot.ps1 -CodeOnly
+pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Environment discord -Tag <tag>'
 ```
 
 The bot's avatar is uploaded by hand in the Discord developer portal. No script sends that file. The token and the door key are in [P. Secrets, by name and place, never by value](secrets.md).
@@ -369,13 +369,13 @@ Publishing a new revision of the collection is done from Patrick's Nexus account
 
 Pandora Behaviour Engine+ builds the behavior files. The collection carries Pandora from revision 2. Nemesis cannot generate those files from a command line, which is why the launcher uses Pandora.
 
-Every launcher builds them on its own computer before Play, and no release carries them (#3715). To build or check a folder by hand, with the game and the launcher closed:
+The machine that ships builds them once, with the bodies and the outfits, and no other computer does (Patrick, 14 Dec 2026, #4571). They come only from thornswood.net, to a signed-in launcher that may play. To build or check a folder by hand, with the game and the launcher closed:
 
 ```powershell
 .\scripts\mods\Build-Generated.ps1 -Root <a Thornswood install> -NoPause
 ```
 
-Ship runs it with `-DryRun` and stops when the collection installed in the ship root could not build them. What it builds is listed in `records\generated.json`. The behavior files are made in Thornswood's own folder, never in the Steam copy. The same rule is in [Settled design, not up for a quiet rewrite](settled-design.md).
+Ship runs it with `-DryRun` first, stops when the collection installed in the ship root could not build them, and then builds what is stale. What it builds is listed in `records\generated.json`. The behavior files are made in Thornswood's own folder, never in the Steam copy. The same rule is in [Settled design, not up for a quiet rewrite](settled-design.md).
 
 ### Learn more about Pandora
 
@@ -480,7 +480,8 @@ Click a name to open the file. The line under it says what the file is for.
 | [site/data/site](../../site/data/site) | The public pages, one markdown file each |
 | [bot/README.md](../../bot/README.md) | How the Discord bot is laid out and how to change it |
 | [voice/voice-server.js](../../voice/voice-server.js) | The proximity voice service |
-| [scripts/release/Ship.ps1](../../scripts/release/Ship.ps1) | Publishes a dev release or a main release |
+| [.github/workflows/merge-release.yml](../../.github/workflows/merge-release.yml) | Builds and signs the Release of every merge and sends it to dev |
+| [scripts/release/Ship.ps1](../../scripts/release/Ship.ps1) | The release by hand, from before that ([Release to dev](release-to-dev.md)) |
 | [scripts/release/LauncherVersion.ps1](../../scripts/release/LauncherVersion.ps1) | Works out the launcher's number from git, so it is never committed |
 | [scripts/deploy/Deploy-DevGamemode.ps1](../../scripts/deploy/Deploy-DevGamemode.ps1) | Puts the gamemode on the dev server |
 | [scripts/deploy/Deploy-Gamemode.ps1](../../scripts/deploy/Deploy-Gamemode.ps1) | Puts the gamemode on the live server. The server deploy is the next script in that folder |
@@ -509,13 +510,13 @@ An edit to one of them that blocks others' work gets a line in #dev-coordination
 
 ## O. Others
 
-These are part of a normal week and do not each need a letter of their own. Python runs the bot. The launcher is C# on the .NET Framework. SkyMP is the multiplayer engine. HTML, CSS, and JavaScript are the website and the page drawn over the game. How the pieces fit is [5. The system](the-system.md).
+These are part of a normal week and do not each need a letter of their own. Python runs the bot. The launcher is C# on .NET 10. SkyMP is the multiplayer engine. HTML, CSS, and JavaScript are the website and the page drawn over the game. How the pieces fit is [5. The system](the-system.md).
 
 ### Python
 
 The bot scripts support Python 3.11 and 3.12 (the bot runs on 3.12) with `discord.py` and `Pillow`. [Setting up a machine](set-up-a-machine.md#setting-up-a-machine) names that install. The bot deploy is [I. Bot](#i-bot).
 
-### The .NET Framework
+### .NET
 
 Launcher code is C# on .NET 10 with Avalonia, published with Native AOT from `launcher\app\Thornswood.csproj` (#4823, Patrick's decision of 26 Oct), so it stays AOT safe (the rules are in [Settled design](settled-design.md)); the few launcher files a script loads with Add-Type compile with pwsh 7's Add-Type too. The window is `launcher\app\MainWindow.axaml`. How the launcher starts is `launcher\app\ARCHITECTURE.md`. The six shared files in `launcher\app` are named in [D. Visual Studio Code](#d-visual-studio-code).
 
@@ -597,5 +598,5 @@ An overlay change uses the same `Go.ps1 -SkipServer` as the HTML section, with t
 - Python's tutorial: https://docs.python.org/3/tutorial/
 - Python downloads: https://www.python.org/downloads/
 - C# on Microsoft Learn: https://learn.microsoft.com/en-us/dotnet/csharp/
-- The .NET Framework: https://learn.microsoft.com/en-us/dotnet/framework/
+- .NET: https://learn.microsoft.com/en-us/dotnet/core/introduction
 - The SkyMP fork this server builds from: https://github.com/ThornswoodRP/skymp

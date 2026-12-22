@@ -1837,7 +1837,8 @@
   */
   function lookOf(actorId) {
     var rec = read(actorId);
-    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+    // down: the look prompt offers Open their pack to anybody (#9546).
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down };
   }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it

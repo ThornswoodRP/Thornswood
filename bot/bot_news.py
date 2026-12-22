@@ -25,7 +25,7 @@ from bot_task_text import strip_footer
 from bot_notices import _github_time
 from bot_pings import UPDATES_PING_ROLE, ping_role
 from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
-from bot_main_news import main_release_range
+from bot_main_news import release_range
 
 
 # A release's news is posted when it is deployed, not when somebody remembers
@@ -33,14 +33,21 @@ from bot_main_news import main_release_range
 # Deployment to success, leaves that Release's tag, name and notes in
 # NEWS_DIR as news-<environment>.json (tools\DeployAgent\News.cs), a folder
 # only SYSTEM, Administrators and this bot's account read. Each pass reads
-# them and posts each tag not said yet: a dev release (every merge, to Dev,
-# Site or Discord bot) in #staff-news, by the id in
-# dev-channel.txt, and a main release in #updates, by the id in
-# news-channel.txt (by id and never by name). #updates was #news until
-# Patrick renamed it on 28 Nov 2026; the id, and the file, stayed. One post a
-# tag, however many environments it reached, written down in news-said.json.
-# Every release is posted (Patrick, 9 Nov: "still make an announcement"), so
-# the numbers in the channel never jump. One whose notes are empty, or the line
+# them and posts each tag not said yet: a release the dev server runs in
+# #staff-news, by the id in dev-channel.txt, and a main release in #updates,
+# by the id in news-channel.txt (by id and never by name). #updates was #news
+# until Patrick renamed it on 28 Nov 2026; the id, and the file, stayed. One
+# post a tag and server, written down in news-said.json.
+# Only the Dev Deployment is dev news. A build also goes to Site and Discord
+# bot in Deployments of their own, and until 21 Dec 2026 any of the three was
+# read as dev's: build-1.3.263 was posted as on the dev server because the
+# site and the bot took it, a minute before dev refused it (#9784). What the
+# site and the bot take is said in #updates (MAIN SERVER CHANGES, below).
+# Every release a server runs is posted (Patrick, 9 Nov: "still make an
+# announcement"), with every build's notes since the one it ran before
+# (release_range), so what a build dev never ran changed is in the next one's
+# post. Notes past what a post holds go with it as a text file, whole.
+# One whose notes are empty, or the line
 # Releases before 9 Nov carried when every change said none, is posted as
 # merge-release.yml's QUIET_NOTE. One deployed over a day ago is written down
 # without a post. With no news-said.json yet, what is there already is
@@ -77,9 +84,10 @@ MAIN_NEWS_ID = _int_env('NEWS_CHANNEL_ID', _channel_file_id('news-channel.txt'))
 
 
 def news_channel_of(env):
-    """Which news a deployed environment's release is: main for main, dev
-       for everything a merge deploys."""
-    return 'main' if str(env or '').lower() == 'main' else 'dev'
+    """Whose news a deployed environment's release is: main's, dev's, or None
+       for the site and the Discord bot, which neither server runs."""
+    env = str(env or '').lower()
+    return env if env in ('main', 'dev') else None
 
 
 def news_docs(folder=None):
@@ -115,6 +123,8 @@ def news_plan(docs, state, now):
     out, seen = [], set()
     for doc in sorted(docs, key=lambda d: str(d.get('deployedUtc') or '')):
         channel = news_channel_of(doc.get('environment'))
+        if channel is None:
+            continue
         tag = str(doc.get('tag')).strip()
         if tag in (said.get(channel) or {}) or (channel, tag) in seen:
             continue
@@ -254,11 +264,41 @@ def _version(tag):
     return re.sub(r'^(main-)?build-', '', str(tag or '').strip())
 
 
-def _cut(body):
-    if len(body) > 4000:
-        cut = body[:4000].rsplit('\n', 1)[0]
-        body = (cut if cut else body[:4000]).rstrip() + '\n...'
-    return body
+# What a post's description holds, in the UTF-16 units Discord's 4096 is
+# counted in, with room left over.
+NEWS_ROOM = 3900
+NEWS_IN_FILE = 'Open the attached file for the full notes.'
+
+
+def _units(text):
+    return len(text.encode('utf-16-le', errors='surrogatepass')) // 2
+
+
+def _first_lines(lines, room):
+    """The lines from the top that fit in room, whole."""
+    out = []
+    for line in lines:
+        room -= _units(line) + 1
+        if room < 0:
+            break
+        out.append(line)
+    return out
+
+
+def _notes_shown(parts, lines, image, file_name):
+    """Puts lines in parts as the description. Notes too long for it are cut
+       at a line and go whole in full_notes, the text file sent with the post."""
+    text = '\n'.join(lines).strip()
+    if _units(text) > NEWS_ROOM:
+        whole = [parts['title'], '', text]
+        if image:
+            whole.append('Screenshot: ' + image['url'])
+        parts['full_notes'] = '\n'.join(whole)
+        parts['file_name'] = file_name
+        shown = _first_lines(text.split('\n'), NEWS_ROOM - _units(NEWS_IN_FILE) - 8)
+        text = NEWS_IN_FILE + '\n\n' + '\n'.join(shown + ['...'])
+    parts['description'] = text
+    return parts
 
 
 def news_picture(line):
@@ -321,22 +361,28 @@ def news_post_parts(channel, doc, areas=None):
         footer.append(', '.join(areas))
     footer.append('build ' + _version(tag))
     image, rest = _news_picture_lines(rest)
-    return {'title': title, 'description': _cut('\n'.join(rest).strip()),
-            'image': image,
-            'footer': ' \u00b7 '.join(footer),
-            'color': DEV_COLOUR if dev else MAIN_COLOUR,
-            'author': 'Thornswood dev' if dev else 'Thornswood',
-            'at': _github_time(doc.get('deployedUtc'))}
+    parts = {'title': title, 'image': image,
+             'footer': ' \u00b7 '.join(footer),
+             'color': DEV_COLOUR if dev else MAIN_COLOUR,
+             'author': 'Thornswood dev' if dev else 'Thornswood',
+             'at': _github_time(doc.get('deployedUtc'))}
+    return _notes_shown(parts, rest, image, _notes_file(channel, tag))
 
 
-def main_news_parts(doc, history):
-    """Use the entire promotion range. Large updates get a single text attachment."""
-    parts = news_post_parts('main', doc)
+def _notes_file(channel, tag):
+    return '%s-%s-notes.txt' % (channel, _version(tag))
+
+
+def range_news_parts(channel, doc, history, areas=None):
+    """A release's post with every build's notes since the one its server ran
+       before (release_range's answer). A dev release that is the only one
+       with notes keeps its own headline as the title."""
+    parts = news_post_parts(channel, doc, areas)
     previous = history['previous']
     if history['kind'] != 'forward' or not previous:
         return parts
 
-    sections = []
+    sections, noted = [], set()
     for release in reversed(history['releases']):
         body = strip_footer(str(release.get('body') or '')).strip()
         if body and body != NEWS_QUIET and not NEWS_WAS_NOTHING.match(body):
@@ -344,28 +390,25 @@ def main_news_parts(doc, history):
             if image:
                 lines.append('Screenshot: ' + image['url'])
             sections.append((_version(release['tag_name']), '\n'.join(lines)))
-    if not sections:
+            noted.add(release['tag_name'])
+    if not sections or (channel == 'dev' and noted == {doc['tag']}):
         return parts
 
-    label = 'Changes since Main ' + _version(previous)
+    server = 'Dev' if channel == 'dev' else 'Main'
+    label = 'Changes since %s %s' % (server, _version(previous))
     sections_text = ['**%s**\n%s' % section for section in sections]
-    parts['title'] = 'Main update ' + _version(doc['tag'])
+    parts['title'] = '%s update %s' % (server, _version(doc['tag']))
+    parts.pop('full_notes', None)
+    parts.pop('file_name', None)
     description = label + '\n\n' + '\n\n'.join(sections_text)
-    if len(description.encode('utf-16-le')) <= 7800:
+    if _units(description) <= NEWS_ROOM:
         parts['description'] = description
         return parts
 
-    highlights = []
-    budget = 3400
-    for _version_text, section in sections:
-        headline = '- ' + section.splitlines()[0].lstrip('- ')
-        width = len(headline.encode('utf-16-le')) // 2 + 1
-        if width > budget:
-            break
-        highlights.append(headline)
-        budget -= width
-    parts['description'] = (label + '. Open the attached file for the full notes.\n\n'
-                            + '\n'.join(highlights))
+    highlights = _first_lines(['- ' + section.splitlines()[0].lstrip('- ')
+                               for _version_text, section in sections], 3400)
+    parts['description'] = label + '. ' + NEWS_IN_FILE + '\n\n' + '\n'.join(highlights)
+    parts['file_name'] = _notes_file(channel, doc['tag'])
     parts['full_notes'] = (parts['title'] + '\n' + label + '\n\n'
                            + '\n\n'.join('%s\n%s' % section for section in sections))
     return parts
@@ -376,10 +419,10 @@ def main_server_parts(note, areas, at=None):
        the footer "Main Server · Discord"."""
     head, details = note
     image, details = _news_picture_lines(details)
-    return {'title': head[:250], 'description': _cut('\n'.join(details)),
-            'image': image,
-            'footer': ' \u00b7 '.join(['Main Server'] + ([', '.join(areas)] if areas else [])),
-            'color': MAIN_COLOUR, 'author': 'Thornswood', 'at': at}
+    parts = {'title': head[:250], 'image': image,
+             'footer': ' \u00b7 '.join(['Main Server'] + ([', '.join(areas)] if areas else [])),
+             'color': MAIN_COLOUR, 'author': 'Thornswood', 'at': at}
+    return _notes_shown(parts, details, image, 'main-server-notes.txt')
 
 
 def release_about(tag, get=None):
@@ -440,7 +483,28 @@ def notes_said(name, body):
     return hashlib.sha256((str(name or '') + '\u0000' + str(body or '')).encode('utf-8')).hexdigest()[:32]
 
 
-async def news_once(state, docs, send, save, now=None, about=None, main_range=None):
+async def _release_parts(channel, doc, about=None, ranges=None):
+    """A release's post, as it is first made and as an edit makes it again,
+       or None while GitHub cannot say which builds it covers."""
+    tag = str(doc.get('tag')).strip()
+    history = None
+    if ranges and TAG_NUMBER.fullmatch(tag):
+        history = await ranges(channel, doc)
+        if history is None:
+            return None
+    areas = None
+    if about and channel == 'dev':
+        tags = [r['tag_name'] for r in history['releases']] if history else [tag]
+        infos = [await about(t) for t in tags]
+        if None not in infos:
+            touched = set(a for info in infos for a in info.get('areas') or ())
+            areas = [a for a in AREA_ORDER if a in touched]
+    if history is None:
+        return news_post_parts(channel, doc, areas)
+    return range_news_parts(channel, doc, history, areas)
+
+
+async def news_once(state, docs, send, save, now=None, about=None, ranges=None):
     """
     One pass. send(channel, parts) posts and gives the message or None.
     state is news-said.json's dict, changed in place; save(state) after each
@@ -454,8 +518,9 @@ async def news_once(state, docs, send, save, now=None, about=None, main_range=No
     by pull request), a tag written down in said['live'] when all of them
     are. A tag GitHub could not say is tried again next pass.
 
-    main_range(doc) supplies curated notes from the last successful Main
-    deployment. A missing range never records the update as announced.
+    ranges(channel, doc), when given, is release_range's answer: the builds
+    since the last one that server ran, with their notes. A missing range
+    never records the update as announced.
     """
     now = time.time() if now is None else now
     said = state.setdefault('said', {})
@@ -466,21 +531,18 @@ async def news_once(state, docs, send, save, now=None, about=None, main_range=No
         tag = str(doc.get('tag')).strip()
         rec = {'at': int(now), 'how': how}
         if how == 'post':
-            if main_range and channel == 'main' and TAG_NUMBER.fullmatch(tag):
-                history = await main_range(doc)
-                if history is None:
-                    stuck.add(channel)
-                    continue
-                parts = main_news_parts(doc, history)
-            else:
-                info = await about(tag) if (about and channel == 'dev') else None
-                parts = news_post_parts(channel, doc, (info or {}).get('areas'))
+            parts = await _release_parts(channel, doc, about, ranges)
+            if parts is None:
+                stuck.add(channel)
+                continue
             msg = await send(channel, parts)
             if msg is None:
                 stuck.add(channel)
                 continue
             rec['message'] = getattr(msg, 'id', None)
             rec['notes'] = notes_said(doc.get('name'), doc.get('body'))
+            rec['commit'] = doc.get('commit')
+            rec['deployedUtc'] = doc.get('deployedUtc')
         mine = said.setdefault(channel, {})
         mine[tag] = rec
         _keep_newest(mine)
@@ -489,7 +551,7 @@ async def news_once(state, docs, send, save, now=None, about=None, main_range=No
     if about is None or 'main' in stuck:
         return done
     for doc in sorted(docs, key=lambda d: str(d.get('deployedUtc') or '')):
-        if news_channel_of(doc.get('environment')) != 'dev':
+        if news_channel_of(doc.get('environment')) == 'main':
             continue
         tag = str(doc.get('tag')).strip()
         tags = said.setdefault('live', {})
@@ -562,14 +624,15 @@ def release_notes(tags, now, get=None):
     return out
 
 
-async def news_edits(state, notes, bring, save, now=None):
+async def news_edits(state, notes, bring, save, now=None, ranges=None):
     """
     One check of the posts made in the last NEWS_EDIT_DAYS days against
     their Releases' notes now (notes, release_notes' answer). bring(channel,
     message id, parts) makes that message show parts' title, description and
     picture, and answers 'edited', 'shown' (it already did) or 'gone' (the
     message was deleted), or None when it could not, which leaves it for the
-    next check. Returns the (channel, tag, answer) settled this check.
+    next check. ranges is news_once's: the post is made again over the builds
+    it was made over. Returns the (channel, tag, answer) settled this check.
     """
     now = time.time() if now is None else now
     done = []
@@ -580,7 +643,12 @@ async def news_edits(state, notes, bring, save, now=None):
         want = notes_said(rel['name'], rel['body'])
         if rec.get('notes') == want:
             continue
-        parts = news_post_parts(channel, {'tag': tag, 'name': rel['name'], 'body': rel['body']})
+        doc = {'environment': channel, 'tag': tag, 'name': rel['name'], 'body': rel['body'],
+               'commit': rec.get('commit'), 'deployedUtc': rec.get('deployedUtc')}
+        # A post written down without its commit was made over its own notes.
+        parts = await _release_parts(channel, doc, ranges=ranges if rec.get('commit') else None)
+        if parts is None:
+            continue
         how = await bring(channel, rec['message'], parts)
         if how is None:
             continue
@@ -654,6 +722,13 @@ async def _news_picture_waits(channel, parts, said_once):
     return False
 
 
+def _news_file(parts):
+    """The whole notes as the text file a post carries, or None."""
+    if not parts.get('full_notes'):
+        return None
+    return discord.File(io.BytesIO(parts['full_notes'].encode('utf-8')), filename=parts['file_name'])
+
+
 async def _news_send(channel, parts, said_once):
     ch = _news_channel(channel, said_once)
     if ch is None:
@@ -667,10 +742,7 @@ async def _news_send(channel, parts, said_once):
     # a dev release the way everybody hears of a main one (Patrick, 15 Nov
     # 2026). Only staff see #staff-news, so only staff are pinged there.
     role = ping_role(getattr(ch, 'guild', None), UPDATES_PING_ROLE)
-    attachment = None
-    if parts.get('full_notes'):
-        filename = 'main-' + parts['footer'].rsplit(' ', 1)[-1] + '-notes.txt'
-        attachment = discord.File(io.BytesIO(parts['full_notes'].encode('utf-8')), filename=filename)
+    attachment = _news_file(parts)
     try:
         msg = await ch.send(content=role.mention if role else None, embed=e,
                             **({'file': attachment} if attachment else {}),
@@ -715,18 +787,25 @@ async def _news_bring(channel, message_id, parts, said_once):
         log('news: could not read the %s post to compare it with its notes: %s' % (channel, type(ex).__name__))
         return None
     old = msg.embeds[0] if msg.embeds else None
-    if old is not None and _news_shows(old, parts):
+    carried = bool(getattr(msg, 'attachments', None))
+    if old is not None and not carried and not parts.get('full_notes') and _news_shows(old, parts):
         return 'shown'
     if await _news_picture_waits(channel, parts, said_once):
         return None
     if old is not None:
         parts = dict(parts, footer=getattr(old.footer, 'text', None) or parts['footer'],
                      at=old.timestamp.timestamp() if old.timestamp else parts.get('at'))
+    attachment = _news_file(parts)
+    # The file goes with the notes it holds: a new one in its place, or none.
+    files = {'attachments': [attachment] if attachment else []} if attachment or carried else {}
     try:
-        await msg.edit(embed=_news_embed(parts))
+        await msg.edit(embed=_news_embed(parts), **files)
     except Exception as ex:
         log('news: could not bring the %s post to its edited notes: %s' % (channel, type(ex).__name__))
         return None
+    finally:
+        if attachment:
+            attachment.close()
     return 'edited'
 
 
@@ -760,16 +839,18 @@ async def watch_release_news():
         said_once.discard('about')
         known[tag] = info or {'areas': [], 'live': []}
         return known[tag]
-    async def main_range(doc):
+
+    async def ranges(channel, doc):
+        said = channel + '-range'
         try:
-            history = await loop.run_in_executor(None, main_release_range, doc)
+            history = await loop.run_in_executor(None, release_range, doc)
         except Exception as e:
-            if 'main-range' not in said_once:
-                log('news: Main update %s awaits its release history (%s)'
-                    % (doc['tag'], pass_failure(e)))
-                said_once.add('main-range')
+            if said not in said_once:
+                log('news: %s (%s) awaits its release history (%s)'
+                    % (doc['tag'], channel, pass_failure(e)))
+                said_once.add(said)
             return None
-        said_once.discard('main-range')
+        said_once.discard(said)
         return history
 
     while not client.is_closed():
@@ -797,7 +878,7 @@ async def watch_release_news():
                 said_once.discard('folder')
                 done = await news_once(
                     state, docs, lambda c, p: _news_send(c, p, said_once),
-                    lambda s: _state_write(NEWS_SAID, s), about=about, main_range=main_range)
+                    lambda s: _state_write(NEWS_SAID, s), about=about, ranges=ranges)
                 for channel, tag, how in done:
                     log('news: %s %s (%s)' % (tag, 'posted' if how == 'post' else
                                               'not posted: ' + how, channel))
@@ -818,7 +899,7 @@ async def watch_release_news():
                     if notes:
                         brought = await news_edits(
                             state, notes, lambda c, m, p: _news_bring(c, m, p, said_once),
-                            lambda s: _state_write(NEWS_SAID, s), now=edits_at)
+                            lambda s: _state_write(NEWS_SAID, s), now=edits_at, ranges=ranges)
                         for channel, tag, how in brought:
                             if how == 'edited':
                                 log('news: %s brought to its Release\'s edited notes (%s)' % (tag, channel))

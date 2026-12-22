@@ -84,6 +84,7 @@ Each page is one task. A first day reads them in this order; a later day opens t
     - [Signing, the build check, and the six shared files](docs/guide/how-work-moves.md#signing-the-build-check-and-the-six-shared-files)
   - [How work moves, the long form](docs/guide/how-work-moves.md#how-work-moves-the-long-form)
 - [Release to dev](docs/guide/release-to-dev.md)
+  - [A merge releases itself](docs/guide/release-to-dev.md#a-merge-releases-itself)
   - [The content plugin goes to the server first](docs/guide/release-to-dev.md#the-content-plugin-goes-to-the-server-first)
   - [Say so, then write the note](docs/guide/release-to-dev.md#say-so-then-write-the-note)
   - [Mark the dev notes again](docs/guide/release-to-dev.md#mark-the-dev-notes-again)
@@ -91,6 +92,7 @@ Each page is one task. A first day reads them in this order; a later day opens t
   - [Look before you post the news again](docs/guide/release-to-dev.md#look-before-you-post-the-news-again)
   - [What any developer may do](docs/guide/release-to-dev.md#what-any-developer-may-do)
 - [Release to main](docs/guide/release-to-main.md)
+  - [A main release is an approved promotion](docs/guide/release-to-main.md#a-main-release-is-an-approved-promotion)
   - [The version comes from the build](docs/guide/release-to-main.md#the-version-comes-from-the-build)
   - [The content plugin goes to the live server first](docs/guide/release-to-main.md#the-content-plugin-goes-to-the-live-server-first)
   - [Ship main](docs/guide/release-to-main.md#ship-main)
@@ -157,7 +159,7 @@ Each page is one task. A first day reads them in this order; a later day opens t
     - [Learn more about the repository](docs/guide/tools.md#learn-more-about-the-repository)
   - [O. Others](docs/guide/tools.md#o-others)
     - [Python](docs/guide/tools.md#python)
-    - [The .NET Framework](docs/guide/tools.md#the-net-framework)
+    - [.NET](docs/guide/tools.md#net)
     - [SkyMP](docs/guide/tools.md#skymp)
     - [HTML](docs/guide/tools.md#html)
     - [CSS](docs/guide/tools.md#css)
@@ -192,11 +194,12 @@ The words this guide uses. The long alphabetical list, with file names, is [docs
 | Pull request | The GitHub page that puts a branch's commits onto `main` when it is merged |
 | Push | Upload the branch you are on to GitHub |
 | Pull | Download new commits from GitHub onto the branch you are on |
-| Ship | The command that builds a release and publishes one channel |
-| Channel | `dev` or main. Each channel has its own feed, server, and news |
-| Dev build | The second launcher, `Thornswood-DevBuild`, used to try a release |
+| Release | What a merge makes: every part Thornswood ships, built and signed once as `build-1.3.<n>`. Dev takes it by itself, main once Patrick approves it |
+| Ship | The release by hand, `Ship.ps1`, from before that. "Main Ship" elsewhere in the guide means a release reaching main |
+| Channel | `dev` or main. Each channel has its own releases, server, and news |
+| Dev build | The dev channel of the one install, chosen on the Play page, used to try a release |
 | Main build | The live launcher install |
-| Feed | `version.json` for one channel. The launcher reads it from the site |
+| Feed | `version.json` for one channel, on the site. A Ship writes it; no launcher has read it since #5608, which took updates to GitHub Releases |
 | Baseline | The record of the files the last release on that channel shipped |
 | Note | The release post: a title, then one line starting with `- ` for each thing a person will notice |
 | VPS | The remote machine that runs the site, the bot, voice, and both game servers |

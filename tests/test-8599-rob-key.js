@@ -13,6 +13,10 @@
 //      before the update sends nothing;
 //   D  the panel draws "Rob" on the Activate key while it is offered, and
 //      gives E to a letter when there is one.
+//   N  #9546 (Patrick, 20 Dec 2026, "Anyone can open their pack"): on a
+//      person the near list marks down, the same key is offered to anybody
+//      in reach, standing and with no rob unlock, reads "Open their pack",
+//      and a press sends the same request.
 //
 // Read only.
 'use strict';
@@ -35,7 +39,7 @@ const START = '  // Whether the last poll found the person under the crosshair r
 const END = "    } catch (e) { log('rob: could not activate', want + ':', e); }\n  }));";
 const a = FRONT.indexOf(START), b = FRONT.indexOf(END, a);
 yes('the Rob block is in the front where this reads it', a >= 0 && b > a);
-yes('the crosshair poll marks the row robbable from the game', /lookingRob = robReach\(ref\);\n\s+drawPrompt\(cover \? null : \(lookingRob \? Object\.assign\(\{\}, row, \{ rb: 1 \}\) : row\)\);/.test(FRONT));
+yes('the crosshair poll marks the row robbable from the game', /lookingDown = !!row\.dn;\n\s+lookingRob = robReach\(ref, lookingDown\);\n\s+drawPrompt\(cover \? null : \(lookingRob \? Object\.assign\(\{\}, row, \{ rb: 1 \}\) : row\)\);/.test(FRONT));
 yes('the buttons try Rob after a letter and before the driver and the trader',
   /if \(lookActionPress\(e\)\) return;\n\s+if \(driverPress\(e\)\) return;/.test(FRONT) && /lookMatches\('Rob',e\) && robPress\(e\)/.test(FRONT));
 if (a < 0 || b < 0) { done(); } else {
@@ -78,7 +82,7 @@ if (a < 0 || b < 0) { done(); } else {
   const api = new Function('sp', 'guard', 'say', 'log', 'claims', 'busyMenuOpenNow', 'globalThis',
     'let lookingAt = ""; const ini = "";\n' + FRONT.slice(FRONT.indexOf('  function iniNumber('), FRONT.indexOf('\n  }\n', FRONT.indexOf('  function iniNumber(')) + 4) + require('./fixtures/look-actions')(FRONT).bindings + FRONT.slice(a, b + END.length) +
     '\nreturn { robReach: robReach, robPress: robPress,' +
-    ' look(hex, ok) { lookingAt = hex; lookingRob = ok; }, asked() { return robAsked; } };')(
+    ' look(hex, ok, down) { lookingAt = hex; lookingRob = ok; lookingDown = !!down; }, asked() { return robAsked; } };')(
     box.sp, box.guard, box.say, box.log, box.claims, function () { return box.menu; }, box.globalThis);
   const HEX = (0xff001234).toString(16);
   const E = { userEventName: 'Activate', code:18 };
@@ -145,6 +149,27 @@ if (a < 0 || b < 0) { done(); } else {
   yes('M3 nor somebody else under the crosshair by then', world.activated.length === 1);
   world.them.id = 0xff001234;
 
+  // ---------------------------------------------------------------- N --
+  world.sneaking = false;
+  yes('N1 standing beside a person who is down, the key is offered', api.robReach(them, true) === true);
+  box.globalThis.thornswoodPaidUnlocks = { rob: 0 };
+  yes('N2 without the rob unlock too', api.robReach(them, true) === true);
+  yes('N3 while a person who is up is not robbed without it', api.robReach(them, false) === false);
+  world.them.x = 200; world.them.y = 200;
+  yes('N4 a person who is down 283 units away is out of reach', api.robReach(them, true) === false);
+  world.them.x = 100; world.them.y = 100;
+  const askedBefore = [];
+  box.globalThis.__thornswoodRequestRobbery = id => { askedBefore.push(id); return true; };
+  api.look(HEX, true, true);
+  api.robPress(E); update();
+  yes('N5 a press asks the server for their pack, standing, and says so',
+    askedBefore.length === 1 && askedBefore[0] === 0xff001234 &&
+    said.some((l) => l === 'open the pack of ' + HEX + ': asked the server'));
+  delete box.globalThis.__thornswoodRequestRobbery;
+  delete box.globalThis.thornswoodPaidUnlocks;
+  world.sneaking = true;
+  api.look(HEX, true, false);
+
   // ---------------------------------------------------------------- D --
   const d0 = FRONT.indexOf('  function drawPrompt(row) {');
   const d1 = FRONT.indexOf("\n  }\n", d0);
@@ -157,6 +182,9 @@ if (a < 0 || b < 0) { done(); } else {
   yes('D1 the panel draws Rob on Shift+E while it is offered', /E<\\\/span>|E<\/span>/.test(html) && /Rob/.test(html));
   draw({ n: 'Ann' });
   yes('D2 and no Rob when it is not', !/>Rob</.test(html.replace(/\\"/g, '"').replace(/\\\//g, '/')));
+  draw({ n: 'Ann', rb: 1, dn: 1 });
+  const downHtml = html.replace(/\\"/g, '"').replace(/\\\//g, '/');
+  yes('N6 on a person who is down the key reads Open their pack, not Rob', />Open their pack</.test(downHtml) && !/>Rob</.test(downHtml));
   draw({ n: 'Ann', rb: 1, d: 1 });
   const clean = html.replace(/\\"/g, '"').replace(/\\\//g, '/');
   yes('D3 a letter for them keeps E, and Rob remains independently shown', />Hand over the letter</.test(clean) && />Rob</.test(clean));

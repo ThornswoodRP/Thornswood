@@ -22,7 +22,9 @@
        why it is not; every one switched off is off, with nothing that could
        switch it on again; every kept spot drawn from a leveled list places
        the creature the catalogue picked for it (#7482), through copies of
-       its own head NPCs where they own something (#9465)
+       its own head NPCs where they own something (#9465); every kept
+       placement and leveled spot is switched off with no enable parent,
+       since the server makes them (#8886)
     Q  every vanilla quest the manifest stops cannot start; the kept ones
        are exactly the policy's and are not in the plugin
     G  the gate, door and arrival talk the manifest lists is all stopped or
@@ -80,7 +82,7 @@ function subs(d) {
 
 const made = lastPlugin.made();
 const esp = made.buf;
-if (!esp) { console.log('SKIP  P, A3, A4, A7, Q1, Q2, Q4b: ' + made.why); }
+if (!esp) { console.log('SKIP  P, A3, A4, A7, A8, Q1, Q2, Q4b: ' + made.why); }
 // A check that reads the plugin's records, only where it was made.
 function yesR(w, c) { if (esp) { yes(w, c()); } }
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
@@ -134,7 +136,8 @@ function fidOf(desc) {
   return i < 0 ? null : ((i << 24) | obj) >>> 0;
 }
 
-const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidOf(row.ref));
+const ownExpected = (manifest.newSeams?.seams || []).concat(manifest.dwemerWreckage?.wreckage || [])
+  .map((row) => 'REFR:' + fidOf(row.ref));
 if (manifest.questSatchels?.length) {
   ownExpected.push('CONT:' + fidOf('ff3:Thornswood-Last.esp'));
 }
@@ -148,7 +151,7 @@ if (daynasClue) {
 for (const row of (manifest.leveledSpots?.heads || [])) {
   ownExpected.push('NPC_:' + fidOf(row.id));
 }
-yesR('P8 the plugin owns exactly the measured seams, chest light, Ivory Claw pickup and leveled spot heads', () =>
+yesR('P8 the plugin owns exactly the measured seams and Dwemer wreckage, chest light, Ivory Claw pickup and leveled spot heads', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 yesR('the Ivory Dragon Claw stands on its original ledge independently of the actor or quest', () => {
   if (!daynasClue || daynasClue.positionSource !== '861a1:Skyrim.esm') return false;
@@ -340,14 +343,29 @@ for (const p of picked) {
     const tplt = head ? head.subs.find((s) => s.t === 'TPLT') : null;
     base = tplt ? tplt.b.readUInt32LE(0) : null;
   }
-  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.base || p.draws) ||
+  // Switched off like every kept actor (#8886): the server makes it from
+  // the catalogue, so the game's own copy never stands, and nothing (no
+  // enable parent) can switch it on.
+  if (!r || !(r.flags & DISABLED) || (r.flags & DELETED) || r.subs.some((s) => s.t === 'XESP') ||
+      !name || name.b.readUInt32LE(0) !== fidOf(p.base || p.draws) ||
       base !== fidOf(p.draws)) { pbad.push(p.ref); }
 }
-yesR('A7 each leveled spot stands in the plugin, on, its base the picked creature or a copy of its head leading to it' +
+yesR('A7 each leveled spot is in the plugin, switched off with no enable parent (#8886), its base the picked creature or a copy of its head leading to it' +
     (pbad.length ? ' (not: ' + pbad.slice(0, 5).join(', ') + ')' : ''), () => pbad.length === 0);
+// #8886: every other placement the catalogue keeps, switched off the same
+// way; the server makes them.
+const keptOff = ((manifest.keptOff || {}).refs) || [];
+const kbad = keptOff.filter((ref) => {
+  const r = recs['ACHR:' + fidOf(ref)];
+  return !r || !(r.flags & DISABLED) || (r.flags & DELETED) || r.subs.some((s) => s.t === 'XESP');
+});
+yesR('A8 the ' + keptOff.length + ' kept placements are in the plugin, switched off with no enable parent' +
+    (kbad.length ? ' (not: ' + kbad.slice(0, 5).join(', ') + ')' : ''), () => keptOff.length > 0 && kbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
-yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors',
-    () => achr === lists.disabled.length + picked.length);
+const placedRefs = new Set(lists.disabled.concat(picked.map((p) => p.ref), keptOff));
+yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors, ' +
+    lists.disabled.length + ' cut, ' + picked.length + ' leveled spots and ' + keptOff.length + ' kept',
+    () => achr === placedRefs.size && placedRefs.size === lists.disabled.length + picked.length + keptOff.length);
 const guard = catalogue.npcs.find((r) => r.name === 'Whiterun Guard' && !r.keep && listed[r.ref] === 'disabled');
 yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : ''), !!guard);
 

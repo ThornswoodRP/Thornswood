@@ -72,7 +72,7 @@ const COOKPOT = Object.keys(BENCHES).filter(function (b) { return BENCHES[b] ===
 w.record(COOKPOT, 'FURN');
 w.record(LIST.item, 'MISC');
 COPPER.inputs.concat(WASH.inputs).forEach(function (x) { w.record(x.item, 'INGR'); });
-w.record('13f598:WindhelmSSE.esp', 'ALCH');
+w.record('18042:Thornswood-Content.esp', 'ALCH');
 w.record('18040:Thornswood-Content.esp', 'ALCH'); // River Water, a bottle of its own (#4790)
 const id = w.idOf;
 const POT = w.ref(0xff200070, { base: COOKPOT, cell: CITY, pos: [2000, 0, 0] });
@@ -235,7 +235,7 @@ for (const state of [
     !HD.steeps[DAGNY] && held(DAGNY, COPPER) === had && dyesIn(DAGNY, COPPER) === count);
   delete HD.steeps[DAGNY]; // isolate the counterfactual on unfixed source
 }
-const RIVER = id('18040:Thornswood-Content.esp'), CLEAN = id('13f598:WindhelmSSE.esp');
+const RIVER = id('18040:Thornswood-Content.esp'), CLEAN = id('18042:Thornswood-Content.esp');
 w.give(DAGNY, RIVER, 1);
 const cleanBefore = w.count(DAGNY, CLEAN);
 const beforeBoil = COPPER.inputs.filter(x => id(x.item) !== CLEAN).map(x => w.count(DAGNY, id(x.item))).join(',');

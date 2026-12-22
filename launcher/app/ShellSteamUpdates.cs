@@ -72,7 +72,7 @@ namespace Thornswood
             // Steam closed since the start looked: nothing to close, so nothing to ask.
             if (!SteamUpdates.SteamRunning()) { Log(SteamUpdates.Hold(manifest)); return; }
 
-            if (!await Ask.YesNoAsync(SteamUpdates.Question(manifest), "Thornswood", Ask.Icon.Question, yes: "Change Steam setting", no: "Not now"))
+            if (!await Ask.YesNoAsync(SteamUpdates.Question(manifest), "Stop Steam updating Skyrim?", Ask.Icon.Question, yes: "Close Steam and change it", no: "Not now"))
             {
                 Log(SteamUpdates.NotNow + " " + SteamUpdates.How);
                 return;

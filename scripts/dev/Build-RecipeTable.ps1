@@ -6014,6 +6014,11 @@ foreach ($desc in $refusedRows.Keys) {
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }
 $doc.Add('  },')
+# An open row carries its inputs as an owned row does (#8415): anybody may
+# make it, so whatever it asks for has to come from somewhere, and
+# scripts/dev/Build-ItemSources.js asks for each one. Without them the makers
+# check never saw that the open ingot smelt wants Dwemer scrap nothing hands
+# out.
 $doc.Add('  "unowned": {')
 $n = 0
 foreach ($desc in $unowned.Keys) {
@@ -6024,6 +6029,31 @@ foreach ($desc in $unowned.Keys) {
     $doc.Add('    ' + (JsonStr $desc) + ': { "editorId": ' + (JsonStr $u.Edid) +
              ', "out": ' + (JsonStr $u.OutDesc) + ', "name": ' + (JsonStr $u.OutName) +
              ', "type": ' + (JsonStr $u.OutType) + ', "benchName": ' + (JsonStr $u.BenchName) +
+             $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) + ', "inputItems": ' + (InputsJson $recipes[$desc]) } else { '' }) +
+             ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
+}
+$doc.Add('  },')
+# A row one class makes (#4675), keyed like the others. cls and rank are what
+# the craft gate asks; inputItems is each input and how many, as the owned rows
+# list them, so a reader of where an item comes from sees what it takes.
+$doc.Add('  "classWork": {')
+$n = 0
+foreach ($desc in $classRows.Keys) {
+    $n++
+    $comma = ','
+    if ($n -eq $classRows.Count) { $comma = '' }
+    $u = $classRows[$desc]
+    $ins = @($u.InputList | ForEach-Object {
+        $iname = ''
+        if ($items.ContainsKey($_.Desc)) { $iname = [string]$items[$_.Desc].Name }
+        '{ "item": ' + (JsonStr $_.Desc) + ', "name": ' + (JsonStr $iname) + ', "count": ' + $_.Count + ' }'
+    })
+    $doc.Add('    ' + (JsonStr $desc) + ': { "editorId": ' + (JsonStr $u.Edid) +
+             ', "out": ' + (JsonStr $u.OutDesc) + ', "name": ' + (JsonStr $u.OutName) +
+             ', "type": ' + (JsonStr $u.OutType) + ', "makes": ' + $u.Count +
+             ', "inputItems": [' + ($ins -join ', ') + ']' +
+             ', "bench": ' + (JsonStr $u.BenchDesc) + ', "benchName": ' + (JsonStr $u.BenchName) +
+             ', "cls": ' + (JsonStr $u.Class) + ', "rank": ' + (JsonStr $u.Rank) + ', "family": ' + (JsonStr $u.Family) +
              $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) } else { '' }) +
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }

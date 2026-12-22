@@ -56,7 +56,7 @@ function helpTopic(id) {
   } catch (e) { return ''; }
 }
 const ui = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'), 'utf8').split(CR).join('');
-const menuUi = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-menu.js'), 'utf8').split(CR).join('');
+const menuUi = require('../../tests/fixtures/esc-menu').source();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {

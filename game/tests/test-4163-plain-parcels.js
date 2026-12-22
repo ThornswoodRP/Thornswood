@@ -6,6 +6,10 @@
 // definition, so Patrick's answer (dec_8FzYKRdn6WnvL9dqIZZdpw, 6 Dec 2026)
 // was to rewrite them in plain English under new IDs and retire the old IDs.
 // The rewritten parcels end in -pack where the old ones ended in -parcel.
+// The 34 whose specialist was a person of a world addition the collection
+// lost on 20 Dec 2026 (#9569) moved to Skyrim's own people of the same town
+// and trade, a new definition, so they are offered again under -goods IDs
+// and their -pack IDs are retired the same way.
 //
 // Checks:
 //   1. There are 210 generated parcels, every one under a -pack ID, and no
@@ -43,7 +47,7 @@ function check(name, fn) {
 }
 
 const LINE = /^The (Smith|Woodworker|Tailor|Enchanter|Cook|Alchemist) in ((?:the )?[A-Z][a-z]+) needs (.+) for ([a-z -]+) supplies\. Bring the complete parcel back to this specialist\. Existing or traded goods qualify\.$/;
-const packs = ranked.filter((row) => /-pack$/.test(row.id));
+const packs = ranked.filter((row) => /-(?:pack|goods)$/.test(row.id));
 const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -60,14 +64,16 @@ function goodsOf(row) {
   return line[3].split(new RegExp('(?:, | and )(?=(?:' + counts + ')(?:-[a-z]+)? )'));
 }
 
-check('1. 210 generated parcels, all under -pack IDs, and no -parcel ID names one any more', () => {
+check('1. 210 generated parcels, all under -pack or -goods IDs, and no retired ID names one any more', () => {
   assert.equal(packs.length, 210);
   assert.equal(ranked.filter((row) => LINE.test(row.text)).length, 210, 'every generated line is a -pack parcel');
   for (const row of packs) {
-    const old = row.id.replace(/-pack$/, '-parcel');
-    assert.ok(!ranked.some((other) => other.id === old), old + ' is retired from the definitions');
-    assert.ok(!activation.some((pin) => pin.id === old), old + ' is off the activation manifest');
-    assert.ok(!Object.prototype.hasOwnProperty.call(publication, old), old + ' is off the published list');
+    const base = row.id.replace(/-(?:pack|goods)$/, '');
+    for (const old of [base + '-parcel'].concat(row.id.endsWith('-goods') ? [base + '-pack'] : [])) {
+      assert.ok(!ranked.some((other) => other.id === old), old + ' is retired from the definitions');
+      assert.ok(!activation.some((pin) => pin.id === old), old + ' is off the activation manifest');
+      assert.ok(!Object.prototype.hasOwnProperty.call(publication, old), old + ' is off the published list');
+    }
   }
 });
 

@@ -73,7 +73,7 @@ const STAFF_ONLY = [
   ['game/gamemode/world-stage.ts', 'no staff press is taken', 'a staff press'],
   ['game/gamemode/property.ts', 'The world stage is not running', 'the world card on the Esc menu\'s Office tab, for staff'],
   ['game/gamemode/property.ts', 'terms are not running on this server', 'the company terms card on the Esc menu\'s Office tab, for staff'],
-  ['game/ui/thornswood-menu.js', 'say in the dev channel what changed for them', 'the staff crafting card on the Esc menu\'s Office tab']
+  ['game/ui/thornswood-menu-craft.js', 'say in the dev channel what changed for them', 'the staff crafting card on the Esc menu\'s Office tab']
 ];
 function staffOnly(f, lit) {
   return STAFF_ONLY.some(function (s) { return s[0] === f && lit.indexOf(s[1]) >= 0; });

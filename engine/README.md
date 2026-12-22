@@ -324,7 +324,7 @@ A change to the engine goes like this:
    `records\server-build.json`, puts CI's server build of the pin on a signed
    Release beside the gamemode, and the box deploy agent swaps it in under a
    hold and starts dev on it (docs\DEPLOY-AGENT.md, "A new server build").
-   The client goes with the next dev Ship. By hand, as before: the server
+   The client goes in the game files of the same release. By hand: the server
    to the dev server with `Publish-Server.ps1 -Channel dev`. A machine without that
    build puts it on from the store on the box, where the publish or deploy
    that sent it kept it: `Publish-Server.ps1 -Channel dev -FromStore`, and
@@ -591,5 +591,5 @@ all of it, and `tests\test-3399-engine-records.ps1` the records' way back.
 There is no fallback to the VPS: nothing on the box builds the engine, and
 Bootstrap-VPS.ps1 puts no C++ compiler, CMake or yarn there (#8517). `tests\test-459-engine-workflow.ps1` holds the
 workflow's shape and the build scripts' part in building the engine, and
-`tests\test-459-fork-build.ps1` which fork build is taken, what it is held
+`scripts\tests\test-459-fork-build.ps1` which fork build is taken, what it is held
 to, and the records' `-BuiltBy`.

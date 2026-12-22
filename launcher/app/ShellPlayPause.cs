@@ -70,10 +70,11 @@ namespace Thornswood
             BackdropDecide();
         }
 
-        /// <summary>The button's word and the name a screen reader reads, for paused or not.</summary>
+        /// <summary>The button's sign, two bars or an arrow, and the name a screen reader reads, for paused or not.</summary>
         static void SayPause(Button b, bool paused, string what)
         {
-            b.Content = paused ? "Play" : "Pause";
+            win.IconPause.IsVisible = !paused;
+            win.IconPlay.IsVisible = paused;
             AutomationProperties.SetName(b, (paused ? "Play the " : "Pause the ") + what);
         }
     }

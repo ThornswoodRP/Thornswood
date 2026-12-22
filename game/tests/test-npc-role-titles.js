@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const source=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8')),ctx={};
 vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('// NPC POPULATION POLICY BEGIN'),source.indexOf('// NPC POPULATION POLICY END')),ctx);
 for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship Captain']) {
- const calls=[],api={makeProperty(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>({'1:Skyrim.esm':1,'a:Skyrim.esm':10,'3c:Skyrim.esm':60}[d]),
+ const calls=[],api={makeProperty(){},setServerMadeNpcPlacements(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>({'1:Skyrim.esm':1,'a:Skyrim.esm':10,'3c:Skyrim.esm':60}[d]),
   getDescFromId:id=>id>=0xff000000?'5':'1:Skyrim.esm',get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},
   callPapyrusFunction:(...args)=>calls.push(args)};
  const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,45,'transport','city',null,4,'stop',0,'nord',title];
@@ -35,7 +35,7 @@ for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship
 const {population:catalogue,builtVillages}=require('../../tests/fixtures/village-population.js')();
 const transport=catalogue.npcs.filter(row=>row.keep&&row.role==='transport');
 for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
- const names=[],api={makeProperty(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=> '1:Skyrim.esm',
+ const names=[],api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=> '1:Skyrim.esm',
   get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction:(...args)=>names.push(args)};
  const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,360,'trader','city',null,4,'shop',0,'nord',title];
  const data={version:1,plugins:['Skyrim.esm'],keep:[row],merchantRoles:{'1:Skyrim.esm':title}};

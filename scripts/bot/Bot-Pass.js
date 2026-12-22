@@ -30,9 +30,12 @@
 //              moves the character on to choosing a home, which the bot is
 //              told as thornswoodChargen at stage choosing (gamemode.js
 //              onUpdateAppearanceAttempt, beginChoosing);
-//   home       the bot picks a home town over the relay, as the K panel
-//              does, and the gamemode ends creation (thornswoodChargen at
-//              stage done) and welcomes it there, a line back over the relay;
+//   home       the bot steps up to its hold's door in the creation cellar
+//              and presses it, and the gamemode marks that hold in
+//              thornswoodChargen (doorTown, #9614); then it picks that home
+//              over the relay, as the panel's Start does, and the gamemode
+//              ends creation (thornswoodChargen at stage done) and welcomes
+//              it there, a line back over the relay;
 //   needs      /needs over the relay is answered with the needs line;
 //   claim      the bot opens the door of Whiterun Stables, a building nobody
 //              holds, near the town's start spot. The gamemode writes it the
@@ -75,7 +78,9 @@
 //              word on the cell's lock as it came in), so the restart has
 //              something to keep;
 //   saved      the world on disk holds the character with that name;
-//   restart    the server is stopped and started again and loads again;
+//   restart    the server is asked to stop as the box asks it (stop.json,
+//              #9056), writes every save it holds and ends with 0, and is
+//              started again and loads again;
 //   loads back a second bot logs in as the same profile and is sent the same
 //              character: its name, where it stood, and no race menu;
 //   kept       it joins the relay again, is still in the jail, still the
@@ -246,6 +251,39 @@ function stageIn(actor) {
 // The creation stage an UpdateProperty for this character carries, or ''.
 function stageOf(m, idx) {
   return m.t === MSG.UpdateProperty && m.idx === idx && m.propName === CHARGEN_PROPERTY ? stageFrom(m.dataDump) : '';
+}
+
+// The hold of the cellar door this character last opened, as an
+// UpdateProperty of its creation record carries it (character-creation.ts
+// activateInHall, doorTown), or ''.
+function doorTownOf(m, idx) {
+  if (!(m.t === MSG.UpdateProperty && m.idx === idx && m.propName === CHARGEN_PROPERTY)) { return ''; }
+  try { const v = JSON.parse(m.dataDump); return v && typeof v.doorTown === 'string' ? v.doorTown : ''; } catch (e) { return ''; }
+}
+
+// THE CREATION CELLAR (#9614). A new character starts in a copy of the
+// Frozen Hearth's cellar and chooses where to start by opening that hold's
+// door there; the gamemode refuses "/pick town" until it has (character.ts,
+// doorTownOf; Patrick, 20 Dec 2026: "remove the Panel's Hold pick and just
+// use the door"). Where the cellar and the home's door are, as the copy's
+// own gamemode.js holds them (character-creation.ts CHARGEN, built from
+// game/data/chargen.json hall and hallDoors): the local ids of the cell and
+// the door's reference in Thornswood-Content.esp, and the places of the
+// door and of the spot a new character stands on. Or why it cannot say.
+function hallIn(root, home) {
+  let src;
+  try { src = fs.readFileSync(path.join(root, 'gamemode.js'), 'utf8'); }
+  catch (e) { return { why: 'the copy\'s gamemode.js does not read (' + e.message + ')' }; }
+  const line = /^const CHARGEN = (\{.*\});\r?$/m.exec(src);
+  if (!line) { return { why: 'the copy\'s gamemode.js has no CHARGEN line, so where the creation cellar\'s doors stand is not known' }; }
+  let c;
+  try { c = JSON.parse(line[1]); } catch (e) { return { why: 'the copy\'s CHARGEN line does not read (' + e.message + ')' }; }
+  const local = (desc) => parseInt(String(desc || '').split(':')[0], 16);
+  const door = c.hallDoors && c.hallDoors[home];
+  if (!c.hall || !Array.isArray(c.hall.pos) || !door || !Array.isArray(door.pos)) {
+    return { why: 'the copy\'s CHARGEN has no creation cellar with a door for ' + home };
+  }
+  return { cell: local(c.hall.desc), door: local(door.ref), doorPos: door.pos.map(Number), spot: c.hall.pos.map(Number) };
 }
 
 // The line at a door an UpdateProperty for this character carries, or null.
@@ -450,12 +488,44 @@ class ServerRun {
     }
   }
 
+  // Asked to stop the way the box and its deploy agent ask the server
+  // (#9056): stop.json in its data folder, naming its process. Between two
+  // ticks it writes every save it has accepted and ends, with 0 once they
+  // are written. Ending the process instead (kill) throws away what was not
+  // written yet: on 22 Dec the cell lock the pass had turned 1.6 s before
+  // its stop came back unlocked after the restart, though the gamemode's
+  // own register said locked. '' once it ended with its saves written, else
+  // why not. A server that does not end in ms is then ended, and that is
+  // said as a failure, since what it held is lost.
   async stop(ms) {
-    if (!this.child || this.exited) { return true; }
-    this.child.kill();
+    if (!this.child || this.exited) { return ''; }
+    let dataDir = './data';
+    try {
+      const s = readJson(path.join(this.root, 'server-settings.json'));
+      if (s && typeof s.dataDir === 'string' && s.dataDir) { dataDir = s.dataDir; }
+    } catch (e) { /* the engine's default, as it reads none */ }
+    const file = path.resolve(this.root, dataDir, 'stop.json');
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ pid: this.child.pid }));
+    } catch (e) {
+      this.child.kill();
+      return 'stop.json could not be written to ' + file + ' (' + e.message + '), so the server was ended without writing its saves';
+    }
+    const from = this.lines.length;
     const end = Date.now() + ms;
     while (!this.exited && Date.now() < end) { await new Promise((r) => setTimeout(r, 50)); }
-    return !!this.exited;
+    if (!this.exited) {
+      this.child.kill();
+      return 'the server did not end within ' + Math.round(ms / 1000) + ' s of being asked to stop by ' + file +
+        ', so it was ended, and the saves it held were lost';
+    }
+    if (this.exited.code !== 0) {
+      const said = this.lines.slice(from).filter((l) => l.indexOf('[thornswood] stop') >= 0).map((l) => l.trim());
+      return 'asked to stop, the server ended with ' + JSON.stringify(this.exited) + ', not 0 with every save written' +
+        (said.length ? ': ' + said.join(' | ') : ', and it said nothing about its saves');
+    }
+    return '';
   }
 }
 
@@ -493,13 +563,19 @@ function guardRole(root, settings, profileId) {
 
 // The pass. opts: { root, id, loadMs, stepMs, spawn, addon, profileId, log,
 // voiceFrom (the voice files, the bot's own folder when unset), voiceDir
-// (where the voice copy runs, <root>/../voice when unset) }.
+// (where the voice copy runs, <root>/../voice when unset), voiceMs (how long
+// the voice service may take to say it is listening, stepMs when unset) }.
 // Returns { ok, lines: [{ step, ok, detail }], blob, tail }.
 async function pass(opts) {
   const root = path.resolve(opts.root);
   const log = opts.log || (() => {});
   const loadMs = opts.loadMs || 600000;
   const stepMs = opts.stepMs || 60000;
+  // Starting the voice service is a process coming up, which takes as long as
+  // the machine is busy; the wait ends at its listening line, and this clock
+  // only bounds a service that hangs. A caller that shortens stepMs for the
+  // steps it breaks keeps this one apart.
+  const voiceMs = opts.voiceMs || stepMs;
   const lines = [];
   // A FAIL from the character on says what the gamemode's creation said
   // about it (the copy has nobody else on it), so the Deployment's log holds
@@ -627,7 +703,7 @@ async function pass(opts) {
     // The voice service first, as on the box: the gamemode pushes positions
     // to it and collects commands from it from the moment it loads.
     log('the voice service starts beside the copy');
-    why = await voice.start(stepMs);
+    why = await voice.start(voiceMs);
     if (why) { say('loads', false, 'the voice service beside the copy did not start: ' + why + voiceSaid()); return result(); }
     // Given port 0, the service bound a free one and said it (#6050); the
     // gamemode reads the port from server-settings.json as it loads, so the
@@ -712,9 +788,42 @@ async function pass(opts) {
       say('face', true, 'the face was taken and creation moved on to choosing a home');
     } catch (e) { say('face', false, e.message); return result(); }
 
-    // The home, picked over the relay as the K panel picks it. The gamemode
-    // ends creation (arriveAt) and says the welcome over the relay.
+    // The home: the bot walks up to its hold's door in the creation cellar
+    // and presses it, as a person does, and the gamemode marks that hold in
+    // the creation record (doorTown). Then the home is picked over the relay
+    // as the panel's Start picks it, which the gamemode takes only for the
+    // door opened, and it ends creation (arriveAt) and says the welcome.
     let heardAt = relay.heard.length;
+    try {
+      const hall = hallIn(root, HOME);
+      if (hall.why) { throw new Error(hall.why); }
+      const cell = Number(me.transform && me.transform.worldOrCell) >>> 0;
+      if ((cell & 0xffffff) !== hall.cell) {
+        throw new Error('the character was sent standing in ' + cell.toString(16) + ', not in the creation cellar (' +
+          hall.cell.toString(16) + ' of Thornswood-Content.esp), so it has no door to choose its home by');
+      }
+      // The cellar's plugin index is the top byte of the cell the engine put
+      // the character in; the door's reference is in the same plugin.
+      const door = (cell - hall.cell) + hall.door;
+      // A step in front of the door, on the cellar's side of it: 100 units
+      // from it toward the spot a new character stands on, inside the 240 a
+      // press on a hall door is taken from (character-creation.ts).
+      const toward = [hall.spot[0] - hall.doorPos[0], hall.spot[1] - hall.doorPos[1]];
+      const len = Math.hypot(toward[0], toward[1]) || 1;
+      const at = [hall.doorPos[0] + 100 * toward[0] / len, hall.doorPos[1] + 100 * toward[1] / len, hall.doorPos[2]];
+      // A move echoes the newest teleport the engine sent this character.
+      let seq = 0;
+      for (const x of first.inbox) { if (x.message && x.message.t === TELEPORT && x.message.idx === me.idx) { seq = Number(x.message.teleportSeq) || 0; } }
+      log('the bot steps up to the ' + HOME + ' door in the creation cellar, at ' + at.map((x) => Math.round(x)).join(','));
+      first.send({ t: UPDATE_MOVEMENT, idx: me.idx, data: { worldOrCell: cell, pos: at, rot: [0, 0, 0], direction: 0,
+        healthPercentage: 1, speed: 0, runMode: 'Standing', isInJumpState: false, isSneaking: false, isBlocking: false,
+        isWeapDrawn: false, isDead: false, teleportSeq: seq } }, true);
+      const pressedAt = first.inbox.length;
+      log('the bot presses E on the ' + HOME + ' door, ' + door.toString(16));
+      first.send({ t: ACTIVATE, data: { caster: 0x14, target: door, isSecondActivation: false } }, true);
+      await first.until(() => first.inbox.slice(pressedAt).some((x) => x.message && doorTownOf(x.message, me.idx) === HOME),
+        stepMs, 'the ' + HOME + ' door marking that hold in the creation record after it was pressed');
+    } catch (e) { say('home', false, e.message); return result(); }
     const inboxAt = first.inbox.length;
     log('the bot picks its home, ' + HOME);
     relay.say('/pick town ' + HOME);
@@ -782,8 +891,12 @@ async function pass(opts) {
       relay.say('/lock ' + STABLES.inside.toString(16));
       const answer = await relay.until(() => relay.said(heardAt).find((t) => t.indexOf('You lock ' + stables.name + '.') === 0),
         stepMs, 'an answer to /lock over the relay');
-      await first.until(() => first.inbox.slice(lineAt).some((x) => x.message && lockOf(x.message, STABLES.inside) === true),
-        stepMs, 'the engine telling its game the stables\' door is locked');
+      // The engine tells the games that have a door's cell when its lock
+      // turns (SendLockProperty, to that door's listeners), so a game that
+      // has just come out of the stables hears of the outside door it stands
+      // by, never of the inside one behind it.
+      await first.until(() => first.inbox.slice(lineAt).some((x) => x.message && lockOf(x.message, STABLES.outside) === true),
+        stepMs, 'the engine telling its game the stables\' outside door is locked');
       await first.until(() => first.inbox.slice(lineAt).some((x) => { const l = x.message && doorLineOf(x.message, me.idx); return l && l.x === 'unlock'; }),
         stepMs, 'the line at the door offering Unlock');
       say('keys', true, 'the master key came with the deed; Lock at the inside door was answered (' + answer.slice(0, 80) +
@@ -923,13 +1036,14 @@ async function pass(opts) {
     first.close();
 
     log('the server is stopped');
-    if (!await server.stop(stepMs)) { say('restart', false, 'the server did not end within ' + Math.round(stepMs / 1000) + ' s of being stopped'); return result(); }
+    const stopped = await server.stop(stepMs);
+    if (stopped) { say('restart', false, stopped); return result(); }
     // What it was saved as, read once it has ended and written its last.
     form = formOf(root, settings, profileId) || form;
     server.start();
     log('the server started again; it has ' + Math.round(loadMs / 1000) + ' s to say gamemode.js loaded');
     why = await server.awaitLoad(blob, loadMs);
-    if (!say('restart', why === '', why || 'stopped, started again, and the gamemode loaded again')) { return result(); }
+    if (!say('restart', why === '', why || 'asked to stop by stop.json, it wrote every save and ended with 0, started again, and the gamemode loaded again')) { return result(); }
 
     const second = new Bot(addon, { port, password, name: 'bot again', log });
     bots.push(second);

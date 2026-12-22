@@ -28,7 +28,7 @@ const makePage = require('../../tests/fixtures/panel-page');
 const root = path.join(__dirname, '../..');
 const source = fs.readFileSync(process.env.SKILLS_UI || path.join(root, 'game/ui/thornswood-skills.js'), 'utf8')
   .split(String.fromCharCode(13)).join('');
-const menuSource = fs.readFileSync(path.join(root, 'game/ui/thornswood-menu.js'), 'utf8').split(String.fromCharCode(13)).join('');
+const menuSource = require('../../tests/fixtures/esc-menu').source();
 let pass = 0, fail = 0;
 function yes(label, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + label); ok ? pass++ : fail++; }
 

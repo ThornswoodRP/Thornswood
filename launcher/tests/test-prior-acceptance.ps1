@@ -73,7 +73,7 @@ $windowLinks = Strings $installWin 'string[] linkWords ='
 $windowLinkNames = Strings $agree 'public static readonly string[] LinkNames ='
 Yes 'the install window still has three pages, three boxes and three links' ($windowPages.Count -eq 3 -and $windowWords.Count -eq 3 -and $windowLinks.Count -eq 3 -and $windowLinkNames.Count -eq 3)
 Yes 'and makes its boxes and links from those, in page order' (
-    $installWin.Contains('agree[i] = Box(InstallAgreements.Words[i],') -and $installWin.Contains('Content = linkWords[i]'))
+    $installWin.Contains('agree[i] = Box(InstallAgreements.Words[i],') -and $installWin.Contains('Text = linkWords[i]'))
 
 $asm = $null
 try { $asm = Add-LauncherType -Launcher }
@@ -241,7 +241,9 @@ Yes 'existing and missing records are checked off the window thread' (
     $look.Contains('Acceptance.Recheck(') -and $look.Contains('Acceptance.Ask(which, days, win)'))
 Yes 'declining leaves Play blocked with a review action' (
     $look.Contains('termsAccepted = accepted;') -and $shell.Contains('btnPlay.IsEnabled = termsAccepted && all') -and
-    $shell.Contains('win.BtnReviewTerms.IsVisible = !termsAccepted') -and $look.Contains('BtnReviewTerms.Click'))
+    $shell.Contains('if (!termsAccepted && !termsChecking) l.Add(new Check(TermsRow') -and
+    $shell.Contains('if (check.Name == TermsRow) return "Read and accept";') -and
+    $shell.Contains('case "Read and accept": CheckTerms(); break;'))
 Yes 'both Play entry points independently require acceptance' (
     $play.Contains('if (!termsAccepted && !playing) { CheckTerms(); return; }') -and
     $chars.Contains('if (!termsAccepted) { CheckTerms(); return; }'))

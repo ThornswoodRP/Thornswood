@@ -20,6 +20,7 @@ namespace Thornswood
                     {
                         cfg.MicrophoneName = value.Value;
                         cfg.Save(Paths.CfgFile);
+                        win.TxtMicrophoneNote.IsVisible = true;
                     });
             }
             microphonePicker.Refresh();
@@ -38,6 +39,7 @@ namespace Thornswood
                         cfg.AudioOutputName = choice.Value.Length == 0 ? "" : choice.Label;
                         cfg.AudioOutputConfigured = true;
                         cfg.Save(Paths.CfgFile);
+                        win.TxtMicrophoneNote.IsVisible = true;
                     });
             }
             outputPicker.Refresh();

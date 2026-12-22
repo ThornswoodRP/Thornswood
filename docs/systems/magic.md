@@ -123,8 +123,11 @@ member Study beside the blessing and the prayer. The Volkihar Clan's
 place is the Blood Chalice in the hall of Volkihar Keep. Pressing it
 opens a window headed The Blood Chalice that holds Study alone, with no
 blessing or prayer, and somebody who is not a member is told only
-members of the Volkihar Clan study there. The Forsworn's hagraven altar
-at Druadach Redoubt is not in the world yet.
+members of the Volkihar Clan study there. The Forsworn's place is the
+Hagraven Altar in Druadach Redoubt Cave, the Reach's Forsworn and
+hagraven den, and works the same way. Nothing in Skyrim was one, so
+Thornswood's own plugin stands it ([Station
+placement](station-placement.md)).
 
 A member who is a master Mage takes others on the way any master Mage
 does ([Masters and apprentices](apprenticeship.md)). Somebody they take

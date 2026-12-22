@@ -44,6 +44,10 @@ function asked(k) {
 }
 const BYDOOR = tables.inGamemode(src, 'BUILDING_BY_DOOR');
 const DATA = tables.inGamemode(src, 'DATA');
+// The dungeon loot block hands /tp the places with a pick of tiers and their
+// copies (#8100), as it does on a server.
+const TIERS = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'dungeon-tiers.json'), 'utf8'));
+const LOOT = { __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places } };
 yes('the named building table is in the gamemode', NAME !== null);
 yes('and the doors that lead into them', BYDOOR !== null);
 
@@ -89,7 +93,7 @@ function rig(opts) {
                    start: { desc: '3c:Skyrim.esm', pos: [19189.1, -12006.5, -4558.4], rot: [0, 0, 309.9] },
                    arrival: { desc: '1605e:Skyrim.esm', pos: [1, 2, 3], rot: [0, 0, 0] } } },
     { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] },
-    BYDOOR, NAME, CODE, DATA, opts.globals || {},
+    BYDOOR, NAME, CODE, DATA, Object.assign({}, LOOT, opts.globals || {}),
     function (desc) { return opts.noDoors ? 0 : idFor(desc); },
     {
       get: function (id, key) {
@@ -162,6 +166,16 @@ if (api && NAME && BYDOOR) {
   const ruins = api.findPlace("serpent's bluff ruins");
   const shortBluff = api.findPlace("serpent's bluff");
   const redoubt = api.findPlace("Serpent’s Bluff Redoubt");
+  // A tier copy's room carries the original's name; it is no place of its own.
+  const copyRooms = new Set();
+  for (const place of TIERS.places) {
+    for (const t of Object.keys(place.copies || {})) {
+      for (const c of Object.values(place.copies[t].cells || {})) { copyRooms.add(String(c).toLowerCase()); }
+    }
+  }
+  const indexed = Object.values(api.index()).filter(e => (e.doors || []).some(d => copyRooms.has(String(BYDOOR[d] || '').toLowerCase())));
+  yes('S0 no room of a dungeon tier copy (' + copyRooms.size + ') is a /tp place of its own' +
+      (indexed.length ? ': ' + indexed.map(e => e.name).join(', ') : ''), copyRooms.size > 0 && indexed.length === 0);
   yes('S0 Serpent’s Bluff Redoubt and its shorthand use the published Ruins entrance',
     !!ruins.where && !!redoubt.where && !!shortBluff.where &&
     JSON.stringify(ruins.where) === JSON.stringify(redoubt.where) &&

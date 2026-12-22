@@ -430,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `550e96fc` (in full, `550e96fccdae302816c8a716f56fc0667be2f30c`). That
+commit `d7591b32` (in full, `d7591b325a8c9c2b4b87d421519e5884568dbe23`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...550e96fc.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...d7591b32.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -712,7 +712,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,672,783 bytes, from commit
-`550e96fc`, the commit the client record names.
+`d7591b32`, the commit the client record names.
 Its build.js is 2,441,338
 bytes, sha256
 `aef2fe4fe2e05b299cfa9cbafec524425f699b1a5ce9b6eeb87eb1333ebfce5b`, and every
@@ -812,7 +812,7 @@ full text.
 
 Thornswood publishes this itself, as its own mod: Nexus Mods mod 192762,
 https://www.nexusmods.com/skyrimspecialedition/mods/192762, by EvilPatrick06.
-Revision 17, the newest published revision in the repository's numbering and
+Revision 18, the newest published revision in the repository's numbering and
 the one `records\collection.json` follows, carries version 1.0.1, file
 823485, uploaded on 20 October, and it is not optional. Revision 3 was the
 first to carry that file, and none since has moved it
@@ -1010,11 +1010,11 @@ collection and Vortex's staging folder on the shipping machine:
   (docs\COLLECTION-REVISION-2.md), so nothing in the collection reads this
   file now.
 - `SKSE\Plugins\OpenAnimationReplacer.ini`: the settings file Open Animation
-  Replacer (mod 92109, in the collection) writes, holding the values Thornswood
-  wants. It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
+  Replacer (mod 92109) writes, holding the values Thornswood
+  wanted. Patrick took the mod out of the collection on 20 Dec 2026 (#9569). It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
   Nexus file 798222, in revision 5) hold only `OpenAnimationReplacer.dll` and
-  its `.pdb`. The two values Thornswood needs the launcher writes into it on
-  every Play (`launcher\app\Enforce.cs`).
+  its `.pdb`. Until the mod left, the launcher wrote the two values Thornswood
+  needed into it on every Play.
 - The four face files: the face meshes and face tints the Creation Kit exports
   for two people Fishing In Skyrim Special Edition (mod 47618, in the
   collection) adds, Rybek Kupiecski (`FishingVendorPolish`, 00025905) and
@@ -1583,15 +1583,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `550e96fccdae302816c8a716f56fc0667be2f30c` on the public fork. The
+  name `d7591b325a8c9c2b4b87d421519e5884568dbe23` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...550e96fc. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...d7591b32. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `b1b588a70d7acb71f049d9445b449ee1a07922db44b7b303bfc0316f1e4ef47e`, built
-  2026-12-21T10:15:06Z. This is the recorded next release, not a deployment
+  is `c0d1e94baae3f0d9280a02d49c34316562752d8aabb8146be331a0bc976ad42f`, built
+  2026-12-21T14:39:33Z. This is the recorded next release, not a deployment
   claim. Main remains on `be7f7f6c04ea829e5be1d679a8e44446c88e848b` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1669,7 +1669,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/550e96fccdae302816c8a716f56fc0667be2f30c
+https://github.com/ThornswoodRP/skymp/tree/d7591b325a8c9c2b4b87d421519e5884568dbe23
 
 For the engine Main runs until then:
 

@@ -342,6 +342,16 @@ function main() {
           console.log('  DATA value ' + d.readInt32LE(0) + ', weight ' + Number(d.readFloatLE(4).toFixed(3)));
         }
         else if (s === 'DATA' && ['WEAP', 'ARMO', 'AMMO', 'BOOK'].includes(t)) { console.log('  DATA ' + d.toString('hex')); }
+        // A projectile's kind, which decides what the game makes of it: only
+        // an Arrow sticks where it lands (#9772, for #8569). Its flags are
+        // printed as the plugin holds them.
+        else if (s === 'DATA' && t === 'PROJ' && d.length >= 16) {
+          const kind = d.readUInt16LE(2);
+          const KINDS = { 0x1: 'Missile', 0x2: 'Lobber', 0x4: 'Beam', 0x8: 'Flame', 0x10: 'Cone', 0x20: 'Barrier', 0x40: 'Arrow' };
+          const num = (o) => Number(d.readFloatLE(o).toFixed(4));
+          console.log('  DATA type ' + (KINDS[kind] || 'unknown') + ' (0x' + kind.toString(16) + '), flags 0x' +
+            d.readUInt16LE(0).toString(16) + ', gravity ' + num(4) + ', speed ' + num(8) + ', range ' + num(12));
+        }
         else if (s === 'VMAD') {
           for (const [name, props] of vmad(d, pl)) {
             console.log('  script ' + name);

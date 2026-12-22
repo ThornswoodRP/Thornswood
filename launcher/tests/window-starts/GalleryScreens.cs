@@ -56,30 +56,31 @@ namespace Thornswood.Tests
             w.FindControl<ComboBox>("BoxGalleryBy").IsEnabled = true;
             w.FindControl<TextBox>("BoxGalleryNote").IsEnabled = true;
             w.FindControl<Button>("BtnGallerySend").IsEnabled = false;
-            w.FindControl<TextBlock>("TxtGalleryPageSaid").IsVisible = false;
+            w.FindControl<Border>("GallerySaidLine").IsVisible = false;
             w.FindControl<TextBlock>("TxtGalleryApprovedEmpty").IsVisible = false;
+            w.FindControl<TextBlock>("TxtGalleryWaiting").Text = staff ? "1" : "";
             w.FindControl<TextBlock>("TxtGalleryCount").Text = (pictures.Length + 1) + " on the gallery" + (staff ? " · 1 waiting" : "");
 
-            w.FindControl<WrapPanel>("GalleryApprovedList").Children.Clear();
+            w.FindControl<CardGrid>("GalleryApprovedList").Children.Clear();
             for (int i = 0; i < pictures.Length; i++)
             {
                 string caption = i == 0 ? "Character creation" : "A view from the playtest";
                 object item = Media(shot, "preview-" + i + ".png", caption, "Preview account", pictures[i]);
-                w.FindControl<WrapPanel>("GalleryApprovedList").Children.Add(Card("BuildApprovedCard", item, true, staff));
+                w.FindControl<CardGrid>("GalleryApprovedList").Children.Add(Card("BuildApprovedCard", item, true, staff));
             }
             object video = Media(shot, "preview-video.mp4", "Gameplay recording", "Preview account", null);
-            w.FindControl<WrapPanel>("GalleryApprovedList").Children.Add(Card("BuildApprovedCard", video, true, staff));
+            w.FindControl<CardGrid>("GalleryApprovedList").Children.Add(Card("BuildApprovedCard", video, true, staff));
 
-            w.FindControl<WrapPanel>("GalleryMineList").Children.Clear();
-            w.FindControl<WrapPanel>("GalleryWaitingList").Children.Clear();
+            w.FindControl<CardGrid>("GalleryMineList").Children.Clear();
+            w.FindControl<CardGrid>("GalleryWaitingList").Children.Clear();
             w.FindControl<StackPanel>("GalleryMineSection").IsVisible = !staff;
             w.FindControl<StackPanel>("GalleryWaitingSection").IsVisible = staff;
             object waiting = Media(pending, "preview-waiting.png", "A playtest screenshot", "Preview character", pictures[0]);
             pending.GetField("When").SetValue(waiting, new DateTime(2026, 12, 18, 16, 30, 0));
             if (staff)
-                w.FindControl<WrapPanel>("GalleryWaitingList").Children.Add(Card("BuildPendingCard", waiting));
+                w.FindControl<CardGrid>("GalleryWaitingList").Children.Add(Card("BuildPendingCard", waiting));
             else
-                w.FindControl<WrapPanel>("GalleryMineList").Children.Add(Card("BuildMineCard", waiting));
+                w.FindControl<CardGrid>("GalleryMineList").Children.Add(Card("BuildMineCard", waiting));
         }
 
         static string FindLocalPicture()

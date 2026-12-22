@@ -69,7 +69,7 @@ if (!ok) { done(); } else {
 
 // ------------------------------------------------------- a fake load order --
 const PLUG = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm',
-              'Apocalypse - Magic of Skyrim.esp', 'PlayFluteLuteDrum.esp', 'Thornswood-Content.esp'];
+              'Odin - Skyrim Magic Overhaul.esp', 'Thornswood-Content.esp'];
 function idOf(desc) {
   const at = String(desc).indexOf(':');
   if (at < 0) { return parseInt(String(desc), 16) >>> 0; }   // a form the server made, as the engine writes it
@@ -88,7 +88,7 @@ const RECORDS = {};
 let nextEffect = 0x5f0000;
 const AV = { alteration: 18, conjuration: 19, destruction: 20, illusion: 21, restoration: 22 };
 function effect(school, archetype) {
-  const id = idOf((nextEffect++).toString(16) + ':Apocalypse - Magic of Skyrim.esp');
+  const id = idOf((nextEffect++).toString(16) + ':Odin - Skyrim Magic Overhaul.esp');
   const data = bytes(0x48);
   put32(data, 12, school ? AV[school] : -1);
   put32(data, 40, 0);
@@ -123,15 +123,14 @@ const HEALING = spell('12fcc:Skyrim.esm', 'Healing', 0, 'restoration');
 const HANDS = spell('4d3f2:Skyrim.esm', 'Healing Hands', 0, 'restoration');
 const THRALL = spell('7e8df:Skyrim.esm', 'Dead Thrall', 0, 'conjuration', REANIMATE);
 const ZOMBIE = spell('7e8e1:Skyrim.esm', 'Raise Zombie', 0, 'conjuration', REANIMATE);
-const THUNDER = spell('11111:Apocalypse - Magic of Skyrim.esp', 'Thunderclap', 0, 'destruction');
-const MENDING = spell('22222:Apocalypse - Magic of Skyrim.esp', 'Mending Touch', 0, 'restoration');
-const STAFFSP = spell('33333:Apocalypse - Magic of Skyrim.esp', 'Spark Staff Spell', 0, 'destruction');
+const THUNDER = spell('11111:Odin - Skyrim Magic Overhaul.esp', 'Thunderclap', 0, 'destruction');
+const MENDING = spell('22222:Odin - Skyrim Magic Overhaul.esp', 'Mending Touch', 0, 'restoration');
+const STAFFSP = spell('33333:Odin - Skyrim Magic Overhaul.esp', 'Spark Staff Spell', 0, 'destruction');
 const BLESSING = spell('fb996:Skyrim.esm', 'AltarJulianosSpell', 0, 'restoration');
 const RATTLES = spell('b8780:Skyrim.esm', 'Rattles', 1, null);
-const POWER = spell('44444:Apocalypse - Magic of Skyrim.esp', 'A Power Of Fire', 2, 'destruction');
-const LUTE = spell('9456:PlayFluteLuteDrum.esp', 'Play Instrument', 0, 'illusion');
+const POWER = spell('44444:Odin - Skyrim Magic Overhaul.esp', 'A Power Of Fire', 2, 'destruction');
 const SCROLL = scroll('a44a7:Skyrim.esm', 'Scroll of Dead Thrall', REANIMATE);
-const RSTAFF = staff('29b76:Skyrim.esm', '55555:Apocalypse - Magic of Skyrim.esp', REANIMATE);
+const RSTAFF = staff('29b76:Skyrim.esm', '55555:Odin - Skyrim Magic Overhaul.esp', REANIMATE);
 const DESK_BASE = '18032:Thornswood-Content.esp';
 const TAMRIEL = '3c:Skyrim.esm';
 
@@ -181,8 +180,7 @@ function server(store, opts) {
     notify: function () { },
     say: function (id, m) { said.push({ id: id, text: m }); },
     log: function () { },
-    giveTool: function () { return null; },
-    INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+    giveTool: function () { return null; }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -389,13 +387,13 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   store[NPC].profileId = JSON.stringify(-1);
   const ench = 0xff000107;
   person(srv, ench, 22, 'enchanter', 'bladebinder', function (s) { s.staffSpells = [STAFFSP]; });
-  srv.learned[CASTER] = [FLAMES, THUNDER, BLESSING, RATTLES, POWER, LUTE];
+  srv.learned[CASTER] = [FLAMES, THUNDER, BLESSING, RATTLES, POWER];
   srv.learned[ench] = [STAFFSP];
   const gone = srv.CO.cleanAtLogin(CASTER);
   if (process.env.DEBUG) { console.log(gone, srv.learned[CASTER]); }
   const sc = srv.C.stateOf(CASTER);
-  yes('D1: login removes the old learned blessing and the off-book spell, and keeps the book, disease, power and instruments',
-      gone.join() === [THUNDER, BLESSING].join() && srv.learned[CASTER].join() === [FLAMES, RATTLES, POWER, LUTE].join() &&
+  yes('D1: login removes the old learned blessing and the off-book spell, and keeps the book, disease and power',
+      gone.join() === [THUNDER, BLESSING].join() && srv.learned[CASTER].join() === [FLAMES, RATTLES, POWER].join() &&
       srv.calls.some(function (c) { return c.fn === 'RemoveSpell' && c.args[0].desc === THUNDER; }));
   yes('D1: the name leaves the book, the mage has the point back, and is told (' + srv.told(CASTER).join(' ') + ')',
       sc.spells.known.join() === 'Flames' && sc.spells.points === 1 && !sc.spells.tomes &&

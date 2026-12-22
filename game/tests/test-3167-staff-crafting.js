@@ -46,7 +46,7 @@ const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join('')
 const src = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(ROOT, 'game', 'gamemode.js')));
 const ui = read(path.join(ROOT, 'game', 'ui', 'thornswood-skills.js'));
 // The K view's officePage is the Esc menu's Office tab since 14 Dec 2026: the K panel hands it to the menu.
-const menuUi = read(path.join(ROOT, 'game', 'ui', 'thornswood-menu.js'));
+const menuUi = require('../../tests/fixtures/esc-menu').source();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
