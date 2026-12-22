@@ -412,6 +412,14 @@ function main() {
         else if (s === 'DATA' && t === 'PERK' && d.length === 3) { console.log('  DATA entry point ' + d[0] + ', function ' + d[1] + ', conditions ' + d[2]); }
         else if (s === 'PRKC' && d.length >= 1) { console.log('  PRKC tab ' + d.readInt8(0)); }
         else if (s === 'EPFT' && d.length >= 1) { console.log('  EPFT ' + d[0]); }
+        // A piece of furniture's marker fields as the plugin holds them (#4672:
+        // the writing desk takes a writing chair's markers, which side each
+        // one is entered from and what kind it is): its flags, which markers
+        // are on, its workbench, the keyword it asks of a user, its marker
+        // entries, and the rest of the small fields, in hex.
+        else if (t === 'FURN' && ['PNAM', 'FNAM', 'KNAM', 'MNAM', 'WBDT', 'ENAM', 'NAM0', 'FNPR', 'NAM1'].includes(s)) {
+          console.log('  ' + s + ' ' + d.toString('hex'));
+        }
         else if (s === 'KWDA') { for (let i = 0; i + 4 <= d.length; i += 4) { kw.push(named(gid(pl, d.readUInt32LE(i)))); } }
         // A form list's entries, in order (#9215: a mod that keeps its
         // tables in lists, one list per animal, is read by these).
