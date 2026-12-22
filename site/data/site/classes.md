@@ -459,9 +459,9 @@ Your profession is what you make. This is what your body, your weapons, your
 magic and your quiet hands can do, and it is separate from all of it.
 Everybody has the same tree, and nobody fills more than a few of it.
 
-It has four tabs on **Skill tree** in the Esc menu: Body (Health, Magicka and Stamina), Combat (Weapons,
-Defence and Brawling), Magic (Schools) and Stealth (Thieving), and a fifth for
-the unlocks. Five points fill a sub-skill and give you its perk, and those are
+It is on the **Skill tree** page of the Esc menu, in four tabs: Body (Health,
+Magicka and Stamina), Combat (Weapons, Defence and Brawling), Magic (Schools)
+and Stealth (Thieving), and a fifth for the unlocks. Five points fill a sub-skill and give you its perk, and those are
 the ones worth planning around. Your picks place a few points to start with,
 and every rank you reach gives you one more to put anywhere that is not full.
 
@@ -560,9 +560,9 @@ Each opens only for somebody who holds that school.
 
 Lockpicking, Pickpocket and Backstab open once you have bought Pick locks, Pickpocket and Sneak attacks on the Unlocks tab.
 
-The Skill tree page says beside every sub-skill and every perk in Combat, Magic
-and Stealth whether it is in play on the server today, and a sub-skill that is
-not takes no points.
+The page says beside every sub-skill and every perk in Combat, Magic and
+Stealth whether it is in play on the server today, and a sub-skill that is not takes
+no points.
 
 ## None of this is for sale
 
