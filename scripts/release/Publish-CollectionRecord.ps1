@@ -374,13 +374,10 @@ try {
     # records\collection-published.json (#9906): the same collection.json,
     # as Nexus hands it out, under the records' and Nexus's numbers for it
     # and the record's mods, so a pull request runs its change on it with no
-    # key (PublishedRevision.ps1 says its shape).
-    $keptHead = [ordered]@{ version = 1; what = 'The collection.json of the revision the records follow, as Nexus hands it out, which Check-CollectionRecord.ps1 runs the change of a pull request on (#9906). Publish-CollectionRecord.ps1 writes it.'
-        collection = [string]$want.collection; revision = $draftRec; nexus = $nx; nexusRevision = $draft
-        mods = @(@($got.mods) | ForEach-Object { [ordered]@{ modId = [long]$_.modId; fileId = [long]$_.fileId; plugins = [string[]]@($_.plugins) } }) }
-    $hj = ($keptHead | ConvertTo-Json -Depth 6).TrimEnd()
-    $raw = [IO.File]::ReadAllText((Join-Path $na 'x/collection.json')) -replace ('^' + [char]0xFEFF), ''
-    [IO.File]::WriteAllText((Join-Path $Out 'collection-published.json'), ($hj.Substring(0, $hj.LastIndexOf('}')).TrimEnd() + ",`n  `"published`": " + $raw.Trim() + "`n}`n"), $utf8)
+    # key. New-CollectionPublished.ps1 makes it from this folder, as it makes
+    # one from any run's collection-record artifact (#9922).
+    & (Join-Path $Here 'New-CollectionPublished.ps1') -From $Out -Out (Join-Path $Out 'collection-published.json')
+    if ($LASTEXITCODE -ne 0) { throw 'New-CollectionPublished.ps1 stopped.' }
 } catch { Say ('  the published revision''s collection.json could not be kept for collection-permissions.js update: ' + $_.Exception.Message) 'Yellow' }
 # The Last plugin's sources whose bytes the new revision changes.
 $bytes = @{}

@@ -260,7 +260,8 @@ The records follow the new revision in a pull request of their own:
 `collection-plugins.json`, `collection-dropped.json` (from the record's
 `dropped`), `collection-permissions.json`, `collection-published.json`
 (the published revision's own `collection.json`, which the check of the
-next change runs on), the Last plugin's recipe, and the
+next change runs on; `scripts/release/New-CollectionPublished.ps1` makes it
+from the artifact), the Last plugin's recipe, and the
 record's `revision`, in 7essxf's numbers. The run's `collection-record`
 artifact holds what they are made from. The Last plugin is built again on the box, which has the
 base game files. Then a dev release names the new revision.

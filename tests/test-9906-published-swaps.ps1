@@ -200,6 +200,34 @@ try {
 
     $pub = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/Publish-CollectionRecord.ps1'))
     Yes 'W Publish-CollectionRecord.ps1 writes collection-published.json with the records that follow a publish' ($pub -match "Join-Path \`$Out 'collection-published\.json'")
+    Yes 'W2 and makes it with New-CollectionPublished.ps1 from that folder, as it is made from a run''s artifact' ($pub -match "New-CollectionPublished\.ps1'\) -From \`$Out")
+
+    # #9922: the kept file of a revision published before #9923, built from
+    # its collection-record artifact as Publish-CollectionRecord.ps1 builds
+    # one from -Out.
+    . (Join-Path $Repo 'scripts/release/PublishedRevision.ps1')
+    foreach ($dev in @($false, $true)) {
+        $art = Join-Path $tmp ('artifact-' + $dev)
+        New-Item -ItemType Directory -Force -Path $art | Out-Null
+        $rec = New-Record -Dev:$dev
+        [IO.File]::WriteAllText((Join-Path $art 'collection.json'), (ConvertTo-CollectionRecordText $rec), $utf8)
+        $nexusText = ((New-Kept $rec).published | ConvertTo-Json -Depth 12)
+        [IO.File]::WriteAllText((Join-Path $art 'nexus-collection.json'), $nexusText, $utf8)
+        $root = New-Fixture ('built-' + $dev) $null -NoKept -Dev:$dev
+        $made = Join-Path $root 'records/collection-published.json'
+        $o = @(& $shell -NoProfile -File (Join-Path $Repo 'scripts/release/New-CollectionPublished.ps1') -From $art -Out $made 2>&1 | ForEach-Object { "$_" }) -join "`n"
+        $k = if (Test-Path -LiteralPath $made) { [IO.File]::ReadAllText($made) | ConvertFrom-Json } else { $null }
+        $on = if ($dev) { 'Dev' } else { 'main' }
+        Yes "B1 ($on) New-CollectionPublished.ps1 builds the kept file from a collection-record folder" ($LASTEXITCODE -eq 0 -and $k) $o
+        Yes "B2 ($on) Get-CollectionPublishedProblem accepts it for the record's revision" ($k -and -not (Get-CollectionPublishedProblem $rec $k)) $(if ($k) { Get-CollectionPublishedProblem $rec $k })
+        Yes "B3 ($on) its published is nexus-collection.json as it was" ($k -and (($k.published | ConvertTo-Json -Depth 12 -Compress) -eq ($nexusText | ConvertFrom-Json | ConvertTo-Json -Depth 12 -Compress)))
+        $r = Invoke-Check $root
+        Yes "B4 ($on) Check-CollectionRecord.ps1 says no change for Nexus on it" ($r.Code -eq 0 -and $r.Out -match 'no change for Nexus') $r.Out
+    }
+    Remove-Item -LiteralPath (Join-Path $art 'nexus-collection.json')
+    $lost = Join-Path $tmp 'lost.json'
+    $o = @(& $shell -NoProfile -File (Join-Path $Repo 'scripts/release/New-CollectionPublished.ps1') -From $art -Out $lost 2>&1 | ForEach-Object { "$_" }) -join "`n"
+    Yes 'B5 a folder with no nexus-collection.json stops it, and nothing is written' ($LASTEXITCODE -ne 0 -and $o -match 'has no nexus-collection\.json' -and -not (Test-Path -LiteralPath $lost)) $o
 }
 finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
