@@ -53,4 +53,14 @@ copies of Simulacrum, Greater Simulacrum and Shadow Legion, and the dead
 wolf of Exhume Wolf. Those are the server's too. The spell decides where
 each one is and how many there are, none of them sends a summoned
 creature away, and a body lies for the spell's time with nothing to find
-on it. No copy is made of a person.
+on it.
+
+Cast at a person, those illusory copies look like them: their face, and
+what they are wearing and holding, which nobody can take off the copy.
+The copy fights the person it was made of and nothing hurts it. Over its
+head is what each onlooker sees over the person's own: their name for
+their friends, Stranger for everybody else.
+
+Banish sends a summoned creature away, whoever summoned it, when the
+creature's level is no higher than the spell's. A staff of it does the
+same. It does nothing to a creature nobody summoned.

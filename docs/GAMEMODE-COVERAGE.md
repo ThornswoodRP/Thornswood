@@ -22,6 +22,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onThornswoodLogin | join-pass.ts | test-join-pass-game, stand-in-server |
 | mp.onSpellCast | skill-perks.ts | test-audit-handlers |
 | mp.onEffectPlacedActor | summons.ts | test-9538-summons (drives it) |
+| mp.onEffectBanish | summons.ts | test-9538-summons (drives it) |
 | mp.onUpdateEquipmentAttempt | college.ts | test-1387-college (drives it), test-audit-handlers |
 | mp.onEquipItemAttempt | cuffs.ts, strength-weapons.ts | test-audit-handlers |
 | mp.onReadBook | staff-spells.ts | test-spell-tomes, test-1127-unplaceable-tomes, test-1149-pick-spell-tome, test-enchanter-staff-spells, test-audit-handlers, test-join-pass-trust |

@@ -17,6 +17,7 @@
 // #9889: and that what an effect's own script placed (Simulacrum's copy,
 // Exhume Wolf's body, the werewolf howl's wolves), which the engine reports
 // through mp.onEffectPlacedActor, is its caster's for the effect's time.
+// #9919: and that a Banish (mp.onEffectBanish) sends either home.
 'use strict';
 
 const fs = require('fs');
@@ -243,6 +244,20 @@ const TARGET = 0xff000050, SHADOW_LEGION = 0x21a2ea, EXHUME_WOLF = 0x1bf04e;
   const refused = w.scriptPlaced(CASTER, TARGET, SHADOW_LEGION, 20);
   yes('one the NPC population refuses is sent away, with a line in the log',
     w.removed.indexOf(refused) !== -1 && w.summons.placed.size === 0 && w.logs.some(l => /could not be kept/.test(l)));
+}
+{
+  // #9919: a Banish the engine says landed sends the creature home, whoever's.
+  const w = world();
+  w.summons.cast(CASTER, ROSE_ENCH);
+  const dremora = w.summons.byCaster.get(CASTER).id;
+  const copy = w.scriptPlaced(CASTER, TARGET, SHADOW_LEGION, 20);
+  w.mp.onEffectBanish(TARGET, 0xff000077, 0x6d22b);
+  yes('a Banish on what is no summon sends nobody away', w.removed.length === 0 && w.summons.byCaster.size === 1 && w.summons.placed.size === 1);
+  w.mp.onEffectBanish(dremora, 0xff000077, 0x6d22b);
+  yes('a banished creature goes at once, and only that one',
+    w.removed.join() === String(dremora) && w.summons.byCaster.size === 0 && w.actors.has(copy));
+  w.mp.onEffectBanish(copy, 0xff000077, 0x6d22b);
+  yes('and so does one a script placed', w.removed.indexOf(copy) !== -1 && w.summons.placed.size === 0);
 }
 {
   const events = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'event-handlers.ts'), 'utf8');

@@ -58,6 +58,10 @@
   Its script takes it away when the effect ends, whatever ended it. The
   sweep then lets go of it, and sends it away itself when its caster fell or
   left or its time is up.
+
+  BANISHED (#9919). A Banish effect that lands on a creature somebody summoned
+  sends it home, whoever's it is. The engine says which one it landed on, by
+  the spell's level and the creature's (mp.onEffectBanish, banish below).
 */
 (function () {
   'use strict';
@@ -242,6 +246,16 @@
     slog('sent away', hex(s.id), 'of', hex(s.caster) + ':', why);
   }
 
+  /** A Banish landed on this creature (#9919), from mp.onEffectBanish. */
+  function banish(id, casterId) {
+    var why = 'banished by ' + hex(casterId), s = placed.get(id);
+    if (s) { letGo(s, why); return; }
+    var owner = 0;
+    byCaster.forEach(function (held, summoner) { if (held.id === id) { owner = summoner; } });
+    if (owner) { dismiss(owner, why); return; }
+    slog(hex(id), 'was', why, 'and is no summon that stands here');
+  }
+
   /** How long the body of what an effect's script placed still lies, or 0. */
   function bodySeconds(actorId) {
     var s = placed.get(actorId);
@@ -305,7 +319,7 @@
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
   g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
-    placedByEffect: placedByEffect, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon };
+    placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon };
 })();
 
 /*
@@ -316,4 +330,13 @@
 */
 mp.onEffectPlacedActor = guard('onEffectPlacedActor', function (actorId, casterId, targetId, effectId, seconds) {
   globalThis.__thornswoodSummons.placedByEffect(actorId, casterId, targetId, effectId, seconds);
+});
+
+/*
+  A Banish effect landed on a creature somebody summoned (EffectBanishEvent.h
+  in the fork): the creature, who cast the Banish, and the effect. The effect's
+  own script has already shown it go.
+*/
+mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
+  globalThis.__thornswoodSummons.banish(actorId, casterId);
 });
