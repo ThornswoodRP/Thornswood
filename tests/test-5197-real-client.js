@@ -150,6 +150,36 @@ function game(opts) {
   yes('and leaves the file alone', !!g.files[RUN] && !g.files[OUT]);
 }
 
+// A weather step (#9497): forces the weather it names with the game's own
+// ForceActive and passes once the game says it is on; without a form it
+// reads the one on. Each writes a weather line; a form not in the load order
+// fails, naming it.
+{
+  function skyGame(steps, has) {
+    const g = game({ steps: steps });
+    const sky = { on: 0x81a, forced: [] };
+    const weather = function (id) { return { getFormID: function () { return id; }, forceActive: function (o) { sky.forced.push([id, o]); sky.on = id; } }; };
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return has[id.toString(16) + ':' + file] ? weather(id) : null; };
+    g.box.skyrimPlatform.Weather = { from: function (f) { return f; }, getCurrentWeather: function () { return weather(sky.on); } };
+    const cell = { getFormID: function () { return 0x3c; } };
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cell; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }
+    };
+    for (let i = 0; i < 8; i++) { g.frame(16); }
+    return { g: g, sky: sky, st: g.lines().filter(function (l) { return l.t === 'step'; }), w: g.lines().filter(function (l) { return l.t === 'weather'; }) };
+  }
+  const rain = skyGame([{ do: 'weather', form: 'c8220:Skyrim.esm', label: 'rain' }, { do: 'weather', label: 'after' }, { do: 'end' }], { 'c8220:Skyrim.esm': true });
+  yes('a weather step forces the weather it names, once, with ForceActive(true)', rain.sky.forced.length === 1 && rain.sky.forced[0][0] === 0xc8220 && rain.sky.forced[0][1] === true);
+  yes('  passes once the game has it on, naming it', !!rain.st[0] && rain.st[0].ok && /rain: forced c8220:Skyrim\.esm, on after/.test(rain.st[0].note));
+  yes('  a weather step with no form reads the one on and passes', !!rain.st[1] && rain.st[1].ok && /after: the weather on is c8220/.test(rain.st[1].note));
+  yes('  each writes a weather line', rain.w.length === 2 && rain.w[0].forced === 'c8220:Skyrim.esm' && rain.w[0].on === 'c8220' && rain.w[1].on === 'c8220' && !('forced' in rain.w[1]));
+  const none = skyGame([{ do: 'weather', form: 'c8220:Nope.esp' }, { do: 'end' }], {});
+  yes('a weather not in the load order fails the step and names it', !!none.st[0] && none.st[0].ok === false && /not "c8220:Nope\.esp"/.test(none.st[0].note) && none.sky.forced.length === 0);
+}
+
 // Inventory input receipts contain only the scripted key and bounded state.
 {
   const g = game({ steps: [
@@ -888,7 +918,7 @@ foreach ($scan in @(1,23,36)) {
     const takeAt = WATCH_TEXT.indexOf('Remove-Item -LiteralPath $nowFile -Force');
     yes('the task takes the request off only once its run starts, so one that finds the game open waits',
         lockAt > 0 && takeAt > lockAt && /\} elseif \(Test-Path -LiteralPath \$nowFile\) \{/.test(WATCH_TEXT) &&
-        /\$verdict = Get-WatchVerdict [^\n]* \(\[bool\]\$asked\)/.test(WATCH_TEXT));
+        /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
     yes('the steps asked for are the Deployment worktree\'s own file',
         /if \(\$Steps\) \{ \$runArgs \+= @\('-Steps', \(Join-Path \$tree \$Steps\)\) \}/.test(WATCH_TEXT) && /\[string\]\$Steps = ''/.test(WATCH_TEXT));
     const helper = read(path.join('scripts', 'dev', 'Get-AppContainerStore.ps1')) || '';
@@ -1299,9 +1329,25 @@ foreach ($scan in @(1,23,36)) {
     let dl = [];
     try { dl = JSON.parse(read(path.join('tests', 'real-client', 'driver-seat.json')) || '{}').steps || []; } catch (e3) { dl = []; }
     const dr = dl.filter(function (x) { return x.do === 'refs'; });
-    yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, three times, and presses nothing after the trip',
-        dr.length === 3 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
+    yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, five times, and presses nothing after the trip',
+        dr.length === 5 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
         !dl.slice(22).some(function (x) { return x.do === 'key'; }));
+    // 22 Dec: the 1.3.270 run had him sitting in his seat on the air. A watch
+    // of bones reads only the character's own cell, and the cells split at
+    // y -12288, between the seat and the spot behind the carriage, so the
+    // body is read from in front of the seat, inside his cell.
+    const body = ['NPC Root [Root]', 'NPC Pelvis [Pelv]', 'NPC L Foot [Lft ]', 'NPC R Foot [Rft ]', 'NPC Head [Head]'];
+    const front = dl.findIndex(function (x) { return x.do === 'face' && x.ref === 'bbf6a:CFTO.esp' && x.side === 1 && x.stay !== true; });
+    const after = front >= 0 ? dl.slice(front + 1) : [];
+    const bodyReads = after.filter(function (x) { return x.do === 'refs' && Array.isArray(x.nodes) && x.refs.indexOf('bbf6d:CFTO.esp') >= 0 &&
+      body.every(function (n) { return x.nodes.indexOf(n) >= 0; }); });
+    const bones = after.filter(function (x) { return x.do === 'watch' && x.what === 'bones'; })[0];
+    const ahead = front >= 0 ? dl[front] : null;
+    const sy = ahead ? -12438.1 + Math.cos(188.1 * Math.PI / 180) * ahead.out : 0;
+    yes('  then stands in front of the seat, inside his exterior cell, and reads his skeleton\'s root, pelvis, feet and head twice, with a watch of bones against the root between',
+        !!ahead && Math.floor(sy / 4096) === Math.floor(-12438.1 / 4096) && bodyReads.length === 2 && !!bones &&
+        bones.from === 'NPC Root [Root]' && body.slice(1).every(function (n) { return bones.nodes.indexOf(n) >= 0; }) &&
+        after.indexOf(bones) > after.indexOf(bodyReads[0]) && after.indexOf(bones) < after.indexOf(bodyReads[1]));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
@@ -2007,24 +2053,31 @@ foreach ($scan in @(1,23,36)) {
   yes('  and kept before the summary is written, so they go up with the run', RUN.indexOf("Join-Path $Out 'game'") > 0 && RUN.indexOf("Join-Path $Out 'game'") < RUN.indexOf("Compress-Archive"));
 }
 
-// The watcher starts a run by itself after a dev release (#5197's Done when:
-// nobody at the PC), once per Deployment, and never over somebody's game,
-// on a locked PC, or while somebody is using it.
+// The watcher starts a run only when somebody asked for one (22 Dec): the
+// game starts on One only after Patrick's tick for that run (his answer A on
+// q-one-standing-rule, 21 Dec), and the look after each Dev release used to
+// start one by itself. Never over somebody's game, on a locked PC, or while
+// its own run is going.
 {
   const cp = require('child_process');
   const WATCH = read(path.join('scripts', 'dev', 'Watch-RealClient.ps1')) || '';
   yes('the watcher is there and names its rule', /function Get-WatchVerdict/.test(WATCH));
   yes('it makes the run from the Deployment\'s own commit, in a worktree that goes afterwards',
       /worktree add -q --detach \$tree \$dep\.sha/.test(WATCH) && /finally \{\s*git -C \$repoRoot worktree remove --force \$tree/.test(WATCH));
-  yes('it marks a Deployment started before the run, so a run that stops early is not started again',
-      WATCH.indexOf('Add-Content -LiteralPath $startedFile') > 0 && WATCH.indexOf('Add-Content -LiteralPath $startedFile') < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
+  const stopAt = WATCH.indexOf('if (-not $asked) { return }');
+  yes('a look nobody asked for stops before it reads GitHub, writes a line or starts anything',
+      stopAt > 0 && stopAt > WATCH.indexOf('} elseif (Test-Path -LiteralPath $nowFile) {') &&
+      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('Note ("Deployment') &&
+      stopAt < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
+  yes('  and nothing is left of the run it used to start by itself after a dev release: no idle wait, no list of Deployments it ran',
+      !/IdleMinutes|LastInputInfo|watch-started|startedFile/.test(WATCH));
   yes('the task runs the watcher from its own worktree, moved to origin/main before every look',
       /\$watcher = Join-Path \$repoRoot 'worktrees\\real-client-watcher'/.test(WATCH) &&
       /\$look = "git -C '\$watcher' fetch -q origin main; git -C '\$watcher' checkout -q --detach origin\/main; & '" \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH) &&
       /-Command "' \+ \$look/.test(WATCH));
   yes('its worktrees and temp hang off the clone, found through git\'s shared directory',
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
-  yes('-Now runs at once when asked, skipping only the idle wait', /\[switch\]\$Now/.test(WATCH) && /if \(\$Now\) \{ \$IdleMinutes = 0 \}/.test(WATCH));
+  yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
       /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
   yes('-Uninstall takes the watcher\'s worktree off too', /if \(\$Uninstall\) \{[\s\S]*?worktree remove --force \$watcher/.test(WATCH));
@@ -2032,39 +2085,25 @@ foreach ($scan in @(1,23,36)) {
   if (ver.status === 0) {
     const file = path.join(REPO_DIR, 'scripts', 'dev', 'Watch-RealClient.ps1').replace(/'/g, "''");
     const script = "$ErrorActionPreference = 'Stop'\n. '" + file + "'\n" +
-      "$d = [pscustomobject]@{ id = '7'; state = 'success'; lines = @('Deployed build-1.3.130') }\n" +
-      "function V($dep, $started, $open, $locked, $idle, $going) { Get-WatchVerdict $dep $started $open $locked $idle 10 $going }\n" +
-      "'A ' + (V $d @() $false $false 30 $false)\n" +
-      "'B ' + (V ([pscustomobject]@{ id = '7'; state = 'success'; lines = @('Real game run: failed. 22 of 38 steps passed.', 'Deployed') }) @() $false $false 30 $false)\n" +
-      "'C ' + (V $d @('7') $false $false 30 $false)\n" +
-      "'D ' + (V $d @() $true $false 30 $false)\n" +
-      "'E ' + (V $d @() $false $true 30 $false)\n" +
-      "'F ' + (V $d @() $false $false 3 $false)\n" +
-      "'G ' + (V $d @() $false $false 30 $true)\n" +
-      "'H ' + (V ([pscustomobject]@{ id = '8'; state = 'in_progress'; lines = @() }) @() $false $false 30 $false)\n" +
-      "'I ' + (V $null @() $false $false 30 $false)\n" +
-      "'J ' + (V ([pscustomobject]@{ id = '9'; state = $null; lines = @() }) @() $false $false 30 $false)\n" +
-      "function W($dep, $started, $open, $locked, $idle, $going) { Get-WatchVerdict $dep $started $open $locked $idle 0 $going $true }\n" +
-      "'K ' + (W ([pscustomobject]@{ id = '7'; state = 'success'; lines = @('Real game run: failed. 22 of 38 steps passed.', 'Deployed') }) @('7') $false $false 0 $false)\n" +
-      "'L ' + (W $d @() $true $false 0 $false)\n" +
-      "'M ' + (W $d @() $false $true 0 $false)\n" +
-      "'N ' + (W $d @() $false $false 0 $true)\n";
+      "$d = [pscustomobject]@{ id = '7'; state = 'success' }\n" +
+      "function V($dep, $open, $locked, $going) { Get-WatchVerdict $dep $open $locked $going }\n" +
+      "'A ' + (V $d $false $false $false)\n" +
+      "'D ' + (V $d $true $false $false)\n" +
+      "'E ' + (V $d $false $true $false)\n" +
+      "'G ' + (V $d $false $false $true)\n" +
+      "'H ' + (V ([pscustomobject]@{ id = '8'; state = 'in_progress' }) $false $false $false)\n" +
+      "'I ' + (V $null $false $false $false)\n" +
+      "'J ' + (V ([pscustomobject]@{ id = '9'; state = $null }) $false $false $false)\n";
     const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
     const out = (r.stdout || '') + (r.stderr || '');
     const said = function (k) { const m = new RegExp('^' + k + ' (.*)$', 'm').exec(out); return m ? m[1].trim() : ''; };
-    yes('a new successful Deployment, nothing open, unlocked, idle: it runs', said('A') === 'run');
-    yes('a Deployment that has had its run is not run again', /has had its run/.test(said('B')));
-    yes('nor one it started a run for already', /was started for the newest Dev Deployment already/.test(said('C')));
+    yes('asked for, a successful Deployment, nothing open, unlocked: it runs', said('A') === 'run');
     yes('not over an open launcher or game', /launcher or the game is open/.test(said('D')));
     yes('not on the lock screen', /lock screen/.test(said('E')));
-    yes('not while somebody is using the PC', /somebody used the PC 3 minute/.test(said('F')));
     yes('not while its own run is going', /still going/.test(said('G')));
     yes('not before the Deployment has succeeded', /in_progress, not success/.test(said('H')));
     yes('and not with no Deployment', said('I') === 'no Dev Deployment');
     yes('a Deployment with no status yet is said so, not with a blank', said('J') === 'the newest Dev Deployment has no status yet');
-    yes('a run somebody asked for is made on a Deployment that has had its run or was started for', said('K') === 'run');
-    yes('an asked-for run still waits for an open game, a locked PC and its own run going',
-        /launcher or the game is open/.test(said('L')) && /lock screen/.test(said('M')) && /still going/.test(said('N')));
     if (said('A') !== 'run') { console.log(out.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
   }
 }
