@@ -54,25 +54,25 @@ const collectionHost = diagXaml.indexOf('x:Name="DiagCollection"');
 // Bring it up to date from Vortex was the first section here until #2627,
 // when Scan and Fix took it over; the section after the collection line is
 // the icon refresh now.
-const vortexHead = diagXaml.indexOf('Text="Refresh the shortcut icon"');
-const readingsHead = diagXaml.indexOf('Text="What the launcher can see right now"');
-yes('Diagnostics has the Ready to launch list, the collection host, and the maintenance section',
+const vortexHead = diagXaml.indexOf('x:Name="BtnIcons"');
+const readingsHead = diagXaml.indexOf('Text="What the launcher sees"');
+yes('Diagnostics has the Ready to launch list, the two-card collection host, and shortcut repair',
     statusList >= 0 && collectionHost >= 0 && vortexHead >= 0);
-yes('the collection host sits after StatusList and before the maintenance section',
-    statusList >= 0 && collectionHost > statusList && vortexHead > collectionHost);
-yes('the maintenance section is still above What the launcher can see right now',
-    vortexHead >= 0 && readingsHead > vortexHead);
+yes('the icon repair is now inside Scan and Fix, before the checklist and collection cards',
+    statusList > vortexHead && collectionHost > statusList);
+yes('the shortcut repair sits above What the launcher sees', vortexHead >= 0 && readingsHead > vortexHead);
 yes('the collection host is not under the readings heading',
     collectionHost >= 0 && readingsHead > collectionHost);
 
 const diag = PAGES.slice(PAGES.indexOf('static void BuildDiag()'));
 const draw = MODLIST.slice(MODLIST.indexOf('static void DrawCollectionCards()'));
 const hostClear = draw.indexOf('diagCollection.Children.Clear();');
-const added = draw.indexOf('diagCollection.Children.Add(CollectionStatusCard());');
+const added = draw.indexOf('diagCollection.Children.Add(vortex);');
 const card = diag.indexOf('DrawCollectionCards();');
 const readingsClear = diag.indexOf('diagReadings.Children.Clear();');
 const rows = diag.indexOf('diagReadings.Children.Add(ReadingRow(r));');
 yes('BuildDiag adds the collection card to the host after StatusList', card > 0 && hostClear >= 0 && added > hostClear);
+yes('both Vortex and Mod Organizer 2 are presented together', draw.includes('diagCollection.Children.Add(mo2);') && diagXaml.includes('ColumnDefinitions="*,*"'));
 yes('that add is not into DiagReadings, so the line cannot sit under the Vortex section',
     diag.indexOf('diagReadings.Children.Add(CollectionStatusCard());') < 0);
 yes('the host is filled before the readings are rebuilt',
@@ -105,10 +105,11 @@ const guard = SHELL.slice(SHELL.lastIndexOf('if (updateBar != null', noteAt), no
 yes('the note stays off while an update or the collection card owns the bar',
     guard.indexOf('!collectionBarUp') >= 0 && guard.indexOf('!updatePending') >= 0);
 
-// Play's own gate is unchanged but for the old update feed's hold, which
-// went with the feed (#5608): the note is not in it.
-const gate = /btnPlay\.IsEnabled = all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;/;
-yes('Play is enabled by exactly the same test as before', gate.test(SHELL));
+// Play's own gate: the note is not in it. held is what a refusal of the
+// server's own asks for (ServerAway, AskedOfYou), and the old update feed's
+// hold went with the feed (#5608).
+const gate = /btnPlay\.IsEnabled = termsAccepted && all && !held && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;/;
+yes('Play is enabled by its own holds, and the note is not one of them', gate.test(SHELL));
 
 // ---- the bar's button --------------------------------------------------------
 yes('the bar\'s button opens the collection for the note but not over an update',

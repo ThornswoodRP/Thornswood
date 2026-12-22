@@ -21,6 +21,9 @@
     C  with nothing refused, a picture is queued with its file and note, as
        before.
 
+  The gallery saves every picture as shot plus its kind (#7890), so each part
+  looks for the one shot.png after the site's stamp.
+
   Nothing leaves the machine. The scratch folder is removed at the end.
 */
 const fs = require('fs');
@@ -136,15 +139,15 @@ function submit(name) {
     refusing({ save: ['gallery-pending.json'] });
     let r = await submit('a.png');
     yes('the sender is answered 500 (' + r.status + ')', r.status === 500 && !(r.json && r.json.ok), r.body);
-    yes('the picture is not on the queue', !queued().some((n) => /-a\.png$/.test(n)));
-    yes('its file is gone (' + files().join(', ') + ')', !files().some((n) => /-a\.png$/.test(n)));
-    yes('and so is its note', !Object.keys(notes()).some((n) => /-a\.png$/.test(n)));
+    yes('the picture is not on the queue', !queued().some((n) => /-shot\.png$/.test(n)));
+    yes('its file is gone (' + files().join(', ') + ')', !files().some((n) => /-shot\.png$/.test(n)));
+    yes('and so is its note', !Object.keys(notes()).some((n) => /-shot\.png$/.test(n)));
 
     console.log('\nB. the queue refused, and the file will not delete:');
-    refusing({ save: ['gallery-pending.json'], unlink: ['-b.png'] });
+    refusing({ save: ['gallery-pending.json'], unlink: ['-shot.png'] });
     r = await submit('b.png');
     yes('the sender is answered 500 (' + r.status + ')', r.status === 500, r.body);
-    const b = files().find((n) => /-b\.png$/.test(n));
+    const b = files().find((n) => /-shot\.png$/.test(n));
     yes('the file is still there, as it would not delete', !!b);
     yes('and its note is marked removed, so the hourly sweep deletes it', !!b && !!(notes()[b] && notes()[b].removed));
     yes('and it is not on the queue', !!b && queued().indexOf(b) < 0);

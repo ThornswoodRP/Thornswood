@@ -6,9 +6,8 @@ What it does:
 
   Joins    draws a card and puts it in JOIN_CHANNEL, #welcome-travelers on
            the server Apply-Discord.py makes
-  Tickets  a panel in each ticket desk (TICKET_DESKS: #get-help,
-           #report-someone, #apply-to-playtest, #apply-for-a-seat and
-           #apply-for-staff), one private thread per
+  Tickets  a consolidated #tickets panel and the legacy application desks
+           (#apply-to-playtest, #apply-for-a-seat and #apply-for-staff), one private thread per
            ticket, and a copy pushed to the site so the inbox has it whether
            or not anybody was looking at Discord. #ticket-log is the council
            only channel closed tickets are written down in, and where a
@@ -113,12 +112,11 @@ Everything it needs is in env:
                    every half hour (#5184), default
                    C:\Thornswood-Admin\for-bot\github-token.json. Read at
                    each call; while it holds a token that has not ended, that
-                   is the token
-  GITHUB_TOKEN     the token used when that file has none: for the
-                   repository's issues, read and write: the rule comments and
-                   Report a problem (#3155) write. A secret, set only in
-                   bot.env.json. With neither, no #known-issues posts and no
-                   problems filed
+                   is the token, for the repository's issues, read and
+                   write: the rule comments and Report a problem (#3155)
+                   write. With none, no #known-issues posts and no problems
+                   filed. GITHUB_TOKEN in bot.env.json is no longer read
+                   (#6073)
   PROBLEM_LABELS   labels a filed problem gets, default Tester report,area: triage
   PROBLEM_CHANNEL  channel the Report a problem panel lives in, default
                    TEST_FINDINGS_CHANNEL
@@ -192,8 +190,10 @@ import bot_tickets  # noqa: E402,F401
 import bot_ticket_panels  # noqa: E402,F401
 import bot_rules_gate  # noqa: E402,F401
 import bot_pings  # noqa: E402,F401
+import bot_see_all  # noqa: E402,F401
 import bot_offices  # noqa: E402,F401
 import bot_factions  # noqa: E402,F401
+import bot_test_filters  # noqa: E402,F401
 import bot_testing  # noqa: E402,F401
 import bot_github  # noqa: E402,F401
 import bot_task_text  # noqa: E402,F401
@@ -204,6 +204,7 @@ import bot_notices  # noqa: E402,F401
 import bot_main_news  # noqa: E402,F401
 import bot_news  # noqa: E402,F401
 import bot_restarts  # noqa: E402,F401
+import bot_game_announcements  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
@@ -233,7 +234,8 @@ from bot_deletion import apply_deletion_requests  # noqa: E402
 # how it runs on the VPS.
 if __name__ == '__main__':
     if ('--setup-channels' in sys.argv or '--post-task' in sys.argv
-            or '--adopt-task' in sys.argv or '--forum-check' in sys.argv):
+            or '--adopt-task' in sys.argv or '--forum-check' in sys.argv
+            or '--backfill-test-filters' in sys.argv):
         raise SystemExit(run_cli(sys.argv[1:]))
     # Said here and not where the roots are written, so a tool that imports
     # bot.py reads nothing extra on its standard output.

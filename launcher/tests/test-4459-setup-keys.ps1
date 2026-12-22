@@ -23,9 +23,23 @@
        thread stops at its first step and writes nothing): focus moves to
        Close, and Esc then closes the window.
     5. A planted success (#5273): the next steps stay visible, Close takes
-       focus, and Enter closes setup and returns the installed folder.
+       focus, and Enter returns the installed folder.
+    6. Then (#7152) the window stays up saying Thornswood is opening, and
+       Esc and its X do not close it. While the launcher fetches the
+       person's settings from a slow stand-in site, off the window's thread,
+       the window says it is fetching them from thornswood.net, with the bar
+       moving. The launcher letting it go closes it.
+    7. An ordinary start with no install (#8483): a linked copy shows the
+       start window, titled Thornswood and saying it is fetching the
+       settings from thornswood.net with the bar moving, while a slow
+       stand-in site answers off the window's thread; it closes once the
+       launcher's own window is up. An unlinked copy shows no window.
 
-  No screen is needed, so it runs on Linux and Windows alike.
+  No screen is needed. The keyboard cases run on Linux and Windows. On
+  Windows, the same driver also presses the actual Install button over a
+  scratch Steam copy and package. It checks the payload and root record,
+  the Shell handoff after Close, and the missing-client refusal with no
+  handoff. It does not start the launcher or game.
 
   Builds under out\harness\ (which git ignores) and deletes its own folder.
 #>
@@ -36,6 +50,9 @@ $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
     if ($cond) { $script:pass++; Write-Host "PASS  $what" } else { $script:fail++; Write-Host "FAIL  $what" }
 }
+
+$shellSource = [IO.File]::ReadAllText((Join-Path $launcherRepo 'launcher/app/Shell.cs'))
+Yes 'first startup passes the setup result to the same handoff the headless test drives' ($shellSource.Contains('RunSetup(new InstallWindow(), RunLauncher);'))
 
 Yes ('the .NET SDK the launcher builds with is on this machine (' + $LauncherDotnet + ')') (Test-Path -LiteralPath $LauncherDotnet)
 if (Test-Path -LiteralPath $LauncherDotnet) {
@@ -55,14 +72,19 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
             if (-not $built) { Write-Host ('      ' + $said.Trim()) }
             Yes 'the headless window builds against that launcher' $built
             if ($built) {
-                $lines = @(& $LauncherDotnet $exe 'setup-keys' 2>&1 | ForEach-Object { [string]$_ })
-                $code = $LASTEXITCODE
-                foreach ($l in $lines) {
-                    if ($l -match '^PASS  (.*)$') { Yes $Matches[1] $true }
-                    elseif ($l -match '^FAIL  (.*)$') { Yes $Matches[1] $false }
-                    else { Write-Host $l }
+                $modes = @{ 'setup-keys' = 12 }   # 8 keyboard checks, the three of #7152 and the one of #8483
+                if ($OnWindows) { $modes['setup-handoff'] = 2 }
+                else { Write-Host 'SKIP  the real install checks for a Windows drive letter' }
+                foreach ($mode in $modes.Keys) {
+                    $lines = @(& $LauncherDotnet $exe $mode 2>&1 | ForEach-Object { [string]$_ })
+                    $code = $LASTEXITCODE
+                    foreach ($l in $lines) {
+                        if ($l -match '^PASS  (.*)$') { Yes $Matches[1] $true }
+                        elseif ($l -match '^FAIL  (.*)$') { Yes $Matches[1] $false }
+                        else { Write-Host $l }
+                    }
+                    Yes "$mode ran every check" ($code -eq 0 -and @($lines -match '^PASS  ').Count -eq $modes[$mode])
                 }
-                Yes 'the setup window was worked from the keyboard and every check in it ran' ($code -eq 0 -and $lines.Count -gt 0)
             }
         } finally {
             Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

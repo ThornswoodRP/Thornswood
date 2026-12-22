@@ -17,10 +17,17 @@
   the moment it began, and stop what is left at their end through a job
   object every process they start is in.
 
+  #8140. test-bot-service.ps1 did the same at its end with the numbers its
+  stand-in bots wrote in bot.pid and child.pid, and on 6 Dec 2026 ended
+  test-deploy-gamemode-swaps.ps1 with exit -1 beside it on the gate. It
+  enters a run job too, ends with Stop-RunJob, and reads a bot's number as
+  running only while the process holding it is in that job.
+
   HOW.
     1. Read, not run: neither harness stops a process by a number it wrote
        down, both stand-in schedulers stop and look up a task's process by
-       its mark, and both end with Stop-RunJob.
+       its mark, and both end with Stop-RunJob; test-bot-service.ps1 stops
+       no bot by its number, ends with Stop-RunJob, and asks the job.
     2. Run, wherever PowerShell runs: a process's mark finds it; a mark with
        its number and another start (the number given to someone else) does
        not, and stopping that mark leaves the process running, where
@@ -71,14 +78,33 @@ Yes 'test-deploy-swaps.ps1 says a service is running only while its marked proce
     $swaps.Contains('if ($t.Mark) { $up = [bool](Find-MarkedProcess $t.Mark) }'))
 Yes '  and its bot stop stops what it found by its mark' ($swaps.Contains('Stop-MarkedProcess (Get-ProcessMark $p)'))
 
+# #8140: test-bot-service.ps1 stopped the numbers in its stand-in bots'
+# bot.pid and child.pid at its end, after the bots had ended, and on 6 Dec
+# 2026 that ended test-deploy-gamemode-swaps.ps1 with exit -1 on the gate.
+$bs = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'test-bot-service.ps1'))
+Yes 'test-bot-service.ps1 stops no process by a number its bots wrote down' (
+    $bs -notmatch 'Stop-Process -Id \(\[int\]\(Get-Content')
+Yes '  it enters a run job before it starts a bot, and ends with Stop-RunJob' (
+    $bs.Contains(". (Join-Path `$PSScriptRoot 'OwnProcesses.ps1')") -and $bs.Contains('if ($OnWindows) { $script:runJob = Enter-RunJob }') -and
+    $bs.Contains('    Stop-RunJob $script:runJob') -and
+    $bs.IndexOf('$script:runJob = Enter-RunJob') -lt $bs.IndexOf('$h = StartHost'))
+Yes '  and a bot''s number reads as running only while the process holding it is in that job' (
+    $bs.Contains('[ThornswoodRunJob]::Holds($script:runJob, $q.Handle)'))
+
 # ---- 2. marks -----------------------------------------------------------------
 . (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 $ps = Get-BoxPowerShell
+# A sleeper shares this harness's console. Start-Process -WindowStyle Hidden
+# gave each its own, and so a conhost of its own in the gate's job: killing
+# the sleeper left that conhost to end on its own, and when the harness ended
+# first the gate found it still running ("left conhost running", 21 Dec,
+# Build check run 50783113649, share 3 of 4).
 function Sleeper {
-    $o = @{ FilePath = $ps; ArgumentList = @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120'); PassThru = $true }
-    if ($OnWindows) { $o.WindowStyle = 'Hidden' }
-    Start-Process @o
+    $si = [Diagnostics.ProcessStartInfo]::new($ps)
+    foreach ($w in '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120') { $si.ArgumentList.Add($w) }
+    $si.UseShellExecute = $false
+    [Diagnostics.Process]::Start($si)
 }
 $started = New-Object System.Collections.Generic.List[object]
 try {
@@ -98,13 +124,13 @@ try {
     Yes '  and then its mark finds nothing' (-not (Find-MarkedProcess $mark))
 
     # What the stand-ins did until #8130: the book said a number, and the
-    # stop ended whatever held it. Here the book's number is b's.
+    # stop ended whatever held it. Here that number is b's, held by this
+    # harness, so it can be nobody else's (#7922).
     $b = Sleeper; $started.Add($b)
-    $book = [pscustomobject]@{ Pid = $b.Id }
-    Stop-Process -Id ([int]$book.Pid) -Force -ErrorAction SilentlyContinue
+    Stop-Process -Id $b.Id -Force -ErrorAction SilentlyContinue
     Yes 'by the number alone, as the stand-ins stopped, whatever holds it is ended' ($b.WaitForExit(10000))
 } finally {
-    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }
+    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill(); $null = $p.WaitForExit(10000) } } catch { } }
 }
 
 if (-not $OnWindows) {
@@ -159,7 +185,7 @@ Set-Content -LiteralPath $said -Value ('{0} {1} {2} {3}' -f $kid.Id, $kid.HasExi
     Yes '  and the one that one started' ($words.Count -eq 4 -and $words[3] -eq 'True')
     Yes '  and leaves a process it did not start running' (-not $outside.HasExited)
 } finally {
-    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }
+    foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill(); $null = $p.WaitForExit(10000) } } catch { } }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 Done

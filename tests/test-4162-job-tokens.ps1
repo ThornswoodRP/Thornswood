@@ -109,7 +109,7 @@ $Pushes = @{}
 # Every write of the jobs in nightly.yml and the release workflows, each
 # measured from the job's own steps (#4162, read on main 0412fe8). A job of
 # these workflows not named holds no write.
-$Scope = @('nightly.yml', 'merge-release.yml', 'promote-main.yml', 'release-files.yml', 'release-notes.yml', 'frida-sources.yml', 'git-ref.yml', 'deploy-agent.yml')
+$Scope = @('nightly.yml', 'merge-release.yml', 'hotfix.yml', 'promote-main.yml', 'release-files.yml', 'release-notes.yml', 'frida-sources.yml', 'git-ref.yml', 'deploy-agent.yml')
 $Writes = [ordered]@{
     # Nightly-Issue.ps1 opens, comments on and closes "Nightly checks failed".
     'nightly.yml/board'           = @('issues')
@@ -126,13 +126,28 @@ $Writes = [ordered]@{
     # that may write Contents (contents); POST deployments to Content when
     # there is no draft yet (deployments).
     'merge-release.yml/content'   = @('contents', 'deployments')
+    # The hotfix's two tags, and drafts in the list of Releases (contents).
+    'hotfix.yml/make'             = @('contents')
+    # As merge-release.yml's content job.
+    'hotfix.yml/content'          = @('contents', 'deployments')
+    # As merge-release.yml's release job; its Deployment is the try job's,
+    # and it starts no other run.
+    'hotfix.yml/release'          = @('attestations', 'contents', 'id-token', 'packages')
+    # POST deployments to Hotfix (deployments).
+    'hotfix.yml/try'              = @('deployments')
     # gh release create/upload/edit of main-<tag> (contents); POST
     # deployments to Main (deployments).
     'promote-main.yml/deploy'     = @('contents', 'deployments')
+    # gh workflow run engine-pin.yml once Main runs the Release (#6464).
+    'promote-main.yml/notice'     = @('actions')
+    # promote-on-dev.yml, started once a hotfix is decided (#9810).
+    'promote-main.yml/next'       = @('actions')
     # Promote-Waits.ps1 opens, comments on and closes the "notice: main
-    # approval" issue, and makes that label the first time.
-    'promote-main.yml/waits'      = @('issues')
-    'promote-main.yml/decided'    = @('issues')
+    # approval" issue, and makes that label the first time (issues); it
+    # comments on, reopens or opens the standing draft pull request with that
+    # label, which wakes the Desk (pull-requests).
+    'promote-main.yml/waits'      = @('issues', 'pull-requests')
+    'promote-main.yml/decided'    = @('issues', 'pull-requests')
     # Publish-ReleaseFiles.ps1: a draft Release, its files, then published.
     'release-files.yml/files'     = @('contents')
     # Publish-FridaSources.ps1: the same, for the sources' Release.

@@ -51,20 +51,6 @@ function read(rel) {
   return fs.readFileSync(path.join(REPO_DIR, rel), 'utf8').split(CR).join('');
 }
 
-/* A gain node that records what it was set to, whether ramped or assigned. */
-function gainNode() {
-  return {
-    gain: { value: 1, setTargetAtTime: function (v) { this.value = v; } },
-    connect: function (x) { return x; }
-  };
-}
-function pannerNode() {
-  return {
-    positionX: { value: 0 }, positionY: { value: 0 }, positionZ: { value: 0 },
-    connect: function (x) { return x; }
-  };
-}
-
 /* Me as profile 1, in cell c, at the origin, facing north. */
 const ME = 1;
 function here(extra) {
@@ -199,14 +185,14 @@ async function launcherSide() {
 // ------------------------------------------------ the game's own page
 /*
   Loaded whole, with a line added before its last close so the harness can
-  reach the connections and the positions it keeps inside its closure. The
-  file on disk is not touched.
+  reach the positions it keeps inside its closure. The file on disk is not
+  touched. The page plays nothing since #7002: it hands the list on and hides
+  a muted person's speaking mark.
 */
 function gamePage() {
   let src = read('game/ui/thornswood-voice.js');
   const end = src.lastIndexOf('})();');
-  const hook = '  window.__t = { conns: conns, setWho: function (w) { lastWho = w; }, ' +
-               'cfg: cfg, place: place, setCtx: function (c) { ctx = c; } };\n';
+  const hook = '  window.__t = { setWho: function (w) { lastWho = w; }, cfg: cfg };\n';
   src = src.slice(0, end) + hook + src.slice(end);
   const sent = [];
   const el = function () {
@@ -251,26 +237,23 @@ function mutedSent(sent) {
       !!mutedSent(g.sent) && mutedSent(g.sent)[1] === '');
 
   /*
-    THE ENTRY'S doneWhen, as written: setMuted(123, true), then the placement
-    loop with profile 123 in the same cell at zero distance leaves the gain at
-    0. The reviewer measured this call doing nothing, because setMuted took
-    only a whole list and a number is not one.
+    setMuted(123, true), with profile 123 talking in the same cell at zero
+    distance: the launcher is told, and their speaking mark goes. The
+    reviewer measured this call doing nothing, because setMuted took only a
+    whole list and a number is not one.
   */
   g.t.cfg.profileId = ME;
-  g.t.setCtx({ currentTime: 0 });
-  const rec = { profileId: 123, gain: gainNode(), panner: pannerNode(), mode: 'local', dist: 0 };
-  g.t.conns.set(9, rec);
-  g.t.setWho(here({ 123: BESIDE }));
+  g.t.setWho(here({ 123: { pos: [0, 0, 0], angleZ: 0, cell: 'c', talk: 1, actor: 0xff000123, mode: 'local' } }));
+  g.V.setMuted({});
+  const marks = () => { const m = g.sent.filter((a) => a[0] === 'thornswood-front'); return m.length ? m[m.length - 1][1] : ''; };
+  yes('unmuted and talking beside you, they have a mark', /4278190371/.test(marks()));
   g.V.setMuted(123, true);
-  g.t.place();
   yes('setMuted(123, true) mutes profile 123', g.V.isMuted(123));
-  yes('and the loop leaves their gain at 0 in your cell at zero distance',
-      rec.gain.gain.value === 0);
+  yes('and their mark goes', marks() === 'marks:[]');
   yes('and the launcher is told', !!mutedSent(g.sent) && mutedSent(g.sent)[1] === '123');
 
   g.V.setMuted(123, false);
-  g.t.place();
-  yes('setMuted(123, false) unmutes them', !g.V.isMuted(123) && rec.gain.gain.value > 0);
+  yes('setMuted(123, false) unmutes them, and the mark is back', !g.V.isMuted(123) && /4278190371/.test(marks()));
   yes('and the launcher is told that as well',
       !!mutedSent(g.sent) && mutedSent(g.sent)[1] === '');
 
@@ -328,16 +311,16 @@ function plugin() {
 
   pl.page('thornswood-voice-muted', '123 456');
   yes('the plugin writes the list where the launcher reads push to talk',
-      pl.files[GAME] === '123 456' && pl.files[PROFILE] === '123 456');
+      pl.files[GAME] === '123 456\n' && pl.files[PROFILE] === '123 456\n');
 
   pl.page('thornswood-voice-muted', '');
-  yes('and writes an empty list over it on an unmute', pl.files[GAME] === '');
+  yes('and writes an empty list over it on an unmute', pl.files[GAME] === '\n');
 
   pl.page('thornswood-voice-muted', '12;del 3"\n');
-  yes('only digits and single spaces reach the file', pl.files[GAME] === '12 3');
+  yes('only digits and single spaces reach the file', pl.files[GAME] === '12 3\n');
 
   pl.page('thornswood-voice', 'mode | yell');
-  yes('its ordinary log lines are not taken for a mute list', pl.files[GAME] === '12 3');
+  yes('its ordinary log lines are not taken for a mute list', pl.files[GAME] === '12 3\n');
 
   /*
     A list left behind by another character is replaced by this session's
@@ -347,20 +330,21 @@ function plugin() {
   fresh.files[GAME] = '999';
   fresh.page('thornswood-voice-muted', '');
   yes('the first list of a session is always written, even an empty one',
-      fresh.files[GAME] === '');
+      fresh.files[GAME] === '\n');
 }
 
 // ------------------------------------------------------ the launcher side
 function launcherText() {
   const cs = read('launcher/app/Voice.cs');
   yes('Voice.cs reads voice-muted.txt from the channel folders',
-      /Path\.Combine\(d, "voice-muted\.txt"\)/.test(cs) && /foreach \(string d in dirs\)/.test(cs));
+      /FromGame\(dirs, "voice-muted\.txt"\)/.test(cs) &&
+      /static string FromGame\(string\[\] dirs, string name\)\s*\{\s*foreach \(string d in dirs\)/.test(cs));
   yes('and hands the line to the voice session',
       /VoiceSession s = session;\s*if \(s != null\) s\.Muted\(now\);/.test(cs));
   yes('on every pass of the file channel, ahead of push to talk\'s continue',
       /PassMuted\(dirs\);[\s\S]*?string\[\] bits = now\.Split/.test(cs));
-  yes('and again whenever voice is configured from the start, which starts it with nobody muted',
-      /static void Configure\(Action<string> log\)\s*\{\s*\/\/[^\n]*\n\s*mutedSeen = null;/.test(cs));
+  yes('and a new native voice session asks the file channel to replay the mute list',
+        /if \(session == null\)\s*\{[\s\S]*?new VoiceSession\([^;]+;\s*session = opened;\s*voiceGame = watch;\s*mutedSeen = null;/.test(cs));
 
   const rules = read('scripts/release/Ship-Rules.ps1');
   const machine = /\$ShipMachineFiles = @\(([\s\S]*?)\n\)/.exec(rules);

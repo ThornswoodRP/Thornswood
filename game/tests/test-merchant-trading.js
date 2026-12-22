@@ -127,6 +127,29 @@ function roleAction(box,verb,name='Iron Ingot') {
     .concat(verb==='supply'?[]:['1']).concat(name.split(' '))});
 }
 const roleMarket={catalog:prices.catalog,quote(hold,name){return name==='Free Salt'?{buy:1,sell:2}:prices.quote(hold,name);}};
+{
+  const dish='Venison Chop', desc='722bd:Skyrim.esm', quality=require('../data/food-groups.json').quality;
+  const original=parseInt(desc,16), ordinary=require('../data/cooked-dishes.json')[desc], fine=parseInt(quality.fine[desc],16);
+  const merchant=service({on:true},250,undefined,{
+    catalog:()=>[{name:dish,buy:3,sell:5}],quote:()=>({buy:3,sell:5})
+  },{
+    ...roleConfig('Cook'),
+    roleTables:{...roleConfig('Cook').roleTables,Cook:{buy:[original],sell:[original],supply:[]}},
+    baseDish:record=>record===ordinary||record===fine ? original : 0,
+    resolve:name=>name===dish?{name:dish,baseId:original}:null
+  });
+  Object.assign(merchant.world.inv[10],{[ordinary]:1,[fine]:1});
+  assert.equal(open(merchant.api).view.offers[0].carried,2);
+  assert.match(roleAction(merchant,'sell',dish).text,/sold/i);
+  assert.match(roleAction(merchant,'sell',dish).text,/sold/i);
+  assert.deepEqual(merchant.purses.read(1).stock.map(row=>row.baseId).sort(),[ordinary,fine].sort());
+  assert.equal(open(merchant.api).view.offers[0].stock,2);
+  assert.match(roleAction(merchant,'buy',dish).text,/bought/i);
+  assert.match(roleAction(merchant,'buy',dish).text,/bought/i);
+  assert.equal(merchant.world.inv[10][ordinary],1);
+  assert.equal(merchant.world.inv[10][fine],1);
+  assert.equal(merchant.world.inv[10][original],undefined);
+}
 for(const role of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
   const configured=service({on:true},250,undefined,roleMarket,roleConfig(role));
   assert.equal(configured.api.questRole(1),role);
@@ -341,6 +364,7 @@ let box = service(native, 250);
 let opened = open(box.api);
 assert.equal(opened.view.open, true);
 assert.equal(opened.view.purse, 250);
+assert.equal(opened.view.gold, 40, "the view supplies this character's actual gold");
 assert.equal(opened.view.transfer, true);
 assert.equal(opened.view.offers[0].stock, 0);
 assert.equal(opened.view.offers[0].carried, 8, 'the server supplies the carried count for a quoted item');
@@ -368,6 +392,7 @@ assert.match(alias.api.command({actorId:10,profileId:7,parts:['/merchant','sell'
 const suppliedAlias=alias.api.command({actorId:10,profileId:7,parts:['/merchant','supply','iron','ingots']});
 assert.match(suppliedAlias.text,/Sold 5/);
 assert.equal(suppliedAlias.view.supply[0].ready,false,'an alias uses the canonical completed supply cooldown');
+assert(suppliedAlias.view.supply[0].waitUntil > suppliedAlias.view.at, 'the view includes the exact server cooldown deadline');
 let liveBuy=3;
 const changedQuote=service({on:true},250,undefined,{catalog:prices.catalog,quote(){return {buy:liveBuy,sell:5};}});
 open(changedQuote.api);liveBuy=2;
@@ -907,6 +932,31 @@ finalCase('production publication checks after serialization',()=>{
   const writes=[];vm.runInNewContext(push,{trading:b.api,mp:{set:(...args)=>writes.push(args)},property:'view',log:()=>{}});
   armed=true;b.api.push(10,view);
   assert.deepEqual(writes,[]);
+});
+finalCase('admin contributions use carried inventory, exact ledger revision and durable receipt recovery',()=>{
+  const native={on:true,fail:'stuck'},b=service(native,250),ref='1:Skyrim.esm';
+  let allowed=true;const guard=()=>allowed;
+  let casSales=0;b.world.transfer.casSale=()=>{casSales++;throw Error('wrong sale credit path');};
+  const offer=(api,rev,kind,count,item)=>api.contribute(10,7,1,ref,rev,kind,count,item,guard);
+  allowed=false;assert.equal(offer(b.api,0,'fund',10,'').accepted,false);allowed=true;
+  assert.equal(offer(b.api,1,'fund',10,'').accepted,false);
+  assert.equal(offer(b.api,0,'fund',40000,'').accepted,false);
+  assert.equal(offer(b.api,0,'restock',1,'Gold').accepted,false);
+  assert.equal(b.purses.read(1).purse,250);
+  const goldBefore=b.world.inv[10][15],goodsBefore=b.world.inv[10][100];
+  assert.equal(offer(b.api,0,'fund',10,'').accepted,true);
+  assert.equal(b.world.inv[10][15],goldBefore-10);assert.equal(b.purses.read(1).purse,250);
+  assert.equal(offer(b.api,0,'fund',10,'').accepted,false);
+  b.api.shutdown();b.world.save();let restored=trading.createMerchantTrading(b.deps);restored.recover();
+  assert.equal(b.purses.read(1).purse,260);assert.equal(b.world.inv[10][15],goldBefore-10);
+  restored.shutdown();b.world.save();restored=trading.createMerchantTrading(b.deps);restored.recover();assert.equal(b.purses.read(1).pending,null);
+  assert.equal(offer(restored,b.purses.read(1).revision,'restock',2,'Iron Ingot').accepted,true);
+  assert.equal(b.world.inv[10][100],goodsBefore-2);assert.equal(b.purses.read(1).stock.length,0);
+  restored.shutdown();b.world.save();restored=trading.createMerchantTrading(b.deps);restored.recover();
+  assert.equal(b.purses.read(1).stock[0].count,2);assert.equal(b.purses.read(1).purse,260);
+  restored.shutdown();b.world.save();restored=trading.createMerchantTrading(b.deps);restored.recover();
+  assert.equal(b.purses.read(1).pending,null);assert.equal(casSales,0);assert.equal(b.world.inv[10][100],goodsBefore-2);
+  assert.equal(offer(restored,b.purses.read(1).revision,'restock',2,'Iron Ingot').accepted,true);
 });
 assert.deepEqual(finalFailures,[]);
 console.log('PASS merchant trading quotes, stock, depletion, supply, reach and native gate');

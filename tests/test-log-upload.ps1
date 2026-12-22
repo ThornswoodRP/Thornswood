@@ -73,10 +73,13 @@ function Lift([string]$sig) {
 $want = [ordered]@{
   Escape        = 'static string Escape('
   PendingSince  = 'static DateTime PendingSince('
+  PendingSession = 'static string PendingSession('
+  ClearPending  = 'static void ClearPending('
   CrashLogSince = 'static string CrashLogSince('
   Scrub         = 'static string Scrub('
   ScrubFor      = 'static string ScrubFor('
   ReadLogTail   = 'static string ReadLogTail('
+  ReadLogEnds   = 'static string ReadLogEnds('
   CrashLogText  = 'static string CrashLogText('
   CrashLogHead  = 'static string CrashLogHead('
 }
@@ -96,7 +99,7 @@ $code = "using System;`nusing System.Globalization;`nusing System.IO;`nusing Sys
         "using System.Text.RegularExpressions;`n" +
         "static class Swallow { public static void Note(string where, Exception e) { } }`n" +
         "static class CrashDump { public static string Beside(string l) { string d = Path.ChangeExtension(l, `".dmp`"); return File.Exists(d) ? d : null; } }`n" +
-        "public static class $name`n{`nconst int LogTailBytes = 192 * 1024;`n" +
+        "public static class $name`n{`nconst int LogTailBytes = 192 * 1024;`npublic static string PendingFile;`nstatic readonly object pendingLock = new object();`n" +
         ($parts -join "`n") + "`n}`n"
 $T = $null
 if (-not $OnWindows) {
@@ -165,9 +168,20 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
   [IO.File]::SetLastWriteTimeUtc($pending, $start)
   if ($T -and $have.PendingSince) {
     Yes 'the start is read off the pending marker' ($T::PendingSince($pending, '0123456789abcdef0123456789abcdef') -eq $start)
+    Yes 'a reopened launcher can read the original session from its marker' ($T::PendingSession($pending) -eq '0123456789abcdef0123456789abcdef')
+    Yes 'no original session is inferred when the marker is absent' ($T::PendingSession((Join-Path $root 'nothing.txt')) -eq '')
+    $invalid = Join-Path $root 'invalid-pending.txt'
+    [IO.File]::WriteAllText($invalid, 'not a session id')
+    Yes 'invalid session markers are ignored' ($T::PendingSession($invalid) -eq '')
+    $T::PendingFile = $pending
+    $T::ClearPending('ffffffffffffffffffffffffffffffff')
+    Yes 'the previous upload receipt leaves the newer session marker intact' (
+      ($T::PendingSession($pending) -eq '0123456789abcdef0123456789abcdef') -and [IO.File]::GetLastWriteTimeUtc($pending) -eq $start)
     Yes 'a marker left by another session dates nothing' ($T::PendingSince($pending, 'ffffffffffffffffffffffffffffffff') -eq [DateTime]::MinValue)
     Yes 'no marker dates nothing' ($T::PendingSince((Join-Path $root 'nothing.txt'), '0123456789abcdef0123456789abcdef') -eq [DateTime]::MinValue)
     Yes 'no session id dates nothing' ($T::PendingSince($pending, '') -eq [DateTime]::MinValue)
+    $T::ClearPending('0123456789abcdef0123456789abcdef')
+    Yes 'the matching upload receipt removes its own marker' (!(Test-Path -LiteralPath $pending))
   }
 
   # ---- which crash log ------------------------------------------------------
@@ -218,6 +232,17 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
       $sent2 -match '^Sent by the launcher: this session crashed\.' -and $sent2 -match ('crash-2026-10-06-18-03-32\.log, ' + $crashText.Length + ' bytes') -and
       $sent2.EndsWith($crashText) -and $sent2 -match 'There is no crash snapshot beside it')
     Yes 'no crash log is nothing to send' ($T::CrashLogText('') -ceq '')
+    $longCrash = Join-Path $skse 'crash-2026-10-06-18-05-32.log'
+    $firstFrames = "Skyrim SSE v1.6.1170`nUnhandled exception EXCEPTION_ACCESS_VIOLATION`nPROBABLE CALL STACK:`n  [0] SkyrimSE.exe+02E87CE`n"
+    $footer = "LAST MODULE AT EXIT`n"
+    [IO.File]::WriteAllText($longCrash, $firstFrames + ("  Repeated diagnostic payload`n" * 12000) + $footer)
+    $sentLong = $T::CrashLogText($longCrash)
+    Yes 'a long crash report keeps the exception and first stack frames' (
+      $sentLong.Contains('Unhandled exception EXCEPTION_ACCESS_VIOLATION') -and
+      $sentLong.Contains('[0] SkyrimSE.exe+02E87CE'))
+    Yes 'the same report keeps its tail and stays inside the existing upload budget' (
+      $sentLong.EndsWith($footer) -and
+      [Text.Encoding]::UTF8.GetByteCount($sentLong) -lt (193 * 1024))
 
     # And the site, reading what the launcher sends for the empty one, marks
     # the session: server.js's own crashOf and readTrouble, lifted by text.
@@ -337,8 +362,8 @@ console.log(f ? (f.level + '|' + f.why + '|' + f.line) : 'NONE');
 
   # ---- the upload uses them -------------------------------------------------
   # By text, because SessionLogs itself needs the whole launcher around it.
-  $at = $src.IndexOf('public static void SessionLogs()')
-  $end = if ($at -ge 0) { $src.IndexOf('int code = PostJson(', $at) } else { -1 }
+  $at = $src.IndexOf('public static Action CaptureSessionLogs(')
+  $end = if ($at -ge 0) { $src.IndexOf('static void SendSessionLogs(', $at) } else { -1 }
   $body = if ($at -ge 0 -and $end -gt $at) { $src.Substring($at, $end - $at) } else { '' }
   Yes 'every log goes through Scrub before it is sent, the crash log with the launcher''s line on it (#2319)' (
     $body.Contains('Scrub(want[i][0] == "crash.log" ? CrashLogText(want[i][1]) : ReadLogTail(want[i][1]))'))
@@ -349,10 +374,33 @@ console.log(f ? (f.level + '|' + f.why + '|' + f.line) : 'NONE');
   Yes 'the report zip''s summary names neither the Windows account nor the PC (#3627)' (
     ($diag.IndexOf('Environment.UserName') -lt 0) -and ($diag.IndexOf('Environment.MachineName') -lt 0))
   Yes 'the crash log is picked from the SKSE folder by the session start' `
-    ($body.Contains('CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, session))'))
+    ($body.Contains('CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id))'))
   Yes 'skyrim-platform.log is read from the SKSE folder' `
     ($body.Contains('Path.Combine(Files.SkseLogDir, "skyrim-platform.log")'))
-  Yes 'a log that would take the body past what the site reads is left out' ($body.Contains('> LogBodyMax) continue;'))
+  Yes 'a log that would take the body past what the site reads is left out' ($src.Contains('> LogBodyMax) continue;'))
+  $shell = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\Shell.cs'))
+  Yes 'startup adopts a running session and only sends pending logs if no game is running' (
+    $shell -match '(?s)playing = Checks\.GameStillRunning\(\);\s*if \(playing\)\s*\{\s*Discord\.ResumePendingSession\(\);.*?\}\s*else\s*\{[^}]*?Task\.Run\(\(\) => Discord\.CapturePendingLogs\(\)\)' -and
+    [regex]::Matches($shell, 'Discord\.CapturePendingLogs').Count -eq 1)
+  Yes 'startup recovery sends the old id without replacing the current session' (
+    $src -match '(?s)public static Action CapturePendingLogs\(\).*?string id = PendingSession\(PendingFile\);.*?CaptureSessionLogs\(id\);' -and
+    $src -notmatch 'string was = session;')
+  Yes 'a late receipt cannot clear a pending marker for a different session' (
+    $src -match '(?s)static void ClearPending\(string id\).*?lock \(pendingLock\).*?PendingSession\(PendingFile\) == id.*?File.Delete\(PendingFile\);')
+  $play = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\ShellPlay.cs'))
+  Yes 'Play waits only for the previous log data to be captured, before starting Skyrim' (
+    $play -match '(?s)static async Task PlayAsync\(\).*?await sessionLogCapture;.*?Process.Start\(psi\);' -and
+    $play -match '(?s)static async Task SendCapturedSessionLogs\(Task<Action> capture\).*?await capture\.ConfigureAwait\(false\).*?await Task\.Run\(send\)')
+  Yes 'the end snapshots its session id, character list and logs before scheduling the post' (
+    $shell -match '(?s)string endBody = Discord\.SessionEndBody\(playedAs, ranFor, "quit"\);.*?string endedSession = Discord\.SessionId;.*?sessionLogCapture = capture;.*?ThreadPool\.QueueUserWorkItem.*?Discord\.SessionEnd\(endBody\);.*?SendCapturedSessionLogs\(capture\)')
+  Yes 'the deferred log post receives only captured file data and handles readiness checks itself' (
+    !$body.Contains('IssuesJson()') -and !$body.Contains('ChecksJson()') -and
+    $body.Contains('return () => SendSessionLogs(id, ticket, logs);') -and
+    $src.IndexOf('Append(IssuesJson())', $end) -gt $end -and $src.IndexOf('Append(ChecksJson())', $end) -gt $end)
+  Yes 'clearing an old game finishes its session before a fast Play can replace it' (
+    $play -match '(?s)static async Task<bool> ClearStuckGame\(.*?await CloseGameAway\(\).*?if \(playing && !Checks\.GameStillRunning\(\)\) FinishGameSession\(\);' -and
+    $play -match '(?s)await OffThread\(delegate \{ Swap\.Apply\(\); \}\);\s*await sessionLogCapture;\s*playing = true;' -and
+    $shell -match '(?s)static void FinishGameSession\(\)\s*\{\s*if \(!playing\) return;\s*playing = false;')
 }
 finally {
   Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue

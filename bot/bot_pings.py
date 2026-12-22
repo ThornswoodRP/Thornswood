@@ -42,9 +42,9 @@ from bot_rules_gate import MEMBER_IDS, MEMBER_NAMES, keeps_more
 PING_CHANNEL = [n.strip().lower() for n in
                 os.environ.get('PING_CHANNEL', 'welcome').split(',') if n.strip()]
 # key, role name, button label
-PINGS = [('updates', 'Updates Pings', 'Updates pings'),
-         ('announcements', 'Announcements Pings', 'Announcements pings'),
-         ('roleplay-connections', 'Roleplay Connections Pings', 'Roleplay connections pings')]
+PINGS = [('updates', 'Updates Pings', 'Updates'),
+         ('announcements', 'Announcements Pings', 'Announcements'),
+         ('roleplay-connections', 'Roleplay Connections Pings', 'Roleplay Connections')]
 UPDATES_PING_ROLE = 'Updates Pings'
 ANNOUNCEMENTS_PING_ROLE = 'Announcements Pings'
 

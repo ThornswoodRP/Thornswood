@@ -20,7 +20,10 @@ var bannerVideo = document.querySelector('video.art'), bannerMotion = document.g
 if (bannerVideo && bannerMotion) {
   var bannerAsked = false;
   bannerMotion.hidden = false;
-  function motionLabel() { bannerMotion.textContent = bannerVideo.paused ? 'Play background animation' : 'Pause background animation'; }
+  function motionLabel() {
+    bannerMotion.setAttribute('aria-label', bannerVideo.paused ? 'Play background animation' : 'Pause background animation');
+    bannerMotion.innerHTML = '<span aria-hidden="true">' + (bannerVideo.paused ? '&#9654;' : '&#10074;&#10074;') + '</span>';
+  }
   bannerVideo.addEventListener('play', motionLabel);
   bannerVideo.addEventListener('pause', motionLabel);
   bannerMotion.addEventListener('click', function () {
@@ -38,7 +41,7 @@ if (bannerVideo && bannerMotion) {
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).
-function narrow(){ return window.matchMedia('(max-width:1080px)').matches; }
+function narrow(){ return window.matchMedia('(max-width:1240px)').matches; }
 function shut(){ if (narrow()) { nav.hidden = true; burger.setAttribute('aria-expanded','false'); burger.setAttribute('aria-label','Open menu'); } else { nav.hidden = false; } }
 shut();
 window.addEventListener('resize', shut);
@@ -69,6 +72,38 @@ var here = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
 // site/lib/pages.js, which site/tests/test-age-gate.js holds the same.
 var AGE_PAGES = { '/downloads': 1, '/join': 1 };
 
+/* The public header is cached. Ask for identity on this browser only. */
+(function publicSignIn() {
+  var box = document.getElementById('navAccount');
+  var link = document.getElementById('navSignIn');
+  if (!box || !link) return;
+  link.href = '/auth/discord?back=' + encodeURIComponent(here);
+  fetch('/api/hello', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (me) {
+    if (!me.name) return;
+    // The name is a word here, not a link: there is no account page.
+    var face = document.createElement('span'), name = document.createElement('span');
+    face.className = 'nav-face';
+    face.setAttribute('aria-hidden', 'true');
+    face.textContent = String(me.name).trim().charAt(0).toUpperCase();
+    name.className = 'nav-name';
+    name.textContent = me.name;
+    box.removeChild(link);
+    box.appendChild(face);
+    box.appendChild(name);
+    var hub = document.getElementById('navHub');
+    if (hub) hub.hidden = !(me.admin || me.dev || me.sharedLive);
+    var out = document.createElement('button');
+    out.className = 'nav-sign-out';
+    out.type = 'button';
+    out.textContent = 'Sign out';
+    out.onclick = function () {
+      out.disabled = true;
+      fetch('/api/logout', { method: 'POST', credentials: 'same-origin' }).then(function () { location.reload(); }, function () { out.disabled = false; });
+    };
+    box.appendChild(out);
+  }).catch(function (e) { console.warn('Could not read public sign-in status', e); });
+})();
+
 /* The open page's link in the top bar says so (#4127): aria-current="page"
    on the one link to where this is, and on no other. Only the breadcrumb
    said it before. Every public page is this file and this script, a whole
@@ -83,14 +118,16 @@ function markCurrent(bar, at) {
 markCurrent(nav, here);
 
 
-/* The anchor in a fetched page. Called after the markdown is on the page,
-   because until then there is nothing with that id to scroll to. */
+/* The part of a page its address names. A written page's sections are folds
+   (site/lib/written.js), so the one named, or the one holding what is named,
+   is opened before it is scrolled to: the footer's /world#accord. */
 function jumpToHash() {
   var id = (location.hash || '').replace(/^#/, '');
   if (!id) return;
   var go = function () {
     var el = document.getElementById(id) ||
              document.querySelector('[name="' + id.replace(/"/g, '') + '"]');
+    for (var up = el; up; up = up.parentNode) if (up.tagName === 'DETAILS') up.open = true;
     if (el && el.scrollIntoView) el.scrollIntoView();
   };
   // Twice: once now, and once after the browser has laid the page out, because
@@ -99,6 +136,7 @@ function jumpToHash() {
   if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(go, 60); });
   else setTimeout(go, 60);
 }
+window.addEventListener('hashchange', jumpToHash);
 
 // A deadline covers the response body too. Never retry a submission silently.
 function request(url, options) {
@@ -163,20 +201,6 @@ function sendCopies(file, name) {
   });
 }
 function show(html) {
-  /* One h1 a page, and its sections nested under it (#4389). The written
-     pages use # both for their title and for their top sections (the rules'
-     Eighteen and over, In the Discord, In the World; the world's Accord),
-     and this used to turn every h1 after the first into an h2 and leave the
-     h2 and h3 under it where they were, so a section's own parts became its
-     siblings. Now from the second h1 on, every heading goes down one level,
-     so each part stays under its section. A page with one h1 is as it was.
-     site/lib/public.js does the same for the pages the server sends. */
-  var h1s = 0;
-  html = html.replace(/<(\/?)h([1-6])\b([^>]*)>/gi, function (all, close, n, attrs) {
-    if (!close && n === '1') h1s++;
-    if (h1s < 2) return all;
-    return '<' + close + 'h' + Math.min(6, Number(n) + 1) + attrs + '>';
-  });
   document.getElementById('landing').hidden = true;
   var page = document.getElementById('page');
   page.hidden = false;
@@ -186,6 +210,51 @@ function show(html) {
   // and takes its heading instead.
   var h1 = document.querySelector('#pagebody h1');
   if (document.title === 'Thornswood' && h1 && h1.textContent) document.title = h1.textContent + ' \u00b7 Thornswood';
+  bindPage();
+}
+/* The Find boxes and the server picker of a written page, which do nothing
+   without this script and so are shown by it. Find keeps the rows or the
+   folds with those words in them, wherever they are in the fold. */
+function bindPage() {
+  var body = document.getElementById('pagebody');
+  if (!body || !body.querySelectorAll) return;
+  Array.prototype.forEach.call(body.querySelectorAll('[data-scripted]'), function (el) { el.hidden = false; });
+  Array.prototype.forEach.call(body.querySelectorAll('input[data-find]'), function (box) {
+    box.hidden = false;
+    box.oninput = function () {
+      var want = box.value.trim().toLowerCase();
+      var list = document.getElementById(box.getAttribute('data-find'));
+      Array.prototype.forEach.call(list ? list.children : [], function (row) {
+        row.hidden = !!want && row.textContent.toLowerCase().indexOf(want) < 0;
+      });
+    };
+  });
+  var server = document.getElementById('kserver');
+  if (server) server.onchange = function () {
+    var shown = 0;
+    var rows = body.querySelectorAll('.issue');
+    Array.prototype.forEach.call(rows, function (row) {
+      row.hidden = !!server.value && (' ' + row.getAttribute('data-where') + ' ').indexOf(' ' + server.value + ' ') < 0;
+      if (!row.hidden) shown++;
+    });
+    var none = document.getElementById('knone');
+    if (none) none.hidden = !!shown || !rows.length;
+  };
+}
+/* An open page follows what it was drawn from: asked again each minute while
+   it is looked at, and drawn again only when the answer changed. A failed ask
+   leaves the page as it is and the next minute asks again. first is the
+   answer the page was drawn from, or null to take the next one as that. */
+function keepUp(url, first, draw) {
+  var last = first === null ? null : JSON.stringify(first);
+  setInterval(function () {
+    if (document.hidden) return;
+    request(url).then(function (r) { return r.json(); }).then(function (d) {
+      var now = JSON.stringify(d);
+      if (last !== null && now !== last) draw(d);
+      last = now;
+    }).catch(function (e) { console.warn('Could not refresh ' + url, e); });
+  }, 60000);
 }
 
 /* A page the server sent with its content keeps it (#4446). The server
@@ -206,7 +275,7 @@ var pageSent = !!(pageBody && pageBody.children && pageBody.children.length) &&
 function pageFailed(title) {
   if (pageSent) return;
   show('<h1>' + esc(title) + '</h1><p>Could not load it. The site did not answer in time, or answered with an error.</p>' +
-       '<p><button class="btn ghost" type="button" id="pageAgain">Try again</button></p>');
+       '<p><button class="btn" type="button" id="pageAgain">Try again</button></p>');
   document.getElementById('pageAgain').addEventListener('click', function () { location.reload(); });
 }
 
@@ -295,8 +364,21 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
 } else if (PAGES[here] && document.getElementById('pagebody').children.length) {
   /* The server sent this page with its words already in it (entry 247), so
      there is nothing to fetch. The browser finds /world#accord on its own
-     now; this is for the reflow once the fonts land. */
+     now; this is for a fold it has to open, and the reflow once the fonts
+     land. */
+  bindPage();
   jumpToHash();
+  // The issue board changes while somebody reads the list of what is broken.
+  if (here === '/known') keepUp('/api/page/known', null, function (d) {
+    var pick = document.getElementById('kserver'), was = pick ? pick.value : '';
+    var open = Array.prototype.map.call(document.querySelectorAll('.issue details[open] h2'), function (h) { return h.textContent; });
+    show(d.html);
+    Array.prototype.forEach.call(document.querySelectorAll('.issue details'), function (row) {
+      row.open = open.indexOf(row.querySelector('h2').textContent) >= 0;
+    });
+    pick = document.getElementById('kserver');
+    if (pick && was) { pick.value = was; pick.onchange(); }
+  });
 } else if (PAGES[here]) {
   /* Only for a page that came without its body, which is a server.js that
      has not been restarted since this file went up. html is the server's
@@ -316,61 +398,13 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
     .catch(function () { show('<h1>Not here</h1><p>That page does not exist yet.</p>'); });
 } else if (here === '/roadmap') {
   request('/api/roadmap').then(function (r) { return r.json(); }).then(function (b) {
-    var out = '<h1>Roadmap</h1>';
-    // Rendered by the server, like the written pages.
-    if (b.introHtml) out += b.introHtml;
-    else if (b.intro) out += '<p>' + esc(b.intro) + '</p>';
-    // Every section is drawn, in its order, none filtered by name (#2560: a
-    // Done filter here once kept finished work off the page). Which lanes
-    // there are is the bot's to say, and since 26 Oct it writes no Done.
-    var live = b.sections || [];
-    live.forEach(function (sec) {
-      var cols = sec.columns || [], rows = sec.rows || [];
-      if (!rows.length) return;
-      out += '<div class="lane"><h2>' + esc(sec.name) + '</h2><div class="card-row">';
-      rows.forEach(function (r) {
-        var c = r.cells || {};
-        var title = cols[0] ? (c[cols[0].id] || '') : '';
-        var rest = cols.slice(1).map(function (col) { return c[col.id]; })
-                       .filter(Boolean).join(' \u00b7 ');
-        out += '<div class="r"><b>' + esc(title) + '</b>' +
-               (rest ? '<span>' + esc(rest) + '</span>' : '') + '</div>';
-      });
-      out += '</div></div>';
-    });
-    // Built from the issue board by the bot (#3140): a roadmap it could not
-    // read is said, never drawn as an empty one.
-    if (b.unread) out += '<p>The roadmap could not be read from the issue board just now. Try again in a few minutes.</p>';
-    else if (!live.some(function (s) { return (s.rows || []).length; })) {
-      // The server's words for an empty roadmap (site/lib/public.js), so the
-      // page says the same thing however it was drawn (#4446).
-      out += '<p>No upcoming work is listed here yet. See <a href="/known">known issues</a> for current limits.</p>';
-    }
-    if (b.at) out += '<p><em>Read from the issue board ' + esc(b.at) + '.</em></p>';
-    show(out);
+    drawRoadmap(b);
+    keepUp('/api/roadmap', b, drawRoadmap);
   }).catch(function () { pageFailed('Roadmap'); });
 } else if (here === '/news') {
   request('/api/releases').then(function (r) { return r.json(); }).then(function (d) {
-    var out = '<h1>Every release</h1>';
-    if (d.launcher) out += '<p>Launcher <b>' + esc(d.launcher) + '</b> is current.</p>';
-    if (!(d.news || []).length) out += '<p>No release notes are available yet.</p>';
-    (d.news || []).forEach(function (n) {
-      /* An entry whose details were written as one line came through as a
-         string, .map threw on it, and because the catch below sits on the same
-         chain as this render, the page said it could not load when it had
-         loaded fine. Take a list or a line. */
-      var det = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
-      out += '<div class="rel"><div class="when">' + esc(n.date || '') + '</div>' +
-             '<h2>' + esc(n.title || '') + '</h2>' +
-             (n.body ? '<p>' + esc(n.body) + '</p>' : '') +
-             (det.length
-               ? '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') +
-                 (n.files ? '<li>' + n.files + ' files changed</li>' : '') + '</ul>'
-               : '') +
-             (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.html(n.image)
-               : (n.image && typeof n.image.alt === 'string' ? '<p>' + esc(n.image.alt) + '</p>' : '')) + '</div>';
-    });
-    show(out);
+    drawNews(d);
+    keepUp('/api/releases', d, drawNews);
   }).catch(function () { pageFailed('Every release'); });
 } else if (here === '/gallery') {
   /* Public approved shots and a themed submit form for signed-in members.
@@ -380,7 +414,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
      with the Send and Report parts once /api/gallery/who has said who is
      asking (#1096). They used to wait for both, so a signed in visitor saw
      nothing while the site asked Discord who they were. */
-  var galData = null, galWho = null;
+  var galData = null, galWho = null, galleryOrder = 'newest', galFirst = null;
   request('/api/gallery/who', { credentials: 'same-origin' })
     .then(function (r) { return r.json(); })
     .catch(function () { return {}; })
@@ -394,116 +428,113 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
     var waiting = !galWho;
     var who = galWho || {};
     var shots = d.gallery || [];
-    var out = '<h1>From the world</h1><p>Every picture here was taken by ' +
-      'somebody playing. Send yours in and it waits for staff to put it up.</p>';
+    var out = '<h1>From the world</h1>';
 
     if (who.canSubmit) {
-      /* Each hint is named by its field with aria-describedby (#4389), as
-         on the report page: the kinds and size by Choose pictures, and what
-         to keep out of a caption or a note by the two boxes. */
-      out += '<div class="gal-box" id="galSubmit">' +
-        '<h2>Send a picture</h2>' +
-        '<p class="hint" id="galKinds">png, jpg, webp or gif, up to 25 MB each. Large still pictures are reduced to at most 2560 pixels and converted to WebP when that makes them smaller. Animated GIFs stay unchanged. They go to the queue, not live.</p>' +
-        '<div class="form">' +
-        '<div class="gal-field">' +
-        '<span class="gal-label">Pictures</span>' +
-        '<div class="gal-drop" id="galDrop">' +
+      /* The size is named by Choose pictures with aria-describedby (#4389). A
+         description is asked for each picture once it is chosen, in its own
+         row (showPicked, below). */
+      out += '<div class="card gal-box" id="galSubmit"><h2>Send a picture</h2><div class="form">' +
+        '<span class="lbl">Pictures</span><div class="row">' +
         '<input type="file" id="galFile" accept=".png,.jpg,.jpeg,.webp,.gif,image/*" multiple tabindex="-1" aria-hidden="true">' +
-        '<p class="gal-drop-lead">Drop pictures here or choose files</p>' +
-        '<div class="file-pick">' +
-        '<button class="btn gal-pick" type="button" aria-describedby="galFileName galKinds" id="galPick">Choose pictures</button>' +
-        '<span class="file-name" id="galFileName">No file chosen</span>' +
-        '</div>' +
-        '<p class="hint" id="galAltHint">Each picture needs a short description of what it shows, up to 200 characters. Someone using a screen reader hears it in place of the picture, and staff check it before it goes up.</p>' +
+        '<button class="btn" type="button" aria-describedby="galFileName galKinds" id="galPick">Choose pictures</button>' +
+        '<span class="dim" id="galFileName">No file chosen</span>' +
+        '<span class="faint" id="galKinds">Pictures up to 25 MB</span></div>' +
         '<ul class="gal-chosen" id="galChosen" hidden></ul>' +
-        '</div></div>' +
-        '<div class="gal-field">' +
-        '<label class="gal-label" for="galBy">By</label>' +
-        '<input type="text" id="galBy" maxlength="40" placeholder="a name for the caption" autocomplete="nickname" aria-describedby="galTerms">' +
-        '</div>' +
-        '<div class="gal-field">' +
-        '<label class="gal-label" for="galNote">Note<span class="gal-opt">optional</span></label>' +
-        '<input type="text" id="galNote" maxlength="300" placeholder="a short note for staff" aria-describedby="galTerms">' +
-        '</div>' +
-        '<p class="hint" id="galTerms">Submit only pictures you have permission to share. Staff review them before publication. ' +
-        'Avoid personal information. <a href="/terms">Submission terms</a> and <a href="/privacy">privacy details</a>.</p>' +
-        '<div><button class="btn first" type="button" id="galSend">Send pictures</button></div>' +
+        '<label class="lbl" for="galBy">By</label>' +
+        '<select class="in" id="galBy">' + (who.credits || []).map(function (name) { return '<option value="' + esc(name) + '">' + esc(name) + '</option>'; }).join('') + '</select>' +
+        '<label class="lbl" for="galNote">Note <span class="faint">optional</span></label>' +
+        '<input class="in" type="text" id="galNote" maxlength="300" placeholder="a short note for staff">' +
+        '<div class="row wide"><button class="btn first" type="button" id="galSend">Send pictures</button>' +
+        '<span class="faint"><a href="/terms">Submission terms</a> &middot; <a href="/privacy">Privacy</a></span></div>' +
         // On the page from the start and empty, never hidden (#4389, rSaid says why).
-        '<p class="said" id="galSaid" role="status" aria-live="polite"></p>' +
+        '<p class="said wide" id="galSaid" role="status" aria-live="polite"></p>' +
         '</div></div>';
     } else if (waiting) {
-      out += '<div class="gal-box"><p class="hint">Checking who you are.</p></div>';
+      out += '<div class="card"><span class="dim">Checking who you are.</span></div>';
     } else if (who.signed && who.asked === false) {
-      out += '<div class="gal-box"><p class="hint">Thornswood could not ask Discord about your ' +
-        'account just now, so sending a picture has to wait. Try again in a minute.</p></div>';
+      out += '<div class="card"><span>Discord did not answer just now, so sending a picture has to wait. Try again in a minute.</span></div>';
     } else if (who.signed) {
-      out += '<div class="gal-box"><p class="hint">Your Discord account is signed in, ' +
-        'but it does not have a role that can send pictures yet.</p></div>';
+      out += '<div class="card"><span>Your Discord account has no role that can send pictures yet.</span></div>';
     } else {
-      out += '<div class="gal-box"><p class="hint">Sign in with Discord to send a picture. ' +
-        'The launcher can send one in from the game as well.</p>' +
-        '<p><a class="btn first" href="/auth/discord?back=' + encodeURIComponent('/gallery') +
-        '">Sign in with Discord</a></p></div>';
+      out += '<div class="card"><div class="row"><span class="grow">Sign in with Discord to send a picture.</span>' +
+        '<a class="btn dsc" href="/auth/discord?back=' + encodeURIComponent('/gallery') + '">Sign in with Discord</a></div></div>';
     }
 
+    // What a picture is called where it has no words of its own.
+    function describe(g) { return g.alt || 'Skyrim scene shared by ' + (g.by || 'the Thornswood community'); }
+    function moving(g) { return /\.(mp4|webm)$/i.test(g.name || ''); }
     function galleryCards(items, start) {
       return items.map(function (g, k) {
-        var description = esc(g.alt || 'Skyrim scene shared by ' + (g.by || 'the Thornswood community'));
-        var recording = /\.(mp4|webm)$/i.test(g.name || '');
-        var media = recording
-          ? '<video controls preload="metadata" aria-label="' + description + '"><source src="' + esc(g.url) + '"></video>'
-          : '<img src="' + esc(g.url) + '"' +
-            // Its smaller copies (#3218). A card is a column of a grid at
-            // least 260 wide: one column up to 620, then about a third.
-            (g.srcset ? ' srcset="' + esc(g.srcset) + '" sizes="(max-width: 620px) calc(100vw - 48px), 34vw"' : '') +
-            ' alt="' + description + '" loading="lazy">';
-        var card = '<div class="shot-card"><div class="shot">' + media + '</div>';
-        if (g.by) card += '<div class="also faintly">' + esc(g.by) + '</div>';
-        // Per-image report for live public shots only. No staff inbox here.
-        /* Named for its picture (#4389): every card's button said only
-           Report, so a screen reader's list of buttons was the same word
-           down the page with nothing to tell which picture each was for. Its
-           place on the page goes in too, so two of one person's pictures
+        var description = esc(describe(g)), at = (start || 0) + k;
+        /* Named for its picture (#4389): every card's button said only its one
+           word, so a screen reader's list of buttons was the same word down
+           the page. Its place goes in too, so two of one person's pictures
            are told apart, and the name starts with the word it shows. */
-        if (who.signed || who.canSubmit) {
-          card += '<div class="shot-actions">' +
-            '<button class="btn ghost" type="button" data-galreport="' + esc(g.name) +
-            '" aria-label="Report picture ' + ((start || 0) + k + 1) + ', ' + description +
-            '">Report</button>' +
-            // What became of a report that did not go (#4407): on the card
-            // from the start and empty, as rSaid is, so it is read out when
-            // the words go in.
-            '<p class="said" data-galsaid role="status" aria-live="polite"></p></div>';
-        }
-        card += '</div>';
-        return card;
+        var open = ' data-galopen="' + at + '" aria-label="Open picture ' + (at + 1) + ', ' + description + '"';
+        return '<div class="shot">' + (moving(g)
+          ? '<div class="pic"><video controls preload="metadata" aria-label="' + description + '"><source src="' + esc(g.url) + '"></video></div>'
+          : '<button class="pic" type="button" tabindex="-1" aria-hidden="true" data-galopen="' + at + '"><img src="' + esc(g.url) + '"' +
+            // Its smaller copies (#3218). A card is a column of a grid at
+            // least 230 wide: one column on a phone, then about a third.
+            (g.srcset ? ' srcset="' + esc(g.srcset) + '" sizes="(max-width: 560px) calc(100vw - 38px), 320px"' : '') +
+            ' alt="' + description + '" loading="lazy"></button>') +
+          '<div class="cap"><span class="grow">' + (g.alt ? '<b>' + esc(g.alt) + '</b>' : '') + (g.by ? 'By ' + esc(g.by) : '') + '</span>' +
+          '<button class="lnk" type="button"' + open + '>Open</button></div></div>';
       }).join('');
     }
-    if (!shots.length) out += '<p class="faint-mt-28">No approved pictures are available yet.</p>';
-    out += '<div class="gallery" id="galleryCards">' + galleryCards(shots, 0) + '</div>';
-    if (d.galleryNext !== null && d.galleryNext !== undefined) {
-      out += '<p><button class="btn ghost" type="button" id="galMore">Load more pictures</button></p>' +
-        '<p id="galMoreStatus" role="status" aria-live="polite"></p>';
-    }
+    function counted(n) { return n + (n === 1 ? ' picture' : ' pictures'); }
+    out += '<div class="row"><span class="dim grow" id="galTotal">' + counted(d.galleryTotal || shots.length) + '</span><label class="sr" for="pubGalleryOrder">Sort</label>' +
+      '<select class="in" id="pubGalleryOrder"><option value="newest"' + (galleryOrder === 'newest' ? ' selected' : '') + '>Newest first</option><option value="oldest"' + (galleryOrder === 'oldest' ? ' selected' : '') + '>Oldest first</option></select></div>';
+    out += '<div class="shots" id="galleryCards">' + galleryCards(shots, 0) + '</div>';
+    out += '<div class="row"><button class="btn" type="button" id="galMore"' + (d.galleryNext == null ? ' hidden' : '') + '>Load more pictures</button>' +
+      '<span class="dim" id="galMoreStatus" role="status" aria-live="polite"></span></div>' +
+      // One picture, whole, with Report for somebody signed in.
+      '<dialog class="sheet big" id="shotBox" aria-labelledby="shotTitle"><div id="shotPic"></div>' +
+      '<div class="row"><span class="grow"><b id="shotTitle"></b> <span class="dim" id="shotBy"></span></span>' +
+      '<button class="btn" type="button" id="shotReport" hidden>Report</button>' +
+      '<button class="btn first" type="button" id="shotClose">Close</button></div>' +
+      '<form class="row" id="shotWhy" hidden><label class="lbl" for="shotReason">Why</label>' +
+      '<input class="in grow" id="shotReason" type="text" maxlength="300" required>' +
+      '<button class="btn" type="submit" id="shotSend">Send report</button></form>' +
+      // What became of a report that did not go (#4407), in the popup from
+      // the start and empty, as rSaid is, so it is read out when it is filled.
+      '<p class="said" id="shotSaid" role="status" aria-live="polite"></p></dialog>';
     show(out);
     var more = document.getElementById('galMore');
-    if (more && d.galleryNext !== null && d.galleryNext !== undefined) more.addEventListener('click', function () {
-      if (more.disabled) return;
-      more.disabled = true; more.textContent = 'Loading pictures';
-      request('/api/gallery?offset=' + d.galleryNext).then(function (r) { return r.json(); }).then(function (page) {
+    var sort = document.getElementById('pubGalleryOrder');
+    // Put the first pictures of an order on the page, from the site.
+    function firstPage(order) {
+      return request('/api/gallery?offset=0&order=' + order).then(function (r) { return r.json(); }).then(function (page) {
+        galleryOrder = order;
+        d.gallery = page.gallery || []; d.galleryNext = page.next; d.galleryTotal = page.total;
+        document.getElementById('galleryCards').innerHTML = galleryCards(d.gallery, 0);
+        document.getElementById('galTotal').textContent = counted(page.total || d.gallery.length);
+        if (more) more.hidden = page.next == null;
+      });
+    }
+    galFirst = firstPage;
+    if (sort) sort.addEventListener('change', function () {
+      sort.disabled = true; if (more) more.disabled = true;
+      firstPage(sort.value).catch(function () { sort.value = galleryOrder; document.getElementById('galMoreStatus').textContent = 'Could not sort the gallery.'; })
+      .then(function () { sort.disabled = false; if (more) more.disabled = false; });
+    });
+    if (more) more.addEventListener('click', function () {
+      if (more.disabled || d.galleryNext == null) return;
+      more.disabled = true; if (sort) sort.disabled = true; more.textContent = 'Loading pictures';
+      request('/api/gallery?offset=' + d.galleryNext + '&order=' + galleryOrder).then(function (r) { return r.json(); }).then(function (page) {
         var before = galData.gallery.length;
         galData.gallery = galData.gallery.concat(page.gallery || []);
         galData.galleryNext = page.next;
         document.getElementById('galleryCards').insertAdjacentHTML('beforeend', galleryCards(page.gallery || [], before));
-        bindGalleryReports();
-        more.disabled = false; more.textContent = 'Load more pictures';
+        more.disabled = false; if (sort) sort.disabled = false; more.textContent = 'Load more pictures';
         var status = document.getElementById('galMoreStatus');
         status.textContent = 'Loaded ' + (page.gallery || []).length + ' more pictures.';
         if (page.next === null || page.next === undefined) {
           more.hidden = true; status.tabIndex = -1; status.focus();
         }
       }).catch(function () {
-        more.disabled = false; more.textContent = 'Load more pictures';
+        more.disabled = false; if (sort) sort.disabled = false; more.textContent = 'Load more pictures';
         document.getElementById('galMoreStatus').textContent = 'Could not load more pictures. Try again.';
       });
     });
@@ -512,14 +543,14 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       var el = document.getElementById('galSaid');
       if (!el) return;
       el.textContent = msg;
-      el.style.color = bad ? 'var(--faint)' : 'var(--gold)';
+      el.classList.toggle('bad', !!bad);
     }
 
     var f = document.getElementById('galFile');
     var pick = document.getElementById('galPick');
     var nameEl = document.getElementById('galFileName');
     var chosenEl = document.getElementById('galChosen');
-    var box = document.getElementById('galDrop');
+    var box = document.getElementById('galSubmit');
     var picked = [];
     // Each chosen picture's description, by its file (#4575).
     var altOf = new WeakMap();
@@ -529,16 +560,6 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       // revokeObjectURL does not throw, even for a URL already revoked.
       previewUrls.forEach(function (u) { URL.revokeObjectURL(u); });
       previewUrls = [];
-    }
-
-    function fmtSize(n) {
-      if (n == null || isNaN(n)) return '';
-      if (n < 1024) return n + ' B';
-      if (n < 1024 * 1024) {
-        var kb = n / 1024;
-        return (kb < 10 ? kb.toFixed(1) : Math.round(kb)) + ' KB';
-      }
-      return (n / (1024 * 1024)).toFixed(1) + ' MB';
     }
 
     function showPicked() {
@@ -557,55 +578,39 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       chosenEl.hidden = false;
       picked.forEach(function (file, idx) {
         var li = document.createElement('li');
-        li.className = 'gal-chosen-item';
-
         var thumb = document.createElement('div');
-        thumb.className = 'gal-chosen-thumb';
+        thumb.className = 'thumb';
         if (/^image\//.test(file.type || '') ||
             /\.(png|jpe?g|webp|gif)$/i.test(file.name || '')) {
           var img = document.createElement('img');
           var url = URL.createObjectURL(file);
           previewUrls.push(url);
           img.src = url;
-          // This local preview repeats the filename and size below, so it is decorative by design.
+          // This local preview repeats the filename beside it, so it is decorative by design.
           img.alt = '';
           thumb.appendChild(img);
         }
-
-        var meta = document.createElement('div');
-        meta.className = 'gal-chosen-meta';
-        var nm = document.createElement('div');
-        nm.className = 'gal-chosen-name';
+        var nm = document.createElement('span');
         nm.textContent = file.name || 'picture';
-        var sz = document.createElement('div');
-        sz.className = 'gal-chosen-size';
-        sz.textContent = fmtSize(file.size);
-        meta.appendChild(nm);
-        meta.appendChild(sz);
+        thumb.appendChild(nm);
 
         /* What the picture shows (#4575): required, one box for each
            picture, since it is that picture's alt text once staff put it
            up. The rule is the site's own (galleryAlt in lib/uploads.js),
            which refuses the picture without one. */
-        var altId = 'galAlt' + idx;
-        var altLabel = document.createElement('label');
-        altLabel.className = 'gal-label';
-        altLabel.setAttribute('for', altId);
-        altLabel.textContent = 'What it shows';
         var altBox = document.createElement('input');
         altBox.type = 'text';
-        altBox.id = altId;
+        altBox.className = 'in';
+        altBox.id = 'galAlt' + idx;
         altBox.maxLength = 200;
         altBox.required = true;
-        altBox.setAttribute('aria-describedby', 'galAltHint');
-        altBox.placeholder = 'a short description, read out in its place';
+        altBox.setAttribute('aria-label', 'Description of ' + (file.name || 'picture'));
+        altBox.placeholder = 'Description: what it shows';
         altBox.value = altOf.get(file) || '';
         altBox.addEventListener('input', function () { altOf.set(file, altBox.value); });
-        meta.appendChild(altLabel);
-        meta.appendChild(altBox);
 
         var rm = document.createElement('button');
-        rm.className = 'btn ghost gal-chosen-x';
+        rm.className = 'lnk';
         rm.type = 'button';
         rm.setAttribute('aria-label', 'Remove ' + (file.name || 'picture'));
         rm.textContent = 'Remove';
@@ -618,7 +623,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         });
 
         li.appendChild(thumb);
-        li.appendChild(meta);
+        li.appendChild(altBox);
         li.appendChild(rm);
         chosenEl.appendChild(li);
       });
@@ -675,7 +680,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         for (var a = 0; a < list.length; a++) {
           var text = String(altOf.get(list[a]) || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim();
           if (!text) {
-            said('Say in a few words what ' + (list[a].name || 'each picture') + ' shows. It is what someone using a screen reader hears in its place.', true);
+            said((list[a].name || 'Each picture') + ' needs a description.', true);
             var empty = document.getElementById('galAlt' + a);
             if (empty) empty.focus();
             return;
@@ -693,8 +698,8 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
             if (fail) said(fail, true);
             else {
               said((names.length === 1
-                ? 'Sent. Staff will look at it before it goes up.'
-                : ('Sent ' + names.length + '. Staff will look at them before they go up.')) +
+                ? 'Sent. Waiting for staff.'
+                : ('Sent ' + names.length + '. Waiting for staff.')) +
                 (copyBad ? ' ' + copyBad : ''));
               picked = [];
               if (f) f.value = '';
@@ -711,7 +716,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
             // site would put it in the saved file and the public link.
             var ext = (/\.[A-Za-z0-9]{1,10}$/.exec(file.name || '') || ['.png'])[0].toLowerCase();
             var q = '/api/gallery/submit?name=' + encodeURIComponent('shot' + ext) +
-            '&alt=' + encodeURIComponent(alt) +
+            '&alt=' + encodeURIComponent(alt) + '&credit=1' +
             (by ? '&by=' + encodeURIComponent(by) : '') +
             (note ? '&note=' + encodeURIComponent(note) : '');
             return request(q, { method: 'POST', credentials: 'same-origin',
@@ -745,97 +750,107 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       });
     }
 
-    function bindGalleryReports() {
-    document.querySelectorAll('[data-galreport]:not([data-report-bound])').forEach(function (b) {
-      b.setAttribute('data-report-bound', 'true');
-      b.addEventListener('click', function () {
-        var why = window.prompt('Why are you reporting this picture?', '');
-        if (why === null) return;
-        /* What happened goes in the line beside the button, never an alert
-           (#4407). The site's own sentence when it says one; the page's
-           when the answer is not one it can read or never came. */
-        var line = b.parentNode.querySelector('[data-galsaid]');
-        function told(words) { b.disabled = false; if (line) line.textContent = words; }
-        b.disabled = true;
-        if (line) line.textContent = '';
-        request('/api/gallery/report', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ name: b.getAttribute('data-galreport'), why: why })
-        }).then(function (r) {
-            return r.json().then(function (j) { return { ok: r.ok, j: j || {} }; },
-                                 function () { return { ok: false, j: {} }; });
-          })
-          .then(function (x) {
-            if (x.ok) {
-              b.textContent = 'Reported';
-              b.setAttribute('aria-label', (b.getAttribute('aria-label') || 'Report').replace(/^Report\b/, 'Reported'));
-            }
-            else told(x.j.error || 'The site could not take that report just now, so it was not sent. Try again in a minute.');
-          })
-          .catch(function () { told('The site did not answer, so that report may not have gone. Try again in a minute.'); });
-      });
-    });
+    /* One picture in a popup, and Report in it. The popup is a dialog
+       element: Escape, the focus and the page behind it are the browser's. */
+    var popup = document.getElementById('shotBox'), openShot = null;
+    var whyForm = document.getElementById('shotWhy'), report = document.getElementById('shotReport');
+    var line = document.getElementById('shotSaid');
+    function openPicture(at) {
+      openShot = d.gallery[at];
+      if (!openShot) return;
+      document.getElementById('shotPic').innerHTML = moving(openShot)
+        ? '<video class="full" controls src="' + esc(openShot.url) + '" aria-label="' + esc(describe(openShot)) + '"></video>'
+        : '<img class="full" src="' + esc(openShot.url) + '" alt="' + esc(describe(openShot)) + '">';
+      document.getElementById('shotTitle').textContent = openShot.alt || '';
+      document.getElementById('shotBy').textContent = openShot.by ? 'By ' + openShot.by : '';
+      report.hidden = !(who.signed || who.canSubmit);
+      report.disabled = false; report.textContent = 'Report';
+      whyForm.hidden = true; line.textContent = '';
+      popup.showModal();
     }
-    bindGalleryReports();
+    document.getElementById('galleryCards').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-galopen]');
+      if (b) openPicture(Number(b.getAttribute('data-galopen')));
+    });
+    document.getElementById('shotClose').addEventListener('click', function () { popup.close(); });
+    // A press on the dark around it closes it, and a video in it stops.
+    popup.addEventListener('click', function (e) { if (e.target === popup) popup.close(); });
+    popup.addEventListener('close', function () { document.getElementById('shotPic').innerHTML = ''; });
+    report.addEventListener('click', function () {
+      whyForm.hidden = false;
+      document.getElementById('shotReason').value = '';
+      document.getElementById('shotReason').focus();
+    });
+    whyForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var button = document.getElementById('shotSend');
+      /* What happened goes in the popup's line, never an alert (#4407). The
+         site's own sentence when it says one; the page's when the answer is
+         not one it can read or never came. */
+      function told(words, bad) { button.disabled = false; line.classList.toggle('bad', !!bad); line.textContent = words; }
+      button.disabled = true;
+      line.textContent = '';
+      request('/api/gallery/report', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: openShot.name, why: document.getElementById('shotReason').value })
+      }).then(function (r) {
+          return r.json().then(function (j) { return { ok: r.ok, j: j || {} }; },
+                               function () { return { ok: false, j: {} }; });
+        })
+        .then(function (x) {
+          if (!x.ok) return told(x.j.error || 'The site could not take that report just now, so it was not sent. Try again in a minute.', true);
+          told('Reported to staff.');
+          whyForm.hidden = true; report.disabled = true; report.textContent = 'Reported';
+        })
+        .catch(function () { told('The site did not answer, so that report may not have gone. Try again in a minute.', true); });
+    });
   }
+  /* New pictures come in while the page is open: the count is asked each
+     minute and the first pictures drawn again when it moved, but never under
+     an open popup or over pictures somebody loaded by hand. */
+  setInterval(function () {
+    var popup = document.getElementById('shotBox');
+    if (document.hidden || !galFirst || (popup && popup.open) || galData.gallery.length > 24) return;
+    request('/api/gallery?offset=0&limit=1').then(function (r) { return r.json(); }).then(function (page) {
+      if (page.total !== (galData.galleryTotal || galData.gallery.length)) return galFirst(galleryOrder);
+    }).catch(function (e) { console.warn('Could not refresh the gallery', e); });
+  }, 60000);
 } else if (here === '/report') {
   /* Open to anybody. Somebody whose install will not start cannot sign in to
      say so, and telling them to ask in Discord first is how a bug becomes
      nobody bothering. */
   show('<h1>Report a problem</h1>' +
-    '<p>Something broken, or an idea. Either one lands in front of whoever is ' +
-    'fixing things. You do not need an account and nothing here is public.</p>' +
-    '<p>Somebody behaving badly goes here too: tick the box about a person. ' +
-    'That one needs you signed in with Discord, and only staff read it.</p>' +
     '<form id="rep" class="form">' +
-    /* Each hint is named by its field with aria-describedby (#4389), so a
-       screen reader says it with the field. Beside it in the markup was not
-       enough: nothing tied the two, and a person moving through the form
-       field by field never heard that a name is optional or who reads it. */
-    '<div><label for="rTitle">What happened</label>' +
-      '<span class="hint" id="rTitleHint">One line. The rest goes below.</span>' +
-      '<input id="rTitle" type="text" maxlength="200" required aria-describedby="rTitleHint"></div>' +
-    '<div><label for="rDetail">Anything else</label>' +
-      '<span class="hint" id="rDetailHint">What you were doing, what you expected, where it was.</span>' +
-      '<textarea id="rDetail" maxlength="8000" aria-describedby="rDetailHint"></textarea></div>' +
-    '<div><label for="rBy">Your Discord name</label>' +
-      '<span class="hint" id="rByHint">So somebody can come back to you. Optional.</span>' +
-      '<input id="rBy" type="text" maxlength="40" aria-describedby="rByHint"></div>' +
+    '<label class="lbl" for="rTitle">In one line</label><input class="in" id="rTitle" type="text" maxlength="200" required>' +
+    '<label class="lbl top-label" for="rDetail">What happened</label><textarea class="in" id="rDetail" maxlength="8000"></textarea>' +
+    '<label class="lbl" for="rBy">Your name <span class="faint">optional</span></label><input class="in" id="rBy" type="text" maxlength="40">' +
     // Off the page and out of the tab order, so a person never meets it and a
     // script that fills in every box does. The site keeps nothing that comes
     // back with it filled in.
     '<div aria-hidden="true" class="hp-trap"><label for="rHome">Leave this empty</label>' +
       '<input id="rHome" name="homepage" type="text" tabindex="-1" ' +
       'autocomplete="off"></div>' +
-    '<label class="check"><input type="checkbox" id="rIdea"> ' +
-      'This is an idea, not a fault</label>' +
+    '<label class="check wide"><input type="checkbox" id="rIdea"> This is an idea, not a fault</label>' +
     /* Reporting a person (#414). Never anonymous: the site keeps it against
        the Discord account that sent it, so this half asks for a sign in and
        the server refuses it without one. */
-    '<label class="check"><input type="checkbox" id="rPerson"> ' +
-      'This is about a person, not the game</label>' +
-    '<div id="rWhoBox" hidden><label for="rWho">Who</label>' +
-      '<span class="hint" id="rWhoHint">Their character name, or their Discord name. It goes to ' +
-      'staff and nobody else, and staff see that it came from you.</span>' +
-      '<input id="rWho" type="text" maxlength="60" aria-describedby="rWhoHint">' +
-      '<p id="rSign" class="hint" hidden>Reporting somebody needs you signed in, so staff ' +
-      'can come back to you about it. <a href="/auth/discord?back=/report">Sign in with ' +
-      'Discord</a>. In the game, /report does the same.</p>' +
-      '<p id="rNo" class="hint" hidden></p></div>' +
-    '<p class="hint">We use what you send to investigate and respond. Your Discord name is optional for game faults and ideas. ' +
-      'Do not send passwords, access tokens, payment details, or unrelated personal information. ' +
-      '<a href="/privacy">How reports are stored and used</a>. Staff work in their own time; there is no guaranteed response time.</p>' +
+    '<div class="row wide"><label class="check"><input type="checkbox" id="rPerson" aria-describedby="rSign rNo"> This is about a person, not the game</label>' +
+      '<span id="rSign" class="faint" hidden>Needs a sign in. <a href="/auth/discord?back=/report">Sign in with Discord</a></span>' +
+      '<span id="rNo" class="faint" hidden></span></div>' +
+    '<label class="lbl" for="rWho" id="rWhoLabel" hidden>Who</label>' +
+    '<input class="in" id="rWho" type="text" maxlength="60" placeholder="their character or Discord name" hidden>' +
     // Cloudflare Turnstile's check that a person is sending it (#3216),
     // drawn here when the site has a key for it.
-    '<div id="rCheck" class="ts-check" hidden></div>' +
-    '<div><button class="btn first" type="submit">Send report</button></div>' +
+    '<div id="rCheck" class="ts-check wide" hidden></div>' +
+    '<div class="row wide"><button class="btn first" type="submit">Send report</button>' +
     /* On the page from the start and empty, never hidden (#4389). It was
        hidden until the first message, and unhidden and filled in the same
        moment: a live region that is not in the accessibility tree when its
        words change is not read, so the first message often went unsaid. */
-    '<p id="rSaid" class="said" role="status" aria-live="polite"></p>' +
-    '</form>');
+    '<span id="rSaid" class="said" role="status" aria-live="polite"></span></div>' +
+    '</form>' +
+    '<div class="row faint"><a href="/known">Known issues</a><span>&middot;</span><a href="/privacy">Privacy</a><span>&middot; In the game: /report</span></div>');
   var form = document.getElementById('rep');
   /* Turnstile (#3216). The site says whether the check is on and with which
      key; off, nothing is loaded from Cloudflare and the form is as it was.
@@ -892,7 +907,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
     var on = document.getElementById('rPerson').checked;
     var sign = document.getElementById('rSign');
     var no = document.getElementById('rNo');
-    document.getElementById('rWhoBox').hidden = !on;
+    document.getElementById('rWho').hidden = document.getElementById('rWhoLabel').hidden = !on;
     sign.hidden = !on || letIn !== false || !needsSignIn;
     no.hidden = !on || letIn !== false || needsSignIn || !personSays;
     no.textContent = personSays;
@@ -920,12 +935,14 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
     // than leaving the button grey.
     btn.disabled = true;
     btn.textContent = 'Sending';
+    said.classList.remove('bad');
     said.textContent = 'Sending it.';
     var ctl = window.AbortController ? new AbortController() : null;
     var gaveUp = false;
     var timer = setTimeout(function () { gaveUp = true; if (ctl) ctl.abort(); }, 15000);
-    function finish(text) {
+    function finish(text, sent) {
       clearTimeout(timer);
+      said.classList.toggle('bad', !sent);
       said.textContent = text;
       btn.textContent = 'Send report';
       btn.disabled = false;
@@ -962,8 +979,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
             if (i.type === 'checkbox') { i.checked = false; } else { i.value = ''; }
           });
           finish(aboutPerson
-            ? 'Sent to staff, and to nobody else. Somebody will read it.'
-            : 'Sent. Somebody will read it.');
+            ? 'Sent to staff, and to nobody else.' : 'Sent.', true);
         } else {
           finish(res.j.error || 'That did not send. Try again in a minute.');
         }
@@ -999,61 +1015,92 @@ function pickLoreLine(lore, pick) {
 }
 // ==== end thornswood lore pick ====
 
-/* The line under the title and the figure beside it: whether the world is
-   up and who is in it, from /api/public. */
+/* The chips under the painting: whether Main is up, how many are in it, and
+   when it is full how many wait for a seat (#481), from /api/public. */
 function paintStatus(d) {
   var dot = document.getElementById('dot'), t = document.getElementById('livetext');
-  if (dot && t) {
-    if (d.status && d.status.up) {
-      dot.className = 'dot on';
-      var n = d.status.online || 0;
-      if (n === 0) {
-        /* Patrick's line, 28 Sep (#884). The second half goes to /join,
-           which says how to apply. Built from nodes, not markup. */
-        t.textContent = 'The world is open, ';
-        var apply = document.createElement('a');
-        apply.href = '/join';
-        /* With the one switch on (#428) there is nothing to apply for. */
-        apply.textContent = d.open === true
-          ? 'come into the Discord and play!'
-          : 'apply to be an alpha playtester in the Discord!';
-        t.appendChild(apply);
-      } else {
-        /* N of the most the world holds (#481). The site sends the number
-           even when the server has not said it, from records\most-online.json.
-           It is every seat, the staff seats too (Patrick, 12 Oct: "of 30"),
-           so full can come before N reaches it: the seats past the door's
-           number are kept for the staff roles, and the page says so.
-           And how many wait at the menu when anybody does. */
-        var most = d.status.max > 0 ? d.status.max : 0;
-        var seen = most ? Math.min(n, most) : n;
-        var waiting = d.status.line > 0 ? d.status.line : 0;
-        if (most && (n >= most || d.status.full === true)) {
-          t.textContent = 'The world is full, ' + seen + ' of ' + most + ' people are in it' +
-            (n < most ? ' and the rest of the seats are kept for staff' : '') +
-            (waiting ? ', ' + waiting + ' waiting for a seat' : '');
-        } else if (most) {
-          t.textContent = seen + ' of ' + most + ' people in the world';
-        } else {
-          t.textContent = n === 1 ? '1 person in the world' : n + ' people in the world';
-        }
-      }
-      var f = document.getElementById('figOnline');
-      var w = document.getElementById('figOnlineWrap');
-      // Only worth a tile of its own once there is somebody in it.
-      if (f && w && n > 0) {
-        f.textContent = d.status.max > 0 ? Math.min(n, d.status.max) + ' of ' + d.status.max : String(n);
-        w.hidden = false;
-      } else if (w) {
-        w.hidden = true;
-      }
-    } else {
-      dot.className = 'dot';
-      t.textContent = 'Server offline';
-      var gone = document.getElementById('figOnlineWrap');
-      if (gone) gone.hidden = true;
-    }
+  var n = document.getElementById('figOnline'), full = document.getElementById('figFull');
+  if (!dot || !t) return;
+  var s = d.status || {};
+  dot.className = s.up ? 'dot on' : 'dot';
+  t.textContent = s.up ? 'Main online' : 'Main offline';
+  if (n) {
+    n.textContent = String(s.online || 0);
+    document.getElementById('figOnlineWrap').hidden = !s.up;
   }
+  if (full) {
+    full.hidden = !(s.up && (s.full === true || (s.max > 0 && s.online >= s.max)));
+    full.textContent = 'Full' + (s.line > 0 ? ', ' + s.line + ' waiting' : '');
+  }
+}
+
+// The status could not be asked: say so rather than keep a line that may no
+// longer be true.
+function statusUnknown() {
+  var t = document.getElementById('livetext'), dot = document.getElementById('dot');
+  if (t) t.textContent = 'Main: no answer';
+  if (dot) dot.className = 'dot';
+  ['figOnlineWrap', 'figFull'].forEach(function (id) {
+    var chip = document.getElementById(id);
+    if (chip) chip.hidden = true;
+  });
+}
+function drawRoadmap(b) {
+  var out = '<h1>Roadmap</h1>', any = false;
+  // Every section is drawn, in its order, none filtered by name (#2560: a
+  // Done filter here once kept finished work off the page). Which lanes
+  // there are is the bot's to say, and since 26 Oct it writes no Done.
+  // roadmapBody in site/lib/written.js writes the same page.
+  (b.sections || []).forEach(function (sec) {
+    var cols = sec.columns || [], rows = sec.rows || [];
+    if (!rows.length) return;
+    any = true;
+    out += '<section class="lane"><h2>' + esc(sec.name) + '</h2><div class="rows">';
+    rows.forEach(function (r) {
+      var c = r.cells || {};
+      var title = cols[0] ? (c[cols[0].id] || '') : '';
+      var rest = cols.slice(1).map(function (col) { return c[col.id]; })
+                     .filter(Boolean).join(' \u00b7 ');
+      out += '<div class="r"><b>' + esc(title) + '</b>' +
+             (rest ? '<span>' + esc(rest) + '</span>' : '') + '</div>';
+    });
+    out += '</div></section>';
+  });
+  // Built from the issue board by the bot (#3140): a roadmap it could not
+  // read is said, never drawn as an empty one, and an empty one is said in
+  // the server's words, so the page says the same however it was drawn (#4446).
+  if (b.unread) out += '<p>The roadmap could not be read from the issue board just now. Try again in a few minutes.</p>';
+  else if (!any) out += '<p>No upcoming work is listed here yet. See <a href="/known">known issues</a> for current limits.</p>';
+  if (b.at) out += '<p class="faint">Read from the issue board ' + esc(b.at) + '.</p>';
+  show(out);
+}
+/* A release's day as people say it, "16 Dec 2026", or "16 Dec" on the front
+   page. The date comes as "12-16-2026 1:05 PM" (news.js); anything else is
+   shown as it came. */
+function newsDay(date, year) {
+  var m = /^(\d{1,2})-(\d{1,2})-(\d{4})\b/.exec(String(date || ''));
+  var month = m && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m[1] - 1];
+  return month ? Number(m[2]) + ' ' + month + (year ? ' ' + m[3] : '') : String(date || '');
+}
+function drawNews(d) {
+  var out = '<h1>Every release</h1>';
+  if (d.launcher) out += '<p>Launcher <b>' + esc(d.launcher) + '</b> is current.</p>';
+  out += '<div id="newsAll">';
+  if (!(d.news || []).length) out += '<p>No release notes are available yet.</p>';
+  (d.news || []).forEach(function (n) {
+    /* An entry whose details were written as one line came through as a
+       string, .map threw on it, and because the catch below sits on the same
+       chain as this render, the page said it could not load when it had
+       loaded fine. Take a list or a line. */
+    var det = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
+    out += '<article class="rel"><div class="when">' + esc(newsDay(n.date, true)) + '</div><div>' +
+           '<h2>' + esc(n.title || '') + '</h2>' +
+           (n.body ? '<p>' + esc(n.body) + '</p>' : '') +
+           (det.length ? '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+           (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.html(n.image)
+             : (n.image && typeof n.image.alt === 'string' ? '<p>' + esc(n.image.alt) + '</p>' : '')) + '</div></article>';
+  });
+  show(out + '</div>');
 }
 
 /* Back to this page from another one shows it as it was left (#3218: the
@@ -1065,49 +1112,44 @@ window.addEventListener('pageshow', function (e) {
   request('/api/public?galleryLimit=24', { credentials:'same-origin' })
     .then(function (r) { return r.json(); })
     .then(paintStatus)
-    .catch(function () {
-      // As on a first load that could not ask: say nothing rather than a
-      // line from before that may no longer be true.
-      var t = document.getElementById('livetext'), dot = document.getElementById('dot');
-      if (t) t.textContent = '';
-      if (dot) dot.className = 'dot';
-    });
+    .catch(statusUnknown);
 });
+
+/* Refresh the status without reloading the gallery or news. */
+if (here === '/') {
+  var statusPending = false;
+  setInterval(function () {
+    if (document.hidden || statusPending) return;
+    statusPending = true;
+    request('/api/public/status').then(function (r) { return r.json(); })
+      .then(paintStatus).catch(function (e) { console.warn('Could not refresh online count', e); statusUnknown(); }).then(function () { statusPending = false; });
+  }, 5000);
+  keepUp('/api/releases', null, drawLately);
+}
+/* The three newest releases on the front page. */
+function drawLately(d) {
+  var rel = document.getElementById('releases');
+  if (!rel) return;
+  rel.innerHTML = (d.news || []).slice(0, 3).map(function (n) {
+    return '<div class="rel"><div class="when">' + esc(newsDay(n.date, false)) + '</div><div class="what">' + esc(n.title || '') + '</div></div>';
+  }).join('') || '<p class="dim">No releases yet.</p>';
+}
 
 /* The three live things on the front page, all of them honest about being
    empty rather than filled with something invented. */
 publicData()
   .then(function(r){ return r.json(); })
   .then(function(d){
-    /* Both Patreon links are written into the markup, so they work before
-       this fetch lands and they work if it never does. The config still wins
-       when it says something different, which is the one place to change the
-       address. This used to point at /support and be rewritten here; that
-       page said what a tier cost while there was nowhere else to read it,
-       and Patreon says it now. */
-    if (d.patreon) {
-      var links = [document.getElementById('navPatreon'),
-                   document.getElementById('footPatreon')];
-      for (var i = 0; i < links.length; i++) {
-        if (links[i]) { links[i].href = d.patreon; }
-      }
-    }
+    /* The Patreon link is written into the markup, so it works before this
+       fetch lands and if it never does. The config still wins when it says
+       something different, which is the one place to change the address. */
+    var patreon = document.getElementById('footPatreon');
+    if (d.patreon && patreon) patreon.href = d.patreon;
 
     paintStatus(d);
     pickLoreLine(d.lines && d.lines.lore, Math.random());
 
-    var rel = document.getElementById('releases');
-    if (!rel) return;
-    (d.news || []).slice(0, 4).forEach(function(n){
-      var el = document.createElement('div');
-      el.className = 'release';
-      el.innerHTML = '<div class="when">' + esc(n.date || '') + '</div>' +
-                     '<div class="what">' + esc(n.title || '') + '</div>';
-      rel.appendChild(el);
-    });
-    if (!(d.news || []).length) {
-      rel.innerHTML = '<p class="lede">Nothing shipped yet.</p>';
-    }
+    drawLately(d);
 
     // Home slideshow of approved public shots. Hidden until there is at least
     // one, because an empty carousel is worse than no band. Staff tools stay
@@ -1122,10 +1164,7 @@ publicData()
         !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
     }
   })
-  .catch(function(){
-    var t = document.getElementById('livetext');
-    if (t) t.textContent = '';
-  });
+  .catch(statusUnknown);
 
 /*
   The front page's slideshow of approved public shots (#4127). Its own
@@ -1166,12 +1205,12 @@ function startSlideshow(show, dots, shots, reduce) {
   });
   // A picture's smaller copies (#3218) are set with its address, so
   // neither is fetched early. The band is the page's width less its
-  // margins, at most 1480.
+  // margins, at most 984.
   function fetchFrame(n) {
     var img = frames[n];
     if (!img || img.getAttribute('src')) return;
     if (shots[n].srcset) {
-      img.sizes = '(max-width: 1528px) calc(100vw - 48px), 1480px';
+      img.sizes = '(max-width: 1040px) calc(100vw - 38px), 984px';
       img.srcset = shots[n].srcset;
     }
     img.src = shots[n].url;
@@ -1180,8 +1219,8 @@ function startSlideshow(show, dots, shots, reduce) {
   fetchFrame(1 % shots.length);
   var cap = document.createElement('div');
   cap.className = 'gal-cap';
-  cap.innerHTML = (shots[0].by ? esc(shots[0].by) + ' \u00b7 ' : '') +
-    '<a href="/gallery">Open the gallery</a>';
+  function caption(s) { return [s.alt, s.by ? 'By ' + s.by : ''].filter(Boolean).join(' \u00b7 '); }
+  cap.textContent = caption(shots[0]);
   show.appendChild(cap);
   if (shots.length > 1 && dots) {
     dots.hidden = false;
@@ -1210,8 +1249,7 @@ function startSlideshow(show, dots, shots, reduce) {
         else bs[k].removeAttribute('aria-current');
       }
     }
-    cap.innerHTML = (shots[i].by ? esc(shots[i].by) + ' \u00b7 ' : '') +
-      '<a href="/gallery">Open the gallery</a>';
+    cap.textContent = caption(shots[i]);
   }
   // What holds it. Each is its own, so one letting go never starts it
   // while another still holds it.

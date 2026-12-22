@@ -317,7 +317,12 @@ attempt('B: the 10%', function () {
   heal(A1);
   wear(A1, [{ name: LINED + 'Fine Clothes', enchantmentId: 7 }]);
   strike(WOLF, A1, 0.5);
-  yes('B5: a piece named that at the enchanting table is not woven', health(A1) === 0.5);
+  yes('B5: an enchanted garment with its original lined name keeps the bonus', health(A1) === 0.55);
+  heal(A1);
+  // Equipment reports the authoritative pack name, without a name typed at the table.
+  wear(A1, [{ name: 'Fine Clothes', enchantmentId: 7 }]);
+  strike(WOLF, A1, 0.5);
+  yes('B5: an enchanted garment with a plain pack name has no bonus', health(A1) === 0.5);
   heal(A1);
   wear(A1, [{ name: LINED + 'Fine Clothes (85%)' }]);
   strike(WOLF, A1, 0.5);
@@ -464,7 +469,7 @@ attempt('C: the card', function () {
 attempt('D: the page', function () {
   const mw = between(page, '## Master Weaver', '## What you are handed') || '';
   yes('D1: the tailor page says the tailor picks one per garment, warmth or armour', /picks one per garment, warmth or armour, never both/.test(mw));
-  yes('D1: and that the pick is on K, with nothing typed', /The pick is on K/.test(mw) && /Nothing is typed/.test(mw) && !/\/pick/.test(page));
+  yes('D1: and that the pick is in the Esc menu, with nothing typed', /The pick is in the Esc menu/.test(mw) && /Nothing is typed/.test(mw) && !/\/pick/.test(page));
   yes('D2: the page\'s 10% is the code\'s share, and its 4 degrees the weather\'s', /gives back 10% of each hit/.test(mw) &&
       Math.round(WOVEN.less * 100) === 10 && /4 degrees of exposure ignored/.test(mw) && NEEDS_WOVEN[1] === '4');
   yes('D2: the page names both marks as the code writes them', mw.indexOf('named ' + WOVEN.mark.trim()) !== -1 &&

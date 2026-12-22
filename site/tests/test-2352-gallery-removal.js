@@ -45,6 +45,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const APP = path.join(__dirname, '..', '..', 'site');
 const SITE_SRC = process.argv[2] || path.join(APP, 'server.js');
@@ -160,9 +161,16 @@ function blockDelete(name) {
     /* Up once the site says ready or NOT READY: it says that right after its
        first retention sweep, in the same callback, so the sweep's files are
        all written by then however busy the machine is (#4082). No clock of
-       its own: the harness clock stops a site that never comes up (#5882). */
+       its own: the harness clock stops a site that never comes up (#5882).
+       The sweep's lines go to stderr and the ready line to stdout, two pipes
+       that reach here in either order, so on 6 Dec 2026 a merge queue run read
+       the log at ready before the held-stuck.png line had come in (#8096's
+       queue run). So this waits for that line too: the site wrote it before
+       ready, and a site that never says it is stopped by the harness clock,
+       with what it printed. */
     try {
-      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o) &&
+        /gallery-retention[^\n]*held-stuck\.png/.test(o), 'ready, with its first sweep said');
       PORT = siteFiles.saidPort(out); up = true;
     } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
@@ -266,7 +274,13 @@ function blockDelete(name) {
         !!r.json && r.json.fileKept === true && typeof r.json.code === 'string' && r.json.code.length > 0 &&
         /could not be deleted/.test(String(r.json.error || '')));
     yes('  the entry is still off the queue', !pending().some((x) => x.name === d));
-    const line = out.slice(logFrom).split('\n').find((l) => l.indexOf('gallery-retention') >= 0) || '';
+    // The site writes this line to stderr before it answers, but stderr is a
+    // pipe of its own that can reach here after the answer (#8437), so wait
+    // for the whole line, as the first sweep's check does; a site that never
+    // writes it is stopped by the harness clock, with what it printed.
+    const failed = () => out.slice(logFrom).split('\n').slice(0, -1).find((l) => l.indexOf('gallery-retention') >= 0);
+    if (!failed()) { await siteFiles.saying(srv, () => !!failed(), 'saying the failed delete'); }
+    const line = failed() || '';
     let doc = null;
     try { doc = JSON.parse(line.slice(line.indexOf('{'))); } catch (e) { }
     yes('  the site\'s log says which file and the code, and nothing it holds (' + line.trim() + ')',
@@ -292,14 +306,18 @@ function blockDelete(name) {
     yes('  and still deletes a file it can (' + r.status + ')', r.status === 200 && !fs.existsSync(path.join(UPDIR, f)) && !meta()[f]);
 
     // ---- the hub's words ------------------------------------------------------
-    const hub = fs.readFileSync(path.join(APP, 'public', 'hub.js'), 'utf8');
-    yes('the hub asks one question, and no longer offers to keep the file',
-        hub.indexOf('deleteFile') < 0 && hub.indexOf('Cancel keeps the file') < 0 &&
-        hub.indexOf('Delete the file from the site as well?') < 0);
-    yes('  and says the file is deleted, and kept out of sight for 30 days when somebody reported it',
-        /Its file is deleted from the site\. If somebody reported it, the site keeps the file out of sight for 30 days for staff, then deletes it\./.test(hub));
-    yes('and shows the site\'s error when the file could not be deleted',
-        /if \(!a \|\| !a\.ok\) alert\(\(a && a\.error\)/.test(hub));
+    const page = await hubPage({ path: '/uploads', answer: (at, o) =>
+      at === '/api/public' ? { status: 200, body: { gallery: [{ name: 'a.png', url: '/shot/a.png', by: 'Aela' }] } } :
+      at === '/api/gallery/pending' ? { status: 200, body: { pending: [] } } :
+      at === '/api/gallery/approved' && o.method === 'DELETE' ? { status: 500, body: { error: 'That file is held open, so it was not deleted.' } } : undefined }).ready();
+    page.press('[data-galdel="a.png"]');
+    yes('the hub asks one question, says the file is deleted, and kept out of sight for 30 days when somebody reported it',
+        /its file is deleted; a reported one is kept out of sight for 30 days/.test(page.popup().textContent) &&
+        !page.popup().querySelector('input') && !page.sent('/api/gallery/approved').length);
+    page.press('#boxgo'); await page.settle();
+    yes('  and it sends only the picture\'s name', JSON.stringify(page.sent('/api/gallery/approved').map((c) => [c.method, c.body])) === '[["DELETE",{"name":"a.png"}]]');
+    yes('and shows the site\'s error when the file could not be deleted', !!page.popup() &&
+        page.text('boxsaid') === 'That file is held open, so it was not deleted.');
   } catch (err) {
     fail++;
     console.log('FAIL  the harness itself threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));

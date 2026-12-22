@@ -123,8 +123,16 @@
       "18e8b6:aaaGraniteHill.esp"
     ],
     [
+      "19819:Skyrim.esm",
+      "1364f:Skyrim.esm"
+    ],
+    [
       "1981e:Skyrim.esm",
       "13652:Skyrim.esm"
+    ],
+    [
+      "19820:Skyrim.esm",
+      "1364d:Skyrim.esm"
     ],
     [
       "198a0:Skyrim.esm",
@@ -383,6 +391,10 @@
       "13614:Skyrim.esm"
     ],
     [
+      "1a6bd:Skyrim.esm",
+      "1361b:Skyrim.esm"
+    ],
+    [
       "1a6be:Skyrim.esm",
       "1361e:Skyrim.esm"
     ],
@@ -395,6 +407,10 @@
       "1361d:Skyrim.esm"
     ],
     [
+      "1a6c8:Skyrim.esm",
+      "13621:Skyrim.esm"
+    ],
+    [
       "1aa35:The Great City of Solitude.esp",
       "1aa31:The Great City of Solitude.esp"
     ],
@@ -403,12 +419,24 @@
       "135e9:Skyrim.esm"
     ],
     [
+      "1aa60:Skyrim.esm",
+      "138b6:Skyrim.esm"
+    ],
+    [
       "1aa61:Skyrim.esm",
       "135ef:Skyrim.esm"
     ],
     [
       "1aa62:Skyrim.esm",
       "135ed:Skyrim.esm"
+    ],
+    [
+      "1aa65:Skyrim.esm",
+      "135e8:Skyrim.esm"
+    ],
+    [
+      "1aa6b:Skyrim.esm",
+      "135f2:Skyrim.esm"
     ],
     [
       "1b085:Skyrim.esm",
@@ -497,6 +525,10 @@
     [
       "1c18e:Skyrim.esm",
       "1c184:Skyrim.esm"
+    ],
+    [
+      "1c190:Skyrim.esm",
+      "1c180:Skyrim.esm"
     ],
     [
       "1c1a1:Skyrim.esm",
@@ -1099,8 +1131,8 @@
       "bookHold": "riften"
     },
     {
-      "reference": "31efc3:Riften Expansion.esp",
-      "base": "1d0769:Riften Expansion.esp",
+      "reference": "4e0b3:Skyrim.esm",
+      "base": "136c5:Skyrim.esm",
       "role": "Tailor",
       "hold": "the Rift",
       "bookHold": "riften"
@@ -1211,22 +1243,22 @@
       "bookHold": "windhelm"
     },
     {
-      "reference": "e24:JKs Skyrim.esp",
-      "base": "2453c:JKs Skyrim.esp",
+      "reference": "1aa65:Skyrim.esm",
+      "base": "135e8:Skyrim.esm",
       "role": "Smith",
       "hold": "Hjaalmarch",
       "bookHold": "morthal"
     },
     {
-      "reference": "b818d:Arena - Markarth Side.esp",
-      "base": "52308:Arena - Markarth Side.esp",
+      "reference": "1aa60:Skyrim.esm",
+      "base": "138b6:Skyrim.esm",
       "role": "Woodworker",
       "hold": "Hjaalmarch",
       "bookHold": "morthal"
     },
     {
-      "reference": "13c008:Arena - Markarth Side.esp",
-      "base": "13c004:Arena - Markarth Side.esp",
+      "reference": "1aa6b:Skyrim.esm",
+      "base": "135f2:Skyrim.esm",
       "role": "Tailor",
       "hold": "Hjaalmarch",
       "bookHold": "morthal"
@@ -1260,8 +1292,8 @@
       "bookHold": "dawnstar"
     },
     {
-      "reference": "33a2:JKs Skyrim.esp",
-      "base": "342f:JKs Skyrim.esp",
+      "reference": "1a6bd:Skyrim.esm",
+      "base": "1361b:Skyrim.esm",
       "role": "Woodworker",
       "hold": "the Pale",
       "bookHold": "dawnstar"
@@ -1281,8 +1313,8 @@
       "bookHold": "dawnstar"
     },
     {
-      "reference": "3a22:JKs Skyrim.esp",
-      "base": "3a21:JKs Skyrim.esp",
+      "reference": "1a6c8:Skyrim.esm",
+      "base": "13621:Skyrim.esm",
       "role": "Cook",
       "hold": "the Pale",
       "bookHold": "dawnstar"
@@ -1302,8 +1334,8 @@
       "bookHold": "winterhold"
     },
     {
-      "reference": "b4a3:Populated Cities Towns Villages Legendary.esp",
-      "base": "7da1:Populated Cities Towns Villages Legendary.esp",
+      "reference": "1c190:Skyrim.esm",
+      "base": "1c180:Skyrim.esm",
       "role": "Woodworker",
       "hold": "Winterhold",
       "bookHold": "winterhold"
@@ -1351,15 +1383,15 @@
       "bookHold": "falkreath"
     },
     {
-      "reference": "1939ba:aaaGraniteHill.esp",
-      "base": "18e8b6:aaaGraniteHill.esp",
+      "reference": "19819:Skyrim.esm",
+      "base": "1364f:Skyrim.esm",
       "role": "Tailor",
       "hold": "Falkreath",
       "bookHold": "falkreath"
     },
     {
-      "reference": "72c89:North Keep.esp",
-      "base": "59028:North Keep.esp",
+      "reference": "19820:Skyrim.esm",
+      "base": "1364d:Skyrim.esm",
       "role": "Enchanter",
       "hold": "Falkreath",
       "bookHold": "falkreath"

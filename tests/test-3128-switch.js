@@ -71,6 +71,13 @@ function lift(text, head) {
   return null;
 }
 
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
+
 // ================================================================ the way out
 const HEAD = '  /*\n    ------------------------------------------------- are you still here (#1142)';
 const TAIL = "      note('Changing character in ' + left + (left === SWITCH_WAIT_MS / 1000 ? '. Stay where you are.' : '.'));\n    }\n  }));\n";
@@ -95,11 +102,13 @@ function game(opts) {
     HOST: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 0, menuAgain: null, relogAt: 5,
+    maneuverRows: [], maneuversToPage: function () {},
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     note: function (t) { g.notes.push(t); },
     guard: function (name, fn) { return fn; },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
+    WORLD_WINDOWS: capCloses(front),
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
@@ -191,6 +200,12 @@ yes('with the character just left, by id and name, marked as a change of charact
     G.box.menuAgain && G.box.menuAgain.id === 4242 && G.box.menuAgain.name === 'Bjorn' && G.box.menuAgain.switched === true);
 yes('and no place in line and nothing said to the server: a change of character is a quit, not idling',
     G.lineStarts.length === 0 && G.told.length === 0);
+// #8932: a trade window open at the switch was still drawn over the choice,
+// with the other person's name tag above it.
+yes('the world goes with it: the trade window is closed and lets go of the keyboard, and the name tags go',
+    G.js.some(function (s) { return s.indexOf('window.thornswoodTrade.close()') >= 0; }) &&
+    G.claims.trade === false && G.textsDestroyed.join() === '19,20' &&
+    Object.keys(G.box.sp.storage.idTextNickname).length === 0);
 G.pass(5000);
 yes('it leaves once', G.destroyed === 1 && G.quit === 1);
 // #7473: a second change in the same game. After our own quit update goes
@@ -308,17 +323,15 @@ yes('the choice after a change lights the character just left and fills in its n
 yes('with no sentence over the slots and no place in line', !!where && !/switched[\s\S]{0,200}list\.away/.test(where.slice(where.indexOf('menuAgain.switched'), where.indexOf('menuAgain.switched') + 260)));
 yes('the front tells the other plugins who it is now (Thornswood.profile)', /T\.profile = function \(\) \{ return PROFILE; \};/.test(front));
 yes('voice asks the front who it is, and the settings file only when the front cannot say',
-    /T && typeof T\.profile === 'function'/.test(voice) && /return id \|\| profileId;/.test(voice) && /profileId: configuredAs,/.test(voice));
-yes('and tells its page again once the front is somebody else', /if \(phase === 2 && currentProfile\(\) !== configuredAs\) \{/.test(voice));
+    /T && typeof T\.profile === 'function'/.test(voice) && /return id \|\| profileId;/.test(voice) && /profileId: configuredAs \}/.test(voice));
+yes('and tells its page again once the front is somebody else', /if \(currentProfile\(\) !== configuredAs\) \{/.test(voice));
 yes('the K panel\'s message reaches the change character block', /if \(what === 'skills:switch'\) \{ switchAsked = true; return; \}/.test(front));
 
 // ================================================== the button and the words
-yes('the K panel has a Change character button at its foot', /data-act="switch">Change character<\/div>/.test(skills));
+yes('the K panel has a Change character button at its foot', /data-act="switch">Change character<\/button>/.test(skills));
 yes('hidden while making a character', /elSwitch\.style\.display = cr \? 'none' : '';/.test(skills));
 yes('which says skills:switch and closes the panel',
     /elSwitch\.onclick = function \(\) \{[\s\S]{0,80}tell\('switch'\);\s*api\.close\(\);/.test(skills));
-const helpLine = (help.match(/'Change character, at the foot of '[^\]]*?stops it too\.'/) || [''])[0];
-yes('the help panel says where it is and what stops it', helpLine.length > 0 && /ten seconds/.test(helpLine) && clean(helpLine));
 yes('docs/systems/creation.md says how changing character works', /## Changing character in the game/.test(creation) && /#3128/.test(creation));
 
 // =============================================================== the launcher

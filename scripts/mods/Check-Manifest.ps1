@@ -48,10 +48,8 @@ $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missin
 . (Join-Path $Here '..\vps\Send-Script.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
-# The dev server is a second install beside the live one, and the dev build is
-# a second launcher beside the main one. Asking about one against the other is
-# what made this worth a switch rather than two paths typed by hand.
-if (-not $Client) { $Client = [string](& (Join-Path $Here '..\release\Where.ps1') $(if ($Dev) { 'InstallDev' } else { 'Install' })) }
+# -Dev selects the server to compare against, not a second local install.
+if (-not $Client) { $Client = [string](& (Join-Path $Here '..\release\Where.ps1') Install) }
 
 $ssh = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes')
 

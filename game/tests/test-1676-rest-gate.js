@@ -64,7 +64,7 @@ function needsAt(rest) {
   const clock = { now: Date.UTC(2026, 9, 4, 20, 0, 0) };
   const g = {};
   const N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, {
       makeProperty: function () { },
       get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return [ME]; } return key === 'worldOrCellDesc' ? 'cell:X.esm' : store[id]; },
@@ -119,13 +119,13 @@ function craftAt(rest, recipeId, hurtLine) {
     get: function () { return null; }
   };
   const handler = new Function('globalThis', 'mp', 'guard', 'notify', 'say', 'log',
-    'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake',
+    'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake', 'unownedRefusal',
     'var onCraft;\n' + onCraftSrc.replace('mp.onCraft = guard(', 'onCraft = guard(') + '\nreturn onCraft;')(
     G, mp, function (n, f) { return f; },
     function (id, line) { said.push(line); }, function (id, line) { said.push(line); }, function () { },
     function () { reached.push('recipeless'); return undefined; },
     function () { reached.push('row'); return null; },
-    function () { reached.push('answer'); return {}; }, gateFor(G));
+    function () { reached.push('answer'); return {}; }, gateFor(G), function () { return null; });
   const out = handler(ME, 0x12, 1, recipeId, 0x0a01, undefined);
   return { out: out, said: said, reached: reached, writes: writes };
 }

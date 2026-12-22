@@ -45,6 +45,11 @@ no rest. These seven original rewards total 315 gold once each; their existing
 personal rests limit them to at most 945 gold in a rolling 24 hours even with
 instant travel and completion. They do not draw from or refill merchant purses.
 
+A retrieval container opens for anyone allowed to use that storage. It pays
+ordinary dungeon loot where the dungeon table already permits it. The quest
+item goes straight into the quest holder's pack, including after somebody
+else has collected the ordinary loot. The ledger remains a separate activator.
+
 Accepting and returning require the live conversation with the exact specialist
 through the final native commit. Dispatch returns only to the Eastmarch Cook.
 The panel names the actual destination and source place. Source approach and

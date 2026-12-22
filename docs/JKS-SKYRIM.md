@@ -96,7 +96,7 @@ Since #1715 the engine loads light plugins (`"lightPlugins": true` in
 game loads, light ones included, each in the game's own FE slot, and leaves
 nothing out. The server keeps its light order from deploy to deploy and every
 machine is held to it: [LIGHT-ORDER-DRIFT.md](LIGHT-ORDER-DRIFT.md), "Why what
-is stored from now on does not drift".
+is stored now names the right plugin".
 
 ## And the rule that killed optional mods
 

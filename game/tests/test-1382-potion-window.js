@@ -31,11 +31,13 @@ const needsBlock = slice('// ==== thornswood needs: hunger, thirst and exhaustio
 yes('the needs block is in the gamemode', !!needsBlock);
 
 const POTION = 0x39be5, FOOD = 0x64b3f, BREWED = 0xff000123;
-const GOODBERRY = 0x2844d3;
-const FOODS = { items: { 'potion:T.esm': { k: 'potion' }, 'food:T.esm': { k: 'food' }, 'berry:T.esm': { k: 'food' } } };
+const GOODBERRY = 0x2844d3, POISON = 0x42524, INGR = 0x77e1c;
+const FOODS = { items: { 'potion:T.esm': { k: 'potion' }, 'food:T.esm': { k: 'food' },
+  'berry:T.esm': { k: 'food' }, 'poison:T.esm': { k: 'poison' } } };
 // Goodberry's food table kind is food, and its group says potion (#1382).
 const FOOD_GROUPS = { items: { 'berry:T.esm': 'potion' } };
-function idOf(d) { return d === 'potion:T.esm' ? POTION : d === 'food:T.esm' ? FOOD : d === 'berry:T.esm' ? GOODBERRY : 0; }
+function idOf(d) { return { 'potion:T.esm': POTION, 'food:T.esm': FOOD,
+  'berry:T.esm': GOODBERRY, 'poison:T.esm': POISON }[d] || 0; }
 
 function rig() {
   const clock = { now: Date.UTC(2026, 9, 12, 16, 0, 0) };
@@ -47,7 +49,7 @@ function rig() {
   };
   const g = {};
   const api = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'FOODS', 'FOOD_GROUPS', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'FOODS', 'FOOD_GROUPS', 'idOf', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; },
     function () { }, function () { }, FOODS, FOOD_GROUPS, idOf);
@@ -84,6 +86,13 @@ yes('and effectScale is the potion window for a potion', !!N && typeof N.effectS
 yes('and hands anything under whole to the engine as eatItemScale',
   !!eat && /if \(scale < 1\) \{ mp\.set\(actorId, 'eatItemScale', scale\); \}/.test(eat));
 yes('before the cure and the withered count', !!eat && eat.indexOf('effectScale') !== -1 && eat.indexOf('effectScale') < eat.indexOf('swallowed('));
+yes('accepted consumption requests the matching animation', !!N && typeof N.consumeAnimation === 'function' &&
+  N.consumeAnimation(FOOD) === 'idleEatingStandingStart' &&
+  N.consumeAnimation(POTION) === 'IdleDrinkPotion' &&
+  N.consumeAnimation(BREWED) === 'IdleDrinkPotion' &&
+  N.consumeAnimation(GOODBERRY) === 'IdleDrinkPotion' &&
+  !N.consumeAnimation(POISON) && !N.consumeAnimation(INGR) &&
+  !!eat && eat.includes('showConsumed(actorId,'));
 
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
