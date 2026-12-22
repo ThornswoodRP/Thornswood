@@ -22064,7 +22064,16 @@ log('gamemode loaded:',
       it turns;
     - the server's clock: the zone the box keeps (Mountain time,
       scripts/vps/vps-harden.ps1's $BoxTimeZone, the clock staff give times
-      in), as its offset from UTC in minutes and its short name.
+      in), as its offset from UTC in minutes and its short name;
+    - which clock the game hour is on (#9741): 'utc' while the realm's game
+      clock is the real one in UTC, 'staff' once staff set an hour or a rate
+      on the staff panel (staff-world.ts), '' when the engine cannot say.
+      The engine answers with the time now as realMs, the game's time at that
+      moment as gameMs, and the rate (ScampServer::GetRealmClock). It never
+      hands back the anchor staff set, so the clock is the plain one exactly
+      when the two times are the same and the rate is 1. The front shows the game hour from the game itself and
+      this word after it, so the game's hour next to the server clock and
+      yours no longer reads as a third clock that disagrees.
 
   The date itself is the game's calendar, which the engine's TimeService
   writes from today's date in UTC, the year 4E 205 in 2026. The front reads
@@ -22073,9 +22082,10 @@ log('gamemode loaded:',
 
   One property, seen by its owner only. The pass below sets it on everybody
   online whose value is not the one wanted now: once each time somebody
-  comes on, then only when a season turns or the clock goes on or off
-  summer time. What each character was last given is kept here, so the pass asks
-  the engine nothing. A property is kept on the character, so whoever joins
+  comes on, then only when a season turns, the clock goes on or off summer
+  time, or staff change the game clock. What each character was last given
+  is kept here, so the pass asks the engine nothing about anybody, only its
+  game clock, once a pass. A property is kept on the character, so whoever joins
   has the last value at once, and a value that went out of date while they
   were away is put right within one pass.
 */
@@ -22106,10 +22116,22 @@ log('gamemode loaded:',
     return { off: -d.getTimezoneOffset(), tz: name };
   }
 
+  /* Which clock the game hour is on: 'utc', 'staff' or ''. */
+  function gameClockAt() {
+    try {
+      if (typeof mp.getRealmClock !== 'function') { return 'utc'; }
+      var c = mp.getRealmClock();
+      if (!c || typeof c.realMs !== 'number' || typeof c.gameMs !== 'number' || typeof c.rate !== 'number') { return ''; }
+      return c.gameMs === c.realMs && c.rate === 1 ? 'utc' : 'staff';
+    } catch (e) {
+      return '';
+    }
+  }
+
   /* What everybody should hold at now. */
   function calendarAt(now) {
     var z = zoneAt(now);
-    var v = { season: '', next: '', turns: 0, off: z.off, tz: z.tz };
+    var v = { season: '', next: '', turns: 0, off: z.off, tz: z.tz, clock: gameClockAt() };
     var S = g.__thornswoodSeason;
     if (S && S.seasonAt && S.turnsAt) {
       v.season = S.seasonAt(now);
@@ -22120,7 +22142,7 @@ log('gamemode loaded:',
   }
 
   function signature(v) {
-    return [v.season, v.next, v.turns, v.off, v.tz].join('|');
+    return [v.season, v.next, v.turns, v.off, v.tz, v.clock].join('|');
   }
 
   /*
@@ -22137,11 +22159,12 @@ log('gamemode loaded:',
       '    if (!v || typeof v !== "object") { return; }',
       '    var st = ctx.state;',
       '    if (!st) { return; }',
-      '    var sig = [v.season, v.next, v.turns, v.off, v.tz].join("|");',
+      '    var sig = [v.season, v.next, v.turns, v.off, v.tz, v.clock].join("|");',
       '    if (st.thornswoodCalendar === sig) { return; }',
       '    if (typeof globalThis === "undefined" || typeof globalThis.thornswoodCalendar !== "function") { return; }',
       '    globalThis.thornswoodCalendar({ season: String(v.season || ""), next: String(v.next || ""),',
-      '      turns: Number(v.turns) || 0, off: Number(v.off), tz: String(v.tz || "") });',
+      '      turns: Number(v.turns) || 0, off: Number(v.off), tz: String(v.tz || ""),',
+      '      clock: String(v.clock || "") });',
       '    st.thornswoodCalendar = sig;',
       '  } catch (e) { }',
       '})();'
@@ -60715,7 +60738,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (typeof text !== 'string' || text.length > maximum || text.indexOf(word + ' ') !== 0) return null;
     var value;
     try { value = JSON.parse(text.slice(word.length + 1)); } catch (e) { return null; }
-    if (!Array.isArray(value) || value.length !== fields) return null;
+    // fields 0: any length, for a word whose handler checks the length of
+    // each kind it takes (submitBoard, #9818).
+    if (!Array.isArray(value) || (fields && value.length !== fields)) return null;
     return value;
   }
   function journalCommand(soc, actorId, profileId, parts, text) {
@@ -61004,7 +61029,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/board-submit-v1') {
       if (!needCharacter()) return;
-      var submitPayload = savedTextPayload(cmd.text, word, 8200, 6) || savedTextPayload(cmd.text, word, 8200, 7);
+      // Its length is the kind's (a letter 6, a haul 7, a parcel 10), and
+      // submitBoard checks it, so it is read here whatever its length: a
+      // count here as well left out the parcel, which no board could send
+      // (#9818).
+      var submitPayload = savedTextPayload(cmd.text, word, 8200, 0);
       var submitProperty = g.__thornswoodProperty;
       if (!submitPayload || !submitProperty || !submitProperty.submitBoard) {
         toProfile(profileId, 'That board submission is invalid or unavailable. Keep your draft.'); return;
