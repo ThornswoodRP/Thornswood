@@ -1361,7 +1361,23 @@ function world(opts) {
   // --------------------------------------------------------- a process --
   let proc = null;
   let reloads = 0;
+  /*
+    The emote powers (#4577): lesser powers of Thornswood-Content.esp that
+    the gamemode puts on every character (EMOTE_POWERS in its character
+    block), so the engine's spell checks find them the way the server finds
+    them in the content plugin: SPEL records whose SPIT names a lesser power
+    (type 3 at offset 8, WAVE_POWER in scripts/mods/Add-ContentRecords.py).
+  */
+  function declareEmotePowers() {
+    const m = /\bvar EMOTE_POWERS = (\[[^\]]*\]);/.exec(fs.readFileSync(SRC, 'utf8'));
+    const list = m ? JSON.parse(m[1].replace(/'/g, '"')) : [];
+    const spit = [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0].concat(new Array(24).fill(0));
+    list.forEach(function (desc) {
+      if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, 'SPEL', { fields: [{ type: 'SPIT', data: { bytes: spit } }] }); }
+    });
+  }
   function boot() {
+    declareEmotePowers();
     if (STARTS_NPCS && !castDeclared) {
       castDeclared = true;
       const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
@@ -2062,6 +2078,12 @@ function checks() {
         // world whose start failed has checked a closed server. Says why (#8124).
         const npcs = w.logged(/NPC server runtime failed to start/);
         c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
+        // Guild work, kill jobs and their staff commands are custom-quests.ts,
+        // which says so and goes without when its start throws: two help
+        // entries for one command and role stopped it on every server from
+        // #9328 on, and no check here saw it.
+        const quests = w.logged(/custom quests failed to start/);
+        c.yes('Y guild work started' + (quests.length ? ': ' + quests[0] : ''), quests.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +

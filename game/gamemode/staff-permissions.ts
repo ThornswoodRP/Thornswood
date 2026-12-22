@@ -19,6 +19,7 @@
     '/freeze':'movement','/unfreeze':'movement','/fly':'movement','/phase':'movement','/godmode':'movement',
     '/invisible':'visibility','/spectate':'visibility','/kick':'kick',
     '/ban':'ban','/unban':'ban','/banaccount':'ban','/unbanaccount':'ban','/pk':'ban','/unpk':'ban',
+    '/banish':'ban','/unbanish':'ban',
     '/warn':'reports','/silence':'reports','/unsilence':'reports','/note':'record',
     '/unclaim':'claims','/heal':'progression','/hurt':'progression','/repairgear':'progression',
     '/setneeds':'progression','/cleareffects':'progression','/rankup':'progression','/setclass':'progression',

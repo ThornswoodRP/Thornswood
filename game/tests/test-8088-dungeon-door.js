@@ -133,7 +133,11 @@ function world(extra) {
         '204000:thornswood-content.esp': 3, 'f1:skyrim.esm': 4 }[desc] || 0;
     },
     TIER_PLACES: [MINE_PLACE],
-    GOLD_SPAN: { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] },
+    PILES: {
+      1: { chest: { gold: [2, 5] }, end: { gold: [5, 10], gear: 'low' } }, 2: { chest: { gold: [3, 6] }, end: { gold: [10, 20], gear: 'low' } },
+      3: { chest: { gold: [5, 10] }, end: { gold: [20, 40], gear: 'low' } }, 4: { chest: { gold: [10, 20] }, end: { gold: [50, 100], gear: 'medium' } },
+      5: { chest: { gold: [20, 40] }, end: { gold: [100, 250], gear: 'high' } }
+    },
     RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
   };
   const social = {
@@ -180,7 +184,7 @@ if (block) {
   yes('A6 it says what tier 2 means for its enemies, as the engine has it (health 1.25, damage 1.1)',
       v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
-      v.chests === 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.');
+      v.chests === 'Its chests hold 3 to 6 gold and supplies, the end chest 10 to 20 gold and a piece of low quality gear, and each fills again 45 minutes after it is opened.');
   yes('A8 it counts everybody inside the whole place, the room past the first too, without names',
       v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now.');
   // v.at is the time it was shown (Date.now()), whose digits hold 101 or 102
@@ -333,7 +337,7 @@ if (block) {
   };
   const t3 = picked(3);
   yes('F4 picking tier 3 shows its words and who is inside its copy',
-      t3.tier === 3 && t3.enemies === api.ENEMIES[3] && /25 to 70 gold/.test(t3.chests) && t3.people === 1);
+      t3.tier === 3 && t3.enemies === api.ENEMIES[3] && /5 to 10 gold and supplies, the end chest 20 to 40 gold/.test(t3.chests) && t3.people === 1);
   const t2 = picked(2);
   yes('F4b and tier 2 counts its own copy', t2.tier === 2 && t2.people === 1);
   const said = [];

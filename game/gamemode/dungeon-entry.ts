@@ -266,11 +266,14 @@
 
   function chestLine(tier) {
     var l = loot();
-    var span = l && l.GOLD_SPAN ? l.GOLD_SPAN[tier] : null;
     var rest = l && l.RETURN_MIN ? Number(l.RETURN_MIN[tier]) || 0 : 0;
-    if (!span || !rest) return '';
-    return 'Its chests hold ' + span[0] + ' to ' + span[1] + ' gold, and each fills again ' +
-      rest + ' minutes after it is opened.';
+    if (!rest) return '';
+    var again = ', and each fills again ' + rest + ' minutes after it is opened.';
+    // Every tier pays the designer's piles (#8854).
+    var piles = l && l.PILES ? l.PILES[tier] : null;
+    if (!piles) return '';
+    return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
+      piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
   }
 
   function insideLine(who) {

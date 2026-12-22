@@ -326,6 +326,18 @@ public sealed class EnvConfig
     /// promote-main.yml run that made it (#5181). Set by DefaultMain only,
     /// never read from agent.json.</summary>
     public bool Approved { get; set; }
+    /// <summary>This server with another's bot pass: the folder, the task and
+    /// the time limit are that one's, and everything the copy is made from is
+    /// this server's. How a hotfix is tried on a copy of the live server
+    /// (#9810, Agent.PassHotfix), which has no bot pass of its own.</summary>
+    public EnvConfig WithBotPassOf(EnvConfig other)
+    {
+        var e = (EnvConfig)MemberwiseClone();
+        e.BotPassRoot = other.BotPassRoot;
+        e.BotPassTask = other.BotPassTask;
+        e.BotPassSeconds = other.BotPassSeconds;
+        return e;
+    }
     /// <summary>The bot pass's folder (#5196, BotPass.cs). "" until
     /// Install-DeployAgent.ps1 has registered its task and made the folder;
     /// from then on every Deployment waits on a bot pass.</summary>

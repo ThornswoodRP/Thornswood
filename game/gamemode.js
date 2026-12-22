@@ -30,8 +30,8 @@
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
 const STAFF_DATA = {
-"dungeon-tiers.json":{"issue":8100,"decided":"Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).","about":"The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn is every door from outside a place with copies into its rooms: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101).","copyIds":{"first":"200000","step":"4000"},"places":[{"name":"Redbelly Mine","hold":"the Rift","location":"1382e:Skyrim.esm","tiers":[1,2],"cells":["1382e:Skyrim.esm"],"waysIn":{"60c5f:Skyrim.esm":{"room":"1382e:Skyrim.esm","pos":[1521.3955078125,-340.5740966796875,217.80494689941406],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"200000","cells":{"1382e:Skyrim.esm":"200000:Thornswood-Content.esp"}}}},{"name":"Pinewatch","hold":"Falkreath","location":"1928a:Skyrim.esm","tiers":[1,2],"cells":["1522f:Skyrim.esm","1f359:Skyrim.esm"],"waysIn":{"15e65:Skyrim.esm":{"room":"1522f:Skyrim.esm","pos":[-1542.009521484375,-445.98187255859375,624],"rot":[0,0,-1.570786952972412]}},"copies":{"2":{"first":"204000","cells":{"1522f:Skyrim.esm":"204000:Thornswood-Content.esp","1f359:Skyrim.esm":"204001:Thornswood-Content.esp"}}}},{"name":"Folgunthur","hold":"Hjaalmarch","location":"19179:Skyrim.esm","tiers":[1,2],"cells":["15280:Skyrim.esm","ab531:Skyrim.esm"],"waysIn":{"15dc9:Skyrim.esm":{"room":"15280:Skyrim.esm","pos":[10830.5986328125,5827.40185546875,1296],"rot":[0,0,-0.7853981852531433]}},"copies":{"2":{"first":"208000","cells":{"15280:Skyrim.esm":"208000:Thornswood-Content.esp","ab531:Skyrim.esm":"208001:Thornswood-Content.esp"}}}},{"name":"Chillwind Depths","hold":"Hjaalmarch","location":"19154:Skyrim.esm","tiers":[1,2],"cells":["3e908:Skyrim.esm"],"waysIn":{"15d7d:Skyrim.esm":{"room":"3e908:Skyrim.esm","pos":[2216.749267578125,4959.0771484375,6305.5869140625],"rot":[0,0,-1.9499927759170532]}},"copies":{"2":{"first":"20c000","cells":{"3e908:Skyrim.esm":"20c000:Thornswood-Content.esp"}}}},{"name":"Harmugstahl","hold":"the Reach","location":"19194:Skyrim.esm","tiers":[1,2],"cells":["5f536:Skyrim.esm"],"waysIn":{"15e01:Skyrim.esm":{"room":"5f536:Skyrim.esm","pos":[3022.411865234375,3143.60986328125,50.54911804199219],"rot":[0,0,-3.1415927410125732]}},"copies":{"2":{"first":"210000","cells":{"5f536:Skyrim.esm":"210000:Thornswood-Content.esp"}}}},{"name":"Serpent's Bluff Redoubt","hold":"Whiterun","location":"192c4:Skyrim.esm","tiers":[1,2],"cells":["151fa:Skyrim.esm"],"waysIn":{"54b68:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[944,1408,477.987548828125],"rot":[0,0,1.408996820449829]},"5ce60:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[1976,-1536,832],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"214000","cells":{"151fa:Skyrim.esm":"214000:Thornswood-Content.esp"}}}},{"name":"Haemar's Shame","hold":"Falkreath","location":"1918f:Skyrim.esm","tiers":[1,2],"cells":["216bb:Skyrim.esm","15268:Skyrim.esm"],"waysIn":{"52537:Skyrim.esm":{"room":"15268:Skyrim.esm","pos":[4833.59375,1912.4342041015625,-197.6555633544922],"rot":[0,0,-1.5291998386383057]},"5253e:Skyrim.esm":{"room":"216bb:Skyrim.esm","pos":[1635.6455078125,-5952.63623046875,7167.77001953125],"rot":[0,0,-0.10000025480985641]}},"copies":{"2":{"first":"218000","cells":{"216bb:Skyrim.esm":"218000:Thornswood-Content.esp","15268:Skyrim.esm":"218001:Thornswood-Content.esp"}}}},{"name":"Geirmund's Hall","hold":"the Rift","location":"19188:Skyrim.esm","tiers":[1,2,3],"cells":["a5a71:Skyrim.esm"],"waysIn":{"15de7:Skyrim.esm":{"room":"a5a71:Skyrim.esm","pos":[-559.4869384765625,-368.5782165527344,469.62225341796875],"rot":[-0.0000023841860183893004,8.742288315488622e-8,0.0000014305115882962127]}},"copies":{"2":{"first":"21c000","cells":{"a5a71:Skyrim.esm":"21c000:Thornswood-Content.esp"}},"3":{"first":"220000","cells":{"a5a71:Skyrim.esm":"220000:Thornswood-Content.esp"}}}},{"name":"Kilkreath Ruins","hold":"Haafingar","location":"19260:Skyrim.esm","tiers":[1,2,3],"cells":["4624f:Skyrim.esm","27d1c:Skyrim.esm"],"waysIn":{"465a1:Skyrim.esm":{"room":"4624f:Skyrim.esm","pos":[1311.9696044921875,-2848.054443359375,896],"rot":[0,0,0]}},"copies":{"2":{"first":"224000","cells":{"4624f:Skyrim.esm":"224000:Thornswood-Content.esp","27d1c:Skyrim.esm":"224001:Thornswood-Content.esp"}},"3":{"first":"228000","cells":{"4624f:Skyrim.esm":"228000:Thornswood-Content.esp","27d1c:Skyrim.esm":"228001:Thornswood-Content.esp"}}}},{"name":"Bleak Falls Barrow","hold":"Falkreath","location":"18ee9:Skyrim.esm","tiers":[1,2,3,4],"cells":["371dd:Skyrim.esm","371de:Skyrim.esm"],"waysIn":{"15da5:Skyrim.esm":{"room":"371de:Skyrim.esm","pos":[-7329.4384765625,978.8897705078125,573.1339111328125],"rot":[0,0,1.5707985162734985]},"2893f:Skyrim.esm":{"room":"371dd:Skyrim.esm","pos":[-13484.37890625,-469.65704345703125,1688.04541015625],"rot":[0,0,1.5707980394363403]}},"copies":{"2":{"first":"22c000","cells":{"371dd:Skyrim.esm":"22c000:Thornswood-Content.esp","371de:Skyrim.esm":"22c001:Thornswood-Content.esp"}},"3":{"first":"230000","cells":{"371dd:Skyrim.esm":"230000:Thornswood-Content.esp","371de:Skyrim.esm":"230001:Thornswood-Content.esp"}},"4":{"first":"234000","cells":{"371dd:Skyrim.esm":"234000:Thornswood-Content.esp","371de:Skyrim.esm":"234001:Thornswood-Content.esp"}}}},{"name":"Labyrinthian","hold":"Hjaalmarch","location":"19262:Skyrim.esm","tiers":[5],"cells":["83559:Skyrim.esm","91872:Skyrim.esm","f2cab:Skyrim.esm"],"copies":{}},{"name":"Ysgramor's Tomb","hold":"Winterhold","location":"19265:Skyrim.esm","tiers":[5],"cells":["15254:Skyrim.esm"],"copies":{}}]},
-"furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT supports the existing marker-staged furniture path.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":true}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
+"dungeon-tiers.json":{"issue":8100,"decided":"Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).","about":"The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.","copyIds":{"first":"200000","step":"4000"},"places":[{"name":"Redbelly Mine","hold":"the Rift","location":"1382e:Skyrim.esm","tiers":[1,2],"cells":["1382e:Skyrim.esm"],"waysIn":{"60c5f:Skyrim.esm":{"room":"1382e:Skyrim.esm","pos":[1521.3955078125,-340.5740966796875,217.80494689941406],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"200000","cells":{"1382e:Skyrim.esm":"200000:Thornswood-Content.esp"}}}},{"name":"Pinewatch","hold":"Falkreath","location":"1928a:Skyrim.esm","tiers":[1,2],"cells":["1522f:Skyrim.esm","1f359:Skyrim.esm"],"waysIn":{"15e65:Skyrim.esm":{"room":"1522f:Skyrim.esm","pos":[-1542.009521484375,-445.98187255859375,624],"rot":[0,0,-1.570786952972412]}},"copies":{"2":{"first":"204000","cells":{"1522f:Skyrim.esm":"204000:Thornswood-Content.esp","1f359:Skyrim.esm":"204001:Thornswood-Content.esp"}}}},{"name":"Folgunthur","hold":"Hjaalmarch","location":"19179:Skyrim.esm","tiers":[1,2],"cells":["15280:Skyrim.esm","ab531:Skyrim.esm"],"waysIn":{"15dc9:Skyrim.esm":{"room":"15280:Skyrim.esm","pos":[10830.5986328125,5827.40185546875,1296],"rot":[0,0,-0.7853981852531433]}},"copies":{"2":{"first":"208000","cells":{"15280:Skyrim.esm":"208000:Thornswood-Content.esp","ab531:Skyrim.esm":"208001:Thornswood-Content.esp"}}}},{"name":"Chillwind Depths","hold":"Hjaalmarch","location":"19154:Skyrim.esm","tiers":[1,2],"cells":["3e908:Skyrim.esm"],"waysIn":{"15d7d:Skyrim.esm":{"room":"3e908:Skyrim.esm","pos":[2216.749267578125,4959.0771484375,6305.5869140625],"rot":[0,0,-1.9499927759170532]}},"copies":{"2":{"first":"20c000","cells":{"3e908:Skyrim.esm":"20c000:Thornswood-Content.esp"}}}},{"name":"Harmugstahl","hold":"the Reach","location":"19194:Skyrim.esm","tiers":[1,2],"cells":["5f536:Skyrim.esm"],"waysIn":{"15e01:Skyrim.esm":{"room":"5f536:Skyrim.esm","pos":[3022.411865234375,3143.60986328125,50.54911804199219],"rot":[0,0,-3.1415927410125732]}},"copies":{"2":{"first":"210000","cells":{"5f536:Skyrim.esm":"210000:Thornswood-Content.esp"}}}},{"name":"Serpent's Bluff Redoubt","hold":"Whiterun","location":"192c4:Skyrim.esm","tiers":[1,2],"cells":["151fa:Skyrim.esm"],"waysIn":{"54b68:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[944,1408,477.987548828125],"rot":[0,0,1.408996820449829]},"5ce60:Skyrim.esm":{"room":"151fa:Skyrim.esm","pos":[1976,-1536,832],"rot":[0,0,-1.5707963705062866]}},"copies":{"2":{"first":"214000","cells":{"151fa:Skyrim.esm":"214000:Thornswood-Content.esp"}}}},{"name":"Haemar's Shame","hold":"Falkreath","location":"1918f:Skyrim.esm","tiers":[1,2],"cells":["216bb:Skyrim.esm","15268:Skyrim.esm"],"waysIn":{"52537:Skyrim.esm":{"room":"15268:Skyrim.esm","pos":[4833.59375,1912.4342041015625,-197.6555633544922],"rot":[0,0,-1.5291998386383057]},"5253e:Skyrim.esm":{"room":"216bb:Skyrim.esm","pos":[1635.6455078125,-5952.63623046875,7167.77001953125],"rot":[0,0,-0.10000025480985641]}},"copies":{"2":{"first":"218000","cells":{"216bb:Skyrim.esm":"218000:Thornswood-Content.esp","15268:Skyrim.esm":"218001:Thornswood-Content.esp"}}}},{"name":"Geirmund's Hall","hold":"the Rift","location":"19188:Skyrim.esm","tiers":[1,2,3],"cells":["a5a71:Skyrim.esm"],"waysIn":{"15de7:Skyrim.esm":{"room":"a5a71:Skyrim.esm","pos":[-559.4869384765625,-368.5782165527344,469.62225341796875],"rot":[-0.0000023841860183893004,8.742288315488622e-8,0.0000014305115882962127]}},"copies":{"2":{"first":"21c000","cells":{"a5a71:Skyrim.esm":"21c000:Thornswood-Content.esp"}},"3":{"first":"220000","cells":{"a5a71:Skyrim.esm":"220000:Thornswood-Content.esp"}}}},{"name":"Kilkreath Ruins","hold":"Haafingar","location":"19260:Skyrim.esm","tiers":[1,2,3],"cells":["4624f:Skyrim.esm","27d1c:Skyrim.esm"],"waysIn":{"465a1:Skyrim.esm":{"room":"4624f:Skyrim.esm","pos":[1311.9696044921875,-2848.054443359375,896],"rot":[0,0,0]}},"copies":{"2":{"first":"224000","cells":{"4624f:Skyrim.esm":"224000:Thornswood-Content.esp","27d1c:Skyrim.esm":"224001:Thornswood-Content.esp"}},"3":{"first":"228000","cells":{"4624f:Skyrim.esm":"228000:Thornswood-Content.esp","27d1c:Skyrim.esm":"228001:Thornswood-Content.esp"}}}},{"name":"Bleak Falls Barrow","hold":"Falkreath","location":"18ee9:Skyrim.esm","tiers":[1,2,3,4],"cells":["371dd:Skyrim.esm","371de:Skyrim.esm"],"waysIn":{"15da5:Skyrim.esm":{"room":"371de:Skyrim.esm","pos":[-7329.4384765625,978.8897705078125,573.1339111328125],"rot":[0,0,1.5707985162734985]}},"copies":{"2":{"first":"22c000","cells":{"371dd:Skyrim.esm":"22c000:Thornswood-Content.esp","371de:Skyrim.esm":"22c001:Thornswood-Content.esp"}},"3":{"first":"230000","cells":{"371dd:Skyrim.esm":"230000:Thornswood-Content.esp","371de:Skyrim.esm":"230001:Thornswood-Content.esp"}},"4":{"first":"234000","cells":{"371dd:Skyrim.esm":"234000:Thornswood-Content.esp","371de:Skyrim.esm":"234001:Thornswood-Content.esp"}}},"waysOut":{"2893f:Skyrim.esm":{"room":"371dd:Skyrim.esm","why":"The way out at the top, straight into the sanctum past the Golden Claw's door; a way out only, so no tier pick skips the claw (Patrick's answer A on 13 Dec 2026)."}}},{"name":"Labyrinthian","hold":"Hjaalmarch","location":"19262:Skyrim.esm","tiers":[5],"cells":["83559:Skyrim.esm","91872:Skyrim.esm","f2cab:Skyrim.esm"],"copies":{}},{"name":"Ysgramor's Tomb","hold":"Winterhold","location":"19265:Skyrim.esm","tiers":[5],"cells":["15254:Skyrim.esm"],"copies":{}}]},
+"furniture.json":{"_about":["Placeable furniture in a held building (#2679, the full list #9255). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.smithReach is how near a Smith must stand while a crafting station is made, in units. A maker who is a Smith counts.","limits.types says which kinds of base may be placed. A row whose type is off is not in the game at all.","categories: bench is where its pieces are made (woodworking, loom or forge), maker the half of a profession whose work they are, rank the rank they ask, kind what the panel calls them, inputs what one takes, by size where a category has sizes. smith: true asks for a Smith near.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/content_records/furniture.py writes them). A new row's ids are its editor ids' own: python3 scripts/mods/content_ids.py <editor id> prints one.","base is the record the piece stands as, and a look is offered once. A game chest holds loot and fills up again, so a container has own: true: it stands as a record of ours, an empty copy of like that never refills.","size picks the inputs in a category that has sizes. inputs, maker and kind on a row win over its category's. mid is half the height, where a hand on the piece is aimed.","decorationOnly: true is a station nobody can work at. road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up or its saved lifetime expires."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":true},"smithReach":600},"categories":{"Seating":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Functional","inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Tables and desks":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Decoration","inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",2]]},"Shelves and cupboards":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Decoration","inputs":[["6f993:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},"Beds":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Functional","inputs":[["6f993:Skyrim.esm",10],["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",6]]},"Chests and containers":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Storage","inputs":[["6f993:Skyrim.esm",8],["5ace4:Skyrim.esm",3],["800e4:Skyrim.esm",2]]},"Small odds and ends":{"bench":"woodworking","maker":"Woodwright","rank":"novice","kind":"Decoration","inputs":[["6f993:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},"Rugs":{"bench":"loom","maker":"Liverywright","rank":"novice","kind":"Decoration","inputs":[["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Curtains and banners":{"bench":"loom","maker":"Liverywright","rank":"novice","kind":"Decoration","inputs":[["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Bedrolls":{"bench":"loom","maker":"Liverywright","rank":"novice","kind":"Functional","inputs":[["db5d2:Skyrim.esm",4],["800e4:Skyrim.esm",2]]},"Lights":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["5ace4:Skyrim.esm",2]],"large":[["5ace4:Skyrim.esm",6]]}},"Metal pieces":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["5ace4:Skyrim.esm",2]],"large":[["5ace4:Skyrim.esm",6]]}},"Stone and pillars":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["71cf3:Skyrim.esm",8]],"large":[["71cf3:Skyrim.esm",50]]}},"Statues and shrines":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":{"small":[["71cf3:Skyrim.esm",25],["5ace4:Skyrim.esm",4]],"medium":[["71cf3:Skyrim.esm",50],["5ace4:Skyrim.esm",10]],"large":[["71cf3:Skyrim.esm",100],["5ace4:Skyrim.esm",10]]}},"Large odds and ends":{"bench":"forge","maker":"Platewright","rank":"novice","kind":"Decoration","inputs":[["71cf3:Skyrim.esm",50],["6f993:Skyrim.esm",12],["5ace4:Skyrim.esm",4]]},"Crafting stations":{"bench":"forge","maker":"Platewright","rank":"master","kind":"Functional","smith":true}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":57},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":48},{"key":"lowbackedchair","item":"6b234a","recipe":"c2b33e","edid":"ThornswoodFurnitureLowBackedChair","name":"Low-Backed Chair","base":"b9c04:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finearmchair","item":"c60193","recipe":"c8afbb","edid":"ThornswoodFurnitureFineArmchair","name":"Fine Armchair","base":"c8db9:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"upholsteredfinebench","item":"b33c95","recipe":"6732be","edid":"ThornswoodFurnitureUpholsteredFineBench","name":"Upholstered Fine Bench","base":"c2a00:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":54},{"key":"shortupholsteredbench","item":"b5c500","recipe":"c7e1ca","edid":"ThornswoodFurnitureShortUpholsteredBench","name":"Short Upholstered Bench","base":"c2a03:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":54},{"key":"plainfinebench","item":"c5c92d","recipe":"b2ab8c","edid":"ThornswoodFurniturePlainFineBench","name":"Plain Fine Bench","base":"c2a02:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"finediningbench","item":"8db621","recipe":"80d8f6","edid":"ThornswoodFurnitureFineDiningBench","name":"Fine Dining Bench","base":"c84a4:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":48},{"key":"upperchair","item":"a4bd4a","recipe":"cc1e6c","edid":"ThornswoodFurnitureUpperChair","name":"Upper Chair","base":"21375:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"upperbench","item":"a1f54b","recipe":"a160f4","edid":"ThornswoodFurnitureUpperBench","name":"Upper Bench","base":"21374:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"shortupperbench","item":"c9b75b","recipe":"be09a1","edid":"ThornswoodFurnitureShortUpperBench","name":"Short Upper Bench","base":"77078:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"upperfootstoolbench","item":"a612f6","recipe":"98f99a","edid":"ThornswoodFurnitureUpperFootstoolBench","name":"Upper Footstool Bench","base":"1018e1:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8,"mid":25},{"key":"orcishchair","item":"a6adae","recipe":"8fc7d9","edid":"ThornswoodFurnitureOrcishChair","name":"Orcish Chair","base":"42b7f:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"farmhousebench","item":"6ba8ab","recipe":"bc54e3","edid":"ThornswoodFurnitureFarmhouseBench","name":"Farmhouse Bench","base":"a4ad6:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"highmoonchair","item":"94729b","recipe":"b5627e","edid":"ThornswoodFurnitureHighmoonChair","name":"Highmoon Chair","base":"102733:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"highmoonbench","item":"c44605","recipe":"948cce","edid":"ThornswoodFurnitureHighmoonBench","name":"Highmoon Bench","base":"2fcbb:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"plankchair","item":"c6d05c","recipe":"a58ada","edid":"ThornswoodFurniturePlankChair","name":"Plank Chair","base":"36340:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"darkelfchair","item":"b6ba33","recipe":"d6f43e","edid":"ThornswoodFurnitureDarkElfChair","name":"Dark Elf Chair","base":"2174b:Dragonborn.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"darkelfbench","item":"822109","recipe":"a312d1","edid":"ThornswoodFurnitureDarkElfBench","name":"Dark Elf Bench","base":"2174a:Dragonborn.esm","type":"FURN","category":"Seating","value":26,"weight":8},{"key":"dwarvenchair","item":"6ee7bb","recipe":"74a975","edid":"ThornswoodFurnitureDwarvenChair","name":"Dwarven Chair","base":"63df0:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"dwarvenarmchair","item":"6c7cea","recipe":"99eede","edid":"ThornswoodFurnitureDwarvenArmchair","name":"Dwarven Armchair","base":"66024:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"dwarvenbench","item":"c7ee4d","recipe":"cf015a","edid":"ThornswoodFurnitureDwarvenBench","name":"Dwarven Bench","base":"66015:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"highdwarvenbench","item":"6f982b","recipe":"9643ef","edid":"ThornswoodFurnitureHighDwarvenBench","name":"High Dwarven Bench","base":"1ee50:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"shorthighdwarvenbench","item":"9cdc5c","recipe":"bfca11","edid":"ThornswoodFurnitureShortHighDwarvenBench","name":"Short High Dwarven Bench","base":"1edf6:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"highdwarvenchair","item":"63a7c4","recipe":"c8e429","edid":"ThornswoodFurnitureHighDwarvenChair","name":"High Dwarven Chair","base":"1edf7:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"highdwarvenarmchair","item":"9a52af","recipe":"b275bb","edid":"ThornswoodFurnitureHighDwarvenArmchair","name":"High Dwarven Armchair","base":"1ee09:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":44},{"key":"nordicstonebench","item":"61713a","recipe":"c4ec26","edid":"ThornswoodFurnitureNordicStoneBench","name":"Nordic Stone Bench","base":"289d8:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":49},{"key":"carvedstonebench","item":"9c2340","recipe":"6e4ca4","edid":"ThornswoodFurnitureCarvedStoneBench","name":"Carved Stone Bench","base":"10c7c:Dawnguard.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"nordicstonechair","item":"d19a46","recipe":"bc8b95","edid":"ThornswoodFurnitureNordicStoneChair","name":"Nordic Stone Chair","base":"267d5:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8,"mid":70},{"key":"markarththrone","item":"b6d13f","recipe":"8a62bb","edid":"ThornswoodFurnitureMarkarthThrone","name":"Markarth Throne","base":"1075fe:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":76},{"key":"dawnstarthrone","item":"857978","recipe":"abfe71","edid":"ThornswoodFurnitureDawnstarThrone","name":"Dawnstar Throne","base":"107354:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"falkreaththrone","item":"850577","recipe":"8188b8","edid":"ThornswoodFurnitureFalkreathThrone","name":"Falkreath Throne","base":"107352:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"riftenthrone","item":"ce1208","recipe":"c8fc5f","edid":"ThornswoodFurnitureRiftenThrone","name":"Riften Throne","base":"107355:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"winterholdthrone","item":"814764","recipe":"788026","edid":"ThornswoodFurnitureWinterholdThrone","name":"Winterhold Throne","base":"107353:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":58},{"key":"windhelmthrone","item":"c0780a","recipe":"d454fd","edid":"ThornswoodFurnitureWindhelmThrone","name":"Windhelm Throne","base":"10f636:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":128},{"key":"hallofvalorthrone","item":"a1dec6","recipe":"d285e6","edid":"ThornswoodFurnitureHallOfValorThrone","name":"Hall of Valor Throne","base":"5e511:Skyrim.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":60},{"key":"vampirethrone","item":"aa6257","recipe":"9cdaea","edid":"ThornswoodFurnitureVampireThrone","name":"Vampire Throne","base":"19a7d:Dawnguard.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":71},{"key":"darkelfthrone","item":"741ff9","recipe":"65fbfd","edid":"ThornswoodFurnitureDarkElfThrone","name":"Dark Elf Throne","base":"2b086:Dragonborn.esm","type":"FURN","category":"Seating","value":26,"weight":8,"mid":71},{"key":"rieklingthrone","item":"839cbc","recipe":"890cbe","edid":"ThornswoodFurnitureRieklingThrone","name":"Riekling Throne","base":"2b243:Dragonborn.esm","type":"STAT","category":"Seating","value":26,"weight":8,"mid":88},{"key":"brokennordicbench1","item":"6e1314","recipe":"b0e7cc","edid":"ThornswoodFurnitureBrokenNordicBench1","name":"Broken Nordic Bench 1","base":"3f7ec:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"brokennordicbench2","item":"6aaed1","recipe":"b263ba","edid":"ThornswoodFurnitureBrokenNordicBench2","name":"Broken Nordic Bench 2","base":"3f7ee:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"brokennordicbench3","item":"61aed5","recipe":"a5756b","edid":"ThornswoodFurnitureBrokenNordicBench3","name":"Broken Nordic Bench 3","base":"3f7f0:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"brokennordicbench4","item":"65cafc","recipe":"6fd0cb","edid":"ThornswoodFurnitureBrokenNordicBench4","name":"Broken Nordic Bench 4","base":"3f7f2:Skyrim.esm","type":"STAT","category":"Seating","value":26,"weight":8},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"commontable","item":"671db1","recipe":"ce8f2f","edid":"ThornswoodFurnitureCommonTable","name":"Common Table","base":"24cb9:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"smallcommontable","item":"a5edc0","recipe":"aa2500","edid":"ThornswoodFurnitureSmallCommonTable","name":"Small Common Table","base":"e2604:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"lowcommontable","item":"b13959","recipe":"a911c3","edid":"ThornswoodFurnitureLowCommonTable","name":"Low Common Table","base":"e25db:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"smalllowcommontable","item":"8405d9","recipe":"b3caf4","edid":"ThornswoodFurnitureSmallLowCommonTable","name":"Small Low Common Table","base":"e25dc:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"narrowcommontable","item":"6071e4","recipe":"933c6b","edid":"ThornswoodFurnitureNarrowCommonTable","name":"Narrow Common Table","base":"ce783:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"commontablewithabench","item":"a66d22","recipe":"6617d2","edid":"ThornswoodFurnitureCommonTableWithABench","name":"Common Table with a Bench","base":"b0105:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"commontablewithtwobenches","item":"bc274d","recipe":"82efa3","edid":"ThornswoodFurnitureCommonTableWithTwoBenches","name":"Common Table with Two Benches","base":"b0104:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"shopcounter","item":"dab209","recipe":"ba5dbd","edid":"ThornswoodFurnitureShopCounter","name":"Shop Counter","base":"101e97:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"shopcountercorner","item":"d58138","recipe":"bbf600","edid":"ThornswoodFurnitureShopCounterCorner","name":"Shop Counter Corner","base":"101e6f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"shopcountercornerwitharack","item":"6165f5","recipe":"6f21b8","edid":"ThornswoodFurnitureShopCounterCornerWithARack","name":"Shop Counter Corner with a Rack","base":"101e8e:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":77},{"key":"shopcounterwitharack","item":"c8af6d","recipe":"cf0aa5","edid":"ThornswoodFurnitureShopCounterWithARack","name":"Shop Counter with a Rack","base":"101e9f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":77},{"key":"taverncounter","item":"6a67fa","recipe":"b0de53","edid":"ThornswoodFurnitureTavernCounter","name":"Tavern Counter","base":"28b10:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounterleftend","item":"b6f4f5","recipe":"abd6e9","edid":"ThornswoodFurnitureTavernCounterLeftEnd","name":"Tavern Counter Left End","base":"28b0e:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounterrightend","item":"9f5e71","recipe":"6526ec","edid":"ThornswoodFurnitureTavernCounterRightEnd","name":"Tavern Counter Right End","base":"28b0f:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounterinnercorner","item":"bd4a41","recipe":"9e875d","edid":"ThornswoodFurnitureTavernCounterInnerCorner","name":"Tavern Counter Inner Corner","base":"28b14:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"taverncounteroutercorner","item":"761086","recipe":"7ff435","edid":"ThornswoodFurnitureTavernCounterOuterCorner","name":"Tavern Counter Outer Corner","base":"28b16:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":38},{"key":"farmhousetable","item":"644e7d","recipe":"7ff4c2","edid":"ThornswoodFurnitureFarmhouseTable","name":"Farmhouse Table","base":"c234d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"farmhousetablewithabench","item":"769d31","recipe":"c110ea","edid":"ThornswoodFurnitureFarmhouseTableWithABench","name":"Farmhouse Table with a Bench","base":"a4abb:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"farmhousetablewithtwobenches","item":"c467dc","recipe":"93cc6b","edid":"ThornswoodFurnitureFarmhouseTableWithTwoBenches","name":"Farmhouse Table with Two Benches","base":"a4aba:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"snowyfarmhousetable","item":"9648b8","recipe":"74379d","edid":"ThornswoodFurnitureSnowyFarmhouseTable","name":"Snowy Farmhouse Table","base":"9b769:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"commonendtable","item":"72b7ba","recipe":"d78789","edid":"ThornswoodFurnitureCommonEndTable","name":"Common End Table","base":"b8cf83:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"24ca6:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":31},{"key":"finewritingtable","item":"943136","recipe":"96a9c0","edid":"ThornswoodFurnitureFineWritingTable","name":"Fine Writing Table","base":"d70ec:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"longfinewritingtable","item":"c64cba","recipe":"62a7fa","edid":"ThornswoodFurnitureLongFineWritingTable","name":"Long Fine Writing Table","base":"d70ed:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"longfinetable","item":"8b4a5d","recipe":"a7f130","edid":"ThornswoodFurnitureLongFineTable","name":"Long Fine Table","base":"8c4b1:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"greathalltable","item":"c09b56","recipe":"8d8ed5","edid":"ThornswoodFurnitureGreatHallTable","name":"Great Hall Table","base":"c1113:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"feasttable","item":"7ebcd5","recipe":"b378d7","edid":"ThornswoodFurnitureFeastTable","name":"Feast Table","base":"c1114:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"finetable","item":"99830f","recipe":"6092a0","edid":"ThornswoodFurnitureFineTable","name":"Fine Table","base":"c29df:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"broadfinetable","item":"c69907","recipe":"6d53ca","edid":"ThornswoodFurnitureBroadFineTable","name":"Broad Fine Table","base":"6b28d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"squarefinetable","item":"a7e5dc","recipe":"8c8512","edid":"ThornswoodFurnitureSquareFineTable","name":"Square Fine Table","base":"d4a2c:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"narrowfinetable","item":"8e129b","recipe":"bf79a2","edid":"ThornswoodFurnitureNarrowFineTable","name":"Narrow Fine Table","base":"c4d58:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"lowfinetable","item":"c5122b","recipe":"731d48","edid":"ThornswoodFurnitureLowFineTable","name":"Low Fine Table","base":"c29e0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"smalllowfinetable","item":"6df434","recipe":"a83217","edid":"ThornswoodFurnitureSmallLowFineTable","name":"Small Low Fine Table","base":"c57aa:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"horseshoetablewithbenches","item":"7f7519","recipe":"92b8c1","edid":"ThornswoodFurnitureHorseshoeTableWithBenches","name":"Horseshoe Table with Benches","base":"dfb39:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"greathalltablewithbenches","item":"8b2fcf","recipe":"bcefb3","edid":"ThornswoodFurnitureGreatHallTableWithBenches","name":"Great Hall Table with Benches","base":"c0c2c:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"longfinetablewithabench","item":"6a0f0b","recipe":"8d8295","edid":"ThornswoodFurnitureLongFineTableWithABench","name":"Long Fine Table with a Bench","base":"c07f2:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"longfinetablewithtwobenches","item":"888495","recipe":"784e4c","edid":"ThornswoodFurnitureLongFineTableWithTwoBenches","name":"Long Fine Table with Two Benches","base":"c07f3:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"finetablewithabench","item":"6ea32a","recipe":"9feaed","edid":"ThornswoodFurnitureFineTableWithABench","name":"Fine Table with a Bench","base":"c84d6:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"finetablewithtwobenches","item":"6a1eaa","recipe":"a04dd4","edid":"ThornswoodFurnitureFineTableWithTwoBenches","name":"Fine Table with Two Benches","base":"c84d9:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"fineendtable","item":"ceea36","recipe":"9cbfd3","edid":"ThornswoodFurnitureFineEndTable","name":"Fine End Table","base":"d5acf:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"roundfineendtable","item":"b18163","recipe":"d7f793","edid":"ThornswoodFurnitureRoundFineEndTable","name":"Round Fine End Table","base":"d5ace:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"lowroundfineendtable","item":"625879","recipe":"a1367a","edid":"ThornswoodFurnitureLowRoundFineEndTable","name":"Low Round Fine End Table","base":"d5ad0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":21},{"key":"lowfineendtable","item":"a83aa0","recipe":"bdb145","edid":"ThornswoodFurnitureLowFineEndTable","name":"Low Fine End Table","base":"d5ad1:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":21},{"key":"finenightstand","item":"7af0e7","recipe":"80de8c","edid":"ThornswoodFurnitureFineNightstand","name":"Fine Nightstand","base":"8b0fb2:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"c2a06:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":32},{"key":"finesideboard","item":"ac2bd9","recipe":"7f2b9f","edid":"ThornswoodFurnitureFineSideboard","name":"Fine Sideboard","base":"c29dd:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"uppertable","item":"81f2d0","recipe":"d5541d","edid":"ThornswoodFurnitureUpperTable","name":"Upper Table","base":"7724b:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":30},{"key":"castlehalltable","item":"839596","recipe":"91a940","edid":"ThornswoodFurnitureCastleHallTable","name":"Castle Hall Table","base":"77ffc:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":30},{"key":"uppertablewithabench","item":"d23516","recipe":"a479d4","edid":"ThornswoodFurnitureUpperTableWithABench","name":"Upper Table with a Bench","base":"c07f4:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"uppertablewithtwobenches","item":"c34633","recipe":"7e9f64","edid":"ThornswoodFurnitureUpperTableWithTwoBenches","name":"Upper Table with Two Benches","base":"c07f5:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"rounduppertable","item":"c2e7c2","recipe":"7c1844","edid":"ThornswoodFurnitureRoundUpperTable","name":"Round Upper Table","base":"2136b:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squareuppertable","item":"7fcf9d","recipe":"811f06","edid":"ThornswoodFurnitureSquareUpperTable","name":"Square Upper Table","base":"2136c:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"upperendtable","item":"6e3777","recipe":"81c0de","edid":"ThornswoodFurnitureUpperEndTable","name":"Upper End Table","base":"d6ce5e:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"21366:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":38},{"key":"uppercornertable","item":"a5695f","recipe":"915495","edid":"ThornswoodFurnitureUpperCornerTable","name":"Upper Corner Table","base":"d992d9:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"7df28:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":30},{"key":"uppernightstand","item":"6b7943","recipe":"69e588","edid":"ThornswoodFurnitureUpperNightstand","name":"Upper Nightstand","base":"2136d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"orcishtable","item":"91b29e","recipe":"bf5e9f","edid":"ThornswoodFurnitureOrcishTable","name":"Orcish Table","base":"42d30:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"roundorcishtable","item":"67d000","recipe":"a3a0cf","edid":"ThornswoodFurnitureRoundOrcishTable","name":"Round Orcish Table","base":"42d3d:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squareorcishtable","item":"d5627a","recipe":"657545","edid":"ThornswoodFurnitureSquareOrcishTable","name":"Square Orcish Table","base":"42d32:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":32},{"key":"orcishendtable","item":"99c168","recipe":"8baa74","edid":"ThornswoodFurnitureOrcishEndTable","name":"Orcish End Table","base":"a55f70:Thornswood-Content.esp","type":"CONT","category":"Tables and desks","own":true,"like":"42d91:Skyrim.esm","kind":"Storage","value":44,"weight":20,"mid":31},{"key":"commondesk","item":"9ea1d7","recipe":"bc1cea","edid":"ThornswoodFurnitureCommonDesk","name":"Common Desk","base":"31f91:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":55},{"key":"lowplanktable","item":"64d695","recipe":"b16824","edid":"ThornswoodFurnitureLowPlankTable","name":"Low Plank Table","base":"31aca:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"lownarrowtable","item":"d612e0","recipe":"bfb21f","edid":"ThornswoodFurnitureLowNarrowTable","name":"Low Narrow Table","base":"31ac8:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":27},{"key":"darkelftable","item":"9d7023","recipe":"79dbd3","edid":"ThornswoodFurnitureDarkElfTable","name":"Dark Elf Table","base":"21744:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"smalldarkelftable","item":"9f513d","recipe":"bf34a5","edid":"ThornswoodFurnitureSmallDarkElfTable","name":"Small Dark Elf Table","base":"21745:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"rounddarkelftable","item":"ae9cb3","recipe":"97ba09","edid":"ThornswoodFurnitureRoundDarkElfTable","name":"Round Dark Elf Table","base":"21746:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":31},{"key":"squaredarkelftable","item":"d03266","recipe":"d9d234","edid":"ThornswoodFurnitureSquareDarkElfTable","name":"Square Dark Elf Table","base":"21747:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"narrowdarkelftable","item":"884b47","recipe":"9d4cab","edid":"ThornswoodFurnitureNarrowDarkElfTable","name":"Narrow Dark Elf Table","base":"21748:Dragonborn.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"dwarventable","item":"772393","recipe":"a4cdf9","edid":"ThornswoodFurnitureDwarvenTable","name":"Dwarven Table","base":"63dee:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"plaindwarventable","item":"747919","recipe":"94ab74","edid":"ThornswoodFurniturePlainDwarvenTable","name":"Plain Dwarven Table","base":"63def:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"narrowdwarventable","item":"d3954a","recipe":"739ef7","edid":"ThornswoodFurnitureNarrowDwarvenTable","name":"Narrow Dwarven Table","base":"889af:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"squaredwarventable","item":"87194e","recipe":"7d10de","edid":"ThornswoodFurnitureSquareDwarvenTable","name":"Square Dwarven Table","base":"889b0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"dwarventablewithabench","item":"d7211e","recipe":"ca4963","edid":"ThornswoodFurnitureDwarvenTableWithABench","name":"Dwarven Table with a Bench","base":"f5b9b:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"dwarventablewithtwobenches","item":"b19b5e","recipe":"9ab730","edid":"ThornswoodFurnitureDwarvenTableWithTwoBenches","name":"Dwarven Table with Two Benches","base":"f5b9c:Skyrim.esm","type":"FURN","category":"Tables and desks","value":44,"weight":20,"mid":49},{"key":"brokennordictable1","item":"88e04a","recipe":"97d8df","edid":"ThornswoodFurnitureBrokenNordicTable1","name":"Broken Nordic Table 1","base":"3f7e0:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20,"mid":28},{"key":"brokennordictable2","item":"7115ab","recipe":"cd9f31","edid":"ThornswoodFurnitureBrokenNordicTable2","name":"Broken Nordic Table 2","base":"3f7e2:Skyrim.esm","type":"STAT","category":"Tables and desks","value":44,"weight":20},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":76},{"key":"commonhalfshelf","item":"cc8802","recipe":"752b45","edid":"ThornswoodFurnitureCommonHalfShelf","name":"Common Half Shelf","base":"ce784:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":56},{"key":"lowcommoncupboard","item":"abb5d1","recipe":"9a0e95","edid":"ThornswoodFurnitureLowCommonCupboard","name":"Low Common Cupboard","base":"ce786:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":32},{"key":"openlowcommonshelf","item":"61c60b","recipe":"9a9803","edid":"ThornswoodFurnitureOpenLowCommonShelf","name":"Open Low Common Shelf","base":"df47b:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":32},{"key":"narrowlowcommonshelf","item":"98ad15","recipe":"a4ed0a","edid":"ThornswoodFurnitureNarrowLowCommonShelf","name":"Narrow Low Common Shelf","base":"e2626:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":32},{"key":"commoncupboard","item":"602264","recipe":"b697fe","edid":"ThornswoodFurnitureCommonCupboard","name":"Common Cupboard","base":"b0bc2a:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"24ca4:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":76},{"key":"commonwardrobe","item":"864930","recipe":"7ce707","edid":"ThornswoodFurnitureCommonWardrobe","name":"Common Wardrobe","base":"93860b:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"24ca7:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":76},{"key":"commondresser","item":"a1be7a","recipe":"c17740","edid":"ThornswoodFurnitureCommonDresser","name":"Common Dresser","base":"9a3085:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"24ca5:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":31},{"key":"narrowcommonshelf","item":"6ed5e3","recipe":"a416b5","edid":"ThornswoodFurnitureNarrowCommonShelf","name":"Narrow Common Shelf","base":"31ac6:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":76},{"key":"slimcommonshelf","item":"98e27c","recipe":"62944f","edid":"ThornswoodFurnitureSlimCommonShelf","name":"Slim Common Shelf","base":"31ac7:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":76},{"key":"smallwallshelf","item":"6f0fa5","recipe":"a3b070","edid":"ThornswoodFurnitureSmallWallShelf","name":"Small Wall Shelf","base":"31ad6:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"widefineshelf","item":"d855f2","recipe":"bc08d6","edid":"ThornswoodFurnitureWideFineShelf","name":"Wide Fine Shelf","base":"6b2af:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":101},{"key":"tallfineshelf","item":"72bef1","recipe":"c97b1a","edid":"ThornswoodFurnitureTallFineShelf","name":"Tall Fine Shelf","base":"c29db:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":100},{"key":"fineshelf","item":"8163da","recipe":"7ec590","edid":"ThornswoodFurnitureFineShelf","name":"Fine Shelf","base":"c29dc:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":80},{"key":"lowfineshelf","item":"8211b4","recipe":"9e57f3","edid":"ThornswoodFurnitureLowFineShelf","name":"Low Fine Shelf","base":"c29f5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":58},{"key":"slimfineshelf","item":"6203fd","recipe":"da05ce","edid":"ThornswoodFurnitureSlimFineShelf","name":"Slim Fine Shelf","base":"c8471:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":100},{"key":"finecornershelf","item":"c88866","recipe":"cb2555","edid":"ThornswoodFurnitureFineCornerShelf","name":"Fine Corner Shelf","base":"c29da:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":78},{"key":"finewallshelf","item":"8c65cf","recipe":"a2f5d2","edid":"ThornswoodFurnitureFineWallShelf","name":"Fine Wall Shelf","base":"c4be5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":114},{"key":"longfinewallshelf","item":"86d799","recipe":"6ab6c3","edid":"ThornswoodFurnitureLongFineWallShelf","name":"Long Fine Wall Shelf","base":"c4be3:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":106},{"key":"finedressershelf","item":"6ac0ec","recipe":"b8c350","edid":"ThornswoodFurnitureFineDresserShelf","name":"Fine Dresser Shelf","base":"c29d9:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":119},{"key":"finedresser","item":"ba5e7c","recipe":"afdabb","edid":"ThornswoodFurnitureFineDresser","name":"Fine Dresser","base":"8c6682:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"c4d4e:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":32},{"key":"finecupboard","item":"d75590","recipe":"67deff","edid":"ThornswoodFurnitureFineCupboard","name":"Fine Cupboard","base":"65d87c:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"c4d4f:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":32},{"key":"finewardrobe","item":"8d556d","recipe":"6f436c","edid":"ThornswoodFurnitureFineWardrobe","name":"Fine Wardrobe","base":"a409dc:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"6b303:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":94},{"key":"finecoatrack","item":"af400b","recipe":"70311b","edid":"ThornswoodFurnitureFineCoatRack","name":"Fine Coat Rack","base":"c6cb5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":78},{"key":"uppershelf","item":"950804","recipe":"738a61","edid":"ThornswoodFurnitureUpperShelf","name":"Upper Shelf","base":"2136e:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":84},{"key":"lowuppershelf","item":"6592dc","recipe":"a48462","edid":"ThornswoodFurnitureLowUpperShelf","name":"Low Upper Shelf","base":"fb41c:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":38},{"key":"uppercupboard","item":"641bc1","recipe":"896632","edid":"ThornswoodFurnitureUpperCupboard","name":"Upper Cupboard","base":"b2b583:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"21364:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":84},{"key":"upperdresser","item":"7510bf","recipe":"604038","edid":"ThornswoodFurnitureUpperDresser","name":"Upper Dresser","base":"64b35c:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"21365:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":38},{"key":"upperwardrobe","item":"b49ec7","recipe":"928bc2","edid":"ThornswoodFurnitureUpperWardrobe","name":"Upper Wardrobe","base":"6734f6:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"21362:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":84},{"key":"orcishshelf","item":"962427","recipe":"c00cae","edid":"ThornswoodFurnitureOrcishShelf","name":"Orcish Shelf","base":"42d44:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":78},{"key":"orcishdresser","item":"8e8076","recipe":"76d7ac","edid":"ThornswoodFurnitureOrcishDresser","name":"Orcish Dresser","base":"abc7b9:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"42dbb:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":31},{"key":"collegebookcase","item":"65bd82","recipe":"ad517d","edid":"ThornswoodFurnitureCollegeBookcase","name":"College Bookcase","base":"d8a219:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"109d86:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":100},{"key":"whiterunwallshelf","item":"7239ab","recipe":"ad4535","edid":"ThornswoodFurnitureWhiterunWallShelf","name":"Whiterun Wall Shelf","base":"33245:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"darkelfshelf","item":"d30841","recipe":"c09df1","edid":"ThornswoodFurnitureDarkElfShelf","name":"Dark Elf Shelf","base":"21740:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"darkelfhalfshelf","item":"b3fd6c","recipe":"be7871","edid":"ThornswoodFurnitureDarkElfHalfShelf","name":"Dark Elf Half Shelf","base":"21741:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"lowdarkelfshelf","item":"6f82f7","recipe":"63769e","edid":"ThornswoodFurnitureLowDarkElfShelf","name":"Low Dark Elf Shelf","base":"21742:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"narrowdarkelfshelf","item":"635dab","recipe":"d7a4bb","edid":"ThornswoodFurnitureNarrowDarkElfShelf","name":"Narrow Dark Elf Shelf","base":"21743:Dragonborn.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"dwarvendresser","item":"a5689a","recipe":"badbf8","edid":"ThornswoodFurnitureDwarvenDresser","name":"Dwarven Dresser","base":"cd87b2:Thornswood-Content.esp","type":"CONT","category":"Shelves and cupboards","own":true,"like":"1eddd:Skyrim.esm","kind":"Storage","value":54,"weight":20,"mid":37},{"key":"narrowdwarvenshelf","item":"c05a6e","recipe":"75fa9b","edid":"ThornswoodFurnitureNarrowDwarvenShelf","name":"Narrow Dwarven Shelf","base":"1edd8:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"dwarvenshelf","item":"d2cf05","recipe":"7e5cab","edid":"ThornswoodFurnitureDwarvenShelf","name":"Dwarven Shelf","base":"1edd9:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"lowdwarvenshelf","item":"7cb35d","recipe":"9a389d","edid":"ThornswoodFurnitureLowDwarvenShelf","name":"Low Dwarven Shelf","base":"1edda:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":34},{"key":"narrowsoliddwarvenshelf","item":"cc2bf3","recipe":"9cb75c","edid":"ThornswoodFurnitureNarrowSolidDwarvenShelf","name":"Narrow Solid Dwarven Shelf","base":"1edd5:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"soliddwarvenshelf","item":"c15c6b","recipe":"82f774","edid":"ThornswoodFurnitureSolidDwarvenShelf","name":"Solid Dwarven Shelf","base":"1edd6:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":48},{"key":"lowsoliddwarvenshelf","item":"7e082e","recipe":"897cd5","edid":"ThornswoodFurnitureLowSolidDwarvenShelf","name":"Low Solid Dwarven Shelf","base":"1edd7:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":34},{"key":"largenordicshelf","item":"918556","recipe":"a42a23","edid":"ThornswoodFurnitureLargeNordicShelf","name":"Large Nordic Shelf","base":"37e89:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":96},{"key":"lowlargenordicshelf","item":"7556ae","recipe":"938ccc","edid":"ThornswoodFurnitureLowLargeNordicShelf","name":"Low Large Nordic Shelf","base":"37e8b:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":39},{"key":"nordicshelf","item":"705702","recipe":"6e40a2","edid":"ThornswoodFurnitureNordicShelf","name":"Nordic Shelf","base":"37e8d:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":122},{"key":"lownordicshelf","item":"b90fe8","recipe":"b7be37","edid":"ThornswoodFurnitureLowNordicShelf","name":"Low Nordic Shelf","base":"37e8f:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":64},{"key":"brokennordicshelf1","item":"985e71","recipe":"603dae","edid":"ThornswoodFurnitureBrokenNordicShelf1","name":"Broken Nordic Shelf 1","base":"3f7e4:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"brokennordicshelf2","item":"82ea31","recipe":"d6e10b","edid":"ThornswoodFurnitureBrokenNordicShelf2","name":"Broken Nordic Shelf 2","base":"3f7e6:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20,"mid":37},{"key":"brokennordicshelf3","item":"adb3d9","recipe":"c38f2e","edid":"ThornswoodFurnitureBrokenNordicShelf3","name":"Broken Nordic Shelf 3","base":"3f7e8:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"brokennordicshelf4","item":"99fdd5","recipe":"7c765e","edid":"ThornswoodFurnitureBrokenNordicShelf4","name":"Broken Nordic Shelf 4","base":"3f7ea:Skyrim.esm","type":"STAT","category":"Shelves and cupboards","value":54,"weight":20},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":54},{"key":"canopiedfinedoublebed","item":"cc75ed","recipe":"a02cb4","edid":"ThornswoodFurnitureCanopiedFineDoubleBed","name":"Canopied Fine Double Bed","base":"c2a0e:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":85},{"key":"finebed","item":"a83e9a","recipe":"72f1f5","edid":"ThornswoodFurnitureFineBed","name":"Fine Bed","base":"6b36b:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":54},{"key":"upperbed","item":"c76a78","recipe":"d72535","edid":"ThornswoodFurnitureUpperBed","name":"Upper Bed","base":"21377:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":46},{"key":"upperdoublebed","item":"775fcf","recipe":"776653","edid":"ThornswoodFurnitureUpperDoubleBed","name":"Upper Double Bed","base":"21376:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":46},{"key":"orcishbed","item":"b91617","recipe":"6ed7c4","edid":"ThornswoodFurnitureOrcishBed","name":"Orcish Bed","base":"42ac8:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"orcishdoublebed","item":"cf2f81","recipe":"9ac8d0","edid":"ThornswoodFurnitureOrcishDoubleBed","name":"Orcish Double Bed","base":"42ac7:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":36},{"key":"darkelfbed","item":"88bc85","recipe":"a40a4f","edid":"ThornswoodFurnitureDarkElfBed","name":"Dark Elf Bed","base":"21749:Dragonborn.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":52},{"key":"darkelfdoublebed","item":"a6821a","recipe":"8bd73d","edid":"ThornswoodFurnitureDarkElfDoubleBed","name":"Dark Elf Double Bed","base":"32802:Dragonborn.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":52},{"key":"dwarvenbed","item":"66b57b","recipe":"74f6e2","edid":"ThornswoodFurnitureDwarvenBed","name":"Dwarven Bed","base":"66014:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":29},{"key":"dwarvendoublebed","item":"79235e","recipe":"7c4079","edid":"ThornswoodFurnitureDwarvenDoubleBed","name":"Dwarven Double Bed","base":"66023:Skyrim.esm","type":"FURN","category":"Beds","value":108,"weight":30,"mid":29},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","category":"Chests and containers","value":67,"weight":20},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","category":"Chests and containers","value":67,"weight":20},{"key":"finechest","item":"cf7fde","recipe":"a1d9fe","edid":"ThornswoodFurnitureFineChest","name":"Fine Chest","base":"d65d42:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"6b30e:Skyrim.esm","value":67,"weight":20},{"key":"upperchest","item":"a76ffd","recipe":"6a0082","edid":"ThornswoodFurnitureUpperChest","name":"Upper Chest","base":"a86339:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"8370:HearthFires.esm","value":67,"weight":20,"mid":24},{"key":"dwarvenchest","item":"99314c","recipe":"8729f8","edid":"ThornswoodFurnitureDwarvenChest","name":"Dwarven Chest","base":"a0514a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"14f0c:Dawnguard.esm","value":67,"weight":20},{"key":"largedwarvenchest","item":"925d7c","recipe":"b7d79f","edid":"ThornswoodFurnitureLargeDwarvenChest","name":"Large Dwarven Chest","base":"6ceaa2:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2aabb:Dragonborn.esm","value":67,"weight":20},{"key":"largedwarvenurn","item":"9cab11","recipe":"9aa340","edid":"ThornswoodFurnitureLargeDwarvenUrn","name":"Large Dwarven Urn","base":"8aea10:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"3278a:Skyrim.esm","value":67,"weight":20,"mid":53},{"key":"soulcairnchest","item":"be8dd7","recipe":"9c94a3","edid":"ThornswoodFurnitureSoulCairnChest","name":"Soul Cairn Chest","base":"c09453:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"15461:Dawnguard.esm","value":67,"weight":20},{"key":"tallsoulcairnchest","item":"8c4d52","recipe":"7fe180","edid":"ThornswoodFurnitureTallSoulCairnChest","name":"Tall Soul Cairn Chest","base":"a77a1f:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1692a:Dawnguard.esm","value":67,"weight":20,"mid":29},{"key":"snowelfchest","item":"8e1b61","recipe":"8749ef","edid":"ThornswoodFurnitureSnowElfChest","name":"Snow Elf Chest","base":"d51a04:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"739b:Dawnguard.esm","value":67,"weight":20,"mid":22},{"key":"smallnordicchest","item":"b41433","recipe":"7d8ee1","edid":"ThornswoodFurnitureSmallNordicChest","name":"Small Nordic Chest","base":"a9b35b:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2aac1:Dragonborn.esm","value":67,"weight":20},{"key":"apocryphapod","item":"81eb6e","recipe":"8d527e","edid":"ThornswoodFurnitureApocryphaPod","name":"Apocrypha Pod","base":"73a89a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2c460:Dragonborn.esm","value":67,"weight":20,"mid":42},{"key":"largeapocryphapod","item":"b6b188","recipe":"c584f7","edid":"ThornswoodFurnitureLargeApocryphaPod","name":"Large Apocrypha Pod","base":"b98927:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"2c461:Dragonborn.esm","value":67,"weight":20,"mid":52},{"key":"spidercraftingchest","item":"99963e","recipe":"8f3cb9","edid":"ThornswoodFurnitureSpiderCraftingChest","name":"Spider Crafting Chest","base":"c60f99:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1705c:Dragonborn.esm","value":67,"weight":20,"mid":38},{"key":"strongbox","item":"800424","recipe":"c4fbee","edid":"ThornswoodFurnitureStrongbox","name":"Strongbox","base":"a5ce61:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"9424c:Skyrim.esm","value":67,"weight":20},{"key":"safe","item":"a897b3","recipe":"d35a1e","edid":"ThornswoodFurnitureSafe","name":"Safe","base":"d1b0ed:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"103397:Skyrim.esm","value":67,"weight":20,"mid":33},{"key":"barrel","item":"c8f793","recipe":"687bbe","edid":"ThornswoodFurnitureBarrel","name":"Barrel","base":"8154bf:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1046b1:Skyrim.esm","value":67,"weight":20,"mid":40},{"key":"closedbarrel","item":"91a53d","recipe":"61bb71","edid":"ThornswoodFurnitureClosedBarrel","name":"Closed Barrel","base":"10c0e3:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":40},{"key":"markedbarrel","item":"8e55e9","recipe":"bebd47","edid":"ThornswoodFurnitureMarkedBarrel","name":"Marked Barrel","base":"98302d:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"3abe4:Dragonborn.esm","value":67,"weight":20,"mid":40},{"key":"hallofvalorbarrel","item":"c6e0ea","recipe":"798814","edid":"ThornswoodFurnitureHallOfValorBarrel","name":"Hall of Valor Barrel","base":"ad453e:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"60752:Skyrim.esm","value":67,"weight":20,"mid":40},{"key":"meadbarrel","item":"8e509d","recipe":"7c9d58","edid":"ThornswoodFurnitureMeadBarrel","name":"Mead Barrel","base":"1e3a3:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":22},{"key":"greatmeadbarrel","item":"7e7afc","recipe":"9e6055","edid":"ThornswoodFurnitureGreatMeadBarrel","name":"Great Mead Barrel","base":"6068f:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"rainbarrel","item":"7bd63d","recipe":"876e14","edid":"ThornswoodFurnitureRainBarrel","name":"Rain Barrel","base":"92129:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":192},{"key":"standingbrewerycask","item":"a48471","recipe":"d1596b","edid":"ThornswoodFurnitureStandingBreweryCask","name":"Standing Brewery Cask","base":"7f871:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":49},{"key":"lyingbrewerycask","item":"b10a37","recipe":"ace0cf","edid":"ThornswoodFurnitureLyingBreweryCask","name":"Lying Brewery Cask","base":"a6451:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"openbrewerycask","item":"64d3a7","recipe":"8742ac","edid":"ThornswoodFurnitureOpenBreweryCask","name":"Open Brewery Cask","base":"7f872:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":58},{"key":"dwarvenbarrel","item":"663b2a","recipe":"a27413","edid":"ThornswoodFurnitureDwarvenBarrel","name":"Dwarven Barrel","base":"ace9e:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":44},{"key":"longopencrate","item":"cfdfc7","recipe":"aa5d77","edid":"ThornswoodFurnitureLongOpenCrate","name":"Long Open Crate","base":"dae80:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"opencrate","item":"95d1e3","recipe":"a1b874","edid":"ThornswoodFurnitureOpenCrate","name":"Open Crate","base":"dae82:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"crate","item":"afaa86","recipe":"7131b5","edid":"ThornswoodFurnitureCrate","name":"Crate","base":"7a603:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"eastempirecrate","item":"9674cd","recipe":"6314e7","edid":"ThornswoodFurnitureEastEmpireCrate","name":"East Empire Crate","base":"e8e79:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowcrate","item":"71d6cf","recipe":"d55cf4","edid":"ThornswoodFurnitureLowCrate","name":"Low Crate","base":"7a609:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"squarecrate","item":"84ce08","recipe":"6707c3","edid":"ThornswoodFurnitureSquareCrate","name":"Square Crate","base":"7a617:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"squareeastempirecrate","item":"988ffe","recipe":"b95f2c","edid":"ThornswoodFurnitureSquareEastEmpireCrate","name":"Square East Empire Crate","base":"e8e76:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"plainsquarecrate","item":"a73a06","recipe":"cda667","edid":"ThornswoodFurniturePlainSquareCrate","name":"Plain Square Crate","base":"7a619:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"longcrate","item":"9d6840","recipe":"ad83d4","edid":"ThornswoodFurnitureLongCrate","name":"Long Crate","base":"7a605:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"longeastempirecrate","item":"71df07","recipe":"6e6857","edid":"ThornswoodFurnitureLongEastEmpireCrate","name":"Long East Empire Crate","base":"e8e7f:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowlongcrate","item":"613340","recipe":"78886b","edid":"ThornswoodFurnitureLowLongCrate","name":"Low Long Crate","base":"7a60b:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"widelongcrate","item":"85c9ba","recipe":"7e1183","edid":"ThornswoodFurnitureWideLongCrate","name":"Wide Long Crate","base":"7a60d:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"plainlongcrate","item":"b78037","recipe":"7233d4","edid":"ThornswoodFurniturePlainLongCrate","name":"Plain Long Crate","base":"7a610:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"widelongeastempirecrate","item":"6c97c1","recipe":"d4e7ed","edid":"ThornswoodFurnitureWideLongEastEmpireCrate","name":"Wide Long East Empire Crate","base":"e8e7e:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"longfinecrate","item":"da0536","recipe":"cef921","edid":"ThornswoodFurnitureLongFineCrate","name":"Long Fine Crate","base":"c6cba:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"finecrate","item":"d270c0","recipe":"646b68","edid":"ThornswoodFurnitureFineCrate","name":"Fine Crate","base":"c6cbc:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowlongfinecrate","item":"bd759e","recipe":"77729f","edid":"ThornswoodFurnitureLowLongFineCrate","name":"Low Long Fine Crate","base":"d4ee1:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"lowfinecrate","item":"76c1a3","recipe":"69cb77","edid":"ThornswoodFurnitureLowFineCrate","name":"Low Fine Crate","base":"d4ee0:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"darkelfcrate","item":"c92ff5","recipe":"c4a51b","edid":"ThornswoodFurnitureDarkElfCrate","name":"Dark Elf Crate","base":"2173e:Dragonborn.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"smalldarkelfcrate","item":"681da0","recipe":"b8e22d","edid":"ThornswoodFurnitureSmallDarkElfCrate","name":"Small Dark Elf Crate","base":"2173f:Dragonborn.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"coffin","item":"9ff68b","recipe":"9fa676","edid":"ThornswoodFurnitureCoffin","name":"Coffin","base":"a0233a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"eb093:Skyrim.esm","value":67,"weight":20,"mid":20},{"key":"opencoffin","item":"67c324","recipe":"6d9cc7","edid":"ThornswoodFurnitureOpenCoffin","name":"Open Coffin","base":"eb094:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20},{"key":"opencoffinwiththelidoff","item":"9b66e3","recipe":"9ec5bd","edid":"ThornswoodFurnitureOpenCoffinWithTheLidOff","name":"Open Coffin with the Lid Off","base":"eb09a:Skyrim.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":20},{"key":"dwarvenburialurn","item":"cb5c7b","recipe":"6fbf4f","edid":"ThornswoodFurnitureDwarvenBurialUrn","name":"Dwarven Burial Urn","base":"bd4bb6:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"f8120:Skyrim.esm","value":67,"weight":20,"mid":20},{"key":"solitudeburialurn","item":"70b297","recipe":"84846f","edid":"ThornswoodFurnitureSolitudeBurialUrn","name":"Solitude Burial Urn","base":"7973d0:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"8617f:Skyrim.esm","value":67,"weight":20,"mid":33},{"key":"whiterunburialurn","item":"77bd2e","recipe":"a08105","edid":"ThornswoodFurnitureWhiterunBurialUrn","name":"Whiterun Burial Urn","base":"94c70b:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"e4258:Skyrim.esm","value":67,"weight":20,"mid":42},{"key":"burialurnonastand","item":"d09ead","recipe":"d4f2cb","edid":"ThornswoodFurnitureBurialUrnOnAStand","name":"Burial Urn on a Stand","base":"d3766d:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"f93dd:Skyrim.esm","value":67,"weight":20,"mid":44},{"key":"largesack","item":"a6d95f","recipe":"843fef","edid":"ThornswoodFurnitureLargeSack","name":"Large Sack","base":"d9cfb5:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"10e886:Skyrim.esm","value":67,"weight":20},{"key":"slumpedlargesack","item":"d07866","recipe":"79c894","edid":"ThornswoodFurnitureSlumpedLargeSack","name":"Slumped Large Sack","base":"ad6303:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"10e887:Skyrim.esm","value":67,"weight":20},{"key":"tallsack","item":"8a1c71","recipe":"a89569","edid":"ThornswoodFurnitureTallSack","name":"Tall Sack","base":"c0550d:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f64:Skyrim.esm","value":67,"weight":20},{"key":"flatsack","item":"bc47f2","recipe":"ac27c8","edid":"ThornswoodFurnitureFlatSack","name":"Flat Sack","base":"9bf4e2:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f68:Skyrim.esm","value":67,"weight":20},{"key":"smallsack","item":"c1910f","recipe":"88a8fb","edid":"ThornswoodFurnitureSmallSack","name":"Small Sack","base":"9b240f:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f66:Skyrim.esm","value":67,"weight":20},{"key":"smallflatsack","item":"c73c19","recipe":"6e1877","edid":"ThornswoodFurnitureSmallFlatSack","name":"Small Flat Sack","base":"8998a4:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"97f6a:Skyrim.esm","value":67,"weight":20},{"key":"lyinglargesack","item":"c2ee31","recipe":"9058cd","edid":"ThornswoodFurnitureLyingLargeSack","name":"Lying Large Sack","base":"81522c:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"689a:Dawnguard.esm","value":67,"weight":20},{"key":"knapsack","item":"89ae7a","recipe":"bec607","edid":"ThornswoodFurnitureKnapsack","name":"Knapsack","base":"7bba7e:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"1722d:Skyrim.esm","value":67,"weight":20,"mid":23},{"key":"satchel","item":"722b36","recipe":"672840","edid":"ThornswoodFurnitureSatchel","name":"Satchel","base":"d42c5a:Thornswood-Content.esp","type":"CONT","category":"Chests and containers","own":true,"like":"af265:Skyrim.esm","value":67,"weight":20},{"key":"handcartcrate","item":"645350","recipe":"6b8a17","edid":"ThornswoodFurnitureHandcartCrate","name":"Handcart Crate","base":"3a121:Dragonborn.esm","type":"STAT","category":"Chests and containers","kind":"Decoration","value":67,"weight":20,"mid":34},{"key":"glazedcandles","item":"92c9e0","recipe":"ab092d","edid":"ThornswoodFurnitureGlazedCandles","name":"Glazed Candles","base":"c841c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"trayofglazedcandles","item":"7ca4cc","recipe":"b5fb0e","edid":"ThornswoodFurnitureTrayOfGlazedCandles","name":"Tray of Glazed Candles","base":"c842b:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"silverplatter","item":"8d5a85","recipe":"9ebcd4","edid":"ThornswoodFurnitureSilverPlatter","name":"Silver Platter","base":"f5837:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"horntablecandle","item":"bc9147","recipe":"b76761","edid":"ThornswoodFurnitureHornTableCandle","name":"Horn Table Candle","base":"1f24a:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"hornfloorcandle","item":"833b24","recipe":"620e68","edid":"ThornswoodFurnitureHornFloorCandle","name":"Horn Floor Candle","base":"1f249:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":64},{"key":"hornwallcandle","item":"627a2b","recipe":"61e82f","edid":"ThornswoodFurnitureHornWallCandle","name":"Horn Wall Candle","base":"1f248:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rieklingcandle","item":"66b7a2","recipe":"cb4a75","edid":"ThornswoodFurnitureRieklingCandle","name":"Riekling Candle","base":"2b5f9:Dragonborn.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":75},{"key":"linensheet","item":"80b16e","recipe":"c979cb","edid":"ThornswoodFurnitureLinenSheet","name":"Linen Sheet","base":"34cd8:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"foldedlinensheet","item":"d47f25","recipe":"6b8273","edid":"ThornswoodFurnitureFoldedLinenSheet","name":"Folded Linen Sheet","base":"34cd9:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"castlehalltablecloth","item":"d383d2","recipe":"c53288","edid":"ThornswoodFurnitureCastleHallTablecloth","name":"Castle Hall Tablecloth","base":"78001:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":36},{"key":"longtablecloth","item":"7ca6d4","recipe":"ca83f7","edid":"ThornswoodFurnitureLongTablecloth","name":"Long Tablecloth","base":"e29f4:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":44},{"key":"feasttablecloth","item":"8999a7","recipe":"836fd2","edid":"ThornswoodFurnitureFeastTablecloth","name":"Feast Tablecloth","base":"dee13:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":44},{"key":"squaretablecloth","item":"9f5d6c","recipe":"bc63b1","edid":"ThornswoodFurnitureSquareTablecloth","name":"Square Tablecloth","base":"dee3c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":44},{"key":"rolledrug1","item":"6d7d32","recipe":"937a89","edid":"ThornswoodFurnitureRolledRug1","name":"Rolled Rug 1","base":"b787c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug2","item":"b3abb2","recipe":"87383d","edid":"ThornswoodFurnitureRolledRug2","name":"Rolled Rug 2","base":"93d2a:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug3","item":"cf432f","recipe":"ba6b89","edid":"ThornswoodFurnitureRolledRug3","name":"Rolled Rug 3","base":"93d2c:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug4","item":"8ec7a0","recipe":"c18f8e","edid":"ThornswoodFurnitureRolledRug4","name":"Rolled Rug 4","base":"93d2e:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug5","item":"6ad7b1","recipe":"b20354","edid":"ThornswoodFurnitureRolledRug5","name":"Rolled Rug 5","base":"93d31:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug6","item":"cf84c2","recipe":"ae3490","edid":"ThornswoodFurnitureRolledRug6","name":"Rolled Rug 6","base":"93d33:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug7","item":"753aaf","recipe":"849fa7","edid":"ThornswoodFurnitureRolledRug7","name":"Rolled Rug 7","base":"93d35:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"rolledrug8","item":"6d108f","recipe":"8e7fe9","edid":"ThornswoodFurnitureRolledRug8","name":"Rolled Rug 8","base":"93d37:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"smallfirewoodpile","item":"ca60c8","recipe":"60fb29","edid":"ThornswoodFurnitureSmallFirewoodPile","name":"Small Firewood Pile","base":"185b6:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"firewoodpile","item":"d823b3","recipe":"9caf59","edid":"ThornswoodFurnitureFirewoodPile","name":"Firewood Pile","base":"185b5:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":26},{"key":"largefirewoodpile","item":"d0c277","recipe":"b2f551","edid":"ThornswoodFurnitureLargeFirewoodPile","name":"Large Firewood Pile","base":"185b2:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":30},{"key":"firewoodrick","item":"7725fe","recipe":"cf9d5a","edid":"ThornswoodFurnitureFirewoodRick","name":"Firewood Rick","base":"10acc2:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":71},{"key":"mountedantlers","item":"86c4b0","recipe":"9c1904","edid":"ThornswoodFurnitureMountedAntlers","name":"Mounted Antlers","base":"3fa65:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"mounteddoehead","item":"d46426","recipe":"730b88","edid":"ThornswoodFurnitureMountedDoeHead","name":"Mounted Doe Head","base":"3fa2b:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"mountedelkhead","item":"d1ab71","recipe":"6c123f","edid":"ThornswoodFurnitureMountedElkHead","name":"Mounted Elk Head","base":"3f94e:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"mountedslaughterfish","item":"d5a8ea","recipe":"b58660","edid":"ThornswoodFurnitureMountedSlaughterfish","name":"Mounted Slaughterfish","base":"3858f:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"herbdryingrack","item":"af71fb","recipe":"84887f","edid":"ThornswoodFurnitureHerbDryingRack","name":"Herb Drying Rack","base":"b9bea:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":22},{"key":"hangingherbrack","item":"8561ae","recipe":"696ce0","edid":"ThornswoodFurnitureHangingHerbRack","name":"Hanging Herb Rack","base":"dcca1:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":26},{"key":"falmerbasket","item":"d96f45","recipe":"9ecc00","edid":"ThornswoodFurnitureFalmerBasket","name":"Falmer Basket","base":"122e9:Dawnguard.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"tallfalmerbasket","item":"637c05","recipe":"74ea64","edid":"ThornswoodFurnitureTallFalmerBasket","name":"Tall Falmer Basket","base":"122ea:Dawnguard.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":32},{"key":"leatherjournal","item":"8fea02","recipe":"beb0d1","edid":"ThornswoodFurnitureLeatherJournal","name":"Leather Journal","base":"1542e:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"wornjournal","item":"d3d245","recipe":"baab8d","edid":"ThornswoodFurnitureWornJournal","name":"Worn Journal","base":"15438:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"fineroomdivider","item":"62b64d","recipe":"b98558","edid":"ThornswoodFurnitureFineRoomDivider","name":"Fine Room Divider","base":"c84be:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":78},{"key":"mannequinbase","item":"76a639","recipe":"63f7f5","edid":"ThornswoodFurnitureMannequinBase","name":"Mannequin Base","base":"b578:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"candlehearthhallsign","item":"86b0c3","recipe":"99c326","edid":"ThornswoodFurnitureCandlehearthHallSign","name":"Candlehearth Hall Sign","base":"10e3b7:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":-75},{"key":"beartrophy","item":"bc0150","recipe":"a843b2","edid":"ThornswoodFurnitureBearTrophy","name":"Bear Trophy","base":"15bd2:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":89},{"key":"dwarvenspidertrophy","item":"bfa97c","recipe":"a57426","edid":"ThornswoodFurnitureDwarvenSpiderTrophy","name":"Dwarven Spider Trophy","base":"15bd9:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"dwarvenspheretrophy","item":"b08427","recipe":"c282bf","edid":"ThornswoodFurnitureDwarvenSphereTrophy","name":"Dwarven Sphere Trophy","base":"15bd8:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"trolltrophy","item":"69e113","recipe":"c7e49c","edid":"ThornswoodFurnitureTrollTrophy","name":"Troll Trophy","base":"15be3:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"frosttrolltrophy","item":"9bdbbd","recipe":"c5359c","edid":"ThornswoodFurnitureFrostTrollTrophy","name":"Frost Troll Trophy","base":"15be4:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"cowtrophy","item":"7b8bab","recipe":"c4d314","edid":"ThornswoodFurnitureCowTrophy","name":"Cow Trophy","base":"15bd4:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":52},{"key":"deertrophy","item":"75278d","recipe":"a0147c","edid":"ThornswoodFurnitureDeerTrophy","name":"Deer Trophy","base":"15bda:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"goattrophy","item":"c3bcb6","recipe":"60542a","edid":"ThornswoodFurnitureGoatTrophy","name":"Goat Trophy","base":"15bdd:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"dragonskulltrophy","item":"cdc537","recipe":"7bc329","edid":"ThornswoodFurnitureDragonSkullTrophy","name":"Dragon Skull Trophy","base":"15bd5:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":40},{"key":"wolftrophy","item":"d1c4cf","recipe":"822334","edid":"ThornswoodFurnitureWolfTrophy","name":"Wolf Trophy","base":"15be6:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"icewolftrophy","item":"75e9da","recipe":"cf1ab0","edid":"ThornswoodFurnitureIceWolfTrophy","name":"Ice Wolf Trophy","base":"15be5:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":39},{"key":"skeevertrophy","item":"da5b37","recipe":"b0b95b","edid":"ThornswoodFurnitureSkeeverTrophy","name":"Skeever Trophy","base":"15bdf:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"slaughterfishtrophy","item":"cce26a","recipe":"9b320a","edid":"ThornswoodFurnitureSlaughterfishTrophy","name":"Slaughterfish Trophy","base":"15be0:HearthFires.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2},{"key":"raggedflagonsign","item":"a22e31","recipe":"67347f","edid":"ThornswoodFurnitureRaggedFlagonSign","name":"Ragged Flagon Sign","base":"349cb:Skyrim.esm","type":"STAT","category":"Small odds and ends","value":17,"weight":2,"mid":-44},{"key":"jorrvaskrhallrug","item":"d681ad","recipe":"b950a9","edid":"ThornswoodFurnitureJorrvaskrHallRug","name":"Jorrvaskr Hall Rug","base":"79577:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug1","item":"b1bb9e","recipe":"686442","edid":"ThornswoodFurnitureRug1","name":"Rug 1","base":"93d39:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug2","item":"cb30f8","recipe":"d6f319","edid":"ThornswoodFurnitureRug2","name":"Rug 2","base":"93d3b:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug3","item":"86268c","recipe":"a1dbaf","edid":"ThornswoodFurnitureRug3","name":"Rug 3","base":"93d3d:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug4","item":"ae9de7","recipe":"ce5bdc","edid":"ThornswoodFurnitureRug4","name":"Rug 4","base":"93d3f:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug5","item":"718a6c","recipe":"ac04ba","edid":"ThornswoodFurnitureRug5","name":"Rug 5","base":"93d41:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug6","item":"74da45","recipe":"d08bf7","edid":"ThornswoodFurnitureRug6","name":"Rug 6","base":"93d43:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug7","item":"617fa0","recipe":"73b23f","edid":"ThornswoodFurnitureRug7","name":"Rug 7","base":"93d45:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug8","item":"a16a34","recipe":"8b2635","edid":"ThornswoodFurnitureRug8","name":"Rug 8","base":"93d47:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"longrug1","item":"76b8a8","recipe":"9fa905","edid":"ThornswoodFurnitureLongRug1","name":"Long Rug 1","base":"b7e3e:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"longrug2","item":"b1f784","recipe":"a71c4c","edid":"ThornswoodFurnitureLongRug2","name":"Long Rug 2","base":"b7e40:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"rug9","item":"ac759d","recipe":"bb36a4","edid":"ThornswoodFurnitureRug9","name":"Rug 9","base":"bf9cf:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"smallrug","item":"d2301e","recipe":"a1879a","edid":"ThornswoodFurnitureSmallRug","name":"Small Rug","base":"bf9d1:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"runnerrug","item":"63cc81","recipe":"ad2bf3","edid":"ThornswoodFurnitureRunnerRug","name":"Runner Rug","base":"bf9d3:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"longrunnerrug","item":"af197a","recipe":"bc7241","edid":"ThornswoodFurnitureLongRunnerRug","name":"Long Runner Rug","base":"bf9d5:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug1","item":"6db919","recipe":"c0630c","edid":"ThornswoodFurnitureRoundRug1","name":"Round Rug 1","base":"95498:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug2","item":"7b0633","recipe":"b06d57","edid":"ThornswoodFurnitureRoundRug2","name":"Round Rug 2","base":"954a3:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug3","item":"755db0","recipe":"609b70","edid":"ThornswoodFurnitureRoundRug3","name":"Round Rug 3","base":"954a4:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"roundrug4","item":"d57fdb","recipe":"d35287","edid":"ThornswoodFurnitureRoundRug4","name":"Round Rug 4","base":"954a5:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"hiderug1","item":"b203cb","recipe":"883d9f","edid":"ThornswoodFurnitureHideRug1","name":"Hide Rug 1","base":"5c015:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"hiderug2","item":"708ac9","recipe":"70d5b1","edid":"ThornswoodFurnitureHideRug2","name":"Hide Rug 2","base":"5c016:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"hiderug3","item":"a36ac0","recipe":"dac68f","edid":"ThornswoodFurnitureHideRug3","name":"Hide Rug 3","base":"5c017:Skyrim.esm","type":"STAT","category":"Rugs","value":46,"weight":5},{"key":"imperialbanner","item":"75235a","recipe":"c58296","edid":"ThornswoodFurnitureImperialBanner","name":"Imperial Banner","base":"60166:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":210},{"key":"stormcloakbanner","item":"b9ea95","recipe":"ba43a8","edid":"ThornswoodFurnitureStormcloakBanner","name":"Stormcloak Banner","base":"60165:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":210},{"key":"thalmorbanner","item":"697d68","recipe":"d1334d","edid":"ThornswoodFurnitureThalmorBanner","name":"Thalmor Banner","base":"fed43:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3},{"key":"smalljorrvaskrbanner","item":"603339","recipe":"d05967","edid":"ThornswoodFurnitureSmallJorrvaskrBanner","name":"Small Jorrvaskr Banner","base":"78020:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":-80},{"key":"jorrvaskrbanner","item":"cc4d4c","recipe":"7e8ed6","edid":"ThornswoodFurnitureJorrvaskrBanner","name":"Jorrvaskr Banner","base":"bbce8:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":152},{"key":"tallcastlecurtain","item":"c8d34a","recipe":"b64cc2","edid":"ThornswoodFurnitureTallCastleCurtain","name":"Tall Castle Curtain","base":"e29f6:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":280},{"key":"plaintallcastlecurtain","item":"a04831","recipe":"63a66c","edid":"ThornswoodFurniturePlainTallCastleCurtain","name":"Plain Tall Castle Curtain","base":"e3ee6:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":280},{"key":"shortcastlecurtain","item":"d4a64b","recipe":"854db4","edid":"ThornswoodFurnitureShortCastleCurtain","name":"Short Castle Curtain","base":"e2a1e:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":464},{"key":"plainshortcastlecurtain","item":"a5e2f3","recipe":"9d8051","edid":"ThornswoodFurniturePlainShortCastleCurtain","name":"Plain Short Castle Curtain","base":"e3ee7:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":464},{"key":"hallofvalordrapery","item":"8335a8","recipe":"70a97c","edid":"ThornswoodFurnitureHallOfValorDrapery","name":"Hall of Valor Drapery","base":"e9d65:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3,"mid":104},{"key":"hanginghide1","item":"96df43","recipe":"9ab03e","edid":"ThornswoodFurnitureHangingHide1","name":"Hanging Hide 1","base":"5c035:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3},{"key":"hanginghide2","item":"8b4c91","recipe":"8a36d1","edid":"ThornswoodFurnitureHangingHide2","name":"Hanging Hide 2","base":"5c036:Skyrim.esm","type":"STAT","category":"Curtains and banners","value":46,"weight":3},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","category":"Bedrolls","road":true,"value":46,"weight":6},{"key":"laidoutbedroll","item":"8fd0ea","recipe":"67e4cd","edid":"ThornswoodFurnitureLaidOutBedroll","name":"Laid-Out Bedroll","base":"b8371:Skyrim.esm","type":"FURN","category":"Bedrolls","value":46,"weight":6},{"key":"haypallet","item":"84a986","recipe":"6bafd5","edid":"ThornswoodFurnitureHayPallet","name":"Hay Pallet","base":"1899d:Skyrim.esm","type":"FURN","category":"Bedrolls","value":46,"weight":6},{"key":"hornchandelier","item":"600296","recipe":"c61de6","edid":"ThornswoodFurnitureHornChandelier","name":"Horn Chandelier","base":"24f20:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":96},{"key":"lowhornchandelier","item":"c78574","recipe":"9c9641","edid":"ThornswoodFurnitureLowHornChandelier","name":"Low Horn Chandelier","base":"5ad5b:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litcandlelantern","item":"d8c535","recipe":"750580","edid":"ThornswoodFurnitureLitCandleLantern","name":"Lit Candle Lantern","base":"2d847:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":20},{"key":"candlelantern","item":"a40ece","recipe":"85d0b4","edid":"ThornswoodFurnitureCandleLantern","name":"Candle Lantern","base":"9151c:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflanternpost","item":"707433","recipe":"64bffe","edid":"ThornswoodFurnitureDarkElfLanternPost","name":"Dark Elf Lantern Post","base":"39129:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":-153},{"key":"darkelfwalllantern","item":"833890","recipe":"a61494","edid":"ThornswoodFurnitureDarkElfWallLantern","name":"Dark Elf Wall Lantern","base":"3912a:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":-71},{"key":"darkelflantern1","item":"80f763","recipe":"d550f8","edid":"ThornswoodFurnitureDarkElfLantern1","name":"Dark Elf Lantern 1","base":"39bb6:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflantern2","item":"d3e71f","recipe":"d90960","edid":"ThornswoodFurnitureDarkElfLantern2","name":"Dark Elf Lantern 2","base":"39bb8:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflantern3","item":"b26fc2","recipe":"7ccfaf","edid":"ThornswoodFurnitureDarkElfLantern3","name":"Dark Elf Lantern 3","base":"39bb9:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"darkelflantern4","item":"bec589","recipe":"b45f32","edid":"ThornswoodFurnitureDarkElfLantern4","name":"Dark Elf Lantern 4","base":"39bba:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"ravenrocklanternpost","item":"9f7c83","recipe":"cb24c0","edid":"ThornswoodFurnitureRavenRockLanternPost","name":"Raven Rock Lantern Post","base":"39e51:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":74},{"key":"smalldwarvenbrazier","item":"ba2f83","recipe":"618fbf","edid":"ThornswoodFurnitureSmallDwarvenBrazier","name":"Small Dwarven Brazier","base":"20fdd:Dragonborn.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":35},{"key":"dwarvenpedestalbrazier","item":"84c2d1","recipe":"71075b","edid":"ThornswoodFurnitureDwarvenPedestalBrazier","name":"Dwarven Pedestal Brazier","base":"2652c:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":72},{"key":"readingroombrazier","item":"8797d9","recipe":"a7dc79","edid":"ThornswoodFurnitureReadingRoomBrazier","name":"Reading Room Brazier","base":"264fa:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":66},{"key":"dwarvenfirepot","item":"d4987a","recipe":"a886f8","edid":"ThornswoodFurnitureDwarvenFirepot","name":"Dwarven Firepot","base":"2652d:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"readingroomfirepot","item":"9a624d","recipe":"8b7ed9","edid":"ThornswoodFurnitureReadingRoomFirepot","name":"Reading Room Firepot","base":"264f7:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"dwarvenchandelier","item":"d73400","recipe":"c47799","edid":"ThornswoodFurnitureDwarvenChandelier","name":"Dwarven Chandelier","base":"30ad2:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":154},{"key":"baredwarvenchandelier","item":"ce3519","recipe":"a3d95c","edid":"ThornswoodFurnitureBareDwarvenChandelier","name":"Bare Dwarven Chandelier","base":"8d28b:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":156},{"key":"litbaredwarvenchandelier","item":"9ec741","recipe":"9db946","edid":"ThornswoodFurnitureLitBareDwarvenChandelier","name":"Lit Bare Dwarven Chandelier","base":"e769b:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":404},{"key":"flickeringbaredwarvenchandelier","item":"9461f1","recipe":"6694d0","edid":"ThornswoodFurnitureFlickeringBareDwarvenChandelier","name":"Flickering Bare Dwarven Chandelier","base":"e7c30:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":406},{"key":"litdwarvenchandelier","item":"cda60b","recipe":"6e19cb","edid":"ThornswoodFurnitureLitDwarvenChandelier","name":"Lit Dwarven Chandelier","base":"e769a:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"flickeringdwarvenchandelier","item":"85c334","recipe":"6b36aa","edid":"ThornswoodFurnitureFlickeringDwarvenChandelier","name":"Flickering Dwarven Chandelier","base":"e7c2f:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"simpledwarvenchandelier","item":"b26337","recipe":"8f6511","edid":"ThornswoodFurnitureSimpleDwarvenChandelier","name":"Simple Dwarven Chandelier","base":"8d28a:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":155},{"key":"litsimpledwarvenchandelier","item":"a9085d","recipe":"906a08","edid":"ThornswoodFurnitureLitSimpleDwarvenChandelier","name":"Lit Simple Dwarven Chandelier","base":"e72c6:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"flickeringsimpledwarvenchandelier","item":"698460","recipe":"c99626","edid":"ThornswoodFurnitureFlickeringSimpleDwarvenChandelier","name":"Flickering Simple Dwarven Chandelier","base":"e7c31:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":150},{"key":"longdwarvenchandelier","item":"67908f","recipe":"d84d1d","edid":"ThornswoodFurnitureLongDwarvenChandelier","name":"Long Dwarven Chandelier","base":"6b36a:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":290},{"key":"litlongdwarvenchandelier","item":"8d0edc","recipe":"6ac5ca","edid":"ThornswoodFurnitureLitLongDwarvenChandelier","name":"Lit Long Dwarven Chandelier","base":"e72c7:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":290},{"key":"flickeringlongdwarvenchandelier","item":"ad3aa1","recipe":"da3ca3","edid":"ThornswoodFurnitureFlickeringLongDwarvenChandelier","name":"Flickering Long Dwarven Chandelier","base":"e7c2e:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":290},{"key":"dwarvenfloorlantern","item":"899e2a","recipe":"8f5da8","edid":"ThornswoodFurnitureDwarvenFloorLantern","name":"Dwarven Floor Lantern","base":"5adea:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":74},{"key":"litdwarvenfloorlantern","item":"d30e3c","recipe":"bc65bc","edid":"ThornswoodFurnitureLitDwarvenFloorLantern","name":"Lit Dwarven Floor Lantern","base":"e72c8:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":94},{"key":"flickeringdwarvenfloorlantern","item":"d389cb","recipe":"7e1f8a","edid":"ThornswoodFurnitureFlickeringDwarvenFloorLantern","name":"Flickering Dwarven Floor Lantern","base":"e7c2d:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":86},{"key":"dwarvenwallsconce","item":"c41c65","recipe":"cacefb","edid":"ThornswoodFurnitureDwarvenWallSconce","name":"Dwarven Wall Sconce","base":"30ad1:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"talldwarvenwallsconce","item":"98c690","recipe":"a5c00a","edid":"ThornswoodFurnitureTallDwarvenWallSconce","name":"Tall Dwarven Wall Sconce","base":"5addd:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"smalldwarvenwallsconce","item":"6672f4","recipe":"8dfa19","edid":"ThornswoodFurnitureSmallDwarvenWallSconce","name":"Small Dwarven Wall Sconce","base":"5adfd:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"smallopendwarvenwallsconce","item":"72dff1","recipe":"d36499","edid":"ThornswoodFurnitureSmallOpenDwarvenWallSconce","name":"Small Open Dwarven Wall Sconce","base":"5ae7c:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"dwarvensconcecover","item":"c97acc","recipe":"d84d20","edid":"ThornswoodFurnitureDwarvenSconceCover","name":"Dwarven Sconce Cover","base":"5ade3:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":100},{"key":"imperialbrazier","item":"ad1cbe","recipe":"7c6951","edid":"ThornswoodFurnitureImperialBrazier","name":"Imperial Brazier","base":"5f227:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litimperialcandelabra","item":"610278","recipe":"637a6b","edid":"ThornswoodFurnitureLitImperialCandelabra","name":"Lit Imperial Candelabra","base":"5f222:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":56},{"key":"talllitimperialcandelabra","item":"a2e8f0","recipe":"8df3fc","edid":"ThornswoodFurnitureTallLitImperialCandelabra","name":"Tall Lit Imperial Candelabra","base":"ce026:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":84},{"key":"imperialcandelabra","item":"9f2ee3","recipe":"60f926","edid":"ThornswoodFurnitureImperialCandelabra","name":"Imperial Candelabra","base":"5f223:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":56},{"key":"bareimperialcandelabra","item":"74746a","recipe":"6080af","edid":"ThornswoodFurnitureBareImperialCandelabra","name":"Bare Imperial Candelabra","base":"5f221:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":52},{"key":"imperialcandle","item":"a298f7","recipe":"c80882","edid":"ThornswoodFurnitureImperialCandle","name":"Imperial Candle","base":"c56c4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litimperialchandelier","item":"ba000b","recipe":"b612eb","edid":"ThornswoodFurnitureLitImperialChandelier","name":"Lit Imperial Chandelier","base":"5f21d:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":138},{"key":"brightimperialchandelier","item":"cb4aa0","recipe":"68bdb0","edid":"ThornswoodFurnitureBrightImperialChandelier","name":"Bright Imperial Chandelier","base":"c4bc2:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":120},{"key":"grandimperialchandelier","item":"6eedcd","recipe":"a1cd98","edid":"ThornswoodFurnitureGrandImperialChandelier","name":"Grand Imperial Chandelier","base":"c4bc1:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":117},{"key":"imperialchandelier","item":"8ce6b8","recipe":"a8153b","edid":"ThornswoodFurnitureImperialChandelier","name":"Imperial Chandelier","base":"5f21e:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":138},{"key":"bareimperialchandelier","item":"9d1260","recipe":"78b2ea","edid":"ThornswoodFurnitureBareImperialChandelier","name":"Bare Imperial Chandelier","base":"5d6e8:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":138},{"key":"wideimperialwallsconce","item":"8dda10","recipe":"71d64d","edid":"ThornswoodFurnitureWideImperialWallSconce","name":"Wide Imperial Wall Sconce","base":"5d6e9:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litwideimperialwallsconce","item":"aefb96","recipe":"9015f8","edid":"ThornswoodFurnitureLitWideImperialWallSconce","name":"Lit Wide Imperial Wall Sconce","base":"5d6ea:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"barewideimperialwallsconce","item":"cefaf7","recipe":"96781d","edid":"ThornswoodFurnitureBareWideImperialWallSconce","name":"Bare Wide Imperial Wall Sconce","base":"5d6e3:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litimperialwallsconce","item":"b05950","recipe":"6a21f0","edid":"ThornswoodFurnitureLitImperialWallSconce","name":"Lit Imperial Wall Sconce","base":"5d6e4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"brightimperialwallsconce","item":"b2aa72","recipe":"c72365","edid":"ThornswoodFurnitureBrightImperialWallSconce","name":"Bright Imperial Wall Sconce","base":"5d6e5:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"imperialwallsconce","item":"83bf3a","recipe":"cfb260","edid":"ThornswoodFurnitureImperialWallSconce","name":"Imperial Wall Sconce","base":"5d6e6:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"bareimperialwallsconce","item":"d97378","recipe":"9d8e04","edid":"ThornswoodFurnitureBareImperialWallSconce","name":"Bare Imperial Wall Sconce","base":"5d6e7:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"hangingmarkarthbrazier","item":"a90d8d","recipe":"93d388","edid":"ThornswoodFurnitureHangingMarkarthBrazier","name":"Hanging Markarth Brazier","base":"100d15:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":59},{"key":"hangingmarkarthwallbrazier","item":"ad7a7d","recipe":"99e381","edid":"ThornswoodFurnitureHangingMarkarthWallBrazier","name":"Hanging Markarth Wall Brazier","base":"100d1e:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":68},{"key":"markarthbrazierbracket","item":"6c11fa","recipe":"794506","edid":"ThornswoodFurnitureMarkarthBrazierBracket","name":"Markarth Brazier Bracket","base":"102ea8:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":129},{"key":"riftenlamppost","item":"9beea3","recipe":"c62906","edid":"ThornswoodFurnitureRiftenLampPost","name":"Riften Lamp Post","base":"1097e7:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":116},{"key":"barenordiccandlesconce","item":"b26988","recipe":"7a0f43","edid":"ThornswoodFurnitureBareNordicCandleSconce","name":"Bare Nordic Candle Sconce","base":"7ea44:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"nordiccandlesconce","item":"a79c82","recipe":"7b195b","edid":"ThornswoodFurnitureNordicCandleSconce","name":"Nordic Candle Sconce","base":"7ea46:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litnordiccandlesconce","item":"77ceaa","recipe":"b32083","edid":"ThornswoodFurnitureLitNordicCandleSconce","name":"Lit Nordic Candle Sconce","base":"7ea40:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"brightnordiccandlesconce","item":"b043b6","recipe":"c73a49","edid":"ThornswoodFurnitureBrightNordicCandleSconce","name":"Bright Nordic Candle Sconce","base":"7ea42:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"nordicfloorlamp","item":"b74a42","recipe":"ae91bc","edid":"ThornswoodFurnitureNordicFloorLamp","name":"Nordic Floor Lamp","base":"368b4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":50},{"key":"tallnordicfloorlamp","item":"bb9b5a","recipe":"902ba4","edid":"ThornswoodFurnitureTallNordicFloorLamp","name":"Tall Nordic Floor Lamp","base":"368c0:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":40},{"key":"litnordicfloorlamp","item":"ae0dab","recipe":"993882","edid":"ThornswoodFurnitureLitNordicFloorLamp","name":"Lit Nordic Floor Lamp","base":"368b2:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":38},{"key":"littallnordicfloorlamp","item":"82afa9","recipe":"cb2f59","edid":"ThornswoodFurnitureLitTallNordicFloorLamp","name":"Lit Tall Nordic Floor Lamp","base":"368be:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":40},{"key":"smallnordicfloorlamp","item":"9cfb35","recipe":"9baa0e","edid":"ThornswoodFurnitureSmallNordicFloorLamp","name":"Small Nordic Floor Lamp","base":"368c4:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"plainsmallnordicfloorlamp","item":"bf3700","recipe":"c33146","edid":"ThornswoodFurniturePlainSmallNordicFloorLamp","name":"Plain Small Nordic Floor Lamp","base":"368ba:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litsmallnordicfloorlamp","item":"8cfcbc","recipe":"b0679b","edid":"ThornswoodFurnitureLitSmallNordicFloorLamp","name":"Lit Small Nordic Floor Lamp","base":"368b8:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"litplainsmallnordicfloorlamp","item":"d8dd68","recipe":"aa119b","edid":"ThornswoodFurnitureLitPlainSmallNordicFloorLamp","name":"Lit Plain Small Nordic Floor Lamp","base":"368c2:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"nordicceilingbrazier","item":"8c68e8","recipe":"d630a9","edid":"ThornswoodFurnitureNordicCeilingBrazier","name":"Nordic Ceiling Brazier","base":"1b061:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":51},{"key":"largenordicfloorbrazier","item":"9c32ec","recipe":"b37d4b","edid":"ThornswoodFurnitureLargeNordicFloorBrazier","name":"Large Nordic Floor Brazier","base":"19e27:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":53},{"key":"nordicbrazier","item":"96cf1e","recipe":"b61eee","edid":"ThornswoodFurnitureNordicBrazier","name":"Nordic Brazier","base":"183f5:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":47},{"key":"nordicbrazieronabase","item":"bf9d44","recipe":"644f39","edid":"ThornswoodFurnitureNordicBrazierOnABase","name":"Nordic Brazier on a Base","base":"194b9:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":54},{"key":"longnordichangingbrazier","item":"a2ad5a","recipe":"7da707","edid":"ThornswoodFurnitureLongNordicHangingBrazier","name":"Long Nordic Hanging Brazier","base":"1b063:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":524},{"key":"nordichangingbrazier","item":"b04e73","recipe":"735d47","edid":"ThornswoodFurnitureNordicHangingBrazier","name":"Nordic Hanging Brazier","base":"1b065:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":415},{"key":"nordicwallbrazier","item":"91bd7d","recipe":"cc2844","edid":"ThornswoodFurnitureNordicWallBrazier","name":"Nordic Wall Brazier","base":"1b410:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"nordicruinschandelier","item":"93226c","recipe":"7480cf","edid":"ThornswoodFurnitureNordicRuinsChandelier","name":"Nordic Ruins Chandelier","base":"12dbf:Dawnguard.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8},{"key":"silvercandlestick","item":"740123","recipe":"af0593","edid":"ThornswoodFurnitureSilverCandlestick","name":"Silver Candlestick","base":"86017:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":24},{"key":"branchedsilvercandlestick","item":"822307","recipe":"a6ac44","edid":"ThornswoodFurnitureBranchedSilverCandlestick","name":"Branched Silver Candlestick","base":"86016:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":24},{"key":"shortsilvercandlestick","item":"b3857a","recipe":"7d5643","edid":"ThornswoodFurnitureShortSilverCandlestick","name":"Short Silver Candlestick","base":"86015:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3},{"key":"hallofvalorbrazier","item":"9f2b8a","recipe":"8da94a","edid":"ThornswoodFurnitureHallOfValorBrazier","name":"Hall of Valor Brazier","base":"bd064:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":54},{"key":"windhelmbrazier","item":"cc8d7e","recipe":"c6654e","edid":"ThornswoodFurnitureWindhelmBrazier","name":"Windhelm Brazier","base":"93a89:Skyrim.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":50},{"key":"whiterunbrazier","item":"d7719b","recipe":"bfac5a","edid":"ThornswoodFurnitureWhiterunBrazier","name":"Whiterun Brazier","base":"8278d:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":-20},{"key":"whiterunbrazierbowl","item":"737a4b","recipe":"b8852a","edid":"ThornswoodFurnitureWhiterunBrazierBowl","name":"Whiterun Brazier Bowl","base":"8278c:Skyrim.esm","type":"STAT","category":"Lights","size":"small","value":14,"weight":3,"mid":20},{"key":"apocryphasconce","item":"77d42d","recipe":"c3996e","edid":"ThornswoodFurnitureApocryphaSconce","name":"Apocrypha Sconce","base":"278a0:Dragonborn.esm","type":"STAT","category":"Lights","size":"large","value":42,"weight":8,"mid":162},{"key":"oldanvil","item":"70e6d3","recipe":"c62ef7","edid":"ThornswoodFurnitureOldAnvil","name":"Old Anvil","base":"1bcc2:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":30},{"key":"riftencookingspit","item":"718aef","recipe":"7ee125","edid":"ThornswoodFurnitureRiftenCookingSpit","name":"Riften Cooking Spit","base":"10d3db:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":55},{"key":"smallcookingspit","item":"7d34d8","recipe":"969c17","edid":"ThornswoodFurnitureSmallCookingSpit","name":"Small Cooking Spit","base":"1018e3:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":34},{"key":"farmhousecookingspit","item":"7ab9ea","recipe":"c8dac7","edid":"ThornswoodFurnitureFarmhouseCookingSpit","name":"Farmhouse Cooking Spit","base":"10c73a:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":58},{"key":"cookingstand","item":"bfa970","recipe":"70f249","edid":"ThornswoodFurnitureCookingStand","name":"Cooking Stand","base":"108183:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":32},{"key":"cookingstandoverstones","item":"99b121","recipe":"9ade50","edid":"ThornswoodFurnitureCookingStandOverStones","name":"Cooking Stand over Stones","base":"108b4e:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":33},{"key":"roastingspit","item":"78efd6","recipe":"67f19b","edid":"ThornswoodFurnitureRoastingSpit","name":"Roasting Spit","base":"10411b:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":56},{"key":"wallroastingspit","item":"6cb289","recipe":"c18670","edid":"ThornswoodFurnitureWallRoastingSpit","name":"Wall Roasting Spit","base":"10411d:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":99},{"key":"hearthspit","item":"7428d7","recipe":"aed72c","edid":"ThornswoodFurnitureHearthSpit","name":"Hearth Spit","base":"33274:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":34},{"key":"metalcage","item":"88f7d3","recipe":"d06cb5","edid":"ThornswoodFurnitureMetalCage","name":"Metal Cage","base":"aa041:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":28},{"key":"longmetalcage","item":"bf47c9","recipe":"c1338e","edid":"ThornswoodFurnitureLongMetalCage","name":"Long Metal Cage","base":"ce0ae:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":99},{"key":"doublemetalcage","item":"91ed80","recipe":"924abe","edid":"ThornswoodFurnitureDoubleMetalCage","name":"Double Metal Cage","base":"ce0ad:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":99},{"key":"dwarvenbannerbar","item":"bd3a43","recipe":"9c75a9","edid":"ThornswoodFurnitureDwarvenBannerBar","name":"Dwarven Banner Bar","base":"2652e:Dragonborn.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10},{"key":"readingroombannerbar","item":"b74322","recipe":"71a75f","edid":"ThornswoodFurnitureReadingRoomBannerBar","name":"Reading Room Banner Bar","base":"264ee:Dragonborn.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10},{"key":"winterholdbannerpole","item":"ccc928","recipe":"cc9755","edid":"ThornswoodFurnitureWinterholdBannerPole","name":"Winterhold Banner Pole","base":"10967c:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3},{"key":"bannerpost","item":"71ff00","recipe":"8c4ed4","edid":"ThornswoodFurnitureBannerPost","name":"Banner Post","base":"1083d7:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":211},{"key":"bannerrod","item":"7f80ae","recipe":"80f441","edid":"ThornswoodFurnitureBannerRod","name":"Banner Rod","base":"fedee:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":81},{"key":"dwarventrough","item":"b59c5e","recipe":"6382b1","edid":"ThornswoodFurnitureDwarvenTrough","name":"Dwarven Trough","base":"68763:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":30},{"key":"worndwarventrough","item":"a8bb29","recipe":"834a12","edid":"ThornswoodFurnitureWornDwarvenTrough","name":"Worn Dwarven Trough","base":"322b0:Dragonborn.esm","type":"STAT","category":"Metal pieces","size":"large","value":42,"weight":10,"mid":30},{"key":"finewashbasin","item":"99d519","recipe":"b2a9d0","edid":"ThornswoodFurnitureFineWashbasin","name":"Fine Washbasin","base":"c4bbe:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3,"mid":38},{"key":"markarthmetalcage","item":"bf143f","recipe":"8f61f6","edid":"ThornswoodFurnitureMarkarthMetalCage","name":"Markarth Metal Cage","base":"50d03:Skyrim.esm","type":"STAT","category":"Metal pieces","size":"small","value":14,"weight":3},{"key":"cookingstones","item":"8628a1","recipe":"d880fe","edid":"ThornswoodFurnitureCookingStones","name":"Cooking Stones","base":"1018e2:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"dwarvenpedestal","item":"802652","recipe":"d5a742","edid":"ThornswoodFurnitureDwarvenPedestal","name":"Dwarven Pedestal","base":"68762:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":44},{"key":"longdwarvenpedestal","item":"a78efd","recipe":"a66a48","edid":"ThornswoodFurnitureLongDwarvenPedestal","name":"Long Dwarven Pedestal","base":"68764:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":30},{"key":"worndwarvenpedestal","item":"9eebbf","recipe":"cb7205","edid":"ThornswoodFurnitureWornDwarvenPedestal","name":"Worn Dwarven Pedestal","base":"209c5:Dragonborn.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"longworndwarvenpedestal","item":"d18f48","recipe":"63c2ed","edid":"ThornswoodFurnitureLongWornDwarvenPedestal","name":"Long Worn Dwarven Pedestal","base":"209c4:Dragonborn.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"plainworndwarvenpedestal","item":"6a3a50","recipe":"74bdb8","edid":"ThornswoodFurniturePlainWornDwarvenPedestal","name":"Plain Worn Dwarven Pedestal","base":"209c3:Dragonborn.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"wideglazedpot","item":"640320","recipe":"bd30d4","edid":"ThornswoodFurnitureWideGlazedPot","name":"Wide Glazed Pot","base":"c9f4e:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":29},{"key":"tallglazedpot","item":"bf2ea7","recipe":"7c6bb4","edid":"ThornswoodFurnitureTallGlazedPot","name":"Tall Glazed Pot","base":"c9f51:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":44},{"key":"smallglazedpot","item":"a660d8","recipe":"bffa5a","edid":"ThornswoodFurnitureSmallGlazedPot","name":"Small Glazed Pot","base":"cbf3c:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":24},{"key":"highmoonplanter","item":"9c5962","recipe":"761995","edid":"ThornswoodFurnitureHighmoonPlanter","name":"Highmoon Planter","base":"2fd82:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":38},{"key":"solitudeplanter","item":"639fdc","recipe":"6f8968","edid":"ThornswoodFurnitureSolitudePlanter","name":"Solitude Planter","base":"70d88:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":51},{"key":"largesolitudeplanter","item":"d070cb","recipe":"74105c","edid":"ThornswoodFurnitureLargeSolitudePlanter","name":"Large Solitude Planter","base":"7f3a6:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"templeplanter","item":"c78c6b","recipe":"d2923f","edid":"ThornswoodFurnitureTemplePlanter","name":"Temple Planter","base":"74edd:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"stoneblock1","item":"a59326","recipe":"d80c38","edid":"ThornswoodFurnitureStoneBlock1","name":"Stone Block 1","base":"3e221:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock2","item":"d8985a","recipe":"60a92c","edid":"ThornswoodFurnitureStoneBlock2","name":"Stone Block 2","base":"3e222:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock3","item":"7d3e3a","recipe":"793490","edid":"ThornswoodFurnitureStoneBlock3","name":"Stone Block 3","base":"3e223:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock4","item":"96039b","recipe":"7bb1cc","edid":"ThornswoodFurnitureStoneBlock4","name":"Stone Block 4","base":"3e224:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock5","item":"74c97c","recipe":"8e5805","edid":"ThornswoodFurnitureStoneBlock5","name":"Stone Block 5","base":"3e225:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"stoneblock6","item":"84c647","recipe":"cbc7bc","edid":"ThornswoodFurnitureStoneBlock6","name":"Stone Block 6","base":"3e226:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"soulcairnblock","item":"a21d11","recipe":"c7d74f","edid":"ThornswoodFurnitureSoulCairnBlock","name":"Soul Cairn Block","base":"183ee:Dawnguard.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":25},{"key":"freestandingstonewall","item":"b83119","recipe":"a1c9c2","edid":"ThornswoodFurnitureFreestandingStoneWall","name":"Freestanding Stone Wall","base":"3e1fb:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":148},{"key":"nightingalebasin","item":"6a91e7","recipe":"a312d6","edid":"ThornswoodFurnitureNightingaleBasin","name":"Nightingale Basin","base":"fff4f:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"nordicbookpedestal","item":"705e38","recipe":"787e13","edid":"ThornswoodFurnitureNordicBookPedestal","name":"Nordic Book Pedestal","base":"52570:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":52},{"key":"lownordicpot","item":"90a8f0","recipe":"616fc3","edid":"ThornswoodFurnitureLowNordicPot","name":"Low Nordic Pot","base":"b1b70:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"widenordicpot","item":"a12d57","recipe":"664fac","edid":"ThornswoodFurnitureWideNordicPot","name":"Wide Nordic Pot","base":"b1b71:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":31},{"key":"tallnordicpot","item":"7baef5","recipe":"94d2fc","edid":"ThornswoodFurnitureTallNordicPot","name":"Tall Nordic Pot","base":"b1b72:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":40},{"key":"nordicpot","item":"b5bad9","recipe":"64ce5d","edid":"ThornswoodFurnitureNordicPot","name":"Nordic Pot","base":"b1b73:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":36},{"key":"smallnordicpot","item":"7369b4","recipe":"cd893f","edid":"ThornswoodFurnitureSmallNordicPot","name":"Small Nordic Pot","base":"b1b75:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":25},{"key":"slimnordicpot","item":"a6b8d3","recipe":"89e9d8","edid":"ThornswoodFurnitureSlimNordicPot","name":"Slim Nordic Pot","base":"b1b74:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":32},{"key":"brokennordicurn","item":"bfdccd","recipe":"cc8679","edid":"ThornswoodFurnitureBrokenNordicUrn","name":"Broken Nordic Urn","base":"b1b7c:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":40},{"key":"brokennordicurnlid","item":"c450f0","recipe":"b43009","edid":"ThornswoodFurnitureBrokenNordicUrnLid","name":"Broken Nordic Urn Lid","base":"b1b7d:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"underforgebasin","item":"940fcf","recipe":"a8b75a","edid":"ThornswoodFurnitureUnderforgeBasin","name":"Underforge Basin","base":"7ba22:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15,"mid":59},{"key":"sunpedestal","item":"8a6900","recipe":"9a802e","edid":"ThornswoodFurnitureSunPedestal","name":"Sun Pedestal","base":"1aaf1:Dawnguard.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":94},{"key":"crystalpedestal","item":"d7745c","recipe":"d21e63","edid":"ThornswoodFurnitureCrystalPedestal","name":"Crystal Pedestal","base":"2dddf:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":160},{"key":"sarcophagus","item":"737b32","recipe":"99c8c6","edid":"ThornswoodFurnitureSarcophagus","name":"Sarcophagus","base":"34ce1:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":31},{"key":"sarcophaguslid","item":"b0fa60","recipe":"85f28f","edid":"ThornswoodFurnitureSarcophagusLid","name":"Sarcophagus Lid","base":"34ce3:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"standingsarcophagus1","item":"bc1279","recipe":"893cfd","edid":"ThornswoodFurnitureStandingSarcophagus1","name":"Standing Sarcophagus 1","base":"6b111:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":122},{"key":"standingsarcophagus2","item":"a45e76","recipe":"874506","edid":"ThornswoodFurnitureStandingSarcophagus2","name":"Standing Sarcophagus 2","base":"6bdcf:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":120},{"key":"standingsarcophagus3","item":"cb6ee9","recipe":"cfe2b0","edid":"ThornswoodFurnitureStandingSarcophagus3","name":"Standing Sarcophagus 3","base":"6bdd1:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":115},{"key":"hollowstandingsarcophagus","item":"8439da","recipe":"792bcb","edid":"ThornswoodFurnitureHollowStandingSarcophagus","name":"Hollow Standing Sarcophagus","base":"6bdd5:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":115},{"key":"riftenfirepit","item":"d41731","recipe":"c33ae8","edid":"ThornswoodFurnitureRiftenFirePit","name":"Riften Fire Pit","base":"dfb41:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"highmoonfirepit","item":"d2358d","recipe":"baa818","edid":"ThornswoodFurnitureHighmoonFirePit","name":"Highmoon Fire Pit","base":"2fdb2:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"windhelmfirepit","item":"6a53f8","recipe":"c69d91","edid":"ThornswoodFurnitureWindhelmFirePit","name":"Windhelm Fire Pit","base":"c3d36:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"smallwindhelmfirepit","item":"8a0f83","recipe":"a8fe66","edid":"ThornswoodFurnitureSmallWindhelmFirePit","name":"Small Windhelm Fire Pit","base":"c3d37:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"small","value":16,"weight":15},{"key":"castlefirepit","item":"b686ca","recipe":"b61c7a","edid":"ThornswoodFurnitureCastleFirePit","name":"Castle Fire Pit","base":"dcc1d:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40},{"key":"jorrvaskrfirepit","item":"8e5e3e","recipe":"be3bb4","edid":"ThornswoodFurnitureJorrvaskrFirePit","name":"Jorrvaskr Fire Pit","base":"75d96:Skyrim.esm","type":"STAT","category":"Stone and pillars","size":"large","value":100,"weight":40,"mid":-26},{"key":"altarofmolagbal","item":"cbe134","recipe":"d55a7e","edid":"ThornswoodFurnitureAltarOfMolagBal","name":"Altar of Molag Bal","base":"ec970:Skyrim.esm","type":"FURN","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":-44},{"key":"gargoyle","item":"71f154","recipe":"c003bc","edid":"ThornswoodFurnitureGargoyle","name":"Gargoyle","base":"13b85:Dawnguard.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30,"mid":53},{"key":"statueofauriel","item":"7dbe94","recipe":"6387ae","edid":"ThornswoodFurnitureStatueOfAuriEl","name":"Statue of Auri-El","base":"169db:Dawnguard.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":432},{"key":"dwarvencenturionbust","item":"c5736a","recipe":"a2c7b9","edid":"ThornswoodFurnitureDwarvenCenturionBust","name":"Dwarven Centurion Bust","base":"264fd:Dragonborn.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30},{"key":"dwarvenspherebust","item":"c19db0","recipe":"84157b","edid":"ThornswoodFurnitureDwarvenSphereBust","name":"Dwarven Sphere Bust","base":"264fb:Dragonborn.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30},{"key":"lowdwarvenspherebust","item":"b2ff7c","recipe":"66ef21","edid":"ThornswoodFurnitureLowDwarvenSphereBust","name":"Low Dwarven Sphere Bust","base":"264fc:Dragonborn.esm","type":"STAT","category":"Statues and shrines","size":"medium","value":170,"weight":30},{"key":"statueofmalacath","item":"c228d2","recipe":"6d0754","edid":"ThornswoodFurnitureStatueOfMalacath","name":"Statue of Malacath","base":"10a177:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":119},{"key":"nordicdragonstatue","item":"63d863","recipe":"73553b","edid":"ThornswoodFurnitureNordicDragonStatue","name":"Nordic Dragon Statue","base":"39df9:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":271},{"key":"nordicdragonstatueturnedleft","item":"733029","recipe":"bc4b6e","edid":"ThornswoodFurnitureNordicDragonStatueTurnedLeft","name":"Nordic Dragon Statue Turned Left","base":"39dfb:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":222},{"key":"nordicdragonstatueturnedright","item":"da3400","recipe":"98a09d","edid":"ThornswoodFurnitureNordicDragonStatueTurnedRight","name":"Nordic Dragon Statue Turned Right","base":"39dff:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":222},{"key":"nordicaltar","item":"c2acc7","recipe":"855b12","edid":"ThornswoodFurnitureNordicAltar","name":"Nordic Altar","base":"289da:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60},{"key":"shrineofmolagbal","item":"948a05","recipe":"895df0","edid":"ThornswoodFurnitureShrineOfMolagBal","name":"Shrine of Molag Bal","base":"19d7d:Dawnguard.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":146},{"key":"hallofvalorstatue","item":"608340","recipe":"be3852","edid":"ThornswoodFurnitureHallOfValorStatue","name":"Hall of Valor Statue","base":"9a787:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60},{"key":"statueofdibella","item":"79c430","recipe":"cd2037","edid":"ThornswoodFurnitureStatueOfDibella","name":"Statue of Dibella","base":"8f965:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":121},{"key":"flowerofdibella","item":"cbbd02","recipe":"a6048f","edid":"ThornswoodFurnitureFlowerOfDibella","name":"Flower of Dibella","base":"92de5:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"small","value":78,"weight":15},{"key":"statueofmara","item":"b939a7","recipe":"c47a69","edid":"ThornswoodFurnitureStatueOfMara","name":"Statue of Mara","base":"e3fc7:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":112},{"key":"statueoftalos","item":"9e132f","recipe":"9ead11","edid":"ThornswoodFurnitureStatueOfTalos","name":"Statue of Talos","base":"91712:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":132},{"key":"baseoftalossstatue","item":"8eeb53","recipe":"96e0eb","edid":"ThornswoodFurnitureBaseOfTalossStatue","name":"Base of Talos's Statue","base":"5af27:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":34},{"key":"statueofvaermina","item":"d73550","recipe":"8bb4cc","edid":"ThornswoodFurnitureStatueOfVaermina","name":"Statue of Vaermina","base":"aa93d:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60,"mid":100},{"key":"windhelmwallstatue","item":"6ab2a9","recipe":"c12e27","edid":"ThornswoodFurnitureWindhelmWallStatue","name":"Windhelm Wall Statue","base":"df12e:Skyrim.esm","type":"STAT","category":"Statues and shrines","size":"large","value":270,"weight":60},{"key":"vampirehallfireplace","item":"6fb764","recipe":"8b451f","edid":"ThornswoodFurnitureVampireHallFireplace","name":"Vampire Hall Fireplace","base":"16083:Dawnguard.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":339},{"key":"hearthlogs","item":"cc23f8","recipe":"b4fcda","edid":"ThornswoodFurnitureHearthLogs","name":"Hearth Logs","base":"35f45:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"unlithearthlogs","item":"8e77a3","recipe":"aa1475","edid":"ThornswoodFurnitureUnlitHearthLogs","name":"Unlit Hearth Logs","base":"35f4d:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"farmwell","item":"7c62ed","recipe":"aada12","edid":"ThornswoodFurnitureFarmWell","name":"Farm Well","base":"ef326:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":95},{"key":"fishdryingrack","item":"99f73c","recipe":"cc86da","edid":"ThornswoodFurnitureFishDryingRack","name":"Fish Drying Rack","base":"1769a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":105},{"key":"widefishdryingrack","item":"a3cddd","recipe":"b76b1b","edid":"ThornswoodFurnitureWideFishDryingRack","name":"Wide Fish Drying Rack","base":"a56fd:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":104},{"key":"handcart","item":"c55d88","recipe":"93f888","edid":"ThornswoodFurnitureHandcart","name":"Handcart","base":"1c0c0:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"tippedhandcart","item":"aa0a8b","recipe":"85d96f","edid":"ThornswoodFurnitureTippedHandcart","name":"Tipped Handcart","base":"1c0c5:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"stonecart","item":"ae4d8b","recipe":"969043","edid":"ThornswoodFurnitureStoneCart","name":"Stone Cart","base":"36692:Dragonborn.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":49},{"key":"haybale","item":"8b2bfb","recipe":"adaa26","edid":"ThornswoodFurnitureHayBale","name":"Hay Bale","base":"5b198:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":44},{"key":"haymound","item":"a4d10f","recipe":"6dd132","edid":"ThornswoodFurnitureHayMound","name":"Hay Mound","base":"19b13:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"flathaymound","item":"909f04","recipe":"8c6c99","edid":"ThornswoodFurnitureFlatHayMound","name":"Flat Hay Mound","base":"3103a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"largehaymound","item":"c8d422","recipe":"7993f0","edid":"ThornswoodFurnitureLargeHayMound","name":"Large Hay Mound","base":"31038:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":20},{"key":"scatteredhay1","item":"c9329e","recipe":"76c5b9","edid":"ThornswoodFurnitureScatteredHay1","name":"Scattered Hay 1","base":"19b15:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay2","item":"b2da98","recipe":"daa27e","edid":"ThornswoodFurnitureScatteredHay2","name":"Scattered Hay 2","base":"19b16:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay3","item":"ac08b3","recipe":"b1a94e","edid":"ThornswoodFurnitureScatteredHay3","name":"Scattered Hay 3","base":"19b17:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay4","item":"b02994","recipe":"c9299b","edid":"ThornswoodFurnitureScatteredHay4","name":"Scattered Hay 4","base":"19b18:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay5","item":"61db55","recipe":"7c85b3","edid":"ThornswoodFurnitureScatteredHay5","name":"Scattered Hay 5","base":"19b19:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"scatteredhay6","item":"97fcea","recipe":"b509c7","edid":"ThornswoodFurnitureScatteredHay6","name":"Scattered Hay 6","base":"19b1a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40},{"key":"imperialfireplace","item":"9c0bb1","recipe":"66f099","edid":"ThornswoodFurnitureImperialFireplace","name":"Imperial Fireplace","base":"59ed6:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":426},{"key":"riftenfireplace","item":"8c0f10","recipe":"bdec8c","edid":"ThornswoodFurnitureRiftenFireplace","name":"Riften Fireplace","base":"bec2c:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":256},{"key":"tallriftenfireplace","item":"d853ac","recipe":"8397c2","edid":"ThornswoodFurnitureTallRiftenFireplace","name":"Tall Riften Fireplace","base":"bf880:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":383},{"key":"solitudefireplacestack","item":"70dd5a","recipe":"6142b6","edid":"ThornswoodFurnitureSolitudeFireplaceStack","name":"Solitude Fireplace Stack","base":"d6d0e:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":34},{"key":"solitudefireplace","item":"c9d40f","recipe":"b9fcfd","edid":"ThornswoodFurnitureSolitudeFireplace","name":"Solitude Fireplace","base":"e0e95:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":128},{"key":"largesolitudefireplace","item":"a856be","recipe":"693e35","edid":"ThornswoodFurnitureLargeSolitudeFireplace","name":"Large Solitude Fireplace","base":"dd47a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":301},{"key":"windhelmfireplace","item":"d151af","recipe":"a1730f","edid":"ThornswoodFurnitureWindhelmFireplace","name":"Windhelm Fireplace","base":"c0c6e:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":360},{"key":"largewindhelmfireplace","item":"a38d5e","recipe":"8c7c7d","edid":"ThornswoodFurnitureLargeWindhelmFireplace","name":"Large Windhelm Fireplace","base":"cb93b:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":466},{"key":"windhelmcastlefireplace","item":"a9c63c","recipe":"7c3fe4","edid":"ThornswoodFurnitureWindhelmCastleFireplace","name":"Windhelm Castle Fireplace","base":"c0f03:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":184},{"key":"homesteadfireplace","item":"741f56","recipe":"606be2","edid":"ThornswoodFurnitureHomesteadFireplace","name":"Homestead Fireplace","base":"317a:HearthFires.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":512},{"key":"markarthmarketstall","item":"999d15","recipe":"bb9300","edid":"ThornswoodFurnitureMarkarthMarketStall","name":"Markarth Market Stall","base":"4739e:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":39},{"key":"solitudemarketstall","item":"6633eb","recipe":"c58d43","edid":"ThornswoodFurnitureSolitudeMarketStall","name":"Solitude Market Stall","base":"64b87:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":39},{"key":"solitudestallawning","item":"75c8ae","recipe":"a4432a","edid":"ThornswoodFurnitureSolitudeStallAwning","name":"Solitude Stall Awning","base":"64be8:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":156},{"key":"greatdwarvenshelfbase","item":"aede30","recipe":"d09e4d","edid":"ThornswoodFurnitureGreatDwarvenShelfBase","name":"Great Dwarven Shelf Base","base":"f6d7a:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":-63},{"key":"greatdwarvenshelfmiddle","item":"c26e5a","recipe":"bf4f2b","edid":"ThornswoodFurnitureGreatDwarvenShelfMiddle","name":"Great Dwarven Shelf Middle","base":"f6d79:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":-62},{"key":"greatdwarvenshelftop","item":"b775b8","recipe":"b535fe","edid":"ThornswoodFurnitureGreatDwarvenShelfTop","name":"Great Dwarven Shelf Top","base":"f6d78:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":-36},{"key":"oldarmourworkbench","item":"b2051b","recipe":"715390","edid":"ThornswoodFurnitureOldArmourWorkbench","name":"Old Armour Workbench","base":"1bcc3:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":34},{"key":"wovenfence","item":"b14eef","recipe":"b053fb","edid":"ThornswoodFurnitureWovenFence","name":"Woven Fence","base":"8a6:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":54},{"key":"shortwovenfence","item":"c8a3f1","recipe":"8ffe80","edid":"ThornswoodFurnitureShortWovenFence","name":"Short Woven Fence","base":"8a7:Skyrim.esm","type":"STAT","category":"Large odds and ends","value":188,"weight":40,"mid":52},{"key":"woodworkingbench","item":"d2a00e","recipe":"c22abe","edid":"ThornswoodFurnitureWoodworkingBench","name":"Woodworking Bench","base":"154e2:Thornswood-Content.esp","type":"FURN","category":"Crafting stations","maker":"Woodwright","inputs":[["6f993:Skyrim.esm",60],["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["800e4:Skyrim.esm",10]],"value":840,"weight":60},{"key":"dawnguardbench","item":"6f603c","recipe":"733094","edid":"ThornswoodFurnitureDawnguardBench","name":"Dawnguard Bench","base":"f812:Dawnguard.esm","type":"FURN","category":"Crafting stations","maker":"Woodwright","inputs":[["6f993:Skyrim.esm",50],["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["db5d2:Skyrim.esm",10]],"value":860,"weight":60},{"key":"writingdesk","item":"b63590","recipe":"6c8fbc","edid":"ThornswoodFurnitureWritingDesk","name":"Writing Desk","base":"24001:Thornswood-Content.esp","type":"FURN","category":"Crafting stations","maker":"Woodwright","inputs":[["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",15],["db5d2:Skyrim.esm",10],["5ad9e:Skyrim.esm",5]],"value":905,"weight":60,"mid":28},{"key":"tanningrack","item":"d3507b","recipe":"bd286e","edid":"ThornswoodFurnitureTanningRack","name":"Tanning Rack","base":"727a1:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Liverywright","inputs":[["6f993:Skyrim.esm",40],["db5d2:Skyrim.esm",20],["800e4:Skyrim.esm",20],["5ace4:Skyrim.esm",10]],"value":530,"weight":60,"mid":43},{"key":"loom","item":"b80f20","recipe":"729eb5","edid":"ThornswoodFurnitureLoom","name":"Loom","base":"801:MoreCraftableEquipment.esp","type":"FURN","category":"Crafting stations","maker":"Liverywright","inputs":[["6f993:Skyrim.esm",50],["5ace4:Skyrim.esm",20],["800e4:Skyrim.esm",20],["34cd6:Skyrim.esm",10]],"value":460,"weight":60},{"key":"forge","item":"ba07a0","recipe":"9360e6","edid":"ThornswoodFurnitureForge","name":"Forge","base":"cae0b:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["71cf3:Skyrim.esm",60],["5ace4:Skyrim.esm",40],["5ace5:Skyrim.esm",20],["306c:HearthFires.esm",30],["6f993:Skyrim.esm",20]],"value":1050,"weight":60,"mid":111},{"key":"anvil","item":"b68461","recipe":"988d4d","edid":"ThornswoodFurnitureAnvil","name":"Anvil","base":"1a2ad:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["5ace4:Skyrim.esm",50],["5ace5:Skyrim.esm",25],["5ad93:Skyrim.esm",10]],"value":1250,"weight":60},{"key":"smelter","item":"9e6f78","recipe":"d776c2","edid":"ThornswoodFurnitureSmelter","name":"Smelter","base":"9c6ce:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["71cf3:Skyrim.esm",80],["306c:HearthFires.esm",40],["5ace4:Skyrim.esm",30],["6f993:Skyrim.esm",20]],"value":670,"weight":60,"mid":110},{"key":"grindstone","item":"b9a8ab","recipe":"8bc4f4","edid":"ThornswoodFurnitureGrindstone","name":"Grindstone","base":"6e9c2:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["306c:HearthFires.esm",30],["5ace4:Skyrim.esm",15],["6f993:Skyrim.esm",10]],"decorationOnly":true,"value":305,"weight":60,"mid":47},{"key":"armourworkbench","item":"d08a0f","recipe":"992935","edid":"ThornswoodFurnitureArmourWorkbench","name":"Armour Workbench","base":"d932f:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Platewright","inputs":[["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["db5d2:Skyrim.esm",10]],"decorationOnly":true,"value":810,"weight":60},{"key":"oven","item":"8cbc39","recipe":"6ee2b9","edid":"ThornswoodFurnitureOven","name":"Oven","base":"283f:HearthFires.esm","type":"FURN","category":"Crafting stations","maker":"Hearthcook","inputs":[["306c:HearthFires.esm",60],["3043:HearthFires.esm",30],["5ace4:Skyrim.esm",20],["6f993:Skyrim.esm",20]],"value":660,"weight":60,"mid":39},{"key":"cookpot","item":"6ba586","recipe":"9ee6db","edid":"ThornswoodFurnitureCookpot","name":"Cookpot","base":"1010b3:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Hearthcook","inputs":[["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["6f993:Skyrim.esm",20],["306c:HearthFires.esm",10]],"value":660,"weight":60,"mid":30},{"key":"grainmill","item":"9eea51","recipe":"760a31","edid":"ThornswoodFurnitureGrainMill","name":"Grain Mill","base":"9c6df:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Hearthcook","inputs":[["306c:HearthFires.esm",60],["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",20],["5ace5:Skyrim.esm",10]],"value":840,"weight":60,"mid":94},{"key":"alchemylab","item":"847fc5","recipe":"a6b2e7","edid":"ThornswoodFurnitureAlchemyLab","name":"Alchemy Lab","base":"bad0c:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Physicker","inputs":[["5ace4:Skyrim.esm",30],["5ace5:Skyrim.esm",15],["5ada1:Skyrim.esm",10],["6f993:Skyrim.esm",20]],"value":1610,"weight":60,"mid":39},{"key":"arcaneenchanter","item":"9b4c10","recipe":"ce399a","edid":"ThornswoodFurnitureArcaneEnchanter","name":"Arcane Enchanter","base":"bad0d:Skyrim.esm","type":"FURN","category":"Crafting stations","maker":"Wardweaver","inputs":[["6f993:Skyrim.esm",40],["5ace4:Skyrim.esm",20],["5ace3:Skyrim.esm",10],["5ad9e:Skyrim.esm",10],["2e4fc:Skyrim.esm",3]],"value":2440,"weight":60,"mid":66},{"key":"staffenchanter","item":"8e6a07","recipe":"938f47","edid":"ThornswoodFurnitureStaffEnchanter","name":"Staff Enchanter","base":"17736:Dragonborn.esm","type":"FURN","category":"Crafting stations","maker":"Bladebinder","inputs":[["306c:HearthFires.esm",30],["5ace4:Skyrim.esm",20],["5ad9e:Skyrim.esm",10],["5ace3:Skyrim.esm",10],["2e4fc:Skyrim.esm",3]],"value":2390,"weight":60,"mid":82},{"key":"charcoalkiln","item":"8cf602","recipe":"a49644","edid":"ThornswoodFurnitureCharcoalKiln","name":"Charcoal Kiln","base":"1547e:Thornswood-Content.esp","type":"FURN","category":"Crafting stations","maker":"Charburner","inputs":[["306c:HearthFires.esm",60],["3043:HearthFires.esm",30],["5ace4:Skyrim.esm",20],["6f993:Skyrim.esm",20]],"value":660,"weight":60,"mid":110}]},
 "merchant-traders.json":{"version":1,"count":60,"byRef":{"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"19819:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a72:Skyrim.esm","world":null,"pos":[-956.6340942382812,40.37268829345703,0]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"19820:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a71:Skyrim.esm","world":null,"pos":[-1780.5196533203125,-213.12753295898438,0]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6bd:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a84:Skyrim.esm","world":null,"pos":[1059.6475830078125,-685.9676513671875,272]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1a6c8:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a7f:Skyrim.esm","world":null,"pos":[776.2649536132812,-141.60394287109375,0.5329856872558594]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa60:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[766.6536865234375,-157.17758178710938,272]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1aa65:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cd:Skyrim.esm","world":null,"pos":[1011.3145751953125,-188.5603485107422,272]},"1aa6b:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ca:Skyrim.esm","world":null,"pos":[561.6044921875,-102.49917602539062,272]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c190:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13812:Skyrim.esm","world":null,"pos":[-1342.5081787109375,-84.75286865234375,-0.000003814697265625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"4e0b3:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd4:Skyrim.esm","world":null,"pos":[126.46509552001953,396.2760009765625,64]}}},
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
 "pets.json":{"version":1,"about":["Pets (#8109, docs/systems/pets.md). Staff data, naming nobody. Patrick, 6 Dec 2026: no NPC followers, but pets, found and tamed in a few tier 4 and tier 5 dungeons under set conditions.","kinds: what can be tamed. base is the creature record it is made from (Special Edition records only, never a uniquely named one). eats is how many pieces of its food taming takes, any mix of the food listed; each food is an item and the name the panel says.","dens: where a stray waits. place is a place in dungeon-tiers.json, tier the tier of it that offers the den (4 or 5), room the room as Skyrim has it (one of the place's cells), pos and rot the spot in that room. A tier the place has as it stands is that room; a higher tier is its copy of the room.","restMinutes: how long a den stays empty after its stray is tamed or dies. backMinutes: how long a pet that died takes to come back to its owner.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js, commit both and deploy the gamemode. It takes effect at the next start or gamemode reload."],"restMinutes":360,"backMinutes":30,"kinds":{"dog":{"name":"Dog","base":"23a92:Skyrim.esm","eats":3,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9e:Skyrim.esm","Raw Rabbit Leg"],["f2011:Skyrim.esm","Chicken Breast"],["65c9d:Skyrim.esm","Pheasant Breast"]]},"husky":{"name":"Husky","base":"cef3:Dawnguard.esm","eats":3,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9b:Skyrim.esm","Horker Meat"],["669a4:Skyrim.esm","Mammoth Snout"]]},"wolf":{"name":"Wolf","base":"23abe:Skyrim.esm","eats":5,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9e:Skyrim.esm","Raw Rabbit Leg"],["669a4:Skyrim.esm","Mammoth Snout"]]}},"dens":[{"key":"bleak-falls-dog","place":"Bleak Falls Barrow","tier":4,"room":"371de:Skyrim.esm","from":"the spot of the kept Draugr 1d219:Skyrim.esm, deepest in the sanctum","pos":[1208.54,-10974.39,-2660.88],"rot":[0,0,107.14],"kind":"dog"},{"key":"labyrinthian-husky","place":"Labyrinthian","tier":5,"room":"91872:Skyrim.esm","from":"the spot of the switched-off Fire Spirit f82bd:Skyrim.esm","pos":[1141.16,5352.99,117.23],"rot":[0,0,258.54],"kind":"husky"},{"key":"ysgramors-tomb-wolf","place":"Ysgramor's Tomb","tier":5,"room":"15254:Skyrim.esm","from":"the spot of the switched-off Wolf Spirit f608d:Skyrim.esm, by Ysgramor's own chamber","pos":[973.57,-1070.99,-1600.61],"rot":[0,0,182.38],"kind":"wolf"}]},
@@ -6184,11 +6184,13 @@ function chargenTick() {
             pos: mp.get(actorId, 'pos'),
             cameIn: cameInOf(actorId),
           };
-          // The dead for good wake in the Soul Cairn (#7475).
-          const cairn = globalThis.__thornswoodSoulCairn;
+          // The dead for good wake in the Soul Cairn (#7475), the banished in
+          // their realm (#9812).
           let pidBack = 0;
           try { pidBack = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidBack = 0; }
-          const back = (cairn && cairn.holds(pidBack)) ? cairn.wake() : resolveArrival(where);
+          const boundTo = globalThis.__thornswoodBoundTo;
+          const bound = boundTo ? boundTo(pidBack) : null;
+          const back = bound ? bound.wake() : resolveArrival(where);
           if (back) {
             mp.set(actorId, 'spawnPoint', {
               cellOrWorldDesc: back.desc, pos: back.pos, rot: back.rot,
@@ -7294,9 +7296,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     const economyDeath=globalThis.__thornswoodEconomy;
     globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
   } catch(eRecord) { log('could not read death location for record:',eRecord); }
-  // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
-  const cairn = globalThis.__thornswoodSoulCairn;
-  const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
+  // The dead for good wake in the Soul Cairn (#7475) and the banished in their
+  // realm (#9812), wherever they fell.
+  const boundTo = globalThis.__thornswoodBoundTo;
+  const bound = boundTo ? boundTo(pid) : null;
+  const arrival = bound ? bound.wake() : resolveArrival(site);
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;
@@ -9817,6 +9821,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // the creation block (activateInHall in character-creation.ts).
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
+  // The way out of a realm somebody is banished to (banish.ts, #9812).
+  const banish = globalThis.__thornswoodBanish;
+  const shutTo = banish ? banish.refuseDoor(refrId, casterRefrId) : '';
+  if (shutTo) { say(casterRefrId, shutTo); return false; }
 
   /*
     A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
@@ -10487,125 +10495,6 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   g.__thornswoodServerFirstTimer = setInterval(guard('serverFirstBases', tell), 1000);
   g.__thornswoodServerFirst = { bases: ids, tell: tell };
   log(ids.length, 'bases wait for the server before the client acts on them');
-})();
-
-/*
-  THE BASES THE DUNGEON PUZZLES BLOCK TURNS (#8106): every base a ring, a
-  pillar or a keyhole of a claw door stands on in the five masters, measured
-  7 Dec 2026 (the reader is in issues/8106.md in Ops), the ones whose own
-  record carries the game's script and the ones only the placed things on
-  them carry it on. Here and not in that block because the list below is
-  published when this block loads, before that one has.
-*/
-const PUZZLE_BASES = [
-  // keyholes
-  '4e2b2:Skyrim.esm', '4dac6:Skyrim.esm', '4dac7:Skyrim.esm', '4dac8:Skyrim.esm', '4dac9:Skyrim.esm',
-  '4daca:Skyrim.esm', '4dacb:Skyrim.esm', '4dacc:Skyrim.esm', '8cdcc:Skyrim.esm', '95576:Skyrim.esm',
-  '38d44:Dragonborn.esm',
-  // rings
-  '4e2ae:Skyrim.esm', '4e2b0:Skyrim.esm', '4e2b1:Skyrim.esm',
-  '50553:Skyrim.esm', '50554:Skyrim.esm', '50555:Skyrim.esm',
-  '5b35b:Skyrim.esm', '5b35c:Skyrim.esm', '5b35d:Skyrim.esm',
-  '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
-  '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
-  // pillars
-  'aa8ce:Skyrim.esm', 'f13ae:Skyrim.esm',
-  // Geirmund's activator lever owns this base, unlike the general levers.
-  'f13ac:Skyrim.esm'
-];
-
-/*
-  The bases this server answers for, published where the client can read them.
-
-  thornswood-front.js re-activates every ACTI it sees, because a handful of
-  vanilla handle and lever scripts never start under SkyMP. The client forwards
-  that second activation as well, so onActivate below ran twice for every press
-  on anything the server already handles: a quarry strike and then "the seam
-  needs 20 more seconds", a blessing removed and re-added.
-
-  The client cannot know which bases those are without being told, so it is
-  told. This goes into the same folder the client already fetches online.json
-  and the manifest from, as runtime form ids, which is exactly what the
-  client's getBaseObject().getFormID() hands back.
-*/
-(function publishServerBases() {
-  var ids = [];
-  var seen = {};
-  function add(desc) {
-    var id = idOf(desc);
-    // 0 means the plugin that owns it is not loaded, which is a different
-    // problem and not one this list should carry. Deduped because two keys
-    // resolving to one record would otherwise be sent twice.
-    if (id && !seen[id]) { seen[id] = true; ids.push(id); }
-  }
-  try {
-    add(STATIONS.saltQuarry);
-    for (var shrine in SHRINES) { add(shrine); }
-    for (var altar in FACTION_ALTARS) { add(altar); }
-    for (var handPlant in HARVESTS) { add(handPlant); }
-    // Every farm crop as well. A crop base missing from this list is pressed
-    // twice for every press: once by the person and once by the client
-    // re-activating it, so the first press brings the crop in and the second
-    // is told the plot is empty a tick later.
-    for (var cropBase in CROPS) { add(cropBase); }
-    // And every base the two generated tables answer for, which is the 181
-    // plants and the 581 seams. This is the same defect as the crops one
-    // above and it is worth saying again in the shape it takes here: the
-    // second press lands inside the cooldown, so a gatherer who picks a
-    // deathbell is told a tick later that it has already been picked, and a
-    // miner who works an iron vein is told the seam needs 20 more seconds.
-    // The yield is right and the sentence on the screen is the wrong one,
-    // which is the hardest kind of fault to be shown a bug report for.
-    for (var plantBase in HARVESTS_BY_BASE) { add(plantBase); }
-    for (var unrankedPlant in GATHER_UNRANKED) { add(unrankedPlant); }
-    for (var veinBase in ORES_BY_BASE) { add(veinBase); }
-    // And the water produce, which is on this list today only because every one
-    // of those fifteen bases is still a row in the plant table above. The next
-    // run of the harvests script takes them out of that table, and this line is
-    // what keeps them on the list once it has: the server answers for them
-    // either way, so the client must not activate them a second time.
-    for (var fishBase in FISH_BY_BASE) { add(fishBase); }
-    // The rings, pillars and keyholes the dungeon puzzles block turns (#8106).
-    // Its block comes after this one, so the list is read where it is kept.
-    for (var pb = 0; pb < PUZZLE_BASES.length; pb++) { add(PUZZLE_BASES[pb]); }
-    /*
-      A BODY IS NOT ON THIS LIST, AND THAT IS THE ANSWER RATHER THAN AN
-      OVERSIGHT.
-
-      This list exists for one defect: thornswood-front.js re-activates things
-      whose vanilla script never starts under SkyMP, the client forwards that
-      second activation, and the server answers the same press twice. Read the
-      client on 20 September: that handler gives up at 'if (type !== 24)
-      return', and 24 is kActivator. An animal's base record is an NPC_, which
-      is form type 43, so the client never re-activates a body and there is no
-      second press to suppress.
-
-      Putting the hunt bases on here anyway would cost something real. The seed
-      is nine animals and the built table will be every animal in the load
-      order, and every id on this list is sent to every client, to stop a
-      re-activation that cannot happen. So the bodies stay off it. If the client
-      ever starts re-activating actors, this is the line that has to change, and
-      the symptom will be the one the plants and the seams already showed: the
-      yield is right and the sentence on the screen says the body has already
-      been worked.
-    */
-
-    var fsb = require('fs');
-    var pathb = require('path');
-    var dataDirB = 'data';
-    try {
-      var cfgB = JSON.parse(fsb.readFileSync('server-settings.json', 'utf8'));
-      if (cfgB && cfgB.dataDir) { dataDirB = String(cfgB.dataDir); }
-    } catch (e) { }
-    // Whole, never in place (#2740): the port may be handing it to a client
-    // that is loading at that moment, a hot reload included.
-    mp.writeFileWhole(pathb.join(dataDirB, 'server-bases.json'),
-                      JSON.stringify({ at: Date.now(), bases: ids }));
-    log('published', ids.length, 'server handled bases for the client');
-  } catch (e) {
-    log('could not publish the server handled bases, the client will keep ' +
-        're-activating them:', e);
-  }
 })();
 
 // ---------------------------------------------------------------------------
@@ -11418,8 +11307,79 @@ function professionOfHalf(half) {
   return '';
 }
 
+/*
+  A CRAFTING STATION IS MADE WITH A SMITH THERE (#9255).
+
+  Patrick, 18 December 2026: the stations for a home are all made at the forge
+  by a Master of the trade that works at them, and a Smith has to be present.
+  The maker counts if they are a Smith themselves. Which recipes are stations
+  is the catalog's (game/data/furniture.json, the category whose "smith" is
+  true), and so is how near the Smith stands (limits.smithReach). Any Smith
+  will do, of either half and any rank, who is on their feet.
+
+  It is asked beside craftAnswer and never inside it: craftAnswer also decides
+  which recipes the menu lists (handRecipesHidden), and that list is written
+  when a character changes, not when a Smith walks up.
+*/
+var stationItems = null;
+function stationDoc() {
+  if (stationItems) { return stationItems; }
+  const doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['furniture.json'];
+  const out = { reach: 0, items: {} };
+  if (doc) {
+    out.reach = Number((doc.limits || {}).smithReach) || 0;
+    (doc.pieces || []).forEach(function (p) {
+      const cat = (doc.categories || {})[p.category];
+      if (cat && cat.smith) { out.items[p.item + ':Thornswood-Content.esp'] = true; }
+    });
+  }
+  stationItems = out;
+  return out;
+}
+
+/** Whether a recipe row makes a crafting station. */
+function isStationRow(row) {
+  return !!(row && Object.prototype.hasOwnProperty.call(stationDoc().items, String(row.out || '')));
+}
+
+/** null when a Smith is there or the row needs none, otherwise the sentence to say. */
+function stationSmith(actorId, row) {
+  if (!isStationRow(row)) { return null; }
+  const C = globalThis.__thornswoodCharacter;
+  const H = globalThis.__thornswoodHurt;
+  const isSmith = function (id) { const s = C.stateOf(id); return !!s && s.prof === 'smith'; };
+  if (isSmith(actorId)) { return null; }
+  const cell = mp.get(actorId, 'worldOrCellDesc');
+  const pos = mp.get(actorId, 'pos');
+  const reach = stationDoc().reach;
+  const online = mp.get(0, 'onlinePlayers') || [];
+  for (let i = 0; i < online.length; i++) {
+    const id = online[i];
+    if (id === actorId || mp.get(id, 'worldOrCellDesc') !== cell) { continue; }
+    const at = mp.get(id, 'pos');
+    if (Math.hypot(at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]) > reach || !isSmith(id)) { continue; }
+    const look = H && H.lookOf ? H.lookOf(id) : null;
+    if (!look || !look.down) { return null; }
+  }
+  return 'A Smith has to be at the forge with you to make ' + aWord(String(row.name || 'station')) + '.';
+}
+
+/**
+ * A recipe nobody owns is made by whoever its bench opens for, which is the
+ * trade that works there (#3120). A Master Cook the forge opened for so they
+ * could make an oven is not that trade, so what nobody owns is refused them.
+ * null when this person may, otherwise the sentence to say.
+ */
+function unownedRefusal(actorId, workbenchId) {
+  let base = '';
+  try { base = String(mp.get(workbenchId, 'baseDesc') || ''); } catch (e) { return null; }
+  return base ? benchGate(actorId, base, true) : null;
+}
+
 /**
  * null when this person may open that bench, otherwise the sentence to say.
+ * withoutStations asks only whose trade the bench is: as if it had no crafting
+ * stations to make, and without the tool (unownedRefusal).
  *
  * THREE READS ANSWER YES RATHER THAN NO, and every one of them is deliberate.
  * A base this table has never heard of is not a bench and is none of our
@@ -11428,7 +11388,7 @@ function professionOfHalf(half) {
  * person's fault, and a build fault must not be the reason nobody in the world
  * can stand at a forge. The same choice classGate and holdsTool both make.
  */
-function benchGate(actorId, baseDesc) {
+function benchGate(actorId, baseDesc, withoutStations = false) {
   if (!Object.prototype.hasOwnProperty.call(BENCH_BY_BASE, baseDesc)) { return null; }
   const key = BENCH_BY_BASE[baseDesc];
   if (!Object.prototype.hasOwnProperty.call(BENCH_ACCESS, key)) {
@@ -11493,6 +11453,7 @@ function benchGate(actorId, baseDesc) {
   */
   const toolAnswers = {};
   let noTool = null;
+  let noSmith = null;
   function toolFree(key) {
     if (!key) { return true; }
     if (!Object.prototype.hasOwnProperty.call(toolAnswers, key)) { toolAnswers[key] = toolGate(actorId, key); }
@@ -11503,7 +11464,12 @@ function benchGate(actorId, baseDesc) {
   if (Array.isArray(bench.rows)) {
     for (let i = 0; i < bench.rows.length; i++) {
       const row = craftRow(bench.rows[i]);
-      if (row && !craftAnswer(actorId, row).refusal && toolFree(benchToolKey(row))) { return null; }
+      if (!row || (withoutStations && isStationRow(row)) || craftAnswer(actorId, row).refusal) { continue; }
+      if (withoutStations) { return null; }
+      if (!toolFree(benchToolKey(row))) { continue; }
+      const alone = stationSmith(actorId, row);
+      if (!alone) { return null; }
+      noSmith = noSmith || alone;
     }
   } else {
     for (const half in halves) {
@@ -11512,6 +11478,7 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (noSmith) { return noSmith; }
   if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
@@ -12040,6 +12007,15 @@ function craftAnswer(actorId, row) {
   // a conversation rather than a menu.'
   const sister = s.half ? P.sisterOf(s.prof, s.half) : null;
   if (sister && sister === half) {
+    // A Master takes a sister half to Advanced and no further (Patrick,
+    // 20 Dec 2026, q-prof-learning-rules A, #9574).
+    const ceiling = P.TABLE.limits.sisterCeiling;
+    if (P.TABLE.ranks.indexOf(rank) > P.TABLE.ranks.indexOf(ceiling)) {
+      out.refusal = 'A ' + made + ' is ' + rankWord(rank) + ' ' + halfName + '\'s work, and ' + halfName +
+                    ' is your sister half. A Master takes a sister half to ' + rankWord(ceiling).replace(/^an? /, '') +
+                    ' and no further. Past that it is a ' + halfName + '\'s own work.';
+      return out;
+    }
     // Taken on by a Master who still stands (#1388): the rank is the wall now.
     const climbing = !!(C.masterFor && C.masterFor(actorId, s, half));
     out.refusal = climbing
@@ -13377,6 +13353,11 @@ const CRAFT_SIZE_BY_FAMILY = {
   // Build-RecipeTable.ps1's family for a record type it names no family for.
   // Its one row today is the forge's Key (KEYM, #7546): 5 seconds, as before.
   'Everything else': 'medium',
+  // The furniture (#9255): its families are the categories of furniture.json.
+  'Small odds and ends': 'small', 'Seating': 'medium', 'Rugs': 'medium', 'Curtains and banners': 'medium',
+  'Bedrolls': 'medium', 'Lights': 'medium', 'Metal pieces': 'medium', 'Tables and desks': 'large',
+  'Shelves and cupboards': 'large', 'Beds': 'large', 'Chests and containers': 'large', 'Stone and pillars': 'large',
+  'Statues and shrines': 'large', 'Large odds and ends': 'large', 'Crafting stations': 'large',
   'Greatswords': 'large', 'Battleaxes': 'large', 'Warhammers': 'large', 'Body armour': 'large', 'Shields': 'large'
 };
 const CRAFT_SIZE_BY_BENCH = { alchemy: 'small', enchanting: 'medium' };
@@ -13433,7 +13414,9 @@ mp.onCraftWork = guard('onCraftWork', function (actorId, craftedItemBaseId, coun
   // The same read-only learning gate is asked again at completion. Its
   // credit and allowed note belong only to that later successful craft.
   const stale = recipeId ? recipeMetadataRefusal(desc) : '';
-  const refusal = stale || (row && typeof row === 'object' ? craftAnswer(actorId, row, true).refusal : '');
+  const refusal = stale || (row && typeof row === 'object'
+    ? craftAnswer(actorId, row, true).refusal || stationSmith(actorId, row)
+    : (recipeId ? unownedRefusal(actorId, workbenchId) : ''));
   if (refusal) {
     notify(actorId, refusal);
     say(actorId, refusal);
@@ -13642,9 +13625,17 @@ mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recip
   }
 
   const row = craftRow(desc);
-  if (!row || typeof row !== 'object') { return; }
+  if (!row || typeof row !== 'object') {
+    const notTheirs = unownedRefusal(actorId, workbenchId);
+    if (!notTheirs) { return; }
+    notify(actorId, notTheirs);
+    say(actorId, notTheirs);
+    log(actorId.toString(16), 'was refused', desc, 'which nobody owns:', notTheirs);
+    return false;
+  }
 
   const answer = craftAnswer(actorId, row);
+  answer.refusal = answer.refusal || stationSmith(actorId, row);
   if (answer.refusal) {
     notify(actorId, answer.refusal);
     say(actorId, answer.refusal);
@@ -16209,6 +16200,7 @@ log('gamemode loaded:',
     '/freeze':'movement','/unfreeze':'movement','/fly':'movement','/phase':'movement','/godmode':'movement',
     '/invisible':'visibility','/spectate':'visibility','/kick':'kick',
     '/ban':'ban','/unban':'ban','/banaccount':'ban','/unbanaccount':'ban','/pk':'ban','/unpk':'ban',
+    '/banish':'ban','/unbanish':'ban',
     '/warn':'reports','/silence':'reports','/unsilence':'reports','/note':'record',
     '/unclaim':'claims','/heal':'progression','/hurt':'progression','/repairgear':'progression',
     '/setneeds':'progression','/cleareffects':'progression','/rankup':'progression','/setclass':'progression',
@@ -18956,25 +18948,118 @@ log('gamemode loaded:',
   };
 
   var TREE = {
-    health:  { name: 'Health',  skills: {
+    health:  { name: 'Health', branch: 'Body', skills: {
       vitality:   { name: 'Vitality',   perk: 'cheatdeath' },
       fortitude:  { name: 'Fortitude',  perk: 'trollsblood' },
       might:      { name: 'Might',      perk: 'devastatingblow' },
       resilience: { name: 'Resilience', perk: 'unshakeable' },
       toughness:  { name: 'Toughness',  perk: 'purifiedblood' } } },
-    magicka: { name: 'Magicka', skills: {
+    magicka: { name: 'Magicka', branch: 'Body', skills: {
       capacity:   { name: 'Capacity',   perk: 'archmagesvessel' },
       clarity:    { name: 'Clarity',    perk: 'leylineattunement' },
       potency:    { name: 'Potency',    perk: 'overcharge' },
       ward:       { name: 'Ward',       perk: 'spellbreaker' },
       efficiency: { name: 'Efficiency', perk: 'fontofmagic' } } },
-    stamina: { name: 'Stamina', skills: {
+    stamina: { name: 'Stamina', branch: 'Body', skills: {
       endurance:  { name: 'Endurance',  perk: 'tireless' },
       vigor:      { name: 'Vigor',      perk: 'secondwind' },
       agility:    { name: 'Agility',    perk: 'windwalker' },
       burden:     { name: 'Burden',     perk: 'packmule' },
-      precision:  { name: 'Precision',  perk: 'lethalaim' } } }
+      precision:  { name: 'Precision',  perk: 'lethalaim' } } },
+    /*
+      COMBAT, MAGIC AND STEALTH (#9823). Patrick approved the tree as drawn on
+      16 Dec (the UI redesign's round four, "The skill tree as drawn": Yes),
+      and on 18 Dec that these branches take 5 points a skill like Body. The
+      drawing is the table: each skill's name, its perk and what a point in it
+      gives are the drawing's, word for word, in docs/systems/skill-tree.md.
+
+      Each skill here can say what it needs before a point goes in:
+        unlock   one of UNLOCKS below, bought first ("Unlock: Pick locks")
+        school   a school this character holds (schoolsOf), the drawing's
+                 "Hold the school"
+        waits    why no point can go in yet: what a point gives needs a part
+                 of the game that is not built, and the words say which. A
+                 skill that waits is drawn and takes no point, the way an
+                 unlock that is not available yet is.
+      What a point gives is TUNING.perPoint, under the engine's own name for
+      the value, so the server's hits (valueAdds, #8416) and the client both
+      read it. A perk is the drawing's; perkIn: false marks one that is not in
+      the game yet. perks() leaves those out, so nothing counts them held.
+    */
+    weapons: { name: 'Weapons', branch: 'Combat', skills: {
+      onehanded:   { name: 'One-handed',   perk: 'riposte',   perkIn: false },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
+      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
+                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+    defence: { name: 'Defence', branch: 'Combat', skills: {
+      block:       { name: 'Block',        perk: 'shieldwall', perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut', perkIn: false } } },
+    brawling: { name: 'Brawling', branch: 'Combat', skills: {
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
+      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
+                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+    schools: { name: 'Schools', branch: 'Magic', skills: {
+      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
+                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
+                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+    thieving: { name: 'Thieving', branch: 'Stealth', skills: {
+      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      backstab:    { name: 'Backstab',     perk: 'assassin',  perkIn: false, unlock: 'sneak',
+                     waits: 'A point in Backstab is sneak attack damage, and the server does not count that yet' } } }
   };
+
+  /*
+    The drawing's words for every skill (#9823): what a point gives and what
+    the perk does, as the approved drawing says them, so the menu draws what
+    the server has and nothing of its own. Body's are the page's, from
+    docs/systems/skill-tree.md.
+  */
+  var TREE_WORDS = {
+    vitality:    ['+10 health', 'Cheat Death', 'Once a day, a killing blow leaves you at 1 health'],
+    fortitude:   ['+10% health recovery', 'Troll\'s Blood', 'In a fight, health returns at 2 a second'],
+    might:       ['+0.05 melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
+    resilience:  ['+10 armour', 'Unshakeable', 'Nothing staggers you while you block'],
+    toughness:   ['+10 poison and disease resistance', 'Purified Blood', 'Disease does not take; poison deals 25%'],
+    capacity:    ['+10 magicka', 'Archmage\'s Vessel', 'Under a tenth, magicka returns to half, once a day'],
+    clarity:     ['+10% magicka recovery', 'Leyline Attunement', 'Magicka returns while you cast, at half'],
+    potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
+    ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
+    efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
+    agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
+    burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
+    precision:   ['+2 critical chance', 'Lethal Aim', 'An arrow ignores half the armour it hits'],
+    onehanded:   ['+5% one-handed damage', 'Riposte', 'A hit straight after a block deals 30% more'],
+    twohanded:   ['+5% two-handed damage', 'Cleave', 'A power attack hits everyone in front of you'],
+    archery:     ['+5% bow and crossbow damage', 'Deadeye', 'A fully drawn arrow deals 25% more'],
+    dualwield:   ['+5% attack speed with two weapons', 'Flurry', 'Every fourth swing costs no stamina'],
+    block:       ['+5% damage blocked', 'Shield Wall', 'Blocking stops arrows and bolts entirely'],
+    lightarmour: ['+5% armour from light pieces', 'Fleet Foot', 'All light pieces: no speed lost to weight'],
+    heavyarmour: ['+5% armour from heavy pieces', 'Juggernaut', 'All heavy pieces: 10% less damage taken'],
+    unarmed:     ['+3 fist damage', 'Iron Fist', 'A power punch staggers'],
+    mounted:     ['+5% damage from the saddle', 'Charge', 'A hit at a gallop knocks people down'],
+    destruction: ['+5% destruction power', 'Overload', 'A fire, frost or shock spell can stagger'],
+    restoration: ['+5% healing', 'Mender', 'Healing another heals you for a quarter'],
+    alteration:  ['+5% alteration length', 'Stoneskin', 'Armour spells add 20 more'],
+    conjuration: ['+5% summon length', 'Binder', 'A second summon at once'],
+    illusion:    ['+5% illusion power', 'Quiet Casting', 'Your spells make no sound'],
+    sneak:       ['+5% harder to notice', 'Light Step', 'Crouched, your steps make no sound'],
+    lockpicking: ['Picks break 10% less', 'Locksmith', 'Expert locks open like Advanced ones'],
+    pickpocket:  ['+5% chance', 'Light Fingers', 'Take a worn ring or necklace'],
+    backstab:    ['+10% sneak attack damage', 'Assassin', 'A sneak attack with a dagger deals triple']
+  };
+
+  // The drawing's tabs, in its order. Unlocks is the fifth and is UNLOCKS.
+  var TREE_BRANCHES = ['Body', 'Combat', 'Magic', 'Stealth'];
 
   /*
     Numbers the rulebook gives, and one it does not.
@@ -18985,6 +19070,11 @@ log('gamemode loaded:',
   */
   var LIMITS = {
     secondaries: 2,       // novice in at most two other professions' halves
+    // One class besides your own, at novice, taught by a Master of it
+    // (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574).
+    extraClasses: 1,
+    // How far a Master takes the sister half: Advanced, no further (same answer).
+    sisterCeiling: 'advanced',
     mageStartSpells: 2,   // spell points a mage begins with
     mageMasterSpells: 2,  // more at Master, alongside the third school
     collegeSemester: 2,   // points a mage earns per semester at the College
@@ -19450,7 +19540,35 @@ log('gamemode loaded:',
       vigor:      { staminaRateMult: 10 },
       agility:    { speedMult: 2 },
       burden:     { carryWeight: 15 },
-      precision:  { critChance: 2 }
+      precision:  { critChance: 2 },
+      /*
+        COMBAT, MAGIC AND STEALTH (#9823), by the engine's own names
+        (libespm ActorValue.h), which valueAdds and the client both take.
+        Each is the value the game's own Fortify enchantments and potions
+        raise, and the two hidden perks every person holds turn into what the
+        drawing says (PerkEntryPoints in the engine fork, #8432): a weapon
+        skill's Mod multiplies a blow with it by 1 + value / 100, BlockMod
+        what a block stops, LightArmorMod and HeavyArmorMod the rating of
+        those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
+        adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
+        LockpickingMod and PickPocketMod are worked out on your own machine by
+        the game, where the client sets them. Dual wield, Mounted,
+        Alteration, Conjuration and Backstab have no value the game sets, so
+        they are not here and take no point yet (waits, in TREE).
+      */
+      onehanded:   { OneHandedMod: 5 },
+      twohanded:   { TwoHandedMod: 5 },
+      archery:     { MarksmanMod: 5 },
+      block:       { BlockMod: 5 },
+      lightarmour: { LightArmorMod: 5 },
+      heavyarmour: { HeavyArmorMod: 5 },
+      unarmed:     { UnarmedDamage: 3 },
+      destruction: { DestructionPowerMod: 5 },
+      restoration: { RestorationPowerMod: 5 },
+      illusion:    { IllusionPowerMod: 5 },
+      sneak:       { SneakMod: 5 },
+      lockpicking: { LockpickingMod: 10 },
+      pickpocket:  { PickPocketMod: 5 }
     },
 
     /*
@@ -19775,6 +19893,11 @@ log('gamemode loaded:',
       untaught   ['hearthcook']                 outside trades a Master ended.
                  Still counted: two in a life, and ending one does not open a
                  third (#1388)
+      classTaught ['fisher']                    a class besides their own, taught
+                 by a Master of it, novice only, at most LIMITS.extraClasses
+                 (#9574)
+      classUntaught ['fisher']                  a taught class that was ended.
+                 Still counted, as untaught is
       masters    { platewright: { id, name, at } }  who took this character
                  on, by the half: the sister half past novice, or an outside
                  trade they taught. id is the Master's actor (#1388)
@@ -20042,6 +20165,7 @@ log('gamemode loaded:',
     if (!own(CLASSES, cls)) { return no('no such class'); }
     var s = clone(state);
     if (s.cls === cls) { return no('that is already the current class'); }
+    if (taughtClass(s, cls)) { return no('a Master already taught you that class; end that on Masters in the Esc menu before taking it as your own'); }
     if (s.cls && !own(CLASSES, s.cls)) { return no('the current class cannot be read'); }
     var invalid = removePlaced(s);
     if (invalid) { return no(invalid); }
@@ -20065,19 +20189,77 @@ log('gamemode loaded:',
     var paid = changeCount(state,kind) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
+  function placedTotal(s) {
+    var n = 0;
+    for (var k in (s && s.placed) || {}) { if (own(s.placed, k)) { n += Number(s.placed[k]) || 0; } }
+    return n;
+  }
+  /*
+    A CHANGE FREES THE OLD PICK'S POINTS. Patrick, 20 Dec 2026, answer A on
+    q-prof-change-points-2 (#9573): the points the old class or profession
+    placed come off the tree and come back as free points to spend anywhere,
+    and the new pick places none of its own. Points spent from ranks and from
+    creation stay where they were. Placed points are one map, so they are
+    taken off whole and the picks that did not change are placed again; what
+    is left over is what the changed pick had placed.
+  */
+  function freeChangedPlacement(before, next, kind) {
+    if (removePlaced(next)) { return; }
+    if (kind === 'class') {
+      if (next.prof) { place(next, 'professions', next.prof); }
+      if (next.half) { place(next, 'halves', next.half); }
+      for (var i = 0; i < (next.schools || []).length; i++) { place(next, 'schools', next.schools[i]); }
+    } else if (next.cls) {
+      place(next, 'classes', next.cls);
+    }
+    var freed = placedTotal(before) - placedTotal(next);
+    if (freed > 0) { next.points = (Number(next.points) || 0) + freed; }
+  }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
     if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
     var cost = changeCost(state,kind);
     if ((Number(state.points)||0) < cost) return no('you need ' + cost + ' unspent skill points for this change');
-    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half);
+    var result = kind === 'class' ? setClassForTesting(state,key) : setProfessionForTesting(state,key,half,true);
     if (!result.ok) return result;
     var next = result.state;
+    if (kind === 'profession') { dropOldKnowledge(state, next); }
     spendPool(next,cost,'change:'+kind);
+    freeChangedPlacement(state, next, kind);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
   }
+  /*
+    THE OLD PROFESSION'S SPELLS GO WITH IT. Patrick, 16 Dec 2026, U34
+    ("Recipes and spells from the old one": "Gone with it"). Its recipes go
+    with its ranks; its spells come out of the kept history here, so
+    changing back does not bring them back. What came from elsewhere stays:
+    a spell of a school that is one of the outside trades or a school the
+    new pick keeps, the staff spells while Bladebinder is still the new
+    profession's or an outside trade, and every tome's (otherSpells). The
+    unspent spell points of each profession stay as they were, so changing
+    back never hands out its starting points again. The staff test command
+    (setProfessionForTesting alone) keeps the whole history.
+  */
+  function dropOldKnowledge(before, next) {
+    var h = next.spellHistory;
+    if (!h || !before.prof) { return; }
+    var outside = (next.taught || []).concat(next.untaught || []);
+    var kept = outside.concat(next.prof === 'mage' ? (next.schools || []) : []);
+    if (before.prof === 'mage') {
+      var gone = (before.schools || []).filter(function (x) { return kept.indexOf(x) < 0; });
+      h.spells = h.spells.filter(function (name) {
+        var spell = spellAt(name);
+        return !(spell && gone.indexOf(spell.school) >= 0);
+      });
+    }
+    if (before.prof === 'enchanter' && next.prof !== 'enchanter' && outside.indexOf(STAFF_HALF) < 0) {
+      h.staffSpells = [];
+      next.staffSpells = [];
+    }
+  }
+
   function captureKnowledge(state) {
     var s = clone(state), h = s.spellHistory || {};
     var balances = clone(h.points || {});
@@ -20143,12 +20325,29 @@ log('gamemode loaded:',
     return yes(s);
   }
 
-  function setProfessionForTesting(state, prof, halfOrSchools) {
+  /*
+    keepOutside is a change of profession somebody makes (changeChoice):
+    their outside trades stay as they are, with the Masters who taught them
+    and their count (Patrick, 16 Dec 2026, U33 "Secondary professions": "No
+    Change"), and a profession that owns one of them cannot be the new one.
+    The staff test command ends nothing and still asks for every teaching
+    relationship to be ended first.
+  */
+  function setProfessionForTesting(state, prof, halfOrSchools, keepOutside) {
     var checked = pickProfession(fresh(), prof, halfOrSchools);
     if (!checked.ok) { return checked; }
     var s = captureKnowledge(state);
-    if ((s.taught || []).length || Object.keys(s.masters || {}).length || (s.apprentices || []).length) {
+    var outsideNow = keepOutside ? (s.taught || []).concat(s.classTaught || []) : [];
+    var bound = Object.keys(s.masters || {}).filter(function (half) { return outsideNow.indexOf(half) < 0; });
+    if ((!keepOutside && (s.taught || []).length) || bound.length || (s.apprentices || []).length) {
       return no('end the current teaching relationships, on Masters in the Esc menu, before changing profession');
+    }
+    if (keepOutside) {
+      var owned = prof === 'mage' ? checked.state.schools : halvesOf(prof);
+      var clash = owned.filter(function (half) { return (s.taught || []).indexOf(half) >= 0; });
+      if (clash.length) {
+        return no(word(clash[0]) + ' is one of your outside trades, so it cannot be part of your profession too');
+      }
     }
     if (s.prof === prof && s.half === checked.state.half &&
         JSON.stringify((s.schools || []).slice().sort()) === JSON.stringify(checked.state.schools.slice().sort())) {
@@ -20253,6 +20452,41 @@ log('gamemode loaded:',
     return yes(s);
   }
 
+  /** True when key is a class a Master taught this character (#9574). */
+  function taughtClass(state, key) {
+    return !!state && Array.isArray(state.classTaught) && state.classTaught.indexOf(key) !== -1;
+  }
+
+  /**
+    A Master of a class teaches somebody a second class, at novice, and never
+    further (Patrick, 20 Dec 2026, q-prof-learning-rules A, #9574). One in a
+    life: LIMITS.extraClasses. A taught class that was ended stays counted in
+    classUntaught, the way an outside trade does. who is the Master as the
+    server records them, so the Master who taught it is the one who can end it.
+  */
+  function teachClass(state, teacherState, cls, who) {
+    var s = clone(state);
+    if (!own(CLASSES, cls)) { return no('that is not a class'); }
+    if (!s.cls) { return no('they have not picked a class of their own yet'); }
+    if (s.cls === cls) { return no('that is their own class, and it climbs on their own work'); }
+    if (!teacherState || teacherState.cls !== cls || rankOf(teacherState, cls) !== 'master') {
+      return no('only a Master of that class can teach it, and you are not one');
+    }
+    if (taughtClass(s, cls)) { return no('they already know that'); }
+    var used = (s.classTaught || []).length + (s.classUntaught || []).length;
+    if (used >= LIMITS.extraClasses) {
+      return no('they have had their ' + (LIMITS.extraClasses === 1 ? 'one extra class' : LIMITS.extraClasses + ' extra classes') +
+                ', and that is all there is in a life');
+    }
+    s.classTaught = (s.classTaught || []).concat([cls]);
+    s.ranks[cls] = 'novice';
+    if (who) {
+      if (!s.masters) { s.masters = {}; }
+      s.masters[cls] = who;
+    }
+    return yes(s);
+  }
+
   /**
     A Master takes somebody on in their sister half (apprenticeship.md, "The
     sister half"). It costs nothing and it is not one of the two outside
@@ -20273,7 +20507,10 @@ log('gamemode loaded:',
     if (rankOf(masterState, half) !== 'master') {
       return no('only a Master of that half can take somebody on in it, and you are not one');
     }
-    if (rankOf(s, half) === 'master') { return no('they are a Master of it already'); }
+    if (rankIndex(rankOf(s, half)) >= rankIndex(LIMITS.sisterCeiling)) {
+      return no('they are ' + word(rankOf(s, half)) + ' in it already, and a Master takes a sister half no further than ' +
+                word(LIMITS.sisterCeiling));
+    }
     if (s.masters && own(s.masters, half)) { return no('they already have a Master in that'); }
     if (!s.masters) { s.masters = {}; }
     s.masters[half] = who || {};
@@ -20297,6 +20534,16 @@ log('gamemode loaded:',
     }
     delete s.masters[half];
     var out;
+    var ci = (s.classTaught || []).indexOf(half);
+    if (ci !== -1) {
+      s.classTaught.splice(ci, 1);
+      if (own(s.ranks, half)) { delete s.ranks[half]; }
+      if (s.work && own(s.work, half)) { delete s.work[half]; }
+      s.classUntaught = (s.classUntaught || []).concat([half]);
+      out = yes(s);
+      out.ended = 'class';
+      return out;
+    }
     var at = (s.taught || []).indexOf(half);
     if (at !== -1) {
       s.taught.splice(at, 1);
@@ -20328,10 +20575,14 @@ log('gamemode loaded:',
     if (!cur) { return no('no standing in that'); }
     if (cur === 'master') { return no('already a Master'); }
     if (s.taught.indexOf(half) !== -1) { return no('a trade learned from another profession never goes past novice'); }
+    if (taughtClass(s, half)) { return no('a class a Master taught you never goes past novice'); }
 
     var mine = s.half === half || s.schools.indexOf(half) !== -1;
     var sister = s.prof && sisterOf(s.prof, s.half) === half;
     if (sister && !mine) {
+      if (rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) {
+        return no('your sister half goes no further than ' + word(LIMITS.sisterCeiling));
+      }
       var ok = rankOf(masterState, half) === 'master';
       if (!ok) { return no('past novice in your sister half needs a Master of it to take you on'); }
     }
@@ -20418,6 +20669,9 @@ log('gamemode loaded:',
     var cur = rankOf(s, key);
     if (!cur) { return null; }
     if ((s.taught || []).indexOf(key) !== -1) { return null; }
+    if (taughtClass(s, key)) { return null; }
+    if (s.prof && s.half !== key && sisterOf(s.prof, s.half) === key &&
+        rankIndex(cur) >= rankIndex(LIMITS.sisterCeiling)) { return null; }
     var next = RANKS[rankIndex(cur) + 1];
     return next || null;
   }
@@ -20547,6 +20801,68 @@ log('gamemode loaded:',
     point being moved: placed points are in tree, they count against the cap
     like any other, and there is no door here that takes one back out.
   */
+  /*
+    WHY A POINT CANNOT GO IN THIS SKILL, or '' when it can (#9823). A skill
+    that waits for a part of the game takes none; one that needs an unlock
+    takes none until it is bought; a school takes none from somebody who does
+    not hold it. Points already in a skill stay, and still count.
+  */
+  function skillShut(state, skill) {
+    var k = treeSkill(skill);
+    if (!k) { return 'no such sub-skill'; }
+    if (k.waits) { return k.waits; }
+    if (k.unlock && !(state && state.unlocks && own(state.unlocks, k.unlock) && state.unlocks[k.unlock])) {
+      return k.name + ' needs ' + UNLOCKS[k.unlock].name + ' first, on the Unlocks tab';
+    }
+    if (k.school && schoolsOf(state).indexOf(k.school) < 0) {
+      return k.name + ' is for somebody who holds the ' + k.name + ' school';
+    }
+    return '';
+  }
+
+  /*
+    THE TREE AS THE MENU DRAWS IT (#9823): every branch in the drawing's
+    order, its groups and skills, what a point gives and what the perk does in
+    the drawing's words, and for this character the points in each, the part
+    of them placed by a pick, and whether a point can go in and why not. The
+    menu draws this and keeps no table of its own, so a skill added here is
+    on the page with nothing changed there.
+
+      [{ name: 'Combat', groups: [{ key: 'weapons', name: 'Weapons',
+         skills: [{ key: 'onehanded', name: 'One-handed', points: 2,
+                    placed: 0, cap: 5, perPoint: '+5% one-handed damage',
+                    gives: { OneHandedMod: 5 },
+                    perk: { key: 'riposte', name: 'Riposte', does: '...',
+                            inGame: false, held: false },
+                    open: true, why: '' }] }] }]
+  */
+  function treeBranches(state) {
+    var s = state || fresh();
+    return TREE_BRANCHES.map(function (branch) {
+      var groups = [];
+      for (var gk in TREE) {
+        if (!own(TREE, gk) || TREE[gk].branch !== branch) { continue; }
+        var skills = [];
+        for (var key in TREE[gk].skills) {
+          if (!own(TREE[gk].skills, key)) { continue; }
+          var k = TREE[gk].skills[key], words = own(TREE_WORDS, key) ? TREE_WORDS[key] : ['', '', ''];
+          var points = (s.tree && own(s.tree, key) && Number(s.tree[key])) || 0;
+          var why = skillShut(s, key);
+          skills.push({ key: key, name: k.name, points: points, placed: placedIn(s, key),
+            cap: LIMITS.skillCap, perPoint: words[0],
+            gives: own(TUNING.perPoint, key) ? TUNING.perPoint[key] : {},
+            perk: { key: k.perk, name: words[1], does: words[2], inGame: k.perkIn !== false,
+                    held: k.perkIn !== false && points >= LIMITS.skillCap },
+            needs: k.unlock ? { unlock: k.unlock, name: UNLOCKS[k.unlock].name }
+                 : k.school ? { school: k.school } : null,
+            open: !why && points < LIMITS.skillCap, why: why });
+        }
+        groups.push({ key: gk, name: TREE[gk].name, skills: skills });
+      }
+      return { name: branch, groups: groups };
+    });
+  }
+
   function spendPoint(state, skill, amount) {
     var s = clone(state);
     var found = treeSkill(skill);
@@ -20554,6 +20870,8 @@ log('gamemode loaded:',
     if (amount !== undefined && amount !== null && Number(amount) !== 1) {
       return no('a point goes in one at a time, and a point already placed cannot be moved');
     }
+    var shut = skillShut(s, skill);
+    if (shut) { return no(shut); }
     if (s.points <= 0) { return no('no points to spend'); }
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
@@ -21234,6 +21552,7 @@ log('gamemode loaded:',
     }
     for (var attr in TREE) {
       for (var k in TREE[attr].skills) {
+        if (TREE[attr].skills[k].perkIn === false) { continue; }
         if ((s.tree && own(s.tree, k) && s.tree[k]) >= LIMITS.skillCap) { out.push(TREE[attr].skills[k].perk); }
       }
     }
@@ -21254,7 +21573,8 @@ log('gamemode loaded:',
   /** The class verbs. The only question the five gates ask. */
   function canDo(state, verb) {
     var s = state || fresh();
-    return !!s.cls && s.cls === classFor(verb);
+    var cls = classFor(verb);
+    return !!s.cls && !!cls && (s.cls === cls || taughtClass(s, cls));
   }
 
   g.__thornswoodProgression = {
@@ -21263,11 +21583,13 @@ log('gamemode loaded:',
     pickClass: pickClass, setClassForTesting: setClassForTesting, changeChoice: changeChoice, changeCost: changeCost, changeCount: changeCount,
     pickProfession: pickProfession, setProfessionForTesting: setProfessionForTesting,
     captureKnowledge: captureKnowledge, activeKnowledge: activeKnowledge, teach: teach,
+    teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
+    treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
@@ -21499,7 +21821,7 @@ log('gamemode loaded:',
       var id = 0;
       try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
-      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until, forced: row.forced === true };
+      rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
     return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0 };
   }
@@ -21669,7 +21991,7 @@ log('gamemode loaded:',
       var pool=pools()[kind].filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
       if(!pool.length)return false;
       var rec=pool[Math.floor(unit()*pool.length)],id=Number(idOf(rec.desc));
-      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,hex:id.toString(16),until:Date.now()+minutes*60000,forced:true};
+      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,until:Date.now()+minutes*60000,forced:true};
     }
     state.weatherRevision=previousRevision+1;
     if(!saveState()){
@@ -21696,7 +22018,6 @@ log('gamemode loaded:',
       kind: kind,
       desc: rec.desc,
       id: id || 0,
-      hex: id ? Number(id).toString(16) : '',
       until: now + minutes * 60000,
       minutes: minutes
     };
@@ -21950,8 +22271,9 @@ log('gamemode loaded:',
     var roll = pushClimate(actorId, climate);
     var place = n.place || '';
     var sky = n.sky || '';
-    if (roll && roll.hex) {
-      sky = String(roll.hex).toLowerCase();
+    if (roll && roll.id) {
+      // By plugin, as the needs record keeps it (#9874).
+      sky = roll.desc;
       // Ground snow stays the snow place. A clear sky is not that place,
       // and a snow roll does not turn bare ground into it. Falling snow
       // is still the weather record, read by exposure, not this place.
@@ -39539,7 +39861,10 @@ module.exports = {
   Spell tomes are in the pile on purpose. Anybody who is not a mage learns
   from a tome, and only a novice spell, and only after a master has
   apprenticed them. A tome they cannot read stays in the pack. The three
-  gates are not changed here.
+  gates are not changed here. Odin's tomes are in the pile with the base
+  game's, each by its tome's level (Patrick's page, 20 December 2026,
+  #9612), the same ones game/data/mod-tomes.json has written at the
+  writing desk.
 
   A short list is dungeon exclusive. It is not in the ordinary pile.
   Ordinary weapons and armour are in that pile too. Camps are not on the
@@ -39566,8 +39891,6 @@ module.exports = {
   */
   var TOP_TIER = 5;
   var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
-  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
-  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
   var TOME_CHANCE = { 1: 0, 2: 0, 3: 0.08, 4: 0.13, 5: 0.20 };
   var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
@@ -39577,6 +39900,45 @@ module.exports = {
     4: [['novice', 70], ['master', 30]],
     5: [['novice', 50], ['master', 50]]
   };
+  /*
+    THE DESIGNER'S PILES (#8854). The designer's Bleak Falls Barrow tables
+    (10 Dec 2026) are the template for every dungeon: Patrick, "I actually
+    really like this, and I can use this as a baseline for the others", and
+    on 13 Dec, "It's meant to be a template for all the dungeons". Each of
+    tiers 1 to 4 has three piles: an urn, a chest and the chest at the end.
+    Ordinary containers give modest rewards, an urn holds alchemy
+    ingredients and mostly bone meal, a chest small items from its place's
+    theme (#8104), and the equipment is kept for the end chest: one low
+    quality iron weapon or light armour, medium quality at tier 4. The end
+    chest pays its own tier's end pile; it no longer pays the tier above
+    (#510): the end pile is that.
+    Tier 5 has no table from the designer, and Patrick's answer on 13 Dec
+    was "Use a similar scaling": each number steps up from tier 4 about as
+    tier 4 stepped up from tier 3, the end chest's 100 to 250 gold is the
+    tier 5 span it had before, and its gear is high quality (orcish to
+    glass and ebony).
+    What the tables do not say keeps Patrick's earlier rules: a tome and a
+    burial piece keep their chances by tier, and the end chest holds one of
+    them for certain (#510), which already gives tier 4 more than the
+    designer's 1 in 5 rare piece, so that is not rolled again; a tier 5 end
+    chest rolls the burial piece a second time, as it did.
+  */
+  var PILES = {
+    1: { urn: { gold: [1, 2], items: [1, 2] }, chest: { gold: [2, 5], items: [1, 3] },
+      end: { gold: [5, 10], items: [1, 2], gear: 'low' } },
+    2: { urn: { gold: [2, 3], items: [1, 2] }, chest: { gold: [3, 6], items: [2, 3] },
+      end: { gold: [10, 20], items: [1, 2], gear: 'low' } },
+    3: { urn: { gold: [4, 6], items: [1, 2] }, chest: { gold: [5, 10], items: [3, 5] },
+      end: { gold: [20, 40], items: [2, 3], gear: 'low' } },
+    4: { urn: { gold: [4, 10], items: [1, 3] }, chest: { gold: [10, 20], items: [4, 6] },
+      end: { gold: [50, 100], items: [2, 3], gear: 'medium' } },
+    5: { urn: { gold: [6, 15], items: [2, 3] }, chest: { gold: [20, 40], items: [5, 7] },
+      end: { gold: [100, 250], items: [3, 4], gear: 'high' } }
+  };
+  // The most gold one pile can hold, which the ledger checks a saved pile against.
+  var MOST_GOLD = PILES[TOP_TIER].end.gold[1];
+  // A body: up to 6 gold anywhere (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop).
+  var BODY_MOST_GOLD = PILES[TOP_TIER].urn.gold[1] > 6 ? PILES[TOP_TIER].urn.gold[1] : 6;
   /*
     TIER 1 IS FOR GETTING STARTED (#8103). Patrick settled on 6 Dec 2026
     that a character gets a few tier 1 runs and then moves on, and on 10 Dec
@@ -39600,6 +39962,7 @@ module.exports = {
   */
   var TIER1_RUNS = 3;
   var RUNS_KEY = /^runs:[0-9a-f]{1,8}$/;
+  var UNIQUE_KEY = /^unique:[0-9a-f]{1,8}:[^:]+\.es[mpl]$/;
   var GOLD_DESC = 'f:Skyrim.esm';
   var PINEWATCH_CABIN = '1522f:skyrim.esm';
   var PINEWATCH_CUPBOARD = '7861a:skyrim.esm';
@@ -39627,10 +39990,16 @@ module.exports = {
             })) throw new Error('Invalid tier 1 run record');
           continue;
         }
+        // Who took a one-of-a-kind item (#8114); actor 0 went with a deleted character.
+        if(UNIQUE_KEY.test(key)) {
+          if(!saved || saved.kind!=='unique' || !Number.isInteger(saved.actor) || saved.actor<0 ||
+            !Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.place!=='string') throw new Error('Invalid one-of-a-kind holder');
+          continue;
+        }
         if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key)) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
-            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>6 ||
+            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>BODY_MOST_GOLD ||
             !Array.isArray(saved.items)) throw new Error('Invalid body reward reservation');
           continue;
         }
@@ -39638,7 +40007,7 @@ module.exports = {
         if(!saved ||
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
           !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
-          !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
+          !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
     }
@@ -39657,30 +40026,30 @@ module.exports = {
   var NOT_SKIP = new RegExp('knapsack', 'ig');
   var NOT_LOOT = new RegExp('burnt|journal', 'ig');
   /*
-    THE CHEST AT THE END PAYS ONE TIER ABOVE THE PLACE (#510).
-    Decided by Patrick on 12 October 2026: "the 33 boss chests pay one tier
-    higher than the other chests there". Skyrim marks the chest at the end
-    of a place in its name, and only those: measured over the 895
-    containers the dev load order's winning records name, 33 have "boss"
-    in the editor id (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
-    DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest
-    and the rest), every one of them a chest, and no other container does.
-    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 5
-    place has no tier above it (#8102; tier 4 was the top until then), so
-    its boss chest stays a tier 5 pile and
-    rolls the burial piece a second time instead, and every boss chest
-    holds a tome or a burial piece for certain (see roll, below).
-    The rest is still the place's, because the rest is how long that
-    place takes to fill again, not what the chest holds.
+    THE CHEST AT THE END (#510). Skyrim marks the chest at the end of a
+    place in its name, and only those: measured over the 895 containers the
+    dev load order's winning records name, 33 have "boss" in the editor id
+    (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
+    DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest and
+    the rest), every one of them a chest, and no other container does. It
+    pays its tier's end pile (#8854) and waits for its room's boss (#8105).
+    Until the designer's tables it paid the tier above (Patrick, 12 Oct
+    2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
   var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
-  function payTierFor(tier, name) {
-    tier = clampTier(tier);
-    if (!BOSS_WORD.test(String(name || ''))) return tier;
-    return tier < TOP_TIER ? tier + 1 : TOP_TIER;
-  }
-
+  /*
+    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
+    to, which is the room of the person who opens it, save where Skyrim
+    stands a place's chest out in a worldspace: Kilkreath's end chest
+    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
+    through Kilkreath Temple's second door (27eee to 27eef), so it took
+    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
+    chest names its room here, and pays that room's tier and its rest like
+    any chest inside it; another chest of the same base out in the world
+    still pays nothing.
+  */
+  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -40077,7 +40446,12 @@ module.exports = {
       { desc: '9e2ad:Skyrim.esm', name: 'Spell Tome: Courage' },
       { desc: '9e2ac:Skyrim.esm', name: 'Spell Tome: Fury' },
       { desc: '9e2a7:Skyrim.esm', name: 'Spell Tome: Candlelight' },
-      { desc: 'ff7d1:Skyrim.esm', name: 'Spell Tome: Clairvoyance' }
+      { desc: 'ff7d1:Skyrim.esm', name: 'Spell Tome: Clairvoyance' },
+      { desc: '2611ef:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Spider Touch' },
+      { desc: '3c518:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Feet of Notorgo' },
+      { desc: '199c43:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Mace' },
+      { desc: '199c44:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound War Axe' },
+      { desc: '22e73b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Crying Eye' }
     ],
     apprentice: [
       { desc: 'a26fd:Skyrim.esm', name: 'Spell Tome: Firebolt' },
@@ -40094,7 +40468,26 @@ module.exports = {
       { desc: 'a2711:Skyrim.esm', name: 'Spell Tome: Calm' },
       { desc: 'a2712:Skyrim.esm', name: 'Spell Tome: Fear' },
       { desc: '9cd54:Skyrim.esm', name: 'Spell Tome: Soul Trap' },
-      { desc: 'a271f:Skyrim.esm', name: 'Spell Tome: Turn Lesser Undead' }
+      { desc: 'a271f:Skyrim.esm', name: 'Spell Tome: Turn Lesser Undead' },
+      { desc: '26b446:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Arctic Blast' },
+      { desc: '3db25:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Lightning Grasp' },
+      { desc: '26b445:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Taldam\'s Scorcher' },
+      { desc: '2611ff:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shield of Daybreak' },
+      { desc: '2611f9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Troll\'s Blood' },
+      { desc: '27568b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Alter Body' },
+      { desc: '298e2b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ease Burden' },
+      { desc: 'dd9e9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Gonar\'s Greed' },
+      { desc: '298e2d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Haste Mount' },
+      { desc: '2849d9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Latch Crack' },
+      { desc: '1cc6fa:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ondusi\'s Opening' },
+      { desc: '27568c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Slowfall' },
+      { desc: '199c45:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Greatsword' },
+      { desc: '199c46:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Warhammer' },
+      { desc: '1afd16:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Life' },
+      { desc: '1bf053:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Exhume Wolf' },
+      { desc: '2c16a3:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Hush' },
+      { desc: '21a2f7:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Simulacrum' },
+      { desc: '2cb8c4:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Tevral\'s Sensor' }
     ],
     adept: [
       { desc: 'a2706:Skyrim.esm', name: 'Spell Tome: Fireball' },
@@ -40117,7 +40510,48 @@ module.exports = {
       { desc: 'a26ed:Skyrim.esm', name: 'Spell Tome: Bound Battleaxe' },
       { desc: 'a2703:Skyrim.esm', name: 'Spell Tome: Flame Cloak' },
       { desc: 'a2704:Skyrim.esm', name: 'Spell Tome: Frost Cloak' },
-      { desc: 'a2705:Skyrim.esm', name: 'Spell Tome: Lightning Cloak' }
+      { desc: 'a2705:Skyrim.esm', name: 'Spell Tome: Lightning Cloak' },
+      { desc: '26b447:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Blazing Strikes' },
+      { desc: '26b44e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Charged Storm' },
+      { desc: '2a3053:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Firehand' },
+      { desc: '26b44d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Flame Darts' },
+      { desc: '26b448:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Freezing Strikes' },
+      { desc: '2a3054:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Frosthand' },
+      { desc: '3e090:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ice Shards' },
+      { desc: '26b449:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shocking Strikes' },
+      { desc: '2a3055:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Stormhand' },
+      { desc: '3eb82:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Destroy Living' },
+      { desc: '261203:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Hallowed Strikes' },
+      { desc: '261202:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Poison Strikes' },
+      { desc: '261206:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Rilm\'s Cure' },
+      { desc: '1cc707:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Solar Rune' },
+      { desc: '1cc6ef:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Sunhand' },
+      { desc: '2d5adb:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Viperblast' },
+      { desc: '27f8b9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Barricade' },
+      { desc: '293d18:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Corrosion' },
+      { desc: '3c517:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Early Warning' },
+      { desc: '27a7ab:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Enfeeble' },
+      { desc: '293d2a:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Force Bolt' },
+      { desc: '1b82b9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Haste' },
+      { desc: '1b82cb:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Lighten Load' },
+      { desc: '1cc6fb:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ondusi\'s Unhinging' },
+      { desc: '298e2c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Orc Strength' },
+      { desc: '27f8ce:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Resist Elements' },
+      { desc: '275692:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Vulnerability' },
+      { desc: '27568f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Web' },
+      { desc: '1afd1d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Feline Familiar' },
+      { desc: 'd4351:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Gloom Wraith' },
+      { desc: '1afd21:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Sanctified Wraith' },
+      { desc: '1afd17:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Armor' },
+      { desc: '1afd1f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Soul Harvest' },
+      { desc: '233856:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Calming Rune' },
+      { desc: '23897e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Discordant Wail' },
+      { desc: '2c67b9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Expose Weakness' },
+      { desc: '233857:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Fear Rune' },
+      { desc: '23386c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Greater Simulacrum' },
+      { desc: '21f417:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Mute' },
+      { desc: '17b5db:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Panic' },
+      { desc: '17b5d8:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Soothe' }
     ],
     expert: [
       { desc: 'a2709:Skyrim.esm', name: 'Spell Tome: Wall of Flames' },
@@ -40133,7 +40567,42 @@ module.exports = {
       { desc: 'a26f7:Skyrim.esm', name: 'Spell Tome: Dread Zombie' },
       { desc: 'a26f1:Skyrim.esm', name: 'Spell Tome: Bound Bow' },
       { desc: 'a26f0:Skyrim.esm', name: 'Spell Tome: Conjure Storm Atronach' },
-      { desc: 'a26ea:Skyrim.esm', name: 'Spell Tome: Detect Undead' }
+      { desc: 'a26ea:Skyrim.esm', name: 'Spell Tome: Detect Undead' },
+      { desc: '26b450:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Arctic Frost' },
+      { desc: '26b44a:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Firebloom' },
+      { desc: '26b44b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Frostbloom' },
+      { desc: '26b44c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shockbloom' },
+      { desc: '3db2c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Thundering Grasp' },
+      { desc: '26b44f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Wildfire' },
+      { desc: '26120e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Accelerated Decay' },
+      { desc: '3eb90:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Circle of Ash' },
+      { desc: '261204:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Energy Leech' },
+      { desc: '1cc6eb:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Radiant Beam' },
+      { desc: '261215:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Radiate Energies' },
+      { desc: '261207:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shield of Sanctuary' },
+      { desc: '261205:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Strength Leech' },
+      { desc: '261216:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Sun Storm' },
+      { desc: '1b82c3:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daynar\'s Relief' },
+      { desc: '275696:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dazzling Flash' },
+      { desc: '293d19:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dire Corrosion' },
+      { desc: '293d12:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dire Vulnerability' },
+      { desc: '2849df:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ekash\'s Locksplitter' },
+      { desc: '1b82bf:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Greater Haste' },
+      { desc: '3c51c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ocato\'s Spell Trigger' },
+      { desc: '3c51d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Selyn\'s Mist Slippers' },
+      { desc: '1afd22:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Dread Shade' },
+      { desc: '1afd1b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Houndmaster' },
+      { desc: '1afd1e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Ursine Familiar' },
+      { desc: '1afd18:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Power' },
+      { desc: '1afd20:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Soul Shroud' },
+      { desc: '17b5d9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bravery' },
+      { desc: '22452f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Cloak Other' },
+      { desc: '23897f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dirge' },
+      { desc: '2cb8ca:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Expose Spirit' },
+      { desc: '27569e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purge Magic' },
+      { desc: '17b5d7:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Rage' },
+      { desc: '21a2f8:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Legion' },
+      { desc: '21f416:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Wizard Rend' }
     ],
     master: [
       { desc: 'a270c:Skyrim.esm', name: 'Spell Tome: Fire Storm' },
@@ -40150,7 +40619,18 @@ module.exports = {
       { desc: 'a26fa:Skyrim.esm', name: 'Spell Tome: Flame Thrall' },
       { desc: 'a26fb:Skyrim.esm', name: 'Spell Tome: Frost Thrall' },
       { desc: 'a26fc:Skyrim.esm', name: 'Spell Tome: Storm Thrall' },
-      { desc: 'a271a:Skyrim.esm', name: 'Spell Tome: Harmony' }
+      { desc: 'a271a:Skyrim.esm', name: 'Spell Tome: Harmony' },
+      { desc: '26b452:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Black Winter' },
+      { desc: '26b451:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Flame Tempest' },
+      { desc: '26b453:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Lightning Fury' },
+      { desc: '261211:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Poison Nova' },
+      { desc: '261217:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purifying Dawn' },
+      { desc: '261214:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Splendor' },
+      { desc: '89704:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Mass Haste' },
+      { desc: '1afd1c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daedric Thrall' },
+      { desc: '238980:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Death Howl' },
+      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' },
+      { desc: '3e615:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Weave' }
     ]
   };
 
@@ -40172,6 +40652,30 @@ module.exports = {
     { desc: '236a5:Skyrim.esm', name: 'Ancient Nord Greatsword', tier: 4, weight: 3 },
     { desc: '1cb64:Skyrim.esm', name: 'Ancient Nord Battleaxe', tier: 4, weight: 3 },
     { desc: '2e500:Skyrim.esm', name: 'Black Soul Gem', tier: 4, weight: 2 }
+  ];
+
+  /*
+    ONE OF A KIND (#8114). Patrick, 6 Dec 2026: tier 4 and tier 5 give rare
+    and one-of-a-kind items, once, never duplicated by another run. Each row
+    is made once in the world: the end chest (BOSS_WORD) of its place at its
+    tier puts it in the pile of whoever opens that chest first, and the
+    ledger keeps who that was, when and in which room. A later clear of the
+    same tier gets the ordinary pile only. The item is then like anything
+    else in a pack: it can be traded, sold or kept, and it goes with a
+    deleted character, never made again.
+    Wuuthrad is the item Skyrim itself put at its place, measured on 7 Dec
+    in the masters: the only other holders are a test cell's chests and
+    Ysgramor himself in Sovngarde, neither of which anybody reaches, and it
+    is not cut or made. Morokei is not here: the rooms of Labyrinthian
+    anybody can reach have no end chest, and Morokei's own chamber is
+    reached only by a quest (docs\systems\npcs.md). The Golden Claw is not
+    here either: Patrick, 10 Dec 2026, made it a Merchant's Guild warrior
+    quest, one claw per character, that others can buy so they can do Bleak
+    Falls Barrow too, so it is a key many characters hold, not a reward
+    made once.
+  */
+  var UNIQUES = [
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 }
   ];
 
   function clampTier(tier) {
@@ -40305,38 +40809,80 @@ module.exports = {
     return true;
   }
 
-  function roll(tier, rng, boss, theme) {
+  // What an urn holds: alchemy ingredients, mostly bone meal (the weights).
+  var URN_WEIGHT = {
+    'bone meal': 20, 'salt pile': 2, 'imp stool': 1, 'deathbell': 1, 'nightshade': 1, 'garlic': 1,
+    'lavender': 1, 'blue mountain flower': 1, 'red mountain flower': 1, 'purple mountain flower': 1,
+    'swamp fungal pod': 1, 'glowing mushroom': 1
+  };
+  // The end chest's gear, by quality: low is an iron weapon or light armour,
+  // medium adds steel and leather.
+  var LOW_GEAR = ['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace', 'hunting bow',
+    'hide armor', 'hide helmet', 'hide boots', 'hide bracers', 'fur armor', 'fur boots', 'fur bracers', 'fur helmet'];
+  var MEDIUM_GEAR = LOW_GEAR.concat(['steel sword', 'steel war axe', 'steel dagger', 'steel helmet', 'steel armor',
+    'steel shield', 'leather armor', 'leather helmet']);
+  // High, at tier 5: the better metals, from orcish to glass and ebony.
+  var HIGH_GEAR = ['steel sword', 'steel war axe', 'steel armor', 'orcish sword', 'dwarven sword', 'elven sword',
+    'glass sword', 'ebony sword', 'glass armor', 'ebony armor'];
+  function gearNamed(names) {
+    return names.map(function (name) {
+      for (var i = 0; i < GOODS.length; i++) {
+        if (GOODS[i].kind === 'gear' && GOODS[i].name === name) return GOODS[i];
+      }
+      throw new Error('the end chest gear ' + name + ' is not a dungeon good');
+    });
+  }
+  var END_GEAR = { low: gearNamed(LOW_GEAR), medium: gearNamed(MEDIUM_GEAR), high: gearNamed(HIGH_GEAR) };
+  function urnPile(tier) {
+    return GOODS.filter(function (row) {
+      return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
+    }).map(function (row) {
+      return { desc: row.desc, name: row.name, plural: row.plural, count: row.count, weight: URN_WEIGHT[row.name] };
+    });
+  }
+  function smallPile(tier, theme) {
+    return goodsFor(tier, theme).filter(function (row) { return row.kind !== 'gear'; });
+  }
+  /* Which pile a container pays: the end chest, an urn, or a chest. */
+  function pileKind(name, boss) {
+    if (boss) return 'end';
+    return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
+  }
+  function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
+  function rollPile(tier, kind, rng, theme) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
-    var span = GOLD_SPAN[tier];
-    var gold = span[0] + Math.floor(rng() * (span[1] - span[0] + 1));
+    var table = PILES[tier] && PILES[tier][kind];
+    if (!table) return null;
+    var gold = between(table.gold, rng);
     var items = [];
-    var pool = goodsFor(tier, theme);
-    var draw;
-    for (draw = 0; draw < 2; draw++) {
-      if (rng() < GOODS_CHANCE[tier]) {
-        var good = pickWeighted(pool, rng);
-        if (good) {
-          items.push({
-            desc: good.desc, name: good.name, plural: good.plural,
-            count: good.count, exclusive: false
-          });
-        }
-      }
+    var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
+    var n = between(table.items, rng);
+    for (var k = 0; k < n; k++) {
+      var good = pickWeighted(pool, rng);
+      if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
-    var tome = false, burial = false;
-    var tomeChance = boss && boss.placeTier > 0 && boss.placeTier < 3 ? 0 : TOME_CHANCE[tier];
-    if (rng() < tomeChance) tome = addTome(items, tier, rng);
-    if (rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng);
-    if (boss && boss.secondExclusive && rng() < EXCL_CHANCE[tier]) {
-      burial = addExclusive(items, tier, rng) || burial;
+    if (table.gear) {
+      var gear = END_GEAR[table.gear];
+      var piece = gear[Math.floor(rng() * gear.length)];
+      items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
-    if (boss && !tome && !burial) addExclusive(items, tier, rng);
+    // The tome and the burial piece keep their chances, and an end chest
+    // holds one of them for certain (#510); the designer's tables leave
+    // both out, and the sure one is more than their tier 4 rare chance.
+    var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
+    var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
+    if (kind === 'end' && tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
+    if (kind === 'end' && !tome && !burial) addExclusive(items, tier, rng);
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
-  function article(label) {
+  // A good that is its own plural (bone meal, iron ore, black robes) is
+  // "some", not "a": "You take some bone meal off the body." A tome or a
+  // burial piece is one named thing, so it is never "some".
+  function article(label, plural) {
     if (/^[0-9]/.test(label)) return label;
+    if (plural && plural === label) return 'some ' + label;
     return (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label;
   }
 
@@ -40347,7 +40893,8 @@ module.exports = {
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
-      else bits.push(article(it.name));
+      else if (it.say) bits.push(it.say);
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
     }
     if (!bits.length) return '';
     var body = bits.length === 1
@@ -40510,6 +41057,40 @@ module.exports = {
   }
 
   /*
+  /* The place a tiered room belongs to (dungeon-tiers.json), by name, or ''. */
+  function placeNameOf(cell) {
+    var key = String(cell || '').toLowerCase();
+    for (var i = 0; i < TIER_PLACES.length; i++) {
+      var place = TIER_PLACES[i];
+      var rooms = place.cells.slice();
+      Object.keys(place.copies || {}).forEach(function (t) {
+        var cells = place.copies[t].cells;
+        Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+      });
+      for (var j = 0; j < rooms.length; j++) {
+        if (String(rooms[j]).toLowerCase() === key) return place.name;
+      }
+    }
+    return '';
+  }
+  /* Who took a one-of-a-kind item, or null while it has not been made (#8114). */
+  function uniqueKey(desc) { return 'unique:' + String(desc).toLowerCase(); }
+  function uniqueHolder(desc) {
+    var rec = ledger && ledger.entries[uniqueKey(desc)];
+    return rec && rec.kind === 'unique' ? rec : null;
+  }
+  /* The one-of-a-kind item this end chest makes now: its place and tier match, and it has never been made. */
+  function uniqueFor(cell, tier) {
+    var name = placeNameOf(cell);
+    if (!name) return null;
+    for (var i = 0; i < UNIQUES.length; i++) {
+      var row = UNIQUES[i];
+      if (row.place === name && row.tier === tier && !uniqueHolder(row.desc)) return row;
+    }
+    return null;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). The pile goes into the pack of the person
     who opened it, not into the container, because it pays once and to
@@ -40524,8 +41105,13 @@ module.exports = {
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
         actorState.isDisabled || !withinResourceReach(actorId,refrId)) return null;
     } catch(error) {return null;}
+    var reference='';
+    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
+    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    // A chest that stands outside its rooms pays as its room (#8628).
+    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
@@ -40535,9 +41121,6 @@ module.exports = {
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var reference='';
-    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
-    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
     if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
@@ -40577,11 +41160,17 @@ module.exports = {
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
-      : roll(payTierFor(tier, baseName), Math.random,
-        boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
+      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
+    // The end chest makes its place's one-of-a-kind item, once (#8114).
+    var unique = boss && !cabinReward ? uniqueFor(cell, tier) : null;
+    if (unique) {
+      rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
+        exclusive: false, rank: '', unique: true, say: unique.say });
+    }
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     if (run) keepRun(next, actorId, runPlace, run, now, reference);
+    if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: Number(actorId) >>> 0, at: now, place: String(cell).toLowerCase() };
     // Reserve durably before touching inventory. The ledger is the only
     // record of when a chest paid, so an uncertain inventory write cannot be
     // replayed by reopening or reload.
@@ -40590,12 +41179,18 @@ module.exports = {
     if (!give(actorId, rolled)) return null;
     // The chest at the end says so, apart from every other chest there (#8606).
     var line = heldLine(rolled, cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : 'chest');
+    if (run && run.kind === 'new') {
+      // The chest that starts a tier 1 run holds a clue to a deeper place (#8113).
+      var page = '';
+      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
+      if (page) line = (line ? line + ' ' : '') + page;
+    }
+    if (unique) line = (line ? line + ' ' : '') + 'There is only one ' + unique.name + ' in the world, and nobody will find another.';
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
     try {
-      console.log('[dungeon] tier ' + tier + (rolled.tier !== tier ? ' boss chest paid tier ' + rolled.tier + ',' : '') +
-        ' paid ' + rolled.gold + ' gold from ' + cell);
+      console.log('[dungeon] tier ' + tier + ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
     } catch (e7) { /* logging is not the pay */ }
     return rolled;
   }
@@ -40734,6 +41329,66 @@ module.exports = {
     return { gold: gold, items: mergeItems(items), camp: !!camp };
   }
 
+  /*
+    WHAT A DUNGEON ENEMY CARRIES (#8854). The designer's tables give each
+    enemy in a dungeon "1 thematic, racial or faction item": bone meal from
+    a skeleton, draugr things from a draugr, bandit gold and gear from a
+    bandit (Patrick's answer A on 13 Dec). A skeleton or a draugr is known
+    by its race, a bandit by its base record's editor id, which Skyrim names
+    for bandits (LvlBanditMelee1H, EncBandit01Boss and the rest). Draugr
+    things are what a barrow's piles hold besides gear: bone meal most
+    often, then the burial gems, silver and salts the tier reaches. A
+    bandit carries its tier's urn gold and one thing from a bandit hideout's
+    pile, gear among it. Any other body, and every body outside a room with
+    a tier, keeps rollBody, so no body is ever empty (#6715).
+  */
+  var BONE_MEAL = '34cdd:Skyrim.esm';
+  function enemyKind(raceEdid, baseName) {
+    var race = String(raceEdid || '');
+    if (/skeleton/i.test(race)) return 'skeleton';
+    if (/draugr/i.test(race)) return 'draugr';
+    if (/bandit/i.test(String(baseName || ''))) return 'bandit';
+    return '';
+  }
+  // Bone meal weighs as much as all the rest together, so it is half of what draugr carry.
+  function draugrPile(tier) {
+    var rows = GOODS.filter(function (row) {
+      return row.kind !== 'gear' && row.tier <= tier && row.desc !== BONE_MEAL &&
+        Array.isArray(row.themes) && row.themes.indexOf('barrow') >= 0;
+    });
+    var rest = 0;
+    var out = rows.map(function (row) {
+      rest += row.weight;
+      return { desc: row.desc, name: row.name, plural: row.plural, count: 1, weight: row.weight };
+    });
+    out.unshift({ desc: BONE_MEAL, name: 'bone meal', plural: 'bone meal', count: 1, weight: rest || 1 });
+    return out;
+  }
+  function rollDrop(kind, tier, rng) {
+    tier = clampTier(tier);
+    if (typeof rng !== 'function') rng = Math.random;
+    var gold = 0;
+    var items = [];
+    if (kind === 'skeleton') {
+      pushPick(items, draugrPile(1)[0]);
+    } else if (kind === 'draugr') {
+      pushPick(items, pickWeighted(draugrPile(tier), rng));
+    } else if (kind === 'bandit') {
+      gold = between(PILES[tier].urn.gold, rng);
+      pushPick(items, pickWeighted(goodsFor(tier, 'bandit'), rng));
+    } else {
+      return null;
+    }
+    return { gold: gold, items: mergeItems(items), camp: false };
+  }
+  function kindOf(actorId, baseDesc) {
+    var race = '';
+    try { race = raceEdidOf(actorId); } catch (e) { race = ''; }
+    var baseName = '';
+    try { baseName = edidOf(idOf(baseDesc)); } catch (e2) { baseName = ''; }
+    return enemyKind(race, baseName);
+  }
+
   function bodyLine(rolled) {
     var bits = [];
     if (rolled.gold) bits.push(rolled.gold + ' gold');
@@ -40741,7 +41396,7 @@ module.exports = {
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
-      else bits.push(article(it.name));
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
     }
     if (!bits.length) return '';
     var body = bits.length === 1
@@ -40769,7 +41424,11 @@ module.exports = {
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
-    var rolled = rollBody(camp, Math.random, placement && placement.tier);
+    var deathCell = '';
+    try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
+    var dungeonTier = tierOf(deathCell);
+    var kind = dungeonTier ? kindOf(actorId, baseDesc) : '';
+    var rolled = (kind && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier);
     var next = JSON.parse(JSON.stringify(ledger));
     next.entries[reference] = {
       kind: 'body', at: Date.now(), taken: false,
@@ -40915,9 +41574,14 @@ module.exports = {
         if (e.actor > 0 && who.actor(e.actor)) { delete next.entries[key]; c.runs = (c.runs || 0) + 1; }
         return;
       }
+      // A one-of-a-kind item a deleted character took is not made again (#8114); only the name goes.
+      if (e && e.kind === 'unique') {
+        if (e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.uniques = (c.uniques || 0) + 1; }
+        return;
+      }
       if (e && e.kind !== 'body' && e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
-    if (!c.chests && !c.runs) { return { counts: c, saved: true }; }
+    if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -40930,10 +41594,11 @@ module.exports = {
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
-    roll: roll,
     rollBody: rollBody,
     onChest: onChest,
     bossesIn: bossesIn,
+    UNIQUES: UNIQUES,
+    uniqueHolder: uniqueHolder,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
@@ -40944,7 +41609,6 @@ module.exports = {
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
     runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
-    payTierFor: payTierFor,
     ranksFor: ranksFor,
     goodsFor: goodsFor,
     themeOf: themeOf,
@@ -40953,11 +41617,15 @@ module.exports = {
     tomesFor: tomesFor,
     heldLine: heldLine,
     RETURN_MIN: RETURN_MIN,
-    GOLD_SPAN: GOLD_SPAN,
+    PILES: PILES,
+    CHEST_ROOMS: CHEST_ROOMS,
+    rollPile: rollPile,
+    pileKind: pileKind,
+    rollDrop: rollDrop,
+    enemyKind: enemyKind,
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
-    GOODS_CHANCE: GOODS_CHANCE,
     TOP_TIER: TOP_TIER
   };
 })();
@@ -41240,11 +41908,14 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
 
   function chestLine(tier) {
     var l = loot();
-    var span = l && l.GOLD_SPAN ? l.GOLD_SPAN[tier] : null;
     var rest = l && l.RETURN_MIN ? Number(l.RETURN_MIN[tier]) || 0 : 0;
-    if (!span || !rest) return '';
-    return 'Its chests hold ' + span[0] + ' to ' + span[1] + ' gold, and each fills again ' +
-      rest + ' minutes after it is opened.';
+    if (!rest) return '';
+    var again = ', and each fills again ' + rest + ' minutes after it is opened.';
+    // Every tier pays the designer's piles (#8854).
+    var piles = l && l.PILES ? l.PILES[tier] : null;
+    if (!piles) return '';
+    return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
+      piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
   }
 
   function insideLine(who) {
@@ -41732,20 +42403,19 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   "Trigger03" for a turn, "open" for a gate (default2StateActivator),
   "Open" for a claw door, "FXDoorOpen" for its dust.
 
-  NO PRESS IS ANSWERED TWICE. The front plugin presses an activator again so
-  its own script runs, unless the server answers for its base
-  (server-bases.json, published by the scripted activators block). PUZZLE_BASES
-  (kept in that block, which publishes them before this one loads) are every
-  base a ring, a pillar or a keyhole stands on in the masters, so the game's own script no longer turns a
-  ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
-  levers are furniture, which the front plugin never presses again, and the
-  pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
-  one out on the tundra) wait for the server by their placed references
-  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
-  on the presser's machine as well as here, and fired the room's traps on
-  that one screen whenever its own copy of the pillars was wrong. The server
-  plays the pull itself, so everybody sees the chain or the bar move.
+  NO PRESS IS ANSWERED TWICE. This block answers every press on a piece with
+  false, and the engine sends the game's OnActivate only for a press the
+  gamemode did not refuse, so the piece's own script on the server never
+  turns it as well. The front plugin presses nothing a second time on the
+  presser's machine (#9022; until then it did, unless the server had listed
+  the base for it to skip). The pull chain and pull bar two puzzles use
+  stand all over Skyrim on chains that are no puzzle's. Those two (Kolbjorn
+  Barrow's first puzzle and one out on the tundra) wait for the server by
+  their placed references (PILLAR_PUZZLE_PULLS, #8491): before that the
+  game's own script ran on the presser's machine as well as here, and fired
+  the room's traps on that one screen whenever its own copy of the pillars
+  was wrong. The server plays the pull itself, so everybody sees the chain or
+  the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference
@@ -41882,14 +42552,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var own = {};
     var ownV = fieldsOf(res, 'VMAD');
     if (ownV.length) { own = readVmad(res, ownV[0]); }
-    if (FOLGUNTHUR_SHAFT_CONTROLS.indexOf(refrId) > 0) {
-      var shaftPillar = own.defaultpuzzlepillarpullbarnofurn;
-      var shaftLink = fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
-      if (shaftPillar && shaftLink && globalOf(res, u32(shaftLink, 4)) === FOLGUNTHUR_SHAFT_CONTROLS[0]) {
-        return { kind: 'shaftPillar', props: shaftPillar, link: FOLGUNTHUR_SHAFT_CONTROLS[0], base: base };
-      }
-      return null;
-    }
     var onBase = {};
     var bres = base ? lookup(base) : null;
     if (bres) {
@@ -41956,314 +42618,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     posed[Number(refrId) >>> 0] = true;
   }
 
-  // The placed bridge at Daynas has a raised start pose. Its original
-  // OnLoad initializes that pose in Skyrim, but the multiplayer client
-  // blocks the vanilla script. Load the saved latch before putting it back.
-  var bridgeLatch = 'private.thornswoodFolgunthurBridge';
-  var bridgeRuntime = g.__thornswoodFolgunthurBridge || { initialized: false, moving: false };
-  g.__thornswoodFolgunthurBridge = bridgeRuntime;
-
-  function linkedWith(ref, keyword) {
-    var matches = fieldsOf(ref, 'XLKR').filter(data => data.length >= 8 && globalOf(ref, u32(data, 0)) === keyword);
-    return matches.length === 1 ? globalOf(ref, u32(matches[0], 4)) : 0;
-  }
-
   function placementBase(ref) {
     var name = ref && fieldsOf(ref, 'NAME')[0];
     return name && name.length >= 4 ? globalOf(ref, u32(name, 0)) : 0;
-  }
-
-  function initializeFolgunthurBridge() {
-    if (bridgeRuntime.initialized) { return true; }
-    var pedestal = lookup(FOLGUNTHUR_BRIDGE_KEYHOLE);
-    var bridge = idOf('ab5a4:Skyrim.esm');
-    var initialLink = idOf('e6cd6:Skyrim.esm');
-    var claw = idOf('ab7bb:Skyrim.esm');
-    var vmad = pedestal && fieldsOf(pedestal, 'VMAD')[0];
-    var props = vmad && readVmad(pedestal, vmad).dunfolgunthurdragonkeyholeactivator;
-    if (!props || !claw || props.myclawobject !== claw ||
-        placementBase(pedestal) !== idOf('abaa5:Skyrim.esm') ||
-        !bridge || linkedWith(pedestal, props.mainactivationlink) !== bridge ||
-        placementBase(lookup(bridge)) !== idOf('42ec6:Skyrim.esm') ||
-        !initialLink || linkedWith(pedestal, props.initialactivationlink) !== initialLink ||
-        placementBase(lookup(initialLink)) !== idOf('79986:Skyrim.esm')) {
-      return false;
-    }
-    var savedLatch = mp.get(bridge, bridgeLatch);
-    if (savedLatch != null && typeof savedLatch !== 'boolean') {
-      throw new Error('The saved Folgunthur bridge latch is invalid');
-    }
-    var lowered = savedLatch === true;
-    // SkyMP reapplies the reference's latest named animation on stream-in.
-    // A late client is already lowered by default, so Lower is safe there too.
-    play(bridge, lowered ? 'Lower' : 'StartRaised');
-    Object.assign(bridgeRuntime, { initialized: true, bridge: bridge, initialLink: initialLink,
-      claw: claw, lowered: lowered });
-    return true;
-  }
-
-  function operateFolgunthurBridge(actorId, pedestalId) {
-    if (!withinResourceReach(actorId, pedestalId)) { return; }
-    if (!initializeFolgunthurBridge()) { return; }
-    if (bridgeRuntime.moving || bridgeRuntime.lowered) { return; }
-    if (!hasItem(actorId, bridgeRuntime.claw)) {
-      say(actorId, 'The pedestal takes the Ivory Dragon Claw.');
-      return;
-    }
-    bridgeRuntime.moving = true;
-    try {
-      var form = id => ({ type: 'form', desc: mp.getDescFromId(id) });
-      mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', form(bridgeRuntime.initialLink),
-        [form(actorId), false]);
-      play(pedestalId, 'Trigger01');
-      setTimeout(() => {
-        try {
-          mp.set(bridgeRuntime.bridge, bridgeLatch, true);
-          bridgeRuntime.lowered = true;
-          play(bridgeRuntime.bridge, 'Lower');
-        } catch (error) {
-          // If animation failed after persisting the latch, reapply the
-          // saved state at the next interaction or gamemode load.
-          bridgeRuntime.initialized = false;
-          plog('Folgunthur bridge could not lower:', error);
-        } finally {
-          bridgeRuntime.moving = false;
-        }
-      }, 3000);
-    } catch (error) {
-      bridgeRuntime.moving = false;
-      throw error;
-    }
-  }
-
-  try { initializeFolgunthurBridge(); }
-  catch (error) { plog('Could not restore the Folgunthur bridge:', error); }
-
-  /*
-    Folgunthur's freestanding claw keyholes (#8594). Five of them run the
-    same game script as the bridge pedestal, dunFolgunthurDragonKeyholeActivator,
-    which the server does not run: with the Ivory Dragon Claw in the pack
-    (GetItemCount, so the claw is kept) it plays "Trigger01", waits three
-    seconds and activates its MainActivationLink (LinkCustom02). Neither
-    names an InitialActivationLink. What that link is decides what opens:
-
-    - ab7bd and ab7ec, in the lower halls: a TrapLinker whose
-      defaultActivateActivateLinkedRefOnce activates, once, the TrapLinker
-      linked from it, the activate parent of every pole of a gate. The
-      poles run default2StateActivator, whose "open" lowers them.
-    - ad650, in the pillar room past the entrance: the small secret door
-      ad649, whose NorPortcullisSCRIPT plays "open" once and stays open. The
-      pull bar 85646, its activate parent, opens it too. (Its script also
-      disables a black plane, a STAT the server does not load.)
-    - ad647 and ad653, in that room: the portcullis ad648, and the pillar
-      puzzle's control ad654, whose BFBPuzzle01Control opens its
-      refActOnSuccess01, the portcullis ad64e, when all four pillars stand
-      right. Both portcullises are authored open (isOpen), and so are all
-      four pillars (initialState is solveState). Each also has a chain,
-      85643 and 85644, as activate parent.
-
-    The game stands a default2StateActivator in its start pose in OnLoad,
-    which the client does not run either, so the two portcullises stood in
-    their model's shut pose. The server stands them open for everybody. As
-    every open gate here, they stay open: their chains and keyholes say so
-    and shut nothing. The pillars do not turn, so they stay right.
-
-    The chain behind each keyhole is read off the records and checked
-    first. A gate or door that opens stays open, across restarts too: the
-    latch is saved on the keyhole, and it is put back open at load.
-  */
-  var clawGateLatch = 'private.thornswoodFolgunthurClawGate';
-  var clawGates = g.__thornswoodFolgunthurClawGates || {};
-  g.__thornswoodFolgunthurClawGates = clawGates;
-
-  // A placed thing's scripts, with those on its base first: a script set on
-  // the base runs on every placement, its own properties set on top.
-  function scriptsOf(id) {
-    var res = id && lookup(id);
-    if (!res) { return {}; }
-    var out = {};
-    var base = String(res.record.type) === 'REFR' ? placementBase(res) : 0;
-    var bres = base && lookup(base);
-    var bv = bres && fieldsOf(bres, 'VMAD')[0];
-    var onBase = bv ? readVmad(bres, bv) : {};
-    var ov = fieldsOf(res, 'VMAD')[0];
-    var own = ov ? readVmad(res, ov) : {};
-    Object.keys(onBase).forEach(k => { out[k] = Object.assign({}, onBase[k]); });
-    Object.keys(own).forEach(k => { out[k] = Object.assign(out[k] || {}, own[k]); });
-    return out;
-  }
-
-  function parentsOf(id) {
-    var res = id && lookup(id);
-    return res ? fieldsOf(res, 'XAPR').filter(field => field.length >= 4).map(field => globalOf(res, u32(field, 0))) : [];
-  }
-
-  // A default2StateActivator gate the game places open, and the animation
-  // that stands it so.
-  function authoredOpen(id) {
-    var props = scriptsOf(id).default2stateactivator;
-    return props && props.isopen === true ? String(props.startopenanim || 'opened') : '';
-  }
-
-  function polesOf(linker) {
-    var near = mp.getNeighborsByPosition(mp.get(linker, 'worldOrCellDesc'), mp.get(linker, 'pos')) || [];
-    return near.map(id => Number(id) >>> 0)
-      .filter(id => id < 0xff000000 && !!lookup(id) && parentsOf(id).includes(linker))
-      .sort((a, b) => a - b);
-  }
-
-  function resolveClawGate(keyholeId) {
-    if (clawGates[keyholeId] && clawGates[keyholeId].kind) { return clawGates[keyholeId]; }
-    var keyhole = lookup(keyholeId);
-    var props = scriptsOf(keyholeId).dunfolgunthurdragonkeyholeactivator;
-    var claw = idOf('ab7bb:Skyrim.esm');
-    if (!props || !claw || props.myclawobject !== claw) {
-      throw new Error('keyhole ' + hex(keyholeId) + ' does not ask for the Ivory Dragon Claw');
-    }
-    if (props.initialactivationlink && linkedWith(keyhole, props.initialactivationlink)) {
-      throw new Error('keyhole ' + hex(keyholeId) + ' names an initial link this does not run');
-    }
-    var target = linkedWith(keyhole, props.mainactivationlink);
-    var scripts = target ? scriptsOf(target) : {};
-    var gate = { claw: claw, moving: false };
-    if (scripts.defaultactivateactivatelinkedrefonce) {
-      var plain = fieldsOf(lookup(target), 'XLKR').filter(data => data.length >= 8 && u32(data, 0) === 0);
-      var last = plain.length === 1 ? globalOf(lookup(target), u32(plain[0], 4)) : 0;
-      if (!last || !lookup(last)) { throw new Error('linker ' + hex(target) + ' links on to nothing known'); }
-      var poles = polesOf(last);
-      if (!poles.length) { throw new Error('linker ' + hex(last) + ' has no poles'); }
-      Object.assign(gate, { kind: 'poles', opens: poles });
-    } else if (scripts.norportcullisscript) {
-      Object.assign(gate, { kind: 'door', opens: [target] });
-    } else if (scripts.bfbpuzzle01control) {
-      var control = scripts.bfbpuzzle01control;
-      var success = control.refactonsuccess01;
-      var pillars = (mp.getNeighborsByPosition(mp.get(target, 'worldOrCellDesc'), mp.get(target, 'pos')) || [])
-        .map(id => Number(id) >>> 0).filter(id => {
-          var res = id < 0xff000000 && lookup(id);
-          var link = res && fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
-          return !!link && globalOf(res, u32(link, 4)) === target && !!scriptsOf(id).bfbpuzzle01pillar;
-        });
-      var right = pillars.filter(id => {
-        var p = scriptsOf(id).bfbpuzzle01pillar;
-        return Number(p.initialstate) === Number(p.solvestate);
-      });
-      if (!success || !authoredOpen(success) || pillars.length !== Number(control.pillarcount) || right.length !== pillars.length) {
-        throw new Error('pillar control ' + hex(target) + ' is not a solved puzzle over an open gate');
-      }
-      Object.assign(gate, { kind: 'open', opens: [success] });
-    } else if (target && authoredOpen(target)) {
-      Object.assign(gate, { kind: 'open', opens: [target] });
-    } else {
-      throw new Error('keyhole ' + hex(keyholeId) + ' main link ' + hex(target) + ' is nothing this runs');
-    }
-    var saved = mp.get(keyholeId, clawGateLatch);
-    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved claw gate latch is invalid'); }
-    gate.open = gate.kind === 'open' || saved === true;
-    clawGates[keyholeId] = gate;
-    plog('claw keyhole', hex(keyholeId), 'opens', gate.kind, gate.opens.map(hex).join(' '));
-    return gate;
-  }
-
-  function openWith(gate) {
-    gate.opens.forEach(id => play(id, 'open'));
-  }
-
-  function operateClawGate(actorId, keyholeId) {
-    if (!withinResourceReach(actorId, keyholeId)) { return; }
-    var gate = resolveClawGate(keyholeId);
-    if (gate.moving) { return; }
-    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
-    if (!hasItem(actorId, gate.claw)) {
-      say(actorId, 'The keyhole takes the Ivory Dragon Claw.');
-      return;
-    }
-    gate.moving = true;
-    play(keyholeId, 'Trigger01');
-    setTimeout(() => {
-      try {
-        mp.set(keyholeId, clawGateLatch, true);
-        gate.open = true;
-        openWith(gate);
-        plog('claw keyhole', hex(keyholeId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
-      } catch (error) {
-        plog('claw keyhole', hex(keyholeId), 'could not open:', error);
-      } finally {
-        gate.moving = false;
-      }
-    }, 3000);
-  }
-
-  // The chains and the pull bar in the pillar room work the same gates and
-  // door as the keyholes there: the one whose activate parent they are.
-  function operateEntryPull(actorId, pullId) {
-    if (!withinResourceReach(actorId, pullId)) { return; }
-    var keyhole = FOLGUNTHUR_CLAW_GATES.find(id => {
-      var gate = resolveClawGate(id);
-      return gate.kind !== 'poles' && gate.opens.some(target => parentsOf(target).includes(pullId));
-    });
-    if (!keyhole) { throw new Error('pull ' + hex(pullId) + ' is the parent of nothing a keyhole opens'); }
-    var gate = clawGates[keyhole];
-    play(pullId, 'Pull');
-    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
-    mp.set(keyhole, clawGateLatch, true);
-    gate.open = true;
-    openWith(gate);
-    plog('pull', hex(pullId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
-  }
-
-  // At load, every gate the game places open stands open, and a door or
-  // gate opened before a restart is put back open, for everybody.
-  (FOLGUNTHUR_CLAW_GATES || []).forEach(function (keyholeId) {
-    try {
-      var gate = resolveClawGate(keyholeId);
-      if (gate.kind === 'open') { gate.opens.forEach(id => play(id, authoredOpen(id))); }
-      else if (gate.open) { openWith(gate); }
-    } catch (error) { plog('Could not stand claw keyhole', hex(keyholeId) + ':', error); }
-  });
-
-  // The Catacombs controller in Folgunthur toggles a different set of
-  // portcullises with each press. It has no server Papyrus script.
-  var cataGateRoutes = [[0, 2, 3], [1, 2], [2], [0, 3]];
-  var cataGates = null;
-  var cataRaised = new Set();
-  var cataLeverUp = new Set();
-  var cataLeverMoving = false;
-
-  function pullCataLever(actorId, leverId, index) {
-    if (cataLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
-    if (!cataGates) {
-      var controller = lookup(idOf('ae74e:Skyrim.esm'));
-      var vmad = controller && fieldsOf(controller, 'VMAD')[0];
-      var props = vmad && readVmad(controller, vmad).dunfolgunthurcataleverpuzzle;
-      if (!props || !FOLGUNTHUR_CATA_LEVERS.every((id, i) => props['lever' + (i + 1)] === id)) {
-        throw new Error('Folgunthur gate controller does not match its levers');
-      }
-      var gates = [props.gate1, props.gate2, props.gate3, props.gate4];
-      if (new Set(gates).size !== gates.length || !gates.every(id => id > 0 && lookup(id))) {
-        throw new Error('Folgunthur gate controller does not name four known gates');
-      }
-      cataGates = gates;
-    }
-    for (var offset of cataGateRoutes[index]) {
-      var gate = cataGates[offset];
-      var raised = cataRaised.has(gate);
-      play(gate, raised ? 'close' : 'open');
-      if (raised) { cataRaised.delete(gate); } else { cataRaised.add(gate); }
-    }
-    var up = cataLeverUp.has(leverId);
-    if (up) { cataLeverUp.delete(leverId); } else { cataLeverUp.add(leverId); }
-    // The lever room rejects another press while its current lever moves.
-    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-      { type: 'form', desc: mp.getDescFromId(leverId) },
-      up ? ['FullPull', 'FullPulledDown'] : ['FullPush', 'FullPushedUp']);
-    if (completion && typeof completion.then === 'function') {
-      cataLeverMoving = true;
-      completion.then(() => { cataLeverMoving = false; }, error => {
-        cataLeverMoving = false;
-        plog('Folgunthur lever animation failed:', error);
-      });
-    }
   }
 
   // Either chain can operate the same portcullis in Ysgramor's Tomb.
@@ -42452,157 +42809,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   try { showHarmugstahl(); }
   catch (error) { plog('Could not set the Harmugstahl gates:', error); }
 
-  var shaftPillarMoving = new Set();
-  var shaftLeverMoving = false;
-  var shaftRoom;
-
-  function resolveShaftRoom() {
-    var lever = FOLGUNTHUR_SHAFT_CONTROLS[0];
-    var shaftPillars = FOLGUNTHUR_SHAFT_CONTROLS.slice(1);
-    var record = lookup(lever);
-    var vmad = record && fieldsOf(record, 'VMAD')[0];
-    var props = vmad && readVmad(record, vmad).defaultpillarpuzzlepullbarnofurn;
-    var trapdoor = idOf('85ddc:Skyrim.esm');
-    var target = lookup(trapdoor);
-    var names = target ? fieldsOf(target, 'NAME') : [];
-    var base = names.length && names[0].length >= 4 ? lookup(globalOf(target, u32(names[0], 0))) : null;
-    if (!props || props.pillarcount !== shaftPillars.length || props.refactonsuccess01 !== trapdoor ||
-        props.puzzledooractivator !== trapdoor || !base || String(base.record.type) !== 'DOOR' ||
-        !shaftPillars.every(id => {
-          var p = pieceOf(id);
-          return p && p.kind === 'shaftPillar' && p.props.solvestate >= 1 && p.props.solvestate <= 3;
-        })) {
-      throw new Error('Folgunthur shaft controls do not match their placed room');
-    }
-    return { lever: lever, pillars: shaftPillars, trapdoor: trapdoor, props: props };
-  }
-
-  function playShaftControl(refrId, animation, event, finish) {
-    var completion;
-    try {
-      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-        { type: 'form', desc: mp.getDescFromId(refrId) }, [animation, event]);
-    } catch (error) {
-      finish();
-      throw error;
-    }
-    if (completion && typeof completion.then === 'function') {
-      completion.then(finish, error => {
-        finish();
-        plog('Folgunthur shaft control animation failed:', error);
-      });
-    } else {
-      finish();
-    }
-  }
-
-  function operateShaftControl(actorId, control) {
-    if (!withinResourceReach(actorId, control)) { return; }
-    if (!shaftRoom) { shaftRoom = resolveShaftRoom(); }
-    var room = shaftRoom;
-    if (control === room.lever) {
-      if (shaftLeverMoving || shaftPillarMoving.size) { return; }
-      var solved = room.pillars.every(id => right(id, pieceOf(id)));
-      if (solved) {
-        opened[room.lever] = !opened[room.lever];
-        mp.set(room.trapdoor, 'isOpen', opened[room.lever]);
-      }
-      shaftLeverMoving = true;
-      playShaftControl(control, 'Pull', 'Reset', () => { shaftLeverMoving = false; });
-      if (!solved) {
-        setOffFailures(room.lever, room.props);
-        say(actorId, 'The pillars do not stand right, and the shaft stays shut.');
-      }
-      return;
-    }
-    if (shaftPillarMoving.has(control)) { return; }
-    var piece = pieceOf(control);
-    var from = positionOf(control, piece);
-    at[control] = from === 3 ? 1 : from + 1;
-    if (opened[room.lever] && !right(control, piece)) {
-      mp.set(room.trapdoor, 'isOpen', false);
-      opened[room.lever] = false;
-    }
-    shaftPillarMoving.add(control);
-    playShaftControl(control, 'Trigger0' + from, 'Turned0' + from, () => { shaftPillarMoving.delete(control); });
-  }
-
-  /*
-    The rotating doors beside Folgunthur's shaft (#8594). Two levers, 85d9f
-    and 85da0, are the activate parents of the controller 85da1, whose
-    dunFolgunthurRotatingDoorPuzzle names both doors and both levers. Its
-    OnInit stands Door01 open and Door02 shut ("SnapOpen", "SnapClosed").
-    Each pull turns both doors the other way ("RotateClosed",
-    "RotateOpen") and moves both levers, "FullPush" then "FullPull". Its
-    collision marker is only there while the doors turn, and it starts off,
-    so it is left alone.
-
-    The client runs no game scripts, so the doors stood in their model's
-    own pose and the levers moved nothing. The server does the script's
-    part for everybody, saves which way the doors stand on the controller,
-    and stands them that way again after a restart.
-  */
-  var rotatingLatch = 'private.thornswoodFolgunthurRotating';
-  var rotating = g.__thornswoodFolgunthurRotating || null;
-
-  function resolveRotatingDoors() {
-    var controller = idOf('85da1:Skyrim.esm');
-    var record = controller && lookup(controller);
-    var vmad = record && fieldsOf(record, 'VMAD')[0];
-    var props = vmad && readVmad(record, vmad).dunfolgunthurrotatingdoorpuzzle;
-    var parents = record ? fieldsOf(record, 'XAPR').filter(field => field.length >= 4)
-      .map(field => globalOf(record, u32(field, 0))) : [];
-    if (!props || !props.lever01 || !props.lever02 || !props.door01 || !props.door02 ||
-        [props.lever01, props.lever02].sort().join() !== FOLGUNTHUR_ROTATING_LEVERS.slice().sort().join() ||
-        !FOLGUNTHUR_ROTATING_LEVERS.every(id => parents.includes(id)) ||
-        !lookup(props.door01) || placementBase(lookup(props.door01)) !== placementBase(lookup(props.door02))) {
-      throw new Error('Folgunthur rotating doors do not match their controller');
-    }
-    var saved = mp.get(controller, rotatingLatch);
-    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved rotating door state is invalid'); }
-    rotating = g.__thornswoodFolgunthurRotating = { controller: controller, lever01: props.lever01,
-      lever02: props.lever02, door01: props.door01, door02: props.door02, turned: saved === true, moving: false };
-    return rotating;
-  }
-
-  function standRotatingDoors(r) {
-    play(r.door01, r.turned ? 'SnapClosed' : 'SnapOpen');
-    play(r.door02, r.turned ? 'SnapOpen' : 'SnapClosed');
-  }
-
-  function pullRotatingDoors(actorId, leverId) {
-    if (!withinResourceReach(actorId, leverId)) { return; }
-    var r = rotating || resolveRotatingDoors();
-    if (r.moving) { return; }
-    r.turned = !r.turned;
-    mp.set(r.controller, rotatingLatch, r.turned);
-    play(r.door01, r.turned ? 'RotateClosed' : 'RotateOpen');
-    play(r.door02, r.turned ? 'RotateOpen' : 'RotateClosed');
-    var lever = r.turned ? 'FullPush' : 'FullPull';
-    play(r.lever01, lever);
-    r.moving = true;
-    var completion;
-    try {
-      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
-        { type: 'form', desc: mp.getDescFromId(r.lever02) }, [lever, r.turned ? 'FullPushedUp' : 'FullPulledDown']);
-    } catch (error) {
-      r.moving = false;
-      throw error;
-    }
-    if (completion && typeof completion.then === 'function') {
-      completion.then(() => { r.moving = false; }, error => {
-        r.moving = false;
-        plog('Folgunthur rotating door lever failed:', error);
-      });
-    } else {
-      r.moving = false;
-    }
-    plog('rotating doors', r.turned ? 'turned' : 'turned back', 'by', hex(actorId));
-  }
-
-  try { if (FOLGUNTHUR_ROTATING_LEVERS.length) { standRotatingDoors(rotating || resolveRotatingDoors()); } }
-  catch (error) { plog('Could not stand the Folgunthur rotating doors:', error); }
-
   /*
     What a lever opens. A gate is an activator the game's default2StateActivator
     script opens with its "open" animation (Bleak Falls Barrow's portcullis,
@@ -42778,33 +42984,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   */
   function pressed(actorId, refrId) {
     refrId = Number(refrId) >>> 0;
-    var cataLever = FOLGUNTHUR_CATA_LEVERS.indexOf(refrId);
-    if (cataLever >= 0) {
-      pullCataLever(actorId, refrId, cataLever);
-      return true;
-    }
     if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
       pullYsgramorExit(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_SHAFT_CONTROLS.includes(refrId)) {
-      operateShaftControl(actorId, refrId);
-      return true;
-    }
-    if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
-      operateFolgunthurBridge(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_ROTATING_LEVERS.includes(refrId)) {
-      pullRotatingDoors(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_ENTRY_PULLS.includes(refrId)) {
-      operateEntryPull(actorId, refrId);
-      return true;
-    }
-    if (refrId && FOLGUNTHUR_CLAW_GATES.includes(refrId)) {
-      operateClawGate(actorId, refrId);
       return true;
     }
     if (refrId && refrId === GEIRMUND_EXIT_LEVER) {
@@ -42845,186 +43026,6 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   plog('ready');
 })();
 // ==== end thornswood dungeon puzzles ====
-// ==== thornswood pressure plates ====
-/*
-  A PRESSURE PLATE THAT HOLDS A GATE OPEN (#8589).
-
-  In Serpent's Bluff Redoubt the way on is a small portcullis (d2815) behind
-  the altar, and the round plate on the altar (26460) holds it open. The
-  plate's game script, dunSerpentsBluffPressurePlate, counts what stands in
-  the plate's trigger (GetTriggerObjectCount) and checks once a second: with
-  anything on the plate it plays "Down" on the plate and activates the
-  portcullis, whose NorPortcullisSCRIPT plays "open"; with the plate clear
-  again it plays "Up" and the portcullis plays "close". The portcullis is
-  the plate's activate child (its XAPR).
-
-  This server runs no game scripts (docs/systems/quests.md), and it has no
-  trigger volume to read: the trigger is collision inside the plate's model.
-  So on 9 December nothing could open the gate, and the testers went on only
-  with staff movement.
-
-  The server counts what stands on the plate itself, the same way, once a
-  second, and plays the same four animations for everybody (PlayAnimation on
-  the server, which every client with the room loaded plays, and which a
-  client that loads the room later plays on arrival as the thing's last
-  animation). What stands on it:
-    - an actor (a player, an NPC or a body) whose feet are within
-      ACTOR_REACH of the plate's centre across and up to ABOVE above it;
-    - a thing a player dropped (a form the server made, 0xff000000 and up)
-      within ITEM_REACH across and up to ABOVE above it.
-  Measured on the model on 11 Dec 2026 (List-ModelNodes.py,
-  Traps\PressurePlateMetal\TrapPressurePlateMetal01.nif): the moving plate's
-  bound has a radius of 24 and the frame's 32.9, and this one is placed at
-  scale 0.75, so 18 and 24.7. ITEM_REACH is the frame, and ACTOR_REACH adds
-  an actor's own half width (20) to it. The server places a dropped thing at
-  the feet of the one who dropped it, not where the game's physics later
-  rolls it, so a thing dropped by somebody standing on the plate holds it.
-
-  WHICH PLATES. Read off the records, not assumed: a plate is run when its
-  own script is dunSerpentsBluffPressurePlate, its portcullis property is the
-  gate, the gate's only activate parent is the plate, and the gate's base
-  runs NorPortcullisSCRIPT. Anything else is left alone and the log says why.
-  The wall button in the same room is its own activate parent of another
-  gate, and the three trap plates in the corridor are trap plates; neither
-  is touched here.
-
-  WHAT IS KEPT. Nothing: the gate follows the plate. After a restart the gate
-  stands shut, as the Creation Kit set it, until something stands on the
-  plate again.
-*/
-(function () {
-  'use strict';
-  var g = globalThis;
-
-  function plog() {
-    console.log('[thornswood plates] ' + Array.prototype.slice.call(arguments).join(' '));
-  }
-  function hex(id) { return (Number(id) >>> 0).toString(16); }
-
-  var EVERY_MS = 1000;
-  var ITEM_REACH = 25;
-  var ACTOR_REACH = 45;
-  var BELOW = 10;
-  var ABOVE = 60;
-  // A gate takes about a second to move; it is not asked again before then.
-  var SETTLE_MS = 1500;
-
-  var PLATES = [{ plate: '26460:Skyrim.esm', gate: 'd2815:Skyrim.esm' }];
-
-  var run = g.__thornswoodPlates || { plates: {} };
-  g.__thornswoodPlates = run;
-
-  function play(refrId, animation) {
-    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
-      { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
-  }
-
-  // The plate and its gate as the records have them, or why not.
-  function resolve(spec) {
-    var R = g.__thornswoodPuzzles && g.__thornswoodPuzzles.records;
-    if (!R) { return { why: 'the puzzle block has not loaded its record readers' }; }
-    var plate = mp.getIdFromDesc(spec.plate) >>> 0;
-    var gate = mp.getIdFromDesc(spec.gate) >>> 0;
-    var plateRes = R.lookup(plate), gateRes = R.lookup(gate);
-    if (!plateRes || !gateRes) { return { why: 'no record for the plate or the gate' }; }
-    var vm = R.fieldsOf(plateRes, 'VMAD');
-    var scripts = vm.length ? R.readVmad(plateRes, vm[0]) : {};
-    var own = scripts.dunserpentsbluffpressureplate;
-    if (!own) { return { why: 'the plate does not run dunSerpentsBluffPressurePlate' }; }
-    if ((Number(own.portcullis) >>> 0) !== gate) { return { why: 'the plate names portcullis ' + hex(own.portcullis) }; }
-    var parents = R.fieldsOf(gateRes, 'XAPR');
-    var parentIds = [];
-    parents.forEach(function (data) {
-      for (var p = 0; p + 4 <= data.length; p += 8) { parentIds.push(R.globalOf(gateRes, R.u32(data, p))); }
-    });
-    if (parentIds.length !== 1 || parentIds[0] !== plate) { return { why: 'the gate\'s activate parents are ' + parentIds.map(hex).join(' ') }; }
-    var names = R.fieldsOf(gateRes, 'NAME');
-    var base = names.length && names[0].length >= 4 ? R.globalOf(gateRes, R.u32(names[0], 0)) : 0;
-    var baseRes = base && R.lookup(base);
-    var bvm = baseRes ? R.fieldsOf(baseRes, 'VMAD') : [];
-    var baseScripts = bvm.length ? R.readVmad(baseRes, bvm[0]) : {};
-    if (!baseScripts.norportcullisscript) { return { why: 'the gate\'s base ' + hex(base) + ' does not run NorPortcullisSCRIPT' }; }
-    return { plate: plate, gate: gate };
-  }
-
-  function stateOf(spec) {
-    var s = run.plates[spec.plate];
-    if (!s) {
-      s = run.plates[spec.plate] = { open: false, movedAt: 0 };
-      var r;
-      try { r = resolve(spec); } catch (e) { r = { why: String(e) }; }
-      s.plate = r.plate || 0; s.gate = r.gate || 0;
-      if (r.why) { plog('not running plate', spec.plate + ':', r.why); }
-      else { plog('running plate', hex(s.plate), 'for gate', hex(s.gate)); }
-    }
-    return s;
-  }
-
-  // Somebody is in the plate's room, so it is worth counting.
-  function someoneIn(cellDesc) {
-    var online = [];
-    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
-    for (var i = 0; i < online.length; i++) {
-      try { if (mp.get(online[i], 'worldOrCellDesc') === cellDesc) { return true; } } catch (e) { /* gone */ }
-    }
-    return false;
-  }
-
-  // How many things stand on the plate, as its trigger would count them.
-  function onPlate(s, cellDesc, at) {
-    var near = mp.getNeighborsByPosition(cellDesc, at) || [];
-    var count = 0;
-    for (var i = 0; i < near.length; i++) {
-      var id = Number(near[i]) >>> 0;
-      if (id === s.plate || id === s.gate) { continue; }
-      var actor = false, made = id >= 0xff000000;
-      try { actor = mp.get(id, 'type') === 'MpActor'; } catch (e) { continue; }
-      if (!actor && !made) { continue; }
-      try { if (mp.get(id, 'isDisabled')) { continue; } } catch (e) { /* not a reference */ }
-      var p;
-      try { p = mp.get(id, 'pos'); } catch (e) { continue; }
-      if (!p || mp.get(id, 'worldOrCellDesc') !== cellDesc) { continue; }
-      var dz = p[2] - at[2];
-      if (dz < -BELOW || dz > ABOVE) { continue; }
-      var across = Math.sqrt((p[0] - at[0]) * (p[0] - at[0]) + (p[1] - at[1]) * (p[1] - at[1]));
-      if (across <= (actor ? ACTOR_REACH : ITEM_REACH)) { count++; }
-    }
-    return count;
-  }
-
-  function check(spec, now) {
-    var s = stateOf(spec);
-    if (!s.plate) { return; }
-    if (now - s.movedAt < SETTLE_MS) { return; }
-    var cellDesc = mp.get(s.plate, 'worldOrCellDesc');
-    if (!someoneIn(cellDesc)) { return; }
-    var count = onPlate(s, cellDesc, mp.get(s.plate, 'pos'));
-    if (count > 0 && !s.open) {
-      s.open = true; s.movedAt = now;
-      play(s.plate, 'Down');
-      play(s.gate, 'open');
-      plog('plate', hex(s.plate), 'pressed by', count, '- gate', hex(s.gate), 'opens');
-    } else if (count === 0 && s.open) {
-      s.open = false; s.movedAt = now;
-      play(s.plate, 'Up');
-      play(s.gate, 'close');
-      plog('plate', hex(s.plate), 'clear - gate', hex(s.gate), 'closes');
-    }
-  }
-
-  function tick() {
-    var now = Date.now();
-    for (var i = 0; i < PLATES.length; i++) {
-      try { check(PLATES[i], now); } catch (e) { plog('plate', PLATES[i].plate, 'check failed:', e); }
-    }
-  }
-
-  if (g.__thornswoodPlateTimer) { clearInterval(g.__thornswoodPlateTimer); }
-  g.__thornswoodPlateTimer = setInterval(tick, EVERY_MS);
-  run.tick = tick;
-  plog('ready');
-})();
-// ==== end thornswood pressure plates ====
 // ==== thornswood start poses ====
 /*
   GATES SKYRIM PLACES OPEN STAND OPEN (#8778).
@@ -45165,6 +45166,192 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
        '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
 })();
 // ==== end thornswood dungeons ====
+// ==== thornswood dungeon rumours ====
+/*
+  CLUES AND RUMOURS: HOW A PLACE IS FOUND (#8113).
+
+  Patrick's dungeon design, 6 Dec 2026: places are discovered through the
+  world, by rumours from the Merchant's Guild traders, books and maps,
+  notices, faction missions, written expedition reports, and clues in a lower
+  tier that lead to a higher one. No new kind of NPC: the rumours are the
+  guild traders' (his answer of 6 Dec). Until this, a place with a pick of
+  tiers could only be found by somebody who already knew where it was.
+
+  Two ways in, both about the places with a pick of tiers (dungeon-tiers.json,
+  through the dungeon loot block's TIER_PLACES):
+
+  - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
+    place in the trader's own hold, or, in a hold with none, one of the two
+    nearest its guild town. Which one turns over each day, so the traders of a
+    hold do not all say the same thing on the same day.
+  - A CLUE. The chest that starts a character's tier 1 run (#8103) also holds
+    a torn page of an expedition report naming a place that goes down to tier
+    3 or deeper, the nearest first, a different one each run. Said with the
+    chest's line; nothing more is kept of it.
+
+  Each says where the place is: the way from its hold's guild town and
+  roughly how far, worked out from the door outside it (its doors are in
+  BUILDING_BY_DOOR; the one in Tamriel is read from the world, the way /tp
+  finds a building, teleport.ts namedPlace) and the town's notice board
+  (MERCHANT_GUILD_SITES). A place whose outside door the server cannot read
+  is said to be in its hold.
+
+  What a clue does at the door: nothing more. Patrick's answer on the
+  report page (7 Dec 2026): a clue only points, and every tier stays
+  offered to everybody; the page names the place, says where it is and how
+  deep it goes.
+*/
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+  var TAMRIEL = '3c:skyrim.esm';
+  // Skyrim's x grows to the east and its y to the north.
+  var WAYS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  var NEAR = 25000, FAR = 60000;
+  var DAY_MS = 24 * 60 * 60 * 1000;
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function rlog(what) { console.log('[dungeon rumours] ' + what); }
+
+  function places() {
+    var loot = g.__thornswoodDungeonLoot;
+    return (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+  }
+  function deepest(place) {
+    var t = (place.tiers || []).map(Number);
+    return t.length ? Math.max.apply(null, t) : 0;
+  }
+  var guildTowns = null;
+  function townOf(hold) {
+    if (!guildTowns) {
+      guildTowns = {};
+      var sites = [];
+      try { sites = table('MERCHANT_GUILD_SITES'); } catch (e) { rlog('no guild sites: ' + e); sites = []; }
+      for (var i = 0; i < sites.length; i++) { guildTowns[sites[i].hold] = sites[i]; }
+    }
+    return guildTowns[hold] || null;
+  }
+  var traders = null;
+  function traderHold(merchantRef) {
+    if (!traders) {
+      try { traders = table('MERCHANT_TRADERS').byRef || {}; } catch (e) { rlog('no trader catalogue: ' + e); traders = {}; }
+    }
+    var key = lower(merchantRef);
+    for (var ref in traders) {
+      if (Object.prototype.hasOwnProperty.call(traders, ref) && lower(ref) === key) return traders[ref].hold || '';
+    }
+    return '';
+  }
+
+  // The outside door of each place, read once it can be read.
+  var spots = {};
+  function spotOf(place) {
+    if (Object.prototype.hasOwnProperty.call(spots, place.name)) return spots[place.name];
+    var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
+    var rooms = {};
+    (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
+    for (var door in doors) {
+      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
+      var id = 0, pos = null, where = '';
+      try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
+      if (!id) continue;
+      try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }
+      if (where !== TAMRIEL || !pos) continue;
+      spots[place.name] = { x: Number(pos[0]), y: Number(pos[1]) };
+      return spots[place.name];
+    }
+    return null;
+  }
+  /* A guild town's notice board as a point in Tamriel; one indoors (Raven Rock's inn) is none. */
+  function pointOf(town) {
+    return town && !town.cell ? { x: Number(town.x), y: Number(town.y) } : null;
+  }
+  function holdWords(hold) {
+    return /^the /.test(hold) ? hold : hold + ' hold';
+  }
+  /* Where a place is, in words: the way from its hold's guild town and how far. */
+  function whereIs(place) {
+    var town = townOf(place.hold), at = pointOf(town), spot = spotOf(place);
+    if (!at || !spot) return 'somewhere in ' + holdWords(place.hold);
+    var dx = spot.x - at.x, dy = spot.y - at.y;
+    var far = Math.sqrt(dx * dx + dy * dy);
+    var way = WAYS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
+    if (far < NEAR) return 'a short way ' + way + ' of ' + town.place;
+    if (far < FAR) return way + ' of ' + town.place;
+    return 'far to the ' + way + ' of ' + town.place;
+  }
+  function tiersWords(place) {
+    var t = (place.tiers || []).map(Number);
+    if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
+    return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
+  }
+  function placeOfRoom(cell) {
+    var key = lower(cell), all = places();
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i];
+      if ((p.cells || []).some(function (c) { return lower(c) === key; })) return p;
+      for (var t in (p.copies || {})) {
+        var cells = p.copies[t].cells || {};
+        for (var c in cells) { if (lower(cells[c]) === key) return p; }
+      }
+    }
+    return null;
+  }
+  /* How far a place's outside door is from a point; a place the server cannot place is farthest. */
+  function distance(point, place) {
+    var s = spotOf(place);
+    if (!point || !s) return Infinity;
+    return Math.sqrt((point.x - s.x) * (point.x - s.x) + (point.y - s.y) * (point.y - s.y));
+  }
+  function byNearness(point, list) {
+    return list.map(function (p) { return { p: p, d: distance(point, p) }; }).sort(function (a, b) {
+      if (a.d !== b.d) return a.d < b.d ? -1 : 1;
+      return a.p.name < b.p.name ? -1 : a.p.name > b.p.name ? 1 : 0;
+    }).map(function (row) { return row.p; });
+  }
+  function turn(text) {
+    var n = 0;
+    for (var i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) >>> 0;
+    return n;
+  }
+
+  /*
+    The rumour a guild trader tells today, or '' when there is no place to
+    tell of. A place in the trader's own hold; in a hold with none, one of the
+    two nearest its guild town.
+  */
+  function rumour(merchantRef, now) {
+    var hold = traderHold(merchantRef);
+    if (!hold) return '';
+    var all = places();
+    var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    // A hold with no such place hears of the two nearest its town; Solstheim,
+    // over the sea, of the first two by name.
+    if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
+    if (!here.length) return '';
+    var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);
+    var place = here[(day + turn(lower(merchantRef))) % here.length];
+    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place);
+  }
+
+  /*
+    The clue in the chest that starts a tier 1 run: a place that goes to tier
+    3 or deeper, the nearest to this one first, a different one each run.
+  */
+  function clue(cell, run) {
+    var from = placeOfRoom(cell);
+    if (!from) return '';
+    var deep = places().filter(function (p) { return p.name !== from.name && deepest(p) >= 3; });
+    if (!deep.length) return '';
+    var list = byNearness(spotOf(from), deep);
+    var place = list[(Math.max(1, Number(run) || 1) - 1) % list.length];
+    return 'Tucked in it is a torn page of an expedition report. It names ' + place.name + ', ' + whereIs(place) +
+      ', and says its halls go down to tier ' + deepest(place) + '.';
+  }
+
+  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, whereIs: whereIs };
+})();
+// ==== end thornswood dungeon rumours ====
 // ==== thornswood trade ships ====
 /*
   TRADE SHIPS ON THE SERVER (#511), ON WHEREVER THE GAMEMODE RUNS (#5558).
@@ -50828,6 +51015,12 @@ return module.exports;
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
+      /*
+        The whole tree as the menu draws it (#9823): every branch, group and
+        skill with the drawing's words, this character's points, and whether a
+        point can go in and why not. See treeBranches in progression.
+      */
+      treeBranches: P.treeBranches ? P.treeBranches(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -51654,6 +51847,14 @@ return module.exports;
     return false;
   }
 
+  /*
+    The emote powers (#4577): WAVE_POWER in scripts/mods/Add-ContentRecords.py,
+    by descriptor. Every character holds them. A character with a spell
+    history gets them in the one atomic spell write (character-knowledge.ts
+    commit), every other character from grantKnown below.
+  */
+  var EMOTE_POWERS = ['27000:Thornswood-Content.esp'];
+
   /**
     Everything in somebody's book, back onto their character.
 
@@ -51702,6 +51903,20 @@ return module.exports;
     if (staff.length) {
       clog('spawn:', put, 'of', staff.length, 'staff spells put back on', actorId.toString(16));
     }
+    // And the emote powers (#4577), on every character, so an emote can sit
+    // on a favourites key: the content plugin's own lesser powers, which do
+    // nothing of their own (game/plugins/thornswood-emotes.js plays the
+    // emote when it is cast). The College's sweep above takes off only
+    // spells of a school, never a power.
+    var powers = 0;
+    for (var k = 0; k < EMOTE_POWERS.length; k++) {
+      try {
+        if (spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
+      } catch (e) {
+        clog('could not put emote power', EMOTE_POWERS[k], 'on', actorId.toString(16), e);
+      }
+    }
+    if (powers) { clog('spawn:', powers, 'emote power(s) put on', actorId.toString(16)); }
     // And the second enchantment slot Twin Souls gives (#1389): a session
     // starts from a save with no perks on it.
     if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); }
@@ -51761,6 +51976,8 @@ return module.exports;
     if (!w) { return null; }
     var T = P.TABLE;
     if (T.schools.indexOf(w) !== -1) { return w; }
+    // A class, which a Master of it teaches at novice (#9574).
+    if (P.has(T.classes, w)) { return w; }
     for (var prof in T.professions) {
       if (!P.has(T.professions, prof)) { continue; }
       if (P.has(T.professions[prof].halves, w)) { return w; }
@@ -51834,17 +52051,24 @@ return module.exports;
     return (dx * dx + dy * dy + dz * dz) <= BESIDE.reach * BESIDE.reach ? half : '';
   }
 
-  /** Every half and school somebody holds at Master. A class is not taught. */
+  /*
+    Every half, school and class somebody holds at Master. A class is their
+    own class: a Master of it teaches it to somebody at novice (Patrick,
+    20 Dec 2026, q-prof-learning-rules A, #9574).
+  */
   function mastered(ms) {
     var out = [];
     var ranks = (ms && ms.ranks) || {};
     for (var k in ranks) {
       if (!P.has(ranks, k) || ranks[k] !== 'master') { continue; }
-      if (P.has(P.TABLE.classes, k)) { continue; }
+      if (P.has(P.TABLE.classes, k) && ms.cls !== k) { continue; }
       out.push(k);
     }
     return out;
   }
+
+  /** True when key is a class rather than a half or a school. */
+  function isClass(key) { return P.has(P.TABLE.classes, key); }
 
   /*
     The rules' answer for one half, as the arrangement it is for that person.
@@ -51852,6 +52076,11 @@ return module.exports;
     character gone) is not in the way of a new one.
   */
   function arrange(learnerId, ls, ms, half, who) {
+    if (isClass(half)) {
+      var c = P.teachClass(ls, ms, half, who);
+      c.kind = 'class';
+      return c;
+    }
     var own = ls && (ls.half === half || (ls.schools || []).indexOf(half) !== -1);
     var sister = (ls && ls.half) ? P.sisterOf(ls.prof, ls.half) : null;
     var r;
@@ -51928,15 +52157,18 @@ return module.exports;
       if (!P.has(masters, half)) { continue; }
       var rec = masters[half] || {};
       var outside = (s.taught || []).indexOf(half) !== -1;
-      stands[half] = outside || !!masterFor(actorId, s, half);
+      var taughtCls = P.taughtClass(s, half);
+      stands[half] = outside || taughtCls || !!masterFor(actorId, s, half);
       by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: String(rec.name || 'somebody'), half: half,
-                kind: outside ? 'outside' : 'sister', stands: stands[half] });
+                kind: taughtCls ? 'class' : (outside ? 'outside' : 'sister'), stands: stands[half] });
     }
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
-    var waits = (sister && P.rankOf(s, sister) !== 'master' && !stands[sister])
+    var ceiling = P.TABLE.limits.sisterCeiling;
+    var waits = (sister && P.nextRank(s, sister) && !stands[sister])
       ? { half: sister, rank: P.rankOf(s, sister) || 'novice' } : null;
-    return { took: took, by: by, mastered: mastered(s), sister: waits,
-             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries };
+    return { took: took, by: by, mastered: mastered(s), sister: waits, sisterCeiling: ceiling,
+             used: (s.taught || []).length + (s.untaught || []).length, of: P.TABLE.limits.secondaries,
+             classUsed: (s.classTaught || []).length + (s.classUntaught || []).length, classOf: P.TABLE.limits.extraClasses };
   }
 
   /** What /apprentice on its own says: both sides of every arrangement this character is in. */
@@ -51954,20 +52186,25 @@ return module.exports;
     for (var half in masters) {
       if (!P.has(masters, half)) { continue; }
       var who = (masters[half] && masters[half].name) || 'somebody';
-      if ((s.taught || []).indexOf(half) !== -1) {
+      if ((s.taught || []).indexOf(half) !== -1 || P.taughtClass(s, half)) {
         out.push(who + ' taught you novice ' + nameOf(half) + '.');
       } else {
         out.push(who + ' has taken you on in ' + nameOf(half) +
                  (masterFor(actorId, s, half) ? ', your sister half.' : ', and that no longer stands.'));
       }
     }
-    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.rankOf(s, sister) !== 'master') {
+    if (sister && !(P.has(masters, sister) && masterFor(actorId, s, sister)) && P.nextRank(s, sister)) {
       out.push(nameOf(sister) + ', your sister half, waits at ' + (P.rankOf(s, sister) || 'novice') +
                ' until a Master of it takes you on.');
     }
     if (s.prof) {
       var used = (s.taught || []).length + (s.untaught || []).length;
       out.push(used + ' of your ' + P.TABLE.limits.secondaries + ' outside trades used in this life.');
+    }
+    if (s.cls) {
+      var clsUsed = (s.classTaught || []).length + (s.classUntaught || []).length;
+      out.push(clsUsed + ' of your ' + P.TABLE.limits.extraClasses + ' extra class' +
+               (P.TABLE.limits.extraClasses === 1 ? '' : 'es') + ' used in this life.');
     }
     out.push('Masters in the Esc menu lists all of it, each with End.');
     return out.join(' ');
@@ -52018,10 +52255,13 @@ return module.exports;
     if (o) { o.master = actorId; o.half = half; }
     var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
-      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
-        'It costs nothing and it is not one of your two outside trades.'
-      : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
-        'it never climbs past novice, and if it is ended the place does not come back.';
+      ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice to ' +
+        rankName(P.TABLE.limits.sisterCeiling) + '. It costs nothing and it is not one of your two outside trades.'
+      : (r.kind === 'class'
+        ? me + ' offers to teach you novice ' + nameOf(half) + ' as a second class. It is your one extra class for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.'
+        : me + ' offers to teach you novice ' + nameOf(half) + '. It is one of your two outside trades for life, ' +
+          'it never climbs past novice, and if it is ended the place does not come back.');
     try { if (typeof say === 'function') { say(them, asked + ' Accept or refuse on the prompt.'); } } catch (e) { }
     try { if (typeof notify === 'function') { notify(them, me + ' offers to take you on'); } } catch (e2) { }
     try { if (soc.push) { soc.push(them); soc.push(actorId); } } catch (e3) { }
@@ -52061,8 +52301,14 @@ return module.exports;
     clog(masterId.toString(16), 'took', actorId.toString(16), 'on in', half, '(' + r.kind + ')');
     if (r.kind === 'sister') {
       return { learner: who.name + ' has taken you on in ' + nameOf(half) + '. Work in it climbs past novice now, ' +
-                        'and the ranks you earn stay yours if it ends. Either of you can end it on Masters in the Esc menu.',
+                        'as far as ' + rankName(P.TABLE.limits.sisterCeiling) + ', and the ranks you earn stay yours ' +
+                        'if it ends. Either of you can end it on Masters in the Esc menu.',
                master: name + ' is your apprentice in ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
+    }
+    if (r.kind === 'class') {
+      return { learner: who.name + ' taught you novice ' + nameOf(half) + '. You can do its novice work beside your own ' +
+                        'class, and it never climbs past novice. It is your one extra class. Either of you can end it on Masters in the Esc menu.',
+               master: 'You taught ' + name + ' novice ' + nameOf(half) + '. Masters in the Esc menu lists them, with End.' };
     }
     var school = P.TABLE.schools.indexOf(half) !== -1;
     return { learner: who.name + ' taught you novice ' + nameOf(half) + '. ' +
@@ -52124,7 +52370,10 @@ return module.exports;
     writeState(actorId, m2);
     clog(actorId.toString(16), 'ended', end.id.toString(16), 'in', end.half, '(' + (ended || 'their side was already gone') + ')');
     var me = personName(actorId);
-    var told = (ended === 'outside')
+    var told = (ended === 'class')
+      ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice work is gone. It still counts as ' +
+        'your one extra class.'
+      : (ended === 'outside')
       ? me + ' has ended your teaching in ' + nameOf(end.half) + ', and its novice list is gone. It still counts as ' +
         'one of your two outside trades.' + spellsStay(end.half)
       : me + ' has ended your apprenticeship in ' + nameOf(end.half) + '. The ranks you earned in it stay; past them ' +
@@ -52136,9 +52385,9 @@ return module.exports;
              nameOf(end.half) + ', so nothing else changed.';
     }
     try { if (typeof say === 'function') { say(end.id, told); } } catch (e) { }
-    if (ended === 'outside') {
-      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from their book, and it ' +
-             'still counts as one of their two outside trades.';
+    if (ended === 'outside' || ended === 'class') {
+      return 'You ended ' + end.name + '\'s novice ' + nameOf(end.half) + '. It is gone from them, and it ' +
+             'still counts as ' + (ended === 'class' ? 'their one extra class.' : 'one of their two outside trades.');
     }
     return 'You ended ' + end.name + '\'s apprenticeship in ' + nameOf(end.half) + '. The ranks they earned stay.';
   }
@@ -52184,13 +52433,17 @@ return module.exports;
       writeState(masterId, m2);
       try {
         if (typeof say === 'function') {
-          say(masterId, personName(actorId) + (r.ended === 'outside'
+          say(masterId, personName(actorId) + ((r.ended === 'outside' || r.ended === 'class')
             ? ' has ended the novice ' + nameOf(half) + ' you taught them.'
             : ' has ended their apprenticeship with you in ' + nameOf(half) + '.'));
         }
       } catch (e) { }
     }
     clog(actorId.toString(16), 'left', masterId.toString(16), 'in', half, '(' + r.ended + ')');
+    if (r.ended === 'class') {
+      return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice work is gone, and it still ' +
+             'counts as your one extra class.';
+    }
     if (r.ended === 'outside') {
       return 'You ended your novice ' + nameOf(half) + ' with ' + who + '. Its novice list is gone, and it still ' +
              'counts as one of your two outside trades.' + spellsStay(half);
@@ -52909,7 +53162,7 @@ return module.exports;
   }
 
   g.__thornswoodCharacter = {
-    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, previewState: previewState, writeState: writeState,
+    PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,
     // ReadBookEvent owns AddSpell and consuming the tome after this returns.
     // Saving eligible book/history here must not pre-add that engine spell.
     writeTomeState: function (actorId, s) {
@@ -54319,6 +54572,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // A summoning cast makes its creature on the server (summons.ts, #9538).
+  var sm = globalThis.__thornswoodSummons;
+  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
 });
 
 // ==== thornswood warrior maneuvers ====
@@ -59383,8 +59639,11 @@ function thornswoodBooks(env) {
       return !Number.isInteger(id) || id <= 0 || id >= 0xff000000 || current.indexOf(id) !== i;
     })) { throw new Error('The full learned spell snapshot cannot be read safely.'); }
     current = current.slice();
+    // The emote powers (#4577) are the server's like the book and the staff
+    // spells: on every character, so the active set always holds them.
+    var emotePowers = g.__thornswoodCharacter.EMOTE_POWERS || [];
     var managed = Object.keys(P.SPELL_IDS).map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(Object.keys(SS.STAFF_SPELLS)).map(function (desc) { return mp.getIdFromDesc(desc); });
+      .concat(Object.keys(SS.STAFF_SPELLS)).concat(emotePowers).map(function (desc) { return mp.getIdFromDesc(desc); });
     var college = g.__thornswoodCollege;
     if (!college || !college.spellKind) { throw new Error('The spell type catalogue is not running.'); }
     var history = replacement.spellHistory.otherSpells;
@@ -59402,7 +59661,7 @@ function thornswoodBooks(env) {
       return false;
     });
     var wanted = replacement.spells.known.map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(replacement.staffSpells);
+      .concat(replacement.staffSpells).concat(emotePowers);
     wanted.forEach(function (desc) {
       var id = mp.getIdFromDesc(desc);
       if (!Number.isInteger(id) || id <= 0) { throw new Error('An eligible spell has no form in this load order.'); }
@@ -59538,6 +59797,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                '/banaccount', '/unbanaccount', '/pk',
                // An admin undoing a PK made by mistake (#1010, 29 September).
                '/unpk',
+               // One character held in a realm for a set time (#9812).
+               '/banish', '/unbanish',
                // A wound, a disease or an agreed loss written onto somebody
                // by staff (#1383). See the injury and disease block.
                '/hurt',
@@ -59924,7 +60185,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   // The words handle() refuses to anybody on no list (isPlaytester covers dev,
   // staff and admin too), before it ever asks for a character.
   var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
-    '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk'];
+    '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk',
+    '/banish', '/unbanish'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
   function passHeld(profileId) {
@@ -60121,6 +60383,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
                             town: 'the Soul Cairn' };
     }
+    // The realms only a quest carries somebody into (#9767).
+    for (var q = 0; q < REALMS.length; q++) {
+      var spot = realmSpot(REALMS[q]);
+      if (!spot) { continue; }
+      out[REALMS[q].key] = { desc: REALMS[q].desc, pos: spot.pos, rot: spot.rot, town: REALMS[q].name, part: true };
+    }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
       found nothing: a village is no building, so BUILDING_NAME has no row for
@@ -60142,6 +60410,40 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
     return out;
   }
+
+  /*
+    THE REALMS A QUEST CARRIES SOMEBODY INTO (#9767). /tp knows a building by
+    the door on its street and stands people in front of it. Two of the
+    Daedric princes' realms have no such door. The Misty Grove's one way in is
+    a door in Morvunskar that Skyrim.esm starts switched off until Sanguine's
+    quest, so /tp stood people in Morvunskar, on the wrong side of a door
+    nobody can see. Pelagius' Mind is a world of its own that no door in
+    Skyrim leads to: Sheogorath's quest moves the person there. The server
+    runs neither quest.
+
+    So each is a place here, on the spot the game itself puts somebody who
+    arrives, read out of the records the server loaded: where the Misty
+    Grove's door puts whoever walks through it (its teleport, XTEL), and in
+    Pelagius' Mind the heading marker made with the quest's teleport trigger
+    (85c53, beside 85c54 and 85c55), where it is placed (DATA). Both are only reached by somebody who may use /tp, or by whoever
+    staff send. Nothing opens a door to either.
+  */
+  var REALMS = [
+    { key: 'misty grove', name: 'the Misty Grove', desc: '3d62b:Skyrim.esm', door: '3dc45:Skyrim.esm' },
+    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' }
+  ];
+
+  /** Where somebody arrives in a realm, or null when the records do not say. */
+  function realmSpot(realm) {
+    var id = 0;
+    try { id = idOf(realm.door || realm.marker); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    if (realm.door) { return teleportOf(id); }
+    var f = fieldOf(id, 'DATA', 24);
+    return f ? spotIn(f.view, 0) : null;
+  }
+  // For /banish (banish.ts, #9812), which holds people in one of them.
+  if (typeof globalThis !== 'undefined') { globalThis.__thornswoodRealms = { list: REALMS, spot: realmSpot }; }
 
   /** The carriages block's stops, or none while it is not loaded. */
   function rideStops() {
@@ -60234,6 +60536,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // the name Bleak Falls Barrow; the real place is the Temple, which
         // is given that name too below (#8558).
         if (building === BLEAK_FALLS_DEMO) { continue; }
+        // A realm is in places(), at the spot inside it (#9767).
+        if (REALMS.some(function (r) { return r.desc === building; })) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
@@ -60609,25 +60913,37 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     door there.
   */
   function teleportOf(id) {
+    var f = fieldOf(id, 'XTEL', 28);
+    if (!f) { return null; }
+    var to = 0;
+    try { to = Number(f.toGlobal(f.view.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+    if (!to) { return null; }
+    var spot = spotIn(f.view, 4);
+    return { to: to, pos: spot.pos, rot: spot.rot };
+  }
+
+  /* One field of a placed reference's record, at least that many bytes long, or null. */
+  function fieldOf(id, type, least) {
     var found = null;
     try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
     var rec = found && found.record;
     if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
     for (var i = 0; i < rec.fields.length; i++) {
       var f = rec.fields[i];
-      if (!f || f.type !== 'XTEL' || !f.data || f.data.length < 28) { continue; }
-      var v = new DataView(f.data.buffer, f.data.byteOffset, f.data.length);
-      var to = 0;
-      try { to = Number(found.toGlobalRecordId(v.getUint32(0, true))) >>> 0; } catch (e) { return null; }
-      if (!to) { return null; }
-      var deg = 180 / Math.PI;
-      return {
-        to: to,
-        pos: [v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)],
-        rot: [v.getFloat32(16, true) * deg, v.getFloat32(20, true) * deg, v.getFloat32(24, true) * deg]
-      };
+      if (!f || f.type !== type || !f.data || f.data.length < least) { continue; }
+      return { view: new DataView(f.data.buffer, f.data.byteOffset, f.data.length),
+               toGlobal: function (x) { return found.toGlobalRecordId(x); } };
     }
     return null;
+  }
+
+  /* A position and a facing as a record holds them, six floats, the facing in degrees. */
+  function spotIn(v, at) {
+    var deg = 180 / Math.PI;
+    return {
+      pos: [v.getFloat32(at, true), v.getFloat32(at + 4, true), v.getFloat32(at + 8, true)],
+      rot: [v.getFloat32(at + 12, true) * deg, v.getFloat32(at + 16, true) * deg, v.getFloat32(at + 20, true) * deg]
+    };
   }
 
   /* The door's cell, and the spot in front of it, or { none } when it has none. */
@@ -60687,10 +61003,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
     }
-    // Part of a stop's name (#7172) counts as part of a building's does.
+    // Part of a stop's name (#7172) or a realm's (#9767) counts as part of a building's does.
     var hits = [];
     for (var sk in table) {
-      if (!Object.prototype.hasOwnProperty.call(table, sk) || !table[sk].stop) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(table, sk) || !(table[sk].stop || table[sk].part)) { continue; }
       if (sk.indexOf(want) !== -1) { hits.push({ stop: sk, name: table[sk].town }); }
     }
     for (var key in named) {
@@ -62064,10 +62380,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         toProfile(profileId, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
         return;
       }
-      // The dead for good stay in the Soul Cairn (#7475).
-      var cairnTp = globalThis.__thornswoodSoulCairn;
-      var deadTp = cairnTp && cairnTp.refuseMove ? cairnTp.refuseMove(profileId, where.desc) : '';
-      if (deadTp) { toProfile(profileId, deadTp); return; }
+      // The dead for good stay in the Soul Cairn (#7475), the banished in their realm (#9812).
+      var banishTp = globalThis.__thornswoodBanish;
+      var boundTp = banishTp ? banishTp.refuseMove(profileId, where.desc) : '';
+      if (boundTp) { toProfile(profileId, boundTp); return; }
       try {
         mp.set(actorId, 'locationalData', {
           cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot
@@ -63941,6 +64257,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     }
     return false;
   }
+  // A chest on its way into somebody's pack takes nothing in (#9255).
+  var furniturePut = globalThis.__thornswoodFurniture;
+  if (furniturePut && furniturePut.leaving(containerRefrId)) {
+    say(actorId, 'That chest is being picked up.');
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -64308,6 +64630,12 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     } catch (error) {
       console.error('[thornswood] Could not send the protected item take notice:', error);
     }
+    return false;
+  }
+  // A chest on its way into somebody's pack goes there with what it holds (#9255).
+  var furnitureTake = globalThis.__thornswoodFurniture;
+  if (furnitureTake && furnitureTake.leaving(sourceRefrId)) {
+    say(actorId, 'That chest is being picked up.');
     return false;
   }
   var limit = globalThis.__thornswoodTakeLimit;
@@ -67008,21 +67336,32 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   The design is on the issue (comment 6246616411). In short:
 
   A PIECE IS AN ITEM FIRST. A chair, a bench, a bed, a bedroll or a chest is
-  a MISC record in Thornswood-Content.esp, made at the woodworking bench
-  (Woodwright, ranked by its dearest input like every recipe) and sold in an
-  ordinary Trade like anything else. game/data/furniture.json is the
-  catalog and every number: the cap for a building, the reach, how long a
-  piece stays in your hands, the turn step and which kinds of base may be
-  set down. Staff change it there; nothing below is a number to argue with.
+  a MISC record in Thornswood-Content.esp, made by the profession whose work
+  it is (wood at the woodworking bench, cloth and rugs at the loom, metal and
+  stone at the forge) and sold in an ordinary Trade like anything else.
+  game/data/furniture.json is the catalog and every number: the cap for a
+  building, the reach, how long a piece stays in your hands, the turn step
+  and which kinds of base may be set down, and each piece's category and
+  kind. A category names who makes its pieces, at which bench and rank, and
+  what they take. Staff change the numbers there; nothing below is a number
+  to argue with.
 
-  WHO ARRANGES. The building's holder, or whoever carries its deed or its
-  master key: the people setLock lets turn the lock. A plain key lets you in
-  and does not let you move the furniture. Only inside the held building
-  itself (its interior cell), never outdoors and never in a building nobody
-  holds.
+  A CRAFTING STATION IS A PIECE TOO (R92). Set down, it is the same furniture
+  the world's own benches are, so the bench gate answers for it as for any
+  other. It is made at the forge by a Master of the trade that works at it,
+  with a Smith there (stationSmith, in the benches block).
 
-  NOTHING IS TYPED. In the inventory, inside a building you may arrange, a
-  line names the lock key: Arrange furniture. It shuts the inventory and
+  WHO ARRANGES. The building's holder, and whoever the holder put on the
+  building's list. A key, a deed or a master key lets you in and does not
+  let you move the furniture, and to anybody else the panel does not open at
+  all (Patrick, R91: "don't even let them open the menu"). Staff may arrange
+  a held building too: every change is a staff press, proved and written in
+  the staff log. Only inside the held building itself (its interior cell),
+  never outdoors and never in a building nobody holds.
+
+  NOTHING IS TYPED. In the inventory, inside a building you may arrange and
+  carrying a piece of furniture, a line names the lock key: Arrange
+  furniture. It shuts the inventory and
   asks for the furniture panel (game/ui/thornswood-furniture.js), which
   lists the pieces you carry with a Place button each. Place sets the piece
   in front of you, facing you. With the crosshair on a piece you may
@@ -67030,8 +67369,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   to Pick it up. Move puts it in your hands for limits.carryMs: then the
   mold key sets it down in front of you and the lock key turns it by
   limits.turnStep. Pick up puts the item back in your pack and takes the
-  piece out of the world; a chest has to be empty first. /furniture is the
-  line the keys and the panel send, never typed, and is not in PLAYER_WORDS.
+  piece out of the world. A chest with something in it is picked up from the
+  panel, which asks first: what it holds goes into the pack in the same write
+  as the chest does, and only for somebody the chest opens for (#9507).
+  /furniture is the line the keys and the panel send, never typed, and is
+  not in PLAYER_WORDS.
 
   WHERE IT IS KEPT. The fork keeps a reference the server placed with the
   world, the way it keeps the notice boards, the drop boxes and the
@@ -67095,6 +67437,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var limits = doc.limits || {};
     var rows = {};
     (doc.pieces || []).forEach(function (r) { if (r && r.key) { rows[r.key] = r; } });
+    var roadRows = (doc.pieces || []).filter(function (r) { return roadRow(r); });
     var book = api.readRegister() || {};
     var pieces = (book && typeof book.pieces === 'object' && book.pieces) ? book.pieces : {};
     // Pieces taken out of a pack and not yet set down, waiting on the pack's save (#4901).
@@ -67151,6 +67494,22 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return room;
     }
     function payload(p, d) { return { pieces: p, debits: d, bedrollHours: bedrollHours, buildingCaps: buildingCaps, rooms: rooms, originals: originals, retired: retired }; }
+
+    /* Whether this person may arrange only because they are staff: neither its holder nor on its list. */
+    function staffOnly(actorId, building) {
+      if (!building || !api.isStaff(actorId) || !api.holderOf(building) || ownerOf(actorId, building)) { return false; }
+      var room = roomOf(building);
+      return !(room && own(room.grants, String(api.profileOf(actorId))));
+    }
+
+    /* The rows this person carries a piece of, in the catalog's order: { row, n }. The pack is read once. */
+    function carriedRows(actorId) {
+      var pack = api.pack(actorId), out = [];
+      (doc.pieces || []).forEach(function (row) {
+        if (row && row.key && typeOn(row.type) && pack[row.itemDesc] > 0) { out.push({ row: row, n: pack[row.itemDesc] }); }
+      });
+      return out;
+    }
 
     function typeOn(t) { return !!(limits.types && limits.types[t]); }
     /* A row that may be laid out of doors as well as set down in a building (#8129). */
@@ -67212,8 +67571,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
     /* The first row that may be laid on the road and that they carry, or null. */
     function roadRowCarried(actorId) {
-      for (var k in rows) {
-        if (own(rows, k) && roadRow(rows[k]) && api.count(actorId, rows[k].itemDesc) > 0) { return rows[k]; }
+      if (!roadRows.length) { return null; }
+      var pack = api.pack(actorId);
+      for (var i = 0; i < roadRows.length; i++) {
+        if (pack[roadRows[i].itemDesc] > 0) { return roadRows[i]; }
       }
       return null;
     }
@@ -67236,9 +67597,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var held = api.holderOf(building);
       if (!held) { return 'Nobody holds ' + api.nameOf(building) + '. Claim it first.'; }
       var room = roomOf(building);
-      if (!api.mayArrange(actorId, building, held) && !(room && own(room.grants, String(api.profileOf(actorId))))) {
+      if (held.by !== api.profileOf(actorId) && !(room && own(room.grants, String(api.profileOf(actorId)))) &&
+          !api.isStaff(actorId)) {
         return api.nameOf(building) + ' is held by ' + held.name +
-          '. Its furniture is for the holder, or whoever carries its deed or master key, to arrange.';
+          '. Its furniture is for them, and whoever they put on its list, to arrange.';
       }
       return '';
     }
@@ -67279,9 +67641,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var may = !refusal(actorId, building);
       var c = may ? carryOf(actorId) : null;
       var n = api.nameOf(building);
+      // Staff in somebody else's home are offered the panel, and no key on a piece they walk past.
+      var asStaff = may && staffOnly(actorId, building);
+      var said = '';
+      if (asStaff) { said = 'Staff: arrange this building'; }
+      else if (may && carriedRows(actorId).length) { said = 'Arrange furniture in ' + n; }
+      var mine = may && !asStaff ? piecesIn(building).filter(function (x) { return !!x.ref; }) : [];
       return {
-        b: building, n: n, may: may, a: may ? 'Arrange furniture in ' + n : '',
-        p: may ? piecesIn(building).filter(function (x) { return !!x.ref; }).map(function (x) { return hex(x.ref); }) : [],
+        b: building, n: n, may: may, a: said,
+        p: mine.map(function (x) { return hex(x.ref); }),
+        // A static has nothing under the crosshair, so where it stands goes with it (pieceLookedAt).
+        s: mine.filter(function (x) { return (rows[x.key] || {}).type === 'STAT'; }).map(function (x) {
+          return { r: hex(x.ref), p: x.pos, h: num(rows[x.key].mid, 0) };
+        }),
         originals: Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}),
         c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
       };
@@ -67301,7 +67673,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return {
         b: '', n: '', may: !!(mine.length || row || c),
         a: row ? 'Lay a ' + String(row.name).toLowerCase() + ' down' : '',
-        p: mine, c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
+        p: mine, s: [], c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
       };
     }
 
@@ -67321,17 +67693,32 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return 0;
     }
 
-    /* The panel: every row of the catalog whose type is on, with how many they carry. */
+    /* Every bedroll laid on the road, for staff: whose, where and until when. */
+    function roadBook() {
+      var out = [];
+      for (var k in pieces) {
+        if (!own(pieces, k) || !pieces[k] || !pieces[k].road || !pieces[k].ref) { continue; }
+        var p = pieces[k];
+        out.push({ ref: hex(p.ref), name: (rows[p.key] || {}).name || p.key, who: p.ownerName || 'somebody',
+                   where: api.whereIs(p.road, p.pos), expires: p.expires || 0 });
+      }
+      return out.sort(function (a, b) { return a.expires - b.expires; });
+    }
+
+    /* The panel: the pieces they carry, and what stands here. */
     function view(actorId, note) {
       var building = buildingAt(actorId);
       // Out of a building, only what may be laid on the road, and why not here (#8129).
       var road = building ? null : roadAt(actorId);
       var why = building ? refusal(actorId, building) : (road.why || '');
       var list = [];
-      for (var k in rows) {
-        if (!own(rows, k) || !typeOn(rows[k].type) || (road && !roadRow(rows[k]))) { continue; }
-        list.push({ key: k, name: rows[k].name, base: rows[k].base, type: rows[k].type, carried: api.count(actorId, rows[k].itemDesc) });
+      if (!why) {
+        carriedRows(actorId).forEach(function (c) {
+          list.push({ key: c.row.key, name: c.row.name, base: c.row.base, type: c.row.type, cat: c.row.category || '',
+                      kind: c.row.kind || '', deco: !!c.row.decorationOnly, road: roadRow(c.row), carried: c.n });
+        });
       }
+      var staff = !!api.isStaff(actorId);
       var here = building ? piecesIn(building).length + waitingIn(building) : 0;
       var room = building && !why ? roomOf(building) : null;
       var owner = !!room && ownerOf(actorId, building);
@@ -67339,18 +67726,22 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var placed = building && !why ? piecesIn(building) : [];
       if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
-               here: here, cap: building ? capOf(building) : 0, rows: list, staff: !!api.isStaff(actorId),
+               here: here, cap: building ? capOf(building) : 0, rows: list, staff: staff, asStaff: staffOnly(actorId, building),
+               rolls: staff ? roadBook() : [],
                bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
                owner: owner, holder: building && api.holderOf(building) ? api.holderOf(building).name : '',
                generation: room ? room.generation : '', busy: debits.some(function(d){return d && d.data && (d.data.building === building || (d.data.piece && d.data.piece.building === building));}),
                grants: owner ? room.grants : {}, nearby: nearby,
                removed: room ? Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}).filter(function(p){return p.hidden;}) : [],
-               layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,count:room.layouts[k].pieces.length};}) : [],
+               layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,at:room.layouts[k].at||0,count:room.layouts[k].pieces.length};}) : [],
                undo: room ? room.undo.length : 0, redo: room ? room.redo.length : 0,
                origin: api.posOf(actorId), facing: (api.angleOf(actorId)||[0,0,0])[2],
                placed: placed.filter(function (p) { return !!p.ref; }).map(function (p) {
                  var row = rows[p.key] || {};
-                 return { ref: hex(p.ref), id: identity(p), base: p.base, key: p.key, pos: p.pos, angle: p.angle, name: row.name || p.key, empty: row.type !== 'CONT' || api.containerEmpty(p.ref), near: near(actorId, p.ref), move: !p.road || ownsRoad(actorId, p), expires: p.road ? p.expires || 0 : 0 };
+                 var holds = row.type === 'CONT' ? api.containerCount(p.ref) : 0;
+                 return { ref: hex(p.ref), id: identity(p), base: p.base, key: p.key, pos: p.pos, angle: p.angle, name: row.name || p.key,
+                          cat: row.category || '', holds: holds, empty: holds === 0, mayEmpty: holds > 0 && !!building && api.opensStorage(actorId, building),
+                          mine: ownsRoad(actorId, p), near: near(actorId, p.ref), move: !p.road || ownsRoad(actorId, p), expires: p.road ? p.expires || 0 : 0 };
                }) };
     }
 
@@ -67505,6 +67896,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         pieces = next;
         debits = waiting;
         if (paid) { finishRetire(row.data.k, result.name, row.data.by); }
+        else if (result.piece.ref && api.refStands(result.piece.ref, result.piece.base)) { api.enablePlacement(result.piece.ref); }
         if (h && actor) showEditor(actor, result.line);
         lookAll(placeOf(result.piece));
         return result.line;
@@ -67633,8 +68025,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       is the register's again, where it still stands, and nothing was handed
       over to take back.
     */
-    function pick(actorId, refHex, cmd, editor, history) {
-      var r = editor ? editorPiece(actorId, refHex) : reachable(actorId, refHex);
+    function pick(actorId, refHex, cmd, editor, history, withContents, anywhere) {
+      var r = anywhere ? roadPiece(refHex) : editor ? editorPiece(actorId, refHex) : reachable(actorId, refHex);
       if (r.why) { return r.why; }
       var p = r.piece;
       // Somebody else's bedroll on the road: a staff press, proved and logged (#8129).
@@ -67647,18 +68039,59 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (!row) { return 'That piece is not in the catalog any more. Staff can take it up.'; }
       var other = carrierOf(p.ref);
       if (other && other !== actorId) { return 'Somebody else has that piece in their hands.'; }
-      if (row.type === 'CONT' && !api.containerEmpty(p.ref)) { return 'Empty the ' + row.name + ' first.'; }
+      var contents = [];
+      if (row.type === 'CONT' && !api.containerEmpty(p.ref)) {
+        if (!withContents) { return 'Empty the ' + row.name + ' first.'; }
+        if (!api.opensStorage(actorId, p.building)) { return 'Only the holder, and whoever has the key, empties the ' + row.name + '.'; }
+        contents = api.contentsOf(p.ref);
+        if (!contents) { return 'What the ' + row.name + ' holds could not be read, so it stays where it is.'; }
+      }
       var k = hex(p.ref);
       var held = pieces;
       pieces = Object.assign({}, held);
       delete pieces[k];
-      var b = packs.begin(actorId, function (entries) { return api.putOne(entries, row.itemDesc) || ('Your pack would not take the ' + row.name + ', so it stays where it is.'); },
+      var b = packs.begin(actorId, function (entries) {
+                            var put = api.putOne(entries, row.itemDesc);
+                            if (put && contents.length) { put = api.putAll(put.entries, contents); }
+                            return put || ('Your pack would not take the ' + row.name + ', so it stays where it is.');
+                          },
                           'pickup', { k: k, piece: p, by: api.who(actorId), history: history || null });
       if (b.why) { pieces = held; return b.why; }
+      hideTaken();
       if (carrying[actorId] && carrying[actorId].ref === p.ref) { delete carrying[actorId]; }
       if (staffPick) { api.staffRecord(actorId, p, row.name); }
       lookAll(placeOf(p));
       return b.line || '';
+    }
+
+    /*
+      WHILE THE PACK IS BEING SAVED the piece is out of the world: its item,
+      and what a chest held, are on their way into a pack, so nobody sits on
+      it, opens it or puts anything in it meanwhile, and whoever already has
+      a chest open moves nothing in or out of it (leaving, which mp.onPutItem
+      and mp.onTakeItem ask). It comes back as it was
+      if the pack was not saved (commitPackDebit), and at a start the ones
+      still waiting are put out of the world again before anybody is in.
+    */
+    function hideTaken() {
+      debits.forEach(function (d) {
+        var p = d && d.kind === 'pickup' && d.data ? d.data.piece : null;
+        if (!p || !p.ref || !api.refStands(p.ref, p.base)) { return; }
+        try { api.hidePiece(p.ref); } catch (e) { api.log('furniture: could not put away', hex(p.ref) + ':', e); }
+      });
+    }
+
+    /* Whether a piece is on its way into a pack, so nothing goes in or out of it. */
+    function leaving(ref) {
+      var k = hex(ref);
+      return own(retired, k) || debits.some(function (d) { return !!d && d.kind === 'pickup' && !!d.data && d.data.k === k; });
+    }
+
+    /* A bedroll on the road wherever it lies, for the list staff pick up from. */
+    function roadPiece(refHex) {
+      var k = String(refHex || '').toLowerCase();
+      var p = own(pieces, k) ? pieces[k] : null;
+      return p && p.road && p.ref ? { piece: p } : { why: 'That bedroll is not there any more.' };
     }
 
     /* A piece picked up, once the pack is saved with its item, or not (#7016). */
@@ -67713,6 +68146,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
     function standAll(restart) {
       var changed = false, stood = 0, kept = 0, gone = 0;
+      hideTaken();
       for (var k in pieces) {
         if (!own(pieces, k)) { continue; }
         var p = pieces[k];
@@ -67919,7 +68353,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var id=String(words[3]||''), target=coordinates(actorId,words.slice(4,8).map(Number));
       var op, p, mode, list, history={generation:was};
       if (action==='place') return target ? place(actorId,id,target,history) : 'Choose a valid position in this room.';
-      if (action==='pick') return pick(actorId,id,cmd,true,history);
+      if (action==='pick') return pick(actorId,id,cmd,true,history,words[4]==='empty');
       if (action==='removeoriginal'||action==='restoreoriginal') {
         return originalChange(actorId,building,room,{type:'original',desc:id,hidden:action==='removeoriginal'});
       }
@@ -67957,11 +68391,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         } else delete room.grants[id];
       } else if(action==='save') {
         var name=words.slice(3).join(' ').trim();
-        if(!name||name.length>40||!/[a-zA-Z0-9]/.test(name)) return 'Enter a layout name of up to 40 characters.';
+        if(name.length<2||name.length>64||!/[a-zA-Z0-9]/.test(name)) return 'Enter a layout name of 2 to 64 characters.';
         if(Object.keys(room.layouts).length>=12) return 'Remove a stored layout first.';
         var key=String(api.now())+'-'+Object.keys(room.layouts).length;
         while(own(room.layouts,key))key+='-1';
-        room.layouts[key]={name:name,pieces:piecesIn(building).filter(function(p){return !!p.ref;}).map(function(p){return {id:identity(p),key:p.key,target:transformOf(p)};})};
+        room.layouts[key]={name:name,at:api.now(),pieces:piecesIn(building).filter(function(p){return !!p.ref;}).map(function(p){return {id:identity(p),key:p.key,target:transformOf(p)};})};
       } else if(action==='forget') {
         if(!own(room.layouts,id)) return 'That layout is gone.';
         delete room.layouts[id];
@@ -67974,15 +68408,46 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return '';
     }
 
+    /* Why somebody gets no panel, '' when they do: to anybody the holder has not put on the list there is none (R91). */
+    function shutTo(actorId) {
+      var here = buildingAt(actorId);
+      return here ? refusal(actorId, here) : api.isStaff(actorId) ? '' : roadAt(actorId).why || '';
+    }
+
     function command(actorId, words, cmd) {
       var verb = String((words && words[0]) || 'open').toLowerCase();
       var said = '';
       if (verb === 'look') { look(actorId); return ''; }
-      if (verb === 'open') { editors[actorId] = buildingAt(actorId); api.show(actorId, view(actorId)); look(actorId); return ''; }
+      var here = buildingAt(actorId);
+      if (verb === 'open') {
+        look(actorId);
+        var shut = shutTo(actorId);
+        if (shut) { return shut; }
+        editors[actorId] = here;
+        api.show(actorId, view(actorId));
+        return '';
+      }
+      // A change staff make in a home that is not theirs is a staff press: proved, and in the staff log.
+      if (STAFF_PRESSES.indexOf(verb) >= 0 && staffOnly(actorId, here)) {
+        var proof = api.staffMay(actorId, cmd);
+        if (proof) { return proof; }
+        var what = verb === 'edit' ? [words[1]].concat(words.slice(3)) : words;
+        said = change(actorId, verb, words, cmd);
+        if (!said) { api.arrangeRecord(actorId, here, api.holderOf(here), what.join(' ')); }
+        return said;
+      }
+      return change(actorId, verb, words, cmd);
+    }
+
+    var STAFF_PRESSES = ['edit', 'place', 'move', 'down', 'turn', 'pick'];
+
+    function change(actorId, verb, words, cmd) {
+      var said = '';
       if (verb === 'editclose') { delete editors[actorId]; return ''; }
       if (verb === 'edit') { if (editors[actorId]!==buildingAt(actorId)) return 'Open this room first.'; said = edit(actorId, words, cmd); showEditor(actorId, said); return said; }
       if (verb === 'place') {
         said = place(actorId, String(words[1] || ''));
+        if (shutTo(actorId)) { return said; }
         // The page shuts itself on Place so the piece can be seen; it opens
         // again only to say why a piece was not set down.
         var after = view(actorId, said);
@@ -67994,7 +68459,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         var refused = api.staffMay(actorId, cmd);
         if (refused) { return refused; }
         var n = Number(words[1]);
-        if (!Number.isSafeInteger(n) || n < 1 || n > (verb === 'hours' ? 168 : 200)) { return 'Choose a whole number in range.'; }
+        if (!Number.isSafeInteger(n) || n < 1 || n > (verb === 'hours' ? 720 : 300)) { return 'Choose a whole number in range.'; }
         var prevHours = bedrollHours, prevCaps = buildingCaps;
         var building=buildingAt(actorId);
         if (verb === 'hours') { bedrollHours = n; }
@@ -68013,12 +68478,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (verb === 'down') { return down(actorId); }
       if (verb === 'turn') { return turn(actorId); }
       if (verb === 'pick') { return pick(actorId, words[1], cmd); }
+      if (verb === 'roll') {
+        if (!api.isStaff(actorId)) { return 'That bedroll is somebody else\'s. Only its owner, or staff, may pick it up.'; }
+        said = pick(actorId, words[1], cmd, false, null, false, true);
+        api.show(actorId, view(actorId, said));
+        return said;
+      }
       return '';
     }
 
     return {
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
-      down: down, turn: turn, pick: pick, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
+      down: down, turn: turn, pick: pick, leaving: leaving, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
       buildingView: function(building){return api.isBuilding(building)?{here:piecesIn(building).length+waitingIn(building),cap:capOf(building),bedrollHours:bedrollHours}:null;},
       settle: function () {
         packs.settle();
@@ -68063,6 +68534,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       : JSON.parse(fs.readFileSync(path.join(root, 'data', 'furniture.json'), 'utf8').replace(/^\uFEFF/, ''));
     (doc.pieces || []).forEach(function (r) {
       r.itemDesc = String(r.item) + ':Thornswood-Content.esp';
+      r.kind = r.kind || ((doc.categories || {})[r.category] || {}).kind || '';
     });
     return doc;
   }
@@ -68160,6 +68632,20 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return !!TOWN_CELLS[world].town !== !!townExcept[world][sq];
   }
 
+  /* The hold a spot outdoors is in, by the name on the map, for the list of bedrolls staff read. */
+  var HOLD_ON_THE_MAP = {
+    WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift',
+    ReachHoldLocation: 'The Reach', EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
+    HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold',
+    DLC2SolstheimLocation: 'Solstheim'
+  };
+  function whereIs(world, pos) {
+    if (String(world).toLowerCase() === '800:dragonborn.esm') { return 'Solstheim'; }
+    var at = null;
+    try { at = holdAt({ desc: world, pos: pos }); } catch (e) { at = null; }
+    return at && own(HOLD_ON_THE_MAP, at) ? HOLD_ON_THE_MAP[at] : 'The wilds';
+  }
+
   /* A worldspace, and so out of doors, by its own record. Asked once per place. */
   var outdoorsKnown = {};
   function isOutdoors(desc) {
@@ -68212,7 +68698,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         '    if (was && was.stamp === v.at) { return; }',
         '    globalThis.thornswoodFurnitureLine = { stamp: v.at, seen: Date.now(), may: !!v.may,',
         '      b: String(v.b || ""), n: String(v.n || ""), a: String(v.a || ""), c: String(v.c || ""),',
-        '      left: Number(v.left) || 0, p: Array.isArray(v.p) ? v.p.map(String) : [], originals: Array.isArray(v.originals) ? v.originals : [] };',
+        '      left: Number(v.left) || 0, p: Array.isArray(v.p) ? v.p.map(String) : [], s: Array.isArray(v.s) ? v.s : [], originals: Array.isArray(v.originals) ? v.originals : [] };',
         '  } catch (e) { }',
         '})();'
       ].join('\n'),
@@ -68470,6 +68956,50 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     placementRegistered = true;
   } catch (err) { plog('could not register furniture placement markers:', err); }
 
+  /* The catalog by the running server's form ids, worked out once. */
+  var itemsKnown = null, staticsKnown = null;
+  function itemByBase() {
+    if (!itemsKnown) {
+      itemsKnown = {};
+      doc.pieces.forEach(function (r) { var id = idOf(r.itemDesc) >>> 0; if (id) { itemsKnown[id] = r.itemDesc; } });
+    }
+    return itemsKnown;
+  }
+  function staticByBase() {
+    if (!staticsKnown) {
+      staticsKnown = {};
+      doc.pieces.forEach(function (r) { var id = r.type === 'STAT' ? idOf(r.base) >>> 0 : 0; if (id && !staticsKnown[id]) { staticsKnown[id] = r; } });
+    }
+    return staticsKnown;
+  }
+
+  /*
+    What a chest held, into a list of pack entries, for a chest picked up with
+    its contents: each stack with everything the engine keeps beside it (a
+    name, a temper, an enchantment), added to a stack that is the same in all
+    of it, or beside the others. { entries, taken }, or null past what one
+    stack can count.
+  */
+  function putAll(entries, contents) {
+    function sort(e) {
+      var out = {};
+      Object.keys(e).sort().forEach(function (k) {
+        if (k === 'count' || ((k === 'worn' || k === 'wornLeft') && !e[k])) { return; }
+        out[k] = e[k];
+      });
+      return JSON.stringify(out);
+    }
+    for (var i = 0; i < contents.length; i++) {
+      var add = JSON.parse(JSON.stringify(contents[i])), key = sort(add), at = -1;
+      for (var j = 0; j < entries.length && at < 0; j++) { if (sort(entries[j]) === key) { at = j; } }
+      if (at < 0) { entries.push(add); continue; }
+      var n = Number(entries[at].count) + Number(add.count);
+      if (!Number.isSafeInteger(n) || n > 0x7fffffff) { return null; }
+      entries[at].count = n;
+    }
+    return { entries: entries, taken: [] };
+  }
+
   g.__thornswoodFurniture = create({
     catalog: doc,
     now: function () { return Date.now(); },
@@ -68503,6 +69033,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     enablePlacement: function (id) { mp.set(id, 'isDisabled', false); },
     cutOne: cutOne,
     putOne: putOne,
+    putAll: putAll,
+    /* What a chest holds, its stacks as the engine keeps them, or null when it could not be read. */
+    contentsOf: function (id) {
+      var entries = entriesOf(id);
+      return entries ? entries.filter(function (e) { return e && Number(e.count) > 0; }) : null;
+    },
+    containerCount: function (id) {
+      var entries = entriesOf(id);
+      return entries ? entries.reduce(function (n, e) { return n + (e ? Number(e.count) || 0 : 0); }, 0) : 1;
+    },
+    hidePiece: function (id) { mp.set(id, 'isDisabled', true); },
+    whereIs: whereIs,
     actorOf: function (desc) { try { return mp.getIdFromDesc(desc) >>> 0; } catch (e) { return 0; } },
     cellOf: cellOf,
     posOf: function (id) { try { return mp.get(id, 'pos') || null; } catch (e) { return null; } },
@@ -68513,13 +69055,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     },
     holderOf: function (b) { var P = prop(); return P ? P.holderOf(b) : null; },
     nameOf: function (b) { var P = prop(); return P ? P.nameOf(b) : b; },
-    // The rule setLock keeps: the holder, the deed or its master key.
-    mayArrange: function (actorId, building, held) {
-      var P = prop();
-      if (!P || !held) { return false; }
+    // Who a chest in a held building opens for (#9507): the holder, a key, the deed or its master key.
+    opensStorage: function (actorId, building) {
+      var P = prop(), held = P ? P.holderOf(building) : null;
+      if (!held) { return false; }
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
-      return (pid > 0 && held.by === pid) || P.holdsDeed(actorId, building) ||
+      return (pid > 0 && held.by === pid) || P.holdsKey(actorId, building) || P.holdsDeed(actorId, building) ||
         P.holdsMasterKey(actorId, building);
     },
     nameOfPerson: function (actorId) {
@@ -68557,6 +69099,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var name = String((mp.get(actorId, 'appearance') || {}).name || 'somebody');
       g.__thornswoodStaff.record('furniture', pid, name, 0, '', 'set ' + verb + ' to ' + amount, 0, { building: building });
     },
+    /* What staff changed in a home that is not theirs. */
+    arrangeRecord: function (actorId, building, held, what) {
+      var pid = 0, n = '';
+      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      try { n = String((mp.get(actorId, 'appearance') || {}).name || ''); } catch (e2) { n = ''; }
+      var P = prop();
+      try {
+        g.__thornswoodStaff.record('furniture', pid, n || 'somebody', held ? Number(held.by) || 0 : 0,
+          held ? String(held.name || '') : '', 'in ' + (P ? P.nameOf(building) : building) + ': ' + what, 0,
+          { building: building, as: 'staff' });
+      } catch (e3) { plog('furniture: could not write the staff log for', building + ':', e3); }
+    },
     staffRecord: function (actorId, piece, name) {
       var pid = 0, n = '';
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
@@ -68574,6 +69128,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return (n || 'somebody') + ' (' + hex(actorId) + ')';
     },
     online: function () { try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; } },
+    /* What the pack holds of the catalog, by item: { itemDesc: count }. */
+    pack: function (actorId) {
+      var out = {};
+      (entriesOf(actorId) || []).forEach(function (e) {
+        var desc = e ? itemByBase()[e.baseId >>> 0] : '';
+        if (desc) { out[desc] = (out[desc] || 0) + (Number(e.count) || 0); }
+      });
+      return out;
+    },
     count: function (actorId, itemDesc) {
       var baseId = idOf(itemDesc) >>> 0;
       if (!baseId) { return 0; }
@@ -68595,7 +69158,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         var baseId=found.toGlobalRecordId(Buffer.from(nameField.data).readUInt32LE(0));
         var base=(mp.lookupEspmRecordById(baseId)||{}).record;
         if(!base||base.type!=='STAT'||(base.flags&0x20)||(base.fields||[]).some(function(f){return f.type==='VMAD';}))return null;
-        var row=doc.pieces.find(function(r){return r.type==='STAT'&&(idOf(r.base)>>>0)===baseId;});
+        var row=staticByBase()[baseId];
         if(!row)return null;
         var raw=Buffer.from(posField.data), pos=[raw.readFloatLE(0),raw.readFloatLE(4),raw.readFloatLE(8)];
         if(pos.some(function(n){return !Number.isFinite(n);}))return null;
@@ -69771,7 +70334,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         The symptom was the meter looking exactly like it did before any of it
         was written, which is the most expensive kind of bug there is.
       */
-      sky: String(v.sky || ''),
+      // The weather by its plugin (#9874), "817:Cathedral Weathers.esp". A bare
+      // number is no weather: it says nothing without the load order it was
+      // read under, and the next /place or tick names the sky again.
+      sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -70739,8 +71305,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   var skyIndex = null;
 
-  function weatherRow(hexId) {
-    if (!hexId) { return null; }
+  function weatherRow(desc) {
+    if (!desc) { return null; }
     if (!skyIndex) {
       skyIndex = {};
       var table = null;
@@ -70754,12 +71320,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           if (!Object.prototype.hasOwnProperty.call(table, d)) { continue; }
           var id = 0;
           try { id = idOf(d); } catch (e) { id = 0; }
-          if (id) { skyIndex[id.toString(16)] = table[d]; n++; }
+          if (id) { skyIndex[descOfForm(id).toLowerCase()] = table[d]; n++; }
         }
       }
       nlog('weather: ' + n + ' resolved in this load order');
     }
-    return skyIndex[String(hexId).toLowerCase()] || null;
+    return skyIndex[String(desc).toLowerCase()] || null;
   }
 
   /*
@@ -72162,7 +72728,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       to the whole time they were standing somewhere else.
     */
     var n = settle(actorId);
-    var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
+    // The client's id is this load order's; what is kept is the weather's
+    // plugin and its number in it (#9874).
+    var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
     var isNight = String(night) === '1';
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
@@ -73911,9 +74479,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   between the HAIR_DYES markers, by scripts/dev/Build-HairDyeGamemode.js.
 
   WHO MAKES ONE is the list's who, in BENCH_ACCESS's shape: as it ships, a
-  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else
-  pressing E there with a dye's inputs is told whose work it is and nothing
-  is taken; their water still boils. Using a dye is anybody's.
+  Tailor, either half from novice (Patrick, 18 Oct 2026). Anybody else's
+  press on a cooking spot is cooking and nothing else: no steep starts,
+  nothing is taken, nothing is said about dye, and their water still boils
+  (#9499). Using a dye is anybody's.
 
   MAKING ONE. E on a cooking spot (the list's steepAt, the bench keyword water
   boils at) while carrying one dye's inputs starts a steep. It answers nothing
@@ -74355,11 +74924,11 @@ module.exports = {
   }
 
   /*
-    THE LINE FOR SOMEBODY THE LIST DOES NOT LET STEEP (Patrick, 18 Oct: making
-    dye is a tailor's job). Built from the list's own halves, named the way
-    the bench refusal names them, so it says whose work it is without naming
-    a half in code. Nothing is taken, and the boil on the same press still
-    runs: this answers only for the dye.
+    THE LINE FOR SOMEBODY THE LIST NO LONGER LETS STEEP when a steep they
+    started is done (Patrick, 18 Oct: making dye is a tailor's job). Built
+    from the list's own halves, named the way the bench refusal names them,
+    so it says whose work it is without naming a half in code. Nothing is
+    taken, and the boil still runs: this answers only for the dye.
   */
   function notYours() {
     var C = g.__thornswoodCharacter;
@@ -74394,13 +74963,21 @@ module.exports = {
     E on something. Starts a steep at the list's cooking spot when one dye's
     inputs are carried and none is steeping. Answers a line, or '' when this
     press is none of the dye's business. Refusals apply only to the dye.
+
+    SOMEBODY WHO MAY NOT STEEP IS ANSWERED NOTHING (#9499). A press on a
+    cooking spot is how everybody cooks, and a dye's inputs are things a cook
+    carries anyway (the wash is salt, bone meal, cotton and a bottle of
+    water), so for anybody who is not a Tailor the press is cooking, not an
+    attempt at dye. Telling them on every press that dye is a Tailor's work
+    answered a question nobody asked: playtest 13 had it at a pot in Morthal's
+    inn and at the spit in Arvos' house.
   */
   function pressed(actorId, benchKeyword, workbenchId) {
     if (!LIST || !benchKeyword || benchKeyword !== LIST.steepAt) { return ''; }
     if (Object.prototype.hasOwnProperty.call(steeps, actorId)) { return ''; }
     var dye = HAIR_DYE.dyeFor(HAIR_DYE.carriedFor(packOf(actorId), LIST, inputIds(), dyeItemId()), LIST);
     if (!dye) { return ''; }
-    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return notYours(); }
+    if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return ''; }
     var unfit = unfitToMake(actorId, workbenchId);
     if (unfit) { return unfit; }
     var N = g.__thornswoodNeeds;
@@ -82288,15 +82865,15 @@ module.exports = {
     }
     var back = backSpot(actorId, here);
     var dest, how, templeName = '';
-    // The dead for good stay in the Soul Cairn (#7475): back a few steps only
-    // when those steps are in it, else where the dead arrive.
-    var cairn = g.__thornswoodSoulCairn;
-    var bound = !!(cairn && cairn.holds(pid));
-    if (bound && back && !cairn.inIt(back.desc)) { back = null; }
+    // The dead for good stay in the Soul Cairn (#7475) and the banished in
+    // their realm (#9812): back a few steps only when those steps are in it,
+    // else where they arrive.
+    var bound = g.__thornswoodBoundTo ? g.__thornswoodBoundTo(pid) : null;
+    if (bound && back && !bound.inIt(back.desc)) { back = null; }
     if (bound && !back) {
-      dest = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice() };
-      how = 'soul cairn';
-      templeName = 'where the dead arrive in the Soul Cairn';
+      dest = { desc: bound.arrival.desc, pos: bound.arrival.pos.slice(), rot: bound.arrival.rot.slice() };
+      how = bound.how;
+      templeName = bound.name;
     } else if (back) {
       dest = { desc: back.desc, pos: back.pos.slice(), rot: (back.rot || [0, 0, 0]).slice() };
       how = 'trail';
@@ -82540,6 +83117,7 @@ module.exports = {
     { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
     { role: 'staff', syntax: '/ban <person> <length> <why>, /banaccount <person> <length> <why>', text: 'Ban one character or their account.' },
     { role: 'staff', syntax: '/unban <person>, /unbanaccount <person>, /note <person> <text>', text: 'Lift a ban or keep a staff note.' },
+    { role: 'staff', syntax: '/banish <person> <realm> <length> <why>, /unbanish <person>', text: 'Hold one character in the Misty Grove or Pelagius\' Mind for a set time, or end it.' },
     { role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; its owner plays it only in the Soul Cairn.' },
     { role: 'staff', syntax: '/hurt <person> [what], /despawn', text: 'Inspect or set a scene injury, or remove a spawned creature.' },
     { role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
@@ -82696,6 +83274,10 @@ module.exports = {
                                           character, or what they carry (#1383;
                                           the injury and disease block says what)
 
+  /banish <person> <realm> <how long> <why> and /unbanish <person> hold one
+  character in the Misty Grove or Pelagius' Mind for a set time (#9812). The
+  banish block (banish.ts) says how; its rows are in this block's book.
+
   One character or the whole account, and PK, are Patrick's of 28 September
   (#1010). A PK is not a ban: the character is kept rather than deleted, the
   account can make a new character in the slot it freed, and it is quiet:
@@ -82753,7 +83335,7 @@ module.exports = {
 
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
-                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
+                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
                      '/menustaff', '/staffpage'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
@@ -82778,7 +83360,7 @@ module.exports = {
   var SILENCE_PUSH_MS = 30000;      // the voice service is told again this often
 
   // On globalThis, so a hot reload keeps who is frozen and who is silenced.
-  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {} }; }
+  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {}, banished: {} }; }
   var state = g.__thornswoodStaffState;
   var restraintGeneration = (g.__thornswoodRestraintGeneration || 0) + 1;
   g.__thornswoodRestraintGeneration = restraintGeneration;
@@ -82816,13 +83398,32 @@ module.exports = {
     }
     return out;
   }
+  /* Somebody held in a realm (#9812, banish.ts): which one, until when (0 is
+     for good), who by, why, and where they go back to, null until taken there. */
+  function banishment(v) {
+    if (!object(v) || typeof v.realm !== 'string' || !v.realm || v.realm.length > 100 ||
+        !Number.isSafeInteger(v.until) || v.until < 0 || !Number.isSafeInteger(v.by) || !(v.by > 0) ||
+        typeof v.why !== 'string' || !v.why || v.why.length > 300) { throw new Error('invalid banishment'); }
+    var from = v.from;
+    if (from !== null && (!object(from) || typeof from.desc !== 'string' || !from.desc || from.desc.length > 512 ||
+        !vector(from.pos) || !vector(from.rot))) { throw new Error('invalid way back from a banishment'); }
+    return { realm: v.realm, until: v.until, by: v.by, why: v.why,
+             from: from ? { desc: from.desc, pos: from.pos.slice(), rot: from.rot.slice() } : null };
+  }
   function restraintDocument(v) {
     if (!object(v) || v.version !== 1 || !Number.isSafeInteger(v.revision) || v.revision < 0 ||
         !object(v.frozen) || !object(v.silenced)) { throw new Error('invalid restraint book'); }
     var wipes = v.clearedWipes === undefined ? [] : v.clearedWipes;
     if (!Array.isArray(wipes) || wipes.some(function (id) { return typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id); }) ||
         new Set(wipes).size !== wipes.length) { throw new Error('invalid freeze-wipe receipts'); }
-    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, clearedWipes: wipes.slice() };
+    // A book written before anybody could be banished names nobody.
+    var banished = v.banished === undefined ? {} : v.banished;
+    if (!object(banished)) { throw new Error('invalid banishments'); }
+    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, banished: {}, clearedWipes: wipes.slice() };
+    Object.keys(banished).forEach(function (k) {
+      if (!profileKey(k)) { throw new Error('invalid banished profile'); }
+      out.banished[k] = banishment(banished[k]);
+    });
     Object.keys(v.frozen).forEach(function (k) {
       if (!profileKey(k)) { throw new Error('invalid frozen profile'); }
       out.frozen[k] = anchor(v.frozen[k]);
@@ -82858,7 +83459,7 @@ module.exports = {
     return bytes;
   }
   function acceptRestraints(doc, bytes) {
-    state.frozen = doc.frozen; state.silenced = doc.silenced;
+    state.frozen = doc.frozen; state.silenced = doc.silenced; state.banished = doc.banished;
     restraintRevision = doc.revision; restraintBytes = bytes; restraintsReady = true;
     g.__thornswoodRestraintBookKnown = restraintFile;
     restraintWipes = doc.clearedWipes;
@@ -82888,7 +83489,7 @@ module.exports = {
     if (!restraintReady()) { return false; }
     try {
       if (readRestraintBytes() !== restraintBytes) { throw new Error('restraint book changed outside its current writer'); }
-      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, clearedWipes: restraintWipes });
+      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, banished: state.banished, clearedWipes: restraintWipes });
       change(doc);
       doc = restraintDocument(doc);
       var next = encodeRestraints(doc);
@@ -82925,15 +83526,18 @@ module.exports = {
       var unseen = wipes.filter(function (id) { return restraintWipes.indexOf(id) === -1; });
       var freezes = Object.keys(state.frozen).filter(function (pid) { return unseen.length || who.profile(pid); });
       var silences = Object.keys(state.silenced).filter(function (pid) { return who.profile(pid); });
+      // A way back is a place, so a banishment goes with the freezes at a wipe.
+      var banished = Object.keys(state.banished).filter(function (pid) { return unseen.length || who.profile(pid); });
       var saved = true;
-      if (freezes.length || silences.length || unseen.length) {
+      if (freezes.length || silences.length || banished.length || unseen.length) {
         saved = saveRestraints(function (doc) {
           freezes.forEach(function (pid) { delete doc.frozen[pid]; });
           silences.forEach(function (pid) { delete doc.silenced[pid]; });
+          banished.forEach(function (pid) { delete doc.banished[pid]; });
           doc.clearedWipes = doc.clearedWipes.concat(unseen);
         });
       }
-      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, wipes: unseen.length } };
+      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, banished: banished.length, wipes: unseen.length } };
     });
   }
   // Bans made here, until the door's next list carries them; and who is
@@ -83462,10 +84066,11 @@ module.exports = {
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { sayTo(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
-    // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
-    var cairn = g.__thornswoodSoulCairn;
-    var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
-    if (dead) { sayTo(caller, dead + ' No movement was requested.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475) and the banished in
+    // their realm (#9812); anybody else may be brought in.
+    var banish = g.__thornswoodBanish;
+    var bound = banish ? banish.refuseMove(movedPid, dest.desc) : '';
+    if (bound) { sayTo(caller, bound + ' No movement was requested.'); return false; }
     if (!restraintReady()) { sayTo(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
@@ -84352,7 +84957,7 @@ module.exports = {
     }
 
     var me = actorId ? nameOf(actorId) : ('profile ' + pid);
-    if (['/freeze', '/unfreeze', '/silence', '/unsilence'].indexOf(word) !== -1 && !restraintReady()) {
+    if (['/freeze', '/unfreeze', '/silence', '/unsilence', '/banish', '/unbanish'].indexOf(word) !== -1 && !restraintReady()) {
       tell(pid, 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.');
       return true;
     }
@@ -84479,6 +85084,11 @@ module.exports = {
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));
     }
+    // Held in a realm for a set time (#9812): the banish block answers it.
+    if (word === '/banish' || word === '/unbanish') {
+      if (!g.__thornswoodBanish) { tell(pid, 'Banishing is not running on this server right now. Nothing was done.'); return true; }
+      return g.__thornswoodBanish.command(word, pid, me, takePerson(words));
+    }
     var them = gotoPerson || takePerson(words);
     if (gotoPerson && gotoPerson.actorId && gotoPerson.rest.length) {
       tell(pid, 'Use a single character number for the destination.');
@@ -84587,6 +85197,7 @@ module.exports = {
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
@@ -84840,6 +85451,324 @@ module.exports = {
   slog('ready: the dead for good arrive at ' + ARRIVAL.desc + ' ' + ARRIVAL.pos.map(Math.round).join(','));
 })();
 // ==== end thornswood soul cairn ====
+// ---------------------------------------------------------------------------
+// /BANISH: HELD IN A REALM FOR A SET TIME, INSTEAD OF A BAN (#9812).
+//
+//    /banish <person> <realm> <how long> <why>   this one character: into the
+//                                  Misty Grove or Pelagius' Mind, for 30m, 2h,
+//                                  3d, 1w or forever
+//    /unbanish <person>            ends it now, also for somebody who has left
+//
+// Patrick, 21 Dec 2026 (q-9767-realm-sentence, A): staff hold somebody in one
+// of the realms only a quest leads into (REALMS in teleport.ts, #9767), timed
+// on the real clock like /ban. It is on the one character; the account's
+// others can still play. When it ends they go back to where they were taken
+// from.
+//
+// WHERE IT IS KEPT: in the staff block's restraint book, beside the freezes
+// and the silences (staff.ts), so a restart, a hot reload and logging out
+// change nothing, and staff are told nothing was done when it could not be
+// saved. One row a character: { realm, until (0 is for good), by, why, from },
+// from being where they go back to, or null while they have not been taken
+// yet (banished while away, or still making the character). Somebody who
+// already stood in the realm when it began goes back to where a death there
+// would wake them, since going back to the realm would leave them in it.
+//
+// HOW IT KEEPS THEM THERE is how the Soul Cairn keeps the dead for good
+// (#7475): by what moves people, not by noticing them outside and moving them
+// back.
+//   - the first time this session a held one is seen in the world outside the
+//     realm, it is taken to the arrival, once;
+//   - dying, dead at login, /stuck, /tp, /tpto and every staff move ask
+//     __thornswoodBoundTo below, which answers for the dead for good first and
+//     for the banished after;
+//   - the realm's own door out (EXITS) refuses their press (refuseDoor).
+//   One the tick finds outside after its arrival was moved by something that
+//   does not ask: the log says where it stood, once, and nothing moves it, so
+//   the cause is found and fixed there.
+//
+// A freeze or a PK outranks it: somebody frozen is not banished until staff
+// let them go, and one that ends meanwhile waits for the same.
+// ---------------------------------------------------------------------------
+// ==== thornswood banish ====
+(function () {
+  'use strict';
+  var g = globalThis;
+  var TICK_MS = 1000;
+  var WHY_MOST = 300;
+  var LAST_DATE = 8.64e15;          // the last moment a Date holds
+
+  /* What people call each realm, and the doors that lead out of it: the
+     Misty Grove's own door to Morvunskar, which Skyrim.esm leaves switched on.
+     No door leads out of Pelagius' Mind. */
+  var WORDS = {
+    'misty grove': ['misty grove', 'the misty grove', 'misty', 'grove'],
+    "pelagius' mind": ['pelagius mind', 'pelagiuss mind', 'mind of pelagius', 'pelagius']
+  };
+  var EXITS = { 'misty grove': ['3dc3f:Skyrim.esm'], "pelagius' mind": [] };
+
+  /* By actor, kept across a hot reload: who has been placed this session, who
+     was said to stand outside, and whose end could not be done or saved, which
+     waits for their next session or a reload rather than being tried again
+     every second. */
+  var state = g.__thornswoodBanishState || (g.__thornswoodBanishState = {});
+  ['placed', 'saidOutside'].forEach(function (m) { if (!state[m]) { state[m] = {}; } });
+  state.unfinished = {};
+  var pruneFailed = false;
+
+  function blog(text) { log('banish: ' + text); }
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function staff() { return g.__thornswoodStaff || null; }
+  function book() { var s = staff(); return (s && s.state && s.state.banished) || {}; }
+  function tell(pid, text) { var s = staff(); if (s && pid) { s.tell(pid, text); } }
+
+  function realmOf(key) {
+    var r = g.__thornswoodRealms, list = (r && r.list) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
+    return null;
+  }
+  /* The spot somebody arrives on, or null when the load order does not say. */
+  function arrivalOf(key) {
+    var realm = realmOf(key), spot = realm ? g.__thornswoodRealms.spot(realm) : null;
+    return spot ? { desc: realm.desc, pos: spot.pos.slice(), rot: spot.rot.slice() } : null;
+  }
+  function nameOf(key) { var r = realmOf(key); return r ? r.name : key; }
+  function inRealm(key, desc) { var r = realmOf(key); return !!r && lower(r.desc) === lower(desc); }
+
+  /* The row that holds this character now, or null: over, or never banished. */
+  function rowOf(pid, now) {
+    var b = book(), n = Number(pid) || 0;
+    if (!(n > 0) || !Object.prototype.hasOwnProperty.call(b, n)) { return null; }
+    return (b[n].until === 0 || b[n].until > now) ? b[n] : null;
+  }
+  function untilText(row) { return staff().untilText(row.until); }
+
+  // --------------------------------------------- who may not leave, and where --
+  /*
+    WHERE SOMEBODY IS BOUND, for everything that moves people: null for nearly
+    everybody, else { name, arrival, inIt(desc), refusal, wake() }. The dead
+    for good are the Soul Cairn block's; the banished are this one's.
+  */
+  function boundTo(pid) {
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.holds(pid)) {
+      return { name: 'where the dead arrive in the Soul Cairn', how: 'soul cairn', arrival: cairn.ARRIVAL,
+               inIt: cairn.inIt, refusal: cairn.REFUSED, wake: cairn.wake };
+    }
+    var row = rowOf(pid, Date.now());
+    var arrival = row ? arrivalOf(row.realm) : null;
+    if (!arrival) { return null; }
+    return {
+      name: 'the way into ' + nameOf(row.realm), how: 'banished', arrival: arrival,
+      inIt: function (desc) { return inRealm(row.realm, desc); },
+      refusal: 'That character is banished to ' + nameOf(row.realm) + ' ' + untilText(row) + ', and stays there until then or until staff end it.',
+      wake: function () {
+        return { destination: nameOf(row.realm), slot: 'arrival', cell: arrival.desc, desc: arrival.desc,
+                 pos: arrival.pos.slice(), rot: arrival.rot.slice(), hold: null, crimeFaction: null,
+                 reason: 'banished', via: 'banish' };
+      }
+    };
+  }
+  /* '' when this profile may be moved to desc, else the sentence that says why not. */
+  function refuseMove(pid, desc) {
+    var bound = boundTo(pid);
+    return (!bound || bound.inIt(desc)) ? '' : bound.refusal;
+  }
+  /* A press on the realm's own way out by somebody held in it: the line that
+     refuses it, or '' to let the press through. */
+  function refuseDoor(refrId, actorId) {
+    var b = book(), any = false;
+    for (var k in b) { if (Object.prototype.hasOwnProperty.call(b, k)) { any = true; break; } }
+    if (!any) { return ''; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return ''; }
+    var row = rowOf(pid, Date.now());
+    if (!row || !(EXITS[row.realm] || []).some(function (d) { return idOf(d) === Number(refrId); })) { return ''; }
+    return 'You are banished to ' + nameOf(row.realm) + ' ' + untilText(row) + '. This way does not open for you.';
+  }
+
+  // ------------------------------------------------------- taken, and back --
+  function placeOf(actorId) {
+    try {
+      var desc = mp.get(actorId, 'worldOrCellDesc'), pos = mp.get(actorId, 'pos'), rot = mp.get(actorId, 'angle');
+      if (typeof desc !== 'string' || !desc || !vector(pos) || !vector(rot)) { return null; }
+      return { desc: desc, pos: pos.slice(), rot: rot.slice() };
+    } catch (e) { return null; }
+  }
+  function vector(v) { return Array.isArray(v) && v.length === 3 && v.every(function (n) { return typeof n === 'number' && isFinite(n); }); }
+  function moveTo(actorId, where) {
+    mp.set(actorId, 'locationalData', { cellOrWorldDesc: where.desc, pos: where.pos.slice(), rot: where.rot.slice() });
+    var stuck = g.__thornswoodStuck;
+    if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
+  }
+  /* Where they go back to when it ends: where they stand, or, for one already
+     in the realm, where a death there wakes. */
+  function wayBack(key, here, actorId) {
+    if (!inRealm(key, here.desc)) { return here; }
+    var a = resolveArrival({ desc: here.desc, pos: here.pos, cameIn: cameInOf(actorId) });
+    return a ? { desc: a.desc, pos: a.pos.slice(), rot: a.rot.slice() } : null;
+  }
+  function creating(actorId) {
+    var cc = g.__thornswoodChargen;
+    try { return !!(cc && typeof cc.inCreation === 'function' && cc.inCreation(actorId)); } catch (e) { return false; }
+  }
+  function dead(actorId) { try { return !!mp.get(actorId, 'isDead'); } catch (e) { return false; } }
+
+  /* The first time this session a held one is seen in the world, once. */
+  function arrive(pid, actorId, row) {
+    var here = placeOf(actorId);
+    if (!here) { return; }
+    state.placed[actorId] = pid;
+    var arrival = arrivalOf(row.realm);
+    if (!arrival) { blog('profile ' + pid + ' is banished to ' + nameOf(row.realm) + ', which this load order does not hold; nothing moved'); return; }
+    if (!row.from) {
+      // Where they were taken from, saved before the move, so the end finds it.
+      var back = wayBack(row.realm, here, actorId);
+      var why = staff().restraintSaveWhy(function (doc) { doc.banished[pid].from = back; });
+      if (why) { blog('profile ' + pid + ' was not taken to ' + nameOf(row.realm) + ': ' + why); return; }
+    }
+    if (!inRealm(row.realm, here.desc)) {
+      try { moveTo(actorId, arrival); }
+      catch (e) { blog('profile ' + pid + ' could not be taken to ' + nameOf(row.realm) + ': ' + e); return; }
+      blog('profile ' + pid + ' taken from ' + here.desc + ' ' + here.pos.map(Math.round).join(',') + ' to ' + nameOf(row.realm));
+    }
+    tell(pid, 'Staff have banished this character to ' + nameOf(row.realm) + ' ' + untilText(row) + ': ' + row.why + '. ' +
+              'Dying or /stuck does not get you out, and /helpme still reaches staff. When it ends you are taken back. ' +
+              'You can still play your other characters.');
+  }
+
+  /* It is over: back, then the row goes. Moved first, so a row that could not
+     be taken out finds them outside the realm next time and only goes. */
+  function finish(pid, actorId, row) {
+    var here = placeOf(actorId);
+    if (!here || state.unfinished[actorId]) { return; }
+    state.unfinished[actorId] = true;
+    var moved = !!row.from && inRealm(row.realm, here.desc);
+    if (moved) {
+      try { moveTo(actorId, row.from); }
+      catch (e) { blog('profile ' + pid + ' could not be taken back from ' + nameOf(row.realm) + ': ' + e); return; }
+    }
+    delete state.placed[actorId];
+    delete state.saidOutside[actorId];
+    var why = staff().restraintSaveWhy(function (doc) { delete doc.banished[pid]; });
+    if (why) { blog('profile ' + pid + ' is no longer banished, and the row stays for now: ' + why); return; }
+    delete state.unfinished[actorId];
+    tell(pid, 'Your banishment to ' + nameOf(row.realm) + ' is over.' + (moved ? ' You have been taken back.' : ''));
+    blog('profile ' + pid + ' is no longer banished to ' + nameOf(row.realm) +
+         (moved ? ': back to ' + row.from.desc + ' ' + row.from.pos.map(Math.round).join(',') : ''));
+  }
+
+  /* Once a second, and nothing at all while nobody is banished. */
+  function tick() {
+    var b = book(), held = Object.keys(b);
+    if (!held.length) { return; }
+    var s = staff(), now = Date.now(), all = [], here = {};
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    var cairn = g.__thornswoodSoulCairn;
+    all.forEach(function (a) {
+      here[a] = true;
+      var pid = 0;
+      try { pid = Number(mp.get(a, 'profileId')) || 0; } catch (e) { pid = 0; }
+      if (!Object.prototype.hasOwnProperty.call(b, pid) || !(pid > 0)) { return; }
+      // Not in the world yet, dead and about to wake, held by a freeze, or
+      // dead for good: each has its own place until it is done.
+      if (creating(a) || dead(a) || s.state.frozen[pid] || (cairn && cairn.holds(pid))) { return; }
+      var row = rowOf(pid, now);
+      if (!row) { finish(pid, a, b[pid]); return; }
+      if (state.placed[a] !== pid) { arrive(pid, a, row); return; }
+      if (state.saidOutside[a]) { return; }
+      var at = placeOf(a);
+      if (at && !inRealm(row.realm, at.desc)) {
+        state.saidOutside[a] = true;
+        blog('profile ' + pid + ' is banished to ' + nameOf(row.realm) + ' and stands outside it at ' + at.desc + ' ' +
+             at.pos.map(Math.round).join(',') + ', moved there by something that does not ask where it is bound');
+      }
+    });
+    ['placed', 'saidOutside', 'unfinished'].forEach(function (m) {
+      for (var k in state[m]) { if (!here[k]) { delete state[m][k]; } }
+    });
+    // Over before they were ever taken there: nothing to take back.
+    if (pruneFailed) { return; }
+    var never = Object.keys(book()).filter(function (k) { return !book()[k].from && !rowOf(k, now); });
+    if (never.length) { pruneFailed = !!s.restraintSaveWhy(function (doc) { never.forEach(function (k) { delete doc.banished[k]; }); }); }
+  }
+
+  // ------------------------------------------------------------- commands --
+  /* The realm at the front of these words, and what is left of them. */
+  function takeRealm(words) {
+    function plain(ws) { return ws.join(' ').toLowerCase().replace(/['\u2019]/g, '').trim(); }
+    for (var n = Math.min(3, words.length); n >= 1; n--) {
+      var said = plain(words.slice(0, n));
+      for (var key in WORDS) {
+        if (WORDS[key].indexOf(said) !== -1) { return { key: key, rest: words.slice(n) }; }
+      }
+    }
+    return { key: '', rest: words };
+  }
+
+  /* From the staff block, after it checked the role, the proof and the book. */
+  function command(word, pid, me, them) {
+    var s = staff();
+    if (!them.pid) { tell(pid, them.why); return true; }
+    if (s.samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
+    var now = Date.now(), old = book()[them.pid];
+    if (word === '/unbanish') {
+      if (!rowOf(them.pid, now)) { tell(pid, them.name + ' is not banished.'); return true; }
+      var where = nameOf(old.realm);
+      var whyU = s.restraintSaveWhy(function (doc) { doc.banished[them.pid].until = now; });
+      if (whyU) { tell(pid, whyU); return true; }
+      tell(pid, them.name + ' is no longer banished. ' + (them.actorId
+        ? 'They are being taken back to where they were.'
+        : 'They are taken back to where they were when that character next comes into the world.'));
+      s.record('unbanish', pid, me, them.pid, them.name, 'from ' + where, 0);
+      tick();
+      return true;
+    }
+    var realm = takeRealm(them.rest || []);
+    var minutes = s.banLength(realm.rest[0]);
+    var why = realm.rest.slice(1).join(' ').trim().slice(0, WHY_MOST);
+    if (!realm.key || minutes < 0 || !why) {
+      tell(pid, 'Say where, how long and why: /banish ' + them.name + ' misty grove 3d spamming the market. ' +
+                'Where is misty grove or pelagius\' mind. How long is 30m, 2h, 3d, 1w or forever.');
+      return true;
+    }
+    if (!arrivalOf(realm.key)) { tell(pid, 'This server\'s load order does not say where somebody arrives in ' + nameOf(realm.key) + ', so nothing was done.'); return true; }
+    if (s.state.frozen[them.pid]) { tell(pid, them.name + ' is frozen in place. /unfreeze ' + them.name + ' first.'); return true; }
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.holds(them.pid)) { tell(pid, cairn.REFUSED); return true; }
+    var until = minutes ? now + minutes * 60000 : 0;
+    if (until > LAST_DATE) { tell(pid, 'That is longer than a date can say. Use forever. Nothing was done.'); return true; }
+    // Banished again: the new realm, length and reason, and still back to
+    // where they were first taken from.
+    var from = (old && old.from) || null;
+    if (!from && them.actorId && !creating(them.actorId)) {
+      var here = placeOf(them.actorId);
+      from = here ? wayBack(realm.key, here, them.actorId) : null;
+    }
+    var row = { realm: realm.key, until: until, by: pid, why: why, from: from };
+    var no = s.restraintSaveWhy(function (doc) { doc.banished[them.pid] = row; });
+    if (no) { tell(pid, no); return true; }
+    if (them.actorId) { delete state.placed[them.actorId]; delete state.saidOutside[them.actorId]; }
+    tell(pid, 'Banished ' + them.name + ' to ' + nameOf(realm.key) + ' ' + s.untilText(until) + '. ' +
+              (them.actorId ? '' : 'They are taken there when that character next comes into the world. ') +
+              'Their other characters can still play. /unbanish ' + them.name + ' ends it sooner.');
+    var said = 'to ' + nameOf(realm.key) + ' ' + s.untilText(until) + ': ' + why;
+    s.record('banish', pid, me, them.pid, them.name, said, 0);
+    s.noteCall({ profileId: them.pid, name: them.name, byProfileId: pid, byName: me, text: 'Banished ' + said }, function (ok, v) {
+      if (!ok) { tell(pid, 'They are banished, but the site did not keep the note of it on their record: ' + v + '.'); }
+    });
+    tick();
+    return true;
+  }
+
+  if (g.__thornswoodBanishTimer) { clearInterval(g.__thornswoodBanishTimer); }
+  g.__thornswoodBanishTimer = setInterval(guard('banishTick', tick), TICK_MS);
+
+  g.__thornswoodBoundTo = boundTo;
+  g.__thornswoodBanish = { command: command, refuseMove: refuseMove, refuseDoor: refuseDoor, tick: tick, takeRealm: takeRealm, EXITS: EXITS, state: state };
+  blog('ready: ' + Object.keys(WORDS).map(nameOf).join(' and '));
+})();
+// ==== end thornswood banish ====
 // ==== thornswood equipment testing repair ====
 (function () {
   'use strict';
@@ -88589,6 +89518,23 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   if(!ledger || ledger.version!==2 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
     throw new Error('Saved merchant ledger cannot be verified');
   const references=new Map(Array.from(catalogue.values()).map(identity=>[identity.reference,identity]));
+  // A trader the history names that the saved ledger has no entry for joined
+  // the guild after the ledger was first written (the roster grows: #9606
+  // named eight townspeople, and Dev's ledger held the 249 before them). It
+  // starts as null, which is what a trader nobody has traded with is (the
+  // first trade gives it its starting purse, prepareState), the same entry a
+  // first start or a wipe writes for every trader. Only the alpha roster
+  // allows a null purse for an active trader, so only it lets one join. An
+  // entry the history does not name is still refused below: a ledger never
+  // loses a trader.
+  if(data.merchantRoster && data.merchantRoster.worldMode==='alpha') {
+    let joined=false;
+    const entries=Object.assign({},ledger.entries);
+    for(const reference of references.keys()) {
+      if(!Object.prototype.hasOwnProperty.call(entries,reference)) {entries[reference]=null;joined=true;}
+    }
+    if(joined) ledger=Object.assign({},ledger,{entries});
+  }
   if(Object.keys(ledger.entries).length!==references.size) throw new Error('Saved merchant ledger manifest cannot be verified');
   for(const reference of Object.keys(ledger.entries)) {
     const saved=ledger.entries[reference];
@@ -88905,9 +89851,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       }
       if(cuffs.cuffedBy(actor)){staff.tell(pid,'You are cuffed, so you cannot teleport yourself.');return true;}
       if(property.lockedJailHere(actor,pid)){staff.tell(pid,'A guard has a cell locked here, so you cannot teleport out of this jail.');return true;}
-      // The dead for good stay in the Soul Cairn (#7475).
-      var cairn=g.__thornswoodSoulCairn,dead=cairn&&cairn.refuseMove?cairn.refuseMove(pid,to.desc):'';
-      if(dead){staff.tell(pid,dead);return true;}
+      // The dead for good stay in the Soul Cairn (#7475), the banished in their realm (#9812).
+      var banish=g.__thornswoodBanish,bound=banish?banish.refuseMove(pid,to.desc):'';
+      if(bound){staff.tell(pid,bound);return true;}
       mp.set(actor,'locationalData',{cellOrWorldDesc:to.desc,pos:to.pos,rot:to.rot});
       var confirmed=place(actor);
       if(confirmed.desc!==to.desc||confirmed.pos.some(function(n,i){return n!==to.pos[i];})){
@@ -88950,6 +89896,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
 */
 const THALMOR_PATROL_WORLD='3c:Skyrim.esm';
 const THALMOR_PATROL_CITY_CLEARANCE=8192;
+// A summoned creature's leash (#9538). It follows its caster (policy.follow),
+// which has no home and so no leash; this is only the row's, as a pet's is.
+const SUMMON_LEASH=2048;
 /*
   SHOP HOURS (#4641). A guild trader keeps its post from 8 AM to 8 PM on the
   server's game clock (the hour each person's sky shows: GameClock.h in the
@@ -89161,6 +90110,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   }
   api.makeProperty('thornswoodNpcHome',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   api.makeProperty('thornswoodNpcCommanded',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A creature a person summoned (#9538) carries {caster}, set by the
+  // summons block (summons.ts) with a temporary commanded marker, before
+  // admission. Its home is wherever its caster stands (the runtime moves it).
+  api.makeProperty('thornswoodNpcSummon',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   // A Thalmor patrol member (#1390) carries {road, slot}, set by the patrol
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
@@ -89293,9 +90246,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // authority and a saved home without joining a natural habitat cap.
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
         const petMark=kept ? null : call('get',id,'thornswoodNpcPet');
+        // A summon (#9538): never kept, and follows its caster the way a pet
+        // follows its owner (#8109), but fights.
+        const summoned=!kept && !petMark && call('get',id,'thornswoodNpcSummon');
         if(petMark && typeof petMark==='object' && petMark.run===marker.run) {
           rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 && petMark.stay!==true ? petMark.owner>>>0 : 0};
           rule.row[4]=PET_LEASH;
+        } else if(summoned && typeof summoned==='object' && Number.isInteger(summoned.caster) && summoned.caster>0) {
+          rule.summon=summoned.caster;rule.row[4]=SUMMON_LEASH;
         }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
@@ -89339,6 +90297,9 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    // A summon follows its caster by the pets' own route (#8109), and is not
+    // docile: it fights what fights its caster (#9538).
+    if(rule.summon) {policy.summon={caster:rule.summon};policy.follow=rule.summon;}
     // A guild trader keeps shop hours (#4641): from SHOP_HOURS.from to
     // SHOP_HOURS.to on the server's game clock it stays at its post, the
     // place it was set to trade from, and the runtime walks it back there
@@ -90677,6 +91638,45 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       }
     }
   }
+  /*
+    SUMMONS (#9538). A summoned creature fights what fights its caster:
+    the nearest NPC within SIGHT of the caster whose fight is with the
+    caster or with the creature, or who would start one with the caster
+    (hostile(), the game's own rule, the aggro radius included). It never
+    starts a fight with a person; one who strikes it is fought back like
+    any blow (combatTarget, in update). With nobody to fight it follows its
+    caster the way a pet follows its owner: its policy's follow names the
+    caster (npc-population-policy.ts), and followPlan takes it there.
+  */
+  function sideOf(other) {
+    const summon=other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || null : other.state;
+  }
+  // Whose side a target is on, read now: a summon's is its caster's.
+  function liveSide(id,live) {
+    const other=actors.get(id),summon=other && other.policy && other.policy.summon;
+    return summon ? humans.get(summon.caster) || {factions:[],isHuman:false} : factionData(live);
+  }
+  function casterFoe(a,casterId,caster) {
+    let target=0,targetState=null,best=Infinity;
+    const x=Math.floor(caster.pos[0]/512),y=Math.floor(caster.pos[1]/512);
+    let inspected=0;
+    search: for(let dx=-3;dx<=3;dx++) for(let dy=-3;dy<=3;dy++) {
+      for(const id of npcTiles.get(caster.cellOrWorld+':'+(x+dx)+':'+(y+dy)) || []) {
+        if(id===a.id) continue;
+        const other=actors.get(id);
+        if(!other || other.state.isDead || other.state.isDisabled || sideOf(other)===caster) continue;
+        const near=distance(other.pos,caster.pos);
+        if(near>SIGHT) continue;
+        const fights=(other.mode==='combat' && (other.target===casterId || other.target===a.id)) ||
+          hostile(other.state,caster,near);
+        const d=distance(other.pos,a.pos);
+        if(fights && d<best) {target=id;targetState=other.state;best=d;}
+        if(++inspected>=48) break search;
+      }
+    }
+    return {target,targetState};
+  }
   function update(a,longest) {
     const at=now(),elapsed=Math.min(longest,Math.max(0,at-a.last));a.last=at;
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
@@ -90689,6 +91689,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // 60 in every mode and every game played a walk, so a chase was a walk.
     if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
       throw new Error('Invalid NPC movement speeds');
+    // A summoned creature (#9538): whose side it is on, and its caster now.
+    const summon=a.policy && a.policy.summon;
+    const caster=summon ? humans.get(summon.caster) : null;
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
@@ -90758,7 +91761,9 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const docile=!!(a.policy && a.policy.docile);
     if(docile) {
       // A pet or a stray (#8109): no fight of its own, and none to answer.
-    } else if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
+    // A summon never turns on its caster, whatever blow it took (#9538).
+    } else if(s.combatTarget && s.combatTarget!==(summon && summon.caster) &&
+        (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
       targetState=humans.get(target) || actors.get(target).state;
@@ -90766,6 +91771,8 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       target=a.target;
       engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
+    } else if(summon) {
+      if(caster) ({target,targetState}=casterFoe(a,summon.caster,caster));
     } else {
       let best=Infinity;
       for(const [id,h] of humans) {
@@ -90784,7 +91791,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           // Nobody's prey: a pet, or a stray waiting to be tamed (#8109).
           if(other.policy && other.policy.docile) continue;
           const d=distance(other.pos,a.pos);
-          if(d<best && hostile(s,other.state,d)) {target=id;targetState=other.state;best=d;}
+          // A summon is fought as its caster is (#9538): it has no side of
+          // its own, so whoever would fight its caster fights it.
+          const side=sideOf(other);
+          if(side && d<best && hostile(s,side,d)) {target=id;targetState=other.state;best=d;}
           if(++inspected>=32) break search;
         }
       }
@@ -90805,7 +91815,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         why=!validState(live) ? 'its state did not read' : lostTarget(a,live,room,true);
         if(why) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {
+        else if(!retaliation && !summon && !hostile(s,liveSide(target,live),distance(a.pos,live.pos),engaged)) {
           why='it is no longer hostile';target=0;targetState=null;
         }
         else targetState=live;
@@ -90879,10 +91889,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // until 30 Nov 2026 an NPC wandered with it out after its first fight.
       if(a.mode!=='ambient' && a.mode!=='return') nativeCall('sheatheNpcWeapon',a.id);
       a.target=0;
-      // A fight that carried it out of its home circle ends with the walk
-      // back (#8985), the way the game's own actors go back to where they
-      // were after one.
+      // A summon has no home of its own: withinHome holds wherever it is,
+      // and the next step's followPlan takes it back to its caster (#9538).
       if(!withinHome(a,a.pos)) {
+        // A fight that carried it out of its home circle ends with the walk
+        // back (#8985), the way the game's own actors go back to where they
+        // were after one.
         if(a.mode!=='return' || !a.path.length) {
           const route=routeHome(a);
           if(!route) throw new Error('No walkable way back into the home leash');
@@ -93992,6 +95004,11 @@ function createMerchantTrading(deps) {
     return JSON.stringify([human.desc,human.profileId,human.lifeGeneration,human.runtimeIdentity]);
   }
 
+  function rumourFor(reference) {
+    var rumours=typeof deps.rumours==='function' && deps.rumours();
+    try { return rumours && typeof rumours.rumour==='function' ? String(rumours.rumour(reference) || '') : ''; } catch (error) { return ''; }
+  }
+
   function questView(actorId,merchantId) {
     var quests=typeof deps.quests==='function' && deps.quests();
     return (quests ? quests.describe(actorId,merchantId) : []).concat(commissions.view(actorId,merchantId));
@@ -94137,6 +95154,8 @@ function createMerchantTrading(deps) {
       keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
       supply: supply,
       quests: questView(actorId,merchantId),
+      // What talk in the shop is of today (#8113, dungeon-rumours.ts).
+      rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
@@ -94150,6 +95169,8 @@ function createMerchantTrading(deps) {
     var copy = Object.assign({}, view);
     delete copy.at;
     delete copy.note;
+    // The day's rumour turning over is not a change to the trade.
+    delete copy.rumour;
     return JSON.stringify(copy);
   }
 
@@ -94790,6 +95811,7 @@ function installMerchantTrading(env) {
     },
     suspended: env.suspended,
     quests: function () { return g.__thornswoodQuests; },
+    rumours: function () { return g.__thornswoodDungeonRumours; },
     resolve: function (name) {
       var fn = g.__thornswoodResolveItem;
       if (typeof fn !== 'function') return null;
@@ -96828,6 +97850,231 @@ try {
 // NPC startup, where the merchant purses are read (#2652), is the last.
 if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__thornswoodReleaseWaiting(); }
 
+/*
+  SUMMONED CREATURES ARE THE SERVER'S (#9538).
+
+  Playtest 15 (18 Dec 2026): "tried summoning a dremora with Sanguine Rose
+  but it either didnt work or the dremora was invisible". Measured that
+  night and in the fork at the commit engine\skymp pins:
+
+  - A summon was only ever each game's own. Skyrim's SummonCreature effect
+    makes the creature in the caster's game, the server never hears of it,
+    and the engine's world cleaner (worldCleanerService.ts) takes every
+    actor the server does not own out of each game, one a frame: the
+    caster's front log lists its removals ("world cleaner removed ... not
+    the server's"). So a summon flashed and went, nobody else ever saw it,
+    and its blows could not count, being from an actor the server does not
+    know. Every conjured creature the progression grants (Conjure Familiar,
+    the atronachs, the Dremora Lord) was the same.
+  - The Sanguine Rose is a staff, and a staff casts its enchantment. The
+    platform looked every cast up as a spell and dropped the rest, so the
+    server heard nothing of it (fork, Refs this issue: a staff's cast now
+    reaches the server, from the hand that holds it).
+
+  So the server makes the creature. On every cast the engine accepts
+  (mp.onSpellCast, skill-perks.ts calls cast below), each effect of the
+  spell, scroll or staff enchantment is read; the first that summons a
+  creature places that creature beside its caster, as a server actor every
+  game near draws, for the effect's own duration. Thornswood-Last.esp turns
+  every summoning effect of the load order into one that summons nothing in
+  anybody's own game (scripts/mods/Build-LastPlugin.py, item 11), keeping
+  its creature, so the server's is the only one: an effect summons when its
+  archetype is SummonCreature (18), or Script (1) naming a creature, which
+  is how the Last plugin leaves it.
+
+  The creature is a temporary commanded spawn (#2623) that also carries
+  thornswoodNpcSummon {caster}: the NPC population gives it a home that is
+  its caster (npc-population-policy.ts), and the NPC runtime walks it after
+  its caster and has it fight what fights its caster
+  (npc-server-runtime.ts, "SUMMONS"). It is sent away (removeSpawned) when
+  its time is up, when it dies, when its caster casts another, falls, or
+  leaves, and is moved beside its caster when its caster goes through a
+  door or further than its leash, as the game's own summon follows. One a caster:
+  the game's own limit without its Twin Souls perk, which nobody here holds.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var SCRIPT = 1, SUMMON_CREATURE = 18;
+  var MARK = 'thornswoodNpcSummon';
+  // Set down this far in front of the caster, turned to face them.
+  var AHEAD = 100;
+  // Further than this from its caster in the same place, it is moved
+  // beside them: the population's SUMMON_LEASH, less a step.
+  var TOO_FAR = 1900;
+  // A summon whose effect names no duration (a mod's) lasts the game's
+  // usual minute.
+  var USUAL_SECONDS = 60;
+
+  // caster id -> { id, creature, until (ms), cell }. On globalThis, so a
+  // gamemode reload keeps the summons standing and still sends them away.
+  var byCaster = g.__thornswoodSummonsByCaster || new Map();
+  g.__thornswoodSummonsByCaster = byCaster;
+  var creatureOfEffect = new Map();
+
+  function slog() {
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[summons]');
+    console.log(a.join(' '));
+  }
+  function hex(n) { return (Number(n) >>> 0).toString(16); }
+
+  function lookup(id) {
+    if (!id) { return null; }
+    try { return mp.lookupEspmRecordById(id) || null; } catch (e) { return null; }
+  }
+  function fieldsOf(res) { return (res && res.record && res.record.fields) || []; }
+  function u32(b, at) {
+    if (!b || b.length < at + 4) { return null; }
+    return (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16)) + b[at + 3] * 0x1000000;
+  }
+  function globalOf(res, local) {
+    if (!res || !local || typeof res.toGlobalRecordId !== 'function') { return 0; }
+    try { return Number(res.toGlobalRecordId(local)) || 0; } catch (e) { return 0; }
+  }
+
+  /** The creature an effect summons, or 0. */
+  function creatureOf(effectId) {
+    if (creatureOfEffect.has(effectId)) { return creatureOfEffect.get(effectId); }
+    var res = lookup(effectId), creature = 0;
+    if (res && res.record && res.record.type === 'MGEF') {
+      var data = null;
+      fieldsOf(res).forEach(function (f) { if (String(f.type) === 'DATA' && !data) { data = f.data; } });
+      var archetype = u32(data, 0x40);
+      var named = globalOf(res, u32(data, 0x08));
+      if (named && (archetype === SUMMON_CREATURE || archetype === SCRIPT)) {
+        var npc = lookup(named);
+        if (npc && npc.record && npc.record.type === 'NPC_') { creature = named; }
+      }
+    }
+    creatureOfEffect.set(effectId, creature);
+    return creature;
+  }
+
+  /** The first summon among a cast's effects: { creature, seconds }, or null. */
+  function summonOf(spellId) {
+    var res = lookup(spellId);
+    var type = res && res.record && res.record.type;
+    if (type !== 'SPEL' && type !== 'ENCH' && type !== 'SCRL') { return null; }
+    var fields = fieldsOf(res), effect = 0;
+    for (var i = 0; i < fields.length; i++) {
+      var t = String(fields[i].type);
+      if (t === 'EFID') { effect = globalOf(res, u32(fields[i].data, 0)); continue; }
+      if (t !== 'EFIT' || !effect) { continue; }
+      var creature = creatureOf(effect), duration = u32(fields[i].data, 8);
+      effect = 0;
+      if (creature) { return { creature: creature, seconds: duration > 0 ? duration : USUAL_SECONDS }; }
+    }
+    return null;
+  }
+
+  function isOnline(actorId) {
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return false; }
+    return online.indexOf(actorId) !== -1;
+  }
+  function whereIs(actorId) {
+    try {
+      var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      var pos = mp.get(actorId, 'pos'), angle = mp.get(actorId, 'angle');
+      if (!cell || !Array.isArray(pos) || pos.length < 3) { return null; }
+      return { cell: cell, pos: pos.slice(0, 3), facing: Array.isArray(angle) ? Number(angle[2]) || 0 : 0 };
+    } catch (e) { return null; }
+  }
+
+  function dismiss(casterId, why) {
+    var s = byCaster.get(casterId);
+    if (!s) { return; }
+    byCaster.delete(casterId);
+    if (!removeSpawned(s.id)) {
+      slog('the creature', hex(s.id), 'of', hex(casterId), 'could not be sent away (' + why + '); the log above says why');
+      return;
+    }
+    slog('sent away', hex(s.id), 'of', hex(casterId) + ':', why);
+  }
+
+  /** Where a summon stands beside its caster: in front of them, facing them. */
+  function besideOf(at) {
+    var turn = at.facing / 180 * Math.PI;
+    return {
+      cellOrWorldDesc: at.cell,
+      pos: [at.pos[0] + Math.sin(turn) * AHEAD, at.pos[1] + Math.cos(turn) * AHEAD, at.pos[2]],
+      rot: [0, 0, (at.facing + 180) % 360]
+    };
+  }
+
+  /** Places creature beside casterId for ms; returns its id, or 0 and why. */
+  function place(casterId, creature, ms) {
+    var at = whereIs(casterId);
+    if (!at) { return { id: 0, why: 'the caster has no place' }; }
+    var ref = 0;
+    try {
+      ref = mp.place(creature);
+      mp.set(ref, 'locationalData', besideOf(at));
+      var population = g.__thornswoodNpcPopulation;
+      if (!population) { throw new Error('the NPC population is not running'); }
+      mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
+      mp.set(ref, MARK, { caster: casterId });
+      if (!population.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population refused it'); }
+      if (g.__thornswoodNpcRuntime) { g.__thornswoodNpcRuntime.enroll(ref); }
+    } catch (e) {
+      if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
+      return { id: 0, why: String(e && e.message ? e.message : e) };
+    }
+    byCaster.set(casterId, { id: ref, creature: creature, until: Date.now() + ms, cell: at.cell });
+    return { id: ref, why: '' };
+  }
+
+  /** Every cast the engine accepted, from mp.onSpellCast. */
+  function cast(casterId, spellId) {
+    if (!isOnline(casterId)) { return; }
+    var summon = summonOf(spellId);
+    if (!summon) { return; }
+    dismiss(casterId, 'its caster summoned again');
+    var made = place(casterId, summon.creature, summon.seconds * 1000);
+    if (!made.id) {
+      slog(hex(casterId), 'cast', hex(spellId), 'and its creature', hex(summon.creature), 'could not be made:', made.why);
+      return;
+    }
+    slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
+  }
+
+  /*
+    Once a second: each summon whose time is up, that died, or whose caster
+    fell or left is sent away; one whose caster went through a door or out
+    of its leash is moved to stand beside them again.
+  */
+  function sweep() {
+    var now = Date.now();
+    byCaster.forEach(function (s, casterId) {
+      var dead = false;
+      // Nothing to send away when the server no longer has it at all.
+      try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
+      if (dead) { dismiss(casterId, 'it fell'); return; }
+      if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
+      var casterDead = false;
+      try { casterDead = mp.get(casterId, 'isDead') === true; } catch (e) { casterDead = true; }
+      if (!isOnline(casterId) || casterDead) { dismiss(casterId, 'its caster fell or left'); return; }
+      var at = whereIs(casterId), mine = whereIs(s.id);
+      if (!at || !mine) { return; }
+      var far = at.cell !== mine.cell ||
+        Math.hypot(at.pos[0] - mine.pos[0], at.pos[1] - mine.pos[1], at.pos[2] - mine.pos[2]) > TOO_FAR;
+      if (!far) { return; }
+      // The game's own summon goes through a door with its caster; the
+      // server's goes the same way, by the move the NPC runtime uses.
+      try { mp.set(s.id, 'locationalData', besideOf(at)); }
+      catch (e) { dismiss(casterId, 'it could not follow its caster: ' + (e && e.message ? e.message : e)); return; }
+      s.cell = at.cell;
+      slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
+    });
+  }
+
+  if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
+  g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
+
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster };
+})();
 // ==== thornswood custom quests ====
 /*
   Scarce quests and scene quests, from the two tables on
@@ -98318,8 +99565,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           }
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
-        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds>',text:'Set the guild work abandon wait.'},
-          {word:'/questsettings',role:'admin',syntax:'/questsettings pay <quest-id> <gold> <new|live>',text:'Set the reward for a kill job.'}]
+        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
+          text:'Set the guild work abandon wait, or the reward for a kill job.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});

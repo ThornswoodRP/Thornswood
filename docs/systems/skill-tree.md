@@ -1,8 +1,10 @@
 # Skill tree
 
-The tree is the body and the magicka. It is not the profession. Everybody
-has the same fifteen sub-skills. A profession decides what you can make.
-The tree decides what a point in the body is worth.
+The tree is the body, the fight, the magic and the quiet hand. It is not
+the profession. A profession decides what you can make. The tree decides
+what a point is worth. It has the five tabs Patrick approved as drawn on
+16 Dec 2026: Body (fifteen sub-skills), Combat, Magic, Stealth and
+Unlocks (#9823).
 
 Five points fill a sub-skill. Filling it grants its perk. Points past
 five in one sub-skill are refused.
@@ -79,6 +81,50 @@ every blow deals, and there is no critical hit in that sum. Spending a
 point in Precision says so, and so does the Esc menu. No hit is ever called
 a critical one.
 
+## Combat, Magic and Stealth
+
+The drawing's eighteen skills, five points each like Body (Patrick, 18 Dec
+2026). What a point gives rides the value the game's own Fortify
+enchantments and potions raise, so the server's hits count it the same way
+(#8416): a weapon skill's value multiplies a blow with that weapon, Block
+what a block stops, Light and Heavy armour those pieces' rating, a school's
+power that school's spells. Sneak, Lockpicking and Pickpocket are worked out
+by the game on your own machine.
+
+| Branch | Skill | One point | Filled, the perk | Needs |
+| --- | --- | --- | --- | --- |
+| Combat | One-handed | +5% one-handed damage | Riposte. A hit straight after a block deals 30% more | |
+| Combat | Two-handed | +5% two-handed damage | Cleave. A power attack hits everyone in front of you | |
+| Combat | Archery | +5% bow and crossbow damage | Deadeye. A fully drawn arrow deals 25% more | |
+| Combat | Dual wield | +5% attack speed with two weapons | Flurry. Every fourth swing costs no stamina | Dual wield |
+| Combat | Block | +5% damage blocked | Shield Wall. Blocking stops arrows and bolts entirely | |
+| Combat | Light armour | +5% armour from light pieces | Fleet Foot. All light pieces: no speed lost to weight | |
+| Combat | Heavy armour | +5% armour from heavy pieces | Juggernaut. All heavy pieces: 10% less damage taken | |
+| Combat | Unarmed | +3 fist damage | Iron Fist. A power punch staggers | |
+| Combat | Mounted | +5% damage from the saddle | Charge. A hit at a gallop knocks people down | Fight from the saddle |
+| Magic | Destruction | +5% destruction power | Overload. A fire, frost or shock spell can stagger | the school |
+| Magic | Restoration | +5% healing | Mender. Healing another heals you for a quarter | the school |
+| Magic | Alteration | +5% alteration length | Stoneskin. Armour spells add 20 more | the school |
+| Magic | Conjuration | +5% summon length | Binder. A second summon at once | the school |
+| Magic | Illusion | +5% illusion power | Quiet Casting. Your spells make no sound | the school |
+| Stealth | Sneak | +5% harder to notice | Light Step. Crouched, your steps make no sound | |
+| Stealth | Lockpicking | Picks break 10% less | Locksmith. Expert locks open like Advanced ones | Pick locks |
+| Stealth | Pickpocket | +5% chance | Light Fingers. Take a worn ring or necklace | Pickpocket |
+| Stealth | Backstab | +10% sneak attack damage | Assassin. A sneak attack with a dagger deals triple | Sneak attacks |
+
+Needs is what comes first: an unlock bought on the Unlocks tab, or for a
+school, holding it (a mage's own schools, or one a Master mage taught).
+Points already in a skill stay if that changes.
+
+Where this is (#9823). Every skill is on the tree and in the view the menu
+draws, with its words. Thirteen take points now. Dual wield, Mounted,
+Alteration, Conjuration and Backstab take none yet and say why: what their
+point gives is a value the game does not set yet (attack speed with two
+weapons, a spell's length, sneak attack damage), and Mounted waits for
+fighting from the saddle. The eighteen perks are on the page and marked as
+not in the game yet; a filled skill does not count its perk held until it
+is. #9823 tracks both.
+
 ## Where the points come from
 
 Choosing places points. They cannot be moved.
@@ -117,6 +163,37 @@ Choosing places points. They cannot be moved.
 A class places 1, a profession 2, a half 1. A mage also places 1 per
 school they took. Nobody starts with more than a handful, and no
 sub-skill starts near the cap of 5.
+
+## Changing a class or a profession
+
+The Class and Profession pages of the Esc menu offer the change. The
+first change of each is free. Every later one costs skill points: 5, then 10, then 15, and
+5 more each time (Patrick, 16 and 20 December 2026, #9573). They can
+be made at any time once the character is made.
+
+A change starts the new class or profession at novice with its work at
+0, and the old one's ranks and work go. The tree stays. The points the
+old pick placed come off the tree and come back as free points to
+spend anywhere, and the new pick places none of its own (Patrick,
+20 December 2026, answer A on q-prof-change-points-2). A Miner who
+becomes a Hunter gets the Miner's 1 in Might back as a free point, not
+1 in Precision. Points spent from ranks and from the creation points
+stay where they are, so a change is also a way to earn more points:
+the new ladder hands a point at every rank again.
+
+Keeping the profession and swapping its half (a Blightbrewer becoming a
+Physicker) is a profession change, and costs the same (Patrick, 16
+December 2026). The old profession's recipes and spells go with it, and
+changing back does not bring them back; spells from a tome or an outside
+trade stay, and so do the old profession's unspent spell points, so changing
+back never hands out its starting points again (Patrick, 16 December 2026).
+
+A profession change keeps your outside trades as they are, with the
+Masters who taught them, and they still count as your two (Patrick, 16
+December 2026: no change to them). The new profession cannot be one that
+owns one of your outside trades. A change still needs your sister half's
+Master and any apprentices of yours ended first. A class a Master taught
+you can be taken as your own class only after that teaching is ended.
 
 While you make a character, the class and profession you pick are not
 sent until Confirm, but the Esc menu's Skill tree already shows the points

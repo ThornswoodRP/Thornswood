@@ -93,6 +93,10 @@ _MOD_DID = {
     'pk': 'killed %s for good (PK), quietly',
     # An admin undoing a PK made by mistake (#1010, 29 September).
     'unpk': 'undid the PK of %s, so the character can be played again',
+    # Held in a realm for a set time (#9812); the why names the realm, until
+    # when and the reason.
+    'banish': 'banished %s',
+    'unbanish': 'ended the banishment of %s',
     'note': 'wrote a note on %s',
     'docsave': 'saved page %s',
     'inboxdismiss': 'marked inbox report not doing this: %s',

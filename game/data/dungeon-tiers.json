@@ -1,7 +1,7 @@
 {
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn is every door from outside a place with copies into its rooms: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.",
   "copyIds": {
     "first": "200000",
     "step": "4000"
@@ -398,19 +398,6 @@
             -0.0,
             1.5707985162734985
           ]
-        },
-        "2893f:Skyrim.esm": {
-          "room": "371dd:Skyrim.esm",
-          "pos": [
-            -13484.37890625,
-            -469.65704345703125,
-            1688.04541015625
-          ],
-          "rot": [
-            0.0,
-            0.0,
-            1.5707980394363403
-          ]
         }
       },
       "copies": {
@@ -434,6 +421,12 @@
             "371dd:Skyrim.esm": "234000:Thornswood-Content.esp",
             "371de:Skyrim.esm": "234001:Thornswood-Content.esp"
           }
+        }
+      },
+      "waysOut": {
+        "2893f:Skyrim.esm": {
+          "room": "371dd:Skyrim.esm",
+          "why": "The way out at the top, straight into the sanctum past the Golden Claw's door; a way out only, so no tier pick skips the claw (Patrick's answer A on 13 Dec 2026)."
         }
       }
     },
