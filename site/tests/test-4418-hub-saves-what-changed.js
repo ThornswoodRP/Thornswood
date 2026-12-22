@@ -227,7 +227,7 @@ function press(hub, kind, id) {
     yes('the second tester\'s mark is saved', r.status === 200 && ((readJson(s.dir, 'data/results.json', {}) || {})['test-two'] || {}).status === 'pass');
     r = await request(s.port, 'PUT', '/api/results', as('Aela'), { id: 'test-one', status: 'fail', notes: 'the door stuck', by: 'Aela' });
     const marks = readJson(s.dir, 'data/results.json', {}) || {};
-    yes('the first tester\'s mark is saved', (marks['test-one'] || {}).status === 'fail' &&
+    yes('the first tester\'s mark is saved', r.status === 200 && (marks['test-one'] || {}).status === 'fail' &&
         (marks['test-one'] || {}).notes === 'the door stuck');
     yes('  and the second tester\'s mark is kept', (marks['test-two'] || {}).status === 'pass' && (marks['test-two'] || {}).by === 'Brynja');
 

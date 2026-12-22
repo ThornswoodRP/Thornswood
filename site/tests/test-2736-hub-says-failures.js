@@ -71,7 +71,6 @@ const refused = (status, error) => ({ status, body: { error } });
   hub.id('hubsaid').textContent = '';
   clock.fn(); await hub.settle();
   yes('A8 once, not every half minute', hub.spoken() === '');
-  hub.answer = undefined; hub.answer = () => undefined;
   hub.answer = (p) => (p === '/api/all' ? { status: 200, body: { me: { dev: true, admin: true, name: 'Aela' }, level: { linked: 'admin' },
     linked: LINKED.concat([{ id: '444444444444444444', name: 'Hulda', profiles: [] }]) } } : undefined);
   clock.fn(); await hub.settle();
