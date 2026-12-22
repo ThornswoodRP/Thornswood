@@ -99,7 +99,18 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-menu.js'];
+                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js',
+                    // The Esc menu: what its pages share, a file for each page, and the frame last.
+                    'thornswood-menu-kit.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
+                    'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
+                    'thornswood-menu-tabs.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -938,7 +949,7 @@
 
   /*
     THE SERVER'S OWN RESOURCE PORT, the HTTP beside the game port that serves
-    online.json, server-bases.json and the load order manifest. The rule is
+    online.json and the load order manifest. The rule is
     SkyMp.ResourcePortFor's: 3000 for the main server on 7777, the game port
     plus one for any other, so 7788 for the dev server on 7787.
 
@@ -1167,41 +1178,38 @@
   }
 
   /*
-    KEEP SAYING THE CHOICE UNTIL THE WORLD ACTUALLY LOADS.
+    WATCH THE CHOICE UNTIL THE WORLD LOADS, AND SAY IT ONCE (#8178).
 
-    The page sends its pick to skymp5-client and repeats it every two seconds
-    until something says it heard, because the page is up long before the
-    plugins are: SkyrimPlatform loads index.html at start and runs plugins
-    about fifteen seconds later. That repeat is the only thing covering the
-    gap, and menuChose below was ending it from the wrong side of the room.
+    The page is up long before the plugins are: SkyrimPlatform loads
+    index.html at start and runs plugins about fifteen seconds later. The
+    page sends its pick to skymp5-client, and skymp5-client's AuthService
+    used to act on it only while it waited for one, from authNeeded on. A
+    pick made before that was dropped, the menu went, and the main menu was
+    where you stayed: what a tester reported twice, and what Djinn hit
+    ("click make a new character and then are stuck on the main menu with
+    selector menu gone").
 
-    This plugin is not skymp5-client. Its own browserMessage handler sees the
-    pick, writes the choice file and acks the page, which hides the menu and
-    stops the repeat. skymp5-client's AuthService only acts on that same
-    message while it is waiting for it, and it starts waiting when it gets
-    authNeeded. If the person clicked before that, AuthService's handler
-    returned early, this plugin acked anyway, the page went quiet, and the
-    pick was gone for good. No authAttempt, so no join, so the menu vanishes
-    and the main menu is where you stay. That is what a tester reported twice,
-    and what Djinn hit: "click make a new character and then are stuck on the
-    main menu with selector menu gone".
+    This plugin covered that by saying the pick again every two seconds until
+    the world loaded. A retry over an ordering gap: in a tester's main games
+    of 28 Nov the client took the first one in the same millisecond
+    ("Menu choice received") and every repeat after it fell to the default
+    of AuthService's switch, while each one came back here through menuChose
+    and, until #6713, took the focus from whatever panel was open. AuthService
+    now holds a pick that comes before authNeeded and takes it then (fork
+    pull request 266), so the page's one pick is enough and nothing here
+    says it again.
 
-    So the plugin takes the repeat over rather than ending it. A duplicate
-    costs nothing: once AuthService has taken one it clears its own wait and
-    every later copy falls to `default: break` in its switch.
-
-    __thornswoodInWorld is the flag the tick sets when the world is really
-    there, so arriving is what stops this and not a guess about timing.
+    What is left is the watch: the choice is done when the world is up, when
+    the world loads after the pick (#7098), or when the connection after a
+    return is open (#7473), and those clear the state the pick set. A world
+    that never comes is written down once, with what decides it.
   */
-  const MENU_SAY_EVERY = 2000;
-  const MENU_SAY_FOR = 90000;
+  const MENU_WATCH_FOR = 90000;
   let menuChosenId = 0;
   let menuChosenAt = 0;
-  let menuSaidAt = 0;
-  let menuSaidTimes = 0;
   let menuGiveUpTold = false;
 
-  function keepSayingChoice(now) {
+  function watchChoice(now) {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) {
@@ -1246,104 +1254,84 @@
         return;
       }
     }
-    if (now - menuChosenAt > MENU_SAY_FOR) {
-      if (!menuGiveUpTold) {
-        menuGiveUpTold = true;
-        log('menu: said profile', menuChosenId, 'for',
-            Math.round(MENU_SAY_FOR / 1000) + 's and the world never loaded.',
-            'The client never took the choice. Nothing more this can do.');
-      }
-      menuChosenId = 0;
-      return;
-    }
-    if (now - menuSaidAt < MENU_SAY_EVERY) { return; }
-    menuSaidAt = now;
-    menuSaidTimes++;
+    if (now - menuChosenAt < MENU_WATCH_FOR || menuGiveUpTold) { return; }
+    menuGiveUpTold = true;
     /*
-      Said out loud the first time and then every ten, because this log is the
-      only place anybody can see this working. On a machine where the client
-      was ready the choice is taken at once and none of these ever appear, so
-      a run that shows them is a run that would have been stuck before.
+      THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
+
+      remoteServer.ts decides whether to load the world with
+      `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
+      and when that is true it stands down and leaves the moving to the
+      other spawn path. At a real main menu there is no other path, so
+      nothing happens at all and the person sits there.
+
+      21 September: a tester picked a character, the server logged him
+      connected and put him in the creation hall correctly, and his own
+      machine never left the main menu. Everything up to that point was
+      provable from the server log and this one. That decision was not,
+      because nothing wrote either flag down.
+
+      uncaused is the count of game loads SkyrimPlatform did not ask for.
+      Start On Save made one on every launch that had a save to load, until
+      it left the build (issue #394). If it reads above zero here, at a main
+      menu, something else loaded a save, and that guard is why the world
+      never came.
     */
-    if (menuSaidTimes === 1 || menuSaidTimes % 10 === 0) {
+    let inWorld = '?', uncaused = '?';
+    try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
+    try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
+
+    /*
+      AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
+      entry now turns on and which nobody can answer without walking to the
+      stuck machine.
+
+      sp.loadGame builds a synthetic save and loads it, and it leaves the
+      file behind. On a machine where this works the folder holds exactly one
+      file, TESMODPLATFORM-<guid>.ess. So:
+
+        EMPTY means loadGame was never called at all, and the fault is above
+        it, in whatever decides to call it or in the message never arriving.
+
+        A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
+        which on a fresh install points at the mod files being incomplete.
+
+      Those two answers go to completely different places, which is exactly
+      why it is worth one line in a log rather than one trip to somebody's
+      house. The launcher redirects My Games into the Thornswood Profile
+      folder, so the path here is the redirected one and not the real
+      Documents.
+
+      Guarded to nothing: a client with no fs, or a folder that is not there
+      yet, says so instead of stopping the watch that is the point of this
+      function.
+    */
+    let saves;
+    try {
+      const fsm2 = require('fs');
       /*
-        THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
-
-        remoteServer.ts decides whether to load the world with
-        `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
-        and when that is true it stands down and leaves the moving to the
-        other spawn path. At a real main menu there is no other path, so
-        nothing happens at all and the person sits there.
-
-        21 September: a tester picked a character, the server logged him
-        connected and put him in the creation hall correctly, and his own
-        machine never left the main menu. Everything up to that point was
-        provable from the server log and this one. That decision was not,
-        because nothing wrote either flag down.
-
-        uncaused is the count of game loads SkyrimPlatform did not ask for.
-        Start On Save made one on every launch that had a save to load, until
-        it left the build (issue #394). If it reads above zero here, at a main
-        menu, something else loaded a save, and that guard is why the world
-        never came.
+        RELATIVE TO THE GAME FOLDER, which is where the process runs: the
+        crash logs record "Working Directory: C:\Thornswood\Game", and the
+        log file this function writes to is 'Data/Platform/...' for the same
+        reason. The Profile folder sits BESIDE Game, not inside it, so this
+        is one level up. Written relative rather than absolute so the dev
+        build, which lives in Thornswood-DevBuild, answers about its own
+        saves and not about the play install's.
       */
-      let inWorld = '?', uncaused = '?';
-      try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
-      try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
-
-      /*
-        AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
-        entry now turns on and which nobody can answer without walking to the
-        stuck machine.
-
-        sp.loadGame builds a synthetic save and loads it, and it leaves the
-        file behind. On a machine where this works the folder holds exactly one
-        file, TESMODPLATFORM-<guid>.ess. So:
-
-          EMPTY means loadGame was never called at all, and the fault is above
-          it, in whatever decides to call it or in the message never arriving.
-
-          A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
-          which on a fresh install points at the mod files being incomplete.
-
-        Those two answers go to completely different places, which is exactly
-        why it is worth one line in a log rather than one trip to somebody's
-        house. The launcher redirects My Games into the Thornswood Profile
-        folder, so the path here is the redirected one and not the real
-        Documents.
-
-        Guarded to nothing: a client with no fs, or a folder that is not there
-        yet, says so instead of stopping the retry that is the point of this
-        function.
-      */
-      let saves = 'unknown';
-      try {
-        const fsm2 = require('fs');
-        /*
-          RELATIVE TO THE GAME FOLDER, which is where the process runs: the
-          crash logs record "Working Directory: C:\Thornswood\Game", and the
-          log file this function writes to is 'Data/Platform/...' for the same
-          reason. The Profile folder sits BESIDE Game, not inside it, so this
-          is one level up. Written relative rather than absolute so the dev
-          build, which lives in Thornswood-DevBuild, answers about its own
-          saves and not about the play install's.
-        */
-        const dir = '../Profile/MyGames/Saves';
-        const names = fsm2.readdirSync(dir);
-        const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
-        const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
-        saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
-                (plat.length ? ' (' + plat[0] + ')' : '');
-      } catch (e) {
-        saves = 'could not read the saves folder: ' + ((e && e.message) || e);
-      }
-
-      log('menu: the client has not taken profile', menuChosenId, 'yet, saying it again',
-          '(' + menuSaidTimes + ').',
-          'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+      const dir = '../Profile/MyGames/Saves';
+      const names = fsm2.readdirSync(dir);
+      const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
+      const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
+      saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
+              (plat.length ? ' (' + plat[0] + ')' : '');
+    } catch (e) {
+      saves = 'could not read the saves folder: ' + ((e && e.message) || e);
     }
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","select",' +
-         menuChosenId + ');}catch(e){}');
+
+    log('menu: picked profile', menuChosenId,
+        Math.round(MENU_WATCH_FOR / 1000) + 's ago and the world never loaded.',
+        'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+    menuChosenId = 0;
   }
 
   sp.on('tick', guard('menu', () => {
@@ -1369,7 +1357,7 @@
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
-    if (menuChosenId) { keepSayingChoice(now); }
+    if (menuChosenId) { watchChoice(now); }
     // The line at the menu while the world is full (#481).
     lineTick(now);
 
@@ -1544,8 +1532,8 @@
       THE FOCUS GOES WHERE THE CLAIMS SAY, NOT DOWN (#6713).
 
       This used to lower the focus itself, after the claim, every time it
-      ran. keepSayingChoice says the pick again every two seconds until the
-      client takes it, the page sends it, and each one comes back here. So
+      ran. keepSayingChoice (gone since #8178) said the pick again every two
+      seconds until the world loaded, and each one came back here. So
       for up to ninety seconds after a pick, whatever panel held the
       keyboard had the focus taken from it every two seconds: the creation
       hall's K panel, F7's help, Settings. A tester's main game on 28 Nov
@@ -1569,13 +1557,14 @@
     // The page repeats its pick every two seconds until this says it heard,
     // because the page can be up long before this plugin is. Acking stops
     // that repeat, so this plugin takes it over in the same breath rather
-    // than leaving nobody saying it: see keepSayingChoice above for what
-    // happened when nobody did.
+    // than leaving nobody saying it. The client holds a pick that comes
+    // before it waits for one (#8178), so one is enough: see watchChoice.
     /*
       ONLY THE FIRST TIME STARTS THE CLOCK, and that is not a detail.
 
-      Every resend asks the page to send its pick again, the page does, and
-      that arrives back here as another call to this function. Setting the
+      A pick said again (this plugin's own resends until #8178, the page's
+      repeat until it is heard) arrives back here as another call to this
+      function. Setting the
       clock on each one meant the ninety second give up could never expire
       while the retry was doing its job: it was reset two seconds before it
       was due, for ever. Exactly the shape of the chargen nudge that sat
@@ -1587,8 +1576,7 @@
     if (menuChosenId !== id) {
       menuChosenId = id;
       menuChosenAt = Date.now();
-      menuSaidAt = Date.now();
-      menuSaidTimes = 0;
+      menuGiveUpTold = false;
       if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
@@ -1641,9 +1629,9 @@
     opened again here, to the address the client itself connected to: the
     login it sends on connecting reads the profile from
     storage.authGameData (AuthService.handleConnectionAccepted in the fork),
-    and the world loads as it does after any reconnect. keepSayingChoice says
-    the pick every two seconds, so this goes once while a connection is up or
-    on its way.
+    and the world loads as it does after any reconnect. The page said its
+    pick every two seconds until it was heard, so this goes once while a
+    connection is up or on its way.
   */
   let relogAt = 0;
   // targetIp and targetPort are read by type: a key nobody set in storage is
@@ -3221,40 +3209,6 @@
    * activation ran and the Papyrus script behind it did not, which is a
    * different problem in a different place.
    */
-  // Set while we are re-activating something, so our own call does not come
-  // back through this handler and recurse.
-  let reActivating = false;
-  const lastForced = {};
-
-  /*
-    Whether the door rescue runs. It does not, and the long comment in the
-    type 29 branch below is the incident that switched it off on 16 September.
-
-    It has a name now because it was a bare return with thirty-one lines
-    behind it, which reads as a mistake rather than as a decision: anybody
-    tidying the file would have deleted the block, and the next person wanting
-    cage gates to work would have started from nothing. The flag says the code
-    is kept on purpose and says where to turn it on, and turning it on still
-    needs what the comment asks for, which is a signal only a real key press
-    produces.
-  */
-  const DOOR_RESCUE = false;
-
-  /*
-    Bases the server answers for, so they are not activated twice.
-
-    Every ACTI below is re-activated with default processing off, because some
-    vanilla handle and lever scripts never start under SkyMP. The client
-    forwards that second activation too, so anything the server handles ran
-    twice per press: a quarry strike and then "the seam needs 20 more seconds".
-
-    The gamemode writes the list into the same folder this file already probes,
-    as runtime form ids. Until it arrives the set is empty, which is exactly
-    the behaviour this file had before, so a server that has not been deployed
-    yet changes nothing.
-  */
-  const serverBases = {};
-  let serverBasesAsked = 0;
   /* target -> when its activation was last written down. See the log line
      in the activate handler: one per press was one per door in the town. */
   const lastLogged = {};
@@ -3373,8 +3327,7 @@
       if (classKey !== 'gatherer') {
         sp.Debug.notification(classKey ? 'Only a Gatherer can catch torchbugs.' : 'Your character is still loading. Wait before catching torchbugs.');
       }
-      // A qualified insect runs its own original activation, once. It is not
-      // a lever needing the generic ACTI reactivation below.
+      // A qualified insect runs its own original activation, once.
       return true;
     }
     return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
@@ -3677,8 +3630,6 @@
     try { casterId = e.caster ? e.caster.getFormID() : 0; } catch (err) { }
     if (casterId !== 0x14) { return; }
 
-    if (reActivating) { return; }
-
     let target = 0, base = 0, type = -1, blocked = 'unknown', name = '';
     try { target = e.target ? e.target.getFormID() : 0; } catch (err) { }
     try {
@@ -3705,131 +3656,25 @@
     }
 
     /*
-      Activators get one real activation, asked for explicitly.
+      ONE PRESS, ANSWERED BY THE SERVER (#8189, #9022).
 
-      The log settled what was happening and ruled out everything cheap. The
-      event fires, the ref is not blocked, and the handle still does nothing,
-      and no handle or lever script appears anywhere in the Papyrus log. So the
-      game registers the press and the script behind it never starts.
+      Until 13 Dec 2026 the server loaded no game scripts, so an activator
+      (a handle, a lever, a chain, a shrine) did nothing when pressed, and an
+      ACTI here was pressed a second time with default processing off so its
+      script ran on this machine alone; the server's answers were kept off a
+      list it published (server-bases.json), and a door had a rescue that
+      pressed it again after a second and a half. Every deploy now lays the
+      game's scripts out for the server, which runs the thing's own script
+      once, for everybody, on the person's own press. A second press here
+      would run it a second time, so there is none.
 
-      This asks for the activation again with abDefaultProcessingOnly FALSE,
-      which is the argument that says run the attached script rather than only
-      the built in behaviour. If something upstream is consuming the press
-      before the script sees it, this is the press the script gets.
-
-      Only ACTI, because that is what a handle, a lever, a chain and a cage bar
-      are. Doors and containers are left alone: their state is shared and the
-      server owns it, and this would open them twice. Once every two seconds
-      per ref, so holding the key down does not toggle a lever back and forth.
-
-      If a handle starts working, that was it. If a handle now works twice, the
-      script was running all along and the problem is what it is linked to. Both
-      are answers.
+      What is left is the torchbug gate: a torchbug is spawned on this
+      machine alone and the server never hears of it, so its press is
+      answered here.
     */
-    /*
-      A door the server never answers gets activated anyway, eventually.
-
-      Cage Gate came back "type 29 blocked yes". Doors are the one thing still
-      blocked on purpose, because their open state is shared and the server is
-      supposed to be the one that opens them: press, the block holds, an Activate
-      goes up, the server replies, the client activates. That works for a door
-      somebody walks through. It cannot work for a cage gate, because what opens
-      a cage gate is a chain running a Papyrus script, and the server has no
-      scripts, so the reply never comes and the press is simply lost.
-
-      So the server gets first refusal, and then this asks. A second and a half
-      later, if the ref is still there, still within reach, and still in the
-      same open state it was in, nothing answered and the door is activated
-      properly. A load door is gone from under this long before then, and the
-      distance check is the second guard against acting on one.
-    */
-    if (type === 29) {
-      /*
-        The rescue below is OFF, and it has to stay off until it can tell a
-        press from an echo.
-
-        The activate event does not only fire for the person's own press. It
-        also fires when the server answers that press and the client
-        activates the door on its behalf, and for whatever the game activates
-        on its own while a cell loads. This code cannot tell those apart, so
-        on 2026-09-16, the first day it actually ran (a misplaced const had
-        thrown on its first line until then), it saw the server's own
-        activation of the inn door as an unanswered press, waited a second
-        and a half, and activated the door itself. That door is a load door,
-        so the person was sent through it, which fired activate again, and
-        they were pulled through the same door every three seconds for as
-        long as they stood within reach of it: "loads in, loads in again,
-        then keeps flashing".
-
-        Cage gates stay unsolved for now. A rescue for them needs a signal
-        that only a real key press produces, not the activate event.
-      */
-      if (!DOOR_RESCUE) { return; }
-
-      const id = target;
-      let openWas = -1;
-      try { openWas = e.target.getOpenState(); } catch (err) { return; }
-      if (lastForced[id] && now - lastForced[id] < 3000) { return; }
-      lastForced[id] = now;
-
-      sp.Utility.wait(1.5).then(guard('doorrescue', () => {
-        const refr = sp.ObjectReference.from(sp.Game.getFormEx(id));
-        if (!refr) { return; }
-        let openNow = -1;
-        try { openNow = refr.getOpenState(); } catch (err) { return; }
-        if (openNow !== openWas) { return; }
-
-        const pc = sp.Game.getPlayer();
-        if (!pc) { return; }
-        const dx = refr.getPositionX() - pc.getPositionX();
-        const dy = refr.getPositionY() - pc.getPositionY();
-        const dz = refr.getPositionZ() - pc.getPositionZ();
-        if (Math.sqrt(dx * dx + dy * dy + dz * dz) > 400) { return; }
-
-        try {
-          reActivating = true;
-          try { refr.activate(pc, false); } finally { reActivating = false; }
-          say('  nothing answered for ' + (name || 'that door') +
-              ', activated it here instead');
-        } catch (err) {
-          reActivating = false;
-          say('  rescuing ' + (name || 'that door') + ' threw: ' + err);
-        }
-      }));
-      return;
-    }
-
-    // Furniture: beds were cleared and pressed again here. They are cleared
-    // when they load now, and the person's own press is the only one (#4583).
-    if (type === 40) { return; }
-
     if (type !== 24) { return; }
-
     const critters = globalThis.Thornswood && globalThis.Thornswood.localCritterGate;
-    if (critters && critters.activate(e.target)) { return; }
-
-    // The server already answers for this one, and the client forwards the
-    // re-activation too, so asking again is what made every press count twice.
-    if (sp.storage?.thornswoodServerFirstReferences?.has(target)) { return; }
-    if (base && serverBases[base]) { return; }
-
-    if (lastForced[target] && now - lastForced[target] < 2000) { return; }
-    lastForced[target] = now;
-
-    try {
-      const pc = sp.Game.getPlayer();
-      if (!pc) { return; }
-      reActivating = true;
-      try {
-        e.target.activate(pc, false);
-        say('  asked ' + (name || 'it') + ' to run its own script');
-      } finally {
-        reActivating = false;
-      }
-    } catch (err) {
-      reActivating = false;
-      say('  re-activating ' + (name || 'it') + ' threw: ' + err);
-    }
+    if (critters) { critters.activate(e.target); }
   }));
 
   /*
@@ -11137,12 +10982,14 @@
   // ------------------------------------------------------------- overlays --
   // Each overlay is fetched by the page rather than pasted in as source, so it
   // stays a file that can be edited without touching any plugin.
+  // async is off so the files run in the order OVERLAYS has them, whichever is
+  // read first: the Esc menu's pages need its kit before them and its frame after.
   function inject(file) {
     const id = 'ts-' + file.replace(/[^a-z0-9]/gi, '-');
     return T.js(
       '(function(){' +
       'if(document.getElementById("' + id + '")){return;}' +
-      'var s=document.createElement("script");' +
+      'var s=document.createElement("script");s.async=false;' +
       's.id="' + id + '";' +
       's.src="' + file + '";' +
       's.onerror=function(){try{window.skyrimPlatform.sendMessage("thornswood-front","could not fetch ' + file + '");}catch(e){}};' +
@@ -11212,7 +11059,7 @@
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
-    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    loadedOutOfWorld stays for watchChoice, where a load after a pick is
     the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;
@@ -11435,7 +11282,6 @@
     }
 
     checkServer(now);
-    askServerBases(now);
 
     // Five seconds between saying so and doing it, so the line is readable.
     /*
@@ -11592,39 +11438,6 @@
     and nothing more is read from online.json.
   */
 
-  let probe = null;
-  try { probe = RESOURCE_URL ? new sp.HttpClient(RESOURCE_URL) : null; } catch (e) { probe = null; }
-
-  /*
-    How long the server-bases ask may go unanswered, given to the request
-    itself (#9096): since the fork's #9073 change HttpClient takes
-    options.timeout and always calls back once, with status 0 when no answer
-    came, so a server that says nothing does not hold one of the pool's three
-    threads for cpp-httplib's five-minute default.
-  */
-  const BASES_TIMEOUT_MS = 15000;
-
-  // Asked for once, and again every ten minutes in case the server was
-  // deployed while somebody was playing. Failure is silent and harmless.
-  function askServerBases(now) {
-    if (!probe) { return; }
-    if (serverBasesAsked && now - serverBasesAsked < 600000) { return; }
-    serverBasesAsked = now;
-    try {
-      probe.get('/server-bases.json', { timeout: BASES_TIMEOUT_MS }, guard('bases', (res) => {
-        if (!res || res.status < 200 || res.status >= 300) { return; }
-        let list = [];
-        try { list = (JSON.parse(String(res.body || '{}')) || {}).bases || []; }
-        catch (e) { return; }
-        let n = 0;
-        for (const id of list) {
-          const num = Number(id);
-          if (num > 0 && !serverBases[num]) { serverBases[num] = true; n++; }
-        }
-        if (n) { log('the server answers for', n, 'more bases, not re-activating those'); }
-      }));
-    } catch (e) { }
-  }
 
   /*
     The last connection event of the engine's (#8956), as networkingService.ts
@@ -12324,6 +12137,7 @@
       Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
+      Game hour 3:46 PM, on UTC
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
@@ -12344,6 +12158,16 @@
     the clock the sky already runs on. Yours shows only when your zone is not
     the server's. Before the server has said anything, the date shows alone.
 
+    THE GAME HOUR (#9741) is the hour the sky and the game's own menus show,
+    the GameHour global (0x38), which the engine's TimeService sets from UTC
+    (#9083). It is neither the server clock nor yours, so without this line
+    the game's 5:23 PM next to "Server clock 10:24 AM MST, yours 12:24 PM"
+    read as two clocks that disagree. The line reads the global itself rather
+    than working the hour out again, so it always shows what the game shows.
+    After it comes the clock the server says the hour is on: "on UTC" for the
+    plain realm clock, "set by staff" once staff moved the hour or its rate on
+    the staff panel, nothing before the server has said.
+
     Read once a second while the map is up, and written to the page only when
     a line changed, which is once a minute.
   */
@@ -12357,6 +12181,7 @@
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
   const GAME_DAYS_PASSED = 0x39;
+  const GAME_HOUR = 0x38;
   // GameDaysPassed's whole days, seven to a week, count from Sundas.
   const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
@@ -12435,8 +12260,26 @@
     return line;
   }
 
+  function mapGameHourLine(cal) {
+    let h;
+    try {
+      const gv = sp.GlobalVariable.from(sp.Game.getFormEx(GAME_HOUR));
+      h = gv ? gv.getValue() : NaN;
+    } catch (e) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour could not be read: ' + e); }
+      return '';
+    }
+    if (typeof h !== 'number' || !(h >= 0 && h < 24)) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour reads ' + h + ', so no game hour'); }
+      return '';
+    }
+    const mins = Math.floor(h * 60);
+    const on = cal && cal.clock === 'utc' ? ', on UTC' : cal && cal.clock === 'staff' ? ', set by staff' : '';
+    return 'Game hour ' + clock12(Math.floor(mins / 60), mins % 60) + on;
+  }
+
   function mapCalendarLines(now) {
-    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now)]
+    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now), mapGameHourLine(mapCalendar)]
       .filter(function (l) { return !!l; });
   }
 

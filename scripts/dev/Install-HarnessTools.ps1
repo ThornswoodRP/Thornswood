@@ -11,7 +11,9 @@
     - eslint 9.39.5 in herald-lint under RUNNER_TEMP, named in
       THORNSWOOD_ESLINT_CACHE for the steps after this one, the folder
       tests\test-eslint-amp-path.ps1 copies it from (the same pinned install
-      scripts\dev\Lint.ps1 makes). Without it that harness says SKIP and
+      scripts\dev\Lint.ps1 makes). scripts\dev\Install-Eslint.ps1 puts it
+      there, and downloads nothing when harness-tools restored the copy
+      main keeps (#9855). Without it that harness says SKIP and
       exits 2. Not the system temp folder, which nobody empties
       (tests\test-temp-folder.ps1, #4264).
     - the bot's hash-pinned libraries (bot\requirements.txt) in a venv of
@@ -41,13 +43,10 @@ $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # A runner's own folder, which the runner empties after the job (#4264).
 if (-not $env:RUNNER_TEMP) { Write-Host '::error::RUNNER_TEMP is not set: this installs for a CI runner''s harnesses only'; exit 1 }
 $cache = Join-Path $env:RUNNER_TEMP 'herald-lint'
-& npm install --prefix $cache --no-save --no-audit --no-fund --silent eslint@9.39.5
-if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path (Join-Path $cache 'node_modules') 'eslint') 'bin') 'eslint.js'))) {
-    Write-Host '::error::could not install eslint 9.39.5 into herald-lint, so the lint harness has nothing to copy'
-    exit 1
-}
+& (Join-Path $PSScriptRoot 'Install-Eslint.ps1') -Dir $cache
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($env:GITHUB_ENV) { "THORNSWOOD_ESLINT_CACHE=$cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
-Write-Host ('eslint 9.39.5 is in ' + $cache + ' (THORNSWOOD_ESLINT_CACHE)')
+Write-Host ('eslint is in ' + $cache + ' (THORNSWOOD_ESLINT_CACHE)')
 
 $venv = Join-Path $env:RUNNER_TEMP 'harness-bot-venv'
 & python -m venv $venv

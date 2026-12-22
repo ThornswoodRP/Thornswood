@@ -108,7 +108,8 @@ Your own half, at or under your rank. It is made, and the work counts
 on that half.
 
 Your sister half, up to novice. It is made. It does not climb that
-half past novice unless a master of that half has you as an apprentice.
+half past novice unless a master of that half has you as an apprentice,
+and then only as far as Advanced.
 An Edgewright can beat out novice plate. A steel cuirass is not novice
 plate.
 
@@ -163,13 +164,14 @@ page.
 
 ## Apprentices
 
-The rules, the two arrangements, and what a taught novice can and
+The rules, the three arrangements, and what a taught novice can and
 cannot make are [Masters and apprentices](apprenticeship.md).
 
 A master decides who, and can end it. Nobody is owed one. The sister
-half, past novice, needs a master of that half and does not use one
-of the two outside trades. An outside trade is a novice list, twice
-in a life, and it never climbs.
+half, past novice, needs a master of that half, climbs to Advanced and
+no further, and does not use one of the two outside trades. An outside
+trade is a novice list, twice in a life, and it never climbs. A master
+of a class can also teach that class at novice, once in a life.
 
 ## Benches, in one picture
 
@@ -208,6 +210,7 @@ are made by whoever the bench opens for.
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |
 | Staff enchanter | Bladebinder or Wardweaver, from novice |
+| Soul gem bench | Wardweaver or Bladebinder, from novice |
 | Sharpening wheel | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Skyforge | Platewright, at advanced |
 | Dawnguard bench | Woodwright, at advanced |

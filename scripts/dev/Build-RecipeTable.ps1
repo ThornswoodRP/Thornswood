@@ -187,13 +187,15 @@
   RECIPE_OWNER. They are the Physicker's only rows. The Blightbrewer still has
   none.
 
-  There are no enchanting recipes either, with one exception. The only
-  enchanting keyword any COBJ uses is 17738:Dragonborn.esm, DLC2StaffEnchanter,
-  and its 160 recipes all output a staff. Enchanting a sword or a cuirass is
-  the enchanting menu, not a record.
+  There are no enchanting recipes either, with two exceptions. The Dragonborn
+  staff enchanter's keyword, 17738:Dragonborn.esm, DLC2StaffEnchanter, carries
+  160 recipes that all output a staff. Enchanting a sword or a cuirass is the
+  enchanting menu, not a record. And since #4673 the Wardweaver makes soul
+  gems, a size up by rank, at Thornswood-Content.esp's soul gem bench
+  (ThornswoodCraftingSoulGem), which stands beside each hold capital's arcane
+  enchanter because the arcane enchanter's own menu lists no recipe.
 
-  So COBJ cannot carry the Alchemist at all, and it carries only the staff half
-  of the Enchanter. Those halves are named in HALVES_WITH_NO_RECIPES below,
+  So COBJ cannot carry the Alchemist at all. Those halves are named in HALVES_WITH_NO_RECIPES below,
   with the reason, and each of them goes into the json's "halves" map with its
   own count and a craftsAtAll flag. Every other half must come out with recipes
   or this build fails.
@@ -532,7 +534,6 @@ $HALVES_WITH_NO_RECIPES = [ordered]@{
     'Warrior/Bulwark'      = @{ Crafts = $false; Why = 'warriors do not craft. Bulwark and Berserker are halves of how somebody fights, and classes.md gives them combat maneuvers rather than recipes. There is nothing in the records to find.' }
     'Warrior/Berserker'    = @{ Crafts = $false; Why = 'the same. Warrior is the one profession whose halves are not about making anything.' }
     'Alchemist/Blightbrewer' = @{ Crafts = $true; Why = 'Skyrim has no alchemy recipes. Not one COBJ record in the whole load order names an alchemy bench keyword: potions are worked out from the effects that the ingredients share, in the alchemy menu, and no record is involved. The poison bit that would split this half from the Physicker is proved and ready in the code above, so the moment a mod adds an alchemy bench recipe it lands here by itself. The Physicker''s poultice and remedy (#1383) are named recipes in RECIPE_OWNER, not brews, so they are not this half''s.' }
-    'Enchanter/Wardweaver' = @{ Crafts = $true; Why = 'the only enchanting recipes in the build are the staff recipes on the Dragonborn staff enchanter, and a staff is a weapon, so they all land on the Bladebinder. Enchanting a cuirass or a robe is the enchanting menu and not a record, so the Wardweaver has nothing to own here.' }
 }
 
 # WHAT THE ENGINE NEVER ASKS ABOUT. CraftService::RecipeItemsMatch throws
@@ -928,10 +929,26 @@ $STATION_VERBS = @(
        What = 'the placed hive, dbf8b3:Thornswood-Content.esp, which is a farmer''s verb: classGate(actorId, ''farm''), one Honeycomb, no rank gate' }
 )
 
-# WHERE THE STATIONS ARE READ FROM. What the parts in game\gamemode build, the
-# gamemode the server runs, made by scripts\dev\Build-Gamemode.js --built
-# rather than read from a built copy on disk (#5348), so what the index
-# believes and what the server does are one source and not two.
+# WHERE THE STATIONS ARE READ FROM. The parts of the gamemode that hold what is
+# read, types stripped as the server's build has them, made by
+# scripts\dev\Build-Gamemode.js --built --parts rather than read from a built
+# copy on disk (#5348), so what the index believes and what the server does
+# are one source and not two.
+#
+# ONLY THESE PARTS: ITEMS is in header.ts, RANK_LADDER in gathering-stations.ts
+# and the verbs in the other two. Until 22 Dec 2026 all of game\gamemode was
+# read, so every change to any part made every table of the content build one
+# of older inputs, and the gate and the merge queue then left out every
+# harness that reads a table, the scenario harnesses with them (#9804 merged
+# that way with all of them failing, #9824). content-tables.json names the same
+# parts. A verb that moves to another part is named here and there:
+# game\tests\test-churn-producer.ps1 fails on the pull request that moves it.
+$GAMEMODE_READ = @(
+    'game/gamemode/header.ts',
+    'game/gamemode/gathering-stations.ts',
+    'game/gamemode/scripted-activators.ts',
+    'game/gamemode/the-three-starting-tools.ts'
+)
 $GAMEMODE_PARTS = Join-Path $PSScriptRoot '..\..\game\gamemode'
 $BUILD_GAMEMODE = Join-Path $PSScriptRoot 'Build-Gamemode.js'
 
@@ -2102,6 +2119,7 @@ $BENCH_OWNER = [ordered]@{
     # its spell's school, so the bench settles only the profession.
     'ThornswoodCraftingWritingDesk' = @{ Owner = 'Mage'; Why = 'the writing desk Thornswood-Content.esp ships for #4672. Patrick, 26 October: a Mage writes tomes of their own school at a writing desk; each tome row is named in RECIPE_OWNER with its spell''s school.' }
     'DLC2StaffEnchanter'      = @{ Owner = 'Enchanter';  Half = 'Bladebinder'; Why = 'the Dragonborn staff enchanter. Every one of its recipes outputs a staff, and a staff is a weapon, so it is the Bladebinder''s by the same rule that gives him swords.' }
+    'ThornswoodCraftingSoulGem' = @{ Owner = 'Enchanter'; Half = 'Wardweaver'; Why = 'the soul gem bench Thornswood-Content.esp stands beside each hold capital''s arcane enchanter (#4673). The arcane enchanter''s own menu lists no recipe, so the gems are made here. Patrick, 26 October, A: the Wardweaver makes soul gems, a size up by rank.' }
     'CraftingSmelter'         = @{ Owner = '';           Why = 'a smelter makes ingots, which are stock rather than a finished good. Both halves of the Smith need them, and a Miner who could not smelt his own ore would have nothing to sell. Left open to everybody on purpose.' }
 }
 
@@ -2154,7 +2172,7 @@ $TRADE_BENCHES = [ordered]@{
     'Tailor'     = @{ Home = 'MCE_CraftingLoom'; Benches = @('MCE_CraftingLoom', 'CraftingTanningRack') }
     'Woodworker' = @{ Home = 'ThornswoodCraftingWoodworking'
                       Benches = @('ThornswoodCraftingWoodworking', 'ThornswoodCraftingCharcoalKiln', 'DLC1CraftingDawnguard') }
-    'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
+    'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'ThornswoodCraftingSoulGem', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
     'Alchemist'  = @{ Home = 'ThornswoodCraftingAlchemy'; Benches = @('ThornswoodCraftingAlchemy') }
     'Mage'       = @{ Home = 'ThornswoodCraftingWritingDesk'; Benches = @('ThornswoodCraftingWritingDesk') }
@@ -2379,7 +2397,7 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 # a station that silently reads as producing nothing is the exact fault this
 # replaced: an input nothing in the world hands out, and no line anywhere saying
 # the reader lost it.
-function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelper) {
+function ReadStationVerbs([string]$parts, [string[]]$read, [string]$builder, [string]$scratchHelper) {
     $out = New-Object 'System.Collections.Generic.List[object]'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $res = [pscustomobject]@{ Rows = $out; Bad = $bad; Ladder = @() }
@@ -2390,7 +2408,7 @@ function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelp
     }
     $built = & $scratchHelper ('recipe-table-' + [Guid]::NewGuid().ToString('N') + '.js')
     try {
-        $said = @(& node $builder --source $parts --built $built 2>&1 | ForEach-Object { "$_" })
+        $said = @(& node $builder --source $parts --built $built --parts (($read | ForEach-Object { $_.Split('/')[-1] }) -join ',') 2>&1 | ForEach-Object { "$_" })
         if ($LASTEXITCODE -ne 0) {
             $bad.Add(("the gamemode in {0} did not build (exit {1}): {2}" -f $parts, $LASTEXITCODE, ($said -join ' ')))
             return $res
@@ -3270,6 +3288,38 @@ function Use-SeasonedRecipes($recipes, $seasoning) {
     return $applied
 }
 Ok ("{0} seasoned recipes take their exact source inputs and conditions before Last is built" -f (Use-SeasonedRecipes $recipes $seasoning))
+
+# #9612: the tomes of a mod's spells (game\data\mod-tomes.json, Odin's on
+# Patrick's page of 20 December 2026) are shells in Content too, because
+# Content keeps its five masters and cannot name the mod's tome. Last gives
+# each the tome, a Roll of Paper, an Inkwell and the soul gem of its rank at
+# the writing desk (Build-LastPlugin.py, mod_tome_pairs), the same recipe the
+# College's tomes have in Content, and this reads it that way before Last is
+# built. Set whole, so a pass with Last already in the order reads the same.
+$modTomesPath = Join-Path $PSScriptRoot '..\..\game\data\mod-tomes.json'
+$modTomes = ([IO.File]::ReadAllText($modTomesPath) | ConvertFrom-Json -AsHashtable).tomes
+$MOD_TOME_GEM = @{ novice = '2e4e2:Skyrim.esm'; advanced = '2e4e4:Skyrim.esm'; expert = '2e4f4:Skyrim.esm'; master = '2e4fc:Skyrim.esm' }
+function Use-ModTomeRecipes($recipes, $modTomes) {
+    $applied = 0
+    foreach ($row in $modTomes) {
+        $target = [string]$row.recipe
+        if (-not $recipes.Contains($target) -or $recipes[$target].Edid -ne [string]$row.editorId -or
+            -not $MOD_TOME_GEM.ContainsKey([string]$row.rank)) {
+            throw ("mod tome recipe {0} ({1}) is not in the load order as that shell, or its rank is not one" -f $target, $row.editorId)
+        }
+        $own = $recipes[$target]
+        $inputs = @(
+            [pscustomobject]@{ Desc = '33761:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = '4c3c6:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = $MOD_TOME_GEM[[string]$row.rank]; Count = 1 })
+        $own.InputList = $inputs; $own.Inputs = $inputs.Count; $own.Coct = $inputs.Count
+        $own.OutDesc = [string]$row.tome; $own.Count = 1; $own.BenchDesc = '24000:Thornswood-Content.esp'
+        $own.Conditions = @()
+        $applied++
+    }
+    return $applied
+}
+Ok ("{0} tomes of a mod's spells take paper, ink and their soul gem at the writing desk before Last is built" -f (Use-ModTomeRecipes $recipes $modTomes))
 
 # ------------------------------------------------- the re-costed counts --
 #
@@ -4519,7 +4569,7 @@ foreach ($t in $PRODUCER_TABLES) {
 # The stations this repository put in the world, which are in no json table at
 # all. Read out of the gamemode by ReadStationVerbs above rather than
 # copied into a list here, argued for at STATION_VERBS.
-$stationRead = ReadStationVerbs $GAMEMODE_PARTS $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
+$stationRead = ReadStationVerbs $GAMEMODE_PARTS $GAMEMODE_READ $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
 foreach ($b in $stationRead.Bad) { Bad $b }
 
 # The two ladders have to be the same ladder or every rankStep index read above

@@ -6,10 +6,13 @@ Weapons and armour, as magic rather than as metal.
   spells a staff can bind. See the [Bladebinder recipe list](../lists/enchanter-bladebinder.md).
 - [Wardweaver](enchanter/wardweaver.md) enchants armour and clothing.
   The effects that are allowed are [Enchantments](../enchantments.md).
-  There is no recipe row for them.
+  There is no recipe row for them. The Wardweaver also makes soul gems,
+  two of one size into the next, at the soul gem bench beside each
+  capital's arcane enchanter.
 
 The arcane enchanter is closed. Either half, from novice. The staff
-enchanter is Bladebinder work, from novice. A Wardweaver holds
+enchanter is Bladebinder work, from novice. The soul gem bench is
+Wardweaver work, from novice. A Wardweaver holds
 Bladebinder as the sister half at novice, so makes the novice staves,
 and goes past novice only when a Master Bladebinder takes them on.
 

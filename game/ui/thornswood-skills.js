@@ -264,8 +264,8 @@
     },
     'class': {
       title: 'Class',
-      lead: 'One class, for good. It is the one kind of work only you can do. Everything else you buy, trade for, or ask a friend to do.',
-      later: 'You can pick your class in the world, from this panel. One class, for good, when you do.',
+      lead: 'One class. It is the one kind of work only you can do. Everything else you buy, trade for, or ask a friend to do. A Master of another class can teach you its novice work, once in a life. Your first change of class is free; later ones cost skill points.',
+      later: 'You can pick your class in the world, from this panel.',
       rows: [
         { key: 'hunter', name: 'Hunter', desc: 'The only ones who can loot an animal they have brought down. Hides, meat and horn come from a hunter or from nobody.' },
         { key: 'fisher', name: 'Fisher', desc: 'The only ones who can take fish from the water. Every fish on every table was caught by one of you.' },
@@ -276,7 +276,7 @@
     },
     profession: {
       title: 'Profession',
-      lead: 'One profession, and one half of it to make your own. You know the novice work of the other half from the start. A Master of another profession can teach you their basics, and you may take that up twice.',
+      lead: 'One profession, and one half of it to make your own. You know the novice work of the other half from the start, and a Master of it can take it to Advanced. A Master of another profession can teach you their basics, and you may take that up twice. Your first change of profession is free; later ones cost skill points.',
       later: 'You can pick your profession in the world, from this panel.',
       rows: [
         { key: 'warrior', name: 'Warrior', desc: 'Arms, and the people who carry them.',
@@ -439,7 +439,7 @@
     */
     apprentice: {
       title: 'Masters and apprentices',
-      lead: 'A Master can take you on in your sister half, so it climbs past novice, or teach you the novice work of a half from another profession, twice in a life. Either of you can end it here.',
+      lead: 'A Master can take you on in your sister half, so it climbs past novice to Advanced, teach you the novice work of a half from another profession, twice in a life, or teach you the novice work of another class, once in a life. Either of you can end it here.',
       rows: []
     },
     /*
@@ -590,7 +590,7 @@
     enchanter: {
       craft: true,
       makes: {
-        wardweaver: 'Enchantments on armour and clothing, at the arcane enchanter. Learn one by breaking an item down, then put it on a piece. There are no recipe rows to count.'
+        wardweaver: 'Enchantments on armour and clothing, at the arcane enchanter. Learn one by breaking an item down, then put it on a piece. Soul gems too, at the soul gem bench beside a capital\'s arcane enchanter: two of one size make the next, lesser at Novice up to grand and black at Master.'
       },
       climb: 'Every staff made, and every enchantment put on a piece at the arcane enchanter, is one piece of work. Staff spells are unlocked on the Staff spells page, with the points each Bladebinder rank hands you.',
       where: 'A soul gem holds the soul an enchantment is made from. A Miner brings the heart stone a staff is bound around.'
@@ -1546,6 +1546,26 @@
   }
 
   function rows() { return DATA[section] ? DATA[section].rows : []; }
+  /*
+    A branch of the server's tree (#9823) as this page's rows: a group is a
+    column, a skill a row, its words the drawing's. A perk that is not in the
+    game yet says so; why is the server's reason a point cannot go in.
+  */
+  function serverBranchRows(name) {
+    var all = mine && mine.treeBranches;
+    if (!all || !all.length) return null;
+    var b = null;
+    for (var i = 0; i < all.length; i++) if (all[i] && all[i].name === name) b = all[i];
+    if (!b || !b.groups || !b.groups.length) return null;
+    return b.groups.map(function (gr) {
+      return { key: gr.key, name: gr.name, subs: (gr.skills || []).map(function (k) {
+        var perk = k.perk || {};
+        return { key: k.key, name: k.name, desc: k.perPoint + ' a point',
+                 perk: perk.name + ': ' + perk.does + (perk.inGame === false ? ' (not in the game yet)' : '') + '.',
+                 why: k.why || '' };
+      }) };
+    });
+  }
   function titleOf(sec) { return DATA[sec] ? DATA[sec].title : cap(sec); }
   function rowOf(sec, key) {
     var rs = DATA[sec] ? DATA[sec].rows : [];
@@ -2833,6 +2853,8 @@
       var bar = el('div', 'spellbar');
       bar.appendChild(el('div', 'spellpts', (Number(v.used) || 0) + ' of your ' + (Number(v.of) || 0) +
         ' outside trades used in this life'));
+      if (v.classOf) bar.appendChild(el('div', 'spellpts', (Number(v.classUsed) || 0) + ' of your ' + (Number(v.classOf) || 0) +
+        ' extra class' + (Number(v.classOf) === 1 ? '' : 'es') + ' used in this life'));
       bar.appendChild(el('div', 'spellnote', 'Your sister half does not count toward them.'));
       elBody.appendChild(bar);
     }
@@ -2858,8 +2880,10 @@
       candidate.halves.forEach(function (h) {
         var line = el('div', 'guest');
         line.appendChild(el('span', '', h.k === 'sister'
-          ? nameOf('profession', h.h) + ', their sister half. It climbs past novice on their own work while you stand as their Master, and costs them nothing.'
-          : 'Novice ' + nameOf('profession', h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.'));
+          ? apprName(h.h) + ', their sister half. It climbs past novice to Advanced on their own work while you stand as their Master, and costs them nothing.'
+          : (h.k === 'class'
+            ? 'Novice ' + apprName(h.h) + ', a second class. It never climbs past novice, and it is the one extra class they can ever take.'
+            : 'Novice ' + apprName(h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.')));
         var go = el('button', 'act', 'Take on');
         go.onclick = function (ev) { ev.stopPropagation(); takeOnPress(h.h); };
         line.appendChild(go);
@@ -2869,9 +2893,10 @@
     }
     if (took.length) wrap.appendChild(el('div', 'rankhead', 'You took on'));
     took.forEach(function (r) {
-      var half = nameOf('profession', r.half);
+      var half = apprName(r.half);
       apprCard(wrap, 'took:' + r.id + ':' + r.half, r.name, half,
         r.kind === 'sister' ? 'Their sister half. Ending it keeps every rank they earned in it; past them, their count waits again.'
+        : r.kind === 'class' ? 'Novice ' + half + ', a second class. Ending it takes its novice work from them, and it still counts as their one extra class.'
         : (r.kind === 'outside' ? 'Novice ' + half + ', an outside trade. Ending it takes its novice list from them' +
                                   (spellHalf(r.half) ? ', the spells they already learned from it stay' : '') +
                                   ', and it still counts as one of their two.'
@@ -2880,12 +2905,14 @@
     });
     if (by.length) wrap.appendChild(el('div', 'rankhead', 'Took you on'));
     by.forEach(function (r) {
-      var half = nameOf('profession', r.half);
+      var half = apprName(r.half);
       apprCard(wrap, 'by:' + r.half, r.name, half,
-        r.kind === 'outside'
+        r.kind === 'class'
+          ? 'Novice ' + half + ', a second class they taught you. Ending it takes its novice work away, and it still counts as your one extra class.'
+          : r.kind === 'outside'
           ? 'Novice ' + half + ', an outside trade they taught you. Ending it takes its novice list away' +
             (spellHalf(r.half) ? ', the spells you already learned from it stay' : '') + ', and it still counts as one of your two.'
-          : (r.stands ? 'Your sister half, past novice while they stand as your Master. Ending it keeps every rank you earned in it.'
+          : (r.stands ? 'Your sister half, past novice to Advanced while they stand as your Master. Ending it keeps every rank you earned in it.'
                       : 'Your sister half. This no longer stands: they no longer list you, or are no longer a Master of it, ' +
                         'so it climbs no further. End clears it from your side.'),
         '/apprentice leave ' + r.half);
@@ -2895,15 +2922,21 @@
     var notes = [];
     if (!took.length && !by.length && !candidate) notes.push('Nobody has taken you on, and you have taken nobody on.');
     if (v.sister && v.sister.half) {
-      notes.push(nameOf('profession', v.sister.half) + ', your sister half, waits at ' +
+      notes.push(apprName(v.sister.half) + ', your sister half, waits at ' +
         (RANK_NAMES[v.sister.rank] || cap(v.sister.rank) || 'Novice') + ' until a Master of it takes you on.');
     }
-    var ms = Array.isArray(v.mastered) ? v.mastered.map(function (k) { return nameOf('profession', k); }) : [];
+    var ms = Array.isArray(v.mastered) ? v.mastered.map(function (k) { return apprName(k); }) : [];
     if (ms.length) {
       notes.push('You are a Master of ' + (ms.length > 1 ? ms.slice(0, -1).join(', ') + ' and ' + ms[ms.length - 1] : ms[0]) +
         '. Look at somebody: when you could take them on, the prompt says so, and its key opens this page on them.');
     }
     notes.forEach(function (t) { elBody.appendChild(el('p', 'lead', t)); });
+  }
+  /* A half, a school or a class by its name: a Master of a class teaches it too (#9574). */
+  function apprName(key) {
+    var classes = DATA['class'].rows;
+    for (var i = 0; i < classes.length; i++) if (classes[i].key === key) return classes[i].name;
+    return nameOf('profession', key);
   }
   /* One arrangement: who, which half, what ending it does, and its End. */
   function apprCard(wrap, key, name, half, desc, line) {
@@ -3142,7 +3175,7 @@
       var rest = ladder.rest || {};
       guideLine('Each piece of work costs rest: ' + RANK_ORDER.map(function (rk) { return rest[rk] + ' at ' + guideRank(rk); }).join(', ') + '.' +
                 (text.craft ? ' Under ' + ladder.craftRest + ' rest, nothing is made at a bench.' : ''));
-      guideLine(text.sister || 'Your sister half gives you its Novice work, and climbs past Novice only when a Master of it takes you on.');
+      guideLine(text.sister || 'Your sister half gives you its Novice work, and climbs past Novice, as far as Advanced, only when a Master of it takes you on.');
     }
     guideLine('Work done while somebody from your party is in the same cell banks ' + ladder.party + '% more.');
   }
@@ -3455,19 +3488,21 @@
       });
       elBody.appendChild(tabs);
       if(treeTab==='Unlocks'){drawUnlocks();return;}
-      if(treeTab!=='Body') {
-        var groupKeys={Combat:['dual','saddle'],Magic:[],Stealth:['locks','rob','sneak']}[treeTab];
-        if(groupKeys.length) (mine.unlocks||[]).filter(function(u){return groupKeys.indexOf(u.id)>=0;}).forEach(function(u){
-          elBody.appendChild(el('p','lead',u.name+' · '+(u.owned?'Unlocked':'Locked')));
-        });
-        else elBody.appendChild(el('p','lead','Spell training is in the Spell book.'));
-        return;
-      }
+    }
+    /*
+      Combat, Magic and Stealth (#9823) are the server's: treeBranches in the
+      view has every skill, the drawing's words and why a point cannot go in.
+      Body keeps this page's own rows and words.
+    */
+    var branchRows = treeTab !== 'Body' ? serverBranchRows(treeTab) : null;
+    if (treeTab !== 'Body' && !branchRows) {
+      elBody.appendChild(el('p','lead','The server has not sent the '+treeTab+' skills yet.'));
+      return;
     }
     // The work towards the next rank, when the server has sent it, above the
     // fifteen skills: they are the two things a person came here to read.
     var prog = progressLines();
-    if (prog.length) {
+    if (prog.length && !branchRows) {
       var pw = el('div', 'progress');
       prog.forEach(function (p) {
         var prow = el('div', 'prow');
@@ -3492,7 +3527,7 @@
     var tree = (mine && mine.tree) || {};
     var pending = pendingPlaced();
     var flat = [];
-    rows().forEach(function (attr) {
+    (branchRows || rows()).forEach(function (attr) {
       var col = el('div', 'col');
       col.appendChild(el('div', 'colhead', attr.name));
       (attr.subs || []).forEach(function (s) {
@@ -3529,8 +3564,8 @@
           minus.onclick = function (ev) { ev.stopPropagation(); refundPoint(s.key); };
           pips.appendChild(minus);
         }
-        var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
-        plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
+        var plus = el('button', 'plus' + ((pts > 0 && !full && !s.why && !pickInFlight('tree')) ? '' : ' off'), '+');
+        plus.title = s.why ? s.why : (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
                      (given ? '. ' + given + ' of these came with what you chose and do not move.' : '');
         if (/ off$/.test(plus.className)) { plus.setAttribute('aria-disabled', 'true'); plus.disabled = true; }
@@ -3553,6 +3588,7 @@
           tests/test-2262-strength-weapons.js.
         */
         if (s.gate) row.appendChild(el('div', 'sd gate', gateLine(s.gate, have)));
+        if (s.why && !full) row.appendChild(el('div', 'sd gate', s.why + '.'));
         row.onclick = function () { rowAt = idx; draw(); };
         col.appendChild(row);
       });
@@ -3662,10 +3698,10 @@
     }
     // The later lines are creation's: the mark is only ever set there.
     if (section === 'class') {
-      if (haveClass()) return changeInfo('class') ? 'Choose a different class to change.' : 'Your class is set for good.';
+      if (haveClass()) return changeInfo('class') ? 'Choose a different class to change.' : 'Your class is set.';
       if (later['class']) return 'Class left for later. Pick one now if you would rather, or move on.';
       if (creating()) return 'Pick a class and move on, or choose later and pick it in the world. Nothing is sent until Confirm.';
-      return 'Pick a class, then confirm. One class, for good.';
+      return 'Pick a class, then confirm.';
     }
     if (section === 'profession') {
       if (haveProf()) return changeInfo('profession') ? 'Choose a different profession to change.' : 'Your profession is set. Ranks come from doing the work.';
@@ -4569,7 +4605,7 @@
       if (creating() || !who || typeof who !== 'object') return;
       var halves = (Array.isArray(who.halves) ? who.halves : []).filter(function (h) {
         return h && typeof h.h === 'string' && /^[a-z]+$/.test(h.h);
-      }).map(function (h) { return { h: h.h, k: h.k === 'sister' ? 'sister' : 'outside' }; });
+      }).map(function (h) { return { h: h.h, k: h.k === 'sister' || h.k === 'class' ? h.k : 'outside' }; });
       var id = String(who.id || '');
       if (!/^[0-9a-f]+$/i.test(id) || !halves.length) return;
       candidate = { id: id, name: String(who.name || 'Somebody'), halves: halves };

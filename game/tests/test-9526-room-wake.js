@@ -1,6 +1,6 @@
 // test-9526-room-wake.js
 //
-//     node tests/test-9526-room-wake.js
+//     node game/tests/test-9526-room-wake.js
 //
 // #9526: a death in a room DATA.cellToHold does not map woke in Whiterun's
 // temple whatever hold it was in. resolveArrival measured the room's own
@@ -16,7 +16,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GAMEMODE || path.join(ROOT, 'game', 'gamemode.js');
 const gm = fs.readFileSync(GM, 'utf8').split(String.fromCharCode(13)).join('');
 

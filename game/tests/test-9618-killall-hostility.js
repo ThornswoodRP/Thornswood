@@ -1,6 +1,6 @@
 // test-9618-killall-hostility.js
 //
-//     node tests/test-9618-killall-hostility.js
+//     node game/tests/test-9618-killall-hostility.js
 //
 // #9618: staff's /killall ended only NPCs of aggression 2 or 3. A wolf is
 // Unaggressive (0) and fights a person through its aggro radius, so the
@@ -16,7 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
   if (cond) { pass++; console.log('PASS  ' + what); }
