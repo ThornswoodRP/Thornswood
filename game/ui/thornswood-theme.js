@@ -27,21 +27,21 @@
     { name: 'Hearth', values: {
       bg1: '#1b1712', bg2: '#100e0b', panel: 'rgba(255,236,200,.035)', panel2: 'rgba(255,236,200,.06)', field: '#0c0a08',
       line: 'rgba(214,178,108,.20)', line2: 'rgba(214,178,108,.11)', edge: 'rgba(214,178,108,.42)',
-      text: '#e4d8bd', dim: '#a99c80', faint: '#968b75', bright: '#fbf0d4',
+      text: '#e4d8bd', dim: '#a99c80', faint: '#a09480', bright: '#fbf0d4',
       acc: '#d9b25f', acc2: '#a37a2c', 'acc-ink': '#1b1408', accsoft: 'rgba(217,178,95,.13)',
       ok: '#94c98a', bad: '#e59a77', blue: '#8fb2de', violet: '#c9a6e0' } },
     { name: 'Steel', values: {
       bg1: '#1a1e23', bg2: '#0f1215', panel: 'rgba(200,220,255,.035)', panel2: 'rgba(200,220,255,.06)', field: '#0b0d10',
       line: 'rgba(160,185,215,.20)', line2: 'rgba(160,185,215,.10)', edge: 'rgba(160,185,215,.40)',
-      text: '#d8e0ea', dim: '#93a1b2', faint: '#8593a4', bright: '#f2f6fb',
+      text: '#d8e0ea', dim: '#93a1b2', faint: '#8f9cad', bright: '#f2f6fb',
       acc: '#9cc3ea', acc2: '#5a87b5', 'acc-ink': '#0d1722', accsoft: 'rgba(156,195,234,.13)',
       ok: '#94c98a', bad: '#e59a77', blue: '#8fb2de', violet: '#c9a6e0' } },
     { name: 'Parchment', values: {
       bg1: '#ece0c4', bg2: '#e4d6b6', panel: 'rgba(90,60,20,.05)', panel2: 'rgba(90,60,20,.09)', field: '#f6eedb',
       line: 'rgba(110,80,35,.28)', line2: 'rgba(110,80,35,.15)', edge: 'rgba(110,80,35,.55)',
-      text: '#3b2d1a', dim: '#5a4a2e', faint: '#63532c', bright: '#24190b',
-      acc: '#764b0d', acc2: '#6a420a', 'acc-ink': '#fff6df', accsoft: 'rgba(138,90,18,.12)',
-      ok: '#305f28', bad: '#913918', blue: '#2f5a8c', violet: '#6d3f8a' } }
+      text: '#3b2d1a', dim: '#5a4a2e', faint: '#5e4f2a', bright: '#24190b',
+      acc: '#6f460b', acc2: '#643e09', 'acc-ink': '#fff6df', accsoft: 'rgba(138,90,18,.12)',
+      ok: '#2c5a25', bad: '#8a3516', blue: '#2f5a8c', violet: '#6d3f8a' } }
   ];
   var OWN = 3;
   var FONTS = ['Segoe UI', 'Tahoma', 'Verdana', 'Calibri', 'Trebuchet MS', 'Georgia', 'Palatino Linotype', 'Cambria', 'Constantia'];
@@ -73,6 +73,14 @@
   /* How far apart two colours read, 1 to 21: 4.5 is what small text needs. */
   function contrast(a, b) { var x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 
+  /* Words faded toward the background, by t or by as much of it as still reads on a card inside a card. */
+  function faded(text, bg, night, t) {
+    var away = night ? [255, 255, 255] : [0, 0, 0];
+    var card = mix(mix(night ? bg : mix(bg, away, 0.08), away, 0.035), away, 0.06);
+    while (t > 0 && contrast(mix(text, bg, t), card) < 4.6) t -= 0.02;
+    return hex(mix(text, bg, Math.max(0, t)));
+  }
+
   /* A person's own five colours, and everything the menu needs worked out from them. */
   function ownValues(look) {
     var acc = rgb(look.accent), bg = rgb(look.background), text = rgb(look.ink);
@@ -83,7 +91,7 @@
       bg1: hex(bg), bg2: hex(mix(bg, dark, night ? 0.4 : 0.08)), panel: rgba(away, 0.035), panel2: rgba(away, 0.06),
       field: hex(night ? mix(bg, dark, 0.55) : mix(bg, pale, 0.45)),
       line: rgba(acc, 0.2), line2: rgba(acc, 0.11), edge: rgba(acc, 0.42),
-      text: hex(text), dim: hex(mix(text, bg, 0.28)), faint: hex(mix(text, bg, 0.42)), bright: hex(mix(text, away, 0.5)),
+      text: hex(text), dim: faded(text, bg, night, 0.28), faint: faded(text, bg, night, 0.42), bright: hex(mix(text, away, 0.5)),
       acc: hex(acc), acc2: hex(acc2), 'acc-ink': contrast(mid, dark) >= contrast(mid, pale) ? '#120d06' : '#ffffff', accsoft: rgba(acc, 0.13),
       ok: hex(rgb(look.good)), bad: hex(rgb(look.warning)),
       blue: night ? '#8fb2de' : '#2f5a8c', violet: night ? '#c9a6e0' : '#6d3f8a'
