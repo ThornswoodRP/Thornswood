@@ -535,7 +535,7 @@ Dual wield opens once you have bought the Dual wield unlock.
 | **Unarmed** | Fist damage, 3 a point | **Iron Fist.** A power punch staggers |
 | **Mounted** | Damage from the saddle, 5% a point | **Charge.** A hit at a gallop knocks people down |
 
-Mounted waits for fighting from the saddle, which is not in the game yet, and needs the Fight from the saddle unlock.
+Mounted needs the Fight from the saddle unlock first.
 
 ### Schools
 
@@ -547,7 +547,7 @@ Mounted waits for fighting from the saddle, which is not in the game yet, and ne
 | **Conjuration** | How long a summon lasts, 5% a point | **Binder.** Two summons at once |
 | **Illusion** | Illusion power, 5% a point | **Quiet Casting.** Your spells make no sound |
 
-Each opens only for somebody who holds that school. Alteration and Conjuration wait: the game does not yet set how long their spells last.
+Each opens only for somebody who holds that school.
 
 ### Thieving
 
@@ -558,11 +558,11 @@ Each opens only for somebody who holds that school. Alteration and Conjuration w
 | **Pickpocket** | Your chance, 5% a point | **Light Fingers.** You can take a worn ring or necklace |
 | **Backstab** | Sneak attack damage, 10% a point | **Assassin.** A sneak attack with a dagger deals triple |
 
-Lockpicking, Pickpocket and Backstab open once you have bought Pick locks, Pickpocket and Sneak attacks on the Unlocks tab. Backstab's points wait for the server to count them in a sneak attack.
+Lockpicking, Pickpocket and Backstab open once you have bought Pick locks, Pickpocket and Sneak attacks on the Unlocks tab.
 
-The points in Combat, Magic and Stealth do their part in the game now, except
-where it says they wait. Their perks do not yet: a filled one shows on K as
-coming, and each starts working as the server learns it.
+K says beside every sub-skill and every perk in Combat, Magic and Stealth
+whether it is in play on the server today, and a sub-skill that is not takes
+no points.
 
 ## None of this is for sale
 
