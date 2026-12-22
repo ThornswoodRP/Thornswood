@@ -49,7 +49,7 @@ What this holds:
   - the window: four boxes that start unticked with the agreed words, a link
     to each page, Install off until all four are ticked, no close while
     installing, Skyrim's drive first and C:\\Thornswood only without one, a
-    second ask on another drive, the own folder card in Settings' own words,
+    refusal on another drive, the own folder box in Settings' own words,
     no colour of its own (#2851);
   - the launcher reads what the card writes (Config.cs), reads no MakeOwnGame
     as ticked, and makes the folder without its question when MakeOwnGame is
@@ -176,13 +176,13 @@ for words in ['I am 18 or over. Thornswood is an adult server.',
 check('the three pages are terms, privacy and rules on the site',
       '"terms", "privacy", "rules"' in agree and re.search(r'"https://thornswood\.net"', agree) is not None)
 check('every box starts unticked', 'IsChecked = false' in win)
-check('Install starts switched off', re.search(r'Content = "Install", IsEnabled = false', win) is not None)
+check('Install starts switched off', re.search(r'btnGo = BigButton\("Next", "main"\);\s*btnGo\.IsEnabled = false;', win) is not None)
 check('each box looks at the gate again on every tick and untick',
       win.count('IsCheckedChanged += delegate { Gate(); }') >= 2)
 check('the gate turns Install on only when all four are ticked',
       'all[0] = chkAge.IsChecked' in win and 'InstallAgreements.AllTicked(all)' in win)
 check('each page has a link beside its box that opens the site page',
-      'OpenPage(InstallAgreements.Site + "/" + page)' in win and 'new HyperlinkButton' in win)
+      'OpenPage(InstallAgreements.Site + "/" + site)' in win and 'new HyperlinkButton' in win)
 check('the one process the window starts is a site page, checked first',
       re.search(r'IsSitePage\(url\)\) return;\s*try \{ Process\.Start', win) is not None
       and win.count('Process.Start') == 1)
@@ -192,8 +192,8 @@ check('it starts on the drive Skyrim is on, found the way the launcher finds it'
       'Steam.SkyrimPath()' in win and 'InstallPlace.StartRoot(skyrimDrive)' in win)
 check('C:\\Thornswood only when there is no Skyrim', '@"C:\\Thornswood"' in place
       and re.search(r'IsNullOrEmpty\(skyrimDrive\)\) return @"C:\\Thornswood"', place) is not None)
-check('another drive asks once more and does not refuse',
-      'Ask.YesNoAsync(InstallPlace.OtherDriveQuestion(skyrimDrive, root)' in win and 'Yes installs on' in place)
+check('another drive is refused, in the words the window already shows (#9224)',
+      'Ask.Tell(InstallPlace.SaySkyrim(skyrimDrive, root, out _)' in win and 'OtherDriveQuestion' not in win + place)
 check('another drive is said in the colour for what will not work', 'colour = "Bad";' in place)
 check('the window holds no colour of its own (#2851)',
       not re.search(r'#[0-9A-Fa-f]{6}\b|Colors\.|Color\.From|Color\.Parse|new SolidColorBrush', win)
@@ -206,10 +206,8 @@ check('the install folder is recorded only once it finished',
       re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root, recordFile \?\? InstallPlace\.RecordFile\);', win) is not None)
 check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Open Show the log to read everything it said. The log is saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
 
-# The own folder card says what the launcher's Settings says.
-about = 'Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on.'
-settings = [p for p in list((ROOT / 'launcher').glob('*.xaml')) + list((ROOT / 'launcher').rglob('*.axaml')) if about in read(p)]
-check('the own folder card has the words of Settings, Maintenance', 'InstallPlace.SayOwnGame' in win and 'The launcher makes' in place and len(settings) > 0)
+# Unticked, the box says what that costs on Skyrim's drive; ticked, nothing.
+check('the own folder box says what turning it off needs', 'InstallPlace.SayOwnGame' in win and '"Off: also needs about "' in place)
 check('the tick box says what Settings says', 'Give Thornswood a Skyrim folder of its own' in win)
 check('the own folder box starts ticked (Patrick, 12 Nov)',
       re.search(r'chkOwn = Box\("Give Thornswood a Skyrim folder of its own"[^;]*;\s*chkOwn\.IsChecked = true;', win) is not None)
@@ -231,7 +229,7 @@ check('the game is asked before anything is sent to it (#4705)', sky.find('askYe
 check('every Kill sits after the Yes or No', sky.find('.Kill(') > sky.find('askYesNo(') > 0)
 check('No stops with nothing installed', 'Skyrim is still open, so nothing was installed and nothing was ' in sky)
 check('the question names what runs and what each answer does',
-      all(w in sky for w in ['Skyrim is still running (', 'Yes ends it', 'No stops the install and changes nothing']))
+      all(w in sky for w in ['It is still running (', 'Not now stops the install and changes nothing.', 'Not now stops the install and leaves it running.']))
 check('the question is a Yes or No box with action labels on the window', 'Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Close Skyrim", "Not now")' in win)
 check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugger|Debugger\.IsAttached', allcode))
 
