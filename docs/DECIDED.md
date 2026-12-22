@@ -842,6 +842,10 @@ issue where the card did.
 
 ### Builds and releases
 
+- **A hotfix gets a path of its own in the new releases:** the live build plus
+  the one fix, with Patrick's approval, and nothing else goes along
+  (q-hotfix-path). 21 Dec 2026,
+  [#9810](https://github.com/ThornswoodRP/Thornswood/issues/9810).
 - **The version comes from the build** (the date and the run), so there are no
   number pull requests (q-p07-build-version). 31 Oct 2026,
   [#5179](https://github.com/ThornswoodRP/Thornswood/issues/5179).
