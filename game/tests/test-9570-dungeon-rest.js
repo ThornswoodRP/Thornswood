@@ -71,10 +71,12 @@ const E = () => w.box().__thornswoodDungeonEntry;
 const GOLD = w.idOf('f:Skyrim.esm');
 function packSize(a) { return (w.row(a).inventory.entries || []).reduce(function (n, e) { return n + e.count; }, 0); }
 function ledger() { return w.readPrivate('dungeon-rewards-ledger.json') || { entries: {} }; }
+// #8989: a press shows the chest's list, and Take all moves it to the pack.
 function open(ref, a) {
   if (w.row(ref).isOpen) { w.activate(ref, a); }
   const before = { gold: w.count(a, GOLD), size: packSize(a) };
   w.activate(ref, a);
+  w.box().__thornswoodDungeonLoot.take(a, 'all', '');
   w.activate(ref, a);
   return { gold: w.count(a, GOLD) - before.gold, got: packSize(a) - before.size };
 }

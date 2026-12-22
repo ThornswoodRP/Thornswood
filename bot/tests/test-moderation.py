@@ -261,9 +261,9 @@ try:
     # Match the staff recorder and its forwarding calls in the shipped
     # gamemode, not a second list of action names that can go stale.
     gm = open(os.path.join(HERE, '..', 'game', 'gamemode.js'), encoding='utf-8').read()
-    emitted = set(re.findall(r'''\b(?:record|staffRecord)\s*\(\s*['"]([a-z][a-z0-9]*)['"]\s*,''', gm))
+    emitted = set(re.findall(r'''(?:\b(?:record|staffRecord)\s*\(|\bdid:)\s*['"]([a-z][a-z0-9 -]*)['"]\s*,''', gm))
     yes('M8 finds staff, crafting, property and company emitters',
-        {'kick', 'craftrank', 'evict', 'companyconfirm'} <= emitted)
+        {'kick', 'craftrank', 'evict', 'companyconfirm', 'extend claim'} <= emitted)
     missing = sorted(d for d in emitted if not bot.moderation_text('live', json.loads(row(d))))
     yes('M8 every emitted staff record formats' + (': missing ' + ', '.join(missing) if missing else ''),
         not missing)

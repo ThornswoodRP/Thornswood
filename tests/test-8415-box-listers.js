@@ -19,7 +19,9 @@
 //      reference in it with a door's teleport, lock, ref types and enable
 //      parent, and the door on the other side (#8854).
 //      A magic effect prints the perk it gives, and a perk its entries
-//      and their conditions (#9672).
+//      and their conditions (#9672). An NPC prints its stats and its
+//      template chain down to the levelled list it draws from, and a race
+//      its unarmed damage and attacks (#9800).
 //   W  Measure-DwemerWreckage.js finds the scrap from the ingot's recipe,
 //      takes only a Dwemer ruin a door chain reaches, skips scrap that is
 //      gone, switched off or beside a door, takes at most four a cell, the
@@ -77,6 +79,19 @@ function plugin(masters, groups) {
   const head = rec('TES4', 0, [sub('HEDR', Buffer.concat([f32(1.71), u32(0, 0x800)]))]
     .concat(...masters.map(m => [sub('MAST', z(m)), sub('DATA', Buffer.alloc(8))])), 0x1);
   return Buffer.concat([head].concat(groups));
+}
+// An NPC's ACBS (its flags, level, template flags and added health) and DNAM
+// (its skills by place, and the health the Creation Kit worked out).
+function acbs(flags, level, template, health) {
+  const d = Buffer.alloc(24);
+  d.writeUInt32LE(flags, 0); d.writeUInt16LE(level, 8); d.writeUInt16LE(100, 14); d.writeUInt16LE(template, 18); d.writeInt16LE(health, 20);
+  return d;
+}
+function dnam(skills, health) {
+  const d = Buffer.alloc(52, 0);
+  for (let i = 0; i < 18; i++) { d[i] = skills[i] || 15; }
+  d.writeUInt16LE(health, 36);
+  return d;
 }
 function vmadOre(ore) {
   const ws = (s) => { const b = Buffer.alloc(2); b.writeUInt16LE(s.length); return Buffer.concat([b, Buffer.from(s, 'latin1')]); };
@@ -138,6 +153,25 @@ function skyrim(moved) {
                        sub('DATA', Buffer.from([0x25, 0x03, 0x01])), sub('PRKC', Buffer.from([1])),
                        sub('CTDA', (() => { const d = Buffer.alloc(32); d[0] = 5 << 5; d.writeFloatLE(50, 4); d.writeUInt16LE(65, 8); return d; })()),
                        sub('EPFT', Buffer.from([4]))])]),
+    // #4672: a writing chair, whose marker fields say how it is sat in.
+    grup('FURN', 0, [rec('FURN', 0x970, [sub('EDID', z('ChairTestWriting')), sub('MODL', z('Furniture\\Common\\CommonChair01.nif')),
+                       sub('FNAM', Buffer.from([0x00, 0x00])), sub('MNAM', u32(0x1)), sub('WBDT', Buffer.from([0x00, 0xff])),
+                       sub('FNPR', Buffer.from([0x01, 0x00, 0x0d, 0x00]))])]),
+    // #9800: a hagraven that holds a spot takes all but its AI from the plain
+    // one, which stands on its own; a spot's head draws from a list; and the
+    // race they hit with.
+    grup('NPC_', 0, [
+      rec('NPC_', 0x980, [sub('EDID', z('HagTestPlain')), sub('ACBS', acbs(0x10, 20, 0, 150)), sub('SNAM', Buffer.concat([u32(0x985), Buffer.from([1, 0, 0, 0])])),
+        sub('RNAM', u32(0x984)), sub('SPLO', u32(0x311)), sub('DNAM', dnam({ 0: 45, 14: 60 }, 300))]),
+      rec('NPC_', 0x981, [sub('EDID', z('HagTestHoldsSpot')), sub('ACBS', acbs(0, 1, 0x1183, 0)), sub('TPLT', u32(0x980)), sub('RNAM', u32(0x984))]),
+      rec('NPC_', 0x982, [sub('EDID', z('HagTestSpotHead')), sub('ACBS', acbs(0, 1, 0x1, 0)), sub('TPLT', u32(0x983)), sub('RNAM', u32(0x984))]),
+      rec('NPC_', 0x986, [sub('EDID', z('HagTestAmbush')), sub('ACBS', acbs(0, 1, 0x3, 0)), sub('TPLT', u32(0x982)), sub('RNAM', u32(0x984))])]),
+    grup('LVLN', 0, [rec('LVLN', 0x983, [sub('EDID', z('LCharHagTest')), sub('LVLO', Buffer.concat([u32(1, 0x980), u32(1)]))])]),
+    grup('FACT', 0, [rec('FACT', 0x985, [sub('EDID', z('HagTestFaction'))])]),
+    grup('RACE', 0, [rec('RACE', 0x984, [sub('EDID', z('HagTestRace')),
+      sub('DATA', (() => { const d = Buffer.alloc(164); d.writeFloatLE(1.1, 16); d.writeFloatLE(1.05, 20); d.writeFloatLE(50, 36); d.writeFloatLE(20, 96); d.writeFloatLE(110, 100); return d; })()),
+      sub('ATKD', Buffer.concat([f32(1.5, 1), u32(0, 0x4), Buffer.alloc(28)])), sub('ATKE', z('attackPowerStart_Claw')),
+      sub('ATKD', Buffer.concat([f32(1, 0.5), u32(0x311, 0), Buffer.alloc(28)])), sub('ATKE', z('attackStart_Claw'))])]),
     grup('KYWD', 0, [rec('KYWD', RUIN_SET, [sub('EDID', z('LocSetDwarvenRuin'))]),
                      rec('KYWD', DWELLING, [sub('EDID', z('LocTypeDwelling'))])]),
     grup('LCTN', 0, [rec('LCTN', RUIN_LOC, [sub('EDID', z('DweRuinTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(RUIN_SET))]),
@@ -247,6 +281,24 @@ try {
     /PERK 961:Skyrim\.esm UnlockTestPerk[\s\S]*?  PRKE type 2, rank 0, priority 0/.test(eff) &&
     /  DATA entry point 37, function 3, conditions 1/.test(eff) && /  PRKC tab 1/.test(eff) &&
     /  CTDA GetLockLevel \(65\) 0, 0 <= 50, run on 0/.test(eff) && /  EPFT 4/.test(eff));
+
+  // #4672: a piece of furniture prints its marker fields as the plugin holds them.
+  const chair = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'ChairTest*']).stdout;
+  yes('R11 a piece of furniture prints its flags, markers, workbench and marker entries in hex',
+    /FURN 970:Skyrim\.esm ChairTestWriting[\s\S]*?  FNAM 0000\n  MNAM 01000000\n  WBDT 00ff\n  FNPR 01000d00/.test(chair));
+
+  // #9800: what an NPC is and where it comes from, and what its race hits with.
+  const hag = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'HagTest*']).stdout;
+  yes('R12 an NPC prints its flags, level, added health, race, faction, spell and skills',
+    /NPC_ 980:Skyrim\.esm HagTestPlain[\s\S]*?  ACBS flags 0x10 \(auto-calc stats\), level 20 \(0 to 0\), adds health 150, magicka 0, stamina 0, speed 100, template flags 0x0\n  SNAM rank 1 in 985:Skyrim\.esm FACT HagTestFaction\n  RNAM 984:Skyrim\.esm RACE HagTestRace\n  SPLO 311:Skyrim\.esm ENCH AmuletTestEnch\n  DNAM One-Handed 45, Two-Handed 15,[^\n]*Destruction 60[^\n]*; health 300,/.test(hag));
+  yes('R12 an NPC of its own says so, and one that takes from it names it and what it takes',
+    /NPC_ 980:Skyrim\.esm[\s\S]*?  template chain: none, it is its own\n/.test(hag) &&
+    /NPC_ 981:Skyrim\.esm HagTestHoldsSpot[\s\S]*?  template chain: 980:Skyrim\.esm NPC_ HagTestPlain \(takes Traits, Stats, Base Data, Inventory, Keywords\)\n/.test(hag));
+  yes('R12 a chain that ends in a levelled list says it is drawn, through another NPC too',
+    /NPC_ 986:Skyrim\.esm HagTestAmbush[\s\S]*?  template chain: 982:Skyrim\.esm NPC_ HagTestSpotHead \(takes Traits, Stats\); then 983:Skyrim\.esm LVLN LCharHagTest \(takes Traits\), a levelled list: drawn\n/.test(hag));
+  yes('R12 a race prints its health, unarmed damage and reach, and each attack with its multiplier and flags',
+    /RACE 984:Skyrim\.esm HagTestRace[\s\S]*?  DATA starts with health 50, magicka 0, stamina 0; unarmed damage 20, reach 110; height 1\.1 male, 1\.05 female/.test(hag) &&
+    /  ATKD attackPowerStart_Claw: blow x 1\.5, chance 1 \(power\)\n  ATKD attackStart_Claw: blow x 1, chance 0\.5, casts 311:Skyrim\.esm ENCH AmuletTestEnch\n/.test(hag));
 
   // ---------------------------------------------------------------- W --
   const table = path.join(work, 'wreckage.json');
