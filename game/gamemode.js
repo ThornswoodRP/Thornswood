@@ -10619,6 +10619,8 @@ function createCarcassWork(env) {
     bears, horkers and trolls 5; mammoths 7. The rest are placed beside the
     animal nearest their size: the spiders by their three sizes, the netch,
     the ash hopper, the huskies with the dogs and the white stag with the elk.
+    The ghosts whose remains a Hunter works (#9760) are people's races, put
+    with the bull elk at 3.
   */
   const SIZE_BY_RACE = {
     ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
@@ -10633,7 +10635,11 @@ function createCarcassWork(env) {
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
     BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
-    MammothRace: 7
+    MammothRace: 7,
+    // A ghost's remains (#9760) are a person's size: the races of Skyrim's
+    // people, which its ghosts are, sit with the bull elk and the horse.
+    NordRace: 3, ImperialRace: 3, BretonRace: 3, RedguardRace: 3, DarkElfRace: 3, HighElfRace: 3,
+    WoodElfRace: 3, OrcRace: 3, ArgonianRace: 3, KhajiitRace: 3
   };
   // A race no line names, one a new plugin brings, is a deer's size until
   // somebody places it; the log says so once per race.

@@ -3351,6 +3351,35 @@ function Use-ModTomeRecipes($recipes, $modTomes) {
 }
 Ok ("{0} tomes of a mod's spells take paper, ink and their soul gem at the writing desk before Last is built" -f (Use-ModTomeRecipes $recipes $modTomes))
 
+# #9760: Thornswood's own recipes whose output is a mod's item
+# (game\data\mod-recipes.json: More Craftable Equipment's three unfitted giant
+# pieces, the Tailor's on Patrick's page of 22 December 2026) are shells in
+# Content for the same reason, and Last gives each its inputs, bench and output
+# (Build-LastPlugin.py, mod_recipe_pairs). Read that way here before Last is
+# built, and set whole.
+$modRecipesPath = Join-Path $PSScriptRoot '..\..\game\data\mod-recipes.json'
+$modRecipes = ([IO.File]::ReadAllText($modRecipesPath) | ConvertFrom-Json -AsHashtable).recipes
+function Use-ModRecipes($recipes, $modRecipes) {
+    $applied = 0
+    foreach ($row in $modRecipes) {
+        $target = [string]$row.recipe
+        if (-not $recipes.Contains($target) -or $recipes[$target].Edid -ne [string]$row.editorId) {
+            throw ("mod recipe {0} ({1}) is not in the load order as that shell" -f $target, $row.editorId)
+        }
+        $own = $recipes[$target]
+        $inputs = @(foreach ($i in $row.inputs) { [pscustomobject]@{ Desc = [string]$i.item; Count = [int]$i.count } })
+        if ($inputs.Count -eq 0 -or @($inputs | Where-Object { $_.Count -lt 1 }).Count -gt 0) {
+            throw ("mod recipe {0} ({1}) takes nothing, or a count below one" -f $target, $row.editorId)
+        }
+        $own.InputList = $inputs; $own.Inputs = $inputs.Count; $own.Coct = $inputs.Count
+        $own.OutDesc = [string]$row.out; $own.Count = 1; $own.BenchDesc = [string]$row.bench
+        $own.Conditions = @()
+        $applied++
+    }
+    return $applied
+}
+Ok ("{0} of Thornswood's own recipes that make a mod's item take their inputs at their bench before Last is built" -f (Use-ModRecipes $recipes $modRecipes))
+
 # ------------------------------------------------- the re-costed counts --
 #
 # THE RE-COSTED COUNTS (#613, #5191). Thornswood-Last.esp carries each recipe

@@ -561,6 +561,7 @@ RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
 FOOD_GROUPS = os.path.join(ROOT, 'game', 'data', 'food-groups.json')
 MOD_TOMES = os.path.join(ROOT, 'game', 'data', 'mod-tomes.json')
+MOD_RECIPES = os.path.join(ROOT, 'game', 'data', 'mod-recipes.json')
 # The charcoal and the handle each forge, skyforge and smelter recipe takes
 # (#1398, #6726): FUEL_BY_RECIPE, recipe desc -> [grade, metal, bench, 1 when
 # it takes a handle], written into game/data/fuel-by-recipe.json by
@@ -1700,6 +1701,45 @@ def mod_tome_pairs(row, rn):
             [(b'CNTO', struct.pack('<Ii', rn.gid(g), 1)) for g in inputs] +
             [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['tome'])))),
              (b'BNAM', struct.pack('<I', rn.gid(MOD_TOME_DESK))),
+             (b'NAM1', struct.pack('<H', 1))])
+
+
+def mod_recipe_entries(doc, plugins, win):
+    """Each row of game/data/mod-recipes.json (#9760) bound to its disabled
+    Content shell and the live MISC it makes. Thornswood's own recipes whose
+    output is a mod's item are shells in Content for the reason the mod tomes
+    are, and the same checks hold: a shell that is not the plain disabled one,
+    an output the load order does not have, or a row with nothing in it stops
+    the build."""
+    rows = []
+    for row in doc['recipes']:
+        if (not re.fullmatch(r'[0-9a-f]{1,6}:Thornswood-Content\.esp', row['recipe']) or not row['inputs'] or
+                any(int(i['count']) < 1 for i in row['inputs'])):
+            raise ValueError('mod recipe row is not a Content recipe with inputs: %s' % row['recipe'])
+        shell = win.get((b'COBJ', ref_key(row['recipe'])))
+        made = win.get((b'MISC', ref_key(row['out'])))
+        if shell is None or made is None or shell.flags & DELETED or made.flags & DELETED:
+            raise ValueError('mod recipe has no live shell and output: %s' % row['recipe'])
+        own = plugins[shell.pi]
+        pairs = subrecords(own.data(shell))
+        fields = dict(pairs)
+        if (own.name.lower() != CONTENT.lower() or fields.get(b'EDID') != row['editorId'].encode() + b'\0' or
+                struct.unpack('<I', fields[b'CNAM'])[0] != 0 or struct.unpack('<I', fields[b'BNAM'])[0] != 0 or
+                (b'CTDA', NEVER_TRUE) not in pairs or any(t == b'CNTO' for t, _ in pairs)):
+            raise ValueError('mod recipe shell is not disabled or has changed: %s' % row['recipe'])
+        rows.append({'recipe': row['recipe'], 'out': row['out'], 'bench': row['bench'],
+                     'inputs': [(i['item'], int(i['count'])) for i in row['inputs']],
+                     'editorId': fields[b'EDID'], 'shellEntry': shell})
+    return rows
+
+
+def mod_recipe_pairs(row, rn):
+    """The shell with its row's inputs, its output, one, at its bench. No
+    condition: the recipe book and the owner's rank gate it, as any recipe."""
+    return ([(b'EDID', row['editorId']), (b'COCT', struct.pack('<I', len(row['inputs'])))] +
+            [(b'CNTO', struct.pack('<Ii', rn.gid(ref_key(item)), count)) for item, count in row['inputs']] +
+            [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['out'])))),
+             (b'BNAM', struct.pack('<I', rn.gid(ref_key(row['bench'])))),
              (b'NAM1', struct.pack('<H', 1))])
 
 
@@ -3816,6 +3856,8 @@ def build(data_dir, tables_dir=None):
         if plugins[row['sourceEntry'].pi].name.lower() in blocked:
             raise SystemExit('STOP. a seasoned recipe copies a prohibited source. Nothing was written.')
     mod_tomes = mod_tome_entries(mod_tome_list, plugins, win)
+    with open(MOD_RECIPES, encoding='utf-8') as f:
+        mod_recipes = mod_recipe_entries(json.load(f), plugins, win)
 
     # 6. Nothing is copied out of a plugin the policy never copies from
     # (notCopiedFrom, above) but what it carries; anything else it would
@@ -4106,6 +4148,10 @@ def build(data_dir, tables_dir=None):
             # every byte the override adds is Thornswood's own numbers.
             out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
                                 pack_subrecords(mod_tome_pairs(row, rn)), row['shellEntry']))
+        for row in mod_recipes:
+            # The same for Thornswood's own recipes that make a mod's item.
+            out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
+                                pack_subrecords(mod_recipe_pairs(row, rn)), row['shellEntry']))
         return out
 
     copies()
@@ -4354,6 +4400,8 @@ def build(data_dir, tables_dir=None):
     manifest['counts']['seasonedRecipes'] = len(seasoned)
     manifest['modTomeRecipes'] = [{key: row[key] for key in ('recipe', 'tome', 'rank')} for row in mod_tomes]
     manifest['counts']['modTomeRecipes'] = len(mod_tomes)
+    manifest['modRecipes'] = [{key: row[key] for key in ('recipe', 'out', 'bench')} for row in mod_recipes]
+    manifest['counts']['modRecipes'] = len(mod_recipes)
     manifest['armourMaterials'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
@@ -5110,6 +5158,16 @@ def verify(data_dir, plugin_bytes, manifest):
             fails.append('mod tome recipe %s has no final Last override' % row['recipe'])
         elif subrecords(last.data(actual)) != mod_tome_pairs(row, rn):
             fails.append('mod tome recipe %s is not paper, ink and its soul gem at the writing desk' % row['recipe'])
+    with open(MOD_RECIPES, encoding='utf-8') as f:
+        expected_mod_recipes = mod_recipe_entries(json.load(f), source_plugins, source_win)
+    if [row['recipe'] for row in manifest.get('modRecipes', [])] != [row['recipe'] for row in expected_mod_recipes]:
+        fails.append('mod recipe manifest does not cover game/data/mod-recipes.json')
+    for row in expected_mod_recipes:
+        actual = win.get((b'COBJ', ref_key(row['recipe'])))
+        if actual is None or actual.pi != last.index:
+            fails.append('mod recipe %s has no final Last override' % row['recipe'])
+        elif subrecords(last.data(actual)) != mod_recipe_pairs(row, rn):
+            fails.append('mod recipe %s is not its inputs at its bench, making its item' % row['recipe'])
     elysium = manifest.get('elysiumEstate') or {}
     displays = elysium_displays(source_plugins, source_win)
     if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:
