@@ -54,4 +54,5 @@ The events are in `events.json` in the server's private folder, written
 whole on every change, and nobody's sign-ups are shown to anybody but
 staff. The gamemode is `game/gamemode/events-register.ts` and the pages are
 `game/ui/thornswood-menu-events.js`. Checked by
-`game/tests/test-events-register.js`.
+`game/tests/test-events-register.js`, and by `game/tests/test-scenario-events.js` over the
+whole gamemode.
