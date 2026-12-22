@@ -127,6 +127,8 @@ const ENGINE_METHODS = [
   'sheatheNpcWeapon',
   // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
   'setInventoriesTogether',
+  // ThornswoodRP/skymp, the realm's game clock (Thornswood #9083, #9741).
+  'getRealmClock', 'setRealmClock',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics',
@@ -136,6 +138,35 @@ const ENGINE_METHODS = [
   'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
   'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
 ];
+/*
+  The realm's game clock, as the engine keeps and answers it (GameClock.h
+  RealmClock, ScampServer.cpp GetRealmClock and SetRealmClock): the anchor set
+  last, all zeros at rate 1 until one is. get() answers with the time now and
+  the game's time at that moment, never the anchor, so realMs is not 0 on a
+  clock nobody set (#9741). now is the world's clock, ms since 1970.
+*/
+const MAX_ANCHOR_MS = 100000000000000;
+function realmClock(now) {
+  let anchor = { realMs: 0, gameMs: 0, rate: 1 };
+  return {
+    get: function () {
+      const real = now();
+      const game = anchor.realMs === 0 ? real : anchor.gameMs + Math.max(0, real - anchor.realMs) * anchor.rate;
+      return { realMs: real, gameMs: game, rate: anchor.rate };
+    },
+    set: function (realMs, gameMs, rate) {
+      if (arguments.length !== 3 || typeof realMs !== 'number' || typeof gameMs !== 'number' || typeof rate !== 'number') {
+        throw new Error('Realm clock requires real/game milliseconds and a rate');
+      }
+      const whole = Number.isInteger(realMs) && Number.isInteger(gameMs) && Number.isInteger(rate);
+      if (!whole || realMs < 0 || realMs > MAX_ANCHOR_MS || gameMs < 0 || gameMs > MAX_ANCHOR_MS || rate < 1 || rate > 60) {
+        throw new Error('Invalid realm clock numbers');
+      }
+      if (realMs === 0 && (gameMs !== 0 || rate !== 1)) { throw new Error('Invalid realm clock settings'); }
+      anchor = { realMs: realMs, gameMs: gameMs, rate: rate };
+    }
+  };
+}
 /* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom.
    #6628 paired native API: ThornswoodRP/skymp#175, 17ca822f8747b75c384f26266aa3ebb3f9f92d9a:
    cpp/addon/property_bindings/IsGodModeBinding.cpp (strict boolean),
@@ -256,6 +287,7 @@ function world(opts) {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
     static now() { return clock; }
   }
+  const gameClock = realmClock(function () { return clock; });
 
   const w = {
     dir: dir, SRC: SRC,
@@ -840,6 +872,8 @@ function world(opts) {
     lookupEspmRecordById: function (id) { return lookupRecord(id >>> 0); },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
     writeFileWhole: function (f, text) { fs.writeFileSync(f, text); },
+    getRealmClock: gameClock.get,
+    setRealmClock: gameClock.set,
     /*
       The placed cast (WorldState PrepareNpcLoad, LoadNpcBatch, GetLoadedNpcIds):
       every ACHR record a harness declared, by id, made into an actor the first
@@ -1304,7 +1338,23 @@ function world(opts) {
   // --------------------------------------------------------- a process --
   let proc = null;
   let reloads = 0;
+  /*
+    The emote powers (#4577): lesser powers of Thornswood-Content.esp that
+    the gamemode puts on every character (EMOTE_POWERS in its character
+    block), so the engine's spell checks find them the way the server finds
+    them in the content plugin: SPEL records whose SPIT names a lesser power
+    (type 3 at offset 8, WAVE_POWER in scripts/mods/Add-ContentRecords.py).
+  */
+  function declareEmotePowers() {
+    const m = /\bvar EMOTE_POWERS = (\[[^\]]*\]);/.exec(fs.readFileSync(SRC, 'utf8'));
+    const list = m ? JSON.parse(m[1].replace(/'/g, '"')) : [];
+    const spit = [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0].concat(new Array(24).fill(0));
+    list.forEach(function (desc) {
+      if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, 'SPEL', { fields: [{ type: 'SPIT', data: { bytes: spit } }] }); }
+    });
+  }
   function boot() {
+    declareEmotePowers();
     if (STARTS_NPCS && !castDeclared) {
       castDeclared = true;
       const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
@@ -2001,6 +2051,12 @@ function checks() {
         // world whose start failed has checked a closed server. Says why (#8124).
         const npcs = w.logged(/NPC server runtime failed to start/);
         c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
+        // Guild work, kill jobs and their staff commands are custom-quests.ts,
+        // which says so and goes without when its start throws: two help
+        // entries for one command and role stopped it on every server from
+        // #9328 on, and no check here saw it.
+        const quests = w.logged(/custom quests failed to start/);
+        c.yes('Y guild work started' + (quests.length ? ': ' + quests[0] : ''), quests.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +
@@ -2015,4 +2071,4 @@ function checks() {
   return c;
 }
 
-module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
+module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };

@@ -1,7 +1,7 @@
 'use strict';
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills','party','journal','help','settings','dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['theme','skills','party','journal','help','settings','dungeons'].map(name => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
@@ -144,13 +144,13 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('roster can sort by relative proximity',root.querySelector('#ts-party').textContent.indexOf('Bjorn') < root.querySelector('#ts-party').textContent.indexOf('Stranger'));
   root.querySelector('[data-do=report][data-who="43"]').click();var report=root.querySelector('textarea[aria-label=Reason]');report.value='Testing the report from the roster';report.dispatchEvent(new Event('input'));root.querySelector('.menu-leave .primary').click();yes('Report sends the exact displayed character number through the existing private command',lines.includes('/report #43 Testing the report from the roster'));
   window.thornswoodParty.setData({me:41,offers:[{id:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',kind:'friend',from:42,name:'Stranger'}]});
-  yes('inbox title displays pending request count',root.querySelector('.menu-inbox').textContent==='Inbox (1)');
-  click('.menu-inbox');
-  yes('inbox opens the actual request surface',!!root.querySelector('#ts-party .ask'));
+  yes('inbox button displays pending request count',root.querySelector('[aria-label=Inbox] .menu-badge').textContent==='1');
+  click('[aria-label=Inbox]');
+  yes('inbox opens under its button with the request',root.querySelector('.menu-inbox-box .req').textContent.indexOf('Stranger')===0);
 
-  var search = root.querySelector('input[aria-label="Find a tab"]');
+  var search = root.querySelector('input[aria-label="Search"]');
   search.value='journal'; search.dispatchEvent(new Event('input'));
-  yes('search results use available tabs',root.querySelector('.tab-search-results button').textContent === 'People / Journal');
+  yes('search results use available tabs',root.querySelector('.tab-search-results button').textContent.indexOf('Journal') === 0);
   click('.tab-search-results button');
 
   yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
@@ -181,24 +181,27 @@ const expression = C.readText + ';(' + (function (sources) {
   click('[data-group=Help]');
   click('[data-tab=settings]');
   yes('actual settings mounts',root.querySelector('#ts-settings.esc-embedded') !== null);
-  click('#ts-settings [data-tab=look]');
-  click('#ts-settings [data-theme="1"]');
+  click('#ts-settings [data-what=look]');
+  click('#ts-settings [data-what="MenuTheme 1"]');
   yes('theme chooser requests a saved setting',messages.some(function(m){return m[1]==='settings:set MenuTheme 1';}));
-  window.thornswoodSettings.setState({menuLook:{theme:1,opacity:90,text:15,corners:4,width:1000}});
-  yes('saved look controls update the actual menu',root.style.getPropertyValue('--menu-width')==='1000px' &&
-    root.style.getPropertyValue('--menu-text-size')==='15px' && root.style.getPropertyValue('--menu-acc')==='#9cc3ea');
-  click('#ts-settings [data-tab=panels]');
-  yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-key=MenuTab_identity_1]').textContent === 'not bound' &&
-    root.querySelector('#ts-settings [data-key=MenuTab_identity_2]').textContent === 'not bound');
-  yes('staff key binding rows are absent without a role',!root.querySelector('#ts-settings [data-key=MenuTab_gameplay_1]'));
-  click('#ts-settings [data-key=MenuTab_identity_2]');
+  // The front hands the saved look to the theme and to Settings (settingsToPage).
+  const saved = {theme:1,opacity:90,text:15,corners:4,width:1000};
+  window.thornswoodTheme.set(saved);window.thornswoodSettings.setState({menuLook:saved});
+  const look = getComputedStyle(root), is = function(name){return look.getPropertyValue(name).trim();};
+  yes('saved look controls update the actual menu',is('--width')==='1000px' && is('--size')==='15px' &&
+    is('--acc')===window.thornswoodTheme.THEMES[1].values.acc);
+  click('#ts-settings [data-what=panels]');
+  yes('each accessible tab has two initially unbound slots',root.querySelector('#ts-settings [data-what=MenuTab_identity_1]').textContent === 'not set' &&
+    root.querySelector('#ts-settings [data-what=MenuTab_identity_2]').textContent === 'not set');
+  yes('staff key binding rows are absent without a role',!root.querySelector('#ts-settings [data-what=MenuTab_gameplay_1]'));
+  click('#ts-settings [data-what=MenuTab_identity_2]');
   document.dispatchEvent(new MouseEvent('mousedown',{button:1,cancelable:true}));
   yes('native middle mouse is captured for a panel key',messages.some(function(m){return m[1]==='settings:set MenuTab_identity_2 258';}));
-  click('#ts-settings [data-key=MenuTab_identity_1]');
+  click('#ts-settings [data-what=MenuTab_identity_1]');
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'K',keyCode:75,ctrlKey:true,shiftKey:true,cancelable:true}));
   yes('two modifiers can accompany a panel shortcut',messages.some(function(m){return m[1]==='settings:set MenuTab_identity_1 3109';}));
-  click('#ts-settings [data-tab=keys]');
-  var field = root.querySelector('#ts-settings [data-key]');
+  click('#ts-settings [data-what=keys]');
+  var field = root.querySelector('#ts-settings [data-do=listen]');
   if (field) {
     field.click();
     document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));

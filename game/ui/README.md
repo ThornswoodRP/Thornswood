@@ -34,9 +34,10 @@ overlays into that one page:
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
 - the furniture panel that the lock key in the inventory opens inside a building you may arrange (`thornswood-furniture.js`),
 - market stalls (`thornswood-stall.js`, #3160),
-- the help panel on F7 and Help buttons on panels (`thornswood-help.js`),
+- Help, a tab of the Esc menu, with the profession guides and Report a problem, and the shrine's window (`thornswood-help.js`),
+- the colours, letters and shared controls every panel draws with, and the four themes (`thornswood-theme.js`),
 - the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives. It is one file for each page, listed under [The Esc menu's files](#the-esc-menus-files),
-- Settings where keys, the field of view, chat fade and needs bars are changed with the game running (`thornswood-settings.js`, #3126), and
+- Settings, a tab of the Esc menu: keys, panel keys, the look, chat, voice, the screen and the connection, all changed with the game running (`thornswood-settings.js`, #3126), and
 - the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
 
 ### The Esc menu's files
@@ -177,10 +178,9 @@ several of these files and check them.
 ## Where it runs
 
 In `Data\Platform\UI` in every person's game folder, drawn by the browser
-Skyrim Platform runs over the game. The files reach people in a release pack
-the same way as the plugins: Ship runs Go.ps1 into the shipping machine's game
-folder, Publish-Update packs what changed (and puts this `index.html` back
-first if another server's menu has replaced it), and each launcher unpacks the
-pack, keeps a copy and holds the files read only while the game runs. Every
-change goes to the dev build first, with
-`.\scripts\release\Ship.ps1 -Channel dev "what changed"`.
+Skyrim Platform runs over the game. The files reach people the same way as the
+plugins: the merge of a change here builds the game files and packs them with
+the launcher as dev's next release (`merge-release.yml`), and main gets the same
+files when the promotion is approved. Each launcher takes them from
+GitHub, keeps a copy and holds the files read only while the game runs.
+[Release to dev](../../docs/guide/release-to-dev.md) has the whole path.

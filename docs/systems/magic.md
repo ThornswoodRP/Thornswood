@@ -31,7 +31,7 @@ spells. They are outlaws, and Talos is lawful. See
 
 ## Learning a spell
 
-Three gates, all of them, whether you pick it on K or read a tome:
+Three gates, all of them, whether you pick it in the Esc menu or read a tome:
 
 1. A spell point. A mage starts with 2 and earns more with each rank
    in each of their schools: +1 at advanced, +1 at expert, +2 at
@@ -48,7 +48,7 @@ Three gates, all of them, whether you pick it on K or read a tome:
 Miss one and nothing is spent. You keep the tome. The line says which
 gate failed.
 
-A master spell picked on K needs the tome as well. The tome for that
+A master spell picked in the Esc menu needs the tome as well. The tome for that
 spell has to be in the pack, the rank in that school has to be master,
 and a spell point has to be there. The tome leaves the pack when the
 spell is learned. Reading the tome is the other door. That book is
@@ -65,7 +65,7 @@ A semester is 24 hours of real time.
 A semester is taken at a study desk in the College halls: walk up to
 one and press E. A desk stands in each of the four halls, the Hall of
 the Elements, the Hall of Countenance, the Hall of Attainment, and the
-Arcanaeum. Nothing is typed. The College page on K says where the
+Arcanaeum. Nothing is typed. The College page in the Esc menu says where the
 desks are and when your next semester opens.
 
 A mage receives 2 spell points.
@@ -100,7 +100,7 @@ still sits in one of the five schools at a rank, so it counts for that
 school like any other.
 
 Only a member learns them. A member is somebody in that
-[faction](factions.md) in the game, which its Leader keeps. Somebody else who picks one on K, or
+[faction](factions.md) in the game, which its Leader keeps. Somebody else who picks one in the Esc menu, or
 reads its tome, is told it is that faction's spell and keeps the tome.
 
 A member learns a list spell the way they learn any spell: a spell
@@ -108,7 +108,7 @@ point, the rank in its school, a spell of that school one rank down,
 and the tome for a master spell. A list spell learned opens the rank
 above it in its school, as a College spell does.
 
-The spell book on K shows a member their factions' spells beside the
+The spell book in the Esc menu shows a member their factions' spells beside the
 College's, each marked with the faction's name. A spell learned stays
 known after its holder leaves the faction.
 
@@ -116,7 +116,7 @@ A faction's place is its College. A member takes a semester there
 instead of at a study desk: the same points, and the same 24 hours, so
 a semester at one is a semester at both. Standing at the place, with
 its window open, a member learns a master spell of the faction's list
-on K without its tome. The Daedric Cults' places are the Daedric
+in the Esc menu without its tome. The Daedric Cults' places are the Daedric
 shrines: Azura, Boethiah and Mephala in the Raven Rock temple, and
 Nocturnal's. Pressing one opens the shrine's window, which shows a
 member Study beside the blessing and the prayer. The Volkihar Clan's
@@ -187,14 +187,14 @@ yes as a death.
 The book, the points, the tomes, and the three gates are in the
 server. A dungeon chest can put a novice or a master tome in the pack.
 Reading it still has to pass the three gates. Picking a master spell
-on K spends the tome. See [Dungeon loot](dungeon-loot.md).
+in the Esc menu spends the tome. See [Dungeon loot](dungeon-loot.md).
 
 A mage writes the tomes of their own schools at a writing desk, up to
 their rank in each, and nobody else writes one. See
 [Mage](professions/mage.md#writing-tomes).
 
 Somebody a master has taught learns a spell only by reading its tome.
-The spell book on K is a mage's, and the server refuses its pick for
+The spell book in the Esc menu is a mage's, and the server refuses its pick for
 anybody else with a line naming the tome to read.
 
 A semester is in the server, at the study desks. Patrick decided on 22

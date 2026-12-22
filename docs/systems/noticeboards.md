@@ -2,7 +2,7 @@
 
 One board a town. You stand at it to post, to read the one in front of
 you, and to take a job. Reading another town's board does not require
-standing there: J has every one, under Boards.
+standing there: the Esc menu has every one, under Boards.
 
 ## Contents
 
@@ -165,7 +165,7 @@ posted.
 The courier does not read it. The wall shows who it is for, not the
 words. Take takes it the way it takes a job. One taker. Looking at
 the named person, within the trade reach, about 10 metres, the
-courier's look prompt shows E, Hand over the letter. E hands them the
+courier's look prompt shows E, Hand over a letter. E hands them the
 words and pays the courier the 15. The row is there only while you
 carry a letter for the character you are looking at. Anybody else is
 refused, the letter stays with the courier and nothing is paid, and the
@@ -209,7 +209,7 @@ or taken down.
 
 ## What the board shows
 
-Clicking the board shows the one you are standing at. J shows any
+Clicking the board shows the one you are standing at. The Esc menu's Boards shows any
 town's, from anywhere: under Boards, pick the town. That one is read
 only, and Your jobs is under it.
 
@@ -223,7 +223,7 @@ wall.
 
 A notice or a job shows its title, Job or Notice, a job's reward, who
 posted it and when. Regular readers see Taken; guards, Stewards and staff can see the taker's name. Read opens it:
-its body, and Take on a job. J shows the title and the body together.
+its body, and Take on a job. The Esc menu's Boards shows the title and the body together.
 A letter line says it is a letter, and names who it is for.
 
 ## Taking, handing back, taking down
@@ -231,7 +231,7 @@ A letter line says it is a letter, and names who it is for.
 Take, beside a job at the board, puts it on your list. A notice cannot
 be taken. A job already taken cannot be taken again. Your jobs is your
 list, every job you have taken in every town: on the board's panel,
-and under Boards on J.
+and under Boards in the Esc menu.
 
 Put it back, at the board you took it from, hands it back, and it is
 open on the board again, its reward still held. The server records who
@@ -274,12 +274,12 @@ steward of the hold moves its board from the Office tab of the Esc
 menu. See
 [Offices](offices.md).
 
-J has a Boards tab (#1627): the ten towns, the board of the one you
+The Esc menu has a Boards tab (#1627): the ten towns, the board of the one you
 pick, read only, from anywhere, and Your jobs under it. The town that
 is lit is the one the server is showing; after a restart none is.
 
 Nothing on a board is typed (Patrick, 4 Oct: nothing people do is a
-chat command). The panel and J send the server lines nobody is told to
+chat command). The panel and the menu send the server lines nobody is told to
 type, and no help text names them.
 
 Fees of 20 and 30, a post's title of up to 60 and body of up to 600, a
@@ -291,7 +291,7 @@ A steward moves one of the ten boards; any other name is refused.
 Letters are in the server and on the panels (#1595): Write a letter
 on the board's panel, the 35, the 300 characters, the sealed line on
 the wall and the panels, Take, Put it back, the 15 back on Take
-down, and Hand over the letter on the look prompt, which pays the
+down, and Hand over a letter on the look prompt, which pays the
 courier the 15 out of the ledger it was held on. A letter is for one
 character, picked from the sender's friends and kept by profile
 (#4834). The prompt's row comes from the server's list of who is near

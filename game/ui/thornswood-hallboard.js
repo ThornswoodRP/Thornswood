@@ -32,35 +32,36 @@
     return n;
   }
 
-  /* The notes look as they do on the group's Board page (thornswood-menu-group.js). */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Segoe UI",Tahoma,sans-serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:760px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
-    '  display:grid;grid-template-rows:auto 1fr auto;background:rgba(11,10,8,.94);',
-    '  border:1px solid rgba(198,170,109,.42);border-radius:10px;box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-family:Georgia,serif;font-size:20px;font-weight:normal;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start}',
-    '#' + ID + ' .pin{padding:12px 14px;border:1px solid rgba(198,170,109,.30);border-radius:8px;background:rgba(255,236,200,.05);font-size:14px;line-height:1.5;overflow-wrap:anywhere}',
-    '#' + ID + ' .pin b{display:block;font:16px Georgia,serif;color:#f6e9c8;margin-bottom:4px}',
-    '#' + ID + ' .pin small{display:block;font-size:12.5px;color:rgba(217,207,180,.75);margin-top:6px}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.75);font-size:14px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);display:flex;justify-content:flex-end}',
-    '#' + ID + ' button{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);',
-    '  color:#e9d19b;padding:6px 12px;font-size:15px;line-height:20px;border-radius:5px}'
-  ].join('\n');
+  /*
+    The colours are the look's (thornswood-theme.js), under "Notice board and
+    drop box" on Settings; the first rule is the plain look, for whoever left
+    that panel off. The notes look as they do on the group's Board page
+    (thornswood-menu-group.js).
+  */
+  function css() {
+    var plain = window.thornswoodTheme.values({});
+    return ['{' + Object.keys(plain).map(function (k) { return k + ':' + plain[k]; }).join(';') + '}',
+      '{position:fixed;inset:0;z-index:2147483000;display:none;background:var(--veil);font:var(--size)/1.5 var(--font);color:var(--text)}',
+      '.on{display:grid;place-items:center}',
+      ' .panel{box-sizing:border-box;width:760px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;background:var(--win);border:1px solid var(--edge);border-radius:var(--round);box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
+      ' h2{margin:0;padding:18px 24px 14px;font:max(12px,calc(var(--size) + 7px)) var(--head);color:var(--bright);border-bottom:1px solid var(--line)}',
+      ' .body{overflow:auto;padding:16px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start}',
+      ' .pin{padding:12px 14px;border:1px solid var(--line);border-radius:var(--round);background:var(--card);overflow-wrap:anywhere}',
+      ' .pin b{display:block;font:max(12px,calc(var(--size) + 3px)) var(--head);color:var(--bright);margin-bottom:4px}',
+      ' .pin small{display:block;font-size:max(12px,calc(var(--size) - 1px));color:var(--dim);margin-top:6px}',
+      ' .none{color:var(--dim)}',
+      ' .foot{padding:12px 24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}'
+    ].map(function (rule) { return '#' + ID + rule; }).join('\n') + '\n' + window.thornswoodTheme.css('#' + ID);
+  }
 
   function build() {
     if (root) { return; }
     var style = el('style');
-    style.textContent = CSS;
+    style.textContent = css();
     document.head.appendChild(style);
     root = el('div');
     root.id = ID;
-    var panel = el('div', 'panel'), foot = el('div', 'foot'), shut = el('button', '', 'Close');
+    var panel = el('div', 'panel'), foot = el('div', 'foot'), shut = el('button', 'tsbtn', 'Close');
     shut.onclick = close;
     foot.appendChild(shut);
     panel.appendChild(el('h2', '', 'Notice board'));

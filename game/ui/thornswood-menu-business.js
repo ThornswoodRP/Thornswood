@@ -33,7 +33,7 @@
       preview.textContent = '';
       seen.name = now('name', row.name); seen.look.letter = now('letter', look.letter);
       preview.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:26px';
-      var title = el('div', '', seen.name); title.style.cssText = 'font:20px Georgia,serif;color:var(--menu-bright,#fbf0d4);overflow-wrap:anywhere';
+      var title = el('div', '', seen.name); title.style.cssText = 'font:max(12px,calc(var(--size) + 7px)) var(--head);color:var(--bright);overflow-wrap:anywhere';
       var foot = el('div', 'g-dim', (row.town ? row.town + ' \u00b7 ' : '') + 'owned by ' + row.ownerName); foot.style.fontSize = '12px';
       add(preview, G.logo(seen, 84), title, now('motto', look.motto) ? el('div', 'g-dim', now('motto', look.motto)) : null, foot);
     }

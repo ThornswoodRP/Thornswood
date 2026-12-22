@@ -92,11 +92,12 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPing` | small-helpers.ts | no form id | view |
 | `thornswoodBurnVisual` | needs.ts | no form id | order |
 | `thornswoodBurn` | needs.ts | no form id | order |
-| `thornswoodNeeds` | needs.ts | descriptors (the wells) | state |
+| `thornswoodNeeds` | needs.ts | descriptors (the wells, and the weather since #9874) | state |
 | `thornswoodMenu` | server-menu.ts | no form id (the Esc menu's settings tabs) | view |
 | `thornswoodMerchant` | npc-merchant-purses.ts | whole pack entries by plugin (stock, commissions, a pending trade), through the engine's converter (`packIds`), the copy of private/merchant-ledger.json | state |
 | `thornswoodNpcHome` | npc-population-policy.ts | descriptor (the cell), since #6245 | state |
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
+| `thornswoodNpcSummon` | summons.ts | a server-made id (the caster) | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
 | `thornswoodNpcPet` | npc-population-policy.ts | server-made id (the owner's character); gone at a restart with the pet | state |
 | `thornswoodPet` | pets.ts | no form id (the kind of pet, its dungeon, when) | state |

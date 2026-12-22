@@ -118,7 +118,7 @@
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -1488,8 +1488,8 @@
           }
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
-        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds>',text:'Set the guild work abandon wait.'},
-          {word:'/questsettings',role:'admin',syntax:'/questsettings pay <quest-id> <gold> <new|live>',text:'Set the reward for a kill job.'}]
+        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
+          text:'Set the guild work abandon wait, or the reward for a kill job.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});

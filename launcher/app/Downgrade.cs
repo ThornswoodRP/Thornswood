@@ -1237,6 +1237,9 @@ namespace Thornswood
             catch (Exception ex) { Swallow.Note("Downgrade.FlashLauncher", ex); }
         }
 
+        /// <summary>The same for any words: a start that failed offers its error (Shell.Main).</summary>
+        public static bool CopyText(string text) { return TryClipboard(text); }
+
         /// <summary>
         /// Puts the command on the clipboard and says whether it is really
         /// there.

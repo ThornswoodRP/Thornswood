@@ -41,6 +41,7 @@
     '#' + ID + ' h2{margin:0;font:20px Georgia,"Palatino Linotype",serif;color:#f6e9c8;letter-spacing:.03em}',
     '#' + ID + ' .body{overflow:auto;padding:16px 18px;min-height:180px}',
     '#' + ID + ' .note{color:#c5b99c;margin:0 0 12px;font-size:13px}',
+    '#' + ID + ' .rumour{color:#d9cfb4;margin:0 0 12px;font-size:13px;font-style:italic}',
     '#' + ID + ' .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 13px;border:1px solid rgba(198,170,109,.16);background:rgba(0,0,0,.22);border-radius:7px;margin:0 0 8px}',
     '#' + ID + ' .nm{flex:1;min-width:115px}',
     '#' + ID + ' h3{font:15px Georgia,serif;color:#e9d19b;margin:14px 0 8px}',
@@ -98,6 +99,8 @@
     body += '<div data-section="work"'+(mode==='work'?'':' hidden')+'>';
     var tax = data.tax ? '<p class="note">This hold takes ' + esc(data.tax) + '% of what a trader pays you, as tax.</p>' : '';
     if (data.note) body += '<p class="note" role="status">' + esc(data.note) + '</p>';
+    // What talk in the shop is of today: a place to find (#8113).
+    if (data.rumour) body += '<p class="rumour">' + esc(data.rumour) + '</p>';
     // Offer only work the server says can be taken. Accepted work keeps its
     // return/leave controls even when its original requirements no longer hold.
     body += '<div class="tabs"><button data-work-page="offers" aria-pressed="'+(workPage==='offers')+'">Offered</button><button data-work-page="taken" aria-pressed="'+(workPage==='taken')+'">Taken</button></div>';

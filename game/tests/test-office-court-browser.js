@@ -5,7 +5,7 @@
 // Fares and fees. The server's half is test-scenario-courts.js.
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const scripts = ['skills', 'party', 'journal', 'help', 'settings'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+const scripts = ['theme', 'skills', 'party', 'journal', 'help', 'settings'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
   .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }

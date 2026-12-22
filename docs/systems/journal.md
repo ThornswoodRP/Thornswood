@@ -9,7 +9,7 @@ quest log. Vanilla quests do not run.
 page title is 60 characters. Save refuses a page or title past its
 limit instead of cutting it short. The unsaved draft stays in the editor.
 
-J opens the panel, and everything on this page is done there. New
+Journal in the Esc menu opens it, and everything on this page is done there. New
 journal starts one, and Rename gives it its title. Nothing here is
 typed into the chat.
 
@@ -70,13 +70,13 @@ leave, it waits until you are back.
 
 ## Factions and businesses
 
-A group's pages are not on J. They are in the Esc menu under the group's
+A group's pages are not in the journal. They are in the Esc menu under the group's
 name: see [Factions and businesses](factions.md). A group does not use one
 of the 12 journals.
 
 ## Boards
 
-J also has Boards: the ten towns, and the notice board of the one you
+It also has Boards: the ten towns, and the notice board of the one you
 pick, read only, from anywhere, with the jobs you have taken under it.
 Posting and taking stay at the board itself. See
 [Notice boards](noticeboards.md).
