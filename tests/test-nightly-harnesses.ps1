@@ -207,7 +207,7 @@ try {
 
     # ---- 4. the workflow ------------------------------------------------------
     $y = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\nightly.yml'))
-    $calls = @([regex]::Matches($y, 'Nightly-Harnesses\.ps1 -Shard \$\{\{ matrix\.shard \}\} -Of \$\{\{ strategy\.job-total \}\} -BudgetSeconds (\d+)'))
+    $calls = @([regex]::Matches($y, 'Nightly-Harnesses\.ps1 -Shard \$\{\{ matrix\.shard \}\} -Of \$\{\{ strategy\.job-total \}\}(?: -Unjudged "\$env:UNJUDGED")? -BudgetSeconds (\d+)'))
     Yes 'nightly.yml runs Nightly-Harnesses.ps1 for the share its matrix names, once, -Of its matrix''s length (#4298)' ($calls.Count -eq 1)
     $job = [regex]::Match($y, '(?s)(?m)^  harnesses:\s*$(.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\z)').Groups[1].Value
     Yes '  in a job of its own named for its share of the matrix''s length' ($job -match ('(?m)^    name: Test harnesses \(' + [regex]::Escape('${{ matrix.shard }} of ${{ strategy.job-total }}') + '\)\s*$'))
