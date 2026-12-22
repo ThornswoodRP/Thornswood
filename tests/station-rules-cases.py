@@ -18,6 +18,10 @@ since #8980. This holds both new rules over a made-up navmesh:
       nearest it, and says which offset it wanted and why it moved
   W4  a bench whose wanted offset is clear stands there and says nothing
       moved
+  W5  a bench whose wanted offset is on the road and further from the forge
+      than the search reaches is looked for round that offset, as
+      Whiterun's, 668 units out, has to be (#9902)
+  W6  what is solid is read as far out as the search can put a bench
   L1  indoors a lab with navmesh behind its back is refused: its back is
       not against a wall
   L2  the same lab with the navmesh stopping behind it is clear
@@ -107,6 +111,18 @@ if got[0] is not None:
 got = wb.spot(site, forge, 0.0, {'offset': [300, 300], 'turn': 0})
 yes('W4 a bench wanted on clear ground stands there, with nothing moved',
     got[0] == [300, 300] and got[1] == 0 and got[-1] == '', repr(got[:2]))
+
+# Whiterun's: every spot within the search's reach of the forge is road, and
+# so is the wanted one, just beyond it. The ground past x -800 is clear.
+verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: cx > -800)
+site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+got = wb.spot(site, forge, 0.0, {'offset': [-668, -23], 'turn': 0})
+yes('W5 a bench wanted on a road beyond the forge\'s 640 units stands at the clear spot nearest the one it wants',
+    got[0] is not None and 'preferred path' in got[-1] and math.hypot(got[0][0] + 668, got[0][1] + 23) <= 300,
+    repr(got[:2]))
+
+yes('W6 what is solid and the navmesh are read as far as any site\'s search reaches',
+    wb.AROUND >= max(math.hypot(*s['offset']) for s in wb.SITES.values()) + wb.SEARCH + wb.VOLUME)
 
 # --------------------------------------------------------------- the lab --
 lab = st.KINDS['lab']

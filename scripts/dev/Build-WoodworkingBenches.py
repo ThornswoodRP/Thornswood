@@ -48,7 +48,7 @@ below):
 
   The spot. A site's offset and turn are where its bench is wanted. When
   that spot breaks a rule here, the bench stands at the clear spot nearest
-  it, a turn costing as much as 60 units, within 640 units of the forge,
+  it, a turn costing as much as 60 units, within 640 units of that spot,
   and the table records the offset it wanted and why it moved (#9501).
 
   Nothing in the way. No furniture, container, door, activator, plant, item
@@ -79,7 +79,7 @@ WHAT IT WRITES
 
 Read only apart from those three files. --check writes nothing and fails when
 either file is not what the plugins give now, and a site with no clear spot
-within 640 units of its forge stops the build. --search <site> prints the
+within 640 units of the spot it wants stops the build. --search <site> prints the
 clear spots round that site's forge, nearest first, to choose an offset.
 
 Usage:
@@ -465,7 +465,7 @@ class Site:
         for k, r in refs.items():
             if r['interior'] or r['world'] != forge['world'] or (r['flags'] & (DELETED | DISABLED)):
                 continue
-            if math.hypot(r['pos'][0] - fx, r['pos'][1] - fy) > 1200:
+            if math.hypot(r['pos'][0] - fx, r['pos'][1] - fy) > AROUND:
                 continue
             b = world.bases.get(r['base'])
             if not b or b[0] not in SOLID or b[1] in NOT_SOLID or not b[2]:
@@ -504,7 +504,7 @@ class Site:
                 P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t[:3]]
                 cx = (P[0][0] + P[1][0] + P[2][0]) / 3
                 cy = (P[0][1] + P[1][1] + P[2][1]) / 3
-                if math.hypot(cx - fx, cy - fy) < 1500:
+                if math.hypot(cx - fx, cy - fy) < AROUND:
                     self.tris.append((P, min(p[0] for p in P), max(p[0] for p in P),
                                       min(p[1] for p in P), max(p[1] for p in P), bool(t[3] & PREFERRED)))
 
@@ -579,14 +579,21 @@ class Site:
         return best
 
 
-# How far from its forge a bench may stand, and the step the search takes.
+# How far round a forge the solid things and the navmesh are read: past the
+# furthest spot the search can reach (Markarth's wanted spot is 743 out, and
+# SEARCH beyond it), with the table and half the largest thing read (VOLUME).
+AROUND = 2200.0
+# How far from the spot SITES wants a bench may be moved, and the step the
+# search takes. It goes round that spot, not the forge: Whiterun's and
+# Markarth's stand over 640 units out, since nothing nearer is clear, so a
+# search held to 640 of the forge never looked beside them (#9902).
 SEARCH, STEP = 640, 20
 
 
 def spot(here, r, fa, s):
     """The bench's spot: the offset and turn SITES wants when it is clear,
        else the clear spot nearest it, a turn costing as much as TURN_COST
-       units, within SEARCH of the forge (#9501: a rule a spot breaks moves
+       units, within SEARCH of it (#9501: a rule a spot breaks moves
        the bench to the nearest spot that keeps it, the way the station
        builder places). (offset, turn, x, y, angle, z, low, high, nearest
        distance, nearest thing, why the wanted spot was not clear or ''),
@@ -608,12 +615,12 @@ def spot(here, r, fa, s):
         return (list(s['offset']), s['turn']) + got + ('',)
     tried = []
     for t in sorted({s['turn'] % 360, (s['turn'] + 90) % 360, (s['turn'] + 180) % 360, (s['turn'] + 270) % 360}):
-        for dx in range(-SEARCH, SEARCH + 1, STEP):
-            for dy in range(-SEARCH, SEARCH + 1, STEP):
-                d = math.hypot(dx, dy)
-                if d < 120 or d > SEARCH:
+        for mx in range(-SEARCH, SEARCH + 1, STEP):
+            for my in range(-SEARCH, SEARCH + 1, STEP):
+                dx, dy, moved = wx + mx, wy + my, math.hypot(mx, my)
+                if moved > SEARCH or math.hypot(dx, dy) < 120:
                     continue
-                tried.append((math.hypot(dx - wx, dy - wy) + (0 if t == s['turn'] % 360 else TURN_COST), dx, dy, t))
+                tried.append((moved + (0 if t == s['turn'] % 360 else TURN_COST), dx, dy, t))
     for _, dx, dy, t in sorted(tried):
         g, _w = at(dx, dy, t)
         if g:
@@ -782,8 +789,8 @@ def main():
             return 0
         got = spot(here, r, fa, s)
         if got[0] is None:
-            fails.append('%s: no clear spot within %d units of the forge, nearest the offset: %s' % (site, SEARCH, got[1]))
-            print(say + 'STOP. no clear spot within %d units of the forge; at the offset: %s' % (SEARCH, got[1]))
+            fails.append('%s: no clear spot within %d units of the one it wants, which is not clear: %s' % (site, SEARCH, got[1]))
+            print(say + 'STOP. no clear spot within %d units of the one it wants; there: %s' % (SEARCH, got[1]))
             continue
         off, turn, x, y, a, z, lo, hi, dist, near, wanted_why = got
         if off != list(s['offset']) or turn != s['turn']:
