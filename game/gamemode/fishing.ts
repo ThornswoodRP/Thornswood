@@ -46,6 +46,7 @@ const FISHING_TUNING = {
   renewMs: 3600000,        // from its first catch until it has all of them again
   rareChance: 10,          // percent; with Secrets of the Deep, rarePerkChance
   rarePerkChance: 25,
+  poleRare: { 0: 0, 2: 5, 3: 10 },   // more percent for a Fine and a Master pole
   chestChance: 8,          // percent; with Shimmering Pouch, chestPerkChance
   chestPerkChance: 15,
   doubleChance: 25,        // Bountiful Catch
@@ -300,15 +301,38 @@ function createFishing(env) {
   catch (e) { /* made by an earlier load: a property is made once a server run */ }
   try {
     mp.makeProperty(VIEW_PROPERTY, {
-      isVisibleByOwner: true, isVisibleByNeighbors: false,
-      // The plugin stands the rod and the page draws the game, each once a view.
+      // One session's: never saved, and forgotten at logoff, so nobody comes back to an old cast.
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
+      /*
+        The body holds still while the line is out: the controls held are
+        named for "fishing" in thornswoodControlsHeld, as the cuffs and the
+        hurt block name theirs, and one another reason still holds stays off.
+        Then the plugin stands the rod and the page draws the game, each once
+        a view.
+      */
       updateOwner: [
         '(function(){',
         '  try {',
-        '    var v = ctx.value;',
-        '    if (!v || typeof v !== "object") { return; }',
-        '    var st = ctx.state;',
+        '    var v = ctx.value, st = ctx.state, sp = ctx.sp;',
         '    if (!st) { return; }',
+        '    var hold = !!(v && v.open && v.stage !== "result");',
+        '    if (!!st.thornswoodFishingHeld !== hold) {',
+        '      var pc = sp.Game.getPlayer();',
+        '      if (pc && (hold || !pc.isDead())) {',
+        '        st.thornswoodFishingHeld = hold;',
+        '        var held = sp.storage.thornswoodControlsHeld || {};',
+        '        var f = ["movement", "fighting", "camera", "looking", "sneaking", "", "activate", ""].map(function (c) {',
+        '          if (!c) { return false; }',
+        '          var why = String(held[c] || "").split(",").filter(function (r) { return !!r && r !== "fishing"; });',
+        '          if (hold) { why.push("fishing"); }',
+        '          if (why.length) { held[c] = why.join(","); } else { delete held[c]; }',
+        '          return hold || !why.length;',
+        '        });',
+        '        sp.storage.thornswoodControlsHeld = held;',
+        '        sp.Game[hold ? "disablePlayerControls" : "enablePlayerControls"](f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], 0);',
+        '      }',
+        '    }',
+        '    if (!v || typeof v !== "object") { return; }',
         '    if (st.thornswoodFishingAt === v.at) { return; }',
         '    st.thornswoodFishingAt = v.at;',
         '    var T = globalThis.Thornswood;',
@@ -317,7 +341,7 @@ function createFishing(env) {
         '      "var d=" + JSON.stringify(v) + ";" +',
         '      "if(window.thornswoodFishing&&window.thornswoodFishing.setData){window.thornswoodFishing.setData(d);}" +',
         '      "}catch(e){/* no panel on the page yet: the next send draws it */}})();";',
-        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
+        '    try { sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
         '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
         '})();'
       ].join('\n'),
@@ -325,7 +349,9 @@ function createFishing(env) {
     });
   } catch (e) { /* made by an earlier load: a property is made once a server run */ }
 
+  /* To whoever is there: a session's view ends with the session. */
   function show(actorId, view) {
+    if (!env.online(actorId)) return;
     shownAt = Math.max(env.now(), shownAt + 1);
     try { mp.set(actorId, VIEW_PROPERTY, Object.assign({ at: shownAt }, view)); }
     catch (e) { env.log('[fishing] could not send the view to', Number(actorId).toString(16) + ':', String(e)); }
@@ -352,11 +378,13 @@ function createFishing(env) {
 
   /* '' when the line may go in, otherwise what to say. */
   function refusal(actorId, ref) {
+    // Only Fishers fish (Patrick, 21 Dec 2026), and a Fisher holds the first skill for nothing.
+    const other = env.fisher(actorId);
+    if (other) return other;
     if (!env.near(actorId, ref)) return 'Come closer to the fishing supplies.';
     if (!env.free(actorId)) return 'You cannot fish now.';
     if (ref >= MADE && !env.managed(ref)) return 'These supplies are not a fishing spot.';
     if (!ready()) return 'There are no fish in this load order. Tell staff with /helpme.';
-    if (!env.skill(actorId, 'fisher_1')) return 'You need the Apprentice Angler skill to fish.';
     if (Object.keys(casts).some(function (k) { return Number(k) !== actorId && casts[k].ref === ref; })) return 'Someone is already fishing here.';
     const spot = node(ref);
     if (!spot.left) return 'This spot is fished out. ' + env.waitWord((spot.until - env.now()) / 1000) + ' to go.';
@@ -382,7 +410,8 @@ function createFishing(env) {
     const why = refusal(actorId, ref);
     if (why) { close(actorId); return why; }
     drop(actorId);
-    const rare = chance(env.skill(actorId, 'fisher_8') ? T.rarePerkChance : T.rareChance);
+    const covers = env.covers(actorId);
+    const rare = chance((env.skill(actorId, 'fisher_8') ? T.rarePerkChance : T.rareChance) + (T.poleRare[covers] || 0));
     const fish = pick(catches().filter(function (c) { return c.rare === rare; }));
     const token = (++serial).toString(16) + between(0x100000, 0xffffff).toString(16);
     const game = {
@@ -395,7 +424,7 @@ function createFishing(env) {
     last[actorId] = ref;
     casts[actorId] = { ref: ref, token: token, game: game, fish: fish, phase: 'preparing', since: env.now(), timer: null };
     arm(actorId, T.prepareMs, function () { close(actorId); });
-    show(actorId, { open: true, stage: 'waiting', token: token, rod: env.rod(actorId), placed: ref >= MADE });
+    show(actorId, { open: true, stage: 'waiting', token: token, rod: FISHING_ROD_FX[covers] || FISHING_ROD_FX[0], placed: ref >= MADE });
     return '';
   }
 
@@ -556,7 +585,9 @@ try {
     mp: mp, idOf: idOf, log: log, now: function () { return Date.now(); }, random: Math.random,
     setTimeout: function (fn, ms) { return setTimeout(guard('fishing', fn), ms); }, clearTimeout: function (t) { clearTimeout(t); },
     spotBases: FISHING_SPOT_BASES.map(function (d) { return d.toLowerCase(); }),
-    managed: fishingSpots.managed, near: withinResourceReach, waitWord: waitWord,
+    managed: fishingSpots.managed,
+    online: function (actorId) { try { return mp.getUserByActor(actorId) >= 0; } catch (e) { return false; } },
+    near: withinResourceReach, waitWord: waitWord,
     // Here, alive and not held down (the hurt block's pose). An actor nobody plays any more is not free.
     free: function (actorId) {
       try {
@@ -569,8 +600,15 @@ try {
       const P = globalThis.__thornswoodProgression, C = globalThis.__thornswoodCharacter;
       return !!(P && C && P.holdsUnlock(C.stateOf(actorId), id));
     },
+    fisher: function (actorId) { return classGate(actorId, 'fish'); },
     pole: function (actorId) { return toolGate(actorId, 'fisher'); },
-    rod: function (actorId) { return FISHING_ROD_FX[bestPoleCovers(actorId)] || FISHING_ROD_FX[0]; },
+    // The pole this cast will wear, by the waters it covers: the more worn one first, as wearTool takes it.
+    covers: function (actorId) {
+      const entries = (mp.get(actorId, 'inventory') || {}).entries || [];
+      const at = toolToWear(entries, toolFor('fisher'), POLE_USES);
+      const pole = at < 0 ? undefined : Object.keys(POLE_COVERS).filter(function (d) { return idOf(d) === entries[at].baseId; })[0];
+      return pole ? POLE_COVERS[pole] : 0;
+    },
     season: function (n) { const s = globalThis.__thornswoodSeason; return s && s.seasonYield ? s.seasonYield(n) : n; },
     give: addItemsAtomic, gathered: economyGathered,
     recorded: function (actorId, count, name, weight) {

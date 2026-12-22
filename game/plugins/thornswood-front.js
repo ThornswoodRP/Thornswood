@@ -9545,151 +9545,6 @@
   })(sp);
   // ==== end broken limbs ====
 
-  // >>> fishing rod: begin >>>
-  /*
-    THE ROD IN THE HAND (the Server Mechanics package's fishingAnimation.ts,
-    21 Dec 2026). The fishing plugin's rod is a thing of its own that stands
-    at the fishing marker and plays the cast, the bite and the catch, with the
-    person stood behind it in first person. The plugin's own quest, which
-    would hand out its own fish, never runs: the server answers the press.
-
-    What the server's view says (T.fishingView, called by the view's script,
-    game/gamemode/fishing.ts) drives it: waiting stands the rod and casts,
-    playing is the bite, a result ends it. Nothing runs a frame while nobody
-    fishes: each step asks for the next frame itself.
-
-    Every Skyrim Platform object belongs to the frame that asked for it, so
-    what is kept is form ids, and a moveTo's answer only sets a mark.
-
-    The block between the markers is lifted out by
-    game/tests/test-package-fishing.js, so moving the markers moves the test.
-  */
-  const fishingRod = (function () {
-    const PLUGIN = 'ccBGSSSE001-Fish.esm';
-    const SPOTS = [0x806, 0x89f, 0x8a6, 0x8d0, 0x8d1];
-    const STAND_MS = 10000;     // the rod loads in this or the cast is given up
-    const FROM_SUPPLIES = 64;   // a staff spot has no marker: this far in front of it
-    let supplies = 0;           // the supplies last pressed, in this game's own id
-    let scene = null;
-
-    function refOf(id) { return sp.ObjectReference.from(sp.Game.getFormEx(id)); }
-
-    function pressed(target, base) {
-      const local = base & 0xfff;
-      if (SPOTS.indexOf(local) < 0) { return false; }
-      const form = sp.Game.getFormFromFile(local, PLUGIN);
-      if (!form || form.getFormID() !== base) { return false; }
-      supplies = target;
-      return true;
-    }
-
-    /* Why this body cannot fish now, or ''. */
-    function busy(pc) {
-      if (pc.isInCombat()) { return 'You cannot fish while fighting.'; }
-      if (pc.isOnMount()) { return 'You cannot fish from the saddle.'; }
-      if (pc.getSitState() !== 0) { return 'Stand up to fish.'; }
-      return '';
-    }
-
-    function giveUp(why) {
-      stop();
-      if (why) { note(why); }
-      tellServer('/fishing cancel');
-    }
-
-    function start(view) {
-      stop();
-      const pc = sp.Game.getPlayer(), at = supplies ? refOf(supplies) : null;
-      const marker = at && (view.placed ? at : at.getLinkedRef(null));
-      const fx = sp.Game.getFormFromFile(parseInt(view.rod, 16), PLUGIN);
-      if (!pc || !marker || !fx) { log('fishing: no', !pc ? 'body' : !marker ? 'marker at the supplies' : 'rod', 'to cast with'); giveUp('The rod could not be cast here.'); return; }
-      const why = busy(pc);
-      if (why) { giveUp(why); return; }
-      const rod = marker.placeAtMe(fx, 1, false, true);
-      if (!rod) { log('fishing: the rod could not be made'); giveUp('The rod could not be cast here.'); return; }
-      const G = sp.Game;
-      const mine = scene = {
-        token: view.token, rod: rod.getFormID(), stood: false, shown: false, cast: false, failed: '',
-        until: Date.now() + STAND_MS, endAt: 0,
-        first: pc.getAnimationVariableBool('IsFirstPerson'),
-        // What the person could do before, so the end gives back that and no more.
-        controls: [G.isMovementControlsEnabled(), G.isFightingControlsEnabled(), G.isCamSwitchControlsEnabled(),
-          G.isLookingControlsEnabled(), G.isSneakingControlsEnabled(), false, G.isActivateControlsEnabled(), false]
-      };
-      pc.sheatheWeapon();
-      G.disablePlayerControls(true, true, true, true, true, false, true, false, 0);
-      G.forceFirstPerson();
-      const yaw = view.placed ? marker.getAngleZ() * Math.PI / 180 : 0, out = view.placed ? FROM_SUPPLIES : 0;
-      const x = out * Math.sin(yaw), y = out * Math.cos(yaw);
-      Promise.all([pc.moveTo(marker, x, y, 0, true), rod.moveTo(marker, x, y, 0, true)])
-        .then(() => { mine.stood = true; }, (e) => { mine.failed = String(e); });
-      sp.once('update', guard('fishing rod', () => step(mine)));
-    }
-
-    function step(mine) {
-      if (scene !== mine) { return; }
-      if (mine.endAt) {
-        if (Date.now() >= mine.endAt) { stop(); return; }
-      } else if (!mine.cast) {
-        if (mine.failed || Date.now() > mine.until) {
-          log('fishing: the rod did not stand:', mine.failed || 'not loaded in ' + STAND_MS + ' ms');
-          giveUp('The rod could not be cast here.');
-          return;
-        }
-        const rod = mine.stood ? refOf(mine.rod) : null;
-        if (rod && !mine.shown) { rod.enableNoWait(false); mine.shown = true; }
-        else if (rod && rod.is3DLoaded()) {
-          rod.setAnimationVariableFloat('iFishPopulation', 3);
-          rod.playAnimation('Reset');
-          if (rod.playAnimation('Cast')) { mine.cast = true; tellServer('/fishing cast ' + mine.token); }
-        }
-      }
-      // Once the line is out, only the end of a catch needs another frame.
-      if (!mine.cast || mine.endAt) { sp.once('update', guard('fishing rod', () => step(mine))); }
-    }
-
-    function bite() {
-      const rod = refOf(scene.rod);
-      if (!rod) { giveUp('The rod is gone.'); return; }
-      rod.setAnimationVariableFloat('iFishBite', 3);
-      rod.playAnimation('BiteFish');
-    }
-
-    function finish(caught) {
-      const mine = scene, rod = refOf(mine.rod);
-      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
-      mine.endAt = Date.now() + 1000;
-      sp.once('update', guard('fishing rod', () => step(mine)));
-    }
-
-    function stop() {
-      const was = scene;
-      if (!was) { return; }
-      scene = null;
-      const rod = refOf(was.rod);
-      if (rod) {
-        rod.playAnimation('FastExit');
-        rod.disableNoWait(false);
-        rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
-      }
-      const c = was.controls;
-      sp.Game.enablePlayerControls(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], 0);
-      if (!was.first) { sp.Game.forceThirdPerson(); }
-    }
-
-    function view(v) {
-      if (!v.open) { stop(); return; }
-      if (v.stage === 'waiting') { start(v); return; }
-      if (!scene || scene.token !== v.token) { return; }
-      if (v.stage === 'playing') { bite(); }
-      else if (v.stage === 'result') { finish(v.caught === true); }
-    }
-
-    return { pressed: pressed, view: view, stop: stop };
-  })();
-  T.fishingView = guard('fishing view', fishingRod.view);
-  // <<< fishing rod: end <<<
-
   // >>> held down: begin >>>
   /*
     HELD DOWN (#7705). Going down plays the bleedout pose on your own
@@ -9916,6 +9771,146 @@
           (probeHookErrors ? ', and threw ' + probeHookErrors + ' times' : ''));
     }
   }));
+
+  // >>> fishing rod: begin >>>
+  /*
+    THE ROD IN THE HAND (the Server Mechanics package's fishingAnimation.ts,
+    21 Dec 2026). The fishing plugin's rod is a thing of its own that stands
+    at the fishing marker and plays the cast, the bite and the catch, with the
+    person stood behind it in first person. The plugin's own quest, which
+    would hand out its own fish, never runs: the server answers the press.
+
+    What the server's view says (T.fishingView, called by the view's script,
+    game/gamemode/fishing.ts) drives it: waiting stands the rod and casts,
+    playing is the bite, a result ends it. That script also holds the body's
+    controls off while the line is out and names them held (#2620); nothing
+    here switches a control. Nothing runs a frame while nobody
+    fishes: each step asks for the next frame itself.
+
+    Every Skyrim Platform object belongs to the frame that asked for it, so
+    what is kept is form ids, and a moveTo's answer only sets a mark.
+
+    The block between the markers is lifted out by
+    game/tests/test-package-fishing.js, so moving the markers moves the test.
+  */
+  const fishingRod = (function () {
+    const PLUGIN = 'ccBGSSSE001-Fish.esm';
+    const SPOTS = [0x806, 0x89f, 0x8a6, 0x8d0, 0x8d1];
+    const STAND_MS = 10000;     // the rod loads in this or the cast is given up
+    const FROM_SUPPLIES = 64;   // a staff spot has no marker: this far in front of it
+    let supplies = 0;           // the supplies last pressed, in this game's own id
+    let scene = null;
+
+    function refOf(id) { return sp.ObjectReference.from(sp.Game.getFormEx(id)); }
+
+    function pressed(target, base) {
+      const local = base & 0xfff;
+      if (SPOTS.indexOf(local) < 0) { return false; }
+      const form = sp.Game.getFormFromFile(local, PLUGIN);
+      if (!form || form.getFormID() !== base) { return false; }
+      supplies = target;
+      return true;
+    }
+
+    /* Why this body cannot fish now, or ''. */
+    function busy(pc) {
+      if (pc.isInCombat()) { return 'You cannot fish while fighting.'; }
+      if (pc.isOnMount()) { return 'You cannot fish from the saddle.'; }
+      if (pc.getSitState() !== 0) { return 'Stand up to fish.'; }
+      return '';
+    }
+
+    function giveUp(why) {
+      stop();
+      if (why) { note(why); }
+      tellServer('/fishing cancel');
+    }
+
+    function start(view) {
+      stop();
+      const pc = sp.Game.getPlayer(), at = supplies ? refOf(supplies) : null;
+      const marker = at && (view.placed ? at : at.getLinkedRef(null));
+      const fx = sp.Game.getFormFromFile(parseInt(view.rod, 16), PLUGIN);
+      if (!pc || !marker || !fx) { log('fishing: no', !pc ? 'body' : !marker ? 'marker at the supplies' : 'rod', 'to cast with'); giveUp('The rod could not be cast here.'); return; }
+      const why = busy(pc);
+      if (why) { giveUp(why); return; }
+      const rod = marker.placeAtMe(fx, 1, false, true);
+      if (!rod) { log('fishing: the rod could not be made'); giveUp('The rod could not be cast here.'); return; }
+      const mine = scene = {
+        token: view.token, rod: rod.getFormID(), stood: false, shown: false, cast: false, failed: '',
+        until: Date.now() + STAND_MS, endAt: 0,
+        first: pc.getAnimationVariableBool('IsFirstPerson')
+      };
+      pc.sheatheWeapon();
+      sp.Game.forceFirstPerson();
+      const yaw = view.placed ? marker.getAngleZ() * Math.PI / 180 : 0, out = view.placed ? FROM_SUPPLIES : 0;
+      const x = out * Math.sin(yaw), y = out * Math.cos(yaw);
+      Promise.all([pc.moveTo(marker, x, y, 0, true), rod.moveTo(marker, x, y, 0, true)])
+        .then(() => { mine.stood = true; }, (e) => { mine.failed = String(e); });
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function step(mine) {
+      if (scene !== mine) { return; }
+      if (mine.endAt) {
+        if (Date.now() >= mine.endAt) { stop(); return; }
+      } else if (!mine.cast) {
+        if (mine.failed || Date.now() > mine.until) {
+          log('fishing: the rod did not stand:', mine.failed || 'not loaded in ' + STAND_MS + ' ms');
+          giveUp('The rod could not be cast here.');
+          return;
+        }
+        const rod = mine.stood ? refOf(mine.rod) : null;
+        if (rod && !mine.shown) { rod.enableNoWait(false); mine.shown = true; }
+        else if (rod && rod.is3DLoaded()) {
+          rod.setAnimationVariableFloat('iFishPopulation', 3);
+          rod.playAnimation('Reset');
+          if (rod.playAnimation('Cast')) { mine.cast = true; tellServer('/fishing cast ' + mine.token); }
+        }
+      }
+      // Once the line is out, only the end of a catch needs another frame.
+      if (!mine.cast || mine.endAt) { sp.once('update', guard('fishing rod', () => step(mine))); }
+    }
+
+    function bite() {
+      const rod = refOf(scene.rod);
+      if (!rod) { giveUp('The rod is gone.'); return; }
+      rod.setAnimationVariableFloat('iFishBite', 3);
+      rod.playAnimation('BiteFish');
+    }
+
+    function finish(caught) {
+      const mine = scene, rod = refOf(mine.rod);
+      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+      mine.endAt = Date.now() + 1000;
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function stop() {
+      const was = scene;
+      if (!was) { return; }
+      scene = null;
+      const rod = refOf(was.rod);
+      if (rod) {
+        rod.playAnimation('FastExit');
+        rod.disableNoWait(false);
+        rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
+      }
+      if (!was.first) { sp.Game.forceThirdPerson(); }
+    }
+
+    function view(v) {
+      if (!v.open) { stop(); return; }
+      if (v.stage === 'waiting') { start(v); return; }
+      if (!scene || scene.token !== v.token) { return; }
+      if (v.stage === 'playing') { bite(); }
+      else if (v.stage === 'result') { finish(v.caught === true); }
+    }
+
+    return { pressed: pressed, view: view, stop: stop };
+  })();
+  T.fishingView = guard('fishing view', fishingRod.view);
+  // <<< fishing rod: end <<<
 
   /*
     ---------------------------------------------------- no bounty for anything

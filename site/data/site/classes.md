@@ -243,7 +243,7 @@ verb that nobody else in the game has.
 | Class | What only they can do |
 |---|---|
 | **Hunter** | Loot an animal body. Everyone else walks past the carcass |
-| **Fisher** | Set fish traps in salmon, clam and other waters, and fish the pearl bed and the longfin water. A Fisher also starts with the first fishing skill, which anybody else pays 1 skill point for: with a fishing pole in your pack, press E at a set of fishing supplies by the water and play the catch |
+| **Fisher** | Fish: with a fishing pole in your pack, press E at a set of fishing supplies by the water and play the catch. Fish traps go in salmon, clam and other waters, and quests open the pearl bed and the longfin water |
 | **Gatherer** | Gather material out of the world |
 | **Miner** | Mine |
 | **Farmer** | Farm |

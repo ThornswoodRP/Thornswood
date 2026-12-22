@@ -134,9 +134,8 @@ current limit can keep or store the extra gear until it is back within the
 limit. Acquiring a further bow through loot, crafting or trading is refused
 before the items or payment move.
 
-The eight fishing skills are on the same tab, 1 point each. Some wait for
-another skill and for a fishing level, and a Fisher holds the first for
-nothing. [Fisher](classes/fisher.md) has the table.
+A Fisher sees eight fishing skills on the same tab, 1 point each. Some
+wait for another skill and for a fishing level, and the first is free. [Fisher](classes/fisher.md) has the table.
 
 Above the tree on K, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar

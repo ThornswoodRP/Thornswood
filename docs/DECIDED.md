@@ -442,10 +442,12 @@ link, and the old line goes.
   doors and loot of #8088, which are unchanged. 14 Dec 2026, Patrick's
   answers on the Server Mechanics package page.
 - **Fishing is the Server Mechanics package's, in place of our press on the
-  water; our fish traps stay.** Anybody with its first fishing skill can fish
-  at the plugin's spots and the ones staff place. A Fisher holds that skill
-  for nothing. 21 Dec 2026, Patrick's answer on the report page
-  (q-ui-fishing), [#9809](https://github.com/ThornswoodRP/Thornswood/issues/9809).
+  water; our fish traps stay.** Only Fishers fish, and nobody else can buy a
+  fishing skill. A Fisher holds the first for nothing. The spots are the
+  plugin's and the ones staff place, and the fishing levels come at about 10,
+  30, 60 and 100 catches. 21 Dec 2026, Patrick's answers on the report page
+  (q-ui-fishing, q-fish-spots, q-fish-fisher-free, q-fish-levels),
+  [#9809](https://github.com/ThornswoodRP/Thornswood/issues/9809).
 - **An apprentice ranks 1.5 times as fast while the master is within 10 m.**
   22 Oct 2026,
   [#3171](https://github.com/EvilPatrick06/Thornswood/issues/3171#issuecomment-6335271317).

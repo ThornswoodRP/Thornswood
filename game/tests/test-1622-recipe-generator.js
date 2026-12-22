@@ -197,7 +197,7 @@ yes("and refused in one place only", ps.split("$COLLAPSED_SMELT_EDITOR_IDS.Conta
 // ---- the poles and the trap (#1379), at the fisher page's ranks ----------
 const POLES = { "Crude pole": "ThornswoodRecipePoleCrude", "Fine pole": "ThornswoodRecipePoleFine",
                 "Master pole": "ThornswoodRecipePoleMaster", "Fish trap": "ThornswoodRecipeFishTrap" };
-const table = slice(fisher, "## The poles and the trap", "## How much");
+const table = slice(fisher, "## The poles and the trap", "## The trap waters");
 const pageRank = {};
 if (table) {
   table.split("\n").forEach(function (line) {

@@ -105,7 +105,7 @@ const game1 = { seed: 123456, rare: true, barSize: 0.31, speed: 1.2, treasure: {
 function world(opts) {
   opts = opts || {};
   const w = { time: 1e6, timers: [], said: {}, view: {}, props: {}, given: [], gathered: [], records: [], learnt: 0, credits: 0, worn: 0, logs: [],
-    skills: { [ANN]: ['fisher_1'], [BEN]: ['fisher_1'] }, near: true, free: true, pole: null, rolls: [], roll: 0.5, share: (n) => n, takes: true };
+    skills: { [ANN]: ['fisher_1'], [BEN]: ['fisher_1'] }, near: true, free: true, other: null, pole: null, rolls: [], roll: 0.5, share: (n) => n, takes: true };
   const ids = {};
   F.FISHING_CATCHES.forEach((c) => { ids[c.id.toString(16) + ':' + PLUGIN] = c; });
   w.env = {
@@ -118,7 +118,7 @@ function world(opts) {
     idOf: (d) => ids[d] ? ids[d].id : 0, now: () => w.time, random: () => (w.rolls.length ? w.rolls.shift() : w.roll),
     setTimeout(fn, ms) { const t = { at: w.time + ms, fn }; w.timers.push(t); return t; }, clearTimeout(t) { w.timers = w.timers.filter((x) => x !== t); },
     spotBases: [SPOT.toLowerCase()], managed: (ref) => ref === 0xff000009, near: () => w.near, free: () => w.free, waitWord: (s) => Math.round(s / 60) + ' minutes',
-    skill: (a, id) => (w.skills[a] || []).indexOf(id) >= 0, pole: () => w.pole, rod: () => '84b', season: (n) => w.share(n),
+    skill: (a, id) => (w.skills[a] || []).indexOf(id) >= 0, pole: () => w.pole, covers: () => w.covers || 0, season: (n) => w.share(n), fisher: () => w.other, online: () => w.online !== false,
     give(a, goods) { if (!w.takes) { return false; } w.given.push(plain(goods)); return true; },
     gathered: (a, item, n) => w.gathered.push([item, n]), recorded: (a, n, name, weight) => w.records.push([n, name, weight]),
     learn(a, xp) { w.learnt += xp; return xp; }, credit() { w.credits++; return ''; }, wear() { w.worn++; return ''; },
@@ -201,7 +201,7 @@ function world(opts) {
 {
   const no = (change, want, ref) => { const w = world(change.opts); if (change.do) { change.do(w); } w.fishing.pressed(ANN, ref || WATER, SPOT); return want.test((w.said[ANN] || [''])[0]) && !w.fishing.casts[ANN]; };
   yes('B21 refused: too far, held down, no skill, no pole, supplies nobody placed, no fish in the load order',
-    no({ do: (w) => { w.near = false; } }, /closer/) && no({ do: (w) => { w.free = false; } }, /cannot fish now/) && no({ do: (w) => { w.skills[ANN] = []; } }, /Apprentice Angler/) &&
+    no({ do: (w) => { w.near = false; } }, /closer/) && no({ do: (w) => { w.free = false; } }, /cannot fish now/) && no({ do: (w) => { w.other = 'Only a fisher can fish. Ask one.'; } }, /Only a fisher/) &&
     no({ do: (w) => { w.pole = 'You need a pole.'; } }, /need a pole/) && no({}, /not a fishing spot/, 0xff000001) && no({ opts: { empty: true } }, /no fish/));
   const w = world(); w.fishing.pressed(ANN, 0xff000009, SPOT);
   yes('B22 a spot staff placed is told to the rod as one', w.view[ANN].placed === true);
@@ -224,6 +224,10 @@ function world(opts) {
   const rich = world(); rich.skills[ANN] = all; rich.roll = 0;
   const v = rich.land(ANN), goods = rich.given[0];
   yes('C3 all of them, every roll won: ' + v.text, goods[0].count === 2 && goods.some((x) => x.item === 'f:Skyrim.esm') && /×2/.test(v.text) && /gold/.test(v.text) && rich.learnt === Math.round(30 * 1.25));
+  const finds = (covers, roll, skills) => { const w = world(); w.covers = covers; w.skills[ANN] = skills || ['fisher_1']; w.roll = roll; return w.bite(ANN).game.rare; };
+  yes('C3b a Fine pole finds more rare fish and a Master pole more still, and with the last skill too',
+    [[0, 0.09], [0, 0.1], [2, 0.14], [2, 0.15], [3, 0.19], [3, 0.2]].map((c) => finds(c[0], c[1])).join() === 'true,false,true,false,true,false' &&
+    finds(3, 0.34, all) === true && finds(3, 0.35, all) === false);
   yes('C4 the fishing levels start at 0, 10, 30, 60 and 100 catches', [0, 149, 150, 449, 450, 900, 1499, 1500].map(F.fishingLevel).join() === '0,0,1,1,2,3,3,4');
 }
 {
@@ -235,18 +239,21 @@ function world(opts) {
   if (prog) {
     const s = Object.assign(prog.fresh(), { cls: 'miner', points: 10, creationLeft: 10, creationPointsGranted: true, creationGrant: 10, fishingPolicy: 1, fishingLevel: 0 });
     const buy = (st, id) => prog.buyUnlock(st, id);
-    yes('C6 with no fishing plugin nothing is for sale', !buy(Object.assign({}, s, { fishingPolicy: 0 }), 'fisher_1').ok);
-    const one = buy(s, 'fisher_1');
-    yes('C7 anybody buys the first for one point', one.ok && one.state.points === 9 && prog.holdsUnlock(one.state, 'fisher_1'));
     const fisher = Object.assign({}, s, { cls: 'fisher' });
+    yes('C6 with no fishing plugin nothing is for sale', !buy(Object.assign({}, fisher, { fishingPolicy: 0, fishingLevel: 1 }), 'fisher_2').ok);
+    const one = buy(Object.assign({}, s, { fishingLevel: 1 }), 'fisher_2');
+    yes('C7 nobody but a Fisher can buy one, or is shown one', !one.ok && /only for a Fisher/.test(one.why) &&
+      !prog.unlockChoices(s).some((u) => /^fisher_/.test(u.id)) && !prog.holdsUnlock(Object.assign({}, s, { unlocks: { fisher_1: 1, fisher_2: 1 } }), 'fisher_2'));
     yes('C8 a Fisher has it for nothing and cannot buy it', prog.holdsUnlock(fisher, 'fisher_1') && !prog.holdsUnlock(s, 'fisher_1') && !buy(fisher, 'fisher_1').ok);
-    const wait = buy(one.state, 'fisher_3');
+    const wait = buy(fisher, 'fisher_3');
     yes('C9 a later one waits for its level (' + wait.why + ')', !wait.ok && /fishing level 1/.test(wait.why));
-    let st = Object.assign({}, one.state, { fishingLevel: 4 });
+    let st = Object.assign({}, fisher, { fishingLevel: 4 });
     yes('C10 the last waits for both it stands on (' + buy(st, 'fisher_8').why + ')', /Still Waters and Shimmering Pouch/.test(buy(st, 'fisher_8').why));
     ['fisher_2', 'fisher_3', 'fisher_4', 'fisher_5', 'fisher_6', 'fisher_7', 'fisher_8'].forEach((id) => { const r = buy(st, id); st = r.ok ? r.state : st; });
-    yes('C11 all eight are bought in order', Object.keys(st.unlocks).length === 8 && st.points === 2);
-    yes('C12 one another stands on is not taken back at creation', !prog.refundCreationPoints(st, 'unlock:fisher_1').ok && prog.refundCreationPoints(st, 'unlock:fisher_8').ok);
+    yes('C11 the other seven are bought in order', Object.keys(st.unlocks).length === 7 && st.points === 3);
+    yes('C12 one another stands on is not taken back at creation', !prog.refundCreationPoints(st, 'unlock:fisher_2').ok && prog.refundCreationPoints(st, 'unlock:fisher_8').ok);
+    const moved = prog.changeChoice(Object.assign({}, st, { ranks: { fisher: 'novice' } }), 'class', 'miner');
+    yes('C12b changing class takes the skills and gives their points back' + (moved.ok ? '' : ' (' + moved.why + ')'), moved.ok && moved.state.points === 10 && !Object.keys(moved.state.unlocks).length && moved.state.cls === 'miner');
     const back = prog.refundCreationPoints(st, 'all');
     yes('C13 all of them are', back.ok && back.state.points === 10 && !Object.keys(back.state.unlocks).length);
     const row = prog.unlockChoices(fisher).filter((u) => u.id === 'fisher_1')[0];
@@ -286,17 +293,15 @@ function spots(file, opts) {
 // ------------------------------------------------------------ E. the rod --
 function rig(opts) {
   opts = opts || {};
-  const r = { said: [], notes: [], next: [], played: [], disabled: null, enabled: null, deleted: 0, moves: [], third: 0, time: 1000, loaded: true };
+  const r = { said: [], notes: [], next: [], played: [], deleted: 0, moves: [], first: 0, third: 0, time: 1000, loaded: true };
   const rod = { getFormID: () => 0xff0000aa, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); }, enableNoWait() { r.shown = true; }, disableNoWait() {}, is3DLoaded: () => r.loaded,
     setAnimationVariableFloat() {}, playAnimation(n) { r.played.push(n); return true; }, delete() { r.deleted++; return Promise.resolve(); } };
   const marker = { placeAtMe: () => rod, getAngleZ: () => 90 };
   const supplies = Object.assign({ getLinkedRef: () => (opts.noMarker ? null : marker) }, marker);
   const pc = { isInCombat: () => !!opts.fight, isOnMount: () => false, getSitState: () => 0, getAnimationVariableBool: () => false, sheatheWeapon() {}, moveTo: (...a) => { r.moves.push(a); return Promise.resolve(); } };
-  const on = () => true, off = () => false;
   const sp = { ObjectReference: { from: (x) => x }, once: (e, fn) => r.next.push(fn),
     Game: { getPlayer: () => pc, getFormEx: (id) => (id === 0xff0000aa ? rod : supplies), getFormFromFile: (id) => ({ getFormID: () => 0x5000000 + id }),
-      isMovementControlsEnabled: on, isFightingControlsEnabled: off, isCamSwitchControlsEnabled: on, isLookingControlsEnabled: on, isSneakingControlsEnabled: on, isActivateControlsEnabled: on,
-      disablePlayerControls: (...a) => { r.disabled = a; }, enablePlayerControls: (...a) => { r.enabled = a; }, forceFirstPerson() {}, forceThirdPerson() { r.third++; } } };
+      forceFirstPerson() { r.first++; }, forceThirdPerson() { r.third++; } } };
   const front = read('game/plugins/thornswood-front.js');
   const ctx = vm.createContext({ sp, T: {}, guard: (n, fn) => fn, log: (...a) => r.notes.push(a.join(' ')), note: (t) => r.notes.push(t), tellServer: (l) => r.said.push(l), Date: { now: () => r.time }, Promise, Math, parseInt, String });
   vm.runInContext(cut(front, '// >>> fishing rod: begin >>>', '// <<< fishing rod: end <<<') + '\nthis.rod = fishingRod;', ctx);
@@ -309,7 +314,7 @@ function rig(opts) {
   const r = rig();
   yes('E1 a press on the supplies is known, one on anything else is not', r.rod.pressed(WATER, 0x5000806) === true && r.rod.pressed(1, 0x5000807) === false && r.rod.pressed(1, 0x1000806) === false);
   r.rod.view(WAIT);
-  yes('E2 the body is held while the line is out', r.disabled !== null && r.moves.length === 2);
+  yes('E2 the body and the rod are stood at the spot, in first person', r.first === 1 && r.moves.length === 2);
   await r.frame(); await r.frame(); await r.frame();
   yes('E3 the rod casts once it is stood and loaded, and the server is told', r.played.join() === 'Reset,Cast' && r.said.join() === '/fishing cast ab');
   yes('E4 and nothing runs a frame while the line waits', r.next.length === 0);
@@ -320,16 +325,35 @@ function rig(opts) {
   yes('E6 the bite and the catch are played', r.played.slice(2).join() === 'BiteFish,CatchSuccess' && !r.deleted);
   await r.frame(); r.time += 1000; await r.frame();
   yes('E7 a second later the rod is gone and the camera is back', r.deleted === 1 && r.third === 1 && r.next.length === 0);
-  yes('E8 only the controls they had are given back', r.enabled.slice(0, 7).join() === 'true,false,true,true,true,false,true');
   const slow = rig(); slow.loaded = false; slow.rod.pressed(WATER, 0x5000806); slow.rod.view(WAIT);
   await slow.frame(); slow.time += 10001; await slow.frame();
-  yes('E9 a rod that never loads is given up, and the body let go', slow.said.join() === '/fishing cancel' && slow.enabled !== null && slow.deleted === 1);
+  yes('E9 a rod that never loads is given up, and the server told', slow.said.join() === '/fishing cancel' && slow.deleted === 1);
   const fight = rig({ fight: true }); fight.rod.pressed(WATER, 0x5000806); fight.rod.view(WAIT);
-  yes('E10 nobody casts while fighting', fight.said.join() === '/fishing cancel' && fight.disabled === null);
+  yes('E10 nobody casts while fighting', fight.said.join() === '/fishing cancel' && fight.first === 0);
   const staff = rig({ noMarker: true }); staff.rod.pressed(WATER, 0x5000806); staff.rod.view(Object.assign({}, WAIT, { placed: true }));
   yes('E11 a staff spot is stood in front of, by its own angle', Math.round(staff.moves[0][1]) === 64 && Math.round(staff.moves[0][2]) === 0);
   staff.rod.view({ open: false });
-  yes('E12 a close puts the rod away', staff.deleted === 1 && staff.enabled !== null);
+  yes('E12 a close puts the rod away', staff.deleted === 1);
+
+  // The view's owner script holds the body, by name.
+  {
+    const calls = [], state = {}, storage = { thornswoodControlsHeld: { fighting: 'cuffed' } };
+    let dead = false, seen = 0;
+    const made = world().props.thornswoodFishingView;
+    const sp = { storage, browser: { executeJavaScript() {} }, Game: { getPlayer: () => ({ isDead: () => dead }),
+      disablePlayerControls: (...a) => calls.push('off ' + a.map(Number).join('')), enablePlayerControls: (...a) => calls.push('on ' + a.map(Number).join('')) } };
+    const c = vm.createContext({ Thornswood: { fishingView() { seen++; } } });
+    const run = (value) => { c.ctx = { sp, state, value }; vm.runInContext(made.updateOwner, c); };
+    run({ at: 1, open: true, stage: 'waiting' }); run({ at: 1, open: true, stage: 'waiting' }); run({ at: 2, open: true, stage: 'playing' });
+    yes('E13 the body is held once while the line is out, and each control named (' + calls.join() + ')', calls.join() === 'off 111110100' && storage.thornswoodControlsHeld.movement === 'fishing' && storage.thornswoodControlsHeld.fighting === 'cuffed,fishing' && seen === 2);
+    dead = true; run({ at: 3, open: false });
+    yes('E14 a dead body is given nothing back', calls.length === 1);
+    dead = false; run({ at: 3, open: false });
+    yes('E15 the end gives back all but what the cuffs still hold (' + calls[1] + ')', calls[1] === 'on 101110100' && JSON.stringify(storage.thornswoodControlsHeld) === '{"fighting":"cuffed"}');
+    run({ at: 4, open: true, stage: 'waiting' }); run(undefined);
+    yes('E16 so does a view that is gone', calls.length === 4 && calls[3] === 'on 101110100');
+    yes('E17 the view is one session\'s and is never saved', made.isSession === true);
+  }
 
   // The page itself.
   const p = page(), win = p.win.thornswoodFishing;

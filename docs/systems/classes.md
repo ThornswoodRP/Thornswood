@@ -55,7 +55,7 @@ breaks, the next one is made. Nothing hands you a free replacement.
 | Miner | Any pickaxe except a war pick. The ancient Nordic pick and the Notched Pickaxe both count. A smith makes the next one |
 | Farmer | A shovel. Skyrim has no hoe. Two shovels that look alike both count. A smith makes the next one |
 | Woodworker | A woodcutter's axe. This is the profession, not a class. It is named here because it is the same 50 uses, and it is the tool of their bench work too |
-| Fisher | A fishing pole. Any of the three at a set of fishing supplies; a quest's water asks for Fine through expert and Master for all of it. A woodwright makes the next one |
+| Fisher | A fishing pole. Any of the three at a set of fishing supplies, the better ones finding more rare fish; a quest's water asks for Fine through expert and Master for all of it. A woodwright makes the next one |
 
 Gathering and hunting need your hands. The other bench trades carry a
 tool of their own, the same 50 uses: a smith a hammer, a tailor a pair
@@ -68,9 +68,8 @@ is also handed seed. See [Creation](creation.md).
 ## Where this is
 
 The five verbs, the pick, the shovel, the axe, the rank gates and
-the lists are in the server. Casting a line refuses without a
-pole. It is the one of the five anybody can learn, for 1 skill point
-([Fisher](classes/fisher.md)). The numbers for how long a
+the lists are in the server. The fishing verb refuses without a
+pole. The numbers for how long a
 seam, a plant, a fish and a crop take are on each class page. They
 are the plan's numbers. Every tool in the server has 50 uses: the
 pick, the shovel, the axe, the pole, and the one handed at the pick.

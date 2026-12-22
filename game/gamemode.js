@@ -11020,6 +11020,7 @@ const FISHING_TUNING = {
   renewMs: 3600000,        // from its first catch until it has all of them again
   rareChance: 10,          // percent; with Secrets of the Deep, rarePerkChance
   rarePerkChance: 25,
+  poleRare: { 0: 0, 2: 5, 3: 10 },   // more percent for a Fine and a Master pole
   chestChance: 8,          // percent; with Shimmering Pouch, chestPerkChance
   chestPerkChance: 15,
   doubleChance: 25,        // Bountiful Catch
@@ -11274,15 +11275,38 @@ function createFishing(env) {
   catch (e) { /* made by an earlier load: a property is made once a server run */ }
   try {
     mp.makeProperty(VIEW_PROPERTY, {
-      isVisibleByOwner: true, isVisibleByNeighbors: false,
-      // The plugin stands the rod and the page draws the game, each once a view.
+      // One session's: never saved, and forgotten at logoff, so nobody comes back to an old cast.
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
+      /*
+        The body holds still while the line is out: the controls held are
+        named for "fishing" in thornswoodControlsHeld, as the cuffs and the
+        hurt block name theirs, and one another reason still holds stays off.
+        Then the plugin stands the rod and the page draws the game, each once
+        a view.
+      */
       updateOwner: [
         '(function(){',
         '  try {',
-        '    var v = ctx.value;',
-        '    if (!v || typeof v !== "object") { return; }',
-        '    var st = ctx.state;',
+        '    var v = ctx.value, st = ctx.state, sp = ctx.sp;',
         '    if (!st) { return; }',
+        '    var hold = !!(v && v.open && v.stage !== "result");',
+        '    if (!!st.thornswoodFishingHeld !== hold) {',
+        '      var pc = sp.Game.getPlayer();',
+        '      if (pc && (hold || !pc.isDead())) {',
+        '        st.thornswoodFishingHeld = hold;',
+        '        var held = sp.storage.thornswoodControlsHeld || {};',
+        '        var f = ["movement", "fighting", "camera", "looking", "sneaking", "", "activate", ""].map(function (c) {',
+        '          if (!c) { return false; }',
+        '          var why = String(held[c] || "").split(",").filter(function (r) { return !!r && r !== "fishing"; });',
+        '          if (hold) { why.push("fishing"); }',
+        '          if (why.length) { held[c] = why.join(","); } else { delete held[c]; }',
+        '          return hold || !why.length;',
+        '        });',
+        '        sp.storage.thornswoodControlsHeld = held;',
+        '        sp.Game[hold ? "disablePlayerControls" : "enablePlayerControls"](f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], 0);',
+        '      }',
+        '    }',
+        '    if (!v || typeof v !== "object") { return; }',
         '    if (st.thornswoodFishingAt === v.at) { return; }',
         '    st.thornswoodFishingAt = v.at;',
         '    var T = globalThis.Thornswood;',
@@ -11291,7 +11315,7 @@ function createFishing(env) {
         '      "var d=" + JSON.stringify(v) + ";" +',
         '      "if(window.thornswoodFishing&&window.thornswoodFishing.setData){window.thornswoodFishing.setData(d);}" +',
         '      "}catch(e){/* no panel on the page yet: the next send draws it */}})();";',
-        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
+        '    try { sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
         '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
         '})();'
       ].join('\n'),
@@ -11299,7 +11323,9 @@ function createFishing(env) {
     });
   } catch (e) { /* made by an earlier load: a property is made once a server run */ }
 
+  /* To whoever is there: a session's view ends with the session. */
   function show(actorId, view) {
+    if (!env.online(actorId)) return;
     shownAt = Math.max(env.now(), shownAt + 1);
     try { mp.set(actorId, VIEW_PROPERTY, Object.assign({ at: shownAt }, view)); }
     catch (e) { env.log('[fishing] could not send the view to', Number(actorId).toString(16) + ':', String(e)); }
@@ -11326,11 +11352,13 @@ function createFishing(env) {
 
   /* '' when the line may go in, otherwise what to say. */
   function refusal(actorId, ref) {
+    // Only Fishers fish (Patrick, 21 Dec 2026), and a Fisher holds the first skill for nothing.
+    const other = env.fisher(actorId);
+    if (other) return other;
     if (!env.near(actorId, ref)) return 'Come closer to the fishing supplies.';
     if (!env.free(actorId)) return 'You cannot fish now.';
     if (ref >= MADE && !env.managed(ref)) return 'These supplies are not a fishing spot.';
     if (!ready()) return 'There are no fish in this load order. Tell staff with /helpme.';
-    if (!env.skill(actorId, 'fisher_1')) return 'You need the Apprentice Angler skill to fish.';
     if (Object.keys(casts).some(function (k) { return Number(k) !== actorId && casts[k].ref === ref; })) return 'Someone is already fishing here.';
     const spot = node(ref);
     if (!spot.left) return 'This spot is fished out. ' + env.waitWord((spot.until - env.now()) / 1000) + ' to go.';
@@ -11356,7 +11384,8 @@ function createFishing(env) {
     const why = refusal(actorId, ref);
     if (why) { close(actorId); return why; }
     drop(actorId);
-    const rare = chance(env.skill(actorId, 'fisher_8') ? T.rarePerkChance : T.rareChance);
+    const covers = env.covers(actorId);
+    const rare = chance((env.skill(actorId, 'fisher_8') ? T.rarePerkChance : T.rareChance) + (T.poleRare[covers] || 0));
     const fish = pick(catches().filter(function (c) { return c.rare === rare; }));
     const token = (++serial).toString(16) + between(0x100000, 0xffffff).toString(16);
     const game = {
@@ -11369,7 +11398,7 @@ function createFishing(env) {
     last[actorId] = ref;
     casts[actorId] = { ref: ref, token: token, game: game, fish: fish, phase: 'preparing', since: env.now(), timer: null };
     arm(actorId, T.prepareMs, function () { close(actorId); });
-    show(actorId, { open: true, stage: 'waiting', token: token, rod: env.rod(actorId), placed: ref >= MADE });
+    show(actorId, { open: true, stage: 'waiting', token: token, rod: FISHING_ROD_FX[covers] || FISHING_ROD_FX[0], placed: ref >= MADE });
     return '';
   }
 
@@ -11530,7 +11559,9 @@ try {
     mp: mp, idOf: idOf, log: log, now: function () { return Date.now(); }, random: Math.random,
     setTimeout: function (fn, ms) { return setTimeout(guard('fishing', fn), ms); }, clearTimeout: function (t) { clearTimeout(t); },
     spotBases: FISHING_SPOT_BASES.map(function (d) { return d.toLowerCase(); }),
-    managed: fishingSpots.managed, near: withinResourceReach, waitWord: waitWord,
+    managed: fishingSpots.managed,
+    online: function (actorId) { try { return mp.getUserByActor(actorId) >= 0; } catch (e) { return false; } },
+    near: withinResourceReach, waitWord: waitWord,
     // Here, alive and not held down (the hurt block's pose). An actor nobody plays any more is not free.
     free: function (actorId) {
       try {
@@ -11543,8 +11574,15 @@ try {
       const P = globalThis.__thornswoodProgression, C = globalThis.__thornswoodCharacter;
       return !!(P && C && P.holdsUnlock(C.stateOf(actorId), id));
     },
+    fisher: function (actorId) { return classGate(actorId, 'fish'); },
     pole: function (actorId) { return toolGate(actorId, 'fisher'); },
-    rod: function (actorId) { return FISHING_ROD_FX[bestPoleCovers(actorId)] || FISHING_ROD_FX[0]; },
+    // The pole this cast will wear, by the waters it covers: the more worn one first, as wearTool takes it.
+    covers: function (actorId) {
+      const entries = (mp.get(actorId, 'inventory') || {}).entries || [];
+      const at = toolToWear(entries, toolFor('fisher'), POLE_USES);
+      const pole = at < 0 ? undefined : Object.keys(POLE_COVERS).filter(function (d) { return idOf(d) === entries[at].baseId; })[0];
+      return pole ? POLE_COVERS[pole] : 0;
+    },
     season: function (n) { const s = globalThis.__thornswoodSeason; return s && s.seasonYield ? s.seasonYield(n) : n; },
     give: addItemsAtomic, gathered: economyGathered,
     recorded: function (actorId, count, name, weight) {
@@ -20281,17 +20319,18 @@ log('gamemode loaded:',
     bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'},
     /*
       The package's eight fishing skills (fishing.ts reads them by these ids).
-      A Fisher has the first for nothing; anybody else buys it. level is the
-      fishing level a skill waits for, from the fishing xp catches give.
+      Only Fishers fish, so nobody else is offered one (Patrick, 21 Dec 2026),
+      and a Fisher has the first for nothing. level is the fishing level a
+      skill waits for, from the fishing xp catches give.
     */
-    fisher_1: {name:'Apprentice Angler',cost:1,given:'fisher',available:false,reason:FISHING_OFF},
-    fisher_2: {name:'Steady Hands',cost:1,needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_3: {name:'Wide Net',cost:1,needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_4: {name:'Sea Experience',cost:1,needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
-    fisher_5: {name:'Bountiful Catch',cost:1,needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
-    fisher_6: {name:'Still Waters',cost:1,needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
-    fisher_7: {name:'Shimmering Pouch',cost:1,needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
-    fisher_8: {name:'Secrets of the Deep',cost:1,needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
+    fisher_1: {name:'Apprentice Angler',cost:1,only:'fisher',given:'fisher',available:false,reason:FISHING_OFF},
+    fisher_2: {name:'Steady Hands',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_3: {name:'Wide Net',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_4: {name:'Sea Experience',cost:1,only:'fisher',needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
+    fisher_5: {name:'Bountiful Catch',cost:1,only:'fisher',needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
+    fisher_6: {name:'Still Waters',cost:1,only:'fisher',needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
+    fisher_7: {name:'Shimmering Pouch',cost:1,only:'fisher',needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
+    fisher_8: {name:'Secrets of the Deep',cost:1,only:'fisher',needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
   };
 
   function unlockAvailable(state,id) {
@@ -20301,9 +20340,11 @@ log('gamemode loaded:',
     if (/^fisher_/.test(id)) return state.fishingPolicy === 1;
     return UNLOCKS[id].available;
   }
+  /* A class's own unlock is nobody else's. */
+  function unlockIsFor(state,id) { return !UNLOCKS[id].only || UNLOCKS[id].only===state.cls; }
   /* Bought, or a class's own for nothing. */
   function holdsUnlock(state,id) {
-    return !!(state && own(UNLOCKS,id) && ((state.unlocks && state.unlocks[id]) || (UNLOCKS[id].given && UNLOCKS[id].given===state.cls)));
+    return !!(state && own(UNLOCKS,id) && unlockIsFor(state,id) && ((state.unlocks && state.unlocks[id]) || (UNLOCKS[id].given && UNLOCKS[id].given===state.cls)));
   }
   /* The unlocks and the fishing level one still waits for, as words, '' when it waits for none. */
   function unlockWaits(state,id) {
@@ -20334,7 +20375,7 @@ log('gamemode loaded:',
   }
   function unlockChoices(state) {
     var s=state||fresh();
-    return Object.keys(UNLOCKS).map(function(id){
+    return Object.keys(UNLOCKS).filter(function(id){return unlockIsFor(s,id);}).map(function(id){
       var u=UNLOCKS[id], owned=holdsUnlock(s,id);
       var available=unlockAvailable(s,id) && !u.staffDisabled;
       return {id:id,name:u.name,cost:u.cost,owned:owned,given:!!u.given && u.given===s.cls,available:available,needs:(u.needs||[]).slice(),
@@ -20344,6 +20385,7 @@ log('gamemode loaded:',
   function buyUnlock(state,id) {
     var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
     if (!u||!unlockAvailable(s,id)||u.staffDisabled) return no(u?(u.staffDisabled?'purchases are paused':u.reason):'no such unlock');
+    if (!unlockIsFor(s,id)) return no('that is only for a '+CLASSES[u.only].name);
     if (holdsUnlock(s,id)) return no('you already have that unlock');
     var waits=unlockWaits(s,id);
     if (waits) return no('you need '+waits+' first');
@@ -20663,6 +20705,19 @@ log('gamemode loaded:',
     var paid = changeCount(state,kind) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
+  /*
+    A class's own unlocks go when the class does, and the points paid for them
+    come back free, as the points the class placed do (Patrick, 20 Dec 2026,
+    q-prof-change-points-2).
+  */
+  function refundClassUnlocks(s) {
+    Object.keys(s.unlocks || {}).forEach(function (id) {
+      if (!own(UNLOCKS,id) || unlockIsFor(s,id)) return;
+      s.points = (Number(s.points)||0) + (Number(s.unlocks[id])||0);
+      delete s.unlocks[id];
+      if (s.creationSpent) delete s.creationSpent['unlock:'+id];
+    });
+  }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
     if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
@@ -20672,6 +20727,7 @@ log('gamemode loaded:',
     if (!result.ok) return result;
     var next = result.state;
     spendPool(next,cost,'change:'+kind);
+    if (kind === 'class') refundClassUnlocks(next);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);
@@ -50969,7 +51025,7 @@ return module.exports;
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
-      fishingLevel: s.fishingPolicy === 1 ? s.fishingLevel : undefined,
+      fishingLevel: s.fishingPolicy === 1 && s.cls === 'fisher' ? s.fishingLevel : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -51625,7 +51681,7 @@ return module.exports;
   */
   var VERB_REFUSAL = {
     loot: 'Only a hunter can take anything off a carcass. Ask one.',
-    fish: 'Only a fisher can work this water. Ask one.',
+    fish: 'Only a fisher can fish. Ask one.',
     harvest: 'Only a gatherer can pull that out of the ground. Ask one.',
     mine: 'Only a miner can work a seam. Ask one.',
     farm: 'Only a farmer can bring a crop in. Ask one.'

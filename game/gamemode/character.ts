@@ -885,7 +885,7 @@
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
-      fishingLevel: s.fishingPolicy === 1 ? s.fishingLevel : undefined,
+      fishingLevel: s.fishingPolicy === 1 && s.cls === 'fisher' ? s.fishingLevel : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -1541,7 +1541,7 @@
   */
   var VERB_REFUSAL = {
     loot: 'Only a hunter can take anything off a carcass. Ask one.',
-    fish: 'Only a fisher can work this water. Ask one.',
+    fish: 'Only a fisher can fish. Ask one.',
     harvest: 'Only a gatherer can pull that out of the ground. Ask one.',
     mine: 'Only a miner can work a seam. Ask one.',
     farm: 'Only a farmer can bring a crop in. Ask one.'

@@ -840,17 +840,18 @@
     bow: {name:'Carry a second bow',cost:1,available:false,reason:'The bow limit waits for inventory admission to be ready.'},
     /*
       The package's eight fishing skills (fishing.ts reads them by these ids).
-      A Fisher has the first for nothing; anybody else buys it. level is the
-      fishing level a skill waits for, from the fishing xp catches give.
+      Only Fishers fish, so nobody else is offered one (Patrick, 21 Dec 2026),
+      and a Fisher has the first for nothing. level is the fishing level a
+      skill waits for, from the fishing xp catches give.
     */
-    fisher_1: {name:'Apprentice Angler',cost:1,given:'fisher',available:false,reason:FISHING_OFF},
-    fisher_2: {name:'Steady Hands',cost:1,needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_3: {name:'Wide Net',cost:1,needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
-    fisher_4: {name:'Sea Experience',cost:1,needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
-    fisher_5: {name:'Bountiful Catch',cost:1,needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
-    fisher_6: {name:'Still Waters',cost:1,needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
-    fisher_7: {name:'Shimmering Pouch',cost:1,needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
-    fisher_8: {name:'Secrets of the Deep',cost:1,needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
+    fisher_1: {name:'Apprentice Angler',cost:1,only:'fisher',given:'fisher',available:false,reason:FISHING_OFF},
+    fisher_2: {name:'Steady Hands',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_3: {name:'Wide Net',cost:1,only:'fisher',needs:['fisher_1'],level:1,available:false,reason:FISHING_OFF},
+    fisher_4: {name:'Sea Experience',cost:1,only:'fisher',needs:['fisher_2'],level:2,available:false,reason:FISHING_OFF},
+    fisher_5: {name:'Bountiful Catch',cost:1,only:'fisher',needs:['fisher_3'],level:2,available:false,reason:FISHING_OFF},
+    fisher_6: {name:'Still Waters',cost:1,only:'fisher',needs:['fisher_3'],level:3,available:false,reason:FISHING_OFF},
+    fisher_7: {name:'Shimmering Pouch',cost:1,only:'fisher',needs:['fisher_4'],level:3,available:false,reason:FISHING_OFF},
+    fisher_8: {name:'Secrets of the Deep',cost:1,only:'fisher',needs:['fisher_6','fisher_7'],level:4,available:false,reason:FISHING_OFF}
   };
 
   function unlockAvailable(state,id) {
@@ -860,9 +861,11 @@
     if (/^fisher_/.test(id)) return state.fishingPolicy === 1;
     return UNLOCKS[id].available;
   }
+  /* A class's own unlock is nobody else's. */
+  function unlockIsFor(state,id) { return !UNLOCKS[id].only || UNLOCKS[id].only===state.cls; }
   /* Bought, or a class's own for nothing. */
   function holdsUnlock(state,id) {
-    return !!(state && own(UNLOCKS,id) && ((state.unlocks && state.unlocks[id]) || (UNLOCKS[id].given && UNLOCKS[id].given===state.cls)));
+    return !!(state && own(UNLOCKS,id) && unlockIsFor(state,id) && ((state.unlocks && state.unlocks[id]) || (UNLOCKS[id].given && UNLOCKS[id].given===state.cls)));
   }
   /* The unlocks and the fishing level one still waits for, as words, '' when it waits for none. */
   function unlockWaits(state,id) {
@@ -893,7 +896,7 @@
   }
   function unlockChoices(state) {
     var s=state||fresh();
-    return Object.keys(UNLOCKS).map(function(id){
+    return Object.keys(UNLOCKS).filter(function(id){return unlockIsFor(s,id);}).map(function(id){
       var u=UNLOCKS[id], owned=holdsUnlock(s,id);
       var available=unlockAvailable(s,id) && !u.staffDisabled;
       return {id:id,name:u.name,cost:u.cost,owned:owned,given:!!u.given && u.given===s.cls,available:available,needs:(u.needs||[]).slice(),
@@ -903,6 +906,7 @@
   function buyUnlock(state,id) {
     var s=clone(state), u=own(UNLOCKS,id)?UNLOCKS[id]:null;
     if (!u||!unlockAvailable(s,id)||u.staffDisabled) return no(u?(u.staffDisabled?'purchases are paused':u.reason):'no such unlock');
+    if (!unlockIsFor(s,id)) return no('that is only for a '+CLASSES[u.only].name);
     if (holdsUnlock(s,id)) return no('you already have that unlock');
     var waits=unlockWaits(s,id);
     if (waits) return no('you need '+waits+' first');
@@ -1222,6 +1226,19 @@
     var paid = changeCount(state,kind) - free;
     return paid < 0 ? 0 : Math.min(1000000,TUNING.treeFirstPaidChange + paid * TUNING.treeLaterChangeIncrease);
   }
+  /*
+    A class's own unlocks go when the class does, and the points paid for them
+    come back free, as the points the class placed do (Patrick, 20 Dec 2026,
+    q-prof-change-points-2).
+  */
+  function refundClassUnlocks(s) {
+    Object.keys(s.unlocks || {}).forEach(function (id) {
+      if (!own(UNLOCKS,id) || unlockIsFor(s,id)) return;
+      s.points = (Number(s.points)||0) + (Number(s.unlocks[id])||0);
+      delete s.unlocks[id];
+      if (s.creationSpent) delete s.creationSpent['unlock:'+id];
+    });
+  }
   function changeChoice(state, kind, key, half) {
     if (kind !== 'class' && kind !== 'profession') return no('no such choice');
     if (!(kind === 'class' ? state.cls : state.prof)) return no('choose the first one before changing it');
@@ -1231,6 +1248,7 @@
     if (!result.ok) return result;
     var next = result.state;
     spendPool(next,cost,'change:'+kind);
+    if (kind === 'class') refundClassUnlocks(next);
     next.choiceChanges = Object.assign({},next.choiceChanges || {});
     next.choiceChanges[kind] = changeCount(state,kind)+1;
     return yes(next);

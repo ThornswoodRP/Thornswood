@@ -2,6 +2,7 @@
 
 A fishing pole in the pack, then press E on a set of fishing supplies
 by the water. The line goes in, a fish bites, and you play the catch.
+Only a Fisher can fish.
 
 This is the fishing of the Server Mechanics package, which took the
 place of our own press on the water on 21 December 2026. The fish
@@ -17,8 +18,8 @@ Let the bar run empty and it escapes. A cast has a minute.
 - **One person at a spot.** Someone else has to wait or walk on.
 - **Five catches a spot each hour.** The hour runs from the spot's
   first catch, and the count is the spot's, for everyone.
-- **A rare fish on one cast in ten.** It is faster in the water and
-  gives twice the fishing XP.
+- **A rare fish on 10 casts in 100**, 15 with a Fine pole and 20 with a
+  Master pole. It is faster in the water and gives twice the fishing XP.
 - **A treasure chest on 8 casts in 100.** Keep the zone on the chest
   until it opens, and land the fish too. It holds 5 to 15 gold, an
   iron ingot or a piece of firewood.
@@ -35,24 +36,25 @@ more in summer, less in winter, never nothing.
 
 ## The fishing skills
 
-The first one lets you fish. A Fisher holds it for nothing. Anybody
-else buys it on the Unlocks tab of the K panel. Each costs 1 skill
-point.
+They are a Fisher's alone, on the Unlocks tab of the K panel. You
+hold the first for nothing. Each of the others costs 1 skill point.
 
 | Skill | After | Fishing level | What it does |
 | --- | --- | --- | --- |
-| Apprentice Angler | | | You can fish |
+| Apprentice Angler | | | Yours for nothing. You can fish |
 | Steady Hands | Apprentice Angler | 1 | Opens Sea Experience |
 | Wide Net | Apprentice Angler | 1 | A wider zone |
 | Sea Experience | Steady Hands | 2 | A quarter more fishing XP |
 | Bountiful Catch | Wide Net | 2 | Two fish on one catch in four |
 | Still Waters | Wide Net | 3 | A wider zone still, and a slower fish |
 | Shimmering Pouch | Sea Experience | 3 | A chest on 15 casts in 100, and 3 to 8 gold on one catch in five |
-| Secrets of the Deep | Still Waters and Shimmering Pouch | 4 | A rare fish on one cast in four, and 5 gold for a catch that never left the zone |
+| Secrets of the Deep | Still Waters and Shimmering Pouch | 4 | 15 more rare fish in 100 casts, and 5 gold for a catch that never left the zone |
 
 A catch gives 15 fishing XP, a rare one 30. Level 1 is 150, level 2
 is 450, level 3 is 900 and level 4 is 1,500: about 10, 30, 60 and
 100 catches.
+
+Somebody who changes class loses the skills and gets their points back.
 
 ## The spots
 
@@ -71,7 +73,9 @@ has no spots, and the skills are not for sale there.
 catch is one. When it breaks, a woodwright makes the next one. A new
 Fisher is handed a crude pole, the same way a miner is handed a pick.
 
-Any of the three fishes any spot. The two quest waters below still ask
+Any of the three fishes any spot, and the better ones find more rare
+fish. The pole that counts is the one the catch wears, the more worn
+one first. The two quest waters below still ask
 for the pole of their rank: Fine through expert, Master for all of it.
 
 ## The quest waters
@@ -120,7 +124,8 @@ A cook turns the meat into a meal. The fisher does not.
 
 ## The poles and the trap
 
-A woodwright makes them. The fishing mod's rows are not the plan.
+A woodwright makes them. The fishing mod's rods do nothing here, and
+its three pole recipes are cut (#1766).
 The master pole does not take dragon bone. Dragon bone is cut.
 
 | Piece | Rank | Asks for |

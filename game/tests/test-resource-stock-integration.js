@@ -70,6 +70,7 @@ function fixture() {
     // shared stock ordering, so provide the same harmless gate stub as the
     // other resource-gate fixtures.
     context = {mp:api,Math:stableMath,Date:{now:() => time},Number,Map,Set,JSON,
+      LONGFIN_WATER:'154a5:Thornswood-Content.esp',
       log() {},toolGate() { return null; },wearTool() { return null; },randInt:(min,max) => min};
     vm.createContext(context); vm.runInContext(code,context);
     context.__thornswoodCharacter = {
@@ -78,6 +79,15 @@ function fixture() {
       credit(id,verb) { credits.push({id,verb}); return null; }
     };
     context.__thornswoodResourceStock = context.createSharedResourceStock(api,() => time);
+    // A pole takes from a quest's water alone (fishing.ts has the rest), so the
+    // water pressed is one, and its quest draws on the same stock, as
+    // custom-quests.ts does.
+    context.__thornswoodQuestFishingRefs = {};
+    context.__thornswoodQuests = {fishScarce(id,ref) {
+      const water = context.FISH_BY_BASE[context.__thornswoodQuestFishingRefs[ref]];
+      const taken = context.__thornswoodResourceStock.take(ref,600000,() => context.addItemsAtomic(id,[{item:water.produce,count:1}]));
+      return taken.ok ? {ok:true,count:1} : {ok:false};
+    }};
     timers.length = 0;
     context.__thornswoodCarcass = context.createCarcassWork({
       mp:api,now:() => time,setTimeout(fn,ms) { timers.push({at:time+ms,fn}); },
@@ -100,7 +110,7 @@ function fixture() {
   function step(id,what) { context.__thornswoodCarcass.command(['/carcass',what],id,id,() => {}); advance(60000); }
   reload();
   return {api,classes,ranks,credits,reload,advance,said,
-    fish(id=1,base=fishBase) { return context.fish(id,71,base); },
+    fish(id=1,base=fishBase) { context.__thornswoodQuestFishingRefs[71] = base; return context.fish(id,71,base); },
     // A press, then every step the panel offers, each run to its end.
     loot(id=3,base=bodyBase) {
       const answer = context.loot(id,81,base);
