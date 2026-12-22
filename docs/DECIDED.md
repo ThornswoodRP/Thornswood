@@ -1266,6 +1266,12 @@ issue where the card did.
   logging back in keep it there, and /unpk brings it back.**
   (q-7475-soul-cairn-pk) 29 Nov 2026,
   [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
+- **Staff can hold one character in the Misty Grove or Pelagius' Mind for a
+  set time instead of a ban. The time runs on the real clock, like /ban;
+  dying and /stuck leave them there, staff can end it early, and then they go
+  back to where they were taken from.**
+  (q-9767-realm-sentence) 21 Dec 2026,
+  [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
 
 ## Kept, after being asked
 

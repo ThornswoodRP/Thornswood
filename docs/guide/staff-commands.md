@@ -252,7 +252,7 @@ A freeze and a silence are on the person, not only the character staff named (#4
 
 Moving a frozen character with `/bring` or `/tp` saves the new frozen position. If a move or its save cannot be confirmed, staff are told it may already have happened. Only that character's session is ended and its next login is refused until staff repair the storage problem and explicitly `/unfreeze <profile>`. The server does not retry the move or return them to the old position.
 
-The private `staff-restraints.json` is the control authority. An unreadable or invalid book refuses new logins and restraint changes; a reload keeps the last validated controls for people already online. Repair that book rather than replacing it with an empty file. Normal character resets keep profile controls. Person deletion removes the target's active controls; a world wipe clears frozen positions while retaining timed silences. Opaque wipe receipts stay in the same book to prevent an unacknowledged old wipe from clearing a newer freeze. Historical moderation records are unchanged.
+The private `staff-restraints.json` is the control authority. An unreadable or invalid book refuses new logins and restraint changes; a reload keeps the last validated controls for people already online. Repair that book rather than replacing it with an empty file. Normal character resets keep profile controls. Person deletion removes the target's active controls; a world wipe clears frozen positions and banishments while retaining timed silences. Opaque wipe receipts stay in the same book to prevent an unacknowledged old wipe from clearing a newer freeze. Historical moderation records are unchanged.
 
 ## Rename a character
 
@@ -277,7 +277,11 @@ Staff, apart from `/unpk`. These are kept on the site, on the staff pages at htt
 | `/unbanaccount <person>` | Lifts the ban on the account |
 | `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told |
 | `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
+| `/banish <person> <realm> <how long> <why>` | Holds this character in the Misty Grove or Pelagius' Mind, on the real clock and with `/ban`'s lengths: `/banish Aela misty grove 3d spamming the market`. Dying and `/stuck` leave them there, the way out does not open for them, and nobody can move them out. Their other characters can still play. When it ends they go back to where they were taken from. The reason goes on their record |
+| `/unbanish <person>` | Ends it now; somebody who has left is taken back when that character next joins |
 | `/note <person> <text>` | Keeps a note against them, for staff to read on the site |
+
+A banishment is saved before the command reports success and holds across logging out, reloads and server restarts; for somebody who has left, it starts counting at once and they are taken there when they next join. `/banish` again on the same person sets a new realm, length and reason. Somebody frozen has to be let go first, and a character dead for good stays in the Soul Cairn.
 
 When several bans apply, the message uses an account ban first. Among bans of the same kind, it uses the longest one, with forever lasting longest.
 
