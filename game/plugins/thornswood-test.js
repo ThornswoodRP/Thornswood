@@ -27,10 +27,10 @@
 // The steps (tests\real-client\README.md has the long form):
 //   {"do":"wait","for":"menu","menu":"Main Menu","open":true}
 //   {"do":"wait","for":"world"}            in a cell, no loading screen
-//   {"do":"wait","for":"message","match":["thornswood-front","journal:opened"]}
+//   {"do":"wait","for":"message","match":["thornswood-front","menu:opened"]}
 //   {"do":"page","js":"<an expression>"}   true, a number or a word passes
-//   {"do":"shot","name":"journal-open"}
-//   {"do":"key","code":36}                 a DirectInput scan code (J is 36)
+//   {"do":"shot","name":"menu-open"}
+//   {"do":"key","code":36}                 a DirectInput scan code (Escape is 1)
 //   {"do":"face","what":"seat"}            closest free ordinary local seat
 //   {"do":"wait","for":"furniture","enter":true}
 //   {"do":"wait","for":"seated","ms":60000}
@@ -824,7 +824,8 @@ if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'bones'
         const name = String(ctx.animEventName || '');
         if (!name || id === 0x14) { return; }
         const list = animSeen[id] || (animSeen[id] = []);
-        list.push(Date.now() + ' ' + name);
+        // Told a frame late on this thread (#9057): time is when the game sent it.
+        list.push((ctx.time || Date.now()) + ' ' + name);
         if (list.length > 12) { list.shift(); }
       },
       leave: function () { }

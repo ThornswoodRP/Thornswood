@@ -15,7 +15,12 @@ This runs those two steps over made-up plugins:
       the adult's in its order (its name, keyword and markers) but the EDID,
       and the adult's record flags with no child flag;
   C3  a child bed with no adult bed of its name, and one whose model is not
-      its adult bed's, stop the build.
+      its adult bed's, stop the build;
+  C4  an adult bed with marker entries (ENAM, NAM0, FNMK) and an associated
+      spell (NAM1), as seven of Skyrim's adult beds have, is copied whole:
+      the indexes and disabled entry points as they are, the marker keyword
+      and the spell moved into the plugin's numbering (the content build of
+      21 Dec 2026 stopped on CommonBedChild01L's ENAM).
 
 Read only, apart from its own temporary folder.
 """
@@ -164,6 +169,36 @@ yes('C3 a child bed with no adult bed of its name stops the build',
 p3, w3 = build(extra_later=[bed(0x103, 'NobleBedChildSingle01', "Child's Bed", COMMON, [], 0x3, flags=CHILD_FLAGS)])
 yes('C3 a child bed that draws another model stops the build',
     'does not draw its adult bed' in stops(lambda: blp.child_bed_sources(p3, w3)))
+
+# ---- C4
+MARKED = [sub(b'EDID', z('CommonBed01L')), sub(b'OBND', struct.pack('<6h', -84, -88, 0, 87, 88, 72)),
+          sub(b'FULL', z('Bed')), sub(b'MODL', z(COMMON)),
+          sub(b'KSIZ', struct.pack('<I', 1)), sub(b'KWDA', struct.pack('<I', RACE_TO_SCALE)),
+          sub(b'PNAM', struct.pack('<I', 0)), sub(b'FNAM', struct.pack('<H', 0)),
+          sub(b'KNAM', struct.pack('<I', 0)), sub(b'MNAM', struct.pack('<I', 0x3)),
+          sub(b'WBDT', struct.pack('<BB', 0, 0xff)), sub(b'NAM1', struct.pack('<I', 0x400)),
+          sub(b'ENAM', struct.pack('<i', 0)), sub(b'NAM0', struct.pack('<HH', 0, 0x4)),
+          sub(b'FNMK', struct.pack('<I', RACE_TO_SCALE)),
+          sub(b'ENAM', struct.pack('<i', 1)), sub(b'NAM0', struct.pack('<HH', 0, 0x8)),
+          sub(b'FNPR', struct.pack('<HH', 1, 1)), sub(b'FNPR', struct.pack('<HH', 1, 2))]
+p4, w4 = build(extra_master=[record(b'FURN', 0x107, MARKED, ADULT_FLAGS),
+                             bed(0x108, 'CommonBedChild01L', "Child's Bed", COMMON, [], 0x3, flags=CHILD_FLAGS)])
+pair = [f for f in blp.child_bed_sources(p4, w4) if f[2] == 'CommonBedChild01L']
+yes('C4 the marked child bed is found with its marked adult bed', len(pair) == 1 and pair[0][1].fid == 0x107)
+child, adult, edid = pair[0]
+rn = blp.Renumber()
+why = stops(lambda: blp.child_bed_override(p4, child, adult, edid, rn, lambda s, k: {}))
+yes('C4 an adult bed with marker entries and a spell is copied, not stopped: ' + (why or 'copied'), not why)
+rn.masters = sorted(rn.named, key=lambda n: ['master.esm', 'later.esp'].index(n))
+_, _, data, _ = blp.child_bed_override(p4, child, adult, edid, rn, lambda s, k: {})
+got = blp.subrecords(data)
+want = blp.subrecords(p4[adult.pi].data(adult))
+own = rn.masters.index('master.esm') << 24
+yes('C4 every field is the adult bed\'s in its order, the marker indexes and entry points as they are',
+    [t for t, _ in got] == [t for t, _ in want] and
+    all(a == b for (t, a), (_, b) in zip(got, want) if t in (b'ENAM', b'NAM0', b'FNPR')))
+yes('C4 the marker keyword and the spell move into the plugin\'s numbering',
+    dict(got)[b'FNMK'] == struct.pack('<I', own | RACE_TO_SCALE) and dict(got)[b'NAM1'] == struct.pack('<I', own | 0x400))
 
 print('%s  child-beds-cases: %d passed, %d failed' % ('FAIL' if failed else 'PASS', passed, failed))
 raise SystemExit(1 if failed else 0)

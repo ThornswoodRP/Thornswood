@@ -2,102 +2,6 @@
   "note": "Items the world hands out or a recipe asks for that nobody makes or gathers yet, each with the open issue that gives it a maker. scripts/dev/Check-Makers.js fails on a gap not listed here, and on an entry here that now has a maker or that nothing hands out or asks for any more (#3132). exempt is for named uniques, quest items and what Patrick has set apart as found only (the Ancient Nord burial set), each with why.",
   "items": [
     {
-      "desc": "2e500:Skyrim.esm",
-      "name": "Black Soul Gem",
-      "issue": "#4673",
-      "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
-    },
-    {
-      "desc": "34cdd:Skyrim.esm",
-      "name": "bone meal",
-      "issue": "#4675",
-      "why": "Patrick, 26 Oct, A: bone meal ground by a Hunter at the grain mill, dwarven oil drawn by a Smith at the smelter."
-    },
-    {
-      "desc": "2e4e6:Skyrim.esm",
-      "name": "common soul gem",
-      "issue": "#4673",
-      "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
-    },
-    {
-      "desc": "63b47:Skyrim.esm",
-      "name": "diamond",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "f11c0:Skyrim.esm",
-      "name": "Dwarven Oil",
-      "issue": "#4675",
-      "why": "Patrick, 26 Oct, A: bone meal ground by a Hunter at the grain mill, dwarven oil drawn by a Smith at the smelter."
-    },
-    {
-      "desc": "6851f:Skyrim.esm",
-      "name": "flawless diamond",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "68521:Skyrim.esm",
-      "name": "flawless garnet",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "63b45:Skyrim.esm",
-      "name": "garnet",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "2e4fc:Skyrim.esm",
-      "name": "grand soul gem",
-      "issue": "#4673",
-      "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
-    },
-    {
-      "desc": "2e4f4:Skyrim.esm",
-      "name": "greater soul gem",
-      "issue": "#4673",
-      "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
-    },
-    {
-      "desc": "2e4e4:Skyrim.esm",
-      "name": "lesser soul gem",
-      "issue": "#4673",
-      "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
-    },
-    {
-      "desc": "13985:Skyrim.esm",
-      "name": "hunting bow",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "3b562:Skyrim.esm",
-      "name": "long bow",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "7e647:Skyrim.esm",
-      "name": "Unenchanted Conjuration Staff",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "be11f:Skyrim.esm",
-      "name": "Unenchanted Destruction Staff",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "51b0c:Skyrim.esm",
-      "name": "Unenchanted Restoration Staff",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
       "desc": "3bd14:Dragonborn.esm",
       "name": "Boar Meat",
       "issue": "#4649",
@@ -120,6 +24,198 @@
       "name": "Werewolf Pelt",
       "issue": "#4649",
       "why": "an animal part no hunt gives yet; Werewolf's Bane, from Cheddar's Mashups in collection revision 5, asks for it"
+    },
+    {
+      "desc": "68522:Skyrim.esm",
+      "name": "flawless ruby",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Ruby Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "68520:Skyrim.esm",
+      "name": "flawless emerald",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Emerald Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "68523:Skyrim.esm",
+      "name": "flawless sapphire",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Sapphire Necklace and the Aetherial Crown) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "6851e:Skyrim.esm",
+      "name": "flawless amethyst",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Jeweled Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2993:Dawnguard.esm",
+      "name": "bone hawk skull",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Bone Hawk Amulet) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2994:Dawnguard.esm",
+      "name": "bone hawk feathers",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Bone Hawk Amulet) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "11cf7:Dawnguard.esm",
+      "name": "bone hawk claw",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Bone Hawk Ring) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "14f0d:Dawnguard.esm",
+      "name": "Aetherium crest",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Aetherial Crown) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "da0bf2:Update.esm",
+      "name": "cave troll pelt",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (a fur plate at the tanning rack) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "da0bf3:Update.esm",
+      "name": "frost troll pelt",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (a fur plate at the tanning rack) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "6b689:Skyrim.esm",
+      "name": "hagraven claw",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Wheel of Pain Amulet) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "1d4ec:Skyrim.esm",
+      "name": "torch",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven fishing rod) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2e4e3:Skyrim.esm",
+      "name": "filled petty soul gem",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven fishing rod) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2e4ff:Skyrim.esm",
+      "name": "filled grand soul gem",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven depth charge) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "c8868:Skyrim.esm",
+      "name": "dwarven gyro",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven depth charge) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "12fe6:Skyrim.esm",
+      "name": "kettle",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the dwarven depth charge) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2334c:FishingInSkyrim.esp",
+      "name": "damaged fishing net",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the fishing net repair) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "f:Skyrim.esm",
+      "name": "gold",
+      "issue": "#9133",
+      "why": "Read on the box, 14 Dec 2026: an open recipe (the Seadog earrings, at 110 gold) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
+    },
+    {
+      "desc": "2e504:Skyrim.esm",
+      "name": "Black Soul Gem",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "319e4:Skyrim.esm",
+      "name": "Troll Skull",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ad5b:Skyrim.esm",
+      "name": "Daedra Heart",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ad63:Skyrim.esm",
+      "name": "Ectoplasm",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "3ada3:Skyrim.esm",
+      "name": "Dragon Scales",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "6bc0a:Skyrim.esm",
+      "name": "Large Antlers",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "7a91b:Skyrim.esm",
+      "name": "Unenchanted Illusion Staff",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "7e646:Skyrim.esm",
+      "name": "Unenchanted Alteration Staff",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "889:MoreCraftableEquipment.esp",
+      "name": "Giant Clothes (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "88a:MoreCraftableEquipment.esp",
+      "name": "Giant Legwraps (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "88b:MoreCraftableEquipment.esp",
+      "name": "Giant Bracers (Unfitted)",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "aed90:Skyrim.esm",
+      "name": "Sleeping Tree Sap",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "b18cd:Skyrim.esm",
+      "name": "Human Heart",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
+    },
+    {
+      "desc": "e7ed0:Skyrim.esm",
+      "name": "Hawk Feathers",
+      "issue": "#9760",
+      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
     }
   ],
   "exempt": [
@@ -177,6 +273,11 @@
       "desc": "2c672:Skyrim.esm",
       "name": "Ancient Nord War Axe",
       "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
+    },
+    {
+      "desc": "956b5:Skyrim.esm",
+      "name": "Wuuthrad",
+      "why": "One of a kind: made once, by its place's end chest at its tier, and never made again. Patrick, 6 Dec 2026, tier 4 and tier 5 give one-of-a-kind items (#8114)."
     }
   ]
 }

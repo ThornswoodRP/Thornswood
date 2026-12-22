@@ -111,6 +111,14 @@ into another place, so a day with those in it waits on the engine. No AI
 package of the game runs for a kept NPC, except the one that seats a coach
 driver.
 
+A visitor is not a trespasser. In Skyrim a shop or a house is opened to
+visitors by its keeper's day, and with no such day here the game took
+everybody inside one for a trespasser: its people warned them twice, then
+drew their weapons. Every owned place is now a public one in the game's own
+records (`scripts/mods/Build-LastPlugin.py`, step 13; #9515), so who may be
+inside is said by the server's locks and claims alone. Breaking a lock in
+front of somebody still turns them on you.
+
 Thalmor patrols. 2 to 4, on the roads, at most 3 patrols, no coin.
 See [The Thalmor](thalmor.md).
 
@@ -151,6 +159,10 @@ that place pays from the same tier. A camp enemy carries a little on the
 body. Any other dead body rarely carries anything good. See [Dungeon loot](dungeon-loot.md).
 The actor Skyrim marks as a place's boss is counted first, so the
 population cap never cuts it: from tier 2 up the end chest waits for it.
+The catalogue also gives each room with a tier the theme its chests pay
+from, out of the type Skyrim gives its location (a draugr crypt, a Falmer
+hive, an animal den and so on), or, where it has none, out of the enemies
+kept in it (#8104).
 Some places have more enemies and stronger ones. Ordinary routes and
 beginner places remain usable; higher tiers are a choice, not the whole map.
 

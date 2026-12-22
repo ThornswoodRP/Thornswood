@@ -29,6 +29,8 @@
     - every plugin in the archive, where it sits, and its line for the
       record's plugins (New-CollectionRecord.ps1 -Plugin), with "after" left
       for the change to fill in;
+    - with -Ini, one INI the file puts in Data: its sha256 and each section,
+      key and value, so a default it ships can be recorded (#6993);
     - with -Rigs, each skeleton.hkx or skeleton.nif named, bone by bone, as
       scripts\dev\List-RigBones.py reads it (#8603): which bones a creature's
       rig animates, which the ragdoll holds, and where each rests, so a rig a
@@ -41,6 +43,10 @@
       scripts is read for what the server has to do in their place, without
       One and without the game: Skyrim's own masters are not on the runner,
       so a record of theirs is named by its id alone.
+    - with -HandLoops, every model in the archive that carries a belt loop or
+      a sheath, with its size and sha256 and those of the same model with a
+      left-hand loop in it, as scripts\dev\List-HandLoops.py makes it
+      (#9742): what the launcher's list of a mod's weapons is written from.
   The archive and everything unpacked from it are deleted before it ends: the
   files are the mod author's, read and never kept.
 
@@ -54,6 +60,13 @@
 
 .PARAMETER Game
   The game's domain on Nexus. skyrimspecialedition unless said otherwise.
+
+.PARAMETER Ini
+  One INI the file puts in Data, by its path there with forward slashes
+  (MCM/Config/TrueHUD/settings.ini; a leading Data/ is taken off). Prints its
+  sha256 and size and each section, key and value, and nothing else of it:
+  no comment and no other line (#6993). A file with a FOMOD installer is
+  refused, since what it puts in Data hangs on the answers.
 
 .PARAMETER Rigs
   Files of the archive to read as rigs, by their paths inside it with / or \
@@ -77,6 +90,12 @@
 
       pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 7900 -FileId 24181 -Plugins "00 Core/Hunterborn.esp" -Records "_DS*"'
 
+.PARAMETER HandLoops
+  Reads every .nif of the archive for a belt loop or a sheath (a shape named
+  Scb). Prints names, sizes and sha256s only, never a model:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 16788 -FileId 52498 -HandLoops'
+
 .PARAMETER NoPause
   Does not wait for Enter at the end or on a stop.
 #>
@@ -85,9 +104,11 @@ param(
     [Parameter(Mandatory = $true)][string]$Mod,
     [Parameter(Mandatory = $true)][string]$FileId,
     [string]$Game = 'skyrimspecialedition',
+    [string]$Ini,
     [string[]]$Rigs = @(),
     [string[]]$Plugins = @(),
     [string[]]$Records = @(),
+    [switch]$HandLoops,
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
@@ -120,6 +141,10 @@ Write-Host '  THORNSWOOD  -  one file of a Nexus mod, for the collection record'
 if ($Mod -notmatch '^\d{1,9}$') { Die ('-Mod ' + $Mod + ' is not a mod number.') }
 if ($FileId -notmatch '^\d{1,12}$') { Die ('-FileId ' + $FileId + ' is not a file id.') }
 if ($Game -notmatch '^[a-z0-9]+$') { Die ('-Game ' + $Game + ' is not a game domain.') }
+if ($Ini) {
+    $Ini = $Ini -replace '^Data/', ''
+    if ($Ini -notmatch '^[A-Za-z0-9_][A-Za-z0-9 _.()+-]*(/[A-Za-z0-9_][A-Za-z0-9 _.()+-]*)*\.ini$' -or $Ini -match '(^|/)\.\.(/|$)') { Die ('-Ini ' + $Ini + ' is not a path in Data to an .ini file.') }
+}
 if ($PSVersionTable.PSVersion.Major -lt 7) { Die 'This needs PowerShell 7 (pwsh): NexusLayout.cs reads JSON with System.Text.Json.' }
 [void](Step { Read-NexusKey })
 Say ('  key from ' + $script:NexusKeyFrom) 'DarkGray'
@@ -169,6 +194,17 @@ foreach ($f in $all) {
     Say $(if ($line) { $line } else { '    (no TES4 header: placed by its name alone)' }) 'DarkGray'
 }
 
+if ($Ini) {
+    Head 'The INI it puts in Data, its values only'
+    if ($mp.Fomod) { Die ('-Ini: this file has a FOMOD installer, so what it puts in Data hangs on the answers, and Read-NexusFile gives it none.') }
+    if ($mp.Plan.Stop) { Die ('-Ini: the installer does not run unattended (' + $mp.Plan.Stop + '), so nothing is in Data to read.') }
+    if ($mp.Plan.SetModType) { Die ('-Ini: the installer makes this a mod of type ' + $mp.Plan.SetModType + ', so its folder is not Data.') }
+    $rel = $Ini.Replace('/', '\')
+    $hit = $null
+    if (-not $mp.Plan.Files.TryGetValue($rel.ToLowerInvariant(), [ref]$hit)) { Die ('-Ini: this file puts no ' + $rel + ' in Data.') }
+    foreach ($l in (Format-ShippedIni $hit.Rel (ConvertFrom-ShippedIni ([IO.File]::ReadAllBytes($hit.Full))))) { Say $l }
+}
+
 $rigFiles = @()
 foreach ($r in @($Rigs | Where-Object { $_ })) {
     $rel = ([string]$r).Trim().Replace('\', '/').TrimStart('/')
@@ -188,6 +224,17 @@ if ($rigFiles.Count) {
     $code = $LASTEXITCODE
     foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
     if ($code -ne 0) { Die ('List-RigBones.py could not read every rig (exit ' + $code + '); its lines above say which and why.') }
+}
+
+if ($HandLoops) {
+    Head 'Models with a belt loop or a sheath (List-HandLoops.py)'
+    $py = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $py.Count) { Die 'There is no Python on this machine to read the models with.' }
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-HandLoops.py'
+    $out = & $py[0].Source $lister --meshes $mp.Unpacked 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
+    if ($code -ne 0) { Die ('List-HandLoops.py could not read the models (exit ' + $code + '); its lines above say why.') }
 }
 
 $pluginFiles = @()

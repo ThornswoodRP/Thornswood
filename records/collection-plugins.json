@@ -2,7 +2,7 @@
   "version": 1,
   "builtBy": "scripts/mods/New-CollectionPluginRecord.ps1",
   "collection": "7essxf",
-  "revision": 17,
+  "revision": 18,
   "plugins": [
     { "name": "_ResourcePack.esl", "size": 78418, "sha256": "d231915a4bbfe6e89536dfb0a46c5adc8e4d2d23ce95d248dc24943776eb76fb" },
     { "name": "3BBB.esp", "size": 20257, "sha256": "ce4f554616458a10b4809f705828f9d3e3e2d1457abe73ee32fe5f8f044a8549" },
@@ -19,6 +19,7 @@
     { "name": "BetterThirdPersonSelection.esp", "size": 413, "sha256": "ee71a4609f67a007e2fb038e90b448197a2f5949bf817d9409c8377b40658d8e" },
     { "name": "Cathedral Weathers.esp", "size": 427522, "sha256": "c7f27ceb0f20923bfe7396ab6cee0d9021b2f84554cef88a26b96f771a146070" },
     { "name": "CBBE.esp", "size": 10512, "sha256": "4243b94779ebbd46a15b003d677f8d7fc12a5b9ddd55943a4d429b94c31f3f7c" },
+    { "name": "ccBGSSSE001-Fish.esm", "size": 1425176, "sha256": "0036c3bb38754d1681529f6f828987506efbecc97fe6008753ac05e7c6738fff" },
     { "name": "CFTO-CoveredCarriages.esp", "size": 52462, "sha256": "79f4d5667ccd3cdae309b72f549ad9fdeb6a10adcf748b4d24f9fdaf64376bd8" },
     { "name": "CFTO-JK-Patch.esp", "size": 53631, "sha256": "b3e710c0e575bd0e406157ed3d9ff8e6afe08ba29221e16623efd08cb22c7031" },
     { "name": "CFTO-Lanterns.esp", "size": 55992, "sha256": "31f02c5de531a2a2607d38dda5c95c594374cb6349c765708d660d335667ee84" },
