@@ -429,7 +429,7 @@ console.log(out.join('\n'));
     Write-Host ''
     Write-Host 'F. Rehearse-OnBox.ps1 -KeepWorldMove'
     $rt = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\vps\Rehearse-OnBox.ps1'))
-    $i7 = [regex]::Match($rt, 'Invoke-Check \$json\r?\n').Index; $iMove = $rt.IndexOf('if ($KeepWorldMove) {'); $iFin = $rt.IndexOf("finally {")
+    $i7 = [regex]::Match($rt, 'Invoke-Check \$json\r?\n').Index; $iMove = $rt.IndexOf('if ($KeepWorldMove) {'); $iFin = $rt.LastIndexOf("`nfinally {")  # the whole run's own clean up, not the copy's
     Yes 'F1 the move runs only after the first character check passed, and before the clean up' ($i7 -gt 0 -and $iMove -gt $i7 -and $iMove -lt $iFin)
     $iCheck = $rt.IndexOf('Test-WorldByPlugin.js', $iMove); $iStart = $rt.IndexOf('Start-Rehearsal -Own', $iMove)
     Yes 'F2 the world check runs on the restored copy before node starts on the new order, and must pass' ($iCheck -gt $iMove -and $iStart -gt $iCheck -and $rt.IndexOf('KEEP-THE-WORLD CHECK PASSED', $iMove) -gt 0)
