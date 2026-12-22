@@ -17,6 +17,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ScriptCalls -Scripts defaultPuzzlePillarScript,HallofStoriesKeyholeScript'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelTriggers'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister AttackAnimations'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister HandLoops'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -56,6 +57,12 @@
   graphs, so a server NPC's swings can be paced by the attack the game
   plays; a behaviour file where an event found no clip or more than one is
   dumped whole.
+
+  HandLoops (#9742) is List-HandLoops.py: every model a sword, dagger, axe or
+  mace of the load order wears, whether it carries a belt loop or a sheath,
+  and the size and sha256 of the model with the left-hand loop the launcher
+  puts in it (hand_loops.py), which is what the launcher's list is written
+  from.
 
   Records (#8415) is List-Records.js --edids: every record of the server's
   load order whose editor id matches one of up to ten patterns (* for any
@@ -112,7 +119,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'ModelTriggers', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'HandLoops', 'KillMoveIdles', 'ModelNodes', 'ModelTriggers', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -168,6 +175,7 @@ $Listers = @{
                           @('scripts/dev/List-CellRefs.py', '--data', '{data}') + @($Cell -split ',' | ForEach-Object { '--cell'; $_ })
                       } elseif ($Beside) { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--beside', $Beside) }
                       else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near) }
+    'HandLoops'     = @('scripts/dev/List-HandLoops.py', '--data', '{data}', '--plugins', '{plugins}')
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
     'ModelTriggers' = @('scripts/dev/List-ModelTriggers.py', '--data', '{data}', '--plugins', '{plugins}')

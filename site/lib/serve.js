@@ -16,13 +16,12 @@ const crypto = require('crypto');
 const { FILES, PUBLIC, ROOT, UP } = require('./base');
 const { andList, cfg, forMode, notAcceptedYet } = require('./config');
 const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillCreditsSupporters, fillLoreLine,
-  fillPage, LEVEL, MD_PAGES, pageHtml, pageMarkdown, PUBLIC_EDGE_SECONDS,
+  fillPage, LEVEL, MD_PAGES, pageMarkdown, PUBLIC_EDGE_SECONDS,
   PUBLIC_PAGES, readLines, roadmapBoard, supporterRoles } = require('./pages');
 const { assetLocation, feedFile, feedSettings, feedView, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
   releaseList, setupChannel } = require('./feed');
-const { creditsFacts, findPageVersion, PAGES, pageSha256, PUBLIC_ORIGIN,
-  publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody,
-  singlePageHeading } = require('./public');
+const { creditsFacts, findPageVersion, pageBodyHtml, PAGES, pageSha256, PUBLIC_ORIGIN,
+  publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody } = require('./public');
 const { gameStatus, mostOnlineFallback, seatsFull, worldFull } = require('./game');
 const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
   readLists, RESULTS, RULES_OK, writeDoc } = require('./store');
@@ -68,7 +67,7 @@ const { ATTEMPT, ATTEMPT_MS, attemptCookie, attemptsSpent, body, BodyFailed, bod
   crossSite, cspFor, isFile, keyInAddress, noneMatch, origin, passBodyFailure,
   PERMISSIONS_POLICY, rangeReply, secureHere, send, sendJson, setCookie,
   streamFile, TYPES } = require('./http');
-const { LINKED, post } = require('./discord');
+const { LINKED, post, sendInboxReply } = require('./discord');
 const { cleanEconomy, ECONOMY, ECONOMY_KEEP_DAYS, economyNow, ROSTER,
   ROSTER_HELD_FRESH_MS, slotsFor } = require('./roster');
 const { ATTEMPTS, freshSignIns, noteSignIn } = require('./signins');
@@ -372,7 +371,7 @@ async function handle(req, res) {
       'text/plain; charset=utf-8');
   }
 
-  if (req.method === 'GET' && (/^\/api\/(?:public|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
+  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
       /^\/api\/page\/[a-z-]+$/.test(route) || /^\/release\//.test(route))) {
     const retry = publicApiWait(req, Date.now());
     if (retry) return send(res, 429, JSON.stringify({error:'Too many requests. Try again shortly.'}),
@@ -765,7 +764,7 @@ async function handle(req, res) {
           md = fillCreditsSupporters(md, byRole);
         }
         if (md === null) return send(res, 404, notFoundPage(), TYPES['.html']);
-        html = fillPage(html, singlePageHeading(pageHtml(md), blurb[0]));
+        html = fillPage(html, pageBodyHtml(route, md));
       } else if (route === '/downloads') {
         // The steps, for a browser that gave its age statement (#4330). Its
         // title is publicDiscovery's, below, from BLURB.
@@ -820,11 +819,16 @@ async function handle(req, res) {
   }
 
   // Everything the front page needs and nothing that is anybody's business.
+  if (route === '/api/public/status' && req.method === 'GET') {
+    return sendJson(res, 200, { open: cfg.open, status: { up: gameStatus.up, online: gameStatus.online, max: gameStatus.max || mostOnlineFallback(),
+      line: gameStatus.line, full: seatsFull(gameStatus) } });
+  }
   if (route === '/api/public' && req.method === 'GET') {
     const feed = publicJson(NEWS, { news: [] });
     // Installed launchers read the original full array. The website opts into
     // pagination until those clients can follow a continuation themselves.
-    const gallery = galleryPage(0, url.searchParams.get('galleryLimit') === '24' ? 24 : Number.MAX_SAFE_INTEGER);
+    const gallery = galleryPage(0, url.searchParams.get('galleryLimit') === '24' ? 24 : Number.MAX_SAFE_INTEGER,
+      url.searchParams.get('galleryLimit') === '24' ? 'newest' : '');
     // What the Downloads page is drawn from (downloads.js), so the two agree.
     const dl = downloadsFacts();
     // no-cache for the same reason as the public pages: the same answer for
@@ -1017,8 +1021,8 @@ async function handle(req, res) {
       by: reportLine(person ? w.name : o.by, 40),
       at: Date.now(),
       state: 'new',
-      from: person ? 'the public page, signed in' : 'the public page'
-    }, person ? { about: person.about, discordId: String(w.id) } : {}));
+      from: person || w.id ? 'the public page, signed in' : 'the public page'
+    }, person ? { about: person.about, discordId: String(w.id) } : (w.id && !w.lookupFailed ? { discordId: String(w.id) } : {})));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: REPORT_UNSAVED });
     }
@@ -1225,7 +1229,7 @@ async function handle(req, res) {
       at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
-    }, problem || {},reportContext));
+    }, problem || { discordId: accountOf(pid) || '' }, reportContext));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
@@ -1509,12 +1513,8 @@ async function handle(req, res) {
   }
 
   if (route === '/api/roadmap' && req.method === 'GET') {
-    // Built from the issue board by the bot (#3140). The intro is markdown,
-    // and it is rendered here like the written pages so the front page needs
-    // no markdown library of its own.
-    const rm = roadmapBoard(readLists());
-    return sendJson(res, 200, Object.assign({}, rm,
-      { introHtml: rm.intro ? pageHtml(rm.intro) : '' }));
+    // Built from the issue board by the bot (#3140).
+    return sendJson(res, 200, roadmapBoard(readLists()));
   }
 
   if (route === '/api/releases' && req.method === 'GET') {
@@ -1558,7 +1558,7 @@ async function handle(req, res) {
     const sha = pageSha256(md);
     const ver = findPageVersion(sha);
     return sendJson(res, 200, {
-      md: md, html: pageHtml(md), sha256: sha, changed: ver ? ver.changed : null
+      md: md, html: pageBodyHtml('/' + pg[1], md), sha256: sha, changed: ver ? ver.changed : null
     });
   }
 
@@ -1569,7 +1569,7 @@ async function handle(req, res) {
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 60) {
       return sendJson(res, 400, {error:'Use a nonnegative offset and a limit from 1 to 60.'});
     }
-    return sendJson(res, 200, galleryPage(offset, limit));
+    return sendJson(res, 200, galleryPage(offset, limit, url.searchParams.get('order')));
   }
   const shot = route.match(/^\/shot\/([a-z0-9._ -]+)$/);
   if (shot && req.method === 'GET') {
@@ -1609,7 +1609,11 @@ async function handle(req, res) {
   // ---------------------------------------------------------------- static
   if (req.method === 'GET' &&
       (p === '/index.html' || Object.prototype.hasOwnProperty.call(PAGES, route))) {
-    try { return send(res, 200, fs.readFileSync(path.join(PUBLIC, 'index.html')), TYPES['.html']); }
+    // The hub's footer is the public one, so its invite link is filled the same way.
+    try {
+      return send(res, 200, fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8')
+        .split('DISCORD_URL').join(cfg.discord.invite || '/join'), TYPES['.html']);
+    }
     catch (e) { return errorAnswer(req, res, 500, 'no index.html'); }
   }
   if (req.method === 'GET' && /^\/[A-Za-z0-9._-]+$/.test(p)) {
@@ -2088,7 +2092,7 @@ async function handle(req, res) {
     }
 
     const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
-    const strictCredit = url.searchParams.get('credit') === '1';
+    const strictCredit = from === 'web' || url.searchParams.get('credit') === '1';
     let by = (url.searchParams.get('by') || '').slice(0, strictCredit ? 80 : 40);
     if (discordId && strictCredit) {
       const credits = galleryCredits(discordId, who.name);
@@ -2894,6 +2898,9 @@ async function handle(req, res) {
       devBuild: !!st.devBuild,
       roles: st.roles,
       slots: slotsFor(st),
+      // The highest Patreon tier the account holds, '' for none: the character
+      // screen names it on its extra slots and in the line.
+      tier: st.tier || '',
       // Whether the profile id sent is now against this account. False when
       // none was sent, and when another account already holds it, in which
       // case it was left off this one and the door still said yes.
@@ -3253,7 +3260,7 @@ async function handle(req, res) {
   if ((route === '/api/economy' || route === '/dev/api/economy') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     let o = {};
-    try { o = await bodyObject(req, 4 * 1024 * 1024); } catch (e) { passBodyFailure(e); }
+    try { o = await bodyObject(req, 12 * 1024 * 1024); } catch (e) { passBodyFailure(e); }
     if (!sameSecret(o.key, String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
     const srv = (String(o.server || '') === 'dev' || route.indexOf('/dev/') === 0) ? 'dev' : 'main';
     const now = Date.now();
@@ -3900,6 +3907,7 @@ async function handle(req, res) {
         'The site could not record your characters just now. Try again later, and tell staff if it keeps happening.' });
     }
     const out = chars.answer(linked, d, srv, slots);
+    out.tier = st.tier || '';
     out.said = said;
     if (refused) { out.ok = false; out.why = 'refused'; out.message = refused; }
     return sendJson(res, 200, out);
@@ -3976,8 +3984,8 @@ async function handle(req, res) {
         // nobody else's: a hub member without a staff role gets none.
         // With each account, the other accounts seen on one of its PCs in
         // the last 30 days (pcs.js), for staff only like the rest.
-        linked: w.dev && staffPolicy.allowed('main', w, 'record', Date.now()) ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
-        records: w.dev && staffPolicy.allowed('main', w, 'record', Date.now()) ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
+        linked: w.admin && staffPolicy.allowed('main', w, 'record', Date.now(), 'admin') ? withSharedPcs(Object.values(jsonFile(LINKED, {})), pcsSharedBy(Date.now())) : [],
+        records: w.admin && staffPolicy.allowed('main', w, 'record', Date.now(), 'admin') ? staffRecords(Date.now()) : { bans: {}, notes: {}, pk: {}, names: {} },
         sessions: w.admin ? sessionRows() : [],
         inbox: w.admin && staffPolicy.allowed('main', w, 'reports', Date.now(), 'admin') ? reportInboxFor(trimInbox(jsonFile(INBOX, []), Date.now()),w.id) : []
       });
@@ -3985,21 +3993,21 @@ async function handle(req, res) {
 
     /* The hub's Hold economy page (#3164): staff, the same as the page. */
     if (p === '/api/economy' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       const now = Date.now();
       const servers = economyNow(now);
-      for (const srv of ['main', 'dev']) if (!staffPolicy.allowed(srv, w, 'trade', now)) delete servers[srv];
+      for (const srv of ['main', 'dev']) if (!staffPolicy.allowed(srv, w, 'trade', now, 'admin')) delete servers[srv];
       return sendJson(res, 200, { keepDays: ECONOMY_KEEP_DAYS, servers });
     }
 
     /* The hub's Gold and trades page (#6270): staff, the same as the page.
        ?q= an account, a profile or a name; ?server= main or dev; ?flagged=1. */
     if (p === '/api/ledger' && req.method === 'GET') {
-      if (!w.dev) return sendJson(res, 403, { error: 'staff only' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
       const u = new URL(req.url, 'http://x');
       const now = Date.now();
       const selected = String(u.searchParams.get('server') || '');
-      const permitted = ['main', 'dev'].filter((srv) => staffPolicy.allowed(srv, w, 'trade', now));
+      const permitted = ['main', 'dev'].filter((srv) => staffPolicy.allowed(srv, w, 'trade', now,'admin'));
       if (!permitted.length || (selected && !permitted.includes(selected))) return sendJson(res, 403, { error: 'trade permission required' });
       const server = selected || (permitted.length === 1 ? permitted[0] : '');
       const found = searchLedger(String(u.searchParams.get('q') || '').slice(0, 64), server, u.searchParams.get('flagged') === '1', now);
@@ -4057,6 +4065,8 @@ async function handle(req, res) {
       const ask = cleanTakeBackAsk(o);
       if (ask.error) return sendJson(res, 400, { error: ask.error });
       if (!staffPolicy.allowed(ask.server,w,'trade',Date.now(),'admin')) return sendJson(res, 403, { error: 'trade permission required' });
+      if (!searchLedger(String(ask.pid), ask.server, false, Date.now()).rows.length)
+        return sendJson(res, 400, { error: 'This profile has no entries in the selected server ledger.' });
       const whoName = String(((jsonFile(ROSTER, { who: {} }).who || {})[String(ask.pid)] || {}).name || '').slice(0, 60);
       const row = askTakeBack(ask, w, whoName, Date.now());
       if (!row) return sendJson(res, 500, { error: 'could not save' });
@@ -4079,12 +4089,14 @@ async function handle(req, res) {
       if (!permissions.online) return sendJson(res, 403, { error: 'online permission required' });
       const live = liveNow(srv, now);
       const linked = jsonFile(LINKED, {}) || {};
+      const sessions = sessionRows();
       live.people = live.people.map((p) => Object.assign({},p));
       live.people.forEach((p) => {
         const known = p.account ? linked[p.account] : null;
         p.accountName = known ? String(known.name || known.handle || '').slice(0, 60) : '';
+        const open = p.account ? openSessionOf(sessions, p.account, srv) : null;
+        p.sessionMinutes = open && Number(open.start) > 0 ? Math.max(0, Math.floor((now - Number(open.start)) / 60000)) : null;
         if (!permissions.visibility) { p.place = ''; p.cell = ''; }
-
       });
       const speaking = permissions.visibility ? await voiceSpeakers(srv) : {speakers:[],ok:false,why:'Visibility permission required'};
       const out = { server: srv, at: live.at, fresh: live.fresh, people: live.people,
@@ -4118,7 +4130,8 @@ async function handle(req, res) {
     }
 
     if (p === '/api/staff/records' && req.method === 'GET') {
-      if (!w.dev || !staffPolicy.allowed('main',w,'record',Date.now())) return sendJson(res, 403, { error: 'staff record permission required' });
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
+      if (!staffPolicy.allowed('main',w,'record',Date.now(),'admin')) return sendJson(res, 403, { error: 'staff record permission required' });
       return sendJson(res, 200, staffRecords(Date.now()));
     }
 
@@ -4154,11 +4167,8 @@ async function handle(req, res) {
     */
     const staffHub = /^\/api\/staff\/(ban|unban|note|pk|unpk)$/.exec(p);
     if (staffHub && req.method === 'POST') {
-      if (!w.dev || !staffPolicy.allowed('main',w,staffHub[1] === 'note' ? 'record' : 'ban',Date.now())) return sendJson(res, 403, { error: 'staff action permission required' });
-      // Undoing a PK is the admin role's alone (Patrick, 29 September).
-      if (staffHub[1] === 'unpk' && !w.admin) {
-        return sendJson(res, 403, { error: 'admins only', message: 'Only an admin can undo a PK.' });
-      }
+      if (!w.admin) return sendJson(res, 403, { error: 'admins only' });
+      if (!staffPolicy.allowed('main',w,staffHub[1] === 'note' ? 'record' : 'ban',Date.now(),'admin')) return sendJson(res, 403, { error: 'staff action permission required' });
       let o;
       try { o = await bodyObject(req, 8000); }
       catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
@@ -4402,6 +4412,39 @@ async function handle(req, res) {
       rows[at].noteAt = Date.now();
       if (!putSessions(rows)) return sendJson(res, 500, { error: 'could not save' });
       return sendJson(res, 200, { ok: true });
+    }
+
+    if (p === '/api/inbox/reply' && req.method === 'POST') {
+      let o;
+      try { o = await bodyObject(req, 4096); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      const id = String(o.id || ''), reply = String(o.reply || '').trim();
+      if (!id || !reply || reply.length > 1500) return sendJson(res, 400, { error: 'Enter a reply of up to 1500 characters.' });
+      const list = trimInbox(jsonFile(INBOX, []), Date.now());
+      const row = list.find((x) => x && x.id === id);
+      if (!row || !reportVisibleTo(row,w.id) || !/^\d{15,25}$/.test(String(row.discordId || '')))
+        return sendJson(res, 400, { error: 'No verified Discord recipient for this report.' });
+      const history = Array.isArray(row.replies) ? row.replies : [];
+      if (history.some((r) => r.state === 'pending' && Date.now() - r.at < 60000))
+        return sendJson(res, 409, { error: 'A reply is already being sent. Check the existing reply first.' });
+      for (const previous of history) if (previous.state === 'pending') previous.state = 'unconfirmed';
+      if (history.length >= 50) return sendJson(res, 400, { error: 'Reply history limit reached.' });
+      const entry = { id: crypto.randomBytes(10).toString('hex'), text: reply, by: w.name || w.id, at: Date.now(), state: 'pending' };
+      row.replies = history.concat(entry);
+      if (!putJson(INBOX, list)) return sendJson(res, 500, { error: 'Could not record the reply.' });
+      let messageId = '', error = '';
+      try { messageId = await sendInboxReply(String(row.discordId), 'Thornswood staff reply to report ' + id + ':\n' + reply, entry.id); }
+      catch (e) { error = 'Discord did not confirm delivery. Check the DM before sending again.'; }
+      const current = trimInbox(jsonFile(INBOX, []), Date.now());
+      const savedRow = current.find((x) => x && x.id === id);
+      const saved = savedRow && Array.isArray(savedRow.replies) && savedRow.replies.find((r) => r.id === entry.id);
+      if (saved) {
+        saved.state = messageId ? 'sent' : 'unconfirmed';
+        if (messageId) saved.messageId = messageId;
+        if (!putJson(INBOX, current)) return sendJson(res, 500, { error: 'Could not record the delivery outcome. Check Discord before trying again.' });
+      }
+      modLog({ did: 'inboxreply', byId: w.id, byName: w.name || w.id, whoName: id });
+      return sendJson(res, error ? 502 : 200, { ok: !error, error, inbox: reportInboxFor(current,w.id) });
     }
 
     if (p === '/api/inbox' && req.method === 'PUT') {

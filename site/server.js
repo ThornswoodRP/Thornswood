@@ -56,6 +56,7 @@ const { siteLog } = require('./lib/log');
 clearLeftWrites(ROOT);
 const { cfg } = require('./lib/config');
 require('./lib/pages');
+require('./lib/written');
 require('./lib/feed');
 require('./lib/public');
 require('./lib/game');
