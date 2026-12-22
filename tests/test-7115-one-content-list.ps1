@@ -15,7 +15,8 @@
 
   This reads build.yml and build-pr.yml (generated from it) and holds:
     1. the pick is the one job that lists the content builds
-       (uses .github/actions/lay-content), and it hands its build on;
+       (uses .github/actions/lay-content: the newest build, and in a merge
+       group the box's build of the merge, #6879), and it hands its build on;
     2. "Tree checks" waits for the pick and runs only when it passed, so a
        failed list is said once, by the pick;
     3. "Tree checks" takes the pick's content-laid with GitHub's download
@@ -59,8 +60,12 @@ foreach ($f in 'build.yml', 'build-pr.yml') {
     Yes "$f has its pick and its Tree checks jobs" ($pick -ne '' -and $checks -match '(?m)^    name: Tree checks$')
 
     # 1. One list of the content builds.
+    # In a merge group the pick also lays the box's build of the merge
+    # itself (#6879), through the same action, so the list is still the
+    # pick's alone.
     $listers = @([regex]::Matches((Code $wf), [regex]::Escape($lay))).Count
-    Yes "1. $f lists the content builds once, in the pick ($listers job(s) use lay-content)" ($listers -eq 1 -and (Code $pick).Contains($lay))
+    $inPick = @([regex]::Matches((Code $pick), [regex]::Escape($lay))).Count
+    Yes "1. $f lists the content builds in the pick alone ($listers use(s) of lay-content, $inPick in the pick)" ($listers -ge 1 -and $listers -eq $inPick)
     Yes "1. $f`: the pick hands that build to the jobs after it as content-laid" ($pick -match '(?s)- name: Hand the build to the shares.*?name: content-laid\s')
 
     # 2. Tree checks waits for the pick.

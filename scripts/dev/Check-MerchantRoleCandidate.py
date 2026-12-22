@@ -107,6 +107,96 @@ def candidate_check(current, manifest, commit, retained_code):
     print('PASS role candidate derived in scratch from verified retained evidence')
 
 
+CHAIN = 'scripts/mods/content-tables.json'
+# How a builder loads the code beside it, as scripts/mods/ContentPaths.ps1
+# reads it, and the records file it names by path (Build-RecipeTable.ps1's
+# records\recipe-owners.json, the owners and ranks it writes into recipes.json).
+LOADS = (re.compile(r"\.\s+\(Join-Path\s+\$PSScriptRoot\s+'([^']+)'\)"),
+         re.compile(r"require\(\s*['\"](\.\.?/[^'\"]+)['\"]\s*\)"))
+RECORDS = re.compile(r"records[\\/]([A-Za-z0-9._-]+\.json)")
+
+
+def code_of(tool):
+    """The tool, every repository file it loads, and the records it names."""
+    files, todo = set(), [tool]
+    while todo:
+        rel = todo.pop()
+        if rel in files or not (ROOT / rel).is_file():
+            continue
+        files.add(rel)
+        text = (ROOT / rel).read_text(encoding='utf-8', errors='replace')
+        files.update('records/' + name for name in RECORDS.findall(text))
+        for pattern in LOADS:
+            for found in pattern.findall(text):
+                parts = []
+                for word in (rel.rsplit('/', 1)[0] + '/' + found.replace('\\', '/')).split('/'):
+                    if word == '..':
+                        parts = parts[:-1]
+                    elif word and word != '.':
+                        parts.append(word)
+                path = '/'.join(parts)
+                if rel.endswith('.js') and not Path(path).suffix:
+                    path += '.js'
+                todo.append(path)
+    return files
+
+
+def made_from(chain, rel, seen=None):
+    """What the content build makes rel from: the step that writes it, its code
+    and uses, our own plugins when it reads the load order, and what it
+    reads, through the steps that write those in turn.
+
+    A file the chain writes and git also keeps (chain["committed"], the cut
+    list) is a source, read as this commit's own copy by pr_sources, so it
+    is named and not followed. So is a table read back from a later step.
+    """
+    seen = set() if seen is None else seen
+    committed = chain.get('committed', {})
+    files = set()
+    for step in chain['steps']:
+        if rel not in step.get('writes', []) or step['tool'] in seen:
+            continue
+        seen.add(step['tool'])
+        files |= code_of(step['tool'])
+        files.update(step.get('uses', []))
+        # A step that reads the load order reads Thornswood's own plugins.
+        if step.get('data') or step.get('plugins'):
+            files.add('game/content')
+        for read in step.get('reads', []):
+            if read not in committed and any(read in other.get('writes', []) for other in chain['steps']):
+                files |= made_from(chain, read, seen)
+            else:
+                files.add(read)
+    return files
+
+
+def stale_sources(roles, manifest, commit):
+    """The role inputs the laid build wrote that this commit would make otherwise.
+
+    The build wrote recipes.json, harvests.json and hunts.json with the code
+    and sources of its own commit. When this commit changes those (#9572: the
+    recipe table's owners renamed the Woodworker the Carpenter), the laid copy
+    is not what this commit's content build hands the role builder, and no
+    table derived from it here says anything about this change: the derive
+    would read the old owners against this commit's role names and find a
+    Carpenter that owns nothing. Returns each such input with what changed.
+    """
+    chain = json.loads((ROOT / CHAIN).read_text(encoding='utf-8'))
+    committed = chain.get('committed', {})
+    stale = []
+    for rel in roles.INPUTS:
+        if rel not in manifest['files'] or rel in committed:
+            continue
+        sources = sorted(made_from(chain, rel))
+        if not sources:
+            continue
+        changed = [path for path in git('diff', '--name-only', commit, 'HEAD', '--', *sources)
+                   .decode('utf-8').split() if path]
+        if changed:
+            stale.append((rel, changed))
+    return stale
+
+
 def pr_sources(roles, manifest, commit):
     """Derive the tables from this commit's own copy of each role input it changed.
 
@@ -140,6 +230,27 @@ def pr_sources(roles, manifest, commit):
     return changed
 
 
+def hand_to_queue(stale, commit):
+    """A pull request's run leaves the role tables to the merge queue (#6879).
+
+    No build of this change's own inputs exists while it is a pull request:
+    the box builds a commit only once the merge queue holds it. The queue's
+    run lays the box's build of that very merge whenever the merge's content
+    inputs are not the newest build's (.github/actions/lay-content, queued),
+    held to the merge's own content key, and a merge the box built nothing
+    for fails the pick before any check runs. Every source a role input is
+    made from is a path of that key (tests/test-merchant-role-candidate.py
+    holds it), so in the queue nothing here is ever stale and the tables are
+    checked over what this change makes. Here it says what it could not read
+    and where that is checked. It reads no event: the same tree says the
+    same thing on every run (#3182).
+    """
+    for rel, changed in stale:
+        print('CHECKED IN THE MERGE QUEUE: ' + rel + ' is made from ' + ', '.join(changed) +
+              ', which this change changes, and the laid build (' + commit[:12] + ') was made before it; '
+              'the queue\'s run checks the role tables over the box\'s build of the merge itself')
+
+
 def check(allow_candidate):
     assert_unchanged('HEAD', (BUILDER,))
     roles = module_at(ROOT / BUILDER, 'candidate_roles')
@@ -157,6 +268,10 @@ def check(allow_candidate):
         except subprocess.CalledProcessError:
             raise ValueError('The laid content build is of ' + commit + ', which this checkout does not hold, '
                              'so its role sources cannot be read against this change: merge main into the branch') from None
+        stale = stale_sources(roles, manifest, commit)
+        if stale:
+            hand_to_queue(stale, commit)
+            return
         pr_sources(roles, manifest, commit)
         original_code = git('show', commit + ':' + BUILDER)
         if original_code != git('show', 'HEAD:' + BUILDER):

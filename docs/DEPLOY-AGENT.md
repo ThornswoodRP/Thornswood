@@ -535,7 +535,8 @@ with `.github/actions/lay-content`, where GitHub's own download step takes
 it, never with the script's own download (#6359). A pull request
 whose content inputs are not that build's leaves out the content checks that
 read an input it changed, since they would hold its new sources to the old
-tables; the merge release runs them.
+tables; the merge queue's run of that pull request runs them over the box's
+build of the merge itself (A merge the queue holds, below).
 
 ### A merge the queue holds
 
@@ -567,6 +568,21 @@ one drops it from the queue.
 - Each queued ask is built, oldest first, and an ask for main never passes
   over one, since each merge group waits on its own commit. The newest ask
   for main still stands for every older ask for main.
+- `.github/workflows/queue-content.yml` makes the ask. It starts when the
+  merge queue's run of build-pr.yml does, runs main's workflow and main's
+  scripts (a merge group's own run holds no token that may make a
+  Deployment or list a draft), and reads the merge only as data: a draft of
+  the merge's content key already there, main's or the queue's, is taken as
+  it is, and otherwise it asks (`Get-ContentBuild.ps1 -Queued -Ask`), waits
+  for the agent's status (`Wait-Deployment.ps1`) and takes the queue's
+  draft. It keeps the two files as the artifact
+  `content-queue-dev-<merge commit>`, or `refused.txt` saying why there is
+  no build.
+- The merge group's pick lays that artifact over the merge, held to the
+  merge's own content key (`.github/actions/lay-content` with `queued`), and
+  the gate's content checks run over it. A `refused.txt`, or no artifact
+  within 50 minutes, fails the pick, so a merge the box built nothing for
+  drops from the queue like one with a red check.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box.

@@ -25,6 +25,12 @@
 # keep: a folder to keep the two files in (the gate's pick hands them to its
 # shares). Outputs same, key and commit as Get-ContentBuild.ps1 -Newest says
 # them.
+#
+# queued: in a merge group, the merge's commit (#6879). The build laid is
+# then the box's build of that merge, which queue-content.yml keeps as
+# content-queue-<server>-<commit>, waited for up to `minutes`, and it must
+# be of the checkout's own content inputs (its key, held before anything is
+# laid) or the step fails. A merge with no build fails the same way.
 name: Lay the newest content build
 description: Lays the newest content build a merge release kept over the checkout.
 inputs:
@@ -36,6 +42,14 @@ inputs:
     description: A folder to keep the build's two files in, or empty.
     required: false
     default: ''
+  queued:
+    description: A queued merge's commit, to lay the box's build of that merge (#6879), or empty.
+    required: false
+    default: ''
+  minutes:
+    description: With queued, how long to wait for the box's build.
+    required: false
+    default: '50'
   github-token:
     description: The token that lists and downloads the kept build (actions read).
     required: false
@@ -59,8 +73,11 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         LAY_SERVER: ${{ inputs.server }}
+        LAY_QUEUED: ${{ inputs.queued }}
+        LAY_MINUTES: ${{ inputs.minutes }}
       run: |
-        ./scripts/release/Get-ContentBuild.ps1 -Newest -Find -Server $env:LAY_SERVER
+        if ($env:LAY_QUEUED) { ./scripts/release/Get-ContentBuild.ps1 -Newest -Find -Server $env:LAY_SERVER -Queued $env:LAY_QUEUED -Minutes ([int]$env:LAY_MINUTES) }
+        else { ./scripts/release/Get-ContentBuild.ps1 -Newest -Find -Server $env:LAY_SERVER }
         exit $LASTEXITCODE
     - name: Download it
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -68,15 +85,19 @@ runs:
         artifact-ids: ${{ steps.find.outputs.artifact }}
         run-id: ${{ steps.find.outputs.run }}
         github-token: ${{ inputs.github-token }}
-        path: ${{ runner.temp }}/content-newest
+        path: ${{ runner.temp }}/${{ inputs.queued != '' && 'content-queued' || 'content-newest' }}
     - name: Lay it
       id: lay
       shell: pwsh
       env:
         LAY_SERVER: ${{ inputs.server }}
         LAY_KEEP: ${{ inputs.keep }}
+        LAY_QUEUED: ${{ inputs.queued }}
       run: |
-        $from = Join-Path $env:RUNNER_TEMP 'content-newest'
-        if ($env:LAY_KEEP) { ./scripts/release/Get-ContentBuild.ps1 -Newest -Server $env:LAY_SERVER -ArtifactDir $from -Keep $env:LAY_KEEP }
+        $from = Join-Path $env:RUNNER_TEMP $(if ($env:LAY_QUEUED) { 'content-queued' } else { 'content-newest' })
+        if ($env:LAY_KEEP) { Remove-Item -LiteralPath $env:LAY_KEEP -Recurse -Force -ErrorAction SilentlyContinue }
+        if ($env:LAY_QUEUED -and $env:LAY_KEEP) { ./scripts/release/Get-ContentBuild.ps1 -Newest -Server $env:LAY_SERVER -ArtifactDir $from -Queued $env:LAY_QUEUED -Keep $env:LAY_KEEP }
+        elseif ($env:LAY_QUEUED) { ./scripts/release/Get-ContentBuild.ps1 -Newest -Server $env:LAY_SERVER -ArtifactDir $from -Queued $env:LAY_QUEUED }
+        elseif ($env:LAY_KEEP) { ./scripts/release/Get-ContentBuild.ps1 -Newest -Server $env:LAY_SERVER -ArtifactDir $from -Keep $env:LAY_KEEP }
         else { ./scripts/release/Get-ContentBuild.ps1 -Newest -Server $env:LAY_SERVER -ArtifactDir $from }
         exit $LASTEXITCODE

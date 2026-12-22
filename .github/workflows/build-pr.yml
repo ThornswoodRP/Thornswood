@@ -70,7 +70,9 @@ jobs:
   pick:
     name: Pick the gate harnesses
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # In the merge queue it may wait for the box's build of the merge
+    # (#6879), which Build-Content gives 45 minutes.
+    timeout-minutes: ${{ github.event_name == 'merge_group' && 60 || 5 }}
     permissions:
       contents: read
       actions: read
@@ -119,6 +121,21 @@ jobs:
         uses: ./.github/actions/lay-content
         with:
           keep: ${{ runner.temp }}/content-laid
+      # A MERGE THE QUEUE HOLDS (#6879, Patrick's A). In the merge queue a
+      # merge whose content inputs are not the newest build's is tested over
+      # the box's build of this very merge, never an older one: the content
+      # checks a pull request's own run cannot run here run over it, and a
+      # red one drops the pull request from the queue. queue-content.yml,
+      # started with this run and running main's scripts, has the box build
+      # it as its limited account and keeps it as content-queue-dev-<merge>.
+      # A merge the box built nothing for fails here, as a red check does.
+      - name: Lay the box's build of this merge
+        id: queued
+        if: ${{ github.event_name == 'merge_group' && steps.content.outputs.same != 'yes' }}
+        uses: ./.github/actions/lay-content
+        with:
+          queued: ${{ github.sha }}
+          keep: ${{ runner.temp }}/content-laid
       - name: Hand the build to the shares
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -133,8 +150,8 @@ jobs:
         id: pick
         shell: pwsh
         env:
-          CONTENT_SAME: ${{ steps.content.outputs.same }}
-          CONTENT_COMMIT: ${{ steps.content.outputs.commit }}
+          CONTENT_SAME: ${{ steps.queued.outputs.same || steps.content.outputs.same }}
+          CONTENT_COMMIT: ${{ steps.queued.outputs.commit || steps.content.outputs.commit }}
           # Four and five, not five and four (29 Nov 2026): over the day's
           # 69 green merge queue runs the Linux shares ran a median 286 s and
           # the Windows ones 168 s, and a Linux share ended last in 66 of

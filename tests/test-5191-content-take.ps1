@@ -31,6 +31,11 @@
        and in a workflow the script never downloads a build itself (#6359);
     3f. it takes only a build whose run's commit this checkout holds, asking
        GitHub in a shallow checkout, and stops when none is (#7799);
+    3g. a merge the queue holds (#6879): -Queued finds main's draft of its
+       key or the queue's own, -Ask names it as queued and says asked=, the
+       merge group's pick names queue-content.yml's artifact of that merge
+       alone and stops when none comes, lays it held to its own key, and
+       stops on the refused.txt a build that never came leaves;
     7. every workflow lays the build with .github/actions/lay-content, which
        has GitHub's download step take it, and none downloads it itself;
     6. the merge release runs the content checks over the build it took, in
@@ -367,6 +372,119 @@ exit 1
     $role = [IO.File]::ReadAllText((Join-Path $root 'scripts\dev\Check-MerchantRoleCandidate.py'))
     Check '3f the role check that reads the build''s commit against the checkout still asks git that it holds it' ($role -match "git\('merge-base', '--is-ancestor', commit, 'HEAD'\)")
 
+    # 3g. A merge the queue holds (#6879): its build is main's draft of its
+    # key or the queue's own, -Ask names the merge as queued, the merge
+    # group finds queue-content.yml's artifact of that merge and lays it
+    # held to its own key, and a refusal stops the lay with its words.
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', 'not-a-commit', '-Output', '')
+    Check '3g -Queued takes a whole commit and nothing else' ($r.Code -eq 1 -and $r.Text -match "-Queued names the queued merge's commit, 40 hex")
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Commit', $head, '-Queued', $parent, '-Output', '')
+    Check '3g -Queued must be the commit read: the build is of the merge itself' ($r.Code -eq 1 -and $r.Text -match "-Queued $parent is the queued merge, and -Commit names $head")
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', $head, '-Kept', 'x', '-Output', '')
+    Check '3g -Queued goes without -Kept' ($r.Code -eq 1 -and $r.Text -match '-Queued finds, asks for or takes the draft of a queued merge')
+    function QRel([string]$T) { ConvertTo-Json -Depth 5 -AsArray -InputObject @(@{ tag_name = $T; draft = $true; assets = @(@{ name = 'content.zip'; size = 1; url = '' }, @{ name = 'content-build.json'; size = 1; url = '' }) }) | Set-Content -LiteralPath $rels }
+    '[]' | Set-Content -LiteralPath $rels
+    Remove-Item -LiteralPath $dep -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', $head, '-Ask', '-DeploymentFile', $dep, '-Output', '')
+    $d = if (Test-Path -LiteralPath $dep) { Get-Content -LiteralPath $dep -Raw | ConvertFrom-Json } else { $null }
+    Check '3g -Queued -Ask names the merge as queued in the Deployment, to main, with its key' ($r.Code -eq 0 -and $d -and $d.ref -ceq 'main' -and $d.environment -ceq 'Content' -and
+        $d.payload.content -ceq $key -and $d.payload.commit -ceq $head -and $d.payload.queued -ceq $head -and $d.description -match 'queued merge')
+    QRel "content-queue-dev-$key"
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Output', '')
+    Check '3g a queue''s draft is not main''s: without -Queued it is MISSING' ($r.Out -contains 'MISSING')
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', $head, '-Output', '')
+    Check '3g with -Queued the queue''s draft of the key is FOUND' ($r.Code -eq 0 -and $r.Out -contains "FOUND content-queue-dev-$key")
+    QRel "content-dev-$key"
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', $head, '-Output', '')
+    Check '3g and so is main''s draft of the same key: the same inputs make the same build' ($r.Code -eq 0 -and $r.Out -contains "FOUND content-dev-$key")
+    QRel "content-queue-dev-$('e' * 64)"
+    $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', $head, '-Output', '')
+    Check '3g a queue''s draft of another key is MISSING' ($r.Out -contains 'MISSING')
+    # -Ask says the Deployment's id for Wait-Deployment.ps1: a stand-in gh
+    # answers the POST.
+    $askDir = Join-Path $tmp 'gh-ask'
+    New-Item -ItemType Directory -Path $askDir | Out-Null
+    [IO.File]::WriteAllText((Join-Path $askDir 'gh.ps1'), @'
+if ($args[0] -ceq 'api' -and $args[1] -ceq '--method' -and $args[2] -ceq 'POST' -and $args[3] -ceq 'repos/ThornswoodRP/Thornswood/deployments') { '4242'; exit 0 }
+exit 1
+'@)
+    $wasPath = $env:PATH
+    try {
+        $env:PATH = $askDir + [IO.Path]::PathSeparator + $env:PATH
+        Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+        '[]' | Set-Content -LiteralPath $rels
+        $r = Run @('-Repo', $repo, '-ReleasesFile', $rels, '-Queued', $head, '-Ask', '-Output', $out)
+    } finally { $env:PATH = $wasPath }
+    Check '3g -Ask writes asked=<the Deployment''s id> to -Output' ($r.Code -eq 0 -and $r.Text -match 'ASKED deployment 4242' -and @(Get-Content -LiteralPath $out) -ccontains 'asked=4242')
+    '[]' | Set-Content -LiteralPath $rels
+
+    # The merge group's pick: queue-content.yml's artifact of this merge,
+    # kept from the queue run's request on main, and no other.
+    function QueueRun([long]$Id, [string]$Path = '.github/workflows/queue-content.yml', [string]$Event = 'workflow_run', [string]$Branch = 'main', [string]$Head = 'ThornswoodRP/Thornswood') {
+        return @{ id = $Id; path = $Path; event = $Event; head_branch = $Branch; head_sha = $checkoutSha; repository = @{ full_name = 'ThornswoodRP/Thornswood' }; head_repository = @{ full_name = $Head } }
+    }
+    $qn = "content-queue-dev-$head"
+    @{ artifacts = @(
+            @{ id = 34; name = $qn; expired = $false; created_at = '2026-12-22T03:04:00Z'; workflow_run = @{ id = 340; head_branch = 'main' } },
+            @{ id = 33; name = $qn; expired = $false; created_at = '2026-12-22T03:03:00Z'; workflow_run = @{ id = 330; head_branch = 'main' } },
+            @{ id = 32; name = "content-queue-dev-$parent"; expired = $false; created_at = '2026-12-22T03:02:00Z'; workflow_run = @{ id = 320; head_branch = 'main' } },
+            @{ id = 31; name = $qn; expired = $false; created_at = '2026-12-22T03:01:00Z'; workflow_run = @{ id = 310; head_branch = 'main' } },
+            @{ id = 30; name = $qn; expired = $true; created_at = '2026-12-22T03:05:00Z'; workflow_run = @{ id = 300; head_branch = 'main' } }) } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $arts
+    ConvertTo-Json -Depth 5 -InputObject @((QueueRun 340 -Path '.github/workflows/build-pr.yml'), (QueueRun 330 -Event 'push'), (QueueRun 320), (QueueRun 310), (QueueRun 300)) | Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Queued', $head, '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out) } else { @() }
+    Check '3g -Newest -Find -Queued names queue-content.yml''s artifact of this merge, kept on main from the queue run''s request' (
+        $r.Code -eq 0 -and $r.Text -match 'QUEUED artifact 31 of run 310' -and $said -ccontains 'artifact=31' -and $said -ccontains 'run=310')
+    Check '3g and passes over another workflow''s and another event''s, saying why' (
+        $r.Text -match 'Passed over artifact 34 of run 340: it is \.github/workflows/build-pr\.yml, not \.github/workflows/queue-content\.yml' -and
+        $r.Text -match 'Passed over artifact 33 of run 330: it ran on push, not the queue run''s request' -and $r.Text -notmatch 'artifact 32 |artifact 30 ')
+    ConvertTo-Json -Depth 5 -InputObject @((QueueRun 340 -Head 'someone/Thornswood'), (QueueRun 330 -Branch 'claude/x'), (QueueRun 320), (QueueRun 310 -Path '.github/workflows/merge-release.yml'), (QueueRun 300)) | Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-Queued', $head, '-Minutes', '0', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    Check '3g with none after -Minutes it stops, names none, and the merge group fails' (
+        $r.Code -eq 1 -and $r.Text -match "no content-queue-dev-$head after 0 minute\(s\)" -and $r.Text -match 'run 330: it ran on claude/x, not main' -and
+        $r.Text -match 'run 340: it is a run of someone/Thornswood' -and -not (Test-Path -LiteralPath $out))
+
+    # Laid held to this checkout's own key, before anything is written.
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $newest), '-Queued', $head, '-Output', $out)
+    Check '3g -Newest -ArtifactDir -Queued lays the merge''s build when it is of the checkout''s own inputs' ($r.Code -eq 0 -and $r.Text -match 'SAME KEY')
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $other, '-Queued', $head, '-Output', '')
+    Check '3g and stops, writing nothing, on a build of other inputs' ($r.Code -eq 1 -and $r.Text -match "is for dev $('a' * 64), not dev $key" -and -not (Test-Path -LiteralPath (Join-Path $repo 'game/content/Thornswood-Content.esp')))
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $newest), '-Queued', $parent, '-Output', '')
+    Check '3g and on a merge that is not this checkout' ($r.Code -eq 1 -and $r.Text -match "-Queued $parent is the queued merge, and this checkout is $head")
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $newest), '-Queued', $head, '-BuildKey', $key, '-Output', '')
+    Check '3g -Newest -Queued holds the key itself, so it goes without -BuildKey' ($r.Code -eq 1 -and $r.Text -match 'goes without -BuildKey')
+    $refusedDir = Plant $newest
+    Set-Content -LiteralPath (Join-Path $refusedDir 'refused.txt') -Value "No content build of the queued merge $($head): the box's build (Deployment 4242) failed."
+    $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', $refusedDir, '-Queued', $head, '-Output', '')
+    Check '3g a refused.txt stops the lay with its words, writing nothing' (
+        $r.Code -eq 1 -and $r.Text -match "STOP\. No content build of the queued merge $head`: the box's build \(Deployment 4242\) failed\." -and -not (Test-Path -LiteralPath (Join-Path $repo 'game/content/Thornswood-Content.esp')))
+    TGit $repo @('checkout', '--quiet', '--force', $head) | Out-Null
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
+
+    # The workflows (#6879).
+    $qc = ([IO.File]::ReadAllText((Join-Path $root '.github/workflows/queue-content.yml')) -replace "`r`n", "`n")
+    Check '3g queue-content.yml starts when the queue''s run of build-pr.yml is asked for, and builds only a queue branch of this repository' (
+        $qc -match "(?s)on:\s+workflow_run:\s+workflows: \['Build check \(pull requests\)'\]\s+types: \[requested\]" -and
+        $qc -match "github\.event\.workflow_run\.event == 'merge_group'" -and $qc -match 'workflow_run\.head_repository\.full_name == github\.repository' -and
+        $qc -match "startsWith\(github\.event\.workflow_run\.head_branch, 'gh-readonly-queue/main/'\)")
+    Check '3g it reads the merge as data with no token kept, asks with -Queued, waits on the Deployment, and keeps content-queue-dev-<merge> even when refused' (
+        $qc -match '(?s)ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}\s+path: queued\s+persist-credentials: false' -and
+        $qc -match 'Get-ContentBuild\.ps1 -Server dev -Repo \$merge -Commit \$env:QUEUED -Queued \$env:QUEUED -Ask' -and $qc -match 'Wait-Deployment\.ps1 ' -and
+        $qc -match 'Get-ContentBuild\.ps1 -Server dev -Repo \$merge -Commit \$env:QUEUED -Queued \$env:QUEUED -Take -Keep' -and $qc -match 'refused\.txt' -and
+        $qc -match '(?s)if: \$\{\{ always\(\) \}\}\s+uses: actions/upload-artifact@[0-9a-f]{40}.*?name: content-queue-dev-\$\{\{ github\.event\.workflow_run\.head_sha \}\}')
+    Check '3g it never runs the merge''s own scripts' ($qc -notmatch '\./queued/|queued/scripts|\$merge/scripts|Join-Path \$merge .scripts')
+    foreach ($f in 'build.yml', 'build-pr.yml') {
+        $b = ([IO.File]::ReadAllText((Join-Path $root ".github/workflows/$f")) -replace "`r`n", "`n")
+        Check "3g $f`: in a merge group whose inputs are not the newest build's, the pick lays the box's build of the merge itself with the action, and the gate reads that" (
+            $b -match "(?s)- name: Lay the box's build of this merge\s+id: queued\s+if: \$\{\{ github\.event_name == 'merge_group' && steps\.content\.outputs\.same != 'yes' \}\}\s+uses: \./\.github/actions/lay-content\s+with:\s+queued: \$\{\{ github\.sha \}\}" -and
+            $b -match 'CONTENT_SAME: \$\{\{ steps\.queued\.outputs\.same \|\| steps\.content\.outputs\.same \}\}')
+    }
+
     # ------------------------------------------------------- 4. refusals
     # The plugin is built, never committed (#5191): a checkout has none until
     # a build is laid, and a refusal leaves it so.
@@ -451,8 +569,8 @@ exit 1
     # Every other run of the harnesses lays the newest build first.
     foreach ($f in 'build.yml', 'build-pr.yml') {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$f")) -replace "`r`n", "`n")
-        Check "6 $f`: the pick lays the newest build, hands its same and commit to the pick, and the build to the shares" (
-            $b -match '(?s)  pick:.*?id: content\s+uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the shares.*?name: content-laid\s.*?retention-days: 1.*?CONTENT_SAME: \$\{\{ steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.content\.outputs\.commit \}\}.*?Run-Gate\.ps1 -Pick')
+        Check "6 $f`: the pick lays the newest build (or in a merge group the merges own, 3g), hands its same and commit to the pick, and the build to the shares" (
+            $b -match '(?s)  pick:.*?id: content\s+uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the shares.*?name: content-laid\s.*?retention-days: 1.*?CONTENT_SAME: \$\{\{ steps\.queued\.outputs\.same \|\| steps\.content\.outputs\.same \}\}\s+CONTENT_COMMIT: \$\{\{ steps\.queued\.outputs\.commit \|\| steps\.content\.outputs\.commit \}\}.*?Run-Gate\.ps1 -Pick')
         foreach ($j in 'gate', 'gate-linux') {
             $at = $b.IndexOf("`n  ${j}:"); $body = $b.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
             Check "6 $f`: $j lays the pick's build before it runs the gate, with no token" ($body -match '(?s)name: content-laid.*?Get-ContentBuild\.ps1 -Newest -ArtifactDir .*?Run-Gate\.ps1 -Shard' -and $body -notmatch 'github\.token|GH_TOKEN')
