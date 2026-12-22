@@ -534,12 +534,12 @@
    "amongPlants": false,
    "base": "18033:Thornswood-Content.esp",
    "bounds": [
-    -37,
-    -15,
-    -5,
-    17,
-    15,
-    115
+    -24,
+    -24,
+    -6,
+    24,
+    24,
+    68
    ],
    "count": 1,
    "edid": "ThornswoodActivatorHagravenAltar",
@@ -800,42 +800,42 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 273.12,
+   "angle": 3.12,
    "base": "18033:Thornswood-Content.esp",
    "cell": "4401b:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins",
    "cellEdid": "DruadachRedoubt01",
-   "fromAnchor": 60,
+   "fromAnchor": 63,
    "groundUnder": [
-    8012.4,
-    8019.4
+    8014.4,
+    8021.6
    ],
    "interior": true,
    "kind": "altar",
    "nearest": {
     "edid": "PeltFloor01",
     "ref": "f903f:Skyrim.esm",
-    "units": 75
+    "units": 66
    },
    "offset": [
-    -4,
+    -20,
     60
    ],
    "passedOver": [
     {
      "anchor": "83b9b:Skyrim.esm",
-     "why": "no clear spot within 900 units (33167 off the navmesh; 28825 its ground is more than # from the anchor's height; 4927 touches CaveGBoulderL04; 3463 touches TreeFloraHangingMoss01)"
+     "why": "no clear spot within 900 units (32924 off the navmesh; 28896 its ground is more than # from the anchor's height; 4984 touches CaveGBoulderL04; 3523 touches TreeFloraHangingMoss01)"
     }
    ],
    "pos": [
-    127.6,
-    3552.1,
-    8012.4
+    128.5,
+    3568.0,
+    8014.4
    ],
    "ref": "18158:Thornswood-Content.esp",
    "space": "4401b:Skyrim.esm",
    "spaceEdid": "DruadachRedoubt01",
-   "turn": 180,
+   "turn": 270,
    "where": "Druadach Redoubt Cave, the Reach"
   },
   "cook-newgnisis": {

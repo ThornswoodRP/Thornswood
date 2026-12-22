@@ -115,7 +115,7 @@ Each stands with its back to a wall.
 
 | Where | Beside | From its anchor | Nearest solid thing |
 | --- | --- | --- | --- |
-| Druadach Redoubt Cave, the Reach | the bones over the hagraven's hut | 60 units | a hide on the floor, 75 units |
+| Druadach Redoubt Cave, the Reach | the bones over the hagraven's hut | 63 units | a hide on the floor, 66 units |
 
 The skeever's head by the water, which the rule tries first, has no clear spot: the ground round it is off the navmesh or more than 60 units above or below it.
 
