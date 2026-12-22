@@ -17,7 +17,8 @@
 // (npc-population's row 8, read by setNpcDifficultyTier), measured on main
 // b3d8440: 799 of the 800 catalogued NPCs in a tiered cell carry its tier.
 //
-// A door does not ask when it is a way out (WAY_OUT), or when the person
+// A door does not ask when it is a way out (WAY_OUT), when it is a way back
+// into one tier's copy (a waysOut entry with a tier, #9541), or when the person
 // pressing it already stands in the same place: a place is every tiered cell
 // joined to it by doors, so a door between two rooms of one dungeon never
 // asks and the door out of a dungeon into the next one does. Where a door
@@ -240,6 +241,28 @@
       }
     }
     return waysIn[lower(doorDesc)] || null;
+  }
+
+  /*
+    A way out that leads back into one tier's copy (a waysOut entry with a
+    tier, #9541): the Tribune's door back into Labyrinthian, which only tier 5
+    reaches, leads into tier 5's Thoroughfare. Whoever stands at it came from
+    that tier, and the door can take them nowhere else, so it asks nothing.
+  */
+  var waysBack = null;
+  function wayBackOf(doorDesc) {
+    if (!waysBack) {
+      waysBack = {};
+      var l = loot();
+      var places = (l && l.TIER_PLACES) || [];
+      for (var i = 0; i < places.length; i++) {
+        var ways = places[i].waysOut || {};
+        for (var door in ways) {
+          if (Object.prototype.hasOwnProperty.call(ways, door) && ways[door].tier) waysBack[lower(door)] = Number(ways[door].tier);
+        }
+      }
+    }
+    return waysBack[lower(doorDesc)] || 0;
   }
 
   /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
@@ -494,6 +517,7 @@
     if (!tierOfCell(cell)) return '';
     var p = prop();
     if (p && p.wayOut && p.wayOut(doorDesc)) return '';
+    if (wayBackOf(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
     if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
@@ -717,7 +741,7 @@
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf, wayBackOf: wayBackOf,
     insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
     GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyHere: partyHere
   };

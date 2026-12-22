@@ -118,6 +118,30 @@ is shut too. A teleport never checks the lock on the door it lands at, so
 leaving by that door still works. outside() gives these with the things
 taken out.
 
+A WORLDSPACE ROOM (#9541). A room the table names may be a worldspace:
+Labyrinthian's rooms are joined only through the Chasm, a worldspace of its
+own, so a copy of its rooms alone led every tier into the same Chasm, with
+Skyrim's enemies in it, and its doors asked for a tier again. Each tier copies
+it whole, at the id its place in cells gives: the WRLD record, its large
+references (RNAM) naming the copy's things, then its cells, their land, their
+navmeshes (naming the copied worldspace and the same grid) and what stands in
+them, numbered after the rooms, each cell sitting where the original sits.
+Its things the lowest tier changes are written over where they stand.
+
+A WAY BACK INTO A TIER (#9541). A way out may name the tier it leads into:
+the Tribune's door back into the Thoroughfare, which only tier 5 reaches
+(doorsFor), would put a tier 5 party in tier 1, behind the door tier 1 keeps
+shut. Its door is written over where it stands, its teleport naming that
+tier's copy of the door it leads to, and the door panel lets it open
+without asking.
+
+A DOOR OPENED (#9541). A place names in opened a door of Skyrim's outside
+its rooms that a quest keeps shut, with why: Labyrinthian's front door is
+switched off and locked with no key until the College quest's ritual swaps
+it for the sealed door before it (taken out, as above), so nobody could get
+in. The door is switched on, its lock and its enable parent taken off.
+outside() gives it with the things taken out.
+
 WHAT STOPS IT. An actor whose base no pattern of the table names, a table
 base that is not an actor of the masters, a copied placed thing that names a
 hold-only one left out, a placed thing with a subrecord this does not know, a known
@@ -256,9 +280,17 @@ class Walked(object):
     """The five masters' winning cells, placed things, actors and navmeshes, and
     their navmesh info, in this plugin's numbering (which is theirs)."""
 
-    def __init__(self, last, masters_dir, plugin_masters):
+    def __init__(self, last, masters_dir, plugin_masters, worlds=()):
         names = [m.lower() for m in plugin_masters]
+        self.names = names
         self.cells, self.refs, self.navms, self.nvmi, self.tels, self.npcs = {}, {}, {}, {}, {}, {}
+        # A WORLDSPACE ROOM (at the top): the worldspaces among the table's rooms (worlds,
+        # any of which may name no worldspace and is then not one), each with
+        # its cells; their land; and every door with a teleport, wherever it
+        # stands, so a door outside the rooms can be written over.
+        candidates = set(worlds)
+        self.worlds, self.world_cells, self.lands, self.doors = set(), collections.defaultdict(set), {}, {}
+        grid = {}
         self.navi = self.navi_fid = None
         # What the last plugin's rules read (kept_off): the winning item,
         # plant, vein, prop and location records, keyed as it keys them.
@@ -276,23 +308,41 @@ class Walked(object):
             def ours(fid):
                 g = src.gid(fid)
                 return (names.index(g[0]) << 24) | g[1]
-            for e in src.walk({b'CELL', b'REFR', b'ACHR', b'NAVM', b'NAVI', b'NPC_'}):
+            for e in src.walk({b'CELL', b'REFR', b'ACHR', b'PGRE', b'PHZD', b'LAND', b'NAVM', b'NAVI', b'NPC_',
+                               b'WRLD'}):
                 if e.tag == b'NPC_':
                     edid = dict(subrecords(src.data(e))).get(b'EDID', b'')
                     self.npcs[ours(e.fid)] = edid.rstrip(b'\x00').decode('latin-1')
+                elif e.tag == b'WRLD':
+                    if ours(e.fid) in candidates:
+                        self.worlds.add(ours(e.fid))
                 elif e.tag == b'CELL':
                     self.cells[ours(e.fid)] = (src, e)
-                elif e.tag in (b'REFR', b'ACHR'):
+                    world = e.ctx[0]
+                    if world is not None and ours(world) in candidates:
+                        self.world_cells[ours(world)].add(ours(e.fid))
+                        xclc = dict(subrecords(src.data(e))).get(b'XCLC')
+                        if xclc and not e.ctx[3]:
+                            grid[(ours(world),) + struct.unpack_from('<ii', xclc)] = ours(e.fid)
+                elif e.tag == b'LAND':
+                    world, cell, _, _, _ = e.ctx
+                    self.lands.pop(ours(e.fid), None)
+                    if not e.flags & DELETED and world is not None and ours(world) in candidates:
+                        self.lands[ours(e.fid)] = (src, e, ours(cell))
+                elif e.tag in (b'REFR', b'ACHR', b'PGRE', b'PHZD'):
                     world, cell, child, _, _ = e.ctx
                     self.refs.pop(ours(e.fid), None)
                     self.tels.pop(ours(e.fid), None)
+                    self.doors.pop(ours(e.fid), None)
                     if e.flags & DELETED:
                         continue
-                    if world is None and cell is not None:
+                    if cell is not None and (world is None or ours(world) in candidates):
                         self.refs[ours(e.fid)] = (src, e, ours(cell), child)
                     if e.tag == b'REFR':
                         tel = dict(subrecords(src.data(e))).get(b'XTEL')
                         if tel:
+                            self.doors[ours(e.fid)] = (src, e, ours(world) if world is not None else None,
+                                                       ours(cell) if cell is not None else None, child == 8)
                             # The door it leads to is named through this
                             # file's own masters, so it is put in this
                             # plugin's numbering like every other id here:
@@ -310,16 +360,55 @@ class Walked(object):
                     for t, b in pairs:
                         if t == b'NVMI':
                             self.nvmi[ours(struct.unpack_from('<I', b)[0])] = b
+        # A world the table names that no master has is no worldspace room:
+        # its cells and land are dropped (it is then an interior name, which
+        # the rooms check reads as it always has).
+        for world in set(self.world_cells) - self.worlds:
+            del self.world_cells[world]
+        self.lands = dict((f, v) for f, v in self.lands.items() if v[2] in self.cell_world())
         self.by_cell = collections.defaultdict(list)
         for fid, (src, e, cell, child) in self.refs.items():
+            self.by_cell[cell].append(fid)
+        for fid, (src, e, cell) in self.lands.items():
             self.by_cell[cell].append(fid)
         self.navm_cell = {}
         for fid, (src, e) in self.navms.items():
             nv = dict(subrecords(src.data(e))).get(b'NVNM', b'')
-            if len(nv) >= 16 and struct.unpack_from('<I', nv, 8)[0] == 0:
+            if len(nv) < 16:
+                continue
+            world = struct.unpack_from('<I', nv, 8)[0]
+            if world == 0:
                 cell = struct.unpack_from('<I', nv, 12)[0]
-                self.navm_cell[fid] = cell
-                self.by_cell[cell].append(fid)
+            else:
+                # An exterior navmesh names its worldspace's own numbering and
+                # its cell's grid, y then x (measured on the Labyrinthian
+                # Chasm's 13: each matches its cell's XCLC).
+                gy, gx = struct.unpack_from('<hh', nv, 12)
+                cell = grid.get((self.ours(src, world), gx, gy))
+                if cell is None:
+                    continue
+            self.navm_cell[fid] = cell
+            self.by_cell[cell].append(fid)
+
+    def ours(self, src, fid):
+        g = src.gid(fid)
+        return (self.names.index(g[0]) << 24) | g[1]
+
+    def cell_world(self):
+        """{cell: its worldspace} for every cell of a worldspace room."""
+        return dict((c, w) for w, cells in self.world_cells.items() for c in cells)
+
+    def members(self, room):
+        """The cells a room is: a worldspace room's cells, else the room."""
+        return sorted(self.world_cells[room]) if room in self.worlds else [room]
+
+    def room_of(self, cell):
+        """The room a cell is part of: its worldspace when that is a room, the
+        cell when it is an interior, else None."""
+        world = self.cell_world().get(cell)
+        if world is not None:
+            return world
+        return cell if self.interior(cell) else None
 
     def interior(self, cell):
         got = self.cells.get(cell)
@@ -330,17 +419,20 @@ class Walked(object):
         return bool(data[0] & INTERIOR)
 
     def rooms(self, first):
-        """Every interior cell joined to first by doors, in form id order."""
+        """Every room joined to first by doors, in form id order: interior
+        cells, and the worldspaces the table names as rooms, each whole."""
         seen, todo = {first}, [first]
         while todo:
-            c = todo.pop()
-            for fid in self.by_cell.get(c, ()):
-                if fid not in self.refs or fid not in self.tels:
-                    continue
-                to = self.refs.get(self.tels[fid][0])
-                if to is not None and to[2] not in seen and self.interior(to[2]):
-                    seen.add(to[2])
-                    todo.append(to[2])
+            r = todo.pop()
+            for c in self.members(r):
+                for fid in self.by_cell.get(c, ()):
+                    if fid not in self.refs or fid not in self.tels:
+                        continue
+                    to = self.refs.get(self.tels[fid][0])
+                    room = self.room_of(to[2]) if to is not None else None
+                    if room is not None and room not in seen:
+                        seen.add(room)
+                        todo.append(room)
         return sorted(seen)
 
 
@@ -675,9 +767,16 @@ def copy_ref(src, e, tier, moved, what, last, cast=None, switch_on=False, fid=No
 def copy_nvnm(nv, moved, what):
     b = bytearray(nv)
     ver, magic, world, cell = struct.unpack_from('<IIII', b, 0)
-    if ver != 12 or magic != NVNM_MAGIC or world != 0:
-        raise ValueError('%s is not an interior navmesh of version 12' % what)
-    struct.pack_into('<I', b, 12, moved[cell])
+    if ver != 12 or magic != NVNM_MAGIC:
+        raise ValueError('%s is not a navmesh of version 12' % what)
+    if world == 0:
+        struct.pack_into('<I', b, 12, moved[cell])
+    else:
+        # An exterior one: its worldspace moves to the copy, and its cell's
+        # grid, which the copy keeps, stays as it is.
+        if world not in moved:
+            raise ValueError('%s stands in a worldspace this does not copy' % what)
+        struct.pack_into('<I', b, 8, moved[world])
     p = 16
     n = struct.unpack_from('<I', b, p)[0]
     p += 4 + 12 * n
@@ -735,9 +834,12 @@ def copy_nvmi(b, moved, what):
         p += 4 + 12 * n
     p += 4
     world, cell = struct.unpack_from('<II', b, p)
-    if world != 0:
-        raise ValueError('%s is not an interior navmesh\'s' % what)
-    struct.pack_into('<I', b, p + 4, moved[cell])
+    if world == 0:
+        struct.pack_into('<I', b, p + 4, moved[cell])
+    elif world in moved:
+        struct.pack_into('<I', b, p, moved[world])  # the grid after it stays
+    else:
+        raise ValueError('%s stands in a worldspace this does not copy' % what)
     p += 8
     if p != len(b):
         raise ValueError('%s reads %d of its %d bytes' % (what, p, len(b)))
@@ -761,7 +863,7 @@ def check_ways_in(place, w, fid_of):
     """The table's ways in and ways out are every door into the place, each
     opening into the room it says; a way in also at the spot it says (#8101
     enters a copy there). A way out offers no pick, so no spot is kept for it."""
-    rooms = {fid_of(c) for c in place['cells']}
+    rooms = {m for c in place['cells'] for m in w.members(fid_of(c))}
     found = ways_in(w, rooms)
     table = place.get('waysIn') or {}
     out_only = place.get('waysOut') or {}
@@ -785,7 +887,7 @@ def check_ways_in(place, w, fid_of):
                              % (place['name'], named[f], struct.unpack('<6f', at), way['pos'], way['rot']))
 
 
-def originals(table, w, fid_of, cell_records):
+def originals(table, w, fid_of, cell_records, worlds_out=None):
     """THE PLACE AS SKYRIM HAS IT is its lowest tier, and who stands in that
     tier follows the table as a copy does (WHO STANDS IN A COPY): each room of
     it with an actor or chest the tier changes is written over, the room's
@@ -811,14 +913,24 @@ def originals(table, w, fid_of, cell_records):
             if got is None or got[1].tag != b'REFR' or got[2] not in cells or fid_of(desc) not in w.tels:
                 raise ValueError('%s opens %s to some tiers, which is no door standing in its rooms'
                                  % (place['name'], desc))
-        on = standing_in(w, cells) if cast.boss else set()
+        inside = [m for c in cells for m in w.members(c)]
+        on = standing_in(w, inside) if cast.boss else set()
         kids = collections.defaultdict(list)
-        for f in sorted(f for c in cells for f in w.by_cell[c] if f in w.refs):
+        for f in sorted(f for c in inside for f in w.by_cell[c] if f in w.refs):
             src, e, cell, child = w.refs[f]
             got = override_ref(src, e, cast, '%s tier %d %s %x' % (place['name'], tier, e.tag.decode(), f), f in on, f)
             if got:
                 kids[cell].append((f, e.tag, got[0], got[1], child == 8))
-        rooms += [(c, kids[c]) for c in cells if kids[c]]
+        rooms += [(c, kids[c]) for c in cells if c not in w.worlds and kids[c]]
+        # A worldspace room's things its lowest tier changes are written over
+        # where they stand, cell by cell, the way things outside the rooms are.
+        world_of = w.cell_world()
+        for c in sorted(c for c in inside if c in world_of and kids[c]):
+            persistent = sorted(k for k in kids[c] if k[4])
+            temporary = sorted(k for k in kids[c] if not k[4])
+            for these, p in ((persistent, True), (temporary, False)):
+                if these:
+                    worlds_out.append(('over', world_of[c], c, p, [(f, tag, fl, d) for f, tag, fl, d, _ in these]))
     plain = cell_records(sorted(c for c, _ in rooms))
     out = []
     for c, kids in rooms:
@@ -831,13 +943,14 @@ def outside(last, masters_dir, plugin_masters, fid_of, table=None):
     """THINGS OUTSIDE ITS ROOMS: [(world, cell, persistent, [(fid, tag, flags,
     data)])], each thing a place's takenOut names as its winning master's
     record flagged Initially Disabled and each door its lockedOutside names
-    with the lock no key opens (DOORS ONLY SOME TIERS OPEN), grouped by the worldspace and cell it
-    stands in (persistent: the worldspace's persistent cell), in form id
+    with the lock no key opens (DOORS ONLY SOME TIERS OPEN), and each door its
+    opened names switched on with no lock and no enable parent (A DOOR
+    OPENED), grouped by the worldspace and cell it stands in (persistent: the worldspace's persistent cell), in form id
     order. Form ids are this plugin's numbering, which is the masters' own."""
     table = table or load()
     want = {}
     for place in table['places']:
-        for key, how in (('takenOut', 'out'), ('lockedOutside', 'shut')):
+        for key, how in (('takenOut', 'out'), ('lockedOutside', 'shut'), ('opened', 'open')):
             for desc, why in sorted((place.get(key) or {}).items()):
                 f = fid_of(desc)
                 if f in want:
@@ -874,6 +987,11 @@ def outside(last, masters_dir, plugin_masters, fid_of, table=None):
         pairs = list(subrecords(src.data(e)))
         if how == 'out':
             flags = (e.flags & ~COMPRESSED) | INITIALLY_DISABLED
+        elif how == 'open':
+            if e.tag != b'REFR' or b'XTEL' not in dict(pairs):
+                raise ValueError('%s opens %s, which is no door' % (place, desc))
+            flags = e.flags & ~COMPRESSED & ~INITIALLY_DISABLED
+            pairs = [(t, b) for t, b in pairs if t not in (b'XESP', b'XLOC')]
         else:
             if e.tag != b'REFR' or b'XTEL' not in dict(pairs):
                 raise ValueError('%s shuts %s, which is no door' % (place, desc))
@@ -883,16 +1001,25 @@ def outside(last, masters_dir, plugin_masters, fid_of, table=None):
 
 
 def numbered(w, at, step, cellmap, own_index, what, off):
-    """One copy's form ids: {original: copy} for its rooms, then its navmeshes,
-    then its placed things, each in form id order from at, and the navmeshes
+    """One copy's form ids: {original: copy} for its rooms, then the cells of
+    its worldspace rooms, their land, its navmeshes and its placed things,
+    each in form id order from at (land before navmeshes, as a worldspace
+    cell's children list them), and the navmeshes
     and placed things it copies, leaving out the placed things in off
     (kept_off). The copier and the copy map (ref_map) both number by this,
     so the map names the records the plugin holds."""
     moved = dict(cellmap)
-    navms = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.navms)
-    refs = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.refs and f not in off)
     nxt = at + len(cellmap)
-    for f in navms + refs:
+    # A worldspace room's cells, after the rooms: the copy of the worldspace
+    # is the room's own id, and each of its cells takes the next.
+    for c in sorted(c for r in cellmap if r in w.worlds for c in w.members(r)):
+        moved[c] = (own_index << 24) | nxt
+        nxt += 1
+    cells = [c for r in cellmap for c in w.members(r)]
+    navms = sorted(f for c in cells for f in w.by_cell[c] if f in w.navms)
+    lands = sorted(f for c in cells for f in w.by_cell[c] if f in w.lands)
+    refs = sorted(f for c in cells for f in w.by_cell[c] if f in w.refs and f not in off)
+    for f in lands + navms + refs:
         moved[f] = (own_index << 24) | nxt
         nxt += 1
     if nxt - at > step:
@@ -906,13 +1033,18 @@ def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
     switch and lock (Cast). build writes these, and ref_map reads its copy
     map's bases from them, so both say what the plugin holds."""
     cast = Cast(table, place, tier, w.npcs, fid_of)
-    on = standing_in(w, cellmap)
+    on = standing_in(w, [c for r in cellmap for c in w.members(r)])
     out = []
     for f in refs:
         src, e, cell, child = w.refs[f]
         data, flags = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on, f)
         out.append((f, e.tag, cell, child, flags, data))
     return out
+
+
+def table_rooms(table, fid_of):
+    """Every room the table names, by its id here: any may be a worldspace."""
+    return {fid_of(c) for place in table['places'] for c in place['cells']}
 
 
 def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, policy=None):
@@ -930,7 +1062,7 @@ def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, po
     copies = plan(table, fid_of, own_index)
     if not copies:
         return []
-    w = Walked(last, masters_dir, plugin_masters)
+    w = Walked(last, masters_dir, plugin_masters, table_rooms(table, fid_of))
     if policy is None:
         with open(last.POLICY, encoding='utf-8') as f:
             policy = json.load(f)
@@ -959,7 +1091,8 @@ def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, po
     return out
 
 
-def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None, policy=None):
+def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None, policy=None,
+          world_records=None, worlds_out=None):
     """The copies: (cells, navi, places), where cells is a list of (cell record
     tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]), the
     copies' rooms and then the rooms of the places as Skyrim has them that
@@ -967,12 +1100,27 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     (fid, flags, data) or None. cell_records(fids) gives the winning masters'
     cell records with their names in plain (Add-ContentRecords.py's
     bethesdas_world_records). policy is the last plugin's, read from its
-    file when not given."""
+    file when not given.
+
+    A table with a worldspace room (A WORLDSPACE ROOM) also needs
+    world_records(pairs), the winning masters' WRLD and CELL records of
+    pairs [(tag, fid)] with their names in plain, each {(tag, fid): (flags,
+    data, plugin, ctx)} with a cell's ctx as bethesdas_world_records gives it
+    (persistent=True), and worlds_out, a list this fills: ('copy', (fid,
+    flags, data), [((fid, flags, data), ctx, [(fid, tag, flags, data,
+    persistent)])]) for each copy of a worldspace room, its WRLD record and
+    then its cells with what stands in them, and ('over', world, cell,
+    persistent, [(fid, tag, flags, data)]) for each record of Skyrim's in a
+    worldspace this writes over: a worldspace room's things its lowest tier
+    changes, and a way out that leads into a tier's copy (waysOut tier)."""
     table = table or load()
     copies = plan(table, fid_of, own_index)
     if not copies and not table.get('enemies'):
         return [], None, []
-    w = Walked(last, masters_dir, plugin_masters)
+    w = Walked(last, masters_dir, plugin_masters, table_rooms(table, fid_of))
+    if w.worlds and (world_records is None or worlds_out is None):
+        raise ValueError('the table names the worldspace %x as a room, and nothing was given to write one'
+                         % min(w.worlds))
     if policy is None:
         with open(last.POLICY, encoding='utf-8') as f:
             policy = json.load(f)
@@ -981,8 +1129,10 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         if len(place['tiers']) < 2:
             continue
         # A place may be rooms joined only through the outdoors (#9587:
-        # Labyrinthian, Robber's Gorge, Fort Dunstad): each room the table
-        # names brings every room its doors join, and the table names them all.
+        # Fort Dunstad, Fort Fellhammer), or through a worldspace of its own
+        # that the table names as a room (#9541: Labyrinthian's Chasm): each
+        # room the table names brings every room its doors join, and the
+        # table names them all.
         cells = [fid_of(c) for c in place['cells']]
         found = sorted(set().union(*(w.rooms(c) for c in cells)))
         if sorted(cells) != found:
@@ -990,11 +1140,21 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
                              % (place['name'], ', '.join('%x' % c for c in found),
                                 ', '.join('%x' % c for c in sorted(cells))))
         check_ways_in(place, w, fid_of)
-    plain_cells = cell_records(sorted({c for _, _, _, _, m in copies for c in m}))
+    rooms = sorted({c for _, _, _, _, m in copies for c in m})
+    plain_cells = cell_records([c for c in rooms if c not in w.worlds])
+    plain_worlds = {}
+    if w.worlds:
+        wanted = sorted({(b'WRLD', r) for r in rooms if r in w.worlds} |
+                        {(b'CELL', c) for r in rooms if r in w.worlds for c in w.members(r)})
+        plain_worlds = world_records(wanted)
     out, nvmi = [], []
+    backs = {}
     for place, tier, at, step, cellmap in copies:
         what = '%s tier %d' % (place['name'], tier)
         moved, navms, refs = numbered(w, at, step, cellmap, own_index, what, off)
+        for door, way in sorted((place.get('waysOut') or {}).items()):
+            if way.get('tier') == tier:
+                backs[fid_of(door)] = (place, door, way, moved)
         for f in refs:
             src, e, _, _ = w.refs[f]
             # A copy that names a floor item left out names the original,
@@ -1020,13 +1180,23 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             if f not in w.nvmi:
                 raise ValueError('%s navmesh %x has no navmesh info' % (what, f))
             nvmi.append((moved[f], copy_nvmi(w.nvmi[f], moved, '%s navmesh %x info' % (what, f))))
+        for f in sorted(f for f in moved if f in w.lands):
+            # Land names its textures and nothing that is placed, so it is
+            # copied as it is.
+            src, e, cell = w.lands[f]
+            kids[moved[cell]].append((moved[f], b'LAND', e.flags & ~COMPRESSED, src.data(e), False))
         for f, tag, cell, child, flags, data in copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
             kids[moved[cell]].append((moved[f], tag, flags, data, child == 8))
         for c, to in cellmap.items():
+            if c in w.worlds:
+                worlds_out.append(copy_world(w, c, tier, moved, plain_worlds, kids, what))
+                continue
             flags, data, _, _ = plain_cells[(b'CELL', c)]
             pairs = [(t, renamed(b, tier) if t == b'EDID' else b) for t, b in subrecords(data)]
             out.append(((to, flags, pack(pairs)), sorted(kids[to])))
-    out += originals(table, w, fid_of, cell_records)
+    out += originals(table, w, fid_of, cell_records, worlds_out)
+    for f, (place, door, way, moved) in sorted(backs.items()):
+        worlds_out.append(way_back(w, place, door, way, moved, f))
     navi = None
     if nvmi:
         src, e, pairs = w.navi
@@ -1034,3 +1204,68 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         body.append((b'NVPP', dict(pairs)[b'NVPP']))
         navi = (w.navi_fid, e.flags & ~COMPRESSED, pack(body))
     return out, navi, copies
+
+
+# What a worldspace copy's land, navmeshes and placed things are listed in,
+# in its cells' temporary children: the land first, then the navmeshes, then
+# the placed things, as the game's own files have them.
+KID_ORDER = {b'LAND': 0, b'NAVM': 1}
+
+
+def copy_world(w, world, tier, moved, plain, kids, what):
+    """('copy', the copy of a worldspace room's WRLD record, [(its cell, the
+    cell's ctx, what stands in it)]). The worldspace's large references
+    (RNAM) name the copy's things; every other field is the original's, its
+    offset table left out (Add-ContentRecords.py's copy of it drops it)."""
+    flags, data, _, _ = plain[(b'WRLD', world)]
+    pairs = []
+    for t, b in subrecords(data):
+        if t == b'EDID':
+            b = renamed(b, tier)
+        elif t == b'RNAM':
+            b = bytearray(b)
+            n = struct.unpack_from('<I', b, 4)[0]
+            if len(b) != 8 + 8 * n:
+                raise ValueError('%s worldspace %x RNAM does not hold %d references' % (what, world, n))
+            for i in range(n):
+                v = struct.unpack_from('<I', b, 8 + 8 * i)[0]
+                if v not in moved:
+                    raise ValueError('%s worldspace %x names the large reference %x, which it does not copy'
+                                     % (what, world, v))
+                struct.pack_into('<I', b, 8 + 8 * i, moved[v])
+            b = bytes(b)
+        elif names_any(b, moved):
+            raise ValueError('%s worldspace %x %s names something of its own place, and this does not move it'
+                             % (what, world, t.decode()))
+        pairs.append((t, b))
+    cells = []
+    for c in w.members(world):
+        cflags, cdata, _, ctx = plain[(b'CELL', c)]
+        cpairs = [(t, renamed(b, tier) if t == b'EDID' else b) for t, b in subrecords(cdata)]
+        these = sorted(kids[moved[c]], key=lambda k: (KID_ORDER.get(k[1], 2), k[0]))
+        cells.append(((moved[c], cflags, pack(cpairs)), ctx, these))
+    return ('copy', (moved[world], flags, pack(pairs)), cells)
+
+
+def way_back(w, place, door, way, moved, f):
+    """('over', ...) for a way out the table leads into a tier's copy
+    (waysOut tier): the door, as its winning master has it, with its
+    teleport naming the copy of the door it leads to. Only that tier reaches
+    the place the door stands in (Labyrinthian's Tribune, #9541), so it leads
+    back into that tier."""
+    got = w.doors.get(f)
+    if got is None:
+        raise ValueError('%s leads %s back into tier %d, which is no door of the masters'
+                         % (place['name'], door, way['tier']))
+    src, e, world, cell, persistent = got
+    if world is None:
+        raise ValueError('%s leads %s back into tier %d, which stands in a room' % (place['name'], door, way['tier']))
+    pairs = []
+    for t, b in subrecords(src.data(e)):
+        if t == b'XTEL':
+            to = w.tels[f][0]
+            if to not in moved:
+                raise ValueError('%s: %s leads to %x, which tier %d does not copy' % (place['name'], door, to, way['tier']))
+            b = struct.pack('<I', moved[to]) + b[4:]
+        pairs.append((t, b))
+    return ('over', world, cell, persistent, [(f, e.tag, e.flags & ~COMPRESSED, pack(pairs))])

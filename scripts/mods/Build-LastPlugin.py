@@ -612,9 +612,11 @@ class Plugin(object):
         """Every record whose tag is in want, with where it sits.
 
         A placed reference's ctx is (world fid or None, cell fid, child group
-        type 8 or 9, block group, sub-block group); a CELL's is (world fid or
-        None, block group, sub-block group, is a world's persistent cell). A
-        group is (type, label bytes). All in this file's own numbering."""
+        type 8 or 9, block group, sub-block group), and so is the ctx of a
+        cell's land and its placed grenades and hazards (LAND, PGRE, PHZD),
+        which sit in its children too; a CELL's is (world fid or None, block
+        group, sub-block group, is a world's persistent cell). A group is
+        (type, label bytes). All in this file's own numbering."""
         b, out, stack = self.buf, [], []
         p, n = self.header_end, len(self.buf)
         while p + 24 <= n:
@@ -629,7 +631,7 @@ class Plugin(object):
             if tag in want:
                 flags, fid = struct.unpack_from('<II', b, p + 8)
                 ctx = None
-                if tag in (b'ACHR', b'REFR', b'CELL'):
+                if tag in (b'ACHR', b'REFR', b'CELL', b'LAND', b'PGRE', b'PHZD'):
                     world = cell = child = block = sub = None
                     for (_, gt, lb) in stack:
                         if gt == 1:
