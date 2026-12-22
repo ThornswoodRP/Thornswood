@@ -42,7 +42,16 @@ WHAT IT WRITES.
     fixes.
 
 STOP, writing nothing, when no archive in --data holds the animation data
-or a project's behaviour graphs: an empty table stops every server NPC.
+or a project's behaviour graphs: an empty table stops every server NPC. And
+STOP, naming them, when an NPC the server keeps in the world (--population,
+game/data/npc-population.json, which Build-NpcPopulation.py writes earlier
+in the chain) is of a race that has attacks but whose behaviour graph has
+none of them timed, or is not in the animation data at all: the engine
+would never swing for it, and a creature added later would stand in a fight
+without anybody knowing. A race that times some weapons and not others is
+listed, not stopped on: the game's own graph has no swing there either (a
+draugr's graph has none with a dagger), and the engine logs each such
+attack once the first time it is asked to swing it.
 
 Usage:
     python scripts/dev/Build-AttackTimings.py --data <Data> --plugins <plugins.txt> [--check]
@@ -218,12 +227,45 @@ def coverage(table, race_rows):
     return out
 
 
+def standing(table, race_rows, kept):
+    """{race edid: why} of the races of kept NPCs that have attacks, of
+    which no graph times any: the engine would never swing for them."""
+    by_id = {k.lower(): v for k, v in race_rows.items()}
+    out = {}
+    for race in sorted(kept):
+        r = by_id.get(race.lower())
+        if r is None:
+            out[race] = 'no race %s in the load order' % race
+            continue
+        attacks = r['attacks']
+        if not attacks and r['attackRace'] and r['attackRace'].lower() in by_id:
+            attacks = by_id[r['attackRace'].lower()]['attacks']
+        if not any(e for e, _f in attacks):
+            continue
+        graphs = sorted({at.norm(g) for g in r['graphs'] if g})
+        if not graphs:
+            out[r['edid'] or race] = 'it names no behaviour graph'
+            continue
+        for graph in graphs:
+            if graph not in table:
+                out[r['edid'] or race] = 'its graph %s is not in the animation data' % graph
+                break
+            events = {e.lower(): hands for e, hands in table[graph].items()}
+            if not any(h in events.get(e.lower(), {}) or 'any' in events.get(e.lower(), {})
+                       for h in at.HANDS.values() for e in picks(attacks, h)):
+                out[r['edid'] or race] = 'none of its attacks has a swing in %s' % graph
+                break
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--data', required=True, help='the Data folder, with the game archives and plugins in it')
     ap.add_argument('--plugins', required=True, help='plugins.txt of the load order')
     ap.add_argument('--out', default=os.path.join(ROOT, 'game', 'data', 'attack-timings.json'))
     ap.add_argument('--tables', default=None, help='the folder of gamemode tables, game/gamemode-tables unless named')
+    ap.add_argument('--population', default=os.path.join(ROOT, 'game', 'data', 'npc-population.json'),
+                    help='the NPCs the server keeps, as Build-NpcPopulation.py writes them')
     ap.add_argument('--check', action='store_true', help='say what it found, write nothing')
     args = ap.parse_args()
 
@@ -258,6 +300,23 @@ def main():
             by_why.setdefault((g['event'], g['why'] if 'no project' in g['why'] else 'untimed'), []).append(g['hand'])
         print('    %-32s %s' % (edid, '; '.join('%s with %s%s' % (e, ','.join(h), '' if w == 'untimed' else ' (%s)' % w)
                                                   for (e, w), h in by_why.items())))
+
+    if not os.path.isfile(args.population):
+        print('STOP. no NPC population at %s: Build-NpcPopulation.py writes it earlier in the chain' % args.population)
+        return 1
+    with open(args.population, encoding='utf-8') as fh:
+        kept = {n.get('race') or '' for n in json.load(fh).get('npcs', []) if n.get('keep')}
+    if '' in kept:
+        print('STOP. %s names no race for some kept NPCs: it was written before it recorded races' % args.population)
+        return 1
+    still = standing(table, race_rows, kept)
+    print('')
+    print('The kept NPCs')
+    print('  %d races among the NPCs the server keeps' % len(kept))
+    if still:
+        print('STOP. %d race(s) of kept NPCs would never swing: %s' % (
+            len(still), '; '.join('%s (%s)' % kv for kv in still.items())))
+        return 1
 
     payload = {
         'builtBy': 'scripts/dev/Build-AttackTimings.py',

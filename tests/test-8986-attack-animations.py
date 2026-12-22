@@ -37,6 +37,10 @@ in the layouts read off the box's dumps on 22 Dec 2026:
   A11 and says, for each race, the attacks the engine would swing (a bash
       with a bow) that have no row, and a graph with no project;
   A12 with no animation data it stops and writes nothing.
+  A13 it stops, naming the race, when an NPC the server keeps is of a race
+      the engine would never swing for (a graph not in the animation data,
+      or none of its attacks timed), and when the population is missing or
+      names no race.
 
 Read only, apart from its own temporary folder.
 """
@@ -274,8 +278,18 @@ with tempfile.TemporaryDirectory() as tmp:
     tables = os.path.join(tmp, 'tables')
     os.makedirs(tables)
     out_json = os.path.join(tmp, 'attack-timings.json')
+
+    def population(name, npcs):
+        path = os.path.join(tmp, name)
+        with open(path, 'w') as fh:
+            json.dump({'npcs': npcs}, fh)
+        return path
+
+    # The spiders are kept; the Nord is not, and its female graph has no project.
+    kept = population('kept.json', [{'race': '131f8:Skyrim.esm', 'keep': True},
+                                    {'race': '13746:Skyrim.esm', 'keep': False}])
     r = subprocess.run([sys.executable, BUILDER, '--data', data, '--plugins', plugins_txt, '--out', out_json,
-                        '--tables', tables], capture_output=True, text=True)
+                        '--tables', tables, '--population', kept], capture_output=True, text=True)
     yes('A10 the builder ran and exited 0 (%s)' % (r.stdout + r.stderr).strip()[-400:], r.returncode == 0)
     table, built = {}, {}
     if r.returncode == 0:
@@ -310,9 +324,27 @@ with tempfile.TemporaryDirectory() as tmp:
         any(g['graph'] == 'actors\\character\\defaultfemale.hkx' and g['why'].startswith('no project') for g in nord)
         and not any('skeleton' in g['graph'] for g in nord))
     r = subprocess.run([sys.executable, BUILDER, '--data', empty, '--plugins', plugins_txt, '--out', out_json,
-                        '--tables', tables], capture_output=True, text=True)
+                        '--tables', tables, '--population', kept], capture_output=True, text=True)
     yes('A12 with no animation data the builder stops and writes nothing',
         r.returncode == 1 and 'STOP. no attack is timed' in r.stdout)
+
+    def stops(population_file):
+        os.remove(os.path.join(tables, 'ATTACK_TIMINGS.json')) if os.path.isfile(os.path.join(tables, 'ATTACK_TIMINGS.json')) else None
+        r = subprocess.run([sys.executable, BUILDER, '--data', data, '--plugins', plugins_txt, '--out', out_json,
+                            '--tables', tables, '--population', population_file], capture_output=True, text=True)
+        return r.returncode == 1 and not os.path.isfile(os.path.join(tables, 'ATTACK_TIMINGS.json')), r.stdout
+
+    stopped, said = stops(population('nord.json', [{'race': '131f8:Skyrim.esm', 'keep': True},
+                                                    {'race': '13746:Skyrim.esm', 'keep': True}]))
+    yes('A13 a kept NPC of a race one of whose graphs is not in the animation data stops the build, naming it (%s)'
+        % said.strip().splitlines()[-1:], stopped and 'STOP. 1 race(s) of kept NPCs would never swing: NordRace '
+        '(its graph actors\\character\\defaultfemale.hkx is not in the animation data)' in said)
+    stopped, said = stops(population('unknown.json', [{'race': '999:Skyrim.esm', 'keep': True}]))
+    yes('A13 a kept NPC of a race the load order does not have stops it too', stopped and 'no race 999:Skyrim.esm' in said)
+    stopped, said = stops(population('old.json', [{'keep': True}]))
+    yes('A13 a population written before it named races stops it', stopped and 'names no race' in said)
+    stopped, said = stops(os.path.join(tmp, 'none.json'))
+    yes('A13 with no population it stops', stopped and 'STOP. no NPC population' in said)
 
 AT = module('attack_timings8986', 'scripts', 'dev', 'attack_timings.py')
 

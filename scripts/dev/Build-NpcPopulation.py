@@ -352,8 +352,10 @@ def classify(context, ref, actor):
     # Bethesda names the actors that wait in a sarcophagus, an alcove or a pipe
     # until somebody comes near ...Ambush... (LvlDraugrAmbushMelee1HMale).
     base_edid = (context.npc.get(base) or context.lvln.get(base) or {}).get('edid', '')
+    # The race itself, as <hex>:<plugin>, for Build-AttackTimings.py, which
+    # stops the content build when a kept NPC's race has no swing (#8986).
     result = {'role': 'cut', 'reason': 'Ambient filler', 'habitat': habitat,
-              'location': location, 'species': species, 'keep': False,
+              'location': location, 'species': species, 'race': trait.get('race') or '', 'keep': False,
               'swims': swims, 'ambush': 'ambush' in base_edid.lower()}
     def decide(role, keep, reason):
         result.update(role=role, keep=keep, reason=reason)
