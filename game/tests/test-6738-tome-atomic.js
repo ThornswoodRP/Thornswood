@@ -9,6 +9,10 @@ const w = standIn.world({ name: '6738-native-owned-tome' });
 yes('whole gamemode loads', w.boot());
 if (w.loaded()) {
   const box = w.box(), P = box.__thornswoodProgression, C = box.__thornswoodCharacter;
+  // The emote powers (#4577) are on every character the atomic write touches.
+  const powers = (C.EMOTE_POWERS || []).map(w.idOf);
+  const sorted = list => JSON.stringify(list.slice().sort((a, b) => a - b));
+  const onlyPowers = actor => sorted(w.spellsOf(actor)) === sorted(powers);
   const flames = P.SPELL_IDS.Flames, book = '9cd51:Skyrim.esm';
   w.record(flames, 'SPEL');
   w.record(book, 'BOOK', { fields: [{ type: 'DATA', data: {
@@ -29,7 +33,7 @@ if (w.loaded()) {
   try { refused = w.readBook(first, w.idOf(book)); }
   finally { box.__thornswoodTomes.read = read; }
   yes('a thrown tome read fails closed before the native action',
-    refused.allowed === false && w.count(first, w.idOf(book)) === 1 && w.spellsOf(first).length === 0);
+    refused.allowed === false && w.count(first, w.idOf(book)) === 1 && onlyPowers(first));
   const second = student(1), before = JSON.stringify(w.prop(second, C.PROPERTY));
   const set = box.mp.set;
   box.mp.set = function (id, key, value) {
@@ -39,7 +43,7 @@ if (w.loaded()) {
   try { refused = w.readBook(second, w.idOf(book)); }
   finally { box.mp.set = set; }
   yes('a failed tome state save preserves the book, points, history and engine spells',
-    refused.allowed === false && w.count(second, w.idOf(book)) === 1 && w.spellsOf(second).length === 0 &&
+    refused.allowed === false && w.count(second, w.idOf(book)) === 1 && onlyPowers(second) &&
     JSON.stringify(w.prop(second, C.PROPERTY)) === before);
   const third = student(2);
   const result = w.readBook(third, w.idOf(book));
@@ -69,8 +73,8 @@ if (w.loaded()) {
     C.stateOf(fourth).ranks.destruction === 'advanced');
   function membershipMatches(actor) {
     const s = C.stateOf(actor);
-    const expected = [...new Set(s.spells.known.map(name => w.idOf(P.SPELL_IDS[name])).concat(s.staffSpells.map(w.idOf), w.idOf(blessing)))].sort((a, b) => a - b);
-    return JSON.stringify(w.spellsOf(actor).sort((a, b) => a - b)) === JSON.stringify(expected);
+    const expected = [...new Set(s.spells.known.map(name => w.idOf(P.SPELL_IDS[name])).concat(s.staffSpells.map(w.idOf), w.idOf(blessing), powers))];
+    return sorted(w.spellsOf(actor)) === sorted(expected);
   }
   yes('immediately after the native tome event active book, staff and engine sets agree',
     membershipMatches(fourth) && !C.stateOf(fourth).spells.known.includes('Firebolt') &&
