@@ -23,9 +23,9 @@ POLICY = {'kolbjornDig': {'enabled': True}}
 STOPPED = {'quests': {'stopped': [{'quest': '1810b:Dragonborn.esm'}]}}
 MINE = 0x01000000   # Dragonborn.esm's own records, after its one master
 WORLD, WORLD_CELL, INSIDE = 0x800, 0x801, 0x142ee
-OFF_AT_FIRST = {0x179ad, 0x33901, 0x182b0, 0x20e3b}
-IN_THE_BARROW = {0x182b1, 0x182b0, 0x20e3b}
-SEAL, STAGE2_FLOOR = 0x181c2, 0x20e3c     # the later stages', left alone
+OUTSIDE = {0x2665a, 0x181c7, 0x181c8, 0x181c9, 0x181ca, 0x179ad, 0x33901}
+OFF_AT_FIRST = {fid for fid, _, mode in K.MARKERS if mode == 'enable'}
+FIRST_FLOOR, FIRST_DEAD = 0x20e3b, 0x289b7     # the first dig's: its floor stays off and its dead stand already
 
 
 def quest_scripts(names):
@@ -34,23 +34,29 @@ def quest_scripts(names):
         for fid, name in names]}], 'quest': {'unk': 2, 'frags': [], 'file': b'', 'aliases': []}, 'rest': b''})
 
 
+def placed(fid, base, off, extra=()):
+    return ([(b'NAME', struct.pack('<I', base)), *extra, (b'DATA', struct.pack('<6f', fid, 2, 3, 0, 0, 1))],
+            0x400 | (0x800 if off else 0))
+
+
 def source(change=None):
-    rows = {fid: ([(b'NAME', struct.pack('<I', 0x3b)), (b'XLRT', struct.pack('<I', MINE | 0x99)),
-                   (b'DATA', struct.pack('<6f', fid, 2, 3, 0, 0, 1))], 0x400 | (0x800 if fid in OFF_AT_FIRST else 0))
-            for fid in [row[0] for row in K.MARKERS] + [SEAL]}
-    rows[STAGE2_FLOOR] = (rows[0x20e3b][0], 0xc00)
+    rows = {fid: placed(fid, 0x3b, fid in OFF_AT_FIRST, [(b'XLRT', struct.pack('<I', MINE | 0x99))])
+            for fid, _, _ in K.MARKERS}
+    rows.update({fid: placed(fid, base, False, [(b'XTRI', struct.pack('<I', 49))]) for fid, base in K.SPENT})
+    rows[FIRST_FLOOR], rows[FIRST_DEAD] = placed(FIRST_FLOOR, 0x3b, True), placed(FIRST_DEAD, 0x3b, False)
     names = [(fid, name) for fid, name, _ in K.MARKERS]
     if change:
         change(rows, names)
 
     def cell(fid, inside):
         refs = [F.record(b'REFR', MINE | ref, *rows[ref]) for ref in rows
-                if (ref in IN_THE_BARROW | {SEAL, STAGE2_FLOOR}) == inside]
+                if (ref not in OUTSIDE) == inside]
         label = struct.pack('<I', MINE | fid)
         return (F.record(b'CELL', MINE | fid, [(b'DATA', b'\1\0' if inside else b'\0\0')]) +
                 F.group(label, 6, F.group(label, 8, b''.join(refs))))
 
-    skyrim = F.plugin([F.group(b'STAT', 0, F.record(b'STAT', 0x3b, [(b'EDID', b'XMarker\0')]))])
+    skyrim = F.plugin([F.group(b'STAT', 0, b''.join(
+        F.record(b'STAT', base, [(b'EDID', b'Base%x\0' % base)]) for base in sorted({0x3b} | {b for _, b in K.SPENT})))])
     zero = struct.pack('<i', 0)
     dragonborn = F.plugin([
         F.group(b'QUST', 0, F.record(b'QUST', MINE | K.QUEST, [(b'EDID', K.QUEST_NAME),
@@ -75,17 +81,36 @@ class KolbjornTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             K.enabled({'kolbjornDig': {'enabled': False}})
 
-    def test_the_markers_start_as_the_quest_leaves_them(self):
+    def test_everything_starts_as_the_finished_quest_leaves_it(self):
         chosen = {row.fid & 0xffffff: K.flags(row, mode) for row, mode in entries()}
         on = {fid for fid, flags in chosen.items() if not flags & 0x800}
         self.assertEqual(on, OFF_AT_FIRST)
-        self.assertEqual(set(chosen) - on, {0x2665a, 0x181c7, 0x181c8, 0x181c9, 0x181ca, 0x182b1})
-        # The lower levels stay sealed: their stages' markers are not touched.
-        self.assertFalse({SEAL, STAGE2_FLOOR} & set(chosen))
+        self.assertEqual(set(chosen) - on, {0x2665a, 0x181c7, 0x181c8, 0x181c9, 0x181ca,  # the ash outside
+                                            0x182b1, 0x181c2, 0x181c3, 0x181c4} |         # and inside, dig by dig
+                         {fid for fid, _ in K.SPENT})
+        self.assertEqual({int(ref.split(':')[0], 16) for refs in K.receipt(POLICY).values() for ref in refs}, set(chosen))
 
-    def test_the_door_never_opens_without_the_hall_floor(self):
-        modes = {fid: mode for fid, _, mode in K.MARKERS}
-        self.assertEqual((modes[0x181c7], modes[0x20e3b]), ('disable', 'enable'))
+    def test_one_floor_in_the_main_hall_and_every_later_digs_dead(self):
+        floors = [name for _, name, mode in K.MARKERS if name.endswith('MainRoomDebris')]
+        self.assertEqual(floors, ['DLC2dunKolbjornInt_Stage04_MainRoomDebris'])
+        dead = {name.split('_')[1] for _, name, mode in K.MARKERS if name.endswith('DraugrAndMiners') and mode == 'enable'}
+        self.assertEqual(dead, {'Stage02', 'Stage03', 'Stage04'})
+
+    def test_the_cast_and_the_catalogue_see_the_same_state(self):
+        """Neither reads the last plugin, so each is told what it switches."""
+        C = load('fixture_cast', 'scripts/dev/Build-CastTable.py')
+        ref = '%x:Dragonborn.esm'.__mod__
+        dead, gone, own = '1dbb0:Dragonborn.esm', '1dbb1:Dragonborn.esm', '1dbb2:Dragonborn.esm'
+        tables = {tag: {} for tag in C.WANTED}
+        tables[b'REFR'] = {ref(fid): {'disabled': True} for fid in OFF_AT_FIRST}
+        tables[b'ACHR'] = {dead: {'enableParent': ref(0x289b4)},                      # under the last dig's marker
+                           gone: {'enableParent': ref(0x181c2)},                      # under ash that goes
+                           own: {'disabled': True, 'enableParent': ref(0x289b4)}}     # switched off by itself
+        off = lambda: [C.Cast(tables).off(name) for name in (dead, gone, own)]
+        K.switch(tables[b'REFR'], {})
+        self.assertEqual(off(), [True, False, True])
+        K.switch(tables[b'REFR'], POLICY)
+        self.assertEqual(off(), [False, True, True])
 
     def test_a_changed_marker_or_quest_stops_the_build(self):
         def edit(fid, fields=None, flags=None):
@@ -97,7 +122,8 @@ class KolbjornTests(unittest.TestCase):
                 'under another marker': edit(0x181c7, [(b'NAME', struct.pack('<I', 0x3b)), (b'XESP', bytes(8)),
                                                        (b'DATA', bytes(24))]),
                 'already off': edit(0x181c7, flags=0xc00),
-                'already on': edit(0x20e3b, flags=0x400),
+                'already on': edit(0x20e3e, flags=0x400),
+                'a gate that is another thing': lambda rows, names: rows.update({0x18142: placed(0x18142, 0x3b, False)}),
                 'renamed in the quest': lambda rows, names: names.pop(0)}.items():
             with self.subTest(why), self.assertRaises(SystemExit):
                 entries(change)
@@ -142,7 +168,8 @@ class KolbjornTests(unittest.TestCase):
             win[key].flags ^= 0x800
             self.assertTrue(verify())
             win[key].flags ^= 0x800
-        self.assertEqual(win[b'REFR', ('dragonborn.esm', SEAL)].pi, 1)
+        for left in (FIRST_FLOOR, FIRST_DEAD):
+            self.assertEqual(win[b'REFR', ('dragonborn.esm', left)].pi, 1)
 
 
 if __name__ == '__main__':

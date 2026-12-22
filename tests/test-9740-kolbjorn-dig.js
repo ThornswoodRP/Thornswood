@@ -1,7 +1,9 @@
 'use strict';
 /*
-  The ash over Kolbjorn Barrow's entrance (#9740): the last plugin switches
-  the markers of the barrow's stopped dig quest as the quest would, keeps
+  Kolbjorn Barrow, dug out (#9740, #9928): the last plugin switches
+  the markers of the barrow's stopped dig quest, and the gates that quest
+  opens for good, as the finished quest leaves them; the cast and the
+  catalogue are told the same, so its dead are kept. It keeps
   everything else of each marker, and stops when a marker or the quest is not
   what was read. Synthetic plugins through the real builder's own functions;
   no game files.

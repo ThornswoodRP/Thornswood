@@ -280,10 +280,12 @@ WHAT IT PUTS IN THE PLUGIN
       or went since it was measured stops the build: the table is measured
       again.
 
-  10f. The ash is off Kolbjorn Barrow's entrance (#9740). The game keeps the
-      pit its door stands in full of ash until its dig quest clears it, and
-      step 2 stops that quest. kolbjorn_dig.py switches the quest's own
-      markers as the quest would; whatever stands under one follows it.
+  10f. Kolbjorn Barrow is dug out (#9740, #9928). The game keeps it full of
+      ash, inside and out, until its dig quest clears it, and step 2 stops
+      that quest. kolbjorn_dig.py switches the quest's own markers as the
+      finished quest leaves them, and whatever stands under one follows it;
+      and it switches off the few gates the quest opens for good. The draugr
+      stand under those markers, so the catalogue is told of them too.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -441,7 +443,7 @@ import riftweald  # noqa: E402 (the exact retired TG07 door and bar contract)
 import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overrides)
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
-import kolbjorn_dig  # noqa: E402 (the ash over Kolbjorn Barrow, #9740)
+import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
@@ -1168,7 +1170,7 @@ FIELDS = {
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,)), b'XPWR': (8, (0,)),
                     b'XNDP': (8, (0,)), b'XTEL': (32, (0,))},
         'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW',
-                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
+                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XTRI', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
         'strings': set(),
         'drop': set(),
     },

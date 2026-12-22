@@ -1,18 +1,23 @@
-"""Clear the ash from Kolbjorn Barrow's entrance, as its dig quest does (#9740).
+"""Open Kolbjorn Barrow, as its finished dig quest leaves it (#9740, #9928).
 
-The barrow's entrance stands in a pit the game keeps full of ash until its dig
-quest (Unearthed) clears it stage by stage. Thornswood stops that quest, so the
-ash stayed for good: a flat sheet of it over the pit, about 240 units above the
-door. The quest works by switching markers on and off, and whatever stands
-under a marker goes with it. This puts those markers in the state the quest
-leaves them in, and nothing else is edited:
+The game keeps the barrow full of ash until its dig quest (Unearthed) clears it
+stage by stage. Thornswood stops that quest, so the pit its door stands in
+stayed buried and every floor under the main hall stayed shut. The quest works
+by switching markers on and off, and whatever stands under a marker goes with
+it. This puts those markers in the state the finished quest leaves them in:
 
-  outside  as the finished quest leaves it: the ash, the drifts and the brush
-           gone, the ramps down and the abandoned camp there
-  inside   as the quest's first stage leaves it, which is the stage that opens
-           the door. That stage also lays the main hall's floor of ash, which
-           is over a drop without it. The later stages dig out the lower
-           levels, and those stay sealed.
+  outside  the ash, the drifts and the brush gone, the ramps down and the
+           abandoned camp there
+  inside   the ash of all four digs gone, the bridges and scaffolds of the last
+           one there. Each dig has a floor of its own for the main hall, and
+           only the last one's is on.
+  the dead every later dig's draugr as well as the first's, which stand
+           there already, and the ones in the boss room. The quest puts
+           each group away once it is killed, and here a dungeon's dead return.
+
+A few things in the way are no marker's (SPENT). The quest, or a script that
+counts its first run's dead, opens them once and they stay open. Those start
+switched off, as they are once that has happened.
 """
 import struct
 
@@ -30,8 +35,28 @@ MARKERS = (
     (0x179ad, 'DLC2dunKolbjornExt_Stage01_Enable', 'enable'),
     (0x33901, 'DLC2dunKolbjornExt_Stage05_PostquestEnable', 'enable'),
     (0x182b1, 'DLC2dunKolbjornInt_Stage01_Disable', 'disable'),
+    (0x181c2, 'DLC2dunKolbjornInt_Stage02_Disable', 'disable'),
+    (0x181c3, 'DLC2dunKolbjornInt_Stage03_Disable', 'disable'),
+    (0x181c4, 'DLC2dunKolbjornInt_Stage04_Disable', 'disable'),
     (0x182b0, 'DLC2dunKolbjornInt_Stage01_Enable', 'enable'),
-    (0x20e3b, 'DLC2dunKolbjornInt_Stage01_MainRoomDebris', 'enable'),
+    (0x181ba, 'DLC2dunKolbjornInt_Stage02_Enable', 'enable'),
+    (0x18133, 'DLC2dunKolbjornInt_Stage03_Enable', 'enable'),
+    (0x18160, 'DLC2dunKolbjornInt_Stage04_Enable', 'enable'),
+    (0x20e3e, 'DLC2dunKolbjornInt_Stage04_MainRoomDebris', 'enable'),
+    (0x289b6, 'DLC2dunKolbjornInt_Stage02_DraugrAndMiners', 'enable'),
+    (0x289b5, 'DLC2dunKolbjornInt_Stage03_DraugrAndMiners', 'enable'),
+    (0x289b4, 'DLC2dunKolbjornInt_Stage04_DraugrAndMiners', 'enable'),
+    (0x1dbdb, 'DLC2dunKolbjornBossEnemiesEnableMarker', 'enable'),
+)
+# What the finished quest leaves open that no marker holds: the reference and
+# what it is placed from, in Skyrim.esm.
+SPENT = (
+    (0x20d66, 0x23912),  # the stone door between the entrance hall and the main hall, a quest skull's
+    (0x18142, 0x23a32),  # the gate over the main hall's bridge, open once four draugr are dead
+    (0x20d50, 0x48ac0),  # what shuts the room past it on whoever comes in, for that fight
+    (0x20d52, 0x79986),  # what opens both gates after it, and would shut the second again
+    (0x17fb3, 0x6bdd3),  # the sarcophagus lid over the way out of the boss room
+    (0x28b12, 0x21),     # the mark that keeps walkers off that way while the lid is on
 )
 
 
@@ -51,8 +76,17 @@ def enabled(policy):
 def receipt(policy):
     if not enabled(policy):
         return None
-    return {key: ['%x:Dragonborn.esm' % fid for fid, _, mode in MARKERS if mode == mode_of]
-            for key, mode_of in (('enabled', 'enable'), ('disabled', 'disable'))}
+    on = [fid for fid, _, mode in MARKERS if mode == 'enable']
+    off = [fid for fid, _, mode in MARKERS if mode == 'disable'] + [fid for fid, _ in SPENT]
+    return {key: ['%x:Dragonborn.esm' % fid for fid in fids] for key, fids in (('enabled', on), ('disabled', off))}
+
+
+def switch(refs, policy):
+    """Give the tables the cast and the catalogue read (reference to its row)
+    the state the last plugin gives these. Neither reads the last plugin."""
+    for key, refs_of in (receipt(policy) or {}).items():
+        for ref in refs_of:
+            refs.setdefault(ref, {})['disabled'] = key == 'disabled'
 
 
 def require_stopped(manifest, policy):
@@ -63,7 +97,8 @@ def require_stopped(manifest, policy):
 
 
 def entries(plugins, win, policy, subrecords, vmad_parse):
-    """The winning record of each marker, and what to do with it."""
+    """The winning record of each marker and each thing in SPENT, and what to
+    do with it."""
     if not enabled(policy):
         return []
     quest = win.get((b'QUST', (OWNER, QUEST)))
@@ -76,18 +111,20 @@ def entries(plugins, win, policy, subrecords, vmad_parse):
     scripts = [s for s in vmad_parse(fields[b'VMAD'], True)['scripts'] if s['name'].lower() == SCRIPT.lower()]
     named = {p['name'].decode('latin-1'): src.gid(p['value']['fid'])
              for s in scripts for p in s['props'] if p['type'] == 1}
-    chosen = []
-    for fid, name, mode in MARKERS:
+    for fid, name, _ in MARKERS:
         if named.get(name) != (OWNER, fid):
             stop('the quest no longer calls %x %s' % (fid, name))
+    chosen = []
+    for fid, base, mode in ([(fid, MARKER[1], mode) for fid, _, mode in MARKERS] +
+                            [(fid, base, 'disable') for fid, base in SPENT]):
         row = win.get((b'REFR', (OWNER, fid)))
         if row is None or row.flags & DELETED:
-            stop('its marker %x is missing' % fid)
+            stop('%x is missing' % fid)
         src = plugins[row.pi]
         fields = subrecords(src.data(row))
-        base = [src.gid(struct.unpack('<I', b)[0]) for t, b in fields if t == b'NAME']
-        if base != [MARKER] or b'XESP' in [t for t, _ in fields]:
-            stop('%x is no longer a marker that stands by itself' % fid)
+        placed = [src.gid(struct.unpack('<I', b)[0]) for t, b in fields if t == b'NAME']
+        if placed != [(MARKER[0], base)] or b'XESP' in [t for t, _ in fields]:
+            stop('%x is no longer the %x that stands by itself' % (fid, base))
         if bool(row.flags & DISABLED) != (mode == 'enable'):
             stop('%x already starts switched %s' % (fid, 'off' if row.flags & DISABLED else 'on'))
         chosen.append((row, mode))
@@ -101,10 +138,10 @@ def flags(row, mode):
 
 def verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse, copied):
     """What of the finished plugin is not as it should be. copied(row) gives
-    a marker's own fields in the last plugin's numbering."""
+    a record's own fields in the last plugin's numbering."""
     require_stopped(manifest, policy)
     if manifest.get('kolbjornDig') != receipt(policy):
-        return ['Kolbjorn Barrow: the manifest does not name the markers the policy switches']
+        return ['Kolbjorn Barrow: the manifest does not name what the policy switches']
     fails = []
     for source, mode in entries(plugins, source_win, policy, subrecords, vmad_parse):
         src = plugins[source.pi]
@@ -113,6 +150,6 @@ def verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_pa
         if (actual is None or actual.pi != last.index or actual.flags != flags(source, mode) or
                 last.gid(actual.ctx[1]) != src.gid(source.ctx[1]) or actual.ctx[2] != source.ctx[2] or
                 subrecords(last.data(actual)) != copied(source)):
-            fails.append('Kolbjorn Barrow: marker %x is not switched %s, as it stands, in the last plugin'
+            fails.append('Kolbjorn Barrow: %x is not switched %s, as it stands, in the last plugin'
                          % (gid[1], 'on' if mode == 'enable' else 'off'))
     return fails
