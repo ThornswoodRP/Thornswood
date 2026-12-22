@@ -50,10 +50,12 @@
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
 
-  AttackAnimations (#8986) is List-AttackAnimations.py: which of Skyrim's
-  archives the run links in hold the behaviour graphs and the animation
-  data that time an attack, and those files of a few creatures dumped, so
-  a server NPC's swings can be paced by the attack the game plays.
+  AttackAnimations (#8986) is List-AttackAnimations.py: for every behaviour
+  project in the game's animation data, the clip each attack event plays,
+  how long it runs and when its blows land, read out of the behaviour
+  graphs, so a server NPC's swings can be paced by the attack the game
+  plays; a behaviour file where an event found no clip or more than one is
+  dumped whole.
 
   Records (#8415) is List-Records.js --edids: every record of the server's
   load order whose editor id matches one of up to ten patterns (* for any
