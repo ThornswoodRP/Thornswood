@@ -95593,7 +95593,7 @@ function questItemBlocked(baseId) {
     if (!save(next)) { return { ok: false, said: 'The answer could not be written, so nothing changed.' }; }
     var what = row.count + ' ' + row.item;
     if (!yes) {
-      st.record('giveno', pid, me, row.pid, row.name, what + ', asked by ' + row.byName, 0, { item: row.desc, count: row.count });
+      st.record('refuse gift', pid, me, row.pid, row.name, what + ', asked by ' + row.byName, 0, { item: row.desc, count: row.count });
       tell(row.by, 'The Council said no to ' + what + ' for ' + row.name + '.');
       return { ok: true, said: 'Nothing was given.' };
     }
@@ -96003,7 +96003,7 @@ function questItemBlocked(baseId) {
         var r = g.__thornswoodStaffProgression.edit(them, list[i] && typeof list[i] === 'object' ? list[i] : {});
         if (!r.ok) { return { ok: false, said: done.concat(r.said).join(' ') }; }
         done.push(r.said); tellPid(to, r.told);
-        st.record('progression', me.pid, me.name, to, nameOf(them), r.note, 0);
+        st.record('change progression', me.pid, me.name, to, nameOf(them), r.note, 0);
       }
       return done.length ? { ok: true, said: done.join(' ') } : { ok: false, said: 'Nothing was changed.' };
     } },

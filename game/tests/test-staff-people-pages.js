@@ -162,7 +162,7 @@ yes('E8 both names are in the staff log', lastLog().did === 'craftgive' && lastL
 w.say(BRILL, '/give #1000 gold 5000');
 yes('E9 /give at a person waits too (' + last(BRILL) + ')', gold(HULDA) === had + 2001 && G.view().asks.length === 1);
 v = (await ask(JORDIS, { do: 'no', id: G.view().asks[0].id }));
-yes('E10 a no gives nothing', v.said.ok && gold(HULDA) === had + 2001 && G.view().asks.length === 0 && lastLog().did === 'giveno');
+yes('E10 a no gives nothing', v.said.ok && gold(HULDA) === had + 2001 && G.view().asks.length === 0 && lastLog().did === 'refuse gift');
 w.say(JORDIS, '/give #1000 gold 5000');
 yes('E11 the Council\'s own goes through', gold(HULDA) === had + 7001);
 yes('E12 only the Council changes the limit', !(await ask(BRILL, { do: 'limit', n: 5 })).said.ok && (await ask(JORDIS, { do: 'limit', n: 200 })).said.ok && G.view().limit === 200);
@@ -214,7 +214,7 @@ v = await progress([{ what: 'work', key: 'gatherer', n: 42 }, { what: 'points', 
 yes('I3 work and points at once (' + v.said.text + ')', v.said.ok && lane('gatherer').work === 42 && v.data.person.points === points + 5);
 v = await progress([{ what: 'lower', key: 'gatherer' }]);
 yes('I4 a rank down takes the point it gave', v.said.ok && lane('gatherer').rank === 'novice' && v.data.person.points === points + 4);
-yes('I5 and says so to both, and in the staff log', /rank in Gatherer from Advanced to Novice/.test(last(HULDA)) && lastLog().did === 'progression' && lastLog().who === 1000);
+yes('I5 and says so to both, and in the staff log', /rank in Gatherer from Advanced to Novice/.test(last(HULDA)) && lastLog().did === 'change progression' && lastLog().who === 1000);
 const skill = v.data.person.tree[0].key, cap = v.data.person.cap;
 v = await progress([{ what: 'skill', key: skill, n: cap }]);
 yes('I6 a skill filled gives its perk', v.said.ok && v.data.person.perks.some(p => p.skill === skill && p.has));

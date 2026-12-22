@@ -369,7 +369,7 @@
         var r = g.__thornswoodStaffProgression.edit(them, list[i] && typeof list[i] === 'object' ? list[i] : {});
         if (!r.ok) { return { ok: false, said: done.concat(r.said).join(' ') }; }
         done.push(r.said); tellPid(to, r.told);
-        st.record('progression', me.pid, me.name, to, nameOf(them), r.note, 0);
+        st.record('change progression', me.pid, me.name, to, nameOf(them), r.note, 0);
       }
       return done.length ? { ok: true, said: done.join(' ') } : { ok: false, said: 'Nothing was changed.' };
     } },

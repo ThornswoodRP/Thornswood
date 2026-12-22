@@ -110,7 +110,7 @@
     if (!save(next)) { return { ok: false, said: 'The answer could not be written, so nothing changed.' }; }
     var what = row.count + ' ' + row.item;
     if (!yes) {
-      st.record('giveno', pid, me, row.pid, row.name, what + ', asked by ' + row.byName, 0, { item: row.desc, count: row.count });
+      st.record('refuse gift', pid, me, row.pid, row.name, what + ', asked by ' + row.byName, 0, { item: row.desc, count: row.count });
       tell(row.by, 'The Council said no to ' + what + ' for ' + row.name + '.');
       return { ok: true, said: 'Nothing was given.' };
     }
