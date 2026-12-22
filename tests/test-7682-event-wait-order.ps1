@@ -27,6 +27,7 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond, [string]$more = '') {
     if ($cond) { $script:pass++; Write-Host "PASS  $what" }
@@ -127,7 +128,7 @@ try {
     #    job has to end that process too, or a listener outlives the wait.
     #    A native stand-in records its own process id; it must be gone once
     #    the block has ended. Needs a POSIX shell for the stand-in.
-    if ($IsWindows) {
+    if ($OnWindows) {
         Write-Host 'SKIP  a native listener ends with the wait (the stand-in needs a POSIX shell; the Linux share runs it)'
     } else {
         $nbin = Join-Path $scratch 'native'
