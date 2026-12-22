@@ -568,6 +568,16 @@ one drops it from the queue.
 - Each queued ask is built, oldest first, and an ask for main never passes
   over one, since each merge group waits on its own commit. The newest ask
   for main still stands for every older ask for main.
+- `.github/workflows/queue-content.yml` makes the ask. It starts when the
+  merge queue's run of build-pr.yml does, runs main's workflow and main's
+  scripts (a merge group's own run holds no token that may make a
+  Deployment or list a draft), and reads the merge only as data: a draft of
+  the merge's content key already there, main's or the queue's, is taken as
+  it is, and otherwise it asks (`Get-ContentBuild.ps1 -Queued -Ask`), waits
+  for the agent's status (`Wait-Deployment.ps1`) and takes the queue's
+  draft. It keeps the two files as the artifact
+  `content-queue-dev-<merge commit>`, or `refused.txt` saying why there is
+  no build.
 - `Build-Content -Limited` builds main the same way and says whether every
   file is the administrator's build of the same key (MATCHES or DIFFERS):
   how the limited run is measured on the box.
