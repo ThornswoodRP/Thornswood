@@ -100,7 +100,11 @@
   with --data '{data}', so it reads a copy of the chosen server's plugins in
   a run folder of its own under C:\Windows\Temp, which its keeper removes
   (OnBox.ps1). It is run -AsTheServerRuns: the copy keeps the server's own
-  Thornswood-Content.esp, which a content build would make instead (#7483). A lister writes nothing, so nothing comes back into this
+  Thornswood-Content.esp, which a content build would make instead (#7483).
+  A lister that reads the whole load order is given the server's own
+  ('{plugins}'), never the one main records: a server runs its last release's
+  until the next, and CellRefs stopped on both servers from the hour main's
+  record gained a plugin neither had yet (#9912). A lister writes nothing, so nothing comes back into this
   checkout and nothing of the box is changed but that run folder.
 
   WHAT COMES BACK. Every line the lister printed, then "the tool exited N".
@@ -162,14 +166,14 @@ $Listers = @{
     'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}',
                           '--categories', '{repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json')
     'AttackAnimations' = @('scripts/dev/List-AttackAnimations.py', '--data', '{data}')
-    'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
+    'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}', '--plugins', '{plugins}')
     'DwemerWreckage' = @('scripts/dev/Measure-DwemerWreckage.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'CellRefs'      = if ($Cell) {
-                          @('scripts/dev/List-CellRefs.py', '--data', '{data}') + @($Cell -split ',' | ForEach-Object { '--cell'; $_ })
-                      } elseif ($Beside) { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--beside', $Beside) }
-                      else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near) }
+                          @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--plugins', '{plugins}') + @($Cell -split ',' | ForEach-Object { '--cell'; $_ })
+                      } elseif ($Beside) { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--plugins', '{plugins}', '--beside', $Beside) }
+                      else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--plugins', '{plugins}', '--near', $Near) }
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
-    'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
+    'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--plugins', '{plugins}', '--models', $Models)
     'ModelTriggers' = @('scripts/dev/List-ModelTriggers.py', '--data', '{data}', '--plugins', '{plugins}')
     'NewSeams'      = @('scripts/dev/Measure-NewSeams.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'Records'       = @('scripts/dev/List-Records.js', '--data', '{data}', '--plugins', '{plugins}', '--edids', $Edids)

@@ -20,8 +20,9 @@ are drawn by a model, and which model and where in it is what this reads.
 --models takes up to four model paths, as a base record's MODL gives them
 (relative to meshes\\), comma separated. For each it prints where the game
 would load it from: a loose file under <Data>\\meshes wins over every archive,
-and of the archives (.bsa) in <Data> the one of the latest plugin in
-records/load-order.json wins over Skyrim's own. On the box only Skyrim's own
+and of the archives (.bsa) in <Data> the one of the latest plugin in the
+load order wins over Skyrim's own: --plugins' order, the server's own on the
+box (#9912), or without it records/load-order.json's. On the box only Skyrim's own
 archives are there (scripts/mods/OnBox.ps1, ThornswoodGameArchives), so a
 model a mod replaces with a loose file reads as Skyrim's there, and the
 "foundIn" line says which archive it was.
@@ -65,6 +66,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import bsa  # noqa: E402
+import own_plugins  # noqa: E402
 
 MODEL = re.compile(r'^[A-Za-z0-9 _.\\/-]{1,160}\.nif$', re.IGNORECASE)
 
@@ -382,13 +384,18 @@ def find(data, model, order, listing):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data')
+    ap.add_argument('--plugins', default='', help="the game's plugin list (plugins.txt); the order the commit records without it")
     ap.add_argument('--models', default='', help='up to four model paths under meshes\\, comma separated')
     args = ap.parse_args()
     models = [m.strip() for m in args.models.split(',') if m.strip()]
     if not models or len(models) > 4 or any(not MODEL.match(m) or '..' in m for m in models):
         print('STOP. --models is one to four model paths under meshes\\, comma separated, each ending .nif')
         return 2
-    lo = json.load(io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8'))['loadOrder']
+    if args.plugins:
+        lo = own_plugins.load_order(args.plugins)
+    else:
+        with io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8') as fh:
+            lo = json.load(fh)['loadOrder']
     listing = {}
     for arch in sorted(os.listdir(args.data)):
         if arch.lower().endswith('.bsa'):

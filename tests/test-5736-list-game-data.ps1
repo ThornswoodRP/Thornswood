@@ -26,6 +26,10 @@
         runs a lister from a commit, where built content is not (#5191), and
         List-CellRefs.py stopped on a missing last-plugin.json on its first
         run there (#7483)
+    L13 a lister that would read the load order the commit records is given
+        the server's own (--plugins {plugins}): a server runs its last
+        release's order until the next, and CellRefs stopped on both servers
+        when main's record gained a plugin neither had yet (#9912)
     L7  every lister is run -AsTheServerRuns, so the run's Data folder keeps
         the server's own Thornswood-Content.esp: CellRefs stopped on it
         missing on its second run (#7483)
@@ -95,7 +99,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         # ArmourMaterials reads the whole load order, so it takes the plugin list
         # too, and the crafting menu's config from the commit, which the run
         # sends because the argument names it under {repo}/ (#4650).
-        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins} --categories {repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json' } else { '--data {data}' }
+        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins} --categories {repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json' } elseif ($name -ceq 'CellFlags') { '--data {data} --plugins {plugins}' } else { '--data {data}' }
         Yes "L1 $name runs $tool with $want" ($r.Got -and $r.Got.script -ceq $tool -and
             (@($r.Got.arguments) -join ' ') -ceq $want)
         Yes "L1 $tool is in the repository" (Test-Path -LiteralPath (Join-Path $repo $tool))
@@ -117,8 +121,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     $spot = '1a26f:Skyrim.esm,29255,-1992,2500'
     $r = Run @('-Lister', 'CellRefs', '-Near', $spot)
-    Yes 'L5 CellRefs runs scripts/dev/List-CellRefs.py --data {data} --near <the spot>' ($r.Got -and
-        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --near ' + $spot))
+    Yes 'L5 CellRefs runs scripts/dev/List-CellRefs.py --data {data} --plugins {plugins} --near <the spot>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --near ' + $spot))
     Yes 'L7 CellRefs reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     Yes 'L5 scripts/dev/List-CellRefs.py is in the repository and has --near' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--near'"))
@@ -131,8 +135,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     $beside = 'CommonWritingChair*,200'
     $r = Run @('-Lister', 'CellRefs', '-Beside', $beside)
-    Yes 'L12 CellRefs -Beside runs scripts/dev/List-CellRefs.py --data {data} --beside <pattern,reach>' ($r.Got -and
-        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --beside ' + $beside))
+    Yes 'L12 CellRefs -Beside runs scripts/dev/List-CellRefs.py --data {data} --plugins {plugins} --beside <pattern,reach>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --beside ' + $beside))
     Yes 'L12 scripts/dev/List-CellRefs.py has --beside' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--beside'"))
     $r = Run @('-Lister', 'CellRefs', '-Near', $spot, '-Beside', $beside)
@@ -146,9 +150,9 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     $cells = '803:Dawnguard.esm,4401b:Skyrim.esm'
     $r = Run @('-Lister', 'CellRefs', '-Cell', $cells)
-    Yes 'L11 CellRefs -Cell runs scripts/dev/List-CellRefs.py --data {data} --cell <each room>' ($r.Got -and
+    Yes 'L11 CellRefs -Cell runs scripts/dev/List-CellRefs.py --data {data} --plugins {plugins} --cell <each room>' ($r.Got -and
         $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and
-        (@($r.Got.arguments) -join ' ') -ceq '--data {data} --cell 803:Dawnguard.esm --cell 4401b:Skyrim.esm')
+        (@($r.Got.arguments) -join ' ') -ceq '--data {data} --plugins {plugins} --cell 803:Dawnguard.esm --cell 4401b:Skyrim.esm')
     Yes 'L11 scripts/dev/List-CellRefs.py takes --cell' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--cell'"))
     $r = Run @('-Lister', 'CellRefs', '-Cell', $cells, '-Near', $spot)
@@ -162,8 +166,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     $models = 'Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif,Effects/FXfireWithEmbers03.nif'
     $r = Run @('-Lister', 'ModelNodes', '-Models', $models)
-    Yes 'L8 ModelNodes runs scripts/dev/List-ModelNodes.py --data {data} --models <the paths>' ($r.Got -and
-        $r.Got.script -ceq 'scripts/dev/List-ModelNodes.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --models ' + $models))
+    Yes 'L8 ModelNodes runs scripts/dev/List-ModelNodes.py --data {data} --plugins {plugins} --models <the paths>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-ModelNodes.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --models ' + $models))
     Yes 'L7 ModelNodes reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     Yes 'L8 scripts/dev/List-ModelNodes.py is in the repository and has --models' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-ModelNodes.py') -Raw).Contains("'--models'"))
@@ -238,11 +242,12 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
             $opens = @($opens | Where-Object { $_ -ne 'game/data/npc-population.json' })
         }
         $loose = @($opens | Where-Object { $tracked -notcontains $_ })
+        if ($text -match "'records',\s*'load-order\.json'") {
+            Yes "L13 $tool is given the server's own load order, not the one main records" (
+                (@($r.Got.arguments) -join ' ') -match '--plugins \{plugins\}')
+        }
         Yes "L6 $tool opens no file of game/data that git does not hold$(if ($loose.Count) { ' (' + ($loose -join ', ') + ')' })" ($loose.Count -eq 0)
     }
-    $cellRefs = Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw
-    Yes 'L6 List-CellRefs.py reads the load order the commit records' ($cellRefs.Contains("os.path.join(ROOT, 'records', 'load-order.json')") -and
-        (& git -C $repo ls-files -- records/load-order.json) -ceq 'records/load-order.json')
 
     $verbs = Get-Content -LiteralPath (Join-Path $repo 'scripts/vps/gate/verbs.json') -Raw | ConvertFrom-Json
     $rule = $verbs.verbs.'List-GameData'.params.Lister
