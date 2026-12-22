@@ -975,6 +975,11 @@
     common goods, and the ten of the catalogue and 'general' always stay.
   */
   var START_THEMES = THEMES.slice(), START_GOODS = GOODS.map(function (row) { return row.themes ? row.themes.slice() : null; });
+  // Whether a good began in a theme. A body goes by this, not by what staff
+  // set: it carries what fits its kind, wherever it stands (#8604), and a
+  // theme emptied for its places leaves no body empty (#6715).
+  GOODS.forEach(function (row, i) { row.began = START_GOODS[i]; });
+  function startsIn(row, theme) { return !!row.began && row.began.indexOf(theme) >= 0; }
   var THEME_NAMES = { general: 'Mixed', bandit: 'Bandit hold', mine: 'Mine', barrow: 'Draugr barrow', falmer: 'Falmer warren', dwemer: 'Dwemer ruin',
     vampire: 'Vampire lair', warlock: 'Warlock lair', forsworn: 'Forsworn camp', den: 'Animal den', sewer: 'Sewer' };
   function themesWrong(doc) {
@@ -1842,7 +1847,7 @@
   }
   function fitsBody(row, fit) {
     return fit.also.indexOf(row.desc) >= 0 ||
-      !!fit.theme && Array.isArray(row.themes) && row.themes.indexOf(fit.theme) >= 0;
+      !!fit.theme && startsIn(row, fit.theme);
   }
 
   function supplyExact(tier, kind) {
@@ -1960,7 +1965,7 @@
   function draugrPile(tier) {
     var rows = GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && row.desc !== BONE_MEAL &&
-        Array.isArray(row.themes) && row.themes.indexOf('barrow') >= 0;
+        startsIn(row, 'barrow');
     });
     var rest = 0;
     var out = rows.map(function (row) {

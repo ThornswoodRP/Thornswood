@@ -96,12 +96,19 @@ yes('C7 a place goes into it (' + r.text + ')', r.ok && L().themeOf(barrow) === 
 yes('C8 a room that has no tier is no place', act('place', { cell: '3c:skyrim.esm', theme: 'giantcamp' }).ok === false);
 yes('C9 a theme with places cannot go', act('themegone', { theme: 'giantcamp' }).ok === false && !!T('giantcamp'));
 act('good', { theme: 'giantcamp', desc: ore, on: true });
+const falmerGoods = T('falmer').goods.slice();
+falmerGoods.forEach(desc => act('good', { theme: 'falmer', desc, on: false }));
+const bodies = Array.from({ length: 300 }, (_, i) => i % 2 ? L().rollBody(false, Math.random, null, 'falmer') : L().rollDrop('falmer', 1, Math.random));
+yes('C11 a theme emptied for its places leaves no body of its kind empty, or with goods that do not fit it (#8604)', falmerGoods.length > 0 && T('falmer').goods.length === 0 &&
+  bodies.every(b => (b.gold > 0 || b.items.length > 0) && b.items.every(x => falmerGoods.indexOf(x.desc) >= 0)));
+act('themegone', { theme: 'falmer' });
 
 // ---------------------------------------------------------- D. a restart --
 const coins = () => ((w.row(JORDIS).inventory || {}).entries || []).filter(e => e.baseId === 0xf).reduce((n, e) => n + e.count, 0);
 act('tier', Object.assign({}, tier4, { chest: { gold: [900, 900], items: [0, 0] } }));
 const had = coins();
 w.activate(CHEST, JORDIS); w.run(1000);
+w.say(JORDIS, '/loot all'); w.run(1000); // what the pick list's Take all sends (#8989)
 yes('D1 a chest in a tier 4 place pays what was set (' + (coins() - had) + ' gold)', coins() - had === 900);
 r = act('tier', Object.assign({}, tier4, { chest: { gold: [50, 50], items: [1, 1] }, end: { gold: [60, 60], items: [1, 1] } }));
 yes('D2 the tier is cut, and the most a chest was ever set to is kept', r.ok && L().rollPile(4, 'chest').gold === 50 && kept().most.chest === 900);

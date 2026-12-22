@@ -285,8 +285,9 @@ Staff, World, Themes and loot: each tier's three piles (gold and how many
 things) and its end chest's chances of a spell tome and a rare piece, what each theme
 below gives, and which theme a place has. A new theme starts with the
 common goods. The next chest that is opened pays by it, and the door
-panel says it. The end chest's gear, and the tome or rare piece it always
-holds, are rules and are not on the page. What is set is kept in
+panel says it. The end chest's gear, the tome or rare piece it always
+holds, and what each kind of body carries are rules and are not on the
+page. What is set is kept in
 `private/dungeon-loot-set.json`, with the most gold a chest was ever set
 to, so a pile reserved before a tier was cut is still good. If the file
 cannot be read, the rewards stop and the page says so.
