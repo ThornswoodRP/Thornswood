@@ -97,10 +97,16 @@ yes('B2 the rest a piece costs, the craft floor, the party bonus, the study work
 const ACCESS = JSON.parse(/const BENCH_ACCESS = (\{.*\});/.exec(gm)[1]);
 const BUILD = require(path.join(REPO, 'scripts', 'dev', 'Build-ProfessionGuides.js'));
 const benchMiss = [];
+// A class's own row (#4675: a Hunter grinds bone meal at the grain mill) is
+// the class's work, not a profession half's, so it is on no half's page.
+const CLASS_WORK = recipes.classWork || {};
+const classOf = {};
+Object.keys(CLASS_WORK).forEach(function (k) { classOf[CLASS_WORK[k].cls] = true; });
 Object.keys(ACCESS).forEach(function (id) {
   const bench = ACCESS[id];
   if (bench.shut) return;
   Object.keys(bench.halves || {}).forEach(function (h) {
+    if (classOf[h] && !halvesHere[h]) return;
     const words = BUILD.BENCH_WORDS[bench.name];
     const got = (halvesHere[h] && halvesHere[h].benches) || [];
     if (!got.some(function (x) { return x[0] === words; })) benchMiss.push(h + ' ' + bench.name);

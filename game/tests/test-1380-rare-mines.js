@@ -144,7 +144,9 @@ function world(opts) {
     SWING_MS: 2500,
     SWING_LAND_MS: 900,
     SWING_MINE: 'IdlePickaxeEnter',
-    swing: function (a, anim, done) { done(); }
+    swing: function (a, anim, done) { done(); },
+    // The swing in the air the pick's lift marks (#9512); nothing here reads it.
+    pickUp: function () { }
   };
   const keys = Object.keys(stubs);
   const fn = new Function(keys.join(', '), depositAll + '\n' + mineSrc +
