@@ -204,9 +204,20 @@ function standIn(root, break_, shipsLocked) {
   // The engine's own locks, kept in the world's change forms over a restart
   // (#9062): the stables' pair of doors is one lock, and the cell its own,
   // as the game ships it until a guard turns it.
+  // Like the engine, the running server holds what it turned and writes it
+  // only once it is asked to stop (stop.json, #9056, serverStop.ts): a
+  // server ended by its process being killed loses it, as the real one
+  // lost the cell's lock on 22 Dec.
   const locksFile = path.join(root, 'world', 'locks.json');
-  function locks() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
-  function setLock(k, on) { const l = locks(); l[k] = on; fs.mkdirSync(path.dirname(locksFile), { recursive: true }); fs.writeFileSync(locksFile, JSON.stringify(l)); }
+  let unwritten = {};
+  function written() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
+  function locks() { return Object.assign(written(), unwritten); }
+  function setLock(k, on) { unwritten[k] = on; }
+  function writeLocks() {
+    fs.mkdirSync(path.dirname(locksFile), { recursive: true });
+    fs.writeFileSync(locksFile, JSON.stringify(Object.assign(written(), unwritten)));
+    unwritten = {};
+  }
   function stablesLocked() { return locks().stables === true; }
   function cellLocked() { const l = locks(); return Object.prototype.hasOwnProperty.call(l, 'cell') ? l.cell === true : defaultCellLocked; }
   // The voice port, as the gamemode reads it: from server-settings.json once
@@ -344,13 +355,41 @@ function standIn(root, break_, shipsLocked) {
     child0 = child;
     if (state.runs === 2 && break_ === 'forgets') { fs.rmSync(register, { force: true }); }
     if (state.runs === 2 && break_ === 'jail forgets') { fs.rmSync(lawFile, { force: true }); }
-    if (state.runs === 2 && break_ === 'cell forgets') { const l = locks(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
-    if (state.runs === 2 && break_ === 'lock forgets') { const l = locks(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
-    const poller = setInterval(() => { poll(); }, 50);
-    child.kill = () => { clearInterval(poller); setTimeout(() => { state.up = false; child.emit('exit', null, 'SIGTERM'); }, 5); };
+    if (state.runs === 2 && break_ === 'cell forgets') { const l = written(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    if (state.runs === 2 && break_ === 'lock forgets') { const l = written(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    child.pid = 50000 + state.runs;
+    const stopFile = path.join(root, 'data', 'stop.json');
+    let ended = false;
+    const end = (code, signal) => { if (ended) { return; } ended = true; clearInterval(poller); state.up = false; child.emit('exit', code, signal); };
+    // serverStop.ts: stop.json naming this process ends it between two ticks,
+    // 0 once every save is written, 1 when they could not all be.
+    const asked = () => {
+      let pid = null;
+      try { pid = JSON.parse(fs.readFileSync(stopFile, 'utf8')).pid; } catch (e) { return; }
+      if (pid !== child.pid || break_ === 'stop ignored') { return; }
+      state.stopsAsked = (state.stopsAsked || 0) + 1;
+      fs.rmSync(stopFile, { force: true });
+      child.stdout.emit('data', '[thornswood] stopping (stop.json asked): no more ticks, writing every save first\n');
+      if (break_ === 'saves unwritten') {
+        unwritten = {};
+        child.stderr.emit('data', '[thornswood] stop: the saves could not all be written after 3 ms: the disk is full; the process ends\n');
+        setTimeout(() => end(1, null), 5);
+        return;
+      }
+      writeLocks();
+      child.stdout.emit('data', '[thornswood] stop: every save written in 3 ms (WritesCompleted, durable true); the process ends\n');
+      setTimeout(() => end(0, null), 5);
+    };
+    const poller = setInterval(() => { asked(); if (!ended) { poll(); } }, 50);
+    // Ending the process: what was not written yet is gone.
+    child.kill = () => { unwritten = {}; setTimeout(() => end(null, 'SIGTERM'), 5); };
     setTimeout(() => {
       child.stdout.emit('data', 'Using data dir \'data\'\n');
       if (break_ === 'no load') { child.stdout.emit('data', '[thornswood] gamemode did not load; the error is above\n'); return; }
+      if (break_ === 'closed') {
+        child.stdout.emit('data', '[thornswood] the NPCs did not start, so the server is closed to everybody until a load starts them: ' +
+          'Saved merchant ledger manifest cannot be verified\n');
+      }
       const said = break_ === 'other gamemode' ? 'f'.repeat(40) : blob;
       child.stdout.emit('data', 'gamemode.js is git blob ' + said + ', 40 bytes\r\n[thornswood] gamemode client scripts ab');
       child.stdout.emit('data', 'cd (3), the first load in this process\n');
@@ -623,6 +662,11 @@ function standIn(root, break_, shipsLocked) {
 
 // The voice files the bot part carries, as merge-release.yml puts them in.
 const VOICE = path.join(ROOT, 'voice');
+// The voice service's start is a process coming up, as slow as the runner
+// is busy: a gate share's 4 cores at 100% once took it past the 4 s step
+// clock these cases use for what they break (the queue run of 22 Dec,
+// 06:50 UTC). Its wait ends at its listening line; this only bounds a hang.
+const VOICE_MS = 60000;
 const NO_VOICE = path.join(TMP, 'a bot part with no voice');
 fs.mkdirSync(NO_VOICE);
 
@@ -630,7 +674,7 @@ async function run(name, break_, settings) {
   const root = await folder(name, settings);
   const s = standIn(root, break_);
   const said = [];
-  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: (l) => said.push(l),
+  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: (l) => said.push(l),
                                  voiceFrom: break_ === 'no voice' ? NO_VOICE : VOICE });
   const one = { name, r, s, said, root, voiceDir: path.join(path.dirname(root), 'voice') };
   ran.push(one);
@@ -652,6 +696,11 @@ function failedAt(r, step) {
   // ------------------------------------------------------------------ whole
   const good = await run('good');
   yes('a good server passes the whole pass', good.r.ok === true);
+  // Both runs asked to stop by stop.json naming their own process (#9056):
+  // the restart's, and the pass's end. A run whose process was killed would
+  // have lost the cell lock turned just before, and kept would fail.
+  yes('  and both of its server runs were asked to stop by stop.json, as the box asks, not ended (' + (good.s.state.stopsAsked || 0) + ')',
+    good.s.state.stopsAsked === 2);
   yes('every step is a line: loads, login, relay, new, face, home, needs, claim, keys, stations, merchants, jail, saved, restart, loads back, kept',
     good.r.lines.map((l) => l.step).join(',') === 'loads,login,relay,new,face,home,needs,claim,keys,stations,merchants,jail,saved,restart,loads back,kept');
   yes('  and the merchants line says what the trader said', /Trading with Cook in Falkreath\. Purse 250\./.test((good.r.lines.find((l) => l.step === 'merchants') || {}).detail || ''));
@@ -726,6 +775,10 @@ function failedAt(r, step) {
 
   // ------------------------------------------------------------- broken
   yes('the gamemode does not load: FAIL on loads', failedAt((await run('noload', 'no load')).r, 'loads'));
+  const closed = await run('closed', 'closed');
+  yes('the gamemode closes the server because its NPCs did not start: FAIL on loads, with the reason, before a bot joins',
+    failedAt(closed.r, 'loads') && /closed the server: the NPCs did not start.*merchant ledger manifest/.test(closed.r.lines[0].detail) &&
+    closed.r.lines.length === 1);
   const novoice = await run('novoice', 'no voice');
   yes('a bot part with no voice service: FAIL on loads, before the server is started, saying so',
     failedAt(novoice.r, 'loads') && novoice.s.state.runs === 0 && /carries no voice service/.test(novoice.r.lines[0].detail));
@@ -806,6 +859,12 @@ function failedAt(r, step) {
     failedAt(nomaster.r, 'keys') && /no master key came with the deed: its pack holds \["Deed to Whiterun Stables, Whiterun"\]/.test(nomaster.r.lines.find((l) => !l.ok).detail));
   const unlocked = await run('unlocked', 'lock unsaved');
   yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' outside door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  const unwritten = await run('unwritten', 'saves unwritten');
+  yes('a server that cannot write its saves when asked to stop: FAIL on restart, with its exit code and what it said',
+    failedAt(unwritten.r, 'restart') && /ended with \{"code":1,"signal":null\}, not 0 with every save written: .*the saves could not all be written after 3 ms: the disk is full/.test(unwritten.r.lines.find((l) => !l.ok).detail));
+  const ignored = await run('ignored', 'stop ignored');
+  yes('a server that does not stop when asked: FAIL on restart, saying it was ended and what it held was lost',
+    failedAt(ignored.r, 'restart') && /did not end within 4 s of being asked to stop by .*stop\.json, so it was ended, and the saves it held were lost/.test(ignored.r.lines.find((l) => !l.ok).detail));
   const lockforgets = await run('lockforgets', 'lock forgets');
   yes('the lock gone after the restart: FAIL on kept, saying the door opened',
     failedAt(lockforgets.r, 'kept') && /the stables' door opened, or the engine said it is unlocked, so its lock was lost/.test(lockforgets.r.lines.find((l) => !l.ok).detail));
@@ -838,7 +897,7 @@ function failedAt(r, step) {
     const root = await folder('noledger');
     fs.rmSync(path.join(root, 'private', 'merchant-ledger.initialized'));
     const s = standIn(root, null);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a copy with no merchant ledger mark: FAIL on merchants, naming the file and who copies it, before any door is pressed',
       failedAt(r, 'merchants') && /no merchant-ledger\.initialized in its private folder, so the NPC runtime does not start; the deploy agent copies them/.test(r.lines.find((l) => !l.ok).detail) &&
       !s.sent.some((m) => m.t === 20 && m.worldOrCell === 0x3a184));
@@ -884,7 +943,7 @@ function failedAt(r, step) {
     // unlocked across the restart.
     const root = await folder('shippedlocked');
     const s = standIn(root, null, true);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a cell door the plugins place locked passes too, leaving it unlocked across restart',
       r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/unlock,/lock,/unlock,/joinpass,/doorlook,/deeds' &&
       botPass.cellOn(root, {}) === false &&

@@ -139,7 +139,7 @@ inside one of the temples the wake uses, which sets breaks and clears
 a crooked heal. A remedy closes a cut the way a bandage does,
 clears one ordinary disease, wound fever first, and ends a hangover
 (see [Drink](drink.md)). A hangover counts as something to tend, so
-the H line and Tend their wounds are offered for it too.
+the H line and Treat are offered for it too.
 
 Your own wounds are tended from the inventory: while you have one
 somebody could tend, a line at the bottom names H, and H opens a panel
@@ -190,7 +190,7 @@ Wreck staggered people who were down), a hit's recoil, a jump, a
 sprint, a change of stance. Their own game now refuses those while they
 are down, Break and Wreck pass people who are down by, and the pose is
 played again only after a load, not at every outdoor cell, which threw
-a crawling body flat again (#7705). Help them up, on Tend their wounds, needs nothing in hand;
+a crawling body flat again (#7705). Help them up, on Treat, needs nothing in hand;
 somebody else's bandage from the same panel, a healing spell landing on
 them, or a healing potion they drink, bought or brewed at a lab (#6407),
 stands them up as well, at 25%, or what they have if that is more. Their

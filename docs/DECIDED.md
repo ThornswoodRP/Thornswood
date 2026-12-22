@@ -457,6 +457,17 @@ link, and the old line goes.
   themes and loot tiers and may change anybody's. It sits beside the dungeon
   doors and loot of #8088, which are unchanged. 14 Dec 2026, Patrick's
   answers on the Server Mechanics package page.
+- **Fishing is the Server Mechanics package's, in place of our press on the
+  water; our fish traps stay.** Only Fishers fish, and nobody else can buy a
+  fishing skill. A Fisher holds the first for nothing. The spots are the
+  plugin's and the ones staff place, and the fishing levels come at about 10,
+  30, 60 and 100 catches. A better pole brings up more rare fish, and a change
+  of class takes the skills and gives their points back. Crafters can make the
+  plugin's fishing outfit and fish tanks; its own rods can't be made or found,
+  and its woman in Riften isn't there. 21 Dec 2026, Patrick's answers on the
+  report page (q-ui-fishing, q-fish-spots, q-fish-fisher-free, q-fish-levels,
+  q-fish-poles, q-fish-skills-change, q-fish-plugin-extras),
+  [#9809](https://github.com/ThornswoodRP/Thornswood/issues/9809).
 - **An apprentice ranks 1.5 times as fast while the master is within 10 m.**
   22 Oct 2026,
   [#3171](https://github.com/EvilPatrick06/Thornswood/issues/3171#issuecomment-6335271317).
@@ -475,6 +486,11 @@ link, and the old line goes.
   Fishing): the gamemode's one staff test decides it, and the site needs no
   separate Gamemaster list. Escape twice still opens Skyrim's own menu. 15
   Dec 2026, Patrick's answer in the Claude Code session.
+- **The skill tree is as drawn: Body, Combat, Magic, Stealth and Unlocks,
+  and every skill takes 5 points like Body.** Only staff reset a tree.
+  Patrick's answers on the UI redesign page, 16 Dec 2026 (the tree as
+  drawn) and 18 Dec 2026 (5 points a skill, staff reset),
+  [#9823](https://github.com/ThornswoodRP/Thornswood/issues/9823).
 - **A new character is guided by both a short guide on the K panel and a
   short NPC quest in the start town.** 22 Oct 2026,
   [#3166](https://github.com/EvilPatrick06/Thornswood/issues/3166#issuecomment-6335272144).
@@ -524,6 +540,47 @@ link, and the old line goes.
   published under new IDs, and the old IDs are retired, so a parcel held under
   one goes to staff recovery.** (dec_8FzYKRdn6WnvL9dqIZZdpw) 6 Dec 2026,
   [#8205](https://github.com/ThornswoodRP/Thornswood/issues/8205#issuecomment-7468936053).
+- **Jobs stay specialised so people rely on each other.** Nobody gets a
+  little of every trade to survive: only Gatherers pick plants and only
+  Hunters loot animals. 20 Dec 2026, Patrick's answer on his report page,
+  [#9576](https://github.com/ThornswoodRP/Thornswood/issues/9576#issuecomment-7892961424).
+- **There is no Operative, and Enchanter is a profession.** 16 Dec 2026,
+  Patrick, on the designer's profession list.
+- **Carpenter takes over from Woodworker: furniture, bows, arrows and the
+  other woodwork. Walls, roofs and doors stay open to anybody. Woodcutting is
+  a class that chops wood and works the kiln.** 20 Dec 2026, Patrick's
+  answers on his report page,
+  [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572#issuecomment-7893069715).
+- **Horse riding, lockpicking and pickpocketing are skills bought with skill
+  points.** 16 Dec 2026, Patrick, on the designer's profession list
+  ([#9273](https://github.com/ThornswoodRP/Thornswood/issues/9273),
+  [#9274](https://github.com/ThornswoodRP/Thornswood/issues/9274)).
+- **A class or a profession can be changed at any time: the first change is
+  free, later ones cost 5, 10, 15 skill points and so on. The work count
+  starts again and the tree is kept; the points the old pick placed come
+  back as free points, and the new pick places none.** 16 and 20 Dec 2026,
+  Patrick's answers on his report page,
+  [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7893069414).
+- **Swapping your profession's half counts as the change; the old
+  profession's recipes and spells go with it; your outside trades stay as
+  they are.** 16 Dec 2026, Patrick's answers on the UI questions (U32, U33,
+  U34), [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573).
+- **A profession change cannot be into a profession that owns one of your
+  outside trades; a Master can still end an outside trade they taught;
+  changing back to a profession gives back only the spell points still
+  unspent.** 22 Dec 2026, Patrick's answers on his report page,
+  [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7935811920).
+- **A Master takes the sister half to Advanced and no further, teaches up to
+  two halves of other professions at novice, and teaches one other class at
+  novice. Nothing else is taught past novice.** 20 Dec 2026, Patrick's
+  answer on his report page,
+  [#9574](https://github.com/ThornswoodRP/Thornswood/issues/9574#issuecomment-7893069557).
+- **Creation does not suggest which class feeds a profession.** 20 Dec
+  2026, Patrick's answer on his report page.
+- **An undead plague after the war and the Dragon Crisis is part of the
+  lore, and the undead it left in the open stay dead once killed.** 20 Dec
+  2026, Patrick's answer on his report page,
+  [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
 
 ## The site
 
@@ -853,6 +910,11 @@ issue where the card did.
 
 ### Builds and releases
 
+- **A hotfix gets a path of its own in the new releases:** the live build plus
+  the one fix, with Patrick's approval, and nothing else goes along
+  (q-hotfix-path). Dev does not run it: the box tries it on a copy of the
+  live server (q-9810-hotfix-dev). 21 Dec 2026,
+  [#9810](https://github.com/ThornswoodRP/Thornswood/issues/9810).
 - **The version comes from the build** (the date and the run), so there are no
   number pull requests (q-p07-build-version). 31 Oct 2026,
   [#5179](https://github.com/ThornswoodRP/Thornswood/issues/5179).
@@ -1285,6 +1347,12 @@ issue where the card did.
   logging back in keep it there, and /unpk brings it back.**
   (q-7475-soul-cairn-pk) 29 Nov 2026,
   [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
+- **Staff can hold one character in the Misty Grove or Pelagius' Mind for a
+  set time instead of a ban. The time runs on the real clock, like /ban;
+  dying and /stuck leave them there, staff can end it early, and then they go
+  back to where they were taken from.**
+  (q-9767-realm-sentence) 21 Dec 2026,
+  [#9812](https://github.com/ThornswoodRP/Thornswood/issues/9812).
 
 ## Kept, after being asked
 

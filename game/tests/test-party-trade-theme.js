@@ -18,7 +18,8 @@
 // thornswood-skills.js and the journal's, party's and trade's by running them,
 // and holds party to the K panel value for value and to the journal where the
 // K panel has no rule of the same kind (section heads, small print). If the K
-// panel's theme moves, this says the party window has not followed.
+// panel's theme moves, this says the party window has not followed. Both, and
+// the journal, are drawn in the colours picked under Settings, Look.
 //
 // THE TRADE WINDOW IS WHERE ITEMS CHANGE HANDS. A restyle that shrank or hid a
 // button, a quantity or Agree would be a real defect, so every button's and
@@ -376,7 +377,7 @@ const P = rules(party.css);
   yes('with the title, the body and the foot, in that order',
       (P['#ts-party .panel'] || {})['grid-template-rows'] === 'auto 1fr auto');
   yes('online is lit in the K panel\'s green for what is yours, and offline is not',
-      (P['#ts-party .dot.on'] || {}).background === '#7fb877' &&
+      (P['#ts-party .dot.on'] || {}).background === 'var(--ok,#7fb877)' &&
       (P['#ts-party .dot'] || {}).background !== (P['#ts-party .dot.on'] || {}).background);
 
   sizes('the party window', P, [
@@ -407,7 +408,7 @@ const P = rules(party.css);
   yes('the ids the script reads are all there', ['#ts-party-sub', '#ts-party-body', '#ts-party-foot', '#ts-party-close']
       .every(function (s) { return !!pr.querySelector(s); }));
   yes('the title still counts the friends', pr.querySelector('#ts-party-sub').textContent === '3 friends');
-  yes('the foot still says how to close it', /Escape or P closes this/.test(pr.querySelector('#ts-party-foot').textContent));
+  yes('the foot still says how to close it', /Escape closes this/.test(pr.querySelector('#ts-party-foot').textContent));
   yes('the classes it draws with are all still styled', ['.row', '.dot', '.dot.on', '.tag', '.tag.p', '.tag.m', '.ask', '.note', '.none', 'button.go']
       .every(function (c) { return !!P['#ts-party ' + c]; }));
   const close = pr.querySelector('#ts-party-close');

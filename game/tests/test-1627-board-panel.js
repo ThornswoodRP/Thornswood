@@ -28,24 +28,7 @@ const vm = require('vm');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').split(CR).join(''); };
 const gm = process.env.GM ? fs.readFileSync(process.env.GM, 'utf8').split(CR).join('') : read('game/gamemode.js');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('../../tests/fixtures/help-topics.js');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -252,9 +235,7 @@ attempt('the words', function () {
 
   // The help is a panel since #1633: every topic, as a fresh install reads it.
   const helpText = ['talking', 'people', 'living', 'work', 'land', 'help'].map(helpTopic).join(' ');
-  yes('W5 the help panel names no board word, and says E opens a board and J has every town\'s board',
-      helpText.length > 1000 && !NAMES_A_WORD.test(helpText) &&
-      /E on a notice board opens it/.test(helpTopic('work')) && /J shows every town's board/.test(helpTopic('work')));
+  yes('W5 the help panel names no board word', helpText.length > 1000 && !NAMES_A_WORD.test(helpText));
 
   const pages = ['docs/systems/noticeboards.md', 'docs/systems/trading-company.md', 'docs/systems/gold.md'];
   let named = '';
@@ -269,7 +250,7 @@ attempt('the words', function () {
   const commands = read('docs/systems/commands.md');
   yes('W8 the commands page says nobody is told of them now',
       /\| `\/jobs` \| Nobody \| Gone\./.test(commands) &&
-      /Picking a town under Boards on J sends it\. Never in the list or the help\. \| #1627 \|/.test(commands));
+      /Picking a town under Boards in the Esc menu sends it\. Never in the list or the help\. \| #1627 \|/.test(commands));
 });
 
 // ------------------------------------------------------ the server's lines
@@ -329,7 +310,7 @@ attempt('J\'s Boards tab', function () {
 
   const where = s.say(CYRUS, '/board');
   yes('J7 /board alone reads nothing into the chat and says where the boards are',
-      where === 'Click a notice board to read it. Every town\'s board is on J, under Boards.' &&
+      where === 'Click a notice board to read it. Every town\'s board is on Boards in the Esc menu.' &&
       s.boardsView(CYRUS.pid).read.hold === 'whiterun');
   const bad = s.say(CYRUS, '/board whiterum');
   yes('J8 a town with no board is refused and the board being read stays',

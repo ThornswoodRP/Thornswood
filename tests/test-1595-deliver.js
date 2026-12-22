@@ -331,7 +331,7 @@ attempt('the words', function () {
   const pages = read('docs/systems/noticeboards.md');
   yes('W4 the page names the form and the key, and tells nobody to type a letter\'s line',
       /Write a letter, with who it is for and the\s+words/.test(pages) &&
-      /E, Hand over the letter/.test(pages) && !/`\/letter|`\/deliver/.test(pages));
+      /E, Hand over a letter/.test(pages) && !/`\/letter|`\/deliver/.test(pages));
   const commands = read('docs/systems/commands.md');
   yes('W5 the commands page says nobody is told of /deliver, and has no /letter row',
       /\| `\/deliver <id>` \| Anybody \|[^\n]*\| Nowhere\.[^\n]*Never in the list or the help\. \| #1595 \|/.test(commands) &&
@@ -394,8 +394,8 @@ attempt('the look prompt', function () {
       rig({ activate: 19 }).name() === 'E');
 
   const drawPrompt = slice(front, '  function drawPrompt(row) {', '\n  }\n');
-  yes('P10 the prompt draws Hand over the letter only for a row the server marked, and redraws when the mark moves',
-      !!drawPrompt && /\(row\.d \? keyRow\('Letter', 'Hand over the letter', false\) : ''\)/.test(drawPrompt) &&
+  yes('P10 the prompt draws Hand over a letter only for a row the server marked, and redraws when the mark moves',
+      !!drawPrompt && /\(row\.d \? keyRow\('Letter', LOOK_LABELS\.Letter, false\) : ''\)/.test(drawPrompt) &&
       /'\|' \+ \(row\.d \|\| 0\)/.test(drawPrompt));
   const keys = slice(front, "  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n');
   const at = keys ? keys.indexOf('if (lookActionPress(e)) return;') : -1;

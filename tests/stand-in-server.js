@@ -136,7 +136,8 @@ const ENGINE_METHODS = [
   // CraftingEditorApi.cpp): the Esc menu's damage and recipe tabs, and the dungeons.
   'getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
   'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
-  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
+  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence',
+  'beginObservation', 'renewObservation', 'endObservation', 'supportsDetachedObservation', 'isObservationActive'
 ];
 /*
   The realm's game clock, as the engine keeps and answers it (GameClock.h
@@ -588,6 +589,7 @@ function world(opts) {
   let madeNeighbors = new Set();
   let online = [];               // actor ids, by user id order
   let users = new Map();         // actor -> user id
+  let observations = new Map(); // the native observation lease, per observing actor
   let nextUser = 0;
   let nextPlaced = 0xff100000;
   let waiting = [];              // lines on the voice service for /commands
@@ -714,7 +716,43 @@ function world(opts) {
       throw new Error('formId must be a uint32 integer');
     }
   }
+  // The native observation lease models authority and restoration in the
+  // stand-in. The camera rendering itself is exercised by the fork tests.
+  function canObserve(owner, target, detached) {
+    const a = store.get(owner), b = store.get(target);
+    const visible = b && b.thornswoodStaffVisible;
+    return owner !== target && target >= 0xff000000 && a && b &&
+      a.type === 'NPC_' && b.type === 'NPC_' && a.profileId > 0 && b.profileId > 0 &&
+      online.includes(owner) && online.includes(target) && !a.isDead && !b.isDead &&
+      !a.isDisabled && !b.isDisabled && !(visible && visible.invisible) &&
+      (detached || near(owner, target, 8192));
+  }
   const impl = {
+    supportsDetachedObservation: function () { return true; },
+    isObservationActive: function (owner) { return observations.has(owner); },
+    beginObservation: function (owner, target, detached = false) {
+      if (observations.has(owner) || observations.size >= 8 || !canObserve(owner, target, detached)) return false;
+      const actor = store.get(owner);
+      observations.set(owner, { target, detached, ownerLife: runtimeIdentity(owner), targetLife: runtimeIdentity(target),
+        cell: actor.worldOrCellDesc, pos: actor.pos.slice(), expires: clock + 3000, closing: false });
+      return true;
+    },
+    renewObservation: function (owner, target) {
+      const lease = observations.get(owner), actor = store.get(owner);
+      if (!lease || lease.closing || lease.expires <= clock || lease.target !== target ||
+          !canObserve(owner, target, lease.detached) || lease.ownerLife !== runtimeIdentity(owner) ||
+          lease.targetLife !== runtimeIdentity(target) || lease.cell !== actor.worldOrCellDesc ||
+          lease.pos.some(function (value, i) { return value !== actor.pos[i]; })) return false;
+      lease.expires = clock + 3000;
+      return true;
+    },
+    endObservation: function (owner) {
+      const lease = observations.get(owner);
+      if (!lease || lease.closing) return false;
+      if (lease.detached && online.includes(owner)) lease.closing = true;
+      else observations.delete(owner);
+      return true;
+    },
     get: function (id, k) {
       godModeFormId(id, k);
       id = id >>> 0;
@@ -1323,7 +1361,23 @@ function world(opts) {
   // --------------------------------------------------------- a process --
   let proc = null;
   let reloads = 0;
+  /*
+    The emote powers (#4577): lesser powers of Thornswood-Content.esp that
+    the gamemode puts on every character (EMOTE_POWERS in its character
+    block), so the engine's spell checks find them the way the server finds
+    them in the content plugin: SPEL records whose SPIT names a lesser power
+    (type 3 at offset 8, WAVE_POWER in scripts/mods/Add-ContentRecords.py).
+  */
+  function declareEmotePowers() {
+    const m = /\bvar EMOTE_POWERS = (\[[^\]]*\]);/.exec(fs.readFileSync(SRC, 'utf8'));
+    const list = m ? JSON.parse(m[1].replace(/'/g, '"')) : [];
+    const spit = [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0].concat(new Array(24).fill(0));
+    list.forEach(function (desc) {
+      if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, 'SPEL', { fields: [{ type: 'SPIT', data: { bytes: spit } }] }); }
+    });
+  }
   function boot() {
+    declareEmotePowers();
     if (STARTS_NPCS && !castDeclared) {
       castDeclared = true;
       const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
@@ -1466,6 +1520,7 @@ function world(opts) {
     for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
     const was = online.slice();
     online = [];
+    observations.clear();
     boot();
     return { loaded: w.loaded(), wasOnline: was };
   };
@@ -1514,9 +1569,14 @@ function world(opts) {
     return true;
   };
   /* A person disconnects: what they held open closes, they leave onlinePlayers. */
+  w.observationRestored = function (owner) {
+    const lease = observations.get(owner);
+    if (lease && lease.closing) observations.delete(owner);
+  };
   w.leave = function (actorId) {
     actorId = actorId >>> 0;
     online = online.filter(function (a) { return a !== actorId; });
+    observations.delete(actorId);
     for (const [ref, who] of occupant) {
       if (who === actorId) { occupant.delete(ref); const r = store.get(ref); if (r) { r.isOpen = false; } }
     }
@@ -2018,6 +2078,12 @@ function checks() {
         // world whose start failed has checked a closed server. Says why (#8124).
         const npcs = w.logged(/NPC server runtime failed to start/);
         c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
+        // Guild work, kill jobs and their staff commands are custom-quests.ts,
+        // which says so and goes without when its start throws: two help
+        // entries for one command and role stopped it on every server from
+        // #9328 on, and no check here saw it.
+        const quests = w.logged(/custom quests failed to start/);
+        c.yes('Y guild work started' + (quests.length ? ': ' + quests[0] : ''), quests.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +

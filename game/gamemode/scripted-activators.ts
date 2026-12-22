@@ -200,6 +200,9 @@ const FISH_TUNING = {
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
 
+/* The fishing supplies of the package's fishing (fishing.ts): where E casts a line. */
+const FISHING_SPOT_BASES = ['806', '89f', '8a6', '8d0', '8d1'].map(id => id + ':ccBGSSSE001-Fish.esm');
+
 // The staff rule page edits the same live tuning used by catches and traps.
 globalThis.__thornswoodFishingRules = FISH_TUNING;
 
@@ -1451,7 +1454,7 @@ function collectFishTrap(actorId, refrId) {
   if (refusal) { return { ok: false, line: refusal }; }
 
   // The catch is the fisher's rank's pair for this water, with the season's
-  // share (#3144), as a cast at it is.
+  // share (#3144).
   const step = rankStep(actorId, 'fisher');
   const pair = FISH_TUNING.yieldByStep[step] || FISH_TUNING.yieldByStep[0];
   let got = caught ? randInt(pair[0], pair[1]) : 0;
@@ -1515,6 +1518,19 @@ function waterLine(actorId, refrId, baseDesc) {
   catch (e) { log('fish traps: the water line could not be written for', actorId.toString(16) + ':', String(e)); }
 }
 
+/* What E on a trap's water says: why no trap goes in here, or nothing when the line above offers one. */
+function trapSite(actorId, refrId, baseDesc) {
+  if (!withinResourceReach(actorId, refrId)) { return 'Come closer to this water.'; }
+  const caught = trapWater(refrId, baseDesc);
+  if (!caught) { return null; }
+  const refusal = trapRefusal(actorId, caught);
+  if (refusal) { return refusal; }
+  const ref = waterRef(refrId), set = fishTrapsOf(actorId);
+  if (set.some(function (t) { return t.ref === ref; })) { return null; }
+  if (set.length >= FISH_TRAP_MAX) { return 'All ' + FISH_TRAP_MAX + ' of your fish traps are out.'; }
+  return holdsDesc(actorId, FISH_TRAP_DESC) ? null : 'This water takes a fish trap. A woodwright makes them.';
+}
+
 /* /trap and a water's id: what the lock key sends at the line above. */
 function trapCommand(parts, actorId) {
   const hex = String((parts && parts[1]) || '').toLowerCase();
@@ -1533,9 +1549,14 @@ function trapCommand(parts, actorId) {
 
 globalThis.__thornswoodTraps = { command: trapCommand, waterLine: waterLine };
 
+/*
+  A POLE IN A QUEST'S WATER: the pearl bed and the longfin. The ordinary
+  waters gave a pole their catch until the package's fishing took its place
+  (fishing.ts, 21 Dec 2026); they are the fish traps' now (trapSite above).
+*/
 function fish(actorId, refrId, baseDesc) {
   if (!isFish(baseDesc)) return null;
-  if(baseDesc==='154a5:Thornswood-Content.esp') {
+  if(baseDesc===LONGFIN_WATER) {
     const quests=globalThis.__thornswoodQuests;
     if(!quests || typeof quests.longfinScarce!=='function')return 'This longfin water is unavailable for now.';
   }
@@ -1606,49 +1627,21 @@ function fish(actorId, refrId, baseDesc) {
     return 'This water is fished out for now. ' + waitWord(waitMs / 1000) + ' to go.';
   }
 
-  const pair = FISH_TUNING.yieldByStep[step] || FISH_TUNING.yieldByStep[0];
-  let got = randInt(pair[0], pair[1]);
-  // addItem answers false in one case only, which is idOf returning 0 because
-  // the plugin that owns the produce is not in the load order. The same
-  // sentence the seams say for the same fault, because sending somebody off to
-  // empty their pack over a broken build is the wrong answer twice.
   const source=globalThis.__thornswoodQuestFishingRefs && globalThis.__thornswoodQuestFishingRefs[refrId];
   if(source && source!==baseDesc)return 'This pearl bed is unavailable for now.';
-  const longfin=baseDesc==='154a5:Thornswood-Content.esp';
-  const method=longfin?'longfinScarce':'fishScarce';
+  const longfin=baseDesc===LONGFIN_WATER;
+  if(!source && !longfin)return null;
   const unavailable=longfin?'This longfin water is unavailable for now.':'This pearl bed is unavailable for now.';
-  let result,selected=!!source || longfin;
-  if(selected) {
-    try {
-      const quests=globalThis.__thornswoodQuests;
-      if(!quests || typeof quests[method]!=='function')return unavailable;
-      result=quests[method](actorId,refrId);
-      if(!result || !result.ok)return result && result.text || unavailable;
-      got=result.count;
-    }catch(error){return unavailable;}
-  }else{
-    /*
-      The season's share of the catch (#3144), on ordinary water only: the
-      pearl bed and the longfin count what their quest hands over. A catch
-      that comes to nothing in winter still fishes the water out for its wait,
-      and is no piece of work.
-    */
-    const season=globalThis.__thornswoodSeason;
-    if(season && season.seasonYield)got=season.seasonYield(got);
-    if(got<=0) {
-      const word=season && season.yieldWord ? season.yieldWord() : '';
-      const empty=stock.take(refrId,span,()=>true);
-      if(!empty.ok)return 'This water is unavailable for now.';
-      return 'Nothing comes out of the water this time.' + (word ? ' ' + word : '');
-    }
-    result=stock.take(refrId,span,()=>addItemsAtomic(actorId,[{item:caught.produce,count:got}]));
-  }
-  if (!result.ok) {
-    return 'There is ' + caught.name + ' here and nothing in this load order to ' +
-           'put in your hands. Tell staff with /helpme.';
-  }
-  // A pearl bed's or a longfin water's catch is quest work, the quest's count.
-  if (!selected) { economyGathered(actorId, caught.produce, got); }
+  let result;
+  try {
+    const quests=globalThis.__thornswoodQuests;
+    const draw=quests && quests[longfin?'longfinScarce':'fishScarce'];
+    if(typeof draw!=='function')return unavailable;
+    result=draw(actorId,refrId);
+    if(!result || !result.ok)return result && result.text || unavailable;
+  }catch(error){log('Quest water',Number(refrId).toString(16),'refused:',String(error));return unavailable;}
+  // Quest work, the quest's count: no season and no hold economy.
+  const got=result.count;
   if(got>0)globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got);
   const rank = creditWork(actorId, 'fish');
   const worn = wearTool(actorId, 'fisher');
@@ -1661,10 +1654,8 @@ function fish(actorId, refrId, baseDesc) {
   */
   const doubled = String(caught.from).toLowerCase() === String(caught.name).toLowerCase();
   const where = doubled ? 'the water' : 'the ' + caught.from;
-  const season=selected ? null : globalThis.__thornswoodSeason;
-  const word=season && season.yieldWord ? season.yieldWord() : '';
   return 'You take ' + got + ' ' + caught.name + ' out of ' + where + '.' +
-         (word ? ' ' + word : '') + (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
+         (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
 }
 
 /**
@@ -2261,11 +2252,35 @@ function loot(actorId, refrId, baseDesc) {
   }
   const check = huntGate(actorId, refrId, baseDesc);
   if (check === null) return null;
+  if (check.outOfReach) logBodyOutOfReach(actorId, refrId);
   if (check.refusal) return check.refusal;
   // The body is worked in steps on the carcass panel (#9215, carcass.ts).
   const work = globalThis.__thornswoodCarcass;
   if (!work) return 'This carcass is unavailable for now.';
   return work.open(actorId, refrId, baseDesc);
+}
+
+/**
+ * Writes where the server has a body somebody pressed and was refused for
+ * reach (#9716). A game only lets E be pressed on what is in front of the
+ * person, so the person's place is where that game shows the body to within a
+ * press, and the distance is how far the two places for it are apart. The
+ * activity is what the server's runtime had the animal doing when it died:
+ * wandering, fighting or running away.
+ */
+function logBodyOutOfReach(actorId, refrId) {
+  try {
+    const person = mp.get(actorId, 'locationalData'), body = mp.get(refrId, 'locationalData');
+    const runtime = globalThis.__thornswoodNpcRuntime;
+    const status = runtime && runtime.getActorStatus ? runtime.getActorStatus(refrId) : null;
+    const place = at => at.pos.map(v => Math.round(v)).join(',') + ' in ' + at.cellOrWorldDesc;
+    log('carcass out of reach: body', Number(refrId).toString(16), 'at', place(body) + ',',
+        'pressed by', Number(actorId).toString(16), 'at', place(person) + ',',
+        Math.round(Math.hypot(...person.pos.map((v, i) => v - body.pos[i]))), 'apart, last activity',
+        status ? status.mode : 'unknown');
+  } catch (e) {
+    log('carcass out of reach: the places of body', Number(refrId).toString(16), 'could not be read:', String(e));
+  }
 }
 
 /**
@@ -2307,7 +2322,7 @@ function huntGate(actorId, refrId, baseDesc) {
 
   if (!isCarcass(baseDesc)) return null;
   const body = HUNTS_BY_BASE[baseDesc];
-  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.' };
+  if(!withinResourceReach(actorId,refrId)) return { refusal: 'Come closer to this carcass.', outOfReach: true };
   if(!globalThis.__thornswoodResourceStock) return { refusal: 'This carcass is unavailable for now.' };
 
   const refusal = classGate(actorId, 'loot');
@@ -2448,6 +2463,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // the creation block (activateInHall in character-creation.ts).
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
+  // The way out of a realm somebody is banished to (banish.ts, #9812).
+  const banish = globalThis.__thornswoodBanish;
+  const shutTo = banish ? banish.refuseDoor(refrId, casterRefrId) : '';
+  if (shutTo) { say(casterRefrId, shutTo); return false; }
 
   /*
     A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
@@ -2467,6 +2486,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
     if (piece) return false;
   }
+
+  // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
+  const angling = globalThis.__thornswoodFishing;
+  if (angling && angling.pressed(casterRefrId, refrId, baseDesc)) return false;
 
 
   /*
@@ -2857,8 +2880,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // account as well, so neither half of that depends on this line staying where
   // it is. Same arrangement as the crops two lines up, same reason.
   else if (isFish(baseDesc)) {
-    message = fish(casterRefrId, refrId, baseDesc);
-    // The lock key's line for a fish trap here (#4655), after the cast.
+    // A pole takes from the longfin water alone. Every other water is a fish
+    // trap's (#4655), set and taken up on the lock key's line.
+    message = baseDesc === LONGFIN_WATER ? fish(casterRefrId, refrId, baseDesc)
+      : trapSite(casterRefrId, refrId, baseDesc);
     waterLine(casterRefrId, refrId, baseDesc);
   }
   // Hanging game before the plants, for the same reason. All seven bases were
@@ -3075,6 +3100,8 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
+  // The plugin's own fishing quest never runs: the server casts the line (fishing.ts).
+  for (let i = 0; i < FISHING_SPOT_BASES.length; i++) { add(FISHING_SPOT_BASES[i]); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
       YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });
@@ -3118,124 +3145,5 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
   g.__thornswoodServerFirstTimer = setInterval(guard('serverFirstBases', tell), 1000);
   g.__thornswoodServerFirst = { bases: ids, tell: tell };
   log(ids.length, 'bases wait for the server before the client acts on them');
-})();
-
-/*
-  THE BASES THE DUNGEON PUZZLES BLOCK TURNS (#8106): every base a ring, a
-  pillar or a keyhole of a claw door stands on in the five masters, measured
-  7 Dec 2026 (the reader is in issues/8106.md in Ops), the ones whose own
-  record carries the game's script and the ones only the placed things on
-  them carry it on. Here and not in that block because the list below is
-  published when this block loads, before that one has.
-*/
-const PUZZLE_BASES = [
-  // keyholes
-  '4e2b2:Skyrim.esm', '4dac6:Skyrim.esm', '4dac7:Skyrim.esm', '4dac8:Skyrim.esm', '4dac9:Skyrim.esm',
-  '4daca:Skyrim.esm', '4dacb:Skyrim.esm', '4dacc:Skyrim.esm', '8cdcc:Skyrim.esm', '95576:Skyrim.esm',
-  '38d44:Dragonborn.esm',
-  // rings
-  '4e2ae:Skyrim.esm', '4e2b0:Skyrim.esm', '4e2b1:Skyrim.esm',
-  '50553:Skyrim.esm', '50554:Skyrim.esm', '50555:Skyrim.esm',
-  '5b35b:Skyrim.esm', '5b35c:Skyrim.esm', '5b35d:Skyrim.esm',
-  '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
-  '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
-  // pillars
-  'aa8ce:Skyrim.esm', 'f13ae:Skyrim.esm',
-  // Geirmund's activator lever owns this base, unlike the general levers.
-  'f13ac:Skyrim.esm'
-];
-
-/*
-  The bases this server answers for, published where the client can read them.
-
-  thornswood-front.js re-activates every ACTI it sees, because a handful of
-  vanilla handle and lever scripts never start under SkyMP. The client forwards
-  that second activation as well, so onActivate below ran twice for every press
-  on anything the server already handles: a quarry strike and then "the seam
-  needs 20 more seconds", a blessing removed and re-added.
-
-  The client cannot know which bases those are without being told, so it is
-  told. This goes into the same folder the client already fetches online.json
-  and the manifest from, as runtime form ids, which is exactly what the
-  client's getBaseObject().getFormID() hands back.
-*/
-(function publishServerBases() {
-  var ids = [];
-  var seen = {};
-  function add(desc) {
-    var id = idOf(desc);
-    // 0 means the plugin that owns it is not loaded, which is a different
-    // problem and not one this list should carry. Deduped because two keys
-    // resolving to one record would otherwise be sent twice.
-    if (id && !seen[id]) { seen[id] = true; ids.push(id); }
-  }
-  try {
-    add(STATIONS.saltQuarry);
-    for (var shrine in SHRINES) { add(shrine); }
-    for (var altar in FACTION_ALTARS) { add(altar); }
-    for (var handPlant in HARVESTS) { add(handPlant); }
-    // Every farm crop as well. A crop base missing from this list is pressed
-    // twice for every press: once by the person and once by the client
-    // re-activating it, so the first press brings the crop in and the second
-    // is told the plot is empty a tick later.
-    for (var cropBase in CROPS) { add(cropBase); }
-    // And every base the two generated tables answer for, which is the 181
-    // plants and the 581 seams. This is the same defect as the crops one
-    // above and it is worth saying again in the shape it takes here: the
-    // second press lands inside the cooldown, so a gatherer who picks a
-    // deathbell is told a tick later that it has already been picked, and a
-    // miner who works an iron vein is told the seam needs 20 more seconds.
-    // The yield is right and the sentence on the screen is the wrong one,
-    // which is the hardest kind of fault to be shown a bug report for.
-    for (var plantBase in HARVESTS_BY_BASE) { add(plantBase); }
-    for (var unrankedPlant in GATHER_UNRANKED) { add(unrankedPlant); }
-    for (var veinBase in ORES_BY_BASE) { add(veinBase); }
-    // And the water produce, which is on this list today only because every one
-    // of those fifteen bases is still a row in the plant table above. The next
-    // run of the harvests script takes them out of that table, and this line is
-    // what keeps them on the list once it has: the server answers for them
-    // either way, so the client must not activate them a second time.
-    for (var fishBase in FISH_BY_BASE) { add(fishBase); }
-    // The rings, pillars and keyholes the dungeon puzzles block turns (#8106).
-    // Its block comes after this one, so the list is read where it is kept.
-    for (var pb = 0; pb < PUZZLE_BASES.length; pb++) { add(PUZZLE_BASES[pb]); }
-    /*
-      A BODY IS NOT ON THIS LIST, AND THAT IS THE ANSWER RATHER THAN AN
-      OVERSIGHT.
-
-      This list exists for one defect: thornswood-front.js re-activates things
-      whose vanilla script never starts under SkyMP, the client forwards that
-      second activation, and the server answers the same press twice. Read the
-      client on 20 September: that handler gives up at 'if (type !== 24)
-      return', and 24 is kActivator. An animal's base record is an NPC_, which
-      is form type 43, so the client never re-activates a body and there is no
-      second press to suppress.
-
-      Putting the hunt bases on here anyway would cost something real. The seed
-      is nine animals and the built table will be every animal in the load
-      order, and every id on this list is sent to every client, to stop a
-      re-activation that cannot happen. So the bodies stay off it. If the client
-      ever starts re-activating actors, this is the line that has to change, and
-      the symptom will be the one the plants and the seams already showed: the
-      yield is right and the sentence on the screen says the body has already
-      been worked.
-    */
-
-    var fsb = require('fs');
-    var pathb = require('path');
-    var dataDirB = 'data';
-    try {
-      var cfgB = JSON.parse(fsb.readFileSync('server-settings.json', 'utf8'));
-      if (cfgB && cfgB.dataDir) { dataDirB = String(cfgB.dataDir); }
-    } catch (e) { }
-    // Whole, never in place (#2740): the port may be handing it to a client
-    // that is loading at that moment, a hot reload included.
-    mp.writeFileWhole(pathb.join(dataDirB, 'server-bases.json'),
-                      JSON.stringify({ at: Date.now(), bases: ids }));
-    log('published', ids.length, 'server handled bases for the client');
-  } catch (e) {
-    log('could not publish the server handled bases, the client will keep ' +
-        're-activating them:', e);
-  }
 })();
 

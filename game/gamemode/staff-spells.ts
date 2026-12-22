@@ -193,7 +193,7 @@
     var P = g.__thornswoodProgression;
     if (P && P.isEnchanter && P.isEnchanter(state)) {
       return made + ' binds ' + name + ', and you have not unlocked it for staves yet. ' +
-             'Press K and unlock it under Staff spells: it takes a staff spell point, ' +
+             'Unlock it on Staff spells in the Esc menu: it takes a staff spell point, ' +
              rk.charAt(0).toUpperCase() + rk.slice(1) +
              ' rank as a Bladebinder, and a staff spell of the rank below. No tome is needed.';
     }
@@ -1512,7 +1512,7 @@ function thornswoodBooks(env) {
       if (!bits[0] || bits.length > 3) { return 'Name the line, then the buy and the sell. A blank is -.'; }
       return setPrice(taken.book, bits[0], bits[1], bits[2]);
     }
-    return 'The group book is on J.';
+    return 'The group book is on Books and ledgers in the Esc menu.';
   }
 
   function view(pid, textOff) {

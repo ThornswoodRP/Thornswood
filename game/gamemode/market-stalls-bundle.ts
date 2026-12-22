@@ -1523,8 +1523,9 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       var check=g.__thornswoodIsStaff;
       if(!hook('__thornswoodIsStaff',pid))return [];
       return Object.keys(stalls).map(function(id){
-        var k=BOOK.keeperOf(state,id),st=stalls[id];
-        return k?{id:id,hold:st.hold,place:st.place,profile:k.profile,name:nameOfActor(k.actor)||'Unknown'}:null;
+        var k=BOOK.keeperOf(state,id),st=stalls[id],row=state.stalls[id];
+        return k?{id:id,hold:st.hold,place:st.place,profile:k.profile,name:nameOfActor(k.actor)||'Unknown',
+          givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:Number(row.due)||0,at:{cell:st.world,pos:st.pos}}:null;
       }).filter(Boolean);
     }
   };

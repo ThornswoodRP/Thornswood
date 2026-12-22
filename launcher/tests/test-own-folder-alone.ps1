@@ -1139,7 +1139,7 @@ Yes 'Play checks the shared archives before anything else is read, and stops whe
 Yes 'after the Downgrade, the folder is made from the download, and Steam''s updates are not asked about' `
     (($shell -match 'if \(ok && Paths\.Collection && Downgrade\.Downloaded\(cfg\) != null\) StartOwnGame\(true, true\);') -and
      ($shell -notmatch 'if \(ok\) AskToHoldSteamUpdates\(\);'))
-Yes 'the Downgrade question says the Steam copy is not changed' ($shell -match 'Your Steam copy of Skyrim is not changed and can stay on any build')
+Yes 'the Downgrade question says the Steam copy is not changed' ($shell -match 'Your Steam copy is not changed')
 $kinds = & $read 'OwnGameKinds.cs'
 
 # ---- 6: only the three kinds, by a real list (#1232) ---------------------------

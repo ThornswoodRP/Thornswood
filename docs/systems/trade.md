@@ -9,7 +9,7 @@ not a haul and it is not the Merchant's Guild. Those are
 ## How it starts
 
 Look at them and press H, or press Trade beside them under Near you
-on the P panel. A prompt appears on their screen with Accept and
+in the Esc menu. A prompt appears on their screen with Accept and
 Refuse, the same prompt a friend request uses. Nobody types a command
 to offer or to answer. The offer stands for 45 seconds.
 
@@ -33,8 +33,8 @@ What you are holding is grouped. The groups are Gold, Weapons, Armor
 and clothes, Ammunition, Potions and food, Ingredients, Books and
 notes, Keys, Miscellaneous, Soul gems, Scrolls, Lights, and Other.
 Chips along the top narrow the list to one group, and a find box
-narrows it by name. The type is the same size as the rest of the K
-panel, large enough to read at the distance the window sits.
+narrows it by name. The type is the same size as the rest of the
+panels, large enough to read at the distance the window sits.
 
 At most 200 matching pack lines are shown at once. A notice gives
 the shown and matching counts when the list is longer; Find and the
@@ -130,7 +130,7 @@ record with both names (Patrick, 21 Dec).
 The offer, the prompt, the names, one line a piece, the groups, the
 buttons, the distance, the two confirmations, the 48 lines, the 3
 minutes, the gold check, and the piece put up crossing as it is are
-in the server. H and Trade under Near you on P offer it. Accept and
+in the server. H and Trade under Online in the Esc menu offer it. Accept and
 Refuse on that prompt are what a person presses. So are Agree, Walk
 away and Buy for the company. The key and the buttons send the server
 the `/trade` commands. Agree sends `/trade agree <offer-version>` for

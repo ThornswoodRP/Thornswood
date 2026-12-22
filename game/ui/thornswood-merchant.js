@@ -48,7 +48,7 @@
     '#' + ID + ' .src{color:var(--faint);font-size:12px}',
     '#' + ID + ' .cnt{width:64px}', '#' + ID + ' td .row{gap:5px;flex-wrap:nowrap}',
     '#' + ID + ' .purse b{font-weight:600;color:var(--bright);margin:0 14px 0 6px}',
-    '#' + ID + ' .words{white-space:pre-wrap;color:var(--text)}'
+    '#' + ID + ' .words{white-space:pre-wrap;color:var(--text)}', '#' + ID + ' .rumour{font-style:italic}'
   ].join('\n');
 
   function away() { net('/merchant close'); close(); }
@@ -167,6 +167,8 @@
     var taken = all.filter(function (q) { return q.state === 'open'; });
     var list = workPage === 'taken' ? taken : offered;
     return tabs('data-work-page', workPage, [['offers', 'Work', offered.filter(function (q) { return q.canTake; }).length], ['taken', 'Taken', taken.length]]) +
+      // What talk in the shop is of today: a place to find (#8113).
+      (data.rumour ? '<div class="rumour">' + esc(data.rumour) + '</div>' : '') +
       (list.length ? list.map(job).join('') : '<div class="dim">' + (workPage === 'taken' ? 'No work taken.' : '&quot;I have nothing for you at the moment.&quot;') + '</div>');
   }
   function readSheet() {
