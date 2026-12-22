@@ -337,7 +337,8 @@ function plugin() {
 function launcherText() {
   const cs = read('launcher/app/Voice.cs');
   yes('Voice.cs reads voice-muted.txt from the channel folders',
-      /Path\.Combine\(d, "voice-muted\.txt"\)/.test(cs) && /foreach \(string d in dirs\)/.test(cs));
+      /FromGame\(dirs, "voice-muted\.txt"\)/.test(cs) &&
+      /static string FromGame\(string\[\] dirs, string name\)\s*\{\s*foreach \(string d in dirs\)/.test(cs));
   yes('and hands the line to the voice session',
       /VoiceSession s = session;\s*if \(s != null\) s\.Muted\(now\);/.test(cs));
   yes('on every pass of the file channel, ahead of push to talk\'s continue',

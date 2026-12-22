@@ -187,13 +187,15 @@
   RECIPE_OWNER. They are the Physicker's only rows. The Blightbrewer still has
   none.
 
-  There are no enchanting recipes either, with one exception. The only
-  enchanting keyword any COBJ uses is 17738:Dragonborn.esm, DLC2StaffEnchanter,
-  and its 160 recipes all output a staff. Enchanting a sword or a cuirass is
-  the enchanting menu, not a record.
+  There are no enchanting recipes either, with two exceptions. The Dragonborn
+  staff enchanter's keyword, 17738:Dragonborn.esm, DLC2StaffEnchanter, carries
+  160 recipes that all output a staff. Enchanting a sword or a cuirass is the
+  enchanting menu, not a record. And since #4673 the Wardweaver makes soul
+  gems, a size up by rank, at Thornswood-Content.esp's soul gem bench
+  (ThornswoodCraftingSoulGem), which stands beside each hold capital's arcane
+  enchanter because the arcane enchanter's own menu lists no recipe.
 
-  So COBJ cannot carry the Alchemist at all, and it carries only the staff half
-  of the Enchanter. Those halves are named in HALVES_WITH_NO_RECIPES below,
+  So COBJ cannot carry the Alchemist at all. Those halves are named in HALVES_WITH_NO_RECIPES below,
   with the reason, and each of them goes into the json's "halves" map with its
   own count and a craftsAtAll flag. Every other half must come out with recipes
   or this build fails.
@@ -2147,6 +2149,7 @@ $BENCH_OWNER = [ordered]@{
     # its spell's school, so the bench settles only the profession.
     'ThornswoodCraftingWritingDesk' = @{ Owner = 'Mage'; Why = 'the writing desk Thornswood-Content.esp ships for #4672. Patrick, 26 October: a Mage writes tomes of their own school at a writing desk; each tome row is named in RECIPE_OWNER with its spell''s school.' }
     'DLC2StaffEnchanter'      = @{ Owner = 'Enchanter';  Half = 'Bladebinder'; Why = 'the Dragonborn staff enchanter. Every one of its recipes outputs a staff, and a staff is a weapon, so it is the Bladebinder''s by the same rule that gives him swords.' }
+    'ThornswoodCraftingSoulGem' = @{ Owner = 'Enchanter'; Half = 'Wardweaver'; Why = 'the soul gem bench Thornswood-Content.esp stands beside each hold capital''s arcane enchanter (#4673). The arcane enchanter''s own menu lists no recipe, so the gems are made here. Patrick, 26 October, A: the Wardweaver makes soul gems, a size up by rank.' }
     'CraftingSmelter'         = @{ Owner = '';           Why = 'a smelter makes ingots, which are stock rather than a finished good. Both halves of the Smith need them, and a Miner who could not smelt his own ore would have nothing to sell. Left open to everybody on purpose.' }
 }
 
@@ -2199,7 +2202,7 @@ $TRADE_BENCHES = [ordered]@{
     'Tailor'     = @{ Home = 'MCE_CraftingLoom'; Benches = @('MCE_CraftingLoom', 'CraftingTanningRack') }
     'Woodworker' = @{ Home = 'ThornswoodCraftingWoodworking'
                       Benches = @('ThornswoodCraftingWoodworking', 'ThornswoodCraftingCharcoalKiln', 'DLC1CraftingDawnguard') }
-    'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
+    'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'ThornswoodCraftingSoulGem', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
     'Alchemist'  = @{ Home = 'ThornswoodCraftingAlchemy'; Benches = @('ThornswoodCraftingAlchemy') }
     'Mage'       = @{ Home = 'ThornswoodCraftingWritingDesk'; Benches = @('ThornswoodCraftingWritingDesk') }

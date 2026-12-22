@@ -475,7 +475,7 @@ function needsRig(states, spots) {
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
     'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
-    needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
+    require('../../tests/fixtures/form-desc-helpers') + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { },
     Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS,
