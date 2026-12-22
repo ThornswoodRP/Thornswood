@@ -18948,25 +18948,118 @@ log('gamemode loaded:',
   };
 
   var TREE = {
-    health:  { name: 'Health',  skills: {
+    health:  { name: 'Health', branch: 'Body', skills: {
       vitality:   { name: 'Vitality',   perk: 'cheatdeath' },
       fortitude:  { name: 'Fortitude',  perk: 'trollsblood' },
       might:      { name: 'Might',      perk: 'devastatingblow' },
       resilience: { name: 'Resilience', perk: 'unshakeable' },
       toughness:  { name: 'Toughness',  perk: 'purifiedblood' } } },
-    magicka: { name: 'Magicka', skills: {
+    magicka: { name: 'Magicka', branch: 'Body', skills: {
       capacity:   { name: 'Capacity',   perk: 'archmagesvessel' },
       clarity:    { name: 'Clarity',    perk: 'leylineattunement' },
       potency:    { name: 'Potency',    perk: 'overcharge' },
       ward:       { name: 'Ward',       perk: 'spellbreaker' },
       efficiency: { name: 'Efficiency', perk: 'fontofmagic' } } },
-    stamina: { name: 'Stamina', skills: {
+    stamina: { name: 'Stamina', branch: 'Body', skills: {
       endurance:  { name: 'Endurance',  perk: 'tireless' },
       vigor:      { name: 'Vigor',      perk: 'secondwind' },
       agility:    { name: 'Agility',    perk: 'windwalker' },
       burden:     { name: 'Burden',     perk: 'packmule' },
-      precision:  { name: 'Precision',  perk: 'lethalaim' } } }
+      precision:  { name: 'Precision',  perk: 'lethalaim' } } },
+    /*
+      COMBAT, MAGIC AND STEALTH (#9823). Patrick approved the tree as drawn on
+      16 Dec (the UI redesign's round four, "The skill tree as drawn": Yes),
+      and on 18 Dec that these branches take 5 points a skill like Body. The
+      drawing is the table: each skill's name, its perk and what a point in it
+      gives are the drawing's, word for word, in docs/systems/skill-tree.md.
+
+      Each skill here can say what it needs before a point goes in:
+        unlock   one of UNLOCKS below, bought first ("Unlock: Pick locks")
+        school   a school this character holds (schoolsOf), the drawing's
+                 "Hold the school"
+        waits    why no point can go in yet: what a point gives needs a part
+                 of the game that is not built, and the words say which. A
+                 skill that waits is drawn and takes no point, the way an
+                 unlock that is not available yet is.
+      What a point gives is TUNING.perPoint, under the engine's own name for
+      the value, so the server's hits (valueAdds, #8416) and the client both
+      read it. A perk is the drawing's; perkIn: false marks one that is not in
+      the game yet. perks() leaves those out, so nothing counts them held.
+    */
+    weapons: { name: 'Weapons', branch: 'Combat', skills: {
+      onehanded:   { name: 'One-handed',   perk: 'riposte',   perkIn: false },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
+      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
+                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+    defence: { name: 'Defence', branch: 'Combat', skills: {
+      block:       { name: 'Block',        perk: 'shieldwall', perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut', perkIn: false } } },
+    brawling: { name: 'Brawling', branch: 'Combat', skills: {
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
+      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
+                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+    schools: { name: 'Schools', branch: 'Magic', skills: {
+      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
+                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
+                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+    thieving: { name: 'Thieving', branch: 'Stealth', skills: {
+      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      backstab:    { name: 'Backstab',     perk: 'assassin',  perkIn: false, unlock: 'sneak',
+                     waits: 'A point in Backstab is sneak attack damage, and the server does not count that yet' } } }
   };
+
+  /*
+    The drawing's words for every skill (#9823): what a point gives and what
+    the perk does, as the approved drawing says them, so the menu draws what
+    the server has and nothing of its own. Body's are the page's, from
+    docs/systems/skill-tree.md.
+  */
+  var TREE_WORDS = {
+    vitality:    ['+10 health', 'Cheat Death', 'Once a day, a killing blow leaves you at 1 health'],
+    fortitude:   ['+10% health recovery', 'Troll\'s Blood', 'In a fight, health returns at 2 a second'],
+    might:       ['+0.05 melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
+    resilience:  ['+10 armour', 'Unshakeable', 'Nothing staggers you while you block'],
+    toughness:   ['+10 poison and disease resistance', 'Purified Blood', 'Disease does not take; poison deals 25%'],
+    capacity:    ['+10 magicka', 'Archmage\'s Vessel', 'Under a tenth, magicka returns to half, once a day'],
+    clarity:     ['+10% magicka recovery', 'Leyline Attunement', 'Magicka returns while you cast, at half'],
+    potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
+    ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
+    efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
+    agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
+    burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
+    precision:   ['+2 critical chance', 'Lethal Aim', 'An arrow ignores half the armour it hits'],
+    onehanded:   ['+5% one-handed damage', 'Riposte', 'A hit straight after a block deals 30% more'],
+    twohanded:   ['+5% two-handed damage', 'Cleave', 'A power attack hits everyone in front of you'],
+    archery:     ['+5% bow and crossbow damage', 'Deadeye', 'A fully drawn arrow deals 25% more'],
+    dualwield:   ['+5% attack speed with two weapons', 'Flurry', 'Every fourth swing costs no stamina'],
+    block:       ['+5% damage blocked', 'Shield Wall', 'Blocking stops arrows and bolts entirely'],
+    lightarmour: ['+5% armour from light pieces', 'Fleet Foot', 'All light pieces: no speed lost to weight'],
+    heavyarmour: ['+5% armour from heavy pieces', 'Juggernaut', 'All heavy pieces: 10% less damage taken'],
+    unarmed:     ['+3 fist damage', 'Iron Fist', 'A power punch staggers'],
+    mounted:     ['+5% damage from the saddle', 'Charge', 'A hit at a gallop knocks people down'],
+    destruction: ['+5% destruction power', 'Overload', 'A fire, frost or shock spell can stagger'],
+    restoration: ['+5% healing', 'Mender', 'Healing another heals you for a quarter'],
+    alteration:  ['+5% alteration length', 'Stoneskin', 'Armour spells add 20 more'],
+    conjuration: ['+5% summon length', 'Binder', 'A second summon at once'],
+    illusion:    ['+5% illusion power', 'Quiet Casting', 'Your spells make no sound'],
+    sneak:       ['+5% harder to notice', 'Light Step', 'Crouched, your steps make no sound'],
+    lockpicking: ['Picks break 10% less', 'Locksmith', 'Expert locks open like Advanced ones'],
+    pickpocket:  ['+5% chance', 'Light Fingers', 'Take a worn ring or necklace'],
+    backstab:    ['+10% sneak attack damage', 'Assassin', 'A sneak attack with a dagger deals triple']
+  };
+
+  // The drawing's tabs, in its order. Unlocks is the fifth and is UNLOCKS.
+  var TREE_BRANCHES = ['Body', 'Combat', 'Magic', 'Stealth'];
 
   /*
     Numbers the rulebook gives, and one it does not.
@@ -19447,7 +19540,35 @@ log('gamemode loaded:',
       vigor:      { staminaRateMult: 10 },
       agility:    { speedMult: 2 },
       burden:     { carryWeight: 15 },
-      precision:  { critChance: 2 }
+      precision:  { critChance: 2 },
+      /*
+        COMBAT, MAGIC AND STEALTH (#9823), by the engine's own names
+        (libespm ActorValue.h), which valueAdds and the client both take.
+        Each is the value the game's own Fortify enchantments and potions
+        raise, and the two hidden perks every person holds turn into what the
+        drawing says (PerkEntryPoints in the engine fork, #8432): a weapon
+        skill's Mod multiplies a blow with it by 1 + value / 100, BlockMod
+        what a block stops, LightArmorMod and HeavyArmorMod the rating of
+        those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
+        adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
+        LockpickingMod and PickPocketMod are worked out on your own machine by
+        the game, where the client sets them. Dual wield, Mounted,
+        Alteration, Conjuration and Backstab have no value the game sets, so
+        they are not here and take no point yet (waits, in TREE).
+      */
+      onehanded:   { OneHandedMod: 5 },
+      twohanded:   { TwoHandedMod: 5 },
+      archery:     { MarksmanMod: 5 },
+      block:       { BlockMod: 5 },
+      lightarmour: { LightArmorMod: 5 },
+      heavyarmour: { HeavyArmorMod: 5 },
+      unarmed:     { UnarmedDamage: 3 },
+      destruction: { DestructionPowerMod: 5 },
+      restoration: { RestorationPowerMod: 5 },
+      illusion:    { IllusionPowerMod: 5 },
+      sneak:       { SneakMod: 5 },
+      lockpicking: { LockpickingMod: 10 },
+      pickpocket:  { PickPocketMod: 5 }
     },
 
     /*
@@ -20680,6 +20801,68 @@ log('gamemode loaded:',
     point being moved: placed points are in tree, they count against the cap
     like any other, and there is no door here that takes one back out.
   */
+  /*
+    WHY A POINT CANNOT GO IN THIS SKILL, or '' when it can (#9823). A skill
+    that waits for a part of the game takes none; one that needs an unlock
+    takes none until it is bought; a school takes none from somebody who does
+    not hold it. Points already in a skill stay, and still count.
+  */
+  function skillShut(state, skill) {
+    var k = treeSkill(skill);
+    if (!k) { return 'no such sub-skill'; }
+    if (k.waits) { return k.waits; }
+    if (k.unlock && !(state && state.unlocks && own(state.unlocks, k.unlock) && state.unlocks[k.unlock])) {
+      return k.name + ' needs ' + UNLOCKS[k.unlock].name + ' first, on the Unlocks tab';
+    }
+    if (k.school && schoolsOf(state).indexOf(k.school) < 0) {
+      return k.name + ' is for somebody who holds the ' + k.name + ' school';
+    }
+    return '';
+  }
+
+  /*
+    THE TREE AS THE MENU DRAWS IT (#9823): every branch in the drawing's
+    order, its groups and skills, what a point gives and what the perk does in
+    the drawing's words, and for this character the points in each, the part
+    of them placed by a pick, and whether a point can go in and why not. The
+    menu draws this and keeps no table of its own, so a skill added here is
+    on the page with nothing changed there.
+
+      [{ name: 'Combat', groups: [{ key: 'weapons', name: 'Weapons',
+         skills: [{ key: 'onehanded', name: 'One-handed', points: 2,
+                    placed: 0, cap: 5, perPoint: '+5% one-handed damage',
+                    gives: { OneHandedMod: 5 },
+                    perk: { key: 'riposte', name: 'Riposte', does: '...',
+                            inGame: false, held: false },
+                    open: true, why: '' }] }] }]
+  */
+  function treeBranches(state) {
+    var s = state || fresh();
+    return TREE_BRANCHES.map(function (branch) {
+      var groups = [];
+      for (var gk in TREE) {
+        if (!own(TREE, gk) || TREE[gk].branch !== branch) { continue; }
+        var skills = [];
+        for (var key in TREE[gk].skills) {
+          if (!own(TREE[gk].skills, key)) { continue; }
+          var k = TREE[gk].skills[key], words = own(TREE_WORDS, key) ? TREE_WORDS[key] : ['', '', ''];
+          var points = (s.tree && own(s.tree, key) && Number(s.tree[key])) || 0;
+          var why = skillShut(s, key);
+          skills.push({ key: key, name: k.name, points: points, placed: placedIn(s, key),
+            cap: LIMITS.skillCap, perPoint: words[0],
+            gives: own(TUNING.perPoint, key) ? TUNING.perPoint[key] : {},
+            perk: { key: k.perk, name: words[1], does: words[2], inGame: k.perkIn !== false,
+                    held: k.perkIn !== false && points >= LIMITS.skillCap },
+            needs: k.unlock ? { unlock: k.unlock, name: UNLOCKS[k.unlock].name }
+                 : k.school ? { school: k.school } : null,
+            open: !why && points < LIMITS.skillCap, why: why });
+        }
+        groups.push({ key: gk, name: TREE[gk].name, skills: skills });
+      }
+      return { name: branch, groups: groups };
+    });
+  }
+
   function spendPoint(state, skill, amount) {
     var s = clone(state);
     var found = treeSkill(skill);
@@ -20687,6 +20870,8 @@ log('gamemode loaded:',
     if (amount !== undefined && amount !== null && Number(amount) !== 1) {
       return no('a point goes in one at a time, and a point already placed cannot be moved');
     }
+    var shut = skillShut(s, skill);
+    if (shut) { return no(shut); }
     if (s.points <= 0) { return no('no points to spend'); }
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
@@ -21367,6 +21552,7 @@ log('gamemode loaded:',
     }
     for (var attr in TREE) {
       for (var k in TREE[attr].skills) {
+        if (TREE[attr].skills[k].perkIn === false) { continue; }
         if ((s.tree && own(s.tree, k) && s.tree[k]) >= LIMITS.skillCap) { out.push(TREE[attr].skills[k].perk); }
       }
     }
@@ -21403,6 +21589,7 @@ log('gamemode loaded:',
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
+    treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
@@ -50722,6 +50909,12 @@ return module.exports;
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
+      /*
+        The whole tree as the menu draws it (#9823): every branch, group and
+        skill with the drawing's words, this character's points, and whether a
+        point can go in and why not. See treeBranches in progression.
+      */
+      treeBranches: P.treeBranches ? P.treeBranches(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
