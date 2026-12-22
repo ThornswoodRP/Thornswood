@@ -138,7 +138,7 @@ The voice service can show what someone says as words above their
 head, the same line typed chat draws there, for as long as a typed
 line stays. It is on by default. Staff can disable captions through the service setting. The launcher uses Windows desktop speech recognition with the existing in-game push-to-talk microphone stream.
 
-P has two switches for it under Voice as words, kept on your
+Settings has two switches for it on the Voice page, kept on your
 character. Both switches start on for a new character and your saved choice is retained. If Windows has no desktop recognizer for your installed languages, captions cannot be produced. The game
 tells the voice service both each time it connects and whenever you
 press one. Words never go in the chat box.
