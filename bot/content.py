@@ -689,6 +689,7 @@ CHANGES = {
         ('2026-12-20', 'Crash Logger\'s old symbol file, which Nexus has archived, leaves the collection on the way to Crash Logger\'s newest version, bringing it to 119 files from 112 mods.', '775550cfa58f'),
         ('2026-12-20', 'A new character now wakes in the creation cellar, with nine doors, one for each hold. Where you start is the door you open: press Go to the doors on the Review page, open the door of the hold you want, and Begin.', 'e9b8066e6d2b'),
         ('2026-12-22', 'The collection drops the towns, arenas and estates it added and the mods nothing in the game used, and adds Hunterborn and Bowgasm, bringing it to 86 files from 81 mods.', 'c2263281c120'),
+        ('2026-12-22', 'Crash Logger moves to its newest version, which no longer freezes the game after a crash, and Skyrim\'s symbol files for your game\'s build join it so its crash logs name the game\'s own code, bringing the collection to 87 files from 81 mods.', 'ea9936a27557'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),
