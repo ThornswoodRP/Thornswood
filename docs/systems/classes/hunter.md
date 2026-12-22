@@ -54,7 +54,9 @@ A body is worked with a hunting knife in your pack, the Hunter's tool the
 way a pickaxe is the Miner's (Patrick, 20 Dec 2026, #9215). With no knife
 the press on a body says so and no panel opens, and a step does not start,
 or is not paid, once the knife has left the pack. A new Hunter is handed an
-iron one at the class pick. Iron and better are forged by a smith.
+iron one at the class pick. A bone knife, and a stone one made from it
+and a sharp rock, are carved at the Scrimshaw from novice. Iron and better
+are forged by a smith.
 
 The knife has 50 uses, like every tool, and one is taken a body, at Field
 dress, the step that counts toward your rank. It warns at 15 left and
