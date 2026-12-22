@@ -101,9 +101,9 @@ try {
     $end = [DateTimeOffset]::UtcNow.AddDays(1).ToUnixTimeMilliseconds()
     $bodyB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"d":"100000000000000001","x":' + $end + '}')).TrimEnd('=').Replace('+', '-').Replace('/', '_')
     $T = 'tk1.' + $bodyB64 + '.fixture-signature-not-real'
-    $dt.GetField('Folder').SetValue($null, $work)
+    # A property since #5960; setting it also drops a sign-in read before.
+    $dt.GetProperty('Folder').SetValue($null, $work)
     [IO.File]::WriteAllText((Join-Path $work 'discord.txt'), $T)
-    $dt.GetField('ticket', $all).SetValue($null, $null)
     Yes 'the made-up sign-in is read back as this copy''s' ([string]$dt.GetProperty('Ticket').GetValue($null) -ceq $T)
 
     $site = [string]$dt.GetField('Site').GetValue($null)
@@ -115,7 +115,7 @@ try {
     Yes ('the gallery addresses carry no sign-in (' + ($addresses -join ' ') + ')') (
         @($addresses | Where-Object { $_.Contains($T) -or $_ -match '(?i)ticket' }).Count -eq 0 -and
         $up -ceq ($site + '/up/shot%20one.png') -and $upW -ceq ($site + '/up/shot%20one.png?w=800') -and
-        $sub.StartsWith($site + '/api/gallery/submit?name=') -and $cp -ceq ($site + '/api/gallery/copy?name=shot.png&w=800'))
+        $sub.StartsWith($site + '/api/gallery/submit?credit=1&name=') -and $cp -ceq ($site + '/api/gallery/copy?name=shot.png&w=800'))
 
     $req = $dt.GetMethod('Signed').Invoke($null, @([Net.Http.HttpMethod]::Get, $up))
     $auth = @($req.Headers.GetValues('Authorization'))
