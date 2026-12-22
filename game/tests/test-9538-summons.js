@@ -237,7 +237,7 @@ const TARGET = 0xff000050, SHADOW_LEGION = 0x21a2ea, EXHUME_WOLF = 0x1bf04e;
 
   const nobodys = w.scriptPlaced(0xff000099, TARGET, SHADOW_LEGION, 20);
   yes('one no person cast is nobody\'s summon, and still goes in its time',
-    !w.summons.isSummon(nobodys) && (w.tick(1000), w.actors.has(nobodys)) && (w.tick(20000), !w.actors.has(nobodys)));
+    !w.props.has(nobodys + ':thornswoodNpcSummon') && (w.tick(1000), w.actors.has(nobodys)) && (w.tick(20000), !w.actors.has(nobodys)));
 
   w.ctx.__thornswoodNpcPopulation.admit = () => false;
   const refused = w.scriptPlaced(CASTER, TARGET, SHADOW_LEGION, 20);

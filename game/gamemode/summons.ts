@@ -78,8 +78,8 @@
   // gamemode reload keeps the summons standing and still sends them away.
   var byCaster = g.__thornswoodSummonsByCaster || new Map();
   g.__thornswoodSummonsByCaster = byCaster;
-  // What effects' scripts placed (#9889): creature id -> { id, caster, until
-  // (ms) }. Kept through a reload the same way.
+  // What effects' scripts placed (#9889): creature id -> { id, caster, owned
+  // (its caster was here to have it), until (ms) }. Kept through a reload the same way.
   var placed = g.__thornswoodSummonsPlaced || new Map();
   g.__thornswoodSummonsPlaced = placed;
   var creatureOfEffect = new Map();
@@ -222,13 +222,14 @@
   /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
   function placedByEffect(ref, casterId, targetId, effectId, seconds) {
     var lasts = seconds > 0 ? seconds : USUAL_SECONDS;
-    try { own(ref, isOnline(casterId) ? casterId : 0); }
+    var owned = isOnline(casterId);
+    try { own(ref, owned ? casterId : 0); }
     catch (e) {
       slog('what the script of', hex(effectId), 'cast by', hex(casterId), 'placed could not be kept:', e && e.message ? e.message : e);
       removeSpawned(ref);
       return;
     }
-    placed.set(ref, { id: ref, caster: casterId, until: Date.now() + lasts * 1000 });
+    placed.set(ref, { id: ref, caster: casterId, owned: owned, until: Date.now() + lasts * 1000 });
     slog('the script of', hex(effectId), 'cast by', hex(casterId), 'on', hex(targetId), 'placed', hex(ref), 'for', lasts, 's');
   }
 
@@ -247,10 +248,12 @@
     return s ? Math.max(1, Math.ceil((s.until - Date.now()) / 1000)) : 0;
   }
 
-  /** Whether an actor is a person's summoned creature, of either kind. */
+  /** Whether a spell made this actor: conjured, or placed by its script. */
   function isSummon(actorId) {
-    try { var mark = mp.get(actorId, MARK); return !!mark && typeof mark === 'object'; }
-    catch (e) { return false; }
+    if (placed.has(actorId)) { return true; }
+    var found = false;
+    byCaster.forEach(function (s) { if (s.id === actorId) { found = true; } });
+    return found;
   }
 
   function casterGone(casterId) {
@@ -265,7 +268,7 @@
       catch (e) { placed.delete(s.id); slog(hex(s.id), 'of', hex(s.caster), 'is gone:', e); return; }
       if (deleted) { letGo(s, 'its effect ended'); return; }
       if (Date.now() >= s.until) { letGo(s, 'its time is up'); return; }
-      if (isSummon(s.id) && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); }
+      if (s.owned && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); }
     });
   }
 
