@@ -32,8 +32,9 @@ assert.deepEqual(policy.kolbjornDig, { enabled: true });
 console.log('PASS the policy has it on');
 
 const manifest = { kolbjornDig: { enabled: ['179ad:Dragonborn.esm'], disabled: ['181c7:Dragonborn.esm'],
-  untied: ['20d4b:Dragonborn.esm'] } };
+  untied: ['20d4b:Dragonborn.esm'], stair: ['17ffe:Dragonborn.esm'] } };
 for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(manifest)]) {
-  assert.deepEqual([...refs].sort(), ['179ad:Dragonborn.esm', '181c7:Dragonborn.esm', '20d4b:Dragonborn.esm']);
+  assert.deepEqual([...refs].sort(), ['179ad:Dragonborn.esm', '17ffe:Dragonborn.esm', '181c7:Dragonborn.esm',
+    '20d4b:Dragonborn.esm']);
 }
 console.log('PASS the harnesses that count the last plugin\'s placed records count them');
