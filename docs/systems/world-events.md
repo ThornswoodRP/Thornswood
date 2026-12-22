@@ -9,6 +9,8 @@ event in Staff World, on Main and on Dev (#9721, #9722).
 | Event | Who holds it | Its groups |
 | --- | --- | --- |
 | The undead uprising | draugr, skeletons, ghosts and necromancers | 20 groups of four at dungeon doors |
+| The undead at the dungeon doors | the same undead | 39 groups of three, one outside each other undead dungeon |
+| The undead on the roads | the same undead | 45 groups of three, five on each hold's roads |
 | Markarth held by the Forsworn | the Forsworn | its streets, Understone Keep, the Silver-Blood Inn, the Temple of Dibella |
 | Riften held by the Black-Briar group | the Black-Briar group's hired muscle | its streets, Mistveil Keep, the Bee and Barb, the Temple of Mara |
 | Falkreath held by the undead | the undead and the Black Worm cult | its streets, the Jarl's Longhouse, Dead Man's Drink |
@@ -20,6 +22,14 @@ Solitude, Dawnstar and Windhelm are never held: they are the starting
 cities. The undead groups stand in the four undead areas of Patrick's map:
 Hjaalmarch, west Whiterun hold, the Pale and Winterhold border, and Falkreath
 hold, five in each. Every member fights at tier 2, the designer's difficulty.
+
+Patrick, 22 December, C on the Storyteller's layout: both. The map's groups
+stay, and the Storyteller's are added as two events of their own: a few
+undead outside every other dungeon Skyrim marks as undead, and five small
+groups on the roads of each of the nine holds. The Storyteller's mod for it,
+Zombie Apocalypse Lite, is not used: its zombies are the Creation Club's
+(ccbgssse003-zombies.esl), and it changes how long every cell takes to
+respawn.
 
 ## What an event is
 
@@ -52,6 +62,16 @@ from `game/data/building-holds.json`:
 - An undead group stands round the spot the game puts anybody on who leaves
   the dungeon by its door (the XTEL of its inside door), 160 units out and 48
   up, so nobody stands inside the rock.
+- The dungeons outside which undead stand are those Skyrim marks as a
+  dungeon and as a draugr crypt, a dragon priest's lair, a vampire's lair or a
+  warlock's lair (65), less those the map's groups already hold and those
+  with no door onto Tamriel: 39. Three stand round the same landing spot.
+- A road group stands round one of the spots where Skyrim stands its
+  wandering creatures (placed LvlAmbientCreatures, 624 in Tamriel). A spot's
+  hold is the hold of the nearest map square Skyrim names a location for,
+  within two squares, and a spot two holds are that near is left out. Five a
+  hold are picked as far from each other as they go, and 2500 units or more
+  from any dungeon group.
 
 ## On and off
 

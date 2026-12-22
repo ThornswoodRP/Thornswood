@@ -193,6 +193,16 @@ function withFile(doc) { const files = {}; files[DATA_FILE] = JSON.stringify(doc
   yes('D3 the uprising: five groups in each of the four undead areas of Patrick\'s map, three to five members each, at dungeon doors in Tamriel',
       up.groups.length === 20 && up.groups.every(g => g.points.length >= 3 && g.points.length <= 5 && g.world === '3c:Skyrim.esm') &&
       ['Hjaalmarch', 'west Whiterun hold', 'the Pale and Winterhold border', 'Falkreath hold'].every(z => up.groups.filter(g => g.name.endsWith('(' + z + ')')).length === 5));
+  // Patrick, 22 Dec 2026, C on q-uprising-zombies: the Storyteller's undead besides the map's.
+  const doors = SHIPPED.events.find(e => e.id === 'undead-dungeon-doors'), roads = SHIPPED.events.find(e => e.id === 'undead-roads');
+  const uprisingPlaces = new Set(up.groups.map(g => g.id));
+  yes('D3 a few undead outside every other undead dungeon: three each, in Tamriel, none at a dungeon the map already holds',
+      !!doors && doors.groups.length >= 30 && doors.groups.every(g => g.points.length === 3 && g.world === '3c:Skyrim.esm' && !uprisingPlaces.has(g.id)) &&
+      doors.locks.buildings.length === 0 && doors.locks.holds.length === 0 && !doors.town);
+  const HOLD9 = ['eastmarch', 'falkreath', 'haafingar', 'hjaalmarch', 'pale', 'reach', 'rift', 'whiterun', 'winterhold'];
+  yes('D3 five small groups on the roads of each of the nine holds, three each, locking nothing',
+      !!roads && roads.groups.length === 45 && HOLD9.every(h => roads.groups.filter(g => g.id.startsWith('roads-' + h + '-')).length === 5) &&
+      roads.groups.every(g => g.points.length === 3 && g.world === '3c:Skyrim.esm') && roads.locks.buildings.length === 0 && !roads.town);
   const HELD = { markarth: 'the Forsworn', riften: 'the Black-Briar group', falkreath: 'the undead', winterhold: 'necromancers', whiterun: 'its corrupt court', morthal: 'the undead' };
   const holdTable = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'gamemode-tables', 'BUILDING_HOLD.json'), 'utf8'));
   yes('D3 six held cities, each on its own switch: its hold, its ground, its occupiers and its buildings, every one a building of that hold',

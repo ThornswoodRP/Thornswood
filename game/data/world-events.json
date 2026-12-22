@@ -697,6 +697,2386 @@
    }
   },
   {
+   "id": "undead-dungeon-doors",
+   "name": "The undead at the dungeon doors",
+   "about": "The dead walk out of Skyrim's other crypts and lairs: a few stand outside every dungeon Skyrim marks as a draugr crypt, a dragon priest's, vampire's or warlock's lair. A killed one is gone for the run.",
+   "leash": 1024,
+   "tier": 2,
+   "bodyMinutes": 5,
+   "groups": [
+    {
+     "id": "angarvunde",
+     "name": "Angarvunde",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Angarvunde by its door 15d50:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       113163.6,
+       -97577.5,
+       13673.6
+      ],
+      [
+       112923.6,
+       -97438.9,
+       13673.6
+      ],
+      [
+       112923.6,
+       -97716.1,
+       13673.6
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "ansilvund",
+     "name": "Ansilvund",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Ansilvund by its door 15d54:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       174783.6,
+       -35167.4,
+       17.4
+      ],
+      [
+       174543.6,
+       -35028.8,
+       17.4
+      ],
+      [
+       174543.6,
+       -35306.0,
+       17.4
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "bleak-falls-barrow",
+     "name": "Bleak Falls Barrow",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Bleak Falls Barrow by its door 15da5:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       -2806.2,
+       -43330.7,
+       6189.1
+      ],
+      [
+       -3046.2,
+       -43192.1,
+       6189.1
+      ],
+      [
+       -3046.2,
+       -43469.3,
+       6189.1
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "boulderfall-cave",
+     "name": "Boulderfall Cave",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Boulderfall Cave by its door f52c2:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       145759.6,
+       -68599.1,
+       10857.3
+      ],
+      [
+       145519.6,
+       -68460.5,
+       10857.3
+      ],
+      [
+       145519.6,
+       -68737.7,
+       10857.3
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "brittleshin-pass",
+     "name": "Brittleshin Pass",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Brittleshin Pass by its door 821c0:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       -22967.7,
+       -35516.3,
+       -4089.5
+      ],
+      [
+       -23207.7,
+       -35377.7,
+       -4089.5
+      ],
+      [
+       -23207.7,
+       -35654.9,
+       -4089.5
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "cragwallow-slope",
+     "name": "Cragwallow Slope",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Cragwallow Slope by its door 15d8b:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       156256.0,
+       -2204.8,
+       -6579.2
+      ],
+      [
+       156016.0,
+       -2066.2,
+       -6579.2
+      ],
+      [
+       156016.0,
+       -2343.4,
+       -6579.2
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "dimhollow-crypt",
+     "name": "Dimhollow Crypt",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Dimhollow Crypt by its door 2f6e:Dawnguard.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       5730.5,
+       64870.3,
+       -4903.9
+      ],
+      [
+       5490.5,
+       65008.9,
+       -4903.9
+      ],
+      [
+       5490.5,
+       64731.7,
+       -4903.9
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "redwater-den",
+     "name": "Redwater Den",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Redwater Den by its door 5eb4:Dawnguard.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair",
+     "points": [
+      [
+       135621.5,
+       -75689.1,
+       11376.3
+      ],
+      [
+       135381.5,
+       -75550.5,
+       11376.3
+      ],
+      [
+       135381.5,
+       -75827.7,
+       11376.3
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "ruunvald",
+     "name": "Ruunvald",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Ruunvald by its door 13821:Dawnguard.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       179798.9,
+       -51567.7,
+       4150.4
+      ],
+      [
+       179558.9,
+       -51429.1,
+       4150.4
+      ],
+      [
+       179558.9,
+       -51706.3,
+       4150.4
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "darklight-tower",
+     "name": "Darklight Tower",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Darklight Tower by its door 15d91:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       148898.8,
+       -116505.0,
+       12825.1
+      ],
+      [
+       148658.8,
+       -116366.4,
+       12825.1
+      ],
+      [
+       148658.8,
+       -116643.6,
+       12825.1
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "fellglow-keep",
+     "name": "Fellglow Keep",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Fellglow Keep by its door 71aa3:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       62536.8,
+       8782.8,
+       -1238.4
+      ],
+      [
+       62296.8,
+       8921.4,
+       -1238.4
+      ],
+      [
+       62296.8,
+       8644.2,
+       -1238.4
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "forelhost",
+     "name": "Forelhost",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Forelhost by its door 15dcb:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair",
+     "points": [
+      [
+       183131.2,
+       -113764.4,
+       17910.3
+      ],
+      [
+       182891.2,
+       -113625.8,
+       17910.3
+      ],
+      [
+       182891.2,
+       -113903.0,
+       17910.3
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "forsaken-cave",
+     "name": "Forsaken Cave",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Forsaken Cave by its door 15dcd:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       87638.7,
+       50781.9,
+       -6327.7
+      ],
+      [
+       87398.7,
+       50920.5,
+       -6327.7
+      ],
+      [
+       87398.7,
+       50643.3,
+       -6327.7
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "geirmunds-hall",
+     "name": "Geirmund's Hall",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Geirmund's Hall by its door 15de7:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       89738.8,
+       -64509.1,
+       11049.3
+      ],
+      [
+       89498.8,
+       -64370.5,
+       11049.3
+      ],
+      [
+       89498.8,
+       -64647.7,
+       11049.3
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "haemars-shame",
+     "name": "Haemar's Shame",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Haemar's Shame by its door 52537:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair",
+     "points": [
+      [
+       55173.9,
+       -81474.9,
+       15433.7
+      ],
+      [
+       54933.9,
+       -81336.3,
+       15433.7
+      ],
+      [
+       54933.9,
+       -81613.5,
+       15433.7
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "harmugstahl",
+     "name": "Harmugstahl",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Harmugstahl by its door 15e01:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       -137063.3,
+       55399.5,
+       -7894.3
+      ],
+      [
+       -137303.3,
+       55538.1,
+       -7894.3
+      ],
+      [
+       -137303.3,
+       55260.9,
+       -7894.3
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "high-gate-ruins",
+     "name": "High Gate Ruins",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving High Gate Ruins by its door 15e03:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair",
+     "points": [
+      [
+       -18677.9,
+       105907.4,
+       -12683.0
+      ],
+      [
+       -18917.9,
+       106046.0,
+       -12683.0
+      ],
+      [
+       -18917.9,
+       105768.8,
+       -12683.0
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "hillgrunds-tomb",
+     "name": "Hillgrund's Tomb",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Hillgrund's Tomb by its door 15ece:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       80567.6,
+       -17761.1,
+       -6782.8
+      ],
+      [
+       80327.6,
+       -17622.5,
+       -6782.8
+      ],
+      [
+       80327.6,
+       -17899.7,
+       -6782.8
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "kilkreath-ruins",
+     "name": "Kilkreath Ruins",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Kilkreath Ruins by its door 26cfa:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair",
+     "points": [
+      [
+       -89963.7,
+       99799.8,
+       -7978.3
+      ],
+      [
+       -90203.7,
+       99938.4,
+       -7978.3
+      ],
+      [
+       -90203.7,
+       99661.2,
+       -7978.3
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "korvanjund",
+     "name": "Korvanjund",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Korvanjund by its door 15d85:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       55855.6,
+       31732.9,
+       -8539.6
+      ],
+      [
+       55615.6,
+       31871.5,
+       -8539.6
+      ],
+      [
+       55615.6,
+       31594.3,
+       -8539.6
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "maras-eye-pond",
+     "name": "Mara's Eye Pond",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Mara's Eye Pond by its door dbf4d:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair",
+     "points": [
+      [
+       109118.9,
+       9583.1,
+       -9470.7
+      ],
+      [
+       108878.9,
+       9721.7,
+       -9470.7
+      ],
+      [
+       108878.9,
+       9444.5,
+       -9470.7
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "morvunskar",
+     "name": "Morvunskar",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Morvunskar by its door 15e4b:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       119151.7,
+       19795.6,
+       -10205.2
+      ],
+      [
+       118911.7,
+       19934.2,
+       -10205.2
+      ],
+      [
+       118911.7,
+       19657.0,
+       -10205.2
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "nightcaller-temple",
+     "name": "Nightcaller Temple",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Nightcaller Temple by its door 17081:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       40685.8,
+       100425.2,
+       -7147.3
+      ],
+      [
+       40445.8,
+       100563.8,
+       -7147.3
+      ],
+      [
+       40445.8,
+       100286.6,
+       -7147.3
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "northwatch-keep",
+     "name": "Northwatch Keep",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Northwatch Keep by its door 15e5b:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       -145103.9,
+       116978.5,
+       -13634.9
+      ],
+      [
+       -145343.9,
+       117117.1,
+       -13634.9
+      ],
+      [
+       -145343.9,
+       116839.9,
+       -13634.9
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "pinemoon-cave",
+     "name": "Pinemoon Cave",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Pinemoon Cave by its door 15e61:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair",
+     "points": [
+      [
+       -116184.5,
+       92840.2,
+       -7123.5
+      ],
+      [
+       -116424.5,
+       92978.8,
+       -7123.5
+      ],
+      [
+       -116424.5,
+       92701.6,
+       -7123.5
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "potemas-catacombs",
+     "name": "Potema's Catacombs",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Potema's Catacombs by its door 988dd:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair",
+     "points": [
+      [
+       -60354.3,
+       120777.3,
+       -9164.0
+      ],
+      [
+       -60594.3,
+       120915.9,
+       -9164.0
+      ],
+      [
+       -60594.3,
+       120638.7,
+       -9164.0
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "ragnvald",
+     "name": "Ragnvald",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Ragnvald by its door 15e6f:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair",
+     "points": [
+      [
+       -176228.8,
+       27740.8,
+       476.5
+      ],
+      [
+       -176468.8,
+       27879.4,
+       476.5
+      ],
+      [
+       -176468.8,
+       27602.2,
+       476.5
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "reachcliff-cave",
+     "name": "Reachcliff Cave",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Reachcliff Cave by its door 15ee0:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       -134200.8,
+       -11681.4,
+       -5229.5
+      ],
+      [
+       -134440.8,
+       -11542.8,
+       -5229.5
+      ],
+      [
+       -134440.8,
+       -11820.0,
+       -5229.5
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "reachwater-rock",
+     "name": "Reachwater Rock",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Reachwater Rock by its door 15e75:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       -140776.0,
+       -3536.0,
+       -7211.0
+      ],
+      [
+       -141016.0,
+       -3397.4,
+       -7211.0
+      ],
+      [
+       -141016.0,
+       -3674.6,
+       -7211.0
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "shroud-hearth-barrow",
+     "name": "Shroud Hearth Barrow",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Shroud Hearth Barrow by its door 6ccbc:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       79984.0,
+       -62032.0,
+       11232.0
+      ],
+      [
+       79744.0,
+       -61893.4,
+       11232.0
+      ],
+      [
+       79744.0,
+       -62170.6,
+       11232.0
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "snow-veil-sanctum",
+     "name": "Snow Veil Sanctum",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Snow Veil Sanctum by its door 20a87:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       137500.0,
+       76615.2,
+       -11009.0
+      ],
+      [
+       137260.0,
+       76753.8,
+       -11009.0
+      ],
+      [
+       137260.0,
+       76476.6,
+       -11009.0
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "soljunds-sinkhole",
+     "name": "Soljund's Sinkhole",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Soljund's Sinkhole by its door 15eae:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       -117645.5,
+       6016.7,
+       -5493.3
+      ],
+      [
+       -117885.5,
+       6155.3,
+       -5493.3
+      ],
+      [
+       -117885.5,
+       5878.1,
+       -5493.3
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "sunderstone-gorge",
+     "name": "Sunderstone Gorge",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Sunderstone Gorge by its door f5ea7:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       -60238.1,
+       -38308.1,
+       -679.6
+      ],
+      [
+       -60478.1,
+       -38169.5,
+       -679.6
+      ],
+      [
+       -60478.1,
+       -38446.7,
+       -679.6
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "valthume",
+     "name": "Valthume",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Valthume by its door 8d5ca:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair",
+     "points": [
+      [
+       -115055.4,
+       -32866.0,
+       489.1
+      ],
+      [
+       -115295.4,
+       -32727.4,
+       489.1
+      ],
+      [
+       -115295.4,
+       -33004.6,
+       489.1
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "volskygge",
+     "name": "Volskygge",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Volskygge by its door 15ecc:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair",
+     "points": [
+      [
+       -132370.6,
+       91964.0,
+       -6941.9
+      ],
+      [
+       -132610.6,
+       92102.6,
+       -6941.9
+      ],
+      [
+       -132610.6,
+       91825.4,
+       -6941.9
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "volunruud",
+     "name": "Volunruud",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Volunruud by its door 15e05:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       10017.6,
+       31705.3,
+       -1530.2
+      ],
+      [
+       9777.6,
+       31843.9,
+       -1530.2
+      ],
+      [
+       9777.6,
+       31566.7,
+       -1530.2
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "wolfskull-cave",
+     "name": "Wolfskull Cave",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Wolfskull Cave by its door 15ed8:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair",
+     "points": [
+      [
+       -96656.0,
+       107384.7,
+       -6074.5
+      ],
+      [
+       -96896.0,
+       107523.3,
+       -6074.5
+      ],
+      [
+       -96896.0,
+       107246.1,
+       -6074.5
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "yngol-barrow",
+     "name": "Yngol Barrow",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Yngol Barrow by its door 15e1d:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       158609.7,
+       47160.3,
+       -13554.7
+      ],
+      [
+       158369.7,
+       47298.9,
+       -13554.7
+      ],
+      [
+       158369.7,
+       47021.7,
+       -13554.7
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "ysgramors-tomb",
+     "name": "Ysgramor's Tomb",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round where the game puts anybody leaving Ysgramor's Tomb by its door 197f0:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt",
+     "points": [
+      [
+       94989.5,
+       120776.2,
+       -13471.4
+      ],
+      [
+       94749.5,
+       120914.8,
+       -13471.4
+      ],
+      [
+       94749.5,
+       120637.6,
+       -13471.4
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    }
+   ],
+   "locks": {
+    "buildings": [],
+    "holds": []
+   }
+  },
+  {
+   "id": "undead-roads",
+   "name": "The undead on the roads",
+   "about": "Small groups of the dead wander the roads and hillsides, five in each hold, where Skyrim's own wandering creatures would be. A killed one is gone for the run.",
+   "leash": 1024,
+   "tier": 2,
+   "bodyMinutes": 5,
+   "groups": [
+    {
+     "id": "roads-eastmarch-1",
+     "name": "On the roads of Eastmarch, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       133928.3,
+       -19179.6,
+       -10470.2
+      ],
+      [
+       133703.3,
+       -19049.7,
+       -10470.2
+      ],
+      [
+       133703.3,
+       -19309.5,
+       -10470.2
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-eastmarch-2",
+     "name": "On the roads of Eastmarch, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       170947.9,
+       48935.7,
+       -13438.2
+      ],
+      [
+       170722.9,
+       49065.6,
+       -13438.2
+      ],
+      [
+       170722.9,
+       48805.8,
+       -13438.2
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-eastmarch-3",
+     "name": "On the roads of Eastmarch, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       193147.7,
+       -35578.2,
+       12286.6
+      ],
+      [
+       192922.7,
+       -35448.3,
+       12286.6
+      ],
+      [
+       192922.7,
+       -35708.1,
+       12286.6
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-eastmarch-4",
+     "name": "On the roads of Eastmarch, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       98857.7,
+       19281.9,
+       -6482.7
+      ],
+      [
+       98632.7,
+       19411.8,
+       -6482.7
+      ],
+      [
+       98632.7,
+       19152.0,
+       -6482.7
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-eastmarch-5",
+     "name": "On the roads of Eastmarch, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       92546.1,
+       -33496.4,
+       -2860.9
+      ],
+      [
+       92321.1,
+       -33366.5,
+       -2860.9
+      ],
+      [
+       92321.1,
+       -33626.3,
+       -2860.9
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-falkreath-1",
+     "name": "On the roads of Falkreath hold, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -31938.7,
+       -44928.0,
+       911.4
+      ],
+      [
+       -32163.7,
+       -44798.1,
+       911.4
+      ],
+      [
+       -32163.7,
+       -45057.9,
+       911.4
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-falkreath-2",
+     "name": "On the roads of Falkreath hold, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       58335.3,
+       -76198.0,
+       12916.1
+      ],
+      [
+       58110.3,
+       -76068.1,
+       12916.1
+      ],
+      [
+       58110.3,
+       -76327.9,
+       12916.1
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-falkreath-3",
+     "name": "On the roads of Falkreath hold, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       2594.3,
+       -114392.8,
+       14964.0
+      ],
+      [
+       2369.3,
+       -114262.9,
+       14964.0
+      ],
+      [
+       2369.3,
+       -114522.7,
+       14964.0
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-falkreath-4",
+     "name": "On the roads of Falkreath hold, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -46376.4,
+       -95516.8,
+       633.2
+      ],
+      [
+       -46601.4,
+       -95386.9,
+       633.2
+      ],
+      [
+       -46601.4,
+       -95646.7,
+       633.2
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-falkreath-5",
+     "name": "On the roads of Falkreath hold, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       16702.2,
+       -59527.6,
+       4744.5
+      ],
+      [
+       16477.2,
+       -59397.7,
+       4744.5
+      ],
+      [
+       16477.2,
+       -59657.5,
+       4744.5
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-haafingar-1",
+     "name": "On the roads of Haafingar, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -88739.9,
+       115583.7,
+       -4489.5
+      ],
+      [
+       -88964.9,
+       115713.6,
+       -4489.5
+      ],
+      [
+       -88964.9,
+       115453.8,
+       -4489.5
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-haafingar-2",
+     "name": "On the roads of Haafingar, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -145941.0,
+       121020.6,
+       -13675.2
+      ],
+      [
+       -146166.0,
+       121150.5,
+       -13675.2
+      ],
+      [
+       -146166.0,
+       120890.7,
+       -13675.2
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-haafingar-3",
+     "name": "On the roads of Haafingar, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -85519.2,
+       59806.2,
+       -11375.6
+      ],
+      [
+       -85744.2,
+       59936.1,
+       -11375.6
+      ],
+      [
+       -85744.2,
+       59676.3,
+       -11375.6
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-haafingar-4",
+     "name": "On the roads of Haafingar, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -42064.5,
+       119541.9,
+       -13895.7
+      ],
+      [
+       -42289.5,
+       119671.8,
+       -13895.7
+      ],
+      [
+       -42289.5,
+       119412.0,
+       -13895.7
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-haafingar-5",
+     "name": "On the roads of Haafingar, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -68001.2,
+       149155.8,
+       -13874.2
+      ],
+      [
+       -68226.2,
+       149285.7,
+       -13874.2
+      ],
+      [
+       -68226.2,
+       149025.9,
+       -13874.2
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-hjaalmarch-1",
+     "name": "On the roads of Hjaalmarch, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -61800.9,
+       26492.5,
+       -6640.7
+      ],
+      [
+       -62025.9,
+       26622.4,
+       -6640.7
+      ],
+      [
+       -62025.9,
+       26362.6,
+       -6640.7
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-hjaalmarch-2",
+     "name": "On the roads of Hjaalmarch, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -27458.8,
+       100176.0,
+       -13746.1
+      ],
+      [
+       -27683.8,
+       100305.9,
+       -13746.1
+      ],
+      [
+       -27683.8,
+       100046.1,
+       -13746.1
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-hjaalmarch-3",
+     "name": "On the roads of Hjaalmarch, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -88979.2,
+       80906.4,
+       -12793.8
+      ],
+      [
+       -89204.2,
+       81036.3,
+       -12793.8
+      ],
+      [
+       -89204.2,
+       80776.5,
+       -12793.8
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-hjaalmarch-4",
+     "name": "On the roads of Hjaalmarch, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -9326.1,
+       40482.7,
+       -2672.3
+      ],
+      [
+       -9551.1,
+       40612.6,
+       -2672.3
+      ],
+      [
+       -9551.1,
+       40352.8,
+       -2672.3
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-hjaalmarch-5",
+     "name": "On the roads of Hjaalmarch, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -46478.3,
+       59793.0,
+       -11874.9
+      ],
+      [
+       -46703.3,
+       59922.9,
+       -11874.9
+      ],
+      [
+       -46703.3,
+       59663.1,
+       -11874.9
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-pale-1",
+     "name": "On the roads of the Pale, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       43517.3,
+       54332.6,
+       -9278.6
+      ],
+      [
+       43292.3,
+       54462.5,
+       -9278.6
+      ],
+      [
+       43292.3,
+       54202.7,
+       -9278.6
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-pale-2",
+     "name": "On the roads of the Pale, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       112434.9,
+       36036.0,
+       -11170.9
+      ],
+      [
+       112209.9,
+       36165.9,
+       -11170.9
+      ],
+      [
+       112209.9,
+       35906.1,
+       -11170.9
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-pale-3",
+     "name": "On the roads of the Pale, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -4153.8,
+       103865.4,
+       -11319.8
+      ],
+      [
+       -4378.8,
+       103995.3,
+       -11319.8
+      ],
+      [
+       -4378.8,
+       103735.5,
+       -11319.8
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-pale-4",
+     "name": "On the roads of the Pale, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       42249.9,
+       110082.2,
+       -12070.6
+      ],
+      [
+       42024.9,
+       110212.1,
+       -12070.6
+      ],
+      [
+       42024.9,
+       109952.3,
+       -12070.6
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-pale-5",
+     "name": "On the roads of the Pale, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       76099.8,
+       18374.1,
+       1412.5
+      ],
+      [
+       75874.8,
+       18504.0,
+       1412.5
+      ],
+      [
+       75874.8,
+       18244.2,
+       1412.5
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-reach-1",
+     "name": "On the roads of the Reach, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -131834.6,
+       -19888.5,
+       1516.0
+      ],
+      [
+       -132059.6,
+       -19758.6,
+       1516.0
+      ],
+      [
+       -132059.6,
+       -20018.4,
+       1516.0
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-reach-2",
+     "name": "On the roads of the Reach, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -8549.6,
+       17899.0,
+       -6655.3
+      ],
+      [
+       -8774.6,
+       18028.9,
+       -6655.3
+      ],
+      [
+       -8774.6,
+       17769.1,
+       -6655.3
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-reach-3",
+     "name": "On the roads of the Reach, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -154007.2,
+       74088.1,
+       -4910.6
+      ],
+      [
+       -154232.2,
+       74218.0,
+       -4910.6
+      ],
+      [
+       -154232.2,
+       73958.2,
+       -4910.6
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-reach-4",
+     "name": "On the roads of the Reach, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -98965.0,
+       27114.6,
+       -2839.9
+      ],
+      [
+       -99190.0,
+       27244.5,
+       -2839.9
+      ],
+      [
+       -99190.0,
+       26984.7,
+       -2839.9
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-reach-5",
+     "name": "On the roads of the Reach, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -111131.5,
+       70130.8,
+       -10851.1
+      ],
+      [
+       -111356.5,
+       70260.7,
+       -10851.1
+      ],
+      [
+       -111356.5,
+       70000.9,
+       -10851.1
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-rift-1",
+     "name": "On the roads of the Rift, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       140965.7,
+       -76774.5,
+       11070.0
+      ],
+      [
+       140740.7,
+       -76644.6,
+       11070.0
+      ],
+      [
+       140740.7,
+       -76904.4,
+       11070.0
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-rift-2",
+     "name": "On the roads of the Rift, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       207917.7,
+       -118041.0,
+       12242.8
+      ],
+      [
+       207692.7,
+       -117911.1,
+       12242.8
+      ],
+      [
+       207692.7,
+       -118170.9,
+       12242.8
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-rift-3",
+     "name": "On the roads of the Rift, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       79751.9,
+       -93953.8,
+       16288.3
+      ],
+      [
+       79526.9,
+       -93823.9,
+       16288.3
+      ],
+      [
+       79526.9,
+       -94083.7,
+       16288.3
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-rift-4",
+     "name": "On the roads of the Rift, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       103419.3,
+       -34553.3,
+       -5653.9
+      ],
+      [
+       103194.3,
+       -34423.4,
+       -5653.9
+      ],
+      [
+       103194.3,
+       -34683.2,
+       -5653.9
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-rift-5",
+     "name": "On the roads of the Rift, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       183164.5,
+       -52479.9,
+       7300.8
+      ],
+      [
+       182939.5,
+       -52350.0,
+       7300.8
+      ],
+      [
+       182939.5,
+       -52609.8,
+       7300.8
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-whiterun-1",
+     "name": "On the roads of Whiterun hold, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -14417.0,
+       3801.4,
+       -6884.7
+      ],
+      [
+       -14642.0,
+       3931.3,
+       -6884.7
+      ],
+      [
+       -14642.0,
+       3671.5,
+       -6884.7
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-whiterun-2",
+     "name": "On the roads of Whiterun hold, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       65308.7,
+       4504.4,
+       -938.9
+      ],
+      [
+       65083.7,
+       4634.3,
+       -938.9
+      ],
+      [
+       65083.7,
+       4374.5,
+       -938.9
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-whiterun-3",
+     "name": "On the roads of Whiterun hold, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       -93233.5,
+       13394.3,
+       -1506.0
+      ],
+      [
+       -93458.5,
+       13524.2,
+       -1506.0
+      ],
+      [
+       -93458.5,
+       13264.4,
+       -1506.0
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-whiterun-4",
+     "name": "On the roads of Whiterun hold, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       33693.7,
+       -27065.9,
+       -1234.6
+      ],
+      [
+       33468.7,
+       -26936.0,
+       -1234.6
+      ],
+      [
+       33468.7,
+       -27195.8,
+       -1234.6
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-whiterun-5",
+     "name": "On the roads of Whiterun hold, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       22992.3,
+       20632.7,
+       -3899.4
+      ],
+      [
+       22767.3,
+       20762.6,
+       -3899.4
+      ],
+      [
+       22767.3,
+       20502.8,
+       -3899.4
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-winterhold-1",
+     "name": "On the roads of Winterhold hold, 1",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       124287.2,
+       60363.5,
+       -3332.8
+      ],
+      [
+       124062.2,
+       60493.4,
+       -3332.8
+      ],
+      [
+       124062.2,
+       60233.6,
+       -3332.8
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-winterhold-2",
+     "name": "On the roads of Winterhold hold, 2",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       119748.9,
+       131198.9,
+       -13843.6
+      ],
+      [
+       119523.9,
+       131328.8,
+       -13843.6
+      ],
+      [
+       119523.9,
+       131069.0,
+       -13843.6
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-winterhold-3",
+     "name": "On the roads of Winterhold hold, 3",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       70470.2,
+       71128.1,
+       -2586.2
+      ],
+      [
+       70245.2,
+       71258.0,
+       -2586.2
+      ],
+      [
+       70245.2,
+       70998.2,
+       -2586.2
+      ]
+     ],
+     "bases": [
+      "5593e:Skyrim.esm",
+      "2d1fd:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-winterhold-4",
+     "name": "On the roads of Winterhold hold, 4",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       177469.1,
+       66117.6,
+       -13853.6
+      ],
+      [
+       177244.1,
+       66247.5,
+       -13853.6
+      ],
+      [
+       177244.1,
+       65987.7,
+       -13853.6
+      ]
+     ],
+     "bases": [
+      "38906:Skyrim.esm",
+      "2d1de:Skyrim.esm",
+      "b1f96:Skyrim.esm"
+     ]
+    },
+    {
+     "id": "roads-winterhold-5",
+     "name": "On the roads of Winterhold hold, 5",
+     "world": "3c:Skyrim.esm",
+     "from": "three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up",
+     "points": [
+      [
+       150314.5,
+       93611.1,
+       -13896.0
+      ],
+      [
+       150089.5,
+       93741.0,
+       -13896.0
+      ],
+      [
+       150089.5,
+       93481.2,
+       -13896.0
+      ]
+     ],
+     "bases": [
+      "5593f:Skyrim.esm",
+      "2d1e0:Skyrim.esm",
+      "2d1fc:Skyrim.esm"
+     ]
+    }
+   ],
+   "locks": {
+    "buildings": [],
+    "holds": []
+   }
+  },
+  {
    "id": "held-markarth",
    "name": "Markarth held by the Forsworn",
    "about": "The Forsworn took Markarth after the uprising and hold its streets and Understone Keep. Its own people are dead.",

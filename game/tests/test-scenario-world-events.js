@@ -36,7 +36,7 @@ function ask(actor, command) {
 const MARKARTH = 'held-markarth', A_BUILDING = '15237:Skyrim.esm';
 
 yes('the events block is there and its table read', !!events() && !events().view().error);
-yes('every event ships off', rows().length === 7 && rows().every(r => !r.on && r.standing === 0));
+yes('every event ships off', rows().length === 9 && rows().every(r => !r.on && r.standing === 0));
 yes('with nothing on, nothing is locked and no cellar door is shut',
   events().claimRefusal(A_BUILDING) === null && events().heldBy('markarth') === null);
 
