@@ -4,7 +4,7 @@ What a release, the build, the box and GitHub are checked against, kept apart
 from the scripts that write and read it (issue #440, phase 8). Every file and
 folder here is named below, under the heading it belongs to.
 
-- `turn/`: the reviewed native Windows TURN supplier pin and exact archive/runtime hashes; `scripts/turn/New-CoturnPackage.ps1` stages it without activation. No script writes this pin: it changes in a reviewed pull request.
+- `turn/`: the voice relay on the box. `pion-windows.json` pins the Pion TURN source, the Go toolchain and their hashes that `scripts/turn/New-PionPackage.ps1` builds from; `relay-policy.json` holds each channel's ports and limits. No script writes either: they change in a reviewed pull request.
 
 ## Builds, the game and the content tools
 
@@ -157,7 +157,7 @@ folder here is named below, under the heading it belongs to.
   that write it. `readAt` is the fork
   commit it was read at. `node scripts\dev\PapyrusEventList.js --write`
   writes it from the fork at the pin; `scripts\dev\Audit-PapyrusEvents.py`
-  judges the load order against it. `tests\test-papyrus-event-list.js`
+  judges the load order against it. `game\tests\test-papyrus-event-list.js`
   holds it to the rest of this repository on every pull request, and the
   nightly fetches the fork and reads it against the pin. The check is the
   list, not the commit: a pin moved over fork work that leaves the list
@@ -467,6 +467,6 @@ named folders on the machine that built it. It is in the history at 9e4ba70.
 A record a script writes is changed only by running that script, in the same
 pull request as the build, the fork commit or the measurement it describes.
 One no script writes is changed by hand in a pull request, as its entry
-says. `tests\test-4377-records-readme.js` fails on a file or folder here
+says. `scripts\tests\test-4377-records-readme.js` fails on a file or folder here
 that this readme does not name, on a name here that is not a file, and on a
 control character in it.
