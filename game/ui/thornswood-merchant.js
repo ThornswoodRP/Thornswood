@@ -97,6 +97,7 @@
     if (quest.recovery) { return '<span class="bad">Could not be checked. Leave it to take it again.</span>'; }
     if (quest.waiting) { return 'Waiting for the saved trade'; }
     if (quest.retired === true) { return '<span class="bad">No longer offered, and not paid</span>'; }
+    if (quest.kind === 'written') { return 'Step ' + esc(quest.step) + ' of ' + esc(quest.steps); }
     if (quest.kind === 'kill') { return Math.min(quest.kills || 0, quest.count) + ' of ' + quest.count; }
     if (quest.kind === 'retrieval') { return quest.drawn >= 1 ? 'Found' : 'Not found yet'; }
     if (quest.kind === 'commission') {
@@ -105,17 +106,24 @@
     if (quest.kind === 'bakery' || quest.kind === 'lesson') { return quest.canReturn ? 'Ready to turn in' : 'Under way'; }
     return 'Drawn ' + quest.drawn + ' of ' + quest.holds;
   }
+  // What a quest pays: its gold, and the items of one that staff wrote.
+  function pays(quest) {
+    var items = (quest.items || []).map(function (item) { return esc(item.count + ' ' + item.name); });
+    if (items.length) { return (quest.gold ? [gold(quest.gold)] : []).concat(items).join(', '); }
+    return quest.gold == null ? '<span class="bad">No pay set</span>' : gold(quest.gold);
+  }
   function facts(quest) {
-    var rows = [['Where', esc(where(quest))]];
-    if (quest.kind === 'kill') { rows.push(['Defeat', esc(quest.count + ' ' + (quest.foe ? quest.foe + (quest.count > 1 ? 's' : '') : quest.count > 1 ? 'marked enemies' : 'marked enemy'))]); }
+    var rows = quest.kind === 'written' ? [] : [['Where', esc(where(quest))]];
+    if (quest.kind === 'written') { if (quest.state === 'open' && quest.now) { rows.push(['Now', esc(quest.now)]); } }
+    else if (quest.kind === 'kill') { rows.push(['Defeat', esc(quest.count + ' ' + (quest.foe ? quest.foe + (quest.count > 1 ? 's' : '') : quest.count > 1 ? 'marked enemies' : 'marked enemy'))]); }
     else if (quest.kind === 'commission') { rows.push(['Deliver', esc(goodsOf(quest).map(function (good) { return good.count + ' ' + good.name; }).join(', '))]); }
     else if (!quest.kind) {
       if (quest.gem) { rows.push(['Gem', esc(quest.gem)]); }
       rows.push(['Draw', 'Up to ' + esc(quest.holds)], ['Return', esc(quest.ask)], ['Keep', 'The rest']);
     }
-    if (quest.kind && quest.retired !== true) { rows.push(['Pays', quest.gold == null ? '<span class="bad">No pay set</span>' : gold(quest.gold)]); }
+    if (quest.kind && quest.retired !== true) { rows.push(['Pays', pays(quest)]); }
     if (quest.state === 'open') { var done = progress(quest); if (done) { rows.push(['Progress', done]); } }
-    else { rows.push(['Rests', quest.kind === 'lesson' ? 'Taken once' : hours(quest.hours) + ' after']); }
+    else if (quest.kind !== 'written' || quest.hours) { rows.push(['Rests', quest.kind === 'lesson' ? 'Taken once' : hours(quest.hours) + ' after']); }
     return rows;
   }
   function workButton(quest, action, words, kind, token, can, more) {
@@ -128,7 +136,7 @@
       return '<div class="job" data-row-key="quest:' + esc(quest.id) + '"><div>' + head + '<span class="tag">' + (quest.left ? 'Left' : 'Done') + '</span></div></div>' +
         '<span class="dim">' + (quest.left ? 'Again in ' : 'Back in ') + clock(quest.waitUntil) + '</span></div>';
     }
-    head += '<span class="tag">' + (KINDS[quest.kind] || 'Gathering') + '</span>' + (what.rank ? '<span class="tag">' + what.rank + '</span>' : '') + '</div>';
+    head += '<span class="tag">' + (quest.kind === 'written' ? KINDS[quest.does] || 'Quest' : KINDS[quest.kind] || 'Gathering') + '</span>' + (what.rank ? '<span class="tag">' + what.rank + '</span>' : '') + '</div>';
     var acts = quest.check || quest.text ? '<button type="button" class="btn small" data-focus-key="read:' + esc(quest.id) + '" data-read="' + esc(quest.id) + '">Read</button>' : '';
     if (quest.state === 'open') {
       var token = Number.isSafeInteger(quest.token) && quest.token > 0 ? ' data-token="' + esc(quest.token) + '"' : '';
