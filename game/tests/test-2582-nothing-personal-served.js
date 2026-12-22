@@ -110,7 +110,7 @@ for (const f of files) {
 yes('every file the game server names under data is one read and found to hold nobody', allBad.length === 0, allBad.join('; '));
 // The registers that moved to private (#541 on 25 Sep, the books with #2582) are kept there.
 for (const name of ['farm-claims.json', 'property.json', 'books.json', 'office.json', 'last-left.json']) {
-  yes(name + ' is kept in private', new RegExp("join\\(\\s*(?:env\\.)?privDir\\s*,\\s*'" + name.replace(/\./g, '\\.') + "'").test(gm));
+  yes(name + ' is kept in private', new RegExp("join\\(\\s*(?:env\\.)?privDir\\s*,\\s*'" + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'").test(gm));
 }
 
 // The scan sees a file somebody adds under data.
