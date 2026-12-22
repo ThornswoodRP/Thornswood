@@ -296,9 +296,26 @@ WHAT IT PUTS IN THE PLUGIN
       placed by its script (HowlWerewolfSummonWolvesSCRIPT), not by the
       effect.
 
+  13. No place is trespass because its record says so (#9515). Skyrim
+      marks a person a trespasser in every cell that has an owner and does
+      not carry the Public Area flag, unless they are its owner, on every
+      frame they stand in it. The people of the place warn them twice, five
+      seconds apart, then report the crime and draw their weapons. In
+      Skyrim a shop or a house is opened to visitors by its keeper's daily
+      routine, and no kept NPC runs one here (docs/systems/npcs.md, "Work
+      hours"), so every one was private at every hour: on Main, 15 Dec
+      2026, Frida, Rustleif, Seren, Lami, Balgus and Anka each turned on a
+      tester 7 to 33 seconds after they walked in. Who may be where is the
+      server's to say here, with a lock or a claim. So every winning cell
+      with an owner (its own, or its encounter zone's, or for a cell
+      outdoors its world's zone's) that is not public is copied with that
+      one flag set. Breaking a lock in front of somebody is still a crime
+      in the game's own eyes: that is asked of the door, not the cell.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
-  them, form ids moved into this plugin's numbering. A quest and a location
+  them but for a room's location (4) and its Public Area flag (13), form ids
+  moved into this plugin's numbering. A quest and a location
   are copied the same way. The plugin's own masters are every plugin those
   copies name.
 
@@ -554,6 +571,8 @@ DELETED = 0x20
 DISABLED = 0x800
 LIGHT = 0x200
 START_GAME_ENABLED = 0x0001
+# A cell's DATA: its first byte's Public Area flag (#9515).
+CELL_PUBLIC = 0x20
 FORM_VERSION = 44
 
 # The condition that is never true, the same 32 bytes Thornswood-Content.esp
@@ -2642,6 +2661,58 @@ def throne_sources(plugins, win):
     return out
 
 
+def zone_owner(plugins, win, zone):
+    """The owner an encounter zone names, or None. zone is its id or None."""
+    e = win.get((b'ECZN', zone)) if zone is not None else None
+    if e is None or e.flags & DELETED:
+        return None
+    src = plugins[e.pi]
+    data = dict(subrecords(src.data(e))).get(b'DATA', b'')
+    fid = struct.unpack_from('<I', data)[0] if len(data) >= 4 else 0
+    return src.gid(fid) if fid else None
+
+
+def cell_owner(plugins, win, e):
+    """Who Skyrim says owns the cell e (#9515), the way its own code asks
+    (TESObjectCELL::GetOwner, Address Library id 18982 in 1.6.1170): the
+    cell's own owner, else its encounter zone's, and a cell outdoors with no
+    zone of its own has its world's."""
+    owner = form_field(plugins, e, b'XOWN')
+    if owner is not None:
+        return owner
+    zone = form_field(plugins, e, b'XEZN')
+    if zone is None and e.ctx[0] is not None:
+        world = win.get((b'WRLD', plugins[e.pi].gid(e.ctx[0])))
+        zone = form_field(plugins, world, b'XEZN') if world is not None else None
+    return zone_owner(plugins, win, zone)
+
+
+def private_cells(plugins, win):
+    """[(cell, its winning record)] for every cell a visitor would be a
+    trespasser in (#9515): it has an owner and is not a public area."""
+    out = []
+    for (tag, g), e in win.items():
+        if tag != b'CELL' or e.flags & DELETED:
+            continue
+        data = dict(subrecords(plugins[e.pi].data(e))).get(b'DATA', b'')
+        if data[:1] and data[0] & CELL_PUBLIC:
+            continue
+        if cell_owner(plugins, win, e) is not None:
+            out.append((g, e))
+    return sorted(out, key=lambda x: x[0])
+
+
+def made_public(pairs):
+    """A cell's fields with its Public Area flag set, and nothing else
+    changed (#9515). A cell that carries no flags has none set, so it is
+    given the one, after its names, where the format has them."""
+    if any(t == b'DATA' and b for t, b in pairs):
+        return [(t, bytes([b[0] | CELL_PUBLIC]) + b[1:] if t == b'DATA' and b else b) for t, b in pairs]
+    pairs = [(t, b) for t, b in pairs if t != b'DATA']
+    at = sum(1 for t, _ in pairs if t in (b'EDID', b'FULL'))
+    return pairs[:at] + [(b'DATA', struct.pack('<H', CELL_PUBLIC))] + pairs[at:]
+
+
 def scenery_sack_bases(plugins, win):
     """{static: container} for SCENERY_SACKS (#9500), each read from its
     winning record. A static or container no plugin carries any more, one
@@ -2941,7 +3012,8 @@ def build(data_dir, tables_dir=None):
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
     win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ',
-                            b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN', b'MGEF'} | set(FLOOR_TYPES) | CORPSE_TYPES |
+                            b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN', b'MGEF',
+                            b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES |
                   {b'NPC_'})
     elysium_off = elysium_displays(plugins, win)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
@@ -3597,6 +3669,22 @@ def build(data_dir, tables_dir=None):
         cells[g] = e
     cells[HARMUGSTAHL] = chest_light_cell
     cells[FOLGUNTHUR] = daynas_cell
+    # 13. Every owned cell that is not public (#9515). One a never-copied
+    # plugin wins is copied from the plugin below it, as step 6 does for
+    # any cell here; one that only such a plugin has can't be copied, and the
+    # manifest names it as left.
+    had = set(cells)
+    public, public_left = {}, []
+    for g, e in private_cells(plugins, win):
+        if plugins[e.pi].name.lower() in blocked and not carries(b'CELL', g) and under(e, b'CELL', g) is None:
+            public_left.append(g)
+            continue
+        public[g] = e
+        cells[g] = win[(b'CELL', g)]
+        if e.ctx[0] is not None:
+            wg = plugins[e.pi].gid(e.ctx[0])
+            worlds[wg] = win[(b'WRLD', wg)]
+    public_added = set(cells) - had
     floor_cells -= set(hold_cells)
     pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
@@ -3860,6 +3948,8 @@ def build(data_dir, tables_dir=None):
                 le = hold_cells[g][1]
                 pairs = set_field(pairs, b'XLCN', struct.pack('<I', rn.one(plugins[le.pi], le.fid, what)),
                                   CELL_BEFORE_XLCN)
+            if g in public:
+                pairs = made_public(pairs)
             out['cell'][g] = (rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e)
         for e, pe, row in hold_locs:
             src = plugins[e.pi]
@@ -4110,6 +4200,15 @@ def build(data_dir, tables_dir=None):
         'cellsAdded': len(sack_cells),
     }
     manifest['counts']['scenerySacks'] = len(sacks)
+    # The cells made public (#9515), so nobody is a trespasser in one.
+    manifest['publicCells'] = {
+        'issue': 9515,
+        'cells': [desc_of(g, canon) for g in sorted(public)],
+        'outdoors': sum(1 for e in public.values() if e.ctx[0] is not None),
+        'cellsAdded': len(public_added),
+        'left': [desc_of(g, canon) for g in public_left],
+    }
+    manifest['counts']['cellsMadePublic'] = len(public)
     # The new seams (#7477): each by its id here, its cell, and the ore it
     # was given, with the vein that ore has in its shape.
     manifest['newSeams'] = {
@@ -4814,7 +4913,7 @@ def verify(data_dir, plugin_bytes, manifest):
                                           b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ',
-                            b'DOOR', b'ACTI', b'MESG'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
+                            b'DOOR', b'ACTI', b'MESG', b'WRLD', b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
     policy = json.load(open(POLICY, encoding='utf-8'))
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
@@ -5272,6 +5371,19 @@ def verify(data_dir, plugin_bytes, manifest):
     for g, (e, _) in sorted(left.items()):
         if not e.flags & DELETED:
             fails.append('the scenery sack %s still cannot be opened' % desc_of(g, canon))
+    # No cell is left a visitor would be a trespasser in (#9515), and each one
+    # made public is this plugin's own copy.
+    rooms = manifest.get('publicCells') or {}
+    made_open, left_shut = rooms.get('cells') or [], set(rooms.get('left') or [])
+    if not made_open:
+        fails.append('no cell was made public')
+    for desc in made_open:
+        e = win.get((b'CELL', ref_key(desc)))
+        if e is None or e.pi != last.index:
+            fails.append('the cell %s is not public by this plugin' % desc)
+    for g, e in private_cells(plugins, win):
+        if desc_of(g, canon) not in left_shut:
+            fails.append('a visitor to the cell %s is still a trespasser' % desc_of(g, canon))
     # Every new seam (#7477) is this plugin's own, standing in its cell, on
     # the vein of its ore.
     for row in (manifest.get('newSeams') or {}).get('seams') or []:
@@ -5353,6 +5465,11 @@ def main():
     print('  %d cut actors off, in %d cells and %d worldspaces' % (c['actorsOff'], c['cells'], c['worlds']))
     print('  %d leveled spots each place the one creature the catalogue picked (#7482); %d cells copied only '
           'for them' % (len(manifest['leveledSpots']['picked']), manifest['leveledSpots']['cellsAdded']))
+    print('  %d owned cells made public, %d of them outdoors, so no visitor is a trespasser (#9515); %d cells '
+          'copied only for it' % (c['cellsMadePublic'], manifest['publicCells']['outdoors'],
+                                  manifest['publicCells']['cellsAdded']))
+    for d in manifest['publicCells']['left']:
+        print('    left: %s, which only a plugin nothing is copied from has' % d)
     print('  %d of their head NPCs copied so each keeps its own factions, aggression and scripts (#9465)'
           % len(manifest['leveledSpots']['heads']))
     print('  %d kept actors switched off for the server to make (#8886); %d cells copied only for them'
