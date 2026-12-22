@@ -19,7 +19,7 @@
     var rows = d.rows, find = K.search('Name, item or number', me.typed.q === undefined ? me.pick.q : me.typed.q, function (words) { me.typed.q = words; });
     // The site looks through its day files for this, so it is asked when the words are finished, not on each letter.
     find.onchange = function () { me.look({q: String(me.typed.q || '').trim()}); };
-    if (me.typed.over === undefined) me.typed.over = String(d.over);
+    if (me.typed.flag === undefined) me.typed.flag = String(d.flag);
     K.show(
       K.line(K.chips(KINDS, me.pick.kind || '', function (k) { me.look({kind: k}); }), K.chips([['flagged', 'Flagged']], me.pick.flagged ? 'flagged' : '', function () { me.look({flagged: !me.pick.flagged}); }), null,
         me.choice('days', 'How far back', DAYS, function (n) { me.look({days: Number(n)}); }), find),
@@ -30,9 +30,9 @@
           r.gold ? [r.flagged ? K.dot('bad', 'flagged') : null, ' ', K.number(r.gold)] : '', el('span', 'dim', r.where)];
       })) : K.none('Nothing here'),
       d.more ? K.none('There is more. Type a name, or pick a shorter time.') : null,
-      K.line(el('span', 'dim', 'Flag a gift over'), me.field('over', 'Gold', 80), el('span', 'dim', 'gold'), K.press('Save', function () {
-        var n = Number(me.typed.over);
-        if (!me.typed.over || !Number.isSafeInteger(n) || n < 0) { me.no('The flag is a whole number of gold.'); return; }
+      K.line(el('span', 'dim', 'Flag a gift of'), me.field('flag', 'Gold', 80), el('span', 'dim', 'gold or more'), K.press('Save', function () {
+        var n = Number(me.typed.flag);
+        if (!me.typed.flag || !Number.isSafeInteger(n) || n < 0) { me.no('The flag is a whole number of gold.'); return; }
         me.send('flag', {n: n});
       })));
   });

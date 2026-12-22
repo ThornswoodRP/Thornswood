@@ -55,6 +55,7 @@ function runStatus(line) {
     sp: { on: function (ev, f) { fn = f; } },
     guard: function (name, f) { return f; },
     refreshChannel: function () { },
+    observing: function () { return false; },
     readStatusFile: function () { return line; },
     js: function (s) { sent.push(s); },
     once: function () { },

@@ -231,7 +231,7 @@ yes('J1 a contract nobody has signed yet is there (' + JSON.stringify(v.data.row
 const S = w.box().__thornswoodStaff, site = S.tradeLogCall, calls = [];
 S.tradeLogCall = (row, done) => { calls.push(row); done(true, { rows: [{ at: w.now(), kind: 'trade', gold: 5 }], more: false }); };
 v = await ask(BRILL, { do: 'open', page: 'trades', pick: { kind: 'trade', days: 7, q: 'Hulda' } });
-yes('J2 the trade log is asked for as it was picked', calls.length === 1 && calls[0].byProfileId === 2000 && calls[0].kind === 'trade' && calls[0].days === 7 && calls[0].q === 'Hulda' && v.data.rows.length === 1 && v.data.over === 1000);
+yes('J2 the trade log is asked for as it was picked', calls.length === 1 && calls[0].byProfileId === 2000 && calls[0].kind === 'trade' && calls[0].days === 7 && calls[0].q === 'Hulda' && v.data.rows.length === 1 && v.data.flag === 1000);
 const now = pick => w.box().__thornswoodStaffPeople.command([encodeURIComponent(JSON.stringify({ do: 'open', page: 'trades', pick: pick }))], 2000, BRILL, 'Brill');
 w.run(2000); calls.length = 0; now({ kind: 'sale' }); now({ kind: 'drop' });
 yes('J3 the site is asked once a second at most', calls.length === 1 && view(BRILL).data.rows === null);
@@ -239,7 +239,7 @@ w.run(3000);
 yes('J4 and what was picked last is what comes', calls.length === 2 && calls[1].kind === 'drop' && view(BRILL).data.rows.length === 1);
 v = await ask(BRILL, { do: 'flag', n: 300 });
 S.tradeLogCall = site;
-yes('J5 the flag is changed and kept (' + v.said.text + ')', v.said.ok && w.box().__thornswoodLedger.flagOver() === 300 && lastLog().did === 'settings');
+yes('J5 the flag is changed and kept (' + v.said.text + ')', v.said.ok && w.box().__thornswoodLedger.flagFrom() === 300 && lastLog().did === 'settings');
 v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'inspect' } });
 yes('J6 how somebody is', v.data.look.pid === 1000 && v.data.look.cls === 'Gatherer' && v.data.look.prof === 'Alchemist');
 v = await ask(BRILL, { do: 'open', page: 'online', pick: { pid: 1000, look: 'pack' } });

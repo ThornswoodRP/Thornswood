@@ -460,9 +460,10 @@ if (r0) {
     !/sections\.push\('office'\)|function drawOffice|section === 'office'|title: 'Office'/.test(skills));
   yes('K2 it hands the view\'s officePage to the menu as it comes', /window\.thornswoodMenu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
   const menu = require('../../tests/fixtures/esc-menu').source();
-  yes('K3 every staff card of the Office page is on the menu\'s Office tab',
-    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'officeCraft', 'officeDown', 'officeDoor', 'officeBoards']
-      .every((n) => new RegExp('function ' + n + '\\(').test(menu)));
+  yes('K3 every staff card of the old Office page has its page in the menu',
+    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'downClock', 'officeDoor', 'officeBoards']
+      .every((n) => new RegExp('function ' + n + '\\(').test(menu)) &&
+    ['down', 'claims', 'rents', 'progression', 'give', 'boards'].every((n) => menu.includes("K.staffPage('" + n + "',")));
 }
 
 // The actual portrait bridge: update-only native calls, identity and focus

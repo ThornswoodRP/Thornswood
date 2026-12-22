@@ -44,7 +44,7 @@
     if (!timer) { timer = setInterval(tick, 1000); if (S.shown) look(); }
     return all;
   }
-  function stop() { clearInterval(timer); timer = 0; counting = []; }
+  function stop() { if (timer) clearInterval(timer); timer = 0; counting = []; }
   K.share({officeJails: officeJails});
   K.page({name: 'jail', unmount: stop, left: stop, closed: stop});
 })();

@@ -18,7 +18,7 @@
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
-  FLAGGED. A row that hands more gold than the flag (1000, and Staff, People,
+  FLAGGED. A row that hands the flag's gold or more (1000, and Staff, People,
   Trade log changes it; private/ledger-flag.json keeps it) to somebody is
   flagged on the site and said in the staff channel through moderation.log,
   the way the staff log reaches the bot. Gold taken out of a container is
@@ -74,29 +74,29 @@
   function settings() {
     try { return mp.getServerSettings() || {}; } catch (e) { return {}; }
   }
-  // The most gold somebody can be handed without a flag, and why it could not be read.
-  var flagOver = FLAG_GOLD, flagError = '';
+  // The least gold in one hand-over that is flagged, and why it could not be read.
+  var flagFrom = FLAG_GOLD, flagError = '';
   function flagFile() { return path.join(String(settings().privDir || 'private'), 'ledger-flag.json'); }
   function readFlag() {
     if (!fs || !path) { return; }
     try {
       var kept = JSON.parse(fs.readFileSync(flagFile(), 'utf8'));
-      if (!kept || !Number.isSafeInteger(kept.over) || kept.over < 0) { throw new Error('the file has the wrong shape'); }
-      flagOver = kept.over;
+      if (!kept || !Number.isSafeInteger(kept.from) || kept.from < 0) { throw new Error('the file has the wrong shape'); }
+      flagFrom = kept.from;
     } catch (e) {
       if (e.code !== 'ENOENT') { flagError = 'The flag could not be read. The server log says why.'; llog('could not read the flag, so', FLAG_GOLD, 'stands:', String(e)); }
     }
   }
-  function setFlagOver(n) {
+  function setFlagFrom(n) {
     if (!Number.isSafeInteger(n) || n < 0 || n > 10000000) { return { ok: false, said: 'The flag is a whole number of gold.' }; }
     if (flagError) { return { ok: false, said: flagError }; }
-    var was = flagOver;
-    try { mp.writeFileWhole(flagFile(), JSON.stringify({ over: n })); } catch (e) {
+    var was = flagFrom;
+    try { mp.writeFileWhole(flagFile(), JSON.stringify({ from: n })); } catch (e) {
       llog('could not write the flag:', String(e));
       return { ok: false, said: 'The flag could not be written, so nothing changed.' };
     }
-    flagOver = n;
-    return { ok: true, said: 'A gift over ' + n + ' gold is flagged.', note: 'gold is flagged over ' + n + ', was ' + was };
+    flagFrom = n;
+    return { ok: true, said: 'A gift of ' + n + ' gold or more is flagged.', note: 'gold is flagged from ' + n + ', was ' + was };
   }
   function serverName() {
     return String(settings().thornswoodServer || '').trim().toLowerCase() === 'dev' ? 'dev' : 'main';
@@ -185,7 +185,7 @@
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
                     backGold: gb, backThings: thingsOf(bGave && bGave.items),
-                    source: '', where: cellOf(a), flagged: ga > flagOver || gb > flagOver });
+                    source: '', where: cellOf(a), flagged: ga >= flagFrom || gb >= flagFrom });
     if (row.flagged) {
       var big = ga >= gb ? [row.from, row.to, ga] : [row.to, row.from, gb];
       sayFlag(row, who(big[0]) + ' handed ' + goldWords(big[2]) + ' to ' + who(big[1]) + ' in a ' +
@@ -218,7 +218,7 @@
     if (how === 'take') {
       var stashed = !owner && me && state.putBy[src] === me.pid;
       row = add({ kind: 'take', from: owner, to: me, gold: n, things: [], source: source,
-                  where: cellOf(actorId), flagged: n > flagOver && !stashed });
+                  where: cellOf(actorId), flagged: n >= flagFrom && !stashed });
       if (row.flagged) {
         sayFlag(row, who(me) + ' took ' + goldWords(n) + ' from ' + (owner ? 'the body of ' + who(owner) : 'container ' + source) +
           ' in ' + row.where + '. It is on the hub\'s Gold and trades page.');
@@ -229,7 +229,7 @@
       var dropper = Number(droppedBy) ? person(Number(droppedBy)) : null;
       var ownBack = !!(dropper && me && dropper.pid === me.pid);
       row = add({ kind: 'take', from: dropper, to: me, gold: n, things: [], source: source,
-                  where: cellOf(actorId), flagged: n > flagOver && !ownBack });
+                  where: cellOf(actorId), flagged: n >= flagFrom && !ownBack });
       if (row.flagged) {
         sayFlag(row, who(me) + ' picked up ' + goldWords(n) + ' off the ground in ' + row.where +
           (dropper ? ', dropped there by ' + who(dropper) : '') + '. It is on the hub\'s Gold and trades page.');
@@ -322,8 +322,8 @@
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
   readFlag();
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, push: push, flagOver: function () { return flagOver; }, setFlagOver: setFlagOver, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
-  llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and more than', flagOver, 'gold is flagged');
+  llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', flagFrom, 'gold or more is flagged');
 })();
 // ==== end thornswood ledger ====

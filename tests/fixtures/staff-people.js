@@ -56,7 +56,7 @@ module.exports = function (now) {
       {at: now - H, by: 'Ulfgar the Lean', byPid: 2155, did: 'warn', who: 'Corvus Aldaine', pid: 1876, why: 'stall theft while AFK', minutes: 0},
       {at: now - 2 * DAY, by: 'Ulfgar the Lean', byPid: 2155, did: 'silence', who: 'Selene Varo', pid: 1993, why: 'shouting', minutes: 30}],
       person: pick.pid ? {pid: pick.pid, name: 'Corvus Aldaine', on: false, data: {fish: 17, ore: 8, crops: 1200, carcasses: 4, potions: 31, sold: 12, saleGold: 340, deaths: 2, lastDeath: 'riften', holds: {riften: 9 * H, whiterun: 40 * MIN}}} : undefined}; },
-    trades: function () { return {over: 1000, more: false, rows: [
+    trades: function () { return {flag: 1000, more: false, rows: [
       {at: now - MIN, server: 'main', kind: 'trade', from: {pid: 1876, name: 'Corvus Aldaine'}, to: {pid: 2077, name: 'Imani Saadia'}, gold: 0, things: [{n: 'Paralysis Draught', c: 2}], backGold: 240, backThings: [], source: '', where: 'Riften market', flagged: false},
       {at: now - H, server: 'main', kind: 'take', from: null, to: {pid: 1876, name: 'Corvus Aldaine'}, gold: 1200, things: [], source: 'Honeyside chest', where: 'Honeyside', flagged: true}]}; },
     boards: function (pick) { return {stand: 'Whiterun, Wind District', hold: pick.hold || '', rows: [

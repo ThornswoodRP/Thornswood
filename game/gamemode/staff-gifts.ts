@@ -92,7 +92,8 @@
       if (council(pid)) { tell(pid, row.byName + ' asks for a Council yes: ' + row.count + ' ' + row.item + ' for ' + row.name + '. Staff, People, Give back.'); }
     });
     glog(row.byName, 'asked for', row.count, row.item, 'for profile', row.pid + ', worth', String(value));
-    return row.count + ' ' + row.item + ' is over the limit of ' + doc.limit + ' gold, so it waits for a yes from the Council. Nothing was given yet.';
+    return row.count + ' ' + row.item + (value === null ? ' has no worth the server can read' : ' is over the limit of ' + doc.limit + ' gold') +
+      ', so it waits for a yes from the Council. Nothing was given yet.';
   }
 
   /* The Council's yes or no. */
