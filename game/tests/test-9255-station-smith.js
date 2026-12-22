@@ -108,4 +108,4 @@ yes('the craft asks for the Smith again when it starts and when it is done',
 });
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
