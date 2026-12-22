@@ -435,11 +435,19 @@ test('B1 the shipped table: every den stood up in its tier\'s room, a tier copy 
   const place = TIERS.places.find(p => p.name === 'Bleak Falls Barrow');
   assert.equal(bleak.cell, place.copies['4'].cells[bleak.room], 'tier 4 of Bleak Falls is its copy of the room');
   assert.match(bleak.cell, /Thornswood-Content\.esp$/);
-  for (const key of ['labyrinthian-husky', 'ysgramors-tomb-wolf']) {
-    const d = table.dens.find(x => x.key === key);
+  // Labyrinthian has tiers 1 to 5 since #9583 (Patrick, C, 20 Dec 2026), so
+  // its tier 5 husky is in the tier 5 copy, as Bleak Falls' dog is in its
+  // tier 4 copy. Ysgramor's Tomb is tier 5 only: the room itself.
+  const husky = table.dens.find(x => x.key === 'labyrinthian-husky');
+  const lab = TIERS.places.find(x => x.name === husky.place);
+  assert.notEqual(Math.min(...lab.tiers), husky.tier, 'tier 5 is not Labyrinthian\'s own tier');
+  assert.equal(husky.cell, lab.copies['5'].cells[husky.room], 'tier 5 of Labyrinthian is its copy of the room');
+  assert.match(husky.cell, /Thornswood-Content\.esp$/);
+  {
+    const d = table.dens.find(x => x.key === 'ysgramors-tomb-wolf');
     const p = TIERS.places.find(x => x.name === d.place);
-    assert.equal(Math.min(...p.tiers), d.tier, key + ' is in its place\'s own tier');
-    assert.equal(d.cell, d.room, key + ' stands in the room itself');
+    assert.equal(Math.min(...p.tiers), d.tier, 'ysgramors-tomb-wolf is in its place\'s own tier');
+    assert.equal(d.cell, d.room, 'ysgramors-tomb-wolf stands in the room itself');
   }
   assert.equal(t.placed.length, 3, 'a stray per den at load');
   const strays = t.placed.map(id => t.props.get(id + ':thornswoodNpcPet'));
