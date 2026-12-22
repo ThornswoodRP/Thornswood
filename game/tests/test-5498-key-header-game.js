@@ -1,6 +1,6 @@
 // test-5498-key-header-game.js
 //
-//     node tests/test-5498-key-header-game.js
+//     node game/tests/test-5498-key-header-game.js
 //
 // #5498. The site's /api/roster, /api/economy and /api/ledger read the door
 // key out of the JSON body, so they read and parse up to 4 MB from anybody
@@ -13,7 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split('\r\n').join('\n');
 let pass = 0, fail = 0;
 function yes(what, cond) {
