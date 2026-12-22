@@ -637,8 +637,9 @@ for (const at of Object.keys(WRITERS)) {
   // of the carcass panel at a time, each step one write (carcassPart, #9215).
   // A warrior who destroys a Dwemer machine takes its plates as scrap, in one
   // write (warriorSpoilsFor, #8415).
-  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies',
-      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/fish,outer/game,outer/warriorSpoilsFor');
+  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies, and one hand-over of a Fisher\'s catch',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/game,outer/warriorSpoilsFor' &&
+      (code.match(/\bgive: addItemsAtomic\b/g) || []).length === 1);
   const reward=bodyOf('dungeon loot/give') || '';
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
@@ -961,8 +962,27 @@ function goldDescriptors(text) {
           return !!setTable[k] && setTable[k].inputs.some(function (s) { return s[0] === i[0] && s[1] === i[1] && s[2] === 0; });
         });
       }));
-  const noSet = noDungeon && cut(noDungeon, 'var RECIPES_SET_IN_GAME = ', ';\n');
+  const noFishing = noDungeon && cut(noDungeon,'// FISHING BEGIN','// FISHING END');
+  const noSet = noFishing && cut(noFishing, 'var RECIPES_SET_IN_GAME = ', ';\n');
   const outside = noSet && cut(noSet, 'var RECIPES_MOVED_IN_GAME = ', ';\n');
+  /*
+    AND A FISHER'S CATCH. Patrick took the Server Mechanics package's fishing
+    in place of ours on 21 Dec 2026 (q-ui-fishing C), with its treasure chest
+    of 5 to 15 gold; B on that card was the same without any gold from
+    fishing. So the fishing block names gold once, in the chest's row, and
+    these are all the amounts it may hand over. A spot gives five catches an
+    hour whoever fishes it.
+  */
+  const fishing=lift('// FISHING BEGIN','// FISHING END') || '';
+  yes('the fishing block names gold once, in the treasure chest: 5 to 15',
+      goldDescriptors(fishing).gold.length===1 &&
+      /\{ item: 'f:Skyrim\.esm', name: 'gold', min: 5, max: 15 \}/.test(fishing));
+  yes('its two skills give 3 to 8 on one catch in five and 5 for a perfect one, and a spot five catches an hour',
+      /goldChance: 20,/.test(fishing) && /goldMin: 3,/.test(fishing) && /goldMax: 8,/.test(fishing) &&
+      /perfectGold: 5,/.test(fishing) && /catches: 5,/.test(fishing) && /renewMs: 3600000,/.test(fishing));
+  yes('and a catch hands gold over in one place, inside the count its spot has left',
+      (fishing.match(/item: FISHING_CHEST\[0\]\.item/g) || []).length===1 &&
+      (fishing.match(/env\.give\(/g) || []).length===1);
   const dungeon=lift('// ==== thornswood dungeon loot ====','// ==== end thornswood dungeon loot ====');
   const dungeonGold=goldDescriptors(dungeon || '');
   yes('the checked dungeon reward names exactly one gold descriptor as GOLD_DESC',
@@ -1063,6 +1083,7 @@ function goldDescriptors(text) {
     'crop.produce': 'a crop, CROPS',
     'CROPS[d].produce': 'starting seeds, CROPS',
     'hit.desc': 'the testers\' /give, out of the index built from these same tables',
+    'row.desc': 'a gift the Council said yes to (staff-gifts.ts), the item /give found out of that same index when it was asked for',
     'GOLD_DESC': 'scene finish gold, the same named GOLD_DESC row the checked dungeon reward uses',
     'open.itemDesc': 'puts back the retrieval good the place row already handed over; not a coin',
     'place.item': 'the unbound scene container good on the place row; not a coin',

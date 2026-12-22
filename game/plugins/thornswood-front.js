@@ -99,16 +99,18 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-hallboard.js',
+                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
-                    'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
-                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
+                    'thornswood-menu-staff-claims.js', 'thornswood-menu-staff-rents.js', 'thornswood-menu-staff-progression.js',
+                    'thornswood-menu-staff-give.js', 'thornswood-menu-staff-record.js',
                     'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
-                    'thornswood-menu-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
-                    'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
-                    'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-staff-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-staff-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-staff-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
                     'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
                     'thornswood-menu-group.js', 'thornswood-menu-business.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js'];
@@ -2861,7 +2863,7 @@
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
     furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
-    carcass: 'thornswoodCarcass', pet: 'thornswoodPet', hallboard: 'thornswoodHallBoard'
+    carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing', hallboard: 'thornswoodHallBoard'
   };
 
   T.claimFocus = function (who, on) {
@@ -3607,7 +3609,11 @@
     */
     if (type !== 24) { return; }
     const critters = globalThis.Thornswood && globalThis.Thornswood.localCritterGate;
-    if (critters) { critters.activate(e.target); }
+    if (critters && critters.activate(e.target)) { return; }
+
+    // Fishing supplies: the server casts the line, and the rod is stood where they are.
+    const fishing = globalThis.Thornswood && globalThis.Thornswood.fishingRod;
+    if (fishing) { fishing.pressed(target, base); }
   }));
 
   /*
@@ -3796,6 +3802,7 @@
     two are separate answers in thornswood-chat.js (TWO ANSWERS, over send).
   */
   function tellServer(line) {
+    if (globalThis.__thornswoodObservationStage) { toServer.length=0; return; }
     if (line) { toServer.push(line); }
     if (toServer.length > 20) { toServer.splice(0, toServer.length - 20); }
     if (!T.ready) { return; }
@@ -5839,6 +5846,7 @@
   sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
 
   sp.on('update', guard('place', () => {
+    if (globalThis.__thornswoodObservationStage) { placeSaid=''; return; }
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
     // Fast only when a fire is close enough to be about to burn somebody.
@@ -9550,6 +9558,147 @@
     }
   }));
 
+  // >>> fishing rod: begin >>>
+  /*
+    THE ROD IN THE HAND (the Server Mechanics package's fishingAnimation.ts,
+    21 Dec 2026). The fishing plugin's rod is a thing of its own that stands
+    at the fishing marker and plays the cast, the bite and the catch, with the
+    person stood behind it in first person. The plugin's own quest, which
+    would hand out its own fish, never runs: the server answers the press.
+
+    What the server's view says (T.fishingView, called by the view's script,
+    game/gamemode/fishing.ts) drives it: waiting stands the rod and casts,
+    playing is the bite, a result ends it. That script also holds the body's
+    controls off while the line is out and names them held (#2620); nothing
+    here switches a control. Nothing runs a frame while nobody
+    fishes: each step asks for the next frame itself.
+
+    Every Skyrim Platform object belongs to the frame that asked for it, so
+    what is kept is form ids, and a moveTo's answer only sets a mark.
+
+    The block between the markers is lifted out by
+    game/tests/test-package-fishing.js, so moving the markers moves the test.
+  */
+  const fishingRod = (function () {
+    const PLUGIN = 'ccBGSSSE001-Fish.esm';
+    const SPOTS = [0x806, 0x89f, 0x8a6, 0x8d0, 0x8d1];
+    const STAND_MS = 10000;     // the rod loads in this or the cast is given up
+    const FROM_SUPPLIES = 64;   // a staff spot has no marker: this far in front of it
+    let supplies = 0;           // the supplies last pressed, in this game's own id
+    let scene = null;
+
+    function refOf(id) { return sp.ObjectReference.from(sp.Game.getFormEx(id)); }
+
+    function pressed(target, base) {
+      const local = base & 0xfff;
+      if (SPOTS.indexOf(local) < 0) { return false; }
+      const form = sp.Game.getFormFromFile(local, PLUGIN);
+      if (!form || form.getFormID() !== base) { return false; }
+      supplies = target;
+      return true;
+    }
+
+    /* Why this body cannot fish now, or ''. */
+    function busy(pc) {
+      if (pc.isInCombat()) { return 'You cannot fish while fighting.'; }
+      if (pc.isOnMount()) { return 'You cannot fish from the saddle.'; }
+      if (pc.getSitState() !== 0) { return 'Stand up to fish.'; }
+      return '';
+    }
+
+    function giveUp(why) {
+      stop();
+      if (why) { note(why); }
+      tellServer('/fishing cancel');
+    }
+
+    function start(view) {
+      stop();
+      const pc = sp.Game.getPlayer(), at = supplies ? refOf(supplies) : null;
+      const marker = at && (view.placed ? at : at.getLinkedRef(null));
+      const fx = sp.Game.getFormFromFile(parseInt(view.rod, 16), PLUGIN);
+      if (!pc || !marker || !fx) { log('fishing: no', !pc ? 'body' : !marker ? 'marker at the supplies' : 'rod', 'to cast with'); giveUp('The rod could not be cast here.'); return; }
+      const why = busy(pc);
+      if (why) { giveUp(why); return; }
+      const rod = marker.placeAtMe(fx, 1, false, true);
+      if (!rod) { log('fishing: the rod could not be made'); giveUp('The rod could not be cast here.'); return; }
+      const mine = scene = {
+        token: view.token, rod: rod.getFormID(), stood: false, shown: false, cast: false, failed: '',
+        until: Date.now() + STAND_MS, endAt: 0,
+        first: pc.getAnimationVariableBool('IsFirstPerson')
+      };
+      pc.sheatheWeapon();
+      sp.Game.forceFirstPerson();
+      const yaw = view.placed ? marker.getAngleZ() * Math.PI / 180 : 0, out = view.placed ? FROM_SUPPLIES : 0;
+      const x = out * Math.sin(yaw), y = out * Math.cos(yaw);
+      Promise.all([pc.moveTo(marker, x, y, 0, true), rod.moveTo(marker, x, y, 0, true)])
+        .then(() => { mine.stood = true; }, (e) => { mine.failed = String(e); });
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function step(mine) {
+      if (scene !== mine) { return; }
+      if (mine.endAt) {
+        if (Date.now() >= mine.endAt) { stop(); return; }
+      } else if (!mine.cast) {
+        if (mine.failed || Date.now() > mine.until) {
+          log('fishing: the rod did not stand:', mine.failed || 'not loaded in ' + STAND_MS + ' ms');
+          giveUp('The rod could not be cast here.');
+          return;
+        }
+        const rod = mine.stood ? refOf(mine.rod) : null;
+        if (rod && !mine.shown) { rod.enableNoWait(false); mine.shown = true; }
+        else if (rod && rod.is3DLoaded()) {
+          rod.setAnimationVariableFloat('iFishPopulation', 3);
+          rod.playAnimation('Reset');
+          if (rod.playAnimation('Cast')) { mine.cast = true; tellServer('/fishing cast ' + mine.token); }
+        }
+      }
+      // Once the line is out, only the end of a catch needs another frame.
+      if (!mine.cast || mine.endAt) { sp.once('update', guard('fishing rod', () => step(mine))); }
+    }
+
+    function bite() {
+      const rod = refOf(scene.rod);
+      if (!rod) { giveUp('The rod is gone.'); return; }
+      rod.setAnimationVariableFloat('iFishBite', 3);
+      rod.playAnimation('BiteFish');
+    }
+
+    function finish(caught) {
+      const mine = scene, rod = refOf(mine.rod);
+      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+      mine.endAt = Date.now() + 1000;
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function stop() {
+      const was = scene;
+      if (!was) { return; }
+      scene = null;
+      const rod = refOf(was.rod);
+      if (rod) {
+        rod.playAnimation('FastExit');
+        rod.disableNoWait(false);
+        rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
+      }
+      if (!was.first) { sp.Game.forceThirdPerson(); }
+    }
+
+    function view(v) {
+      if (!v.open) { stop(); return; }
+      if (v.stage === 'waiting') { start(v); return; }
+      if (!scene || scene.token !== v.token) { return; }
+      if (v.stage === 'playing') { bite(); }
+      else if (v.stage === 'result') { finish(v.caught === true); }
+    }
+
+    return { pressed: pressed, view: view, stop: stop };
+  })();
+  T.fishingRod = fishingRod;
+  T.fishingView = guard('fishing view', fishingRod.view);
+  // <<< fishing rod: end <<<
+
   /*
     ---------------------------------------------------- no bounty for anything
 
@@ -11395,6 +11544,11 @@
     if (what === 'pet:opened') { T.claimFocus('pet', true); return; }
     if (what === 'pet:closed') { T.claimFocus('pet', false); return; }
     if (what === 'pet:ready') { log('the pet panel is in'); return; }
+    // Fishing (the Server Mechanics package): the server's view opens it; the
+    // rod goes away with it, however it closed.
+    if (what === 'fishing:opened') { T.claimFocus('fishing', true); return; }
+    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.stop(); return; }
+    if (what === 'fishing:ready') { log('the fishing panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }

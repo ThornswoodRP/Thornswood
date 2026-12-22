@@ -200,6 +200,9 @@ const FISH_TUNING = {
   yieldByStep: [[1, 1], [1, 2], [1, 3], [2, 4]]
 };
 
+/* The fishing supplies of the package's fishing (fishing.ts): where E casts a line. */
+const FISHING_SPOT_BASES = ['806', '89f', '8a6', '8d0', '8d1'].map(id => id + ':ccBGSSSE001-Fish.esm');
+
 // The staff rule page edits the same live tuning used by catches and traps.
 globalThis.__thornswoodFishingRules = FISH_TUNING;
 
@@ -1451,7 +1454,7 @@ function collectFishTrap(actorId, refrId) {
   if (refusal) { return { ok: false, line: refusal }; }
 
   // The catch is the fisher's rank's pair for this water, with the season's
-  // share (#3144), as a cast at it is.
+  // share (#3144).
   const step = rankStep(actorId, 'fisher');
   const pair = FISH_TUNING.yieldByStep[step] || FISH_TUNING.yieldByStep[0];
   let got = caught ? randInt(pair[0], pair[1]) : 0;
@@ -1515,6 +1518,19 @@ function waterLine(actorId, refrId, baseDesc) {
   catch (e) { log('fish traps: the water line could not be written for', actorId.toString(16) + ':', String(e)); }
 }
 
+/* What E on a trap's water says: why no trap goes in here, or nothing when the line above offers one. */
+function trapSite(actorId, refrId, baseDesc) {
+  if (!withinResourceReach(actorId, refrId)) { return 'Come closer to this water.'; }
+  const caught = trapWater(refrId, baseDesc);
+  if (!caught) { return null; }
+  const refusal = trapRefusal(actorId, caught);
+  if (refusal) { return refusal; }
+  const ref = waterRef(refrId), set = fishTrapsOf(actorId);
+  if (set.some(function (t) { return t.ref === ref; })) { return null; }
+  if (set.length >= FISH_TRAP_MAX) { return 'All ' + FISH_TRAP_MAX + ' of your fish traps are out.'; }
+  return holdsDesc(actorId, FISH_TRAP_DESC) ? null : 'This water takes a fish trap. A woodwright makes them.';
+}
+
 /* /trap and a water's id: what the lock key sends at the line above. */
 function trapCommand(parts, actorId) {
   const hex = String((parts && parts[1]) || '').toLowerCase();
@@ -1533,9 +1549,14 @@ function trapCommand(parts, actorId) {
 
 globalThis.__thornswoodTraps = { command: trapCommand, waterLine: waterLine };
 
+/*
+  A POLE IN A QUEST'S WATER: the pearl bed and the longfin. The ordinary
+  waters gave a pole their catch until the package's fishing took its place
+  (fishing.ts, 21 Dec 2026); they are the fish traps' now (trapSite above).
+*/
 function fish(actorId, refrId, baseDesc) {
   if (!isFish(baseDesc)) return null;
-  if(baseDesc==='154a5:Thornswood-Content.esp') {
+  if(baseDesc===LONGFIN_WATER) {
     const quests=globalThis.__thornswoodQuests;
     if(!quests || typeof quests.longfinScarce!=='function')return 'This longfin water is unavailable for now.';
   }
@@ -1606,49 +1627,21 @@ function fish(actorId, refrId, baseDesc) {
     return 'This water is fished out for now. ' + waitWord(waitMs / 1000) + ' to go.';
   }
 
-  const pair = FISH_TUNING.yieldByStep[step] || FISH_TUNING.yieldByStep[0];
-  let got = randInt(pair[0], pair[1]);
-  // addItem answers false in one case only, which is idOf returning 0 because
-  // the plugin that owns the produce is not in the load order. The same
-  // sentence the seams say for the same fault, because sending somebody off to
-  // empty their pack over a broken build is the wrong answer twice.
   const source=globalThis.__thornswoodQuestFishingRefs && globalThis.__thornswoodQuestFishingRefs[refrId];
   if(source && source!==baseDesc)return 'This pearl bed is unavailable for now.';
-  const longfin=baseDesc==='154a5:Thornswood-Content.esp';
-  const method=longfin?'longfinScarce':'fishScarce';
+  const longfin=baseDesc===LONGFIN_WATER;
+  if(!source && !longfin)return null;
   const unavailable=longfin?'This longfin water is unavailable for now.':'This pearl bed is unavailable for now.';
-  let result,selected=!!source || longfin;
-  if(selected) {
-    try {
-      const quests=globalThis.__thornswoodQuests;
-      if(!quests || typeof quests[method]!=='function')return unavailable;
-      result=quests[method](actorId,refrId);
-      if(!result || !result.ok)return result && result.text || unavailable;
-      got=result.count;
-    }catch(error){return unavailable;}
-  }else{
-    /*
-      The season's share of the catch (#3144), on ordinary water only: the
-      pearl bed and the longfin count what their quest hands over. A catch
-      that comes to nothing in winter still fishes the water out for its wait,
-      and is no piece of work.
-    */
-    const season=globalThis.__thornswoodSeason;
-    if(season && season.seasonYield)got=season.seasonYield(got);
-    if(got<=0) {
-      const word=season && season.yieldWord ? season.yieldWord() : '';
-      const empty=stock.take(refrId,span,()=>true);
-      if(!empty.ok)return 'This water is unavailable for now.';
-      return 'Nothing comes out of the water this time.' + (word ? ' ' + word : '');
-    }
-    result=stock.take(refrId,span,()=>addItemsAtomic(actorId,[{item:caught.produce,count:got}]));
-  }
-  if (!result.ok) {
-    return 'There is ' + caught.name + ' here and nothing in this load order to ' +
-           'put in your hands. Tell staff with /helpme.';
-  }
-  // A pearl bed's or a longfin water's catch is quest work, the quest's count.
-  if (!selected) { economyGathered(actorId, caught.produce, got); }
+  let result;
+  try {
+    const quests=globalThis.__thornswoodQuests;
+    const draw=quests && quests[longfin?'longfinScarce':'fishScarce'];
+    if(typeof draw!=='function')return unavailable;
+    result=draw(actorId,refrId);
+    if(!result || !result.ok)return result && result.text || unavailable;
+  }catch(error){log('Quest water',Number(refrId).toString(16),'refused:',String(error));return unavailable;}
+  // Quest work, the quest's count: no season and no hold economy.
+  const got=result.count;
   if(got>0)globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'fish',got);
   const rank = creditWork(actorId, 'fish');
   const worn = wearTool(actorId, 'fisher');
@@ -1661,10 +1654,8 @@ function fish(actorId, refrId, baseDesc) {
   */
   const doubled = String(caught.from).toLowerCase() === String(caught.name).toLowerCase();
   const where = doubled ? 'the water' : 'the ' + caught.from;
-  const season=selected ? null : globalThis.__thornswoodSeason;
-  const word=season && season.yieldWord ? season.yieldWord() : '';
   return 'You take ' + got + ' ' + caught.name + ' out of ' + where + '.' +
-         (word ? ' ' + word : '') + (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
+         (rank ? ' ' + rank : '') + (worn ? ' ' + worn : '');
 }
 
 /**
@@ -2472,6 +2463,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     if (piece) return false;
   }
 
+  // Fishing supplies: the server casts the line (fishing.ts), never the plugin's own quest.
+  const angling = globalThis.__thornswoodFishing;
+  if (angling && angling.pressed(casterRefrId, refrId, baseDesc)) return false;
+
 
   /*
     A STUDY DESK IN THE COLLEGE HALLS (#1387): a semester at the College,
@@ -2864,8 +2859,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // account as well, so neither half of that depends on this line staying where
   // it is. Same arrangement as the crops two lines up, same reason.
   else if (isFish(baseDesc)) {
-    message = fish(casterRefrId, refrId, baseDesc);
-    // The lock key's line for a fish trap here (#4655), after the cast.
+    // A pole takes from the longfin water alone. Every other water is a fish
+    // trap's (#4655), set and taken up on the lock key's line.
+    message = baseDesc === LONGFIN_WATER ? fish(casterRefrId, refrId, baseDesc)
+      : trapSite(casterRefrId, refrId, baseDesc);
     waterLine(casterRefrId, refrId, baseDesc);
   }
   // Hanging game before the plants, for the same reason. All seven bases were
@@ -3082,6 +3079,8 @@ const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(des
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
+  // The plugin's own fishing quest never runs: the server casts the line (fishing.ts).
+  for (let i = 0; i < FISHING_SPOT_BASES.length; i++) { add(FISHING_SPOT_BASES[i]); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
       YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });

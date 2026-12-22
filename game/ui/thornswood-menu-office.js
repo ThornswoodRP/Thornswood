@@ -8,8 +8,7 @@
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
   var el = K.el, officePage = K.officePage, officeButton = K.officeButton, officeRow = K.officeRow,
-      rideCard = K.rideCard, officeCompany = K.officeCompany, officeDown = K.officeDown,
-      officeCraft = K.officeCraft, officeShips = K.officeShips, officeCarts = K.officeCarts,
+      rideCard = K.rideCard, officeCompany = K.officeCompany, officeShips = K.officeShips, officeCarts = K.officeCarts,
       officeDoor = K.officeDoor, claimsList = K.claimsList, officeWorld = K.officeWorld,
       officeBoards = K.officeBoards, officeJails = K.officeJails;
 
@@ -208,7 +207,7 @@
     var legacy = !(S.character && !S.character.creating);
     if (legacy && o.world) wrap.appendChild(officeWorld(o.world));
     if (o.steward || (legacy && o.staff)) wrap.appendChild(officeDoor(o.door));
-    if(o.steward&&o.buildings)wrap.appendChild(claimsList(o,false));
+    if(o.steward&&o.buildings)wrap.appendChild(claimsList(o));
     // The trade ships' ports and routes (#2700), staff only, while the ships are on.
     if (legacy && o.ships) wrap.appendChild(officeShips());
     if (legacy && o.staff) {
@@ -221,10 +220,6 @@
     if(Array.isArray(o.courtBoxes))wrap.appendChild(officeCourtBoxes(o.courtBoxes));
     // The company's terms, for staff (#512, #2695): propose, confirm and drop.
     if (legacy && o.company) wrap.appendChild(officeCompany(o.company));
-    // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
-    if (legacy && o.craft) officeCraft(wrap, o.craft);
-    // Who is down, for staff (#6409): stand up, the wake, the clock, and the minutes.
-    if (legacy && o.down) officeDown(wrap, o.down);
     S.elBody.appendChild(wrap);
   }
 
