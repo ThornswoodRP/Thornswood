@@ -138,6 +138,10 @@ function skyrim(moved) {
                        sub('DATA', Buffer.from([0x25, 0x03, 0x01])), sub('PRKC', Buffer.from([1])),
                        sub('CTDA', (() => { const d = Buffer.alloc(32); d[0] = 5 << 5; d.writeFloatLE(50, 4); d.writeUInt16LE(65, 8); return d; })()),
                        sub('EPFT', Buffer.from([4]))])]),
+    // #4672: a writing chair, whose marker fields say how it is sat in.
+    grup('FURN', 0, [rec('FURN', 0x970, [sub('EDID', z('ChairTestWriting')), sub('MODL', z('Furniture\\Common\\CommonChair01.nif')),
+                       sub('FNAM', Buffer.from([0x00, 0x00])), sub('MNAM', u32(0x1)), sub('WBDT', Buffer.from([0x00, 0xff])),
+                       sub('FNPR', Buffer.from([0x01, 0x00, 0x0d, 0x00]))])]),
     grup('KYWD', 0, [rec('KYWD', RUIN_SET, [sub('EDID', z('LocSetDwarvenRuin'))]),
                      rec('KYWD', DWELLING, [sub('EDID', z('LocTypeDwelling'))])]),
     grup('LCTN', 0, [rec('LCTN', RUIN_LOC, [sub('EDID', z('DweRuinTestLocation')), sub('KSIZ', u32(1)), sub('KWDA', u32(RUIN_SET))]),
@@ -247,6 +251,11 @@ try {
     /PERK 961:Skyrim\.esm UnlockTestPerk[\s\S]*?  PRKE type 2, rank 0, priority 0/.test(eff) &&
     /  DATA entry point 37, function 3, conditions 1/.test(eff) && /  PRKC tab 1/.test(eff) &&
     /  CTDA GetLockLevel \(65\) 0, 0 <= 50, run on 0/.test(eff) && /  EPFT 4/.test(eff));
+
+  // #4672: a piece of furniture prints its marker fields as the plugin holds them.
+  const chair = node(['scripts/dev/List-Records.js', '--data', data, '--plugins', txt, '--edids', 'ChairTest*']).stdout;
+  yes('R11 a piece of furniture prints its flags, markers, workbench and marker entries in hex',
+    /FURN 970:Skyrim\.esm ChairTestWriting[\s\S]*?  FNAM 0000\n  MNAM 01000000\n  WBDT 00ff\n  FNPR 01000d00/.test(chair));
 
   // ---------------------------------------------------------------- W --
   const table = path.join(work, 'wreckage.json');
