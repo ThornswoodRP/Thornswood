@@ -201,7 +201,7 @@
   /* Where the caret is, as the places themselves: a Range follows the page out when the paper is taken off
      the screen to be drawn again, and then points at nothing on it. */
   function keepPlace() {
-    var s = getSelection(), r = paper && s.rangeCount && paper.contains(s.anchorNode) ? s.getRangeAt(0) : null;
+    var s = paper && getSelection(), r = s && s.rangeCount && paper.contains(s.anchorNode) ? s.getRangeAt(0) : null;
     if (r) held = [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
   }
   function heldRange() {
@@ -466,7 +466,7 @@
     return rule.slice(0, at).split(',').map(function (s) { return '#' + K.ID + ' ' + s; }).join(',') + rule.slice(at);
   }).join('\n'));
 
-  function shut() { clearTimeout(timer); timer = 0; shutPopup(); shareShown = ''; }
+  function shut() { if (timer) clearTimeout(timer); timer = 0; shutPopup(); shareShown = ''; }
   K.page({
     name: 'journal', views: {'from:journal': view},
     drawnFrom: function (t) {

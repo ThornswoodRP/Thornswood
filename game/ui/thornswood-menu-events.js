@@ -104,7 +104,7 @@
   /* An event starts and ends with the page open, so it is drawn again at the next of those. */
   var turn = 0;
   function atNextTurn() {
-    clearTimeout(turn);
+    if (turn) clearTimeout(turn);
     var next = S.events.rows.reduce(function (soon, e) {
       return [e.when, e.until].reduce(function (n, ms) { return !isPast(e) && ms > Date.now() && ms < n ? ms : n; }, soon);
     }, Date.now() + DAY);

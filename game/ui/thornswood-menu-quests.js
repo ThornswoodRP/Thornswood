@@ -167,7 +167,7 @@
   }
 
   function stopClocks() {
-    clearInterval(questRefreshTimer);questRefreshTimer=0;
+    if(questRefreshTimer)clearInterval(questRefreshTimer);questRefreshTimer=0;
   }
   K.share({mark: mark, showOnMap: showOnMap, marked: marked, markButton: markButton});
   K.page({

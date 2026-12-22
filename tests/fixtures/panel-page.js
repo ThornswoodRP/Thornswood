@@ -12,7 +12,7 @@ function makePage() {
   function Node(tag) {
     const n = {
       nodeType: 1, tagName: String(tag || 'div').toUpperCase(), attrs: {}, children: [], kids: [],
-      parentNode: null, style: {}, textContent: '', value: '', disabled: false, onclick: null,
+      parentNode: null, style: { setProperty(k, v) { this[k] = String(v); } }, textContent: '', value: '', disabled: false, onclick: null,
       isContentEditable: false, _id: '', _class: '', _html: '', _ls: [],
       appendChild(c) {
         if (c.parentNode) { c.parentNode.removeChild(c); }
@@ -214,6 +214,7 @@ function makePage() {
   doc.readyState = 'complete';
   doc.activeElement = doc.body;
   doc.createElement = function (t) { return Node(t); };
+  doc.createElementNS = function (ns, t) { return Node(t); };
   doc.createTextNode = function (t) { const n = Node('#text'); n.nodeType = 3; n.textContent = String(t); return n; };
   // The node with that id that is in the document, as a browser has it: a
   // detached copy made with the same id (a parsed model, a removed row) is not.

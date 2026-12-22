@@ -32,7 +32,7 @@
     var at = picture.getBoundingClientRect();
     if (!at.width || !innerWidth) return;
     wanted = n;
-    tell('portrait open ' + n + ' ' + [(at.left + at.width / 2) / innerWidth, (at.top + at.height / 2) / innerHeight, at.height / innerHeight].map(function (v) { return v.toFixed(4); }).join(' '));
+    tell('portrait open ' + n + ' ' + [(at.left + at.width / 2) / innerWidth, (at.top + at.height / 2) / innerHeight, at.width / innerWidth, at.height / innerHeight].map(function (v) { return v.toFixed(4); }).join(' '));
   }
   function turn(by) {
     if (!live || !Number.isFinite(by)) return;

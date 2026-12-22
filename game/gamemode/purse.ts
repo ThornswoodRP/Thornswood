@@ -19,7 +19,7 @@
 (function () {
   'use strict';
   var g = globalThis;
-  var PROPERTY = 'thornswoodPurse', GOLD = 0xf, KEPT = 30;
+  var PROPERTY = 'thornswoodPurseHistory', GOLD = 0xf, KEPT = 30;
   try { mp.makeProperty(PROPERTY, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
   catch (e) { /* made by the last load */ }
 

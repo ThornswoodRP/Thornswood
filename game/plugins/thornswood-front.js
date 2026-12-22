@@ -10026,6 +10026,15 @@
   let portraitAngle = Math.PI;
   let portraitNative = false;
   let portraitStatus = '';
+  let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
+  let portraitKept = false;    // the picture of this opening is on this machine
+  /* The picture kept from the last time, to the page: nothing here until the first one is. */
+  function sendPortraitPicture(profile) {
+    let picture = null;
+    try { picture = require('fs').readFileSync('Data/Platform/thornswood-portrait-' + profile + '.jpg'); }
+    catch (e) { return; }
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortraitPicture(' + profile + ',"data:image/jpeg;base64,' + picture.toString('base64') + '")');
+  }
   function portraitPanel(profile, live) {
     T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortrait('+profile+','+!!live+')');
   }
@@ -10041,8 +10050,11 @@
     if(bits[0]!=='menu:portrait')return;
     const profile=Number(bits[2]);
     if(!Number.isSafeInteger(profile)||profile<1||profile!==PROFILE)return;
-    if(bits[1]==='open' && bits.length===3) {
-      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;}
+    if(bits[1]==='open' && bits.length===7) {
+      const hole=bits.slice(3).map(Number);
+      if(!hole.every(n=>n>0&&n<1))return;
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitKept=false;sendPortraitPicture(profile);}
+      portraitHole=hole;
     } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
       const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
     }
@@ -10059,7 +10071,8 @@
       if(portraitNative||portraitStatus==='live'||!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||!globalThis.__thornswoodInWorld||busyMenuOpen())stopPortrait();
       else return;
     }
-    if(typeof sp.setCharacterPortraitCamera!=='function'){
+    // The engine that keeps the picture is the one that can stand the character in the hole.
+    if(typeof sp.saveCharacterPortrait!=='function'){
       if(portraitProfile&&portraitStatus!=='unavailable'){portraitStatus='unavailable';portraitPanel(portraitProfile,false);}
       return;
     }
@@ -10069,13 +10082,15 @@
     }
     if(portraitStatus==='unavailable')return;
     let state;
-    try {state=sp.setCharacterPortraitCamera(portraitAngle);portraitNative=state==='live'||state==='pending';}
+    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole);portraitNative=state==='live'||state==='pending';}
     catch(err){
       log('Character portrait camera could not be shown:',err);
       try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
       portraitNative=false;state='unavailable';
     }
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
+    // Kept once an opening, facing the camera; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI)portraitKept=sp.saveCharacterPortrait(portraitProfile);
   }));
   sp.on('preLoadGame',guard('portrait before load',stopPortrait));
   sp.on('loadGame',guard('portrait after load',stopPortrait));
@@ -10109,7 +10124,7 @@
     if (!a || a[0] !== 'thornswood-front') { return; }
     const what = String(a[1] || '');
     if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; menuAvailableTabs = []; return; }
-    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); settingsToPage(''); tellQuestMarks(); return; }
+    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); settingsToPage(''); return; }
     if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
     if (what === 'menu:has 1' || what === 'menu:has 0') {
       escMenuIn = true;
@@ -11598,6 +11613,7 @@
     }
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
+    if (what === 'menu:ready') { tellQuestMarks(); return; }
     if (what.indexOf('menu:quest-marker ')===0) { placeQuestMarker(what.slice(18)); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
     if (what === 'journal:closed') { T.claimFocus('journal', false); return; }

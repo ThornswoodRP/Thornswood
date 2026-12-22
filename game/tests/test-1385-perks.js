@@ -5,8 +5,8 @@
 // either, since its clock is on the character), and Precision's critical
 // chance is said to be ignored rather than pretended. The page's table is
 // read and held against the block, so a change to either side shows here.
-// Nothing here is a chat command (Patrick, 4 Oct): Font of Magic is the Use
-// button on the K panel, and the panel shows the clocks.
+// Nothing here is a chat command (Patrick, 4 Oct): Font of Magic is the Start it
+// button on the Esc menu's Skill tree, and that page shows the clocks.
 //
 // Read only. Drives the real blocks out of gamemode.js over a fake mp.
 'use strict';
@@ -35,7 +35,7 @@ const progression = slice(gm, '// ==== thornswood progression ====', '// ==== en
 const perks = slice(gm, '// ==== thornswood skill perks ====', '// ==== end thornswood skill perks ====');
 const onDeath = slice(gm, "mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
 const onHit = slice(gm, "mp['onPapyrusEvent:OnHit'] = guard(", '\n});');
-const panel = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-skills.js'), 'utf8').replace(/\r/g, '');
+const panel = require('../../tests/fixtures/esc-menu').source();
 yes('the progression block, the skill perks block, mp.onDeath and the OnHit handler are in the gamemode',
   !!progression && !!perks && !!onDeath && !!onHit);
 if (!(progression && perks && onDeath && onHit)) {
@@ -893,37 +893,30 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   yes('the K panel view carries the clocks, in the world', /PKV\.clocks\(actorId, s\)[\s\S]{0,120}if \(perkClocks\) \{ view\.perkClocks = perkClocks; \}/.test(gm));
 }
 
-// The panel's half: the clock beside the perk, and Use.
+// The page's half: the clock beside the perk, and Start it.
 {
-  const helpersTo = slice(panel, '  var PERK_OF = {', '\n  /* Creation is over');
-  const helpers = helpersTo ? helpersTo.slice(0, helpersTo.lastIndexOf('/* Creation is over')) : null;
-  yes('the panel has the perk helpers', !!helpers);
-  const pbox = { mine: null, pending: [], sent: [], drawn: 0, status: '', statusKind: '', __clock: clock };
-  vm.createContext(pbox);
-  vm.runInContext('Date.now = function () { return __clock.t; };' +
-    'function send(sec, words) { pending.push({ section: sec, words: words, at: Date.now() }); sent.push(words); }' +
-    'function draw() { drawn++; }', pbox);
-  vm.runInContext(helpers || '', pbox);
+  const m = require('../../tests/fixtures/esc-pages')();
   const t0 = clock.t;
-  pbox.mine = { perkClocks: { fontofmagic: { ready: 0 }, secondwind: { ready: t0 + 90 * 1000 }, archmagesvessel: { ready: t0 + 20 * 3600 * 1000 } } };
-  yes('the clock beside a waiting perk reads back in so long, and a ready one Ready',
-    vm.runInContext("perkClock('secondwind')", pbox) === 'Back in 90 seconds.' &&
-    vm.runInContext("perkClock('archmagesvessel')", pbox) === 'Back in 20 hours.' &&
-    vm.runInContext("perkClock('fontofmagic')", pbox) === 'Ready.' &&
-    vm.runInContext("perkClock('cheatdeath')", pbox) === '');
-  vm.runInContext("usePerk('fontofmagic')", pbox);
-  yes('Use sends perk fontofmagic down the panel\'s route, once', pbox.sent.join('|') === 'perk fontofmagic');
-  vm.runInContext("usePerk('fontofmagic')", pbox);
-  yes('and a second press while that is in flight sends nothing', pbox.sent.length === 1);
-  pbox.pending.length = 0;
-  pbox.mine = { perkClocks: { fontofmagic: { ready: t0 + DAY, until: t0 + 15000 } } };
-  yes('while it runs, the panel says so and Use is dark', vm.runInContext("perkClock('fontofmagic')", pbox) === 'Running now.' &&
-    vm.runInContext("perkReady('fontofmagic')", pbox) === false);
-  vm.runInContext("usePerk('fontofmagic')", pbox);
-  yes('and a press then sends nothing', pbox.sent.length === 1);
-  yes('the panel clears a refusal about perk, and the Use button is drawn only on a full Efficiency',
-    /'perk': 'perk'/.test(panel) && /full && PERK_OF\[s\.key\] === 'fontofmagic'/.test(panel) &&
-    /send\('perk', 'perk ' \+ key\)/.test(panel));
+  m.at(t0);
+  const view = require('../../tests/fixtures/esc-character')(t0);
+  const skill = function (key) { let hit = null; view.treeBranches.forEach(function (b) { b.groups.forEach(function (g) { g.skills.forEach(function (s) { if (s.key === key) { hit = s; } }); }); }); return hit; };
+  ['vitality', 'capacity', 'efficiency'].forEach(function (k) { skill(k).points = skill(k).cap; });
+  const show = function (clocks) { view.perkClocks = clocks; m.feed(JSON.parse(JSON.stringify(view))); };
+  const pick = function (key) { m.all('button[data-skill="' + key + '"]')[0].click(); return m.all('.skill-detail')[0].textContent; };
+  show({ fontofmagic: { ready: 0 }, archmagesvessel: { ready: t0 + 20 * 3600 * 1000 }, cheatdeath: { ready: 0 } });
+  m.open('skill-tree');
+  yes('the page shows how long a waiting perk still has, and that a ready one is ready',
+    /Back in20:00:00/.test(pick('capacity')) && /Ready/.test(pick('vitality')) && !m.button('Start it') && /ReadyStart it/.test(pick('efficiency')));
+  const picks = function () { return m.lines.filter(function (l) { return /^\/pick /.test(l); }); };
+  m.press('Start it');
+  yes('Start it sends /pick perk fontofmagic, once', picks().join('|') === '/pick perk fontofmagic');
+  m.press('Start it');
+  yes('and a second press before the server answers sends nothing', picks().length === 1);
+  show({ fontofmagic: { ready: t0 + DAY, until: t0 + 15000 } });
+  yes('while it runs, the page counts it down and has no Start it', /Running0:15/.test(m.all('.skill-detail')[0].textContent) && !m.button('Start it'));
+  skill('efficiency').points = 4;
+  show({ fontofmagic: { ready: 0 } });
+  yes('and a tree that is not full has none either', !m.button('Start it'));
 }
 
 // ------------------------------- a restart while Font of Magic runs (#1642) --

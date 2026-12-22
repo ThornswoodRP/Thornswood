@@ -24,7 +24,7 @@
       })));
   }
 
-  K.css('#ts-menu .big.count{font-size:20px}#ts-menu .big.count .dim{font:calc(var(--size) + 1px) var(--font)}#ts-menu .bright{color:var(--bright)}#ts-menu .nobreak{white-space:nowrap}');
+  K.css('#ts-menu .big.count{font-size:20px}#ts-menu .big.count .dim{font:max(12px,calc(var(--size) + 1px)) var(--font)}#ts-menu .bright{color:var(--bright)}#ts-menu .nobreak{white-space:nowrap}');
   K.page({
     name: 'first steps', views: {'from:start': view},
     drawnFrom: function (t) { return t.source === 'start' ? {data: S.character.firstSteps} : null; }

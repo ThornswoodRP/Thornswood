@@ -145,7 +145,7 @@
     return b;
   }
   function laterChoice(what, clear) {
-    return choice('Choose later', ['Pick on K in the world'], later(what), function () {
+    return choice('Choose later', ['Pick in the Esc menu'], later(what), function () {
       mark(function () { var on = !later(what); setLater(what, on); if (on) clear(); });
     }, 'later');
   }

@@ -148,7 +148,7 @@
   K.css([
     '.cols.tree{align-items:flex-start}',
     '.branch{--branch:var(--acc);flex:1;min-width:0;gap:2px;padding:12px 10px 8px;border-top:3px solid var(--branch)}',
-    '.branch>.bar{min-height:0;margin:0 6px 6px}', '.branch-name{color:var(--bright);font:calc(var(--size) + 4px) var(--head)}',
+    '.branch>.bar{min-height:0;margin:0 6px 6px}', '.branch-name{color:var(--bright);font:max(12px,calc(var(--size) + 4px)) var(--head)}',
     '.skill-row{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:7px 8px;border:1px solid transparent;border-radius:var(--round);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}',
     '.skill-row.on{border-color:var(--edge);background:var(--accsoft)}',
     '.skill-row>span>span{display:block}', '.skill-row .perk,.skill-row small{font-size:12px}', '.skill-row.locked{opacity:.55}',
