@@ -26,6 +26,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Mines](#mines)
 - [Bodies](#bodies)
 - [Puzzles](#puzzles)
+- [Traps](#traps)
 - [Where this is](#where-this-is)
 
 ## The door asks first
@@ -397,6 +398,25 @@ gate of twelve poles behind them sinks and the invisible wall in front of
 it goes, for everybody. Skyrim keeps that puzzle on a marker the server
 does not load, so before this nothing could take the wall away. Solved, it
 stays solved, across restarts too.
+
+## Traps
+
+A trap that is used up comes back when its room has rested (#8918). An oil
+pool burns down and goes out, and a hanging oil lamp an arrow brings down is
+gone. The server keeps them that way for everybody (#8582), so without this
+the first group through Bleak Falls Barrow would use its traps up for
+everybody after them, for good.
+
+The rest starts when the trap is set off, and it is the same rest the room's
+chests and enemies keep: 30 minutes in tier 1, 45 in tier 2, 60 in tier 3,
+90 in tier 4 and 120 in tier 5. A room with no tier rests as tier 1 does.
+When the rest has passed, the pool or the lamp is whole again where Skyrim
+placed it, everybody near sees it come back, and its game script is told it
+was reset, as Skyrim tells it when a room resets. A restart does not shorten
+or lengthen the rest: the time it comes back is saved with it.
+
+Anything else the game breaks the same way comes back by the same rest, such
+as a web somebody cut.
 
 ## Where this is
 

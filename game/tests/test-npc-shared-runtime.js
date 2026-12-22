@@ -109,6 +109,7 @@ function fixture(options = {}) {
         actorIds:ids.slice(cursor, cursor + limit)};
     },
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     setNpcPlacementExclusions() {},
     getNpcAIState(id) {
       if (options.badState === id) throw new Error('one malformed actor');
@@ -117,6 +118,8 @@ function fixture(options = {}) {
     },
     getFactionReactions() { return plain(options.reactions || []); },
     get(id, prop) {
+      // A gate's live state (#9536): disabled, and the last animation played.
+      if (options.gateState && options.gateState.has(id)) return options.gateState.get(id)[prop] ?? null;
       if (id === 0 && prop === 'onlinePlayers') {
         if (options.onlineFails && options.onlineFails()) throw new Error('observer list unreadable');
         return online.slice();
@@ -149,6 +152,8 @@ function fixture(options = {}) {
       return meshes.has(cell) ? [cell + 1000000] : [];
     },
     lookupEspmRecordById(id) {
+      if (options.gateScripts && options.gateScripts.has(id))
+        return {record:{fields:[{type:'VMAD',data:Buffer.from(options.gateScripts.get(id),'latin1')}]}};
       if (options.records) {
         const record = options.records.get(id);
         if (!record) throw new Error('missing mesh record');
@@ -232,6 +237,8 @@ function fixture(options = {}) {
       return true;
     },
     placeActor() { assert.fail('No new cast members'); },
+    // The engine's Obstacle placements by place (#9536).
+    ...(options.gates ? {getNavmeshObstacles(cell) { return plain(options.gates.filter(g => g.cell === cell)); }} : {}),
     destroyActor() { assert.fail('No cast removals'); }
   };
   let population = options.population ? {
@@ -253,7 +260,7 @@ function fixture(options = {}) {
   const ran = new Map();
   let task = '';
   runtime = context.startSharedNpcServerRuntime(api, timers, () => { reads.set(task, (reads.get(task) || 0) + 1); return time; },
-    text => logs.push(text), population);
+    text => logs.push(text), population, options.startPose ? {startPose:options.startPose} : undefined);
   function advance(ms) {
     const until = time + ms;
     let runs = 0;
@@ -464,6 +471,70 @@ test('A live friendly faction change cancels spontaneous attacks before the obse
   f.advance(500);
   assert.equal(f.attacks.length,0,'Fresh common faction membership must suppress cached hostility');
   assert.ok(f.controlled.has(1)); f.stop();
+});
+// A corridor 1200 long and 200 wide, a gate standing across it at x 600 (#9536).
+function corridor() {
+  const vertices = [], triangles = [];
+  for (let i = 0; i <= 6; i++) vertices.push([200*i,0,0],[200*i,200,0]);
+  for (let i = 0; i < 6; i++) triangles.push([2*i,2*i+2,2*i+1],[2*i+2,2*i+3,2*i+1]);
+  return geometry(vertices, triangles);
+}
+function gated(state, extra = {}) {
+  return fixture(Object.assign({count:1, humans:[100], meshes:new Map([[60, corridor()]]),
+    npc:{1:{aggression:2, pos:[100,100,0]}}, human:{100:{pos:[1100,100,0]}},
+    gates:[{cell:60, id:500, base:501, pos:[600,100,0], rot:[0,0,0], scale:1, bounds:[-10,-100,0,10,100,300]}],
+    gateScripts:new Map([[501, '..default2StateActivator..isOpen..']]),
+    gateState:new Map([[500, Object.assign({isDisabled:false, lastAnimEvent:null}, state)]])}, extra));
+}
+test('A shut gate is a wall: an NPC behind it never reaches the person beyond it', () => {
+  const f = gated({lastAnimEvent:'close'});
+  f.advance(30000);
+  assert.equal(f.attacks.length, 0, 'no blow lands through a shut gate');
+  const furthest = Math.max(...f.moves.filter(m => m.id === 1).map(m => m.pos[0]));
+  assert.ok(furthest <= 400.01, 'it never steps onto the floor under the gate, furthest x ' + furthest);
+  f.stop();
+});
+test('A gate opened by the server lets the NPC through to the person beyond it', () => {
+  const f = gated({lastAnimEvent:'open'});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0, 'it reaches the person once the gate stands open');
+  f.stop();
+});
+test('A gate Skyrim places open and the server never moved stands open', () => {
+  const placed = gated({}, {startPose:id => id === 500 ? 'opened' : ''});
+  placed.advance(30000);
+  assert.ok(placed.attacks.length > 0, 'its start pose opens it');
+  placed.stop();
+  const shut = gated({});
+  shut.advance(30000);
+  assert.equal(shut.attacks.length, 0, 'with no start pose it stands shut');
+  shut.stop();
+});
+test('A disabled gate is no wall, and a bridge is never a gate', () => {
+  const disabled = gated({isDisabled:true, lastAnimEvent:'close'});
+  disabled.advance(30000);
+  assert.ok(disabled.attacks.length > 0, 'a disabled gate stands nowhere');
+  disabled.stop();
+  const bridge = gated({lastAnimEvent:'close'}, {gateScripts:new Map([[501, '..default2StateActivator..raised..']])});
+  bridge.advance(30000);
+  assert.ok(bridge.attacks.length > 0, 'a retractable bridge stands lowered and walkable');
+  bridge.stop();
+});
+test('A gate is turned the engine\'s way, clockwise from above, before it walls anything', () => {
+  // Its bounds run from -500 to 0 along its own x, standing at y -150 beside
+  // the corridor. Unturned it lies along the world's x, off the corridor.
+  // Turned 90 degrees clockwise its own x runs along the world's -y, so -500
+  // to 0 reaches from y -150 to 350, across the corridor.
+  const gate = rot => [{cell:60, id:500, base:501, pos:[600,-150,0], rot:[0,0,rot], scale:1,
+    bounds:[-500,-10,0,0,10,300]}];
+  const unturned = gated({lastAnimEvent:'close'}, {gates:gate(0)});
+  unturned.advance(30000);
+  assert.ok(unturned.attacks.length > 0, 'unturned it walls nothing');
+  unturned.stop();
+  const turned = gated({lastAnimEvent:'close'}, {gates:gate(Math.PI/2)});
+  turned.advance(30000);
+  assert.equal(turned.attacks.length, 0, 'turned it stands across the corridor');
+  turned.stop();
 });
 test('Retaliation approaches a distant target through connected triangles before attacking', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},

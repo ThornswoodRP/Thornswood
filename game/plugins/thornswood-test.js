@@ -824,7 +824,8 @@ if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'bones'
         const name = String(ctx.animEventName || '');
         if (!name || id === 0x14) { return; }
         const list = animSeen[id] || (animSeen[id] = []);
-        list.push(Date.now() + ' ' + name);
+        // Told a frame late on this thread (#9057): time is when the game sent it.
+        list.push((ctx.time || Date.now()) + ' ' + name);
         if (list.length > 12) { list.shift(); }
       },
       leave: function () { }

@@ -472,7 +472,10 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
     (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
-    (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
+    # The salt quarry and the Dwemer wreckage (#8415) are both seams a Miner
+    # works, and one row, because the description has 512 bytes; for the
+    # same reason the tools row below says tools, which takes in the handles.
+    (r'FURN ThornswoodFurnitureSaltMine$|ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
     # Both buckets give water. With every row's words the description must fit
     # its 512 (test-8100): this row's lost word (#8100), "dungeons" and
@@ -500,9 +503,11 @@ CONTENTS = (
     (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
     (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
     (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
+    # The handles are tools too, and "tools" alone is what lets bone meal and
+    # dwarven oil (#4675) fit the description's 512 bytes.
     (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
-     'own', 'tools and handles'),
+     'own', 'tools'),
     (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
     (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
     (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
@@ -510,6 +515,9 @@ CONTENTS = (
      'own', 'fishing'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
     (r'COBJ ThornswoodRecipe(LinenWrap|RollOfPaper)$', 'own', 'linen'),
+    # Bone meal and dwarven oil (#4675) are materials other recipes ask for,
+    # under the materials group (#8465).
+    (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'materials'),
     # The treatments and the Physicker's potion recipes (#3470) are one word,
     # because the description has 512 bytes and a row of its own ran over.
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
@@ -519,14 +527,14 @@ CONTENTS = (
     # feasts and brews (#3152) share one row, which keeps the description
     # under its 512.
     (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned|Staple)\w+$'
-     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater)$'
-     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater)Effect$'
+     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater|DrinkCleanWater)$'
+     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater|CleanWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
     (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'screen looks'),
     (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
-    (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
+    (r'BOOK ThornswoodPassage\w+$', 'own', 'passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
      'bows, arrows and bolts to the woodworking bench'),
@@ -1223,17 +1231,27 @@ WELL_BUCKET_BOUNDS = (-18, -18, 0, 18, 18, 46)
 RIVER_BUCKET = 0x5018031
 # RIVER WATER (#4790): the bottle the water bucket fills, a record of its own.
 # The client names what it drinks by record alone, so while every filled
-# bottle was Glacier Water (13f598:WindhelmSSE.esp, NEEDS.waterItems.full)
+# bottle was clean water (NEEDS.waterItems.full)
 # the server kept a count of where the water came from on the person who
 # filled it, and the count stayed behind when a bottle left the pack: a river
 # bottle handed on drank as clean water, and the giver's next clean bottle
 # drank as river water. The same reason spoiled food is its own record
 # (SPOILED_FOOD). A bottle of river water now is one wherever it goes, and
-# boiling at a cook fire turns it into Glacier Water. It wears Skyrim's Mead
+# boiling at a cook fire turns it into clean water. It wears Skyrim's Mead
 # bottle (34c5d:Skyrim.esm), read from the masters as a fine dish's look is,
 # is worth nothing, carries no vendor keyword, and its one effect is a script
 # effect with no script, as the spoiled food's is, saying what the server
 # does.
+#
+# CLEAN WATER (#9569): the bottle a well, a boil or an inn fills,
+# NEEDS.waterItems.full. Until 20 December 2026 it was Capital Windhelm
+# Expansion's Glacier Water (13f598:WindhelmSSE.esp), the only water record
+# in the load order, and Patrick took that mod out of the collection on 20
+# December (#9569), so the bottle is this plugin's own, made the way River
+# Water is: a vanilla bottle's look read from the masters (Skyrim's White
+# Wine, a clear bottle, 3133c:Skyrim.esm, so the two waters look apart), no
+# vendor keyword, and one script effect with no script saying what the
+# server does. It is worth what Glacier Water was, 5 gold.
 RIVER_WATER = 0x5018040
 RIVER_WATER_EFFECT = 0x5018041
 RIVER_WATER_EDID = 'ThornswoodFoodRiverWater'
@@ -1241,6 +1259,13 @@ RIVER_WATER_NAME = 'River Water'
 RIVER_WATER_LOOK = '34c5d:Skyrim.esm'
 RIVER_WATER_EFFECT_WORDS = ('Unboiled. It can foul you. A minute at a cook fire boils it '
                             'into clean water.')
+CLEAN_WATER = 0x5018042
+CLEAN_WATER_EFFECT = 0x5018043
+CLEAN_WATER_EDID = 'ThornswoodDrinkCleanWater'
+CLEAN_WATER_NAME = 'Clean Water'
+CLEAN_WATER_LOOK = '3133c:Skyrim.esm'
+CLEAN_WATER_VALUE = 5
+CLEAN_WATER_EFFECT_WORDS = 'Clean water, from a well, an inn or a boil. It quenches thirst.'
 # THE STUDY DESK (#1387). Patrick, 22 October 2026, A on #1387: a semester at
 # the College is taken at a study desk in the College halls, not a command.
 # Skyrim's NobleDesk01 (STAT 0xD70EC) is a static, which raises no activation,
@@ -1249,6 +1274,23 @@ RIVER_WATER_EFFECT_WORDS = ('Unboiled. It can foul you. A minute at a cook fire 
 # block of gamemode.js). Where each one stands is game\data\station-sites.json,
 # kind study, measured by scripts\dev\Build-StationSites.py.
 STUDY_DESK = 0x5018032
+# THE DWEMER WRECKAGE (#8415). Patrick, 7 December 2026, A on
+# q-8415-dwemer-scrap: a Miner breaks Dwemer scrap off wreckage in the Dwemer
+# ruins, as seams at expert. The wreckage is an ore vein like Skyrim's: an
+# activator carrying MineOreScript with its Ore property set, here Skyrim's
+# Large Dwemer Plate Metal (DWEMER_PLATE_LARGE), which is how
+# scripts/dev/Build-OreTable.ps1 finds every vein and what it gives, so the
+# gamemode mines it as it mines any seam (its rank: RANK_BY_ORE there). No
+# Papyrus runs on it: the server answers the swing. It wears Skyrim's
+# smallest Dwemer rubble pile (DweRubblePile07, STAT 0x36AC5, read on the box
+# 14 Dec 2026 with List-GameData -Lister Records), its mesh and bounds, and
+# says "Mine" on the crosshair as a vein does. Where each one stands is
+# game/data/dwemer-wreckage.json, measured by
+# scripts/dev/Measure-DwemerWreckage.js, placed by
+# scripts/mods/Build-LastPlugin.py (step 10e).
+DWEMER_WRECKAGE = 0x5018034
+DWEMER_WRECKAGE_MODEL = 'Dungeons\\Dwemer\\Rubble\\DweRubblePile07.nif'
+DWEMER_WRECKAGE_BOUNDS = (-141, -131, 0, 138, 139, 124)
 # THE INN'S COOKING POT (#6893): Skyrim's own CraftingCookingPotSm, the pot
 # every inn's cook already uses, placed in an inn that has no cooking station
 # where game\data\station-sites.json, kind cook, measures. It is a master's
@@ -1691,6 +1733,37 @@ HORN = 0x000200B6         # Skyrim's Nord War Horn (MISC)
 HORKER_TUSK = 0x0003AD68  # Skyrim's Horker Tusk (MISC), a hunter's
 RECIPE_HORN = 0x501B00C
 
+# BONE MEAL AND DWARVEN OIL (#4675). Six Bonemold recipes and the Riekling
+# bone club ask for bone meal, and the Hearthcook's Dwemer Fire Paste asks for
+# dwarven oil, and nothing made either. Patrick, 26 Oct 2026, A on his report
+# page (#3132): a Hunter grinds bone meal from bones at the grain mill, and a
+# Smith draws dwarven oil from dwarven scrap at the smelter.
+#
+# The bones are the sabre cat's teeth. Measured in game/data/hunts.json on
+# 7 Dec 2026: the bone parts a hunt gives are Sabre Cat Tooth (14 bodies,
+# novice, advanced and expert), Horker Tusk (5, advanced), Bear Claws (15,
+# expert and master), Mammoth Tusk (5, master) and Skull (only Karhu, who is
+# not in the world). The tooth is the one a novice takes and every rank keeps
+# taking, so one tooth grinds into BONE_MEAL_MADE. The row is the Hunter's
+# class work and not a profession's: records/recipe-owners.json names it under
+# "class", and the craft gate asks the class (the-benches.ts craftAnswer).
+#
+# The scrap is Large Dwemer Plate Metal, the one scrap the smelter already
+# takes for a Dwarven Metal Ingot (DWARVEN_SCRAP_HIDDEN keeps the other five
+# off its menu), so the smelter asks for one kind of scrap and not two. The row
+# is the Smith's, named in records/recipe-owners.json as the ingot smelts are.
+# Nothing hands out the scrap yet (#8415), which Check-Makers.waiting.json says.
+# Form ids follow the five bow and staff blank recipes (#4644), 0x501B00D to
+# 0x501B011, which come after the horn.
+BONE_MEAL = 0x00034CDD            # Skyrim's Bone Meal (INGR)
+DWARVEN_OIL = 0x000F11C0          # Skyrim's Dwarven Oil (INGR)
+DWEMER_PLATE_LARGE = 0x000C8864   # Skyrim's Large Dwemer Plate Metal (MISC)
+GRAIN_MILL_KEYWORD = 0x0009C6DE   # isGrainMill, the BNAM of the flour recipe
+SMELTER_KEYWORD = 0x000A5CCE      # CraftingSmelter, the BNAM of every ingot smelt
+RECIPE_BONE_MEAL = 0x501B012
+RECIPE_DWARVEN_OIL = 0x501B013
+BONE_MEAL_MADE = 2
+
 # THE STATIONS.
 #
 # The charcoal kiln (charburner.md) is Skyrim's smelter marker furniture
@@ -1791,6 +1864,25 @@ def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
         (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+
+
+def vein_script(ore):
+    """A VMAD that attaches MineOreScript with one property, Ore, set to the
+    form ore: version 5, object format 2 (an object is a zero, an alias of -1
+    and the form id), the way Skyrim's own veins carry it."""
+    def wstr(text):
+        return struct.pack('<H', len(text)) + text.encode('ascii')
+    return (struct.pack('<hhH', 5, 2, 1) + wstr('MineOreScript') + bytes([0]) + struct.pack('<H', 1) +
+            wstr('Ore') + bytes([1, 1]) + struct.pack('<Hhi', 0, -1, ore))
+
+
+def dwemer_wreckage_record():
+    """The Dwemer wreckage a Miner breaks scrap off (#8415, THE DWEMER
+    WRECKAGE above)."""
+    return own_record(b'ACTI', DWEMER_WRECKAGE, [
+        (b'EDID', zstr('ThornswoodActivatorDwemerWreckage')), (b'VMAD', vein_script(DWEMER_PLATE_LARGE)),
+        (b'OBND', bounds(DWEMER_WRECKAGE_BOUNDS)), (b'FULL', zstr('Dwemer Wreckage')),
+        (b'MODL', zstr(DWEMER_WRECKAGE_MODEL)), (b'RNAM', zstr('Mine'))])
 
 
 def writing_desk_records():
@@ -1920,10 +2012,12 @@ def spoiled_records():
             (b'EFID', struct.pack('<I', SPOILED_EFFECT)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
 
 
-def river_water_records(masters_dir, plugin_masters, problems):
-    """River water and its effect (#4790). See RIVER_WATER. A look that
+def water_bottle(masters_dir, plugin_masters, problems, look_desc, fid, edid, name, value,
+                 effect, effect_edid, effect_name, effect_words):
+    """One water bottle and its effect: a look read from the masters, a
+    script effect with no script, no auto calc, a food item. A look that
     cannot be read is added to problems and nothing comes back."""
-    look = dish_look(masters_dir, RIVER_WATER_LOOK, plugin_masters, problems)
+    look = dish_look(masters_dir, look_desc, plugin_masters, problems)
     if look is None:
         return []
 
@@ -1934,15 +2028,31 @@ def river_water_records(masters_dir, plugin_masters, problems):
     data = bytearray(TEA_EFFECT_DATA)
     struct.pack_into('<I', data, 0, TEA_EFFECT_FLAGS)
     return [
-        own_record(b'MGEF', RIVER_WATER_EFFECT, [
-            (b'EDID', zstr('ThornswoodRiverWaterEffect')), (b'FULL', zstr('Unboiled')),
-            (b'DATA', bytes(data)), (b'SNDD', b''), (b'DNAM', zstr(RIVER_WATER_EFFECT_WORDS))]),
-        own_record(b'ALCH', RIVER_WATER, [
-            (b'EDID', zstr(RIVER_WATER_EDID))] + field(b'OBND') + [(b'FULL', zstr(RIVER_WATER_NAME))] +
+        own_record(b'MGEF', effect, [
+            (b'EDID', zstr(effect_edid)), (b'FULL', zstr(effect_name)),
+            (b'DATA', bytes(data)), (b'SNDD', b''), (b'DNAM', zstr(effect_words))]),
+        own_record(b'ALCH', fid, [
+            (b'EDID', zstr(edid))] + field(b'OBND') + [(b'FULL', zstr(name))] +
             field(b'MODL') + field(b'MODT') + field(b'YNAM') + field(b'ZNAM') + field(b'DATA') + [
-            # Worth nothing, no auto calc and a food item, no addiction, the mead's drinking sound.
-            (b'ENIT', struct.pack('<iIIfI', 0, 0x3, 0, 0.0, sound)),
-            (b'EFID', struct.pack('<I', RIVER_WATER_EFFECT)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
+            # No auto calc and a food item, no addiction, the bottle's drinking sound.
+            (b'ENIT', struct.pack('<iIIfI', value, 0x3, 0, 0.0, sound)),
+            (b'EFID', struct.pack('<I', effect)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
+
+
+def clean_water_records(masters_dir, plugin_masters, problems):
+    """Clean water and its effect (#9569). See CLEAN_WATER."""
+    return water_bottle(masters_dir, plugin_masters, problems, CLEAN_WATER_LOOK, CLEAN_WATER,
+                        CLEAN_WATER_EDID, CLEAN_WATER_NAME, CLEAN_WATER_VALUE, CLEAN_WATER_EFFECT,
+                        'ThornswoodCleanWaterEffect', 'Clean', CLEAN_WATER_EFFECT_WORDS)
+
+
+def river_water_records(masters_dir, plugin_masters, problems):
+    """River water and its effect (#4790). See RIVER_WATER. A look that
+    cannot be read is added to problems and nothing comes back. Worth
+    nothing."""
+    return water_bottle(masters_dir, plugin_masters, problems, RIVER_WATER_LOOK, RIVER_WATER,
+                        RIVER_WATER_EDID, RIVER_WATER_NAME, 0, RIVER_WATER_EFFECT,
+                        'ThornswoodRiverWaterEffect', 'Unboiled', RIVER_WATER_EFFECT_WORDS)
 
 
 def food_groups():
@@ -2393,6 +2503,11 @@ def thornswood_records(clam, scrap):
         # Skyrim's own lockpick (#4646), THE LOCKPICK above.
         cobj(RECIPE_LOCKPICK, 'ThornswoodRecipeLockpick', [(IRON_INGOT, 1)], LOCKPICK, FORGE_KEYWORD,
              makes=LOCKPICKS_MADE),
+        # Bone meal and dwarven oil (#4675), BONE MEAL AND DWARVEN OIL above.
+        cobj(RECIPE_BONE_MEAL, 'ThornswoodRecipeBoneMeal', [(SABRE_CAT_TOOTH, 1)], BONE_MEAL,
+             GRAIN_MILL_KEYWORD, makes=BONE_MEAL_MADE),
+        cobj(RECIPE_DWARVEN_OIL, 'ThornswoodRecipeDwarvenOil', [(DWEMER_PLATE_LARGE, 1)], DWARVEN_OIL,
+             SMELTER_KEYWORD),
     ]
 
     def catch(fid, edid, name, produce):
@@ -2444,6 +2559,8 @@ def thornswood_records(clam, scrap):
     # The writing desk and the spell tomes (#4672).
     out += writing_desk_records()
     out += paper_and_ink_records()
+    # The Dwemer wreckage a Miner breaks scrap off (#8415).
+    out.append(dwemer_wreckage_record())
     return out
 
 
@@ -2746,13 +2863,25 @@ def creation_cellar_plan(cellar_path=CREATION_CELLAR, chargen_path=CHARGEN):
     return doc, doors, towns
 
 
-def creation_cellar(masters_dir, plugin_masters):
+def creation_cellar(masters_dir, plugin_masters, policy=None):
     """(the cell, {placement fid: (placement, cell)}, [door records]): the
     Frozen Hearth's cellar as the winning master has it, every placement in
-    it but those the table leaves and the markers, changed as the table says,
-    and the nine hold doors."""
+    it but those the table leaves, the markers and what the last plugin keeps
+    out of the world, changed as the table says, and the nine hold doors.
+
+    What the last plugin keeps out of the world (an item, a coin purse or a
+    body on the floor, #3077) it refuses in a Thornswood plugin of its own,
+    and stops the content build: copied here, the cellar's 46 floor items
+    did that (#9614, measured 21 Dec 2026: 2a134, the copy of a coin purse,
+    5d200). So the cellar leaves out what dungeon_copies.kept_off names, by
+    the last plugin's own rules read from the masters, as the tier copies do
+    (#9651). policy is the last plugin's, read from its file when not given."""
+    import dungeon_copies
     doc, doors, towns = creation_cellar_plan()
     last = last_plugin_module()
+    if policy is None:
+        with open(last.POLICY, encoding='utf-8') as f:
+            policy = json.load(f)
     names = [m.lower() for m in plugin_masters]
     if names[0] != 'skyrim.esm':
         raise ValueError('The creation cellar is copied in Skyrim.esm\'s numbering')
@@ -2792,6 +2921,13 @@ def creation_cellar(masters_dir, plugin_masters):
                       [(t, fields[t]) for t in CELLAR_CELL_KEEPS if t in fields])
     if set(leave) - set(placed) or set(swap) - set(placed) or set(move) - set(placed):
         raise ValueError('The creation cellar table names a placement the cellar does not have')
+    off = dungeon_copies.kept_off(last, dungeon_copies.Walked(last, masters_dir, plugin_masters), policy)
+    kept_out = {g for g in placed if fid_of(g) in off}
+    named = sorted((set(swap) | set(move)) & kept_out)
+    if named:
+        raise ValueError('The creation cellar table changes %s, which the last plugin keeps out of the world (%s), '
+                         'so the cellar leaves it out' % (', '.join('%x:%s' % (g[1], g[0]) for g in named),
+                                                          off[fid_of(named[0])][1]))
 
     def renumbered(src, value):
         # A form id in its own master's numbering, as this plugin numbers it.
@@ -2805,7 +2941,7 @@ def creation_cellar(masters_dir, plugin_masters):
         base = src.gid(struct.unpack('<I', dict(pairs)[b'NAME'])[0])
         # A trigger box (a primitive, XPRM) is a quest's, as the markers are:
         # Dawnguard's in this cellar wakes the vampire coffin it adds there.
-        if (g in leave or base in CELLAR_MARKERS or e.flags & (INITIALLY_DISABLED | DELETED_FLAG) or
+        if (g in leave or g in kept_out or base in CELLAR_MARKERS or e.flags & (INITIALLY_DISABLED | DELETED_FLAG) or
                 any(t == b'XPRM' for t, _ in pairs)):
             continue
         out = []
@@ -3514,6 +3650,7 @@ def main():
         quality_made = quality_records(args.masters, args.plugins, plugin_masters, problems)
         seasoned_made = seasoned_records(args.masters, args.plugins, plugin_masters, problems)
         water_made = river_water_records(args.masters, plugin_masters, problems)
+        water_made += clean_water_records(args.masters, plugin_masters, problems)
     except (KeyError, ValueError) as e:
         print('')
         print('STOP. game\\data\\food-groups.json has no usable cooking records (%s). '
