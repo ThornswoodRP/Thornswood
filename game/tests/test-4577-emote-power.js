@@ -58,7 +58,8 @@ function rig() {
   const me = { getFormID: () => 0x14, isWeaponDrawn: () => false, sheatheWeapon() { },
                getParentCell: () => null, getItemCount: () => 1 };
   const them = { getFormID: () => 0xff000123 };
-  let hook = null;
+  // The fork's hook scripts (#9057), run the way the game runs them.
+  const hook = require(path.join(REPO, 'tests', 'hook-scripts.js')).newHook();
   const sp = {
     on(name, fn) { (handlers[name] = handlers[name] || []).push(fn); },
     printConsole() { },
@@ -72,17 +73,14 @@ function rig() {
     Utility: { isInMenuMode: () => false },
     browser: { isFocused: () => false },
     TESModPlatform: { setWeaponDrawnMode() { } },
-    hooks: { sendAnimationEvent: { add(h) { hook = h; } } },
+    hooks: { sendAnimationEvent: hook.target },
+    hooksStorage: hook.storage,
     Debug: {
       notification(t) { w.told.push(t); },
       sendAnimationEvent(pc, ev) {
-        // The client's own hook, around the native call, the way the game runs it.
-        const store = new Map();
-        const ctx = { selfId: 0x14, animEventName: ev, storage: { set: (k, v) => store.set(k, v), get: (k) => store.get(k) } };
-        if (hook) { hook.enter(ctx); }
-        if (ctx.animEventName) { w.played.push(ctx.animEventName); }
-        ctx.animationSucceeded = !!ctx.animEventName;
-        if (hook) { hook.leave(ctx); }
+        // The scripts and handlers around the native call; the graph takes it.
+        const got = hook.send(0x14, ev, true);
+        if (got) { w.played.push(got); }
       }
     }
   };
