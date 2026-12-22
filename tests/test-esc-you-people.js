@@ -106,6 +106,26 @@ function yes(what, ok, saw) {
   m.press('Make leader');
   yes('C  the lead is handed over by number, not by name', last() === '/party lead 45', last());
 
+  const inbox = m.reader(() => m.doc.querySelector('.menu-inbox-box'));
+  const handed = (open) => {
+    const c = require('./fixtures/esc-character')(Date.now());
+    c.party.letters = { list: [{ id: 'rift:3:9', from: 'Selene Varo', by: 'Ulf', at: Date.now(), parcel: '2 leather' }, { id: 'rift:2:5', from: 'Maven', by: '', at: Date.now(), parcel: '' }], open: open };
+    m.feed(c);
+  };
+  handed(null);
+  m.open('inbox');
+  yes('C  the inbox lists the letters somebody was handed, under the requests', has(inbox.text(), ['Requests', 'LettersSelene VaroToday', 'brought by Ulf', 'with 2 leather', 'MavenToday']), inbox.text());
+  inbox.press('Read');
+  yes('C  Read asks for the words of that one', last() === '/board letter rift:3:9', last());
+  handed({ id: 'rift:3:9', text: 'Meet me at the docks.' });
+  yes('C  and they show under it', has(inbox.text(), ['Close', 'Meet me at the docks.']), inbox.text());
+  inbox.press('Close');
+  yes('C  Close puts them away', last() === '/board letter', last());
+  inbox.press('Delete');
+  yes('C  Delete asks for a second press', last() === '/board letter', last());
+  inbox.press('Press again to delete');
+  yes('C  and then says which', last() === '/board forget rift:3:9', last());
+
   words = m.show('quests');
   yes('C  Quests has the work taken, what was handed back, and what is finished', has(words, ['A Khajiit with a stolen ledger, alive', '7 of 10', 'Handed back', 'Finished', 'Five bear peltsFralia Gray-Mane90']), words);
   m.press('Hand it back'); m.answer();

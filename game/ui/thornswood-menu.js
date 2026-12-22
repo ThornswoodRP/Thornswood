@@ -118,7 +118,8 @@
 
   /*
     THE INBOX, under its button: the requests waiting for an answer, each with
-    the time it has left. The count on the button is how many there are.
+    the time it has left. The count on the button is how many there are. Under
+    them are the letters they were handed (thornswood-menu-letters.js).
   */
   function requests() {
     var party = window.thornswoodParty;
@@ -139,7 +140,7 @@
     inboxBadge.textContent = list.length || '';
     inboxButton.style.display = grouped() ? '' : 'none';
     if (!inboxBox) return;
-    var drawn = list.map(function (r) { return r.id; }).join(' ');
+    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.lettersDrawnFrom();
     if (inboxBox.getAttribute('data-drawn') !== drawn) {
       inboxBox.setAttribute('data-drawn', drawn);
       inboxBox.textContent = '';
@@ -161,6 +162,8 @@
         box.appendChild(row);
       });
       inboxBox.appendChild(box);
+      var letters = K.drawLetters();
+      if (letters) inboxBox.appendChild(letters);
     }
     var rows = inboxBox.querySelectorAll('.req');
     list.forEach(function (r, i) {

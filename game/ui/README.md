@@ -69,6 +69,7 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-journal.js` | People, Journal: the pages, their tools, sharing and the map pin |
 | `thornswood-menu-quests.js` | People, Quests, the destination map, the compass mark, and staff's quest settings |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
+| `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
 | `thornswood-menu-office.js` | Office: the offices this character holds |
 | `thornswood-menu-doors.js` | Claims: the door just opened, a hold's buildings, the stalls |
 | `thornswood-menu-boards.js` | Notice boards |
