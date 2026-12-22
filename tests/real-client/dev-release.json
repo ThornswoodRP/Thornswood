@@ -156,8 +156,8 @@
     },
     {
       "do": "key",
-      "code": 36,
-      "why": "J, our journal",
+      "code": 1,
+      "why": "Escape, our menu",
       "task": 1016
     },
     {
@@ -165,9 +165,16 @@
       "for": "message",
       "match": [
         "thornswood-front",
-        "journal:opened"
+        "menu:opened"
       ],
       "timeout": 15000,
+      "task": 1016
+    },
+    {
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('journal')?'open':'';})()",
+      "timeout": 10000,
+      "why": "the journal's page of it",
       "task": 1016
     },
     {
@@ -177,8 +184,8 @@
     },
     {
       "do": "key",
-      "code": 36,
-      "why": "J again closes it",
+      "code": 1,
+      "why": "Escape closes it",
       "task": 1016
     },
     {

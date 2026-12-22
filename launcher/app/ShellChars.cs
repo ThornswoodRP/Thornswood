@@ -1,4 +1,6 @@
 using System;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -68,7 +70,7 @@ namespace Thornswood
                         // wrong thirty seconds later, because somebody is
                         // usually giving them the role while they read it.
                         Door.Forget();
-                        Door.Explain(st, null);
+                        Door.Explain(st, ConnectDiscord, StartPlay);
                     },
                     // Cleared before the start, because this goes straight back
                     // into StartPlay and the whole launch runs inside that call.
@@ -165,18 +167,18 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The line under Folders on the Settings page, worded so a tester can
-        /// read it straight back: "In-game browser: tilted".
+        /// The Browser row under Folders on the Settings page: which one the
+        /// game's own menus are drawn with, settled at each Play.
         /// </summary>
         static void DrawInGameBrowser()
         {
-            var line = win != null ? win.TxtInGameBrowser : null;
-            if (line == null || cfg == null) return;
-            string b = cfg.BrowserBackend;
-            line.Text = string.IsNullOrEmpty(b)
-                ? "In-game browser: not known yet. The launcher settles it each time you press Play."
-                : "In-game browser: " + b;
+            if (pathRows == null || cfg == null) return;
+            string words = string.IsNullOrEmpty(cfg.BrowserBackend) ? "not known yet" : cfg.BrowserBackend;
+            if (browserLine == null || !pathRows.IsLogicalAncestorOf(browserLine)) browserLine = AddFactRow(pathRows, "Browser", words);
+            else { browserLine.Text = words; ToolTip.SetTip(browserLine, words); }
         }
+
+        static TextBlock browserLine;
 
         /// <summary>
         /// One check in with the site for one id, from a pool thread. What

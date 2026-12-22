@@ -118,7 +118,7 @@
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -130,7 +130,7 @@
   var LEGACY_OFFER_REF = {longfin:'198d2:Skyrim.esm',pearl:'177da:Dragonborn.esm',ebony:'1828f:Dragonborn.esm',gem:'177da:Dragonborn.esm',
     stalhrim:'1828f:Dragonborn.esm',heartstone:'1828f:Dragonborn.esm',
     wolf:'1a684:Skyrim.esm',sabre:'1b124:Skyrim.esm',camp:'1a67c:Skyrim.esm',
-    bear:'31efc3:Riften Expansion.esp',barrow:'3a19f:Skyrim.esm',giant:'1a67c:Skyrim.esm',crimson:'1c1aa:Skyrim.esm',geode:'1e7d6:Skyrim.esm',mammoth:'1a66e:Skyrim.esm',orchard:'1a66e:Skyrim.esm'};
+    bear:'4e0b3:Skyrim.esm',barrow:'3a19f:Skyrim.esm',giant:'1a67c:Skyrim.esm',crimson:'1c1aa:Skyrim.esm',geode:'1e7d6:Skyrim.esm',mammoth:'1a66e:Skyrim.esm',orchard:'1a66e:Skyrim.esm'};
 
   function createCustomQuests(deps) {
     deps = deps || {};
@@ -1488,8 +1488,8 @@
           }
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
-        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds>',text:'Set the guild work abandon wait.'},
-          {word:'/questsettings',role:'admin',syntax:'/questsettings pay <quest-id> <gold> <new|live>',text:'Set the reward for a kill job.'}]
+        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
+          text:'Set the guild work abandon wait, or the reward for a kill job.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
       if(geodeSources)globalThis.__thornswoodQuests.bindPlace('geode',{cell:'1ee62:Skyrim.esm'});

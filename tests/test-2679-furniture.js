@@ -5,15 +5,20 @@
 //
 // What this holds:
 //   - the catalog, game/data/furniture.json, is staff data with every number
-//     in it, its form ids in the plugin's furniture range, and statics off;
-//   - the content records and the recipes exist for every row that is on,
-//     at the woodworking bench, owned by the Woodwright;
+//     in it; each category has a bench, a maker, a rank and what it takes, and
+//     each row an item and a recipe whose form ids are their editor ids' own
+//     (content-ids.json holds the first fifteen's);
+//   - the content records and the recipes exist for every row that is on, at
+//     its category's bench, owned by its maker at its rank;
 //   - the furniture block's core, driven with a pretend world: who may
-//     arrange (holder, deed, master key; not a plain key, not a stranger,
-//     not in a building nobody holds), the cap, placing in front of you and
-//     facing you, moving, turning, picking up (a chest only empty), the
-//     register naming nobody, standing pieces again at start, and the pieces
-//     staying with the building when a claim lapses;
+//     arrange (the holder and whoever they put on the list, #9255; not the
+//     deed, not a key, not a stranger, and to them there is no panel at all),
+//     the cap, placing in front of you and facing you, moving, turning,
+//     picking up (a chest empty, or into the pack with what it holds by
+//     somebody its lock opens for), the register naming nobody, standing
+//     pieces again at start, and the pieces staying with the building when a
+//     claim lapses;
+//   - staff in a home that is not theirs: every change proved and in the log;
 //   - nothing is typed: /furniture is registered, dispatched and not in
 //     PLAYER_WORDS, and the plugin's keys, lines and panel send it;
 //   - a bedroll on the road (#8129): laid out of doors outside the towns
@@ -42,7 +47,7 @@ function read(rel) { return fs.readFileSync(path.join(REPO_DIR, rel), 'utf8').sp
 const gm = require('./gamemode-tables.js').joined(read('game/gamemode.js'));
 const front = read('game/plugins/thornswood-front.js');
 const doc = JSON.parse(read('game/data/furniture.json'));
-const acr = read('scripts/mods/Add-ContentRecords.py');
+const records = read('scripts/mods/content_records/furniture.py');
 
 // ------------------------------------------------------------ the catalog
 {
@@ -53,21 +58,52 @@ const acr = read('scripts/mods/Add-ContentRecords.py');
   yes('limits.buildings is a table of per-building caps', L.buildings && typeof L.buildings === 'object');
   yes('FURN, CONT and staged STAT are on', L.types && L.types.FURN === true &&
       L.types.CONT === true && L.types.STAT === true);
-  const ids = {};
-  let inRange = true, unique = true, shaped = true;
-  (doc.pieces || []).forEach(function (r) {
-    [r.item, r.recipe].forEach(function (h) {
-      const n = parseInt(h, 16);
-      if (!(n >= 0x16000 && n <= 0x16fff)) { inRange = false; }
-      if (ids[n]) { unique = false; }
-      ids[n] = true;
-    });
-    if (!r.key || !r.edid || !r.name || !/^[0-9a-f]+:Skyrim\.esm$/.test(r.base) ||
-        ['FURN', 'CONT', 'STAT'].indexOf(r.type) < 0 || !Array.isArray(r.inputs) || !r.inputs.length) { shaped = false; }
+  yes('limits.smithReach is how near a Smith must stand to a station being made', typeof L.smithReach === 'number' && L.smithReach > 0);
+  const masters = /^[0-9a-f]+:(Skyrim|Update|Dawnguard|HearthFires|Dragonborn)\.esm$/;
+  const cats = doc.categories || {};
+  const inputsOk = (list) => Array.isArray(list) && list.length > 0 && list.every(function (i) {
+    return masters.test(i[0]) && Number.isInteger(i[1]) && i[1] > 0;
   });
-  yes('every row has its key, editor id, name, a Skyrim.esm base, a type and inputs', shaped);
-  yes('every item and recipe id is in 0x16000-0x16fff', inRange);
-  yes('no id is used twice', unique);
+  const badCats = Object.keys(cats).filter(function (n) {
+    const c = cats[n], by = c.inputs;
+    return ['woodworking', 'loom', 'forge'].indexOf(c.bench) < 0 || !c.maker || ['Storage', 'Functional', 'Decoration'].indexOf(c.kind) < 0 ||
+      ['novice', 'advanced', 'expert', 'master'].indexOf(c.rank) < 0 ||
+      !(by === undefined || (Array.isArray(by) ? inputsOk(by) : Object.keys(by).every(function (k) { return inputsOk(by[k]); })));
+  });
+  yes('every category has a bench, a maker, a rank, a kind and what it takes' + (badCats.length ? ': ' + badCats.join(', ') : ''),
+    Object.keys(cats).length > 0 && !badCats.length);
+  // A form id is its editor id's own (scripts/mods/content_ids.py), or the one content-ids.json holds for it.
+  const held = JSON.parse(read('scripts/mods/content-ids.json')).ids;
+  const ownId = function (edid) {
+    if (Object.prototype.hasOwnProperty.call(held, edid)) { return parseInt(String(held[edid]), 16) & 0xffffff; }
+    const h = BigInt('0x' + require('crypto').createHash('sha256').update(edid).digest('hex').slice(0, 16));
+    return Number(BigInt(0x600000) + h % BigInt(0xDAFFFF - 0x600000 + 1));
+  };
+  const said = { shape: [], id: [], twice: [], cost: [] };
+  const seen = {};
+  const once = function (what, r) { if (seen[what]) { said.twice.push(r.key + ' and ' + seen[what]); } seen[what] = r.key; };
+  (doc.pieces || []).forEach(function (r) {
+    const cat = cats[r.category];
+    if (!/^[a-z0-9]+$/.test(r.key || '') || !/^ThornswoodFurniture[A-Za-z0-9]+$/.test(r.edid || '') || !r.name || !cat ||
+        !(r.own ? /^[0-9a-f]+:Thornswood-Content\.esp$/.test(r.base) && masters.test(r.like || '') && r.type === 'CONT'
+                : masters.test(r.base) || (cat.smith && /^[0-9a-f]+:(Thornswood-Content|MoreCraftableEquipment)\.esp$/.test(r.base))) ||
+        ['FURN', 'CONT', 'STAT'].indexOf(r.type) < 0 || !(r.value > 0) || !(r.weight > 0)) { said.shape.push(r.key); }
+    const inputs = r.inputs || (cat && (Array.isArray(cat.inputs) ? cat.inputs : (cat.inputs || {})[r.size]));
+    if (!inputsOk(inputs)) { said.cost.push(r.key); }
+    if (parseInt(r.item, 16) !== ownId(r.edid) ||
+        parseInt(r.recipe, 16) !== ownId(r.edid.replace('ThornswoodFurniture', 'ThornswoodRecipeFurniture')) ||
+        (r.own && parseInt(r.base, 16) !== ownId(r.edid + 'Placed'))) { said.id.push(r.key); }
+    once('key ' + r.key, r); once('name ' + String(r.name).toLowerCase(), r); once('id ' + r.item, r); once('id ' + r.recipe, r);
+    once('base ' + r.base, r);
+  });
+  yes('every row has its key, editor id, name, category, base, type, value and weight' + (said.shape.length ? ': ' + said.shape.join(', ') : ''), !said.shape.length);
+  yes('every row knows what it takes' + (said.cost.length ? ': ' + said.cost.join(', ') : ''), !said.cost.length);
+  yes('every form id is its editor id\'s own' + (said.id.length ? ': ' + said.id.join(', ') : ''), !said.id.length);
+  yes('no key, name, id or base is used twice' + (said.twice.length ? ': ' + said.twice.join(', ') : ''), !said.twice.length);
+  yes('no Creation Club piece is offered', !(doc.pieces || []).some(function (r) { return /:cc/i.test(r.base + ' ' + (r.like || '')); }));
+  const stations = (doc.pieces || []).filter(function (r) { return cats[r.category] && cats[r.category].smith; });
+  yes('the crafting stations are made at the forge by a Master with a Smith there (' + stations.length + ')', stations.length > 10 &&
+    stations.every(function (r) { return cats[r.category].bench === 'forge' && cats[r.category].rank === 'master' && r.maker; }));
   yes('at least one chair, one bed and one chest are on', ['chair', 'bed', 'chest'].every(function (k) {
     return (doc.pieces || []).some(function (r) { return r.key === k && L.types[r.type]; });
   }));
@@ -75,23 +111,23 @@ const acr = read('scripts/mods/Add-ContentRecords.py');
 
 // ------------------------------------------------ the records and recipes
 {
-  yes('Add-ContentRecords.py writes the furniture rows', acr.indexOf('out += furniture_records()') >= 0 &&
-      acr.indexOf("FURNITURE_RANGE = (0x5016000, 0x5016FFF)") >= 0);
-  yes('a row is written only while its type is on', /if not types\.get\(row\.get\('type'\)\):\s*\n\s*continue/.test(acr));
-  yes('the recipe is made at the woodworking bench', /cobj\(recipe,[^\n]*\n[^\n]*inputs, item, WOODWORKING_KEYWORD\)/.test(acr));
-  let all = true, offs = true;
+  yes('the furniture has a topic file of its own, which Add-ContentRecords.py no longer writes itself',
+      /^def records\(c\):/m.test(records) && /^def master_records\(c, masters_dir, plugin_masters\):/m.test(records) &&
+      read('scripts/mods/Add-ContentRecords.py').indexOf('furniture_records') < 0);
+  yes('a row is written only while its type is on', /if not types\.get\(row\.get\('type'\)\):\s*\n\s*continue/.test(records));
+  let offs = true;
+  const short = [];
   // The gamemode reads RECIPES_BY_ID from game/gamemode-tables (#5191).
   const BOOK = require('./gamemode-tables.js').table('RECIPES_BY_ID');
   (doc.pieces || []).forEach(function (r) {
     const row = BOOK[r.recipe + ':Thornswood-Content.esp'];
     const at = row && row.out === r.item + ':Thornswood-Content.esp' ? row : null;
+    const cat = doc.categories[r.category] || {};
     if (doc.limits.types[r.type]) {
-      if (!at || at.owner !== 'Woodworker' || at.half !== 'Woodwright') {
-        all = false; console.log('      no Woodwright recipe row for ' + r.key);
-      }
+      if (!at || at.half !== (r.maker || cat.maker)) { short.push(r.key); }
     } else if (at) { offs = false; }
   });
-  yes('RECIPES_BY_ID has a Woodwright row for every piece that is on', all);
+  yes('RECIPES_BY_ID has its maker\'s row for every piece that is on' + (short.length ? ': ' + short.length + ' short, ' + short.slice(0, 5).join(', ') : ''), !short.length);
   yes('RECIPES_BY_ID has no row for a piece that is off', offs);
   const recipes = JSON.parse(read('game/data/recipes.json'));
   const flat = JSON.stringify(recipes);
@@ -121,11 +157,13 @@ const packFirst = (PF_A > 0 && PF_B > PF_A) ? new Function(block.slice(PF_A, PF_
 yes('the block carries packFirst', typeof packFirst === 'function');
 const PACK_FIRST = require('./fixtures/pack-first');
 
+const GEM = '63b45:Skyrim.esm';
+
 function world() {
   const W = {
     t: 1000000, logs: [], lines: {}, shows: {}, book: null, nextRef: 0xff000001,
     refs: {}, actors: {}, claims: {}, deeds: {}, masters: {}, keys: {}, online: [], refuse: '', throwPlace: false,
-    staff: {}, staffLog: [],
+    staff: {}, staffLog: [], arrangeLog: [],
     // Out of doors is Tamriel; its town is the square of ground at 0..4096 (#8129).
     outdoors: { '3c:Skyrim.esm': true },
     townAt: function (w, pos) { return w === '3c:Skyrim.esm' && pos[0] >= 0 && pos[0] < 4096 && pos[1] >= 0 && pos[1] < 4096; },
@@ -149,9 +187,12 @@ function world() {
     isBuilding: function (cell) { return Object.prototype.hasOwnProperty.call(W.doors, cell); },
     holderOf: function (bd) { return W.claims[bd] || null; },
     nameOf: function (bd) { return bd === 'b1:Skyrim.esm' ? 'Breezehome' : 'The Shack'; },
-    mayArrange: function (id, bd, held) {
-      return held.by === W.actors[id].pid || !!(W.deeds[id] === bd) || !!(W.masters[id] === bd);
+    // Who a chest in the building opens for: the holder, a key, the deed or its master key.
+    opensStorage: function (id, bd) {
+      const held = W.claims[bd];
+      return !!held && (held.by === W.actors[id].pid || W.keys[id] === bd || W.deeds[id] === bd || W.masters[id] === bd);
     },
+    whereIs: function (w) { return 'near ' + w; },
     who: function (id) { return 'p' + id; },
     nameOfPerson: function (id) { return 'n' + id; },
     profileOf: function (id) { return W.actors[id] ? W.actors[id].pid : 0; },
@@ -163,7 +204,9 @@ function world() {
       return cmd && cmd.proven === true ? '' : 'Staff commands need the chat to have proved who you are.';
     },
     staffRecord: function (id, piece, name) { W.staffLog.push({ by: W.actors[id].pid, owner: piece.owner, name: name }); },
+    arrangeRecord: function (id, bd, held, what) { W.arrangeLog.push({ by: W.actors[id].pid, building: bd, holder: held.by, what: what }); },
     online: function () { return W.online; },
+    pack: function (id) { return Object.assign({}, W.actors[id].pack); },
     count: function (id, desc) { return (W.actors[id].pack[desc] || 0); },
     originalInfo: function(building,desc){return building==='b1:Skyrim.esm'&&desc==='abc:Skyrim.esm'?{desc:desc,name:'Round Table',base:'2ec1f:Skyrim.esm',pos:[120,100,0]}:null;},
     baseRefusal: function () { return W.refuse; },
@@ -177,7 +220,18 @@ function world() {
       W.refs[id].cell = an.cell; W.refs[id].pos = pos.slice();
     },
     remove: function (id) { delete W.refs[id]; },
+    hidePiece: function (id) { W.refs[id].isDisabled = true; },
+    // A chest here holds so many gems, one stack.
     containerEmpty: function (id) { return !(W.refs[id].inv > 0); },
+    containerCount: function (id) { return W.refs[id].inv || 0; },
+    contentsOf: function (id) { return W.refs[id].inv > 0 ? [{ baseId: GEM, count: W.refs[id].inv }] : []; },
+    putAll: function (entries, contents) {
+      contents.forEach(function (add) {
+        const e = entries.find(function (x) { return x.baseId === add.baseId; });
+        if (e) { e.count += add.count; } else { entries.push(Object.assign({}, add)); }
+      });
+      return { entries: entries, taken: [] };
+    },
     refStands: function (id, base) { return !!W.refs[id] && W.refs[id].base === base; },
     refAt: function (id, base, cell, pos, ang) {
       const r = W.refs[id];
@@ -258,8 +312,8 @@ const B1 = 'b1:Skyrim.esm';
   W.claims[B1] = { by: 1, name: 'Holder' };
   actor(W, 0x14, 1, B1, [100, 100, 0], 0, { [CHAIR]: 2, [CHEST]: 1 });
   actor(W, 0x15, 2, B1, [110, 110, 0], 90, { [CHAIR]: 1 });   // a stranger
-  actor(W, 0x16, 3, B1, [120, 100, 0], 0, { [CHAIR]: 1 });   // carries the deed
-  actor(W, 0x17, 4, B1, [100, 120, 0], 0, { [CHAIR]: 1 });   // carries the master key
+  actor(W, 0x16, 3, B1, [120, 100, 0], 0, { [CHAIR]: 1 });   // carries the deed, and is on the list
+  actor(W, 0x17, 4, B1, [100, 120, 0], 0, { [CHAIR]: 1 });   // carries the master key, and is on the list
   actor(W, 0x18, 5, 'b2:Skyrim.esm', [0, 0, 0], 0, { [CHAIR]: 1 });   // nobody holds b2
   actor(W, 0x19, 6, '3c:Skyrim.esm', [0, 0, 0], 0, { [CHAIR]: 1 });   // outdoors
   W.deeds[0x16] = B1;
@@ -271,11 +325,19 @@ const B1 = 'b1:Skyrim.esm';
   yes('the holder\'s panel opens with the building, the cap and the pieces they carry',
       v && v.open && v.n === 'Breezehome' && v.cap === doc.limits.perBuilding && !v.why &&
       v.rows.some(function (r) { return r.key === 'chair' && r.carried === 2; }));
-  yes('the panel includes the available static catalogue', v.rows.some(function (r) { return r.type === 'STAT'; }));
+  yes('the panel lists only the pieces they carry, each with its category (#9255)', v.rows.length === 2 &&
+      v.rows.every(function (r) { return r.carried > 0 && !!doc.categories[r.cat]; }));
   yes('opening the panel writes the line too', W.lines[0x14] && W.lines[0x14].may === true);
 
   yes('a stranger may not arrange', /held by Holder/.test(F.command(0x15, ['place', 'chair'])) && W.actors[0x15].pack[CHAIR] === 1);
   yes('the stranger\'s line says no', F.lineFor(0x15).may === false && F.lineFor(0x15).p.length === 0);
+  yes('to a stranger there is no panel, whatever they carry (R91)', /held by Holder/.test(F.command(0x15, ['open'])) && !W.shows[0x15] &&
+      F.lineFor(0x15).a === '');
+  yes('neither the deed nor its master key arranges: only the holder\'s list does (R91)', /held by Holder/.test(F.command(0x16, ['open'])) &&
+      /held by Holder/.test(F.command(0x17, ['place', 'chair'])) && !W.shows[0x16] && !W.shows[0x17]);
+  yes('the inventory line is there while a piece is carried and gone when none is', F.lineFor(0x14).a === 'Arrange furniture in Breezehome' &&
+      (function () { const was = W.actors[0x14].pack; W.actors[0x14].pack = {}; const a = F.lineFor(0x14).a; W.actors[0x14].pack = was; return a === ''; })());
+  ['3', '4'].forEach(function (pid) { F.command(0x14, ['edit', 'grant', '1:0', pid]); });
   yes('nobody may arrange a building nobody holds', /Nobody holds/.test(F.command(0x18, ['place', 'chair'])));
   yes('nobody may arrange outdoors', /inside a building/.test(F.command(0x19, ['place', 'chair'])));
 
@@ -296,8 +358,8 @@ const B1 = 'b1:Skyrim.esm';
       W.book.pieces[refs[0]].base === '2ec1c:Skyrim.esm' && W.book.pieces[refs[0]].pos.length === 3);
   yes('setting it down is logged with who did it', W.logs.some(function (l) { return /p20 set down a Wooden Chair/.test(l); }));
 
-  yes('the deed carrier may arrange', F.command(0x16, ['place', 'chair']) === '');
-  yes('the master key carrier may arrange', F.command(0x17, ['place', 'chair']) === '');
+  yes('somebody on the list may arrange', F.command(0x16, ['place', 'chair']) === '');
+  yes('and so may the next', F.command(0x17, ['place', 'chair']) === '');
   yes('nothing carried, nothing placed', /You carry no Bar Stool/.test(F.command(0x14, ['place', 'stool'])));
   yes('a static requires its actual item in the pack', /You carry no Round Table/.test(F.command(0x14, ['place', 'roundtable'])));
   W.refuse = 'respawns';
@@ -337,7 +399,7 @@ const B1 = 'b1:Skyrim.esm';
   W.actors[0x14].pos = [5000, 5000, 0];
   yes('too far to move', /closer/.test(F.command(0x14, ['move', refs[0]])));
   W.actors[0x14].pos = [100, 100, 0];
-  yes('a key carrier cannot move what a stranger may not', /held by/.test(F.command(0x15, ['move', refs[0]])));
+  yes('a stranger cannot move it', /held by/.test(F.command(0x15, ['move', refs[0]])));
   yes('the holder takes it up', F.command(0x14, ['move', refs[0]]) === '' && W.lines[0x14].c === refs[0] &&
       W.lines[0x14].left === doc.limits.carryMs);
   yes('nobody else can take the same piece meanwhile', /Somebody else/.test(F.command(0x16, ['move', refs[0]])));
@@ -370,6 +432,41 @@ const B1 = 'b1:Skyrim.esm';
   yes('an empty chest is picked up into the pack', F.command(0x14, ['pick', chestHex]) === '' &&
       !W.refs[chestRef] && !F.pieces()[chestHex] && W.actors[0x14].pack[CHEST] === 1 && !W.book.pieces[chestHex]);
   yes('a piece nobody set down is not touched', /not a piece/.test(F.command(0x14, ['pick', '500'])) && !!W.refs[0x500]);
+
+  // What a chest holds comes with it, for somebody its lock opens for (#9255).
+  F.command(0x14, ['open']);
+  const edit = function (id, verb) { return F.command(id, ['edit', verb, '1:0'].concat([].slice.call(arguments, 2))); };
+  W.actors[0x14].pos = [100, 100, 0];
+  edit(0x14, 'place', 'chest', '150', '150', '0', '0');
+  const full = Object.values(F.pieces()).find(function (q) { return q.key === 'chest'; });
+  W.refs[full.ref].inv = 3;
+  yes('the panel says how much a chest holds and that it can be emptied', (function () {
+    F.command(0x14, ['open']);
+    const row = W.shows[0x14].placed.find(function (q) { return q.id === full.designId; });
+    return row.holds === 3 && !row.empty && row.mayEmpty === true;
+  })());
+  actor(W, 0x1a, 9, B1, [100, 100, 0], 0, { [CHAIR]: 1 });
+  edit(0x14, 'grant', '9');
+  F.command(0x1a, ['open']);
+  yes('somebody on the list the lock does not open for cannot empty it', /has the key/.test(edit(0x1a, 'pick', full.designId, 'empty')) &&
+      W.refs[full.ref].inv === 3 && !W.actors[0x1a].pack[GEM]);
+  yes('the holder picks it up with what it holds in one press', edit(0x14, 'pick', full.designId, 'empty') === '' &&
+      W.actors[0x14].pack[CHEST] === 1 && W.actors[0x14].pack[GEM] === 3 && !W.refs[full.ref]);
+
+  // Staff in a home that is not theirs (#9255).
+  actor(W, 0x1b, 20, B1, [100, 100, 0], 0, { [CHAIR]: 1 });
+  W.staff[0x1b] = true;
+  yes('staff are offered the panel there, and no key on a piece they walk past', F.lineFor(0x1b).a === 'Staff: arrange this building' && !F.lineFor(0x1b).p.length);
+  F.command(0x1b, ['open']);
+  yes('a staff change the chat did not prove is refused', /proved/.test(edit(0x1b, 'place', 'chair', '160', '160', '0', '0')) &&
+      W.actors[0x1b].pack[CHAIR] === 1 && !W.arrangeLog.length);
+  yes('a proved one is done and is in the staff log, with whose home it is',
+      F.command(0x1b, ['edit', 'place', '1:0', 'chair', '160', '160', '0', '0'], { proven: true }) === '' && !W.actors[0x1b].pack[CHAIR] &&
+      W.arrangeLog.length === 1 && W.arrangeLog[0].by === 20 && W.arrangeLog[0].holder === 1 && /^place chair/.test(W.arrangeLog[0].what));
+  const staffs = Object.values(F.pieces()).find(function (q) { return q.pos[0] === 160; });
+  F.command(0x1b, ['edit', 'pick', '1:0', staffs.designId], { proven: true });
+  delete W.actors[0x1a]; delete W.actors[0x1b];
+  W.online = W.online.filter(function (id) { return id !== 0x1a && id !== 0x1b; });
 
   // A claim lapses: the pieces stay, and the next holder may arrange them.
   delete W.claims[B1];
@@ -430,8 +527,9 @@ const B1 = 'b1:Skyrim.esm';
   yes('R2 any other piece is not laid out of doors', /inside a building/.test(F.command(0x30, ['place', 'chair'])) &&
       W.actors[0x30].pack[CHAIR] === 1);
   F.command(0x30, ['open']);
-  yes('R2 out of doors the panel lists only what may be laid there', W.shows[0x30].rows.length === 1 &&
-      W.shows[0x30].rows[0].key === 'bedroll' && W.shows[0x30].rows[0].carried === 2 && !W.shows[0x30].why);
+  yes('R2 out of doors the panel lists what they carry and says which may be laid there', !W.shows[0x30].why &&
+      W.shows[0x30].rows.every(function (r) { return r.road === (r.key === 'bedroll'); }) &&
+      W.shows[0x30].rows.some(function (r) { return r.key === 'bedroll' && r.carried === 2; }));
   W.outdoors[T] = false;
   yes('R2 a room nobody holds takes no bedroll either', /outdoors, outside the towns/.test(F.command(0x30, ['place', 'bedroll'])));
   W.outdoors[T] = true;
@@ -474,6 +572,16 @@ const B1 = 'b1:Skyrim.esm';
 
   W.actors[0x30].pos = [50000, 50000, 0];
   F.command(0x30, ['place', 'bedroll']);
+  const far = Object.keys(F.pieces())[0];
+  W.actors[0x32].pos = [0, 90000, 0];
+  F.command(0x32, ['open']);
+  yes('R7 staff see every bedroll laid out of doors: whose, where and until when', W.shows[0x32].rolls.length === 1 &&
+      W.shows[0x32].rolls[0].ref === far && W.shows[0x32].rolls[0].who === 'n48' && !!W.shows[0x32].rolls[0].where && W.shows[0x32].rolls[0].expires > W.t);
+  yes('R7 nobody else picks one up from the list', /somebody else's/.test(F.command(0x31, ['roll', far], { proven: true })) && !!F.pieces()[far]);
+  yes('R7 and staff pick one up from it, proved and logged, wherever it lies', F.command(0x32, ['roll', far], { proven: true }) === '' && !F.pieces()[far] &&
+      W.staffLog.length === 2 && W.actors[0x32].pack[ROLL] === 2);
+  W.actors[0x30].pack[ROLL] = 1;
+  F.command(0x30, ['place', 'bedroll']);
   const k2 = Object.keys(F.pieces())[0];
   W.actors[0x30].pos = W.refs[F.pieces()[k2].ref].pos.slice();
   yes('R8 its owner picks it up into their pack', F.command(0x30, ['pick', k2]) === '' && !F.pieces()[k2] &&
@@ -512,7 +620,8 @@ const B1 = 'b1:Skyrim.esm';
   yes('the server reads the catalog from game/data', block.indexOf("path.join(root, 'data', 'furniture.json')") >= 0);
   yes('the register is private/furniture.json, beside property.json', block.indexOf("path.join(dir, 'furniture.json')") >= 0 &&
       block.indexOf('privDir') >= 0);
-  yes('the rights are setLock\'s: holder, deed or master key', /held\.by === pid\) \|\| P\.holdsDeed\(actorId, building\) \|\|\s*\n\s*P\.holdsMasterKey\(actorId, building\)/.test(block));
+  yes('a full chest is emptied by whoever its lock opens for: the holder, a key, the deed or its master key',
+      /held\.by === pid\) \|\| P\.holdsKey\(actorId, building\) \|\| P\.holdsDeed\(actorId, building\) \|\|\s*\n\s*P\.holdsMasterKey\(actorId, building\)/.test(block));
   yes('a container base that respawns or brings contents is refused', block.indexOf("t === 'CNTO'") >= 0 &&
       block.indexOf('& 0x02') >= 0);
   yes('the angle is set before the move, the boards\' way', /turn: function \(id, angle\) \{ refCall\('SetAngle'/.test(block) &&
@@ -525,7 +634,7 @@ const B1 = 'b1:Skyrim.esm';
 {
   yes('the panel is one of the overlays', /const OVERLAYS = \[[^\]]*'thornswood-furniture\.js'/.test(front));
   yes('the keys reach furniturePress and arrangePress before the mold key\'s other uses',
-      /furniturePress\(e\.code\)\) \{ return; \}\s*\n\s*if \(e\.code === LOCK_KEY && arrangePress\(\)\) \{ return; \}\s*\n\s*if \(lookMatches\('Mold',e\) && moldPress\(\)\)/.test(front));
+      /furniturePress\(code\)\) \{ return; \}\s*\n\s*if \(code === LOCK_KEY && arrangePress\(\)\) \{ return; \}\s*\n\s*if \(lookMatches\('Mold',e\) && moldPress\(\)\)/.test(front));
   yes('the inventory line is the server\'s words on the lock key, Arrange furniture by default',
       front.indexOf("lockRow(LOCK_NAME, (v && v.a) || 'Arrange furniture')") >= 0);
   yes('the inventory line shows only when the server gives it words (#8129)',
@@ -553,6 +662,8 @@ const B1 = 'b1:Skyrim.esm';
   F.command(0x15,['open']);
   yes('guest cannot grant further edit rights', /Only the holder/.test(action(0x15,'grant','3')));
   yes('editor rejects out-of-room-radius positions', /valid position/.test(action(0x14,'place','chair','99999','0','0','0')));
+  yes('somebody taken off the list has no panel any more', action(0x14,'revoke','2')==='' && !F.lineFor(0x15).may && (F.settle(), W.shows[0x15].open === false));
+  action(0x14,'grant','2');F.command(0x15,['open']);
   yes('editor accepts a static from pack and saves its pose', action(0x14,'place','roundtable','150','200','0','45')===''&& !W.actors[0x14].pack['16040:Thornswood-Content.esp']);
   let p=Object.values(F.pieces()).find(p=>p.key==='roundtable');
   yes('static native staged reference at exact selected transform',p&&W.refs[p.ref].pos.join(',')==='150,200,0'&&p.angle===45);

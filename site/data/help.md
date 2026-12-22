@@ -54,7 +54,7 @@ Skyrim the way it was.
    marked adult, so first turn on adult content in your Nexus Mods settings,
    or Nexus shows the collection as hidden. On a free account Vortex opens
    each file's page on Nexus and you press **Slow download** there, once for
-   each file: 119 files, from 112 mods.
+   each file: 87 files, from 81 mods.
 4. Press **Connect Discord** at the bottom of the launcher's left sidebar,
    above Settings. Your browser opens, you say yes, and it closes itself. You
    never do this again.
@@ -149,7 +149,7 @@ your head, and it cannot be changed later without a new character.
 You arrive dressed in a plain tunic and boots in the creation cellar, a cellar
 like the one under the inn at Winterhold, with nine doors, one for each hold.
 The race menu opens there to make your face, with your clothes kept on as you
-change race. When you are done, the panel behind **K** opens by itself. That panel is
+change race. When you are done, the panel to make your character opens by itself. That panel is
 where the rest is chosen: your profession and the half of it you will make your
 own, and your class. Those are the choices on the [Professions](/classes) page.
 
@@ -157,7 +157,7 @@ Where you start is the door you open. Press **Go to the doors** on the Review
 page, walk to the door of the hold you want, and open it. The panel comes back
 to ask whether you are ready; press **Begin** and you are sent to a quiet spot
 in or near that hold's town, not its inn. Your class and profession can wait,
-and can be picked later in the world from the same panel.
+and can be picked later in the world: press **Escape**, then You.
 
 You start with forty gold, once, and nothing else is handed out, except a tool
 to the nine picks whose work needs one: a Miner is handed a pickaxe, a
@@ -169,14 +169,16 @@ is handed over at the moment its pick is made.
 ## Keys
 
 These are the keys a fresh install has. Every one is changed in the game, on
-**Settings** at the foot of the help panel and of the K, P and J panels: press
-Change beside it, then the key you want. It takes effect at once. Its Screen
-and chat page has the text size too, which draws every panel bigger.
+**Settings**: press **Escape**, then Help, then Settings. Press the key beside an
+action, then the key you want. It takes effect at once, and every action can
+have a second key. Its Look page has the menu's colours and text size, and its
+Panel keys page gives any page of the menu a key of its own.
 
 - **Enter** opens the chat, and **/** opens it with the slash already typed.
-- **K** your character panel, **P** your friends and party, **J** your journals.
-- Looking at somebody: **Y** asks them to be friends, **H** offers a trade, **L**
-  stops you hearing them. A friend request, a party invite, or a trade offer
+- **Escape** opens the menu: your character, the people on, your journals, help
+  and settings.
+- Looking at somebody: **Y** asks them to be friends, **H** offers a trade, **P**
+  invites them to your party, **L** stops you hearing them. A friend request, a party invite, or a trade offer
   shows on their screen with Accept and Refuse.
 - **V** held to talk, **O** keeps the microphone open until you press it again,
   **B** steps between a whisper, your normal voice and a yell.
@@ -185,9 +187,8 @@ and chat page has the text size too, which draws every panel bigger.
   **N** stands you up out of an emote. While the wheel is open, **1** to **8**
   play a slot. With it shut they are Skyrim's own favourites hotkeys.
 - **U** presses a blank key mold into the lock of the door you are looking at.
-- **F7** opens the help in the game, without the chat: talking, people, living,
-  work, land and getting help, with the keys as you have them set. Help on the
-  K, P and J panels opens it too.
+- **Escape**, then Help, is the help in the game: talking, people, living, work,
+  land and getting help, with the keys as you have them set.
 - **F1** turns the names over heads off and on, and **F2** hides and shows the
   overlay.
 
@@ -216,21 +217,20 @@ line in the chat.
 ## Dyeing your hair
 
 A Tailor (Haberdasher or Liverywright) steeps hair dye at a cooking spot.
-Anyone can use one: on yourself from the **K** panel, or on someone else once
+Anyone can use one: on yourself from the menu, or on someone else once
 they accept.
 
 If you are a Tailor, carry a bottle of water and what the dye needs, press
 **E** on the cooking spot, and stay by the fire until the dye is done. Walk
 away before then and nothing is made or used. Logging out does not lose it:
 come back by the fire once it is done and the dye is made. The dye goes into your pack,
-under its own name. Anyone who is not a Haberdasher or Liverywright and
-tries it is turned away and keeps everything they carry. They are told:
-"Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was
-taken from your pack."
+under its own name. For anyone who is not a Haberdasher or Liverywright,
+pressing **E** on a cooking spot only cooks: no dye steeps and nothing is
+taken from their pack.
 
-To dye your own hair, open the Hair dye page of the **K** panel and press Dye
-my hair. To dye somebody else's, look at them and press **K**, then Offer to
-dye, or press Dye hair beside them under Near you on the **P** panel. With
+To dye your own hair, press **Escape**, open Hair dye under You, and press Dye
+my hair. To dye somebody else's, look at them and press the key beside Offer
+hair dye, or press Dye hair beside them on Online in the menu. With
 more than one dye in your pack, that button names the dye. They get Accept
 and Refuse, and nothing is used or changed until they press Accept. Hair,
 beard and brows take the one colour, and it stays until it is dyed again.

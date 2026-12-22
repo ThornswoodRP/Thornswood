@@ -180,10 +180,10 @@ try {
     $pf = Get-Content -LiteralPath $prefs -Raw
     Yes "draw distance: fLODFadeOutMultActors=$fade in SkyrimPrefs.ini, in Skyrim's own key=value style" ($pf -match "(?m)^fLODFadeOutMultActors=$fade\r?$")
     Yes 'draw distance: under [LOD], nothing else in the file moved' ($pf -match "\[LOD\]\r?\nfLODFadeOutMultObjects=5\r?\nfLODFadeOutMultActors=$fade\r?\nfLODFadeOutMultItems=10" -and $pf -match 'fShadowDistance=3000')
-    # Seven: the three here, the animation replacer's two lines and SKSE Menu
-    # Framework's two (#9209), each written into a file of its own when it is
-    # not there.
-    Yes "the first Play changed the three values here, the animation replacer's two and the mod settings window's two ($changed)" ($changed -eq 7)
+    # Five: the three here and SKSE Menu Framework's two (#9209), written into
+    # a file of its own when it is not there. Open Animation Replacer's two
+    # went with that mod (#9569).
+    Yes "the first Play changed the three values here and the mod settings window's two ($changed)" ($changed -eq 5)
     $smf = Get-Content -LiteralPath (Join-Path $plugins 'SKSEMenuFramework.ini') -Raw
     Yes 'SKSE Menu Framework: no key or gamepad button opens its window (#9209)' ($smf -match '(?m)^\[General\]\r?$' -and $smf -match '(?m)^ToggleMode = OFF\r?$' -and $smf -match '(?m)^ToggleModeGamePad = OFF\r?$')
     Yes 'a second Play changes nothing' ($Api::RunEnforce() -eq 0)
@@ -301,7 +301,7 @@ try {
     $voice = Read 'launcher\app\Voice.cs'
     $fc = [regex]::Match($voice, '(?s)static void StartFileChannel\(\)(.*?)\n        \}')
     # voice-token-ask.txt joined the two in #1322: the game asking for a join token.
-    Yes '#977 the file channel waits on ChannelWait, not a 100 ms sleep' ($fc.Success -and $fc.Groups[1].Value -match 'new ChannelWait\(dirs, "voice-ptt\.txt", "voice-muted\.txt", "voice-token-ask\.txt"\)' -and $fc.Groups[1].Value -notmatch 'Thread\.Sleep\(100\)')
+    Yes '#977 the file channel waits on ChannelWait, not a 100 ms sleep' ($fc.Success -and $fc.Groups[1].Value -match 'new ChannelWait\(dirs, "voice-ptt\.txt", "voice-muted\.txt", "voice-token-ask\.txt", VoicePage\.SettingsFile\)' -and $fc.Groups[1].Value -notmatch 'Thread\.Sleep\(100\)')
     Yes '#977 the slow tick rewrites voice-status.txt only when a copy is missing or wrong' ($fc.Success -and $fc.Groups[1].Value -match 'RepublishIfLost\(\);' -and $fc.Groups[1].Value -notmatch 'lastStatusLine = "";\s*// On the same slow tick')
 
     $chan = Join-Path $tmp 'Channel'

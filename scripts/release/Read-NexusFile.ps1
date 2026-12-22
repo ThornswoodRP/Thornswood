@@ -29,6 +29,8 @@
     - every plugin in the archive, where it sits, and its line for the
       record's plugins (New-CollectionRecord.ps1 -Plugin), with "after" left
       for the change to fill in;
+    - with -Ini, one INI the file puts in Data: its sha256 and each section,
+      key and value, so a default it ships can be recorded (#6993);
     - with -Rigs, each skeleton.hkx or skeleton.nif named, bone by bone, as
       scripts\dev\List-RigBones.py reads it (#8603): which bones a creature's
       rig animates, which the ragdoll holds, and where each rests, so a rig a
@@ -54,6 +56,13 @@
 
 .PARAMETER Game
   The game's domain on Nexus. skyrimspecialedition unless said otherwise.
+
+.PARAMETER Ini
+  One INI the file puts in Data, by its path there with forward slashes
+  (MCM/Config/TrueHUD/settings.ini; a leading Data/ is taken off). Prints its
+  sha256 and size and each section, key and value, and nothing else of it:
+  no comment and no other line (#6993). A file with a FOMOD installer is
+  refused, since what it puts in Data hangs on the answers.
 
 .PARAMETER Rigs
   Files of the archive to read as rigs, by their paths inside it with / or \
@@ -85,6 +94,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Mod,
     [Parameter(Mandatory = $true)][string]$FileId,
     [string]$Game = 'skyrimspecialedition',
+    [string]$Ini,
     [string[]]$Rigs = @(),
     [string[]]$Plugins = @(),
     [string[]]$Records = @(),
@@ -120,6 +130,10 @@ Write-Host '  THORNSWOOD  -  one file of a Nexus mod, for the collection record'
 if ($Mod -notmatch '^\d{1,9}$') { Die ('-Mod ' + $Mod + ' is not a mod number.') }
 if ($FileId -notmatch '^\d{1,12}$') { Die ('-FileId ' + $FileId + ' is not a file id.') }
 if ($Game -notmatch '^[a-z0-9]+$') { Die ('-Game ' + $Game + ' is not a game domain.') }
+if ($Ini) {
+    $Ini = $Ini -replace '^Data/', ''
+    if ($Ini -notmatch '^[A-Za-z0-9_][A-Za-z0-9 _.()+-]*(/[A-Za-z0-9_][A-Za-z0-9 _.()+-]*)*\.ini$' -or $Ini -match '(^|/)\.\.(/|$)') { Die ('-Ini ' + $Ini + ' is not a path in Data to an .ini file.') }
+}
 if ($PSVersionTable.PSVersion.Major -lt 7) { Die 'This needs PowerShell 7 (pwsh): NexusLayout.cs reads JSON with System.Text.Json.' }
 [void](Step { Read-NexusKey })
 Say ('  key from ' + $script:NexusKeyFrom) 'DarkGray'
@@ -167,6 +181,17 @@ foreach ($f in $all) {
     Say ('  ' + $f.FullName.Substring($mp.Unpacked.Length + 1).Replace('/', '\'))
     $line = ConvertTo-CollectionPluginLine $f.FullName
     Say $(if ($line) { $line } else { '    (no TES4 header: placed by its name alone)' }) 'DarkGray'
+}
+
+if ($Ini) {
+    Head 'The INI it puts in Data, its values only'
+    if ($mp.Fomod) { Die ('-Ini: this file has a FOMOD installer, so what it puts in Data hangs on the answers, and Read-NexusFile gives it none.') }
+    if ($mp.Plan.Stop) { Die ('-Ini: the installer does not run unattended (' + $mp.Plan.Stop + '), so nothing is in Data to read.') }
+    if ($mp.Plan.SetModType) { Die ('-Ini: the installer makes this a mod of type ' + $mp.Plan.SetModType + ', so its folder is not Data.') }
+    $rel = $Ini.Replace('/', '\')
+    $hit = $null
+    if (-not $mp.Plan.Files.TryGetValue($rel.ToLowerInvariant(), [ref]$hit)) { Die ('-Ini: this file puts no ' + $rel + ' in Data.') }
+    foreach ($l in (Format-ShippedIni $hit.Rel (ConvertFrom-ShippedIni ([IO.File]::ReadAllBytes($hit.Full))))) { Say $l }
 }
 
 $rigFiles = @()

@@ -108,7 +108,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Starting tools, mining, chopping, charcoal | `TOOLS` and tool wear; salt (`mineSalt`); the swing animation; ore deposits (`DEPOSIT_SIZE`); `mineOre`; chopping blocks (`chopWood`). The kiln is a bench since #2337, answered by nothing here. |
 | Character creation (chargen) | See "Character creation" below. |
 | Event handlers | `mp.onDying`, `mp.onDeath`, `mp.onRespawn`. `ensureProperties()` and `startChargenTimer()` run at load here. |
-| Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` and `huntGate` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press; `publishServerBases`. |
+| Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` and `huntGate` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press. |
 | The carcass panel | `game\gamemode\carcass.ts` (#9215): a Hunter's E on an animal body opens a panel of Hunterborn's four steps, Field dress, Skin, Harvest and Butcher. Each step takes a few seconds by the animal's size and the Hunter's rank and is taken once a life on the shared resource stock (`stock.dress`, `stock.part`). `/carcass` lines from `game\ui\thornswood-carcass.js`; the view goes out as `thornswoodCarcassView` with its updateOwner script. `game\tests\test-9215-carcass.js`. |
 | Crafting | `RECIPES_BY_ID`, `isRecipe`, `professionName`. |
 | Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `BUILDING_CODE`, `WAY_OUT`. |
@@ -152,8 +152,7 @@ handler is in [GAMEMODE-COVERAGE.md](GAMEMODE-COVERAGE.md).
 
 At load, in file order: the generated tables at the top; the git blob id is logged
 (`gamemode.js:gamemode.js is git blob`); the respawn properties are declared and the chargen timer
-starts (`gamemode.js:g.__thornswoodChargenTimer = setInterval(guard('chargenTick', chargenTick),`); `publishServerBases` writes
-`data\server-bases.json` (`gamemode.js:publishServerBases`); `gamemode.js:log('gamemode loaded:',` logs
+starts (`gamemode.js:g.__thornswoodChargenTimer = setInterval(guard('chargenTick', chargenTick),`); `gamemode.js:log('gamemode loaded:',` logs
 "gamemode loaded" with cell, station and town counts; then each later block
 runs its own start. The last log line of a load is the list of chat words
 (`gamemode.js:[thornswood] chat commands running:`).
@@ -187,7 +186,7 @@ stages kept in the actor property `thornswoodChargen` (`gamemode.js:CHARGEN_PROP
 1. `appearance`, set by `beginAppearance` (`gamemode.js:beginAppearance`) in the hall
    (`HALL`, `sendToHall`), while the face is made.
 2. `choosing`, set by `beginChoosing` (`gamemode.js:beginChoosing`): the choice is made
-   on K in the character panel.
+   on the character panel.
 3. `done`, set by `arriveAt` (`gamemode.js:arriveAt`), which moves the person to
    the start spot of the town they picked (`CHARGEN.towns` as `PASSAGES`, the
    `start` of each town; #2622), and welcomes them: "Welcome to (hold), Safe
@@ -232,7 +231,9 @@ pass refusal's wait, for a game that does not close itself. Somebody off the
 list because they are banned (the `bans` in the same `allowed.json`) is left
 to the staff block's ban sweep, which ends the session with the ban and its
 reason. A character dead for good (`pk`) stays on the list and is kept in the
-Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475).
+Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475). Somebody staff
+`/banish` is kept in a realm for a set time the same way (`banish.ts`, #9812);
+its `__thornswoodBoundTo` is what everything that moves people asks for both.
 
 ## Professions, benches and BENCH_ACCESS
 
@@ -250,7 +251,7 @@ and otherwise which profession halves may, from which rank. `craftAnswer`
 The rules are in progression and the three blocks after the character block.
 
 - **A mage's spells.** Spell points are `spells.points` (two to start, one per
-  rank of a school, two at Master). `pickSpell` (K panel, `/pick spell`) and
+  rank of a school, two at Master). `pickSpell` (Esc menu, `/pick spell`) and
   `learnFromTome` (reading a tome) ask the same three things: a point, the
   rank in the spell's school, and a spell of that school one rank down.
   Somebody a Master mage taught (`teach`) needs both points (earned from College
@@ -261,7 +262,7 @@ The rules are in progression and the three blocks after the character block.
   answering false keeps the tome and takes the spell back.
 - **Staff spells** (`thornswood staff spells`, #1128). What a staff binds is
   unlocked into `staffSpells` (spell descs), and `craftAnswer` refuses a staff
-  whose spell is not there. An Enchanter unlocks on K with staff spell points
+  whose spell is not there. An Enchanter unlocks in the Esc menu with staff spell points
   (`staffPoints`: two to start, one per Bladebinder rank, two at Master),
   their Bladebinder rank capping the spell's rank and a staff spell of the
   rank below needed (`pickStaffSpell`, `/pick staffspell <desc or name>`), no
@@ -346,7 +347,7 @@ In the server's folder, `C:\Thornswood-Server` live and
 
 | Folder | What the gamemode keeps there | Served to anybody? |
 |---|---|---|
-| `data` | `online.json`, `manifest.json`, `server-bases.json`, `thornswood-log.json`, `restart.json` | Yes: the resources port (3000 live, 7788 dev) hands out anything under it over plain HTTP (`gamemode.js:The resources server hands out anything under data over plain HTTP`) |
+| `data` | `online.json`, `manifest.json`, `thornswood-log.json`, `restart.json` | Yes: the resources port (3000 live, 7788 dev) hands out anything under it over plain HTTP (`gamemode.js:The resources server hands out anything under data over plain HTTP`) |
 | `private` | `characters.json`, `allowed.json`, `door.json`, `door.log`, `property.json`, `farm-claims.json`, `mod-settings.json` (the first six moved from `data` on 25 September, issue #541, because they carry profile ids), and the books, `books.json` and `last-left.json` (moved from `data` on 16 October, issue #2582, for the same reason); the gamemode never reads, moves or removes a copy in `data`, because the alpha carries no data over a change (issue #3094); and the other registers naming characters, `law.json`, `beds.json`, `embassy.json`, `take-limit.json` and `dungeon-rewards-ledger.json`; and `deleted-characters.json`, a list of deleted characters that `Delete-Person.ps1` writes and the game server takes at its next start, into `deleted-characters.taken.json`, its own, which it marks as it lets go and deletes once every part is done; the server never writes `deleted-characters.json`, so a request merged in while it runs is taken at the start after (issues #2351 and #4920); `Reset-Character.ps1`, `Wipe-Saves.ps1` and `New-Character.ps1` write it too, naming the characters they throw away by form id and never a profile (issues #2668 and #2673); and `trade-cargo.json`, the trade ships' register of ports, routes and what each hold carries, naming characters by form id and profile and never by name (issue #511); and `trade-carts.json`, the trade carts' register of the same shape, with who drives each cart on the road (issue #3158); and `gameplay-settings.json`, the Esc menu's XP and Rest settings, naming the staff member who last saved them (the Server Mechanics package, 14 Dec 2026); and `dungeons.json`, the built dungeons, their runs and the themes and loot tiers, naming each builder by profile and name, with `dungeon-run-backup-<hash>.json` for a failed run an admin closed (the Server Mechanics package, 14 Dec 2026) | No |
 | `world` | Not the gamemode's: SkyMP's changeform database, every reference the server has written to (`scripts\ops\Wipe-Saves.ps1:the changeform database. Every reference the server has ever written to`; `scripts\release\Where.ps1 ChangeForms` names its folder in the server build) | No |
 | the folder itself | `thornswood.log`, rolled at 4 MB with five kept (`gamemode.js:LOG_MAX_BYTES`) | No |
@@ -471,7 +472,10 @@ the needs block measures the fire from (#4722, #4940).
 
 ## Deploying it
 
-Everything goes to the dev server first.
+A merged change goes on by itself: `merge-release.yml` puts it in a signed
+Release, the box deploy agent reloads the dev server with it, and Patrick's
+approval of the promotion puts the same Release on main
+([DEPLOY-AGENT.md](DEPLOY-AGENT.md)). What follows is the hand way, dev first.
 
 - **Dev:** `.\scripts\deploy\Deploy-DevGamemode.ps1`. It checks the file parses with
   `node --check` (`scripts\deploy\Deploy-DevGamemode.ps1:& node --check $Gamemode`)

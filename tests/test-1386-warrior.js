@@ -24,24 +24,7 @@ const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 const gm = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8')).replace(/\r/g, '');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 const page = fs.readFileSync(path.join(root, 'docs', 'systems', 'professions', 'warrior.md'), 'utf8').replace(/\r/g, '');
 
 let pass = 0, fail = 0;
@@ -1233,12 +1216,12 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
 {
   yes('the maneuver key is 9, scan code 10, in the plugin, the template and Settings in the game',
     /(?:const|let) MANEUVER_KEY = iniNumber\(ini, 'ManeuverKey', 10\);/.test(front) && /^ManeuverKey = 10$/m.test(ini) &&
-    /\{ ini: 'ManeuverKey', def: 10,/.test(settingsPage));
+    /ManeuverKey: 10,/.test(front) && /\['ManeuverKey', 'Maneuvers'\]/.test(settingsPage));
   const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
   yes('the front fetches the maneuver panel with the other overlays',
     !!overlays && new Function('return ' + overlays[1])().indexOf('thornswood-maneuvers.js') !== -1);
   yes('the key is heard in the world, and the panel\'s open and close move the claim',
-    /if \(e\.code === MANEUVER_KEY\) \{ maneuverKeyPressed\(\); return; \}/.test(front) &&
+    /if \(code === MANEUVER_KEY\) \{ maneuverKeyPressed\(\); return; \}/.test(front) &&
     /if \(what === 'maneuvers:opened'\) \{ T\.claimFocus\('maneuvers', true\); return; \}/.test(front) &&
     /if \(what === 'maneuvers:closed'\) \{ T\.claimFocus\('maneuvers', false\); return; \}/.test(front));
   yes('the rows are read off the same view the tree hand reads',
@@ -1354,7 +1337,7 @@ const settingsPage = fs.readFileSync(path.join(root, 'game', 'ui', 'thornswood-s
   // The help is a panel since #1633: its Work topic, as a fresh install reads it.
   const helpWork = helpTopic('work');
   yes('the help names the maneuver key, not the line it sends',
-    !!helpWork && helpWork.indexOf('/maneuver') === -1 && /maneuvers open on 9\./.test(helpWork));
+    !!helpWork && helpWork.indexOf('/maneuver') === -1 && /9 opens a warrior's maneuvers\./.test(helpWork));
   yes('the chat router hands /maneuver to the maneuvers block', /if \(word === '\/maneuver'\) \{[\s\S]{0,400}mvs\.use\(actorId, parts\[1\], parts\[2\]\)/.test(gm));
   const reg = gm.split('\n').filter(function (l) { return /^mp\['onPapyrusEvent:OnHit'\]\s*=/.test(l); });
   yes('OnHit is registered once, through guard()', reg.length === 1 && reg[0].indexOf("guard('onPapyrusEvent:OnHit', function") !== -1);
@@ -1489,9 +1472,12 @@ for (const field of ['life','runtime']) {
   yes('the front has a Plant block beside the maneuver rows', !!fromView && a >= 0 && b > a && c > b);
   if (fromView && a >= 0 && b > a && c > b) {
     const clock = { t: 1000000 };
-    const hooks = [], updates = [], said = [];
+    // The fork's hook scripts (#9057): the script's own clock is the same pretend one.
+    const hook = require('./hook-scripts').newHook({ Date: { now: function () { return clock.t; } } });
+    const updates = [], said = [];
     const sp = {
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
     const api = new Function('sp', 'guard', 'say', 'log', 'Date', 'maneuversToPage',
@@ -1500,12 +1486,12 @@ for (const field of ['life','runtime']) {
       sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); }, function (t) { said.push(String(t)); },
       { now: function () { return clock.t; } }, function () { });
     yes('Plant hooks staggerStart on your own character and nobody else\'s',
-      hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14 && hooks[0].pattern === 'staggerStart');
+      hook.adds.length === 1 && hook.adds[0].first === 0x14 && hook.adds[0].last === 0x14 && hook.adds[0].pattern === 'staggerStart');
+    yes('...as a hook script, run on the game thread where the event is', typeof hook.adds[0].what === 'string');
     const stagger = function () {
-      const ctx = { animEventName: 'staggerStart', selfId: 0x14 };
-      hooks[0].h.enter(ctx);
+      const out = hook.send(0x14, 'staggerStart', true);
       updates.forEach(function (f) { f(); });
-      return ctx.animEventName;
+      return out;
     };
     const view = function (on) {
       const row = { key: 'plant', name: 'Plant', stamina: 20, cooldown: 60, ready: !on, seconds: 8 };
@@ -1531,6 +1517,9 @@ for (const field of ['life','runtime']) {
     view(true);
     api.fromView(JSON.stringify({ v: 1, panel: { maneuvers: [{ key: 'rush', name: 'Rush', stamina: 15, cooldown: 30, ready: true }] } }));
     yes('a view with no Plant row in it ends Plant', stagger() === 'staggerStart');
+    view(true);
+    yes('another character\'s stagger is never this file\'s', hook.send(0x15, 'staggerStart', true) === 'staggerStart');
+    yes('the hook script never threw', hook.errors.length === 0);
   }
 }
 

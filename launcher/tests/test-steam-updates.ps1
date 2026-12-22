@@ -482,7 +482,7 @@ try {
     $q = Question $m
     Yes 'the question says what the launcher changes, in Steam''s own words, and where' (($q -like '*the launcher changes Steam''s Updates setting for Skyrim to "Wait until I launch the game"*') -and ($q -like '*Automatic Updates*') -and ($q -like ('*' + $m + '*')))
     Yes 'says Thornswood never starts Skyrim through Steam' ($q -like '*never starts Skyrim through Steam*')
-    Yes 'asks to close Steam now, and says Yes closes Steam and starts it again' (($q -like '*Close Steam now?*') -and ($q -like '*Yes closes Steam, makes the change and starts Steam again*'))
+    Yes 'says Steam closes for a moment, and that the launcher closes it and starts it again' (($q -like 'Steam closes for a moment while one setting changes.*') -and ($q -like '*The launcher closes Steam, makes the change and starts Steam again*'))
     # #3600: these two are one check, so the start and the question can no
     # longer each pass while saying different things. The start writes with
     # Steam closed whatever was answered, so No has to say so before it is
@@ -499,7 +499,7 @@ try {
     Put (Acf '1')
     [IO.File]::SetAttributes($m, [IO.FileAttributes]::ReadOnly -bor [IO.FileAttributes]::Archive)
     $q1 = Question $m
-    Yes 'on 1 and read only, as Patrick''s is: the question says it is already held and only the mark comes off' (($q1 -like '*already "Wait until I launch the game"*') -and ($q1 -like '*takes that mark off and changes nothing in the file*') -and ($q1 -like '*Close Steam now?*') -and ($q1 -like ('*' + $notNow)))
+    Yes 'on 1 and read only, as Patrick''s is: the question says it is already held and only the mark comes off' (($q1 -like '*already "Wait until I launch the game"*') -and ($q1 -like '*takes that mark off and changes nothing in the file*') -and ($q1 -like 'Steam closes for a moment*') -and ($q1 -like ('*' + $notNow)))
     [IO.File]::SetAttributes($m, [IO.FileAttributes]::Normal)
 
     # WaitGone (#5050): the wait is on the Steam asked to exit, never on one

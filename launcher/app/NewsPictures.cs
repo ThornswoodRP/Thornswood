@@ -95,31 +95,38 @@ namespace Thornswood
             }
         }
 
-        internal static StackPanel View(NewsPicture picture, IBrush ink, Action<string> open, Func<NewsPicture, CancellationToken, Task<Bitmap>> fetch = null)
+        /// <summary>
+        /// The picture as a strip over its post: a button that fills the
+        /// post's width, cut to 150 high, whose press opens the whole picture.
+        /// It is not there until the picture has loaded, so a slow or failed
+        /// read leaves no gap, and it is asked again the next time the page is
+        /// shown.
+        /// </summary>
+        internal static Button Strip(NewsPicture picture, Action<string> open, Func<NewsPicture, CancellationToken, Task<Bitmap>> fetch = null)
         {
-            var panel = new StackPanel { Margin = new Thickness(0, 14, 0, 0), Spacing = 7 };
-            var image = new Image { Stretch = Stretch.Uniform, MaxHeight = 480, IsVisible = false };
-            AutomationProperties.SetName(image, picture.Alt);
-            var caption = new TextBlock { Text = picture.Alt, TextWrapping = TextWrapping.Wrap, Foreground = ink, FontSize = 12 };
-            var state = new TextBlock { Text = "Loading screenshot...", Foreground = ink, TextWrapping = TextWrapping.Wrap, FontSize = 12 };
-            var link = new Button { Content = "Open full screenshot", HorizontalAlignment = HorizontalAlignment.Left };
-            link.Click += delegate { open(picture.Url); };
-            panel.Children.Add(image); panel.Children.Add(caption); panel.Children.Add(state); panel.Children.Add(link);
+            var image = new Image { Stretch = Stretch.UniformToFill, Height = 150, HorizontalAlignment = HorizontalAlignment.Stretch };
+            var strip = new Button
+            {
+                Theme = Shell.Look("Tile"), Content = image, Height = 150, IsVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
+            };
+            AutomationProperties.SetName(strip, "Open the picture: " + picture.Alt);
+            ToolTip.SetTip(strip, picture.Alt);
+            strip.Click += delegate { open(picture.Url); };
             int generation = 0;
             CancellationTokenSource loading = null;
-            panel.DetachedFromVisualTree += delegate
+            strip.DetachedFromVisualTree += delegate
             {
                 generation++;
                 loading?.Cancel(); loading?.Dispose(); loading = null;
                 (image.Source as Bitmap)?.Dispose(); image.Source = null;
-                image.IsVisible = false;
+                strip.IsVisible = false;
             };
-            panel.AttachedToVisualTree += delegate
+            strip.AttachedToVisualTree += delegate
             {
                 int mine = ++generation;
                 loading = new CancellationTokenSource();
                 CancellationToken token = loading.Token;
-                state.Text = "Loading screenshot..."; state.IsVisible = true;
                 _ = Task.Run(async delegate
                 {
                     Bitmap loaded = null;
@@ -128,18 +135,16 @@ namespace Thornswood
                     {
                         // Leaving the page cancels its work normally. A
                         // timeout while it is still attached is a failed load.
-                        if (!(ex is OperationCanceledException) || !token.IsCancellationRequested) Swallow.Note("News screenshot", ex);
+                        if (!(ex is OperationCanceledException) || !token.IsCancellationRequested) Swallow.Note("News picture", ex);
                     }
                     Dispatcher.UIThread.Post(delegate
                     {
                         if (mine != generation) { loaded?.Dispose(); return; }
-                        image.Source = loaded; image.IsVisible = loaded != null;
-                        state.IsVisible = loaded == null;
-                        state.Text = "The screenshot could not be loaded. You can open the full screenshot.";
+                        image.Source = loaded; strip.IsVisible = loaded != null;
                     });
                 });
             };
-            return panel;
+            return strip;
         }
     }
 }

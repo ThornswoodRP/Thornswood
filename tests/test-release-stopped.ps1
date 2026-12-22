@@ -160,14 +160,15 @@ $said = Update-StoppedIssue -Result success -Run ($run + '5') -Tag 'build-1.3.18
 Yes "the release the next build starts closes it once Dev has it ($said)" ($mine[0].state -eq 'closed')
 
 # ---- 5. the workflow runs it -----------------------------------------------------
-$y = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\merge-release.yml'))
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+$y = Get-MergeReleaseText
 $jobIds = @([regex]::Matches(($y -split '(?m)^jobs:\s*$', 2)[1], '(?m)^  ([A-Za-z0-9_-]+):\s*$') | ForEach-Object { $_.Groups[1].Value })
 $boardId = $(if ($jobIds.Count) { $jobIds[-1] } else { '' })
 $others = @($jobIds | Where-Object { $_ -ne $boardId })
 $boardJob = [regex]::Match($y, '(?s)(?m)^  ' + [regex]::Escape($boardId) + ':\s*$(.*)\z').Groups[1].Value
 $needs = [regex]::Match($boardJob, '(?m)^    needs:\s*\[([^\]]*)\]').Groups[1].Value -split '\s*,\s*' | Where-Object { $_ }
 Yes ("merge-release.yml: its last job ($boardId) waits for every other job ($($others -join ', '))") ($others.Count -ge 1 -and (@($others | Where-Object { $needs -notcontains $_ }).Count -eq 0))
-$contentFailed = "github.event_name == 'deployment_status' && github.event.deployment.environment == 'Content' && (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') && !github.event.deployment.payload.queued"
+$contentFailed = "github.event_name == 'deployment_status' && github.event.deployment.environment == 'Content' && (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') && !github.event.deployment.payload.queued && !github.event.deployment.payload.hotfix"
 Yes '  on main, not after a cancel, when the content job ran or the content build failed' ($boardJob -match [regex]::Escape("if: `${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.content.result != 'skipped' || ($contentFailed)) }}"))
 $contentJob = [regex]::Match($y, '(?s)(?m)^  content:\s*$(.*?)(?=^  [A-Za-z0-9_-]+:\s*$)').Groups[1].Value
 Yes '  and the content job runs on a Content Deployment only once it succeeded, so a failed one leaves every job but this skipped' ($contentJob -match [regex]::Escape("github.event.deployment.environment == 'Content' && github.event.deployment_status.state == 'success'"))

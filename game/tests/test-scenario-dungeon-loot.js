@@ -137,12 +137,12 @@ function stand(a, cell, pos) { w.moveTo(a, cell, pos); }
 // ------------------------------------------------------- A. the first chest --
 w.dice(0.5);
 const a1 = open(C1, BOB);
-yes('A1 Bob opens the tier 1 chest: 10 gold, inside 5 to 15, and two goods into his pack (' + a1.line + ')',
-    a1.gold === 10 && a1.got > 10 && /^The chest held 10 gold and /.test(a1.line));
+yes('A1 Bob opens the tier 1 chest: 4 gold, inside the designer\'s 2 to 5, and two goods into his pack (#8854) (' + a1.line + ')',
+    a1.gold === 4 && a1.got > 4 && /^The chest held 4 gold and /.test(a1.line));
 yes('A1 the chest itself holds nothing', (w.row(C1).inventory.entries || []).length === 0);
 const entry = (ledger() || { entries: {} }).entries['3a100:Skyrim.esm'];
 yes('A2 the ledger holds the return: its time, tier, gold and goods (' + JSON.stringify(entry || {}).slice(0, 100) + ')',
-    !!entry && entry.tier === 1 && entry.gold === 10 && entry.actor === BOB && entry.items.length > 0);
+    !!entry && entry.tier === 1 && entry.gold === 4 && entry.actor === BOB && entry.items.length > 0);
 
 // ----------------------------------------------------------- B. it rests --
 const b1 = open(C1, ALDIS);
@@ -154,7 +154,7 @@ w.run(29 * 60 * 1000);
 yes('B2 at 29 minutes it still rests', open(C1, ALDIS).got === 0);
 w.run(60 * 1000 + 1000);
 const b3 = open(C1, ALDIS);
-yes('B2 after the tier\'s 30 minutes it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 10 && /^The chest held/.test(b3.line));
+yes('B2 after the tier\'s 30 minutes it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 4 && /^The chest held/.test(b3.line));
 
 stand(BOB, PINEWATCH, [-1900, -446, 384]);
 stand(ALDIS, PINEWATCH, [-1920, -446, 384]);
@@ -184,19 +184,21 @@ w.dice(0.01);
 stand(BOB, T3, [40, 0, 0]);
 const d1 = open(C3, BOB);
 yes('D1 a tier 3 chest can hold a novice tome and a dungeon exclusive (' + d1.line + ')',
-    d1.gold === 25 && /Spell Tome: /.test(d1.line) && /Ancient Nord/.test(d1.line));
+    d1.gold === 5 && /Spell Tome: /.test(d1.line) && /Ancient Nord/.test(d1.line));
 const novice = L.tomesFor(3).filter(function (x) { return x.rank === 'novice' || !x.rank; }).map(function (x) { return x.name; });
 yes('D1 and the tome is a novice one', novice.some(function (n) { return d1.line.indexOf(n) >= 0; }));
 w.dice(0.99);
 stand(BOB, T2, [40, 0, 0]);
 const d2 = open(B2, BOB);
-yes('D2 the tier 2 boss chest pays the tier above\'s gold: 70, past tier 2\'s 35 (' + d2.line + ')', d2.gold === 70);
+yes('D2 the tier 2 end chest pays its own end pile (#8854): 20 gold, the top of 10 to 20, and a piece of gear (' + d2.line + ')',
+    d2.gold === 20 && /(iron|hide|fur|hunting bow)/i.test(d2.line));
 yes('D2 and holds a tome or an exclusive for certain, though neither roll came up', /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d2.line));
 stand(BOB, T4, [40, 0, 0]);
 const d3 = open(B4, BOB);
-yes('D3 the tier 4 boss chest pays the tier above since tier 5 exists (#8102): 249, past tier 4\'s 120 (' + d3.line + ')', d3.gold === 249 && /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d3.line));
-yes('D3 and the log says each was a boss chest that paid the tier above',
-    w.logged(/\[dungeon\] tier 2 boss chest paid tier 3,/).length === 1 && w.logged(/\[dungeon\] tier 4 boss chest paid tier 5,/).length === 1);
+yes('D3 the tier 4 end chest pays its own end pile: 100 gold, the top of 50 to 100, and a sure tome or burial piece (' + d3.line + ')', d3.gold === 100 && /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d3.line));
+yes('D3 and the log says each end chest paid its own tier',
+    w.logged(/\[dungeon\] tier 2 paid 20 gold/).length === 1 && w.logged(/\[dungeon\] tier 4 paid 100 gold/).length === 1 &&
+    w.logged(/boss chest paid tier/).length === 0);
 w.dice(null);
 
 // --------------------------------------------------------------- E. bodies --
@@ -259,6 +261,8 @@ yes('F3 the searched bandit is still searched', w.heardSince(ALDIS, m).length ==
 const E8103 = w.box().__thornswoodDungeonEntry;
 const runsOf = function (a) { const r = ledger().entries['runs:' + (a >>> 0).toString(16)]; return r ? r.runs : []; };
 stand(CARA, CAVE, [40, -40, 0]);
+yes('G0 the door says the designer\'s chest and end chest gold for the tier (#8854) (' + E8103.view(CAVE, CARA, '').chests + ')',
+    /^Its chests hold 2 to 5 gold and supplies, the end chest 5 to 10 gold and a piece of low quality gear, and each fills again 30 minutes after it is opened\.$/.test(E8103.view(CAVE, CARA, '').chests));
 yes('G0 the door says a new character has all three runs (' + E8103.view(CAVE, CARA, '').note + ')',
     /^You have 3 of 3 tier 1 runs left\./.test(E8103.view(CAVE, CARA, '').note));
 w.run(31 * 60 * 1000);
@@ -267,7 +271,7 @@ const g1 = open(C1, CARA);
 w.run(20 * 60 * 1000);
 const g1b = open(C1B, CARA);
 yes('G1 her first cave chest pays and starts a run, and a second chest there 20 minutes later keeps it (' + JSON.stringify(runsOf(CARA)) + ')',
-    g1.gold === 10 && g1b.gold === 10 && runsOf(CARA).length === 1 && runsOf(CARA)[0].chests.length === 2);
+    g1.gold === 4 && g1b.gold === 4 && runsOf(CARA).length === 1 && runsOf(CARA)[0].chests.length === 2);
 yes('G1 the door says her run is still going', /^Your run here is still going for 30 minutes .* 2 of 3 tier 1 runs left after it\./.test(E8103.view(CAVE, CARA, '').note));
 w.run(11 * 60 * 1000);
 const g1c = open(C1, CARA);
@@ -277,7 +281,7 @@ w.run(31 * 60 * 1000);
 const g2 = open(C1, CARA);
 w.run(31 * 60 * 1000);
 const g3 = open(C1, CARA);
-yes('G2 two more visits after the cave\'s 30 minutes are runs two and three', g2.gold === 10 && g3.gold === 10 && runsOf(CARA).length === 3);
+yes('G2 two more visits after the cave\'s 30 minutes are runs two and three', g2.gold === 4 && g3.gold === 4 && runsOf(CARA).length === 3);
 w.run(31 * 60 * 1000);
 const restBefore = ledger().entries['3a100:Skyrim.esm'].at;
 const g4 = open(C1, CARA);
@@ -286,7 +290,7 @@ yes('G3 the fourth pays her nothing and says why (' + g4.line + ')',
 yes('G3 and the chest is left as it was', ledger().entries['3a100:Skyrim.esm'].at === restBefore);
 stand(ALDIS, CAVE, [40, 40, 0]);
 const g5 = open(C1, ALDIS);
-yes('G4 Aldis, who has runs left, is paid by it', g5.gold === 10);
+yes('G4 Aldis, who has runs left, is paid by it', g5.gold === 4);
 yes('G5 the door tells her they are used (' + E8103.view(CAVE, CARA, '').note + ')',
     /used your three tier 1 runs/.test(E8103.view(CAVE, CARA, '').note) && E8103.view(T2, CARA, '').note === '');
 w.respawn(DRAUGR);
@@ -308,7 +312,7 @@ yes('G6 and stays for Aldis, who has runs left', w.count(ALDIS, GOLD) - gold ===
 w.dice(0.99);
 stand(CARA, T2, [40, 0, 0]);
 const g7 = open(B2, CARA);
-yes('G7 a tier 2 chest still pays her (' + g7.line + ')', g7.gold === 70);
+yes('G7 a tier 2 chest still pays her (' + g7.line + ')', g7.gold === 20);
 w.dice(null);
 w.restart();
 stopRest();

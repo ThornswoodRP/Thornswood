@@ -30,7 +30,13 @@
        recorded under "left", and the steps that read no such table are
        still rebuilt (PR 9606: Build-MerchantTables.js over the box's
        merchant-retrievals.json of the old merchant-roster.json); a build
-       commit git does not have stops it.
+       commit git does not have stops it;
+    7. the inputs that leave a harness's tables stale (the gate's pick,
+       Get-ThornswoodStaleInputs) hold no source that only rebuilt steps
+       read, and hold the source of a game step and of each left step;
+    8. on this checkout, a change to a gamemode part no game step names
+       leaves no table stale (#9804 changed one, and every scenario harness
+       was left out of its merge, #9824), and one to a part a game step names does.
 
   Writes only under its own folder in TEMP, which it removes. Exit 1 when
   any check fails.
@@ -90,6 +96,15 @@ $fx = @{ steps = @(
     ) }
 $got = @((Get-ThornswoodRunnerSteps $fx) | ForEach-Object { [string]$_['tool'] })
 Check "a fixture chain keeps the free step and the one reading a game step's table, in order ($($got -join ', '))" (($got -join '|') -ceq 'scripts/mods/Free.js|scripts/mods/Late.js')
+
+# 8. This checkout's chain: the parts of the gamemode the game steps name.
+$under = { param([string]$P, [string[]]$In) [bool]@($In | Where-Object { $P -ceq $_ -or $P.StartsWith($_ + '/') }).Count }
+$here = Get-ThornswoodStaleInputs $root 'scripts/mods/Add-ContentRecords.py' 'HEAD'
+Check 'a change to game/gamemode/map-calendar.ts leaves no table of the build stale' (-not (& $under 'game/gamemode/map-calendar.ts' $here))
+Check 'though it is an input of the build, for the steps the runner runs' (& $under 'game/gamemode/map-calendar.ts' (Get-ThornswoodContentPaths -Repo $root -Tool 'scripts/mods/Add-ContentRecords.py').Paths)
+Check 'a change to game/gamemode/header.ts does, for the recipe table reads it' (& $under 'game/gamemode/header.ts' $here)
+$whole = @(@($chain['steps']) | Where-Object { ($_['data'] -or $_['plugins']) -and @($_['uses']) -ccontains 'game/gamemode' } | ForEach-Object { [string]$_['tool'] })
+Check "no step that needs the game reads all of game/gamemode ($($whole -join ', '))" ($whole.Count -eq 0)
 
 # 3 to 5. A repository of its own.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('test-9629-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
@@ -178,6 +193,14 @@ if (process.env.TEST_9629_FAIL) {
     Check 'neither left step ran' (-not (Test-Path -LiteralPath (Join-Path $repo 'ran-late')) -and -not (Test-Path -LiteralPath (Join-Path $repo 'ran-later')))
     $rec = [IO.File]::ReadAllText($laidAt) | ConvertFrom-Json -AsHashtable
     Check 'temp/content-laid.json records both under "left" and only the free step as rebuilt' ($rec['left'] -is [Collections.IDictionary] -and $rec['left'].Count -eq 2 -and $rec['left'].Contains('scripts/mods/Late.js') -and $rec['rebuilt'].Count -eq 1 -and $rec['rebuilt'].Contains('scripts/mods/Rows.js'))
+
+    # 7. What the gate's pick counts as stale, over the same commits.
+    $in = Get-ThornswoodStaleInputs $repo '' $sha
+    Check 'a source only a rebuilt step reads leaves nothing stale' ($in -cnotcontains 'game/tables/ROWS.json' -and $in -ccontains 'game/rows-source.json')
+    Check 'the game step''s source does, and what the left steps read' ($in -ccontains 'game/game-source.json' -and $in -ccontains 'game/tables/GAME.json' -and $in -ccontains 'game/tables/LATE.json')
+    $said = ''
+    try { $null = Get-ThornswoodStaleInputs $repo '' ('0' * 40) } catch { $said = $_.Exception.Message }
+    Check 'and a build commit git does not have stops the pick' ($said -match "git could not compare the build's commit")
 
     Lay ('d' * 64) ('0' * 40)
     $r = Run $repo

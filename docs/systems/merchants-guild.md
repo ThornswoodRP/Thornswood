@@ -41,7 +41,7 @@ price is the average of the sell prices on the same lines, so a trader
 never pays more for an item than it sells it for. 0 is free, and it
 counts. The average is rounded to the nearest gold. A half rounds up.
 
-A line with one side blank stays in the book and still shows in J,
+A line with one side blank stays in the book and still shows there,
 but no trader uses it. A book line cannot buy above its own sell: the
 book refuses it when the price is set. Two names for the same item,
 such as Iron Ingot and Iron Ingots, are one item.
@@ -76,6 +76,12 @@ out of the menu. If there is no new work, the trader says they have nothing
 for the person at the moment. Accepted work keeps its return and leave
 controls, including work that needs recovery. The server checks every
 request again; hiding an offer does not change who can accept it.
+
+## Talk in the shop
+
+A trader's panel also says what talk in the shop is of that day: a
+dungeon with a pick of tiers, where it is, and which tiers its door
+offers. See [Dungeon loot](dungeon-loot.md#how-a-place-is-found) (#8113).
 
 ## Guild sites
 
@@ -121,8 +127,11 @@ ledger is in the private folder, with atomic replacement, integrity checking
 and a record of references not yet initialized. The per-NPC property mirrors
 it. A lost NPC save restores the ledger balance, including zero, rather than
 handing out 250 again. Missing or damaged ledger state refuses service.
-The ledger keeps all 249 identities the guild once had; the 189 retired
-ones hold nothing, are never stood up and never receive a purse. The
+The ledger keeps all 257 identities the guild has had; the 197 retired
+ones hold nothing, are never stood up and never receive a purse. Eight of
+the 60 are Skyrim's own townspeople of Morthal, Dawnstar, Winterhold and
+Falkreath, whom the roster names for a trade: those towns had too few
+vendors of their own once the world additions left the collection (#9569). The
 opening merchant total is 15,000 gold across the 60 guild traders. The
 server's minute report lists the verified count and first-time grants.
 Failed startup revokes the new service; paths into served resources, including
