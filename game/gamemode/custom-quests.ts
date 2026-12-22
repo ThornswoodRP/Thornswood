@@ -118,7 +118,7 @@
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};

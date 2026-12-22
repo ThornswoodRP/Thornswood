@@ -43,7 +43,6 @@
       if (c.activeQuests) add('quests','Quests','People','People','quests','');
       add('events','Events','People','People','events','');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
-      add('skill-guides','Guides','Help','Help','guides','');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
       if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');

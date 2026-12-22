@@ -217,10 +217,12 @@
       K.dot('', free() + ' of ' + (free() + spent()) + ' points left'), all), K.table(['Skill', 'One point', 'Points', {end: true}], rows)];
   }
   function guidePage() {
-    return K.guide(guideAt, function (k) { guideAt = k; draw(); }, function (key) {
-      var rows = starter('professions', key);
-      return [goods(rows, true), goods(rows, false)].filter(Boolean).join(', ');
-    });
+    var rows = K.tables().profession.rows, row = rows.filter(function (r) { return r.key === guideAt; })[0], unit = row.pick ? 'School' : 'Half';
+    return [K.chips(rows.map(function (r) { return [r.key, r.name]; }), row.key, function (k) { guideAt = k; draw(); }),
+      K.table([unit, 'Makes', 'Starts with'], row.subs.map(function (s) {
+        var given = starter('professions', row.pick ? row.key : s.key);
+        return [s.name, s.desc, el('span', 'dim', [goods(given, true), goods(given, false)].filter(Boolean).join(', '))];
+      }))];
   }
   function kit() {
     var out = [];

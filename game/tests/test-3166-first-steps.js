@@ -313,9 +313,9 @@ yes('A1 choosing Whiterun ends creation and begins the first steps there (' + JS
     store.get(ME).thornswoodChargen.stage === 'done' && !!r0 && r0.v === 1 && r0.town === 'whiterun' && r0.since > 0 &&
     !r0.took && !r0.board && !r0.work && !r0.done && !r0.hidden);
 yes('A1 and one line says where they are, after the welcome (' + heard(PID).join(' | ') + ')',
-    heard(PID).filter(function (t) { return t === 'Your first steps in Whiterun are on the panel behind K.'; }).length === 1 &&
+    heard(PID).filter(function (t) { return t === 'Your first steps in Whiterun are on First steps in the Esc menu.'; }).length === 1 &&
     heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') >= 0 &&
-    heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') < heard(PID).indexOf('Your first steps in Whiterun are on the panel behind K.'));
+    heard(PID).indexOf('Welcome to Whiterun Hold, Safe Travels.') < heard(PID).indexOf('Your first steps in Whiterun are on First steps in the Esc menu.'));
 const sentAtArrival = store.get(ME).thornswoodCharacter.panel;
 yes('A2 the panel written at the arrival already carries the steps', !!sentAtArrival && !!sentAtArrival.firstSteps && !sentAtArrival.creating);
 const s0 = steps(ME);

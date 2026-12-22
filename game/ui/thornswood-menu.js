@@ -57,7 +57,9 @@
   };
 
   function icon(host, name) {
-    host.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>');
+    var drawn = el('span', 'menu-icon');
+    drawn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>';
+    host.appendChild(drawn);
   }
   function roundButton(name, label, click) {
     var b = el('button', 'menu-round');
@@ -411,7 +413,13 @@
     if (K.each('keydownAlways', ev)) return;
     if (!S.shown || ev.defaultPrevented || ev.repeat) return;
     if (K.each('keydown', ev)) return;
-    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (S.leaveChoice) cancelLeave(); else if (inboxBox) showInbox(false); else requestClose('escape'); }
+    if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (S.leaveChoice) cancelLeave(); else if (inboxBox) showInbox(false); else requestClose('escape'); return; }
+    // A panel's own key (Settings, Panel keys) goes to it, and closes the menu where it is up already.
+    var at = ev.target, writing = at && (/^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || at.isContentEditable);
+    var key = writing || S.leaveChoice || !window.thornswoodSettings ? '' : window.thornswoodSettings.tabOfKey(ev);
+    if (!key) return;
+    if (ev.preventDefault) ev.preventDefault();
+    if (key === 'inbox' ? !!inboxBox : key === S.tab) requestClose(''); else window.thornswoodMenu.openTab(key);
   });
 
   K.frame = {draw: draw, choose: choose, tabOf: tabOf, whenLeave: whenLeave, close: close, requestClose: requestClose, refresh: refresh};

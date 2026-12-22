@@ -216,7 +216,7 @@ has apprenticed them, and then only a novice spell, and only two, in
 one school. A tome past that stays in the pack. See
 [Magic and the College](magic.md).
 
-A mage who picks a master spell on K needs that spell's master tome
+A mage who picks a master spell in the Esc menu needs that spell's master tome
 in the pack, master rank in that school, and a spell point. The tome
 is spent. Reading the tome is the other door, and that book is already
 in hand. The spell one rank below is still required.

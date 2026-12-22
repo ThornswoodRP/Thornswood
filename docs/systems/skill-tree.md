@@ -7,7 +7,7 @@ The tree decides what a point in the body is worth.
 Five points fill a sub-skill. Filling it grants its perk. Points past
 five in one sub-skill are refused.
 
-In K, the up and down arrows move the highlighted skill and scroll it
+On Skill tree, the up and down arrows move the highlighted skill and scroll it
 into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
 same arrows; Enter marks the highlighted spell there.
@@ -71,12 +71,12 @@ among them, needs Might 5. Every other weapon needs none. It goes by the
 weapon's own weight, not a list of records. Equipping one without the
 Might is refused by the server before it is saved: the weapon stays in your
 pack and you are told "You are not strong enough to wield this." and
-"Needs Might N". The K panel's Might row shows both thresholds.
+"Needs Might N". The Esc menu's Might row shows both thresholds.
 
 Critical chance is promised by Precision. The point is recorded and put
 on your character, and the game ignores it. The server works out what
 every blow deals, and there is no critical hit in that sum. Spending a
-point in Precision says so, and so does the K panel. No hit is ever called
+point in Precision says so, and so does the Esc menu. No hit is ever called
 a critical one.
 
 ## Where the points come from
@@ -119,7 +119,7 @@ school they took. Nobody starts with more than a handful, and no
 sub-skill starts near the cap of 5.
 
 While you make a character, the class and profession you pick are not
-sent until Confirm, but the K panel's Skill tree already shows the points
+sent until Confirm, but the Esc menu's Skill tree already shows the points
 they will place, in green, as soon as a pick is whole.
 
 Every rank after that gives 1 free point. It goes in any sub-skill that
@@ -134,7 +134,7 @@ current limit can keep or store the extra gear until it is back within the
 limit. Acquiring a further bow through loot, crafting or trading is refused
 before the items or payment move.
 
-Above the tree on K, one line for each class, half and school that can
+Above the tree in the Esc menu, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar
 filled to the work done so far. A rank earned and waiting, such as a
 sister half held until a Master takes you on, shows a full bar. Under
@@ -144,7 +144,7 @@ kill of something that is not a person, and nothing else.
 ## Where this is
 
 The fifteen sub-skills, the cap of 5, the per-point numbers, the placed
-points and the free point per rank are in the server and on the K panel.
+points and the free point per rank are in the server and in the Esc menu.
 
 A perk is ticked here when it fires. Each time the server fires one, it
 writes `perks: <name> fired` to its log, so a tester can see it happen. Troll's Blood and Leyline Attunement write one line a fight
@@ -152,7 +152,7 @@ and one a cast, not one a second.
 
 Four happen on your own machine, because the game works them out there
 and the server cannot reach them: Unshakeable, Tireless, Windwalker's fall
-and Pack Mule. The front plugin does them, from the list of perks the K
+and Pack Mule. The front plugin does them, from the list of perks the character
 panel's view carries, and writes them in `thornswood-front.log`:
 `unshakeable: refused a stagger while blocking` for each stagger refused,
 `unshakeable: a stagger played with the block down` for each one let
@@ -177,7 +177,7 @@ a shield bash are what cost stamina. A bash counts as a swing for Tireless
 (Patrick, 12 Oct: one rule for every attack).
 
 Nothing here is a command. Font of Magic, the one perk a person starts,
-is the Use button beside it on the K panel. The K panel also says, beside
+is the Use button beside it in the Esc menu. The Esc menu also says, beside
 Archmage's Vessel, Font of Magic and Second Wind, whether each is ready or
 how long until it is back.
 
@@ -187,7 +187,7 @@ fires, so a restart or a relog cannot fire it twice.
 
 Font of Magic's 15 seconds are kept in memory, so a restart ends them
 and the day stays spent. When you come back into the world the server
-sends your K panel as it stands at that moment, so the free spells are
+sends your Esc menu as it stands at that moment, so the free spells are
 not left on you (issue #1642).
 
 | Perk | Fires | What is not in the game yet |
@@ -201,7 +201,7 @@ not left on you (issue #1642).
 | Leyline Attunement | Yes. The server sees a cast as magicka falling. The usual rate is your race's own, raised by your Clarity | |
 | Overcharge | Yes, both halves, each counted on its own. Every fifth spell of yours that takes health takes double, counted on the server by the cast and not by the hit: a stream like Flames counts once however long it is held, a spell with an area counts once however many it catches, and every hit of the fifth is double. Every fifth spell of yours that holds (one you cast and let go, with an effect that lasts a time and none that takes health, like Oakflesh, Candlelight or Fear) holds twice as long. Its effects run on the machine of whoever they land on, so the engine fork counts the cast on your own machine and the server, counting the same casts, tells everybody else's machine to hold it twice as long too | |
 | Spellbreaker | Yes. A spell you hold up, like Flames, counts once a second | |
-| Font of Magic | Yes, from the Use button on the K panel. For 15 seconds each school's cost is taken off in full, the way the game's own Fortify enchantments take it off, so the game takes no magicka at all | |
+| Font of Magic | Yes, from the Use button in the Esc menu. For 15 seconds each school's cost is taken off in full, the way the game's own Fortify enchantments take it off, so the game takes no magicka at all | |
 | Tireless | Yes, on your own machine: a sprint, a power attack and a shield bash cost half | |
 | Second Wind | Yes | |
 | Windwalker | Yes. The speed from the server, the fall on your own machine | |

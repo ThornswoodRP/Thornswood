@@ -133,6 +133,7 @@
     '& .tab-search input[type=search]:focus{border-color:var(--edge)}',
     '& .menu-round{position:relative;display:grid;place-items:center;flex:none;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer}',
     '& .menu-round.on{border-color:var(--edge);background:var(--accsoft)}',
+    '& .menu-icon{display:contents}',
     '& .menu-round svg{width:16px;height:16px;fill:none;stroke:var(--text);stroke-width:1.8}',
     '& .menu-badge{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;box-sizing:border-box;padding:0 5px;border-radius:999px;background:var(--bad);color:var(--bg2);font:700 12px/17px "Segoe UI",sans-serif;text-align:center}',
     '& .menu-badge:empty{display:none}',
@@ -177,7 +178,7 @@
 
     '& .menu-leave{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.5)}',
     '& .menu-leave .card{width:420px;max-width:calc(100vw - 48px);gap:12px;padding:18px 20px;border-color:var(--edge);background:var(--bg1);box-shadow:0 18px 50px rgba(0,0,0,.6)}',
-    '& .menu-leave .card>.name{font-size:calc(var(--size) + 4px)}',
+    '& .menu-leave .card>.name{font-size:max(12px,calc(var(--size) + 4px))}',
     '& .menu-leave .row{justify-content:flex-end;margin:0}',
 
     '& .lead,& .card .desc,& .card .inn,& .desc{margin:0;color:var(--dim)}',

@@ -27,28 +27,28 @@
     { name: 'Hearth', values: {
       bg1: '#1b1712', bg2: '#100e0b', panel: 'rgba(255,236,200,.035)', panel2: 'rgba(255,236,200,.06)', field: '#0c0a08',
       line: 'rgba(214,178,108,.20)', line2: 'rgba(214,178,108,.11)', edge: 'rgba(214,178,108,.42)',
-      text: '#e4d8bd', dim: '#a99c80', faint: '#8d8169', bright: '#fbf0d4',
+      text: '#e4d8bd', dim: '#a99c80', faint: '#968b75', bright: '#fbf0d4',
       acc: '#d9b25f', acc2: '#a37a2c', 'acc-ink': '#1b1408', accsoft: 'rgba(217,178,95,.13)',
       ok: '#94c98a', bad: '#e59a77', blue: '#8fb2de', violet: '#c9a6e0' } },
     { name: 'Steel', values: {
       bg1: '#1a1e23', bg2: '#0f1215', panel: 'rgba(200,220,255,.035)', panel2: 'rgba(200,220,255,.06)', field: '#0b0d10',
       line: 'rgba(160,185,215,.20)', line2: 'rgba(160,185,215,.10)', edge: 'rgba(160,185,215,.40)',
-      text: '#d8e0ea', dim: '#93a1b2', faint: '#7b8a9c', bright: '#f2f6fb',
-      acc: '#9cc3ea', acc2: '#4f7aa6', 'acc-ink': '#0d1722', accsoft: 'rgba(156,195,234,.13)',
+      text: '#d8e0ea', dim: '#93a1b2', faint: '#8593a4', bright: '#f2f6fb',
+      acc: '#9cc3ea', acc2: '#5a87b5', 'acc-ink': '#0d1722', accsoft: 'rgba(156,195,234,.13)',
       ok: '#94c98a', bad: '#e59a77', blue: '#8fb2de', violet: '#c9a6e0' } },
     { name: 'Parchment', values: {
-      bg1: '#ece0c4', bg2: '#dccba6', panel: 'rgba(90,60,20,.05)', panel2: 'rgba(90,60,20,.09)', field: '#f6eedb',
+      bg1: '#ece0c4', bg2: '#e4d6b6', panel: 'rgba(90,60,20,.05)', panel2: 'rgba(90,60,20,.09)', field: '#f6eedb',
       line: 'rgba(110,80,35,.28)', line2: 'rgba(110,80,35,.15)', edge: 'rgba(110,80,35,.55)',
-      text: '#3b2d1a', dim: '#665434', faint: '#77663f', bright: '#24190b',
-      acc: '#7d500e', acc2: '#6a420a', 'acc-ink': '#fff6df', accsoft: 'rgba(138,90,18,.12)',
-      ok: '#35692c', bad: '#a03f1b', blue: '#2f5a8c', violet: '#6d3f8a' } }
+      text: '#3b2d1a', dim: '#5a4a2e', faint: '#63532c', bright: '#24190b',
+      acc: '#764b0d', acc2: '#6a420a', 'acc-ink': '#fff6df', accsoft: 'rgba(138,90,18,.12)',
+      ok: '#305f28', bad: '#913918', blue: '#2f5a8c', violet: '#6d3f8a' } }
   ];
   var OWN = 3;
   var FONTS = ['Segoe UI', 'Tahoma', 'Verdana', 'Calibri', 'Trebuchet MS', 'Georgia', 'Palatino Linotype', 'Cambria', 'Constantia'];
 
   /* The panels a look can go on, in the order the bits of "off" have them, and what each is on the page. */
   var PANELS = [
-    { name: 'The menu', roots: ['#ts-menu', '#ts-creation', '#ts-settings', '#ts-help'] },
+    { name: 'The menu', roots: ['#ts-menu', '#ts-creation', '#ts-settings', '#ts-help', '#ts-repair', '#ts-preserve', '#ts-treat'] },
     { name: 'Look prompt', roots: ['#ts-look'] },
     { name: 'Trade', roots: ['#ts-trade'] },
     { name: 'Notice board and drop box', roots: ['#ts-board', '#ts-box'] },
@@ -112,8 +112,14 @@
     out['--font'] = family(look.font);
     out['--head'] = family(look.head);
     // The names the panels in the world read (thornswood-kit.js).
-    out['--win'] = out['--win1'];
+    out['--win'] = 'linear-gradient(180deg,' + out['--win1'] + ',' + out['--win2'] + ') ' + out['--win1'];
     out['--ground'] = from.bg2;
+    out['--veil'] = 'rgba(0,0,0,.6)';
+    out['--sheet'] = out['--list'] = from.bg1;
+    out['--btn'] = from.panel2;
+    out['--btnover'] = from.accsoft;
+    out['--badline'] = rgba(ofHex(from.bad), 0.5);
+    out['--badsoft'] = rgba(ofHex(from.bad), 0.12);
     out['--card'] = from.panel;
     out['--muted'] = from.dim;
     out['--accline'] = from.edge;
@@ -163,6 +169,7 @@
       ' .stop, .tsbtn.small{min-height:25px;padding:0 9px;font-size:' + size(-1) + '}',
       ' .tsbtn.primary, .tsbtn.on, .stop.primary, .stop.on{background:linear-gradient(180deg,var(--acc),var(--acc2));border-color:var(--acc2);color:var(--acc-ink);font-weight:600}',
       ' .tsbtn.bad, .stop.bad{border-color:var(--bad);background:transparent;color:var(--bad)}',
+      ' .tsbtn[hidden]{display:none}',
       ' .tsbtn:disabled, .stop:disabled{opacity:.5;cursor:default}',
       ' button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
       ' input, select, textarea{box-sizing:border-box;min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:var(--field);color:var(--bright);font:' + size(-0.5) + ' var(--font)}',
@@ -190,7 +197,7 @@
       ' .chip.on{border-color:var(--edge);background:var(--accsoft);color:var(--bright)}',
       ' .switch{position:relative;box-sizing:border-box;width:34px;height:19px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(127,127,127,.3);vertical-align:middle;cursor:pointer}',
       ' .switch::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--bright)}',
-      ' .switch.on{background:var(--acc2)}', ' .switch.on::after{left:17px;background:var(--acc-ink)}',
+      ' .switch.on{background:var(--acc2)}', ' .switch.on::after{left:17px;background:#fff5e0}',
       ' .pagebox{box-sizing:border-box;flex:1;padding:16px 18px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);line-height:1.65}',
       ' .pagebox b{color:var(--bright);font-weight:600}'
     ].map(function (line) {

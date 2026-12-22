@@ -117,7 +117,7 @@ the Kings or the Palace Underworks.
 ## Giving a claim up
 
 Patrick, 28 Nov (#7471): people give up their storage, their property
-and their farm, and staff end anybody's. On the property page of K, the
+and their farm, and staff end anybody's. On the property page of the Esc menu, the
 card of each thing you hold has Give it up. It asks twice: the first
 press says what the second does, and the second gives it up. Nothing is
 typed, and you need not stand there.
@@ -154,7 +154,7 @@ to pick the lock, and a pick opens it for everybody until you lock it
 again. A bench in the building it stands in does not draw from it for
 anybody but you. Opening it keeps it, and it lapses
 like a house: 14 real days after you last opened it, it is anybody's again,
-with what is in it left in it. It is on the property page of K with the
+with what is in it left in it. It is on the property page of the Esc menu with the
 days it has left, and Give it up.
 
 A character claims one storage of their own, the way they claim one
@@ -183,7 +183,7 @@ when they have the same name. Keys and key molds identify the same site.
 Keys and master keys sit under Keys in the inventory, beside Skyrim's
 own; a mold is under Misc and a deed under Books.
 
-What you hold is on the property page of the K panel: each building,
+What you hold is on the property page of the Esc menu: each building,
 whether it is locked, the rent owed on it, and your farm with the days
 it has left. The page is there once you hold something or carry a key.
 
@@ -202,7 +202,7 @@ A deed changing hands keeps the rent and the debt (Patrick, 27 Oct,
 and on the same clock, so the next rent falls due on the day it would
 have. The new holder starts at nothing owed. What the old holder owed
 stays theirs: the steward sees it at the door on the Office tab, the
-old holder sees it on their property page of K and at the door with
+old holder sees it on their property page of the Esc menu and at the door with
 the rent, and it is paid the same ways as any rent (see Stewards and
 rent). So handing the deed to another of your characters, or to a
 friend, does not clear a debt.
@@ -334,7 +334,7 @@ When the deed goes to somebody else, a steward evicts, or the claim
 lapses, whatever its holder owed, counted up to that moment, stays
 owed by them. Rent is never counted past the day a claim lapses. The
 steward sees it at that door on the Office tab, the person sees it on
-their property page of K, and it is paid like any rent, below. A
+their property page of the Esc menu, and it is paid like any rent, below. A
 steward who forgives it marks it paid.
 
 Rent is optional. A steward opens the door, then on the Office tab
@@ -418,7 +418,7 @@ building you hold, and the prompt that names them offers Let sleep
 here on the key mold's key, U unless you changed it. Press it and they
 may sleep in any bed of that building for one night, 8 hours from then.
 Press it on them again, Stop letting sleep here, or press Stop beside
-their name on the property page of the K panel, and the night ends
+their name on the property page of the Esc menu, and the night ends
 then. Anybody carrying the building's key or its deed is allowed as
 well, so somebody who lives there carries a key.
 
@@ -466,7 +466,7 @@ minute of mending inside it.
 
 A claim, or a steward's grant, starts a week of it. In the last 3 days
 before the week runs out, the place asks for the next one: its card on
-the property page of K says when it falls due and shows Keep it up and
+the property page of the Esc menu says when it falls due and shows Keep it up and
 Mend, and opening one of its doors tells you, once an hour at most.
 Inside the building, Keep it up takes 2 Firewood from your pack, and
 Mend is a minute of work there. Leaving the building, or leaving the
@@ -609,7 +609,7 @@ and layouts (the furniture block in `game/gamemode.js`). Eviction and the rent a
 the Office tab of the Esc menu, for a steward (the Steward or the Jarl
 of a hold, by the Discord role); see
 [Offices](offices.md). The rent owed is on that page for the steward at the
-door, and on the property page of K for the holder.
+door, and on the property page of the Esc menu for the holder.
 
 Which hold a building is in is `BUILDING_HOLD` in the property block,
 written with `game\data\building-holds.json` by
@@ -673,12 +673,12 @@ sends the forge's id, and the server checks that it is one of the
 forges the bench table knows and that the smith is standing at it, as
 it checks a door for the mold key. The lines it sends are in
 [Chat commands](commands.md), and no help names them. The property page
-on K lists each building with the rent owed on it, and the farm. Until
+in the Esc menu lists each building with the rent owed on it, and the farm. Until
 #1717 the page looked for that list in its own table instead of on the
 panel view the server sends, so it never appeared for anybody. The
 suggested answers on #1637 are what is built until Patrick answers
-there: one key that locks and unlocks and says which, what you hold on
-K, the same key to claim at a door and to cut at a forge, and one iron
+there: one key that locks and unlocks and says which, what you hold in
+the Esc menu, the same key to claim at a door and to cut at a forge, and one iron
 ingot for each key it cuts.
 
 The master key (#2254) is one record in the content plugin, Master Key,
@@ -697,8 +697,8 @@ the night, and anybody carrying the building's key, its master key
 or its deed, sleeps at 50. The look prompt offers Let sleep here only to the holder, only
 while the person is in the same building, and the server checks both
 again when the key arrives. A night is 8 real hours from the key press
-and covers every bed in that building. The property page in the K
-panel lists tonight's guests under each place you hold, each with a
+and covers every bed in that building. The property page in the Esc
+menu lists tonight's guests under each place you hold, each with a
 Stop. Guests are in `private/beds.json`, and each names the holder who
 let them in, so a building that changes hands does not keep them.
 There is no night price and no gold moves for a night. The book from

@@ -25,7 +25,7 @@ A person killing a person counts for nothing. See [Death](../death.md).
 
 A block, a hit taken and the armour you wear count for nothing either.
 The Bulwark is the half of shields and heavy armour, but it climbs on
-kills like the Berserker. The K panel says so under each bar.
+kills like the Berserker. The Esc menu says so under each bar.
 
 No other profession is credited for a kill. Killing is not a way to
 become a tailor.
@@ -180,7 +180,7 @@ cold take off it (Patrick, 4 Oct). So 15 stamina is 15 off the bar you
 see. Stamina a potion or a piece of enchanted gear adds is not counted,
 because the server does not see it. The waits are kept in memory, so a
 restart of the server clears them. A restart ends a running Rush too, and
-when you come back into the world the server sends your K panel as it
+when you come back into the world the server sends your Esc menu as it
 stands at that moment, so the speed is not left on you (issue #1642).
 
 ## Warlord

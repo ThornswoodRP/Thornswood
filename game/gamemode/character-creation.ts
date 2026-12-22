@@ -734,7 +734,7 @@ function beginChoosing(actorId, state, why) {
       'of the hold you want to start in.'
     : 'You have been given plain clothes. The starting panel did not open by ' +
       'itself. Open the door of the hold you want to start in. Your class and ' +
-      'profession can be chosen on K, here or later in the world.');
+      'profession can be chosen when you press Escape, here or later in the world.');
   log('chargen', actorId.toString(16), '-> choosing (' + why + ')' +
       (opened ? ', panel opened' : ', panel NOT opened'));
 }
@@ -840,7 +840,7 @@ function arriveAt(actorId, townKey) {
   if (steps && steps.begin) {
     try {
       if (steps.begin(actorId, entry.key)) {
-        say(actorId, 'Your first steps in ' + entry.town + ' are on the panel behind K.');
+        say(actorId, 'Your first steps in ' + entry.town + ' are on First steps in the Esc menu.');
       }
     } catch (e) {
       log('chargen', actorId.toString(16), 'the first steps could not begin:', e);
